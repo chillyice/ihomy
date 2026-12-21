@@ -277,6 +277,7 @@ export function waveFrames(wave, table) {
       you: { hp: youHp, mp: youMp },
       foe: { hp: foes.reduce((sum, foe) => sum + Math.max(0, foe.hp), 0), mp: foeMp },
       foes: foes.map((foe) => ({
+        index: foe.index,
         slot: foe.slot,
         code: foe.code,
         name: foe.name,

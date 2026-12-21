@@ -917,6 +917,7 @@
             @go="goQuest"
           />
           <DungeonPane
+            :inventory="inventory"
             :find-rates="content?.findRates"
             :focus-profession="focusProfession"
             :learned-patterns="learnedPatterns"

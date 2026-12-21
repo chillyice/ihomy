@@ -135,6 +135,15 @@
               ↗
             </button>
             <button type="button" class="hs-mini" @click="pickTab('forge')">{{ t('refineLink') }} ↗</button>
+            <MonsterDrops
+              v-if="manuals.length"
+              :rows="manuals"
+              compact
+              :item-name="itemName"
+              :inventory="inventory"
+              :learned="campaign?.learnedBooks"
+              @inspect="showSource"
+            />
           </div>
         </div>
       </template>
@@ -358,6 +367,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import MonsterDrops from './MonsterDrops.vue'
+import { wildDrops } from './monsterDrops'
 import MaterialIcon from './MaterialIcon.vue'
 import GearIcon from './GearIcon.vue'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
@@ -370,6 +381,7 @@ import { trekBlueprintRate, wildRefinePlan } from './wildRefine'
 const props = defineProps({
   busy: Boolean,
   findRates: Object,
+  index: Array,
   inventory: { type: Object, required: true },
   itemName: { type: Function, required: true },
   gearName: { type: Function, required: true },
@@ -418,6 +430,7 @@ const legs = computed(() =>
 )
 const leg = computed(() => (trekking.value ? legs.value[branch.value === 'B' ? 1 : 0] : null))
 const fee = computed(() => leg.value?.fee ?? region.value.fee)
+const manuals = computed(() => wildDrops(props.index, 'WILD_' + foe.value?.id).slice(1))
 const foe = computed(() => (tab.value === 'routes' && leg.value ? leg.value.foe : region.value.foes[focus.value]))
 const batch = computed(() => wildRefinePlan(foe.value.refine, props.inventory, quantity.value, wild.value.refineXp?.[foe.value.id]))
 function fillBatch() {

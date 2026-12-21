@@ -128,10 +128,10 @@ export function battleDefenses(battle, equipped = 'UNARMED', stats) {
 }
 
 /**
- * 对手掉落清单。战斗中展示领阵每次胜利的基础数量范围、难度、装备和保底。
+ * 对手掉落清单。战斗中展示领阵每次胜利的基础数量范围，计入难度和装备。
  * 对齐服务端 resolveRun 的逐段取整，缺少战斗参数的旧快照沿用品类清单。
  */
-export function battleDropRows(action, grade, bonusBp = 0, since = {}) {
+export function battleDropRows(action, grade, bonusBp = 0) {
   const rows = []
   const battle = action?.battle
   for (const drop of action?.yields || []) {
@@ -151,12 +151,7 @@ export function battleDropRows(action, grade, bonusBp = 0, since = {}) {
     if (base <= 0) continue
     const adjusted = Math.floor((base * (grade?.rare_bp ?? 10000)) / 10000)
     const ppm = Math.min(1_000_000, Math.floor((adjusted * (10000 + bonusBp)) / 10000))
-    const row = { item: rare.item, qty: Math.max(1, Number(rare.qty) || 1), ppm }
-    if (rare.pity > 0) {
-      row.left = Math.max(1, rare.pity - (since?.[rare.item] || 0))
-      if (row.left === 1) row.ppm = 1_000_000
-    }
-    rows.push(row)
+    rows.push({ item: rare.item, qty: Math.max(1, Number(rare.qty) || 1), ppm })
   }
   return rows
 }

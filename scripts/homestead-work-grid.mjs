@@ -1,3 +1,5 @@
+import { monsterPower } from "./homestead-combat-content.mjs";
+
 // The two regular work slots are authored as harvesting pairs and workshop chains.
 // Existing codes in these tables refer to established items, including those held by older saves.
 const levels = [1, 13, 25, 37, 50, 62, 75, 88, 100];
@@ -685,12 +687,9 @@ export function buildWorkGrid(items, actions, buildings, bands) {
           xp: primary.xp,
           require_building: null,
           require_building_level: 0,
-          battle: {
-            ...prior.battle,
-            power: Math.ceil(primary.battle.power * 1.08),
-          },
         });
       } else if (i % 3 === 0) {
+        const code = skill + "_BOSS_" + (i + 1);
         const [name, name_en, weak, tough, dodge, move] = bosses[skill][i / 3];
         const battle = {
           ...primary.battle,
@@ -701,7 +700,7 @@ export function buildWorkGrid(items, actions, buildings, bands) {
           dodge,
           move,
           kind: "BOSS",
-          power: Math.ceil(primary.battle.power * 1.12),
+          power: monsterPower(code),
         };
         const shard = skill + "_SHARD_" + (i + 1);
         const shardName = { HUNT: "牙片", WARD: "符片", EXORCISE: "灵片" }[
@@ -724,7 +723,7 @@ export function buildWorkGrid(items, actions, buildings, bands) {
         items.push(byItem.get(shard));
         out.push({
           ...primary,
-          code: skill + "_BOSS_" + (i + 1),
+          code,
           name: "讨伐" + name,
           name_en: "Challenge " + name_en,
           battle,

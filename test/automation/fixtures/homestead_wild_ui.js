@@ -178,10 +178,11 @@ const names = {
   WILD_DROP_1: '笋壳',
   WILD_DROP_2: '白羽',
   WILD_DROP_3: '鹿角',
+  BOOK_COMMON_HEAL: '疗伤秘籍',
 }
 const lookup = (code) => (i18n.global.locale.value === 'en' ? 'Trail provision' : names[code] || code)
 const events = Object.fromEntries(
-  ['Gear', 'Skills', 'Trail', 'Chain', 'Blueprint', 'Work', 'Explore', 'Report'].map((name) => [
+  ['Gear', 'Skills', 'Trail', 'Chain', 'Supply', 'Blueprint', 'Work', 'Explore', 'Report'].map((name) => [
     'on' + name,
     (value) => demo.events.push([name, value]),
   ]),
@@ -195,6 +196,7 @@ createApp({
       textMode: demo.textMode,
       coins: demo.coins,
       inventory: demo.inventory,
+      index: [{ id: 0, foes: [{ id: 3, books: ['BOOK_COMMON_HEAL'], bookPpm: 20000 }] }],
       resting: demo.resting,
       itemName: lookup,
       skillName: lookup,

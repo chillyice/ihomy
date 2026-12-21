@@ -48,7 +48,12 @@
                 :title="$t('games.homestead.guide.jumpHint')"
                 @click="$emit('jump', line.target)"
               >
-                {{ line.text }}<span class="hs-guide-arrow" aria-hidden="true">›</span>
+                <ReferenceIcon
+                  :code="line.target.output || line.target.item || line.target.focus || line.target.code"
+                  :skill="line.target.code || line.target.skill"
+                  :monster="line.target.monster"
+                  :size="18"
+                />{{ line.text }}<span class="hs-guide-arrow" aria-hidden="true">›</span>
               </button>
               <span v-else>{{ line.text }}</span>
             </li>
@@ -70,7 +75,7 @@
           <p class="hs-guide-related-label">{{ group.label }}</p>
           <div class="hs-recipe-line">
             <button v-for="row in group.rows" :key="row.code" type="button" class="hs-mini" @click="$emit('inspect', row.code)">
-              {{ row.name }}<template v-if="row.qty"> ×{{ row.qty }}</template>
+              <ReferenceIcon :code="row.code" />{{ row.name }}<template v-if="row.qty"> ×{{ row.qty }}</template>
             </button>
           </div>
         </div>
@@ -85,6 +90,7 @@
 </template>
 
 <script setup>
+import ReferenceIcon from './ReferenceIcon.vue'
 import { ref, watch } from 'vue'
 import GearIcon from './GearIcon.vue'
 import StatIcon from './StatIcon.vue'

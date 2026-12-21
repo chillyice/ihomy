@@ -18,6 +18,7 @@ import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.core.HomesteadDuel;
 import com.ihomy.homestead.core.HomesteadEngine;
+import com.ihomy.homestead.core.HomesteadFinds;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -209,7 +210,7 @@ class HomesteadConstructionTest {
         assertEquals(2_000_005L, player.getCoins());
         assertEquals(HomesteadConst.MAX_ITEM_QTY, previousLoot.getQty());
         verify(items).addDungeonLoot(USER, report.loot(), HomesteadConst.MAX_ITEM_QTY);
-        verify(rareStats).saveDungeonCounters(eq(USER), anyMap());
+        verify(rareStats, never()).updateById(any(HomesteadRareStat.class));
         // 下一轮:序号 +1、再扣一次入场费;血量延续,赢不赢都算进总场次
         long before = player.getCoins();
         var second = (com.ihomy.homestead.core.HomesteadCampaign.Report)
@@ -245,7 +246,7 @@ class HomesteadConstructionTest {
     }
 
     @Test
-    void singleChallengeSettlesAtOnceAndKeepsTheRareCounterRunning() {
+    void singleChallengeIgnoresLegacyRareCounterEvenAtFormerThreshold() {
         var hunter = new HomesteadSkill();
         hunter.setSkillCode("WOOD");
         hunter.setLevel(150);
@@ -260,11 +261,72 @@ class HomesteadConstructionTest {
                 service.challenge(USER, 1L, "HUNT_1", action.code(), 0, null).get("battleReport");
         assertNotNull(report, "单挑也即时结算");
         assertEquals(2000000L, player.getCoins(), "单挑不收入场费");
-        assertEquals(drop.qty(), report.loot().get(drop.item()));
-        assertEquals(0L, counter.getSince());
+        assertFalse(report.loot().containsKey(drop.item()), "旧存档的下一次保底不能将未命中改成掉落");
+        assertEquals(HomesteadEngine.hardPity(drop, action.baseMs()) - 1, counter.getSince());
         assertEquals(report, service.challenge(USER, 1L, "HUNT_1", action.code(), 0, null).get("battleReport"));
-        verify(rareStats).saveDungeonCounters(USER, Map.of(drop.item(), 0L));
+        verify(rareStats, never()).updateById(any(HomesteadRareStat.class));
         verify(items).addDungeonLoot(USER, report.loot(), HomesteadConst.MAX_ITEM_QTY);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void firstUnarmedWinCanOnlyAwardTheHuntedBirdsManual(boolean alreadyHeld) {
+        var finds = new com.ihomy.homestead.core.HomesteadCampaign();
+        // 选定第一本命中、第二本未命中的交战序号。即使上一本已持有，也不能换成别的书。
+        for (; finds.seq < 100_000; finds.seq++) {
+            long seed = HomesteadEngine.mix64(USER ^ ((long) "HUNT_1".hashCode() << 32) ^ finds.seq);
+            long wave = HomesteadEngine.mix64(seed);
+            if (HomesteadFinds.hit(HomesteadFinds.draw(wave, "SKILL_BOOK"), 2500)
+                    && !HomesteadFinds.hit(HomesteadFinds.draw(wave, "SKILL_BOOK:BOOK_PASSIVE_KEEN"), 2500)) break;
+        }
+        assertTrue(finds.seq < 100_000);
+        player.setCombatJournal(finds.write());
+        var hunter = new HomesteadSkill();
+        hunter.setSkillCode("WOOD");
+        hunter.setLevel(150);
+        when(skills.selectList(any())).thenReturn(List.of(hunter));
+        if (alreadyHeld) {
+            var book = new HomesteadItem();
+            book.setItemCode("BOOK_HUNT_AIM");
+            book.setQty(1L);
+            when(items.selectList(any())).thenReturn(List.of(book));
+        }
+        var result = service.challenge(USER, 1L, "HUNT_1", "SHOOT_PHEASANT", finds.seq, null);
+        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) result.get("battleReport");
+        assertTrue(report.won());
+        assertEquals(alreadyHeld ? List.of() : List.of("BOOK_HUNT_AIM"),
+                report.loot().keySet().stream().filter(key -> key.startsWith("BOOK_")).toList());
+        assertFalse(((Map<?, ?>) result.get("campaign")).containsKey("rareSince"));
+    }
+
+    @Test
+    void everyBookHasAFixedReachableOpponentAndNoPityIsAdvertised() {
+        var catalog = service.contentView();
+        var published = (List<?>) catalog.get("monsters");
+        assertEquals(content.monsters().size(), published.size());
+        for (var entry : published) {
+            var enemy = (Map<?, ?>) entry;
+            var books = content.bookDrops((String) enemy.get("code"));
+            assertFalse(books.isEmpty());
+            assertEquals(books, ((Map<?, ?>) enemy.get("battle")).get("books"));
+            for (var row : (List<?>) enemy.get("rares")) assertFalse(((Map<?, ?>) row).containsKey("pity"));
+        }
+        var reachable = new java.util.HashSet<String>();
+        for (var region : com.ihomy.homestead.core.HomesteadDungeon.all()) {
+            reachable.addAll(content.bookDrops(region.boss()));
+            for (var monster : region.monsters()) reachable.addAll(content.bookDrops(monster));
+        }
+        assertEquals(content.battleSkills().size(), reachable.size());
+        assertEquals(List.of("BOOK_COMMON_STRIKE"), content.bookDrops("HUNT_RABBIT"));
+        assertTrue(content.bookDrops("FIGHT_WOLF").contains("BOOK_MELEE_BLEED"));
+        assertTrue(content.bookDrops("FERRY_GHOST").contains("BOOK_EXORCISE_TIDE"));
+        assertEquals(List.of("BOOK_PASSIVE_IRONBODY"), content.bookDrops("CHEST_IRON"));
+        for (var map : (List<?>) catalog.get("wildIndex")) {
+            for (var foe : (List<?>) ((Map<?, ?>) map).get("foes")) {
+                var row = (Map<?, ?>) foe;
+                assertEquals(content.bookDrops("WILD_" + row.get("id")), row.get("books"));
+            }
+        }
     }
 
     @Test

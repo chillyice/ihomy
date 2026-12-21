@@ -18,7 +18,7 @@
 
     <template v-if="tab === 'FIELD'">
       <header v-if="phase === 'PREP'" class="arena-health">
-        <b>{{ $t('games.homestead.arena.health', { hp: currentHp, max: campaign.maxHp }) }}</b>
+        <b><StatIcon code="HP" :size="16" /> {{ $t('games.homestead.arena.health', { hp: currentHp, max: campaign.maxHp }) }}</b>
         <progress :value="currentHp" :max="campaign.maxHp" :aria-label="$t('games.homestead.arena.hp')" />
         <small v-if="wait">{{ $t('games.homestead.arena.revive', { s: wait }) }}</small>
       </header>
@@ -35,7 +35,8 @@
 
       <aside v-if="phase === 'PREP' && firstDuel" class="arena-start">
         <div>
-          <b>{{ explain('debut') }}</b> <span>{{ explain('first', { name: monsterName(firstDuel.code), power: firstDuel.power }) }}</span>
+          <ReferenceIcon :monster="firstDuel.code" />
+          <span>{{ explain('first', { name: monsterName(firstDuel.code), power: firstDuel.power }) }}</span>
         </div>
         <button type="button" class="hs-mini is-main" @click="tryFirst">
           {{ explain('tryOnce', { name: monsterName(firstDuel.code) }) }}
@@ -54,7 +55,8 @@
           >
             <span class="hs-place-art" aria-hidden="true"><PlaceArt :code="map.code" :size="32" /></span>
             <span class="hs-place-copy">
-              <strong>{{ map.label }}</strong>
+              <strong>{{ map.rank || dungeons.indexOf(map) + 1 }}. {{ map.label }}</strong>
+              <small class="map-power">{{ powerRange(map) }}</small>
             </span>
           </button>
           <button
@@ -87,7 +89,9 @@
               />
               <BestiaryPortrait v-else :code="row.code" />
               <span class="arena-card-name">{{ row.name }}</span>
-              <small v-if="row.power != null" class="arena-rating">{{ explain('power', { n: row.power }) }}</small>
+              <small v-if="row.power != null" class="arena-rating"
+                ><StatIcon code="powerBp" :size="14" /> {{ explain('power', { n: row.power }) }}</small
+              >
               <small v-else-if="row.cost != null" class="arena-rating">{{ explain('fee', { fee: row.cost }) }}</small>
             </template>
           </ItemTiles>
@@ -138,7 +142,7 @@
           </p>
           <p v-else-if="loadoutIndex && !preset" role="status" class="arena-note">{{ $t('common.loading') }}</p>
           <div v-else class="arena-vitals" :class="{ 'is-low': lowHp }">
-            <b>{{ $t('games.homestead.arena.health', { hp: facingHp, max: facingMax }) }}</b>
+            <b><StatIcon code="HP" :size="16" /> {{ $t('games.homestead.arena.health', { hp: facingHp, max: facingMax }) }}</b>
             <span v-if="preset">{{
               $t('games.homestead.arena.swapForBattle', { n: preset.changes?.length || 0, style: styleName(facingStyle) })
             }}</span>
@@ -149,8 +153,18 @@
             }}</small>
           </div>
           <template v-if="prepTab === prepViews[0]">
-            <div class="arena-cost">
-              <strong>{{ mode === 'ONE' ? explain('single') : explain('ticket', { fee: fee.toLocaleString() }) }}</strong>
+            <MonsterDrops
+              v-if="mode === 'ONE'"
+              compact
+              :rows="dropRows"
+              :item-name="itemName"
+              :pattern-name="patternName"
+              :inventory="inventory"
+              :learned="campaign.learnedBooks"
+              @inspect="inspectDrop"
+            />
+            <div v-else class="arena-cost">
+              <strong>{{ explain('ticket', { fee: fee.toLocaleString() }) }}</strong>
               <span v-if="budget">{{ explain('total', { n: budget.total.toLocaleString() }) }}</span>
               <span v-if="budget?.short && coins >= fee" class="is-short">{{ explain('affordable', { n: budget.affordable }) }}</span>
             </div>
@@ -199,7 +213,7 @@
               <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
             </div>
             <p v-if="runTimes !== '' && !queueReady" class="arena-note is-invalid">
-              {{ explain(queueTimes > queueMaxTimes && queueTimes <= 9999 ? 'queueLimit' : 'invalid') }}
+              {{ explain('invalid', { n: queueMaxTimes }) }}
             </p>
             <div class="prep-kit">
               <span class="prep-stock" :aria-label="explain('kit')">
@@ -322,35 +336,23 @@
                   inspectedMonster === region.boss &&
                   region.tier >= 4 &&
                   !learnedPatterns.includes('BP_BLADE_FOLD') &&
-                  !finds.some((row) => row.kind === 'foldPlan')
+                  !dropRows.some((row) => row.kind === 'foldPlan')
                 "
                 class="arena-note"
               >
                 {{ explain('progress') }}
               </p>
-              <div v-if="dropRows.length || finds.length" class="arena-drop-list">
-                <p v-if="combatRare" class="arena-note">{{ $t('games.homestead.arena.leadDrops', { bonus: combatRare / 100 }) }}</p>
-                <div class="arena-drop-head" aria-hidden="true">
-                  <span>{{ $t('games.homestead.arena.dropItem') }}</span>
-                  <span>{{ $t('games.homestead.arena.dropQty') }}</span>
-                  <span>{{ $t('games.homestead.arena.dropChance') }}</span>
-                </div>
-                <ul class="arena-drops">
-                  <li v-for="row in dropRows" :key="row.item">
-                    <button type="button" class="hs-mini" @click="inspectDrop(row.item)">{{ itemName(row.item) }}</button>
-                    <span class="arena-drop-qty">×{{ row.qty }}</span>
-                    <span class="arena-drop-chance">{{ Number((row.ppm / 10000).toFixed(4)) }}%</span>
-                    <small v-if="row.left" class="arena-pity">
-                      {{ $t('games.homestead.arena.pity', { n: row.left.toLocaleString() }) }}
-                    </small>
-                  </li>
-                  <li v-for="row in finds" :key="row.name">
-                    <span>{{ row.name }}</span
-                    ><span class="arena-drop-qty">×1</span>
-                    <span class="arena-drop-chance">{{ row.ppm / 10000 }}%</span>
-                  </li>
-                </ul>
-              </div>
+
+              <p v-if="combatRare" class="arena-note">{{ $t('games.homestead.arena.leadDrops', { bonus: combatRare / 100 }) }}</p>
+              <p v-else-if="mode !== 'ONE'" class="arena-note">{{ $t('games.homestead.arena.lead') }}</p>
+              <MonsterDrops
+                :rows="dropRows"
+                :item-name="itemName"
+                :pattern-name="patternName"
+                :inventory="inventory"
+                :learned="campaign.learnedBooks"
+                @inspect="inspectDrop"
+              />
             </template>
           </template>
           <template #footer>
@@ -393,6 +395,7 @@
             :name-of="monsterName"
             :locale="locale"
             @vitals="$emit('vitals', $event)"
+            @inspect-monster="inspectOpponent"
             @done="onStageDone"
           />
         </div>
@@ -410,19 +413,19 @@
         <div v-if="phase === 'END' && lootRows.length" class="arena-loot">
           <span>{{ $t('games.homestead.arena.detail.gained') }}</span>
           <button v-for="row in lootRows.slice(0, 4)" :key="row.item" type="button" class="hs-mini" @click="inspectDrop(row.item)">
-            {{ row.name }} ×{{ row.qty }} ↗
+            <ReferenceIcon :code="row.item" /> {{ row.name }} ×{{ row.qty }} ↗
           </button>
           <button v-if="lootRows.length > 4" type="button" class="hs-mini" @click="detailOpen = true">
             {{ $t('games.homestead.arena.moreLoot', { n: lootRows.length - 4 }) }}
           </button>
         </div>
-        <div v-else-if="(phase === 'GAP' || phase === 'REST') && roundLoot" class="arena-loot">
+        <div v-else-if="(phase === 'GAP' || phase === 'REST') && roundLoot.length" class="arena-loot">
           <span>{{ $t('games.homestead.arena.loot') }}</span
-          >{{ roundLoot }}
+          ><span v-for="[item, n] in roundLoot" :key="item"><ReferenceIcon :code="item" /> {{ itemName(item) }} ×{{ n }}</span>
         </div>
         <div v-if="phase === 'END' && session.rounds > 0 && (bookLoot || !roundWon || session.blueprints.length)" class="arena-ready">
           <template v-if="bookLoot">
-            <span>{{ explain('readyBook', { name: bookLoot.name }) }}</span>
+            <span><ReferenceIcon :code="bookLoot.item" /> {{ explain('readyBook', { name: bookLoot.name }) }}</span>
             <button type="button" class="hs-mini is-main" @click="go('SKILLS')">{{ $t('games.homestead.battle.tabs.skill') }} ↗</button>
           </template>
           <template v-else-if="!roundWon">
@@ -430,7 +433,7 @@
             <button type="button" class="hs-mini" @click="go('GEAR')">{{ $t('games.homestead.tabGear') }} ↗</button>
           </template>
           <button v-for="code in session.blueprints" :key="code" type="button" class="hs-mini is-main" @click="$emit('blueprint', code)">
-            {{ explain('blueprint') }} · {{ patternName(code) }} ↗
+            <ReferenceIcon :code="code.slice(3)" /> {{ explain('blueprint') }} · {{ patternName(code) }} ↗
           </button>
         </div>
         <div v-if="phase === 'END'" class="arena-results">
@@ -463,6 +466,7 @@
         :table="battleTable"
         :name-of="monsterName"
         :locale="locale"
+        @inspect-monster="inspectOpponent"
         @done="ackBattle"
       />
       <p v-else class="hs-inspector">{{ $t('games.homestead.battle.empty') }}</p>
@@ -499,6 +503,26 @@
       </dl>
     </ActionDialog>
     <!-- 整场战果:轮次、经验、铜板、拿到与吃掉的东西,一次看全,不再用下拉框 -->
+    <ActionDialog
+      :model-value="!!viewedMonster"
+      :title="(viewedMonster && monsterName(viewedMonster.code)) || ''"
+      @update:model-value="!$event && (viewedMonster = null)"
+    >
+      <template v-if="viewedMonster">
+        <div class="opponent-heading">
+          <BestiaryPortrait :code="viewedMonster.code" />
+          <span>{{ $t(viewedMonster.companion ? 'games.homestead.arena.companion' : 'games.homestead.preparation.drops') }}</span>
+        </div>
+        <MonsterDrops
+          :rows="viewedMonster.rows"
+          :item-name="itemName"
+          :pattern-name="patternName"
+          :inventory="inventory"
+          :learned="campaign.learnedBooks"
+          @inspect="inspectDrop"
+        />
+      </template>
+    </ActionDialog>
     <ActionDialog v-model="detailOpen" :title="$t('games.homestead.arena.details')">
       <dl class="arena-gain-values arena-detail-summary">
         <div>
@@ -526,7 +550,9 @@
         <h3>{{ $t('games.homestead.arena.detail.gained') }}</h3>
         <ul v-if="lootRows.length" class="arena-detail-list">
           <li v-for="row in lootRows" :key="row.item">
-            <button type="button" class="hs-mini" @click="inspectDrop(row.item)">{{ row.name }} ↗</button>
+            <button type="button" class="hs-mini" @click="inspectDrop(row.item)">
+              <ReferenceIcon :code="row.item" /> {{ row.name }} ↗
+            </button>
             <span>×{{ row.qty }}</span>
           </li>
         </ul>
@@ -536,7 +562,7 @@
         <h3>{{ $t('games.homestead.arena.detail.used') }}</h3>
         <ul v-if="consumedRows.length" class="arena-detail-list">
           <li v-for="row in consumedRows" :key="row.item">
-            <span>{{ row.name }}</span>
+            <span><ReferenceIcon :code="row.item" /> {{ row.name }}</span>
             <span>×{{ row.qty }}</span>
           </li>
         </ul>
@@ -559,8 +585,8 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from '@/utils/overlayFeedback'
 import { homesteadApi } from '@/api'
-import { battleBudget, battlePatterns, battleSession, campaignRounds, projectedHp } from '@/utils/games/homesteadBattle'
-import { battleDefenses, battleDropRows, pickName } from '@/utils/games/homestead.js'
+import { battleBudget, battleSession, campaignRounds, projectedHp } from '@/utils/games/homesteadBattle'
+import { battleDefenses, pickName } from '@/utils/games/homestead.js'
 import { digitsOnly } from '@/utils/games/homesteadTimes'
 import BattleStage from './BattleStage.vue'
 import { battleOpponents, battleSupplies, feeOf, useBattleGuide } from './battleGuide'
@@ -574,8 +600,12 @@ import ItemTiles from './ItemTiles.vue'
 import LoadoutSelect from './LoadoutSelect.vue'
 import ProfessionSheet from './ProfessionSheet.vue'
 import ActionDialog from './ActionDialog.vue'
+import MonsterDrops from './MonsterDrops.vue'
+import ReferenceIcon from './ReferenceIcon.vue'
+import { encounterDrops, wildDrops } from './monsterDrops'
 const props = defineProps({
   findRates: Object,
+  inventory: Object,
   learnedPatterns: { type: Array, default: () => [] },
   campaign: Object,
   trailSupply: Object,
@@ -629,6 +659,7 @@ const prepOpen = ref(false)
 const prepViews = ['games.homestead.battle.tabs.field', 'games.homestead.preparation.scouting', 'games.homestead.preparation.drops']
 const prepTab = ref(prepViews[0])
 const difficulty = ref('NORMAL')
+const queueMaxTimes = 999
 // 第一次尝试只打一场，仍可自行清空次数。读取初值，结算时胜场变化不能让已选的一场变成无限。
 const runTimes = ref(props.victories === 0 || props.campaign?.bossKills === 0 ? '1' : '')
 const loadoutIndex = ref(null)
@@ -731,7 +762,7 @@ const equipped = computed(() =>
 const opponents = computed(() => battleOpponents(mode.value, chosen.value, region.value))
 function scout(code) {
   inspectedMonster.value = code
-  if (prepTab.value === prepViews[0]) prepTab.value = prepViews[1]
+  prepTab.value = prepViews[2]
 }
 const tiles = computed(() =>
   selected.value === 'DEEP'
@@ -757,6 +788,7 @@ function openTarget(row) {
   prepOpen.value = targetValid.value
 }
 function inspectDrop(item) {
+  viewedMonster.value = null
   detailOpen.value = false
   emit('inspect', item, prepOrigin())
 }
@@ -818,7 +850,7 @@ watch(
       inspectedMonster.value = code
     }
     prepTab.value = prepViews[0]
-    if (props.initialRuns > 0) runTimes.value = String(Math.min(9999, Math.max(1, Math.floor(props.initialRuns))))
+    if (props.initialRuns > 0) runTimes.value = String(Math.min(queueMaxTimes, Math.max(1, Math.floor(props.initialRuns))))
     prepOpen.value = targetValid.value
     emit('prepared')
   },
@@ -843,33 +875,42 @@ watch(
 )
 const selectedGrade = computed(() => props.difficulties.find((one) => one.code === difficulty.value))
 const dropRows = computed(() =>
-  facing.value ? battleDropRows(action.value, selectedGrade.value, combatRare.value, props.campaign?.rareSince) : [],
+  encounterDrops({
+    action: action.value,
+    code: mode.value === 'ONE' ? chosen.value : inspectedMonster.value,
+    map: region.value,
+    grade: selectedGrade.value,
+    rates: props.findRates,
+    rareBp: combatRare.value,
+    campaign: props.campaign,
+    learned: props.learnedPatterns,
+  }),
 )
-// 只展示当前对手已满足条件的图样。与普通产出分开，避免误用怪物的稀有保底。
-const finds = computed(() => {
-  const rates = props.findRates
-  const code = mode.value === 'ONE' ? chosen.value : inspectedMonster.value
-  if (!rates || !code) return []
-  const boss = code === region.value?.boss
-  const deep = mode.value === 'DEEP'
-  const book = rates.battle?.[difficulty.value]?.[deep ? (boss ? 'deepBoss' : 'deep') : boss ? 'boss' : 'normal']
-  const rows = []
-  if (book) rows.push({ name: t('games.homestead.remake.bookPool'), ppm: book })
-  if (props.campaign?.trailPatterns?.[code]?.length) rows.push({ name: t('games.homestead.remake.trailPool'), ppm: rates.special })
-  if (boss && mode.value !== 'ONE' && facing.value) {
-    for (const row of battlePatterns({
-      rates,
-      map: region.value,
-      grade: selectedGrade.value,
-      rareBp: combatRare.value,
-      learned: props.learnedPatterns,
-      progress: props.campaign?.foldProgress,
-    })) {
-      rows.push({ ...row, name: t('games.homestead.remake.' + row.kind) })
-    }
-  }
-  return rows
-})
+const viewedMonster = ref(null)
+function inspectOpponent(code, companion = false) {
+  const log = lastBattle.value
+  const map = [...props.dungeons, ...props.deepDungeons].find((row) => row.code === log?.region)
+  const grade = props.difficulties.find((row) => row.code === (log?.difficulty || 'NORMAL'))
+  const rows = code?.startsWith('WILD_')
+    ? wildDrops(props.wildIndex, code, log?.region)
+    : encounterDrops({
+        action: props.actionMap[code],
+        code,
+        map,
+        grade,
+        companion,
+        rates: props.findRates,
+        rareBp: props.campaign?.rareBonusBp || 0,
+        campaign: props.campaign,
+        learned: props.learnedPatterns,
+      })
+  if (rows.length) viewedMonster.value = { code, rows, companion }
+}
+function powerRange(map) {
+  const values = [...map.monsters, map.boss].map((code) => props.actionMap[code]?.battle?.power).filter(Number.isFinite)
+  if (!values.length) return ''
+  return t('games.homestead.arena.rankPower', { min: Math.min(...values), max: Math.max(...values) })
+}
 const multipliers = computed(() => {
   const grade = selectedGrade.value
   if (!grade || !region.value) return null
@@ -900,7 +941,6 @@ const blocked = computed(
 )
 
 /** 战斗排队:次数空 = 不限(一直打),填 1–999 就打满这么多场;队满或铜板不够一场时不能排 */
-const queueMaxTimes = 999
 const queueTimes = computed(() => Number(runTimes.value))
 const budget = computed(() => battleBudget(mode.value === 'ONE' ? 0 : fee.value, runTimes.value, props.coins))
 const queueReady = computed(
@@ -952,7 +992,7 @@ const roundTotal = computed(() => priorRounds.value + session.value.rounds)
 const roundNumber = computed(
   () => followed.value?.done || (['LOADING', 'FIGHT'].includes(phase.value) ? roundTotal.value + 1 : Math.max(1, roundTotal.value)),
 )
-const roundLoot = ref('')
+const roundLoot = ref([])
 const gapLeft = computed(() => remaining(followed.value?.nextAt))
 const restLeft = computed(() => remaining(Math.max(props.campaign.reviveAt || 0, followed.value?.nextAt || 0)))
 const endReason = ref('')
@@ -1004,7 +1044,7 @@ function switchTab(key) {
 
 function startLedger() {
   prepOpen.value = false
-  roundLoot.value = ''
+  roundLoot.value = []
   roundGains.value = null
   appliedLoadout.value = null
   endReason.value = ''
@@ -1110,8 +1150,6 @@ function revealRound(id) {
   roundWon.value = !!report.won
   roundGains.value = report.professionXp
   roundLoot.value = Object.entries(report.loot || {})
-    .map(([item, n]) => (props.itemName?.(item) || item) + ' ×' + n)
-    .join(' · ')
   if (levelUps?.length && !props.textMode) {
     const list = levelUps.map((code) => pickName(props.battleTable?.get(code), locale.value) || code).join(' · ')
     ElMessage.success(t('games.homestead.battle.levelUp', { list }))
@@ -1249,14 +1287,9 @@ onBeforeUnmount(() => {
 .arena-vitals.is-low {
   color: var(--color-danger);
 }
-.arena-vitals small,
-.arena-pity {
+.arena-vitals small {
   font-size: 12px;
   flex-basis: 100%;
-}
-.arena-pity {
-  grid-column: 1 / -1;
-  color: var(--color-text-secondary);
 }
 .arena-health {
   display: flex;
@@ -1485,57 +1518,15 @@ onBeforeUnmount(() => {
     gap: 4px;
   }
 }
-/* 掉落:竖排一行一件,物品 / 数量 / 概率三列对齐 */
-.arena-drop-list {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.arena-drop-head,
-.arena-drops > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 5.2em;
+.opponent-heading {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
-.arena-drop-head {
-  padding: 0 2px 4px;
-  color: var(--color-text-secondary);
-  font-size: 11.5px;
-}
-.arena-drop-head > span:not(:first-child) {
-  text-align: right;
-}
-.arena-drops {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.arena-drops > li {
-  padding: 4px 2px;
-  border-bottom: 1px dashed var(--hs-line, var(--color-border));
-  font-size: 12.5px;
-}
-.arena-drops > li:last-child {
-  border-bottom: 0;
-}
-.arena-drops > li > button {
-  justify-self: start;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-.arena-drop-qty {
-  color: var(--color-text-secondary);
-  text-align: right;
+.arena-prep .map-power {
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
-}
-.arena-drop-chance {
-  text-align: right;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-green);
+  color: var(--color-text-secondary);
 }
 /* 对手情报:上半截是基础属性两列,下半截逐招抗性表(内容多时只在弹窗内部滚动) */
 .arena-foe-stats {

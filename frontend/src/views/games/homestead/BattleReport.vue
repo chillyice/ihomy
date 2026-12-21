@@ -22,10 +22,10 @@
     <div v-if="highlights.length" class="report-choices">
       <template v-for="row in highlights" :key="row.key">
         <button v-if="row.blueprint" type="button" class="hs-mini report-pattern" @click="$emit('blueprint', row.blueprint)">
-          {{ row.name }} ↗
+          <ReferenceIcon :code="row.blueprint.slice(3)" /> {{ row.name }} ↗
         </button>
         <button v-else-if="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">
-          {{ row.name }} {{ row.value }}
+          <ReferenceIcon :code="row.item" /> {{ row.name }} {{ row.value }}
         </button>
         <strong v-else>{{ row.name }} {{ row.value }}</strong>
       </template>
@@ -91,9 +91,11 @@
       </div>
       <div v-else class="report-detail">
         <div v-for="row in highlights" :key="row.key" class="report-reward">
-          <button v-if="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">{{ row.name }}</button>
+          <button v-if="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">
+            <ReferenceIcon :code="row.item" /> {{ row.name }}
+          </button>
           <button v-else-if="row.blueprint" type="button" class="hs-mini" @click="$emit('blueprint', row.blueprint)">
-            {{ row.name }} ↗
+            <ReferenceIcon :code="row.blueprint.slice(3)" /> {{ row.name }} ↗
           </button>
           <span v-else>{{ row.name }}</span>
           <strong>{{ row.value }}</strong>
@@ -129,6 +131,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionDialog from './ActionDialog.vue'
+import ReferenceIcon from './ReferenceIcon.vue'
 import PlaceArt from './PlaceArt.vue'
 import { wildPortrait } from './wildArt'
 import { useWildBattle } from './wildBattleMessages'

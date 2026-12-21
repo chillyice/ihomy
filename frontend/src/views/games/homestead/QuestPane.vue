@@ -28,7 +28,12 @@
       <button type="button" class="hs-mini is-main" :disabled="busy || !(questInfo.points >= 50)" @click="openGift">
         {{ $t('games.homestead.quest.openGift') }}
       </button>
-      <span v-if="giftReceipt">{{ giftReceipt }}</span>
+      <span v-if="giftReceipt">
+        {{ $t('games.homestead.quest.rewardLine', { coins: giftReceipt.coins, tokens: giftReceipt.tokens }) }}
+        <template v-for="(qty, code) in giftReceipt.materials" :key="code">
+          · <ReferenceIcon :code="code" />{{ itemName(code) }} ×{{ qty }}
+        </template>
+      </span>
     </div>
   </header>
 
@@ -64,14 +69,27 @@
           {{ $t('games.homestead.quest.rarity.' + row.rarity) }}
         </span>
       </header>
-      <p class="hs-quest-target">{{ row.targetText }}</p>
+      <p class="hs-quest-target">
+        <ReferenceIcon :code="row.artCode" :monster="row.type === 'HUNT' ? row.action : undefined" :skill="row.skill" :size="22" />{{
+          row.targetText
+        }}
+      </p>
       <details v-if="row.acceptedItems" class="hs-inspector">
         <summary>{{ $t('games.homestead.remake.deliveryOptions') }}</summary>
         <p>{{ row.acceptedItems }}</p>
         <p v-if="row.spendText">{{ $t('games.homestead.remake.deliverySpend', { items: row.spendText }) }}</p>
       </details>
       <p v-if="row.rewardText" class="hs-quest-line">{{ row.rewardText }}</p>
-      <p v-if="row.materialText" class="hs-quest-line">{{ row.materialText }}</p>
+      <i18n-t v-if="row.materials?.length" keypath="games.homestead.quest.materialLine" tag="p" scope="global" class="hs-quest-line">
+        <template #list>
+          <template v-for="(material, i) of row.materials" :key="material.item">
+            <template v-if="i"> · </template><ReferenceIcon :code="material.item" :size="17" />{{ itemName(material.item) }} ×{{
+              material.qty
+            }}
+          </template>
+        </template>
+      </i18n-t>
+      <p v-else-if="row.materialText" class="hs-quest-line">{{ row.materialText }}</p>
       <div v-if="row.total > 0" class="hs-quest-bar">
         <i :style="{ width: Math.round(row.ratio * 100) + '%' }"></i>
         <span>{{ row.progress }}/{{ row.total }}</span>
@@ -119,7 +137,9 @@
     <em>{{ $t('games.homestead.quest.visitorHint', { min: questInfo.visitor.min, max: questInfo.visitor.max }) }}</em>
   </h2>
   <div class="hs-visitor">
-    <span v-for="gift in questInfo.visitor.gift" :key="gift.item" class="hs-visitor-item"> {{ itemName(gift.item) }} ×{{ gift.qty }} </span>
+    <span v-for="gift in questInfo.visitor.gift" :key="gift.item" class="hs-visitor-item"
+      ><ReferenceIcon :code="gift.item" />{{ itemName(gift.item) }} ×{{ gift.qty }}
+    </span>
     <button type="button" class="hs-mini is-main" :disabled="busy || questInfo.visitor.claimed" @click="claimVisitorRow">
       {{ questInfo.visitor.claimed ? $t('games.homestead.quest.visitorClaimed') : $t('games.homestead.quest.visitorClaim') }}
     </button>
@@ -131,12 +151,12 @@
   </h2>
   <div class="hs-shop-grid">
     <article v-for="item in heldTallies" :key="item.code" class="hs-shop-item">
-      <b>{{ item.name }} ×{{ item.qty }}</b>
+      <b><ReferenceIcon :code="item.code" />{{ item.name }} ×{{ item.qty }}</b>
       <FindRedemption :item="item" :busy="busy" :queue-full="queueFull" :service-eta-text="serviceEtaText" @redeem="redeemFind" />
     </article>
     <article v-for="row in exchangeRows" :key="row.code" class="hs-shop-item" :class="{ 'is-sold': row.soldOut }">
       <header class="hs-shop-head">
-        <b>{{ row.name }}</b>
+        <b><ReferenceIcon :code="row.item || row.code" :size="25" />{{ row.name }}</b>
         <em>{{ $t('games.homestead.quest.tokenCost', { n: row.tokens }) }}</em>
       </header>
       <p class="hs-craft-line">{{ row.desc }}</p>
@@ -165,13 +185,13 @@
 </template>
 
 <script setup>
+import ReferenceIcon from './ReferenceIcon.vue'
 import { yardPageArt } from './yardPageArt'
 // 任务页:任务板、任务装备、访客、凭证兑换。委托内容不落库,只落每格状态。
 import FindRedemption from './FindRedemption.vue'
 import TaskGearStrip from './TaskGearStrip.vue'
 import ProfessionGains from './ProfessionGains.vue'
 import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   abandonQuest: null,
@@ -205,13 +225,11 @@ const props = defineProps({
   wearTaskGear: null,
 })
 defineEmits(['enhance', 'ascend', 'go'])
-const { t } = useI18n()
-const giftReceipt = ref('')
+const giftReceipt = ref(null)
 async function openGift() {
   const receipt = (await props.questGift())?.questClaim
   if (receipt?.kind !== 'GIFT') return
-  const items = Object.entries(receipt.materials).map(([code, qty]) => props.itemName(code) + ' ×' + qty)
-  giftReceipt.value = [t('games.homestead.quest.rewardLine', { coins: receipt.coins, tokens: receipt.tokens }), ...items].join(' · ')
+  giftReceipt.value = receipt
 }
 const claimGains = ref(null)
 async function claim(slot) {

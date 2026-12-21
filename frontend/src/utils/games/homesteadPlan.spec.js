@@ -9,7 +9,7 @@ import {
   batchEstimate,
   supplyGoal,
 } from './homesteadPlan'
-import { equipmentSources, guideTarget, itemRoutes, patternRoutes, skillBookPools } from './homesteadItems'
+import { equipmentSources, guideTarget, itemRoutes, patternRoutes, skillBookSources, monsterBooks } from './homesteadItems'
 
 const make = (item, qty = 1) => ({ item, qty })
 const source = (code, skill, output, inputs = [], params = {}) => ({ code, skill, yields: [output], inputs, level: 1, ...params })
@@ -70,18 +70,30 @@ describe('图样和技能书来源', () => {
     ])
     expect(patternRoutes({ source: 'BASIC' })).toEqual([])
   })
-  it('只展示服务端给出的书池概率和有掉落的宝箱', () => {
-    expect(skillBookPools({})).toEqual({ battle: null, chests: [] })
-    expect(
-      skillBookPools({
-        findRates: { book: 6500, bossBook: 19500 },
-        shops: [
-          { code: 'A', kind: 'CHEST', bookPpm: 35000 },
-          { code: 'B', kind: 'CHEST', bookPpm: 0 },
-          { code: 'C', kind: 'ITEM', bookPpm: 20000 },
-        ],
-      }),
-    ).toMatchObject({ battle: { normal: 0.65, boss: 1.95 }, chests: [{ code: 'A', percent: 3.5 }] })
+  it('按书反查具体怪物和箱子，普通、首领、深处和奇境各用对应概率', () => {
+    const bird = { code: 'BIRD', battle: { books: ['BOOK_A', 'BOOK_B'] } }
+    const boss = { code: 'BOAR', battle: { books: ['BOOK_C'] } }
+    const map = { code: 'HUNT_1', monsters: ['BIRD'], boss: 'BOAR' }
+    const findRates = { battle: { NORMAL: { normal: 5000, boss: 20000 }, HARD: { deep: 16001, deepBoss: 40000 } } }
+    expect(skillBookSources({})).toEqual({})
+    const sources = skillBookSources({
+      findRates,
+      monsters: [bird, boss],
+      dungeons: [map],
+      wildIndex: [{ id: 2, foes: [{ id: 9, books: ['BOOK_B'], bookPpm: 5000 }] }],
+      shops: [
+        { code: 'BOX', kind: 'CHEST', books: ['BOOK_C'], bookPpm: 10000 },
+        { code: 'NOT_BOX', kind: 'ITEM', books: ['BOOK_A'], bookPpm: 10000 },
+      ],
+    })
+    expect(sources.BOOK_A).toMatchObject([{ ppm: 2500, target: { monster: 'BIRD', map: 'HUNT_1' } }])
+    expect(sources.BOOK_B).toMatchObject([{ ppm: 2500 }, { ppm: 5000, target: { type: 'wild', map: 2, enemy: 9 } }])
+    expect(sources.BOOK_C).toMatchObject([
+      { ppm: 20000, target: { monster: 'BOAR' } },
+      { ppm: 10000, target: { focus: 'BOX' } },
+    ])
+    expect(monsterBooks(bird, { ...map, deep: true }, 'BIRD', findRates, 'HARD').map((row) => row.ppm)).toEqual([8000, 8000])
+    expect(monsterBooks(boss, { ...map, deep: true }, 'BOAR', findRates, 'HARD')[0].ppm).toBe(40000)
   })
 })
 

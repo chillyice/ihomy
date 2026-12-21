@@ -18,15 +18,21 @@ class HomesteadBattleTest {
 
     @Test
     void changingWeaponsChangesTheResultAtEqualStats() {
+        // 用地图对应的装备档位对比。高等级压过岩背熊时，两种武器都接近全胜。
+        var region = HomesteadDungeon.get("HUNT_4");
+        assertTrue(region.contains("HUNT_BEAR"));
+        int level = HomesteadTier.LEVELS.get(region.rank() - 1);
         var bear = CONTENT.monster("HUNT_BEAR").battle();
+        assertTrue(HomesteadDuel.matchup(bear, AttackType.THRUST).resistBp() < 0);
+        assertTrue(HomesteadDuel.matchup(bear, AttackType.SLASH).resistBp() > 0);
         var weak = new HomesteadDuel.Loadout(AttackType.THRUST, Attrs.ZERO);
         var resisted = new HomesteadDuel.Loadout(AttackType.SLASH, Attrs.ZERO);
         int winsWeak = 0, winsResisted = 0;
         for (int seed = 0; seed < 500; seed++) {
-            boolean win = HomesteadDuel.wins(bear, 45, weak, 0, seed);
-            assertEquals(win, HomesteadDuel.wins(bear, 45, weak, 0, seed));
+            boolean win = HomesteadDuel.wins(bear, level, weak, 0, seed);
+            assertEquals(win, HomesteadDuel.wins(bear, level, weak, 0, seed));
             if (win) winsWeak++;
-            if (HomesteadDuel.wins(bear, 45, resisted, 0, seed)) winsResisted++;
+            if (HomesteadDuel.wins(bear, level, resisted, 0, seed)) winsResisted++;
         }
         assertTrue(winsWeak > winsResisted + 200, winsWeak + "/" + winsResisted);
     }

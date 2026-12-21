@@ -1,8 +1,7 @@
 <template>
   <div class="hs-qty-panel">
     <label
-      >{{ $t('games.homestead.services.redeemLabel') }}
-      <select v-model="target" :disabled="busy">
+      >{{ $t('games.homestead.services.redeemLabel') }} <ReferenceIcon :code="target" /><select v-model="target" :disabled="busy">
         <option v-for="material in item.redeemTargets" :key="material.code" :value="material.code">{{ material.name }}</option>
       </select>
     </label>
@@ -18,6 +17,7 @@
   </div>
 </template>
 <script setup>
+import ReferenceIcon from './ReferenceIcon.vue'
 import { ref, watch } from 'vue'
 const props = defineProps({ item: { type: Object, required: true }, busy: Boolean, queueFull: Boolean, serviceEtaText: Function })
 defineEmits(['redeem'])

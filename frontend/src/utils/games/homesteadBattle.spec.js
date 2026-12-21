@@ -337,6 +337,15 @@ describe('homesteadBattle 九宫格', () => {
     expect(formationCells(null).every((cell) => cell.foe === null)).toBe(true)
   })
 
+  it('首击前后保留领阵与随从的身份，同名怪也按原始出场顺序区分', () => {
+    const group = { ...multiWave, foes: multiWave.foes.map((foe, i) => ({ ...foe, boss: false, code: 'RAT', slot: i ? 3 : 5 })) }
+    for (const roster of [waveFoes(group), ...waveFrames(group, table).map((frame) => frame.foes)]) {
+      const cells = formationCells(roster)
+      expect(cells[5].foe.index).toBe(0)
+      expect(cells[3].foe.index).toBe(1)
+    }
+  })
+
   it('单挑/旧日志合成中宫一格,多怪按 foes 逐格', () => {
     expect(waveFoes(multiWave)).toHaveLength(2)
     const legacy = waveFoes(wave)

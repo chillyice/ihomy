@@ -1,17 +1,18 @@
 <template>
   <article class="bs-side" :class="[tone, { boss, beaten }]">
     <header class="bs-side-head">
+      <slot name="portrait" />
       <b>{{ name }}</b>
       <span v-if="boss" class="bs-badge">{{ $t('games.homestead.battle.boss') }}</span>
       <span v-if="count > 1" class="bs-badge count">{{ $t('games.homestead.battle.foeCount', { n: count }) }}</span>
     </header>
     <div class="bs-gauge hp" role="progressbar" :aria-label="$t('games.homestead.battle.hp')" :aria-valuenow="hp" :aria-valuemax="hpMax">
       <i :style="{ width: percent(hp, hpMax) }" />
-      <em>{{ hp }} / {{ hpMax }}</em>
+      <StatIcon code="HP" :size="14" /><em>{{ hp }} / {{ hpMax }}</em>
     </div>
     <div class="bs-gauge mp" role="progressbar" :aria-label="$t('games.homestead.battle.mp')" :aria-valuenow="mp" :aria-valuemax="mpMax">
       <i :style="{ width: percent(mp, mpMax) }" />
-      <em>{{ mp }} / {{ mpMax }}</em>
+      <StatIcon code="MP" :size="14" /><em>{{ mp }} / {{ mpMax }}</em>
     </div>
     <BattleClock :bar="bar" :casting="casting" :enemy="tone === 'foe'" :paused="paused" />
   </article>
@@ -19,6 +20,7 @@
 <script setup>
 import { computed } from 'vue'
 import BattleClock from './BattleClock.vue'
+import StatIcon from './StatIcon.vue'
 import { ratio } from '@/utils/games/homesteadBattle.js'
 
 const props = defineProps({
@@ -40,6 +42,7 @@ const beaten = computed(() => Number(props.hp) <= 0)
 </script>
 <style scoped>
 .bs-side {
+  container-type: inline-size;
   --bs-mp: #5b7fb9;
   display: grid;
   gap: 6px;
@@ -48,7 +51,7 @@ const beaten = computed(() => Number(props.hp) <= 0)
 .bs-side-head {
   display: flex;
   gap: 8px;
-  align-items: baseline;
+  align-items: center;
   min-width: 0;
 }
 .bs-side-head b {
@@ -88,6 +91,12 @@ const beaten = computed(() => Number(props.hp) <= 0)
 .bs-side.foe .bs-gauge.hp i {
   background: var(--color-danger);
 }
+.bs-gauge .hs-stat-icon {
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+}
 .bs-gauge em {
   position: absolute;
   inset: 0 6px 0 auto;
@@ -118,6 +127,12 @@ const beaten = computed(() => Number(props.hp) <= 0)
   .bs-gauge em {
     font-size: 11px;
     line-height: 14px;
+  }
+}
+@container (max-width: 118px) {
+  .bs-gauge em {
+    right: 3px;
+    font-size: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

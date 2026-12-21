@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { populateCombat } from './homestead-combat-content.mjs';
+import { monsterPower, populateCombat } from './homestead-combat-content.mjs';
 import { buildWorkGrid } from './homestead-work-grid.mjs';
 import { rebuildGear } from './homestead-gear-content.mjs';
 import { assignMonsterDefenses } from './homestead-monster-defenses.mjs';
@@ -572,7 +572,6 @@ const SKILLS = [
       ['HUNT_RITE', '猎神祭', 'Hunt Rite'],
       ['PIERCE_CLOUD', '一箭穿云', 'Piercing Arrow'],
     ],
-    battle: { powers: [4, 58, 112, 175, 247, 321, 428, 534, 637, 770, 931], wPower: 451 },
     workshop: { inputs: [], yields: [['DRAGON_SCALE', 3]] },
   },
   {
@@ -605,7 +604,6 @@ const SKILLS = [
       ['TEN_THOUSAND_LIGHTS', '万家灯火', 'Ten Thousand Lights'],
       ['ETERNAL_LAMP', '长明灯', 'Eternal Lamp'],
     ],
-    battle: { powers: [4, 58, 112, 175, 247, 321, 428, 534, 637, 770, 931], wPower: 451 },
     workshop: { inputs: [], yields: [['ETERNAL_WICK', 3]] },
   },
   {
@@ -638,7 +636,6 @@ const SKILLS = [
       ['LUOTIAN_RITE', '罗天大醮', 'Luotian Grand Rite'],
       ['SEAL_NINE_NETHER', '九幽封', 'Seal the Nine Nethers'],
     ],
-    battle: { powers: [4, 58, 112, 175, 247, 321, 428, 534, 637, 770, 931], wPower: 451 },
     workshop: { inputs: [], yields: [['NINE_NETHER_PEARL', 3]] },
   },
   // ---- 精炼(计划 §6.4):3 门,动作耗材;9 档产物只归本门,同时是本门工具升阶材料 ----
@@ -1105,7 +1102,7 @@ function buildActions(items) {
       if (skill.kind === 'COMBAT') {
         // B1..B6 普通、B7..B9 精英、M1/M2 首领(决定修具石掉落)
         action.battle = {
-          power: skill.battle.powers[i],
+          power: monsterPower(code),
           kind: i >= 9 ? 'BOSS' : i >= 6 ? 'ELITE' : 'NORMAL',
         };
         // 弹药从 B7(75 级)起才扣:补给在 70 级工坊才产出,低档战斗不设门槛
@@ -1138,7 +1135,7 @@ function buildActions(items) {
       require_building_level: 5,
     };
     if (skill.kind === 'COMBAT') {
-      workshopAction.battle = { power: skill.battle.wPower, kind: 'BOSS' };
+      workshopAction.battle = { power: monsterPower(wCode), kind: 'BOSS' };
       workshopAction.inputs = COMBAT_SUPPLY[skill.code].map(([item, qty]) => ({ item, qty }));
     }
     actions.push(workshopAction);

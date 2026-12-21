@@ -56,6 +56,10 @@ def verify(screenshots=None):
         click("背笋獾")
         click("千叶鹿君")
         expect(panel.locator(".loot")).to_contain_text("鹿角 ×2")
+        expect(panel.locator(".drop-list")).to_contain_text("疗伤秘籍")
+        expect(panel.locator(".drop-list")).to_contain_text("2%")
+        click("疗伤秘籍")
+        assert last() == ["Chain", "BOOK_COMMON_HEAL"]
         click("山间小径")
         assert last() == ["Explore", "HILL_PATH"]
         click("调整搭配")
@@ -69,7 +73,7 @@ def verify(screenshots=None):
         click("垂钓")
         assert last() == ["Trail", "FISHING"]
         click("野莓饮")
-        assert last() == ["Chain", "P2_DRINK_T1_1"]
+        assert last() == ["Supply", "P2_DRINK_T1_1"]
         click("备好 3 份")
         assert last() == {"action":"COOK","target":"GALE","style":"GALE","meal":False,"sequence":7,"branch":"B","version":3}
         expect(page.get_by_role("button",name="备好")).to_be_disabled()
@@ -90,8 +94,8 @@ def verify(screenshots=None):
         assert last()==["Blueprint","BP_WILD_GEAR_0"]
         click("木作")
         assert last()==["Work","CRAFT"]
-        page.get_by_role("button",name="炼成",exact=True).click()
-        assert last()=={"action":"REFINE","target":"0","style":"GALE","meal":True,"sequence":8,"branch":"A","version":5}
+        page.get_by_role("button",name="炼成 ×1",exact=True).click()
+        assert last()=={"action":"REFINE","target":"0","style":"GALE","meal":True,"sequence":8,"branch":"B","version":5}, last()
         check("wild-refine")
         page.evaluate("demo.stale=true")
         tab(0)
@@ -116,7 +120,7 @@ def verify(screenshots=None):
         expect(start).to_be_disabled()
         expect(panel.locator(".depart")).to_contain_text("本段补给不足")
         trek.locator("button:not([aria-pressed])").filter(has_text="葱花饼").click(timeout=5000)
-        assert last() == ["Chain", "P2_FOOD_T1_1"]
+        assert last() == ["Supply", "P2_FOOD_T1_1"]
         legs.last.click()
         expect(legs.last).to_contain_text("险路 · 背笋獾")
         expect(legs.last).to_contain_text("145%")
@@ -134,7 +138,7 @@ def verify(screenshots=None):
         start.click()
         assert last() == {"action":"TREK","target":"0","style":"GALE","meal":False,"sequence":state[1],"branch":"B","version":state[0]}
         expect(trek.locator("li[aria-current=step]")).to_contain_text("扎营")
-        expect(trek).to_contain_text("已走险路 1 次")
+        expect(trek).to_contain_text("险路 1 次 · 满 3 次通关")
         expect(legs.first).to_contain_text("引火炊具包")
         expect(legs.last).to_contain_text("营地护石包")
         assert page.evaluate("[demo.coins, demo.inventory.P2_DRINK_T1_1, demo.seq]") == [0, state[2]-1, state[1]+1]

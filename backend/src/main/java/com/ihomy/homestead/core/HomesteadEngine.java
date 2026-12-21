@@ -454,7 +454,7 @@ public final class HomesteadEngine {
                         if (ppm <= 0) {
                             continue;
                         }
-                        if (rareGuaranteed) {
+                        if (rareGuaranteed && action.battle() == null) {
                             ppm = 1_000_000;
                         } else if (eff.rareBp() > 0) {
                             ppm = (int) Math.min(1_000_000L,
@@ -462,9 +462,13 @@ public final class HomesteadEngine {
                         }
                         String code = rare.item();
                         long draw = derived(repRoll, SALT_RARE, rareIndex);
-                        long since = nextRareCount(rare, action.baseMs(), rareSince.getOrDefault(code, 0L), draw, ppm);
-                        if (since == 0) earned.merge(code, Math.max(1L, rare.qty()), Long::sum);
-                        rareSince.put(code, since);
+                        if (action.battle() != null) {
+                            if (rareHit(draw, ppm)) earned.merge(code, Math.max(1L, rare.qty()), Long::sum);
+                        } else {
+                            long since = nextRareCount(rare, action.baseMs(), rareSince.getOrDefault(code, 0L), draw, ppm);
+                            if (since == 0) earned.merge(code, Math.max(1L, rare.qty()), Long::sum);
+                            rareSince.put(code, since);
+                        }
                         rareIndex++;
                     }
 
@@ -630,7 +634,7 @@ public final class HomesteadEngine {
         return extra;
     }
 
-    /** 工作与副本共用同一计数；命中或触发保底时返回零。 */
+    /** 生活工作专用，战斗不读写此计数。 */
     public static long nextRareCount(ActionDef.RareDrop rare, long baseMs, long previous, long draw, int ppm) {
         long since = previous + 1;
         long limit = hardPity(rare, baseMs);

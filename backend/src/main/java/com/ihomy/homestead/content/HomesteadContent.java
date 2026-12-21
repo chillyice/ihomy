@@ -102,6 +102,7 @@ public class HomesteadContent {
     /** 主动战斗技能(battle-skills.json):通用 6 门 + 各流派 6 门,等级上限与生活技能分离 */
     private final List<BattleSkillDef> battleSkills;
     private final Map<String, BattleSkillDef> battleSkillByCode;
+    private final Map<String, List<String>> bookDrops;
     private final int battleMaxLevel;
     private final int[] battleXpToNext;
     /** 怪物技能模板(按 battle.kind 取,不单独入库) */
@@ -208,6 +209,8 @@ public class HomesteadContent {
             throw new IllegalStateException("homestead content 非法:battle-skills.json 缺少 skills");
         }
         this.battleSkills = List.copyOf(battleFile.skills());
+        this.bookDrops = battleFile.bookDrops().entrySet().stream().collect(
+                java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, e -> List.copyOf(e.getValue())));
         var enemySkills = new ArrayList<BattleSkillDef>();
         if (battleFile.monsterSkills() != null) enemySkills.addAll(battleFile.monsterSkills());
         enemySkills.addAll(wilds.allSkills());
@@ -326,6 +329,7 @@ public class HomesteadContent {
             @JsonProperty("max_level") int maxLevel,
             @JsonProperty("xp_to_next") List<Long> xpToNext,
             @JsonProperty("monster_skills") List<BattleSkillDef> monsterSkills,
+            @JsonProperty("book_drops") Map<String, List<String>> bookDrops,
             @JsonProperty("skills") List<BattleSkillDef> skills) {
     }
 
@@ -917,11 +921,44 @@ public class HomesteadContent {
         validateBattleSkills();
     }
 
+    /** 固定来源。巡逻怪与同名对手共用书目，宝箱不能覆盖唯一的打怪途径。 */
+    public List<String> bookDrops(String source) {
+        return bookDrops.getOrDefault(source, List.of());
+    }
+
+    private void validateBookDrops() {
+        var sources = new HashSet<String>();
+        monsters.forEach(monster -> sources.add(monster.code()));
+        wilds.enemies().forEach(enemy -> sources.add(enemy.code()));
+        shops.stream().filter(shop -> shop.chest() && shop.bookPpm() > 0).forEach(shop -> sources.add(shop.code()));
+        if (!sources.equals(bookDrops.keySet())) {
+            throw new IllegalStateException("homestead content 非法:怪物或宝箱与技能书来源不符");
+        }
+        bookDrops.forEach((source, list) -> {
+            if (list.isEmpty() || new HashSet<>(list).size() != list.size()
+                    || list.stream().anyMatch(code -> !itemByCode.containsKey(code)
+                    || !ItemDef.CAT_BOOK.equals(itemByCode.get(code).category()))) {
+                throw new IllegalStateException("homestead content 非法:技能书来源 " + source);
+            }
+        });
+        var obtainable = new HashSet<String>();
+        for (var region : com.ihomy.homestead.core.HomesteadDungeon.all()) {
+            region.monsters().forEach(monster -> obtainable.addAll(bookDrops(monster)));
+            obtainable.addAll(bookDrops(region.boss()));
+        }
+        for (var item : items) {
+            if (ItemDef.CAT_BOOK.equals(item.category()) && !obtainable.contains(item.code())) {
+                throw new IllegalStateException("homestead content 非法:区域没有掉落 " + item.code());
+            }
+        }
+    }
+
     /**
      * 战斗技能规则:通用恰好 7 门、三个武器流派与防御各至少 6 门、被动至少 3 门;
      * 冷却/蓝耗/门槛合法,增益条目只能引用引擎认识的属性;怪物模板按 battle.kind 使用。
      */
     private void validateBattleSkills() {
+        validateBookDrops();
         Set<String> types = Set.of(BattleSkillDef.TYPE_ATTACK, BattleSkillDef.TYPE_HEAL,
                 BattleSkillDef.TYPE_RESTORE, BattleSkillDef.TYPE_BUFF, BattleSkillDef.TYPE_DEBUFF,
                 BattleSkillDef.TYPE_DOT, BattleSkillDef.TYPE_PASSIVE);

@@ -203,8 +203,8 @@
             <template v-else>
               <p class="cs-note">{{ dirty ? explain('unsaved') : $t('games.homestead.battle.needBook') }}</p>
               <button
-                v-for="source in bookSources"
-                :key="source.target.code"
+                v-for="source in bookSources[detailSkill.book]"
+                :key="source.text"
                 type="button"
                 class="hs-mini book-source"
                 :disabled="busy || saving || dirty"
@@ -212,6 +212,10 @@
                   $emit('locate', source.target, { pane: 'SKILLS', name: skillTitleOf(detailCode), focus: detailCode, inputs: [], runs: 1 })
                 "
               >
+                <ReferenceIcon
+                  :monster="source.target.monster || (source.target.type === 'wild' ? 'WILD_' + source.target.enemy : '')"
+                  :code="source.target.focus"
+                />
                 {{ source.text }} ↗
               </button>
             </template>
@@ -223,6 +227,7 @@
 </template>
 
 <script setup>
+import ReferenceIcon from './ReferenceIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBattleGuide } from './battleGuide'
@@ -244,7 +249,7 @@ import {
 } from '@/utils/games/combatSkillBar'
 
 const props = defineProps({
-  bookSources: { type: Array, default: () => [] },
+  bookSources: { type: Object, default: () => ({}) },
   initialSkill: String,
   skills: { type: Object, default: null },
   busy: Boolean,

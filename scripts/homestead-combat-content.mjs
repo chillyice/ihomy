@@ -38,6 +38,27 @@ const opponents = [
   ['LUOTIAN_RITE','九幽玄魄','Nether sovereign','THRUST METAL','WATER THROW','MAGIC','THRUST'],
 ]
 
+// 依游戏地图顺序列出四只普通对手和压轴首领。等级只管材料与经验，同档地图不共用战力。
+export const mapPowers = {
+  HUNT_1: { HUNT_RABBIT: 4, SHOOT_PHEASANT: 32, TRACK_DEER: 62, FIGHT_WOLF: 90, HUNT_BOSS_1: 122 },
+  WARD_1: { NIGHT_PATROL: 32, GUARD_GRANARY: 66, FIGHT_MOUNTAIN_SPIRIT: 100, CALM_NIGHT_CRY: 134, WARD_BOSS_1: 172 },
+  EXORCISE_1: { CLEAN_HOUSE: 78, DRIVE_FRIGHT: 116, BREAK_CURSE: 156, CAPTURE_DEMON: 196, EXORCISE_BOSS_1: 240 },
+  HUNT_4: { HUNT_BEAR: 148, AMBUSH_TIGER: 196, PIERCE_CLOUD: 244, CHASE_LEOPARD: 292, HUNT_BOSS_4: 344 },
+  WARD_4: { GUARD_VILLAGE_GATE: 232, GUARD_ANCESTRAL_HALL: 288, ETERNAL_LAMP: 344, FIGHT_YAKSHA: 400, WARD_BOSS_4: 460 },
+  EXORCISE_4: { CALM_SOUL: 330, FERRY_GHOST: 394, SEAL_NINE_NETHER: 458, SLAY_PHANTOM: 522, EXORCISE_BOSS_4: 592 },
+  HUNT_7: { BIND_JIAO: 444, SLAY_DRAGON: 516, BEAST_KING: 588, HUNT_RITE: 660, HUNT_BOSS_7: 740 },
+  WARD_7: { WARD_HOUSE: 572, ETERNAL_LIGHT: 652, WARD_RITE: 732, TEN_THOUSAND_LIGHTS: 812, WARD_BOSS_7: 900 },
+  EXORCISE_7: { SEAL_DEMON: 714, PURGE_EVIL: 802, TAIYI_CLEANSE: 890, LUOTIAN_RITE: 978, EXORCISE_BOSS_7: 1076 },
+}
+
+const powers = new Map(Object.values(mapPowers).flatMap(row => Object.entries(row)))
+
+export function monsterPower(code) {
+  const value = powers.get(code)
+  if (!value) throw new Error('Missing battle power for ' + code)
+  return value
+}
+
 export function populateCombat(actions) {
   for (const [code, name, nameEn, weak, tough, dodge, move] of opponents) {
     const { battle } = actions.find(action => action.code === code)

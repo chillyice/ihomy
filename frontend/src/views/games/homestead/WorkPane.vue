@@ -470,7 +470,12 @@ const pickerGroups = computed(() => [
   {
     key: 'RECYCLE',
     name: t('games.homestead.workshop.recycle'),
-    rows: pickerRows.value.map((r) => ({ key: r.code, name: r.name, badge: '×' + (Number(r.inputs[0]?.have) || 0) })),
+    rows: pickerRows.value.map((r) => ({
+      key: r.code,
+      code: r.inputs[0]?.item,
+      name: r.name,
+      badge: '×' + (Number(r.inputs[0]?.have) || 0),
+    })),
   },
 ])
 const regions = computed(() => (props.zoneSplit ? buildRegions(props.actionRows) : []))

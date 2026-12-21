@@ -104,7 +104,7 @@
             <span v-else class="hs-chain-detail">{{ linkDetail(link, 'up') }}</span>
             <div v-if="linkChips(link).length" class="hs-recipe-line">
               <button v-for="chip in linkChips(link)" :key="chip.code" type="button" class="hs-mini" @click="center(chip.code)">
-                {{ itemName(chip.code) }}
+                <ReferenceIcon :code="chip.code" :size="18" />{{ itemName(chip.code) }}
               </button>
             </div>
           </li>
@@ -221,7 +221,7 @@
             <span v-else class="hs-chain-detail">{{ linkDetail(link, 'down') }}</span>
             <div v-if="linkChips(link).length" class="hs-recipe-line">
               <button v-for="chip in linkChips(link)" :key="chip.code" type="button" class="hs-mini" @click="center(chip.code)">
-                {{ itemName(chip.code) }}
+                <ReferenceIcon :code="chip.code" :size="18" />{{ itemName(chip.code) }}
               </button>
             </div>
           </li>
@@ -238,7 +238,7 @@
       <p class="hs-chain-bom-hint">{{ $t('games.homestead.chain.baseHint') }}</p>
       <div v-if="view.base.length" class="hs-recipe-line">
         <button v-for="row in view.base" :key="row.code" type="button" class="hs-mini" @click="center(row.code)">
-          {{ itemName(row.code) }} ×{{ fmtQty(row.qty) }}
+          <ReferenceIcon :code="row.code" :size="18" />{{ itemName(row.code) }} ×{{ fmtQty(row.qty) }}
         </button>
       </div>
       <p v-else class="hs-empty">{{ $t('games.homestead.chain.baseEmpty') }}</p>
@@ -246,6 +246,7 @@
   </template>
 </template>
 <script setup>
+import ReferenceIcon from './ReferenceIcon.vue'
 // 工料谱:一件物品的上下游链路。上游看它从哪来(配方一路拆到基础原料),
 // 下游看它能变成什么;菱形节点都是物品,点一下就把它换到中间当新的起点。
 import { computed, ref, watch } from 'vue'

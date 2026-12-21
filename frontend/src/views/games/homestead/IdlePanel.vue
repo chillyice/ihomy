@@ -26,7 +26,7 @@
       <ol class="idle-queue-list">
         <li v-for="(item, index) in queueRows" :key="item.index ?? index">
           <span class="idle-queue-order" aria-hidden="true">{{ index + 1 }}</span>
-          <b class="idle-queue-name">{{ item.name }}</b>
+          <b class="idle-queue-name"><ReferenceIcon :code="item.artCode" :monster="item.monster" :skill="item.skill" />{{ item.name }}</b>
           <small v-if="item.loadoutName" class="idle-queue-loadout">
             {{ $t('games.homestead.gear.loadouts') }} · {{ item.loadoutName }}
           </small>
@@ -49,6 +49,7 @@
 </template>
 
 <script setup>
+import ReferenceIcon from './ReferenceIcon.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Handbag, Timer } from '@element-plus/icons-vue'

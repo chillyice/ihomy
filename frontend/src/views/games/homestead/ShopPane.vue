@@ -34,7 +34,7 @@
   <div class="hs-shop-grid">
     <article v-for="row in shopRows" :key="row.code" class="hs-shop-item">
       <header class="hs-shop-head">
-        <b>{{ row.name }}</b>
+        <b><ReferenceIcon :code="row.item || row.code" :size="25" />{{ row.name }}</b>
         <em>{{ $t('games.homestead.explore.pointsCost', { n: row.points }) }}</em>
       </header>
       <p class="hs-craft-line">{{ row.info }}</p>
@@ -62,6 +62,7 @@
 
 <script setup>
 import { yardPageArt } from './yardPageArt'
+import ReferenceIcon from './ReferenceIcon.vue'
 // 集市:只放「一次买断、所有技能通用」的永久升级与探险积分兑换,单件加工/洗练/加冕仍留在各个页面
 import QtyPicker from '@/components/games/QtyPicker.vue'
 

@@ -18,7 +18,7 @@
  *  [3a] 现行采集取 production-v2.json，1–4、6、7 的工作部分保留 actions.json 历史口径
  *   [4] 稀有期望时长:按 items.json 的 expected_hours 与动作耗时反算的 ppm,
  *       逐件核对 2h / 12h / 300h(§7.2),偏差 >10% 报红
- *   [5] 战斗:敌人强度随档单调、逐怪弱点与抗性、修具石掉率
+ *   [5] 战斗:敌人强度随地图递增、逐怪弱点与抗性、修具石掉率
  *       与 35% / 50% / 首领必掉 3 一致(偏差 <1%)、探险每趟 2–4 / 5–8 枚
  *   [6] 任务:每档奖励系数(= 净产出百分比,目标 ≤15%)、凭证收支、兑换类型与访客池合法
  *   [7] 生产链:按阶推算素材闭包、工坊混用配方数、全部物品用途和怪物素材双用途
@@ -32,6 +32,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mapPowers } from "./homestead-combat-content.mjs";
 import { workSeconds } from "./homestead-pace-rules.mjs";
 import { LEVELS as GEAR_LEVELS, gearStatValue } from "./homestead-gear-content.mjs";
 
@@ -559,22 +560,19 @@ function pct(bp) {
 function battleReport() {
   console.log(`\n[5] 战斗工作对照与修具石掉率`);
 
-  // 5.1 怪物战力随档单调、逐怪弱点与抗性(战斗动作在 monsters.json,不再按战斗技能分组)
-  const powerByLevel = new Map();
-  for (const monster of monsters) {
-    powerByLevel.set(
-      monster.level,
-      Math.max(powerByLevel.get(monster.level) ?? 0, monster.battle?.power ?? 0),
-    );
-  }
-  const levels = [...powerByLevel.keys()].sort((a, b) => a - b);
-  const powers = levels.map((level) => powerByLevel.get(level));
-  const climbing = powers.every((power, i) => i === 0 || power > powers[i - 1]);
-  console.log(
-    `  敌人战力 ${levels.map((level, i) => `L${level} ${powers[i]}`).join(" → ")}${climbing ? "" : "  ← 不单调"}`,
-  );
-  if (!climbing) {
-    red.push(`敌人战力未随档位严格递增:${powers.join(",")}`);
+  // 5.1 战力按九张地图和同图出场位置递增。生产材料等级仍按旧档位分配。
+  const powerByCode = new Map(monsters.map(m => [m.code, m.battle?.power]));
+  let previous = [];
+  for (const [region, targets] of Object.entries(mapPowers)) {
+    const row = Object.keys(targets).map(code => powerByCode.get(code));
+    if (!row.every((value, i) => value > (row[i - 1] ?? 0) && value > (previous[i] ?? 0))) {
+      red.push(`敌人战力未递增 ${region} ${row.join(",")}`);
+    }
+    for (const [code, expected] of Object.entries(targets)) {
+      if (powerByCode.get(code) !== expected) red.push(`怪物 ${code} 战力应为 ${expected}`);
+    }
+    console.log(`  ${region} ${row.join(" → ")}`);
+    previous = row;
   }
   const badGuards = monsters.filter((monster) => {
     const { weak, tough } = monster.battle || {};

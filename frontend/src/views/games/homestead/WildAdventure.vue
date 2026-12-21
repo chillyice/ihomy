@@ -12,6 +12,7 @@
       :table="battleTable"
       :name-of="monsterName"
       :locale="locale"
+      @inspect-monster="inspectMonster"
       @done="finish"
     />
     <BattleReport
@@ -29,10 +30,29 @@
       @blueprint="leaveReport('blueprint', $event)"
     />
   </div>
+  <ActionDialog
+    :model-value="!!opponent"
+    :title="opponent ? monsterName(opponent.code) : ''"
+    @update:model-value="!$event && (opponent = null)"
+  >
+    <template v-if="opponent">
+      <BestiaryPortrait :code="opponent.code" />
+      <MonsterDrops
+        :rows="opponent.rows"
+        :item-name="itemName"
+        :inventory="inventory"
+        :learned="campaign?.learnedBooks"
+        @inspect="inspectItem"
+      />
+    </template>
+  </ActionDialog>
   <div v-show="!report">
     <WildPane
       ref="routes"
       v-bind="$attrs"
+      :index="index"
+      :inventory="inventory"
+      :campaign="campaign"
       :resume="resume"
       @remember="emit('remember', $event)"
       :visit-wild="visit"
@@ -50,6 +70,10 @@
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WildPane from './WildPane.vue'
+import { wildDrops } from './monsterDrops'
+import MonsterDrops from './MonsterDrops.vue'
+import ActionDialog from './ActionDialog.vue'
+import BestiaryPortrait from './BestiaryPortrait.vue'
 import BattleReport from './BattleReport.vue'
 import BattleStage from './BattleStage.vue'
 import { wildLabel, wildMonster } from './wildNames'
@@ -62,6 +86,8 @@ const props = defineProps({
   gearName: Function,
   textMode: Boolean,
   index: Array,
+  inventory: Object,
+  campaign: Object,
   battleTable: Object,
   ackBattle: Function,
   resume: Object,
@@ -71,6 +97,15 @@ const routes = ref(null)
 const report = shallowRef(props.resume?.review ? props.resume.last?.report : null)
 const replay = shallowRef(null)
 const playing = ref(false)
+const opponent = ref(null)
+function inspectMonster(code) {
+  const rows = wildDrops(props.index, code, replay.value?.region)
+  if (rows.length) opponent.value = { code, rows }
+}
+function inspectItem(item) {
+  opponent.value = null
+  emit('inspect', item, reportOrigin())
+}
 const monsterName = (code) => wildMonster(props.index, code, locale.value) || code
 const regionName = (code) => wildLabel(props.index, code, locale.value) || code
 function reportOrigin() {

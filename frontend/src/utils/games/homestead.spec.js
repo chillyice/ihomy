@@ -111,7 +111,7 @@ describe('homestead display helpers', () => {
     expect(battleDropRows(null)).toEqual([])
   })
 
-  it('uses the lead enemy quantity, difficulty, equipment and existing pity for battle forecasts', () => {
+  it('uses difficulty and equipment, ignoring stale battle pity counters', () => {
     const foe = {
       battle: { minLoot: 1, maxLoot: 2 },
       yields: [{ item: 'FUR', qty: 1 }],
@@ -121,10 +121,10 @@ describe('homestead display helpers', () => {
     expect(battleDropRows(foe)[0].qty).toBe('1–2')
     expect(battleDropRows(foe, grade, 465, { FANG: 75 })).toEqual([
       { item: 'FUR', qty: '1–3', ppm: 1000000 },
-      { item: 'FANG', qty: 1, ppm: 2441, left: 1125 },
+      { item: 'FANG', qty: 1, ppm: 2441 },
     ])
-    expect(battleDropRows(foe, grade, 0, { FANG: 1199 })[1]).toMatchObject({ ppm: 1000000, left: 1 })
-    expect(battleDropRows(foe, grade, 0, { FANG: 1201 })[1].left).toBe(1)
+    expect(battleDropRows(foe, grade, 0, { FANG: 1199 })[1]).toEqual({ item: 'FANG', qty: 1, ppm: 2333 })
+    expect(battleDropRows(foe, grade, 0, { FANG: 1201 })[1]).not.toHaveProperty('left')
   })
 
   it('tool contribution scales with tier and ignores unknown kinds', () => {

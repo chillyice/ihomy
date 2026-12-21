@@ -11,7 +11,7 @@
   <div class="hs-yard-grid">
     <article v-for="row in rows" :key="row.skill" class="hs-tool trainee" :class="{ 'can-collect': row.plan.ready }">
       <div class="hs-tool-head">
-        <span class="hs-tool-name">{{ skillName(row.skill) }}</span>
+        <span class="hs-tool-name"><ReferenceIcon :code="row.skill" :size="22" />{{ skillName(row.skill) }}</span>
         <b class="hs-tool-tier">{{ t('games.homestead.apprentice.' + (row.hired ? 'hired' : 'hireable')) }}</b>
       </div>
       <label v-if="row.options.length" class="hs-recipe-line trainee-target">
@@ -25,7 +25,7 @@
       </label>
       <div class="trainee-rate">
         <button v-for="output in row.plan.outputs" :key="output.item" type="button" class="hs-mini" @click="$emit('inspect', output.item)">
-          {{ itemName(output.item) }} ×{{ output.qty }} ↗
+          <ReferenceIcon :code="output.item" :size="18" />{{ itemName(output.item) }} ×{{ output.qty }} ↗
         </button>
         <span v-if="!row.plan.outputs.length">{{ row.jobName }}</span>
         <span v-if="row.plan.cycleMs">{{ t('games.homestead.apprentice.rate', { s: row.plan.cycleMs / 1000 }) }}</span>
@@ -40,7 +40,10 @@
         </div>
         <p v-if="row.plan.ready" class="trainee-stock">
           {{ t('games.homestead.apprentice.' + (row.plan.unconfirmed ? 'estimated' : 'stored')) }} ·
-          {{ row.plan.stock.map((one) => itemName(one.item) + ' ×' + one.qty).join(t('games.homestead.listSep')) }}
+          <template v-for="(one, index) in row.plan.stock" :key="one.item">
+            <template v-if="index">{{ t('games.homestead.listSep') }}</template
+            ><ReferenceIcon :code="one.item" :size="17" />{{ itemName(one.item) }} ×{{ one.qty }}
+          </template>
           <span v-if="row.plan.random && row.plan.runs">{{ t('games.homestead.apprentice.random', { n: row.plan.runs }) }}</span>
         </p>
         <div class="hs-tool-foot">
@@ -71,6 +74,7 @@
 </template>
 
 <script setup>
+import ReferenceIcon from './ReferenceIcon.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apprenticeProjection, gatherTargets } from '@/utils/games/homesteadApprentice'

@@ -5,7 +5,7 @@
       <section v-for="(row, i) of rows" :key="row.entryId" class="job" :class="{ active: row.current }" :aria-label="row.name">
         <header class="job-title">
           <span>{{ row.current ? $t('games.homestead.queue.active') : $t('games.homestead.queue.waiting', { n: i }) }}</span>
-          <b>{{ row.name }}</b>
+          <b><ReferenceIcon :code="row.artCode" :monster="row.monster" :skill="row.skill" :size="23" />{{ row.name }}</b>
           <span class="job-progress">{{ progress(row) }}</span>
         </header>
         <div v-if="row.swap && previewCount(row)" class="job-detail">
@@ -156,6 +156,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionDialog from './ActionDialog.vue'
+import ReferenceIcon from './ReferenceIcon.vue'
 
 const open = defineModel({ type: Boolean, default: false })
 const props = defineProps({

@@ -116,11 +116,15 @@ class HomesteadCombatTimelineTest {
         }
     }
 
-    @Test void allThreeOpeningPairsCanBeBeatenUnarmedWithoutChangingLaterOrDeepWaves() {
+    @Test void theOpeningPairIntroducesGearGraduallyWithoutChangingLaterOrDeepWaves() {
         var beginner = new Loadout(null, HomesteadProfessions.fresh());
+        int[] stats = HomesteadBonus.combatStats(CONTENT, List.of(
+                new HomesteadBonus.WornGear("APPRENTICE_THRUST", "COMMON", 0, List.of())));
+        var armed = new Loadout(THRUST, stats, HomesteadProfessions.fresh());
+        int previousWins = 257;
         for (var region : HomesteadDungeon.all()) {
             if (region.tier() != 1) continue;
-            int wins = 0, clipped = 0;
+            int wins = 0, armedWins = 0, clipped = 0;
             long hp = 0, duration = 0;
             for (int seed = 0; seed < 256; seed++) {
                 var group = HomesteadDungeon.waves(region, seed).getFirst();
@@ -137,14 +141,24 @@ class HomesteadCombatTimelineTest {
                 var battle = HomesteadDuel.duel(foes, beginner, 0, HomesteadEngine.mix64(seed), 110, 110,
                         null, BattlePlan.NONE, HomesteadDuel.MAX_EVENTS);
                 if (battle.outcome().won()) wins++;
+                var equipped = HomesteadDuel.duel(foes, armed, 0, HomesteadEngine.mix64(seed), 110, 110,
+                        null, BattlePlan.NONE, 0);
+                if (equipped.outcome().won()) armedWins++;
                 if (battle.events().size() < battle.outcome().turns() + 1) clipped++;
                 hp += battle.outcome().hp();
                 duration += battle.outcome().durationMs();
             }
-            LoggerFactory.getLogger(getClass()).info("{} first wave: wins {}/256, mean HP {}, ms {}, truncated {}",
-                    region.code(), wins, hp / 256, duration / 256, clipped);
-            assertTrue(wins > 250);
-            assertTrue(hp / 256 < 90);
+            LoggerFactory.getLogger(getClass()).info("{} first wave: unarmed {}/256, equipped {}/256, mean HP {}, ms {}, truncated {}",
+                    region.code(), wins, armedWins, hp / 256, duration / 256, clipped);
+            if (region.rank() == 1) {
+                assertTrue(wins > 250);
+                assertTrue(hp / 256 < 90);
+            } else {
+                assertTrue(wins < previousWins, region.code());
+                assertTrue(armedWins > wins, region.code());
+            }
+            previousWins = wins;
+            assertTrue(armedWins >= 192, region.code());
             assertTrue(clipped < 4);
             assertEquals(7500, HomesteadDungeon.groupScaleBp(region, 1, 3));
             assertEquals(10000, HomesteadDungeon.groupAttackBp(region, 1, 10000));

@@ -4,7 +4,7 @@
       <b>{{ row.slotName }}</b>
       <template v-if="row.worn">
         <span class="hs-taskgear-worn">
-          {{ row.worn.name }}
+          <GearIcon :code="row.worn.code" /> {{ row.worn.name }}
           <em v-if="row.worn.qualityText">· {{ row.worn.qualityText }}</em>
           +{{ row.worn.enhance }}
         </span>
@@ -23,7 +23,9 @@
       </template>
       <span v-for="gear in row.owned" :key="gear.id" class="hs-taskgear-own">
         <button type="button" class="hs-mini" :disabled="busy" @click="wearTaskGear(gear.id)">
-          {{ gear.name }}<template v-if="gear.qualityText"> · {{ gear.qualityText }}</template> +{{ gear.enhance }}
+          <GearIcon :code="gear.code" /> {{ gear.name }}<template v-if="gear.qualityText"> · {{ gear.qualityText }}</template> +{{
+            gear.enhance
+          }}
         </button>
         <button type="button" class="hs-mini" :disabled="busy" @click="$emit('enhance', gear.id)">
           {{ $t('games.homestead.gear.enhance') }}
@@ -37,6 +39,7 @@
 </template>
 
 <script setup>
+import GearIcon from './GearIcon.vue'
 // 任务装备三格:显示品质与强化,可穿脱、去强化、升阶;战力与套装仍按主线 12 格算。
 defineProps({
   busy: null,

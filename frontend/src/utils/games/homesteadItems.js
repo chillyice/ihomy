@@ -165,14 +165,48 @@ export function patternRoutes(entry, content) {
   return []
 }
 
-/** 书籍抽选只展示服务器公布的池概率，不能把它写成某本书的掉率。 */
-export function skillBookPools(content) {
-  const rates = content?.findRates
-  const boxes = (content?.shops || []).filter((row) => row.kind === 'CHEST' && row.bookPpm > 0)
-  return {
-    battle: rates?.book && rates.bossBook ? { normal: rates.book / 10000, boss: rates.bossBook / 10000 } : null,
-    chests: boxes.map((row) => ({ code: row.code, name: row.name, nameEn: row.nameEn, percent: row.bookPpm / 10000 })),
+// 与服务端单本判定一致。已学/已有不改变其余各书的概率。
+export function fixedBooks(books, rate) {
+  if (!books?.length || !rate) return []
+  const ppm = Math.floor(rate / books.length)
+  return books.map((item) => ({ item, ppm, qty: 1 }))
+}
+
+export function monsterBooks(action, map, monster, rates, grade = 'NORMAL') {
+  const boss = map?.boss === monster
+  const key = map?.deep ? (boss ? 'deepBoss' : 'deep') : boss ? 'boss' : 'normal'
+  const ppm = rates?.battle?.[grade]?.[key] ?? (grade === 'NORMAL' && !map?.deep ? (boss ? rates?.bossBook : rates?.book) : 0)
+  return fixedBooks(action?.battle?.books, ppm)
+}
+
+/** 按书反查具体来源。普通地图展示基准掉率，进入备战后随难度变化。 */
+export function skillBookSources(content) {
+  const sources = {}
+  function link(rows, def, target, region) {
+    for (const { item, ppm } of rows) (sources[item] ||= []).push({ def, region, target, ppm })
   }
+  const foes = new Map((content?.monsters || []).map((action) => [action.code, action]))
+  for (const map of content?.dungeons || []) {
+    for (const monster of [...(map.monsters || []), map.boss]) {
+      const action = foes.get(monster)
+      if (!action) continue
+      link(
+        monsterBooks(action, map, monster, content.findRates),
+        action.battle,
+        guideTarget({ kind: 'dungeon', def: { map: map.code, monster } }),
+        map,
+      )
+    }
+  }
+  for (const map of content?.wildIndex || []) {
+    for (const foe of map.foes) {
+      link(fixedBooks(foe.books, foe.bookPpm), foe, { type: 'wild', map: map.id, enemy: foe.id }, map)
+    }
+  }
+  for (const box of content?.shops || []) {
+    if (box.kind === 'CHEST') link(fixedBooks(box.books, box.bookPpm), box, guideTarget({ kind: 'shop', def: box }))
+  }
+  return sources
 }
 
 /**

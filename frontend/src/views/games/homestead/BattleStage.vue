@@ -15,7 +15,10 @@
       {{ $t('games.homestead.trailLink.used', { name: $t('games.homestead.trailLink.kits.' + wave.supply.skill), n: wave.supply.left }) }}
       <strong v-if="wave.supply.resonance"> · {{ $t('games.homestead.trailLink.resonance') }}</strong>
     </small>
-    <div class="bs-arena" :class="{ 'bs-wild': wild, 'bs-illustrated': wild && !textMode, 'bs-duel': duel }">
+    <div
+      class="bs-arena"
+      :class="{ 'bs-wild': wild, 'bs-illustrated': wild && !textMode, 'bs-duel': duel, 'bs-group': multiFoes, 'bs-text': textMode }"
+    >
       <div v-if="wild && !textMode" class="bs-scene" aria-hidden="true">
         <i :style="wildScene(Math.floor(wild.id / 4))"></i>
       </div>
@@ -44,21 +47,40 @@
         />
       </div>
       <span class="bs-vs" aria-hidden="true">VS</span>
-      <div v-if="wild && !textMode" class="bs-opponent" aria-hidden="true">
+      <button
+        v-if="wild && !textMode"
+        type="button"
+        class="bs-opponent bs-inspect"
+        aria-haspopup="dialog"
+        :aria-label="inspectLabel"
+        :title="inspectLabel"
+        @click="emit('inspect-monster', wild.code)"
+      >
         <span
           :key="pulse"
           class="bs-beast"
           :class="{ hurt: current?.foes?.[0]?.hit > 0, beaten: foe.hp <= 0, charged: wildMask & 1 }"
           :style="wildPortrait(wild.id)"
         ></span>
-      </div>
-      <BestiaryPortrait v-if="duel" :code="wave.code" class="bs-foe-portrait" :class="{ beaten: foe.hp <= 0 }" />
+      </button>
+      <button
+        v-if="duel"
+        type="button"
+        class="bs-foe-portrait bs-inspect"
+        aria-haspopup="dialog"
+        :aria-label="inspectLabel"
+        :title="inspectLabel"
+        @click="emit('inspect-monster', foeCode)"
+      >
+        <BestiaryPortrait :code="foeCode" :class="{ beaten: foe.hp <= 0 }" />
+      </button>
       <!-- 多只怪上九宫格;1v1 与旧战报(没有 foes)仍用单列敌方条 -->
       <BattleFormation
         v-if="multiFoes"
         :key="cursor.wave"
         :individual="wave?.playerReadyAtMs > 0"
         :foes="formationFoes"
+        @inspect-monster="(code, companion) => emit('inspect-monster', code, companion)"
         :title="foeName"
         :name-of="nameOf"
         :mp="foe.mp"
@@ -80,7 +102,20 @@
         :casting="!!current?.casting[1]"
         :bar="barFor(1)"
         :paused="!playing"
-      />
+      >
+        <template v-if="textMode && foeCode" #portrait>
+          <button
+            type="button"
+            class="bs-inline-foe bs-inspect"
+            aria-haspopup="dialog"
+            :aria-label="inspectLabel"
+            :title="inspectLabel"
+            @click="emit('inspect-monster', foeCode)"
+          >
+            <BestiaryPortrait :code="foeCode" />
+          </button>
+        </template>
+      </BattleBar>
       <div v-if="wild" class="bs-wild-line">
         <span>
           <strong>{{ wild.style }}</strong>
@@ -112,7 +147,8 @@
         </template>
         <div v-else-if="detail === 'SKILLS' && detailSkill" class="bs-skill-detail">
           <b
-            >{{ skillName(detailSkill) }}<small v-if="current?.skill === detailSkill"> · {{ $t('games.homestead.current') }}</small></b
+            ><CombatSkillIcon :code="detailSkill" /> {{ skillName(detailSkill)
+            }}<small v-if="current?.skill === detailSkill"> · {{ $t('games.homestead.current') }}</small></b
           >
           <span
             >{{ $t('games.homestead.battle.manaNeed', { n: skillMp(detailSkill) }) }}
@@ -123,6 +159,16 @@
         <div v-else class="bs-wave-list">
           <div v-for="{ one, index, info, recovery } in visibleWaves" :key="index">
             <span class="bs-dot" :class="dotClass(index)">{{ index + 1 }}</span>
+            <button
+              v-if="info?.code || one.code"
+              type="button"
+              class="bs-inline-foe bs-inspect"
+              aria-haspopup="dialog"
+              :aria-label="(nameOf?.(info?.code || one.code) || one.name) + ' · ' + $t('games.homestead.preparation.drops')"
+              @click="inspectWave(info?.code || one.code)"
+            >
+              <BestiaryPortrait :code="info?.code || one.code" />
+            </button>
             <span class="bs-wave-wild">
               <strong v-if="info">{{ nameOf?.(info.code) || one.name }}</strong>
               <span v-else>{{ nameOf?.(one.code) || one.name }}</span>
@@ -172,6 +218,7 @@ import CombatCueArt from './CombatCueArt.vue'
 import { combatCues } from './characterCombatTimeline'
 import BattleBar from './BattleBar.vue'
 import BestiaryPortrait from './BestiaryPortrait.vue'
+import CombatSkillIcon from './CombatSkillIcon.vue'
 import BattleFormation from './BattleFormation.vue'
 import ActionDialog from './ActionDialog.vue'
 import { wildPortrait, wildScene } from './wildArt'
@@ -188,7 +235,7 @@ const props = defineProps({
   locale: { type: String, default: 'zh-CN' },
   textMode: Boolean,
 })
-const emit = defineEmits(['done', 'vitals'])
+const emit = defineEmits(['done', 'vitals', 'inspect-monster'])
 const { t } = useI18n()
 const { describe } = useWildBattle()
 
@@ -246,7 +293,8 @@ watch([you, playing], ([value, active]) => {
 const foe = computed(() => shown.value?.foe || { hp: Number(wave.value?.ehp0) || 0, mp: Number(wave.value?.emp0) || 0 })
 /** 九宫格只在这波真的有多只怪时启用(服务端 foes 名单为准;旧战报没有 foes 就还是一条合计血条) */
 const multiFoes = computed(() => (wave.value?.foes?.length || 0) > 1)
-const duel = computed(() => !props.textMode && !wild.value && !multiFoes.value && !!wave.value?.code)
+const foeCode = computed(() => wild.value?.code || wave.value?.foes?.[0]?.code || wave.value?.code || wave.value?.monster)
+const duel = computed(() => !props.textMode && !wild.value && !multiFoes.value && !!foeCode.value)
 const seek = ref(0)
 function resumedBar(bar) {
   const elapsed = seek.value - bar.start
@@ -264,11 +312,12 @@ const casts = computed(() => waveCasts(wave.value))
 const pulse = computed(() => cursor.wave + ':' + cursor.step)
 const title = computed(() => {
   const def = wave.value
-  const code = wild.value?.code || def?.code
+  const code = multiFoes.value ? def?.code : foeCode.value
   const custom = code ? props.nameOf?.(code) : ''
   return custom || def?.name || ''
 })
 const foeName = computed(() => title.value || t('games.homestead.battle.foe'))
+const inspectLabel = computed(() => foeName.value + ' · ' + t('games.homestead.preparation.drops'))
 const waveLabel = computed(() => t('games.homestead.battle.waveOf', { n: cursor.wave + 1, total: waves.value.length || 1 }))
 const castLine = computed(() => {
   const frame = current.value
@@ -329,6 +378,11 @@ function closeDetails() {
   detailOpen.value = false
   if (resumeAfterDetails && !playing.value && !finished.value) toggle()
   resumeAfterDetails = false
+}
+
+function inspectWave(code) {
+  closeDetails()
+  emit('inspect-monster', code)
 }
 
 function toneOf(frame) {
@@ -550,7 +604,7 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 .bs-stage {
-  container-type: inline-size;
+  container: combat-stage / inline-size;
   --bs-mp: #5b7fb9;
   display: grid;
   gap: 10px;
@@ -769,6 +823,28 @@ onBeforeUnmount(() => {
     text-align: start;
   }
 }
+/* 多怪时给阵列更宽的右栏。竖屏把角色和状态并排放在阵列上方。 */
+@container combat-stage (min-width: 521px) {
+  .bs-arena.bs-group {
+    grid-template-columns: minmax(0, 0.8fr) auto minmax(0, 1.2fr);
+  }
+}
+@container combat-stage (max-width: 520px) {
+  .bs-arena.bs-group {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 6px;
+  }
+  .bs-group .bs-vs {
+    display: none;
+  }
+  .bs-group:not(.bs-text) .bs-player {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 6px;
+  }
+}
 /* 单挑即便在窄屏也按同一基线比较双方。多怪阵形与山海奇境保留各自布局。 */
 .bs-arena.bs-duel {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -788,7 +864,27 @@ onBeforeUnmount(() => {
   height: auto;
   aspect-ratio: 1;
 }
-.bs-duel .bs-foe-portrait.beaten {
+.bs-inspect {
+  display: grid;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.bs-inspect:is(:focus-visible, :hover) {
+  outline: 2px solid var(--gs-accent, var(--color-brand));
+}
+.bs-foe-portrait .bestiary-portrait {
+  width: 100%;
+  height: 100%;
+}
+.bs-inline-foe .bestiary-portrait {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.bs-duel .bs-foe-portrait .beaten {
   opacity: 0.65;
   filter: grayscale(1);
 }

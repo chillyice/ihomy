@@ -76,7 +76,7 @@ import { upgradeCandidates } from '@/utils/games/homesteadComparison'
 import { armament, inheritedPieces } from './weaponRoutes'
 import { productUses } from '@/utils/games/homesteadWorkList'
 import { plannedMaterials, queueAdmission, queuePortion } from '@/utils/games/homesteadPlan.js'
-import { equipmentSources, guideTarget, itemRoutes, skillBookPools } from '@/utils/games/homesteadItems.js'
+import { equipmentSources, guideTarget, itemRoutes, skillBookSources, fixedBooks } from '@/utils/games/homesteadItems.js'
 import { COMBAT_SCHOOLS } from '@/utils/games/combatSkillBar.js'
 import { statKey, topStats, GEAR_SCHOOLS } from '@/utils/games/homesteadStats.js'
 import { bestSellByCode, codexEntries, sellableGear } from '@/utils/games/homesteadCodex.js'
@@ -778,6 +778,18 @@ export function useHomestead(onSettlement) {
     const row = (state.value?.loadouts || []).find((one) => Number(one.index) === want)
     return row?.name || ''
   }
+  // 定向工作显示产物，整区采集保留地点或技能图，不把随机池首项当作固定产物。
+  const actionArtCode = (def) => (def?.zone ? def.code : def?.gatherAll ? null : def?.yields?.[0]?.item)
+  function queueArtCode(row, def) {
+    if (row.region) return row.region
+    if (row.foodOrder) return row.foodOrder.item
+    if (def) return actionArtCode(def)
+    const target = row.serviceTarget
+    if (row.serviceKind === 'EXCHANGE') return questInfo.value.exchange?.find((one) => one.code === target)?.item
+    if (row.serviceKind === 'ENHANCE' || row.serviceKind === 'SALVAGE')
+      return state.value?.gear?.find((gear) => String(gear.id) === String(target))?.code || target
+    return row.swapTarget || target
+  }
   // 战斗任务没有动作码,靠 region(可空)+monster(可空=整区/副本整轮)识别;名字拼「对手 · 地图」
   const queueRows = computed(() =>
     (state.value?.player?.queue || []).map((row, index) => {
@@ -806,6 +818,8 @@ export function useHomestead(onSettlement) {
               : row.action
       return {
         action: row.action,
+        artCode: queueArtCode(row, def),
+        skill: def?.skill || kind,
         entryId: row.entryId,
         supply: row.supply,
         shortfall: [
@@ -1018,14 +1032,16 @@ export function useHomestead(onSettlement) {
 
   const guideIndex = computed(() => itemRoutes(content.value))
   const bookSources = computed(() => {
-    const { battle, chests } = skillBookPools(content.value)
-    const links = []
-    if (battle) links.push({ text: t('games.homestead.remake.booksFrom', battle), target: guideTarget({ kind: 'battle' }) })
-    if (chests.length) {
-      const rates = chests.map((box) => pickName(box, locale.value) + ' ' + box.percent + '%').join(' · ')
-      links.push({ text: t('games.homestead.remake.bookBoxes', { rates }), target: guideTarget({ kind: 'shop', def: chests[0] }) })
-    }
-    return links
+    const sources = skillBookSources(content.value)
+    return Object.fromEntries(
+      Object.entries(sources).map(([book, entries]) => [
+        book,
+        entries.map(({ region, def, target, ppm }) => ({
+          text: [region && pickName(region, locale.value), pickName(def, locale.value), ppm / 10000 + '%'].filter(Boolean).join(' · '),
+          target,
+        })),
+      ]),
+    )
   })
   const gatherMinimum = computed(() =>
     Object.fromEntries((state.value?.skills || []).filter((s) => s.gatherMinimumRuns).map((s) => [s.code, s.gatherMinimumRuns])),
@@ -1277,7 +1293,7 @@ export function useHomestead(onSettlement) {
       })
     }
     if (def.category === 'BOOK') {
-      sources.push(...bookSources.value)
+      sources.push(...(bookSources.value[def.code] || []))
       const skill = [
         ...(combatSkills.value?.passives || []),
         ...(combatSkills.value?.schools || []).flatMap((group) => group.skills || []),
@@ -2478,6 +2494,8 @@ export function useHomestead(onSettlement) {
       row.goable = row.state === 'ACTIVE' && !row.claimable && !!row.action
       row.tone = row.state === 'IDLE' ? 'idle' : row.claimable ? 'claim' : 'active'
       row.targetText = questTargetText(quest)
+      row.artCode = quest.map?.code || (quest.purpose ? null : quest.item || actionArtCode(actionMap.value[quest.action]))
+      row.materials = quest.materials
       if (quest.deliveryItems?.length) {
         row.acceptedItems = quest.deliveryItems.map(itemName).join(listSep.value)
         row.spendText = Object.entries(quest.deliverySpend || {})
@@ -2508,6 +2526,7 @@ export function useHomestead(onSettlement) {
       const full = fullOf(one.id)
       return {
         id: one.id,
+        code: one.code,
         name: full ? full.name : pickName(gearMap.value[one.code], locale.value),
         enhance: full ? full.enhance : Number(one.enhance) || 0,
         qualityText: full ? full.qualityText : '',
@@ -2571,6 +2590,8 @@ export function useHomestead(onSettlement) {
       else if (!row.affordable) note = t('games.homestead.quest.notEnough')
       return {
         code: row.code,
+        item: row.item,
+        kind: row.kind,
         tokens: Number(row.tokens) || 0,
         name,
         desc,
@@ -2704,11 +2725,13 @@ export function useHomestead(onSettlement) {
       const chest = String(def.kind) === 'CHEST'
       return {
         code: def.code,
+        item: def.item,
+        kind: def.kind,
         name: pickName(def, locale.value),
         points: Number(def.points) || 0,
         info: chest
           ? [
-              def.bookPpm && t('games.homestead.remake.bookChance', { n: def.bookPpm / 10000 }),
+              ...fixedBooks(def.books, def.bookPpm).map((row) => itemName(row.item) + ' ' + row.ppm / 10000 + '%'),
               def.gearRolls > 0 && t('games.homestead.explore.chestInfo', { n: def.gearRolls, rate: def.patternPpm / 10000 }),
             ]
               .filter(Boolean)

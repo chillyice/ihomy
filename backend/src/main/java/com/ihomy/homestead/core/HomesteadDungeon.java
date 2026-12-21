@@ -101,9 +101,9 @@ public final class HomesteadDungeon {
         return openingPair(region, waveIndex) ? 7400 : 30000 / (count + 1);
     }
 
-    /** 起步时降低两人围攻的压力，保留足够生命展示装备差别，难度倍率继续生效。 */
+    /** 前三图首波的双怪夹击逐图减轻保护，伤害依次为 24%、48%、72%，再叠加所选难度。 */
     public static int groupAttackBp(Region region, int waveIndex, int gradeBp) {
-        return openingPair(region, waveIndex) ? gradeBp * 24 / 100 : gradeBp;
+        return openingPair(region, waveIndex) ? gradeBp * (24 * region.rank()) / 100 : gradeBp;
     }
 
     /**

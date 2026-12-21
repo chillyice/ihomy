@@ -314,7 +314,8 @@ public final class HomesteadWild {
             var foes = IntStream.range(route.id() * 4, route.id() * 4 + 4).mapToObj(id -> {
                 var target = content.wilds().enemy(id).battle();
                 return Map.of("name", target.name(), "nameEn", target.nameEn(), "id", id,
-                        "drop", drop(id), "refine", refine(id));
+                        "drop", drop(id), "refine", refine(id), "books", content.bookDrops("WILD_" + id),
+                        "bookPpm", HomesteadFinds.bookPpm(id % 4 == 3, false, 10_000));
             }).toList();
             return Map.<String, Object>of("id", route.id(), "name", route.name(), "nameEn", route.nameEn(),
                     "areas", route.areas(), "foes", foes);

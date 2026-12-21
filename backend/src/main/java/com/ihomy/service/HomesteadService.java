@@ -1226,7 +1226,7 @@ public class HomesteadService {
             clearedLevel = Math.max(clearedLevel, target.level());
             xp += target.xp();
             long waveSeed = HomesteadEngine.mix64(seed + waves.size() - 1);
-            dropBook(profile, battleSchool(loadout), waveSeed, HomesteadFinds.bookPpm(boss, false, 10_000), loot);
+            dropBooks(profile, target.code(), waveSeed, HomesteadFinds.bookPpm(boss, false, 10_000), loot);
             if (leg == null) {
                 HomesteadWild.victory(progress, learned, route, dto.branch(), id, loot, fresh,
                         HomesteadFinds.draw(waveSeed, "WILD"));
@@ -9498,14 +9498,10 @@ public class HomesteadService {
         view.put("rareBonusBp", stats.value(CombatStat.RARE_BONUS));
         var learned = learnedCraftBlueprints(profile);
         view.put("trailPatterns", HomesteadTrailBook.missingPatterns(profile.upgrades, learned.keySet()));
+        view.put("learnedBooks", profile.combatBook.learnedCodes().stream().map(HomesteadCombatBook::bookCode).sorted().toList());
         view.put("foldProgress", blueprintProgress(learned, "BP_BLADE_FOLD", false));
         view.put("reviveHp", vitality.reviveAt() > now ? vitality.rest(max, vitality.reviveAt()).hp() : vitality.hp());
         view.put("healReadyAt", campaign.healReadyAt > now ? campaign.healReadyAt : 0L);
-        Map<String, Long> since = new LinkedHashMap<>();
-        profile.rareStats.forEach((code, row) -> {
-            if (nz(row.getSince()) > 0 && content.item(code) != null) since.put(code, nz(row.getSince()));
-        });
-        view.put("rareSince", since);
         return view;
     }
 
@@ -9602,31 +9598,19 @@ public class HomesteadService {
                 HomesteadDuel.playerMpMax(gear), HomesteadDuel.enemyMpMax(enemyPower));
     }
 
-    private void dropBook(Profile profile, String school, long seed, int ppm, Map<String, Long> loot) {
-        long draw = HomesteadFinds.draw(seed, "SKILL_BOOK");
-        if (!HomesteadFinds.hit(draw, ppm)) return;
-        String book = rollBookDrop(profile, school, HomesteadEngine.mix64(draw), loot);
-        if (book != null) loot.put(book, 1L);
-    }
-
-    /** 过滤已学、背包和本批已出的书。保留各流派及低等级技能的权重。 */
-    private String rollBookDrop(Profile profile, String school, long draw, Map<String, Long> loot) {
-        // 首次命中优先给能直接上阵的通用招式，首胜本身不加次数或概率。
-        String intro = HomesteadCombatBook.bookCode("COMMON_STRIKE");
-        if (profile.combatBook.learnedCodes().isEmpty() && !loot.containsKey(intro) && itemQty(profile, intro) == 0)
-            return intro;
-        var pool = new ArrayList<BattleSkillDef>();
-        for (BattleSkillDef def : content.battleSkills()) {
-            if (BattleSkillDef.SCHOOL_MONSTER.equals(def.school())) continue;
-            if (school != null && !HomesteadCombatBook.matchesDropSchool(def, school)
-                    && !BattleSkillDef.SCHOOL_PASSIVE.equals(def.school())) continue;
-            String item = HomesteadCombatBook.bookCode(def.code());
-            if (profile.combatBook.learned(def.code()) || loot.containsKey(item) || itemQty(profile, item) > 0) continue;
-            int tickets = def.reqLevel() >= 50 ? 1 : def.reqLevel() >= 20 ? 2 : 3;
-            for (int i = 0; i < tickets; i++) pool.add(def);
+    /** 每个书目独立判定。按固定书目数量分摊原概率，已学或背包已有时跳过，不转给其他秘籍。 */
+    private void dropBooks(Profile profile, String source, long seed, int ppm, Map<String, Long> loot) {
+        var books = content.bookDrops(source);
+        if (books.isEmpty()) return;
+        int each = Math.min(HomesteadFinds.MAX_PPM, ppm) / books.size();
+        for (int i = 0; i < books.size(); i++) {
+            String book = books.get(i);
+            long draw = HomesteadFinds.draw(seed, i == 0 ? "SKILL_BOOK" : "SKILL_BOOK:" + book);
+            if (HomesteadFinds.hit(draw, each) && !loot.containsKey(book)
+                    && !profile.combatBook.learned(book.substring("BOOK_".length())) && itemQty(profile, book) == 0) {
+                loot.put(book, 1L);
+            }
         }
-        if (pool.isEmpty()) return null;
-        return HomesteadCombatBook.bookCode(pool.get((int) Long.remainderUnsigned(draw, pool.size())).code());
     }
 
     /** 开一局新日志:挂机一场打一次就重开;副本十五波共用一个信封 */
@@ -9926,7 +9910,6 @@ public class HomesteadService {
                 ? HomesteadDungeon.waves(region, seed) : List.of(List.of(monster));
         var waves = new ArrayList<HomesteadCampaign.Wave>();
         var loot = new LinkedHashMap<String, Long>();
-        var rareCounters = new LinkedHashMap<String, Long>();
         long max = maxCombatHp(profile), xp = 0, coins = 0;
         var loadout = combatLoadout(profile);
         // 装备收益属性:经验/铜板/稀有掉率,整场统一折算
@@ -9993,22 +9976,22 @@ public class HomesteadService {
             int i = 0;
             for (var rare : lead.rares()) {
                 long draw = HomesteadEngine.mix64(waveSeed ^ (++i * 0x94D049BB133111EBL));
-                long previous = rareCounters.computeIfAbsent(rare.item(), item -> {
-                    var saved = profile.rareStats.get(item);
-                    return saved == null ? 0L : nz(saved.getSince());
-                });
                 int ppm = (int) Math.min(1_000_000L,
                         (long) rare.chancePpm() * grade.rareBp() / 10000 * rareBp / 10000);
-                long since = HomesteadEngine.nextRareCount(rare, lead.baseMs(), previous, draw, ppm);
-                if (since == 0) loot.merge(rare.item(), rare.qty(), Long::sum);
-                rareCounters.put(rare.item(), since);
+                if (HomesteadEngine.rareHit(draw, ppm)) loot.merge(rare.item(), rare.qty(), Long::sum);
             }
             if (boss && monster == null) {
                 // 副本的首领多掉一块碎片(碎片码由地图显式给出)
                 loot.merge(region.shard(), grade.quantity(region.deep() ? 2L : 1L, waveSeed), Long::sum);
             }
             if (boss) journal.bossKills++;
-            dropBook(profile, battleSchool(loadout), waveSeed, HomesteadFinds.bookPpm(boss, region.deep(), grade.rareBp()), loot);
+            // 每只参战怪物都有自己的书目。保留领怪原种子，同种怪物并排时也各自判定。
+            for (int member = 0; member < count; member++) {
+                String source = group.get(member);
+                long bookSeed = member == 0 ? waveSeed : HomesteadFinds.draw(waveSeed, "MEMBER:" + member);
+                dropBooks(profile, source, bookSeed,
+                        HomesteadFinds.bookPpm(region.boss().equals(source), region.deep(), grade.rareBp()), loot);
+            }
             long trailDraw = HomesteadFinds.draw(waveSeed, "TRAIL");
             if (HomesteadFinds.hit(trailDraw, HomesteadFinds.SPECIAL)) {
                 var pending = HomesteadTrailBook.missingPatterns(profile.upgrades, learnedCraftBlueprints(profile).keySet());
@@ -10054,7 +10037,7 @@ public class HomesteadService {
         }
         flushMeals(profile);
         var consumed = carryConsumed(profile, carryBefore);
-        persistDungeonRewards(profile, loot, rareCounters);
+        persistDungeonRewards(profile, loot);
         advanceDungeonQuests(profile, region.code(), waves);
         profile.player.setTotalBattles(nz(profile.player.getTotalBattles()) + waves.size());
         profile.player.setTotalWins(nz(profile.player.getTotalWins()) + waves.stream().filter(w -> w.result().won()).count());
@@ -10071,8 +10054,8 @@ public class HomesteadService {
         return report;
     }
 
-    /** The player lock spans the encounter and both upserts. A repeated sequence returns before awarding loot. */
-    private void persistDungeonRewards(Profile profile, Map<String, Long> loot, Map<String, Long> counters) {
+    /** The player lock spans the encounter and the loot upsert. A repeated sequence returns before awarding loot. */
+    private void persistDungeonRewards(Profile profile, Map<String, Long> loot) {
         Long userId = profile.player.getUserId();
         if (!loot.isEmpty()) {
             itemMapper.addDungeonLoot(userId, loot, HomesteadConst.MAX_ITEM_QTY);
@@ -10089,21 +10072,6 @@ public class HomesteadService {
                 row.setQty(Math.min(HomesteadConst.MAX_ITEM_QTY, nz(row.getQty()) + amount));
             });
         }
-        Map<String, Long> changed = new LinkedHashMap<>();
-        counters.forEach((code, since) -> {
-            HomesteadRareStat row = profile.rareStats.get(code);
-            if (row == null) {
-                row = new HomesteadRareStat();
-                row.setUserId(userId);
-                row.setItemCode(code);
-                profile.rareStats.put(code, row);
-            }
-            if (!since.equals(row.getSince())) {
-                row.setSince(since);
-                changed.put(code, since);
-            }
-        });
-        if (!changed.isEmpty()) rareStatMapper.saveDungeonCounters(userId, changed);
     }
 
     private HomesteadProfessions readProfessions(Profile profile) {
@@ -11698,6 +11666,7 @@ public class HomesteadService {
             battle.put("maxHp", HomesteadDuel.enemyMax(def.battle(), ActionDef.BATTLE_BOSS.equals(def.battle().kind())));
             battle.put("intervalMs", HomesteadDuel.monsterIntervalMs(def.battle().move()));
             // 领阵敌人胜利掉落的基础数量范围，难度倍率在其后计算。
+            battle.put("books", content.bookDrops(def.code()));
             battle.put("minLoot", 1);
             battle.put("maxLoot", 2);
             battle.put("kind", def.battle().kind());
@@ -11731,7 +11700,6 @@ public class HomesteadService {
             rare.put("chanceBp", drop.chanceBp());
             rare.put("chancePpm", drop.chancePpm());
             rare.put("expectedHours", drop.expectedHours());
-            if (def.battle() != null) rare.put("pity", HomesteadEngine.hardPity(drop, def.baseMs()));
             rares.add(rare);
         }
         // rare 是旧前端读的单条字段,rares 是新列表(一条动作可以挂多件稀有)
@@ -12254,6 +12222,7 @@ public class HomesteadService {
             view.put("materials", def.materials());
             view.put("gearRolls", def.gearRolls());
             view.put("bookPpm", Math.min(HomesteadFinds.MAX_PPM, def.bookPpm()));
+            if (def.bookPpm() > 0) view.put("books", content.bookDrops(def.code()));
             view.put("patternPpm", def.gearRolls() > 0 ? HomesteadFinds.SPECIAL : 0);
             view.put("gearQualityFloor", def.gearQualityFloor());
             List<Map<String, Object>> pool = new ArrayList<>();
@@ -12823,7 +12792,7 @@ public class HomesteadService {
             items.merge(loot.item(), (long) loot.qty(), Long::sum);
         }
         if (shop.bookPpm() > 0)
-            dropBook(profile, null, HomesteadLoot.base(userId, salt + ":book", seqBase), shop.bookPpm(), items);
+            dropBooks(profile, shop.code(), HomesteadLoot.base(userId, salt + ":book", seqBase), shop.bookPpm(), items);
         List<EquipmentDef> pool = content.dropGear();
         if (pool.isEmpty()) {
             return;

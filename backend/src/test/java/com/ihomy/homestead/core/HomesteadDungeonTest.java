@@ -31,6 +31,29 @@ class HomesteadDungeonTest {
         for (String target : targets) assertNotNull(content.action(target).battle());
     }
 
+    @Test void everyMapRaisesCombatPowerAndHealthAtAllFourPositionsAndTheBoss() {
+        var regions = HomesteadDungeon.all();
+        assertEquals(9, regions.size());
+        int[] previous = new int[5];
+        long[] previousHp = new long[5];
+        for (var region : regions) {
+            var codes = new ArrayList<>(region.monsters());
+            assertEquals(4, codes.size());
+            codes.add(region.boss());
+            int last = 0;
+            for (int i = 0; i < codes.size(); i++) {
+                String code = codes.get(i);
+                var monster = content.monster(code).battle();
+                long hp = HomesteadDuel.enemyMax(monster, region.boss().equals(code));
+                assertTrue(monster.power() > last, code + " 应强于本图前一只怪");
+                assertTrue(monster.power() > previous[i], code + " 应强于前一图同位置的怪");
+                assertTrue(hp > previousHp[i], code + " 实战生命也要逐图提升");
+                last = previous[i] = monster.power();
+                previousHp[i] = hp;
+            }
+        }
+    }
+
     @Test void deepDungeonsAreTheSameMapsWithAHigherBarAndBetterPay() {
         assertEquals(HomesteadDungeon.all().size(), HomesteadDungeon.deep().size());
         for (int i = 0; i < HomesteadDungeon.all().size(); i++) {

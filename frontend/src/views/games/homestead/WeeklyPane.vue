@@ -17,7 +17,7 @@
     <article v-for="row in rows" :key="row.skill" class="hs-tool" :class="{ 'is-maxed': row.claimed }">
       <div class="hs-tool-head">
         <span class="hs-tool-name"
-          >{{ skillName(row.skill) }}
+          ><ReferenceIcon :code="row.skill" :size="22" />{{ skillName(row.skill) }}
           <small
             v-if="row.extraXp > 0 && !row.claimed"
             class="weekly-extra"
@@ -36,7 +36,7 @@
             ? $t('games.homestead.weekly.reward', { xp: Number(row.xp).toLocaleString(), crystal: weekly.crystal })
             : $t('games.homestead.growth.bonusOnly', { n: weekly.crystal })
         }}
-        <template v-if="row.item"> · {{ itemName(row.item) }} ×1</template>
+        <template v-if="row.item"> · <ReferenceIcon :code="row.item" :size="17" />{{ itemName(row.item) }} ×1</template>
       </p>
       <div class="hs-tool-foot">
         <span class="hs-tool-cost">{{ statusText(row) }}</span>
@@ -69,6 +69,7 @@
 // 周常页:只列现役技能，本周做完目标即可领经验 + 任务水晶(采集/加工再带一件稀有引子)。
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ReferenceIcon from './ReferenceIcon.vue'
 
 defineEmits(['claim', 'go'])
 const props = defineProps({

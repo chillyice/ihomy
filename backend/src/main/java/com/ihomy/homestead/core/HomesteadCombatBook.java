@@ -45,12 +45,6 @@ public final class HomesteadCombatBook {
         };
     }
 
-    /** 武器流派对应的掉书范围 */
-    public static boolean matchesDropSchool(BattleSkillDef def, String bar) {
-        return def != null && bar != null
-                && (bar.equals(def.school()) || SHARED.contains(def.school()));
-    }
-
     public static boolean canSlot(BattleSkillDef def) {
         return def != null && (SCHOOLS.contains(def.school()) || SHARED.contains(def.school()))
                 && !BattleSkillDef.TYPE_PASSIVE.equals(def.type());

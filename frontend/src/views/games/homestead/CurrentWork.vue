@@ -8,7 +8,8 @@
         :aria-label="t('games.homestead.battle.tabs.field')"
         @click="$emit('battle')"
       >
-        <StatIcon code="ATK" :size="34" />
+        <ReferenceIcon v-if="pendingBattle" :monster="pendingBattle.monster" :code="pendingBattle.region" :size="36" />
+        <StatIcon v-else code="ATK" :size="34" />
       </button>
       <button
         v-else
@@ -138,6 +139,7 @@
 </template>
 
 <script setup>
+import ReferenceIcon from './ReferenceIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { homesteadApi } from '@/api'

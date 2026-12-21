@@ -1,7 +1,7 @@
 <template>
   <article class="hs-tool hs-building" :class="{ 'is-maxed': row.maxed }">
     <div class="hs-tool-head">
-      <span class="hs-tool-name">{{ row.name }}</span>
+      <span class="hs-tool-name"><ReferenceIcon :code="row.code" :size="24" />{{ row.name }}</span>
       <b class="hs-tool-tier">{{ $t('games.homestead.yard.level', { n: row.level, max: row.maxLevel }) }}</b>
     </div>
     <i class="hs-steps"><b v-for="step in row.maxLevel" :key="step" :class="{ 'is-on': step <= row.level }"></b></i>
@@ -17,7 +17,7 @@
       <span class="hs-tool-cost">
         {{ row.costText }}
         <button v-for="m in row.materials" type="button" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
-          {{ itemName(m.item) }} ×{{ m.qty }}
+          <ReferenceIcon :code="m.item" :size="18" />{{ itemName(m.item) }} ×{{ m.qty }}
         </button>
         <em v-if="row.lackText">{{ $t('games.homestead.costLack', { list: row.lackText }) }}</em>
       </span>
@@ -41,6 +41,7 @@
 </template>
 
 <script setup>
+import ReferenceIcon from './ReferenceIcon.vue'
 import WorkProgress from './WorkProgress.vue'
 
 defineProps({ row: Object, itemName: Function, busy: Boolean, upgradeBuilding: Function })
