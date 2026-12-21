@@ -1556,6 +1556,7 @@ export function useHomestead(onSettlement) {
         cap,
         tier: bag.tier,
         gearId: bag.gearId,
+        enhance: Number(instById.value[bag.gearId]?.enhance) || 0,
         status: cap ? '' : t(owned ? 'games.homestead.carry.unequipped' : 'games.homestead.carry.uncrafted'),
         hint: cap
           ? ''

@@ -3,6 +3,7 @@
     <h3 class="hs-sub">{{ label }}</h3>
     <ItemTiles :rows="tiles" :label="label" :selected="selectedId ? 'GEAR:' + selectedId : ''" @select="$emit('inspect', $event)">
       <template #marker="{ row }">
+        <b v-if="row.enhance > 0" class="hs-gear-enhance">+{{ row.enhance }}</b>
         <span v-if="row.wornSlot || row.locked || row.pending || row.reservedForMerge" class="markers">
           <span v-if="row.wornSlot" role="img" :aria-label="$t('games.homestead.gear.worn')">✓</span>
           <span v-if="row.locked" role="img" :aria-label="$t('games.homestead.compareGear.locked')">🔒</span>

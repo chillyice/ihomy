@@ -62,7 +62,7 @@
               :title="slot.description"
               @click="pickSlot(slot)"
             >
-              <b v-if="slot.enhance > 0" class="hs-doll-level">+{{ slot.enhance }}</b>
+              <b v-if="slot.enhance > 0" class="hs-gear-enhance">+{{ slot.enhance }}</b>
               <span v-if="slot.active" class="hs-doll-active" aria-hidden="true">◆</span>
               <GearIcon
                 v-if="slot.item || slot.reserved || slot.tool"
@@ -85,12 +85,14 @@
               :style="{ gridRow: bag.row, gridColumn: bag.col }"
               :aria-label="
                 bag.label +
+                (bag.enhance > 0 ? ' +' + bag.enhance : '') +
                 ' · ' +
                 (bag.cap ? $t('games.homestead.carry.slots', { n: bag.slots.length, max: bag.cap }) : $t('games.homestead.slotEmpty'))
               "
               aria-haspopup="dialog"
               @click="bag.gearId ? inspectBag(bag.gearId) : (bagCode = bag.bag)"
             >
+              <b v-if="bag.enhance > 0" class="hs-gear-enhance">+{{ bag.enhance }}</b>
               <small v-if="bag.cap" class="hs-bag-count">{{ bag.slots.length + '/' + bag.cap }}</small>
               <GearIcon v-if="bag.cap" class="hs-doll-icon" :code="bag.bag === 'DRINK' ? 'WATER_SKIN' : 'LUNCHBOX'" :fallback="bag.icon" />
               <span class="hs-doll-name">{{ bag.label }}</span>

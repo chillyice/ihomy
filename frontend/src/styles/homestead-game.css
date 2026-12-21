@@ -938,6 +938,30 @@ html .hs-shell .hs-upgrade-card,
   font-size: 25px;
   line-height: 1;
 }
+/* 装备和工具的强化值固定在右上角，阶位、在用状态与容量各自留位。 */
+.hs-gear-enhance {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  color: var(--gs-accent);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.hs-doll-slot .hs-gear-enhance {
+  top: 1px;
+  right: 2px;
+  font-size: 10px;
+  line-height: 1;
+}
+.hs-doll-board .hs-doll-slot {
+  min-height: 56px;
+}
+.hs-doll-board .hs-doll-slot.is-filled {
+  padding-top: 12px;
+}
 .hs-doll-level,
 .hs-doll-active {
   position: absolute;
@@ -952,8 +976,16 @@ html .hs-shell .hs-upgrade-card,
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+.hs-bag-tile .hs-bag-count,
 .hs-doll-active {
-  right: 3px;
+  left: 3px;
+  right: auto;
+}
+.hs-doll-level ~ .hs-doll-active {
+  top: auto;
+  bottom: 3px;
+}
+.hs-doll-active {
   color: var(--gs-accent);
   font-size: 9px;
 }
