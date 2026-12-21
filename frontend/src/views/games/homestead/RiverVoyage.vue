@@ -52,25 +52,40 @@
       <section v-if="panel === 'rewards'" class="prizes">
         <div class="reward-list">
           <section class="reward-group">
-            <strong>{{ t('chestRewards') }}</strong>
-            <p>{{ t('treasure', { item: itemName(route.item), chance: voyage.extraPercent }) }}</p>
-            <p v-if="offer">{{ t('chestShellOdds', offer) }}</p>
+            <header>
+              <RiverGlyph name="CHEST" />
+              <strong>{{ t('chestRewards') }}</strong>
+            </header>
+            <div class="reward-tiles">
+              <RiverRewardTile v-for="tile in chestTiles" :key="tile.key" :tile="tile" @inspect="$emit('inspect', $event)" />
+            </div>
           </section>
           <section class="reward-group">
-            <strong>{{ t('exploreRewards') }}</strong>
-            <p>{{ t('journal', { nums: voyage.thresholds.join(' / ') }) }}</p>
+            <header>
+              <RiverGlyph name="page" />
+              <strong>{{ t('exploreRewards') }}</strong>
+            </header>
+            <div class="reward-tiles">
+              <RiverRewardTile v-for="tile in exploreTiles" :key="tile.key" :tile="tile" />
+            </div>
           </section>
           <section class="reward-group">
-            <strong>{{ t('finishRewards') }}</strong>
-            <p>{{ t('arrival') }}</p>
-            <RiverCargo v-bind="manifest" :items="offer?.reward || route.reward" />
-            <p v-if="offer">{{ t('clearShellOdds', offer) }}</p>
-            <p>{{ t('first') }} <span v-if="route.finished">✓</span></p>
+            <header>
+              <RiverGlyph name="END" />
+              <strong>{{ t('finishRewards') }}</strong>
+            </header>
+            <div class="reward-tiles">
+              <RiverRewardTile v-for="tile in finishTiles" :key="tile.key" :tile="tile" @inspect="$emit('inspect', $event)" />
+            </div>
           </section>
           <section class="reward-group">
-            <strong>{{ t('extraRewards') }}</strong>
-            <p>{{ t('lightsReward') }}</p>
-            <p v-if="route.order">{{ t('orderReward', route.order) }}</p>
+            <header>
+              <RiverGlyph name="lantern" />
+              <strong>{{ t('extraRewards') }}</strong>
+            </header>
+            <div class="reward-tiles">
+              <RiverRewardTile v-for="tile in extraTiles" :key="tile.key" :tile="tile" />
+            </div>
           </section>
         </div>
         <RiverCommission
@@ -89,18 +104,48 @@
         </article>
       </section>
       <div v-if="panel === 'rules'" class="rules">
-        <p v-if="playing">{{ name(route, 'desc') }}</p>
-        <p>{{ t('fog') }}</p>
-        <p>{{ t('survive') }}</p>
-        <p>{{ t('gear') }}</p>
-        <p>{{ t('earn') }}</p>
-        <p v-for="key in ['jobsPay', 'eventsPay', 'fightPay', 'visitPay']" :key="key">{{ t(key) }}</p>
-        <p>{{ t('lightsRule') }}</p>
-        <p v-if="route.order">{{ t('orderRule', route.order) }}</p>
-        <p v-if="next">{{ t('opens', { name: name(next), n: next.required }) }}</p>
-        <p v-if="route === voyage.routes[0]">{{ t('stamp') }}</p>
-        <p>{{ t('shellRule') }}</p>
-        <p>{{ t('end') }}</p>
+        <p v-if="playing" class="rule-desc">{{ name(route, 'desc') }}</p>
+        <section class="rule-card">
+          <strong><RiverGlyph name="compass" />{{ t('ruleExplore') }}</strong>
+          <p>{{ t('fog') }}</p>
+        </section>
+        <section class="rule-card">
+          <strong><RiverGlyph name="life" />{{ t('ruleGrowth') }}</strong>
+          <p>{{ t('survive') }}</p>
+        </section>
+        <section class="rule-card is-wide">
+          <strong><RiverGlyph name="blade" />{{ t('ruleGear') }}</strong>
+          <p>{{ t('gear') }}</p>
+        </section>
+        <section class="rule-card is-wide">
+          <strong><RiverGlyph name="coin" />{{ t('rulePay') }}</strong>
+          <p>{{ t('earn') }}</p>
+          <div class="pay-grid">
+            <div v-for="row in pays" :key="row.icon" class="pay-row" :title="row.hint">
+              <span class="pay-kind"><RiverGlyph :name="row.icon" /></span>
+              <span class="pay-lines">
+                <span v-for="line in row.lines" :key="line.label" class="pay-line">
+                  <small>{{ line.label }}</small>
+                  <b v-for="part in line.parts" :key="part.icon + part.text" class="pay-chip">
+                    <RiverGlyph :name="part.icon" />{{ part.text }}
+                  </b>
+                </span>
+              </span>
+            </div>
+          </div>
+        </section>
+        <section class="rule-card">
+          <strong><RiverGlyph name="lantern" />{{ t('ruleExtra') }}</strong>
+          <p>{{ t('lightsRule') }}</p>
+          <p v-if="route.order">{{ t('orderRule', route.order) }}</p>
+        </section>
+        <section class="rule-card">
+          <strong><RiverGlyph name="shell" />{{ t('ruleShop') }}</strong>
+          <p>{{ t('shellRule') }}</p>
+          <p v-if="next">{{ t('opens', { name: name(next), n: next.required }) }}</p>
+          <p v-if="route === voyage.routes[0]">{{ t('stamp') }}</p>
+        </section>
+        <p class="rule-end">{{ t('end') }}</p>
       </div>
       <template v-if="playing">
         <RiverVoyageBoard
@@ -180,6 +225,8 @@ import { useI18n } from 'vue-i18n'
 import PlaceArt from './PlaceArt.vue'
 import RiverCommission from './RiverCommission.vue'
 import RiverCargo from './RiverCargo.vue'
+import RiverGlyph from './RiverGlyph.vue'
+import RiverRewardTile from './RiverRewardTile.vue'
 import RiverVoyageBoard from './RiverVoyageBoard.vue'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
 import messages from './riverVoyageMessages'
@@ -236,6 +283,184 @@ const loads = ref(props.initialLoads || 1)
 const offer = computed(() => route.value.supplies?.find((pack) => pack.loads === (playing.value ? trip.value.loads : loads.value)))
 const cost = computed(() => (ordered.value ? offer.value?.orderCost || route.value.order.cost : offer.value?.cost || route.value.cost))
 const ready = computed(() => Object.entries(cost.value).every(([key, n]) => (props.inventory[key] || 0) >= n))
+const chestTiles = computed(() => {
+  const item = route.value.item
+  const tiles = [
+    { key: 'tonic', icon: 'tonic', label: t('tonics'), qty: '×1', hint: t('tonicHint') },
+    { key: 'bomb', icon: 'bomb', label: t('bombs'), qty: '×1', hint: t('bombHint') },
+    {
+      key: 'item',
+      art: item,
+      item,
+      label: props.itemName(item),
+      qty: '×1',
+      tag: t('extraDrop', { chance: props.voyage.extraPercent }),
+      chance: true,
+      hint: t('treasure', { item: props.itemName(item), chance: props.voyage.extraPercent }),
+    },
+  ]
+  if (offer.value) {
+    tiles.push({
+      key: 'shell',
+      icon: 'shell',
+      label: t('shell'),
+      qty: `×${offer.value.chestShells}`,
+      tag: `${offer.value.chestPercent}%`,
+      chance: true,
+      hint: t('chestShellOdds', offer.value),
+    })
+  }
+  return tiles
+})
+const exploreTiles = computed(() => {
+  const nums = props.voyage.thresholds.join(' / ')
+  return [
+    ...props.voyage.thresholds.map((n) => ({
+      key: `page:${n}`,
+      icon: 'page',
+      label: t('notes'),
+      qty: '×1',
+      tag: t('cellsCount', { n }),
+      hint: t('journal', { nums }),
+    })),
+    {
+      key: 'slot',
+      icon: 'crate',
+      label: t('dailySlot'),
+      qty: t('plusSlot'),
+      tag: t('permanent'),
+      hint: t('journal', { nums }),
+    },
+  ]
+})
+const finishTiles = computed(() => {
+  const reward = offer.value?.reward || route.value.reward
+  const tiles = Object.entries(reward).map(([item, qty]) => ({
+    key: `cargo:${item}`,
+    art: item,
+    item,
+    label: props.itemName(item),
+    qty: `×${qty}`,
+    tag: t('guaranteed'),
+    hint: `${props.itemName(item)} ×${qty} · ${t('guaranteed')}`,
+  }))
+  if (offer.value) {
+    tiles.push({
+      key: 'clearShell',
+      icon: 'shell',
+      label: t('shell'),
+      qty: `×${offer.value.clearShells}`,
+      tag: `${offer.value.clearPercent}%`,
+      chance: true,
+      hint: t('clearShellOdds', offer.value),
+    })
+  }
+  tiles.push({
+    key: 'first',
+    icon: 'ticket',
+    label: t('ticket'),
+    qty: '×6',
+    tag: route.value.finished ? `✓ ${t('claimed')}` : t('firstTime'),
+    hint: t('first'),
+  })
+  return tiles
+})
+const extraTiles = computed(() => {
+  const tiles = [
+    {
+      key: 'lantern',
+      icon: 'lantern',
+      label: t('lanternShort'),
+      tag: t('lanternGain'),
+      hint: t('lightsRule'),
+    },
+  ]
+  if (route.value.order) {
+    tiles.push({
+      key: 'order',
+      icon: 'contract',
+      label: t('carry'),
+      tag: t('ticketQty', { n: route.value.order.tickets }),
+      hint: t('orderRule', route.value.order),
+    })
+  }
+  return tiles
+})
+const pays = computed(() => [
+  {
+    icon: 'WORK',
+    hint: t('jobsPay'),
+    lines: [
+      {
+        label: t('WORK'),
+        parts: [
+          { icon: 'coin', text: '3' },
+          { icon: 'xp', text: '1' },
+          { icon: 'blade', text: '+1' },
+        ],
+      },
+      {
+        label: t('RUSH'),
+        parts: [
+          { icon: 'coin', text: '6' },
+          { icon: 'xp', text: '2' },
+        ],
+      },
+    ],
+  },
+  {
+    icon: 'EVENT',
+    hint: t('eventsPay'),
+    lines: [
+      {
+        label: t('HELP'),
+        parts: [
+          { icon: 'coin', text: '4' },
+          { icon: 'xp', text: '1' },
+          { icon: 'armor', text: '+1' },
+        ],
+      },
+      {
+        label: t('SCOUT'),
+        parts: [
+          { icon: 'coin', text: '1' },
+          { icon: 'xp', text: '1' },
+          { icon: 'life', text: '+6' },
+        ],
+      },
+    ],
+  },
+  {
+    icon: 'FIGHT',
+    hint: t('fightPay'),
+    lines: [
+      {
+        label: t('FIGHT'),
+        parts: [
+          { icon: 'coin', text: '3' },
+          { icon: 'xp', text: '2' },
+        ],
+      },
+      {
+        label: t('GUARD'),
+        parts: [{ icon: 'xp', text: '1' }],
+      },
+    ],
+  },
+  {
+    icon: 'INN',
+    hint: t('visitPay'),
+    lines: [
+      {
+        label: `${t('INN')} / ${t('CHEST')}`,
+        parts: [
+          { icon: 'coin', text: '2' },
+          { icon: 'xp', text: '1' },
+        ],
+      },
+    ],
+  },
+])
 function focus() {
   detail.value?.focus({ preventScroll: true })
   detail.value?.scrollIntoView({ block: 'nearest' })
@@ -413,19 +638,20 @@ small,
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .prizes > div,
-.rules,
 .prepare {
   display: grid;
   align-content: start;
   gap: 6px;
 }
 .reward-list {
+  display: grid;
+  align-content: start;
   gap: 12px;
 }
 .reward-group {
   display: grid;
   align-content: start;
-  gap: 5px;
+  gap: 6px;
   border-top: 1px solid var(--hs-line);
   padding-top: 8px;
 }
@@ -433,14 +659,121 @@ small,
   border-top: 0;
   padding-top: 0;
 }
+.reward-group header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--hs-wood-ink);
+}
+.reward-group header .river-glyph {
+  font-size: 17px;
+  color: var(--color-brand);
+}
 .reward-group strong {
   color: var(--hs-wood-ink);
+}
+.reward-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+  gap: 6px;
 }
 .prizes p,
 .journal p,
 .rules p {
   font-size: 13px;
   color: var(--color-text-secondary);
+}
+.rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 9px;
+}
+.rule-desc,
+.rule-end {
+  grid-column: 1 / -1;
+}
+.rule-card {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--hs-line-soft);
+  border-radius: 10px;
+  background: var(--color-card);
+}
+.rule-card > strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--hs-wood-ink);
+  font-size: 13px;
+}
+.rule-card > strong .river-glyph {
+  font-size: 18px;
+  color: var(--color-brand);
+}
+.rule-card p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.rule-card.is-wide {
+  grid-column: 1 / -1;
+}
+.pay-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 14px;
+}
+.pay-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.pay-kind {
+  margin-top: 1px;
+  font-size: 23px;
+  line-height: 1;
+  color: var(--hs-wood-ink);
+}
+.pay-lines {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.pay-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+}
+.pay-line small {
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+}
+.pay-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px 0 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-secondary) 11%, transparent);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+.pay-chip .river-glyph {
+  font-size: 13px;
+  color: var(--hs-wood-ink);
+}
+.rule-end {
+  font-size: 12px !important;
 }
 .prepare,
 .summary {
@@ -473,8 +806,13 @@ small,
 }
 @container (max-width:650px) {
   .prizes,
-  .journal {
+  .journal,
+  .rules,
+  .pay-grid {
     grid-template-columns: 1fr;
+  }
+  .reward-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
   }
   .routes button {
     padding: 9px;
