@@ -650,7 +650,7 @@ export const homesteadApi = {
   questGift: (expected, opId) => request.post('/game/homestead/quest/gift', null, { ...homesteadOp(opId), params: { expected } }),
   questUpgrade: (code, expected, opId) =>
     request.post('/game/homestead/quest/upgrade', null, { ...homesteadOp(opId), params: { code, expected } }),
-  questExchange: (code, opId, queued) => request.post('/game/homestead/quest/exchange', { code }, homesteadQueued(opId, queued)),
+  questExchange: (code, opId) => request.post('/game/homestead/quest/exchange', { code }, homesteadOp(opId)),
   // 调试面板:只在 app.dev-tools-enabled=true 的测试环境可用(生产后端按 404 处理);
   // 写入后服务端直接回全量存档,前端沿用正常写操作的 applyState 回填
   devItem: (itemCode, qty) => request.post('/game/homestead/dev/item', null, { params: { itemCode, qty } }),

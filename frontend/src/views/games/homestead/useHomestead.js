@@ -60,7 +60,6 @@ import {
   serviceJobProgress,
   snapshotAnchor,
   questRatio,
-  questRemaining,
   sellCoinsWithBonus,
   slotFamily,
   xpRatio,
@@ -2444,29 +2443,21 @@ export function useHomestead(onSettlement) {
     return `${pad2(minutes)}:${pad2(Math.floor((left % 60000) / 1000))}`
   })
   function questTargetText(quest) {
-    const minutes = t('games.homestead.quest.minutes', { n: Number(quest.minutes) || 0 })
     if (quest.type === 'DELIVER') {
       if (quest.purpose)
-        return (
-          t('games.homestead.remake.purposeOrder', {
-            tier: quest.deliveryTier,
-            purpose: t('games.homestead.remake.purposes.' + quest.purpose),
-            n: quest.target,
-          }) +
-          ' · ' +
-          minutes
-        )
-      return t('games.homestead.quest.targetDeliver', { name: itemName(quest.item), n: quest.target }) + ' · ' + minutes
+        return t('games.homestead.remake.purposeOrder', {
+          tier: quest.deliveryTier,
+          purpose: t('games.homestead.remake.purposes.' + quest.purpose),
+          n: quest.target,
+        })
+      return t('games.homestead.quest.targetDeliver', { name: itemName(quest.item), n: quest.target })
     }
     if (quest.type === 'HUNT') {
-      const dmg = t('games.homestead.quest.targetHunt', { n: compact(quest.target) })
-      const hits = t('games.homestead.quest.targetHits', { n: quest.hits })
-      const mapName = quest.map ? pickName(quest.map, locale.value) : ''
-      const target = pickName(actionMap.value[quest.action]?.battle, locale.value)
-      return [mapName, target, quest.boss ? t('games.homestead.battleKind.BOSS') : '', dmg, hits, minutes].filter(Boolean).join(' · ')
+      const target = pickName(actionMap.value[quest.action]?.battle, locale.value) || pickName(actionMap.value[quest.action], locale.value)
+      return t('games.homestead.quest.targetHunt', { name: target, n: quest.hits })
     }
     const name = pickName(actionMap.value[quest.action], locale.value)
-    return t('games.homestead.quest.targetCount', { name, n: quest.target }) + ' · ' + minutes
+    return t('games.homestead.quest.targetCount', { name, n: quest.target })
   }
   const questSlotRows = computed(() => {
     const info = questInfo.value
@@ -2479,7 +2470,14 @@ export function useHomestead(onSettlement) {
         blocked: !!slot.blocked,
         /** 讨伐单挂的地图(杂务委托为 null),屏蔽牌按它挂 */
         map: slot.quest?.map || null,
+        mapName: '',
+        blockedCode: slot.blockedCode || null,
+        blockedMapName: '',
+        blockedLabel: '',
         blockCost,
+        blockLocked: false,
+        blockReady: false,
+        blockTarget: '',
         refreshCost: Number(slot.refreshCost) || 0,
         nonce: Number(slot.nonce) || 0,
         tone: 'idle',
@@ -2489,8 +2487,10 @@ export function useHomestead(onSettlement) {
         skill: '',
         action: '',
         targetText: '',
+        metaText: '',
         rewardText: '',
         materialText: '',
+        rewards: [],
         progress: 0,
         total: 0,
         ratio: 0,
@@ -2509,6 +2509,16 @@ export function useHomestead(onSettlement) {
       row.type = quest.type || ''
       row.skill = quest.targetCode || ''
       row.action = quest.action || ''
+      row.mapName = quest.map ? pickName(quest.map, locale.value) : ''
+      row.blockedMapName = slot.blockedMap ? pickName(slot.blockedMap, locale.value) : ''
+      row.blockedLabel = row.blocked
+        ? row.blockedMapName
+          ? t('games.homestead.quest.blockedMapNote', { map: row.blockedMapName })
+          : t('games.homestead.quest.blockedNote')
+        : ''
+      row.blockLocked = !!row.map && !info.combatBlock
+      row.blockReady = !row.blockLocked && Number(info.blocks) < Number(info.blockMax)
+      row.blockTarget = row.map ? row.map.code : ''
       row.progress = progress
       row.total = total
       row.ratio = questRatio(progress, total)
@@ -2519,8 +2529,25 @@ export function useHomestead(onSettlement) {
       row.goable = row.state === 'ACTIVE' && !row.claimable && !!row.action
       row.tone = row.state === 'IDLE' ? 'idle' : row.claimable ? 'claim' : 'active'
       row.targetText = questTargetText(quest)
+      row.metaText = [
+        row.mapName,
+        quest.boss ? t('games.homestead.battleKind.BOSS') : '',
+        t('games.homestead.quest.minutes', { n: Number(quest.minutes) || 0 }),
+      ]
+        .filter(Boolean)
+        .join(' · ')
       row.artCode = quest.map?.code || (quest.purpose ? null : quest.item || actionArtCode(actionMap.value[quest.action]))
       row.materials = quest.materials
+      const rewards = []
+      const coins = Number(quest.coins) || 0
+      if (coins > 0) rewards.push({ key: 'coins', text: t('games.homestead.quest.rewardCoins', { n: compact(coins) }) })
+      const tokens = Number(quest.tokens) || 0
+      if (tokens > 0) rewards.push({ key: 'tokens', text: t('games.homestead.quest.rewardToken', { n: tokens }) })
+      if (quest.xp) rewards.push({ key: 'xp', text: xpText(quest.xp, 0) + ' XP' })
+      for (const one of quest.materials || []) {
+        rewards.push({ key: 'item-' + one.item, code: one.item, text: itemName(one.item) + ' ×' + one.qty })
+      }
+      row.rewards = rewards
       if (quest.deliveryItems?.length) {
         row.acceptedItems = quest.deliveryItems.map(itemName).join(listSep.value)
         row.spendText = Object.entries(quest.deliverySpend || {})
@@ -2536,10 +2563,7 @@ export function useHomestead(onSettlement) {
       row.materialText = mats.length ? t('games.homestead.quest.materialLine', { list: mats.join(' · ') }) : ''
       if (row.state === 'QUEUED') row.note = t('games.homestead.quest.queued')
       else if (row.claimable) row.note = t('games.homestead.quest.claimable')
-      else if (row.blocked) row.note = t('games.homestead.quest.blockedNote')
-      else if (questRemaining(progress, total) > 0) {
-        row.note = t('games.homestead.quest.remainHint', { n: questRemaining(progress, total) })
-      }
+      else if (row.blocked) row.note = row.blockedLabel
       return row
     })
   })
@@ -2637,11 +2661,10 @@ export function useHomestead(onSettlement) {
   const blockQuest = (slot, targetCode) => runOp((key) => homesteadApi.questBlock(slot, key, targetCode))
   const questGift = () => runOp((key) => homesteadApi.questGift(questInfo.value.giftSeq, key))
   const claimVisitorRow = () => runOp((key) => homesteadApi.questVisitor(key))
-  const exchangeQuestRow = async (row, queued = false) => {
-    if (row.kind === 'UPGRADE') return runOp((key) => homesteadApi.questUpgrade(row.code, row.level, key))
-    const res = await runWork((key) => homesteadApi.questExchange(row.code, key, queued), queued)
-    if (res) noticeStarted('EXCHANGE', row.name, serviceEtaMs('EXCHANGE', 1, 1), queued)
-  }
+  const exchangeQuestRow = (row) =>
+    runOp((key) =>
+      row.kind === 'UPGRADE' ? homesteadApi.questUpgrade(row.code, row.level, key) : homesteadApi.questExchange(row.code, key),
+    )
   const wearTaskGear = (id) => runOp((key) => homesteadApi.wear('', id, key))
   const unwearTaskGear = (row) => runOp((key) => homesteadApi.wear(row.slot, null, key))
 

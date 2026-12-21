@@ -4728,6 +4728,7 @@ public class HomesteadService {
             view.put("spawnEpoch", nz(row.getSpawnEpoch()));
             view.put("nonce", nzInt(row.getNonce()));
             view.put("blockedCode", row.getBlockedCode());
+            view.put("blockedMap", mapBrief(row.getBlockedCode()));
             view.put("refreshCost", QuestBoard.refreshCost(board, nzInt(row.getNonce())));
             String state = questState(row);
             view.put("state", state);
@@ -5521,7 +5522,8 @@ public class HomesteadService {
     /**
      * 凭证兑换所:GEAR 换任务装备蓝本实例,ITEM 换固定物品,PACK 从稀有池开几件,
      * SYNTH 用碎片合成一件。周限购按 ISO 周重置,凭证只从任务来、不能兑铜板。
-     * 开工先校验,完成时才扣凭证、落周配额并发货(奖池掷点仍用开工时的次数)。
+     * 兑换是即时购买:不占工作位、不进队列、无读条,校验通过后当次请求直接发货。
+     * queued 参数仅为旧客户端兼容保留,不再生效。
      */
     @Transactional
     public Map<String, Object> exchangeQuest(Long userId, Long familyId, String code, boolean queued, String opId) {
@@ -5576,8 +5578,12 @@ public class HomesteadService {
             default -> throw new BizException(ResultCode.BAD_REQUEST, "这个兑换项还没开通");
         }
         if (allowOp(userId, opId)) {
-            submitService(profile, HomesteadServiceTime.EXCHANGE, def.code(), 1,
-                    HomesteadServiceTime.baseMs(HomesteadServiceTime.EXCHANGE, 1), new LinkedHashMap<>(), queued);
+            Map<String, Object> summary = new LinkedHashMap<>();
+            String error = applyExchange(profile, def, summary);
+            if (error != null) {
+                throw new BizException(ResultCode.BAD_REQUEST, "兑换失败，请刷新后重试");
+            }
+            playerMapper.updateProgress(profile.player);
         }
         return snapshot(profile, settle);
     }
@@ -8687,7 +8693,7 @@ public class HomesteadService {
         return new JobOutcome(1, false, null, summary);
     }
 
-    /** 兑换所:完成时才扣凭证、落周配额并发货(奖池掷点与原来同口径) */
+    /** 旧存档兼容:老流程里兑换要占工作位读条,现在新开兑换即时发货,只余在途任务由这里收尾 */
     private JobOutcome exchangeUnit(Profile profile, ServiceJob job, Map<String, Object> summary) {
         QuestDef.QuestsFile quests = requireQuestContent();
         QuestDef.Exchange def = null;
@@ -8700,16 +8706,28 @@ public class HomesteadService {
         if (def == null) {
             return new JobOutcome(0, true, "MISSING", summary);
         }
+        String error = applyExchange(profile, def, summary);
+        if (error != null) {
+            return new JobOutcome(0, true, error, summary);
+        }
+        return new JobOutcome(1, false, null, summary);
+    }
+
+    /**
+     * 兑换发货:校验库存/周配额/凭证后扣款、落周配额、发物品或装备,并写入 profile.lastQuestClaim。
+     * 返回 null 表示成功,否则返回失败码(QUOTA/TOKENS/OWNED/MATERIALS/MISSING)。
+     */
+    private String applyExchange(Profile profile, QuestDef.Exchange def, Map<String, Object> summary) {
         LocalDate today = LocalDate.now(ZONE);
         String week = QuestBoard.weekKey(today);
         HomesteadQuestExchange row = profile.exchanges.get(def.code());
         int used = row == null || !week.equals(row.getWeekKey()) ? 0 : nzInt(row.getUsed());
         if (def.week() > 0 && used >= def.week()) {
-            return new JobOutcome(0, true, "QUOTA", summary);
+            return "QUOTA";
         }
         long tokens = nzInt(profile.player.getTaskToken());
         if (tokens < def.tokens()) {
-            return new JobOutcome(0, true, "TOKENS", summary);
+            return "TOKENS";
         }
         long userId = profile.player.getUserId();
         Map<String, Long> gained = new LinkedHashMap<>();
@@ -8718,7 +8736,7 @@ public class HomesteadService {
         switch (def.kind()) {
             case QuestDef.KIND_GEAR -> {
                 if (hasTaskAward(profile, def.item())) {
-                    return new JobOutcome(0, true, "OWNED", summary);
+                    return "OWNED";
                 }
                 if ("TASK_BRACER".equals(def.item())) {
                     // 花代币必得一套制作材料，图样额外抽取。未命中也能通过普通任务继续找。
@@ -8733,17 +8751,17 @@ public class HomesteadService {
             case QuestDef.KIND_PACK -> {
                 List<ItemDef> pool = QuestBoard.questPool(content, def.pool());
                 if (pool.isEmpty()) {
-                    return new JobOutcome(0, true, "MISSING", summary);
+                    return "MISSING";
                 }
                 gained.putAll(QuestBoard.openPack(def, pool, userId, used, week));
             }
             case QuestDef.KIND_SYNTH -> {
                 if (itemQty(profile, def.item()) < def.qty()) {
-                    return new JobOutcome(0, true, "MATERIALS", summary);
+                    return "MATERIALS";
                 }
                 List<ItemDef> pool = QuestBoard.questPool(content, def.pool());
                 if (pool.isEmpty()) {
-                    return new JobOutcome(0, true, "MISSING", summary);
+                    return "MISSING";
                 }
                 consumed.put(def.item(), (long) def.qty());
                 long seed = HomesteadEngine.mix64(userId ^ def.code().hashCode() ^ (long) (used + 1));
@@ -8754,7 +8772,7 @@ public class HomesteadService {
                 }
             }
             default -> {
-                return new JobOutcome(0, true, "MISSING", summary);
+                return "MISSING";
             }
         }
         if (!consumed.isEmpty()) {
@@ -8795,7 +8813,7 @@ public class HomesteadService {
         receipt.put("items", gained);
         receipt.put("gear", gear == null ? null : gear.code());
         profile.lastQuestClaim = receipt;
-        return new JobOutcome(1, false, null, summary);
+        return null;
     }
 
     /** 服务凭证兑换:单件;凭证用掉换一件同阶材料 */

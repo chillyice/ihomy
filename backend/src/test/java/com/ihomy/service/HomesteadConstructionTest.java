@@ -860,10 +860,12 @@ class HomesteadConstructionTest {
         stock(bracer.craft().materials());
         var locked = service.quoteCraft(USER, 1L, bracer.code(), false, false, null);
         assertEquals(false, locked.get("unlocked"));
-        service.exchangeQuest(USER, 1L, "QEX_BRACER", false, null);
-        var receipt = completedReceipt(finishServiceJob());
-        assertEquals(Map.of("FLAX", 3L, "LINEN_CLOTH", 1L), receipt.summary().get("gained"));
-        var patterns = (List<?>) receipt.summary().get("blueprints");
+        var exchanged = service.exchangeQuest(USER, 1L, "QEX_BRACER", false, null);
+        assertNull(player.getServiceJob(), "兑换是即时购买,不进队列不占工作位");
+        var receipt = (Map<?, ?>) exchanged.get("questClaim");
+        assertEquals("EXCHANGE", receipt.get("kind"));
+        assertEquals(Map.of("FLAX", 3L, "LINEN_CLOTH", 1L), receipt.get("items"));
+        var patterns = (List<?>) receipt.get("blueprints");
         assertTrue(patterns.isEmpty() || patterns.equals(List.of("BP_TASK_BRACER")));
         assertEquals(115, player.getTaskToken());
         assertEquals(!patterns.isEmpty(), service.quoteCraft(USER, 1L, bracer.code(), false, false, null).get("unlocked"));

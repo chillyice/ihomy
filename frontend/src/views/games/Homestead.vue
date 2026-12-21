@@ -895,7 +895,6 @@
               bpToPercent,
               busy,
               claimQuest,
-              claimVisitorRow,
               questGift,
               coins,
               compact,
@@ -977,7 +976,7 @@
           />
           <YardPane
             v-else-if="pane === 'YARD'"
-            v-bind="{ buildingRows, busy, upgradeBuilding, itemName, textMode, inventory }"
+            v-bind="{ buildingRows, busy, upgradeBuilding, itemName, textMode, inventory, questInfo, claimVisitorRow }"
             :initial-code="yardFocus"
             @supply="openSupply"
             @inspect="inspectItem"
@@ -3642,6 +3641,33 @@ watch([activeSkill, pane, textMode], () => {
   list-style: none;
 }
 /* 任务板 */
+.hs-quest-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 7px 0 3px;
+  border-bottom: 1px solid var(--color-border);
+}
+.hs-quest-tab {
+  padding: 7px 11px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hs-quest-tab:hover {
+  background: rgba(var(--color-card-rgb), 0.55);
+  color: var(--color-text);
+}
+.hs-quest-tab[aria-pressed='true'] {
+  border-bottom-color: var(--color-brand);
+  color: var(--hs-wood-ink, var(--color-text));
+  font-weight: 800;
+}
 .hs-quest-token {
   flex: 0 0 auto;
   padding: 2px 8px;
@@ -3683,8 +3709,8 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-quest-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 6px;
 }
 .hs-quest {
   display: flex;
@@ -3747,9 +3773,150 @@ watch([activeSkill, pane, textMode], () => {
 .hs-quest-rarity.is-epic {
   color: var(--color-warning);
 }
+.hs-quest-head .hs-quest-meta {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-style: normal;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+.hs-quest-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hs-quest-art {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: rgba(var(--color-card-rgb), 0.55);
+}
+.hs-shell .hs-quest-art .reference-icon {
+  margin-inline-end: 0;
+}
+.hs-quest-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .hs-quest-target {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.hs-quest-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hs-quest-reward {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: rgba(var(--color-card-rgb), 0.5);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.hs-shell .hs-quest-reward .reference-icon {
+  margin-inline-end: 2px;
+}
+.hs-quest-bar {
+  margin-top: 1px;
+}
+.hs-upgrade-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.hs-upgrade-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--gs-accent) 5%, var(--color-card));
+}
+.hs-upgrade-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hs-upgrade-head em {
+  flex: 0 0 auto;
+  color: var(--color-warning);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+}
+.hs-upgrade-card .hs-craft-foot {
+  margin-top: auto;
+}
+.hs-upgrade-card.is-sold {
+  opacity: 0.72;
+}
+.hs-block-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgba(var(--color-card-rgb), 0.4);
   font-size: 12px;
   font-weight: 600;
+}
+.hs-block-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.hs-block-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgba(var(--color-card-rgb), 0.4);
+  font-size: 12px;
+}
+.hs-shell .hs-block-row .reference-icon {
+  margin-inline-end: 0;
+}
+.hs-block-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.hs-block-main b {
+  font-size: 12px;
+  font-weight: 700;
+}
+.hs-block-main em {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--color-text-secondary);
+}
+.hs-block-note {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
 }
 .hs-quest-line {
   font-size: 11px;

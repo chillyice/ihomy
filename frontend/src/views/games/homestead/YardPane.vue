@@ -21,6 +21,20 @@
       </div>
     </div>
   </template>
+  <section class="hs-yard-visitor">
+    <h2 class="hs-pane-title">
+      <span>{{ $t('games.homestead.quest.visitor') }}</span>
+      <em>{{ $t('games.homestead.quest.visitorHint', { min: visitor.min, max: visitor.max }) }}</em>
+    </h2>
+    <div class="hs-visitor">
+      <span v-for="gift in visitor.gift" :key="gift.item" class="hs-visitor-item" :data-hs-item="gift.item">
+        <ReferenceIcon :code="gift.item" />{{ itemName(gift.item) }} ×{{ gift.qty }}
+      </span>
+      <button type="button" class="hs-mini is-main" :disabled="busy || visitor.claimed" @click="claimVisitor">
+        {{ visitor.claimed ? $t('games.homestead.quest.visitorClaimed') : $t('games.homestead.quest.visitorClaim') }}
+      </button>
+    </div>
+  </section>
   <details class="hs-inspector" @toggle="loadRanking">
     <summary>{{ $t('games.homestead.ranking.title') }}</summary>
     <p v-if="loading" role="status">{{ $t('common.loading') }}</p>
@@ -40,6 +54,7 @@ import { computed, ref } from 'vue'
 import { homesteadApi } from '@/api'
 import YardBuild from './YardBuild.vue'
 import YardScroll from './YardScroll.vue'
+import ReferenceIcon from './ReferenceIcon.vue'
 
 defineEmits(['inspect', 'supply'])
 const props = defineProps({
@@ -50,7 +65,11 @@ const props = defineProps({
   initialCode: String,
   inventory: Object,
   upgradeBuilding: null,
+  questInfo: Object,
+  claimVisitorRow: Function,
 })
+const visitor = computed(() => props.questInfo?.visitor || { min: 1, max: 3, claimed: true, gift: [] })
+const claimVisitor = () => props.claimVisitorRow?.()
 /** 按 group 分两段:可升级场地在前,1 级工坊摆件在后 */
 const groups = computed(() => {
   const rows = props.buildingRows || []
@@ -85,5 +104,11 @@ async function loadRanking(event) {
 }
 .hs-yard-section .section-label {
   margin-bottom: 10px;
+}
+.hs-yard-visitor {
+  margin: 4px 0 14px;
+}
+.hs-yard-visitor .hs-pane-title {
+  margin-bottom: 6px;
 }
 </style>
