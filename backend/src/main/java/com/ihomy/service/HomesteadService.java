@@ -8033,7 +8033,7 @@ public class HomesteadService {
 
     /**
      * 用技能书学一个技能:书在背包里(学会扣 1 本),还要满足对应流派的等级门槛。
-     * 近战/远程/道法看各自那一维;防御看气;通用看三门武器流派里最高的一门;被动看战斗等级。
+     * 近战/远程/道法看各自那一维;防御看气;通用看三门武器流派里最高的一门;被动看七维中最高的一项。
      */
     @Transactional
     public Map<String, Object> learnCombatSkill(Long userId, Long familyId, String code, String opId) {
@@ -12977,7 +12977,7 @@ public class HomesteadService {
 
     /**
      * 技能解锁门槛:近战/远程/道法看各自那一维;防御看气;通用看三门武器流派里最高的一维;
-     * 被动看战斗等级。地图只决定打什么怪、掉什么,不再参与技能解锁。
+     * 被动看七维中最高的一项。地图只决定打什么怪、掉什么,不再参与技能解锁。
      */
     private static int skillGate(Profile profile, BattleSkillDef def) {
         var professions = profile.professions;
@@ -12985,7 +12985,7 @@ public class HomesteadService {
             case BattleSkillDef.SCHOOL_MELEE, BattleSkillDef.SCHOOL_RANGED, BattleSkillDef.SCHOOL_MAGIC ->
                     professions.levelOf(def.school());
             case BattleSkillDef.SCHOOL_DEFENSE -> professions.levelOf("QI");
-            case BattleSkillDef.SCHOOL_PASSIVE -> professions.combatLevel();
+            case BattleSkillDef.SCHOOL_PASSIVE -> HomesteadProfessions.CODES.stream().mapToInt(professions::levelOf).max().orElse(1);
             default -> HomesteadCombatBook.SCHOOLS.stream().mapToInt(professions::levelOf).max().orElse(1);
         };
     }
@@ -12996,7 +12996,7 @@ public class HomesteadService {
             case BattleSkillDef.SCHOOL_RANGED -> "远程";
             case BattleSkillDef.SCHOOL_MAGIC -> "道法";
             case BattleSkillDef.SCHOOL_DEFENSE -> "气";
-            case BattleSkillDef.SCHOOL_PASSIVE -> "战斗等级";
+            case BattleSkillDef.SCHOOL_PASSIVE -> "七维中任一项";
             default -> "三门武器流派";
         };
     }

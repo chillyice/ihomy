@@ -191,11 +191,13 @@ public final class QuestBoard {
         long seed = HomesteadEngine.mix64(userId ^ epoch ^ (slot * GOLDEN) ^ ((long) nonce * 0xD6E8FEB86659FD93L));
         String rarity = rarityOf(seed, quests.board().epicBp(deskLevel));
         if (blocked && RARITY_COMMON.equals(rarity)) rarity = RARITY_FINE;
-        String type = typeOf(seed);
-        // 讨伐按地图出:不再遍历技能家族,九张图各自独立
-        if (QuestDef.TYPE_HUNT.equals(type)) {
-            return huntQuest(content, quests, access, seed, rarity, blocked, blockedCode);
+        String rolled = typeOf(seed);
+        if (QuestDef.TYPE_HUNT.equals(rolled)) {
+            Quest hunt = huntQuest(content, quests, access, seed, rarity, blocked, blockedCode);
+            if (hunt != null || blocked) return hunt;
         }
+        // 当前配装打不过任何目标时，用同一种子生成修习单，避免委托空格或刷新失败。
+        String type = QuestDef.TYPE_HUNT.equals(rolled) ? QuestDef.TYPE_PRACTICE : rolled;
         var family = content.skills().stream().filter(s -> matchesType(s, type)).toList();
         int start = (int)((seed >>> 40) % family.size());
         var rarities = List.of(RARITY_COMMON, RARITY_FINE, RARITY_RARE, RARITY_EPIC);
@@ -231,7 +233,7 @@ public final class QuestBoard {
     }
 
     /**
-     * 讨伐委托:按当前战斗等级筛图,再在地图怪物里挑一只打得过的(三次模拟胜两场)。
+     * 讨伐委托:按七维和配装挑选能打赢的目标(三次模拟胜两场)。
      * 屏蔽牌按地图生效——同品质区间内换一张图,换不到就降档。
      */
     private static Quest huntQuest(HomesteadContent content, QuestDef.QuestsFile quests, QuestAccess access,
@@ -239,7 +241,7 @@ public final class QuestBoard {
         var rarities = List.of(RARITY_COMMON, RARITY_FINE, RARITY_RARE, RARITY_EPIC);
         for (int rank = rarities.indexOf(rarity); rank >= (blocked ? 1 : 0); rank--) {
             var template = pickTemplate(quests, QuestDef.TYPE_HUNT, rarities.get(rank));
-            if (template == null || access.combatLevel() < template.minLevel()) continue;
+            if (template == null) continue;
             var maps = access.huntMaps(content);
             if (maps.isEmpty()) continue;
             int start = (int) ((seed >>> 44) % maps.size());

@@ -92,7 +92,6 @@
               <small v-if="row.power != null" class="arena-rating"
                 ><StatIcon code="powerBp" :size="14" /> {{ explain('power', { n: row.power }) }}</small
               >
-              <small v-else-if="row.cost != null" class="arena-rating">{{ explain('fee', { fee: row.cost }) }}</small>
             </template>
           </ItemTiles>
           <div v-if="selected !== 'DEEP' && region.boss" class="arena-path">
@@ -131,8 +130,8 @@
             >
               <BestiaryPortrait :code="foe.code" />
               <span>
-                <small v-if="foe.boss">{{ explain('bossWave') }} · {{ $t('games.homestead.battleKind.BOSS') }}</small>
                 {{ monsterName(foe.code) }}
+                <small v-if="foe.boss">{{ explain('bossWave') }}</small>
               </span>
             </button>
           </div>
@@ -165,8 +164,9 @@
               @inspect="inspectDrop"
             />
             <div v-else class="arena-cost">
+              <span>{{ $t('games.homestead.workCard.cost') }}</span>
               <strong>{{ explain('ticket', { fee: fee.toLocaleString() }) }}</strong>
-              <span v-if="budget">{{ explain('total', { n: budget.total.toLocaleString() }) }}</span>
+              <span v-if="budget && Number(runTimes) > 1">{{ explain('total', { n: budget.total.toLocaleString() }) }}</span>
               <span v-if="budget?.short && coins >= fee" class="is-short">{{ explain('affordable', { n: budget.affordable }) }}</span>
             </div>
             <div class="action-fields arena-fields prep-options">
@@ -371,7 +371,7 @@
                 {{
                   mode === 'ONE'
                     ? $t('games.homestead.arena.startOne', { name: monsterName(chosen) })
-                    : $t(mode === 'DEEP' ? 'games.homestead.arena.startDeep' : 'games.homestead.arena.startRun', { fee })
+                    : $t(mode === 'DEEP' ? 'games.homestead.arena.startDeep' : 'games.homestead.arena.startRun')
                 }}
               </button>
             </div>
@@ -770,13 +770,11 @@ function scout(code) {
 }
 const tiles = computed(() =>
   selected.value === 'DEEP'
-    ? props.deepDungeons.map((map) => ({ code: map.code, name: map.label, cost: feeOf(map) }))
+    ? props.deepDungeons.map((map) => ({ code: map.code, name: map.label }))
     : (region.value?.monsters || [])
         .filter(Boolean)
         .map((code) => ({ code, name: monsterName(code), power: props.actionMap[code]?.battle?.power }))
-        .concat([
-          { code: 'REGION', name: explain('full', { boss: monsterName(region.value?.boss) }), cost: feeOf(region.value), accent: true },
-        ]),
+        .concat([{ code: 'REGION', name: region.value?.label, accent: true }]),
 )
 function selectMap(code) {
   prepOpen.value = false
@@ -1397,10 +1395,6 @@ onBeforeUnmount(() => {
   .prep-lineup button.is-boss {
     flex-basis: 100%;
     gap: 8px;
-  }
-  .prep-lineup button.is-boss small {
-    display: inline;
-    margin-right: 8px;
   }
 }
 .prep-lineup small {

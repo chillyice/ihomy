@@ -576,7 +576,7 @@ class HomesteadServiceBattleTest {
         levels.put("MAGIC", magic);
         levels.put("QI", qi);
         player.setProfessions(mapper.writeValueAsString(
-                new HomesteadProfessions.Data(levels, xp, 0, null, 0, Map.of())));
+                new HomesteadProfessions.Data(levels, xp, null, 0, Map.of())));
     }
 
     private static Map<?, ?> schoolRow(Map<?, ?> combatSkills, String school) {

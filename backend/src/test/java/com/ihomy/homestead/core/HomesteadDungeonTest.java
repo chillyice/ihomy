@@ -174,7 +174,8 @@ class HomesteadDungeonTest {
             var view = HomesteadDuel.derived(new HomesteadDuel.Loadout(AttackType.THRUST, EquipmentDef.Attrs.ZERO, training), 0);
             LOG.info("[balance] migration L{}: HP {} -> {}, MP {} -> {}, attack {} -> {}", level,
                     120 + 8 * level, view.maxHp(), 60 + 2 * level, view.maxMp(), 6 + 6 * level / 10, view.damage());
-            assertEquals(120 + 8 * level, view.maxHp());
+            assertEquals(100L + 10L * training.levelOf("VITALITY"), view.maxHp());
+            assertEquals(100L + 10L * training.levelOf("SPIRIT"), view.maxMp());
             assertEquals(6 + 6 * level / 10, view.damage());
             if (level == 150) assertEquals(360, view.maxMp());
         }

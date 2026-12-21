@@ -20,12 +20,14 @@ public final class QuestAccess {
     private final Set<String> reachable = new HashSet<>();
     private final List<ActionDef> unlocked;
     private final Map<String, Integer> winDamage = new HashMap<>();
+    private final HomesteadContent content;
     private final HomesteadDuel.Loadout gear;
     private final ToIntFunction<ActionDef> powerBp;
     private final long maxHp;
 
     public QuestAccess(HomesteadContent content, Map<String,Integer> levels, Map<String,Integer> buildings,
                        HomesteadDuel.Loadout gear, ToIntFunction<ActionDef> powerBp) {
+        this.content = content;
         this.levels = Map.copyOf(levels);
         this.crafting = content.crafting();
         this.gear = gear.atLevel(levels.values().stream().mapToInt(Integer::intValue).max().orElse(1));
@@ -60,11 +62,6 @@ public final class QuestAccess {
                 .toList();
     }
 
-    /** 战斗等级:七维聚合(含七维场地的等级加成),讨伐委托与怪物胜率都按它算 */
-    public int combatLevel() {
-        return Math.max(1, gear.professions().combatLevel());
-    }
-
     private boolean hasInputs(ActionDef action) {
         return action.inputs().stream().allMatch(input -> reachable.contains(input.item())
                 || crafting != null && reachable.contains(crafting.replacementIngredient(input).item()));
@@ -76,10 +73,13 @@ public final class QuestAccess {
             int wins = 0;
             long total = 0;
             int bonus = powerBp.applyAsInt(action);
+            var skills = content.enemyKit(code).stream().map(skill -> new HomesteadDuel.SkillSlot(skill, 1)).toList();
+            var foes = List.of(new HomesteadDuel.Foe(action.battle(), false, skills, 10000, 10000, 10000,
+                    HomesteadFormation.CENTER, code));
             for (int i = 0; i < 3; i++) {
                 long seed = HomesteadEngine.roll(0xab31L, HomesteadEngine.actionHash(code), i);
-                var result = HomesteadDuel.fight(action.battle(), combatLevel(), gear, bonus, seed,
-                        maxHp, maxHp, false, ignored -> 0L);
+                var result = HomesteadDuel.duel(foes, gear, bonus, seed, maxHp, maxHp, ignored -> 0L,
+                        HomesteadDuel.BattlePlan.NONE, 0).outcome();
                 if (result.won()) {
                     wins++;
                     total += result.damage();
@@ -89,7 +89,7 @@ public final class QuestAccess {
         });
     }
 
-    /** 能出讨伐单的地图:至少有一只怪在当前战斗等级下打得过 */
+    /** 能出讨伐单的地图:当前配装至少打得过一只怪 */
     public List<HomesteadDungeon.Region> huntMaps(HomesteadContent content) {
         return HomesteadDungeon.all().stream()
                 .filter(region -> !huntMonsters(content, region).isEmpty())

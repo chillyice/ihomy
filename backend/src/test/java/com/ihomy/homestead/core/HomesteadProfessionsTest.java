@@ -47,12 +47,13 @@ class HomesteadProfessionsTest {
     }
 
     @Test
-    void migrationPreservesLegacyVitalsAndDamageAcrossAllLevelsAndReloads() {
+    void migrationUsesSevenStatsAndPreservesLegacyDamageAcrossReloads() {
         for (int level = 1; level <= 150; level++) {
             for (AttackType type : List.of(AttackType.SLASH, AttackType.FIRE, AttackType.BOW)) {
                 var first = HomesteadProfessions.read(null, JSON, level, type);
                 assertTrue(first.migrated());
-                assertEquals(120 + 8 * level + 19, first.maxHp(19));
+                assertEquals(119 + 10L * first.levelOf("VITALITY"), first.maxHp(19));
+                assertEquals(100 + 10L * first.levelOf("SPIRIT"), first.maxMp());
                 assertEquals(6 + 6 * level / 10, first.baseAttack(type));
                 if (level == 150) assertEquals(360, first.maxMp());
                 var second = HomesteadProfessions.read(first.write(JSON), JSON, 1, null);
@@ -129,7 +130,7 @@ class HomesteadProfessionsTest {
     private HomesteadProfessions atLevel(int level, Map<String, Integer> progress) {
         Map<String, Integer> levels = new HashMap<>();
         HomesteadProfessions.CODES.forEach(code -> levels.put(code, level));
-        var data = new HomesteadProfessions.Data(levels, progress, 0, null, 0, Map.of());
+        var data = new HomesteadProfessions.Data(levels, progress, null, 0, Map.of());
         return HomesteadProfessions.read(JSON.writeValueAsString(data), JSON, 1, null);
     }
 
@@ -186,5 +187,26 @@ class HomesteadProfessionsTest {
         assertEquals(stats.write(JSON), HomesteadProfessions.read(stats.write(JSON), JSON, 1, null).write(JSON),
                 "加成不落库");
         assertEquals(1, HomesteadProfessions.read(stats.write(JSON), JSON, 1, null).levelOf("VITALITY"));
+    }
+
+    @Test
+    void vitalityAndSpiritOwnTheirRespectiveCapsEvenAfterReload() {
+        var training = HomesteadProfessions.fresh();
+        int initial = training.combatLevel();
+        training.withLevelBonus(Map.of("MELEE", 99, "ATTACK", 80, "QI", 60));
+        assertTrue(training.combatLevel() > initial);
+        assertEquals(110, training.maxHp(0));
+        assertEquals(110, training.maxMp());
+        training.withLevelBonus(Map.of("VITALITY", 3));
+        assertEquals(140, training.maxHp(0));
+        assertEquals(110, training.maxMp());
+        training.withLevelBonus(Map.of("SPIRIT", 5));
+        assertEquals(110, training.maxHp(0));
+        assertEquals(160, training.maxMp());
+        String legacy = training.write(JSON).replaceFirst("\\{", "{\"hpAdjustment\":-4,");
+        var restored = HomesteadProfessions.read(legacy, JSON, 150, AttackType.FIRE);
+        assertEquals(110, restored.maxHp(0));
+        assertEquals(110, restored.maxMp());
+        assertFalse(restored.write(JSON).contains("hpAdjustment"));
     }
 }

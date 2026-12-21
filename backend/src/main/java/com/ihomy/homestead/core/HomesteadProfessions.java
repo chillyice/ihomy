@@ -22,7 +22,7 @@ public final class HomesteadProfessions {
     private static final int[] TRAINING_FACTORS = {1, 1, 3, 5, 12, 32, 48, 72, 96};
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Data(Map<String, Integer> levels, Map<String, Integer> xp, Integer hpAdjustment,
+    public record Data(Map<String, Integer> levels, Map<String, Integer> xp,
                        String migratedSchool, Integer attackAdjustment,
                        Map<String, Map<String, Integer>> allocationDebt) {}
 
@@ -35,7 +35,6 @@ public final class HomesteadProfessions {
     /** 七维场地给的临时等级加成:只影响读出来的有效等级,不写进存档 */
     private Map<String, Integer> levelBonus = Map.of();
     private boolean migrated;
-    private int hpAdjustment;
     private String migratedSchool;
     private int attackAdjustment;
 
@@ -65,9 +64,7 @@ public final class HomesteadProfessions {
             result.levels.put(code, level);
             result.xp.put(code, 0);
         }
-        // Integer levels alone cannot reproduce 120+8t HP or the old 6+floor(.6t) attack.
-        // Keep only the residual, until the corresponding profession earns its next level.
-        result.hpAdjustment = (int) (120L + 8L * top - result.maxHp(0));
+        // 仅保留旧武器攻击的舍入差额。血量与法力只读精、神和装备。
         result.migratedSchool = school;
         result.attackAdjustment = 6 + 6 * top / 10 - (10 + result.primaryLevel(weapon));
         result.migrated = true;
@@ -91,9 +88,6 @@ public final class HomesteadProfessions {
             if (experience != null && result.levelOf(code) < MAX_LEVEL) result.xp.put(code, Math.max(0, experience));
         }
         result.migrated = CODES.stream().anyMatch(code -> data.levels().get(code) == null);
-        if (data.levels().get("VITALITY") != null) {
-            result.hpAdjustment = data.hpAdjustment() == null ? 0 : Math.clamp(data.hpAdjustment(), -4, 4);
-        }
         result.migratedSchool = data.migratedSchool();
         result.attackAdjustment = data.attackAdjustment() == null ? 0 : Math.clamp(data.attackAdjustment(), -5, 0);
         if (data.allocationDebt() != null) {
@@ -111,7 +105,7 @@ public final class HomesteadProfessions {
     }
 
     public String write(ObjectMapper mapper) {
-        return mapper.writeValueAsString(new Data(levels, xp, hpAdjustment, migratedSchool, attackAdjustment, allocationDebt));
+        return mapper.writeValueAsString(new Data(levels, xp, migratedSchool, attackAdjustment, allocationDebt));
     }
 
     public boolean migrated() { return migrated; }
@@ -149,9 +143,10 @@ public final class HomesteadProfessions {
     public int baseAttack(AttackType weapon) {
         return 10 + primaryLevel(weapon) + (schoolOf(weapon).equals(migratedSchool) ? attackAdjustment : 0);
     }
-    public long maxHp(long gearHp) { return 10L * (10 + levelOf("VITALITY")) + hpAdjustment + gearHp; }
-    public long maxMp() { return 10L * (10 + levelOf("SPIRIT")); }
+    public long maxHp(long gearHp) { return 100L + 10L * levelOf("VITALITY") + gearHp; }
+    public long maxMp() { return 100L + 10L * levelOf("SPIRIT"); }
 
+    /** 仅供面板展示和排行，不能作为属性、技能或委托的门槛。 */
     public int combatLevel() {
         int bestSchool = Math.max(levelOf("MAGIC"), Math.max(levelOf("MELEE"), levelOf("RANGED")));
         int best = Math.max(bestSchool, Math.max(levelOf("QI"), levelOf("ATTACK")));
@@ -283,7 +278,6 @@ public final class HomesteadProfessions {
             level++;
         }
         if (level != startLevel) {
-            if (code.equals("VITALITY")) hpAdjustment = 0;
             if (code.equals(migratedSchool)) {
                 migratedSchool = null;
                 attackAdjustment = 0;
