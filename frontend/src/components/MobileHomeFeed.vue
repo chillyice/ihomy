@@ -179,7 +179,7 @@ watch(
 
 .filter-bar {
   position: sticky;
-  top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--island-brand-height, 0px));
   z-index: 10;
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(16px);

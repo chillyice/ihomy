@@ -13,6 +13,9 @@ import Capacitor
 import LocalAuthentication
 import AVFoundation
 import Speech
+#if !IHOMY_PERSONAL
+import ActivityKit
+#endif
 
 // MARK: - 指纹 / 人脸
 
@@ -290,9 +293,54 @@ class IhomyCallPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "IhomyCallPlugin"
     let jsName = "IhomyCall"
     let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "syncActivity", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ensure", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise)
     ]
+
+    @objc func syncActivity(_ call: CAPPluginCall) {
+        #if !IHOMY_PERSONAL
+        if #available(iOS 16.2, *) {
+            let start = call.getDouble("startedAt") ?? 0
+            let video = call.getBool("video") ?? false
+            let muted = call.getBool("muted") ?? false
+            Task { @MainActor in
+                do {
+                    try await self.updateActivity(start: start, video: video, muted: muted)
+                    call.resolve()
+                } catch {
+                    call.reject("Call activity unavailable", nil, error)
+                }
+            }
+            return
+        }
+        #endif
+        call.resolve()
+    }
+
+    #if !IHOMY_PERSONAL
+    @available(iOS 16.2, *)
+    @MainActor
+    private func updateActivity(start: Double, video: Bool, muted: Bool) async throws {
+        let date = Date(timeIntervalSince1970: start / 1000)
+        var current: Activity<IhomyCallAttributes>?
+        for activity in Activity<IhomyCallAttributes>.activities {
+            if start > 0, current == nil, activity.attributes.startedAt == date, activity.attributes.video == video {
+                current = activity
+            } else {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+        guard start > 0, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let content = ActivityContent(state: IhomyCallAttributes.ContentState(muted: muted), staleDate: nil)
+        if let current {
+            await current.update(content)
+        } else {
+            let attributes = IhomyCallAttributes(startedAt: date, video: video)
+            _ = try Activity.request(attributes: attributes, content: content, pushType: nil)
+        }
+    }
+    #endif
 
     @objc func ensure(_ call: CAPPluginCall) {
         let video = call.getBool("video") ?? true

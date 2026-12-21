@@ -10,6 +10,7 @@
 
 import SwiftUI
 import WidgetKit
+import ActivityKit
 import AppIntents
 
 // MARK: - 数据整理
@@ -504,6 +505,61 @@ struct IhomyBookWidget: Widget {
     }
 }
 
+// MARK: - 通话实时活动
+
+@available(iOSApplicationExtension 16.2, *)
+struct IhomyCallWidget: Widget {
+    private var logo: some View {
+        Image("icon-96").resizable().frame(width: 20, height: 20)
+            .clipShape(RoundedRectangle(cornerRadius: 5)).accessibilityHidden(true)
+    }
+
+    private var brand: some View {
+        HStack(spacing: 4) {
+            logo
+            Text("ihomy").font(.system(size: 12, weight: .semibold, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.75)
+        }
+    }
+
+    private func status(_ context: ActivityViewContext<IhomyCallAttributes>) -> some View {
+        let video = context.attributes.video
+        let title = video ? IhomyL10n.t("视频通话", "Video call") : IhomyL10n.t("语音通话", "Voice call")
+        return HStack {
+            Label(title, systemImage: video ? "video.fill" : "phone.fill")
+            if context.state.muted {
+                Image(systemName: "mic.slash.fill").foregroundStyle(.orange)
+                    .accessibilityLabel(Text(IhomyL10n.t("已静音", "Muted")))
+            }
+            Spacer()
+            Text(context.attributes.startedAt, style: .timer).monospacedDigit().multilineTextAlignment(.trailing)
+        }
+        .font(.subheadline)
+    }
+
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: IhomyCallAttributes.self) { context in
+            VStack(alignment: .leading, spacing: 10) {
+                brand
+                status(context)
+            }
+            .padding()
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { brand }
+                DynamicIslandExpandedRegion(.bottom) { status(context) }
+            } compactLeading: {
+                Image(systemName: context.state.muted ? "mic.slash.fill" : (context.attributes.video ? "video.fill" : "phone.fill"))
+                    .foregroundStyle(context.state.muted ? Color.orange : Color.green)
+            } compactTrailing: {
+                brand
+            } minimal: {
+                logo.accessibilityHidden(false).accessibilityLabel(Text("ihomy"))
+            }
+        }
+    }
+}
+
 // MARK: - 卡片包
 
 @main
@@ -514,5 +570,8 @@ struct IhomyWidgetsBundle: WidgetBundle {
         IhomyReminderWidget()
         IhomyCountdownWidget()
         IhomyBookWidget()
+        if #available(iOSApplicationExtension 16.2, *) {
+            IhomyCallWidget()
+        }
     }
 }

@@ -5,11 +5,19 @@
       <!-- KeepAlive 保住三个 Tab 的组件状态(筛选/输入),切换只做轻量过渡,不重新拉数据 -->
       <div
         class="mobile-tab-content"
+        :class="{ 'has-island-brand': showIslandBrand }"
         @touchstart.passive="onTouchStart"
         @touchmove.passive="onTouchMove"
         @touchend.passive="onTouchEnd"
         @touchcancel="onTouchCancel"
       >
+        <span v-if="iphone" ref="insetProbe" class="inset-probe" aria-hidden="true" />
+        <div v-if="showIslandBrand" class="island-strip">
+          <button type="button" :aria-label="'ihomy · ' + $t('common.backToTop')" @click="scrollHome">
+            <img :src="appIcon.image" alt="" width="24" height="24" />
+            ihomy
+          </button>
+        </div>
         <LastDoingCard v-if="showRecent && displayedTab === 'home'" variant="mobile" />
         <Transition :name="tabTransition" mode="out-in" @after-enter="restoreTabScroll">
           <KeepAlive>
@@ -73,6 +81,7 @@ import { isMobileTabActive } from '@/utils/mobileTabs'
 import { quickCapture, resetQuickAlbumCache } from '@/utils/quickCapture'
 import { resetPrefCache } from '@/utils/userPref'
 import { useMobileTabs, resetMobileTabsSync } from '@/composables/useMobileTabs'
+import { useAppIconStore } from '@/stores/appIcon'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -81,7 +90,24 @@ const { t } = useI18n()
 const userStore = useUserStore()
 const props = defineProps({ windowHost: Boolean, showRecent: Boolean })
 // 只有真手机(判据在 useDevice)才自动进浏览器全屏:窄窗桌面端不抢窗口
-const { isPhone, isMobile } = useDevice()
+const { isPhone, isMobile, isLandscape } = useDevice()
+const appIcon = useAppIconStore()
+const iphone = /iPhone/i.test(navigator.userAgent)
+const insetProbe = ref(null)
+const topInset = ref(0)
+// WebKit 不提供岛型标识。按实际安全区留白判断，浏览器收放和旋转时重新测量。
+watch(insetProbe, (el, _, onCleanup) => {
+  topInset.value = 0
+  if (!el || !window.ResizeObserver) return
+  const observer = new ResizeObserver(([entry]) => {
+    topInset.value = entry.contentRect.height
+  })
+  observer.observe(el)
+  onCleanup(() => observer.disconnect())
+})
+const showIslandBrand = computed(() => iphone && isMobile.value && !isLandscape.value && topInset.value >= 54)
+const scrollHome = () =>
+  window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
 const activeTab = ref('home')
 
 const { tabs, editorOpen, openEditor, ensureSynced } = useMobileTabs()
@@ -357,6 +383,40 @@ onMounted(ensureSynced)
   padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   min-height: 100vh;
+}
+.inset-probe {
+  position: absolute;
+  width: 0;
+  height: var(--safe-area-inset-top, 0px);
+  pointer-events: none;
+}
+.has-island-brand {
+  --island-brand-height: 44px;
+}
+.island-strip {
+  position: sticky;
+  top: var(--safe-area-inset-top);
+  z-index: var(--z-sticky);
+  display: flex;
+  justify-content: center;
+  background: var(--color-bg);
+}
+.island-strip button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--island-brand-height);
+  padding: 0 16px;
+  border: none;
+  background: transparent;
+  color: var(--color-brand);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.island-strip img {
+  border-radius: 6px;
 }
 .mobile-sub-content {
   --mobile-header-space: calc(48px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));

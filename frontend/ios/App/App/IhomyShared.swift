@@ -8,6 +8,19 @@
 //
 
 import Foundation
+#if canImport(ActivityKit) && !IHOMY_PERSONAL
+import ActivityKit
+
+@available(iOS 16.2, *)
+struct IhomyCallAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        let muted: Bool
+    }
+
+    let startedAt: Date
+    let video: Bool
+}
+#endif
 import UserNotifications
 
 #if canImport(UIKit)

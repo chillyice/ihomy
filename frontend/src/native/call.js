@@ -8,6 +8,8 @@ import { isNativeApp } from '@/utils/platform'
 
 const IhomyCall = registerPlugin('IhomyCall')
 
+export const syncCallActivity = (state) => IhomyCall.syncActivity(state)
+
 /** 本机是否已经看过说明框(语音/视频各算一次) */
 const INTRO_KEY = 'ihomy:call:permIntro:v1'
 const t = (key) => i18n.global.t(key)
