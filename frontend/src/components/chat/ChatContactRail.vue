@@ -1,6 +1,6 @@
 <template>
   <!-- 聊天对象列:本家(家庭头像入口+成员) + 亲友圈(圈内家庭→成员);点成员开私聊 -->
-  <aside class="chat-rail" :class="{ narrow }">
+  <aside class="chat-rail" :class="{ narrow, fill }">
     <div v-loading="loading" class="rail-scroll">
       <button
         v-if="assistant.eligible"
@@ -112,7 +112,11 @@ import UserPresenceDot from '@/components/UserPresenceDot.vue'
 import FamilyCover from '@/components/FamilyCover.vue'
 
 // narrow:对象列被拖到只剩头像宽时,名字/角标收起来(未读改成头像上的小红点)
-defineProps({ narrow: { type: Boolean, default: false } })
+// fill:手机竖屏整页会话列表,铺满宽高并使用更大的点击行
+defineProps({
+  narrow: { type: Boolean, default: false },
+  fill: { type: Boolean, default: false },
+})
 const emit = defineEmits(['select'])
 function pickContact(open) {
   open()
@@ -301,6 +305,41 @@ onMounted(() => assistant.refreshPending())
 }
 .rail-family-loading {
   height: 28px;
+}
+/* 整页会话列表:铺满宽高,行高与头像按触屏加大 */
+.chat-rail.fill {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  margin-right: 0;
+  padding: 4px 8px 8px;
+  border-right: none;
+  border-radius: 0;
+  background: transparent;
+}
+.chat-rail.fill .rail-scroll {
+  gap: 2px;
+  padding-bottom: 12px;
+}
+.chat-rail.fill .rail-group-label {
+  margin: 12px 12px 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.chat-rail.fill .rail-item {
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.chat-rail.fill .rail-avatar,
+.chat-rail.fill .rail-room-icon {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+.chat-rail.fill .rail-empty {
+  padding: 8px 12px;
 }
 /* 拖到只剩头像宽:收起文字与分组标题,未读缩成头像上的小红点。
    内边距补齐 1px 分隔线,让头像在整条栏位里真正居中 */

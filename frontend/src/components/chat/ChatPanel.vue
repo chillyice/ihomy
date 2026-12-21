@@ -15,8 +15,11 @@
         ></div>
       </div>
       <div class="chat-main">
-        <div class="chat-main-head paper-heading">
-          <button v-if="singlePane" type="button" class="head-back" @click="emit('contacts')">{{ $t('windowTools.contacts') }}</button>
+        <div class="chat-main-head paper-heading" :class="{ 'single-pane': singlePane }">
+          <button v-if="singlePane" type="button" class="head-back head-contacts" @click="emit('contacts')">
+            <el-icon :size="14"><ArrowLeft /></el-icon>
+            {{ $t('windowTools.contacts') }}
+          </button>
           <button
             v-else
             type="button"
@@ -62,7 +65,7 @@
 // 组装层:对象列收起/展开与宽度(都记本机)、会话标题;消息滚动/发送逻辑分别在 ChatMessages/ChatComposer
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Expand, Fold } from '@element-plus/icons-vue'
+import { ArrowLeft, Expand, Fold } from '@element-plus/icons-vue'
 import { useChatStore } from '@/stores/chat'
 import { useAssistantStore } from '@/stores/assistant'
 import { useThemeStore } from '@/stores/theme'
@@ -324,6 +327,18 @@ watch(
 .head-back {
   margin-left: auto;
   font-size: 12px;
+}
+/* 单栏会话头的「会话列表」是返回入口,靠左并给标题让出弹性空间 */
+.chat-main-head.single-pane .head-title {
+  flex: 1;
+}
+.head-contacts {
+  margin-left: 0;
+  gap: 2px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
 }
 /* 连接状态徽标:常在会话头最右,绿点=已连接,红点=连接中/重连 */
 .conn-chip {

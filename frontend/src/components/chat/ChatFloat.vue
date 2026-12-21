@@ -230,8 +230,11 @@ watch(roomActive, (v) => {
   tab.value = v ? 'room' : 'family'
 })
 
-/** 登录且非独立页才挂载(独立页自带配色接管,不套外壳);聊天室页开关可隐藏 */
-const show = computed(() => userStore.isLoggedIn && !route.meta.standalone && floatsStore.chat)
+/** 登录且非独立页才挂载(独立页自带配色接管,不套外壳);聊天室页开关可隐藏。
+    手机进整页聊天室后不再叠浮球:页面本身就是聊天,也避免浮球压住输入区/发送键。 */
+const show = computed(
+  () => userStore.isLoggedIn && !route.meta.standalone && floatsStore.chat && !(isMobile.value && route.path === '/chat'),
+)
 
 /** 沉浸页(游戏/GBA):只显示收起球,不自动展开(拍板 #2) */
 const immersiveRoute = computed(() => route.path.startsWith('/games') || route.path.startsWith('/tools/gba'))

@@ -42,7 +42,7 @@
         </aside>
         <section><AssistantConversation /></section>
       </div>
-      <ChatContactRail v-else-if="showContacts" :key="familyScope" class="window-contacts" @select="selected" />
+      <ChatContactRail v-else-if="showContacts" :key="familyScope" class="window-contacts" :fill="portraitPane" @select="selected" />
       <div v-else-if="theme.theme === 'window' && !singlePane" class="family-inbox">
         <aside>
           <h3>{{ $t('windowTools.contacts') }}</h3>
@@ -50,7 +50,7 @@
         </aside>
         <ChatPanel single-pane @contacts="focusContacts" @select="selected" />
       </div>
-      <ChatPanel v-else :single-pane="singlePane" @contacts="navigateBack(router)" @select="selected" />
+      <ChatPanel v-else :single-pane="singlePane" @contacts="backToContacts" @select="selected" />
     </div>
   </div>
 </template>
@@ -76,10 +76,13 @@ const route = useRoute()
 const router = useRouter()
 const user = useUserStore()
 const theme = useThemeStore()
-const { isWide, isMobile } = useDevice()
+const { isWide, isMobile, isLandscape } = useDevice()
 // 手机壳(纯 OPS 走旧控制台,没有手机页头)才把标题并进顶栏、挂浮窗开关
 const mobileShell = computed(() => isMobile.value && !user.isPureOps)
-const singlePane = computed(() => theme.theme === 'window' && !isWide.value)
+const windowSinglePane = computed(() => theme.theme === 'window' && !isWide.value)
+// 手机竖屏先展示整页会话列表,点选对象后再进入单个会话;横屏仍保留对象列并排
+const portraitPane = computed(() => isMobile.value && !isLandscape.value)
+const singlePane = computed(() => windowSinglePane.value || portraitPane.value)
 const familyScope = computed(() => [user.userInfo?.id, user.userInfo?.familyId].join('/'))
 const showContacts = computed(() => singlePane.value && !['assistant', 'conversation'].includes(route.query.target))
 const chatBox = ref(null)
@@ -98,17 +101,27 @@ function fitKeyboard() {
     restingHeight = window.innerHeight
   }
   const reduced = Math.max(restingHeight, window.innerHeight) - height > 90
-  const open = singlePane.value && (editing || keyboardFrame.value) && reduced && (!viewport || viewport.scale === 1)
+  const open = windowSinglePane.value && (editing || keyboardFrame.value) && reduced && (!viewport || viewport.scale === 1)
   keyboardFrame.value = open ? { '--keyboard-top': (viewport?.offsetTop || 0) + 'px', '--keyboard-height': height + 'px' } : null
   document.documentElement.classList.toggle('window-chat-keyboard', !!open)
 }
 function selected() {
-  if (theme.theme !== 'window') return
+  // 桌面暖居是并排双栏,选对象不切路由;窗边主题与竖屏单栏才走 target 切换
+  if (theme.theme !== 'window' && !singlePane.value) return
   const target = chatStore.activeKey === 'ai' ? 'assistant' : 'conversation'
   if (showContacts.value) chatStore.chatPageActive = true
   if (chatStore.activeKey == null && chatStore.unread) chatStore.loadHistory({ force: true, markRead: true })
   if (route.query.target === target) return
   router[showContacts.value ? 'push' : 'replace']({ path: '/chat', query: { target } })
+}
+function backToContacts() {
+  // 竖屏会话是从会话列表 push 进来的:能回退就回退,深链直达时替换成列表
+  if (portraitPane.value) {
+    if (window.history.state?.back === '/chat') router.back()
+    else router.replace({ path: '/chat' })
+    return
+  }
+  navigateBack(router)
 }
 function focusContacts() {
   chatBox.value?.querySelector('.family-inbox aside button')?.focus()
@@ -117,7 +130,7 @@ watch(
   () => [route.query.target, familyScope.value],
   ([target]) => {
     if (target === 'assistant' && chatStore.activeKey !== 'ai') chatStore.openAssistant()
-    else if (target !== 'assistant' && chatStore.activeKey === 'ai' && theme.theme === 'window') chatStore.closeDm()
+    else if (target !== 'assistant' && chatStore.activeKey === 'ai' && (theme.theme === 'window' || singlePane.value)) chatStore.closeDm()
   },
   { immediate: true },
 )
@@ -319,26 +332,30 @@ html.theme-warm .chat-page :deep(.assistant-bubble.mine) {
   background: var(--color-card-2);
 }
 @media (max-width: 768px) {
-  /* 在会话和联系人下方留一整行写信，展开或拖宽联系人时也能点到每个工具。 */
-  html.theme-warm .chat-page :deep(.chat-panel-body:has(.chat-composer)) {
+  /* 暖居窄屏横放(仍有对象列并排)时,在会话和联系人下方留一整行写信,展开或拖宽联系人时也能点到每个工具;
+     竖屏单栏时没有 rail-slot,消息区与输入区都铺满整行。 */
+  html.theme-warm .chat-page :deep(.chat-panel-body:has(.rail-slot):has(.chat-composer)) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
-  html.theme-warm .chat-page :deep(.chat-main:has(.chat-composer)) {
+  html.theme-warm .chat-page :deep(.chat-panel-body:has(.rail-slot):has(.chat-composer) .chat-main:has(.chat-composer)) {
     display: contents;
   }
-  html.theme-warm .chat-page :deep(.chat-panel-body:has(.chat-composer) .rail-slot) {
+  html.theme-warm .chat-page :deep(.chat-panel-body:has(.rail-slot):has(.chat-composer) .rail-slot) {
     grid-row: 1 / 3;
   }
-  html.theme-warm .chat-page :deep(.chat-composer) {
+  html.theme-warm .chat-page :deep(.chat-panel-body:has(.rail-slot):has(.chat-composer) .chat-composer) {
     grid-column: 1 / -1;
   }
   html.theme-warm .chat-page :deep(.composer-toolbar) {
     flex-wrap: wrap;
   }
-  html.theme-warm .has-chat-float :deep(.msg-input) {
-    padding-inline-end: 60px;
+  /* 竖屏整页会话列表:铺满宽高,去掉对象列的侧栏底色与右边框 */
+  html.theme-warm .chat-page :deep(.chat-rail.fill) {
+    padding: 4px 8px 8px;
+    background-color: transparent;
+    border-radius: 0;
   }
 }
 </style>
