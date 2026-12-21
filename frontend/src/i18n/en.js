@@ -2252,6 +2252,7 @@ export default {
       tabQuest: 'Quests',
       tabWeekly: 'Weekly',
       tabYard: 'Yard',
+      navBadge: '{n} ready to claim',
       tabRiver: 'Artisans’ Ferry',
       journeys: 'Field trips',
       workGate: 'Reach level {need} in every gathering and processing skill for the ferry. Lowest level {value}.',

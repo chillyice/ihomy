@@ -2209,6 +2209,7 @@ export default {
       tabQuest: '任务',
       tabWeekly: '周常',
       tabYard: '场地',
+      navBadge: '有 {n} 项可领取',
       tabRiver: '百工渡',
       journeys: '山河游历',
       workGate: '采集、加工每项达到 {need} 级开放百工渡，当前最低 {value} 级',

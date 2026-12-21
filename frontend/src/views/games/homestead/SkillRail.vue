@@ -1,21 +1,25 @@
 <template>
   <nav class="hs-navigation" :class="{ 'is-compact': showVillage }" :aria-label="$t('games.homestead.workshop.navigation')">
     <Teleport to="#homestead-nav-dock">
-      <select
-        class="hs-nav-select"
-        :style="selectedArt && { '--yard-page-art': `url('${selectedArt}')` }"
-        :class="{ 'has-yard-art': selectedArt }"
-        :value="selected"
-        :aria-label="$t('games.homestead.workshop.navigation')"
-        @change="$emit('select', $event.target.value)"
-      >
-        <option v-if="showVillage" value="VILLAGE">{{ $t('games.homestead.village.map') }}</option>
-        <optgroup v-for="group in groups" :key="group.key" :label="group.name">
-          <option v-for="entry in group.entries" :key="entry.code" :value="entry.code">
-            {{ entry.name }} {{ entry.level != null ? $t('games.homestead.level', { n: entry.level }) : '' }}
-          </option>
-        </optgroup>
-      </select>
+      <div class="hs-nav-picker">
+        <select
+          class="hs-nav-select"
+          :style="selectedArt && { '--yard-page-art': `url('${selectedArt}')` }"
+          :class="{ 'has-yard-art': selectedArt }"
+          :value="selected"
+          :aria-label="$t('games.homestead.workshop.navigation')"
+          @change="$emit('select', $event.target.value)"
+        >
+          <option v-if="showVillage" value="VILLAGE">{{ $t('games.homestead.village.map') }}</option>
+          <optgroup v-for="group in groups" :key="group.key" :label="group.name">
+            <option v-for="entry in group.entries" :key="entry.code" :value="entry.code">
+              {{ entry.name }} {{ entry.level != null ? $t('games.homestead.level', { n: entry.level }) : '' }}
+              {{ badgeOf(entry.code) ? '●' : '' }}
+            </option>
+          </optgroup>
+        </select>
+        <i v-if="totalBadge" class="hs-nav-dot is-dock" aria-hidden="true" />
+      </div>
     </Teleport>
     <div class="hs-directory" :lang="locale">
       <button
@@ -32,6 +36,7 @@
         <h3>
           <button type="button" class="hs-nav-group" :aria-expanded="!collapsed.has(group.key)" @click="toggleGroup(group.key)">
             {{ group.name }}
+            <i v-if="collapsed.has(group.key) && groupBadge(group)" class="hs-nav-dot is-group" aria-hidden="true" />
             <el-icon aria-hidden="true"><ArrowDown /></el-icon>
           </button>
         </h3>
@@ -60,8 +65,10 @@
             </el-icon>
             <span>{{ entry.name }}</span
             ><em v-if="entry.code === workingSkill" :title="$t('games.homestead.current')">●</em>
+            <span v-if="badgeOf(entry.code)" class="hs-nav-sr-only">{{ $t('games.homestead.navBadge', { n: badgeOf(entry.code) }) }}</span>
             <small v-if="entry.level != null">{{ entry.level }}</small>
             <i v-if="entry.level != null" class="hs-skill-bar" aria-hidden="true"><span :style="{ width: xpPercent(entry) + '%' }" /></i>
+            <i v-if="badgeOf(entry.code)" class="hs-nav-dot" aria-hidden="true" />
           </button>
         </template>
       </section>
@@ -83,9 +90,13 @@ const props = defineProps({
   selected: String,
   workingSkill: String,
   showVillage: Boolean,
+  /** 主导航红点:{ [页面/技能码]: 可领取数量 } */
+  badges: { type: Object, default: () => ({}) },
 })
 defineEmits(['select'])
 const { t, locale } = useI18n()
+const badgeOf = (code) => Number(props.badges?.[code]) || 0
+const groupBadge = (group) => group.entries.reduce((sum, entry) => sum + badgeOf(entry.code), 0)
 const selectedArt = computed(() => props.showVillage && yardPageArt[props.selected])
 /** 技能行底部那条经验进度条:0~100,服务端没给比例就当作 0 */
 const xpPercent = (entry) => {
@@ -116,6 +127,7 @@ const groups = computed(() => {
     },
   ].filter((group) => group.entries.length)
 })
+const totalBadge = computed(() => groups.value.reduce((sum, group) => sum + groupBadge(group), 0))
 /** 折叠状态按组独立记:默认全展开,点哪组只动哪组 */
 const collapsed = ref(new Set())
 function toggleGroup(key) {
@@ -294,6 +306,46 @@ watch(
 .hs-nav-select {
   display: none;
 }
+.hs-nav-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 184px;
+}
+.hs-nav-picker .hs-nav-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* 可领取/可收取红点:贴在条目右上角,不占导航布局 */
+.hs-nav-dot {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-danger);
+  box-shadow: 0 0 0 2px var(--color-card);
+  pointer-events: none;
+}
+.hs-nav-dot.is-dock {
+  position: static;
+  flex: none;
+}
+.hs-nav-dot.is-group {
+  position: static;
+  margin-inline-start: auto;
+  margin-inline-end: 6px;
+  box-shadow: none;
+}
+.hs-nav-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 @media (prefers-reduced-motion: reduce) {
   .hs-directory em {
     animation: none;
@@ -309,6 +361,10 @@ watch(
   }
   .hs-directory {
     display: none;
+  }
+  .hs-nav-picker {
+    display: flex;
+    width: 100%;
   }
   .hs-nav-select {
     display: block;

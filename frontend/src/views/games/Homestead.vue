@@ -228,6 +228,7 @@
           :professions="professions?.rows"
           :selected="pane === 'DUNGEON' && focusProfession ? 'PROF:' + focusProfession : pane === 'WORK' ? activeSkill : pane"
           :working-skill="workingSkill"
+          :badges="navBadges"
           @select="navigate"
         />
         <section class="hs-main" :key="pane === 'WORK' ? activeSkill : pane">
@@ -1057,6 +1058,7 @@ import CombatSkillBoard from './homestead/CombatSkillBoard.vue'
 import ShopPane from './homestead/ShopPane.vue'
 import DungeonPane from './homestead/DungeonPane.vue'
 import { apprenticeStock, apprenticeSupplyKey } from '@/utils/games/homesteadApprentice'
+import { homesteadBadges } from '@/utils/games/homesteadBadges'
 import { provideToolGrowth } from './homestead/toolGrowth'
 import JourneyGuide from './homestead/JourneyGuide.vue'
 import WeeklyPane from './homestead/WeeklyPane.vue'
@@ -1425,6 +1427,19 @@ provide(apprenticeSupplyKey, {
   collect: collectApprentice,
   skillName,
 })
+/** 主导航红点:任务/福袋、周常、学徒产出、今日访客与采集发现 */
+const navBadges = computed(() =>
+  homesteadBadges({
+    questInfo: questInfo.value,
+    questSlots: questSlotRows.value,
+    apprentice: apprentice.value,
+    actions: actionMap.value,
+    nowMs: apprenticeNow.value,
+    weekly: weekly.value,
+    discoveries: discoveryRows.value,
+    contentActions: content.value?.actions,
+  }),
+)
 const yardFocus = ref('')
 
 const { t } = useI18n()
