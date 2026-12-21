@@ -27,3 +27,9 @@ export function renderMarkdown(src, sanitizeOptions) {
   if (!src) return ''
   return DOMPurify.sanitize(marked.parse(src), sanitizeOptions)
 }
+
+// 行内富文本(日程内容等单行片段):不包 <p>,与 renderMarkdown 共用同一套消毒口径
+export function renderInlineMarkdown(src, sanitizeOptions) {
+  if (!src) return ''
+  return DOMPurify.sanitize(marked.parseInline(String(src)), sanitizeOptions)
+}

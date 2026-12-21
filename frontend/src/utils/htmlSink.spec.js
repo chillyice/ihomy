@@ -13,7 +13,7 @@ const ALLOW_FILES = ['views/Kada.vue', 'views/BitPouch.vue', 'views/bitpouch/BpT
 
 // 消毒入口:标记导入 + 实际调用(只导入不调用不算)
 const SANITIZER_IMPORT = /from\s+['"]@\/utils\/markdown['"]/
-const SANITIZER_CALL = /renderMarkdown\s*\(/
+const SANITIZER_CALL = /(?:renderMarkdown|renderInlineMarkdown)\s*\(/
 
 function walk(dir, exts, out = []) {
   for (const name of readdirSync(dir)) {

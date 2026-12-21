@@ -7,7 +7,7 @@
     :title="isEdit ? $t('schedule.dialog.edit') : $t('schedule.dialog.create')"
     :show-close="!saving"
     :close-on-click-modal="!saving"
-    :close-on-press-escape="!saving"
+    :close-on-press-escape="!saving && !contentFullscreen"
     width="480px"
   >
     <div class="type-line">
@@ -21,12 +21,12 @@
         <el-input v-model="form.title" maxlength="100" :placeholder="$t('schedule.dialog.titlePlaceholder')" />
       </el-form-item>
       <el-form-item :label="$t('schedule.dialog.content')">
-        <el-input
+        <ScheduleContentEditor
+          ref="contentEditorRef"
           v-model="form.content"
-          type="textarea"
-          :rows="2"
-          maxlength="500"
+          :maxlength="500"
           :placeholder="$t('schedule.dialog.contentPlaceholder')"
+          @fullscreen-change="contentFullscreen = $event"
         />
       </el-form-item>
 
@@ -126,7 +126,7 @@
 <script setup>
 // 表单始终只保留「标题/内容/日期/循环/提醒」这些原始开关,分类由 computed 推导;
 // 编辑态锁住循环与提醒方式的可选范围,避免跨表搬迁导致数据丢失
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useScheduleSave } from '@/composables/useScheduleSave'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
@@ -136,6 +136,7 @@ import { isDateString, todayString } from '@/utils/scheduleCalendar'
 import { loadLastChannels, normalizeChannels, saveLastChannels } from '@/utils/notifyChannels'
 import { useAudience } from '@/composables/useAudience'
 import AudiencePicker from '@/components/common/AudiencePicker.vue'
+import ScheduleContentEditor from '../ScheduleContentEditor.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -189,6 +190,8 @@ const blank = () => {
 }
 
 const form = reactive(blank())
+const contentEditorRef = ref(null)
+const contentFullscreen = ref(false)
 
 // 从完整记录回填表单:ONCE 映射成 NONE,每年循环按历法取月日
 const fill = (it) => {
@@ -259,7 +262,12 @@ const fill = (it) => {
 watch(
   () => props.modelValue,
   async (open) => {
-    if (!open) return
+    if (!open) {
+      // 父弹窗被关闭时把全屏编辑器一并收起,避免浮层留在页面上
+      contentEditorRef.value?.leaveFullscreen?.()
+      contentFullscreen.value = false
+      return
+    }
     reset()
     Object.assign(form, fill(props.item))
     // 编辑时载入该条已选的圈;新建只载圈列表(类型可能随表单变化,保存时再定)
@@ -378,6 +386,9 @@ const onSave = async () => {
     return ElMessage.warning(t('schedule.dialog.needDate'))
   }
   if (form.remind !== 'NONE' && !form.time) return ElMessage.warning(t('schedule.dialog.needTime'))
+  if (form.content && form.content.length > 500) {
+    return ElMessage.warning(t('schedule.dialog.contentTooLong', { max: 500 }))
+  }
   if (k === 'REMINDER' || k === 'TASK') {
     if (form.repeat !== REPEAT.YEARLY && !form.date) return ElMessage.warning(t('schedule.dialog.needDate'))
     if (form.repeat === REPEAT.YEARLY && form.calendar === 'lunar' && (!form.month || !form.day)) {

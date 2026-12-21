@@ -58,9 +58,9 @@
           <span class="k">{{ $t('schedule.detail.timeLabel') }}</span>
           <span class="v">{{ String(record.remindTime).slice(0, 5) }}</span>
         </div>
-        <div v-if="detailDescription" class="detail-line">
+        <div v-if="detailDescription" class="detail-line detail-content">
           <span class="k">{{ $t('schedule.detail.description') }}</span>
-          <span class="v">{{ detailDescription }}</span>
+          <ScheduleContent :content="detailDescription" :interactive="canToggleContent" @toggle="onToggleContentLine" />
         </div>
 
         <template v-if="kind === 'PLAN'">
@@ -123,11 +123,12 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Delete } from '@element-plus/icons-vue'
-import { likeApi, planApi } from '@/api'
+import { likeApi, planApi, reminderApi } from '@/api'
 import { classify } from '@/utils/scheduleType'
 import { formatRelativeTime } from '@/utils/datetime'
 import { useUserStore } from '@/stores/user'
 import AddToWishDialog from '@/components/wish/AddToWishDialog.vue'
+import ScheduleContent from '../ScheduleContent.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -136,7 +137,7 @@ const props = defineProps({
   /** 对应表的完整记录,已不存在时为 null */
   record: { type: Object, default: null },
 })
-const emit = defineEmits(['update:modelValue', 'edit', 'delete', 'saved'])
+const emit = defineEmits(['update:modelValue', 'edit', 'delete', 'saved', 'content-saved'])
 const { t } = useI18n()
 
 const visible = computed({
@@ -181,7 +182,30 @@ const memberText = computed(() => {
   return readOnly.value ? '' : t('schedule.detail.familyAnniversary')
 })
 const detailDate = computed(() => props.record?.targetDate || props.record?.remindDate || '')
-const detailDescription = computed(() => props.record?.description || props.record?.content || '')
+const recordContent = computed(() => props.record?.description || props.record?.content || '')
+// 勾选条目走乐观更新:先改展示再写库,失败回滚;列表重载回来以服务端内容为准
+const contentOverride = ref(null)
+const detailDescription = computed(() => contentOverride.value ?? recordContent.value)
+const canToggleContent = computed(() => isLoggedIn.value && !readOnly.value && ['REMINDER', 'PLAN'].includes(props.kind))
+watch(
+  () => [props.record?.id, recordContent.value],
+  () => {
+    contentOverride.value = null
+  },
+)
+
+const onToggleContentLine = async ({ content }) => {
+  if (!props.record?.id || !canToggleContent.value) return
+  const previous = detailDescription.value
+  contentOverride.value = content
+  try {
+    if (props.kind === 'PLAN') await planApi.update(props.record.id, { description: content })
+    else await reminderApi.update(props.record.id, { content })
+    emit('content-saved')
+  } catch {
+    contentOverride.value = previous
+  }
+}
 
 // ---- 送祝福:复用统一点赞(contentType=anniversary),只写 content_like,不动对方的纪念日 ----
 const blessed = ref(false)
@@ -295,6 +319,13 @@ const removeTask = async (task) => {
 .detail-line .v {
   color: var(--color-text);
   word-break: break-word;
+}
+.detail-line.detail-content {
+  align-items: flex-start;
+}
+.detail-line.detail-content :deep(.sched-content) {
+  flex: 1;
+  min-width: 0;
 }
 .detail-actions {
   display: flex;

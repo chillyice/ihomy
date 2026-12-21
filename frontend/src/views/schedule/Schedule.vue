@@ -129,6 +129,7 @@
       @edit="onDetailEdit"
       @delete="onDelete"
       @saved="onSaved"
+      @content-saved="reloadAll"
     />
   </div>
 </template>
