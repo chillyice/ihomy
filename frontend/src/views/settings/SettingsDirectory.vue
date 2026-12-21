@@ -8,7 +8,7 @@
           :key="panel.id"
           type="button"
           class="entry"
-          :class="{ 'family-cover': panel.id === 'family' }"
+          :class="{ 'family-cover': panel.id === 'family', 'privacy-row': panel.id === 'privacy' }"
           @click="$emit('open', panel.id)"
         >
           <template v-if="panel.id === 'family'">
@@ -53,6 +53,7 @@ const userStore = useUserStore()
 const orderedGroups = computed(() => [...props.groups.filter((g) => g.key === 'family'), ...props.groups.filter((g) => g.key !== 'family')])
 const summaries = computed(() => ({
   profile: userStore.userInfo?.nickname,
+  privacy: t('agreement.manageHint'),
   health: t('settings.health.privacyTitle'),
   content: t('settings.dailyContent'),
   media: t('settings.mediaMine.title'),
@@ -230,6 +231,16 @@ html.theme-warm .family-cover {
 .entries-account .entry-arrow {
   position: absolute;
   inset: 15px 12px auto auto;
+}
+.entries-account .privacy-row {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--color-border);
+}
+.entries-account .privacy-row .entry-arrow {
+  position: static;
 }
 .entries-account .entry:active,
 .family-cover:active {

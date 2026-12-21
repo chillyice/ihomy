@@ -52,7 +52,7 @@
     </el-form>
   </div>
 
-  <router-link class="card settings-card privacy-entry paper-surface" to="/privacy">
+  <router-link class="card settings-card privacy-entry paper-surface" to="/settings?tab=privacy">
     <el-icon class="privacy-lock"><Lock /></el-icon>
     <span
       ><strong>{{ $t('privacyNav.title') }}</strong

@@ -134,16 +134,20 @@ describe('连不上网的提示节奏', () => {
 it('routes only account restrictions to self-service without logging out', async () => {
   const { default: router } = await import('@/router')
   store.token = VALID
+  store.isLoggedIn = true
   request.defaults.adapter = async (config) => {
     throw Object.assign(new Error('restricted'), { config, response: { status: 403, data: { code: 40321 } } })
   }
   await expect(request.get('/album/list')).rejects.toThrow('restricted')
-  expect(router.replace).toHaveBeenCalledWith({ name: 'AccountPrivacy' })
+  expect(router.replace).toHaveBeenCalledWith({ name: 'Settings', query: { tab: 'privacy' } })
   expect(store.logout).not.toHaveBeenCalled()
-  router.currentRoute.value.name = 'AccountPrivacy'
+  router.currentRoute.value.name = 'Settings'
+  router.currentRoute.value.query = { tab: 'privacy' }
   await expect(request.get('/home/feed')).rejects.toThrow('restricted')
   expect(router.replace).toHaveBeenCalledTimes(1)
   delete router.currentRoute.value.name
+  delete router.currentRoute.value.query
+  delete store.isLoggedIn
 })
 
 it('requests the privacy dialog on 40322 without ending the session', async () => {

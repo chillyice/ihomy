@@ -2,6 +2,8 @@ import { messages } from '../../store/messages'
 
 // Only the deployment-specific promises differ. Case, guardian and handover terms stay shared.
 const general = {
+  accountIntro: ['查看当前协议，管理家庭授权与个人数据。', 'View the current agreement and manage family permissions and personal data.'],
+  familyHint: ['开启后可按年龄组建立监护关系、处理家庭成员的安全申请。', 'Enable guardian pairing and safety requests for this household.'],
   scope: [
     '屏蔽后，在当前家庭的日程、任务列表和相册中隐藏这位家人的内容。其他页面和聊天不受影响。',
     'Hides their items in this household’s calendar, task list and albums. Other pages and chat are unaffected.',

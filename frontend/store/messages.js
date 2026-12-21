@@ -1,4 +1,11 @@
 const pairs = {
+  noTicket: ['这台设备上没有注销回执。', 'There is no deletion receipt on this device.'],
+  readPolicy: ['查看全文', 'Read agreement'],
+  protection: ['家庭安全授权', 'Family safety permissions'],
+  personalData: ['个人数据', 'Personal data'],
+  exportAction: ['导出数据', 'Export data'],
+  pendingHint: ['等待管理员审核，可在审核前撤回。', 'Awaiting review. You can withdraw before a decision is made.'],
+
   home: ['日程', 'Agenda'],
   album: ['相册', 'Albums'],
   timer: ['计时', 'Timer'],

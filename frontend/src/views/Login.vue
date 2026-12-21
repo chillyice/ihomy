@@ -55,10 +55,11 @@
 
       <nav v-if="!isRegister" class="login-links">
         <router-link to="/reset-password">{{ $t('login.forgotPassword') }}</router-link>
-        <router-link to="/privacy">{{ $t('privacyNav.policy') }}</router-link>
+        <button type="button" @click="showPrivacy = true">{{ $t('privacyNav.policy') }}</button>
         <router-link to="/app">{{ $t('login.androidApp') }}</router-link>
       </nav>
 
+      <LoginPrivacy v-if="showPrivacy" @close="closePrivacy" />
       <div v-a11y-click class="toggle" @click="toggleMode">
         {{ isRegister ? $t('login.hasAccount') : $t('login.noAccount') }}
       </div>
@@ -69,7 +70,7 @@
 <script setup>
 import RegistrationAgreement from '@/components/privacy/RegistrationAgreement.vue'
 import IhomyWordmark from '@/components/IhomyWordmark.vue'
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, defineAsyncComponent, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@/stores/user'
@@ -81,6 +82,23 @@ const route = useRoute()
 const userStore = useUserStore()
 const { t } = useI18n()
 
+const LoginPrivacy = defineAsyncComponent(() => import('./LoginPrivacy.vue'))
+const showPrivacy = ref(false)
+watch(
+  () => route.query.privacy,
+  (open) => {
+    if (open === '1') showPrivacy.value = true
+  },
+  { immediate: true },
+)
+function closePrivacy() {
+  showPrivacy.value = false
+  if (route.query.privacy === '1') {
+    const query = { ...route.query }
+    delete query.privacy
+    router.replace({ query })
+  }
+}
 const consent = ref(null)
 const privacyVersion = ref('')
 const isRegister = ref(route.query.register === '1' || !!route.query.invite)
@@ -290,17 +308,23 @@ html.dark .login-card {
   margin-top: 12px;
   gap: 4px 0;
 }
-.login-links a {
+.login-links button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+.login-links :is(a, button) {
   padding: 0 10px;
   font-size: 12px;
   line-height: 1.35;
   color: var(--color-text-secondary);
   text-decoration: none;
 }
-.login-links a + a {
+.login-links > * + * {
   border-inline-start: 1px solid var(--color-border);
 }
-.login-links a:is(:hover, :focus-visible) {
+.login-links :is(a, button):is(:hover, :focus-visible) {
   color: var(--leaf-ink);
 }
 .toggle {

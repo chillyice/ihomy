@@ -1,6 +1,7 @@
 // axios 实例封装:统一附加 JWT、解包业务响应码、令牌过期预检续期、401 自动续期重放
 import axios from 'axios'
 import { useUserStore } from '@/stores/user'
+import { privacyRoute, isPrivacyPanel } from '@/utils/privacyRoute'
 import { isTokenExpired } from '@/utils/jwt'
 import { ElMessage } from '@/utils/overlayFeedback'
 import router from '@/router'
@@ -125,7 +126,8 @@ request.interceptors.response.use(
       return Promise.reject(error)
     }
     if (!import.meta.env.IHOMY_IOS_STORE && status === 403 && error.response?.data?.code === 40321) {
-      if (router.currentRoute.value.name !== 'AccountPrivacy') router.replace({ name: 'AccountPrivacy' })
+      const user = useUserStore()
+      if (user.isLoggedIn && !isPrivacyPanel(router.currentRoute.value)) router.replace(privacyRoute(user))
       return Promise.reject(error)
     }
     // 主动取消(切换页面/同一接口后发先至前一次被弃):静默,不算断网也不打扰用户

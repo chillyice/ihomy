@@ -1,0 +1,135 @@
+/* Shared account controls use the active shell's paper and typography. */
+.privacy-pane,
+.privacy-form {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text, var(--ink));
+}
+.privacy-pane fieldset,
+fieldset.privacy-pane {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.privacy-pane .settings-card {
+  margin-bottom: 16px;
+}
+.privacy-pane .privacy-line,
+.privacy-form .privacy-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  min-width: 0;
+}
+.privacy-pane .privacy-copy {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.privacy-pane .privacy-copy strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.privacy-pane .privacy-actions,
+.privacy-form .privacy-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 14px;
+}
+.privacy-pane .el-button + .el-button,
+.privacy-form .el-button + .el-button {
+  margin-inline-start: 0;
+}
+.privacy-pane .privacy-note,
+.privacy-form .privacy-note {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--color-text-secondary, var(--muted));
+  margin: 4px 0 0;
+}
+.privacy-pane .privacy-item {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--color-border, var(--line));
+}
+.privacy-pane .privacy-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.privacy-pane .privacy-note + .privacy-note {
+  margin-top: 8px;
+}
+.privacy-pane .el-checkbox,
+.privacy-form .el-checkbox {
+  height: auto;
+  white-space: normal;
+  line-height: 1.6;
+  margin: 10px 0 0;
+}
+.privacy-pane .el-checkbox__label,
+.privacy-form .el-checkbox__label {
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: normal;
+}
+.privacy-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.privacy-form .privacy-actions {
+  margin-top: 2px;
+}
+.privacy-pane .privacy-code {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em;
+  color: var(--leaf-ink, var(--ink));
+}
+.privacy-pane .el-alert {
+  margin-bottom: 14px;
+}
+.privacy-pane .el-button,
+.privacy-form .el-button {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  line-height: 1.45;
+}
+.privacy-pane .privacy-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  min-width: 0;
+}
+.privacy-pane .privacy-name .el-icon {
+  color: var(--leaf-ink, var(--muted));
+  flex: none;
+}
+.privacy-pane .privacy-line .section-label {
+  margin: 0;
+  flex: 1;
+}
+@media (max-width: 600px) {
+  .privacy-pane .export-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .privacy-pane .privacy-item.export-row .privacy-copy {
+    flex: none;
+  }
+  .privacy-pane .export-row .el-button {
+    align-self: flex-start;
+  }
+  .privacy-pane .privacy-line {
+    gap: 9px;
+  }
+  .privacy-pane .privacy-item .privacy-copy {
+    flex-basis: 135px;
+  }
+}

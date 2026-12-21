@@ -16,6 +16,12 @@
       <circle cx="18.5" cy="12.5" r="3.3" fill="var(--icon-honey)" />
       <path d="M12.9 23c.3-3.1 2.4-5.3 5.6-5.3s5.3 2.2 5.5 5.3Z" fill="var(--icon-clay)" />
     </g>
+    <g v-else-if="name === 'privacy'" transform="rotate(-4 16 16)">
+      <path d="M16 3 27 7v8c0 6.5-4.1 11-11 14C9 26 5 21.5 5 15V7Z" fill="var(--icon-sage)" />
+      <path d="M12.5 14v-2a3.5 3.5 0 0 1 7 0v2" />
+      <rect x="10" y="13" width="12" height="9.5" rx="2.5" fill="var(--icon-paper)" />
+      <path d="M16 17v2" stroke-width="2.2" />
+    </g>
     <g v-else-if="name === 'health'">
       <path d="M11 11V8c0-2 1.3-3 3-3h4c1.7 0 3 1 3 3v3" />
       <rect x="3.5" y="9.5" width="25" height="18" rx="4" fill="var(--icon-sage)" />

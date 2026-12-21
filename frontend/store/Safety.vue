@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeApi } from '@/api'
+import { confirmAction } from './confirm'
 import Account from './Account.vue'
 const props = defineProps({ profile: Object, user: Object, embedded: Boolean })
 const emit = defineEmits(['act', 'reload'])
@@ -23,8 +24,8 @@ const records = computed(() =>
 function find(kind, id, state) {
   return props.profile.cases.some((e) => e.kind === kind && e.actorId === props.user.id && e.subjectId === id && e.state === state)
 }
-function act(action, target, note) {
-  if (!window.confirm(t('store.' + action) + ' · ' + t('store.check'))) return
+async function act(action, target, note) {
+  if (!(await confirmAction(t, t('store.' + action)))) return
   emit('act', action, target, note)
 }
 async function run(fn) {
@@ -39,6 +40,10 @@ async function run(fn) {
     password.value = ''
     busy.value = false
   }
+}
+function changeMember() {
+  selectPair(null)
+  reason.value = 'ABUSE'
 }
 function selectPair(id) {
   pair.value = id
@@ -59,96 +64,169 @@ async function submitAppeal(id) {
 }
 </script>
 <template>
-  <h2 v-if="embedded" class="section-label">{{ $t('store.safety') }}</h2>
-  <h1 v-else>{{ $t('store.safety') }}</h1>
-  <fieldset :disabled="busy">
-    <p v-if="message" role="status">{{ message }}</p>
-    <section class="panel stack" v-if="me?.role === 'OWNER' && me.adult">
-      <h2>{{ $t('store.inviteMember') }}</h2>
-      <p>{{ $t('store.restricted') }}</p>
-      <div class="row">
-        <button
+  <h1 v-if="!embedded">{{ t('store.safety') }}</h1>
+  <fieldset class="privacy-pane" :disabled="busy">
+    <el-alert v-if="message" :title="message" type="warning" show-icon :closable="false" />
+    <section v-if="me?.role === 'OWNER' && me.adult" class="card settings-card">
+      <div class="section-label">{{ t('store.inviteMember') }}</div>
+      <p class="privacy-note">{{ t('store.restricted') }}</p>
+      <div class="privacy-actions">
+        <el-button
           v-for="role in ['MEMBER', 'CHILD']"
           :key="role"
+          plain
           @click="
             run(async () => {
               invite = await storeApi.invite(role)
             })
           "
+          >{{ t('store.' + role) }}</el-button
         >
-          {{ $t('store.' + role) }}
-        </button>
       </div>
-      <template v-if="invite"
-        ><strong class="pair-code">{{ invite }}</strong
-        ><small>{{ $t('store.oneUse') }}</small></template
-      >
+      <div v-if="invite" class="privacy-line">
+        <strong class="privacy-code">{{ invite }}</strong
+        ><span class="privacy-note">{{ t('store.oneUse') }}</span>
+      </div>
     </section>
-    <section v-if="other.length" class="panel">
-      <h2>{{ $t('store.members') }}</h2>
-      <p>{{ $t('store.scope') }}</p>
-      <details v-for="m in other" :key="m.id">
-        <summary>{{ m.nickname }} · #{{ m.id }}</summary>
-        <div class="stack">
-          <button v-if="find('BLOCK', m.id, 'ACTIVE')" @click="act('UNBLOCK', m.id)">{{ $t('store.UNBLOCK') }}</button>
-          <button v-else @click="act('BLOCK', m.id)">{{ $t('store.BLOCK') }}</button>
-          <div class="row">
-            <select v-model="reason" :aria-label="t('store.REPORT')">
-              <option v-for="k in ['ABUSE', 'PRIVACY', 'HARM', 'SPAM']" :key="k" :value="k">{{ $t('store.' + k) }}</option>
-            </select>
-            <button :disabled="find('REPORT', m.id, 'PENDING')" @click="act('REPORT', m.id, reason)">{{ $t('store.REPORT') }}</button>
+    <section v-if="other.length" class="card settings-card">
+      <div class="section-label">{{ t('store.members') }}</div>
+      <p class="privacy-note">{{ t('store.scope') }}</p>
+      <el-collapse accordion class="privacy-members" @change="changeMember">
+        <el-collapse-item v-for="m in other" :key="m.id" :name="m.id">
+          <template #title
+            ><span class="privacy-name"
+              ><strong>{{ m.nickname }}</strong
+              ><span class="privacy-note">#{{ m.id }}</span></span
+            ></template
+          >
+          <div class="privacy-line">
+            <el-button v-if="find('BLOCK', m.id, 'ACTIVE')" plain @click="act('UNBLOCK', m.id)">{{ t('store.UNBLOCK') }}</el-button>
+            <el-button v-else plain @click="act('BLOCK', m.id)">{{ t('store.BLOCK') }}</el-button>
+            <el-button v-if="me?.role === 'OWNER' && me.adult && m.adult && m.role === 'MEMBER'" plain @click="act('OFFER', m.id)">{{
+              t('store.OFFER')
+            }}</el-button>
+            <template v-if="me?.adult && m.minor">
+              <el-button
+                v-if="find('GUARDIAN', m.id, 'APPROVED') || find('GUARDIAN', m.id, 'PENDING')"
+                plain
+                @click="act('RETRACT', m.id)"
+                >{{ t('store.RETRACT') }}</el-button
+              >
+              <el-button v-else type="primary" @click="selectPair(m.id)">{{ t('store.pair') }}</el-button>
+            </template>
           </div>
-          <button v-if="me?.role === 'OWNER' && me.adult && m.adult && m.role === 'MEMBER'" @click="act('OFFER', m.id)">
-            {{ $t('store.OFFER') }}
-          </button>
-          <template v-if="me?.adult && m.minor">
-            <button v-if="find('GUARDIAN', m.id, 'APPROVED') || find('GUARDIAN', m.id, 'PENDING')" @click="act('RETRACT', m.id)">
-              {{ $t('store.RETRACT') }}
-            </button>
-            <button v-else-if="pair !== m.id" @click="selectPair(m.id)">{{ $t('store.pair') }}</button>
-            <form v-else class="stack" @submit.prevent="run(confirmPair)">
-              <p>{{ $t('store.minorTerms') }}</p>
-              <input v-model.trim="code" inputmode="numeric" pattern="[0-9]{8}" required maxlength="8" :placeholder="t('store.pairCode')" />
-              <input v-model="password" type="password" required autocomplete="current-password" :placeholder="t('store.verify')" />
-              <label><input type="checkbox" required v-model="checked" />{{ $t('store.guardianConsent') }}</label>
-              <button class="primary">{{ $t('store.pair') }}</button>
-            </form>
+          <div class="privacy-actions">
+            <el-select v-model="reason" class="reason-select" :aria-label="t('store.REPORT')">
+              <el-option v-for="k in ['ABUSE', 'PRIVACY', 'HARM', 'SPAM']" :key="k" :value="k" :label="t('store.' + k)" />
+            </el-select>
+            <el-button plain type="danger" :disabled="find('REPORT', m.id, 'PENDING')" @click="act('REPORT', m.id, reason)">{{
+              t('store.REPORT')
+            }}</el-button>
+          </div>
+        </el-collapse-item>
+      </el-collapse>
+    </section>
+    <section v-if="records.length || profile.history?.length" class="card settings-card">
+      <div class="section-label">{{ t('store.cases') }}</div>
+      <article v-for="e in records" :key="e.id" class="privacy-item">
+        <div class="privacy-line">
+          <div class="privacy-copy">
+            <strong>{{ t('store.' + e.kind) }} · #{{ e.id }}</strong>
+            {{ other.find((m) => m.id === (e.actorId === user.id ? e.subjectId : e.actorId))?.nickname }}
+          </div>
+          <el-tag type="info" size="small">{{ t('store.' + e.state) }}</el-tag>
+        </div>
+        <div v-if="e.kind === 'OFFER' && ['PENDING', 'ACCEPTED'].includes(e.state)" class="privacy-actions">
+          <el-button v-if="e.actorId === user.id" @click="act('CANCEL')">{{ t('store.CANCEL') }}</el-button>
+          <template v-else-if="e.state === 'PENDING'">
+            <el-button @click="act('DECLINE', e.id)">{{ t('store.DECLINE') }}</el-button>
+            <el-button type="primary" @click="act('ACCEPT', e.id)">{{ t('store.ACCEPT') }}</el-button>
           </template>
         </div>
-      </details>
-    </section>
-    <section v-if="records.length || profile.history?.length" class="panel stack">
-      <h2>{{ $t('store.cases') }}</h2>
-      <article v-for="e in records" :key="e.id">
-        <p>
-          #{{ e.id }} · {{ $t('store.' + e.kind) }} ·
-          {{ other.find((m) => m.id === (e.actorId === user.id ? e.subjectId : e.actorId))?.nickname }} {{ $t('store.' + e.state) }}
-        </p>
-        <div v-if="e.kind === 'OFFER' && ['PENDING', 'ACCEPTED'].includes(e.state)" class="row">
-          <button v-if="e.actorId === user.id" @click="act('CANCEL')">{{ $t('store.CANCEL') }}</button>
-          <template v-else-if="e.state === 'PENDING'"
-            ><button @click="act('ACCEPT', e.id)">{{ $t('store.ACCEPT') }}</button
-            ><button @click="act('DECLINE', e.id)">{{ $t('store.DECLINE') }}</button></template
-          >
-        </div>
       </article>
-      <article v-for="h in profile.history" :key="h.id">
-        <strong>{{ $t('store.' + h.kind) }} · #{{ h.reference }} · {{ $t('store.' + h.state) }}</strong>
-        <p>{{ h.note }}</p>
+      <article v-for="h in profile.history" :key="h.id" class="privacy-item">
+        <div class="privacy-line">
+          <strong class="privacy-copy">{{ t('store.' + h.kind) }} · #{{ h.reference }}</strong
+          ><el-tag type="info" size="small">{{ t('store.' + h.state) }}</el-tag>
+        </div>
+        <p class="privacy-note">{{ h.note }}</p>
         <form
           v-if="
             h.kind === 'NOTICE' &&
             h.state === 'SUSPENDED' &&
             !records.some((e) => e.kind === 'APPEAL' && e.note.startsWith(h.reference + ' '))
           "
-          class="stack"
+          class="privacy-form"
           @submit.prevent="run(() => submitAppeal(h.reference))"
         >
-          <textarea v-model.trim="appeal" required :placeholder="t('store.reason')" maxlength="180" />
-          <button class="primary">{{ $t('store.appeal') }}</button>
+          <el-input
+            type="textarea"
+            v-model.trim="appeal"
+            required
+            :placeholder="t('store.reason')"
+            :aria-label="t('store.reason')"
+            maxlength="180"
+            show-word-limit
+          />
+          <div class="privacy-actions">
+            <el-button type="primary" native-type="submit" :disabled="!appeal">{{ t('store.appeal') }}</el-button>
+          </div>
         </form>
       </article>
     </section>
   </fieldset>
+  <el-dialog
+    :model-value="pair !== null"
+    :title="t('store.pair')"
+    class="dialog-sm"
+    append-to-body
+    destroy-on-close
+    :close-on-click-modal="false"
+    :close-on-press-escape="!busy"
+    :show-close="!busy"
+    @close="selectPair(null)"
+  >
+    <form class="privacy-form" @submit.prevent="run(confirmPair)">
+      <strong>{{ other.find((m) => m.id === pair)?.nickname }}</strong>
+      <p class="privacy-note">{{ t('store.minorTerms') }}</p>
+      <el-input
+        v-model.trim="code"
+        inputmode="numeric"
+        pattern="[0-9]{8}"
+        required
+        maxlength="8"
+        :placeholder="t('store.pairCode')"
+        :aria-label="t('store.pairCode')"
+      />
+      <el-input
+        v-model="password"
+        type="password"
+        required
+        autocomplete="current-password"
+        :placeholder="t('store.verify')"
+        :aria-label="t('store.verify')"
+      />
+      <el-checkbox v-model="checked">{{ t('store.guardianConsent') }}</el-checkbox>
+      <el-alert v-if="message" type="warning" :title="message" :closable="false" />
+      <div class="privacy-actions">
+        <el-button :disabled="busy" @click="selectPair(null)">{{ t('store.cancel') }}</el-button
+        ><el-button type="primary" :disabled="!checked || !password || code.length !== 8" :loading="busy" native-type="submit">{{
+          t('store.pair')
+        }}</el-button>
+      </div>
+    </form>
+  </el-dialog>
   <Account :profile="profile" @withdraw="act('WITHDRAW')" @reload="emit('reload')" />
 </template>
+<style scoped>
+.privacy-members {
+  margin-top: 12px;
+  --el-collapse-header-bg-color: transparent;
+  --el-collapse-content-bg-color: transparent;
+}
+.reason-select {
+  flex: 1;
+  min-width: 120px;
+  max-width: 260px;
+}
+</style>

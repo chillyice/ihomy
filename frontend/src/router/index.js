@@ -2,6 +2,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { createBackAwareRouter } from './browserBack'
 import { useUserStore } from '@/stores/user'
+import { privacyRoute, isPrivacyPanel } from '@/utils/privacyRoute'
 import { getDisplayMode } from '@/composables/useDisplayMode'
 import { isPathHiddenNow } from '@/composables/useFeatureGates'
 import { isChildAllowedPath } from '@/utils/displayMode'
@@ -10,9 +11,7 @@ import { isChunkLoadError, nextHealStep, purgeOfflineCaches } from '@/utils/chun
 const routes = [
   {
     path: '/privacy',
-    name: 'AccountPrivacy',
-    component: () => import('@/views/AccountPrivacy.vue'),
-    meta: { public: true, standalone: true },
+    redirect: (to) => privacyRoute(useUserStore(), to.query.review === '1'),
   },
   { path: '/login', name: 'Login', component: () => import('@/views/Login.vue'), meta: { public: true } },
   // 密码找回:无 token=请求发送邮件;带 ?token=... =凭邮件链接设置新密码。公开页,不套登录守卫
@@ -339,7 +338,7 @@ router.beforeEach((to) => {
     return { name: 'Login', query: { redirect: to.fullPath } }
   }
   // 受限账号与儿童也必须能查回执、申诉或完成当面配对。
-  if (to.name === 'AccountPrivacy') return
+  if (isPrivacyPanel(to) && to.name === (userStore.isPureOps ? 'Ops' : 'Settings')) return
   // 纯 OPS 账号(无家庭角色)只能访问运维页
   if (userStore.isPureOps && to.name !== 'Ops') {
     return { name: 'Ops' }

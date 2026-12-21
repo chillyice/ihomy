@@ -46,12 +46,7 @@
       >
       <el-icon><ArrowRight /></el-icon>
     </button>
-    <button
-      v-if="userStore.isOps && tab === 'stats'"
-      type="button"
-      class="alert-entry paper-surface"
-      @click="$router.push('/privacy?review=1')"
-    >
+    <button v-if="userStore.isOps && tab === 'stats'" type="button" class="alert-entry paper-surface" @click="go('review')">
       <el-icon><Tickets /></el-icon>
       <span class="alert-text"
         ><span>{{ $t('agreement.reviewHint') }}</span
@@ -60,14 +55,19 @@
       <el-icon><ArrowRight /></el-icon>
     </button>
     <template v-for="item in available" :key="item.key">
-      <section v-if="visited.has(item.key)" v-show="tab === item.key" class="ops-panel" :aria-label="$t(item.label)">
+      <section
+        v-if="visited.has(item.key) && (tab === item.key || !['privacy', 'review'].includes(item.key))"
+        v-show="tab === item.key"
+        class="ops-panel"
+        :aria-label="$t(item.label)"
+      >
         <component :is="item.panel" v-bind="panelProps(item.key)" v-on="panelEvents(item.key)" />
       </section>
     </template>
   </div>
 </template>
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Monitor, Tickets, Connection, Tools, Bell, ArrowRight } from '@element-plus/icons-vue'
 import { opsApi } from '@/api'
@@ -104,6 +104,7 @@ const catalog = [
       { key: 'alerts', label: 'ops.alerts', panel: OpsAlerts },
       { key: 'logs', label: 'ops.logs', panel: OpsLogs },
       { key: 'trace', label: 'ops.traceLogs', panel: OpsTrace },
+      { key: 'review', label: 'privacyNav.review', panel: defineAsyncComponent(() => import('./tabs/OpsReview.vue')) },
     ],
   },
   {
@@ -123,6 +124,7 @@ const catalog = [
       { key: 'backup', label: 'ops.backup.title', panel: OpsBackup },
       { key: 'oss', label: 'ops.oss.title', panel: OpsOss },
       { key: 'kada', label: 'ops.kada.title', panel: OpsKada },
+      { key: 'privacy', label: 'privacyNav.title', panel: defineAsyncComponent(() => import('../AccountPrivacy.vue')) },
     ],
   },
 ]

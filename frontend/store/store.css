@@ -285,3 +285,43 @@ nav button {
     gap: 6px;
   }
 }
+
+/* Keep the account forms inside the same shell and skin as the dedicated family client. */
+.privacy-pane .card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 18px;
+  border-radius: 22px;
+  margin-bottom: 16px;
+}
+.privacy-pane .section-label {
+  font-size: 17px;
+  font-weight: 650;
+  margin-bottom: 10px;
+}
+.privacy-pane,
+.el-overlay {
+  --el-bg-color: var(--panel);
+  --el-bg-color-overlay: var(--panel);
+  --el-fill-color-blank: var(--panel);
+  --el-text-color-primary: var(--ink);
+  --el-text-color-regular: var(--ink);
+  --el-text-color-secondary: var(--muted);
+  --el-border-color: var(--line);
+  --el-border-color-light: var(--line);
+  --el-border-color-lighter: var(--line);
+  --el-color-primary: var(--accent);
+}
+.el-dialog:is(.dialog-sm, .dialog-md) {
+  width: min(92vw, 510px);
+  margin-top: max(8vh, env(safe-area-inset-top));
+  border-radius: 18px;
+}
+.el-overlay :is(.el-input__inner, .el-radio__original, .el-checkbox__original) {
+  min-height: 0;
+  background: transparent;
+  padding: 0;
+}
+.el-overlay .el-dialog__headerbtn {
+  background: transparent;
+}

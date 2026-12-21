@@ -19,7 +19,7 @@
       <!-- 移动端:分组列表 -->
       <SettingsDirectory v-if="isMobile && !activeId" :groups="groups" @open="openPanel" />
 
-      <!-- 配置区:移动端单大类带返回条;桌面端全部 v-show 保留状态。
+      <!-- 配置区:移动端单大类带返回条;隐私与存储按需挂载。
            无权限的大类(pointsRule/ai/backup)连挂载都跳过,组件不发请求也就不弹 403 -->
       <div v-else class="settings-body">
         <div v-if="isMobile && currentPanel" class="panel-bar paper-heading">
@@ -59,7 +59,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { navigateBack } from '@/utils/appBack'
 import { ArrowLeft } from '@element-plus/icons-vue'
@@ -100,6 +100,7 @@ const { lightAvailable, isMobile } = useDevice()
 // 健康面板不加 perm:令牌/同意/审计全是本人自助端点,孩子与访客也能配自己的
 const PANELS = [
   { id: 'profile', labelKey: 'settings.cat.profile', component: ProfileSettings },
+  { id: 'privacy', labelKey: 'privacyNav.title', component: defineAsyncComponent(() => import('./AccountPrivacy.vue')) },
   { id: 'health', labelKey: 'settings.cat.health', component: HealthSettings },
   { id: 'family', labelKey: 'settings.cat.family', component: FamilySettings },
   { id: 'pointsRule', labelKey: 'settings.cat.pointsRule', perm: 'points:manage', component: PointsRuleSettings },
@@ -115,7 +116,7 @@ const PANELS = [
 
 // 分组顺序:账号 → 家庭 → 内容与媒体 → 外观与设备
 const GROUPS = [
-  { key: 'account', labelKey: 'settings.group.account', ids: ['profile', 'health'] },
+  { key: 'account', labelKey: 'settings.group.account', ids: ['profile', 'health', 'privacy'] },
   { key: 'family', labelKey: 'settings.group.family', ids: ['family', 'pointsRule', 'ai', 'backup'] },
   { key: 'content', labelKey: 'settings.group.content', ids: ['content', 'media', 'storage'] },
   { key: 'device', labelKey: 'settings.group.device', ids: ['appearance', 'features', 'client'] },
@@ -143,7 +144,20 @@ const activeId = computed(() => {
 
 const currentPanel = computed(() => visiblePanels.value.find((p) => p.id === activeId.value))
 // 手机只挂载打开的分类，避免无关配置发请求；桌面切换时保留表单草稿。
-const mountedPanels = computed(() => visiblePanels.value.filter((p) => p.id === activeId.value || (!isMobile.value && p.id !== 'storage')))
+// 直达隐私页时不预加载受限接口。已打开的桌面设置保留草稿，离开隐私页销毁密码表单。
+const regularVisited = ref(false)
+watch(
+  activeId,
+  (id) => {
+    if (id !== 'privacy' && !isMobile.value) regularVisited.value = true
+  },
+  { immediate: true },
+)
+const mountedPanels = computed(() =>
+  visiblePanels.value.filter(
+    (p) => p.id === activeId.value || (!isMobile.value && !['storage', 'privacy'].includes(p.id) && regularVisited.value),
+  ),
+)
 
 // 合并后旧链接仍指向某一小块:进页直接滚到那张卡(如老人模式的「设置」→ ?tab=display)
 const TAB_ANCHOR = {

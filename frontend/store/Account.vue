@@ -4,8 +4,21 @@ import { useI18n } from 'vue-i18n'
 import { storeApi } from '@/api'
 import { readSecret, writeSecret } from './receipt'
 import { deletionReceipt } from './policy'
+import { confirmAction } from './confirm'
+import './privacy.css'
 import { exportArchive } from './archive'
-const props = defineProps({ profile: Object })
+const props = defineProps({ profile: Object, showReceiptHint: Boolean })
+const mode = ref('')
+function close() {
+  mode.value = ''
+  secret.value = ''
+  exportSecret.value = ''
+  plan.value = null
+}
+function open(next) {
+  message.value = ''
+  mode.value = next
+}
 const emit = defineEmits(['reload', 'withdraw'])
 const { t } = useI18n()
 const plan = ref(),
@@ -35,9 +48,10 @@ async function run(fn) {
 }
 async function load() {
   plan.value = await storeApi.preview()
+  open('delete')
 }
 async function remove() {
-  if (!window.confirm(t('store.impact'))) return
+  if (!(await confirmAction(t, t('store.DELETION'), t('store.impact')))) return
   const receipt = deletionReceipt()
   // Persist before sending, so a dropped response cannot lose the only copy.
   const previous = ticket.value
@@ -54,7 +68,7 @@ async function remove() {
     }
     throw error
   }
-  plan.value = null
+  close()
   emit('reload')
 }
 async function forget() {
@@ -64,52 +78,112 @@ async function forget() {
 }
 async function download() {
   await exportArchive(exportSecret.value)
+  close()
   message.value = t('store.done')
 }
 </script>
 <template>
-  <fieldset :disabled="busy">
-    <p v-if="message" role="status">{{ message }}</p>
-    <template v-if="props.profile">
-      <section class="panel">
-        <details>
-          <summary>{{ $t('store.export') }}</summary>
-          <form class="stack" @submit.prevent="run(download)">
-            <p>{{ $t('store.exportHint') }}</p>
-            <input type="password" required autocomplete="current-password" :placeholder="t('store.verify')" v-model="exportSecret" />
-            <button class="primary">{{ $t('store.export') }}</button>
-          </form>
-        </details>
-      </section>
-      <section class="panel stack">
-        <h2>{{ $t('store.DELETION') }}</h2>
-        <p>{{ $t('store.impact') }}</p>
-        <button v-if="pending" @click="emit('withdraw')">{{ $t('store.WITHDRAW') }}</button>
-        <p v-else-if="profile.hasReviewer === false">{{ $t('store.noReviewer') }}</p>
-        <button v-else-if="!plan" @click="run(load)">{{ $t('store.preview') }}</button>
-        <form v-else class="stack" @submit.prevent="run(remove)">
-          <div v-for="f in plan.plan" :key="f.family">
-            <strong>{{ profile.families.find((m) => m.id === f.family)?.name }} · #{{ f.family }}</strong>
-            <p>{{ $t('store.' + f.outcome, { id: f.next }) }}</p>
-          </div>
-          <p>{{ $t('store.photoTotal', { n: plan.photos }) }}</p>
-          <input type="password" required autocomplete="current-password" :placeholder="t('store.password')" v-model="secret" />
-          <button type="submit" class="danger">{{ $t('store.delete') }}</button>
-        </form>
-      </section>
-    </template>
-    <section v-if="ticket" class="panel stack">
-      <button
-        @click="
-          run(async () => {
-            status = await storeApi.receipt(ticket)
-          })
-        "
-      >
-        {{ $t('store.receipt') }}
-      </button>
-      <strong v-if="status" role="status">{{ $t('store.' + status) }}</strong>
-      <button @click="run(forget)">{{ $t('store.forget') }}</button>
+  <fieldset :disabled="busy" class="privacy-pane">
+    <el-alert
+      v-if="message && !mode"
+      :title="message"
+      :type="message === t('store.done') ? 'success' : 'warning'"
+      :closable="false"
+      show-icon
+    />
+    <section v-if="profile" class="card settings-card">
+      <div class="section-label">{{ t('store.personalData') }}</div>
+      <div class="privacy-line privacy-item export-row">
+        <div class="privacy-copy">
+          <strong>{{ t('store.export') }}</strong>
+          <p class="privacy-note">{{ t('store.exportHint') }}</p>
+        </div>
+        <el-button plain @click="open('export')">{{ t('store.exportAction') }}</el-button>
+      </div>
+      <div class="privacy-item">
+        <strong>{{ t('store.DELETION') }}</strong>
+        <p class="privacy-note">{{ t('store.impact') }}</p>
+        <p v-if="!pending && profile.hasReviewer === false" class="privacy-note">{{ t('store.noReviewer') }}</p>
+        <div v-else class="privacy-actions">
+          <template v-if="pending"
+            ><span class="privacy-note">{{ t('store.pendingHint') }}</span
+            ><el-button @click="emit('withdraw')">{{ t('store.WITHDRAW') }}</el-button></template
+          >
+          <el-button v-else type="danger" plain :loading="busy" @click="run(load)">{{ t('store.preview') }}</el-button>
+        </div>
+      </div>
     </section>
+    <section v-if="ticket || showReceiptHint" :class="profile ? 'card settings-card' : ''">
+      <div class="section-label">{{ t('store.receipt') }}</div>
+      <p v-if="!ticket" class="privacy-note">{{ t('store.noTicket') }}</p>
+      <template v-else>
+        <el-tag v-if="status" role="status">{{ t('store.' + status) }}</el-tag>
+        <div class="privacy-actions">
+          <el-button text type="danger" @click="run(forget)">{{ t('store.forget') }}</el-button>
+          <el-button
+            plain
+            @click="
+              run(async () => {
+                status = await storeApi.receipt(ticket)
+              })
+            "
+            >{{ t('store.receipt') }}</el-button
+          >
+        </div>
+      </template>
+    </section>
+    <el-dialog
+      :model-value="!!mode"
+      :title="t(mode === 'delete' ? 'store.DELETION' : 'store.export')"
+      class="dialog-sm"
+      append-to-body
+      destroy-on-close
+      :close-on-click-modal="false"
+      :close-on-press-escape="!busy"
+      :show-close="!busy"
+      @close="close"
+    >
+      <form class="privacy-form" @submit.prevent="run(mode === 'delete' ? remove : download)">
+        <el-alert v-if="message" type="warning" :closable="false" :title="message" />
+        <template v-if="mode === 'delete' && plan">
+          <div v-for="family in plan.plan" :key="family.family">
+            <strong>{{ profile.families.find((m) => m.id === family.family)?.name }} · #{{ family.family }}</strong>
+            <p class="privacy-note">{{ t('store.' + family.outcome, { id: family.next }) }}</p>
+          </div>
+          <p class="privacy-note">{{ t('store.photoTotal', { n: plan.photos }) }}</p>
+          <el-input
+            v-model="secret"
+            type="password"
+            show-password
+            required
+            autocomplete="current-password"
+            :placeholder="t('store.verify')"
+            :aria-label="t('store.verify')"
+          />
+        </template>
+        <template v-else>
+          <p class="privacy-note">{{ t('store.exportHint') }}</p>
+          <el-input
+            v-model="exportSecret"
+            type="password"
+            show-password
+            required
+            autocomplete="current-password"
+            :placeholder="t('store.verify')"
+            :aria-label="t('store.verify')"
+          />
+        </template>
+        <div class="privacy-actions">
+          <el-button :disabled="busy" @click="close">{{ t('store.cancel') }}</el-button>
+          <el-button
+            :loading="busy"
+            :disabled="mode === 'delete' ? !secret : !exportSecret"
+            native-type="submit"
+            :type="mode === 'delete' ? 'danger' : 'primary'"
+            >{{ t(mode === 'delete' ? 'store.delete' : 'store.exportAction') }}</el-button
+          >
+        </div>
+      </form>
+    </el-dialog>
   </fieldset>
 </template>
