@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="253" height="301" viewBox="0 0 253 301" fill="#fffdf5">
+  <defs>
+    <path id="arm" d="M0 0V-12M-3-9 0-6 3-9"/>
+    <g id="flake" stroke="#fffdf5" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#arm"/><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/>
+      <use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/>
+    </g>
+    <path id="star" d="M0-7Q.5-.5 5 0Q.5.5 0 7Q-.5.5-5 0Q-.5-.5 0-7"/>
+  </defs>
+  <use href="#flake" transform="translate(52 94) rotate(15)"/>
+  <use href="#flake" transform="translate(194 222) rotate(-8) scale(.66)"/>
+  <use href="#star" transform="translate(139 31)"/>
+  <use href="#star" transform="translate(85 239) scale(1.3)"/>
+  <circle cx="23" cy="18" r="2"/><circle cx="121" cy="139" r="1.4"/>
+  <circle cx="164" cy="89" r="2.6"/><circle cx="221" cy="45" r="1"/>
+  <circle cx="15" cy="169" r="1.8"/><circle cx="228" cy="161" r="2"/>
+  <circle cx="41" cy="276" r="1.4"/><circle cx="146" cy="286" r="1.9"/>
+  <circle cx="206" cy="118" r="1.2"/><circle cx="54" cy="201" r="2.2"/>
+</svg>

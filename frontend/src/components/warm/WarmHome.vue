@@ -25,7 +25,7 @@
       <div class="gc-head-btns">
         <template v-if="!editMode">
           <button v-if="canEdit" class="gc-btn ghost sm" @click="startEdit">{{ $t('warm.editHome') }}</button>
-          <button class="gc-btn primary sm" @click="$router.push('/blog')">{{ $t('warm.postSomething') }}</button>
+          <button class="gc-btn primary sm gc-post" @click="$router.push('/blog')">{{ $t('warm.postSomething') }}</button>
           <button class="gc-btn ghost sm" @click="$router.push('/member')">{{ $t('warm.family') }}</button>
         </template>
         <template v-else>
@@ -456,7 +456,7 @@ const {
 } = useDaily()
 const dailyEmptyHint = computed(() => (dailyImageOn || dailyKnowledgeOn ? t('daily.loading') : t('daily.off')))
 
-defineProps({ weatherBg: { type: String, default: '' } })
+const props = defineProps({ weatherBg: { type: String, default: '' }, holiday: String })
 
 const familyName = computed(() => appStore.familyName)
 // 分享落地门脸:别人家有封面才挂横幅,自己家不挂(判定见 utils/shareLanding)
@@ -1375,6 +1375,7 @@ const taskIcon = (type) => TASK_REWARD_ICON[type] || '⭕'
 const now = ref(new Date())
 let clockTimer = null
 const greeting = computed(() => {
+  if (props.holiday === 'christmas') return t('warm.christmasGreeting')
   const h = now.value.getHours()
   if (h < 6) return t('warm.greeting.lateNight')
   if (h < 12) return t('warm.greeting.morning')

@@ -6,10 +6,10 @@
       <component :is="Component" :key="route.path" />
     </router-view>
     <template v-else-if="routeReady">
-      <SunLightLayer v-if="anyEffectEnabled && !saverCoversScene && !immersive && !userStore.isPureOps" />
+      <SunLightLayer v-if="anyEffectEnabled && !saverCoversScene && !immersive && !userStore.isPureOps" :data-warm-holiday="warmHoliday" />
       <WindowShell v-if="windowShell" :show-recent="canResume && doingMode === 'home'" />
-      <MobileLayout v-else-if="isMobile && !userStore.isPureOps" :show-recent="canResume" />
-      <WarmLayout v-else-if="isWarm" />
+      <MobileLayout v-else-if="isMobile && !userStore.isPureOps" :show-recent="canResume" :data-warm-holiday="warmHoliday" />
+      <WarmLayout v-else-if="isWarm" :holiday="warmHoliday" />
       <template v-else>
         <AppSidebar v-if="!userStore.isPureOps && !immersive" />
         <main class="app-main" :class="{ 'with-sidebar': !userStore.isPureOps && !immersive }">
@@ -102,6 +102,7 @@ import { isNativeApp } from '@/utils/platform'
 import { startSceneRotation } from '@/utils/sceneRotation'
 import { initPrefSync } from '@/utils/userPref'
 import { useDevice } from '@/composables/useDevice'
+import { useWarmHoliday } from '@/composables/useWarmHoliday'
 import { isMobileGamePath } from '@/utils/mobileNav'
 import { initLastDoing, lastDoingMode, resetLastDoing } from '@/utils/lastDoing'
 import { useHotkeys } from '@/composables/useHotkeys'
@@ -207,7 +208,7 @@ const isWindow = computed(() => themeStore.theme === 'window')
 const windowShell = computed(() => isWindow.value && !immersive.value && !userStore.isPureOps)
 
 // 标准站内页面共用纸面；根类也覆盖 Teleport 到 body 的弹窗。
-watch(
+const warmPaperPage = computed(
   () =>
     routeReady.value &&
     themeStore.theme === 'warm' &&
@@ -216,10 +217,14 @@ watch(
     (!userStore.isPureOps || route.meta.ops) &&
     route.name !== 'MindMapEditor' &&
     !isMobileGamePath(route.path),
-  (active) => document.documentElement.classList.toggle('warm-paper-page', active),
-  { immediate: true },
 )
+watch(warmPaperPage, (active) => document.documentElement.classList.toggle('warm-paper-page', active), { immediate: true })
 onBeforeUnmount(() => document.documentElement.classList.remove('warm-paper-page'))
+
+const warmHoliday = useWarmHoliday(warmPaperPage)
+watch(warmHoliday, (holiday) => {
+  if (holiday === 'christmas') return import('@/styles/warmChristmas.css')
+})
 
 const doingMode = computed(() => lastDoingMode({ isMobile: isMobile.value, isWide: isWide.value }))
 const canResume = computed(

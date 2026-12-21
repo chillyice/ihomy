@@ -1,7 +1,7 @@
 <!-- 暖居(Warm Dwelling)主题桌面外壳:顶栏 + studio 外框 + 230px 侧栏 + 主区 -->
 <!-- 光影(丁达尔体积光/窗影/尘/台灯)由全局 SunLightLayer 提供,此处只做布局 + 天气 AI 全屏底图 -->
 <template>
-  <div class="gc-root" :class="{ scrolled: scrolled }">
+  <div class="gc-root" :class="{ scrolled: scrolled }" :data-warm-holiday="holiday">
     <!-- 全屏氛围底图层(最底,压在 SunLightLayer 之下):默认每日天气 AI 生图,也可换成用户自己的背景。
          长时间不动的整屏展示改由统一屏保负责(设置 → 外观与显示 → 屏保) -->
     <div
@@ -146,7 +146,7 @@
           <!-- 主区 -->
           <div class="gc-main" ref="mainEl">
             <ElderHome v-if="route.path === '/home' && isElder" />
-            <WarmHome v-else-if="route.path === '/home'" :weather-bg="weatherBg" />
+            <WarmHome v-else-if="route.path === '/home'" :weather-bg="weatherBg" :holiday="holiday" />
             <router-view v-else v-slot="{ Component, route }">
               <transition :name="route.meta.transition || 'fade'" mode="out-in">
                 <component :is="Component" :key="route.path" />
@@ -196,6 +196,7 @@ import LastDoingCard from '@/components/lastdoing/LastDoingCard.vue'
 import WarnTriangle from '@/components/WarnTriangle.vue'
 import { ElMessage } from 'element-plus'
 
+defineProps({ holiday: String })
 const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()

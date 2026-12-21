@@ -7495,6 +7495,7 @@ export default {
     remindEntry: '提醒',
     editHome: '编辑首页',
     postSomething: '+ 发点什么',
+    christmasGreeting: '圣诞快乐',
     family: '家人',
     resetLayout: '恢复默认',
     done: '完成',

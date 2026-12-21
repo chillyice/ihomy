@@ -1,0 +1,169 @@
+/* 装饰跟随外壳，跨日撤掉属性即可复原。保留用户的照片、天气、书布和纸面。 */
+[data-warm-holiday='christmas'] {
+  --xmas-ink: #913332;
+  --xmas-berry: #9c3432;
+  --xmas-fir: url('@/assets/warm/christmas/fir.webp?no-inline');
+  --xmas-cap: url('@/assets/warm/christmas/hat.webp?no-inline');
+  --xmas-holly: url('@/assets/warm/christmas/holly.webp?no-inline');
+  --xmas-snow: url('@/assets/warm/christmas/snow.svg');
+  --xmas-shadow: drop-shadow(0 2px 2px rgb(65 41 23 / 22%));
+}
+html.dark [data-warm-holiday='christmas'] {
+  --xmas-ink: #ffba99;
+  --xmas-berry: #ad4139;
+  --xmas-shadow: drop-shadow(0 2px 3px rgb(20 9 2 / 55%));
+}
+
+.gc-root[data-warm-holiday='christmas']::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    url('@/assets/warm/christmas/flakes.svg'), radial-gradient(ellipse at 82% 0, rgb(255 195 94 / 20%), transparent 48%),
+    radial-gradient(ellipse at 0 90%, rgb(56 109 88 / 24%), transparent 62%);
+  opacity: 0.76;
+}
+html.dark .gc-root[data-warm-holiday='christmas']::after {
+  opacity: 0.5;
+}
+/* 开窗时偶尔飘进一片冬青。沿用原有轨迹和减少动态效果偏好，雨雪仍由天气决定。 */
+.sun-light-layer[data-warm-holiday='christmas']:not(.is-preview) .window-drift .leaf {
+  width: 28px;
+  height: 20px;
+  background-image: var(--xmas-holly);
+}
+
+/* 只有空插槽可放松枝。工具栏移入后立刻恢复原有的裁剪和对齐。 */
+[data-warm-holiday='christmas'] .gc-pin:empty {
+  overflow: visible;
+}
+[data-warm-holiday='christmas'] .gc-pin:empty::after {
+  content: '';
+  pointer-events: none;
+  width: min(100%, 360px);
+  height: 72px;
+  margin: auto;
+  transform: translateY(19px);
+  background: var(--xmas-fir) center / contain no-repeat;
+  filter: var(--xmas-shadow);
+}
+[data-warm-holiday='christmas'] :is(.gc-topbar, .gc-brand, .mobile-header .home-btn) {
+  position: relative;
+}
+[data-warm-holiday='christmas'] :is(.gc-topbar, .mobile-tabbar)::before,
+[data-warm-holiday='christmas'] :is(.gc-topbar, .mobile-tabbar)::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  width: 19%;
+  height: 16px;
+  bottom: -22px;
+  left: 8px;
+  background: var(--xmas-snow) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 1px 1px rgb(56 64 79 / 28%));
+}
+[data-warm-holiday='christmas'] :is(.gc-topbar, .mobile-tabbar)::after {
+  left: auto;
+  right: 12px;
+  width: 14%;
+  height: 12px;
+  transform: scaleX(-1);
+}
+html.dark [data-warm-holiday='christmas'] :is(.gc-topbar, .mobile-tabbar)::before,
+html.dark [data-warm-holiday='christmas'] :is(.gc-topbar, .mobile-tabbar)::after {
+  opacity: 0.82;
+}
+
+[data-warm-holiday='christmas'] :is(.gc-brand, .capture-btn, :where(.mobile-header) .home-btn)::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  width: 50px;
+  height: 34px;
+  top: -19px;
+  left: -14px;
+  background: var(--xmas-cap) center / contain no-repeat;
+  filter: var(--xmas-shadow);
+}
+
+/* 雪屋只取目录余下的空白。展开分组时先缩小插画，再滚动菜单。 */
+[data-warm-holiday='christmas'] .gc-nav {
+  display: flex;
+  flex-direction: column;
+}
+[data-warm-holiday='christmas'] .gc-nav-group {
+  flex: none;
+}
+[data-warm-holiday='christmas'] .gc-nav::after {
+  content: '';
+  pointer-events: none;
+  flex: 0 1 128px;
+  min-height: 0;
+  margin: auto 7px 0;
+  background: url('@/assets/warm/christmas/cottage.webp?no-inline') center bottom / contain no-repeat;
+  filter: var(--xmas-shadow);
+}
+
+[data-warm-holiday='christmas'] :is(.gc-h2, .warm-feed .feed-heading) {
+  color: var(--xmas-ink);
+}
+[data-warm-holiday='christmas'] .gc-btn.gc-post,
+[data-warm-holiday='christmas'] .mobile-tabbar .capture-btn {
+  position: relative;
+  color: #fffaf0;
+  background: linear-gradient(160deg, #b9473d, var(--xmas-berry) 68%);
+}
+[data-warm-holiday='christmas'] .gc-btn.gc-post {
+  border-color: var(--xmas-berry);
+}
+[data-warm-holiday='christmas'] .gc-btn.gc-post:hover {
+  background: #882e29;
+}
+[data-warm-holiday='christmas'] .gc-post::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  top: -9px;
+  right: -8px;
+  width: 28px;
+  height: 20px;
+  background: var(--xmas-holly) center / contain no-repeat;
+  filter: var(--xmas-shadow);
+}
+
+/* 手机只用标题旁的余量；底栏的指示条、长按和拍摄状态都保留。 */
+[data-warm-holiday='christmas'] .warm-feed .feed-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+[data-warm-holiday='christmas'] .warm-feed .feed-heading::after {
+  content: '';
+  pointer-events: none;
+  flex: 0 1 220px;
+  height: 44px;
+  margin: -14px 0 -6px auto;
+  background: var(--xmas-fir) right center / contain no-repeat;
+  filter: var(--xmas-shadow);
+}
+[data-warm-holiday='christmas'] .mobile-tabbar::before,
+[data-warm-holiday='christmas'] .mobile-tabbar::after {
+  width: min(25%, 120px);
+  height: 9px;
+  top: -8px;
+  bottom: auto;
+}
+[data-warm-holiday='christmas'] .capture-btn::after {
+  width: 40px;
+  height: 27px;
+  top: -15px;
+  left: -10px;
+}
+[data-warm-holiday='christmas'] .mobile-header .home-btn::after {
+  width: 23px;
+  height: 16px;
+  top: 3px;
+  left: 6px;
+}

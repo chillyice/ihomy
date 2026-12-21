@@ -7606,6 +7606,7 @@ export default {
     remindEntry: 'Reminders',
     editHome: 'Edit home',
     postSomething: '+ Post something',
+    christmasGreeting: 'Merry Christmas',
     family: 'Family',
     resetLayout: 'Reset',
     done: 'Done',
