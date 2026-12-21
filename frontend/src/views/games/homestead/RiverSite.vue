@@ -176,7 +176,7 @@ const benefit = computed(() => {
   justify-content: space-between;
   align-items: center;
   position: relative;
-  min-height: 42cqi;
+  min-height: 28cqi;
   margin: 0 2.5%;
   scroll-margin-block: 16px;
   overflow-wrap: anywhere;
@@ -185,6 +185,7 @@ const benefit = computed(() => {
   grid-template-columns: 43% 36%;
 }
 .painting {
+  margin-block: -8%;
   grid-area: 1/1;
   display: block;
   width: 100%;
@@ -279,10 +280,10 @@ const benefit = computed(() => {
 }
 .entry {
   display: grid;
-  gap: 10px;
-  line-height: 1.55;
+  gap: 7px;
+  line-height: 1.45;
   padding: clamp(15px, 1.7cqi, 26px);
-  margin-block: 14px;
+  margin-block: 10px;
 }
 .sign {
   display: none;
@@ -406,7 +407,7 @@ header {
 }
 @container (max-width: 760px) {
   .site:not(.plain) {
-    min-height: 44cqi;
+    min-height: 32cqi;
   }
   .site:not(.plain):nth-child(odd) {
     grid-template-columns: 43% 46%;
@@ -416,6 +417,7 @@ header {
   }
   .site .entry,
   .site:nth-child(even) .entry {
+    position: relative;
     grid-area: 2/1/3/3;
     margin: 0 auto 12px;
     width: min(100%, 500px);

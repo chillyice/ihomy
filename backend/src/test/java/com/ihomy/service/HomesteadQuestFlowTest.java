@@ -263,13 +263,25 @@ class HomesteadQuestFlowTest {
         assertEquals("WOOD", trip.crew());
         assertEquals(1, trip.crewLevel());
         assertEquals(2, reloaded.get("version"));
-        int revision = 2;
-        for (int leg = 1; leg <= 3; leg++) {
-            if (leg == 2) service.visitRiver(USER, 1L, new HomesteadRiverDTO(revision++, day, "VOY_REST", "REEDS", 1), null);
-            var pick = new HomesteadRiverDTO(revision++, day, "VOY_CHOOSE", "1:" + leg + ":" + (leg == 2 ? 1 : 0), 1);
-            service.visitRiver(USER, 1L, pick, null);
-            assertFalse(service.visitRiver(USER, 1L, pick, null).containsKey("riverReceipt"));
-        }
+        var json = new ObjectMapper();
+        var cells = json.valueToTree(trip).get("cells");
+        int work = cells.get(1).get("kind").asString().equals("WORK") ? 1 : 9;
+        var pick = new HomesteadRiverDTO(2, day, "VOY_CELL", work + ":WORK", 1);
+        assertNotNull(service.visitRiver(USER, 1L, pick, null).get("riverReceipt"));
+        assertFalse(service.visitRiver(USER, 1L, pick, null).containsKey("riverReceipt"));
+        var continued = (HomesteadVoyage.Trip) ((Map<?, ?>) service.river(USER, 1L).get("voyage")).get("trip");
+        assertEquals(1, continued.step());
+        assertEquals(work, continued.position());
+        // Restore a save with all intermediate hexes cleared and verify the actual crafting unlock on arrival.
+        var nearEnd = (tools.jackson.databind.node.ObjectNode) json.readTree(saved.getUpgrades());
+        nearEnd.put("VOY_TRIP_INN", 2);
+        nearEnd.put("VOY_TRIP_ROW_0", (1 << 27) - 2);
+        nearEnd.put("VOY_TRIP_ROW_1", (1 << 27) - 1);
+        nearEnd.put("VOY_TRIP_ROW_2", (1 << 26) - 1);
+        saved.setUpgrades(json.writeValueAsString(nearEnd));
+        var arrival = new HomesteadRiverDTO(3, day, "VOY_CELL", "80:ARRIVE", 1);
+        assertNotNull(service.visitRiver(USER, 1L, arrival, null).get("riverReceipt"));
+        assertFalse(service.visitRiver(USER, 1L, arrival, null).containsKey("riverReceipt"));
         assertTrue(player.getCraftBlueprints().contains("BP_RIVER_REEDS"));
         assertEquals(2L, items.stream().filter(row -> "RIVER_MAT_REEDS".equals(row.getItemCode())).mapToLong(HomesteadItem::getQty).sum());
         var progress = new ObjectMapper().readTree(saved.getUpgrades());

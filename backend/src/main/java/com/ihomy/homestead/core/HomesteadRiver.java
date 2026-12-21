@@ -79,7 +79,7 @@ public final class HomesteadRiver {
         else if (action.startsWith("VOY_")) change = HomesteadVoyage.act(attempt, action, target, quantity);
         else change = switch (action) {
             case "WATER_SOLVE" -> {
-                if (!HomesteadVoyage.atStop(attempt)) throw new IllegalArgumentException("请在行舟第二段引灯过闸");
+                if (!HomesteadVoyage.atStop(attempt)) throw new IllegalArgumentException("请先在棋盘上停靠一处驿站");
                 yield HomesteadWaterway.act(attempt, action, target, quantity);
             }
             case "FERRY_STUDY" -> study(attempt, target, quantity);

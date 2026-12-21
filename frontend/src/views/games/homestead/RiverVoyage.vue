@@ -1,250 +1,169 @@
 <template>
-  <section v-if="route" class="voyage" :aria-busy="busy">
-    <header class="line heading">
-      <strong>{{ t('remaining', { left: voyage.remaining, limit: voyage.limit }) }}</strong>
-      <small>{{ t('reset') }}</small>
-    </header>
-
-    <template v-if="!trip">
-      <div v-if="last" ref="scene" class="receipt" role="status" tabindex="-1">
-        <div class="line">
-          <strong>{{ nameOf(routeOf(last.route)) }} · {{ last.finished ? t('complete') : t('returned') }}</strong>
-          <span v-if="newPage">{{ t('recorded', { name: nameOf(newPage) }) }}</span>
-        </div>
-        <strong v-if="routeOf(last.route)?.commission?.delivered">{{ t('deliveredTask') }}</strong>
-        <small v-else-if="last.finished">{{ t('retryTask') }}</small>
-        <strong v-if="routeOf(last.route)?.order?.active">{{
-          t(routeOf(last.route).order.delivered ? 'delivered' : 'missedOrder', routeOf(last.route).order)
-        }}</strong>
-        <p v-if="newPage">{{ textOf(newPage, 'text') }}</p>
-        <RiverCargo v-bind="manifest" :items="last.loot" :label="t('gained')" />
-        <p v-if="last.history.length">{{ textOf(last.history.at(-1), 'text') }}</p>
-        <details v-if="last.history.length > 1">
-          <summary>{{ t('log') }} · {{ crewName(last.crew, last.crewLevel) }}</summary>
-          <ol>
-            <li v-for="(row, index) in last.history" :key="index">{{ textOf(row, 'text') }}</li>
-          </ol>
-        </details>
-      </div>
-
-      <p v-if="lockedTarget" class="warn">{{ t('previous', { name: nameOf(lockedTarget), route: nameOf(visibleRoutes.at(-1)) }) }}</p>
-      <div class="routes" role="group" :aria-label="t('routes')">
-        <button
-          v-for="entry in visibleRoutes"
-          :key="entry.code"
-          type="button"
-          :aria-pressed="route.code === entry.code"
-          :disabled="busy"
-          @click="selectedRoute = entry.code"
-        >
-          <PlaceArt :code="art[entry.code]" :size="56" />
-          <span>
-            <strong>{{ nameOf(entry) }}</strong>
-            <small>{{ t('route', { n: entry.steps }) }} · {{ pageCount(entry.code) }}</small>
-            <small v-if="entry.required > voyage.stages" class="warn">
-              {{ t('progress', { done: voyage.stages, need: entry.required }) }}
-            </small>
-            <small v-else-if="entry.finished">{{ t('finished', { n: entry.finished }) }}</small>
-          </span>
+  <section class="voyage" :aria-busy="busy">
+    <div class="line heading">
+      <strong>{{ t('routes') }}</strong>
+      <small>{{ t('remaining', { n: voyage.remaining }) }}</small>
+    </div>
+    <div class="routes" role="group" :aria-label="t('routes')">
+      <button
+        v-for="(row, i) in voyage.routes"
+        :key="row.code"
+        type="button"
+        :disabled="busy || !!lock(row, i)"
+        :aria-pressed="row.code === route?.code"
+        @click="selectRoute(row.code, true)"
+      >
+        <PlaceArt :code="art[row.code]" :size="57" />
+        <span class="label">
+          <strong
+            ><small>{{ String(i + 1).padStart(2, '0') }}</small> {{ name(row) }} <em v-if="row.code === trip?.route">{{ t('active') }}</em
+            ><em v-else-if="row.finished">✓</em>
+          </strong>
+          <span class="counts"
+            ><span>{{ t('notes') }} {{ pages(row).filter((p) => p.unlocked).length }}/{{ pages(row).length }}</span>
+            <span>{{ t('items') }} {{ itemCount(row) }}/{{ Object.keys(row.reward).length + 2 }}</span>
+            <span>{{ t('pattern') }} {{ row.commission?.completed ? 1 : 0 }}/1</span>
+            <span>{{ t('tech') }} {{ row.commission?.completed ? 1 : 0 }}/1</span></span
+          >
+          <small v-if="lock(row, i)" class="lock">{{ lock(row, i) }}</small>
+        </span>
+      </button>
+    </div>
+    <section v-if="route" ref="detail" class="detail" tabindex="-1">
+      <div class="line">
+        <h3>{{ name(route) }}</h3>
+        <span class="objective">{{ t('objective', { n: route.inns }) }}</span>
+        <button v-if="trip && !playing" type="button" class="hs-mini is-main" @click="selectRoute(trip.route, true)">
+          {{ t('back') }}
         </button>
       </div>
-
-      <RiverCommission
-        :route="route"
-        v-bind="{ inventory, itemName, skillName, busy }"
-        @study="act('FERRY_STUDY', $event)"
-        @blueprint="$emit('blueprint', $event)"
-        @inspect="$emit('inspect', $event)"
-      />
-      <section class="paper chart">
-        <div class="bill">
-          <p>{{ textOf(route, 'desc') }}</p>
-          <strong v-if="!route.finished">{{ $t('games.homestead.firstLand') }}</strong>
-          <div class="order" v-if="route.order">
-            <label v-if="route.finished"
-              ><input type="checkbox" v-model="takeOrder" :disabled="busy" /> {{ t('order', route.order) }}</label
+      <p v-if="!playing">{{ name(route, 'desc') }}</p>
+      <div class="line tools">
+        <button
+          v-for="tab in ['rewards', 'notes', 'rules']"
+          :key="tab"
+          type="button"
+          :aria-expanded="panel === tab"
+          @click="panel = panel === tab ? '' : tab"
+        >
+          {{ t(tab) }} {{ panel === tab ? '−' : '＋' }}
+        </button>
+      </div>
+      <section v-if="panel === 'rewards'" class="prizes">
+        <div>
+          <strong>{{ t('during') }}</strong>
+          <p>{{ t('earn') }}</p>
+          <details>
+            <summary>{{ t('yield') }}</summary>
+            <p v-for="key in ['jobsPay', 'eventsPay', 'fightPay', 'visitPay']" :key="key">{{ t(key) }}</p>
+          </details>
+          <p>{{ t('treasure', { item: itemName(route.item), chance: voyage.extraPercent }) }}</p>
+          <p>{{ t('lights') }}</p>
+          <strong>{{ t('arrival') }}</strong>
+          <RiverCargo v-bind="manifest" :items="route.reward" />
+          <p>{{ t('first') }} {{ route.finished ? '✓' : '' }}</p>
+          <p v-if="next">{{ t('opens', { name: name(next), n: next.required }) }}</p>
+          <p v-if="route === voyage.routes[0]">{{ t('stamp') }}</p>
+          <p v-if="route.order">{{ t('delivery', route.order) }}</p>
+          <strong>{{ t('progress') }}</strong>
+          <p>{{ t('journal', { nums: voyage.thresholds.join(' / ') }) }}</p>
+        </div>
+        <RiverCommission
+          :route="route"
+          v-bind="{ inventory, itemName, skillName, busy }"
+          @study="act('FERRY_STUDY', $event)"
+          @blueprint="$emit('blueprint', $event)"
+          @inspect="$emit('inspect', $event)"
+        />
+      </section>
+      <section v-if="panel === 'notes'" class="journal">
+        <article v-for="p in pages(route)" :key="p.code">
+          <strong>{{ p.unlocked ? '✓ ' : '' }}{{ name(p) }}</strong>
+          <p>{{ name(p, p.unlocked ? 'text' : 'hint') }}</p>
+        </article>
+      </section>
+      <div v-if="panel === 'rules'" class="rules">
+        <p v-if="playing">{{ name(route, 'desc') }}</p>
+        <p v-for="line in ['fog', 'survive', 'gear', 'end']" :key="line">{{ t(line) }}</p>
+      </div>
+      <template v-if="playing">
+        <RiverVoyageBoard
+          :key="voyage.sailed"
+          :trip="trip"
+          :route="route"
+          :busy="busy"
+          :pages="pages(route)"
+          :item-name="itemName"
+          :extra-percent="voyage.extraPercent"
+          @act="$emit('act', $event)"
+        >
+          <template #stop v-if="voyage.stop"><slot name="stop" /></template>
+        </RiverVoyageBoard>
+      </template>
+      <template v-else-if="!trip">
+        <div v-if="last?.route === route.code" class="summary" role="status">
+          <strong>{{ t(last.finished ? 'complete' : last.lost ? 'lost' : 'returned') }}</strong>
+          <span>{{ t('explored', { n: last.explored }) }}</span>
+          <span v-if="last.found">{{ itemName(route.item) }} ×{{ last.found }}</span>
+          <span v-if="last.tickets">{{ t('tickets', { n: last.tickets }) }}</span>
+          <RiverCargo v-bind="manifest" :items="last.loot" />
+          <span v-if="route.commission?.delivered">✓ {{ t('delivered') }}</span>
+          <span v-if="route.order?.active">{{ t(route.order.delivered ? 'fulfilled' : 'missed') }}</span>
+        </div>
+        <div v-if="voyage.remaining" class="prepare">
+          <div class="line">
+            <label
+              >{{ t('crew') }}
+              <select v-model="crewCode" :disabled="busy">
+                <option value="SOLO">{{ t('solo') }}</option>
+                <option v-for="friend in companions" :key="friend.code" :value="friend.code">{{ name(friend) }}</option>
+              </select></label
             >
-            <b v-else>{{ t('firstArrival') }}</b>
-            <p v-if="ordered">{{ t('conditions', route.order) }}</p>
+            <small v-if="companion">{{ name(companion, 'desc') }}</small>
+            <label v-if="route.finished && route.order"
+              ><input v-model="order" type="checkbox" :disabled="busy" /> {{ t('order', route.order) }}</label
+            >
           </div>
           <div class="line">
-            <span class="label">{{ t('cargo') }}</span>
-            <button type="button" class="cargo-name" @click="$emit('inspect', route.item)">
-              <MaterialIcon :code="route.item" /> {{ itemName(route.item) }}
-            </button>
-          </div>
-          <RiverCargo v-bind="manifest" :label="t('bonus')" :items="route.reward" />
-          <RiverCargo
-            :item-name="itemName"
-            @inspect="prepare($event, departureCost)"
-            :label="t('cost')"
-            :items="departureCost"
-            :inventory="inventory"
-          />
-        </div>
-        <div class="bill boarding">
-          <label>
-            <strong>{{ t('crew') }}</strong>
-            <select v-model="crewCode" :disabled="busy">
-              <option value="SOLO">{{ t('solo') }}</option>
-              <option v-for="member in voyage.crew.filter((row) => row.level)" :key="member.code" :value="member.code">
-                {{ crewName(member.code, member.level) }}
-              </option>
-            </select>
-          </label>
-          <p v-if="crew">{{ textOf(crew, 'desc') }}</p>
-          <p v-else-if="!voyage.crew.some((row) => row.level)">{{ t('meet') }}</p>
-          <p v-else>{{ t('invite') }}</p>
-          <div class="line launch">
-            <span v-if="blocked" class="warn" role="status">{{ blocked }}</span>
-            <button type="button" v-if="route.required > voyage.stages" class="hs-mini" :disabled="busy" @click="$emit('quay')">
-              {{ t('repair') }} →
-            </button>
+            <RiverCargo :label="t('cost')" :items="cost" :item-name="itemName" :inventory="inventory" @inspect="prepare" />
             <button
-              class="hs-card-go"
               type="button"
-              :disabled="busy || !!blocked"
+              class="hs-mini is-main depart"
+              :disabled="busy || !ready"
               @click="act('VOY_SAIL', route.code + ':' + crewCode + (ordered ? ':ORDER' : ''))"
             >
-              {{ t(ordered ? 'accept' : 'sail') }}
+              {{ t('sail') }}
             </button>
           </div>
         </div>
-      </section>
-    </template>
-
-    <template v-else>
-      <section ref="scene" class="paper scene" tabindex="-1">
-        <PlaceArt class="scene-art" :code="art[trip.route]" :size="80" />
-        <div class="line">
-          <strong>{{ nameOf(route) }}</strong>
-          <span>{{ textOf(trip, 'weather') }}</span>
-          <span>{{ crewName(trip.crew, trip.crewLevel) }}</span>
-        </div>
-        <div class="line">
-          <small>{{ t('step', { step: trip.step, total: trip.steps }) }}</small>
-          <div class="channel" aria-hidden="true">
-            <i v-for="leg in trip.steps" :key="leg" :class="{ passed: leg < trip.step, current: leg === trip.step }" />
-          </div>
-        </div>
-        <div aria-live="polite">
-          <p v-if="trip.history.length" class="recent">{{ textOf(trip.history.at(-1), 'text') }}</p>
-          <h3>{{ textOf(trip, 'title') }}</h3>
-          <p>{{ textOf(trip, 'text') }}</p>
-        </div>
-      </section>
-
-      <RiverCommission :route="route" sailing />
-      <section v-if="voyage.stop && !landing" class="paper">
-        <button type="button" class="hs-mini" :disabled="busy || voyage.rested" @click="act('VOY_REST', trip.route)">
-          {{ $t(voyage.rested ? 'games.homestead.pilot' : 'games.homestead.stopOver') }}
-        </button>
-        <slot name="stop" />
-      </section>
-      <div v-if="!landing" class="choices" role="group" :aria-label="t('choices')">
-        <article v-for="choice in trip.choices" :key="choice.code" :class="{ chosen: choice === decision }">
-          <button type="button" :aria-pressed="choice === decision" :disabled="busy || !affords(choice.cost)" @click="chosen = choice.code">
-            <strong>{{ nameOf(choice) }}</strong>
-            <span>{{ textOf(choice, 'desc') }}</span>
-            <span class="line outcomes">
-              <b v-if="trip.cargo >= trip.capacity">{{ t('full') }}</b>
-              <b v-else>{{ t('gain', { n: choice.gain }) }}</b>
-              <span v-if="choice.risk" class="warn">{{ t('risk', { n: choice.risk }) }}</span>
-              <span v-if="choice.loss">{{ t('lose', { n: choice.loss }) }}</span>
-            </span>
-            <span v-if="choice.page" class="page-hint">{{ pageHint(choice.page) }}</span>
-          </button>
-          <RiverCargo
-            :item-name="itemName"
-            @inspect="prepare($event, choice.cost)"
-            :items="choice.cost"
-            :label="!affords(choice.cost) ? t('source') : ''"
-            :inventory="inventory"
-          />
-        </article>
-      </div>
-      <section class="hold">
-        <div class="line">
-          <div class="line">
-            <button class="cargo-name" type="button" @click="$emit('inspect', trip.item)">
-              <MaterialIcon :code="trip.item" />{{ itemName(trip.item) }}
-            </button>
-            <b>{{ trip.cargo }} / {{ trip.capacity }}</b>
-          </div>
-          <div v-if="!landing" class="line">
-            <button class="hs-mini" type="button" :disabled="busy" @click="landing = true">{{ t('land') }}</button>
-            <button class="hs-card-go" type="button" :disabled="busy || !decision" @click="act('VOY_CHOOSE', decision.code)">
-              {{ trip.step === trip.steps ? t('arrive') : t('next') }}
-            </button>
-          </div>
-        </div>
-        <div class="order" v-if="route.order?.active">
-          <strong>{{ t('quota', { n: trip.cargo, goal: route.order.quantity, tickets: route.order.tickets }) }}</strong>
-          <p>{{ t(route.order.provisioned ? 'aided' : 'help') }}</p>
-        </div>
-        <RiverCargo v-bind="manifest" :label="t('bonus')" :items="route.reward" />
-        <template v-if="landing">
-          <p class="warn" role="alert">{{ t('confirm') }}</p>
-          <RiverCargo v-if="Object.keys(trip.loot).length" v-bind="manifest" :label="t('ashore')" :items="trip.loot" />
-          <p v-else>{{ t('empty') }}</p>
-          <div class="line">
-            <button class="hs-mini" type="button" :disabled="busy" @click="landing = false">{{ t('goBack') }}</button>
-            <button class="hs-mini is-danger" type="button" :disabled="busy" @click="act('VOY_LAND', trip.route)">
-              {{ t('landNow') }}
-            </button>
-          </div>
-        </template>
-      </section>
-      <details v-if="trip.history.length > 1">
-        <summary>{{ t('log') }}</summary>
-        <ol>
-          <li v-for="(row, index) in trip.history" :key="index">{{ textOf(row, 'text') }}</li>
-        </ol>
-      </details>
-    </template>
-
-    <details class="paper journal">
-      <summary>{{ t('journal') }} · {{ voyage.pages.filter((row) => row.unlocked).length }} / {{ voyage.pages.length }}</summary>
-      <section v-for="entry in visibleRoutes" :key="entry.code">
-        <h4><PlaceArt :code="art[entry.code]" :size="28" />{{ nameOf(entry) }}</h4>
-        <div class="pages">
-          <article v-for="page in routePages(entry.code)" :key="page.code" :class="{ recorded: page.unlocked }">
-            <strong>{{ nameOf(page) }}</strong>
-            <p v-if="page.unlocked">{{ textOf(page, 'text') }}</p>
-            <p v-else>{{ t('clue') }} · {{ textOf(page, 'hint') }}</p>
-          </article>
-        </div>
-      </section>
-    </details>
+        <p v-else class="quiet">{{ t('tomorrow') }}</p>
+      </template>
+    </section>
   </section>
 </template>
-
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { pickName } from '@/utils/games/homestead'
 import PlaceArt from './PlaceArt.vue'
-import MaterialIcon from './MaterialIcon.vue'
 import RiverCommission from './RiverCommission.vue'
 import RiverCargo from './RiverCargo.vue'
+import RiverVoyageBoard from './RiverVoyageBoard.vue'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
 import messages from './riverVoyageMessages'
 
 const props = defineProps({
-  voyage: { type: Object, required: true },
-  inventory: { type: Object, default: () => ({}) },
+  voyage: Object,
+  inventory: Object,
   skillName: Function,
-  itemName: { type: Function, required: true },
+  itemName: Function,
   busy: Boolean,
   initialRoute: String,
   initialCrew: String,
   initialOrder: Boolean,
 })
-const emit = defineEmits(['blueprint', 'act', 'inspect', 'supply', 'remember', 'quay'])
-const { locale, t } = useI18n({ useScope: 'local', messages })
-const visibleRoutes = computed(() =>
-  props.voyage.routes.filter((entry, index) => !index || entry.finished || props.voyage.routes[index - 1].finished),
-)
+const emit = defineEmits(['blueprint', 'act', 'inspect', 'supply', 'remember'])
+const { t, locale } = useI18n({ useScope: 'local', messages })
+const name = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
 const art = {
   LOOM: 'ZONE_RANCH_T1',
   HERON: 'ZONE_FORAGE_T4',
@@ -253,419 +172,294 @@ const art = {
   KILN: 'ZONE_FISHING_T6',
   STARS: 'ZONE_FISHING_T9',
 }
-function prepare(item, cost) {
-  const focus = { tab: 'voyage', route: route.value.code, crew: crewCode.value, order: ordered.value }
-  emit('supply', item, supplyGoal('RIVER', nameOf(route.value), cost, focus))
+const act = (action, target) => emit('act', { action, target, quantity: 1 })
+const manifest = computed(() => ({ itemName: props.itemName, onInspect: (item) => emit('inspect', item) }))
+const pages = (row) => props.voyage.pages.filter((p) => p.route === row.code)
+const itemCount = (row) => Number(!!row.found) + Number(!!row.commission?.completed) + (row.finished ? Object.keys(row.reward).length : 0)
+function lock(row, i) {
+  if (i && !row.finished && !props.voyage.routes[i - 1].finished) return t('previous', { name: name(props.voyage.routes[i - 1]) })
+  if (row.required > props.voyage.stages) return t('build', { n: props.voyage.stages, total: row.required })
+  return ''
 }
-const manifest = computed(() => ({ itemName: props.itemName, onInspect: (code) => emit('inspect', code) }))
-const nameOf = (entry) => pickName(entry, locale.value)
-const textOf = (entry, field) => nameOf({ name: entry[field], nameEn: entry[field + 'En'] })
-const routeOf = (code) => props.voyage.routes.find((entry) => entry.code === code)
-const routePages = (code) => props.voyage.pages.filter((page) => page.route === code)
-const pageOf = (code) => props.voyage.pages.find((page) => page.code === code)
-const pageHint = (code) => {
-  const page = pageOf(code)
-  return t(page?.unlocked ? 'collected' : 'page', { name: nameOf(page) })
-}
-const pageCount = (code) => {
-  const pages = routePages(code)
-  return t('notes', { done: pages.filter((page) => page.unlocked).length, total: pages.length })
-}
-const crewName = (code, level) => {
-  if (code === 'SOLO') return t('solo')
-  const name = nameOf(props.voyage.crew.find((member) => member.code === code))
-  return level ? t('level', { name, level }) : name
-}
-
-const lockedTarget = computed(() =>
-  visibleRoutes.value.some((row) => row.code === props.initialRoute) ? null : routeOf(props.initialRoute),
-)
-const selectedRoute = ref(lockedTarget.value ? visibleRoutes.value.at(-1).code : routeOf(props.initialRoute)?.code || '')
-function selectRoute(code) {
-  if (!props.voyage.trip && visibleRoutes.value.some((row) => row.code === code)) selectedRoute.value = code
-}
-defineExpose({ selectRoute })
-const scene = ref(null)
-const crewCode = ref(
-  props.voyage.crew.find((member) => member.code === props.initialCrew && member.level > 0)?.code ||
-    (props.initialCrew === 'SOLO' ? 'SOLO' : props.voyage.crew.find((member) => member.level)?.code || 'SOLO'),
-)
-const chosen = ref('')
-const landing = ref(false)
 const trip = computed(() => props.voyage.trip)
 const last = computed(() => props.voyage.last)
-const newPage = computed(() => last.value?.page && pageOf(last.value.page))
-const route = computed(() => routeOf(trip.value?.route || selectedRoute.value || last.value?.route) || props.voyage.routes[0])
-const takeOrder = ref(props.initialOrder)
+const selected = ref(trip.value?.route || props.initialRoute || last.value?.route || '')
+const route = computed(() => props.voyage.routes.find((r, i) => r.code === selected.value && !lock(r, i)) || props.voyage.routes[0])
+const next = computed(() => props.voyage.routes[props.voyage.routes.indexOf(route.value) + 1])
+const playing = computed(() => trip.value?.route === route.value.code)
+const panel = ref('')
+const detail = ref(null)
+const companions = computed(() => props.voyage.crew.filter((c) => c.level))
+const crewCode = ref(
+  companions.value.some((c) => c.code === props.initialCrew) || props.initialCrew === 'SOLO'
+    ? props.initialCrew
+    : companions.value[0]?.code || 'SOLO',
+)
+const companion = computed(() => companions.value.find((c) => c.code === crewCode.value))
+const order = ref(props.initialOrder)
+const ordered = computed(() => !!(order.value && route.value.order && route.value.finished))
+const cost = computed(() => (ordered.value ? route.value.order.cost : route.value.cost))
+const ready = computed(() => Object.entries(cost.value).every(([key, n]) => (props.inventory[key] || 0) >= n))
+function focus() {
+  detail.value?.focus({ preventScroll: true })
+  detail.value?.scrollIntoView({ block: 'nearest' })
+}
+function selectRoute(code, scroll = false) {
+  const index = props.voyage.routes.findIndex((row) => row.code === code)
+  if (index < 0 || lock(props.voyage.routes[index], index)) return
+  if (code !== selected.value) {
+    panel.value = ''
+    order.value = false
+  }
+  selected.value = code
+  if (scroll) nextTick(focus)
+}
+defineExpose({ selectRoute })
 watch(
-  () => route.value.code,
-  () => {
-    takeOrder.value = false
+  () => trip.value?.route,
+  async (code) => {
+    if (code) {
+      selectRoute(code)
+      panel.value = ''
+      await nextTick()
+      detail.value?.scrollIntoView({ block: 'start' })
+    } else {
+      order.value = false
+      await nextTick()
+      focus()
+    }
   },
 )
-const ordered = computed(() => !!(route.value.order && route.value.finished && takeOrder.value))
-const departureCost = computed(() => (ordered.value ? route.value.order.cost : route.value.cost))
-watch([route, crewCode, takeOrder], ([selected, partner, order]) => emit('remember', { route: selected.code, crew: partner, order }), {
-  immediate: true,
-})
-const crew = computed(() => props.voyage.crew.find((member) => member.code === crewCode.value))
-const affords = (cost) => Object.entries(cost).every(([item, qty]) => (props.inventory[item] || 0) >= qty)
-const decision = computed(() => trip.value?.choices.find((choice) => choice.code === chosen.value && affords(choice.cost)))
-const blocked = computed(() => {
-  if (route.value.required > props.voyage.stages) return t('needsWork', { n: route.value.required - props.voyage.stages })
-  if (props.voyage.remaining <= 0) return t('spent')
-  if (!affords(departureCost.value)) return t('short')
-  return ''
-})
-
-watch(
-  [() => trip.value?.route, () => trip.value?.step, () => props.voyage.sailed],
-  () => {
-    chosen.value = ''
-    landing.value = false
-    scene.value?.focus({ preventScroll: true })
-    scene.value?.scrollIntoView({ block: 'nearest' })
-  },
-  { flush: 'post' },
-)
-function act(action, target) {
-  if (!props.busy) emit('act', { action, target, quantity: 1 })
+const selection = computed(() => ({ route: route.value.code, crew: crewCode.value, order: ordered.value }))
+watch(selection, (value) => emit('remember', value))
+function prepare(item) {
+  if ((props.inventory[item] || 0) >= cost.value[item]) emit('inspect', item)
+  else emit('supply', item, supplyGoal('RIVER', name(route.value), cost.value, { tab: 'voyage', ...selection.value }))
 }
 </script>
-
 <style scoped>
-.order {
-  padding: 9px 12px;
-  border-left: 3px solid var(--gs-accent, #5c7552);
-  background: var(--hs-paper);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.order label {
-  cursor: pointer;
-  font-weight: 600;
-}
-.order input {
-  accent-color: var(--gs-accent, #5c7552);
-}
-
 .voyage {
   container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  min-width: 0;
-  color: var(--color-text);
-  font-size: 13px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-.voyage :is(.receipt, .scene):focus {
+  gap: 12px;
   outline: none;
-}
-.voyage :is(p, h3, h4, ol) {
-  margin: 0;
-}
-.voyage :is(small, .label) {
-  display: block;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
-.voyage button:not(:disabled),
-summary {
-  cursor: pointer;
-}
-.voyage :is(button, summary, select):focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
-}
-.voyage .warn {
-  color: var(--color-expense);
+  color: var(--color-text);
+  font-size: 14px;
 }
 .line,
-.routes button,
-.cargo-name,
-.boarding label,
-h4 {
+.summary,
+.counts,
+.tools {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-.line {
+  gap: 7px 14px;
   flex-wrap: wrap;
-  row-gap: 4px;
 }
-.heading,
-.hold > .line:first-child {
+.heading {
   justify-content: space-between;
 }
 .heading strong,
-summary,
-h3,
-h4 {
+h3 {
+  font-size: 18px;
   color: var(--hs-wood-ink);
+  margin: 0;
 }
-.paper,
-.routes button,
-.choices article {
-  border: 1px solid var(--hs-line);
-  border-radius: var(--hs-radius);
-  background: var(--hs-grain), var(--hs-paper);
-  box-shadow: var(--hs-inset);
+small,
+.counts,
+.quiet,
+.objective {
+  color: var(--color-text-secondary);
+  font-size: 13px;
 }
-.routes,
-.choices,
-.pages {
+.routes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.routes button,
-.choices article > button,
-.cargo-name {
-  padding: 0;
-  text-align: left;
-  color: inherit;
-  background: none;
-  border: 0;
-  font: inherit;
+  gap: 9px;
 }
 .routes button {
-  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: var(--hs-grain), var(--hs-wood);
+  padding: 12px;
   border: 1px solid var(--hs-line);
+  color: inherit;
+  border-radius: var(--hs-radius);
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.label {
+  display: grid;
+  gap: 5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.label strong {
+  font-size: 16px;
+}
+.label small:first-child {
+  margin-inline-end: 4px;
+  color: var(--hs-wood-ink);
+}
+.label em {
+  color: var(--color-brand);
+  font-size: 12px;
+  font-style: normal;
+}
+.counts {
+  font-size: 12px;
+  gap: 2px 9px;
+}
+.routes button:enabled:hover,
+.routes button[aria-pressed='true'] {
+  border-color: var(--color-brand);
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 11%, var(--color-card));
+}
+.routes button:disabled {
+  cursor: default;
+}
+.routes button:has(.lock) {
   background: var(--hs-paper);
 }
-.routes button[aria-pressed='true'],
-.choices .chosen {
-  border-color: var(--leaf-accent);
-  background: linear-gradient(var(--leaf-wash), var(--leaf-wash)), var(--hs-paper);
-  box-shadow: inset 0 0 0 1px var(--leaf-accent);
+.routes button:has(.lock) :deep(.hs-place-icon) {
+  filter: grayscale(0.8);
+  opacity: 0.65;
 }
-.routes button:hover:enabled,
-.choices article:has(> button:hover:enabled) {
-  border-color: var(--leaf-accent);
-}
-.chart {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-}
-.bill,
-.receipt,
-.hold {
-  display: grid;
-  gap: 8px;
-  padding: 14px;
-  min-width: 0;
-}
-.cargo-name {
+.lock {
+  font-size: 12px;
   color: var(--hs-wood-ink);
-  border-bottom: 1px dotted currentColor;
-  min-height: 30px;
 }
-.boarding {
-  grid-template-rows: auto 1fr;
-  border-left: 1px dashed var(--hs-line);
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: clamp(12px, 1.35cqi, 20px);
+  background: var(--hs-paper);
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius);
+  outline: none;
+  scroll-margin-block: 12px;
 }
-.boarding label {
-  flex-wrap: wrap;
+.detail p {
+  margin: 0;
+  line-height: 1.6;
 }
-.boarding select {
-  flex: 1;
-  padding: 6px;
-  min-width: 0;
-  max-width: 100%;
+.tools {
+  gap: 6px 12px;
+}
+.tools button {
+  color: var(--hs-wood-ink);
+  padding: 5px 8px;
+  cursor: pointer;
   background: var(--color-card);
   border: 1px solid var(--hs-line);
   border-radius: 6px;
-  color: inherit;
   font: inherit;
+  font-size: 13px;
 }
-.boarding p {
-  color: var(--color-text-secondary);
+.tools button[aria-expanded='true'] {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
 }
-.launch {
-  align-self: end;
-}
-.launch button {
-  flex: auto;
-}
-.voyage .hs-card-go,
-.voyage .hs-mini {
-  min-height: 36px;
-  padding-inline: 16px;
-}
-.voyage button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-.scene {
-  padding: 14px;
-  background: radial-gradient(ellipse at right, var(--leaf-wash), transparent 70%), var(--hs-paper);
-}
-.scene-art {
-  float: right;
-  margin: 0 0 6px 12px;
-}
-.scene::after {
-  display: block;
-  clear: both;
-  content: '';
-}
-.scene h3 {
-  margin: 10px 0 4px;
-  font-size: 17px;
-}
-.channel {
-  display: flex;
-  flex: 1;
-  min-width: 80px;
-  max-width: 320px;
-  margin: 30px 0 12px;
-  gap: 5px;
-}
-.channel i {
-  flex: 1;
-  height: 3px;
-  background: var(--color-border);
-  border-radius: 4px;
-}
-.channel .passed {
-  background: var(--tier-3);
-}
-.channel .current {
-  position: relative;
-  background: var(--tier-4);
-}
-.channel .current::before {
-  content: '';
-  position: absolute;
-  bottom: 4px;
-  left: 50%;
-  margin-left: -13px;
-  width: 26px;
-  height: 23px;
-  background: linear-gradient(var(--color-accent) 72%, var(--hs-wood-ink) 72%);
-  clip-path: polygon(
-    0 74%,
-    44% 74%,
-    44% 68%,
-    9% 68%,
-    44% 16%,
-    44% 70%,
-    51% 70%,
-    51% 0,
-    87% 68%,
-    54% 68%,
-    54% 74%,
-    100% 74%,
-    80% 100%,
-    20% 100%
-  );
-}
-.receipt,
-.recent,
-.hold {
-  border-left: 3px solid var(--leaf-accent);
-  background: color-mix(in srgb, var(--leaf-accent) 11%, var(--color-card));
-  border-radius: 3px 8px 8px 3px;
-}
-.voyage .recent {
-  padding: 6px 10px;
-  margin-top: 6px;
-  margin-right: 95px;
-}
-.choices article {
-  display: flex;
-  flex-direction: column;
-}
-.choices article > button {
+.prizes,
+.journal {
   display: grid;
-  align-content: start;
-  flex: 1;
-  gap: 5px;
-  padding: 12px;
-}
-.choices .chosen > button strong::before {
-  content: '✓ ';
-  color: var(--leaf-ink);
-}
-.choices article > div {
-  padding: 0 12px 10px;
-}
-.choices button:disabled {
-  color: var(--color-text-secondary);
-}
-.choices strong,
-.routes strong {
-  font-size: 14px;
-}
-.outcomes,
-.page-hint {
-  font-size: 12px;
-}
-.outcomes b,
-.receipt strong,
-.recorded strong {
-  color: var(--leaf-ink);
-}
-.page-hint {
-  color: var(--hs-wood-ink);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
 }
 .journal {
-  padding: 10px 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-summary {
-  padding-block: 4px;
-  font-weight: 650;
+.prizes > div,
+.rules,
+.prepare {
+  display: grid;
+  align-content: start;
+  gap: 6px;
 }
-.journal h4 {
-  margin: 10px 0 6px;
+.prizes summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--hs-wood-ink);
 }
-.pages article {
-  padding: 8px 10px;
-  border-left: 2px dashed var(--hs-line);
+.prizes strong:not(:first-child) {
+  margin-top: 7px;
+}
+.prizes p,
+.journal p,
+.rules p {
+  font-size: 13px;
   color: var(--color-text-secondary);
 }
-.pages .recorded {
-  background: var(--leaf-wash);
-  border-left: 2px solid var(--leaf-accent);
-  color: var(--color-text);
+.prepare,
+.summary {
+  padding-top: 12px;
+  border-top: 1px solid var(--hs-line);
 }
-@container (max-width: 660px) {
-  .chart,
-  .pages,
-  .choices {
-    grid-template-columns: minmax(0, 1fr);
+.prepare select {
+  font: inherit;
+  background: var(--color-card);
+  color: inherit;
+  border: 1px solid var(--hs-line);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.depart {
+  margin-inline-start: auto;
+  min-width: 110px;
+}
+@container (max-width:1020px) {
+  .routes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:650px) {
+  .prizes,
+  .journal {
+    grid-template-columns: 1fr;
   }
   .routes button {
-    flex-direction: column;
-    justify-content: start;
-    text-align: center;
-    gap: 3px;
-    padding: 6px 3px;
+    padding: 9px;
+    gap: 6px;
   }
-  .routes,
-  .choices {
+  .label strong {
+    font-size: 14px;
+  }
+  .routes :deep(.hs-place-icon) {
+    display: none;
+  }
+  .counts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px 5px;
+  }
+  .label {
+    width: 100%;
+  }
+  .depart {
+    width: 100%;
+  }
+  .objective {
+    font-size: 12px;
+  }
+  .tools {
     gap: 5px;
   }
-  .boarding {
-    border-left: 0;
-    border-top: 1px dashed var(--hs-line);
+}
+@container (max-width:340px) {
+  .routes {
+    gap: 5px;
   }
-  .scene,
-  .receipt,
-  .hold,
-  .bill,
-  .choices article > button {
-    padding: 10px;
+  .routes button {
+    padding: 6px;
   }
-  .scene-art {
-    width: 64px;
-    height: 64px;
-  }
-  .voyage .recent {
-    margin-right: 0;
-    clear: both;
+  .counts {
+    gap: 2px;
+    font-size: 11px;
   }
 }
 </style>

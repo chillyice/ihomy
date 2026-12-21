@@ -8,10 +8,10 @@
     <p v-else-if="!river" class="hs-empty">{{ t('common.loading') }}</p>
     <template v-if="river">
       <p v-if="!boatyard.level && !river.voyage.trip">{{ t('games.homestead.newQuay') }}</p>
-      <p v-else-if="!arrived && !river.voyage.trip">{{ t('games.homestead.castOff') }}</p>
+      <p v-else-if="!arrived && !river.voyage.trip && tab !== 'voyage'">{{ t('games.homestead.castOff') }}</p>
       <p v-else-if="arrived && nextShop && tab === 'quay'">{{ t('games.homestead.nextShop', { site: local(nextShop) }) }}</p>
       <RiverPath
-        v-if="!river.voyage.trip || tab !== 'voyage'"
+        v-if="tab !== 'voyage'"
         :river="river"
         :inventory="inventory"
         :item-name="itemName"
@@ -103,7 +103,7 @@
         @inspect="$emit('inspect', $event)"
       >
         <template #stop>
-          <details :open="river.water.best < 0 || starsPending">
+          <details :open="starsPending">
             <summary>{{ t('games.homestead.lightStop') }}</summary>
             <RiverWaterway :challenge="starsPending" :key="river.day" :board="river.water" :busy="pending" @act="act" />
           </details>
@@ -507,7 +507,7 @@ async function act({ action, target, quantity = 1 }) {
 }
 .street {
   position: relative;
-  padding: 11% 0 3%;
+  padding: 9% 0 4%;
 }
 .plain .street {
   padding: 0;

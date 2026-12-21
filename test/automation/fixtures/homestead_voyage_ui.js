@@ -12,7 +12,11 @@ const routes = [
   { code: 'REEDS', name: '芦湾拾灯', nameEn: 'Reed Bay', steps: 3, required: 0 },
   { code: 'KILN', name: '回声窑峡', nameEn: 'Echo Gorge', steps: 4, required: 3 },
   { code: 'STARS', name: '星潮外海', nameEn: 'Starlit Sea', steps: 5, required: 8 },
+  { code: 'LOOM', name: '染溪寻梭', nameEn: 'Lost Shuttle', required: 10 },
+  { code: 'HERON', name: '鹭洲送药', nameEn: 'Heron Island', required: 12 },
+  { code: 'BELL', name: '沉钟归港', nameEn: 'Sunken Bell', required: 16 },
 ].map((route) => ({
+  inns: 2,
   ...route,
   desc: '灯影在水面碎成一片，赶在潮头掠过滩涂前把河灯捞回来。',
   descEn: 'Follow the drifting lanterns before the tide rises.',
@@ -26,7 +30,7 @@ const routes = [
   reward: { MINT: 1 },
 }))
 const crew = [
-  { code: 'WOOD', name: '木匠', nameEn: 'Carpenter', level: 2, desc: '多装两件货。', descEn: 'Two more cargo slots.' },
+  { code: 'WOOD', name: '木匠', nameEn: 'Carpenter', level: 2, desc: '工作多得 2 舟钱。', descEn: 'Earn two more coins per job.' },
   { code: 'STONE', name: '石匠', nameEn: 'Mason', level: 0 },
 ]
 const page = {
@@ -34,22 +38,24 @@ const page = {
   hint: '沿着灯影行舟。', hintEn: 'Follow the lights.', text: '灯下有封信。', textEn: 'A letter was tucked inside.',
 }
 const trip = {
-  route: 'REEDS', step: 3, steps: 3, crew: 'WOOD', crewLevel: 2, weather: '东风', weatherEn: 'East wind',
-  title: '河灯入湾', titleEn: 'Lights in the bay', text: '船头的河灯顺着水势漂去。', textEn: 'Lights drift past the bow.',
-  item: 'STREAM_FISH', cargo: 2, capacity: 5, loot: { STREAM_FISH: 2 },
-  history: [{ text: '顺流而下。', textEn: 'Drifting downstream.' }, { text: '收起两尾鱼。', textEn: 'Caught two fish.' }],
-  choices: [
-    { code: 'SLOW', name: '贴岸缓行', nameEn: 'Hug the bank', desc: '沿浅滩慢慢驶过。', descEn: 'Pass by the shallows.', gain: 1, risk: 0, loss: 0, cost: {} },
-    { code: '3:2:1', name: '追逐河灯', nameEn: 'Chase the lights', desc: '错了水道就要落货。', descEn: 'The current may wash away cargo.', gain: 3, risk: 35, loss: 2, cost: {}, page: 'LAMP' },
-    { code: 'KIT', name: '借桨捞灯', nameEn: 'Reach with the oar', desc: '备好一束松枝。', descEn: 'Bundle up some pine twigs.', gain: 3, risk: 0, loss: 0, cost: { PINE_TWIG: 3 } },
+  route: 'REEDS', step: 3, steps: 80, crew: 'WOOD', crewLevel: 2, position: 9, inns: 1, found: 0,
+  pack: {level:1, xp:4, next:6, coins:12, life:30, maxLife:100, blade:1, coat:1, tonics:1, bombs:0, heal:24},
+  cells:[
+    {id:0,kind:'START',done:true,moves:[]},
+    {id:1,kind:'WORK',done:true,moves:[]},
+    {id:2,kind:'EVENT',done:true,moves:[]},
+    {id:9,kind:'INN',done:true,moves:[{code:'REST',life:24,coins:-12}]},
+    {id:10,kind:'FIGHT',danger:3,moves:[{code:'FIGHT',life:-10,xp:2,coins:3},{code:'GUARD',life:-4,xp:1,coins:0}]},
+    {id:18,kind:'CHEST',moves:[{code:'OPEN',life:0,xp:1,coins:2,tonics:1,bombs:1}]},
   ],
 }
-const voyage = { routes, crew, pages: [page], remaining: 3, limit: 3, stages: 0, sailed: 0, finished: 0, trip: null, last: null }
+const voyage = { routes, crew, pages:[page,...['b','c'].map(code=>({...page,code,name:code}))], thresholds:[15,35,60], extraPercent:25,
+ remaining:1, limit:1, stages:0, sailed:0, finished:0, trip:null, last:null }
 const state = reactive({ voyage, busy: false, inventory: { PINE_TWIG: 4 } })
 const calls = []
 const i18n = createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': zh, en } })
 const names = { P2_FOOD_T1_1: ['豆面饼','Bean Griddle Cake'], P2_DRINK_T1_1:['野莓饮','Wild Berry Drink'], SMALL_TIMBER: ['小径原木', 'Trail timber'], PINE_TWIG: ['松枝', 'Pine twig'], MINT: ['薄荷', 'Mint'], STREAM_FISH: ['溪鱼', 'Fish'] }
-const itemName = (code) => names[code][i18n.global.locale.value === 'en' ? 1 : 0]
+const itemName = (code) => (names[code]||[code,code])[i18n.global.locale.value === 'en' ? 1 : 0]
 const shops = [
   ['WOOD', '乌篷船坞', 'Black Awning Boatyard', '阿桐', 'A-Tong', '伐木'],
   ['STONE', '听潮石作', 'Tidewater Stoneworks', '石伯', 'Uncle Shi', '采石'],
@@ -71,7 +77,7 @@ const places = shops.map(([code, site, siteEn, name, nameEn], index) => ({
 const river = reactive({
   day: 1, version: 1, tickets: 0, pages: 0, collected: [], active: '', goods: [],
   quay: { places, total: 0, fair: { claimed: false, reward: { MINT: 2 } } },
-  voyage: { ...voyage, routes, pages: [page], trip: null, last: null, remaining: 3 },
+  voyage: structuredClone(voyage),
   water: { start: 0, stops: [5, 6], end: 9, rocks: [1], lights: [10, 11, 12], maxSteps: 14, best: -1, clears: 0 },
   wharves: places.map(({skill}) => ({ skill, limit: 0, sent: 0, cargo: [{ item: 'MINT', size: 12, tier: 1, wanted: true, price: 3 }] })),
   stamps: [{ skill: 'WOOD', name: '风满篷', nameEn: 'Full Sail', price: 6, pages: 0, kind: 'GATHER', effect: 'SPEED', bp: 400 }],
