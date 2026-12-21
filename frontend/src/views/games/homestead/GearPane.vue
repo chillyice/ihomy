@@ -489,29 +489,47 @@
     :title="selectedTool?.name || $t('games.homestead.gear.tools')"
     @update:model-value="toolCode = ''"
   >
-    <article v-if="selectedTool" class="hs-tool-card">
-      <header class="hs-inst-head" :data-hs-item="selectedTool.code">
+    <template #header="{ titleId }">
+      <header v-if="selectedTool" class="hs-inst-head item-identity" :data-hs-item="selectedTool.code">
         <GearIcon :code="selectedTool.code" :tier="selectedTool.tier" :fallback="selectedTool.icon" />
-        <span>{{ $t('games.homestead.toolTier', { n: selectedTool.tier, max: selectedTool.max }) }}</span>
+        <b :id="titleId" class="hs-inst-name">{{ selectedTool.name }}</b>
       </header>
-      <p class="hs-inst-meta">
-        {{ $t('games.homestead.gear.slotOnly', { slot: toolSlotName(selectedTool) }) }}
-      </p>
-      <template v-if="selectedTool.tool">
-        <ToolGallery :code="selectedTool.code" :tier="selectedTool.tier" />
-        <p v-if="selectedTool.tool.subText">{{ selectedTool.tool.subText }}</p>
-        <p>{{ $t('games.homestead.gear.toolSkill', { name: selectedTool.tool.skillName }) }}</p>
-        <p v-if="selectedTool.tool.effectText">{{ selectedTool.tool.effectText }}</p>
-        <template v-if="selectedMaterial(selectedTool.tool.craftSpec)">
-          <p>{{ $t('games.homestead.remake.currentMaterial', { item: itemName(selectedMaterial(selectedTool.tool.craftSpec)) }) }}</p>
-          <p>{{ $t('games.homestead.remake.replaceAt') }}</p>
-        </template>
-        <p v-if="selectedTool.tool.enhance > 0">
-          {{ $t('games.homestead.gear.enhanceLevel', { n: selectedTool.tool.enhance, max: selectedTool.tool.maxEnhance }) }}
-        </p>
-        <p v-if="selectedTool.tool.wornText">{{ selectedTool.tool.wornText }}</p>
-      </template>
-      <p v-else-if="selectedTool.offhand?.bonusText">{{ selectedTool.offhand.bonusText }}</p>
+    </template>
+    <article v-if="selectedTool" class="hs-tool-card">
+      <p v-if="selectedToolDesc" class="hs-tool-desc">{{ selectedToolDesc }}</p>
+      <dl class="hs-tool-facts">
+        <div class="hs-tool-fact">
+          <dt>{{ $t('games.homestead.gear.toolTierLabel') }}</dt>
+          <dd>{{ $t('games.homestead.toolTier', { n: selectedTool.tier, max: selectedTool.max }) }}</dd>
+        </div>
+        <div v-if="selectedToolSkill" class="hs-tool-fact">
+          <dt>{{ $t('games.homestead.gear.toolSkillLabel') }}</dt>
+          <dd>{{ selectedToolSkill }}</dd>
+        </div>
+        <div v-if="selectedToolBonuses.length" class="hs-tool-fact">
+          <dt>{{ $t('games.homestead.gear.toolBonusLabel') }}</dt>
+          <dd class="hs-tool-bonuses">
+            <span
+              v-for="bonus in selectedToolBonuses"
+              :key="bonus.code"
+              class="hs-tool-bonus"
+              :title="bonusLabel(bonus.code)"
+              :aria-label="bonusLabel(bonus.code) + ' +' + percentText(bonus.bp)"
+            >
+              <StatIcon :code="bonus.code" :size="16" />
+              <span class="hs-tool-bonus-glyph" aria-hidden="true">{{ bonusGlyph(bonus.code) }}</span>
+              <b>+{{ percentText(bonus.bp) }}</b>
+            </span>
+          </dd>
+        </div>
+        <div v-if="selectedToolAux" class="hs-tool-fact">
+          <dt>{{ $t('games.homestead.gear.toolAuxLabel') }}</dt>
+          <dd class="hs-tool-aux" :data-hs-item="selectedToolAux">
+            <MaterialIcon :code="selectedToolAux" />
+            <span>{{ itemName(selectedToolAux) }}</span>
+          </dd>
+        </div>
+      </dl>
       <p v-if="selectedTool.wornSlot" class="hs-short">{{ $t('games.homestead.gear.toolWorn') }}</p>
       <div class="hs-recipe-line">
         <button v-if="selectedTool.wornSlot" type="button" class="hs-mini is-danger" :disabled="busy" @click="unwrapTool(selectedTool)">
@@ -947,7 +965,6 @@ import GearIcon from './GearIcon.vue'
 import StatIcon from './StatIcon.vue'
 import GearStatLine from './GearStatLine.vue'
 import WeaponStyle from './WeaponStyle.vue'
-import ToolGallery from './ToolGallery.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import CharacterEditor from './CharacterEditor.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
@@ -956,6 +973,8 @@ import { DOLL_CARRY, DOLL_SLOTS, groupGearBySlot, offhandIcon } from '@/utils/ga
 import { slotFamily } from '@/utils/games/homestead'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
 import { selectedMaterial, craftEffectLines } from './craftMaterials'
+import { BONUS_META, offhandBonusRows } from './toolBonuses'
+import { percentText } from '@/utils/games/homesteadStats'
 
 const { t, te, locale } = useI18n()
 const art = useArtText()
@@ -1230,6 +1249,29 @@ const ownedTools = computed(() => [
 ])
 const toolCode = ref('')
 const selectedTool = computed(() => ownedTools.value.find((tool) => tool.code === toolCode.value) || null)
+const selectedToolDesc = computed(() =>
+  selectedTool.value
+    ? selectedTool.value.tool?.subText || t('games.homestead.gear.slotOnly', { slot: toolSlotName(selectedTool.value) })
+    : '',
+)
+const selectedToolSkill = computed(() => {
+  const tool = selectedTool.value
+  if (!tool) return ''
+  if (tool.tool) return tool.tool.skillName || ''
+  const trade = tool.offhand?.trade || ''
+  return props.skills.find((row) => row.code === trade)?.name || trade
+})
+const selectedToolBonuses = computed(() => {
+  const tool = selectedTool.value
+  if (!tool) return []
+  return tool.tool ? tool.tool.bonusRows || [] : offhandBonusRows(tool.code, tool.offhand?.bonusBp)
+})
+const selectedToolAux = computed(() => selectedMaterial(selectedTool.value?.tool?.craftSpec))
+const bonusLabel = (code) => {
+  const label = BONUS_META[code]?.label
+  return label ? t('games.homestead.bonus.' + label) : code
+}
+const bonusGlyph = (code) => BONUS_META[code]?.glyph || ''
 /** 工具也是装备:主手格能穿技能工具(16 把),副手格能穿三门手艺工具(3 把) */
 const toolCandidates = computed(() => {
   if (selectedSlot.value === 'WEAPON') return (props.toolRows || []).filter((tool) => Number(tool.tier) > 0)
@@ -1678,5 +1720,57 @@ watch([statsSkill, () => props.workAction, outfitKey], ([skill]) => {
 .gear-badge.is-busy {
   color: var(--gs-accent);
   font-weight: 600;
+}
+.hs-tool-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.hs-tool-facts {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+}
+.hs-tool-fact {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.hs-tool-fact dt {
+  color: var(--color-text-secondary);
+}
+.hs-tool-fact dd {
+  margin: 0;
+  min-width: 0;
+}
+.hs-tool-bonuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hs-tool-bonus {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--color-card-2);
+  font-variant-numeric: tabular-nums;
+}
+.hs-tool-bonus b {
+  font-weight: 650;
+  color: var(--color-text);
+}
+html:not(.ht-mode) .hs-tool-bonus .hs-stat-icon + .hs-tool-bonus-glyph {
+  display: none;
+}
+.hs-tool-aux {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
 }
 </style>

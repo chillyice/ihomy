@@ -71,6 +71,7 @@ import {
  */
 import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
 import { craftEffectLines, selectedMaterial } from './craftMaterials'
+import { toolBonusRows } from './toolBonuses'
 import { upgradeCandidates } from '@/utils/games/homesteadComparison'
 import { armament, inheritedPieces } from './weaponRoutes'
 import { productUses } from '@/utils/games/homesteadWorkList'
@@ -1621,6 +1622,7 @@ export function useHomestead(onSettlement) {
       const multiplier = 10000 + (enhanceMeta.value.levels[enhance - 1]?.bonusBp || 0)
       const base = toolEffectLines(tool, tier, multiplier, false)
       const auxiliary = craftEffectLines(row.craftSpec, t, te)
+      const bonusRows = toolBonusRows(tool.effects, tier, multiplier, row.craftSpec)
       const currentEffect = [...base, ...auxiliary].join(listSep.value)
       return {
         code: tool.code,
@@ -1632,6 +1634,7 @@ export function useHomestead(onSettlement) {
         nextName: toolName(tool, Math.min(steps.length, tier + 1)),
         subText: pickDesc(tool, locale.value),
         craftSpec: row.craftSpec,
+        bonusRows,
         tier,
         max: steps.length,
         maxed: gap.maxed,
