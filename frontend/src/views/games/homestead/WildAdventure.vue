@@ -37,6 +37,7 @@
   >
     <template v-if="opponent">
       <BestiaryPortrait :code="opponent.code" />
+      <EnemyProfile :battle="wildBattles?.[opponent.code]" />
       <MonsterDrops
         :rows="opponent.rows"
         :item-name="itemName"
@@ -51,6 +52,7 @@
       ref="routes"
       v-bind="$attrs"
       :index="index"
+      :wild-battles="wildBattles"
       :inventory="inventory"
       :campaign="campaign"
       :resume="resume"
@@ -72,6 +74,7 @@ import { useI18n } from 'vue-i18n'
 import WildPane from './WildPane.vue'
 import { wildDrops } from './monsterDrops'
 import MonsterDrops from './MonsterDrops.vue'
+import EnemyProfile from './EnemyProfile.vue'
 import ActionDialog from './ActionDialog.vue'
 import BestiaryPortrait from './BestiaryPortrait.vue'
 import BattleReport from './BattleReport.vue'
@@ -86,6 +89,7 @@ const props = defineProps({
   gearName: Function,
   textMode: Boolean,
   index: Array,
+  wildBattles: Object,
   inventory: Object,
   campaign: Object,
   battleTable: Object,

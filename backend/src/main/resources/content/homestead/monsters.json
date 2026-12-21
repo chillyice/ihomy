@@ -14,7 +14,14 @@
         }
       ],
       "battle": {
-        "power": 78,
+        "stats": {
+          "hp": 119,
+          "mp": 45,
+          "attack": 17,
+          "tempo": 10,
+          "accuracy": 9200,
+          "crit": 800
+        },
         "kind": "NORMAL",
         "name": "灶灰灵",
         "name_en": "Hearth ash sprite",
@@ -100,7 +107,14 @@
         }
       ],
       "battle": {
-        "power": 240,
+        "stats": {
+          "hp": 225,
+          "mp": 88,
+          "attack": 47,
+          "tempo": 12,
+          "accuracy": 9500,
+          "crit": 500
+        },
         "kind": "BOSS",
         "name": "缠丝傀",
         "name_en": "Silken puppet",
@@ -191,7 +205,14 @@
         }
       ],
       "battle": {
-        "power": 116,
+        "stats": {
+          "hp": 148,
+          "mp": 35,
+          "attack": 19,
+          "tempo": 9,
+          "accuracy": 9500,
+          "crit": 1100
+        },
         "kind": "NORMAL",
         "name": "纸面惊鬼",
         "name_en": "Paper-mask ghost",
@@ -277,7 +298,14 @@
         }
       ],
       "battle": {
-        "power": 32,
+        "stats": {
+          "hp": 109,
+          "mp": 22,
+          "attack": 9,
+          "tempo": 10,
+          "accuracy": 9700,
+          "crit": 600
+        },
         "kind": "NORMAL",
         "name": "锦尾山雉",
         "name_en": "Brocade pheasant",
@@ -290,7 +318,7 @@
           "WOOD"
         ],
         "dodge": "MELEE",
-        "move": "THRUST",
+        "move": "BOW",
         "defenses": {
           "THRUST": {
             "dodge_bp": 2850,
@@ -363,7 +391,14 @@
         }
       ],
       "battle": {
-        "power": 156,
+        "stats": {
+          "hp": 182,
+          "mp": 62,
+          "attack": 29,
+          "tempo": 11,
+          "accuracy": 9400,
+          "crit": 600
+        },
         "kind": "NORMAL",
         "name": "缚咒藤",
         "name_en": "Curse vine",
@@ -449,7 +484,14 @@
         }
       ],
       "battle": {
-        "power": 62,
+        "stats": {
+          "hp": 143,
+          "mp": 26,
+          "attack": 17,
+          "tempo": 12,
+          "accuracy": 9400,
+          "crit": 400
+        },
         "kind": "NORMAL",
         "name": "青角鹿",
         "name_en": "Green-antler deer",
@@ -535,7 +577,14 @@
         }
       ],
       "battle": {
-        "power": 196,
+        "stats": {
+          "hp": 166,
+          "mp": 76,
+          "attack": 41,
+          "tempo": 13,
+          "accuracy": 9800,
+          "crit": 700
+        },
         "kind": "NORMAL",
         "name": "雾灯妖",
         "name_en": "Mist lantern",
@@ -621,7 +670,14 @@
         }
       ],
       "battle": {
-        "power": 592,
+        "stats": {
+          "hp": 505,
+          "mp": 128,
+          "attack": 144,
+          "tempo": 17,
+          "accuracy": 9300,
+          "crit": 400
+        },
         "kind": "BOSS",
         "name": "赤砂蜃",
         "name_en": "Red-sand mirage",
@@ -712,7 +768,14 @@
         }
       ],
       "battle": {
-        "power": 330,
+        "stats": {
+          "hp": 241,
+          "mp": 88,
+          "attack": 52,
+          "tempo": 11,
+          "accuracy": 9800,
+          "crit": 1200
+        },
         "kind": "NORMAL",
         "name": "断弦魂",
         "name_en": "Broken-string spirit",
@@ -798,7 +861,14 @@
         }
       ],
       "battle": {
-        "power": 148,
+        "stats": {
+          "hp": 179,
+          "mp": 35,
+          "attack": 39,
+          "tempo": 16,
+          "accuracy": 9100,
+          "crit": 400
+        },
         "kind": "NORMAL",
         "name": "岩背熊",
         "name_en": "Cragback bear",
@@ -819,27 +889,27 @@
           },
           "BASH": {
             "dodge_bp": 320,
-            "resist_bp": 470
+            "resist_bp": 1370
           },
           "SLASH": {
             "dodge_bp": 850,
-            "resist_bp": 5900
+            "resist_bp": 6800
           },
           "METAL": {
             "dodge_bp": 1790,
-            "resist_bp": 910
+            "resist_bp": 1810
           },
           "WOOD": {
             "dodge_bp": 1860,
-            "resist_bp": 490
+            "resist_bp": 1390
           },
           "WATER": {
             "dodge_bp": 1550,
-            "resist_bp": 680
+            "resist_bp": 1580
           },
           "FIRE": {
             "dodge_bp": 1710,
-            "resist_bp": 1150
+            "resist_bp": 2050
           },
           "EARTH": {
             "dodge_bp": 1370,
@@ -847,19 +917,19 @@
           },
           "BOW": {
             "dodge_bp": 390,
-            "resist_bp": 1400
+            "resist_bp": 2300
           },
           "CROSSBOW": {
             "dodge_bp": 180,
-            "resist_bp": 590
+            "resist_bp": 1490
           },
           "THROW": {
             "dodge_bp": 720,
-            "resist_bp": 5220
+            "resist_bp": 6120
           },
           "BLUNT": {
             "dodge_bp": 280,
-            "resist_bp": -1800
+            "resist_bp": -900
           }
         }
       },
@@ -884,7 +954,14 @@
         }
       ],
       "battle": {
-        "power": 394,
+        "stats": {
+          "hp": 328,
+          "mp": 94,
+          "attack": 60,
+          "tempo": 11,
+          "accuracy": 9300,
+          "crit": 600
+        },
         "kind": "NORMAL",
         "name": "渡口水鬼",
         "name_en": "Ferry revenant",
@@ -970,7 +1047,14 @@
         }
       ],
       "battle": {
-        "power": 196,
+        "stats": {
+          "hp": 161,
+          "mp": 36,
+          "attack": 28,
+          "tempo": 9,
+          "accuracy": 9300,
+          "crit": 1600
+        },
         "kind": "NORMAL",
         "name": "赤纹虎",
         "name_en": "Redstripe tiger",
@@ -1056,7 +1140,14 @@
         }
       ],
       "battle": {
-        "power": 522,
+        "stats": {
+          "hp": 369,
+          "mp": 108,
+          "attack": 83,
+          "tempo": 11,
+          "accuracy": 9900,
+          "crit": 1300
+        },
         "kind": "ELITE",
         "name": "镜中魅",
         "name_en": "Mirror shade",
@@ -1152,7 +1243,14 @@
         }
       ],
       "battle": {
-        "power": 1076,
+        "stats": {
+          "hp": 922,
+          "mp": 246,
+          "attack": 264,
+          "tempo": 16,
+          "accuracy": 9500,
+          "crit": 1000
+        },
         "kind": "BOSS",
         "name": "照骨妖镜",
         "name_en": "Boneglass mirror",
@@ -1253,7 +1351,14 @@
         }
       ],
       "battle": {
-        "power": 714,
+        "stats": {
+          "hp": 561,
+          "mp": 125,
+          "attack": 106,
+          "tempo": 10,
+          "accuracy": 9600,
+          "crit": 1400
+        },
         "kind": "ELITE",
         "name": "赤锁魔",
         "name_en": "Crimson-chain demon",
@@ -1361,7 +1466,14 @@
       "require_building": null,
       "require_building_level": 0,
       "battle": {
-        "power": 458,
+        "stats": {
+          "hp": 364,
+          "mp": 83,
+          "attack": 56,
+          "tempo": 8,
+          "accuracy": 9700,
+          "crit": 1600
+        },
         "kind": "BOSS",
         "name": "冥门骨使",
         "name_en": "Bone gatekeeper",
@@ -1447,7 +1559,14 @@
         }
       ],
       "battle": {
-        "power": 802,
+        "stats": {
+          "hp": 625,
+          "mp": 207,
+          "attack": 126,
+          "tempo": 11,
+          "accuracy": 9500,
+          "crit": 1100
+        },
         "kind": "ELITE",
         "name": "黑莲煞",
         "name_en": "Black lotus fiend",
@@ -1543,7 +1662,14 @@
         }
       ],
       "battle": {
-        "power": 516,
+        "stats": {
+          "hp": 381,
+          "mp": 108,
+          "attack": 111,
+          "tempo": 15,
+          "accuracy": 9200,
+          "crit": 900
+        },
         "kind": "ELITE",
         "name": "铁鳞龙",
         "name_en": "Ironscale dragon",
@@ -1635,7 +1761,14 @@
         }
       ],
       "battle": {
-        "power": 890,
+        "stats": {
+          "hp": 727,
+          "mp": 182,
+          "attack": 192,
+          "tempo": 15,
+          "accuracy": 9400,
+          "crit": 700
+        },
         "kind": "BOSS",
         "name": "五色瘴灵",
         "name_en": "Five-colour miasma",
@@ -1731,7 +1864,14 @@
         }
       ],
       "battle": {
-        "power": 978,
+        "stats": {
+          "hp": 716,
+          "mp": 192,
+          "attack": 139,
+          "tempo": 9,
+          "accuracy": 9800,
+          "crit": 1600
+        },
         "kind": "BOSS",
         "name": "九幽玄魄",
         "name_en": "Nether sovereign",
@@ -1827,7 +1967,14 @@
         }
       ],
       "battle": {
-        "power": 4,
+        "stats": {
+          "hp": 106,
+          "mp": 12,
+          "attack": 3,
+          "tempo": 8,
+          "accuracy": 8600,
+          "crit": 200
+        },
         "kind": "NORMAL",
         "name": "草窠野兔",
         "name_en": "Meadow hare",
@@ -1913,7 +2060,14 @@
         }
       ],
       "battle": {
-        "power": 122,
+        "stats": {
+          "hp": 186,
+          "mp": 52,
+          "attack": 33,
+          "tempo": 16,
+          "accuracy": 9300,
+          "crit": 400
+        },
         "kind": "BOSS",
         "name": "刺藤豪猪",
         "name_en": "Briar boar",
@@ -2004,7 +2158,14 @@
         }
       ],
       "battle": {
-        "power": 32,
+        "stats": {
+          "hp": 109,
+          "mp": 22,
+          "attack": 9,
+          "tempo": 10,
+          "accuracy": 9700,
+          "crit": 600
+        },
         "kind": "NORMAL",
         "name": "锦尾山雉",
         "name_en": "Brocade pheasant",
@@ -2017,7 +2178,7 @@
           "WOOD"
         ],
         "dodge": "MELEE",
-        "move": "THRUST",
+        "move": "BOW",
         "defenses": {
           "THRUST": {
             "dodge_bp": 2850,
@@ -2090,7 +2251,14 @@
         }
       ],
       "battle": {
-        "power": 66,
+        "stats": {
+          "hp": 125,
+          "mp": 23,
+          "attack": 14,
+          "tempo": 9,
+          "accuracy": 9300,
+          "crit": 1300
+        },
         "kind": "NORMAL",
         "name": "窃粟鼠王",
         "name_en": "Granary rat king",
@@ -2176,7 +2344,14 @@
         }
       ],
       "battle": {
-        "power": 62,
+        "stats": {
+          "hp": 143,
+          "mp": 26,
+          "attack": 17,
+          "tempo": 12,
+          "accuracy": 9400,
+          "crit": 400
+        },
         "kind": "NORMAL",
         "name": "青角鹿",
         "name_en": "Green-antler deer",
@@ -2262,7 +2437,14 @@
         }
       ],
       "battle": {
-        "power": 100,
+        "stats": {
+          "hp": 176,
+          "mp": 28,
+          "attack": 26,
+          "tempo": 14,
+          "accuracy": 9000,
+          "crit": 300
+        },
         "kind": "NORMAL",
         "name": "石皮山魈",
         "name_en": "Stonehide mandrill",
@@ -2348,7 +2530,14 @@
         }
       ],
       "battle": {
-        "power": 90,
+        "stats": {
+          "hp": 127,
+          "mp": 32,
+          "attack": 13,
+          "tempo": 7,
+          "accuracy": 9200,
+          "crit": 1900
+        },
         "kind": "NORMAL",
         "name": "灰鬃狼",
         "name_en": "Grey-maned wolf",
@@ -2434,7 +2623,14 @@
         }
       ],
       "battle": {
-        "power": 344,
+        "stats": {
+          "hp": 279,
+          "mp": 91,
+          "attack": 57,
+          "tempo": 11,
+          "accuracy": 9800,
+          "crit": 1400
+        },
         "kind": "BOSS",
         "name": "雷纹猞猁",
         "name_en": "Storm lynx",
@@ -2525,7 +2721,14 @@
         }
       ],
       "battle": {
-        "power": 148,
+        "stats": {
+          "hp": 179,
+          "mp": 35,
+          "attack": 39,
+          "tempo": 16,
+          "accuracy": 9100,
+          "crit": 400
+        },
         "kind": "NORMAL",
         "name": "岩背熊",
         "name_en": "Cragback bear",
@@ -2546,27 +2749,27 @@
           },
           "BASH": {
             "dodge_bp": 320,
-            "resist_bp": 470
+            "resist_bp": 1370
           },
           "SLASH": {
             "dodge_bp": 850,
-            "resist_bp": 5900
+            "resist_bp": 6800
           },
           "METAL": {
             "dodge_bp": 1790,
-            "resist_bp": 910
+            "resist_bp": 1810
           },
           "WOOD": {
             "dodge_bp": 1860,
-            "resist_bp": 490
+            "resist_bp": 1390
           },
           "WATER": {
             "dodge_bp": 1550,
-            "resist_bp": 680
+            "resist_bp": 1580
           },
           "FIRE": {
             "dodge_bp": 1710,
-            "resist_bp": 1150
+            "resist_bp": 2050
           },
           "EARTH": {
             "dodge_bp": 1370,
@@ -2574,19 +2777,19 @@
           },
           "BOW": {
             "dodge_bp": 390,
-            "resist_bp": 1400
+            "resist_bp": 2300
           },
           "CROSSBOW": {
             "dodge_bp": 180,
-            "resist_bp": 590
+            "resist_bp": 1490
           },
           "THROW": {
             "dodge_bp": 720,
-            "resist_bp": 5220
+            "resist_bp": 6120
           },
           "BLUNT": {
             "dodge_bp": 280,
-            "resist_bp": -1800
+            "resist_bp": -900
           }
         }
       },
@@ -2611,7 +2814,14 @@
         }
       ],
       "battle": {
-        "power": 232,
+        "stats": {
+          "hp": 218,
+          "mp": 40,
+          "attack": 56,
+          "tempo": 16,
+          "accuracy": 9500,
+          "crit": 500
+        },
         "kind": "NORMAL",
         "name": "铜面獒",
         "name_en": "Bronze-mask hound",
@@ -2697,7 +2907,14 @@
         }
       ],
       "battle": {
-        "power": 196,
+        "stats": {
+          "hp": 161,
+          "mp": 36,
+          "attack": 28,
+          "tempo": 9,
+          "accuracy": 9300,
+          "crit": 1600
+        },
         "kind": "NORMAL",
         "name": "赤纹虎",
         "name_en": "Redstripe tiger",
@@ -2783,7 +3000,14 @@
         }
       ],
       "battle": {
-        "power": 288,
+        "stats": {
+          "hp": 239,
+          "mp": 86,
+          "attack": 49,
+          "tempo": 12,
+          "accuracy": 9600,
+          "crit": 600
+        },
         "kind": "NORMAL",
         "name": "梁上木魅",
         "name_en": "Rafter dryad",
@@ -2869,7 +3093,14 @@
         }
       ],
       "battle": {
-        "power": 292,
+        "stats": {
+          "hp": 199,
+          "mp": 48,
+          "attack": 36,
+          "tempo": 8,
+          "accuracy": 9400,
+          "crit": 2000
+        },
         "kind": "ELITE",
         "name": "影斑豹",
         "name_en": "Shadow leopard",
@@ -2961,7 +3192,14 @@
         }
       ],
       "battle": {
-        "power": 740,
+        "stats": {
+          "hp": 668,
+          "mp": 135,
+          "attack": 183,
+          "tempo": 18,
+          "accuracy": 9600,
+          "crit": 600
+        },
         "kind": "BOSS",
         "name": "玄甲犀",
         "name_en": "Obsidian rhino",
@@ -3058,7 +3296,14 @@
         }
       ],
       "battle": {
-        "power": 444,
+        "stats": {
+          "hp": 356,
+          "mp": 98,
+          "attack": 69,
+          "tempo": 11,
+          "accuracy": 9800,
+          "crit": 800
+        },
         "kind": "ELITE",
         "name": "碧潭蛟",
         "name_en": "Deep-pool drake",
@@ -3158,7 +3403,14 @@
       "require_building": null,
       "require_building_level": 0,
       "battle": {
-        "power": 244,
+        "stats": {
+          "hp": 191,
+          "mp": 51,
+          "attack": 36,
+          "tempo": 9,
+          "accuracy": 9900,
+          "crit": 1200
+        },
         "kind": "BOSS",
         "name": "穿云翼蛟",
         "name_en": "Cloudwing drake",
@@ -3244,7 +3496,14 @@
         }
       ],
       "battle": {
-        "power": 516,
+        "stats": {
+          "hp": 381,
+          "mp": 108,
+          "attack": 111,
+          "tempo": 15,
+          "accuracy": 9200,
+          "crit": 900
+        },
         "kind": "ELITE",
         "name": "铁鳞龙",
         "name_en": "Ironscale dragon",
@@ -3336,7 +3595,14 @@
         }
       ],
       "battle": {
-        "power": 652,
+        "stats": {
+          "hp": 474,
+          "mp": 128,
+          "attack": 130,
+          "tempo": 14,
+          "accuracy": 9400,
+          "crit": 1400
+        },
         "kind": "ELITE",
         "name": "噬火鸦",
         "name_en": "Flame-eater crow",
@@ -3428,7 +3694,14 @@
         }
       ],
       "battle": {
-        "power": 588,
+        "stats": {
+          "hp": 521,
+          "mp": 96,
+          "attack": 150,
+          "tempo": 18,
+          "accuracy": 9500,
+          "crit": 400
+        },
         "kind": "BOSS",
         "name": "霜鬃兽王",
         "name_en": "Frostmane king",
@@ -3520,7 +3793,14 @@
         }
       ],
       "battle": {
-        "power": 660,
+        "stats": {
+          "hp": 481,
+          "mp": 139,
+          "attack": 98,
+          "tempo": 10,
+          "accuracy": 9500,
+          "crit": 1300
+        },
         "kind": "BOSS",
         "name": "山泽兽灵",
         "name_en": "Wildland guardian",
@@ -3612,7 +3892,14 @@
         }
       ],
       "battle": {
-        "power": 32,
+        "stats": {
+          "hp": 111,
+          "mp": 30,
+          "attack": 7,
+          "tempo": 7,
+          "accuracy": 8900,
+          "crit": 900
+        },
         "kind": "NORMAL",
         "name": "檐影蝠",
         "name_en": "Eaves bat",
@@ -3698,7 +3985,14 @@
         }
       ],
       "battle": {
-        "power": 172,
+        "stats": {
+          "hp": 191,
+          "mp": 68,
+          "attack": 31,
+          "tempo": 11,
+          "accuracy": 9600,
+          "crit": 800
+        },
         "kind": "BOSS",
         "name": "纸灯狐",
         "name_en": "Lantern fox",
@@ -3789,7 +4083,14 @@
         }
       ],
       "battle": {
-        "power": 66,
+        "stats": {
+          "hp": 125,
+          "mp": 23,
+          "attack": 14,
+          "tempo": 9,
+          "accuracy": 9300,
+          "crit": 1300
+        },
         "kind": "NORMAL",
         "name": "窃粟鼠王",
         "name_en": "Granary rat king",
@@ -3875,7 +4176,14 @@
         }
       ],
       "battle": {
-        "power": 116,
+        "stats": {
+          "hp": 148,
+          "mp": 35,
+          "attack": 19,
+          "tempo": 9,
+          "accuracy": 9500,
+          "crit": 1100
+        },
         "kind": "NORMAL",
         "name": "纸面惊鬼",
         "name_en": "Paper-mask ghost",
@@ -3961,7 +4269,14 @@
         }
       ],
       "battle": {
-        "power": 100,
+        "stats": {
+          "hp": 176,
+          "mp": 28,
+          "attack": 26,
+          "tempo": 14,
+          "accuracy": 9000,
+          "crit": 300
+        },
         "kind": "NORMAL",
         "name": "石皮山魈",
         "name_en": "Stonehide mandrill",
@@ -4047,7 +4362,14 @@
         }
       ],
       "battle": {
-        "power": 156,
+        "stats": {
+          "hp": 182,
+          "mp": 62,
+          "attack": 29,
+          "tempo": 11,
+          "accuracy": 9400,
+          "crit": 600
+        },
         "kind": "NORMAL",
         "name": "缚咒藤",
         "name_en": "Curse vine",
@@ -4133,7 +4455,14 @@
         }
       ],
       "battle": {
-        "power": 134,
+        "stats": {
+          "hp": 151,
+          "mp": 45,
+          "attack": 21,
+          "tempo": 9,
+          "accuracy": 9700,
+          "crit": 1000
+        },
         "kind": "NORMAL",
         "name": "夜啼鸮",
         "name_en": "Wailing owl",
@@ -4219,7 +4548,14 @@
         }
       ],
       "battle": {
-        "power": 460,
+        "stats": {
+          "hp": 382,
+          "mp": 96,
+          "attack": 68,
+          "tempo": 11,
+          "accuracy": 9900,
+          "crit": 800
+        },
         "kind": "BOSS",
         "name": "铁面巡灵",
         "name_en": "Ironmask warden",
@@ -4310,7 +4646,14 @@
         }
       ],
       "battle": {
-        "power": 232,
+        "stats": {
+          "hp": 218,
+          "mp": 40,
+          "attack": 56,
+          "tempo": 16,
+          "accuracy": 9500,
+          "crit": 500
+        },
         "kind": "NORMAL",
         "name": "铜面獒",
         "name_en": "Bronze-mask hound",
@@ -4396,7 +4739,14 @@
         }
       ],
       "battle": {
-        "power": 330,
+        "stats": {
+          "hp": 241,
+          "mp": 88,
+          "attack": 52,
+          "tempo": 11,
+          "accuracy": 9800,
+          "crit": 1200
+        },
         "kind": "NORMAL",
         "name": "断弦魂",
         "name_en": "Broken-string spirit",
@@ -4482,7 +4832,14 @@
         }
       ],
       "battle": {
-        "power": 288,
+        "stats": {
+          "hp": 239,
+          "mp": 86,
+          "attack": 49,
+          "tempo": 12,
+          "accuracy": 9600,
+          "crit": 600
+        },
         "kind": "NORMAL",
         "name": "梁上木魅",
         "name_en": "Rafter dryad",
@@ -4568,7 +4925,14 @@
         }
       ],
       "battle": {
-        "power": 394,
+        "stats": {
+          "hp": 328,
+          "mp": 94,
+          "attack": 60,
+          "tempo": 11,
+          "accuracy": 9300,
+          "crit": 600
+        },
         "kind": "NORMAL",
         "name": "渡口水鬼",
         "name_en": "Ferry revenant",
@@ -4654,7 +5018,14 @@
         }
       ],
       "battle": {
-        "power": 400,
+        "stats": {
+          "hp": 299,
+          "mp": 72,
+          "attack": 76,
+          "tempo": 13,
+          "accuracy": 9600,
+          "crit": 700
+        },
         "kind": "ELITE",
         "name": "锈甲夜叉",
         "name_en": "Rust-armoured yaksha",
@@ -4746,7 +5117,14 @@
         }
       ],
       "battle": {
-        "power": 900,
+        "stats": {
+          "hp": 736,
+          "mp": 202,
+          "attack": 154,
+          "tempo": 12,
+          "accuracy": 9900,
+          "crit": 1000
+        },
         "kind": "BOSS",
         "name": "金铃夜鸦",
         "name_en": "Golden-bell crow",
@@ -4843,7 +5221,14 @@
         }
       ],
       "battle": {
-        "power": 572,
+        "stats": {
+          "hp": 439,
+          "mp": 163,
+          "attack": 89,
+          "tempo": 11,
+          "accuracy": 9700,
+          "crit": 1200
+        },
         "kind": "ELITE",
         "name": "井底寒魄",
         "name_en": "Cold well wraith",
@@ -4943,7 +5328,14 @@
       "require_building": null,
       "require_building_level": 0,
       "battle": {
-        "power": 344,
+        "stats": {
+          "hp": 252,
+          "mp": 65,
+          "attack": 50,
+          "tempo": 10,
+          "accuracy": 9500,
+          "crit": 1100
+        },
         "kind": "BOSS",
         "name": "吞灯蛾",
         "name_en": "Lamp-eater moth",
@@ -5029,7 +5421,14 @@
         }
       ],
       "battle": {
-        "power": 652,
+        "stats": {
+          "hp": 474,
+          "mp": 128,
+          "attack": 130,
+          "tempo": 14,
+          "accuracy": 9400,
+          "crit": 1400
+        },
         "kind": "ELITE",
         "name": "噬火鸦",
         "name_en": "Flame-eater crow",
@@ -5121,7 +5520,14 @@
         }
       ],
       "battle": {
-        "power": 802,
+        "stats": {
+          "hp": 625,
+          "mp": 207,
+          "attack": 126,
+          "tempo": 11,
+          "accuracy": 9500,
+          "crit": 1100
+        },
         "kind": "ELITE",
         "name": "黑莲煞",
         "name_en": "Black lotus fiend",
@@ -5217,7 +5623,14 @@
         }
       ],
       "battle": {
-        "power": 732,
+        "stats": {
+          "hp": 543,
+          "mp": 115,
+          "attack": 89,
+          "tempo": 8,
+          "accuracy": 9600,
+          "crit": 1700
+        },
         "kind": "BOSS",
         "name": "巡城石兽",
         "name_en": "Stone sentinel",
@@ -5309,7 +5722,14 @@
         }
       ],
       "battle": {
-        "power": 812,
+        "stats": {
+          "hp": 699,
+          "mp": 122,
+          "attack": 199,
+          "tempo": 17,
+          "accuracy": 9400,
+          "crit": 400
+        },
         "kind": "BOSS",
         "name": "长夜魇",
         "name_en": "Long-night mare",

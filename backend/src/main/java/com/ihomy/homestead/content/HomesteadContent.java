@@ -2579,6 +2579,14 @@ public class HomesteadContent {
         return code == null ? null : battleSkillByCode.get(code);
     }
 
+    /** 每个掉书来源与玩家共用一份招式定义。 */
+    public List<BattleSkillDef> enemyKit(String source) {
+        var skills = new ArrayList<BattleSkillDef>();
+        if (source.startsWith("WILD_")) skills.addAll(wilds.skills(Integer.parseInt(source.substring(5))));
+        for (String item : bookDrops(source)) skills.add(battleSkill(item.substring("BOOK_".length())));
+        return List.copyOf(skills);
+    }
+
     /** 怪物技能模板:前端把对局日志里的技能码翻译成名字与图标 */
     public List<BattleSkillDef> monsterSkills() {
         return monsterSkills;

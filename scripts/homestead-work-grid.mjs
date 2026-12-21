@@ -1,5 +1,3 @@
-import { monsterPower } from "./homestead-combat-content.mjs";
-
 // The two regular work slots are authored as harvesting pairs and workshop chains.
 // Existing codes in these tables refer to established items, including those held by older saves.
 const levels = [1, 13, 25, 37, 50, 62, 75, 88, 100];
@@ -700,7 +698,6 @@ export function buildWorkGrid(items, actions, buildings, bands) {
           dodge,
           move,
           kind: "BOSS",
-          power: monsterPower(code),
         };
         const shard = skill + "_SHARD_" + (i + 1);
         const shardName = { HUNT: "牙片", WARD: "符片", EXORCISE: "灵片" }[

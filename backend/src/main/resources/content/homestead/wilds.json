@@ -1,104 +1,104 @@
 {
   "enemies": [
     {
-      "id":0,"name":"盗铃貂","nameEn":"Bell Thief","drop":"失音铜铃","dropEn":"Mute Bell","power":2,"seconds":6,"xp":16,"move":"THROW","dodge":"MELEE","weak":["BOW","FIRE"],"tough":["THRUST","WOOD"],
+      "id":0,"name":"盗铃貂","nameEn":"Bell Thief","drop":"失音铜铃","dropEn":"Mute Bell","stats":{"hp":22,"mp":30,"attack":2,"tempo":8,"accuracy":9200,"crit":350},"seconds":6,"xp":16,"move":"THROW","dodge":"MELEE","weak":["BOW","FIRE"],"tough":["THRUST","WOOD"],
       "skills": [
         {"code":"WILD_CAST_0_0","name":"抛铃试路","name_en":"Tossed Bell","desc":"丢出一只空铃，趁对手回头时扑近。","desc_en":"An empty bell draws the eye before a quick lunge.","icon":"🔔","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":800,"cd_ms":4000,"power_bp":10500,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":1,"name":"背笋獾","nameEn":"Shootback Badger","drop":"笋纹甲片","dropEn":"Bamboo Scute","power":3,"seconds":7,"xp":18,"move":"BASH","dodge":"MAGIC","weak":["SLASH","METAL"],"tough":["EARTH","BASH"],
+      "id":1,"name":"背笋獾","nameEn":"Shootback Badger","drop":"笋纹甲片","dropEn":"Bamboo Scute","stats":{"hp":23,"mp":30,"attack":4,"tempo":14,"accuracy":9350,"crit":450},"seconds":7,"xp":18,"move":"BASH","dodge":"MAGIC","weak":["SLASH","METAL"],"tough":["EARTH","BASH"],
       "skills": [
         {"code":"WILD_CAST_1_0","name":"滚笋下坡","name_en":"Downhill Roll","desc":"缩在笋壳里滚下山坡，撞向挡路的人。","desc_en":"The badger curls inside its husk and bowls downhill.","icon":"🌱","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":1500,"cd_ms":4400,"power_bp":11500,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":2,"name":"听风鹤","nameEn":"Windwatch Crane","drop":"听风鹤翎","dropEn":"Windwatch Plume","power":4,"seconds":8,"xp":22,"move":"THRUST","dodge":"RANGED","weak":["CROSSBOW","METAL"],"tough":["THROW","EARTH"],
+      "id":2,"name":"听风鹤","nameEn":"Windwatch Crane","drop":"听风鹤翎","dropEn":"Windwatch Plume","stats":{"hp":24,"mp":31,"attack":3,"tempo":10,"accuracy":9500,"crit":550},"seconds":8,"xp":22,"move":"THRUST","dodge":"RANGED","weak":["CROSSBOW","METAL"],"tough":["THROW","EARTH"],
       "skills": [
         {"code":"WILD_CAST_2_0","name":"扬青尘","name_en":"Pollen Veil","desc":"翅尖卷起竹粉，短暂降低对手命中。","desc_en":"A wingbeat scatters pollen and briefly lowers accuracy.","icon":"🍃","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":900,"cd_ms":7400,"target":"SINGLE","duration_ms":1300,"effects":[{"stat":"BLIND","value_bp":1600,"duration_ms":1300}],"req_level":1,"per_level_bp":0,"power_bp":0},
         {"code":"WILD_CAST_2_1","name":"穿林一喙","name_en":"Reed Spear","desc":"循着竹叶的响动，一喙点出。","desc_en":"A single peck follows the rustle of the leaves.","icon":"🪶","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":1050,"cd_ms":3900,"power_bp":11700,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":3,"name":"千叶鹿君","nameEn":"Lord of Leaves","drop":"千叶灵角","dropEn":"Thousandleaf Antler","power":5,"seconds":9,"xp":26,"move":"WOOD","dodge":"MELEE","weak":["SLASH","FIRE"],"tough":["WATER","WOOD"],
+      "id":3,"name":"千叶鹿君","nameEn":"Lord of Leaves","drop":"千叶灵角","dropEn":"Thousandleaf Antler","stats":{"hp":24,"mp":31,"attack":3,"tempo":10,"accuracy":9650,"crit":650},"seconds":9,"xp":26,"move":"WOOD","dodge":"MELEE","weak":["SLASH","FIRE"],"tough":["WATER","WOOD"],
       "skills": [
         {"code":"WILD_CAST_3_0","name":"绕足青藤","name_en":"Binding Vines","desc":"地底抽出细藤，短暂缠住对手并打断读条。","desc_en":"Vines burst from the soil, briefly stunning the foe and interrupting a cast.","icon":"🌿","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1500,"cd_ms":8200,"target":"SINGLE","duration_ms":900,"effects":[{"stat":"STUN","value_bp":1,"duration_ms":900}],"req_level":1,"per_level_bp":0,"power_bp":0},
         {"code":"WILD_CAST_3_1","name":"万叶归枝","name_en":"Leaf Recall","desc":"一声鹿鸣，落叶逆风而上，聚成一束。","desc_en":"At the stag’s call the fallen leaves sweep back in a single gust.","icon":"🍂","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":1700,"cd_ms":4600,"power_bp":12500,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":4,"name":"炭团狸","nameEn":"Cinder Civet","drop":"炭火长须","dropEn":"Ember Whisker","power":162,"seconds":21,"xp":128,"move":"FIRE","dodge":"MELEE","weak":["WATER","THRUST"],"tough":["FIRE","THROW"],
+      "id":4,"name":"炭团狸","nameEn":"Cinder Civet","drop":"炭火长须","dropEn":"Ember Whisker","stats":{"hp":142,"mp":70,"attack":36,"tempo":14,"accuracy":9200,"crit":350},"seconds":21,"xp":128,"move":"FIRE","dodge":"MELEE","weak":["WATER","THRUST"],"tough":["FIRE","THROW"],
       "skills": [
         {"code":"WILD_CAST_4_0","name":"挑炭星","name_en":"Coal Flick","desc":"尾尖挑出一团亮炭，贴着窑壁弹来。","desc_en":"A coal flicked from its tail skips off the kiln wall.","icon":"🔥","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":1100,"cd_ms":3600,"power_bp":11500,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":5,"name":"釉壳蟹","nameEn":"Glazeback Crab","drop":"流釉蟹壳","dropEn":"Runny Glaze Shell","power":171,"seconds":22,"xp":135,"move":"SLASH","dodge":"RANGED","weak":["BASH","EARTH"],"tough":["BOW","SLASH"],
+      "id":5,"name":"釉壳蟹","nameEn":"Glazeback Crab","drop":"流釉蟹壳","dropEn":"Runny Glaze Shell","stats":{"hp":149,"mp":72,"attack":29,"tempo":11,"accuracy":9350,"crit":450},"seconds":22,"xp":135,"move":"SLASH","dodge":"RANGED","weak":["BASH","EARTH"],"tough":["BOW","SLASH"],
       "skills": [
         {"code":"WILD_CAST_5_0","name":"碎釉钳","name_en":"Crackle Claw","desc":"双钳合拢，碎釉随之迸开。","desc_en":"Two claws snap shut in a burst of glaze chips.","icon":"🦀","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1600,"cd_ms":4400,"power_bp":13600,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":6,"name":"驮炉龟","nameEn":"Furnace Tortoise","drop":"炉背瓦","dropEn":"Furnace Tile","power":186,"seconds":24,"xp":148,"move":"EARTH","dodge":"RANGED","weak":["WATER","BASH"],"tough":["THRUST","METAL"],
+      "id":6,"name":"驮炉龟","nameEn":"Furnace Tortoise","drop":"炉背瓦","dropEn":"Furnace Tile","stats":{"hp":160,"mp":76,"attack":43,"tempo":15,"accuracy":9500,"crit":550},"seconds":24,"xp":148,"move":"EARTH","dodge":"RANGED","weak":["WATER","BASH"],"tough":["THRUST","METAL"],
       "skills": [
         {"code":"WILD_CAST_6_0","name":"压坯","name_en":"Clay Press","desc":"热泥裹上手臂，暂时削弱对手伤害。","desc_en":"Hot clay cakes the arms and briefly reduces damage dealt.","icon":"🧱","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1300,"cd_ms":8100,"target":"SINGLE","duration_ms":3500,"effects":[{"stat":"WEAKEN","value_bp":2100,"duration_ms":3500}],"req_level":1,"per_level_bp":0,"power_bp":0},
         {"code":"WILD_CAST_6_1","name":"移窑","name_en":"Kiln Quake","desc":"背上的窑炉向前一倾，重重砸落。","desc_en":"The kiln tips forward, landing with a heavy thud.","icon":"🐢","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1800,"cd_ms":4100,"power_bp":14500,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":7,"name":"百相窑主","nameEn":"Keeper of Masks","drop":"百相瓷面","dropEn":"Many-Faced Porcelain","power":204,"seconds":26,"xp":162,"move":"FIRE","dodge":"MAGIC","weak":["WATER","CROSSBOW"],"tough":["FIRE","SLASH"],
+      "id":7,"name":"百相窑主","nameEn":"Keeper of Masks","drop":"百相瓷面","dropEn":"Many-Faced Porcelain","stats":{"hp":174,"mp":81,"attack":44,"tempo":14,"accuracy":9650,"crit":650},"seconds":26,"xp":162,"move":"FIRE","dodge":"MAGIC","weak":["WATER","CROSSBOW"],"tough":["FIRE","SLASH"],
       "skills": [
         {"code":"WILD_CAST_7_0","name":"封口釉","name_en":"Glaze Seal","desc":"瓷面闭口，釉痕封住对手片刻，无法施放招式。","desc_en":"The mask seals its lips, briefly silencing its foe.","icon":"🎭","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1250,"cd_ms":8300,"target":"SINGLE","duration_ms":1700,"effects":[{"stat":"SILENCE","value_bp":1,"duration_ms":1700}],"req_level":1,"per_level_bp":0,"power_bp":0},
         {"code":"WILD_CAST_7_1","name":"百相开窑","name_en":"Unseal the Kiln","desc":"百张瓷面同时吐火，读条较长。","desc_en":"A slow windup ends as a hundred masks breathe fire together.","icon":"🏮","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":2300,"cd_ms":4900,"power_bp":16200,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":8,"name":"沫灯鲤","nameEn":"Lantern Carp","drop":"浮沫灯珠","dropEn":"Foam Lantern Bead","power":405,"seconds":44,"xp":460,"move":"WATER","dodge":"RANGED","weak":["EARTH","BOW"],"tough":["FIRE","WATER"],
+      "id":8,"name":"沫灯鲤","nameEn":"Lantern Carp","drop":"浮沫灯珠","dropEn":"Foam Lantern Bead","stats":{"hp":324,"mp":131,"attack":65,"tempo":11,"accuracy":9200,"crit":350},"seconds":44,"xp":460,"move":"WATER","dodge":"RANGED","weak":["EARTH","BOW"],"tough":["FIRE","WATER"],
       "skills": [
         {"code":"WILD_CAST_8_0","name":"撞灯","name_en":"Lantern Rush","desc":"鱼尾一摆，撞碎浮灯，饮下部分伤害化成的水光。","desc_en":"A burst of lantern light restores a share of the damage dealt.","icon":"🫧","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":1000,"cd_ms":3400,"power_bp":11900,"target":"SINGLE","effects":[{"stat":"LIFESTEAL","value_bp":1200,"duration_ms":1}],"req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":9,"name":"藏珠蚌","nameEn":"Pearl Vault Clam","drop":"虹彩蚌片","dropEn":"Iridescent Shell","power":421,"seconds":46,"xp":474,"move":"METAL","dodge":"MAGIC","weak":["BASH","FIRE"],"tough":["THRUST","THROW"],
+      "id":9,"name":"藏珠蚌","nameEn":"Pearl Vault Clam","drop":"虹彩蚌片","dropEn":"Iridescent Shell","stats":{"hp":336,"mp":135,"attack":74,"tempo":12,"accuracy":9350,"crit":450},"seconds":46,"xp":474,"move":"METAL","dodge":"MAGIC","weak":["BASH","FIRE"],"tough":["THRUST","THROW"],
       "skills": [
         {"code":"WILD_CAST_9_0","name":"珠光裂隙","name_en":"Pearl Lance","desc":"蚌壳露出一线，射出凝成针尖的珠光。","desc_en":"The shells part a hair, releasing a needle of pearly light.","icon":"🦪","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1850,"cd_ms":4400,"power_bp":14700,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":10,"name":"摇橹獭","nameEn":"Ferryman Otter","drop":"摇橹木印","dropEn":"Ferry Seal","power":451,"seconds":49,"xp":506,"move":"BASH","dodge":"MELEE","weak":["THRUST","WOOD"],"tough":["BASH","WATER"],
+      "id":10,"name":"摇橹獭","nameEn":"Ferryman Otter","drop":"摇橹木印","dropEn":"Ferry Seal","stats":{"hp":359,"mp":142,"attack":92,"tempo":14,"accuracy":9500,"crit":550},"seconds":49,"xp":506,"move":"BASH","dodge":"MELEE","weak":["THRUST","WOOD"],"tough":["BASH","WATER"],
       "skills": [
         {"code":"WILD_CAST_10_0","name":"翻舟","name_en":"Capsize","desc":"用长橹挑翻船沿，眩晕并打断正在施放的招式。","desc_en":"A sweep of the oar tips the boat, stunning and interrupting the foe.","icon":"🛶","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1400,"cd_ms":7900,"target":"SINGLE","duration_ms":1550,"effects":[{"stat":"STUN","value_bp":1,"duration_ms":1550}],"req_level":1,"per_level_bp":0,"power_bp":0},
         {"code":"WILD_CAST_10_1","name":"回橹","name_en":"Backstroke","desc":"借船身回正之势，反手挥出一橹。","desc_en":"The boat rights itself and the oar swings back.","icon":"🌊","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1450,"cd_ms":4000,"power_bp":15000,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":11,"name":"照潮龙女","nameEn":"Lady of the Tides","drop":"照潮龙鳞","dropEn":"Tideglass Scale","power":487,"seconds":52,"xp":556,"move":"WATER","dodge":"MAGIC","weak":["EARTH","METAL"],"tough":["WATER","CROSSBOW"],
+      "id":11,"name":"照潮龙女","nameEn":"Lady of the Tides","drop":"照潮龙鳞","dropEn":"Tideglass Scale","stats":{"hp":386,"mp":151,"attack":77,"tempo":11,"accuracy":9650,"crit":650},"seconds":52,"xp":556,"move":"WATER","dodge":"MAGIC","weak":["EARTH","METAL"],"tough":["WATER","CROSSBOW"],
       "skills": [
         {"code":"WILD_CAST_11_0","name":"倒月","name_en":"Inverted Moon","desc":"满市灯火沉入水底，短时间大幅降低命中。","desc_en":"The market lights sink beneath the surface, sharply reducing accuracy for a moment.","icon":"🌙","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1100,"cd_ms":7200,"target":"SINGLE","duration_ms":1900,"effects":[{"stat":"BLIND","value_bp":3200,"duration_ms":1900}],"req_level":1,"per_level_bp":0,"power_bp":0},
         {"code":"WILD_CAST_11_1","name":"潮汐回照","name_en":"Mirror Tide","desc":"月光随潮倒卷，伤害的一部分会化作龙女的生命。","desc_en":"The returning tide heals the Lady for part of its damage.","icon":"🐉","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1950,"cd_ms":4800,"power_bp":16300,"target":"SINGLE","effects":[{"stat":"LIFESTEAL","value_bp":2000,"duration_ms":1}],"req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":12,"name":"噬刻蛾","nameEn":"Time-Eater Moth","drop":"流光蛾粉","dropEn":"Hourdust","power":559,"seconds":62,"xp":860,"move":"THROW","dodge":"MAGIC","weak":["FIRE","BOW"],"tough":["WOOD","METAL"],
+      "id":12,"name":"噬刻蛾","nameEn":"Time-Eater Moth","drop":"流光蛾粉","dropEn":"Hourdust","stats":{"hp":440,"mp":169,"attack":64,"tempo":8,"accuracy":9200,"crit":350},"seconds":62,"xp":860,"move":"THROW","dodge":"MAGIC","weak":["FIRE","BOW"],"tough":["WOOD","METAL"],
       "skills": [
         {"code":"WILD_CAST_12_0","name":"啮影","name_en":"Shadow Bite","desc":"蛾影落在日晷上，蚕食生命并回复自身。","desc_en":"A shadow crosses the dial, draining life to heal the moth.","icon":"🦋","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":950,"cd_ms":3300,"power_bp":13300,"target":"SINGLE","effects":[{"stat":"LIFESTEAL","value_bp":1900,"duration_ms":1}],"req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":13,"name":"衔星鸦","nameEn":"Starbearer Crow","drop":"衔星黑羽","dropEn":"Starry Pinion","power":581,"seconds":65,"xp":913,"move":"CROSSBOW","dodge":"MELEE","weak":["THROW","WATER"],"tough":["EARTH","THRUST"],
+      "id":13,"name":"衔星鸦","nameEn":"Starbearer Crow","drop":"衔星黑羽","dropEn":"Starry Pinion","stats":{"hp":456,"mp":175,"attack":116,"tempo":14,"accuracy":9350,"crit":450},"seconds":65,"xp":913,"move":"CROSSBOW","dodge":"MELEE","weak":["THROW","WATER"],"tough":["EARTH","THRUST"],
       "skills": [
         {"code":"WILD_CAST_13_0","name":"坠星喙","name_en":"Falling Star","desc":"松开喙中的碎星，短暂蓄势后直坠而下。","desc_en":"The crow releases a shard of starlight and dives after it.","icon":"🌠","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1600,"cd_ms":3800,"power_bp":15800,"target":"SINGLE","req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":14,"name":"漏沙偶","nameEn":"Hourglass Effigy","drop":"漏刻齿轮","dropEn":"Clepsydra Gear","power":618,"seconds":71,"xp":989,"move":"EARTH","dodge":"RANGED","weak":["WOOD","BASH"],"tough":["BOW","EARTH"],
+      "id":14,"name":"漏沙偶","nameEn":"Hourglass Effigy","drop":"漏刻齿轮","dropEn":"Clepsydra Gear","stats":{"hp":484,"mp":184,"attack":133,"tempo":15,"accuracy":9500,"crit":550},"seconds":71,"xp":989,"move":"EARTH","dodge":"RANGED","weak":["WOOD","BASH"],"tough":["BOW","EARTH"],
       "skills": [
         {"code":"WILD_CAST_14_0","name":"埋时","name_en":"Buried Hour","desc":"流沙漫过脚背，暂时打断动作并造成眩晕。","desc_en":"Sand covers the feet, interrupting a cast and briefly stunning its target.","icon":"⏳","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1350,"cd_ms":7400,"target":"SINGLE","duration_ms":1800,"effects":[{"stat":"STUN","value_bp":1,"duration_ms":1800}],"req_level":1,"per_level_bp":0,"power_bp":0},
         {"code":"WILD_CAST_14_1","name":"倒转沙漏","name_en":"Turn the Glass","desc":"翻转沙漏，借沙流冲击回复部分生命。","desc_en":"A torrent from the inverted glass restores part of the damage it deals.","icon":"⌛","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1680,"cd_ms":4200,"power_bp":15500,"target":"SINGLE","effects":[{"stat":"LIFESTEAL","value_bp":1600,"duration_ms":1}],"req_level":1,"per_level_bp":0}
       ]
     },
     {
-      "id":15,"name":"逆辰司天仪","nameEn":"Astral Orrery","drop":"逆辰星环","dropEn":"Reversing Orbit","power":660,"seconds":78,"xp":1098,"move":"METAL","dodge":"MAGIC","weak":["FIRE","SLASH"],"tough":["METAL","THROW"],
+      "id":15,"name":"逆辰司天仪","nameEn":"Astral Orrery","drop":"逆辰星环","dropEn":"Reversing Orbit","stats":{"hp":516,"mp":195,"attack":114,"tempo":12,"accuracy":9650,"crit":650},"seconds":78,"xp":1098,"move":"METAL","dodge":"MAGIC","weak":["FIRE","SLASH"],"tough":["METAL","THROW"],
       "skills": [
         {"code":"WILD_CAST_15_0","name":"断漏","name_en":"Silent Clock","desc":"漏刻停摆，令对手短暂沉默，无法施放招式。","desc_en":"The clock stops, briefly silencing the opponent.","icon":"🕰️","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1350,"cd_ms":8500,"target":"SINGLE","duration_ms":2100,"effects":[{"stat":"SILENCE","value_bp":1,"duration_ms":2100}],"req_level":1,"per_level_bp":0,"power_bp":0},
         {"code":"WILD_CAST_15_1","name":"星河逆行","name_en":"Retrograde","desc":"星轨倒转成一道亮弧，蓄力重击并吸取生命。","desc_en":"A slow arc of reversing stars strikes hard and steals life.","icon":"🌌","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":2250,"cd_ms":4900,"power_bp":17700,"target":"SINGLE","effects":[{"stat":"LIFESTEAL","value_bp":2350,"duration_ms":1}],"req_level":1,"per_level_bp":0}

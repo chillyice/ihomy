@@ -262,8 +262,7 @@ class HomesteadCombatClockTest {
     }
 
     @Test void equalSpeedActionsShareATimestampAndThePlayerGoesFirst() {
-        var target = CONTENT.monsters().stream().map(a -> a.battle()).filter(b -> b.power() > 100
-                && b.move() == AttackType.THRUST).findFirst().orElseThrow();
+        var target = CONTENT.monsters().stream().map(a -> a.battle()).filter(b -> b.stats().tempo() == 10 && b.stats().hp() >= 100).findFirst().orElseThrow();
         var gear = new HomesteadDuel.Loadout(AttackType.THRUST,EquipmentDef.Attrs.ZERO,
                 HomesteadProfessions.migrate(1,AttackType.THRUST));
         var result = HomesteadDuel.duel(target,1,gear,0,0,2000,2000,false,miss -> 0,

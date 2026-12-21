@@ -127,6 +127,7 @@
             >
           </div>
           <p>{{ local(foe, 'mechanic') }}</p>
+          <EnemyProfile :battle="wildBattles?.['WILD_' + foe.id]" />
           <div class="row">
             <button type="button" class="hs-mini loot" @click="showSource(foe.drop)">
               <MaterialIcon v-if="!textMode" :code="foe.drop" />{{ t('drop') }} · {{ itemName(foe.drop) }} ×{{
@@ -368,6 +369,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MonsterDrops from './MonsterDrops.vue'
+import EnemyProfile from './EnemyProfile.vue'
 import { wildDrops } from './monsterDrops'
 import MaterialIcon from './MaterialIcon.vue'
 import GearIcon from './GearIcon.vue'
@@ -382,6 +384,7 @@ const props = defineProps({
   busy: Boolean,
   findRates: Object,
   index: Array,
+  wildBattles: Object,
   inventory: { type: Object, required: true },
   itemName: { type: Function, required: true },
   gearName: { type: Function, required: true },

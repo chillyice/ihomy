@@ -132,9 +132,18 @@ public record ActionDef(
         }
     }
 
-    /** 战斗档:敌人战力与档位(胜负判定见计划 §6.3) */
+    /** tempo 为普攻间隔，每单位 200ms，与武器的间隔单位一致。 */
+    public record MonsterStats(int hp, int mp, int attack, int tempo, int accuracy, int crit) {
+        public MonsterStats {
+            if (hp < 1 || mp < 0 || attack < 1 || tempo < 1 || tempo > 50
+                    || accuracy < 1 || accuracy > 10000 || crit < 0 || crit > 10000) {
+                throw new IllegalArgumentException("Invalid monster attributes");
+            }
+        }
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record BattleDef(@JsonProperty("power") int power,
+    public record BattleDef(@JsonProperty("stats") MonsterStats stats,
                             @JsonProperty("kind") String kind,
                             @JsonProperty("name") String name,
                             @JsonProperty("name_en") String nameEn,
@@ -144,7 +153,17 @@ public record ActionDef(
                             @JsonProperty("move") AttackType move,
                             @JsonProperty("defenses") Map<AttackType, Defense> defenses) {
 
+        /** 参考战力取平均有效生命与预期普攻秒伤的几何平均，不参与判定。 */
+        public int power() {
+            double taken = defenses.values().stream().mapToDouble(d ->
+                    (1 - d.dodgeBp() / 10000.0) * (1 - d.resistBp() / 10000.0)).average().orElseThrow();
+            double dps = stats.attack() * 5.0 / stats.tempo() * (stats.accuracy() / 10000.0)
+                    * (1 + stats.crit() / 20000.0);
+            return (int) Math.round(3 * Math.sqrt(stats.hp() * dps / taken));
+        }
+
         public BattleDef {
+            java.util.Objects.requireNonNull(stats, "Missing monster attributes: " + name);
             defenses = Map.copyOf(defenses);
             if (!defenses.keySet().equals(Set.of(AttackType.values()))) {
                 throw new IllegalArgumentException("Missing attack defenses: " + name);

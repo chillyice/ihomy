@@ -1212,7 +1212,7 @@ public class HomesteadService {
             int links = style.links(hasGear, hasSkill, dto.meal(), active, boss);
             var context = new HomesteadWildCombat.Context(id, style.code(), links, ward);
             var foe = HomesteadWild.opponent(content, id, leg == null ? 100 : leg.strength());
-            var plan = battlePlan(profile, loadout, target.battle().power());
+            var plan = battlePlan(profile, loadout);
             var result = fight(profile, List.of(foe), target.code(), target.battle().name(), power, plan,
                     loadout, HomesteadEngine.mix64(seed + waves.size()), HomesteadDuel.maxHp(loadout), at,
                     boss, route.tier(), HomesteadDuel.MAX_EVENTS, context).outcome();
@@ -9512,14 +9512,14 @@ public class HomesteadService {
     private HomesteadDuel.BattleReport fight(Profile profile, ActionDef target, HomesteadDuel.Loadout gear,
                                              int powerBp, long seed, long max, long at, boolean finalBoss, boolean boss,
                                              int tier, int maxEvents) {
-        var plan = battlePlan(profile, gear, target.battle().power());
-        var foe = new HomesteadDuel.Foe(target.battle(), finalBoss, monsterSlots(target.battle()), 10000,
+        var plan = battlePlan(profile, gear);
+        var foe = new HomesteadDuel.Foe(target.battle(), finalBoss, monsterSlots(target.code()), 10000,
                 10000, 10000, HomesteadFormation.CENTER, target.code());
         return fight(profile, List.of(foe), target.code(), target.battle().name(), powerBp, plan, gear,
                 seed, max, at, boss, tier, maxEvents);
     }
 
-    /** 一波多只怪的同一套流程:蓝量与技能栏由整波共用,每只怪按自身模板出手 */
+    /** 一波多只怪的同一套流程:每只怪各自消耗法力并读条 */
     private HomesteadDuel.BattleReport fight(Profile profile, List<HomesteadDuel.Foe> foes, String code, String name,
                                              int powerBp, HomesteadDuel.BattlePlan plan,
                                              HomesteadDuel.Loadout gear, long seed, long max, long at,
@@ -9555,7 +9555,7 @@ public class HomesteadService {
         profile.combatBook.grant(report.casts(), content);
         if (profile.battleWaves != null && maxEvents > 0) {
             long groupMax = HomesteadDuel.groupMax(foes);
-            long enemyMpMax = plan.enemyMpMax() * foes.size();
+            long enemyMpMax = foes.stream().mapToLong(foe -> foe.def().stats().mp()).sum();
             profile.battleWaves.add(HomesteadBattleLog.wave(code, name, boss, foes.size(),
                     report.outcome().won(), hp0, max, plan.playerMpMax(), plan.playerMpMax(),
                     groupMax, groupMax, enemyMpMax, enemyMpMax, foes, report));
@@ -9571,9 +9571,9 @@ public class HomesteadService {
     }
 
     /** 一只怪按模板能用的主动技能(与所在波的其他怪无关) */
-    private List<HomesteadDuel.SkillSlot> monsterSlots(ActionDef.BattleDef def) {
+    private List<HomesteadDuel.SkillSlot> monsterSlots(String source) {
         List<HomesteadDuel.SkillSlot> slots = new ArrayList<>();
-        for (BattleSkillDef skill : content.monsterBattleSkills(def.kind(), def.move().group)) {
+        for (BattleSkillDef skill : content.enemyKit(source)) {
             if (skill != null) slots.add(new HomesteadDuel.SkillSlot(skill, 1));
         }
         return slots;
@@ -9584,7 +9584,7 @@ public class HomesteadService {
     }
 
     /** 单挑、区域和副本都从当前配装读取同一份玩家技能栏。 */
-    private HomesteadDuel.BattlePlan battlePlan(Profile profile, HomesteadDuel.Loadout gear, int enemyPower) {
+    private HomesteadDuel.BattlePlan battlePlan(Profile profile, HomesteadDuel.Loadout gear) {
         List<HomesteadDuel.SkillSlot> slots = configuredSkills(profile).stream()
                 .map(code -> new HomesteadDuel.SkillSlot(content.battleSkill(code),
                         profile.combatBook.levelOf(code), profile.combatBook.triggerOf(code))).toList();
@@ -9595,7 +9595,7 @@ public class HomesteadService {
             }
         }
         return new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(slots), List.of(), passives,
-                HomesteadDuel.playerMpMax(gear), HomesteadDuel.enemyMpMax(enemyPower));
+                HomesteadDuel.playerMpMax(gear), 0);
     }
 
     /** 每个书目独立判定。按固定书目数量分摊原概率，已学或背包已有时跳过，不转给其他秘籍。 */
@@ -9727,6 +9727,13 @@ public class HomesteadService {
     }
 
     /** 主动技能的内容视图(名称/描述/数值/解锁门槛),前端拼技能面板与日志文案 */
+    private Map<String, Object> enemyDetails(ActionDef action) {
+        var def = action.battle();
+        var stats = def.stats();
+        return Map.of("power", def.power(), "stats", stats, "intervalMs", stats.tempo() * 200,
+                "skills", content.enemyKit(action.code()).stream().map(HomesteadService::battleSkillView).toList());
+    }
+
     private static Map<String, Object> battleSkillView(BattleSkillDef def) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("code", def.code());
@@ -9937,20 +9944,18 @@ public class HomesteadService {
             int[] slots = HomesteadFormation.place(waveSeed, count, bossIndex);
             var foes = new ArrayList<HomesteadDuel.Foe>(count);
             boolean boss = false;
-            int power = 1;
             int waveLevel = 1;
             for (int index = 0; index < count; index++) {
                 String code = group.get(index);
                 ActionDef action = content.action(code);
                 boolean finalBoss = monster == null && lastWave && region.boss().equals(code);
                 boss |= region.boss().equals(code);
-                power = Math.max(power, action.battle().power());
                 waveLevel = Math.max(waveLevel, action.level());
-                foes.add(new HomesteadDuel.Foe(action.battle(), finalBoss, monsterSlots(action.battle()), scaleBp,
+                foes.add(new HomesteadDuel.Foe(action.battle(), finalBoss, monsterSlots(action.code()), scaleBp,
                         region.difficultyBp(grade.hpBp()), region.difficultyBp(attackBp), slots[index], code));
             }
             ActionDef lead = content.action(group.getFirst());
-            var plan = battlePlan(profile, loadout, power);
+            var plan = battlePlan(profile, loadout);
             String name = count == 1 ? lead.battle().name() : lead.battle().name() + " ×" + count;
             var outcome = fight(profile, foes, lead.code(), name, powerBp, plan, loadout,
                     waveSeed, max, at, boss, region.tier(), HomesteadDuel.MAX_EVENTS).outcome();
@@ -11662,9 +11667,8 @@ public class HomesteadService {
             view.put("battle", null);
         } else {
             Map<String, Object> battle = new LinkedHashMap<>();
-            battle.put("power", def.battle().power());
+            battle.putAll(enemyDetails(def));
             battle.put("maxHp", HomesteadDuel.enemyMax(def.battle(), ActionDef.BATTLE_BOSS.equals(def.battle().kind())));
-            battle.put("intervalMs", HomesteadDuel.monsterIntervalMs(def.battle().move()));
             // 领阵敌人胜利掉落的基础数量范围，难度倍率在其后计算。
             battle.put("books", content.bookDrops(def.code()));
             battle.put("minLoot", 1);
@@ -11783,6 +11787,8 @@ public class HomesteadService {
                                 "deepBoss", HomesteadFinds.bookPpm(true, true, grade.rareBp()))))));
         out.put("dungeons", HomesteadDungeon.all());
         out.put("wildIndex", HomesteadWild.index(content));
+        out.put("wildBattles", content.wilds().enemies().stream().collect(java.util.stream.Collectors.toMap(
+                ActionDef::code, this::enemyDetails)));
         out.put("wildMeals", HomesteadWild.STYLES.stream().map(style -> Map.of("name", style.food(),
                 "nameEn", style.foodEn(), "cost", style.cost(), "code", style.code())).toList());
         out.put("deepDungeons", HomesteadDungeon.deep());

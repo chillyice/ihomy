@@ -22,7 +22,7 @@ class HomesteadCombatStyleTest {
     private static ActionDef.BattleDef dummy(int resist) {
         var defenses = new EnumMap<AttackType, ActionDef.Defense>(AttackType.class);
         for (var type : values()) defenses.put(type, new ActionDef.Defense(0, resist));
-        return new ActionDef.BattleDef(300, "NORMAL", "木桩", "Target", List.of(THRUST, SLASH),
+        return new ActionDef.BattleDef(new ActionDef.MonsterStats(246, 105, 45, 10, 9400, 500), "NORMAL", "木桩", "Target", List.of(THRUST, SLASH),
                 List.of(FIRE, WATER), Group.MELEE, THRUST, defenses);
     }
 

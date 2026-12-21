@@ -32,7 +32,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mapPowers } from "./homestead-combat-content.mjs";
+import { mapOpponents, referencePower } from "./homestead-combat-content.mjs";
 import { workSeconds } from "./homestead-pace-rules.mjs";
 import { LEVELS as GEAR_LEVELS, gearStatValue } from "./homestead-gear-content.mjs";
 
@@ -561,15 +561,12 @@ function battleReport() {
   console.log(`\n[5] 战斗工作对照与修具石掉率`);
 
   // 5.1 战力按九张地图和同图出场位置递增。生产材料等级仍按旧档位分配。
-  const powerByCode = new Map(monsters.map(m => [m.code, m.battle?.power]));
+  const powerByCode = new Map(monsters.map(m => [m.code, referencePower(m.battle)]));
   let previous = [];
-  for (const [region, targets] of Object.entries(mapPowers)) {
-    const row = Object.keys(targets).map(code => powerByCode.get(code));
+  for (const [region, targets] of Object.entries(mapOpponents)) {
+    const row = targets.map(code => powerByCode.get(code));
     if (!row.every((value, i) => value > (row[i - 1] ?? 0) && value > (previous[i] ?? 0))) {
       red.push(`敌人战力未递增 ${region} ${row.join(",")}`);
-    }
-    for (const [code, expected] of Object.entries(targets)) {
-      if (powerByCode.get(code) !== expected) red.push(`怪物 ${code} 战力应为 ${expected}`);
     }
     console.log(`  ${region} ${row.join(" → ")}`);
     previous = row;

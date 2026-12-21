@@ -1,7 +1,7 @@
 // Work code, monster, English name, two vulnerabilities, two resistances, preferred dodge and attack.
 const opponents = [
   ['HUNT_RABBIT','草窠野兔','Meadow hare','BOW THROW','BASH EARTH','MELEE','THROW'],
-  ['SHOOT_PHEASANT','锦尾山雉','Brocade pheasant','CROSSBOW METAL','THRUST WOOD','MELEE','THRUST'],
+  ['SHOOT_PHEASANT','锦尾山雉','Brocade pheasant','CROSSBOW METAL','THRUST WOOD','MELEE','BOW'],
   ['TRACK_DEER','青角鹿','Green-antler deer','WOOD THRUST','THROW WATER','RANGED','THRUST'],
   ['FIGHT_WOLF','灰鬃狼','Grey-maned wolf','BASH FIRE','BOW SLASH','RANGED','SLASH'],
   ['HUNT_BEAR','岩背熊','Cragback bear','THRUST EARTH','SLASH THROW','MAGIC','BASH'],
@@ -39,24 +39,78 @@ const opponents = [
 ]
 
 // 依游戏地图顺序列出四只普通对手和压轴首领。等级只管材料与经验，同档地图不共用战力。
-export const mapPowers = {
-  HUNT_1: { HUNT_RABBIT: 4, SHOOT_PHEASANT: 32, TRACK_DEER: 62, FIGHT_WOLF: 90, HUNT_BOSS_1: 122 },
-  WARD_1: { NIGHT_PATROL: 32, GUARD_GRANARY: 66, FIGHT_MOUNTAIN_SPIRIT: 100, CALM_NIGHT_CRY: 134, WARD_BOSS_1: 172 },
-  EXORCISE_1: { CLEAN_HOUSE: 78, DRIVE_FRIGHT: 116, BREAK_CURSE: 156, CAPTURE_DEMON: 196, EXORCISE_BOSS_1: 240 },
-  HUNT_4: { HUNT_BEAR: 148, AMBUSH_TIGER: 196, PIERCE_CLOUD: 244, CHASE_LEOPARD: 292, HUNT_BOSS_4: 344 },
-  WARD_4: { GUARD_VILLAGE_GATE: 232, GUARD_ANCESTRAL_HALL: 288, ETERNAL_LAMP: 344, FIGHT_YAKSHA: 400, WARD_BOSS_4: 460 },
-  EXORCISE_4: { CALM_SOUL: 330, FERRY_GHOST: 394, SEAL_NINE_NETHER: 458, SLAY_PHANTOM: 522, EXORCISE_BOSS_4: 592 },
-  HUNT_7: { BIND_JIAO: 444, SLAY_DRAGON: 516, BEAST_KING: 588, HUNT_RITE: 660, HUNT_BOSS_7: 740 },
-  WARD_7: { WARD_HOUSE: 572, ETERNAL_LIGHT: 652, WARD_RITE: 732, TEN_THOUSAND_LIGHTS: 812, WARD_BOSS_7: 900 },
-  EXORCISE_7: { SEAL_DEMON: 714, PURGE_EVIL: 802, TAIYI_CLEANSE: 890, LUOTIAN_RITE: 978, EXORCISE_BOSS_7: 1076 },
+export const mapOpponents = {
+  'HUNT_1': [
+    'HUNT_RABBIT',
+    'SHOOT_PHEASANT',
+    'TRACK_DEER',
+    'FIGHT_WOLF',
+    'HUNT_BOSS_1'
+  ],
+  'WARD_1': [
+    'NIGHT_PATROL',
+    'GUARD_GRANARY',
+    'FIGHT_MOUNTAIN_SPIRIT',
+    'CALM_NIGHT_CRY',
+    'WARD_BOSS_1'
+  ],
+  'EXORCISE_1': [
+    'CLEAN_HOUSE',
+    'DRIVE_FRIGHT',
+    'BREAK_CURSE',
+    'CAPTURE_DEMON',
+    'EXORCISE_BOSS_1'
+  ],
+  'HUNT_4': [
+    'HUNT_BEAR',
+    'AMBUSH_TIGER',
+    'PIERCE_CLOUD',
+    'CHASE_LEOPARD',
+    'HUNT_BOSS_4'
+  ],
+  'WARD_4': [
+    'GUARD_VILLAGE_GATE',
+    'GUARD_ANCESTRAL_HALL',
+    'ETERNAL_LAMP',
+    'FIGHT_YAKSHA',
+    'WARD_BOSS_4'
+  ],
+  'EXORCISE_4': [
+    'CALM_SOUL',
+    'FERRY_GHOST',
+    'SEAL_NINE_NETHER',
+    'SLAY_PHANTOM',
+    'EXORCISE_BOSS_4'
+  ],
+  'HUNT_7': [
+    'BIND_JIAO',
+    'SLAY_DRAGON',
+    'BEAST_KING',
+    'HUNT_RITE',
+    'HUNT_BOSS_7'
+  ],
+  'WARD_7': [
+    'WARD_HOUSE',
+    'ETERNAL_LIGHT',
+    'WARD_RITE',
+    'TEN_THOUSAND_LIGHTS',
+    'WARD_BOSS_7'
+  ],
+  'EXORCISE_7': [
+    'SEAL_DEMON',
+    'PURGE_EVIL',
+    'TAIYI_CLEANSE',
+    'LUOTIAN_RITE',
+    'EXORCISE_BOSS_7'
+  ]
 }
 
-const powers = new Map(Object.values(mapPowers).flatMap(row => Object.entries(row)))
-
-export function monsterPower(code) {
-  const value = powers.get(code)
-  if (!value) throw new Error('Missing battle power for ' + code)
-  return value
+// 按独立属性折算普通攻击威胁，仅用于对照内容。与 ActionDef.BattleDef.power 保持一致。
+export function referencePower({ stats, defenses }) {
+  const values = Object.values(defenses)
+  const taken = values.reduce((n, d) => n + (1 - d.dodge_bp / 10000) * (1 - d.resist_bp / 10000), 0) / values.length
+  const dps = stats.attack * 5 / stats.tempo * (stats.accuracy / 10000) * (1 + stats.crit / 20000)
+  return Math.round(3 * Math.sqrt(stats.hp * dps / taken))
 }
 
 export function populateCombat(actions) {

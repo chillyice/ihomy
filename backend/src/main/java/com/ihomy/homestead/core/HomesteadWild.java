@@ -303,7 +303,7 @@ public final class HomesteadWild {
     public static HomesteadDuel.Foe opponent(HomesteadContent content, int id, int strength) {
         var area = route(id / 4);
         var target = content.wilds().enemy(id);
-        var slots = content.wilds().skills(id).stream().map(def -> new HomesteadDuel.SkillSlot(def, 1)).toList();
+        var slots = content.enemyKit(target.code()).stream().map(def -> new HomesteadDuel.SkillSlot(def, 1)).toList();
         return new HomesteadDuel.Foe(target.battle(), id % 4 == 3, slots, 10000, area.hpBp() * strength / 100, area.attackBp() * strength / 100,
                 HomesteadFormation.CENTER, target.code());
     }

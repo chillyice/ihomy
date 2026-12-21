@@ -191,8 +191,8 @@ class HomesteadBattleSkillTest {
     @Test
     void areaSkillFinishesAWholeWaveFasterThanSingleTargetShots() {
         // 一波三只:群体技能一次结算全部存活怪,单体技能只能一只一只清
-        ActionDef boss = CONTENT.action("HUNT_BOSS_1");
-        List<String> roster = List.of("HUNT_BOSS_1", "HUNT_BOSS_1", "HUNT_BOSS_1");
+        ActionDef boss = CONTENT.action("TRACK_DEER");
+        List<String> roster = List.of("TRACK_DEER", "TRACK_DEER", "TRACK_DEER");
         long areaMs = 0, singleMs = 0;
         // 用同组种子抵消闪避、暴击和出手顺序的波动；比较实耗时间而非事件数。
         for (long seed = 0; seed < 64; seed++) {

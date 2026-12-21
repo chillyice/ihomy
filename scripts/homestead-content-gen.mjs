@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { monsterPower, populateCombat } from './homestead-combat-content.mjs';
+import { populateCombat } from './homestead-combat-content.mjs';
 import { buildWorkGrid } from './homestead-work-grid.mjs';
 import { rebuildGear } from './homestead-gear-content.mjs';
 import { assignMonsterDefenses } from './homestead-monster-defenses.mjs';
@@ -1102,7 +1102,6 @@ function buildActions(items) {
       if (skill.kind === 'COMBAT') {
         // B1..B6 普通、B7..B9 精英、M1/M2 首领(决定修具石掉落)
         action.battle = {
-          power: monsterPower(code),
           kind: i >= 9 ? 'BOSS' : i >= 6 ? 'ELITE' : 'NORMAL',
         };
         // 弹药从 B7(75 级)起才扣:补给在 70 级工坊才产出,低档战斗不设门槛
@@ -1135,7 +1134,7 @@ function buildActions(items) {
       require_building_level: 5,
     };
     if (skill.kind === 'COMBAT') {
-      workshopAction.battle = { power: monsterPower(wCode), kind: 'BOSS' };
+      workshopAction.battle = { kind: 'BOSS' };
       workshopAction.inputs = COMBAT_SUPPLY[skill.code].map(([item, qty]) => ({ item, qty }));
     }
     actions.push(workshopAction);
@@ -1964,6 +1963,14 @@ function main() {
   populateCombat(actions.actions);
   buildWorkGrid(items.items, actions.actions, buildings.file.buildings, BANDS);
   assignMonsterDefenses(actions.actions);
+  // 怪物属性由内容表维护，巡逻沿用同种怪物。重生成工作与材料时保留人工校准的对抗数据。
+  const profiles = new Map(read('monsters.json').monsters.map(({ code, battle }) => [code, battle]))
+  for (const action of actions.actions) {
+    if (!action.battle) continue
+    const saved = profiles.get(action.code)
+    if (!saved?.stats) throw new Error('Missing monster stats: ' + action.code)
+    Object.assign(action.battle, { stats: saved.stats, defenses: saved.defenses })
+  }
   const gearContent = rebuildGear(equipment.slots, actions.actions, items.items);
   equipment.sets = gearContent.sets;
   for (const kind of gearContent.affixes) {

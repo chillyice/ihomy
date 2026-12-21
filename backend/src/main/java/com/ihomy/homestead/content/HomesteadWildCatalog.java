@@ -17,7 +17,7 @@ public final class HomesteadWildCatalog {
     public record File(List<Enemy> enemies, List<Series> series) {}
 
     public record Enemy(int id, String name, String nameEn, String drop, String dropEn,
-                        int power, int seconds, long xp, AttackType move, AttackType.Group dodge,
+                        ActionDef.MonsterStats stats, int seconds, long xp, AttackType move, AttackType.Group dodge,
                         List<AttackType> weak, List<AttackType> tough, List<BattleSkillDef> skills) {}
 
     public record Series(String style, HomesteadCrafting.TrailSeries base,
@@ -41,7 +41,7 @@ public final class HomesteadWildCatalog {
             int id = actions.size();
             int tier = series.get(id / KINDS.size()).base().tier();
             if (enemy.id() != id || tier < 1 || tier > HomesteadTier.LEVELS.size()
-                    || enemy.power() <= 0 || enemy.seconds() <= 0 || enemy.xp() <= 0
+                    || enemy.stats() == null || enemy.seconds() <= 0 || enemy.xp() <= 0
                     || enemy.drop().isBlank() || enemy.dropEn().isBlank() || enemy.skills().isEmpty()
                     || enemy.skills().stream().anyMatch(s -> !"MONSTER".equals(s.school())
                     || !Set.of(BattleSkillDef.TYPE_ATTACK, BattleSkillDef.TYPE_DEBUFF).contains(s.type()))) {
@@ -56,7 +56,7 @@ public final class HomesteadWildCatalog {
                 int resist = enemy.weak().contains(attack) ? -3000 : enemy.tough().contains(attack) ? 5000 : 0;
                 defenses.put(attack, new ActionDef.Defense(dodge, resist));
             }
-            var battle = new ActionDef.BattleDef(enemy.power(), kind, enemy.name(), enemy.nameEn(),
+            var battle = new ActionDef.BattleDef(enemy.stats(), kind, enemy.name(), enemy.nameEn(),
                     enemy.weak(), enemy.tough(), enemy.dodge(), enemy.move(), defenses);
             actions.add(new ActionDef("WILD_" + id, null, enemy.name(), enemy.nameEn(), level, enemy.seconds(),
                     enemy.xp(), List.of(), List.of(ActionDef.ItemAmount.of(drop, 1)), null, null, null, battle, null, null));

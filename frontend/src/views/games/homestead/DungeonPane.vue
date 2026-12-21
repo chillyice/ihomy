@@ -152,6 +152,7 @@
               $t('games.homestead.arena.unavailable', { n: preset.unavailable.length })
             }}</small>
           </div>
+          <EnemyProfile v-if="mode === 'ONE' || prepTab !== prepViews[0]" :battle="action?.battle" />
           <template v-if="prepTab === prepViews[0]">
             <MonsterDrops
               v-if="mode === 'ONE'"
@@ -513,6 +514,7 @@
           <BestiaryPortrait :code="viewedMonster.code" />
           <span>{{ $t(viewedMonster.companion ? 'games.homestead.arena.companion' : 'games.homestead.preparation.drops') }}</span>
         </div>
+        <EnemyProfile :battle="actionMap?.[viewedMonster.code]?.battle || wildBattles?.[viewedMonster.code]" />
         <MonsterDrops
           :rows="viewedMonster.rows"
           :item-name="itemName"
@@ -601,6 +603,7 @@ import LoadoutSelect from './LoadoutSelect.vue'
 import ProfessionSheet from './ProfessionSheet.vue'
 import ActionDialog from './ActionDialog.vue'
 import MonsterDrops from './MonsterDrops.vue'
+import EnemyProfile from './EnemyProfile.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
 import { encounterDrops, wildDrops } from './monsterDrops'
 const props = defineProps({
@@ -610,6 +613,7 @@ const props = defineProps({
   campaign: Object,
   trailSupply: Object,
   wildIndex: Array,
+  wildBattles: Object,
   textMode: Boolean,
   loadouts: Array,
   professions: Object,

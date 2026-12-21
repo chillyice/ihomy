@@ -27,7 +27,9 @@ class HomesteadCombatTimelineTest {
             HomesteadProfessions.fresh());
 
     private static BattleDef move(AttackType type) {
-        return new BattleDef(RABBIT.power(), RABBIT.kind(), RABBIT.name(), RABBIT.nameEn(), RABBIT.weak(),
+        var template = new com.ihomy.homestead.content.ActionDef.MonsterStats(106, 100, 4,
+                type.monsterInterval(), type.accuracy, 500);
+        return new BattleDef(template, RABBIT.kind(), RABBIT.name(), RABBIT.nameEn(), RABBIT.weak(),
                 RABBIT.tough(), RABBIT.dodge(), type, RABBIT.defenses());
     }
 
@@ -111,8 +113,7 @@ class HomesteadCombatTimelineTest {
             assertTrue(blows >= 512 && blows <= 1024);
         }
         for (var monster : CONTENT.monsters()) {
-            int power = monster.battle().power();
-            if (power >= 216) assertEquals(21L + 3L * power / 4, HomesteadDuel.enemyMax(monster.battle(), false));
+            assertEquals(monster.battle().stats().hp(), HomesteadDuel.enemyMax(monster.battle(), false));
         }
     }
 
@@ -134,7 +135,8 @@ class HomesteadCombatTimelineTest {
                 for (int i = 0; i < group.size(); i++) {
                     var monster = CONTENT.monster(group.get(i));
                     assertTrue(monster.level() <= 13);
-                    foes.add(new Foe(monster.battle(), false, List.of(),
+                    var kit = CONTENT.enemyKit(monster.code()).stream().map(skill -> new SkillSlot(skill, 1)).toList();
+                    foes.add(new Foe(monster.battle(), false, kit,
                             HomesteadDungeon.groupScaleBp(region, 0, group.size()), 10000,
                             HomesteadDungeon.groupAttackBp(region, 0, 10000), slots[i]));
                 }
@@ -242,5 +244,38 @@ class HomesteadCombatTimelineTest {
                 && e.hits().getFirst().hp() == 0 && e.atMs() > cast.atMs() && e.atMs() < hit.atMs()));
         assertEquals(6, hit.targetSlot());
         assertEquals(cast.nextAtMs(), hit.atMs());
+    }
+
+    @Test void allEnemiesSharePlayerDefinitionsWithTheirManuals() {
+        var all = new ArrayList<>(CONTENT.monsters());
+        all.addAll(CONTENT.wilds().enemies());
+        for (var enemy : all) {
+            var kit = CONTENT.enemyKit(enemy.code());
+            var books = CONTENT.bookDrops(enemy.code());
+            assertFalse(books.isEmpty(), enemy.code());
+            for (String book : books) {
+                var skill = CONTENT.battleSkill(book.substring(5));
+                assertTrue(kit.stream().anyMatch(s -> s == skill), enemy.code());
+                assertTrue(skill.mp() <= enemy.battle().stats().mp(), enemy.code() + " " + skill.code());
+            }
+        }
+    }
+
+    @Test void monstersUseManualsAndPassivesNeverConsumeTurns() {
+        var player = new Loadout(null, HomesteadProfessions.fresh());
+        for (String code : List.of("HUNT_RABBIT", "SHOOT_PHEASANT", "FIGHT_WOLF", "HUNT_BEAR")) {
+            var enemy = CONTENT.monster(code).battle();
+            var slots = CONTENT.enemyKit(code).stream().map(skill -> new SkillSlot(skill, 1)).toList();
+            var foe = new Foe(enemy, false, slots, 10000, 10000, 10000, 4, code);
+            var events = HomesteadDuel.duel(List.of(foe), player, 0, 42, 5000, 5000, null,
+                    BattlePlan.NONE, HomesteadDuel.MAX_EVENTS).events();
+            for (var slot : slots) {
+                boolean cast = events.stream().anyMatch(e -> e.actor() == 1 && "CAST".equals(e.kind())
+                        && slot.code().equals(e.skill()));
+                assertEquals(!BattleSkillDef.TYPE_PASSIVE.equals(slot.def().type()), cast, slot.code());
+            }
+            if ("FIGHT_WOLF".equals(code)) assertTrue(events.stream().anyMatch(e ->
+                    "DOT".equals(e.kind()) && e.actor() == 1 && e.value() > 0));
+        }
     }
 }
