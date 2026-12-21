@@ -444,15 +444,16 @@ class HomesteadQuestFlowTest {
     @Test
     void upgradeChangesIntervalWithoutCatchingUpOldEpochsAndRetriesAreFree() {
         var meta = metaRow(currentEpoch());
-        player.setTaskToken(120);
+        player.setTaskToken(300);
         var before = (Map<?,?>) service.upgradeQuest(USER, 1L, "SPAWN", 0, null).get("quest");
         assertEquals(6, before.get("spawnHours"));
         assertTrue(meta.getUpgrades().contains("SPAWN"));
+        assertEquals(200, player.getTaskToken());
         service.upgradeQuest(USER, 1L, "SPAWN", 0, null);
-        assertEquals(104, player.getTaskToken());
+        assertEquals(200, player.getTaskToken());
         var upgraded = (Map<?,?>) service.upgradeQuest(USER, 1L, "SPAWN", 1, null).get("quest");
         assertEquals(4, upgraded.get("spawnHours"));
-        assertEquals(72, player.getTaskToken());
+        assertEquals(0, player.getTaskToken());
         verify(questStates, never()).insert(any(HomesteadQuestState.class));
     }
 
@@ -558,7 +559,24 @@ class HomesteadQuestFlowTest {
         assertEquals(8, quest.get("spawnHours"));
         var slots = (List<?>) quest.get("slots");
         assertEquals(2, slots.size(), "空行不再是空卡,只列真实存在的任务");
-        var first = (Map<?, ?>) slots.getFirst();
-        assertEquals(2, ((Number) first.get("slot")).intValue(), "按生成轮次排序,先来先列");
+    }
+
+    @Test
+    void questViewSortsBySkillAndBattleOrder() {
+        long epoch = currentEpoch();
+        metaRow(epoch);
+        var hunt = activePracticeRow(0, epoch, "HUNT_RABBIT", 1);
+        hunt.setType(QuestDef.TYPE_HUNT);
+        hunt.setTargetCode("HUNT_1");
+        var lateSkill = activePracticeRow(1, epoch, "BOIL_WATER", 1);
+        lateSkill.setTargetCode("COOKING");
+        var earlySkill = activePracticeRow(2, epoch, "PICK_TWIG", 1);
+        earlySkill.setTargetCode("WOOD");
+        var quest = (Map<?, ?>) service.state(USER, 1L).get("quest");
+        var slots = (List<?>) quest.get("slots");
+        assertEquals(3, slots.size());
+        assertEquals(List.of(2, 1, 0), slots.stream()
+                .map(slot -> ((Number) ((Map<?, ?>) slot).get("slot")).intValue())
+                .toList(), "技能任务按技能导航顺序在前,讨伐任务按地图顺序在后");
     }
 }

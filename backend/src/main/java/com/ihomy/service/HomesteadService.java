@@ -4395,11 +4395,44 @@ public class HomesteadService {
     /** 任务凭证余额上限(与其它计数列同口径,防溢出) */
     private static final int MAX_TASK_TOKENS = 999_999;
 
-    /** 任务板显示顺序(与 questView 一致):先按生成轮次,再按行 id,最后按槽号 */
+    /** 同一工作/讨伐分组内的推进顺序:先按生成轮次,再按行 id,最后按槽号(展示排序见 questView) */
     private static final Comparator<HomesteadQuestState> QUEST_BOARD_ORDER =
             Comparator.comparingLong((HomesteadQuestState r) -> nz(r.getSpawnEpoch()))
                     .thenComparingLong(r -> nz(r.getId()))
                     .thenComparingInt(r -> nzInt(r.getSlot()));
+
+    /** 任务板展示的技能分组顺序:与左侧技能导航一致(采集→加工→精炼→服务),讨伐任务排在技能任务之后。 */
+    private static final List<String> QUEST_SKILL_GROUPS = List.of("gather", "process", "finish", "service");
+
+    private int questSkillOrder(String skillCode) {
+        SkillDef skill = content.skill(skillCode);
+        if (skill == null) {
+            return Integer.MAX_VALUE;
+        }
+        int group = QUEST_SKILL_GROUPS.indexOf(skill.group() == null ? "" : skill.group());
+        if (group < 0) {
+            group = QUEST_SKILL_GROUPS.size();
+        }
+        return group * 1000 + skill.sort();
+    }
+
+    private static int questGroupOrder(QuestBoard.Quest quest) {
+        if (quest == null) {
+            return 2;
+        }
+        return QuestDef.TYPE_HUNT.equals(quest.type()) ? 1 : 0;
+    }
+
+    private int questSortOrder(QuestBoard.Quest quest) {
+        if (quest == null) {
+            return Integer.MAX_VALUE;
+        }
+        if (QuestDef.TYPE_HUNT.equals(quest.type())) {
+            HomesteadDungeon.Region region = HomesteadDungeon.get(quest.targetCode());
+            return region == null ? Integer.MAX_VALUE : region.rank() * 2 + (region.deep() ? 1 : 0);
+        }
+        return questSkillOrder(quest.targetCode());
+    }
 
     /** 任务板当前轮次(默认 6 小时一轮,内容不落库、同轮重算逐字段一致) */
     private int questSpawnHours(Profile profile, QuestDef.Board board) {
@@ -4719,11 +4752,9 @@ public class HomesteadService {
         out.put("setBonusBp", rewardBp - HomesteadConst.BP_BASE);
         out.put("setRewardBp", board.rewardSetBonusBp());
 
-        List<HomesteadQuestState> rows = new ArrayList<>(profile.quests);
-        rows.sort(Comparator.comparingLong((HomesteadQuestState r) -> nz(r.getSpawnEpoch()))
-                .thenComparingLong(r -> nz(r.getId())));
-        List<Map<String, Object>> slots = new ArrayList<>();
-        for (HomesteadQuestState row : rows) {
+        record SlotEntry(Map<String, Object> view, QuestBoard.Quest quest, long spawnEpoch, long id, int slot) {}
+        List<SlotEntry> entries = new ArrayList<>();
+        for (HomesteadQuestState row : profile.quests) {
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("slot", nzInt(row.getSlot()));
             view.put("spawnEpoch", nz(row.getSpawnEpoch()));
@@ -4734,13 +4765,14 @@ public class HomesteadService {
             String state = questState(row);
             view.put("state", state);
             view.put("blocked", nzInt(row.getBlocked()) > 0);
+            QuestBoard.Quest quest;
             if (QuestDef.STATE_IDLE.equals(state)) {
-                QuestBoard.Quest quest = boardQuest(profile, row, nz(row.getSpawnEpoch()), deskLevel, access);
+                quest = boardQuest(profile, row, nz(row.getSpawnEpoch()), deskLevel, access);
                 view.put("quest", quest == null ? null : questBrief(profile, quest, 0, false));
                 view.put("remaining", 0);
                 view.put("runs", 0);
             } else {
-                QuestBoard.Quest quest = questFromRow(row);
+                quest = questFromRow(row);
                 int progress = questProgress(profile, row);
                 int remaining = Math.max(0, nzInt(row.getTarget()) - progress);
                 boolean claimable = QuestDef.STATE_ACTIVE.equals(state)
@@ -4750,7 +4782,17 @@ public class HomesteadService {
                 view.put("remaining", remaining);
                 view.put("runs", claimable ? 0 : questRuns(profile, row, remaining));
             }
-            slots.add(view);
+            entries.add(new SlotEntry(view, quest, nz(row.getSpawnEpoch()), nz(row.getId()), nzInt(row.getSlot())));
+        }
+        entries.sort(Comparator
+                .comparingInt((SlotEntry e) -> questGroupOrder(e.quest()))
+                .thenComparingInt(e -> questSortOrder(e.quest()))
+                .thenComparingLong(SlotEntry::spawnEpoch)
+                .thenComparingLong(SlotEntry::id)
+                .thenComparingInt(SlotEntry::slot));
+        List<Map<String, Object>> slots = new ArrayList<>(entries.size());
+        for (SlotEntry entry : entries) {
+            slots.add(entry.view());
         }
         out.put("slots", slots);
 

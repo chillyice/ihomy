@@ -356,7 +356,7 @@
       "code": "SPAWN",
       "kind": "UPGRADE",
       "qty": 2,
-      "tokens": 16
+      "tokens": 100
     },
     {
       "code": "PARALLEL",
