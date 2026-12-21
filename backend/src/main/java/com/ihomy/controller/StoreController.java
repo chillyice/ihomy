@@ -11,16 +11,14 @@ import java.io.IOException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
 
-@Tag(name = "iOS 商店版")
+@Tag(name = "账号隐私与家庭安全")
 @RestController
 @RequestMapping("/store")
-@ConditionalOnProperty(name = "ihomy.store.enabled", havingValue = "true")
 @RequiredArgsConstructor
 public class StoreController {
     private final StoreService store;
@@ -32,11 +30,13 @@ public class StoreController {
 
     @GetMapping("/home")
     public Result<Map<String, Object>> home() {
+        accounts.requireDedicated();
         return Result.success(store.home());
     }
 
     @GetMapping("/albums/{id}")
     public Result<List<Map<String, Object>>> photos(@PathVariable long id) {
+        accounts.requireDedicated();
         return Result.success(store.photos(id));
     }
 
@@ -65,14 +65,14 @@ public class StoreController {
         return Result.success(accounts.preview());
     }
 
-    @OperationLog(module="STORE",operationType="UPDATE",description="申请注销商店账号",saveArgs=false)
+    @OperationLog(module="STORE",operationType="UPDATE",description="申请注销账号",saveArgs=false)
     @PostMapping("/deletion")
     public Result<Void> delete(@Valid @RequestBody Deletion body) {
         accounts.request(body.password(),body.version(),body.receipt());
         return Result.success();
     }
 
-    @OperationLog(module="STORE",operationType="EXPORT",description="导出本人商店数据",saveArgs=false)
+    @OperationLog(module="STORE",operationType="EXPORT",description="导出本人数据",saveArgs=false)
     @PostMapping("/export")
     public void export(@Valid @RequestBody Secret body,HttpServletResponse response) throws IOException {
         response.setContentType("application/zip");
@@ -84,6 +84,7 @@ public class StoreController {
     @OperationLog(module="STORE",operationType="CREATE",description="创建家庭相册或私人相册",saveArgs=false)
     @PostMapping("/albums")
     public Result<Map<String,Long>> album(@Valid @RequestBody AlbumName body) {
+        accounts.requireDedicated();
         store.requireOpen();
         AlbumDTO dto=new AlbumDTO();
         dto.setName(body.name().trim());
@@ -110,7 +111,7 @@ public class StoreController {
         return Result.success();
     }
 
-    @OperationLog(module="STORE",operationType="CREATE",description="提交商店访问申诉",saveArgs=false)
+    @OperationLog(module="STORE",operationType="CREATE",description="提交账号访问申诉",saveArgs=false)
     @PostMapping("/appeal")
     public Result<Void> appeal(@Valid @RequestBody Appeal body) {
         review.appeal(body.report(),body.reason());
@@ -122,7 +123,7 @@ public class StoreController {
         return Result.success(review.inbox(cursor));
     }
 
-    @OperationLog(module="STORE",operationType="UPDATE",description="复核商店版家庭与账号事项",saveArgs=false)
+    @OperationLog(module="STORE",operationType="UPDATE",description="复核家庭与账号事项",saveArgs=false)
     @PostMapping("/review/{id}")
     public Result<Void> review(@PathVariable long id,@Valid @RequestBody StoreReviewService.Decision body) {
         review.review(id,body);

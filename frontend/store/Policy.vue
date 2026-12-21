@@ -13,7 +13,8 @@
     <h3>{{ $t('store.terms') }}</h3>
     <p>{{ $t('store.termsText') }}</p>
     <p>{{ $t('store.minorTerms') }}</p>
-    <p v-if="deployment.backupDays">{{ $t('store.retention', { days: deployment.backupDays }) }}</p>
+    <p v-if="!deployment.backupDays">{{ $t('store.retentionPending') }}</p>
+    <p v-else>{{ $t('store.retention', { days: deployment.backupDays }) }}</p>
     <h3>{{ $t('store.third') }}</h3>
     <p>{{ $t('store.thirdText') }}</p>
   </details>

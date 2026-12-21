@@ -2,7 +2,7 @@
 import { onMounted, ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeApi } from '@/api'
-import { readSecret, writeSecret } from './session'
+import { readSecret, writeSecret } from './receipt'
 import { deletionReceipt } from './policy'
 import { exportArchive } from './archive'
 const props = defineProps({ profile: Object })
@@ -39,9 +39,21 @@ async function load() {
 async function remove() {
   if (!window.confirm(t('store.impact'))) return
   const receipt = deletionReceipt()
+  // Persist before sending, so a dropped response cannot lose the only copy.
+  const previous = ticket.value
   await writeSecret('receipt', receipt)
   ticket.value = receipt
-  await storeApi.deletion({ password: secret.value, version: plan.value.version, receipt })
+  status.value = ''
+  try {
+    await storeApi.deletion({ password: secret.value, version: plan.value.version, receipt })
+  } catch (error) {
+    // Restore the last receipt on a definitive rejection. Keep the new one on a network timeout.
+    if (typeof error?.code === 'number' || error?.response?.status < 500) {
+      await writeSecret('receipt', previous || null)
+      ticket.value = previous
+    }
+    throw error
+  }
   plan.value = null
   emit('reload')
 }
@@ -73,6 +85,7 @@ async function download() {
         <h2>{{ $t('store.DELETION') }}</h2>
         <p>{{ $t('store.impact') }}</p>
         <button v-if="pending" @click="emit('withdraw')">{{ $t('store.WITHDRAW') }}</button>
+        <p v-else-if="profile.hasReviewer === false">{{ $t('store.noReviewer') }}</p>
         <button v-else-if="!plan" @click="run(load)">{{ $t('store.preview') }}</button>
         <form v-else class="stack" @submit.prevent="run(remove)">
           <div v-for="f in plan.plan" :key="f.family">

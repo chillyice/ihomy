@@ -120,6 +120,10 @@ request.interceptors.response.use(
     const status = error.response?.status
     // 拿到了真实响应(哪怕 4xx/5xx)说明网络是通的:断网计数清零
     if (error.response) netFailGate.ok()
+    if (!import.meta.env.IHOMY_IOS_STORE && status === 403 && error.response?.data?.code === 40321) {
+      if (router.currentRoute.value.name !== 'AccountPrivacy') router.replace({ name: 'AccountPrivacy' })
+      return Promise.reject(error)
+    }
     // 主动取消(切换页面/同一接口后发先至前一次被弃):静默,不算断网也不打扰用户
     if (error.code === 'ERR_CANCELED') return Promise.reject(error)
     // HTTP 401:已登录尝试续期(仅重放一次,防死循环),未登录直接跳登录页(仅写操作)

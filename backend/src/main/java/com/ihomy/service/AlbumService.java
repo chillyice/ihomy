@@ -172,6 +172,7 @@ public class AlbumService {
         for (Album c : children) {
             Map<String, Object> m = new HashMap<>();
             m.put("id", c.getId());
+            m.put("createdBy", c.getCreatedBy());
             m.put("name", c.getName());
             m.put("cover", signedUrlService.resolve(resolveCover(c)));
             m.put("photoCount", childCounts.getOrDefault(c.getId(), 0L));

@@ -12,15 +12,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
-@Tag(name = "商店版运营信息与注销回执")
+@Tag(name = "运营信息与注销回执")
 @RestController
 @RequestMapping("/public/store")
-@ConditionalOnProperty(name = "ihomy.store.enabled", havingValue = "true")
 @RequiredArgsConstructor
 public class StorePublicController {
     private final StoreAccountService accounts;
@@ -41,9 +39,10 @@ public class StorePublicController {
         return Result.success(accounts.status(body.receipt()));
     }
 
-    @OperationLog(module="STORE",operationType="CREATE",description="凭家庭邀请创建商店账号",saveArgs=false)
+    @OperationLog(module="STORE",operationType="CREATE",description="凭家庭邀请创建家庭账号",saveArgs=false)
     @PostMapping("/register")
     public Result<Void> register(@Valid @RequestBody Registration body,HttpServletRequest request) {
+        accounts.requireDedicated();
         guard.checkRate("store-register",Ips.realIp(request),10,3600);
         review.register(body.account(),body.version());
         return Result.success();

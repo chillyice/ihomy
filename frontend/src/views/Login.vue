@@ -60,6 +60,8 @@
         {{ $t('login.androidApp') }}
       </router-link>
 
+      <router-link class="app-download" to="/privacy">{{ $t('privacyNav.policy') }}</router-link>
+
       <div v-a11y-click class="toggle" @click="toggleMode">
         {{ isRegister ? $t('login.hasAccount') : $t('login.noAccount') }}
       </div>

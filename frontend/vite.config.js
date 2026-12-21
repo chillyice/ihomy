@@ -106,12 +106,12 @@ export function frontendConfig({ mode }, iosStore = false) {
                     },
                   },
                   {
-                    // 缓存 GET 接口(离线浏览/弱网);排除敏感接口:保险箱、认证、运维、个人资料
+                    // 缓存 GET 接口(离线浏览/弱网);排除敏感接口:保险箱、认证、运维、个人资料、账号与审核
                     // 这些响应含明文密码/凭证/权限,不能落 Cache Storage(登出也无法保证清除)
                     // 安装包下载接口也排除:8MB 级的二进制不配进 api-cache(且它本来就不该被导航缓存命中)
                     urlPattern: ({ url }) =>
                       url.pathname.startsWith('/api/') &&
-                      !/^\/api\/(vault|auth|ops|profile|ai\/assistant|chat)(\/|$)/.test(url.pathname) &&
+                      !/^\/api\/(vault|auth|ops|profile|store|public\/store|ai\/assistant|chat)(\/|$)/.test(url.pathname) &&
                       !url.pathname.startsWith('/api/public/product/download'),
                     handler: 'NetworkFirst',
                     options: {

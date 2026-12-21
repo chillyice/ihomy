@@ -44,7 +44,8 @@ export function deletionReceipt() {
 }
 export function recognizedServer(data) {
   return (
-    data?.version === version &&
+    data?.dedicated === true &&
+    data.version === version &&
     typeof data.region === 'string' &&
     data.region.trim().length > 0 &&
     Number.isInteger(data.backupDays) &&

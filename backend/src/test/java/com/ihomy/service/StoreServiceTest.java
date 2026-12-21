@@ -19,7 +19,7 @@ class StoreServiceTest {
     private final StoreCaseMapper db = mock(StoreCaseMapper.class);
     private final SecurityHelper security = mock(SecurityHelper.class);
     private final com.ihomy.mapper.StorePrivacyMapper privacy = mock(com.ihomy.mapper.StorePrivacyMapper.class);
-    private final StoreService store = new StoreService(db,security,null,null,null,null,privacy);
+    private final StoreService store = new StoreService(db,security,null,null,null,null,privacy,mock(StoreAccountService.class));
     private final Member owner = new Member(1,"A","OWNER",false,true);
     private final Member member = new Member(2,"B","MEMBER",false,true);
     private final Member child = new Member(3,"C","CHILD",true,false);
@@ -70,6 +70,16 @@ class StoreServiceTest {
         when(db.members(11)).thenReturn(List.of(owner,member,child));
         when(db.mine(3,11)).thenReturn(List.of(active("CONSENT",3)));
         assertEquals(false,store.profile().get("open"));
+    }
+
+    @Test void withdrawalKeepsReceiptAndRechecksTheLockedState() {
+        var pending=new Entry(19,"DELETION",0,1,0,"PENDING","digest");
+        when(db.mine(1,11)).thenReturn(List.of(pending));
+        when(db.lock(19)).thenReturn(pending,new Entry(19,"DELETION",0,1,0,"DECLINED","digest"));
+        act("WITHDRAW",0);
+        verify(db).transition(19,"CANCELLED");
+        verify(db,never()).save(any());
+        assertThrows(BizException.class,()->act("WITHDRAW",0));
     }
 
     @Test void suspensionDeniesContent() {

@@ -34,6 +34,7 @@ public class AlbumController {
     private final AlbumService albumService;
     private final AlbumMapService albumMapService;
     private final SecurityHelper securityHelper;
+    private final com.ihomy.service.FamilyVisibility visibility;
     private final FamilyMapper familyMapper;
     private final com.ihomy.service.access.ViewerScopeResolver viewerScopeResolver;
     private final com.ihomy.service.FileService fileService;
@@ -41,7 +42,7 @@ public class AlbumController {
     @Operation(summary = "相册列表")
     @GetMapping("/list")
     public Result<List<Map<String, Object>>> list() {
-        return Result.success(albumService.list(viewerScopeResolver.resolve()));
+        return Result.success(visibility.albums(albumService.list(viewerScopeResolver.resolve())));
     }
 
     private Long resolveDefaultFamily() {
@@ -52,8 +53,8 @@ public class AlbumController {
     @Operation(summary = "相册详情(含照片)")
     @GetMapping("/{id}")
     public Result<Map<String, Object>> detail(@PathVariable Long id) {
-        return Result.success(albumService.detail(id, securityHelper.currentUser(),
-                viewerScopeResolver.resolve()));
+        return Result.success(visibility.album(albumService.detail(id, securityHelper.currentUser(),
+                viewerScopeResolver.resolve())));
     }
 
     @Operation(summary = "分享令牌查看相册(游客可访问,相册 public 且家庭公开)")

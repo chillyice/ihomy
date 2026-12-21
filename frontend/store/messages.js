@@ -23,6 +23,10 @@ const pairs = {
   offline: ['暂时无法连接商店服务，请稍后重试。', 'The Store service is unavailable. Try again later.'],
   registered: ['注册成功，请登录', 'Account created. Sign in to continue.'],
   intro: ['把家里的事放在一起', 'Your family, in one place'],
+  retentionPending: [
+    '账号资料保留至主动删除或注销处理。举报目标 24 小时内查看，申诉及注销目标 7 天内处理。注销回执和一般结案记录保留 30 天。备份周期待确认，安全日志单独保存。',
+    'Account data stays until removal or deletion. We aim to review reports within 24 hours and handle appeals and deletions within 7 days. Receipts and ordinary closed cases stay for 30 days. Backup retention is unconfirmed. Security logs are separate.',
+  ],
   policy: ['隐私与服务条款', 'Privacy and terms'],
   privacy: ['隐私说明', 'Privacy notice'],
   terms: ['用户协议', 'Terms of use'],
@@ -108,6 +112,7 @@ const pairs = {
   TRANSFER: ['管理权转给成员 #{id}', 'Transfer management to member #{id}'],
   FREEZE: ['暂停管理，保留其他成员的数据', 'Pause management and keep others’ data'],
   LEAVE: ['退出家庭', 'Leave household'],
+  noReviewer: ['需由另一位系统管理员复核，请先安排审核人。', 'Arrange a separate system administrator to review this request.'],
   preview: ['核对注销影响', 'Review deletion impact'],
   photoTotal: ['本人照片共 {n} 张，含回收站', '{n} of your photos including trash'],
   exportHint: [

@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { ensureFreshToken } from '@/api/request'
-import { useUserStore } from './session'
+import { useUserStore } from '@/stores/user'
 
 function encode(bytes) {
   let binary = ''
@@ -23,7 +23,7 @@ export async function exportArchive(password) {
   })
   if (!response.ok || !response.headers.get('content-type')?.includes('application/zip')) throw new Error('export')
   const path = 'ihomy-' + Date.now() + '.zip'
-  if (Capacitor.getPlatform() !== 'ios') {
+  if (!Capacitor.isNativePlatform()) {
     const link = document.createElement('a')
     link.href = URL.createObjectURL(await response.blob())
     link.download = path

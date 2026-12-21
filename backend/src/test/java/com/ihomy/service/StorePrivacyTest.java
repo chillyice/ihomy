@@ -85,6 +85,9 @@ class StorePrivacyTest {
 
     @Test void originalDatabaseAndMissingPrivacyConfigurationAreRejected() {
         var service=new StoreAccountService(privacy,cases,null,null,null,null,null,null);
+        assertDoesNotThrow(service::validateDeployment);
+        assertEquals(false,service.details().get("dedicated"));
+        ReflectionTestUtils.setField(service,"dedicated",true);
         ReflectionTestUtils.setField(service,"database","ihomy");
         ReflectionTestUtils.setField(service,"region","test");
         ReflectionTestUtils.setField(service,"backupDays",30);

@@ -9,6 +9,9 @@ import java.util.Map;
 public interface StorePrivacyMapper {
     record Seat(long family, long user, String role, boolean eligible, long accepted) {}
     record Media(long id, String path) {}
+    String accessState(@Param("u") long user,@Param("f") Long family,@Param("version") String version);
+    List<Long> hidden(@Param("u") long user,@Param("f") long family);
+    List<Long> dependents(@Param("u") long user);
     List<Long> jobs();
     List<Long> restricted(@Param("f") long family);
     int endGuardianship(@Param("u") long user,@Param("f") long family);
@@ -21,6 +24,10 @@ public interface StorePrivacyMapper {
     void settleOffer(@Param("f") long family, @Param("u") long user, @Param("next") Long next);
     void anonymizeAlbums(@Param("u") long user);
     void clearCovers(@Param("u") long user);
+    void clearAiMessages(@Param("u") long user);
+    void detachTree(@Param("u") long user);
+    void detachPlanTasks(@Param("u") long user);
+    org.apache.ibatis.cursor.Cursor<Map<String,Object>> personalRows(@Param("u") long user,@Param("section") String section);
     void releaseTasks(@Param("u") long user);
     void clearChecks(@Param("u") long user);
     void clearAnniversaries(@Param("u") long user);

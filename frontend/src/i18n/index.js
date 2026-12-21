@@ -23,7 +23,12 @@ const i18n = createI18n({
   globalInjection: true,
   locale: detectLocale(),
   fallbackLocale: 'zh-CN',
-  messages: { 'zh-CN': zhCN },
+  messages: {
+    'zh-CN': {
+      ...zhCN,
+      privacyNav: { title: '账号与家庭安全', manage: '隐私、监护与账号管理', policy: '隐私协议与注销进度', review: '家庭审核台' },
+    },
+  },
 })
 
 /** 确保该语言的文案已就绪(中文恒可用;英文首次调用时拉取对应 chunk)。 */
@@ -32,7 +37,15 @@ export async function ensureLocale(locale) {
   const loader = LOCALE_LOADERS[locale]
   if (!loader) return
   const mod = await loader()
-  i18n.global.setLocaleMessage(locale, mod.default)
+  i18n.global.setLocaleMessage(locale, {
+    ...mod.default,
+    privacyNav: {
+      title: 'Account and family safety',
+      manage: 'Privacy, guardians and account',
+      policy: 'Privacy and deletion status',
+      review: 'Family review',
+    },
+  })
   loadedLocales.add(locale)
 }
 

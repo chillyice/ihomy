@@ -27,9 +27,9 @@ describe('Store boundary', () => {
     expect(deletionReceipt()).not.toBe(first)
   })
   it('refuses to start against an unrelated or incomplete deployment', () => {
-    const expected = { version, region: 'test', backupDays: 30 }
+    const expected = { dedicated: true, version, region: 'test', backupDays: 30 }
     expect(recognizedServer(expected)).toBe(true)
-    for (const change of [{ version: 'unknown' }, { region: ' ' }, { backupDays: 31 }, { backupDays: '30' }])
+    for (const change of [{ dedicated: false }, { version: 'unknown' }, { region: ' ' }, { backupDays: 31 }, { backupDays: '30' }])
       expect(recognizedServer({ ...expected, ...change })).toBe(false)
   })
   it('maintains translations in both languages', () => {

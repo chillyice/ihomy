@@ -10,7 +10,6 @@ import com.ihomy.security.SecurityHelper;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -26,7 +25,6 @@ import static com.ihomy.service.StoreAccountService.require;
 @Service
 @Slf4j
 @RequiredArgsConstructor
-@ConditionalOnProperty(name="ihomy.store.enabled",havingValue="true")
 public class StoreReviewService {
     private final StorePrivacyMapper privacy;
     private final StoreCaseMapper cases;
@@ -140,6 +138,8 @@ public class StoreReviewService {
                     require(cases.lockUser(subject)!=null && !cases.ops(subject));
                     privacy.record("SUSPEND",subject,0,0,id,"ACTIVE",StoreService.VERSION);
                     privacy.record("NOTICE",0,0,subject,id,"SUSPENDED",reason);
+                    accounts.disconnectAfterCommit(subject);
+                    for (long child : privacy.dependents(subject)) accounts.disconnectAfterCommit(child);
                 }
             }
             case "APPEAL" -> {
@@ -164,6 +164,7 @@ public class StoreReviewService {
                 var member=cases.members(f).stream().filter(m -> m.id()==actor).findFirst().orElseThrow();
                 if ("ADULT".equals(action)) require(!member.minor() && !"MINOR".equals(e.note()));
                 if (!"DECLINED".equals(action)) cases.save(new Entry(0,"VERIFIED",f,actor,0,action,StoreService.VERSION));
+                if ("MINOR".equals(action)) accounts.disconnectAfterCommit(actor);
             }
             case "RECOVERY" -> {
                 require("RESTORED".equals(action) && cmd.successor()!=null && privacy.ownerId(f)==null);

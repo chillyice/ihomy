@@ -36,6 +36,7 @@ public class FileAccessService {
     private final FileAccessMapper fileAccessMapper;
     private final JwtUtils jwtUtils;
     private final AuthCookie authCookie;
+    private final com.ihomy.mapper.StorePrivacyMapper privacy;
 
     private final Map<String, Entry> cache = new ConcurrentHashMap<>();
 
@@ -49,14 +50,18 @@ public class FileAccessService {
     /** 登录态:SecurityContext(Bearer)或有效 cookie 令牌 */
     private boolean authenticated(HttpServletRequest request) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof LoginUser) return true;
+        if (auth != null && auth.getPrincipal() instanceof LoginUser user)
+            return "ACTIVE".equals(privacy.accessState(user.getUserId(),user.getFamilyId(),StoreService.VERSION));
 
         String token = authCookie.read(request);
         if (token == null) return false;
         try {
             Claims claims = jwtUtils.parse(token);
             String type = claims.get("type", String.class);
-            return "ACCESS".equals(type) || "WALLPAPER".equals(type);
+            return ("ACCESS".equals(type) || "WALLPAPER".equals(type))
+                    && !Boolean.TRUE.equals(claims.get("pwdChange"))
+                    && "ACTIVE".equals(privacy.accessState(Long.valueOf(claims.getSubject()),
+                            claims.get("familyId", Long.class),StoreService.VERSION));
         } catch (Exception e) {
             return false; // 过期/篡改 → 游客
         }

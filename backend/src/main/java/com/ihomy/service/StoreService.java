@@ -12,7 +12,6 @@ import com.ihomy.security.SecurityHelper;
 import com.ihomy.service.access.ViewerScopeResolver;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +21,6 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "ihomy.store.enabled", havingValue = "true")
 public class StoreService {
     public static final String VERSION = "2026-12-21.2";
     private final StoreCaseMapper cases;
@@ -32,6 +30,7 @@ public class StoreService {
     private final ViewerScopeResolver viewers;
     private final TaskService tasks;
     private final com.ihomy.mapper.StorePrivacyMapper privacy;
+    private final StoreAccountService accounts;
 
     public record Command(@NotBlank @Size(max=24) String action, @Positive Long target,
                           @Size(max=240) String note, @Size(max=100) String password) {}
@@ -78,6 +77,10 @@ public class StoreService {
         Map<String,Object> out = new LinkedHashMap<>();
         out.put("version", VERSION);
         out.put("operator", cases.ops(c.user));
+        out.put("member", c.self!=null);
+        out.put("hasReviewer", privacy.otherOps(c.user));
+        out.put("userId", c.user);
+        out.put("familyId", c.family);
         out.put("verified", c.self!=null && (c.self.adult() || c.self.minor()));
         out.put("history",privacy.history(c.user));
         out.put("suspended",privacy.suspended(c.user));
@@ -123,6 +126,9 @@ public class StoreService {
             case "REVOKE" -> {
                 save(c,"CONSENT",c.family,0,"REVOKED",VERSION);
                 privacy.endGuardianship(c.user,c.family);
+                c.mine.stream().filter(e -> e.actorId()==c.user && e.kind().equals("GUARDIAN") && e.state().equals("APPROVED"))
+                        .forEach(e -> accounts.disconnectAfterCommit(e.subjectId()));
+                if (c.self!=null && c.self.minor()) accounts.disconnectAfterCommit(c.user);
                 cases.cancelOffers(c.user,c.family);
             }
             case "AGE" -> {
@@ -133,8 +139,11 @@ public class StoreService {
                 else save(c,"AGE",c.family,0,"PENDING",cmd.note());
             }
             case "WITHDRAW" -> {
-                require(c.mine.stream().anyMatch(e -> e.kind().equals("DELETION") && e.state().equals("PENDING")));
-                save(c,"DELETION",0,0,"CANCELLED",VERSION);
+                Entry pending=c.mine.stream().filter(e -> e.kind().equals("DELETION") && e.state().equals("PENDING"))
+                        .findFirst().orElseThrow(() -> new BizException(ResultCode.CONFLICT));
+                Entry locked=cases.lock(pending.id());
+                require(locked!=null && locked.actorId()==c.user && "PENDING".equals(locked.state()));
+                cases.transition(locked.id(),"CANCELLED");
                 cases.cancelOffers(c.user,0);
             }
             case "CANCEL" -> cases.cancelOffers(c.user,c.family);
@@ -157,7 +166,12 @@ public class StoreService {
                         require(c.mine.stream().noneMatch(e -> e.kind().equals("REPORT") && e.subjectId()==target && e.state().equals("PENDING")));
                         privacy.record("REPORT",c.user,c.family,target,java.util.concurrent.ThreadLocalRandom.current().nextLong(1,Long.MAX_VALUE),"PENDING",cmd.note());
                     }
-                    case "RETRACT" -> save(c,"GUARDIAN",c.family,target,"REVOKED",VERSION);
+                    case "RETRACT" -> {
+                        require(c.mine.stream().anyMatch(e -> e.kind().equals("GUARDIAN") && e.actorId()==c.user
+                                && e.subjectId()==target && Set.of("APPROVED","PENDING").contains(e.state())));
+                        save(c,"GUARDIAN",c.family,target,"REVOKED",VERSION);
+                        accounts.disconnectAfterCommit(target);
+                    }
                     case "OFFER" -> {
                         require("OWNER".equals(c.self.role()) && c.self.adult()
                                 && other.adult() && "MEMBER".equals(other.role()));

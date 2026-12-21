@@ -23,6 +23,7 @@ import java.util.Map;
 public class WsHandshakeInterceptor implements HandshakeInterceptor {
 
     private final JwtUtils jwtUtils;
+    private final com.ihomy.mapper.StorePrivacyMapper privacy;
 
     @Override
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
@@ -41,7 +42,10 @@ public class WsHandshakeInterceptor implements HandshakeInterceptor {
             if (!"ACCESS".equals(claims.get("type", String.class))) {
                 return false;
             }
-            attributes.put("userId", Long.valueOf(claims.getSubject()));
+            Long user=Long.valueOf(claims.getSubject());
+            if (Boolean.TRUE.equals(claims.get("pwdChange")) || !"ACTIVE".equals(privacy.accessState(user,
+                    claims.get("familyId", Long.class),com.ihomy.service.StoreService.VERSION))) return false;
+            attributes.put("userId", user);
             attributes.put("familyId", claims.get("familyId", Long.class));
             attributes.put("username", claims.get("username", String.class));
             return true;

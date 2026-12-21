@@ -33,6 +33,7 @@ public class ScheduleController {
 
     private final ScheduleService scheduleService;
     private final SecurityHelper securityHelper;
+    private final com.ihomy.service.FamilyVisibility visibility;
     private final PublicController publicController;
 
     @Operation(summary = "区间日程聚合(游客只返回纪念日)")
@@ -44,9 +45,9 @@ public class ScheduleController {
         SysUser user = securityHelper.currentUser();
         if (user == null) {
             Long familyId = publicController.resolveVisibleFamilyId(null, null);
-            return Result.success(scheduleService.events(familyId, start, end, true));
+            return Result.success(visibility.calendar(scheduleService.events(familyId, start, end, true)));
         }
-        return Result.success(scheduleService.events(user.getFamilyId(), start, end, false));
+        return Result.success(visibility.calendar(scheduleService.events(user.getFamilyId(), start, end, false)));
     }
 
     @Operation(summary = "清单分类全部日程(游客仅纪念日)")
@@ -58,9 +59,9 @@ public class ScheduleController {
             Long familyId = "ANNIVERSARY".equals(normalized)
                     ? publicController.resolveVisibleFamilyId(null, null)
                     : null;
-            return Result.success(scheduleService.categoryEvents(familyId, type, true));
+            return Result.success(visibility.calendar(scheduleService.categoryEvents(familyId, type, true)));
         }
-        return Result.success(scheduleService.categoryEvents(user.getFamilyId(), type, false));
+        return Result.success(visibility.calendar(scheduleService.categoryEvents(user.getFamilyId(), type, false)));
     }
 
     @Operation(summary = "近期日程提醒(未来 N 天,默认 7,上限 30)")
@@ -68,7 +69,7 @@ public class ScheduleController {
     public Result<List<Map<String, Object>>> upcoming(@RequestParam(name = "days", required = false) Integer days) {
         SysUser user = securityHelper.currentUser();
         if (user == null) return Result.success(List.of());
-        return Result.success(scheduleService.upcoming(user.getFamilyId(), days));
+        return Result.success(visibility.upcoming(scheduleService.upcoming(user.getFamilyId(), days)));
     }
 
     /**
@@ -89,7 +90,7 @@ public class ScheduleController {
             empty.put("items", List.of());
             return Result.success(empty);
         }
-        return Result.success(scheduleService.occurrences(user.getFamilyId(), start, end));
+        return Result.success(visibility.calendar(scheduleService.occurrences(user.getFamilyId(), start, end)));
     }
 
     private LocalDate parseDate(String raw, String label) {

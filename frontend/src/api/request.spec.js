@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const store = vi.hoisted(() => ({ token: '', refreshToken: '', refresh: vi.fn(), logout: vi.fn() }))
 vi.mock('@/stores/user', () => ({ useUserStore: () => store }))
 vi.mock('@/router', () => ({
-  default: { currentRoute: { value: { meta: {}, fullPath: '/home' } }, push: vi.fn() },
+  default: { currentRoute: { value: { meta: {}, fullPath: '/home' } }, push: vi.fn(), replace: vi.fn() },
 }))
 vi.mock('element-plus', () => ({ ElMessage: { error: vi.fn(), warning: vi.fn() } }))
 
@@ -129,4 +129,19 @@ describe('连不上网的提示节奏', () => {
     expect(ElMessage.error).toHaveBeenCalledTimes(1)
     expect(ElMessage.warning).not.toHaveBeenCalled()
   })
+})
+
+it('routes only account restrictions to self-service without logging out', async () => {
+  const { default: router } = await import('@/router')
+  store.token = VALID
+  request.defaults.adapter = async (config) => {
+    throw Object.assign(new Error('restricted'), { config, response: { status: 403, data: { code: 40321 } } })
+  }
+  await expect(request.get('/album/list')).rejects.toThrow('restricted')
+  expect(router.replace).toHaveBeenCalledWith({ name: 'AccountPrivacy' })
+  expect(store.logout).not.toHaveBeenCalled()
+  router.currentRoute.value.name = 'AccountPrivacy'
+  await expect(request.get('/home/feed')).rejects.toThrow('restricted')
+  expect(router.replace).toHaveBeenCalledTimes(1)
+  delete router.currentRoute.value.name
 })

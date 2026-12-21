@@ -1,15 +1,24 @@
 import { describe, it, expect } from 'vitest'
-import zhCN from './zh-CN'
-import en from './en'
+import i18n, { ensureLocale } from './index'
+import { privacyMessages } from '../views/privacyMessages'
+
+await ensureLocale('en')
+// Match the running locale, including the account page's lazy-loaded translations.
+const localeWithPrivacy = (lang) => ({ ...i18n.global.getLocaleMessage(lang), store: privacyMessages(lang) })
+const zhCN = localeWithPrivacy('zh-CN')
+const en = localeWithPrivacy('en')
 
 // 模板/脚本里 $t('a.b') 引用的键必须真实存在:
 // parity.spec.js 只校验中英两文件键结构对齐,漏掉「引用了不存在的键」这类问题
 // (渲染出来就是字面量 ops.xxx,曾踩过)。动态拼接的键(如 'ops.source_' + s)不在此列。
-const sources = import.meta.glob(['../**/*.vue', '../**/*.js', '!../i18n/**', '!../**/*.spec.js'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const sources = import.meta.glob(
+  ['../**/*.vue', '../**/*.js', '../../store/{Safety,Review,Account,Policy}.vue', '!../i18n/**', '!../**/*.spec.js'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+)
 
 // 前一个字符不能是标识符字符:否则会把 import('x') 里结尾的 t( 也当成 $t( 调用
 const KEY_RE = /(?<![\w$.])\$?t\(\s*'([^']+)'\s*\)|(?<![\w$.])\$?t\(\s*"([^"]+)"\s*\)/g

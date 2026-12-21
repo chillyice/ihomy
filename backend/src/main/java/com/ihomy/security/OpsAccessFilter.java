@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * OPS 角色访问隔离过滤器(V3.8):
- * - 纯 OPS 角色(role=OPS)只放行 /ops/** 与 /auth/**,防止运维账号触达业务接口。
+ * - 纯 OPS 角色(role=OPS)只放行运维、认证与账号安全白名单,防止运维账号触达业务接口。
  * - 非 OPS 角色访问 /ops/** 时,检查用户是否有系统级 OPS 角色绑定(family_id=NULL),
  *   有则放行(支持 chillyice 这种同时是家庭 OWNER + 系统级 OPS 的场景),无则 403。
  */
@@ -100,7 +100,11 @@ public class OpsAccessFilter extends OncePerRequestFilter {
         return path.startsWith("/api/ops")
                 || ("GET".equals(request.getMethod()) && path.equals("/api/ai/assistant/tools"))
                 || path.startsWith("/api/auth")
-                || path.equals("/api/profile/password");
+                || path.equals("/api/profile/password")
+                || java.util.Set.of("/api/public/store/policy","/api/public/store/receipt","/api/store/profile",
+                        "/api/store/inbox","/api/store/preview","/api/store/export","/api/store/deletion",
+                        "/api/store/actions").contains(path)
+                || path.matches("/api/store/(review|retry)/[0-9]+");
     }
 
     private void deny(HttpServletResponse response) throws IOException {

@@ -28,6 +28,7 @@ public class TaskController {
 
     private final TaskService taskService;
     private final SecurityHelper securityHelper;
+    private final com.ihomy.service.FamilyVisibility visibility;
 
     /** 当前用户 + 家庭快照 */
     private LoginUser current() {
@@ -37,7 +38,7 @@ public class TaskController {
     @Operation(summary = "家庭任务列表")
     @GetMapping("/list")
     public Result<List<Map<String, Object>>> list() {
-        return Result.success(taskService.list(current().getFamilyId()));
+        return Result.success(visibility.tasks(taskService.list(current().getFamilyId())));
     }
 
     @Operation(summary = "发布悬赏任务")

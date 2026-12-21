@@ -7,7 +7,9 @@
     <select id="members" resultType="com.ihomy.mapper.StoreCaseMapper$Member">
         SELECT u.id, COALESCE(NULLIF(u.nickname,''),CONCAT('#',u.id)) AS nickname, r.role_code AS role,
             IF(r.role_code='CHILD' OR v.state='MINOR' OR TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) &lt; 18,1,0) AS minor,
-            IF(r.role_code IN ('OWNER','MEMBER') AND v.state='ADULT' AND (u.birthday IS NULL OR TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) >= 18),1,0) AS adult
+            IF(r.role_code IN ('OWNER','MEMBER') AND v.state='ADULT'
+              AND NOT EXISTS(SELECT 1 FROM sys_store_case b WHERE b.actor_id=u.id AND b.kind='SUSPEND' AND b.state='ACTIVE')
+              AND (u.birthday IS NULL OR TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) >= 18),1,0) AS adult
         FROM sys_user_role ur JOIN sys_role r ON ur.role_id=r.id AND r.status='ENABLED'
         JOIN sys_user u ON u.id=ur.user_id AND u.deleted=0 AND u.status='ACTIVE'
         JOIN sys_family_info f ON f.id=ur.family_id AND f.deleted=0
@@ -19,7 +21,7 @@
           (SELECT COUNT(*) FROM sys_user_role m WHERE m.family_id=f.id) AS members,
           (SELECT COUNT(*) FROM sys_user_role m WHERE m.family_id=f.id AND m.role_id=ur.role_id) AS sameRole
         FROM sys_user_role ur JOIN sys_role r ON ur.role_id=r.id
-        JOIN sys_family_info f ON f.id=ur.family_id AND f.deleted=0 WHERE ur.user_id=#{u} ORDER BY f.id
+        JOIN sys_family_info f ON f.id=ur.family_id AND f.deleted=0 WHERE ur.user_id=#{u} AND r.role_code!='OPS' ORDER BY f.id
     </select>
     <select id="ops" resultType="boolean">
         SELECT EXISTS(SELECT 1 FROM sys_user_role ur JOIN sys_role r ON ur.role_id=r.id

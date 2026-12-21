@@ -52,6 +52,11 @@
     </el-form>
   </div>
 
+  <div class="card settings-card">
+    <div class="section-label">{{ $t('privacyNav.title') }}</div>
+    <el-button @click="$router.push('/privacy')">{{ $t('privacyNav.manage') }}</el-button>
+  </div>
+
   <!-- 退出登录:个人设置最下方 -->
   <div class="card settings-card">
     <div class="section-label">{{ $t('nav.logout') }}</div>

@@ -1,6 +1,7 @@
 <template>
   <div class="page ops-page">
     <Breadcrumb v-if="!userStore.isPureOps" :items="[{ label: $t('mobile.title.ops') }]" />
+    <el-button v-if="userStore.isOps" @click="$router.push('/privacy?review=1')">{{ $t('privacyNav.review') }}</el-button>
     <div class="ops-directory">
       <header v-if="userStore.isPureOps" class="console-header">
         <strong>{{ $t('mobile.title.ops') }}</strong>

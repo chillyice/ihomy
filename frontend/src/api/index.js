@@ -33,9 +33,9 @@ export const dailyApi = {
   knowledge: (types) => request.get('/public/daily-knowledge', { params: { types } }),
 }
 
-// 认证相关:图形验证码
-// 仅由 Store 独立入口引用。后端未开启时不可回退到普通首页。
+// 沿用已有路径，所有客户端共用账号安全、审核、监护和导出接口。
 export const storeApi = {
+  policy: () => request.get('/public/store/policy'),
   profile: () => request.get('/store/profile'),
   createAlbum: (data) => request.post('/store/albums', data),
   inbox: (cursor = 0) => request.get('/store/inbox', { params: { cursor } }),

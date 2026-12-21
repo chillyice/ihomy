@@ -11,7 +11,6 @@ import com.ihomy.websocket.PresenceRegistry;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,7 +28,6 @@ import java.util.zip.*;
 
 @Service
 @RequiredArgsConstructor
-@ConditionalOnProperty(name="ihomy.store.enabled",havingValue="true")
 public class StoreAccountService {
     private final StorePrivacyMapper privacy;
     private final StoreCaseMapper cases;
@@ -40,24 +38,44 @@ public class StoreAccountService {
     private final ObjectMapper json;
     private final PresenceRegistry presence;
     @Value("${file.upload-dir}") private String uploadDir;
+    @Value("${ihomy.store.enabled:false}") private boolean dedicated;
     @Value("${ihomy.store.database:}") private String database;
-    @Value("${ihomy.store.region:}") private String region;
+    @Value("${ihomy.store.region:}") private String region="";
     @Value("${ihomy.store.backup-days:0}") private int backupDays;
     private static final List<String> SECTIONS = List.of(
             "profile", "memberships", "preferences", "albums", "photos", "tasks", "assignments", "plans", "reminders", "checks", "anniversaries", "invitations", "notifications", "consents", "outcomes", "checkins", "points", "achievements", "labels", "groups", "anniversaryLinks", "likes", "orders", "bookPermissions", "chatRead", "healthTokens", "resetTokens");
+    private static final List<String> PERSONAL = List.of(
+            "applications", "bookmarks", "reading", "mapSnapshots", "mindmaps",
+            "sleepStages", "sleep", "samples", "workouts", "healthShares",
+            "mediaAccounts", "aiActions", "aiConversations", "gameRecords", "comments",
+            "vault", "diaries", "blogs", "wishes", "games",
+            "videos", "books", "sentMessages", "directMessages", "files",
+            "recipes", "music", "homestead_player", "homestead_skill", "homestead_item",
+            "homestead_tool", "homestead_gear", "homestead_wear", "homestead_building", "homestead_buff",
+            "homestead_loadout", "homestead_expedition", "homestead_rare_stat", "homestead_enhance_stat", "homestead_carry",
+            "homestead_quest_state", "homestead_quest_meta", "homestead_quest_exchange", "homestead_apprentice", "homestead_weekly",
+            "aiPrompts");
+    private static final Set<String> SHARED = Set.of("tasks","plans","reminders","anniversaries",
+            "sentMessages","directMessages","files","recipes","music");
     private static final String DELETION = "DELETION";
 
     @PostConstruct
     void validateDeployment() {
-        // Never allow an upgrade of the shared ihomy database to opt into destructive operations.
+        // Only the limited Store shell requires an isolated deployment and a verified lifecycle.
+        if (!dedicated) return;
         if (!database.matches("ihomy_store_[a-z0-9_]+") || !database.equals(privacy.databaseName())
                 || region.isBlank() || backupDays<1 || backupDays>30) {
             throw new IllegalStateException("Configure the dedicated Store database, cloud region and verified backup lifecycle");
         }
     }
 
+    public void requireDedicated() {
+        if (!dedicated) throw new BizException(ResultCode.NOT_FOUND);
+    }
+
     public Map<String,Object> details() {
-        return Map.of("region",region,"backupDays",backupDays,"version",StoreService.VERSION);
+        return Map.of("region",region,"backupDays",backupDays,"version",StoreService.VERSION,
+                "dedicated",dedicated);
     }
 
     static void require(boolean valid) {
@@ -97,6 +115,11 @@ public class StoreAccountService {
                         && "MEMBER".equals(s.role())).findFirst().orElse(null));
     }
 
+    private String planDigest(List<Seat> seats) {
+        // A request from a limited deployment cannot authorize deletion on a restored general instance.
+        return digest((dedicated ? "" : "general-v1:")+seats);
+    }
+
     @Transactional
     public Map<String,Object> preview() {
         long u = current();
@@ -109,15 +132,15 @@ public class StoreAccountService {
                     : next==null ? "FREEZE" : "TRANSFER";
             plan.add(Map.of("family",f,"outcome",outcome,"next",next==null ? 0 : next.user()));
         });
-        return Map.of("version",digest(seats.toString()),"plan",plan,"photos",privacy.media(u).size());
+        return Map.of("version",planDigest(seats),"plan",plan,"photos",privacy.media(u).size());
     }
 
     @Transactional
     public void request(String password, String version, String receipt) {
         long u = current();
         verify(u,password);
-        require(receipt!=null && receipt.matches("[0-9a-f]{64}") && digest(privacy.seats(u).toString()).equals(version));
-        require(!cases.ops(u) || privacy.otherOps(u));
+        require(receipt!=null && receipt.matches("[0-9a-f]{64}") && planDigest(privacy.seats(u)).equals(version));
+        require(privacy.otherOps(u));
         // A retry with the same receipt is idempotent. Do not silently invalidate another device's receipt.
         String previous=privacy.receipt(digest(receipt));
         if ("PENDING".equals(previous)) return;
@@ -135,9 +158,9 @@ public class StoreAccountService {
     public void execute(StoreCaseMapper.Entry entry) {
         long u = entry.actorId();
         require(DELETION.equals(entry.kind()) && "PENDING".equals(entry.state()) && cases.lockUser(u)!=null);
-        require(!cases.ops(u) || privacy.otherOps(u));
+        require(privacy.otherOps(u));
         List<Seat> seats = privacy.seats(u);
-        require(entry.note().matches("[0-9a-f]{64}:[0-9a-f]{64}") && entry.note().endsWith(":"+digest(seats.toString())));
+        require(entry.note().matches("[0-9a-f]{64}:[0-9a-f]{64}") && entry.note().endsWith(":"+planDigest(seats)));
         byFamily(seats).forEach((f,group) -> {
             Long owner = privacy.ownerId(f);
             boolean manages = group.stream().anyMatch(s -> s.user()==u && "OWNER".equals(s.role()));
@@ -158,23 +181,46 @@ public class StoreAccountService {
         privacy.clearCovers(u);
         privacy.anonymizeAlbums(u);
         privacy.releaseTasks(u);
-        privacy.clearChecks(u);
-        privacy.clearAnniversaries(u);
-        privacy.clearPlans(u);
-        for (String section : SECTIONS)
+        if (dedicated) {
+            privacy.clearChecks(u);
+            privacy.clearAnniversaries(u);
+            privacy.clearPlans(u);
+        } else {
+            // Keep collaborative schedules, account books and other family assets intact.
+            privacy.detachTree(u);
+            privacy.detachPlanTasks(u);
+            privacy.clearAiMessages(u);
+            for (String section : PERSONAL)
+                if (!SHARED.contains(section) && !"aiPrompts".equals(section)) privacy.purge(u,section);
+        }
+        for (String section : SECTIONS) {
+            if (!dedicated && SHARED.contains(section)) continue;
             if (!Set.of("profile","assignments","consents","outcomes").contains(section)) privacy.purge(u,section);
+        }
+        List<Long> dependents=privacy.dependents(u);
         privacy.forget(u);
         require(privacy.erase(u)==1);
         cases.transition(entry.id(),"RETRY");
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCommit() {
-                for (var session : List.copyOf(presence.sessionsOf(u))) {
-                    try { session.close(); } catch (IOException ignored) { /* request credentials are already invalid */ }
-                }
-                security.invalidateUser(u);
+                disconnect(u);
+                for (long child : dependents) disconnect(child);
                 for (Seat seat : seats) security.invalidatePerms(seat.user(),seat.family());
             }
         });
+    }
+
+    void disconnectAfterCommit(long u) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { disconnect(u); }
+        });
+    }
+
+    private void disconnect(long u) {
+        for (var session : List.copyOf(presence.sessionsOf(u))) {
+            try { session.close(); } catch (IOException ignored) { /* handshake also checks account state */ }
+        }
+        security.invalidateUser(u);
     }
 
     private Path photoPath(String url) throws IOException {
@@ -234,6 +280,23 @@ public class StoreAccountService {
                 zip.write(json.writeValueAsBytes(privacy.rows(u,section)));
                 zip.closeEntry();
             }
+            List<String> exported=new ArrayList<>(SECTIONS);
+            // Stream high-volume health and game history without buffering the account in memory.
+            if (!dedicated) for (String section : PERSONAL) {
+                zip.putNextEntry(new ZipEntry(section+".json"));
+                zip.write('[');
+                try (var cursor=privacy.personalRows(u,section)) {
+                    boolean comma=false;
+                    for (var row : cursor) {
+                        if (comma) zip.write(',');
+                        zip.write(json.writeValueAsBytes(row));
+                        comma=true;
+                    }
+                }
+                zip.write(']');
+                zip.closeEntry();
+                exported.add(section);
+            }
             List<Long> missing=new ArrayList<>();
             for (var media : privacy.media(u)) {
                 Path file=photoPath(media.path());
@@ -246,8 +309,8 @@ public class StoreAccountService {
                 zip.closeEntry();
             }
             zip.putNextEntry(new ZipEntry("manifest.json"));
-            zip.write(json.writeValueAsBytes(Map.of("policy",StoreService.VERSION,"sections",SECTIONS,
-                    "missingPhotos",missing,"excluded",List.of("credentials","otherMembers","moderatorNotes"))));
+            zip.write(json.writeValueAsBytes(Map.of("policy",StoreService.VERSION,"sections",exported,
+                    "missingPhotos",missing,"excluded",List.of("credentials","otherMembers","moderatorNotes","externalMedia","sharedLedgers","vaultContents"))));
             zip.closeEntry();
         }
     }
