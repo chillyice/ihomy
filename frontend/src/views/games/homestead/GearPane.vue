@@ -349,6 +349,7 @@
                 {{ $t('games.homestead.gear.crownNeed', { n: crownMeta.setPieces, have: row.pieces }) }}
               </p>
               <p class="hs-set-crown-cost">{{ art(row.code + '.d') }}</p>
+              <p v-if="row.code === 'BASTION' || row.code === 'RAMPART'" class="hs-set-crown-cost">{{ art('anger') }}</p>
               <p v-for="step in row.steps" :key="step.pieces" class="hs-set-step" :class="{ 'is-on': step.active }">
                 <i>{{ step.pieces }}</i>
                 <span>{{ step.text }}</span>

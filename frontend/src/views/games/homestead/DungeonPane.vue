@@ -1,5 +1,5 @@
 <template>
-  <section v-if="region" class="arena" :data-phase="phase" :data-tab="tab">
+  <section v-if="region" class="arena" :class="{ 'is-earnings': earningsOpen }" :data-phase="phase" :data-tab="tab">
     <ProfessionSheet v-if="professions?.rows?.length" :professions="professions" :focus-profession="focusProfession" />
     <nav class="arena-tabs">
       <button
@@ -7,14 +7,36 @@
         :key="key"
         type="button"
         class="arena-tab"
-        :class="{ on: tab === key }"
-        :aria-pressed="tab === key"
-        :disabled="running"
+        :class="{ on: !earningsOpen && tab === key }"
+        :aria-pressed="!earningsOpen && tab === key"
+        :disabled="running && key !== tab"
         @click="switchTab(key)"
       >
         {{ $t('games.homestead.battle.tabs.' + key.toLowerCase()) }}
       </button>
+      <button
+        class="arena-tab"
+        type="button"
+        :aria-pressed="earningsOpen"
+        :class="{ on: earningsOpen }"
+        @click="earningsOpen = !earningsOpen"
+      >
+        {{ art('profits') }}
+      </button>
     </nav>
+
+    <BattleEarnings
+      v-if="earningsOpen"
+      :record="earnings"
+      :active="running"
+      :title="earningsTitle"
+      :item-name="itemName"
+      :pattern-name="patternName"
+      :skill-name="(code) => pickName(battleTable?.get(code), locale) || code"
+      @back="earningsOpen = false"
+      @blueprint="$emit('blueprint', $event)"
+      @inspect="$emit('inspect', $event)"
+    />
 
     <template v-if="tab === 'FIELD'">
       <header v-if="phase === 'PREP'" class="arena-health">
@@ -94,7 +116,7 @@
               >
             </template>
           </ItemTiles>
-          <p v-if="selected !== 'DEEP' && region.rank >= 4" class="arena-path">{{ art('extra') }}</p>
+          <p v-if="selected !== 'DEEP' && region.rank >= 4" class="arena-path">{{ art('extra') }} {{ art('reinforce') }}</p>
           <div v-if="selected !== 'DEEP' && region.boss" class="arena-path">
             <div v-if="region.boss === patternMap?.boss">{{ explain('plans') }}</div>
             <div v-else-if="region.tier >= 4">{{ explain('progress') }}</div>
@@ -162,6 +184,7 @@
               :pattern-name="patternName"
               :inventory="inventory"
               :learned="campaign.learnedBooks"
+              :mastered="campaign.masteredBooks"
               @inspect="inspectDrop"
             />
             <div v-else class="arena-cost">
@@ -257,9 +280,18 @@
                     : $t('games.homestead.trailLink.' + (trailSupply.bossOnly ? 'boss' : 'all'))
               }}
             </p>
-            <p v-if="action?.battle?.weak?.length && facingStyle" class="arena-note">
-              {{ explain('attack', { style: styleName(facingStyle), weak: styleList(action.battle.weak) }) }}
-            </p>
+            <div v-if="action?.battle?.weak?.length" class="matchup">
+              <strong>{{ art('scout', { name: monsterName(mode === 'ONE' ? chosen : inspectedMonster) }) }}</strong>
+              <div>
+                <b>{{ art('counter') }}</b> {{ styleList(action.battle.weak) }}
+              </div>
+              <div>
+                <b>{{ art('avoid') }}</b> {{ styleList(action.battle.tough) }}
+              </div>
+              <p v-if="facingStyle" :class="{ 'is-invalid': affinity === 'risk' }">{{ styleName(facingStyle) }} · {{ art(affinity) }}</p>
+              <small v-if="trait">{{ art(trait) }}</small>
+              <small v-if="depthWarning">{{ art('depth') }}</small>
+            </div>
             <div v-if="mode === 'REGION' && strongest" class="prep-kit">
               <span>{{ explain('strongest', { power: strongest.power }) }}</span>
               <button type="button" class="hs-mini" @click="tryDuel(strongest)">
@@ -277,6 +309,11 @@
           </template>
           <template v-else>
             <template v-if="prepTab === prepViews[1] && action?.battle">
+              <p v-if="trait" class="arena-note">{{ art(trait) }}</p>
+              <p v-if="depthWarning" class="arena-note">{{ art('depth') }}</p>
+              <p class="arena-note">
+                {{ art('field') }} <span v-if="hpScale !== 1">{{ art('scaled', { n: hpScale }) }}</span>
+              </p>
               <dl class="arena-foe-stats">
                 <div>
                   <dt><StatIcon code="powerBp" :size="16" /> {{ $t('games.homestead.arena.foe.power') }}</dt>
@@ -353,6 +390,7 @@
                 :pattern-name="patternName"
                 :inventory="inventory"
                 :learned="campaign.learnedBooks"
+                :mastered="campaign.masteredBooks"
                 @inspect="inspectDrop"
               />
             </template>
@@ -540,6 +578,7 @@
           :pattern-name="patternName"
           :inventory="inventory"
           :learned="campaign.learnedBooks"
+          :mastered="viewedMonster.code.startsWith('WILD_') ? undefined : campaign.masteredBooks"
           @inspect="inspectDrop"
         />
       </template>
@@ -604,13 +643,14 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useArtText } from './artMessages'
+import { artMessages } from './artMessages'
 import { ElMessage } from '@/utils/overlayFeedback'
 import { homesteadApi } from '@/api'
 import { battleBudget, battleSession, campaignRounds, projectedHp } from '@/utils/games/homesteadBattle'
 import { battleDefenses, pickName } from '@/utils/games/homestead.js'
 import { digitsOnly } from '@/utils/games/homesteadTimes'
 import BattleStage from './BattleStage.vue'
+import BattleEarnings from './BattleEarnings.vue'
 import { battleOpponents, battleSupplies, feeOf, useBattleGuide } from './battleGuide'
 import CombatSkillIcon from './CombatSkillIcon.vue'
 import { wildLabel, wildMonster } from './wildNames'
@@ -674,9 +714,16 @@ const props = defineProps({
   ackBattle: Function,
 })
 const emit = defineEmits(['inspect', 'update:tab', 'prepared', 'trail', 'wild', 'locate', 'go', 'blueprint', 'vitals'])
-const explain = useBattleGuide()
+const explain = useBattleGuide(artMessages)
+const art = (key, ...args) => explain('arts.' + key, ...args)
 const { t, locale } = useI18n()
-const art = useArtText()
+const earningsOpen = ref(false)
+watch(
+  () => props.tab,
+  () => {
+    earningsOpen.value = false
+  },
+)
 const TABS = ['FIELD', 'STAGE', 'LOG']
 const selected = ref(props.dungeons?.[0]?.code || '')
 const chosen = ref('')
@@ -849,6 +896,16 @@ const monsterName = (code) => wildMonster(props.wildIndex, code, locale.value) |
 const styleName = (type) => t('games.homestead.attackTypes.' + type)
 /** 弱点/抗性的多个攻击方式拼成一行 */
 const styleList = (types) => (types || []).map(styleName).join(' · ')
+const trait = computed(() => (action.value?.battle?.trait && action.value.battle.trait !== 'NORMAL' ? action.value.battle.trait : ''))
+const hpScale = computed(() => (action.value?.battle?.[mode.value === 'DEEP' ? 'deepVitalityBp' : 'vitalityBp'] || 10000) / 10000)
+const depthWarning = computed(() => mode.value === 'DEEP' && action.value?.battle?.deepPierce)
+const affinity = computed(() =>
+  action.value?.battle?.weak?.includes(facingStyle.value)
+    ? 'advantage'
+    : action.value?.battle?.tough?.includes(facingStyle.value)
+      ? 'risk'
+      : 'neutral',
+)
 const defenses = computed(() => (facing.value ? battleDefenses(action.value?.battle, facingStyle.value, facing.value.stats) : []))
 const targetValid = computed(() => {
   if (!region.value) return false
@@ -993,6 +1050,18 @@ const followed = ref(null)
 let seenSequence = -1
 const phase = ref('PREP')
 const running = computed(() => phase.value !== 'PREP' && phase.value !== 'END')
+const earnings = computed(() => {
+  const entry = props.pendingBattle?.entryId
+  const e = props.campaign?.earnings
+  if (entry && entry !== e?.entryId) return null
+  if (!entry && running.value && phase.value === 'LOADING') return null
+  return e
+})
+const earningsTitle = computed(() => {
+  const e = earnings.value
+  if (!e) return art('profits')
+  return [labelOf(e.region), e.target ? monsterName(e.target) : null].filter(Boolean).join(' · ')
+})
 const requesting = ref(false)
 // 战场只留最近一份非空日志:播完 ack 清的是服务端那份,面板里的回放还能重看
 const lastBattle = ref(null)
@@ -1062,6 +1131,7 @@ const endText = computed(() => {
   return t('games.homestead.arena.endError')
 })
 function switchTab(key) {
+  earningsOpen.value = false
   if (!running.value) emit('update:tab', key)
 }
 
@@ -1608,6 +1678,29 @@ onBeforeUnmount(() => {
   min-width: 0;
   align-content: start;
 }
+/* Leaving the field mounted keeps the clock and acknowledgements running. */
+.arena.is-earnings > :not(.arena-tabs, .earnings) {
+  display: none;
+}
+.matchup {
+  padding: 10px 12px;
+  line-height: 1.55;
+  border-inline-start: 3px solid var(--gs-accent, var(--color-brand));
+  background: var(--hs-tone);
+  font-size: 13px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.matchup p {
+  margin: 3px 0;
+}
+.matchup b,
+.matchup small {
+  color: var(--color-text-secondary);
+}
+.matchup b {
+  margin-inline-end: 6px;
+}
 .arena .hs-inspector {
   display: grid;
   gap: 8px;
@@ -1857,8 +1950,7 @@ onBeforeUnmount(() => {
     width: 34px;
     height: 34px;
   }
-  .arena:is([data-tab='STAGE'], [data-phase='FIGHT'], [data-phase='GAP'], [data-phase='LOADING']) > :deep(.prof-sheet),
-  .arena:is([data-phase='FIGHT'], [data-phase='GAP'], [data-phase='LOADING']) > .arena-tabs {
+  .arena:is([data-tab='STAGE'], [data-phase='FIGHT'], [data-phase='GAP'], [data-phase='LOADING']) > :deep(.prof-sheet) {
     display: none;
   }
   .arena .arena-session {

@@ -84,8 +84,12 @@ const messages = {
     unsaved: 'Unsaved skill order.',
   },
 }
-export function useBattleGuide() {
-  const { t } = useI18n({ useScope: 'local', messages })
+export function useBattleGuide(arts) {
+  // Vue I18n gives each component a single local composer.
+  const bundle = arts
+    ? Object.fromEntries(Object.entries(arts).map(([lang, labels]) => [lang, { ...(messages[lang] || messages['zh-CN']), arts: labels }]))
+    : messages
+  const { t } = useI18n({ useScope: 'local', messages: bundle })
   return t
 }
 

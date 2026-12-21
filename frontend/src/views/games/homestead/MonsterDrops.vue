@@ -41,13 +41,17 @@ const props = defineProps({
   patternName: Function,
   inventory: Object,
   learned: Array,
+  mastered: Array,
   compact: Boolean,
 })
 defineEmits(['inspect'])
 const { t } = useI18n()
 function state({ item }) {
   if (!item?.startsWith('BOOK_')) return ''
-  if (props.learned?.includes(item)) return t('games.homestead.remake.learned')
+  if (props.learned?.includes(item)) {
+    if (props.mastered && !props.mastered.includes(item)) return ''
+    return t('games.homestead.remake.learned')
+  }
   return props.inventory?.[item] ? t('games.homestead.arena.inBag') : ''
 }
 </script>

@@ -64,7 +64,7 @@ public final class HomesteadCombatBook {
             if (kind == null) return false;
             return switch (kind) {
                 case "SELF_HP_BELOW", "SELF_MP_BELOW" -> valueBp != null && valueBp >= 100 && valueBp <= 9900;
-                case "ALWAYS", "ON_CONTROL", "FOE_BOSS" -> valueBp == null;
+                case "ALWAYS", "ON_CONTROL", "FOE_BOSS", "FOE_GROUP", "FOE_SINGLE" -> valueBp == null;
                 default -> false;
             };
         }
@@ -287,7 +287,34 @@ public final class HomesteadCombatBook {
         }
     }
 
-    /** 按本场施放次数累计熟练度,满了自动升级(会扣掉对应经验,可连升) */
+    public static final int BOOK_XP = 240;
+    public static final int CASTS_PER_XP = 10;
+
+    public int remainingXp(String code, HomesteadContent content) {
+        int need = 0;
+        for (int i = levelOf(code); i < content.battleMaxLevel(); i++) need += content.battleXpForNextLevel(i);
+        return Math.max(0, need - xpOf(code));
+    }
+
+    /** Only completed casts count. Keep the fractional remainder even when a fight ends early. */
+    public void practice(Map<String,Integer> casts, HomesteadContent content,
+                         Map<String,Integer> remainders, Map<String,Long> earned) {
+        casts.forEach((code,count) -> {
+            if (!learned(code) || count <= 0 || levelOf(code) >= content.battleMaxLevel()) return;
+            int total = remainders.getOrDefault(code,0) + count;
+            int points = total / CASTS_PER_XP;
+            if (points > 0) {
+                if (levelOf(code) + points >= content.battleMaxLevel())
+                    points = Math.min(points, remainingXp(code, content));
+                grant(Map.of(code,points), content);
+                earned.merge(code,(long) points,Long::sum);
+            }
+            if (levelOf(code) >= content.battleMaxLevel() || total % CASTS_PER_XP == 0) remainders.remove(code);
+            else remainders.put(code,total % CASTS_PER_XP);
+        });
+    }
+
+    /** Grant proficiency points, carrying surplus through levels up to the configured cap. */
     public void grant(Map<String, Integer> casts, HomesteadContent content) {
         if (casts == null || casts.isEmpty()) {
             return;

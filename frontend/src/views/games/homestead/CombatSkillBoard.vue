@@ -145,6 +145,18 @@
             </div>
           </dl>
           <p v-if="detailSkill.learned" class="cs-note">{{ proficiencyText }}</p>
+          <div v-if="detailSkill.learned && detailSkill.studyXp" class="cs-note">
+            <p>{{ isPassive ? art('bookNote') : art('practice', { n: detailSkill.castsPerXp, done: detailSkill.practice }) }}</p>
+            <p>{{ $t('games.homestead.battle.bookQty', { n: detailSkill.bookQty }) }}</p>
+            <button
+              type="button"
+              class="hs-card-go"
+              :disabled="busy || !!learning || !detailSkill.unlocked || !detailSkill.bookQty"
+              @click="learn(detailCode)"
+            >
+              {{ art('study', { n: detailSkill.studyXp }) }}
+            </button>
+          </div>
 
           <template v-if="detailIndex >= 0">
             <label class="cs-trigger">
@@ -156,7 +168,7 @@
                   :value="kind"
                   :disabled="kind === 'ON_CONTROL' && detailCode !== 'COMMON_CLEANSE'"
                 >
-                  {{ $t('games.homestead.combatTime.' + kind) }}
+                  {{ triggerLabel({ kind }) }}
                 </option>
               </select>
               <template v-if="threshold(detailTrigger.kind)">
@@ -172,7 +184,7 @@
                 %
               </template>
             </label>
-            <p class="cs-note">{{ $t('games.homestead.battle.skillBoard.triggerHint') }}</p>
+            <p class="cs-note">{{ art('autoHint') }}</p>
             <div class="cs-actions">
               <button type="button" class="hs-mini" :disabled="detailIndex === 0" @click="shift(-1)">
                 {{ $t('games.homestead.battle.moveUp') }}
@@ -234,6 +246,7 @@ import { useBattleGuide } from './battleGuide'
 import { percentText } from '@/utils/games/homesteadStats'
 import ActionDialog from './ActionDialog.vue'
 import CombatSkillIcon from './CombatSkillIcon.vue'
+import { artMessages } from './artMessages'
 import {
   ALWAYS,
   MAX_SLOTS,
@@ -265,7 +278,8 @@ const { t, locale } = useI18n()
 const showAll = ref(false)
 const fullLibrary = computed(() => skillLibrary(props.skills, true))
 const schoolGroups = computed(() => (showAll.value ? fullLibrary.value : skillLibrary(props.skills)))
-const explain = useBattleGuide()
+const explain = useBattleGuide(artMessages)
+const art = (key, ...args) => explain('arts.' + key, ...args)
 const suggested = computed(() => {
   const entries = schoolGroups.value.flatMap(([, list]) => list)
   const readable = entries.filter((skill) => !skill.learned && skill.unlocked && skill.bookQty > 0)
@@ -305,10 +319,11 @@ const tileStatus = (one) => {
   return one.bookQty ? t('games.homestead.battle.learn') : t('games.homestead.battle.noBook')
 }
 
-const triggerKinds = ['ALWAYS', 'SELF_HP_BELOW', 'SELF_MP_BELOW', 'ON_CONTROL', 'FOE_BOSS']
+const triggerKinds = ['ALWAYS', 'SELF_HP_BELOW', 'SELF_MP_BELOW', 'ON_CONTROL', 'FOE_BOSS', 'FOE_GROUP', 'FOE_SINGLE']
 const threshold = (kind) => isThresholdKind(kind)
 function triggerLabel(trigger) {
   const kind = trigger?.kind || 'ALWAYS'
+  if (kind === 'FOE_GROUP' || kind === 'FOE_SINGLE') return art(kind)
   if (!threshold(kind)) return t('games.homestead.combatTime.' + kind)
   const percent = Math.round((trigger.value_bp || 0) / 100)
   return `${t('games.homestead.combatTime.' + kind)} ${percent}%`

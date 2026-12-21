@@ -157,6 +157,10 @@ class HomesteadServiceBattleTest {
         var saved = player.getProfessions();
         var replay = service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
         assertEquals(receipt, replay.get("battleReport"));
+        var earnings = HomesteadCampaign.read(player.getCombatJournal()).earnings;
+        assertEquals(1L, earnings.rounds);
+        assertEquals(receipt.xp(), earnings.xp);
+        assertEquals(receipt.loot(), earnings.loot);
         assertEquals(saved, player.getProfessions());
     }
 
@@ -303,8 +307,11 @@ class HomesteadServiceBattleTest {
         verify(items).updateById(book);
         var saved = mapper.readValue(player.getCombatSkills(), HomesteadCombatBook.Data.class);
         assertTrue(saved.learned().contains("HUNT_PIERCE"), "已习得要落库");
-        assertThrows(BizException.class,
-                () -> service.learnCombatSkill(USER, 1L, "HUNT_PIERCE", null), "不能重复学");
+        assertEquals(HomesteadCombatBook.BOOK_XP, pierce.get("studyXp"));
+        var result = service.learnCombatSkill(USER, 1L, "HUNT_PIERCE", null);
+        var studied = skillRow(schoolRow((Map<?, ?>) result.get("combatSkills"), "RANGED"), "HUNT_PIERCE");
+        assertTrue(((Number) studied.get("level")).intValue() > 1);
+        assertEquals(0L, ((Number) studied.get("bookQty")).longValue());
     }
 
     @Test
@@ -448,7 +455,8 @@ class HomesteadServiceBattleTest {
         when(players.settlementRows(eq(USER), any())).thenAnswer(call -> rows(List.of(), List.of(cup)));
         professions(150, 150, 150, 150);
         player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
-                Map.of(), Map.of(), Map.of(), List.of("EXORCISE_PURGE"))));
+                Map.of("ALL", List.of("EXORCISE_PURGE")), Map.of(), Map.of(), List.of("EXORCISE_PURGE"),
+                Map.of("ALL", List.of(new HomesteadCombatBook.Trigger("FOE_SINGLE", null))))));
         service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
         var state = service.state(USER, 1L);
         var bags = (List<?>) ((Map<?, ?>) state.get("carry")).get("bags");

@@ -792,7 +792,7 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 1100,
-            "resist_bp": 5260
+            "resist_bp": 6200
           },
           "BASH": {
             "dodge_bp": 1350,
@@ -804,11 +804,11 @@
           },
           "METAL": {
             "dodge_bp": 1880,
-            "resist_bp": 5950
+            "resist_bp": 6200
           },
           "WOOD": {
-            "dodge_bp": 1540,
-            "resist_bp": -3560
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "WATER": {
             "dodge_bp": 1780,
@@ -827,8 +827,8 @@
             "resist_bp": 1200
           },
           "CROSSBOW": {
-            "dodge_bp": 1120,
-            "resist_bp": -2880
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "THROW": {
             "dodge_bp": 1290,
@@ -836,7 +836,7 @@
           },
           "BLUNT": {
             "dodge_bp": 1000,
-            "resist_bp": 5450
+            "resist_bp": 900
           }
         }
       },
@@ -986,7 +986,7 @@
           },
           "SLASH": {
             "dodge_bp": 1250,
-            "resist_bp": 5450
+            "resist_bp": 6200
           },
           "METAL": {
             "dodge_bp": 480,
@@ -998,19 +998,19 @@
           },
           "WATER": {
             "dodge_bp": 980,
-            "resist_bp": 6450
+            "resist_bp": 6200
           },
           "FIRE": {
             "dodge_bp": 770,
             "resist_bp": 310
           },
           "EARTH": {
-            "dodge_bp": 740,
-            "resist_bp": -3510
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "BOW": {
-            "dodge_bp": 2050,
-            "resist_bp": -2900
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "CROSSBOW": {
             "dodge_bp": 2220,
@@ -1022,7 +1022,7 @@
           },
           "BLUNT": {
             "dodge_bp": 1000,
-            "resist_bp": 5450
+            "resist_bp": 900
           }
         }
       },
@@ -1156,7 +1156,7 @@
           "THROW"
         ],
         "tough": [
-          "METAL",
+          "BLUNT",
           "BOW"
         ],
         "dodge": "MELEE",
@@ -1167,8 +1167,8 @@
             "resist_bp": 860
           },
           "BASH": {
-            "dodge_bp": 2300,
-            "resist_bp": -3790
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "SLASH": {
             "dodge_bp": 2350,
@@ -1176,39 +1176,39 @@
           },
           "METAL": {
             "dodge_bp": 780,
-            "resist_bp": 5950
+            "resist_bp": 5300
           },
           "WOOD": {
             "dodge_bp": 590,
-            "resist_bp": 460
+            "resist_bp": 4400
           },
           "WATER": {
             "dodge_bp": 680,
-            "resist_bp": 650
+            "resist_bp": 4400
           },
           "FIRE": {
             "dodge_bp": 770,
-            "resist_bp": 310
+            "resist_bp": 4400
           },
           "EARTH": {
             "dodge_bp": 890,
-            "resist_bp": 410
+            "resist_bp": 4400
           },
           "BOW": {
             "dodge_bp": 950,
-            "resist_bp": 5600
+            "resist_bp": 6200
           },
           "CROSSBOW": {
             "dodge_bp": 1120,
             "resist_bp": 1180
           },
           "THROW": {
-            "dodge_bp": 1290,
-            "resist_bp": -2760
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "BLUNT": {
             "dodge_bp": 2100,
-            "resist_bp": 5450
+            "resist_bp": 6200
           }
         }
       },
@@ -1255,47 +1255,47 @@
         "name": "照骨妖镜",
         "name_en": "Boneglass mirror",
         "weak": [
-          "BASH",
-          "CROSSBOW"
+          "SLASH",
+          "FIRE"
         ],
         "tough": [
           "METAL",
-          "THRUST"
+          "CROSSBOW"
         ],
         "dodge": "MELEE",
         "move": "FIRE",
         "defenses": {
           "THRUST": {
             "dodge_bp": 1340,
-            "resist_bp": 5450
+            "resist_bp": 900
           },
           "BASH": {
             "dodge_bp": 1270,
-            "resist_bp": -3570
+            "resist_bp": 900
           },
           "SLASH": {
-            "dodge_bp": 1650,
-            "resist_bp": 1500
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "METAL": {
             "dodge_bp": 990,
-            "resist_bp": 6010
+            "resist_bp": 6900
           },
           "WOOD": {
             "dodge_bp": 760,
-            "resist_bp": 490
+            "resist_bp": 4400
           },
           "WATER": {
             "dodge_bp": 450,
-            "resist_bp": 680
+            "resist_bp": 4400
           },
           "FIRE": {
             "dodge_bp": 610,
-            "resist_bp": 1150
+            "resist_bp": -5500
           },
           "EARTH": {
             "dodge_bp": 270,
-            "resist_bp": 850
+            "resist_bp": 4400
           },
           "BOW": {
             "dodge_bp": 390,
@@ -1303,7 +1303,7 @@
           },
           "CROSSBOW": {
             "dodge_bp": 180,
-            "resist_bp": -2990
+            "resist_bp": 6900
           },
           "THROW": {
             "dodge_bp": 720,
@@ -1311,7 +1311,7 @@
           },
           "BLUNT": {
             "dodge_bp": 1380,
-            "resist_bp": -1800
+            "resist_bp": 900
           }
         }
       },
@@ -1374,8 +1374,8 @@
         "move": "SLASH",
         "defenses": {
           "THRUST": {
-            "dodge_bp": 1100,
-            "resist_bp": -2560
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "BASH": {
             "dodge_bp": 1350,
@@ -1383,7 +1383,7 @@
           },
           "SLASH": {
             "dodge_bp": 1250,
-            "resist_bp": 5450
+            "resist_bp": 6200
           },
           "METAL": {
             "dodge_bp": 1580,
@@ -1394,12 +1394,12 @@
             "resist_bp": 460
           },
           "WATER": {
-            "dodge_bp": 1630,
-            "resist_bp": -3750
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "FIRE": {
             "dodge_bp": 2170,
-            "resist_bp": 6110
+            "resist_bp": 6200
           },
           "EARTH": {
             "dodge_bp": 1990,
@@ -1419,7 +1419,7 @@
           },
           "BLUNT": {
             "dodge_bp": 1000,
-            "resist_bp": 5450
+            "resist_bp": 900
           }
         }
       },
@@ -1478,7 +1478,7 @@
         "name": "冥门骨使",
         "name_en": "Bone gatekeeper",
         "weak": [
-          "BASH",
+          "BLUNT",
           "METAL"
         ],
         "tough": [
@@ -1490,19 +1490,19 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 240,
-            "resist_bp": 350
+            "resist_bp": 3700
           },
           "BASH": {
             "dodge_bp": 170,
-            "resist_bp": -3570
+            "resist_bp": 3700
           },
           "SLASH": {
             "dodge_bp": 550,
-            "resist_bp": 1500
+            "resist_bp": 3700
           },
           "METAL": {
-            "dodge_bp": 1790,
-            "resist_bp": -2610
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "WOOD": {
             "dodge_bp": 1860,
@@ -1514,7 +1514,7 @@
           },
           "FIRE": {
             "dodge_bp": 1710,
-            "resist_bp": 5550
+            "resist_bp": 6900
           },
           "EARTH": {
             "dodge_bp": 1370,
@@ -1522,19 +1522,19 @@
           },
           "BOW": {
             "dodge_bp": 390,
-            "resist_bp": 1400
+            "resist_bp": 3700
           },
           "CROSSBOW": {
             "dodge_bp": 480,
-            "resist_bp": 6390
+            "resist_bp": 6900
           },
           "THROW": {
             "dodge_bp": 720,
-            "resist_bp": 1520
+            "resist_bp": 3700
           },
           "BLUNT": {
             "dodge_bp": 280,
-            "resist_bp": -1800
+            "resist_bp": -5500
           }
         }
       },
@@ -1599,7 +1599,7 @@
           },
           "WOOD": {
             "dodge_bp": 890,
-            "resist_bp": 6260
+            "resist_bp": 6200
           },
           "WATER": {
             "dodge_bp": 680,
@@ -1607,19 +1607,19 @@
           },
           "FIRE": {
             "dodge_bp": 620,
-            "resist_bp": -3410
+            "resist_bp": -4500
           },
           "EARTH": {
             "dodge_bp": 890,
-            "resist_bp": 5510
+            "resist_bp": 6200
           },
           "BOW": {
             "dodge_bp": 2050,
             "resist_bp": 1200
           },
           "CROSSBOW": {
-            "dodge_bp": 2220,
-            "resist_bp": -2880
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "THROW": {
             "dodge_bp": 2390,
@@ -1627,7 +1627,7 @@
           },
           "BLUNT": {
             "dodge_bp": 1000,
-            "resist_bp": 5450
+            "resist_bp": 900
           }
         }
       },
@@ -1789,7 +1789,7 @@
           },
           "BASH": {
             "dodge_bp": 2450,
-            "resist_bp": 5790
+            "resist_bp": 6900
           },
           "SLASH": {
             "dodge_bp": 2350,
@@ -1801,7 +1801,7 @@
           },
           "WOOD": {
             "dodge_bp": 590,
-            "resist_bp": -2860
+            "resist_bp": -5500
           },
           "WATER": {
             "dodge_bp": 680,
@@ -1813,11 +1813,11 @@
           },
           "EARTH": {
             "dodge_bp": 1190,
-            "resist_bp": 6210
+            "resist_bp": 6900
           },
           "BOW": {
-            "dodge_bp": 800,
-            "resist_bp": -3600
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "CROSSBOW": {
             "dodge_bp": 1120,
@@ -1829,7 +1829,7 @@
           },
           "BLUNT": {
             "dodge_bp": 2100,
-            "resist_bp": 5450
+            "resist_bp": 900
           }
         }
       },
@@ -1880,15 +1880,15 @@
           "METAL"
         ],
         "tough": [
-          "WATER",
-          "THROW"
+          "BLUNT",
+          "CROSSBOW"
         ],
         "dodge": "MAGIC",
         "move": "THRUST",
         "defenses": {
           "THRUST": {
-            "dodge_bp": 950,
-            "resist_bp": -3260
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "BASH": {
             "dodge_bp": 1350,
@@ -1899,8 +1899,8 @@
             "resist_bp": 1050
           },
           "METAL": {
-            "dodge_bp": 1580,
-            "resist_bp": -2550
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "WOOD": {
             "dodge_bp": 1690,
@@ -1908,7 +1908,7 @@
           },
           "WATER": {
             "dodge_bp": 2080,
-            "resist_bp": 6450
+            "resist_bp": 900
           },
           "FIRE": {
             "dodge_bp": 1870,
@@ -1924,15 +1924,15 @@
           },
           "CROSSBOW": {
             "dodge_bp": 1120,
-            "resist_bp": 1180
+            "resist_bp": 6900
           },
           "THROW": {
             "dodge_bp": 1290,
-            "resist_bp": 5460
+            "resist_bp": 900
           },
           "BLUNT": {
             "dodge_bp": 1000,
-            "resist_bp": 5450
+            "resist_bp": 6900
           }
         }
       },
@@ -2745,15 +2745,15 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 90,
-            "resist_bp": -3450
+            "resist_bp": -4500
           },
           "BASH": {
             "dodge_bp": 320,
-            "resist_bp": 1370
+            "resist_bp": 3700
           },
           "SLASH": {
             "dodge_bp": 850,
-            "resist_bp": 6800
+            "resist_bp": 6200
           },
           "METAL": {
             "dodge_bp": 1790,
@@ -2772,24 +2772,24 @@
             "resist_bp": 2050
           },
           "EARTH": {
-            "dodge_bp": 1370,
-            "resist_bp": -2550
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "BOW": {
             "dodge_bp": 390,
-            "resist_bp": 2300
+            "resist_bp": 3700
           },
           "CROSSBOW": {
             "dodge_bp": 180,
-            "resist_bp": 1490
+            "resist_bp": 3700
           },
           "THROW": {
             "dodge_bp": 720,
-            "resist_bp": 6120
+            "resist_bp": 6200
           },
           "BLUNT": {
             "dodge_bp": 280,
-            "resist_bp": -900
+            "resist_bp": 3700
           }
         }
       },
@@ -2950,12 +2950,12 @@
             "resist_bp": 390
           },
           "WATER": {
-            "dodge_bp": 730,
-            "resist_bp": -3620
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "FIRE": {
             "dodge_bp": 1210,
-            "resist_bp": 5810
+            "resist_bp": 6200
           },
           "EARTH": {
             "dodge_bp": 750,
@@ -2963,11 +2963,11 @@
           },
           "BOW": {
             "dodge_bp": 690,
-            "resist_bp": 5310
+            "resist_bp": 6200
           },
           "CROSSBOW": {
-            "dodge_bp": 820,
-            "resist_bp": -2730
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "THROW": {
             "dodge_bp": 930,
@@ -3109,7 +3109,7 @@
           "WOOD"
         ],
         "tough": [
-          "THRUST",
+          "BLUNT",
           "CROSSBOW"
         ],
         "dodge": "RANGED",
@@ -3117,7 +3117,7 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 1650,
-            "resist_bp": 6060
+            "resist_bp": 900
           },
           "BASH": {
             "dodge_bp": 1600,
@@ -3132,8 +3132,8 @@
             "resist_bp": 190
           },
           "WOOD": {
-            "dodge_bp": 810,
-            "resist_bp": -2910
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "WATER": {
             "dodge_bp": 620,
@@ -3153,15 +3153,15 @@
           },
           "CROSSBOW": {
             "dodge_bp": 2100,
-            "resist_bp": 5270
+            "resist_bp": 6200
           },
           "THROW": {
-            "dodge_bp": 2200,
-            "resist_bp": -3610
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "BLUNT": {
             "dodge_bp": 1900,
-            "resist_bp": 350
+            "resist_bp": 6200
           }
         }
       },
@@ -3204,11 +3204,11 @@
         "name": "玄甲犀",
         "name_en": "Obsidian rhino",
         "weak": [
-          "EARTH",
-          "CROSSBOW"
+          "BLUNT",
+          "EARTH"
         ],
         "tough": [
-          "BASH",
+          "THROW",
           "FIRE"
         ],
         "dodge": "MAGIC",
@@ -3216,15 +3216,15 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 880,
-            "resist_bp": 640
+            "resist_bp": 3700
           },
           "BASH": {
             "dodge_bp": 1240,
-            "resist_bp": 6310
+            "resist_bp": 3700
           },
           "SLASH": {
             "dodge_bp": 1100,
-            "resist_bp": 1200
+            "resist_bp": 3700
           },
           "METAL": {
             "dodge_bp": 1920,
@@ -3240,27 +3240,27 @@
           },
           "FIRE": {
             "dodge_bp": 2050,
-            "resist_bp": 5700
+            "resist_bp": 6900
           },
           "EARTH": {
-            "dodge_bp": 1610,
-            "resist_bp": -3180
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "BOW": {
             "dodge_bp": 690,
-            "resist_bp": 1100
+            "resist_bp": 3700
           },
           "CROSSBOW": {
             "dodge_bp": 760,
-            "resist_bp": -2810
+            "resist_bp": 1900
           },
           "THROW": {
             "dodge_bp": 1060,
-            "resist_bp": 1280
+            "resist_bp": 6900
           },
           "BLUNT": {
             "dodge_bp": 440,
-            "resist_bp": -1100
+            "resist_bp": -5500
           }
         }
       },
@@ -3327,8 +3327,8 @@
             "resist_bp": 510
           },
           "SLASH": {
-            "dodge_bp": 1100,
-            "resist_bp": -2900
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "METAL": {
             "dodge_bp": 1920,
@@ -3340,15 +3340,15 @@
           },
           "WATER": {
             "dodge_bp": 2120,
-            "resist_bp": 6250
+            "resist_bp": 6200
           },
           "FIRE": {
             "dodge_bp": 2050,
             "resist_bp": 1300
           },
           "EARTH": {
-            "dodge_bp": 1610,
-            "resist_bp": -3180
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "BOW": {
             "dodge_bp": 690,
@@ -3356,7 +3356,7 @@
           },
           "CROSSBOW": {
             "dodge_bp": 760,
-            "resist_bp": 5510
+            "resist_bp": 6200
           },
           "THROW": {
             "dodge_bp": 1060,
@@ -3364,7 +3364,7 @@
           },
           "BLUNT": {
             "dodge_bp": 440,
-            "resist_bp": -1100
+            "resist_bp": 900
           }
         }
       },
@@ -3419,7 +3419,7 @@
           "METAL"
         ],
         "tough": [
-          "EARTH",
+          "BLUNT",
           "BASH"
         ],
         "dodge": "MAGIC",
@@ -3431,15 +3431,15 @@
           },
           "BASH": {
             "dodge_bp": 1750,
-            "resist_bp": 5660
+            "resist_bp": 6900
           },
           "SLASH": {
             "dodge_bp": 1300,
             "resist_bp": 170
           },
           "METAL": {
-            "dodge_bp": 2000,
-            "resist_bp": -3000
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "WOOD": {
             "dodge_bp": 1700,
@@ -3455,11 +3455,11 @@
           },
           "EARTH": {
             "dodge_bp": 2900,
-            "resist_bp": 6200
+            "resist_bp": 900
           },
           "BOW": {
             "dodge_bp": 300,
-            "resist_bp": -3420
+            "resist_bp": -5500
           },
           "CROSSBOW": {
             "dodge_bp": 750,
@@ -3471,7 +3471,7 @@
           },
           "BLUNT": {
             "dodge_bp": 1950,
-            "resist_bp": 580
+            "resist_bp": 6900
           }
         }
       },
@@ -3520,19 +3520,19 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 1980,
-            "resist_bp": 640
+            "resist_bp": 3700
           },
           "BASH": {
-            "dodge_bp": 1890,
-            "resist_bp": -3610
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "SLASH": {
             "dodge_bp": 2200,
-            "resist_bp": 5600
+            "resist_bp": 6200
           },
           "METAL": {
             "dodge_bp": 1120,
-            "resist_bp": 5970
+            "resist_bp": 6200
           },
           "WOOD": {
             "dodge_bp": 550,
@@ -3543,8 +3543,8 @@
             "resist_bp": 1150
           },
           "FIRE": {
-            "dodge_bp": 950,
-            "resist_bp": -3000
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "EARTH": {
             "dodge_bp": 660,
@@ -3552,19 +3552,19 @@
           },
           "BOW": {
             "dodge_bp": 690,
-            "resist_bp": 1100
+            "resist_bp": 3700
           },
           "CROSSBOW": {
             "dodge_bp": 760,
-            "resist_bp": 410
+            "resist_bp": 4900
           },
           "THROW": {
             "dodge_bp": 1060,
-            "resist_bp": 1280
+            "resist_bp": 3700
           },
           "BLUNT": {
             "dodge_bp": 1540,
-            "resist_bp": -1100
+            "resist_bp": 3700
           }
         }
       },
@@ -3710,7 +3710,7 @@
           "THRUST"
         ],
         "tough": [
-          "WATER",
+          "BLUNT",
           "BOW"
         ],
         "dodge": "RANGED",
@@ -3718,7 +3718,7 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 550,
-            "resist_bp": -2950
+            "resist_bp": -5500
           },
           "BASH": {
             "dodge_bp": 630,
@@ -3738,11 +3738,11 @@
           },
           "WATER": {
             "dodge_bp": 1180,
-            "resist_bp": 6320
+            "resist_bp": 900
           },
           "FIRE": {
-            "dodge_bp": 760,
-            "resist_bp": -3110
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "EARTH": {
             "dodge_bp": 750,
@@ -3750,7 +3750,7 @@
           },
           "BOW": {
             "dodge_bp": 1790,
-            "resist_bp": 5310
+            "resist_bp": 6900
           },
           "CROSSBOW": {
             "dodge_bp": 1920,
@@ -3762,7 +3762,7 @@
           },
           "BLUNT": {
             "dodge_bp": 620,
-            "resist_bp": 720
+            "resist_bp": 6900
           }
         }
       },
@@ -3806,10 +3806,10 @@
         "name_en": "Wildland guardian",
         "weak": [
           "METAL",
-          "CROSSBOW"
+          "WOOD"
         ],
         "tough": [
-          "WOOD",
+          "BLUNT",
           "THROW"
         ],
         "dodge": "MAGIC",
@@ -3828,12 +3828,12 @@
             "resist_bp": 1050
           },
           "METAL": {
-            "dodge_bp": 1430,
-            "resist_bp": -3250
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "WOOD": {
-            "dodge_bp": 1990,
-            "resist_bp": 6260
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "WATER": {
             "dodge_bp": 1780,
@@ -3853,15 +3853,15 @@
           },
           "CROSSBOW": {
             "dodge_bp": 1120,
-            "resist_bp": -2880
+            "resist_bp": 900
           },
           "THROW": {
             "dodge_bp": 1290,
-            "resist_bp": 5460
+            "resist_bp": 6900
           },
           "BLUNT": {
             "dodge_bp": 1000,
-            "resist_bp": 5450
+            "resist_bp": 6900
           }
         }
       },
@@ -4565,18 +4565,18 @@
         ],
         "tough": [
           "THRUST",
-          "METAL"
+          "CROSSBOW"
         ],
         "dodge": "MAGIC",
         "move": "THROW",
         "defenses": {
           "THRUST": {
             "dodge_bp": 540,
-            "resist_bp": 6150
+            "resist_bp": 6900
           },
           "BASH": {
             "dodge_bp": 170,
-            "resist_bp": -3570
+            "resist_bp": -5500
           },
           "SLASH": {
             "dodge_bp": 550,
@@ -4584,11 +4584,11 @@
           },
           "METAL": {
             "dodge_bp": 1790,
-            "resist_bp": 5310
+            "resist_bp": 900
           },
           "WOOD": {
-            "dodge_bp": 1860,
-            "resist_bp": -2890
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "WATER": {
             "dodge_bp": 1550,
@@ -4608,7 +4608,7 @@
           },
           "CROSSBOW": {
             "dodge_bp": 180,
-            "resist_bp": 590
+            "resist_bp": 6900
           },
           "THROW": {
             "dodge_bp": 720,
@@ -4616,7 +4616,7 @@
           },
           "BLUNT": {
             "dodge_bp": 280,
-            "resist_bp": -1800
+            "resist_bp": 900
           }
         }
       },
@@ -4658,7 +4658,7 @@
         "name": "铜面獒",
         "name_en": "Bronze-mask hound",
         "weak": [
-          "FIRE",
+          "BLUNT",
           "THRUST"
         ],
         "tough": [
@@ -4670,7 +4670,7 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 240,
-            "resist_bp": -2750
+            "resist_bp": -4500
           },
           "BASH": {
             "dodge_bp": 320,
@@ -4682,7 +4682,7 @@
           },
           "METAL": {
             "dodge_bp": 990,
-            "resist_bp": 6010
+            "resist_bp": 6200
           },
           "WOOD": {
             "dodge_bp": 760,
@@ -4694,7 +4694,7 @@
           },
           "FIRE": {
             "dodge_bp": 460,
-            "resist_bp": -3550
+            "resist_bp": 900
           },
           "EARTH": {
             "dodge_bp": 270,
@@ -4710,11 +4710,11 @@
           },
           "THROW": {
             "dodge_bp": 1820,
-            "resist_bp": 5220
+            "resist_bp": 6200
           },
           "BLUNT": {
             "dodge_bp": 280,
-            "resist_bp": -1800
+            "resist_bp": -4500
           }
         }
       },
@@ -4860,19 +4860,19 @@
           },
           "BASH": {
             "dodge_bp": 900,
-            "resist_bp": 5500
+            "resist_bp": 6200
           },
           "SLASH": {
             "dodge_bp": 590,
-            "resist_bp": -3330
+            "resist_bp": -4500
           },
           "METAL": {
-            "dodge_bp": 1620,
-            "resist_bp": -2740
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "WOOD": {
             "dodge_bp": 1840,
-            "resist_bp": 6380
+            "resist_bp": 6200
           },
           "WATER": {
             "dodge_bp": 1780,
@@ -5030,7 +5030,7 @@
         "name": "锈甲夜叉",
         "name_en": "Rust-armoured yaksha",
         "weak": [
-          "BASH",
+          "BLUNT",
           "CROSSBOW"
         ],
         "tough": [
@@ -5042,15 +5042,15 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 240,
-            "resist_bp": 350
+            "resist_bp": 3700
           },
           "BASH": {
             "dodge_bp": 170,
-            "resist_bp": -3570
+            "resist_bp": 3700
           },
           "SLASH": {
             "dodge_bp": 850,
-            "resist_bp": 5900
+            "resist_bp": 6200
           },
           "METAL": {
             "dodge_bp": 690,
@@ -5070,23 +5070,23 @@
           },
           "EARTH": {
             "dodge_bp": 270,
-            "resist_bp": 5250
+            "resist_bp": 6200
           },
           "BOW": {
             "dodge_bp": 1490,
-            "resist_bp": 1400
+            "resist_bp": 3700
           },
           "CROSSBOW": {
-            "dodge_bp": 1280,
-            "resist_bp": -2990
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "THROW": {
             "dodge_bp": 1820,
-            "resist_bp": 1520
+            "resist_bp": 3700
           },
           "BLUNT": {
             "dodge_bp": 280,
-            "resist_bp": -1800
+            "resist_bp": -4500
           }
         }
       },
@@ -5133,7 +5133,7 @@
           "WATER"
         ],
         "tough": [
-          "FIRE",
+          "BLUNT",
           "BASH"
         ],
         "dodge": "RANGED",
@@ -5145,7 +5145,7 @@
           },
           "BASH": {
             "dodge_bp": 1750,
-            "resist_bp": 5660
+            "resist_bp": 6900
           },
           "SLASH": {
             "dodge_bp": 1300,
@@ -5160,20 +5160,20 @@
             "resist_bp": 750
           },
           "WATER": {
-            "dodge_bp": 850,
-            "resist_bp": -2650
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "FIRE": {
             "dodge_bp": 1450,
-            "resist_bp": 5920
+            "resist_bp": 900
           },
           "EARTH": {
             "dodge_bp": 1500,
             "resist_bp": 1100
           },
           "BOW": {
-            "dodge_bp": 1400,
-            "resist_bp": -3420
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "CROSSBOW": {
             "dodge_bp": 1850,
@@ -5185,7 +5185,7 @@
           },
           "BLUNT": {
             "dodge_bp": 1950,
-            "resist_bp": 580
+            "resist_bp": 6900
           }
         }
       },
@@ -5245,7 +5245,7 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 1100,
-            "resist_bp": 5260
+            "resist_bp": 6200
           },
           "BASH": {
             "dodge_bp": 1350,
@@ -5265,19 +5265,19 @@
           },
           "WATER": {
             "dodge_bp": 2080,
-            "resist_bp": 6450
+            "resist_bp": 6200
           },
           "FIRE": {
             "dodge_bp": 1870,
             "resist_bp": 310
           },
           "EARTH": {
-            "dodge_bp": 1840,
-            "resist_bp": -3510
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "BOW": {
-            "dodge_bp": 950,
-            "resist_bp": -2900
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "CROSSBOW": {
             "dodge_bp": 1120,
@@ -5289,7 +5289,7 @@
           },
           "BLUNT": {
             "dodge_bp": 1000,
-            "resist_bp": 5450
+            "resist_bp": 900
           }
         }
       },
@@ -5352,7 +5352,7 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 2550,
-            "resist_bp": 5410
+            "resist_bp": 6900
           },
           "BASH": {
             "dodge_bp": 2850,
@@ -5372,11 +5372,11 @@
           },
           "WATER": {
             "dodge_bp": 700,
-            "resist_bp": -3350
+            "resist_bp": -5500
           },
           "FIRE": {
             "dodge_bp": 1450,
-            "resist_bp": 5920
+            "resist_bp": 6900
           },
           "EARTH": {
             "dodge_bp": 1500,
@@ -5392,7 +5392,7 @@
           },
           "THROW": {
             "dodge_bp": 520,
-            "resist_bp": -2650
+            "resist_bp": -5500
           },
           "BLUNT": {
             "dodge_bp": 3050,
@@ -5449,7 +5449,7 @@
           },
           "BASH": {
             "dodge_bp": 2850,
-            "resist_bp": 5660
+            "resist_bp": 6200
           },
           "SLASH": {
             "dodge_bp": 2400,
@@ -5465,11 +5465,11 @@
           },
           "WATER": {
             "dodge_bp": 700,
-            "resist_bp": -3350
+            "resist_bp": -4500
           },
           "FIRE": {
             "dodge_bp": 1450,
-            "resist_bp": 5920
+            "resist_bp": 6200
           },
           "EARTH": {
             "dodge_bp": 1500,
@@ -5480,8 +5480,8 @@
             "resist_bp": 320
           },
           "CROSSBOW": {
-            "dodge_bp": 750,
-            "resist_bp": -2810
+            "dodge_bp": 700,
+            "resist_bp": -4500
           },
           "THROW": {
             "dodge_bp": 520,
@@ -5636,7 +5636,7 @@
         "name_en": "Stone sentinel",
         "weak": [
           "WOOD",
-          "BASH"
+          "BLUNT"
         ],
         "tough": [
           "EARTH",
@@ -5647,23 +5647,23 @@
         "defenses": {
           "THRUST": {
             "dodge_bp": 240,
-            "resist_bp": 350
+            "resist_bp": 3700
           },
           "BASH": {
             "dodge_bp": 320,
-            "resist_bp": -2870
+            "resist_bp": 3700
           },
           "SLASH": {
             "dodge_bp": 550,
-            "resist_bp": 1500
+            "resist_bp": 3700
           },
           "METAL": {
             "dodge_bp": 690,
-            "resist_bp": 5310
+            "resist_bp": 6900
           },
           "WOOD": {
             "dodge_bp": 610,
-            "resist_bp": -3590
+            "resist_bp": -5500
           },
           "WATER": {
             "dodge_bp": 450,
@@ -5675,23 +5675,23 @@
           },
           "EARTH": {
             "dodge_bp": 570,
-            "resist_bp": 5950
+            "resist_bp": 6900
           },
           "BOW": {
             "dodge_bp": 1490,
-            "resist_bp": 1400
+            "resist_bp": 3700
           },
           "CROSSBOW": {
             "dodge_bp": 1280,
-            "resist_bp": 590
+            "resist_bp": 3700
           },
           "THROW": {
             "dodge_bp": 1820,
-            "resist_bp": 1520
+            "resist_bp": 4600
           },
           "BLUNT": {
             "dodge_bp": 280,
-            "resist_bp": -1800
+            "resist_bp": -5500
           }
         }
       },
@@ -5753,28 +5753,28 @@
             "resist_bp": 690
           },
           "SLASH": {
-            "dodge_bp": 1250,
-            "resist_bp": -2750
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "METAL": {
             "dodge_bp": 1580,
-            "resist_bp": 150
+            "resist_bp": 4400
           },
           "WOOD": {
             "dodge_bp": 1990,
-            "resist_bp": 6260
+            "resist_bp": 6900
           },
           "WATER": {
             "dodge_bp": 1780,
-            "resist_bp": 650
+            "resist_bp": 4400
           },
           "FIRE": {
-            "dodge_bp": 1720,
-            "resist_bp": -3410
+            "dodge_bp": 700,
+            "resist_bp": -5500
           },
           "EARTH": {
             "dodge_bp": 1990,
-            "resist_bp": 410
+            "resist_bp": 4400
           },
           "BOW": {
             "dodge_bp": 950,
@@ -5786,11 +5786,11 @@
           },
           "THROW": {
             "dodge_bp": 1290,
-            "resist_bp": 5460
+            "resist_bp": 6900
           },
           "BLUNT": {
             "dodge_bp": 1000,
-            "resist_bp": 5450
+            "resist_bp": 900
           }
         }
       },

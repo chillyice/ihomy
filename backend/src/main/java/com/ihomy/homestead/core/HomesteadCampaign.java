@@ -28,6 +28,49 @@ public final class HomesteadCampaign {
     public HomesteadVitals vitals;
     /** 上一波结算余蓝，供工作栏显示。每波仍按当前配装的法力上限起手。 */
     public Long lastMp;
+    public Earnings earnings;
+    // Fractional skill practice persists across rounds and queue changes.
+    public Map<String,Integer> practice = new java.util.LinkedHashMap<>();
+
+    /** One aggregate per current/last ordinary queue entry, independent of the history ring. */
+    public static final class Earnings {
+        public String entryId, region, target, difficulty;
+        public long firstAt, lastSequence = -1, rounds, wins, waves, xp, coins, lostFees, durationMs;
+        public Map<String,Long> loot = new java.util.LinkedHashMap<>(), consumed = new java.util.LinkedHashMap<>(),
+                professionXp = new java.util.LinkedHashMap<>(), skillXp = new java.util.LinkedHashMap<>();
+        public List<String> blueprints = new ArrayList<>();
+
+        private static void add(Map<String,Long> dest, Map<String,Long> amounts) {
+            if (amounts != null) amounts.forEach((code,n) -> dest.merge(code,n,Long::sum));
+        }
+    }
+
+    public void credit(String entryId, Report report, int fee, Map<String,Long> practiceXp) {
+        if (earnings != null && earnings.lastSequence >= report.sequence()) return;
+        if (earnings == null || !entryId.equals(earnings.entryId)) {
+            earnings = new Earnings();
+            earnings.entryId = entryId;
+            earnings.firstAt = report.at();
+            earnings.region = report.region();
+            earnings.target = report.target();
+            earnings.difficulty = report.difficulty();
+        }
+        var e = earnings;
+        e.lastSequence = report.sequence();
+        e.rounds++;
+        if (report.won()) e.wins++;
+        else e.lostFees += fee;
+        e.waves += report.waves().stream().filter(w -> w.result().won()).count();
+        e.durationMs += report.durationMs();
+        e.coins += report.coins();
+        e.xp += report.xp();
+        Earnings.add(e.loot,report.loot());
+        Earnings.add(e.consumed,report.consumed());
+        Earnings.add(e.professionXp,report.professionXp());
+        Earnings.add(e.skillXp,practiceXp);
+        for (String code : report.blueprints()) if (!e.blueprints.contains(code)) e.blueprints.add(code);
+    }
+
     public long seq;
     public long readyAt;
     public long healReadyAt;
@@ -91,7 +134,9 @@ public final class HomesteadCampaign {
     private interface StoredOutcome {}
 
     private record Journal(HomesteadVitals vitals, long seq, long readyAt, long healReadyAt, long bossKills, List<Report> history,
-                           @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode reports, @JsonInclude(JsonInclude.Include.NON_NULL) Long lastMp) {}
+                           @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode reports, @JsonInclude(JsonInclude.Include.NON_NULL) Long lastMp,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) Earnings earnings,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String,Integer> practice) {}
 
     public static HomesteadCampaign read(String json) {
         HomesteadCampaign campaign = new HomesteadCampaign();
@@ -100,6 +145,8 @@ public final class HomesteadCampaign {
         if (stored == null) return campaign;
         campaign.vitals = stored.vitals();
         campaign.lastMp = stored.lastMp();
+        campaign.earnings = stored.earnings();
+        if (stored.practice() != null) campaign.practice.putAll(stored.practice());
         campaign.seq = stored.seq();
         campaign.readyAt = stored.readyAt();
         campaign.healReadyAt = stored.healReadyAt();
@@ -113,7 +160,7 @@ public final class HomesteadCampaign {
     }
 
     public String write() {
-        return STORAGE.writeValueAsString(new Journal(vitals, seq, readyAt, healReadyAt, bossKills, reports, null, lastMp));
+        return STORAGE.writeValueAsString(new Journal(vitals, seq, readyAt, healReadyAt, bossKills, reports, null, lastMp, earnings, practice));
     }
 
     public void record(Report report) {

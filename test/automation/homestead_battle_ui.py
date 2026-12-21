@@ -26,6 +26,11 @@ def verify():
         guide.click()
         preview = page.locator(".drop-list.compact")
         expect(preview).to_contain_text("BOOK_COMMON_STRIKE")
+        page.evaluate("state.campaign.learnedBooks=['BOOK_COMMON_STRIKE']; state.campaign.masteredBooks=[]")
+        expect(preview.locator(".book.inactive")).to_have_count(0)
+        page.evaluate("state.campaign.masteredBooks=['BOOK_COMMON_STRIKE']")
+        expect(preview.locator(".book.inactive")).to_have_count(1)
+        page.evaluate("state.campaign.learnedBooks=[]; state.campaign.masteredBooks=[]")
         expect(preview).to_contain_text("0.5%")
         expect(preview).to_contain_text("0.0083%")
         expect(preview.locator(".hs-material-icon")).to_have_count(3)
@@ -82,8 +87,23 @@ def verify():
         page.get_by_role("button", name="查看新图样").click(timeout=12_000)
         assert calls() == [["HUNT_4", None, "NORMAL"], "BP_TEST"]
         page.get_by_role("button", name="换对手").click()
+        page.get_by_role("button", name="战斗收益").click()
+        earnings = page.locator(".earnings")
+        expect(earnings).to_contain_text("首轮结算")
+        page.evaluate("""state.campaign.earnings={
+          entryId:'one',region:'HUNT_4',rounds:25,wins:23,waves:238,durationMs:3661000,coins:530,lostFees:30,
+          loot:{RABBIT_FUR:1200,BOOK_COMMON_STRIKE:2},consumed:{RABBIT_FUR:3},blueprints:['BP_TEST'],
+          xp:3030,professionXp:{QI:3030},skillXp:{COMMON_STRIKE:12}
+        }""")
+        for text in ("25 轮", "01:01:01", "+500", "技能书", "+1,200", "补给消耗", "-3", "+3,030", "+12", "试作图"):
+            expect(earnings).to_contain_text(text)
+        page.evaluate("state.campaign.earnings.loot.RABBIT_FUR++")
+        expect(earnings).to_contain_text("+1,201")
         page.set_viewport_size({"width":320,"height":720})
         page.evaluate("english();document.documentElement.classList.add('dark')")
+        expect(earnings).to_contain_text("Manuals")
+        assert earnings.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1")
+        earnings.get_by_role("button", name="Back to battle").click()
         page.locator(".arena-targets button").last.click()
         expect(page.locator(".el-dialog:visible")).to_contain_text("240 coins")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

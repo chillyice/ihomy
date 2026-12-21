@@ -7,6 +7,10 @@
         <span>{{ art(route + '.s.' + i) }}</span>
       </li>
     </ol>
+    <div v-if="row.artLevel >= 25">
+      <b v-if="row.encounterBonus">{{ art('bonus', { n: row.encounterBonus }) }}</b>
+      <p v-if="extra[route]">{{ art(extra[route]) }}</p>
+    </div>
     <small>{{ art('basis') }}</small>
   </div>
   <div v-if="job" class="arts">
@@ -19,6 +23,9 @@
   <div v-if="row.special" class="arts">
     <strong>{{ art(row.special + '.n') }}</strong> · {{ art('special') }}
     <div>{{ art(row.special + '.d') }}</div>
+    <small v-if="synergy[row.special]"
+      >{{ art('combo', { set: art(synergy[row.special] + '.n') }) }} · {{ art('combo_' + row.special) }}</small
+    >
   </div>
   <div v-else-if="row.imprintSlot" class="arts">{{ art('imprint') }}</div>
 </template>
@@ -27,6 +34,17 @@ import { computed } from 'vue'
 import { isRoute, stages, useArtText, workArt } from './artMessages'
 const props = defineProps({ row: { type: Object, required: true } })
 const art = useArtText()
+const extra = { MAUL: 'shatter', LANCE: 'skewer', BOW_AIM: 'snipe', STAFF_WOOD: 'thorn', STAFF_EARTH: 'rock', BASTION_SHIELD: 'rebound' }
+const synergy = {
+  THUNDER: 'TREASURE',
+  HUNT: 'MARKSMAN',
+  VITAL: 'BASTION',
+  SHELL: 'BASTION',
+  MOON: 'VANGUARD',
+  RAIN: 'MARKSMAN',
+  BLOOM: 'ARCANIST',
+  QUAKE: 'VANGUARD',
+}
 const route = computed(() => (isRoute(props.row.branch) ? props.row.branch : null))
 const job = computed(() => workArt(props.row))
 </script>
@@ -42,6 +60,9 @@ const job = computed(() => workArt(props.row))
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+p {
+  margin: 3px 0;
 }
 strong,
 .active b {
@@ -61,7 +82,7 @@ li {
   align-items: start;
   color: var(--color-text-secondary);
 }
-b {
+li b {
   text-align: center;
   border-radius: 12px;
   border: 1px dashed currentColor;

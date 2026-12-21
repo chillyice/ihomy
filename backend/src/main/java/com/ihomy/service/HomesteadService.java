@@ -69,6 +69,7 @@ import com.ihomy.homestead.core.HomesteadCarryRules;
 import com.ihomy.homestead.core.HomesteadEnhance;
 import com.ihomy.homestead.core.HomesteadEngine;
 import com.ihomy.homestead.core.HomesteadFormation;
+import com.ihomy.homestead.core.HomesteadEncounter;
 import com.ihomy.homestead.core.HomesteadGearValue;
 import com.ihomy.homestead.core.HomesteadGems;
 import com.ihomy.homestead.core.HomesteadDuel;
@@ -7118,7 +7119,7 @@ public class HomesteadService {
             long seed = HomesteadEngine.mix64(profile.player.getUserId() ^ ((long) region.code().hashCode() << 32)
                     ^ profile.campaign.seq);
             profile.player.setCoins(nz(profile.player.getCoins()) - fee);
-            var report = resolveRun(profile, region, job.monster(), profile.campaign.seq, seed, at, grade, applied);
+            var report = resolveRun(profile, region, job.monster(), profile.campaign.seq, seed, at, grade, applied, job.entryId());
             profile.queueBattles++;
             QueueJob done = job.advanced(1);
             profile.battle.put("entryId", job.entryId());
@@ -8070,8 +8071,9 @@ public class HomesteadService {
         if (def == null || BattleSkillDef.SCHOOL_MONSTER.equals(def.school())) {
             throw new BizException(ResultCode.BAD_REQUEST, "没有这个技能");
         }
-        if (profile.combatBook.learned(code)) {
-            throw new BizException(ResultCode.BAD_REQUEST, "这个技能已经学会了");
+        boolean study = profile.combatBook.learned(code);
+        if (study && profile.combatBook.levelOf(code) >= content.battleMaxLevel()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这个技能已满级");
         }
         int gate = skillGate(profile, def);
         if (def.reqLevel() > gate) {
@@ -8085,7 +8087,11 @@ public class HomesteadService {
         }
         if (allowOp(userId, opId)) {
             applyItems(profile, Map.of(), Map.of(book, 1L));
-            profile.combatBook.learn(code);
+            if (study) {
+                profile.combatBook.grant(Map.of(code, HomesteadCombatBook.BOOK_XP), content);
+                if (profile.combatBook.levelOf(code) >= content.battleMaxLevel()) profile.campaign.practice.remove(code);
+                profile.player.setCombatJournal(profile.campaign.write());
+            } else profile.combatBook.learn(code);
             profile.player.setCombatSkills(profile.combatBook.write(objectMapper));
             playerMapper.updateProgress(profile.player);
         }
@@ -8685,7 +8691,7 @@ public class HomesteadService {
             return new JobOutcome(0, true, "STALE", summary);
         }
         HomesteadCampaign.Report report = resolveRun(profile, region, monster, expected, seed, job.finishAt(),
-                content.difficulties().getFirst(), null);
+                content.difficulties().getFirst(), null, null);
         addSummaryCounts(summary, "gained", report.loot());
         addSummaryNumber(summary, "coins", report.coins());
         addSummaryNumber(summary, "xp", report.xp());
@@ -9574,6 +9580,10 @@ public class HomesteadService {
         view.put("rareBonusBp", stats.value(CombatStat.RARE_BONUS));
         var learned = learnedCraftBlueprints(profile);
         view.put("trailPatterns", HomesteadTrailBook.missingPatterns(profile.upgrades, learned.keySet()));
+        view.put("earnings", campaign.earnings);
+        view.put("masteredBooks", profile.combatBook.learnedCodes().stream()
+                .filter(code -> profile.combatBook.levelOf(code) >= content.battleMaxLevel())
+                .map(HomesteadCombatBook::bookCode).sorted().toList());
         view.put("learnedBooks", profile.combatBook.learnedCodes().stream().map(HomesteadCombatBook::bookCode).sorted().toList());
         view.put("foldProgress", blueprintProgress(learned, "BP_BLADE_FOLD", false));
         view.put("reviveHp", vitality.reviveAt() > now ? vitality.rest(max, vitality.reviveAt()).hp() : vitality.hp());
@@ -9628,7 +9638,8 @@ public class HomesteadService {
         if (report.events() != null && !report.events().isEmpty()) {
             journal.lastMp = report.events().getLast().mp();
         }
-        profile.combatBook.grant(report.casts(), content);
+        if (plan.run() == null) profile.combatBook.grant(report.casts(), content);
+        else profile.combatBook.practice(report.casts(), content, journal.practice, plan.run().practiceXp);
         if (profile.battleWaves != null && maxEvents > 0) {
             long groupMax = HomesteadDuel.groupMax(foes);
             long enemyMpMax = foes.stream().mapToLong(foe -> foe.def().stats().mp()).sum();
@@ -9674,18 +9685,23 @@ public class HomesteadService {
                 HomesteadDuel.playerMpMax(gear), 0);
     }
 
-    /** 每个书目独立判定。按固定书目数量分摊原概率，已学或背包已有时跳过，不转给其他秘籍。 */
+    /** 未学会前保留背包去重。普通战斗和宝箱在学会后可继续获得研读本，奇境规则不变。 */
     private void dropBooks(Profile profile, String source, long seed, int ppm, Map<String, Long> loot) {
+        dropBooks(profile, source, seed, ppm, loot, false);
+    }
+
+    private void dropBooks(Profile profile, String source, long seed, int ppm, Map<String, Long> loot, boolean repeat) {
         var books = content.bookDrops(source);
         if (books.isEmpty()) return;
         int each = Math.min(HomesteadFinds.MAX_PPM, ppm) / books.size();
         for (int i = 0; i < books.size(); i++) {
             String book = books.get(i);
             long draw = HomesteadFinds.draw(seed, i == 0 ? "SKILL_BOOK" : "SKILL_BOOK:" + book);
-            if (HomesteadFinds.hit(draw, each) && !loot.containsKey(book)
-                    && !profile.combatBook.learned(book.substring("BOOK_".length())) && itemQty(profile, book) == 0) {
-                loot.put(book, 1L);
-            }
+            if (!HomesteadFinds.hit(draw, each)) continue;
+            String skill = book.substring("BOOK_".length());
+            if (profile.combatBook.learned(skill)) {
+                if (repeat && profile.combatBook.levelOf(skill) < content.battleMaxLevel()) loot.merge(book, 1L, Long::sum);
+            } else if (itemQty(profile, book) == 0) loot.putIfAbsent(book, 1L);
         }
     }
 
@@ -9781,6 +9797,9 @@ public class HomesteadService {
         view.put("learned", learned);
         view.put("book", book);
         view.put("bookQty", books.getOrDefault(book, 0L));
+        view.put("studyXp", learned ? Math.min(HomesteadCombatBook.BOOK_XP, profile.combatBook.remainingXp(def.code(), content)) : 0);
+        view.put("practice", profile.campaign.practice.getOrDefault(def.code(), 0));
+        view.put("castsPerXp", HomesteadCombatBook.CASTS_PER_XP);
         view.put("reqLevel", def.reqLevel());
         view.put("gate", skillGate(profile, def));
         view.put("level", learned ? level : 0);
@@ -9966,7 +9985,7 @@ public class HomesteadService {
             // 出战是瞬时结算:在做的活(挂机动作/服务)先连半截进度收回队列,打完接着做,队列不丢
             captureRunningHead(profile, at);
             saveQueue(profile);
-            var report = resolveRun(profile, region, monster, expected, seed, at, grade, applied);
+            var report = resolveRun(profile, region, monster, expected, seed, at, grade, applied, null);
             // 打完把队头接着点亮,工作从半截进度续上
             startQueueHead(profile);
             saveCombat(profile);
@@ -9985,7 +10004,7 @@ public class HomesteadService {
      */
     private HomesteadCampaign.Report resolveRun(Profile profile, HomesteadDungeon.Region region,
                                                 String monster, long expected, long seed, long at,
-                                                BattleDifficulty grade, Integer applied) {
+                                                BattleDifficulty grade, Integer applied, String entryId) {
         long userId = profile.player.getUserId();
         String regionCode = region.code();
         var journal = profile.campaign;
@@ -10008,36 +10027,17 @@ public class HomesteadService {
         int powerBp = effectiveBonus(profile, openingAction, at).powerBp();
         List<String> blueprints = new ArrayList<>();
         beginBattle(profile, "DUNGEON", regionCode, monster, battleSchool(loadout), at);
+        var encounter = new HomesteadEncounter(region, grade);
         int clearedLevel = 1;
         for (List<String> group : roster) {
             int count = group.size();
-            boolean lastWave = waves.size() + 1 == roster.size();
-            int scaleBp = monster != null ? 10_000 : HomesteadDungeon.groupScaleBp(region, waves.size(), count);
-            int attackBp = monster != null ? grade.atkBp() : HomesteadDungeon.groupAttackBp(region, waves.size(), grade.atkBp());
             long waveSeed = HomesteadEngine.mix64(seed + waves.size());
-            // 九宫格站位由波次种子决定;首领波把首领固定在中宫,其余按种子洗牌
-            int bossIndex = monster == null && lastWave ? group.indexOf(region.boss()) : -1;
-            int fighters = HomesteadDungeon.formationSize(region, waves.size(), count);
-            int[] slots = HomesteadFormation.place(waveSeed, fighters, bossIndex);
-            var foes = new ArrayList<HomesteadDuel.Foe>(count);
-            boolean boss = false;
-            int waveLevel = 1;
-            for (int index = 0; index < count; index++) {
-                String code = group.get(index);
-                ActionDef action = content.action(code);
-                boolean finalBoss = monster == null && lastWave && region.boss().equals(code);
-                boss |= region.boss().equals(code);
-                waveLevel = Math.max(waveLevel, action.level());
-                foes.add(new HomesteadDuel.Foe(action.battle(), finalBoss, monsterSlots(action.code()), scaleBp,
-                        region.difficultyBp(grade.hpBp()), region.difficultyBp(attackBp), slots[index], code));
-            }
-            for (int i = count; i < fighters; i++) {
-                String code = group.get((i - count) % count);
-                foes.add(new HomesteadDuel.Foe(content.action(code).battle(), false, List.of(), 1500,
-                        region.difficultyBp(grade.hpBp()), region.difficultyBp(attackBp), slots[i], code));
-            }
+            var foes = HomesteadEncounter.formation(content, region, grade, group, waves.size(), waveSeed, monster != null);
+            int fighters = foes.size();
+            boolean boss = group.contains(region.boss());
+            int waveLevel = group.stream().mapToInt(code -> content.action(code).level()).max().orElse(1);
             ActionDef lead = content.action(group.getFirst());
-            var plan = battlePlan(profile, loadout);
+            var plan = battlePlan(profile, loadout).in(encounter);
             String name = fighters == 1 ? lead.battle().name() : lead.battle().name() + " ×" + fighters;
             var outcome = fight(profile, foes, lead.code(), name, powerBp, plan, loadout,
                     waveSeed, max, at, boss, region.tier(), HomesteadDuel.MAX_EVENTS).outcome();
@@ -10077,7 +10077,7 @@ public class HomesteadService {
                 String source = group.get(member);
                 long bookSeed = member == 0 ? waveSeed : HomesteadFinds.draw(waveSeed, "MEMBER:" + member);
                 dropBooks(profile, source, bookSeed,
-                        HomesteadFinds.bookPpm(region.boss().equals(source), region.deep(), grade.rareBp()), loot);
+                        HomesteadFinds.bookPpm(region.boss().equals(source), region.deep(), grade.rareBp()), loot, true);
             }
             long trailDraw = HomesteadFinds.draw(waveSeed, "TRAIL");
             if (HomesteadFinds.hit(trailDraw, HomesteadFinds.SPECIAL)) {
@@ -10132,6 +10132,8 @@ public class HomesteadService {
         var report = new HomesteadCampaign.Report(regionCode, monster, expected, at, won, waves, loot, null,
                 coins, xp, professionXp, grade.code(), applied, consumed, blueprints);
         journal.record(report);
+        journal.credit(entryId == null ? "RUN:" + expected : entryId, report,
+                monster == null ? region.entryFee() : 0, encounter.practiceXp);
         journal.seq++;
         ActionDef active = content.action(profile.player.getActionCode());
         if (!won && active != null && active.battle() != null) {
@@ -11775,6 +11777,16 @@ public class HomesteadService {
             battle.put("move", def.battle().move());
             battle.put("dodge", def.battle().dodge());
             battle.put("weak", def.battle().weak());
+            battle.put("trait", HomesteadEncounter.trait(def.code()));
+            for (var region : HomesteadDungeon.all()) {
+                if (region.contains(def.code())) {
+                    battle.put("vitalityBp", HomesteadEncounter.vitalityBp(region, def.code()));
+                    var deep = HomesteadDungeon.get(region.code() + "_DEEP");
+                    battle.put("deepVitalityBp", HomesteadEncounter.vitalityBp(deep, def.code()));
+                    battle.put("deepPierce", region.rank() >= 7 && region.boss().equals(def.code()));
+                    break;
+                }
+            }
             battle.put("tough", def.battle().tough());
             Map<String, HomesteadDuel.Matchup> defenses = new LinkedHashMap<>();
             for (AttackType type : AttackType.values()) {
@@ -12579,6 +12591,7 @@ public class HomesteadService {
         }
         if (HomesteadArsenal.branch(def) != null) {
             view.put("branch", HomesteadArsenal.branch(def));
+            view.put("encounterBonus", HomesteadEncounter.weaponBonus(HomesteadArsenal.branch(def)));
             view.put("previousGear", HomesteadArsenal.previous(def));
         }
     }
@@ -12895,7 +12908,7 @@ public class HomesteadService {
             items.merge(loot.item(), (long) loot.qty(), Long::sum);
         }
         if (shop.bookPpm() > 0)
-            dropBooks(profile, shop.code(), HomesteadLoot.base(userId, salt + ":book", seqBase), shop.bookPpm(), items);
+            dropBooks(profile, shop.code(), HomesteadLoot.base(userId, salt + ":book", seqBase), shop.bookPpm(), items, true);
         List<EquipmentDef> pool = content.dropGear();
         if (pool.isEmpty()) {
             return;
