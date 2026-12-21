@@ -38,7 +38,7 @@ public abstract class BaseWidgetProvider extends AppWidgetProvider {
             return v;
         }
         List<WidgetRepository.Occurrence> items = WidgetRepository.readCache(context, widgetId());
-        if (items.isEmpty()) {
+        if (items.isEmpty() && WidgetPrefs.cache(context, widgetId()).isEmpty()) {
             RemoteViews v = new RemoteViews(context.getPackageName(), emptyLayout());
             v.setTextViewText(android.R.id.text1, context.getString(top.ihomy.app.R.string.widget_loading));
             v.setOnClickPendingIntent(android.R.id.text1, deepLink(context, deepLinkPath()));
@@ -57,7 +57,7 @@ public abstract class BaseWidgetProvider extends AppWidgetProvider {
     protected abstract int layout();
 
     protected int emptyLayout() {
-        return layout();
+        return top.ihomy.app.R.layout.widget_empty;
     }
 
     /** 今日(或指定日期)的事项,按时刻升序、无时刻在后 */
@@ -65,7 +65,7 @@ public abstract class BaseWidgetProvider extends AppWidgetProvider {
         java.util.List<WidgetRepository.Occurrence> out = new java.util.ArrayList<>();
         String d = date.toString();
         for (WidgetRepository.Occurrence o : items) {
-            if (d.equals(o.date)) out.add(o);
+            if (!o.done && d.equals(o.date)) out.add(o);
         }
         out.sort((a, b) -> {
             String ta = a.time == null ? "99:99" : a.time;

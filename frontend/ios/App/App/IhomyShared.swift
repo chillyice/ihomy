@@ -11,12 +11,52 @@ import Foundation
 #if canImport(ActivityKit) && !IHOMY_PERSONAL
 import ActivityKit
 
-#if IHOMY_IOS_STORE
 @available(iOS 16.2, *)
 struct IhomyTimerAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {}
     let start: Date
     let end: Date
+}
+
+#if !IHOMY_EXTENSION
+/// 两个发行渠道共享同一条计时活动，过期后由系统显示结束态，恢复前台时再次核对。
+@available(iOS 16.2, *)
+@MainActor
+enum IhomyKitchenActivity {
+    private static var deadline: Task<Void, Never>?
+    private static var revision = 0
+
+    static func reconcile(end: Date, limit: TimeInterval) async throws -> Bool {
+        revision += 1
+        let requestID = revision
+        deadline?.cancel()
+        let enabled = end > Date() && end.timeIntervalSinceNow <= limit && ActivityAuthorizationInfo().areActivitiesEnabled
+        var keep: Activity<IhomyTimerAttributes>?
+        for activity in Activity<IhomyTimerAttributes>.activities {
+            if enabled && keep == nil && activity.attributes.end == end {
+                keep = activity
+            } else {
+                await activity.end(nil, dismissalPolicy: .immediate)
+                guard requestID == revision else { return false }
+            }
+        }
+        let start = Date()
+        guard enabled, start < end else { return false }
+        let active: Activity<IhomyTimerAttributes>
+        if let keep {
+            active = keep
+        } else {
+            let state = ActivityContent(state: IhomyTimerAttributes.ContentState(), staleDate: end)
+            active = try Activity.request(attributes: IhomyTimerAttributes(start: start, end: end), content: state, pushType: nil)
+        }
+        deadline = Task { @MainActor in
+            do { try await Task.sleep(nanoseconds: UInt64(max(0, end.timeIntervalSinceNow) * 1e9)) }
+            catch { return }
+            guard requestID == revision else { return }
+            await active.end(nil, dismissalPolicy: .immediate)
+        }
+        return true
+    }
 }
 #endif
 
@@ -152,15 +192,30 @@ enum IhomyPrefs {
         set { defaults.set(newValue, forKey: tokenKey) }
     }
 
+    static var scope: String {
+        get { defaults.string(forKey: "widget_scope") ?? "" }
+        set { defaults.set(newValue, forKey: "widget_scope") }
+    }
+
     static func clearToken() {
+        scope = ""
+        lastUnreadNotice = 0
+        lastUnreadChat = 0
+        reminderSyncAt = 0
         defaults.removeObject(forKey: tokenKey)
     }
 
     static func cache(_ widgetId: String) -> String {
-        defaults.string(forKey: cachePrefix + widgetId) ?? ""
+        let age = Date().timeIntervalSince1970 * 1000 - updatedAt(widgetId)
+        guard age >= 0, age < 86400000 else { return "" }
+        #if !IHOMY_IOS_STORE
+        guard !scope.isEmpty, defaults.string(forKey: "owner_" + widgetId) == scope else { return "" }
+        #endif
+        return defaults.string(forKey: cachePrefix + widgetId) ?? ""
     }
 
     static func putCache(_ widgetId: String, _ json: String) {
+        defaults.set(scope, forKey: "owner_" + widgetId)
         defaults.set(json, forKey: cachePrefix + widgetId)
         defaults.set(Date().timeIntervalSince1970 * 1000, forKey: updatedAtPrefix + widgetId)
     }
@@ -354,7 +409,7 @@ struct IhomyOccurrence {
 
     init?(json: [String: Any]) {
         key = json["key"] as? String ?? ""
-        guard !key.isEmpty else { return nil }
+        guard !key.isEmpty, json["readOnly"] as? Bool != true, json["shared"] as? Bool != true else { return nil }
         kind = json["kind"] as? String ?? ""
         title = json["title"] as? String ?? ""
         date = json["date"] as? String ?? ""
@@ -519,7 +574,7 @@ enum IhomyWidgetStore {
     }
 
     static func toggleReminderDone(id: Int, date: String, token: String) async throws {
-        try await IhomyAPI.post("/reminder/\(id)/toggle-done?date=\(date)", token: token)
+        try await IhomyAPI.post("/reminder/\(id)/toggle-done?date=\(date)&done=true", token: token)
     }
 
     #endif
@@ -579,15 +634,15 @@ enum IhomyWidgetStore {
     static func syncAll() async {
         let token = IhomyPrefs.token
         guard !token.isEmpty else { return }
-        if let items = try? await fetchOccurrences(token: token) {
+        if let items = try? await fetchOccurrences(token: token), token == IhomyPrefs.token {
             cache(items: items, for: "today")
             cache(items: items, for: "reminder")
             cache(items: items, for: "countdown")
         }
-        if let info = try? await fetchTodayInfo(token: token) {
+        if let info = try? await fetchTodayInfo(token: token), token == IhomyPrefs.token {
             cacheTodayInfo(info)
         }
-        if let book = try? await fetchBookSummary(token: token) {
+        if let book = try? await fetchBookSummary(token: token), token == IhomyPrefs.token {
             cacheBook(book)
         }
         reloadWidgets()
@@ -946,8 +1001,10 @@ enum IhomyBackground {
 
     private static func syncUnread() async {
         guard IhomyPrefs.unreadNotifyEnabled else { return }
-        guard let unread = try? await IhomyWidgetStore.fetchUnread(token: IhomyPrefs.token) else { return }
+        let token = IhomyPrefs.token
+        guard let unread = try? await IhomyWidgetStore.fetchUnread(token: token) else { return }
         let allowed = await IhomyNotify.authorizationStatus() == .authorized
+        guard !token.isEmpty, token == IhomyPrefs.token else { return }
         if unread.total <= 0 {
             IhomyNotify.cancelUnread()
         } else if allowed, !quietHours(),
@@ -1041,10 +1098,13 @@ enum IhomyShareStore {
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
         }
-        #if IHOMY_IOS_STORE
         let now = Date().timeIntervalSince1970 * 1000
-        guard let received = root["receivedAt"] as? Double, received <= now, now - received < 3600000,
-              let owner = root["storeOwner"] as? String, !owner.isEmpty,
+        guard let received = root["receivedAt"] as? Double, received <= now, now - received < 3600000 else {
+            clear()
+            return nil
+        }
+        #if IHOMY_IOS_STORE
+        guard let owner = root["storeOwner"] as? String, !owner.isEmpty,
               owner == IhomyAppGroup.defaults.string(forKey: "store.owner") else {
             clear()
             return nil

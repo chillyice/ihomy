@@ -169,8 +169,22 @@ public class ReminderService {
      * @param date 完成日期(空=今天;一次性的日期参数忽略)
      */
     public void toggleDone(Long id, Long familyId, Long userId, LocalDate date) {
-        Reminder r = require(id, familyId);
+        updateCompletion(require(id, familyId), familyId, userId, date, false);
+    }
+
+    /** 小组件只标记完成。锁住所属家庭的提醒行，串行化重复投递及周期打卡。 */
+    @org.springframework.transaction.annotation.Transactional
+    public void markDone(Long id, Long familyId, Long userId, LocalDate date) {
+        Reminder r = reminderMapper.selectOne(new LambdaQueryWrapper<Reminder>()
+                .eq(Reminder::getId, id).eq(Reminder::getFamilyId, familyId).last("FOR UPDATE"));
+        if (r == null) throw new BizException(ResultCode.NOT_FOUND);
+        updateCompletion(r, familyId, userId, date, true);
+    }
+
+    private void updateCompletion(Reminder r, Long familyId, Long userId, LocalDate date, boolean completeOnly) {
+        Long id = r.getId();
         if (!isRecurring(r)) {
+            if (completeOnly && Integer.valueOf(1).equals(r.getDone())) return;
             r.setDone(r.getDone() == 1 ? 0 : 1);
             reminderMapper.updateById(r);
             return;
@@ -180,6 +194,7 @@ public class ReminderService {
                 .eq(ReminderCheck::getReminderId, id)
                 .eq(ReminderCheck::getCheckDate, day));
         if (existing != null) {
+            if (completeOnly) return;
             reminderCheckMapper.deleteById(existing.getId());
             return;
         }

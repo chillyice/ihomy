@@ -143,6 +143,7 @@ const props = defineProps({
   /** 编辑:{ kind, record };新建为 null */
   item: { type: Object, default: null },
   /** 新建时的默认日期(点某日新增时带入) */
+  initialTitle: { type: String, default: '' },
   defaultDate: { type: String, default: '' },
   members: { type: Array, default: () => [] },
 })
@@ -270,6 +271,7 @@ watch(
     }
     reset()
     Object.assign(form, fill(props.item))
+    if (!props.item && props.initialTitle) form.title = props.initialTitle
     // 编辑时载入该条已选的圈;新建只载圈列表(类型可能随表单变化,保存时再定)
     const editingType = !props.item ? 'reminder' : props.item.kind === 'ANNIVERSARY' ? 'anniversary' : 'reminder'
     await audience.load(props.item ? form.id : null, editingType)

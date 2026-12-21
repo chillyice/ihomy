@@ -1,0 +1,49 @@
+html.native-reading {
+  --reading-scale: 1;
+  --read-factor: var(--reading-scale, 1);
+  --el-font-size-base: calc(14px * var(--read-factor));
+}
+html.native-reading.device-larger {
+  --read-factor: max(1.2, var(--reading-scale, 1));
+}
+.native-reading body {
+  font-size: calc(14px * var(--read-factor));
+}
+.native-reading
+  :is(.device-panel, .kitchen-clock, .timer-actions, .photo-grid, .recipe-content, .settings-card)
+  :is(.section-label, .el-button, .el-input__inner, .el-checkbox__label, .step-content, .share-tip, .device-title, .block-title) {
+  font-size: max(1em, calc(14px * var(--read-factor)));
+  line-height: 1.55;
+}
+.native-reading
+  :is(.device-panel, .kitchen-clock, .timer-actions, .photo-grid, .recipe-content)
+  :is(.el-button, .el-checkbox, .el-input__wrapper, .el-switch) {
+  height: auto;
+  min-height: 44px;
+}
+.native-reading :is(.device-panel, .kitchen-clock, .timer-actions, .photo-grid, .recipe-content) :is(.el-button, .el-checkbox__label) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.native-reading :focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 3px;
+}
+html.device-motion *,
+html.device-motion *::before,
+html.device-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .native-reading *,
+  .native-reading *::before,
+  .native-reading *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

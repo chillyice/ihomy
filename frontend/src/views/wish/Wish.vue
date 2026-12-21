@@ -131,8 +131,9 @@
 
 <script setup>
 // 愿望单:愿望卡片网格 + 状态 tab;标记实现/放弃走 PUT status
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { takeDraft } from '@/native/shortcutDraft'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Edit, Delete, Share } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -275,6 +276,21 @@ const onDelete = async (w) => {
   await load()
 }
 
+const route = useRoute()
+watch(
+  () => [route.query.shopping, userStore.isLoggedIn],
+  ([shopping, logged]) => {
+    if (shopping !== '1' || !logged) return
+    const query = { ...route.query }
+    delete query.shopping
+    router.replace({ path: route.path, query })
+    if (editor.visible) return
+    openEditor()
+    editor.form.title = takeDraft('/wish')
+    editor.cats = [t('device.shopping')]
+  },
+  { immediate: true },
+)
 onMounted(load)
 </script>
 

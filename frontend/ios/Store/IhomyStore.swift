@@ -63,22 +63,10 @@ final class IhomyStorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func timer(_ call: CAPPluginCall) {
         guard #available(iOS 16.2, *) else { call.resolve(["active": false]); return }
+        let end = Date(timeIntervalSince1970: (call.getDouble("until") ?? 0) / 1000)
         Task { @MainActor in
-            let end = Date(timeIntervalSince1970: (call.getDouble("until") ?? 0) / 1000)
-            for activity in Activity<IhomyTimerAttributes>.activities {
-                if activity.attributes.end == end && end > Date() { call.resolve(["active": true]); return }
-                await activity.end(nil, dismissalPolicy: .immediate)
-            }
-            guard end > Date(), end.timeIntervalSinceNow <= 7200, ActivityAuthorizationInfo().areActivitiesEnabled else {
-                call.resolve(["active": false]); return
-            }
-            do {
-                let state = ActivityContent(state: IhomyTimerAttributes.ContentState(), staleDate: end)
-                _ = try Activity.request(attributes: IhomyTimerAttributes(start: Date(), end: end), content: state, pushType: nil)
-                call.resolve(["active": true])
-            } catch {
-                call.resolve(["active": false])
-            }
+            let active = try? await IhomyKitchenActivity.reconcile(end: end, limit: 7200)
+            call.resolve(["active": active ?? false])
         }
     }
 }

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Calendar, Picture, Timer, User, Refresh, ArrowLeft } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
+import { photoBatch, photoProgress, clearPhotoProgress, uploadPhotos } from '@/utils/sharePhotos'
 import { photoApi, storeApi, taskApi } from '@/api'
 import { assetUrl } from '@/utils/assetUrl'
 import { snapshot, version } from './policy'
@@ -77,8 +78,8 @@ async function run(fn) {
   notice.value = ''
   try {
     await fn()
-  } catch {
-    notice.value = t('store.retry')
+  } catch (e) {
+    notice.value = t(e.message?.startsWith('device.') ? e.message : 'store.retry')
   } finally {
     busy.value = false
   }
@@ -198,6 +199,23 @@ async function openAlbum(a) {
   photos.value = result
   files.value = []
 }
+const strip = ref(false),
+  savedCount = ref(0),
+  pickedAt = ref(0)
+function pickImages(list) {
+  if (busy.value || incoming.value) return
+  files.value = Array.from(list)
+  pickedAt.value = Date.now()
+  savedCount.value = 0
+}
+watch(
+  () => [incoming.value?.receivedAt, selected.value?.id, scope.value],
+  () => {
+    const old = photoProgress(scope.value, incoming.value?.receivedAt)
+    savedCount.value = old?.album === selected.value?.id ? old?.done || 0 : 0
+    strip.value = old?.strip || false
+  },
+)
 async function upload() {
   const id = scope.value,
     a = selected.value
@@ -205,9 +223,22 @@ async function upload() {
   const received = incoming.value?.receivedAt
   const batch = received ? await device.readInbox(id, received) : files.value
   if (!batch.length || id !== scope.value || batch.length > 10 || batch.some((f) => !f.type.startsWith('image/'))) throw new Error('files')
-  await photoApi.upload(a.id, batch)
-  if (id !== scope.value) return
-  if (received && (await device.pending(id))?.receivedAt === received) await device.discard()
+  const at = received || pickedAt.value
+  const state = photoBatch(id, at, a.id, strip.value)
+  const valid = () => id === scope.value && selected.value?.id === a.id && (incoming.value?.receivedAt || pickedAt.value) === at
+  await uploadPhotos({
+    state,
+    items: batch,
+    read: (f) => f,
+    valid,
+    upload: photoApi.upload,
+    progress: (n) => {
+      savedCount.value = n
+    },
+  })
+  if (!valid()) return
+  clearPhotoProgress(id, at)
+  if (received && (await device.pending(id))?.receivedAt === received) await device.discard(received)
   incoming.value = null
   files.value = []
   await openAlbum(a)
@@ -358,7 +389,7 @@ function closeAlbum() {
             ><button
               @click="
                 run(async () => {
-                  await device.discard()
+                  await device.discard(incoming?.receivedAt)
                   incoming = null
                 })
               "
@@ -366,13 +397,27 @@ function closeAlbum() {
               {{ t('store.discard') }}
             </button>
           </section>
-          <section class="panel stack" v-if="selected">
+          <section
+            class="panel stack"
+            v-if="selected"
+            @dragover.prevent
+            @drop.prevent="pickImages($event.dataTransfer.files)"
+            @keydown.meta.enter.prevent="run(upload)"
+            @keydown.ctrl.enter.prevent="run(upload)"
+          >
             <button @click="closeAlbum">‹ {{ t('store.album') }}</button>
             <h2>{{ selected.name }} · {{ t('store.' + selected.visibility) }}</h2>
             <label v-if="!incoming" class="stack"
-              >{{ t('store.photos') }}<input type="file" accept="image/*" multiple @change="files = Array.from($event.target.files)"
+              >{{ t('store.photos')
+              }}<input type="file" accept="image/*" multiple :disabled="busy" @change="pickImages($event.target.files)"
             /></label>
-            <button v-if="files.length || incoming" class="primary" @click="run(upload)">
+            <label v-if="files.length || incoming"
+              ><input v-model="strip" type="checkbox" :disabled="busy || savedCount > 0" />{{ t('device.strip') }}</label
+            >
+            <span v-if="savedCount" role="status">{{
+              t('device.progress', { done: savedCount, total: incoming?.files.length || files.length })
+            }}</span>
+            <button v-if="files.length || incoming" class="primary" :disabled="busy" @click="run(upload)">
               {{ t('store.send', { name: selected.name }) }}
             </button>
             <div class="photos"><img v-for="p in photos" :key="p.id" :src="assetUrl(p.url)" loading="lazy" :alt="t('store.photo')" /></div>

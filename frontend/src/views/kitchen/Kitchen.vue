@@ -2,6 +2,7 @@
   <div class="page">
     <Breadcrumb :items="[{ label: $t('kitchen.title') }]" />
 
+    <KitchenTimer v-if="isNativeApp() && userStore.isLoggedIn" />
     <PageToolbar>
       <div class="tb-left">
         <el-button v-if="userStore.isLoggedIn" @click="$router.push('/kitchen/ingredients')">
@@ -72,6 +73,9 @@
 </template>
 
 <script setup>
+import { defineAsyncComponent } from 'vue'
+import { isNativeApp } from '@/utils/platform'
+const KitchenTimer = defineAsyncComponent(() => import('./KitchenTimer.vue'))
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Plus, Sunny, Bowl } from '@element-plus/icons-vue'

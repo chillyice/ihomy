@@ -88,7 +88,12 @@ public class ShareInboxPlugin extends Plugin {
         io.execute(() -> {
             try {
                 ShareIntake.Pending pending = ShareIntake.peek();
+                if (pending != null && System.currentTimeMillis() - pending.receivedAt >= 3600000L) {
+                    ShareIntake.clearIfCurrent(pending.receivedAt);
+                    pending = ShareIntake.peek();
+                }
                 if (pending == null) {
+                    clearDir(shareDir());
                     JSObject empty = new JSObject();
                     empty.put("has", false);
                     call.resolve(empty);
@@ -123,13 +128,18 @@ public class ShareInboxPlugin extends Plugin {
     /** 内容已落到站内(或用户主动放弃),清掉待处理与缓存文件 */
     @PluginMethod
     public void clearPending(PluginCall call) {
-        ShareIntake.clear();
+        if (!ShareIntake.clearIfCurrent(call.getLong("receivedAt"))) {
+            JSObject result = new JSObject();
+            result.put("changed", true);
+            call.resolve(result);
+            return;
+        }
         cachedFor = -1L;
         cachedPayload = null;
         synchronized (preparedPaths) {
             preparedPaths.clear();
         }
-        io.execute(() -> clearDir(shareDir()));
+        io.execute(() -> { if (ShareIntake.peek() == null) clearDir(shareDir()); });
         call.resolve();
     }
 

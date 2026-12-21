@@ -27,7 +27,7 @@ public final class ShareIntake {
     /** 用 ihomy 打开(content:// / file://) */
     public static final String MODE_OPEN = "open";
 
-    private static Pending pending;
+    private static volatile Pending pending;
 
     private ShareIntake() {}
 
@@ -53,7 +53,7 @@ public final class ShareIntake {
     }
 
     /** 收下意图内容;返回 true 表示确实收到东西(调用方据此通知 WebView) */
-    public static boolean capture(Intent intent) {
+    public static synchronized boolean capture(Intent intent) {
         if (!isIncoming(intent)) return false;
         boolean open = Intent.ACTION_VIEW.equals(intent.getAction());
         String text = readText(intent);
@@ -73,6 +73,12 @@ public final class ShareIntake {
     /** 看一眼但不消费(处理成功后再 {@link #clear()}) */
     public static Pending peek() {
         return pending;
+    }
+
+    public static synchronized boolean clearIfCurrent(Long expected) {
+        if (expected != null && pending != null && expected.longValue() != pending.receivedAt) return false;
+        clear();
+        return true;
     }
 
     public static void clear() {

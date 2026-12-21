@@ -169,21 +169,28 @@ struct IhomyToggleReminderIntent: AppIntent {
 
     @Parameter(title: "Key")
     var key: String
+    @Parameter(title: "Household")
+    var scope: String
 
     init() {}
 
     init(key: String) {
         self.key = key
+        self.scope = IhomyPrefs.scope
     }
 
     func perform() async throws -> some IntentResult {
         // key 形如 REMINDER:123:2026-11-11,与 Android WidgetActionReceiver 同一口径。
         let parts = key.split(separator: ":")
-        if parts.count >= 3, let id = Int(parts[1]) {
+        let token = IhomyPrefs.token
+        if !scope.isEmpty, scope == IhomyPrefs.scope, !token.isEmpty,
+           parts.count == 3, ["REMINDER", "TASK"].contains(String(parts[0])),
+           String(parts[2]) == IhomyDate.string(Date()), let id = Int(parts[1]),
+           IhomyWidgetStore.readCache("reminder").contains(where: { $0.key == key && !$0.done }) {
             try? await IhomyWidgetStore.toggleReminderDone(
                 id: id,
                 date: String(parts[2]),
-                token: IhomyPrefs.token
+                token: token
             )
             await IhomyWidgetStore.syncAll()
         }
@@ -264,6 +271,7 @@ struct IhomyReminderView: View {
                                             .foregroundStyle(IhomyWidgetStyle.secondary(scheme).opacity(0.7))
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityLabel(Text(IhomyL10n.t("完成提醒", "Complete reminder") + " " + item.title))
                                 }
                                 #endif
                             }
@@ -573,23 +581,29 @@ struct IhomyCallWidget: Widget {
     }
 }
 
-#if IHOMY_IOS_STORE
 @available(iOSApplicationExtension 16.2, *)
 struct IhomyTimerWidget: Widget {
+    #if IHOMY_IOS_STORE
+    private let destination = URL(string: "ihomy://timer")
+    #else
+    private let destination = URL(string: "ihomy://kitchen")
+    #endif
     private func badge(_ ctx: ActivityViewContext<IhomyTimerAttributes>) -> some View {
         Image(systemName: ctx.isStale ? "checkmark.circle.fill" : "timer")
             .foregroundStyle(ctx.isStale ? Color.green : Color.orange)
     }
 
     private func remaining(_ ctx: ActivityViewContext<IhomyTimerAttributes>) -> some View {
-        Text(timerInterval: ctx.attributes.start...ctx.attributes.end, countsDown: true)
-            .monospacedDigit().multilineTextAlignment(.trailing)
+        Group {
+            if ctx.isStale { Text("00:00") }
+            else { Text(timerInterval: ctx.attributes.start...ctx.attributes.end, countsDown: true) }
+        }.monospacedDigit().multilineTextAlignment(.trailing)
     }
 
     private var brand: some View {
         HStack(spacing: 4) {
             Image("icon-96").resizable().frame(width: 16, height: 16).clipShape(RoundedRectangle(cornerRadius: 4))
-            Text("ihomy").font(.system(size: 12, weight: .semibold, design: .rounded))
+            Text("ihomy").font(.system(size: 12, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.75)
         }
     }
 
@@ -601,7 +615,7 @@ struct IhomyTimerWidget: Widget {
                 Text(ctx.isStale ? IhomyL10n.t("已到时", "Time’s up") : IhomyL10n.t("厨房计时", "Kitchen timer"))
                 Spacer()
                 remaining(ctx)
-            }.padding().widgetURL(URL(string: "ihomy://timer"))
+            }.padding().widgetURL(destination)
         } dynamicIsland: { ctx in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { badge(ctx) }
@@ -620,11 +634,57 @@ struct IhomyTimerWidget: Widget {
             } minimal: {
                 badge(ctx)
             }
-            .widgetURL(URL(string: "ihomy://timer"))
+            .widgetURL(destination)
         }
     }
 }
-#endif
+
+// 锁屏只提供时间和计数；家庭内容需进入应用查看。
+@available(iOSApplicationExtension 16.0, *)
+struct IhomyLockSummary: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: IhomyTodayEntry
+
+    var body: some View {
+        let today = ihomyOnDate(entry.items, entry.date)
+        let now = Calendar.current.component(.hour, from: entry.date) * 60 + Calendar.current.component(.minute, from: entry.date)
+        let next = today.first { $0.time != nil && IhomyDate.minutes($0.time) >= now }
+        let count = today.filter { $0.kind == "TASK" || $0.kind == "REMINDER" }.count
+        let date = IhomyDate.string(entry.date)
+        let anniversary = ihomySorted(entry.items.filter { $0.kind == "ANNIVERSARY" && $0.date >= date }).first
+        let days = anniversary.flatMap { IhomyDate.date($0.date) }.map { IhomyDate.daysBetween(from: entry.date, to: $0) }
+        let pending = IhomyL10n.t("待办 ", "To do ") + String(count)
+        let upcoming = IhomyL10n.t("下一项 ", "Next ") + (next?.time ?? "—")
+        let countdown = IhomyL10n.t("纪念日 ", "Anniv. ") + (days.map { String($0) + IhomyL10n.t(" 天", "d") } ?? "—")
+        Group {
+            if !entry.loggedIn || entry.updatedAt <= 0 || entry.date.timeIntervalSince1970 * 1000 - entry.updatedAt >= 86400000 {
+                Text("ihomy")
+            } else if family == .accessoryCircular {
+                VStack { Image(systemName: "checklist"); Text(String(count)).monospacedDigit() }
+                    .accessibilityElement(children: .ignore).accessibilityLabel(Text(pending))
+            } else if family == .accessoryInline {
+                Text(upcoming + " · " + pending)
+            } else {
+                VStack(alignment: .leading) { Text(upcoming); Text(pending); Text(countdown) }
+                    .font(.caption).lineLimit(1).minimumScaleFactor(0.75)
+            }
+        }.privacySensitive().widgetURL(URL(string: "ihomy://plan?tab=today"))
+    }
+}
+
+@available(iOSApplicationExtension 16.0, *)
+struct IhomyLockWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "ihomy.lock.summary", provider: IhomyTodayProvider()) { entry in
+            if #available(iOSApplicationExtension 17.0, *) {
+                IhomyLockSummary(entry: entry).containerBackground(.clear, for: .widget)
+            } else { IhomyLockSummary(entry: entry) }
+        }
+        .configurationDisplayName(IhomyL10n.t("今日速览", "Today at a glance"))
+        .description(IhomyL10n.t("下一项时间、待办数量与纪念日倒数", "Next time, to-dos and anniversary countdown"))
+        .supportedFamilies([.accessoryCircular, .accessoryInline, .accessoryRectangular])
+    }
+}
 
 // MARK: - 卡片包
 
@@ -635,13 +695,13 @@ struct IhomyWidgetsBundle: WidgetBundle {
         IhomyTodayWidget()
         IhomyReminderWidget()
         IhomyCountdownWidget()
+        if #available(iOSApplicationExtension 16.0, *) { IhomyLockWidget() }
         #if !IHOMY_IOS_STORE
         IhomyBookWidget()
         if #available(iOSApplicationExtension 16.2, *) {
             IhomyCallWidget()
         }
-        #else
-        if #available(iOSApplicationExtension 16.2, *) { IhomyTimerWidget() }
         #endif
+        if #available(iOSApplicationExtension 16.2, *) { IhomyTimerWidget() }
     }
 }

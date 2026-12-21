@@ -27,6 +27,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.Duration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -44,6 +46,7 @@ import java.util.Map;
 public class PhotoController {
 
     private final AlbumService albumService;
+    private final StringRedisTemplate redis;
     private final FileService fileService;
     private final PointsService pointsService;
     private final PhotoAiService photoAiService;
@@ -55,12 +58,34 @@ public class PhotoController {
     @OperationLog(module = "PHOTO", operationType = "CREATE", description = "上传照片", saveArgs = false)
     @PostMapping("/album/{albumId}/photos")
     public Result<List<Photo>> upload(@PathVariable Long albumId,
-                                       @RequestParam(value = "files") MultipartFile[] files) throws IOException {
+                                       @RequestParam(value = "files") MultipartFile[] files,
+                                       @RequestParam(required = false, name = "shareId") String shareId) throws IOException {
         SysUser user = securityHelper.currentUser();
         Album album = albumService.getById(albumId);
         if (album == null) throw new com.ihomy.common.BizException(com.ihomy.common.ResultCode.NOT_FOUND);
         Long fid = securityHelper.current().getFamilyId();
         if (!album.getFamilyId().equals(fid)) throw new com.ihomy.common.BizException(com.ihomy.common.ResultCode.FORBIDDEN);
+        // 分享收件一张一请求。响应丢失后，同一用户、家庭、相册和批次序号只接受一次。
+        if (shareId == null) return savePhotos(albumId, files, user, album, fid, null);
+        if (!shareId.matches("[a-f0-9]{32}-[0-9]") || files.length != 1
+                || LivePhotoUtil.isVideo(files[0].getOriginalFilename(), files[0].getContentType())) {
+            throw new com.ihomy.common.BizException(com.ihomy.common.ResultCode.BAD_REQUEST);
+        }
+        String key = "ihomy:photo:share:" + fid + ":" + user.getId() + ":" + albumId + ":" + shareId;
+        if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, "pending", Duration.ofMinutes(5)))) {
+            if ("saved".equals(redis.opsForValue().get(key))) return Result.success(List.of());
+            throw new com.ihomy.common.BizException(com.ihomy.common.ResultCode.BAD_REQUEST, "照片正在保存，请稍后重试");
+        }
+        try {
+            return savePhotos(albumId, files, user, album, fid, key);
+        } catch (IOException | RuntimeException e) {
+            if ("pending".equals(redis.opsForValue().get(key))) redis.delete(key);
+            throw e;
+        }
+    }
+
+    private Result<List<Photo>> savePhotos(Long albumId, MultipartFile[] files, SysUser user, Album album,
+                                            Long fid, String receipt) throws IOException {
         List<Photo> photos = new ArrayList<>();
         // 实况照片:同一次上传内,同名的静态图 + 短片(苹果 Live Photo)配对后关联
         Map<String, MultipartFile> liveVideos = new HashMap<>();
@@ -81,6 +106,7 @@ public class PhotoController {
             photos.add(albumService.addPhoto(albumId, user, fid, url, null, liveVideoUrl));
         }
         if (!photos.isEmpty()) {
+            if (receipt != null) redis.opsForValue().set(receipt, "saved", Duration.ofHours(24));
             pointsService.rewardPhotoUpload(user.getId(), fid, photos.size());
             publicController.invalidateHomeCache(fid);
             // 家庭开启了「照片 AI 标题描述」时异步补内容:不阻塞上传,失败不影响结果

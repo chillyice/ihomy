@@ -7,16 +7,23 @@ import { useUserStore } from '@/stores/user'
 const IhomyWidgets = registerPlugin('IhomyWidgets')
 
 /** 按当前登录态同步令牌:未登录清掉,已登录签发新令牌(家庭快照随令牌走) */
+let sequence = 0
+function owner(user) {
+  return user.isLoggedIn && user.userInfo?.id && user.userInfo.familyId ? user.userInfo.id + ':' + user.userInfo.familyId : ''
+}
 export async function syncWidgetToken() {
+  const turn = ++sequence
   const userStore = useUserStore()
-  if (!userStore.isLoggedIn) {
+  const scope = owner(userStore)
+  if (!scope) {
     await IhomyWidgets.clearWidgetToken().catch(() => {})
     return 'cleared'
   }
   const res = await request.post('/auth/widget-token')
   const token = res && res.refreshToken
   if (!token) throw new Error('no widget token in response')
-  await IhomyWidgets.setWidgetToken({ token })
+  if (turn !== sequence || owner(userStore) !== scope) return 'stale'
+  await IhomyWidgets.setWidgetToken({ token, scope })
   return 'pushed'
 }
 
@@ -106,14 +113,17 @@ export async function installWidgetBridge() {
   const { watch } = await import('vue')
   const userStore = useUserStore()
   let timer = null
-  const run = () => {
+  const run = (scope, old) => {
+    ++sequence
     clearTimeout(timer)
+    if (!scope || old !== undefined || localStorage.getItem('ihomy:widgetScope') !== scope) {
+      IhomyWidgets.clearWidgetToken().catch(() => {})
+    }
+    localStorage.setItem('ihomy:widgetScope', scope)
+    if (!scope) return
     timer = setTimeout(() => {
       syncWidgetToken().catch((e) => console.warn('[widgets] 令牌同步失败', e))
     }, 1500)
   }
-  watch(() => userStore.isLoggedIn, run)
-  watch(() => userStore.userInfo && userStore.userInfo.familyId, run)
-  // 启动先同步一次(覆盖「App 打开期间令牌过期/家庭切换」)
-  run()
+  watch(() => owner(userStore), run, { immediate: true, flush: 'sync' })
 }

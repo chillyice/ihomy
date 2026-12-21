@@ -18,18 +18,22 @@ public final class UnreadSync {
 
     public static void run(Context ctx, boolean allowNotify) throws Exception {
         if (!WidgetPrefs.unreadNotifyEnabled(ctx)) return;
+        String token = WidgetPrefs.token(ctx);
         WidgetRepository.Unread unread = WidgetRepository.fetchUnread(ctx);
-        long lastNotice = WidgetPrefs.lastUnreadNotice(ctx);
-        long lastChat = WidgetPrefs.lastUnreadChat(ctx);
+        synchronized (WidgetPrefs.class) {
+            if (!token.equals(WidgetPrefs.token(ctx))) return;
+            long lastNotice = WidgetPrefs.lastUnreadNotice(ctx);
+            long lastChat = WidgetPrefs.lastUnreadChat(ctx);
 
-        if (unread.total() <= 0) {
-            UnreadNotifier.cancel(ctx);
-        } else if (allowNotify && !quietHours()
-                && (unread.notification > lastNotice || unread.chat > lastChat)) {
-            UnreadNotifier.notifyUnread(ctx, unread.chat, unread.notification);
+            if (unread.total() <= 0) {
+                UnreadNotifier.cancel(ctx);
+            } else if (allowNotify && !quietHours()
+                    && (unread.notification > lastNotice || unread.chat > lastChat)) {
+                UnreadNotifier.notifyUnread(ctx, unread.chat, unread.notification);
+            }
+            // 前台/静默期也推进基线:下次进入后台不会把「已经看过的旧增长」再提醒一遍
+            WidgetPrefs.setLastUnread(ctx, unread.notification, unread.chat);
         }
-        // 前台/静默期也推进基线:下次进入后台不会把「已经看过的旧增长」再提醒一遍
-        WidgetPrefs.setLastUnread(ctx, unread.notification, unread.chat);
     }
 
     /** 与服务端提醒口径一致:23:00–06:00 不打扰 */

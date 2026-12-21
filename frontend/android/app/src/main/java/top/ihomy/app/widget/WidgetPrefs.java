@@ -46,15 +46,29 @@ public final class WidgetPrefs {
         return prefs(context).getString(KEY_TOKEN, "");
     }
 
-    public static void setToken(Context context, String token) {
+    public static String scope(Context context) {
+        return prefs(context).getString("widget_scope", "");
+    }
+
+    public static synchronized void setToken(Context context, String token, String scope) {
+        if (!scope(context).equals(scope)) clearToken(context);
+        prefs(context).edit().putString("widget_scope", scope).apply();
         prefs(context).edit().putString(KEY_TOKEN, token == null ? "" : token).apply();
     }
 
-    public static void clearToken(Context context) {
-        prefs(context).edit().remove(KEY_TOKEN).apply();
+    public static synchronized void clearToken(Context context) {
+        SharedPreferences.Editor editor = prefs(context).edit().remove(KEY_TOKEN).remove("widget_scope")
+                .remove(KEY_LAST_UNREAD_CHAT).remove(KEY_LAST_UNREAD_NOTICE).remove(KEY_REMINDER_SYNC_AT);
+        for (String key : prefs(context).getAll().keySet()) {
+            if (key.startsWith(KEY_CACHE_PREFIX) || key.startsWith(KEY_UPDATED_AT)) editor.remove(key);
+        }
+        editor.apply();
+        UnreadNotifier.cancel(context);
     }
 
     public static String cache(Context context, String widgetId) {
+        long age = System.currentTimeMillis() - updatedAt(context, widgetId);
+        if (age < 0 || age >= 86400000L || token(context).isEmpty()) return "";
         return prefs(context).getString(KEY_CACHE_PREFIX + widgetId, "");
     }
 

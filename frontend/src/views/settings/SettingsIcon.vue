@@ -65,6 +65,10 @@
       </g>
       <path d="m13.5 16.4 6.4 3.5-6.4 3.7Z" fill="var(--icon-paper)" />
     </g>
+    <g v-else-if="name === 'capabilities'" transform="rotate(5 16 16)">
+      <rect x="7" y="3" width="17" height="26" rx="4" fill="var(--icon-paper)" />
+      <path d="M13 6h5M13 25h5M11 15l3 3 6-7" />
+    </g>
     <g v-else-if="name === 'storage'">
       <path d="m5 7 3-3h16l3 3" fill="var(--icon-paper)" />
       <rect x="5" y="7" width="22" height="20" rx="1.6" fill="var(--icon-honey)" />

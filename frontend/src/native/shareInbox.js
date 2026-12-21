@@ -37,17 +37,34 @@ function writeCache(payload) {
 /** 当前待处理分享(原生侧优先,其次会话缓存);无内容返回 null */
 export async function loadSharePayload() {
   const pending = await IhomyShare.getPending().catch(() => null)
-  if (pending && pending.has) {
-    writeCache(pending)
-    return pending
+  const cached = readCache()
+  const payload = pending?.has ? pending : pending ? null : cached
+  if (!payload) {
+    sessionStorage.removeItem(CACHE_KEY)
+    return null
   }
-  return readCache()
+  const owner = shareOwner()
+  const previous = cached?.receivedAt === payload.receivedAt ? cached.owner : null
+  if (!payload.receivedAt || Date.now() - payload.receivedAt >= 3600000 || (previous && owner !== previous)) {
+    await clearSharePayload(payload.receivedAt)
+    return null
+  }
+  payload.owner = owner
+  writeCache(payload)
+  return payload
 }
 
 /** 保存完成或用户放弃:清掉原生与会话两侧 */
-export async function clearSharePayload() {
+function shareOwner() {
+  const user = useUserStore()
+  return user.isLoggedIn && user.userInfo?.id ? user.userInfo.id + ':' + user.userInfo.familyId : ''
+}
+export async function clearSharePayload(receivedAt) {
+  const cached = readCache()
+  if (receivedAt && cached && cached.receivedAt !== receivedAt) return false
   sessionStorage.removeItem(CACHE_KEY)
-  await IhomyShare.clearPending().catch(() => {})
+  const result = await IhomyShare.clearPending({ receivedAt: receivedAt || cached?.receivedAt }).catch(() => null)
+  return !result?.changed
 }
 
 /** 把原生缓存文件读成 File(上传接口要 FormData)。
@@ -112,12 +129,16 @@ export async function initShareInbox() {
     openShare({ broadcast: true }).catch((e) => console.warn('[shareInbox] 打开分享页失败', e))
   }).catch(() => {})
   const { watch } = await import('vue')
-  const userStore = useUserStore()
   watch(
-    () => userStore.isLoggedIn,
-    (v) => {
-      if (v) openShare().catch(() => {})
+    shareOwner,
+    (current, old) => {
+      if (old && current !== old) {
+        const cached = readCache()
+        if (cached) clearSharePayload(cached.receivedAt).catch(() => {})
+      }
+      if (current && !old) openShare().catch(() => {})
     },
+    { flush: 'sync' },
   )
   await openShare()
 }

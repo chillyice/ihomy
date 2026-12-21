@@ -11,7 +11,7 @@ import android.content.Intent;
 public final class Widgets {
 
     public static final Class<?>[] PROVIDERS = {
-            TodayWidgetProvider.class, ReminderWidgetProvider.class, CountdownWidgetProvider.class,
+            TodayWidgetProvider.class, SummaryWidgetProvider.class, ReminderWidgetProvider.class, CountdownWidgetProvider.class,
             BookWidgetProvider.class
     };
 

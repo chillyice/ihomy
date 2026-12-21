@@ -103,4 +103,9 @@
     <string name="update_ready_text">%1$s 已在后台准备好，点一下完成安装</string>
     <string name="device_admin_label">ihomy 更新助手</string>
     <string name="device_admin_desc">允许 ihomy 在后台静默安装自己的新版本（仅用于应用更新）</string>
+    <string name="widget_glance">今日速览</string>
+    <string name="widget_upcoming">下一项 · %1$s</string>
+    <string name="widget_pending">待办 · %1$d</string>
+    <string name="widget_anniv">纪念日 · %1$s 天</string>
+    <string name="shortcut_shopping">添加购物项</string>
 </resources>

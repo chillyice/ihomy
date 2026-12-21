@@ -79,7 +79,14 @@ public class ReminderController {
             // 桌面卡片令牌只准勾今天(白名单唯一写例外的配套约束)
             throw new BizException(ResultCode.BAD_REQUEST, "桌面卡片只能勾选今天的提醒");
         }
-        reminderService.toggleDone(id, user.getFamilyId(), user.getUserId(), day);
+        String target = request.getParameter("done");
+        if (target == null) {
+            reminderService.toggleDone(id, user.getFamilyId(), user.getUserId(), day);
+        } else if ("true".equals(target)) {
+            reminderService.markDone(id, user.getFamilyId(), user.getUserId(), day);
+        } else {
+            throw new BizException(ResultCode.BAD_REQUEST, "无效的完成状态");
+        }
         return Result.success();
     }
 

@@ -70,6 +70,7 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
+          <el-button v-if="userStore.isLoggedIn && isNativeApp()" @click="$router.push('/share')">{{ t('shareInbox.title') }}</el-button>
           <el-button v-if="userStore.isLoggedIn" type="primary" @click="openEditor()">{{ t('album.newAlbum') }}</el-button>
         </div>
       </template>

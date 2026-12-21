@@ -107,3 +107,67 @@ enum IhomyLaunch {
         }
     }
 }
+
+#if !IHOMY_IOS_STORE && canImport(AppIntents)
+import AppIntents
+
+// 语音内容只在当前进程保存一次，链接和访问日志里不传用户口述文本。
+@MainActor
+enum IhomyShortcutDraft {
+    static var pending: (String, String, Date)?
+    static func send(_ text: String, to path: String) {
+        let nonce = UUID().uuidString
+        pending = (nonce, String(text.prefix(100)), Date())
+        IhomyLaunch.capture(path + "&draft=" + nonce)
+    }
+    static func take(_ nonce: String) -> String {
+        guard let draft = pending, draft.0 == nonce else { return "" }
+        pending = nil
+        return Date().timeIntervalSince(draft.2) < 60 ? draft.1 : ""
+    }
+}
+
+@available(iOS 16.0, *)
+struct IhomyTodayIntent: AppIntent {
+    static var title: LocalizedStringResource = "查看今日安排"
+    static var openAppWhenRun: Bool = true
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        IhomyLaunch.capture("ihomy://plan?tab=today")
+        let rows = IhomyWidgetStore.readCache("today")
+        guard !rows.isEmpty else { return .result(dialog: "请在 ihomy 查看今日安排") }
+        let total = rows.filter { $0.date == IhomyDate.string(Date()) && !$0.done }.count
+        return .result(dialog: "最近同步的今日安排有 \(total) 项未完成")
+    }
+}
+
+@available(iOS 16.0, *)
+struct IhomyAddReminderIntent: AppIntent {
+    static var title: LocalizedStringResource = "添加提醒"
+    static var openAppWhenRun: Bool = true
+    @Parameter(title: "提醒内容") var text: String
+    @MainActor func perform() async throws -> some IntentResult {
+        IhomyShortcutDraft.send(text, to: "ihomy://plan?new=1")
+        return .result()
+    }
+}
+
+@available(iOS 16.0, *)
+struct IhomyAddShoppingIntent: AppIntent {
+    static var title: LocalizedStringResource = "添加购物项"
+    static var openAppWhenRun: Bool = true
+    @Parameter(title: "需要购买什么") var text: String
+    @MainActor func perform() async throws -> some IntentResult {
+        IhomyShortcutDraft.send(text, to: "ihomy://wish?shopping=1")
+        return .result()
+    }
+}
+
+@available(iOS 16.0, *)
+struct IhomyShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: IhomyTodayIntent(), phrases: ["用\(.applicationName)查看今日安排"], shortTitle: "今日安排", systemImageName: "calendar")
+        AppShortcut(intent: IhomyAddReminderIntent(), phrases: ["用\(.applicationName)添加提醒"], shortTitle: "添加提醒", systemImageName: "bell")
+        AppShortcut(intent: IhomyAddShoppingIntent(), phrases: ["用\(.applicationName)添加购物项"], shortTitle: "添加购物项", systemImageName: "cart")
+    }
+}
+#endif

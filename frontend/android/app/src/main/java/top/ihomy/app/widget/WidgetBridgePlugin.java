@@ -32,7 +32,8 @@ public class WidgetBridgePlugin extends Plugin {
             call.reject("token required");
             return;
         }
-        WidgetPrefs.setToken(getContext(), token);
+        WidgetPrefs.setToken(getContext(), token, call.getString("scope", ""));
+        Widgets.updateAll(getContext());
         WidgetWorker.schedulePeriodic(getContext());
         WidgetWorker.refreshNow(getContext());
         StaleCheckWorker.schedulePeriodic(getContext());

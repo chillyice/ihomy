@@ -1,11 +1,20 @@
 <!-- 分享到家庭:接住系统分享面板带进来的文字/图片,由用户选落点(愿望/日记/相册)。 -->
 <template>
-  <div class="page">
+  <div
+    class="page"
+    @dragover.prevent
+    @drop.prevent="pick($event.dataTransfer.files)"
+    @keydown.meta.enter.prevent="shortcut"
+    @keydown.ctrl.enter.prevent="shortcut"
+  >
     <Breadcrumb :items="[{ label: $t('shareInbox.title') }]" />
 
     <div v-if="!payload" class="card share-empty">
       <div class="section-label">{{ $t('shareInbox.title') }}</div>
       <p class="share-tip">{{ $t('shareInbox.empty') }}</p>
+      <label class="photo-drop"
+        >{{ t('device.drop') }}<input type="file" accept="image/*" multiple @change="pick($event.target.files)"
+      /></label>
       <el-button @click="goHome">{{ $t('shareInbox.backHome') }}</el-button>
     </div>
 
@@ -36,10 +45,10 @@
         </div>
       </div>
 
-      <div v-if="images.length" class="card share-card">
+      <div v-if="images.length" class="card share-card photo-grid">
         <div class="section-label">{{ $t('shareInbox.filesTitle', { n: images.length }) }}</div>
-        <div class="share-thumbs">
-          <div v-for="(f, i) in images" :key="i" class="share-thumb">
+        <div class="share-thumbs" role="list">
+          <div v-for="(f, i) in images" :key="i" class="share-thumb" role="listitem">
             <img v-if="f.thumb" :src="f.thumb" :alt="f.name" />
             <span v-else class="share-thumb-name">{{ f.name }}</span>
           </div>
@@ -47,16 +56,34 @@
         <p v-if="payload.skippedImages" class="share-tip">{{ $t('shareInbox.skippedImages', { n: payload.skippedImages }) }}</p>
 
         <div class="share-row">
-          <el-select v-model="albumId" :placeholder="$t('shareInbox.albumPick')" class="share-album">
+          <el-select
+            :disabled="savingFiles || uploaded > 0"
+            v-model="albumId"
+            :placeholder="$t('shareInbox.albumPick')"
+            class="share-album"
+          >
             <el-option v-for="a in albums" :key="a.id" :value="a.id" :label="a.name" />
           </el-select>
         </div>
         <div class="share-row">
-          <el-input v-model="newAlbumName" :placeholder="$t('shareInbox.albumNewPlaceholder')" maxlength="40" />
+          <el-input
+            :disabled="savingFiles || !!albumId"
+            v-model="newAlbumName"
+            :placeholder="$t('shareInbox.albumNewPlaceholder')"
+            maxlength="40"
+          />
         </div>
+        <el-checkbox v-model="strip" :disabled="savingFiles || uploaded > 0">{{ t('device.strip') }}</el-checkbox>
+        <p v-if="attempted" class="share-tip" role="status">{{ t('device.progress', { done: uploaded, total: images.length }) }}</p>
         <div class="share-row">
           <el-button type="primary" :loading="savingFiles" :disabled="savingText" @click="saveImages">
-            {{ savingFiles ? $t('shareInbox.uploading', { i: uploaded, n: images.length }) : $t('shareInbox.saveImages') }}
+            {{
+              savingFiles
+                ? $t('shareInbox.uploading', { i: uploaded, n: images.length })
+                : attempted
+                  ? t('device.retry')
+                  : $t('shareInbox.saveImages')
+            }}
           </el-button>
         </div>
       </div>
@@ -114,7 +141,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useAppBack } from '@/composables/useAppBack'
+import { useUserStore } from '@/stores/user'
+import { photoBatch, photoProgress, clearPhotoProgress, uploadPhotos } from '@/utils/sharePhotos'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
@@ -124,7 +154,40 @@ import { albumApi, diaryApi, familyFileApi, libraryApi, photoApi, videoApi, wish
 const { t } = useI18n()
 const router = useRouter()
 
+const user = useUserStore()
+const owner = computed(() => (user.isLoggedIn && user.userInfo?.id ? user.userInfo.id + ':' + user.userInfo.familyId : ''))
+const strip = ref(false),
+  attempted = ref(false)
+let batch,
+  disposed = false
+const urls = []
+function release() {
+  urls.splice(0).forEach((url) => URL.revokeObjectURL(url))
+}
+function shortcut() {
+  if (images.value.length && !savingText.value && !savingFiles.value) saveImages()
+}
+function pick(files) {
+  if (payload.value || savingFiles.value || !owner.value) return
+  const selected = Array.from(files).filter((f) => f.type.startsWith('image/'))
+  if (!selected.length || selected.length > 10) return ElMessage.warning(t('device.limit'))
+  applyPayload({
+    local: true,
+    receivedAt: Date.now(),
+    files: selected.map((file) => {
+      const thumb = URL.createObjectURL(file)
+      urls.push(thumb)
+      return { file, name: file.name, mime: file.type, thumb }
+    }),
+  })
+}
 const payload = ref(null)
+watch(owner, () => {
+  release()
+  payload.value = null
+  albums.value = []
+  router.replace('/')
+})
 const text = ref('')
 const textTarget = ref('wish')
 const wishTitle = ref('')
@@ -143,6 +206,17 @@ const savedDocs = ref([])
 const savingFamilyIndex = ref(null)
 const savedToFamily = ref([])
 let offShare = null
+useAppBack(() => {
+  if (savingFiles.value || savingText.value || savingAllDocs.value || savingDocIndex.value !== null || savingFamilyIndex.value !== null)
+    return true
+  if (payload.value?.local) {
+    release()
+    payload.value = null
+    return true
+  }
+  if (!payload.value) return router.replace('/album')
+  return false
+})
 
 const images = computed(() => ((payload.value && payload.value.files) || []).filter((f) => String(f.mime || '').startsWith('image/')))
 
@@ -203,22 +277,32 @@ function defaultWishTitle(raw) {
 onMounted(async () => {
   const { loadSharePayload, onSharePayload } = await import('@/native/shareInbox')
   const p = await loadSharePayload().catch(() => null)
-  if (p) applyPayload(p)
+  if (disposed) return
+  if (p && !payload.value) applyPayload(p)
   offShare = onSharePayload((next) => applyPayload(next))
   await loadAlbums()
 })
 
 onUnmounted(() => {
+  disposed = true
+  release()
   if (offShare) offShare()
 })
 
 function applyPayload(p) {
+  if (!p.local) release()
   payload.value = p
+  albumId.value = null
+  newAlbumName.value = ''
+  batch = photoProgress(owner.value, p.receivedAt)
+  attempted.value = !!batch
+  strip.value = batch?.strip || false
+  if (batch) albumId.value = batch.album
   text.value = p.text || ''
   wishTitle.value = defaultWishTitle(p.text)
   // 愿望的「理由」后端限 500 字,长文默认落到日记
   textTarget.value = String(p.text || '').length > 500 ? 'diary' : 'wish'
-  uploaded.value = 0
+  uploaded.value = batch?.done || 0
   savedDocs.value = []
   savedToFamily.value = []
 }
@@ -232,9 +316,13 @@ async function loadAlbums() {
   }
 }
 
-async function finish(to) {
+async function finish(to, expected = payload.value) {
   const { clearSharePayload } = await import('@/native/shareInbox')
-  await clearSharePayload()
+  if (!payload.value || expected !== payload.value) return
+  clearPhotoProgress(owner.value, expected.receivedAt)
+  if (!expected.local && !(await clearSharePayload(expected.receivedAt))) return
+  if (expected !== payload.value) return
+  release()
   ElMessage.success(t('shareInbox.saveOk'))
   router.replace(to)
 }
@@ -244,6 +332,7 @@ function goHome() {
 }
 
 async function saveText() {
+  const draft = payload.value
   const content = text.value.trim()
   if (!content) return ElMessage.warning(t('shareInbox.textRequired'))
   savingText.value = true
@@ -252,7 +341,7 @@ async function saveText() {
       const title = wishTitle.value.trim()
       if (!title) return ElMessage.warning(t('shareInbox.titleRequired'))
       await wishApi.create({ title, reason: content.slice(0, 500), category: '' })
-      await finish('/wish')
+      await finish('/wish', draft)
     } else {
       await diaryApi.create({
         content,
@@ -262,7 +351,7 @@ async function saveText() {
         visibility: 'PRIVATE',
         doodle: null,
       })
-      await finish('/diary')
+      await finish('/diary', draft)
     }
   } catch (e) {
     console.warn('[shareInbox] 保存分享文字失败', e)
@@ -273,30 +362,41 @@ async function saveText() {
 }
 
 async function saveImages() {
-  if (!images.value.length) return
+  if (!images.value.length || savingFiles.value || savingText.value || !owner.value) return
+  const draft = payload.value,
+    scope = owner.value
+  const valid = () => !disposed && scope === owner.value && draft === payload.value
   savingFiles.value = true
-  uploaded.value = 0
   try {
+    if (navigator.onLine === false) throw new Error('device.offline')
     let targetId = albumId.value
     if (!targetId) {
       const name = newAlbumName.value.trim()
       if (!name) return ElMessage.warning(t('shareInbox.albumRequired'))
       const created = await albumApi.create({ name, type: 'public' })
-      targetId = created && created.id
-      if (!targetId) throw new Error('album id missing')
+      if (!valid()) return
+      targetId = created?.id
+      if (!targetId) throw new Error('device.failed')
       albumId.value = targetId
     }
     const { readShareFile } = await import('@/native/shareInbox')
-    const files = []
-    for (const f of images.value) {
-      files.push(await readShareFile(f))
-      uploaded.value = files.length
-    }
-    await photoApi.upload(targetId, files)
-    await finish(`/album/${targetId}`)
+    if (!valid()) return
+    if (!batch || batch.album !== targetId || batch.strip !== strip.value)
+      batch = photoBatch(scope, draft.receivedAt, targetId, strip.value)
+    attempted.value = true
+    await uploadPhotos({
+      state: batch,
+      items: images.value,
+      read: (f) => f.file || readShareFile(f),
+      valid,
+      upload: photoApi.upload,
+      progress: (done) => {
+        uploaded.value = done
+      },
+    })
+    if (valid()) await finish('/album/' + targetId, draft)
   } catch (e) {
-    console.warn('[shareInbox] 保存分享图片失败', e)
-    ElMessage.error(t('shareInbox.fail'))
+    if (valid()) ElMessage.error(t(e.message?.startsWith('device.') ? e.message : 'device.failed'))
   } finally {
     savingFiles.value = false
   }
@@ -305,6 +405,7 @@ async function saveImages() {
 /** 单个文档/视频:独立 try,失败只影响这一行 */
 async function saveDoc(doc) {
   if (savingAllDocs.value) return
+  const draft = payload.value
   const target = targetOf(doc)
   if (target === 'unsupported' || savedDocs.value.includes(doc.index)) return
   savingDocIndex.value = doc.index
@@ -315,13 +416,14 @@ async function saveDoc(doc) {
   }
   // 只剩这一份(或其余都已存过)才跳走,免得把没保存的丢下
   if (supportedDocs.value.every((d) => savedDocs.value.includes(d.index))) {
-    await finish(target === 'video' ? '/cinema' : '/library')
+    await finish(target === 'video' ? '/cinema' : '/library', draft)
   }
 }
 
 /** 全部保存:逐个跑,一个失败不影响其余;全部成功才跳转 */
 async function saveAllDocs() {
   if (savingAllDocs.value) return
+  const draft = payload.value
   savingAllDocs.value = true
   let lastTarget = null
   try {
@@ -338,7 +440,7 @@ async function saveAllDocs() {
     savingAllDocs.value = false
   }
   if (lastTarget && supportedDocs.value.every((d) => savedDocs.value.includes(d.index))) {
-    await finish(lastTarget === 'video' ? '/cinema' : '/library')
+    await finish(lastTarget === 'video' ? '/cinema' : '/library', draft)
   }
 }
 
@@ -396,7 +498,10 @@ async function saveDocToFamily(doc) {
 
 async function discard() {
   const { clearSharePayload } = await import('@/native/shareInbox')
-  await clearSharePayload()
+  if (!payload.value) return
+  clearPhotoProgress(owner.value, payload.value.receivedAt)
+  if (!payload.value.local && !(await clearSharePayload(payload.value.receivedAt))) return
+  release()
   router.replace('/')
 }
 
@@ -408,6 +513,47 @@ function nowText() {
 </script>
 
 <style scoped>
+.photo-drop {
+  display: grid;
+  gap: 12px;
+  border: 1px dashed var(--el-color-primary-light-5);
+  border-radius: 16px;
+  padding: 24px;
+  margin: 16px 0;
+  cursor: pointer;
+  background: var(--el-fill-color-lighter);
+}
+.photo-drop input {
+  max-width: 100%;
+  margin: auto;
+}
+.photo-grid .el-checkbox {
+  height: auto;
+  white-space: normal;
+  line-height: 1.55;
+  min-height: 44px;
+}
+@media (min-width: 820px) and (orientation: landscape) {
+  .photo-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr);
+    column-gap: 28px;
+    align-items: start;
+  }
+  .photo-grid > * {
+    grid-column: 2;
+  }
+  .photo-grid .section-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .photo-grid .share-thumbs {
+    grid-column: 1;
+    grid-row: 2 / span 6;
+    flex-wrap: wrap;
+  }
+}
+
 .share-lead {
   margin: 0 0 12px;
 }

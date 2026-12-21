@@ -12,6 +12,8 @@ import UIKit
 import Capacitor
 import LocalAuthentication
 import AVFoundation
+import EventKit
+import Photos
 import Speech
 #if !IHOMY_PERSONAL
 import ActivityKit
@@ -295,6 +297,9 @@ class IhomyCallPlugin: CAPPlugin, CAPBridgedPlugin {
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "syncActivity", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ensure", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "kitchenTimer", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takeDraft", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deviceStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise)
     ]
 
@@ -341,6 +346,65 @@ class IhomyCallPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
     #endif
+
+    @objc func kitchenTimer(_ call: CAPPluginCall) {
+        #if !IHOMY_PERSONAL
+        if #available(iOS 16.2, *) {
+            let end = Date(timeIntervalSince1970: (call.getDouble("until") ?? 0) / 1000)
+            Task { @MainActor in
+                do {
+                    let active = try await IhomyKitchenActivity.reconcile(end: end, limit: 21600)
+                    call.resolve(["active": active])
+                } catch { call.reject("Timer unavailable", nil, error) }
+            }
+            return
+        }
+        #endif
+        call.resolve(["active": false])
+    }
+
+    @objc func takeDraft(_ call: CAPPluginCall) {
+        #if !IHOMY_IOS_STORE && canImport(AppIntents)
+        Task { @MainActor in
+            call.resolve(["text": IhomyShortcutDraft.take(call.getString("nonce") ?? "")])
+        }
+        #else
+        call.resolve()
+        #endif
+    }
+
+    @objc func deviceStatus(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            func media(_ type: AVMediaType) -> String {
+                switch AVCaptureDevice.authorizationStatus(for: type) {
+                case .authorized: return "granted"
+                case .notDetermined: return "prompt"
+                default: return "denied"
+                }
+            }
+            let photos = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+            let events = EKEventStore.authorizationStatus(for: .event)
+            var calendar = events == .authorized ? "granted" : events == .notDetermined ? "prompt" : "denied"
+            if #available(iOS 17, *), events == .writeOnly { calendar = "limited" }
+            var result: JSObject = [
+                "camera": media(.video), "microphone": media(.audio), "calendar": calendar,
+                "photos": photos == .authorized ? "granted" : photos == .limited ? "limited" : photos == .notDetermined ? "prompt" : "denied",
+                "scale": Double(UIFont.preferredFont(forTextStyle: .body).pointSize / 17),
+                "live": "unsupported", "widget": "unsupported"
+            ]
+            #if IHOMY_PERSONAL
+            result["reason"] = "personal"
+            #else
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: IhomyAppGroup.identifier) != nil {
+                result["widget"] = "available"
+            } else { result["reason"] = "group" }
+            if #available(iOS 16.2, *) {
+                result["live"] = ActivityAuthorizationInfo().areActivitiesEnabled ? "available" : "disabled"
+            }
+            #endif
+            call.resolve(result)
+        }
+    }
 
     @objc func ensure(_ call: CAPPluginCall) {
         let video = call.getBool("video") ?? true

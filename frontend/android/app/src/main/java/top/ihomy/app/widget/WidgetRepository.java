@@ -143,6 +143,7 @@ public final class WidgetRepository {
         List<Occurrence> out = new ArrayList<>();
         for (int i = 0; i < items.length(); i++) {
             JSONObject it = items.getJSONObject(i);
+            if (it.optBoolean("readOnly") || it.optBoolean("shared")) continue;
             Occurrence o = new Occurrence();
             o.key = it.optString("key", "");
             o.kind = it.optString("kind", "");
@@ -250,10 +251,9 @@ public final class WidgetRepository {
      * 卡片勾选:POST /reminder/{id}/toggle-done?date=——WIDGET 令牌的唯一写例外,
      * 服务端强制只准今天并做家庭隔离,这里不复算任何状态。
      */
-    public static void toggleDone(Context context, long reminderId, String date) throws Exception {
-        String token = WidgetPrefs.token(context);
+    public static void toggleDone(String token, long reminderId, String date) throws Exception {
         if (token == null || token.isEmpty()) throw new IllegalStateException("no widget token");
-        SimpleHttp.post(apiBase() + "/reminder/" + reminderId + "/toggle-done?date=" + date, token);
+        SimpleHttp.post(apiBase() + "/reminder/" + reminderId + "/toggle-done?date=" + date + "&done=true", token);
     }
 
     /** 缓存结构:{"items":[...]}——原样存解析后的最小字段,渲染时不再依赖网络 */

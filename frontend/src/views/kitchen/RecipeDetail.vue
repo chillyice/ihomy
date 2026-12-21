@@ -43,6 +43,10 @@
         </div>
       </div>
 
+      <KitchenTimer
+        v-if="isNativeApp() && userStore.isLoggedIn"
+        :recipe="[recipe.name, ...steps.map((st) => st.content)].filter(Boolean).join('\n')"
+      />
       <!-- 三段:素材 / 设备 / 步骤 -->
       <div class="sections">
         <!-- 素材 -->
@@ -72,7 +76,7 @@
         </section>
 
         <!-- 步骤 -->
-        <section v-if="steps.length" class="block">
+        <section v-if="steps.length" class="block instructions">
           <h2 class="block-title">
             <el-icon><List /></el-icon> {{ $t('kitchen.steps') }}
           </h2>
@@ -95,6 +99,9 @@
 </template>
 
 <script setup>
+import { defineAsyncComponent } from 'vue'
+import { isNativeApp } from '@/utils/platform'
+const KitchenTimer = defineAsyncComponent(() => import('./KitchenTimer.vue'))
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -220,6 +227,18 @@ onMounted(load)
   gap: 8px;
 }
 
+@media (min-width: 860px) and (orientation: landscape) and (pointer: coarse) {
+  .sections:has(.block:not(.instructions)) {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(0, 1.65fr);
+    gap: 0 24px;
+    align-items: start;
+  }
+  .instructions {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}
 .sections {
   margin-top: 16px;
 }

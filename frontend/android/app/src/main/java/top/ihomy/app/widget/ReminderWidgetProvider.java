@@ -58,7 +58,9 @@ public class ReminderWidgetProvider extends BaseWidgetProvider {
         Intent i = new Intent(WidgetActionReceiver.ACTION_TOGGLE);
         i.setClass(context, WidgetActionReceiver.class);
         i.putExtra(WidgetActionReceiver.EXTRA_KEY, key);
-        return PendingIntent.getBroadcast(context, key.hashCode(), i,
+        String scope = WidgetPrefs.scope(context);
+        i.putExtra("scope", scope);
+        return PendingIntent.getBroadcast(context, (scope + key).hashCode(), i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

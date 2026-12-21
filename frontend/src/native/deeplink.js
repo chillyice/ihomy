@@ -6,7 +6,7 @@ import router from '@/router'
 import { openPalette } from '@/composables/useHotkeys'
 
 // 一次性动作参数:消费后页面自己会清;同一 URL 再点一次快捷方式时先退回基础 URL,否则 router.push 是空操作
-const ONE_SHOT_KEYS = ['new', 'voice', 'search']
+const ONE_SHOT_KEYS = ['new', 'voice', 'search', 'shopping']
 
 function splitPath(p) {
   const hashAt = p.indexOf('#')
@@ -46,6 +46,17 @@ async function navigate(raw) {
     }
 
     const { pathname, query, hash } = splitPath(path)
+    if (query.has('draft')) {
+      const nonce = query.get('draft')
+      query.delete('draft')
+      path = joinPath(pathname, query, hash)
+      if ((pathname === '/plan' || pathname === '/wish') && /^[a-f0-9-]{36}$/i.test(nonce)) {
+        const { deviceBridge } = await import('./device')
+        const { saveDraft } = await import('./shortcutDraft')
+        const response = await deviceBridge.takeDraft({ nonce }).catch(() => null)
+        if (response?.text) saveDraft(pathname, response.text)
+      }
+    }
 
     // 搜索快捷方式:没有独立的 /search 路由,直接开命令面板。同一路由重复导航不会触发 watch,
     // 所以这里不 push,只把地址栏上的 search 参数清干净。

@@ -49,6 +49,11 @@ class IhomyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("token required")
             return
         }
+        let scope = call.getString("scope") ?? ""
+        if scope != IhomyPrefs.scope {
+            resetWidgets()
+            IhomyPrefs.scope = scope
+        }
         IhomyPrefs.token = token
         IhomyBackground.schedule()
         Task {
@@ -59,6 +64,11 @@ class IhomyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func clearWidgetToken(_ call: CAPPluginCall) {
+        resetWidgets()
+        call.resolve()
+    }
+
+    private func resetWidgets() {
         IhomyPrefs.clearToken()
         // 清掉缓存,桌面卡片立刻回到「未登录」空态;通知也一并撤掉。
         IhomyPrefs.putCache("today", "")
@@ -69,7 +79,6 @@ class IhomyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         IhomyNotify.cancelUnread()
         IhomyNotify.remove([IhomyNotify.staleIdentifier])
         IhomyWidgetStore.reloadWidgets()
-        call.resolve()
     }
 
     /// 前端提醒对账成功后上报时间(ms);后台任务用它判断「多久没校准过」。

@@ -21,7 +21,7 @@ export async function readInbox(scope, receivedAt) {
   if (!p || p.receivedAt !== receivedAt) throw new Error('expired')
   return Promise.all(p.files.map(readShareFile))
 }
-export const discard = () => inbox.clearPending()
+export const discard = (receivedAt) => inbox.clearPending({ receivedAt })
 export async function timer(until, notify, body) {
   if (!native) return false
   await LocalNotifications.cancel({ notifications: [{ id }] }).catch(() => {})

@@ -35,6 +35,26 @@ import java.util.List;
         })
 public class CallPermissionPlugin extends Plugin {
 
+    private boolean allowed(String permission) {
+        return androidx.core.content.ContextCompat.checkSelfPermission(getContext(),permission)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    @PluginMethod
+    public void deviceStatus(PluginCall call) {
+        int sdk = android.os.Build.VERSION.SDK_INT;
+        JSObject result = new JSObject();
+        result.put("camera", allowed(Manifest.permission.CAMERA) ? "granted" : "denied");
+        result.put("microphone", allowed(Manifest.permission.RECORD_AUDIO) ? "granted" : "denied");
+        boolean read = allowed(Manifest.permission.READ_CALENDAR), write = allowed(Manifest.permission.WRITE_CALENDAR);
+        result.put("calendar", read && write ? "granted" : read || write ? "limited" : "denied");
+        boolean full = allowed(sdk >= 33 ? Manifest.permission.READ_MEDIA_IMAGES : Manifest.permission.READ_EXTERNAL_STORAGE);
+        result.put("photos", full ? "granted" : sdk >= 34 && allowed(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) ? "limited" : "denied");
+        result.put("widget", "available");
+        result.put("scale", (double)getContext().getResources().getConfiguration().fontScale);
+        call.resolve(result);
+    }
+
     /** 语音只要麦克风;视频再把摄像头补上 */
     @PluginMethod
     public void ensure(PluginCall call) {

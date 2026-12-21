@@ -836,6 +836,11 @@ class IhomySharePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func clearPending(_ call: CAPPluginCall) {
+        if let expected = call.getDouble("receivedAt"),
+           let current = IhomyShareStore.read()?["receivedAt"] as? NSNumber, current.doubleValue != expected {
+            call.resolve(["changed": true])
+            return
+        }
         IhomyShareStore.clear()
         cachedFor = -1
         cached = nil

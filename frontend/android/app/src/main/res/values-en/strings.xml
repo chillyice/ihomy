@@ -90,4 +90,9 @@
     <string name="update_ready_text">%1$s is ready in the background — tap to install</string>
     <string name="device_admin_label">ihomy update helper</string>
     <string name="device_admin_desc">Lets ihomy install its own updates silently in the background</string>
+    <string name="widget_glance">Today at a glance</string>
+    <string name="widget_upcoming">Next · %1$s</string>
+    <string name="widget_pending">To do · %1$d</string>
+    <string name="widget_anniv">Anniversary · %1$s d</string>
+    <string name="shortcut_shopping">Add shopping item</string>
 </resources>

@@ -104,6 +104,28 @@ class ReminderServiceTest {
     // ---------------------------------------------------------------- 按日完成
 
     @Test
+    void widgetRepeatDoesNotDeleteDailyCheck() {
+        Reminder recurring = reminder(DictConst.REPEAT_DAILY, TODAY, LocalTime.NOON, 0);
+        when(reminderMapper.selectOne(any())).thenReturn(recurring);
+        ReminderCheck existing = new ReminderCheck();
+        existing.setId(88L);
+        when(checkMapper.selectOne(any())).thenReturn(existing);
+        service.markDone(REMINDER_ID, FAMILY, USER, TODAY);
+        verify(checkMapper, never()).deleteById(88L);
+        verify(checkMapper, never()).insert(any(ReminderCheck.class));
+    }
+
+    @Test
+    void widgetRepeatDoesNotUndoCompletion() {
+        Reminder once = reminder(DictConst.REPEAT_ONCE, TODAY, LocalTime.NOON, 0);
+        when(reminderMapper.selectOne(any())).thenReturn(once);
+        service.markDone(REMINDER_ID, FAMILY, USER, TODAY);
+        service.markDone(REMINDER_ID, FAMILY, USER, TODAY);
+        verify(reminderMapper).updateById(once);
+        assertThat(once.getDone()).isEqualTo(1);
+    }
+
+    @Test
     void toggleDoneOnceFlipsDoneColumn() {
         when(reminderMapper.selectById(REMINDER_ID)).thenReturn(
                 reminder(DictConst.REPEAT_ONCE, TODAY, LocalTime.of(8, 0), 0));

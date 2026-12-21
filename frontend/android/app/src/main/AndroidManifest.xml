@@ -166,6 +166,17 @@
 
         <!-- 桌面卡片 ×4:今日概览 / 今日提醒 / 纪念日倒计时 / 记账本月(RemoteViews 直写,数据见 widget/ 目录) -->
         <receiver
+            android:name=".widget.SummaryWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_glance">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_summary" />
+        </receiver>
+        <receiver
             android:name=".widget.TodayWidgetProvider"
             android:exported="false"
             android:label="@string/widget_today_desc">

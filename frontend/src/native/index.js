@@ -8,6 +8,8 @@ export function bootNative() {
   if (!isNativeApp()) return Promise.resolve()
   if (!booted) {
     booted = Promise.allSettled([
+      import('./device').then((m) => m.installDevice()),
+      import('./kitchenTimer').then((m) => m.installTimer()),
       isIOSApp() && import('./callActivity').then((m) => m.installCallActivity()),
       import('./backButton').then((m) => m.initBackButton()),
       import('./statusBar').then((m) => m.initStatusBar()),

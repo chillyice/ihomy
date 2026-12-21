@@ -112,7 +112,14 @@
       />
     </div>
 
-    <ScheduleDialog v-model="editorVisible" :item="editing" :default-date="defaultDate" :members="members" @saved="onSaved" />
+    <ScheduleDialog
+      :initial-title="initialTitle"
+      v-model="editorVisible"
+      :item="editing"
+      :default-date="defaultDate"
+      :members="members"
+      @saved="onSaved"
+    />
     <ScheduleDetail
       v-model="detailVisible"
       :kind="detailKind"
@@ -156,6 +163,7 @@ import ScheduleUpcoming from './ScheduleUpcoming.vue'
 import ScheduleDayPanel from './ScheduleDayPanel.vue'
 import ScheduleList from './ScheduleList.vue'
 import ScheduleUndated from './ScheduleUndated.vue'
+import { takeDraft } from '@/native/shortcutDraft'
 import ScheduleDialog from './dialogs/ScheduleDialog.vue'
 import ScheduleDetail from './dialogs/ScheduleDetail.vue'
 
@@ -187,6 +195,7 @@ const members = ref([])
 const loading = ref(false)
 
 const editorVisible = ref(false)
+const initialTitle = ref('')
 const editing = ref(null)
 const defaultDate = ref('')
 const detailVisible = ref(false)
@@ -383,7 +392,7 @@ const applyQuery = () => {
       cursor.year = Number(qd.slice(0, 4))
       cursor.month = Number(qd.slice(5, 7))
     }
-    if (userStore.isLoggedIn) openCreate(isDateString(qd) ? qd : selectedDate.value)
+    if (userStore.isLoggedIn) openCreate(isDateString(qd) ? qd : today, takeDraft('/plan'))
     const rest = { ...q }
     delete rest.new
     router.replace({ path: '/plan', query: rest }).catch(() => {})
@@ -465,7 +474,8 @@ const onFilterChange = () => {
   focusId.value = null
 }
 
-const openCreate = (date) => {
+const openCreate = (date, title = '') => {
+  initialTitle.value = title
   editing.value = null
   defaultDate.value = date && isDateString(date) ? date : selectedDate.value
   editorVisible.value = true

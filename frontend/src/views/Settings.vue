@@ -111,6 +111,12 @@ const PANELS = [
   { id: 'storage', labelKey: 'settings.cat.storage', component: StorageView },
   { id: 'appearance', labelKey: 'settings.cat.appearance' },
   { id: 'features', labelKey: 'settings.cat.features', component: FeatureSettings },
+  {
+    id: 'capabilities',
+    labelKey: 'device.title',
+    nativeOnly: true,
+    component: defineAsyncComponent(() => import('./settings/DeviceSettings.vue')),
+  },
   { id: 'client', labelKey: 'settings.cat.client', nativeOnly: true, component: AppSettings },
 ]
 
@@ -119,7 +125,7 @@ const GROUPS = [
   { key: 'account', labelKey: 'settings.group.account', ids: ['profile', 'health', 'privacy'] },
   { key: 'family', labelKey: 'settings.group.family', ids: ['family', 'pointsRule', 'ai', 'backup'] },
   { key: 'content', labelKey: 'settings.group.content', ids: ['content', 'media', 'storage'] },
-  { key: 'device', labelKey: 'settings.group.device', ids: ['appearance', 'features', 'client'] },
+  { key: 'device', labelKey: 'settings.group.device', ids: ['appearance', 'features', 'capabilities', 'client'] },
 ]
 
 // 旧 ?tab= 别名:合并后落地到新大类,旧链接(放映厅/相册/日程等页面跳转)不失效
@@ -149,13 +155,13 @@ const regularVisited = ref(false)
 watch(
   activeId,
   (id) => {
-    if (id !== 'privacy' && !isMobile.value) regularVisited.value = true
+    if (!['privacy', 'capabilities'].includes(id) && !isMobile.value) regularVisited.value = true
   },
   { immediate: true },
 )
 const mountedPanels = computed(() =>
   visiblePanels.value.filter(
-    (p) => p.id === activeId.value || (!isMobile.value && !['storage', 'privacy'].includes(p.id) && regularVisited.value),
+    (p) => p.id === activeId.value || (!isMobile.value && !['storage', 'privacy', 'capabilities'].includes(p.id) && regularVisited.value),
   ),
 )
 

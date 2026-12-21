@@ -2,6 +2,7 @@
 // 中文是默认语言、随首屏加载;英文按需动态加载(减少首屏体积),切到英文前先补文案再切换。
 // 新增功能文案必须同步补 zh-CN.js 与 en.js 两个语言文件。
 import { createI18n } from 'vue-i18n'
+import { deviceZH, deviceEN } from './deviceMessages'
 import zhCN from './zh-CN'
 
 export const SUPPORTED_LOCALES = ['zh-CN', 'en']
@@ -26,6 +27,7 @@ const i18n = createI18n({
   messages: {
     'zh-CN': {
       ...zhCN,
+      device: deviceZH,
       agreement: {
         title: '隐私协议',
         read: '我已阅读并同意',
@@ -58,6 +60,7 @@ export async function ensureLocale(locale) {
   const mod = await loader()
   i18n.global.setLocaleMessage(locale, {
     ...mod.default,
+    device: deviceEN,
     agreement: {
       title: 'Privacy agreement',
       read: 'I have read and accept the',

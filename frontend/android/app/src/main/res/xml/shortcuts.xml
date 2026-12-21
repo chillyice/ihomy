@@ -19,6 +19,32 @@
 
     <shortcut
         android:enabled="true"
+        android:icon="@drawable/ic_shortcut_schedule"
+        android:shortcutId="reminder-new"
+        android:shortcutShortLabel="@string/shortcut_reminder_new"
+        android:shortcutLongLabel="@string/shortcut_reminder_new_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="ihomy://plan?new=1"
+            android:targetClass="top.ihomy.app.MainActivity"
+            android:targetPackage="top.ihomy.app" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_schedule"
+        android:shortcutId="shopping"
+        android:shortcutShortLabel="@string/shortcut_shopping"
+        android:shortcutLongLabel="@string/shortcut_shopping">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="ihomy://wish?shopping=1"
+            android:targetClass="top.ihomy.app.MainActivity"
+            android:targetPackage="top.ihomy.app" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
         android:icon="@drawable/ic_shortcut_book"
         android:shortcutId="book"
         android:shortcutShortLabel="@string/shortcut_book"
@@ -71,18 +97,7 @@
             android:targetPackage="top.ihomy.app" />
     </shortcut>
 
-    <shortcut
-        android:enabled="true"
-        android:icon="@drawable/ic_shortcut_schedule"
-        android:shortcutId="reminder-new"
-        android:shortcutShortLabel="@string/shortcut_reminder_new"
-        android:shortcutLongLabel="@string/shortcut_reminder_new_long">
-        <intent
-            android:action="android.intent.action.VIEW"
-            android:data="ihomy://plan?new=1"
-            android:targetClass="top.ihomy.app.MainActivity"
-            android:targetPackage="top.ihomy.app" />
-    </shortcut>
+
 
     <shortcut
         android:enabled="true"

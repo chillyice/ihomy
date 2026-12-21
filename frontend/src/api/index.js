@@ -201,9 +201,10 @@ export const albumApi = {
 
 // 照片(批量上传)
 export const photoApi = {
-  upload: (albumId, files) => {
+  upload: (albumId, files, shareId) => {
     const form = new FormData()
     files.forEach((f) => form.append('files', f))
+    if (shareId) form.append('shareId', shareId)
     return request.post(`/album/${albumId}/photos`, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 0 }) // 上传不限时(家庭宽带上行慢,15s 默认超时曾致并发上传全部取消)
   },
   updateDesc: (id, description) => request.put(`/photo/${id}`, { description }),
@@ -419,7 +420,8 @@ export const reminderApi = {
   update: (id, data) => request.put(`/reminder/${id}`, data),
   remove: (id) => request.delete(`/reminder/${id}`),
   // date 可选:循环提醒按该日勾选完成(缺省今天);一次性提醒忽略该参数
-  toggleDone: (id, date) => request.post(`/reminder/${id}/toggle-done`, null, { params: date ? { date } : {} }),
+  toggleDone: (id, date, completeOnly = false) =>
+    request.post(`/reminder/${id}/toggle-done`, null, { params: { ...(date ? { date } : {}), ...(completeOnly ? { done: true } : {}) } }),
 }
 
 // 家庭计划(计划+子任务,进度自动联动;today=今日计划+今日提醒)

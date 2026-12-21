@@ -199,7 +199,7 @@ async function doSync() {
     return { registered: 0, cancelled: 0, reason: 'pending' }
   }
   const localByKey = new Map()
-  const takenIds = new Set()
+  const takenIds = new Set([2147483631]) // 厨房计时器独占的通知 ID
   for (const p of pending) {
     if (typeof p.id === 'number') takenIds.add(p.id)
     const k = p.extra && p.extra.key
@@ -284,7 +284,7 @@ async function onActionPerformed(notification, actionId) {
   if (actionId === 'done' && extra.kind && (extra.kind === 'REMINDER' || extra.kind === 'TASK') && extra.date) {
     try {
       const id = Number(String(extra.key || '').split(':')[1])
-      if (id) await reminderApi.toggleDone(id, extra.date)
+      if (id) await reminderApi.toggleDone(id, extra.date, true)
     } catch (e) {
       console.warn('[reminders] 通知内完成失败', e)
     }

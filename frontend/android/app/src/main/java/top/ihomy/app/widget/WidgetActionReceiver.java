@@ -22,9 +22,11 @@ public class WidgetActionReceiver extends BroadcastReceiver {
         if (intent == null || !ACTION_TOGGLE.equals(intent.getAction())) return;
         String key = intent.getStringExtra(EXTRA_KEY);
         if (key == null || key.isEmpty()) return;
+        String scope = intent.getStringExtra("scope");
+        if (scope == null || scope.isEmpty() || !scope.equals(WidgetPrefs.scope(context))) return;
         OneTimeWorkRequest req = new OneTimeWorkRequest.Builder(WidgetWorker.class)
-                .setInputData(new Data.Builder().putString(WidgetWorker.INPUT_TOGGLE_KEY, key).build())
+                .setInputData(new Data.Builder().putString("scope", scope).putString(WidgetWorker.INPUT_TOGGLE_KEY, key).build())
                 .build();
-        WorkManager.getInstance(context).enqueue(req);
+        WorkManager.getInstance(context).enqueueUniqueWork("complete-" + scope + key, androidx.work.ExistingWorkPolicy.KEEP, req);
     }
 }

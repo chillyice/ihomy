@@ -48,30 +48,43 @@ public class WidgetWorker extends Worker {
     @Override
     public Result doWork() {
         Context ctx = getApplicationContext();
+        String token = WidgetPrefs.token(ctx);
+        if (token.isEmpty()) return Result.success();
         try {
-            toggleIfRequested(ctx);
+            toggleIfRequested(ctx, token);
         } catch (Exception e) {
             // 勾选失败(断网/令牌过期/非今天)行保持原样,下一轮整拉自愈;最终裁决在后端
             Log.w(TAG, "widget toggle skipped: " + e.getMessage());
         }
         try {
             List<WidgetRepository.Occurrence> items = WidgetRepository.fetchOccurrences(ctx);
-            WidgetRepository.cacheItems(ctx, "today", items);
-            WidgetRepository.cacheItems(ctx, "reminder", items);
-            WidgetRepository.cacheItems(ctx, "countdown", items);
+            synchronized (WidgetPrefs.class) {
+                if (!token.equals(WidgetPrefs.token(ctx))) return Result.success();
+                WidgetRepository.cacheItems(ctx, "today", items);
+                WidgetRepository.cacheItems(ctx, "reminder", items);
+                WidgetRepository.cacheItems(ctx, "countdown", items);
+            }
         } catch (Exception e) {
             // 无令牌 = 未登录态,卡片显示「打开 App 登录」;网络失败 = 保旧缓存,两者都不是错误
             Log.w(TAG, "widget sync skipped: " + e.getMessage());
         }
         // 今日卡农历/天气:与日程拉取互不拖垮,失败时保留上一份缓存
         try {
-            WidgetRepository.cacheTodayInfo(ctx, WidgetRepository.fetchTodayInfo(ctx));
+            WidgetRepository.TodayInfo value = WidgetRepository.fetchTodayInfo(ctx);
+            synchronized (WidgetPrefs.class) {
+                if (!token.equals(WidgetPrefs.token(ctx))) return Result.success();
+                WidgetRepository.cacheTodayInfo(ctx, value);
+            }
         } catch (Exception e) {
             Log.w(TAG, "today info sync skipped: " + e.getMessage());
         }
         // 记账本月卡:同样独立失败,拿不到就保留上一份(断网不空白)
         try {
-            WidgetRepository.cacheBookSummary(ctx, WidgetRepository.fetchBookSummary(ctx));
+            WidgetRepository.BookSummary value = WidgetRepository.fetchBookSummary(ctx);
+            synchronized (WidgetPrefs.class) {
+                if (!token.equals(WidgetPrefs.token(ctx))) return Result.success();
+                WidgetRepository.cacheBookSummary(ctx, value);
+            }
         } catch (Exception e) {
             Log.w(TAG, "book summary sync skipped: " + e.getMessage());
         }
@@ -91,13 +104,15 @@ public class WidgetWorker extends Worker {
      * 卡片勾选请求:只处理今天的 REMINDER/TASK(与服务端 occurrences key 同构);
      * 其余情况静默跳过,ReminderController 是最终裁决(家庭隔离 + WIDGET 只准今天)。
      */
-    private void toggleIfRequested(Context ctx) throws Exception {
+    private void toggleIfRequested(Context ctx, String token) throws Exception {
+        String scope = getInputData().getString("scope");
+        if (scope == null || !scope.equals(WidgetPrefs.scope(ctx)) || !token.equals(WidgetPrefs.token(ctx))) return;
         String key = getInputData().getString(INPUT_TOGGLE_KEY);
         if (key == null || key.isEmpty()) return;
         String[] parts = key.split(":", 3);
         if (parts.length != 3) return;
         if (!"REMINDER".equals(parts[0]) && !"TASK".equals(parts[0])) return;
         if (!LocalDate.now().toString().equals(parts[2])) return;
-        WidgetRepository.toggleDone(ctx, Long.parseLong(parts[1]), parts[2]);
+        WidgetRepository.toggleDone(token, Long.parseLong(parts[1]), parts[2]);
     }
 }
