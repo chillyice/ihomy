@@ -1,5 +1,6 @@
 """python test/automation/homestead_voyage_ui.py"""
 from pathlib import Path
+import re
 
 from playwright.sync_api import expect
 from homestead_ui import mounted_fixture
@@ -20,12 +21,14 @@ def verify():
         expect(page.get_by_text("灯下有封信。")).to_have_count(0)
         page.get_by_text("行舟手记").click()
         button("松枝").click()
-        assert page.evaluate("calls.pop()") == ["chain", "PINE_TWIG"]
-        page.evaluate("state.inventory.PINE_TWIG = 5")
+        assert page.evaluate("calls.pop()") == ["supply", "PINE_TWIG"]
+        expect(button("回声窑峡")).to_have_count(0)
+        page.evaluate("state.inventory.PINE_TWIG = 5;state.voyage.routes[0].finished=1")
         button("回声窑峡").click()
         expect(button("出航")).to_be_disabled()
         expect(page.get_by_text("再修缮河街 3 段即可通航")).to_be_visible()
         button("芦湾拾灯").click()
+        page.evaluate("state.voyage.routes[0].finished=0")
         page.get_by_label("同行者").select_option("WOOD")
         expect(page.get_by_text("多装两件货。")).to_be_visible()
         button("出航").click()
@@ -43,7 +46,7 @@ def verify():
         expect(button("野莓饮")).to_contain_text("库存 0 / 需 1")
         expect(button("接单出航")).to_be_disabled()
         button("豆面饼").click()
-        assert page.evaluate("calls.pop()") == ["chain", "P2_FOOD_T1_1"]
+        assert page.evaluate("calls.pop()") == ["supply", "P2_FOOD_T1_1"]
         order.uncheck()
         expect(button("豆面饼")).to_have_count(0)
         expect(button("出航")).to_be_enabled()
@@ -117,28 +120,51 @@ def verify():
         go = trail.locator(".is-main")
         expect(trail).to_contain_text("修缮乌篷船坞")
         trail.locator(".toggle").click()
-        expect(trail.locator("li")).to_have_count(10)
+        expect(trail.locator("li")).to_have_count(9)
         fits()
         page.evaluate("river.quay.places[0].stages[0].cost = {SMALL_TIMBER:12,PINE_TWIG:4}")
         expect(trail.locator(".source")).to_have_count(2)
         expect(trail).to_contain_text("缺小径原木 ×12")
         expect(trail).to_contain_text("缺松枝 ×4")
         trail.locator(".source").last.click()
-        assert page.evaluate("calls.pop()") == "PINE_TWIG"
-        page.locator(".street button").last.click()
-        page.locator(".stages button").last.click()
-        page.locator(".site .bill").click()
-        assert page.evaluate("calls.pop()") == "PINE_TWIG"
-        page.evaluate("state.focus=state.remembered;state.key=1")
-        expect(page.locator(".street button").last).to_have_attribute("aria-pressed", "true")
-        expect(page.locator(".stages button").last).to_have_attribute("aria-pressed", "true")
+        supply = ["PINE_TWIG", {"tab": "quay", "skill": "WOOD", "step": 1}]
+        assert page.evaluate("calls.pop()") == supply
+        sites = page.locator(".site")
+        wood, bridge = sites.nth(0), sites.nth(1)
+        expect(sites).to_have_count(6)
+        expect(bridge).to_contain_text("走完「芦湾拾灯」")
+        expect(page.locator(".locked .bill")).to_have_count(0)
+        expect(wood.locator(".is-main")).to_be_disabled()
+        wood.locator(".bill").last.click()
+        assert page.evaluate("calls.pop()") == supply
+        page.set_viewport_size({"width": 1220, "height": 900})
+        page.emulate_media(reduced_motion="reduce")
+        for i in range(6):
+            art = sites.nth(i).locator(".painting")
+            entry = sites.nth(i).locator(".entry")
+            assert (art.bounding_box()["x"] < entry.bounding_box()["x"]) == (i % 2 == 0)
+        bridge.hover()
+        def brightness():
+            return page.locator(".painting img").evaluate_all(
+                "imgs => imgs.map(img=>parseFloat(getComputedStyle(img).filter.split('(')[1]))")
+        values = brightness()
+        assert values[1] > 1 and all(v < 0.8 for i, v in enumerate(values) if i != 1)
+        page.mouse.move(0, 0)
+        wood.locator(".painting").focus()
+        assert brightness()[0] > 1
+        page.evaluate("state.inventory = {SMALL_TIMBER:12, PINE_TWIG:5}")
         go.click()
-        expect(page.locator(".street button").first).to_have_attribute("aria-pressed", "true")
+        expect(wood).to_be_focused()
         expect(trail.locator("li")).to_have_count(0)
-        page.evaluate("""state.inventory.PINE_TWIG = 5; river.quay.total = 1; river.quay.places[0].level = 1
-            river.voyage.stages = 1""")
-        go.click()
+        wood.locator(".is-main").click()
+        assert page.evaluate("calls.pop()") == {"day": 1, "version": 1, "action": "QUAY_RESTORE", "target": "WOOD", "quantity": 1}
+        expect(wood).to_contain_text("修缮成功")
+        expect(wood.locator(".stages button").nth(1)).to_be_disabled()
+        expect(wood.locator("img")).to_have_attribute("src", re.compile(r"WOOD-1[.]webp"))
+        wood.locator(".is-main").click()
         expect(button("出航")).to_be_enabled()
+        expect(button("回声窑峡")).to_have_count(0)
+        page.evaluate("river.voyage.routes[0].finished=1")
         button("回声窑峡").click()
         page.get_by_label("同行者").select_option("WOOD")
         button("去修河街").click()
@@ -146,7 +172,7 @@ def verify():
         page.evaluate("state.inventory.PINE_TWIG=0")
         page.locator(".tabs button").nth(1).click()
         page.locator(".voyage .shortage").click()
-        assert page.evaluate("calls.pop()") == "PINE_TWIG"
+        assert page.evaluate("calls.pop()[0]") == "PINE_TWIG"
         page.evaluate("state.focus=state.remembered;state.key=2")
         expect(button("回声窑峡")).to_have_attribute("aria-pressed", "true")
         expect(page.get_by_label("同行者")).to_have_value("WOOD")
@@ -156,20 +182,17 @@ def verify():
         go.click()
         expect(button("驶向终点")).to_be_visible()
         page.locator(".choices .manifest button").click()
-        assert page.evaluate("calls.pop()") == "PINE_TWIG"
+        assert page.evaluate("calls.pop()[0]") == "PINE_TWIG"
         page.locator(".tabs button").first.click()
         page.evaluate("state.focus=state.remembered;state.key=3")
         expect(button("驶向终点")).to_be_visible()
-        page.evaluate("river.voyage.trip = null; river.voyage.routes[0].finished = 1")
-        expect(trail).to_contain_text("点亮 2 盏花灯")
-        expect(trail).to_contain_text("7 枚潮签")
-        go.click()
+        page.evaluate("river.voyage.stop=true; river.water.best=-1; river.voyage.trip={...trip,step:2}")
         expect(page.locator(".water")).to_be_visible()
         for cell in (5, 10, 11, 6, 7, 8, 9):
             page.locator(".water .grid button").nth(cell).click()
         page.locator(".water .is-main").click()
         assert page.evaluate("calls.pop()") == {"day": 1, "version": 1, "action": "WATER_SOLVE", "target": "AFKLGHIJ", "quantity": 1}
-        page.evaluate("river.water.best = 2; river.tickets = 7")
+        page.evaluate("river.water.best = 2; river.tickets = 7; river.voyage.trip=null;river.voyage.stop=false")
         expect(trail).to_contain_text("风满篷")
         go.click()
         expect(page.locator(".stamps article")).to_be_focused()
@@ -185,6 +208,29 @@ def verify():
         expect(trail).to_contain_text("River trail")
         fits()
         assert page.evaluate("calls.length") == 0
+        page.locator(".tabs button").first.click()
+        expect(page.locator(".painting")).to_have_count(0)
+        fits()
+        page.evaluate("state.textMode=false")
+        page.set_viewport_size({"width": 320, "height": 640})
+        frames = set()
+        for level in range(5):
+            page.evaluate("n => {river.quay.places.forEach(s=>s.level=n); river.quay.total=n*6}", level)
+            urls = page.locator(".painting img").evaluate_all("""async imgs=>Promise.all(imgs.map(async img=>{
+                img.loading='eager'
+                await img.decode()
+                return img.src
+            }))""")
+            assert all(f"-{level}.webp" in url for url in urls)
+            frames.update(urls)
+            fits()
+        assert len(frames) == 30
+        bridge.locator(".stages button").first.click()
+        expect(bridge.locator(".painting img")).to_have_attribute("src", re.compile(r"STONE-4[.]webp"))
+        page.evaluate("state.focus=state.remembered;state.key=4")
+        expect(bridge).to_be_focused()
+        expect(bridge.locator(".stages button").first).to_have_attribute("aria-pressed", "true")
+        print("PASS alternating street, focus, repair, 30 art frames, mobile, text mode and stage recall")
         print("PASS river guide milestones, source lookup, repair, resume, lights, seal, freight and direct route without purchases")
 
 
