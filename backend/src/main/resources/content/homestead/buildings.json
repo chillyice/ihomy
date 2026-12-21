@@ -2429,7 +2429,7 @@
           "coins": 144,
           "materials": [
             {
-              "item": "WOODEN_BASIN",
+              "item": "WOODEN_BUCKET",
               "qty": 80
             }
           ]
@@ -2468,7 +2468,7 @@
               "qty": 1680
             },
             {
-              "item": "WOODEN_BASIN",
+              "item": "WOODEN_BUCKET",
               "qty": 480
             },
             {
@@ -6976,7 +6976,7 @@
           "coins": 72,
           "materials": [
             {
-              "item": "WOODEN_BASIN",
+              "item": "WOODEN_BUCKET",
               "qty": 160
             }
           ]

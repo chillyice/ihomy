@@ -172,7 +172,7 @@
       "kind": "GATHER",
       "icon": "🌿",
       "desc": "莓子、薄荷、菌子与山参，认得草木就有饭吃。",
-      "desc_en": "Berries, mint, mushrooms and wild ginseng.",
+      "desc_en": "Berries, mint, mushrooms and mountain ginseng.",
       "group": "gather",
       "sort": 1,
       "line": "FORAGE"
@@ -183,8 +183,8 @@
       "name_en": "Fishing",
       "kind": "GATHER",
       "icon": "🎣",
-      "desc": "溪鱼、河虾、石斑与鲟鱼，水边的耐心都换成晚饭。",
-      "desc_en": "Stream fish, shrimp, rock fish and sturgeon.",
+      "desc": "溪鱼、河虾、石斑鱼与鲟鱼，水边的耐心都换成晚饭。",
+      "desc_en": "Stream fish, shrimp, rockfish and sturgeon.",
       "group": "gather",
       "sort": 2,
       "line": "FISHING"
@@ -208,7 +208,7 @@
       "kind": "GATHER",
       "icon": "🐐",
       "desc": "挤奶、捡蛋、剪毛、打奶油，院里几只牲口养得肥。",
-      "desc_en": "Milk, eggs, wool and cream from the yard.",
+      "desc_en": "Milk, eggs, sheep wool and cream from the yard.",
       "group": "gather",
       "sort": 4,
       "line": "RANCH"
@@ -301,8 +301,8 @@
       "name_en": "Woodcraft",
       "kind": "PROCESS",
       "icon": "🪚",
-      "desc": "木盆、木凳、石磨、木匣到红木柜，榫卯一分不差。",
-      "desc_en": "Basins, stools, mills, boxes and redwood cabinets.",
+      "desc": "木桶、木凳、石磨、木匣到红木柜，榫卯一分不差。",
+      "desc_en": "Buckets, stools, mills, boxes and redwood cabinets.",
       "group": "process",
       "sort": 0,
       "line": "WOOD"
@@ -324,7 +324,7 @@
       "name_en": "Smithing",
       "kind": "REFINE",
       "icon": "🔨",
-      "desc": "磨石、淬火、锻星纹钢，一锤一淬淬到天工石。",
+      "desc": "天然砥石、淬火、锻星纹钢，一锤一淬淬到天工石。",
       "desc_en": "Grind, quench and forge star-veined steel, all the way to heavenwork stone.",
       "group": "process",
       "sort": 3,

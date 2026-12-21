@@ -3561,7 +3561,7 @@ export default {
         ascendHint: 'Needs 2 pads of the same slot and quality',
         ascendCost: 'Ascend costs {coins} coins + {item} ×{qty}',
         ascendTask: 'Upgrade',
-        ascendTaskHint: 'Task gear is one of a kind: upgrading takes no pads, only whetstones and coins',
+        ascendTaskHint: 'Task gear is one of a kind: upgrading takes no pads, only natural whetstones and coins',
       },
       // Merge (material-independence P4): main-material + specialty versions of one cell → a third twin-material blueprint
       merge: {

@@ -43,7 +43,7 @@ class HomesteadContentTest {
         assertEquals(Set.of("MILL", "DAIRY", "FISHERY", "SALVAGE", "CONVERT"), CONTENT.skills().stream()
                 .map(SkillDef::code).filter(code -> !CONTENT.activeSkill(code)).collect(java.util.stream.Collectors.toSet()));
         assertEquals(58, CONTENT.battleSkills().size(), "新增 12 本武器技能书");
-        assertEquals(700 + 12 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16 + RiverDiscipline.values().length,
+        assertEquals(699 + 12 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16 + RiverDiscipline.values().length,
                 CONTENT.items().size());
         assertEquals(516 + 15 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");

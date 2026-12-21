@@ -3,7 +3,7 @@
 const fishery = [
   ['STREAM_FISH', 'SALTED_MINNOW', '腌溪鱼', 'Salted minnow', 'DRIED_MINNOW', '溪鱼干', 'Dried minnow'],
   ['RIVER_SHRIMP', 'SHRIMP_PASTE', '虾酱', 'Shrimp paste', 'SHRIMP_FLOSS', '虾松', 'Shrimp floss'],
-  ['ROCK_FISH', 'ROCKFISH_FILLET', '石斑鱼片', 'Grouper fillet', 'ROCKFISH_STRIPS', '炙石斑条', 'Roasted grouper strips'],
+  ['ROCK_FISH', 'ROCKFISH_FILLET', '石斑鱼片', 'Rockfish Fillet', 'ROCKFISH_STRIPS', '炙石斑鱼条', 'Roasted Rockfish Strips'],
   ['SILVER_FISH', 'SILVER_FISH_SAUCE', '银鱼露', 'Silverfish sauce', 'SILVER_FISH_CRISPS', '银鱼酥', 'Crisp silverfish'],
   ['STURGEON', 'CURED_STURGEON', '腊鲟肉', 'Cured sturgeon', 'STURGEON_FLOSS', '鲟鱼松', 'Sturgeon floss'],
   ['KOI', 'KOI_BROTH', '鲤鱼浓汤', 'Carp stock', 'KOI_JELLY', '鲤鱼冻', 'Jellied carp'],

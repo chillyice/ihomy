@@ -184,7 +184,7 @@ const sheets = [
     'ARROW', 'LAMP_OIL', 'TALISMAN_PAPER', 'POTION',
   ]],
   [joinery, [
-    'WOOL_CLOTH', 'PADDED_COAT', 'SILKWORM_ROBE', 'WOODEN_BASIN',
+    'WOOL_CLOTH', 'PADDED_COAT', 'SILKWORM_ROBE', null,
     'WOODEN_STOOL', 'STONE_MILL', 'WOODEN_BOX', 'REDWOOD_CABINET',
     'CARVED_SHELF', 'SANDALWOOD_SCREEN', 'MECHANISM_BOX', 'LU_BAN_LOCK',
     'STOP_BLEED', 'EYE_DEW', 'LIGHT_BODY', 'CALM_OINTMENT',
@@ -343,6 +343,7 @@ function materialCell(src, index) {
 }
 for (const [src, codes] of sheets) {
   codes.forEach((code, index) => {
+    if (!code) return
     materialArt[code] = materialCell(src, index)
   })
 }

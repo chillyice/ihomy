@@ -144,6 +144,21 @@ class HomesteadCraftingTest {
     }
 
     @Test
+    void renamedBasinFoldsIntoBucketForNewAndOldRecipes() {
+        var renamed = crafting.replacementIngredient(ActionDef.ItemAmount.of("WOODEN_BASIN", 2));
+        assertEquals("WOODEN_BUCKET", renamed.item());
+        assertEquals(2, renamed.qty());
+        assertEquals(Map.of("WOODEN_BASIN", 2L),
+                crafting.ingredientCosts(Map.of("WOODEN_BASIN", 2L), List.of(ActionDef.ItemAmount.of("WOODEN_BUCKET", 2)), 1));
+        assertEquals(Map.of("WOODEN_BASIN", 1L, "WOODEN_BUCKET", 1L),
+                crafting.ingredientCosts(Map.of("WOODEN_BASIN", 1L, "WOODEN_BUCKET", 2L),
+                        List.of(ActionDef.ItemAmount.of("WOODEN_BUCKET", 2)), 1));
+        assertEquals(Map.of("WOODEN_BASIN", 1L, "WOODEN_BUCKET", 1L),
+                crafting.ingredientCosts(Map.of("WOODEN_BASIN", 1L, "WOODEN_BUCKET", 2L),
+                        List.of(ActionDef.ItemAmount.of("WOODEN_BASIN", 2)), 1));
+    }
+
+    @Test
     void retiredIngredientKeepsTheOldRecipeReachable() {
         var amount = ActionDef.ItemAmount.of("AGED_CHEESE", 2);
         var replacement = crafting.replacementIngredient(amount);

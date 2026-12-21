@@ -202,7 +202,15 @@ public final class HomesteadCrafting {
         }
     }
 
+    /** 木盆并入木桶：旧存档里的 WOODEN_BASIN 库存按 1:1 折成木桶。 */
+    private static final Map<String, IngredientReplacement> RENAMED_INGREDIENTS =
+            Map.of("WOODEN_BASIN", new IngredientReplacement("WOODEN_BUCKET", 1));
+    /** 新配方写 WOODEN_BUCKET 时，旧库存 WOODEN_BASIN 仍优先抵扣。 */
+    private static final Map<String, List<String>> RENAMED_SOURCES = Map.of("WOODEN_BUCKET", List.of("WOODEN_BASIN"));
+
     public ActionDef.ItemAmount replacementIngredient(ActionDef.ItemAmount original) {
+        IngredientReplacement renamed = RENAMED_INGREDIENTS.get(original.item());
+        if (renamed != null) return ActionDef.ItemAmount.of(renamed.item(), original.qty() * renamed.qty());
         IngredientReplacement replacement = retiredIngredients.get(original.item());
         if (replacement != null) return ActionDef.ItemAmount.of(replacement.item(), original.qty() * replacement.qty());
         var source = production.replacementMaterial(original.item());
@@ -214,11 +222,21 @@ public final class HomesteadCrafting {
         Map<String, Long> costs = new LinkedHashMap<>();
         for (var input : inputs) {
             long quantity = input.qty() * units;
+            long left = quantity;
+            for (String legacy : RENAMED_SOURCES.getOrDefault(input.item(), List.of())) {
+                long legacyStock = Math.max(0L, inventory.getOrDefault(legacy, 0L) - costs.getOrDefault(legacy, 0L));
+                long useLegacy = Math.min(legacyStock, left);
+                if (useLegacy > 0) {
+                    costs.merge(legacy, useLegacy, Long::sum);
+                    left -= useLegacy;
+                }
+            }
             long stock = Math.max(0L, inventory.getOrDefault(input.item(), 0L) - costs.getOrDefault(input.item(), 0L));
-            long old = Math.min(stock, quantity);
+            long old = Math.min(stock, left);
             if (old > 0) costs.merge(input.item(), old, Long::sum);
-            if (old < quantity) {
-                var replacement = replacementIngredient(ActionDef.ItemAmount.of(input.item(), quantity - old));
+            left -= old;
+            if (left > 0) {
+                var replacement = replacementIngredient(ActionDef.ItemAmount.of(input.item(), left));
                 costs.merge(replacement.item(), replacement.qty(), Long::sum);
             }
         }

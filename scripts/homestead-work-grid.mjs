@@ -71,7 +71,7 @@ const harvests = {
 };
 const newRaws = {
   WILLOW: "柳条",
-  BAMBOO: "青竹",
+  BAMBOO: "竹材",
   RATTAN: "藤条",
   ELM: "榆木",
   FIR: "杉木",
@@ -79,7 +79,7 @@ const newRaws = {
   LACQUER_WOOD: "漆木",
   ROSEWOOD: "花梨木",
   RAMIE: "苎麻",
-  KUDZU: "葛藤",
+  KUDZU: "葛纤",
   WILD_COCOON: "山蚕茧",
   KAPOK: "木棉絮",
   LOTUS_FIBER: "藕丝",
@@ -93,7 +93,7 @@ const newRaws = {
   SQUID: "乌贼",
   CORAL_CRAB: "珊瑚蟹",
   CLAY: "陶土",
-  COPPER_ORE: "铜矿",
+  COPPER_ORE: "赤铜矿",
   TIN_ORE: "锡矿",
   EMERY: "金刚砂",
   MICA: "云母",
@@ -115,6 +115,42 @@ const newRaws = {
   RED_DATE: "红枣",
   COLD_RICE: "寒地稻",
 };
+// 与 production-v2 材料表一致的规范英文名，避免重建后出现小写旧译名。
+const newRawEn = {
+  WILLOW: "Willow Withe",
+  BAMBOO: "Bamboo Timber",
+  ELM: "Elm Wood",
+  FIR: "Fir Wood",
+  BOXWOOD: "Boxwood",
+  LACQUER_WOOD: "Lacquer Wood",
+  ROSEWOOD: "Rosewood",
+  RAMIE: "Ramie",
+  KUDZU: "Kudzu Fiber",
+  KAPOK: "Kapok",
+  LOTUS_FIBER: "Lotus Fiber",
+  POND_SNAIL: "Pond Snail",
+  RIVER_CLAM: "River Clam",
+  CRAYFISH: "Stream Crayfish",
+  RIVER_CRAB: "River Crab",
+  LAKE_PRAWN: "Lake Prawn",
+  WHITEBAIT: "Icefish",
+  MUSSEL: "Mussel",
+  CORAL_CRAB: "Coral Crab",
+  COPPER_ORE: "Red Copper Ore",
+  TIN_ORE: "Tin Ore",
+  CRYSTAL_SAND: "Crystal Sand",
+  BUFFALO_MILK: "Buffalo Milk",
+  YAK_MILK: "Yak Milk",
+  CAMEL_MILK: "Camel Milk",
+  DEER_MILK: "Deer Milk",
+  MARE_MILK: "Mare Milk",
+  QILIN_MILK: "Qilin Milk",
+  HOPS: "Hops",
+  PLUM: "Green Plum",
+  RED_BEAN: "Red Beans",
+  COLD_RICE: "Frost Rice",
+};
+const rawEnglish = (code) => newRawEn[code] ?? english(code);
 const woods = [
   "WOOD_PLANK",
   "WILLOW_STRIP",
@@ -435,7 +471,7 @@ export function buildWorkGrid(items, actions, buildings, bands) {
     const item = {
       code,
       name,
-      name_en: english(code),
+      name_en: rawEnglish(code),
       category,
       sell_price: Math.max(2, 2 * (i + 1) ** 2),
     };
@@ -484,7 +520,7 @@ export function buildWorkGrid(items, actions, buildings, bands) {
             : {
                 code: "GATHER_" + code,
                 name: "采集" + newRaws[code],
-                name_en: "Gather " + english(code),
+                name_en: "Gather " + rawEnglish(code),
               },
         );
       }
@@ -522,7 +558,7 @@ export function buildWorkGrid(items, actions, buildings, bands) {
       i === 0 ? ["SMALL_TIMBER"] : raws.WOOD,
     );
     const furniture = work("CRAFT", i, woodFinish[i], [woods[i]]);
-    if (i === 0) bonusYield(furniture, "WOODEN_BASIN"); // original cooper's basin and bucket remain obtainable
+    if (i === 0) bonusYield(furniture, "WOODEN_BUCKET", 3); // 原木桶 2 + 木盆 2 合并为一次 4 桶
     if (i === 2) furniture.inputs.push(amt("ROUGH_GRIND"), amt("BLUESTONE"));
     if (i === 3) bonusYield(furniture, "WOODEN_BOX");
     if (i === 5) bonusYield(baseWood, "ARROW", 8);

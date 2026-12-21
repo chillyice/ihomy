@@ -2894,7 +2894,7 @@ public class HomesteadService {
      * 升品:同家族 3 件同品质合成高一档(基底 1 件 + 垫子 2 件,净损 2 件),上限 EPIC。
      * 基底保留强化 / 磨损,词缀按新品质重掷(品质高一档词缀条数也变多);
      * 锁定或穿在身上的都不能参与,垫子必须是同一部位家族、同一品质。
-     * 任务装备三件各只有一件,没有同款可当垫子,升阶不收垫子、只收磨石与铜板。
+     * 任务装备三件各只有一件,没有同款可当垫子,升阶不收垫子、只收天然砥石与铜板。
      */
     @Transactional
     public Map<String, Object> ascendGear(Long userId, Long familyId, Long gearId,
@@ -6733,6 +6733,7 @@ public class HomesteadService {
         var rows = playerMapper.settlementRows(userId, objectMapper);
         profile.skills = new ArrayList<>(rows.skills());
         profile.items = new ArrayList<>(rows.items());
+        foldRenamedItems(profile);
         profile.tools = new ArrayList<>(rows.tools());
         profile.wear = new ArrayList<>(rows.wear());
         profile.buildings = new ArrayList<>(rows.buildings());
@@ -6793,6 +6794,30 @@ public class HomesteadService {
         }
         retainLegacyCraftBlueprints(profile);
         return profile;
+    }
+
+    /** 木盆并入木桶：旧档里的 WOODEN_BASIN 库存按 1:1 计入 WOODEN_BUCKET；超出单格上限的余量留在旧行。 */
+    private void foldRenamedItems(Profile profile) {
+        HomesteadItem legacy = itemRow(profile, "WOODEN_BASIN");
+        if (legacy == null || nz(legacy.getQty()) <= 0) return;
+        long moved = nz(legacy.getQty());
+        HomesteadItem bucket = itemRow(profile, "WOODEN_BUCKET");
+        long room = HomesteadConst.MAX_ITEM_QTY - (bucket == null ? 0L : nz(bucket.getQty()));
+        long transfer = Math.min(moved, Math.max(0L, room));
+        if (transfer <= 0) return;
+        if (bucket == null) {
+            bucket = new HomesteadItem();
+            bucket.setUserId(profile.player.getUserId());
+            bucket.setItemCode("WOODEN_BUCKET");
+            bucket.setQty(transfer);
+            itemMapper.insert(bucket);
+            profile.items.add(bucket);
+        } else {
+            bucket.setQty(nz(bucket.getQty()) + transfer);
+            itemMapper.updateById(bucket);
+        }
+        legacy.setQty(moved - transfer);
+        itemMapper.updateById(legacy);
     }
 
     private void carryServiceSkill(Profile profile, String retired, String replacement) {

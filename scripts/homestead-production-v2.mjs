@@ -468,7 +468,7 @@ for (const chain of foodChains.slice()) {
 }
 // 补给共用原有备料路线，最后一道再按用途加入同档配料。保留旧工序编号和存档映射。
 const soup = [
-  ['鲜乳豆羹', 'Milk and Bean Soup'], ['羊乳虾羹', 'Goat Milk Shrimp Soup'], ['奶白石斑汤', 'Creamy Rockfish Soup'],
+  ['鲜乳豆羹', 'Milk and Bean Soup'], ['羊乳虾羹', 'Goat Milk Shrimp Soup'], ['奶白石斑鱼汤', 'Creamy Rockfish Soup'],
   ['银鳞奶汤', 'Silver Fish Chowder'], ['牦乳鲟鱼羹', 'Yak Milk Sturgeon Chowder'], ['驼乳鲈鱼汤', 'Camel Milk Sea Bass Soup'],
   ['鹿乳鳗羹', 'Deer Milk Eel Soup'], ['马乳旗鱼羹', 'Mare Milk Sailfish Chowder'], ['麟乳龙鱼羹', 'Qilin Milk Dragon Fish Chowder'],
 ]

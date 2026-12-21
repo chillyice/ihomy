@@ -3494,7 +3494,7 @@ export default {
         ascendHint: '带 2 件同部位同品质的垫子',
         ascendCost: '升品花费 {coins} 铜板 + {item} ×{qty}',
         ascendTask: '升阶',
-        ascendTaskHint: '任务装备只有一件，升阶不用垫子，只收磨石与铜板',
+        ascendTaskHint: '任务装备只有一件，升阶不用垫子，只收天然砥石与铜板',
       },
       // 合并(材质独立计划的 P4):同格主材版 + 特产版 → 第三件双材蓝本
       merge: {

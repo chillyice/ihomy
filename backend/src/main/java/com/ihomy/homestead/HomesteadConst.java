@@ -250,7 +250,7 @@ public final class HomesteadConst {
     public static final long REROLL_COINS = 3_000L;
     public static final int REROLL_RARE_QTY = 2;
 
-    /** 升品:同家族 3 件同品质(基底 + 2 件垫子)→ 高一档,上限 EPIC;收磨石 ×3 + 铜板 */
+    /** 升品:同家族 3 件同品质(基底 + 2 件垫子)→ 高一档,上限 EPIC;收天然砥石 ×3 + 铜板 */
     public static final long ASCEND_COINS = 3_000L;
     public static final String ASCEND_ITEM = "WHETSTONE";
     public static final int ASCEND_QTY = 3;

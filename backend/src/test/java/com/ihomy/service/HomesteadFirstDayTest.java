@@ -63,6 +63,15 @@ class HomesteadFirstDayTest {
         return rows.items().stream().filter(item -> code.equals(item.getItemCode())).mapToLong(HomesteadItem::getQty).sum();
     }
 
+    private void stock(String code, long qty) {
+        rows.items().removeIf(item -> code.equals(item.getItemCode()));
+        var item = new HomesteadItem();
+        item.setUserId(USER);
+        item.setItemCode(code);
+        item.setQty(qty);
+        rows.items().add(item);
+    }
+
     private void work(String code, int runs) {
         service.startAction(USER, FAMILY, code, runs, null);
         player.setLastSettleAt(LocalDateTime.now().minusMinutes(10));
@@ -243,6 +252,10 @@ class HomesteadFirstDayTest {
         service.sell(USER, FAMILY, "MULBERRY_BRANCH", 16, null, false, null);
         long coins = player.getCoins();
         assertTrue(coins >= 48);
+        // V18.74 起伐木场首级另收小径原木、松枝与引火炊具包，这里补齐材料后继续走后续流程。
+        stock("PINE_TWIG", 80);
+        stock("SMALL_TIMBER", 1500);
+        stock("P2_WOOD_T1_FIELD_ITEM", 75);
         service.upgradeBuilding(USER, FAMILY, "LUMBER_YARD", 0, false, null);
         assertEquals(coins - 48, player.getCoins());
         var yard = rows.buildings().stream().filter(row -> "LUMBER_YARD".equals(row.getBuildingCode())).findFirst().orElseThrow();

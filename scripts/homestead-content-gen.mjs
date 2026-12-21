@@ -57,7 +57,7 @@ const SKILLS = [
       ['REDWOOD', '红杉木', 'Redwood', 'MATERIAL', 95],
       ['SUNKEN_WOOD', '阴沉木', 'Sunken Wood', 'MATERIAL', 235],
       ['AGARWOOD', '沉香', 'Agarwood', 'MATERIAL', 580],
-      ['BLACK_EBONY', '乌木', 'Black Ebony', 'MATERIAL', 1450],
+      ['BLACK_EBONY', '乌木', 'Ebony', 'MATERIAL', 1450],
       ['IRON_BIRCH', '铁桦木', 'Iron Birch', 'MATERIAL', 3600],
     ],
     rares: [
@@ -90,7 +90,7 @@ const SKILLS = [
       ['MINT', '薄荷', 'Mint', 'MATERIAL', 4],
       ['MUSHROOM', '菌子', 'Mushroom', 'MATERIAL', 9],
       ['WILD_HONEY', '野蜜', 'Wild Honey', 'MATERIAL', 30],
-      ['GINSENG', '山参', 'Wild Ginseng', 'MATERIAL', 80],
+      ['GINSENG', '山参', 'Mountain Ginseng', 'MATERIAL', 80],
       ['DENDROBIUM', '石斛', 'Dendrobium', 'MATERIAL', 200],
       ['LINGZHI', '灵芝', 'Lingzhi', 'MATERIAL', 500],
       ['SNOW_LOTUS', '雪莲', 'Snow Lotus', 'MATERIAL', 1250],
@@ -106,7 +106,7 @@ const SKILLS = [
       ['PICK_MINT', '采薄荷', 'Gather Mint'],
       ['PICK_MUSHROOM', '拔菌子', 'Pick Mushrooms'],
       ['GATHER_HONEY', '取野蜜', 'Collect Honey'],
-      ['DIG_GINSENG', '挖山参', 'Dig Ginseng'],
+      ['DIG_GINSENG', '挖山参', 'Dig Mountain Ginseng'],
       ['PICK_DENDROBIUM', '采石斛', 'Pick Dendrobium'],
       ['SEEK_LINGZHI', '寻灵芝', 'Seek Lingzhi'],
       ['CLIMB_SNOWLOTUS', '攀雪莲', 'Climb for Snow Lotus'],
@@ -124,7 +124,7 @@ const SKILLS = [
     code: 'FISHING', kind: 'GATHER', tier: [
       ['STREAM_FISH', '溪鱼', 'Stream Fish', 'MATERIAL', 4],
       ['RIVER_SHRIMP', '河虾', 'River Shrimp', 'MATERIAL', 7],
-      ['ROCK_FISH', '石斑', 'Rock Fish', 'MATERIAL', 16],
+      ['ROCK_FISH', '石斑鱼', 'Rockfish', 'MATERIAL', 16],
       ['SILVER_FISH', '银鳞鱼', 'Silver Fish', 'MATERIAL', 42],
       ['STURGEON', '鲟鱼', 'Sturgeon', 'MATERIAL', 100],
       ['KOI', '锦鲤', 'Koi', 'MATERIAL', 250],
@@ -140,7 +140,7 @@ const SKILLS = [
     actions: [
       ['CATCH_MINNOW', '钓溪鱼', 'Catch Stream Fish'],
       ['CATCH_SHRIMP', '捞河虾', 'Catch Shrimp'],
-      ['CATCH_ROCKFISH', '钓石斑', 'Catch Rock Fish'],
+      ['CATCH_ROCKFISH', '钓石斑鱼', 'Catch Rockfish'],
       ['CATCH_SILVER', '钓银鳞', 'Catch Silver Fish'],
       ['CATCH_STURGEON', '搏鲟鱼', 'Land a Sturgeon'],
       ['CATCH_KOI', '钓锦鲤', 'Catch a Koi'],
@@ -159,13 +159,13 @@ const SKILLS = [
   {
     code: 'STONE', kind: 'GATHER', tier: [
       ['PEBBLE', '卵石', 'Pebble', 'MATERIAL', 2],
-      ['BLUESTONE', '青石', 'Bluestone', 'MATERIAL', 6],
-      ['WHETSTONE', '磨石', 'Whetstone', 'MATERIAL', 18],
+      ['BLUESTONE', '青砂石', 'Blue Gritstone', 'MATERIAL', 6],
+      ['WHETSTONE', '天然砥石', 'Natural Whetstone', 'MATERIAL', 18],
       ['INKSTONE', '砚石', 'Inkstone', 'MATERIAL', 45],
       ['JADE_ORE', '玉矿', 'Jade Ore', 'MATERIAL', 115],
       ['QUARTZ', '石英', 'Quartz', 'MATERIAL', 290],
       ['INK_JADE', '墨玉', 'Ink Jade', 'MATERIAL', 720],
-      ['METEOR_IRON', '陨铁', 'Meteor Iron', 'MATERIAL', 1800],
+      ['METEOR_IRON', '陨铁', 'Meteoric Iron', 'MATERIAL', 1800],
       ['STAR_CORE_STONE', '星髓石', 'Star Core Stone', 'MATERIAL', 4500],
     ],
     rares: [
@@ -175,13 +175,13 @@ const SKILLS = [
     ],
     actions: [
       ['PICK_PEBBLE', '拾卵石', 'Pick Pebbles'],
-      ['PICK_BLUESTONE', '捡青石', 'Gather Bluestone'],
-      ['POLISH_WHETSTONE', '磨砺石', 'Polish a Whetstone'],
+      ['PICK_BLUESTONE', '捡青砂石', 'Gather Blue Gritstone'],
+      ['POLISH_WHETSTONE', '磨天然砥石', 'Polish a Natural Whetstone'],
       ['SEEK_INKSTONE', '采砚石', 'Seek Inkstone'],
       ['MINE_JADE', '凿玉矿', 'Mine Jade'],
       ['DIG_QUARTZ', '掘石英', 'Dig Quartz'],
       ['TAKE_INK_JADE', '取墨玉', 'Take Ink Jade'],
-      ['DIG_METEOR', '挖陨铁', 'Dig Meteor Iron'],
+      ['DIG_METEOR', '挖陨铁', 'Dig Meteoric Iron'],
       ['MINE_STARSTONE', '采星髓', 'Mine Star Core'],
       ['JADE_HEART', '玉髓之心', 'Heart of Jade'],
       ['MOUNTAIN_RITE', '山神祭', 'Mountain God Rite'],
@@ -196,7 +196,7 @@ const SKILLS = [
     code: 'RANCH', kind: 'GATHER', tier: [
       ['MILK', '鲜奶', 'Fresh Milk', 'MATERIAL', 6],
       ['EGG', '禽蛋', 'Egg', 'MATERIAL', 9],
-      ['WOOL', '羊毛', 'Wool', 'MATERIAL', 20],
+      ['WOOL', '羊毛', 'Sheep Wool', 'MATERIAL', 20],
       ['CREAM', '奶油', 'Cream', 'MATERIAL', 34],
       ['CASHMERE', '绒线', 'Cashmere Yarn', 'MATERIAL', 88],
       ['CAMEL_WOOL', '驼绒', 'Camel Wool', 'MATERIAL', 220],
@@ -212,7 +212,7 @@ const SKILLS = [
     actions: [
       ['MILK_GOAT', '挤羊奶', 'Milk the Goat'],
       ['COLLECT_EGG', '捡禽蛋', 'Collect Eggs'],
-      ['SHEAR_WOOL', '剪羊毛', 'Shear Wool'],
+      ['SHEAR_WOOL', '剪羊毛', 'Shear Sheep Wool'],
       ['CHURN_CREAM', '打奶油', 'Churn Cream'],
       ['COMB_CASHMERE', '梳绒线', 'Comb Cashmere'],
       ['COMB_CAMEL', '剪驼绒', 'Comb Camel Wool'],
@@ -230,14 +230,14 @@ const SKILLS = [
   },
   {
     code: 'FARM', kind: 'GATHER', tier: [
-      ['BEAN', '豆子', 'Bean', 'MATERIAL', 4],
-      ['WHEAT', '麦子', 'Wheat', 'MATERIAL', 6],
+      ['BEAN', '豆子', 'Beans', 'MATERIAL', 4],
+      ['WHEAT', '小麦', 'Wheat', 'MATERIAL', 6],
       ['MILLET', '小米', 'Millet', 'MATERIAL', 9],
       ['BARLEY', '大麦', 'Barley', 'MATERIAL', 20],
       ['BUCKWHEAT', '荞麦', 'Buckwheat', 'MATERIAL', 68],
       ['RICE', '稻米', 'Rice', 'MATERIAL', 170],
       ['SESAME', '芝麻', 'Sesame', 'MATERIAL', 430],
-      ['BLACK_SESAME', '黑芝麻', 'Black sesame', 'MATERIAL', 1080],
+      ['BLACK_SESAME', '黑芝麻', 'Black Sesame', 'MATERIAL', 1080],
       ['IMMORTAL_PEACH', '仙桃', 'Immortal Peach', 'MATERIAL', 2700],
     ],
     rares: [
@@ -253,7 +253,7 @@ const SKILLS = [
       ['HARVEST_BUCKWHEAT', '割荞麦', 'Reap buckwheat'],
       ['HARVEST_RICE', '收稻米', 'Harvest Rice'],
       ['PRESS_SESAME', '榨芝麻', 'Press Sesame'],
-      ['HARVEST_BLACK_SESAME', '打黑芝麻', 'Thresh black sesame'],
+      ['HARVEST_BLACK_SESAME', '打黑芝麻', 'Thresh Black Sesame'],
       ['PICK_PEACH', '摘仙桃', 'Pick an Immortal Peach'],
       ['FIVE_GRAIN', '五谷丰', 'Five Grain Harvest'],
       ['EARTH_RITE', '社日祭', 'Earth God Rite'],
@@ -408,7 +408,7 @@ const SKILLS = [
       ['MAKE_CASHMERE_CHEESE', '制绒酪', 'Make Cashmere Cheese'],
       ['RENDER_GHEE', '炼酥油', 'Render Ghee'],
       ['BOIL_MILK_TEA', '煮奶茶', 'Boil Milk Tea'],
-      ['DRY_BUTTER_TEA', '晾酥油茶', 'Brew Butter Tea'],
+      ['DRY_BUTTER_TEA', '晾奶皮子', 'Dry Milk Skin'],
       ['SET_JADE_MILK', '凝玉乳饮', 'Set Jade Milk'],
       ['MILK_RITE', '乳神祭', 'Milk God Rite'],
       ['SNOW_FEAST', '雪域奶宴', 'Snowland Milk Feast'],
@@ -490,13 +490,13 @@ const SKILLS = [
   },
   {
     code: 'CRAFT', kind: 'PROCESS', tier: [
-      ['WOODEN_BASIN', '木盆', 'Wooden Basin', 'PRODUCT', 15],
+      ['WOODEN_BUCKET', '木桶', 'Wooden Bucket', 'MATERIAL', 15],
       ['WOODEN_STOOL', '木凳', 'Wooden Stool', 'PRODUCT', 38],
       ['STONE_MILL', '石磨', 'Stone Mill', 'PRODUCT', 61],
       ['WOODEN_BOX', '木匣', 'Wooden Box', 'PRODUCT', 179],
       ['REDWOOD_CABINET', '红木柜', 'Redwood Cabinet', 'PRODUCT', 446],
       ['CARVED_SHELF', '雕花架', 'Carved Shelf', 'PRODUCT', 1112],
-      ['SANDALWOOD_SCREEN', '紫檀屏', 'Sandalwood Screen', 'PRODUCT', 1319],
+      ['SANDALWOOD_SCREEN', '黄杨木屏', 'Boxwood Screen', 'PRODUCT', 1319],
       ['MECHANISM_BOX', '机关匣', 'Mechanism Box', 'PRODUCT', 6612],
       ['LU_BAN_LOCK', '鲁班锁', 'Lu Ban Lock', 'PRODUCT', 8208],
     ],
@@ -506,13 +506,13 @@ const SKILLS = [
       ['HEAVEN_CRAFT_SCROLL', '天工图谱', 'Heaven Craft Scroll', 'LEGEND', 120, 300, 3400],
     ],
     actions: [
-      ['CRAFT_BASIN', '箍木盆', 'Hoop a Basin'],
+      ['CRAFT_BASIN', '箍木桶', 'Hoop a Bucket'],
       ['CRAFT_STOOL', '做木凳', 'Make a Stool'],
       ['CRAFT_MILL', '凿石磨', 'Carve a Stone Mill'],
       ['CRAFT_BOX', '打木匣', 'Build a Wooden Box'],
       ['CRAFT_CABINET', '制红木柜', 'Make a Redwood Cabinet'],
       ['CARVE_SHELF', '雕花架', 'Carve a Shelf'],
-      ['BUILD_SCREEN', '装紫檀屏', 'Assemble a Sandalwood Screen'],
+      ['BUILD_SCREEN', '装黄杨木屏', 'Assemble a Boxwood Screen'],
       ['BUILD_MECHANISM', '造机关匣', 'Build a Mechanism Box'],
       ['SOLVE_LUBAN_LOCK', '解鲁班锁', 'Solve the Lu Ban Lock'],
       ['LU_BAN_RITE', '鲁班祭', 'Lu Ban Rite'],
@@ -537,7 +537,7 @@ const SKILLS = [
     ],
     workshop: {
       inputs: [['WOODEN_BOX', 1], ['STONE_MILL', 1]],
-      yields: [['WOODEN_STOOL', 3], ['WOODEN_BASIN', 2]],
+      yields: [['WOODEN_STOOL', 3], ['WOODEN_BUCKET', 2]],
       supply: ['ARROW', 10],
     },
   },
@@ -790,7 +790,7 @@ const SKILLS = [
     ],
     // 拆解吃的是别门的成品;产出值约为投入卖价的 4–6 成,不许出现「拆了更赚」
     inputs: [
-      [['WOODEN_BASIN', 1]],
+      [['WOODEN_BUCKET', 1]],
       [['WOODEN_STOOL', 1]],
       [['LINEN_CLOTH', 1]],
       [['WOOL_CLOTH', 1]],
@@ -981,6 +981,7 @@ function buildItems() {
     }
   }
   for (const [, , , , , code, name, nameEn, price] of WORKSHOP_RECIPES) {
+    if (items.some((item) => item.code === code)) continue;
     items.push(itemDef([code, name, nameEn, 'MATERIAL', price]));
   }
   for (const [skill, prefix, name, en] of [
@@ -1032,22 +1033,22 @@ function buildItems() {
 // Short production chains supplement the level bands. Existing action and item codes stay valid.
 const WORKSHOP_RECIPES = [
   // skill, action, label, English label, level, output, bilingual item name, price, inputs
-  ['RANCH', 'MILK_EWE', '挤绵羊奶', 'Milk a ewe', 25, 'EWE_MILK', '绵羊奶', "Ewe's milk", 18, []],
+  ['RANCH', 'MILK_EWE', '挤绵羊奶', 'Milk a Ewe', 25, 'EWE_MILK', '绵羊奶', 'Ewe Milk', 18, []],
   ['RANCH', 'COLLECT_DUCK_EGG', '收鸭蛋', 'Collect duck eggs', 37, 'DUCK_EGG', '鸭蛋', 'Duck egg', 28, []],
-  ['STONE', 'MINE_TUNGSTEN', '采钨矿', 'Mine tungsten ore', 100, 'TUNGSTEN_ORE', '钨矿', 'Tungsten ore', 4550, []],
+  ['STONE', 'MINE_TUNGSTEN', '采钨矿', 'Mine Tungsten Ore', 100, 'TUNGSTEN_ORE', '钨矿', 'Tungsten Ore', 4550, []],
   ['FORAGE', 'PICK_CLOUDBERRY', '摘云莓', 'Pick cloudberries', 100, 'CLOUDBERRY', '云莓', 'Cloudberry', 2850, []],
   ['FORAGE', 'PULL_FLAX', '拔亚麻', 'Pull flax', 1, 'FLAX', '亚麻', 'Flax', 9, []],
   ['FORAGE', 'PICK_SILK_LEAF', '采桑叶', 'Pick mulberry leaves', 25, 'SILK_LEAF', '桑叶', 'Mulberry leaf', 68, []],
   ['FORAGE', 'PICK_COTTON', '摘棉花', 'Pick cotton', 88, 'COTTON', '棉花', 'Cotton', 1080, []],
-  ['WOOD', 'CUT_SMALL_LOG', '伐小径木', 'Cut small timber', 1, 'SMALL_TIMBER', '小径原木', 'Small timber', 4, []],
-  ['STONE', 'MINE_IRON_ORE', '采铁矿', 'Mine iron ore', 1, 'IRON_ORE', '铁矿石', 'Iron ore', 4, []],
+  ['WOOD', 'CUT_SMALL_LOG', '伐小径木', 'Cut Small Timber', 1, 'SMALL_TIMBER', '小径原木', 'Small Timber', 4, []],
+  ['STONE', 'MINE_IRON_ORE', '采铁矿', 'Mine Iron Ore', 1, 'IRON_ORE', '铁矿石', 'Iron Ore', 4, []],
   ['STONE', 'MINE_COAL', '采煤', 'Mine coal', 13, 'COAL', '煤块', 'Coal', 6, []],
   ['SMITH', 'SMELT_IRON', '冶炼铁锭', 'Smelt iron', 1, 'IRON_INGOT', '铁锭', 'Iron ingot', 12, [['IRON_ORE', 2], ['PINE_TWIG', 1]]],
   ['SMITH', 'MAKE_STEEL', '冶炼钢锭', 'Smelt steel', 13, 'STEEL_INGOT', '钢锭', 'Steel ingot', 32, [['IRON_INGOT', 2], ['COAL', 1]]],
   ['CRAFT', 'SAW_PLANK', '锯木板', 'Saw boards', 1, 'WOOD_PLANK', '木板', 'Wooden board', 7, [['SMALL_TIMBER', 1]]],
   ['CRAFT', 'JOIN_TRUSS', '拼梁架', 'Join a timber truss', 37, 'TIMBER_TRUSS', '梁架', 'Timber truss', 98, [['WOOD_PLANK', 4], ['PINE_LOG', 2]]],
   ['SMITH', 'FORGE_BRACKET', '锻铁连接件', 'Forge an iron bracket', 37, 'IRON_BRACKET', '铁连接件', 'Iron bracket', 54, [['IRON_INGOT', 2], ['COAL', 1]]],
-  ['CRAFT', 'COOPER_BUCKET', '箍木桶', 'Cooper a bucket', 1, 'WOODEN_BUCKET', '木桶', 'Wooden bucket', 40, [['WOOD_PLANK', 3]]],
+  ['CRAFT', 'COOPER_BUCKET', '箍木桶', 'Cooper a Bucket', 1, 'WOODEN_BUCKET', '木桶', 'Wooden Bucket', 40, [['WOOD_PLANK', 3]]],
   ['BREWING', 'PRESS_BERRIES', '压果浆', 'Press berries', 1, 'BERRY_MASH', '果浆', 'Fruit pulp', 11, [['WILD_BERRY', 2]]],
 ];
 
