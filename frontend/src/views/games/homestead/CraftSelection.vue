@@ -18,6 +18,7 @@
             :key="group.line"
             :aria-pressed="group.active"
             :disabled="pending || busy"
+            :data-hs-item="group.picked.item"
             @click="choose(group.picked)"
           >
             <span>{{ $t('games.homestead.remake.lines.' + group.line) }}</span>

@@ -27,6 +27,7 @@
           :key="entry.item"
           type="button"
           :aria-pressed="entry.item === selected"
+          :data-hs-item="entry.item"
           @click="selected = entry.item"
         >
           <span><MaterialIcon :code="entry.item" />{{ itemName(entry.item) }}</span>
@@ -61,7 +62,7 @@
     <h3 class="hs-sub">{{ label('supply') }}</h3>
     <div class="goods">
       <article v-for="offer in river.goods" :key="offer.item">
-        <button type="button" class="product" @click="$emit('inspect', offer.item)">
+        <button type="button" class="product" :data-hs-item="offer.item" @click="$emit('inspect', offer.item)">
           <MaterialIcon :code="offer.item" />{{ itemName(offer.item) }}
         </button>
         <small>{{ label('have', { n: stock(offer) }) }}</small>

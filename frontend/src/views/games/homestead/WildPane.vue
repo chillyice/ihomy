@@ -75,7 +75,7 @@
                 <strong>{{ t(i ? 'brave' : 'shelter') }} · {{ local(row.foe) }}</strong>
                 <span>{{ t('scale', { n: row.strength, drop: i ? 2 : 1 }) }}</span>
                 <span v-if="row.rate" class="ok">{{ t('planRate', { n: row.rate }) }}</span>
-                <span v-for="(qty, code) in row.cost" :key="code" :class="{ warning: !enough(row.cost) }"
+                <span v-for="(qty, code) in row.cost" :key="code" :class="{ warning: !enough(row.cost) }" :data-hs-item="code"
                   >{{ itemName(code) }} {{ inventory[code] || 0 }} / {{ qty }}</span
                 >
               </button>
@@ -129,7 +129,7 @@
           <p>{{ local(foe, 'mechanic') }}</p>
           <EnemyProfile :battle="wildBattles?.['WILD_' + foe.id]" />
           <div class="row">
-            <button type="button" class="hs-mini loot" @click="showSource(foe.drop)">
+            <button type="button" class="hs-mini loot" :data-hs-item="foe.drop" @click="showSource(foe.drop)">
               <MaterialIcon v-if="!textMode" :code="foe.drop" />{{ t('drop') }} · {{ itemName(foe.drop) }} ×{{
                 branch === 'B' && (trekking || focus === 3) ? 2 : 1
               }}
@@ -214,6 +214,7 @@
             :key="enemy.id"
             type="button"
             :disabled="pending"
+            :data-hs-item="enemy.drop"
             :aria-pressed="focus === i"
             @click="pickRecipe(i)"
           >
@@ -224,7 +225,7 @@
         </nav>
         <div class="sheet">
           <div class="row">
-            <h3>{{ itemName(foe.drop) }} · {{ t('refine') }}</h3>
+            <h3 :data-hs-item="foe.drop">{{ itemName(foe.drop) }} · {{ t('refine') }}</h3>
             <button type="button" class="hs-mini" @click="visit('work', foe.refine.skill)">{{ skillName(foe.refine.skill) }} ↗</button>
           </div>
           <div v-if="wild.refineXp" class="row">
@@ -270,6 +271,7 @@
             :key="bp.code"
             type="button"
             class="pattern"
+            :data-hs-item="bp.gear"
             :class="{ ok: bp.learned }"
             @click="visit('blueprint', bp.code)"
           >

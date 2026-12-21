@@ -1101,6 +1101,12 @@ export function useHomestead(onSettlement) {
     const owned = (state.value?.tools || []).find((one) => one.code === tool.code) || {}
     const enhance = Number(owned.enhance) || 0
     const multiplierBp = 10000 + (enhanceMeta.value.levels[enhance - 1]?.bonusBp || 0)
+    const effectLines = toolEffectLines(tool, tier, multiplierBp)
+    const enhanceNote =
+      enhance > 0 && tier > 0
+        ? t('games.homestead.guide.toolEnhanceNote', { n: enhance, x: Number((multiplierBp / 10000).toFixed(2)) })
+        : ''
+    const skillLine = t('games.homestead.codex.toolSkill', { skill: skillName(tool.skill) })
     return {
       code: tool.code,
       icon: '🛠️',
@@ -1118,13 +1124,18 @@ export function useHomestead(onSettlement) {
         { label: t('games.homestead.guide.price'), value: t('games.homestead.guide.noPrice') },
       ],
       stats: [
-        t('games.homestead.codex.toolSkill', { skill: skillName(tool.skill) }),
+        skillLine,
         t('games.homestead.codex.toolTiers', { n: steps.length }),
-        enhance > 0 && tier > 0
-          ? t('games.homestead.guide.toolEnhanceNote', { n: enhance, x: Number((multiplierBp / 10000).toFixed(2)) })
-          : '',
-        ...toolEffectLines(tool, tier, multiplierBp),
+        enhanceNote,
+        ...effectLines,
         ...craftEffectLines(owned.craftSpec, t, te).map((effect) => t('games.homestead.prepStatus.onlyBonus', { effect })),
+      ].filter(Boolean),
+      // 悬停浮卡只放最直观的效果与归属,完整来源/用途留给点击详情
+      hoverStats: [
+        ...effectLines,
+        ...craftEffectLines(owned.craftSpec, t, te).map((effect) => t('games.homestead.prepStatus.onlyBonus', { effect })),
+        skillLine,
+        enhanceNote,
       ].filter(Boolean),
       sources: [
         {
@@ -1146,6 +1157,9 @@ export function useHomestead(onSettlement) {
     const bestSell = gearBestSell.value[gear.code] || 0
     const setName = gear.set ? pickName(setMap.value[gear.set], locale.value) : ''
     const craftSkill = gear.craftSkill || gear.craft?.skill
+    const attr = attrLines(gear.stats)
+    const powerLine = bag ? null : { code: 'powerBp', text: t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }) }
+    const effectLines = (gear.effects || []).map(effectText)
     return {
       code: gear.code,
       icon: '🛡️',
@@ -1176,10 +1190,11 @@ export function useHomestead(onSettlement) {
         gear.band > research.value.tier ? t('games.homestead.workshop.bandGate', { n: gear.band, name: bandName(gear.band) }) : '',
         gear.material ? t('games.homestead.codex.gearMaterial', { material: itemName(gear.material) }) : '',
         setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
-        ...attrLines(gear.stats),
-        bag ? '' : { code: 'powerBp', text: t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }) },
-        ...(gear.effects || []).map(effectText),
+        ...attr,
+        powerLine,
+        ...effectLines,
       ].filter(Boolean),
+      hoverStats: [...attr, ...effectLines, powerLine].filter(Boolean),
       sources: equipmentSources(gear, content.value.equipment).map(({ key, target }) => ({
         text: t('games.homestead.' + key),
         target,
@@ -1195,8 +1210,9 @@ export function useHomestead(onSettlement) {
       related: materialGroup(gear.craft?.materials),
     }
   }
-  const guide = computed(() => {
-    const code = guideCode.value
+  /** 按物品码取详情:点击详情与悬停浮卡共用同一份数据 */
+  const guideFor = (code) => {
+    if (!code) return null
     if (!itemMap.value[code] && toolMap.value[code]) return toolGuide(toolMap.value[code])
     if (!itemMap.value[code] && gearMap.value[code]) return gearGuide(gearMap.value[code])
     const def = itemMap.value[code]
@@ -1370,11 +1386,13 @@ export function useHomestead(onSettlement) {
       owned: qty > 0 ? t('games.homestead.codex.ownedQty', { n: qty }) : '',
       meta,
       stats,
+      hoverStats: stats,
       sources: dedupe(sources),
       uses: dedupe(uses),
       related,
     }
-  })
+  }
+  const guide = computed(() => guideFor(guideCode.value))
   const serviceFinds = computed(() => {
     const skill = pane.value === 'WORK' ? activeSkill.value : pane.value
     return (content.value?.items || []).filter((item) => item.serviceSkill === skill)
@@ -4319,6 +4337,7 @@ export function useHomestead(onSettlement) {
     sellGear,
     guideCode,
     guide,
+    guideFor,
     codex,
     bookSources,
     content,

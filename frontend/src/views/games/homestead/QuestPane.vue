@@ -31,7 +31,7 @@
       <span v-if="giftReceipt">
         {{ $t('games.homestead.quest.rewardLine', { coins: giftReceipt.coins, tokens: giftReceipt.tokens }) }}
         <template v-for="(qty, code) in giftReceipt.materials" :key="code">
-          · <ReferenceIcon :code="code" />{{ itemName(code) }} ×{{ qty }}
+          <span :data-hs-item="code">· <ReferenceIcon :code="code" />{{ itemName(code) }} ×{{ qty }}</span>
         </template>
       </span>
     </div>
@@ -70,9 +70,13 @@
         </span>
       </header>
       <p class="hs-quest-target">
-        <ReferenceIcon :code="row.artCode" :monster="row.type === 'HUNT' ? row.action : undefined" :skill="row.skill" :size="22" />{{
-          row.targetText
-        }}
+        <ReferenceIcon
+          :code="row.artCode"
+          :data-hs-item="row.artCode"
+          :monster="row.type === 'HUNT' ? row.action : undefined"
+          :skill="row.skill"
+          :size="22"
+        />{{ row.targetText }}
       </p>
       <details v-if="row.acceptedItems" class="hs-inspector">
         <summary>{{ $t('games.homestead.remake.deliveryOptions') }}</summary>
@@ -83,9 +87,10 @@
       <i18n-t v-if="row.materials?.length" keypath="games.homestead.quest.materialLine" tag="p" scope="global" class="hs-quest-line">
         <template #list>
           <template v-for="(material, i) of row.materials" :key="material.item">
-            <template v-if="i"> · </template><ReferenceIcon :code="material.item" :size="17" />{{ itemName(material.item) }} ×{{
-              material.qty
-            }}
+            <template v-if="i"> · </template
+            ><span :data-hs-item="material.item"
+              ><ReferenceIcon :code="material.item" :size="17" />{{ itemName(material.item) }} ×{{ material.qty }}</span
+            >
           </template>
         </template>
       </i18n-t>
@@ -137,7 +142,7 @@
     <em>{{ $t('games.homestead.quest.visitorHint', { min: questInfo.visitor.min, max: questInfo.visitor.max }) }}</em>
   </h2>
   <div class="hs-visitor">
-    <span v-for="gift in questInfo.visitor.gift" :key="gift.item" class="hs-visitor-item"
+    <span v-for="gift in questInfo.visitor.gift" :key="gift.item" class="hs-visitor-item" :data-hs-item="gift.item"
       ><ReferenceIcon :code="gift.item" />{{ itemName(gift.item) }} ×{{ gift.qty }}
     </span>
     <button type="button" class="hs-mini is-main" :disabled="busy || questInfo.visitor.claimed" @click="claimVisitorRow">
@@ -150,11 +155,17 @@
     <em>{{ $t('games.homestead.quest.exchangeHint') }}</em>
   </h2>
   <div class="hs-shop-grid">
-    <article v-for="item in heldTallies" :key="item.code" class="hs-shop-item">
+    <article v-for="item in heldTallies" :key="item.code" class="hs-shop-item" :data-hs-item="item.code">
       <b><ReferenceIcon :code="item.code" />{{ item.name }} ×{{ item.qty }}</b>
       <FindRedemption :item="item" :busy="busy" :queue-full="queueFull" :service-eta-text="serviceEtaText" @redeem="redeemFind" />
     </article>
-    <article v-for="row in exchangeRows" :key="row.code" class="hs-shop-item" :class="{ 'is-sold': row.soldOut }">
+    <article
+      v-for="row in exchangeRows"
+      :key="row.code"
+      class="hs-shop-item"
+      :class="{ 'is-sold': row.soldOut }"
+      :data-hs-item="row.item || row.code"
+    >
       <header class="hs-shop-head">
         <b><ReferenceIcon :code="row.item || row.code" :size="25" />{{ row.name }}</b>
         <em>{{ $t('games.homestead.quest.tokenCost', { n: row.tokens }) }}</em>

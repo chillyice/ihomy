@@ -60,7 +60,14 @@
         <template v-if="stage.level > place.level">
           <div class="line">
             <small>{{ label('need') }}</small>
-            <button v-for="(qty, code) in stage.cost" :key="code" type="button" class="bill" @click="$emit('supply', code, place, stage)">
+            <button
+              v-for="(qty, code) in stage.cost"
+              :key="code"
+              type="button"
+              class="bill"
+              :data-hs-item="code"
+              @click="$emit('supply', code, place, stage)"
+            >
               <MaterialIcon :code="code" />
               <span
                 >{{ itemName(code) }} <b>{{ inventory[code] || 0 }}/{{ qty }}</b></span

@@ -101,6 +101,7 @@
           type="button"
           class="hs-mini is-main"
           :disabled="busy"
+          :data-hs-item="trip.missingSupply"
           @click="$emit('supply', trip.missingSupply, origin())"
         >
           {{ $t('games.homestead.explore.prepare', { name: itemName(trip.missingSupply) }) }} ↗

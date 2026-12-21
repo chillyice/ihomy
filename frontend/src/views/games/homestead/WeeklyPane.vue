@@ -36,7 +36,9 @@
             ? $t('games.homestead.weekly.reward', { xp: Number(row.xp).toLocaleString(), crystal: weekly.crystal })
             : $t('games.homestead.growth.bonusOnly', { n: weekly.crystal })
         }}
-        <template v-if="row.item"> · <ReferenceIcon :code="row.item" :size="17" />{{ itemName(row.item) }} ×1</template>
+        <template v-if="row.item">
+          · <span :data-hs-item="row.item"><ReferenceIcon :code="row.item" :size="17" />{{ itemName(row.item) }} ×1</span></template
+        >
       </p>
       <div class="hs-tool-foot">
         <span class="hs-tool-cost">{{ statusText(row) }}</span>

@@ -1,5 +1,5 @@
 <template>
-  <span aria-hidden="true" class="gear-icon">
+  <span aria-hidden="true" class="gear-icon" :data-hs-item="code || undefined">
     <ToolArt v-if="tool" class="gear-art" :code="code" :tier="tier" :crowned="crowned" />
     <span v-else-if="art" class="gear-art" :style="art" />
     <span :class="{ 'gear-glyph': art || tool }">{{ fallback || (tool ? '🛠️' : '') }}</span>

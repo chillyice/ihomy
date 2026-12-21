@@ -54,6 +54,7 @@
               :key="slot.code"
               type="button"
               class="hs-doll-slot"
+              :data-hs-item="slot.item || slot.tool ? slot.artCode : undefined"
               :class="{ 'is-filled': slot.item || slot.tool, 'is-reserved': slot.reserved }"
               :style="{ gridRow: slot.row, gridColumn: slot.col }"
               :aria-pressed="selectedSlot === slot.code"
@@ -79,6 +80,7 @@
               :key="bag.bag"
               type="button"
               class="hs-doll-slot hs-bag-tile"
+              :data-hs-item="bag.cap ? (bag.bag === 'DRINK' ? 'WATER_SKIN' : 'LUNCHBOX') : undefined"
               :class="{ 'is-filled': bag.cap > 0 }"
               :style="{ gridRow: bag.row, gridColumn: bag.col }"
               :aria-label="
@@ -133,7 +135,7 @@
             <button type="button" class="hs-mini" @click="selectedSlot = ''">{{ $t('common.close') }}</button>
           </header>
           <template v-if="selectedWorn">
-            <p>
+            <p :data-hs-item="selectedWorn.code">
               <b :class="'is-' + selectedWorn.quality.toLowerCase()">{{ selectedWorn.name }}</b>
               · <StatIcon code="powerBp" :size="15" /> {{ $t('games.homestead.gear.powerShort', { n: selectedWorn.power }) }}
               <template v-if="selectedWorn.max">
@@ -208,6 +210,7 @@
                 :key="tool.code"
                 type="button"
                 class="hs-filter-chip"
+                :data-hs-item="tool.code"
                 :disabled="busy || !(tool.tier || tool.rank)"
                 @click="wearToolCandidate(tool)"
               >
@@ -224,6 +227,7 @@
                 :key="row.id"
                 type="button"
                 class="hs-filter-chip is-candidate"
+                :data-hs-item="row.code || undefined"
                 :disabled="busy"
                 @click="startTrial(row, selectedSlot, $event)"
               >
@@ -408,6 +412,7 @@
                   :key="tool.code"
                   type="button"
                   class="hs-doll-slot is-filled"
+                  :data-hs-item="tool.code"
                   :aria-pressed="toolCode === tool.code"
                   :title="toolTitle(tool)"
                   @click="toolCode = tool.code"
@@ -434,6 +439,7 @@
                   :key="piece.id"
                   type="button"
                   class="hs-doll-slot is-filled"
+                  :data-hs-item="piece.code"
                   :aria-haspopup="availableTrialSlots(piece).length ? undefined : 'dialog'"
                   :title="pieceTitle(piece)"
                   :aria-label="pieceTitle(piece)"
@@ -482,7 +488,7 @@
     @update:model-value="toolCode = ''"
   >
     <article v-if="selectedTool" class="hs-tool-card">
-      <header class="hs-inst-head">
+      <header class="hs-inst-head" :data-hs-item="selectedTool.code">
         <GearIcon :code="selectedTool.code" :tier="selectedTool.tier" :fallback="selectedTool.icon" />
         <span>{{ $t('games.homestead.toolTier', { n: selectedTool.tier, max: selectedTool.max }) }}</span>
       </header>
@@ -527,7 +533,7 @@
     @update:model-value="closeInspection"
   >
     <template #header="{ titleId }">
-      <header v-if="inspected" class="hs-inst-head item-identity">
+      <header v-if="inspected" class="hs-inst-head item-identity" :data-hs-item="inspected.code">
         <GearIcon :code="inspected.code" :fallback="inventoryIcon(inspected)" />
         <b :id="titleId" class="hs-inst-name">{{ inspected.name }}</b>
         <span class="hs-q" :class="'is-' + inspected.quality.toLowerCase()">{{ inspected.qualityText }}</span>
@@ -574,6 +580,7 @@
           :key="slot"
           type="button"
           class="hs-mini"
+          :data-hs-item="code"
           @click="$emit('inspect', code)"
         >
           {{ $t('games.homestead.remake.' + slot) }} · {{ itemName(code) }}
@@ -604,6 +611,7 @@
           :key="slot.slot"
           type="button"
           class="hs-gem"
+          :data-hs-item="slot.code || undefined"
           :class="{ 'is-filled': !!slot.code, 'is-open': gemPick.id === inspected.id && gemPick.slot === slot.slot }"
           :disabled="busy"
           :title="slot.code ? slot.effectText : $t('games.homestead.gem.emptyHint', { n: inspected.gemMaxTier })"
@@ -633,6 +641,7 @@
           :key="gem.code"
           type="button"
           class="hs-mini"
+          :data-hs-item="gem.code"
           :disabled="busy"
           :title="gem.effectText"
           @click="pickGem(gem)"
@@ -775,6 +784,7 @@
             class="hs-mini"
             v-for="m in inspected.ascendCost?.materials || []"
             :key="m.item"
+            :data-hs-item="m.item"
             :class="{ 'hs-short': (inventory[m.item] || 0) < m.qty }"
             @click="$emit('supply', m.item, upgradeGoal('ascend'))"
           >
@@ -813,6 +823,7 @@
               :key="pad.id"
               type="button"
               class="hs-filter-chip"
+              :data-hs-item="pad.code"
               :class="{ 'is-on': ascendPick.includes(pad.id) }"
               :aria-pressed="ascendPick.includes(pad.id)"
               @click="togglePad(pad.id)"
@@ -849,6 +860,7 @@
             class="hs-mini"
             v-for="m in inspected.mergeCost?.materials || []"
             :key="m.item"
+            :data-hs-item="m.item"
             :class="{ 'hs-short': (inventory[m.item] || 0) < m.qty }"
             @click="$emit('supply', m.item, upgradeGoal('merge'))"
           >
@@ -864,6 +876,7 @@
             :key="partner.id"
             type="button"
             class="hs-filter-chip"
+            :data-hs-item="partner.code"
             :class="{ 'is-on': mergePick === partner.id }"
             :aria-pressed="mergePick === partner.id"
             @click="toggleMergePartner && toggleMergePartner(partner.id)"

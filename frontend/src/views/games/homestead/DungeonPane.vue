@@ -413,7 +413,14 @@
         </div>
         <div v-if="phase === 'END' && lootRows.length" class="arena-loot">
           <span>{{ $t('games.homestead.arena.detail.gained') }}</span>
-          <button v-for="row in lootRows.slice(0, 4)" :key="row.item" type="button" class="hs-mini" @click="inspectDrop(row.item)">
+          <button
+            v-for="row in lootRows.slice(0, 4)"
+            :key="row.item"
+            type="button"
+            class="hs-mini"
+            :data-hs-item="row.item"
+            @click="inspectDrop(row.item)"
+          >
             <ReferenceIcon :code="row.item" /> {{ row.name }} ×{{ row.qty }} ↗
           </button>
           <button v-if="lootRows.length > 4" type="button" class="hs-mini" @click="detailOpen = true">
@@ -422,18 +429,29 @@
         </div>
         <div v-else-if="(phase === 'GAP' || phase === 'REST') && roundLoot.length" class="arena-loot">
           <span>{{ $t('games.homestead.arena.loot') }}</span
-          ><span v-for="[item, n] in roundLoot" :key="item"><ReferenceIcon :code="item" /> {{ itemName(item) }} ×{{ n }}</span>
+          ><span v-for="[item, n] in roundLoot" :key="item" :data-hs-item="item"
+            ><ReferenceIcon :code="item" /> {{ itemName(item) }} ×{{ n }}</span
+          >
         </div>
         <div v-if="phase === 'END' && session.rounds > 0 && (bookLoot || !roundWon || session.blueprints.length)" class="arena-ready">
           <template v-if="bookLoot">
-            <span><ReferenceIcon :code="bookLoot.item" /> {{ explain('readyBook', { name: bookLoot.name }) }}</span>
+            <span :data-hs-item="bookLoot.item"
+              ><ReferenceIcon :code="bookLoot.item" /> {{ explain('readyBook', { name: bookLoot.name }) }}</span
+            >
             <button type="button" class="hs-mini is-main" @click="go('SKILLS')">{{ $t('games.homestead.battle.tabs.skill') }} ↗</button>
           </template>
           <template v-else-if="!roundWon">
             <span>{{ explain('loss') }}</span>
             <button type="button" class="hs-mini" @click="go('GEAR')">{{ $t('games.homestead.tabGear') }} ↗</button>
           </template>
-          <button v-for="code in session.blueprints" :key="code" type="button" class="hs-mini is-main" @click="$emit('blueprint', code)">
+          <button
+            v-for="code in session.blueprints"
+            :key="code"
+            type="button"
+            class="hs-mini is-main"
+            :data-hs-item="code.slice(3)"
+            @click="$emit('blueprint', code)"
+          >
             <ReferenceIcon :code="code.slice(3)" /> {{ explain('blueprint') }} · {{ patternName(code) }} ↗
           </button>
         </div>
@@ -552,7 +570,7 @@
         <h3>{{ $t('games.homestead.arena.detail.gained') }}</h3>
         <ul v-if="lootRows.length" class="arena-detail-list">
           <li v-for="row in lootRows" :key="row.item">
-            <button type="button" class="hs-mini" @click="inspectDrop(row.item)">
+            <button type="button" class="hs-mini" :data-hs-item="row.item" @click="inspectDrop(row.item)">
               <ReferenceIcon :code="row.item" /> {{ row.name }} ↗
             </button>
             <span>×{{ row.qty }}</span>
@@ -564,7 +582,7 @@
         <h3>{{ $t('games.homestead.arena.detail.used') }}</h3>
         <ul v-if="consumedRows.length" class="arena-detail-list">
           <li v-for="row in consumedRows" :key="row.item">
-            <span><ReferenceIcon :code="row.item" /> {{ row.name }}</span>
+            <span :data-hs-item="row.item"><ReferenceIcon :code="row.item" /> {{ row.name }}</span>
             <span>×{{ row.qty }}</span>
           </li>
         </ul>

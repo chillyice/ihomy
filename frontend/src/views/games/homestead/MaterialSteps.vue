@@ -5,7 +5,9 @@
     <ol>
       <li v-for="(step, i) in steps" :key="step.item">
         <span class="step-index">{{ i + 1 }}</span>
-        <button type="button" class="item" @click="$emit('inspect', step.item)"><MaterialIcon :code="step.item" /> {{ step.name }}</button>
+        <button type="button" class="item" :data-hs-item="step.item" @click="$emit('inspect', step.item)">
+          <MaterialIcon :code="step.item" /> {{ step.name }}
+        </button>
         <span v-if="step.tailMissing && step.tailMissing !== step.missing" class="short">{{
           $t('games.homestead.queue.shortAtTail', { n: step.tailMissing })
         }}</span>
@@ -20,6 +22,7 @@
           class="hs-mini"
           :disabled="busy"
           :title="step.workName || step.name"
+          :data-hs-item="step.item"
           @click="step.action ? $emit('trace', step) : $emit('inspect', step.item)"
         >
           {{

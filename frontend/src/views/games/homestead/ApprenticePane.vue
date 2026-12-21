@@ -24,7 +24,14 @@
         </select>
       </label>
       <div class="trainee-rate">
-        <button v-for="output in row.plan.outputs" :key="output.item" type="button" class="hs-mini" @click="$emit('inspect', output.item)">
+        <button
+          v-for="output in row.plan.outputs"
+          :key="output.item"
+          type="button"
+          class="hs-mini"
+          :data-hs-item="output.item"
+          @click="$emit('inspect', output.item)"
+        >
           <ReferenceIcon :code="output.item" :size="18" />{{ itemName(output.item) }} ×{{ output.qty }} ↗
         </button>
         <span v-if="!row.plan.outputs.length">{{ row.jobName }}</span>
@@ -42,7 +49,7 @@
           {{ t('games.homestead.apprentice.' + (row.plan.unconfirmed ? 'estimated' : 'stored')) }} ·
           <template v-for="(one, index) in row.plan.stock" :key="one.item">
             <template v-if="index">{{ t('games.homestead.listSep') }}</template
-            ><ReferenceIcon :code="one.item" :size="17" />{{ itemName(one.item) }} ×{{ one.qty }}
+            ><ReferenceIcon :code="one.item" :size="17" :data-hs-item="one.item" />{{ itemName(one.item) }} ×{{ one.qty }}
           </template>
           <span v-if="row.plan.random && row.plan.runs">{{ t('games.homestead.apprentice.random', { n: row.plan.runs }) }}</span>
         </p>

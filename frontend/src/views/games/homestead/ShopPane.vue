@@ -34,7 +34,7 @@
   <div class="hs-shop-grid">
     <article v-for="row in shopRows" :key="row.code" class="hs-shop-item">
       <header class="hs-shop-head">
-        <b><ReferenceIcon :code="row.item || row.code" :size="25" />{{ row.name }}</b>
+        <b :data-hs-item="row.item || row.code"><ReferenceIcon :code="row.item || row.code" :size="25" />{{ row.name }}</b>
         <em>{{ $t('games.homestead.explore.pointsCost', { n: row.points }) }}</em>
       </header>
       <p class="hs-craft-line">{{ row.info }}</p>

@@ -16,7 +16,14 @@
     <div v-else class="hs-tool-foot">
       <span class="hs-tool-cost">
         {{ row.costText }}
-        <button v-for="m in row.materials" type="button" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
+        <button
+          v-for="m in row.materials"
+          type="button"
+          :key="m.item"
+          class="hs-mini"
+          :data-hs-item="m.item"
+          @click="$emit('inspect', m.item)"
+        >
           <ReferenceIcon :code="m.item" :size="18" />{{ itemName(m.item) }} ×{{ m.qty }}
         </button>
         <em v-if="row.lackText">{{ $t('games.homestead.costLack', { list: row.lackText }) }}</em>

@@ -10,7 +10,14 @@
       </span>
     </div>
     <div class="materials">
-      <button v-for="mat in amounts" :key="mat.item" type="button" :class="{ 'is-short': mat.missing }" @click="$emit('inspect', mat.item)">
+      <button
+        v-for="mat in amounts"
+        :key="mat.item"
+        type="button"
+        :class="{ 'is-short': mat.missing }"
+        :data-hs-item="mat.item"
+        @click="$emit('inspect', mat.item)"
+      >
         <span><MaterialIcon :code="mat.item" /> ×{{ mat.need.toLocaleString() }}</span>
         <b>{{ itemName(mat.item) }}</b>
         <small>{{

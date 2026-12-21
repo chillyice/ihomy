@@ -139,7 +139,7 @@
               <b>{{ local(stage) }}</b>
               <p>{{ local(stage, done ? 'reply' : 'request') }}</p>
             </div>
-            <button type="button" class="pattern" @click="$emit('blueprint', stage.blueprint)">
+            <button type="button" class="pattern" :data-hs-item="gearCode" @click="$emit('blueprint', stage.blueprint)">
               <GearIcon v-if="!textMode" :code="gearCode" />
               <span>
                 <small>{{ learned ? t('earned') : t('chance', { n: patternPpm / 10000 }) }}</small>

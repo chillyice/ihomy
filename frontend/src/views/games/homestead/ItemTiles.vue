@@ -13,6 +13,7 @@
         ['is-tier-' + row.tier]: row.tier >= 1 && row.tier <= 9,
       }"
       :aria-pressed="(row.key ?? row.code) === selected"
+      :data-hs-item="row.item || row.code || row.key || undefined"
       @click="select(row, $event)"
     >
       <slot :row="row">

@@ -22,7 +22,12 @@
       >
         <WorkIllustration v-if="!finished && skillArt[workSkill]" class="work-scene" :skill="workSkill" :paused="currentMaterialsOut" />
         <span v-else class="hs-now-icon" aria-hidden="true">{{ finished ? '✓' : currentAction ? currentIcon : '🛠' }}</span>
-        <span v-if="workGains.length" class="receipt-fresh" aria-hidden="true">
+        <span
+          v-if="workGains.length"
+          class="receipt-fresh"
+          aria-hidden="true"
+          :data-hs-item="workGains[0].money ? undefined : workGains[0].code"
+        >
           <span v-if="workGains[0].money" class="hs-receipt-coin"></span>
           <MaterialIcon v-else :code="workGains[0].code" />
           <b>+{{ compact(workGains[0].qty) }}</b>
@@ -60,7 +65,7 @@
             class="receipt-summary"
             @click="showGains = true"
           >
-            <span v-for="gain in workTotals.slice(0, 3)" :key="gain.code">
+            <span v-for="gain in workTotals.slice(0, 3)" :key="gain.code" :data-hs-item="gain.money ? undefined : gain.code">
               <span v-if="gain.money" class="hs-receipt-coin" aria-hidden="true"></span>
               <MaterialIcon v-else :code="gain.code" /> {{ gain.name }} <b>{{ amount(gain) }}</b>
             </span>
@@ -113,7 +118,7 @@
     <WorkProgress v-if="currentAction || serviceJob" :timer="currentTimer" :label="$t('games.homestead.village.progress')" />
     <div v-else class="progress-space" aria-hidden="true"></div>
     <ActionDialog v-model="showGains" :title="$t('games.homestead.queue.onlineGains')">
-      <div v-for="gain in workTotals" :key="gain.code" class="receipt-line">
+      <div v-for="gain in workTotals" :key="gain.code" class="receipt-line" :data-hs-item="gain.money ? undefined : gain.code">
         <span v-if="gain.money" class="hs-receipt-coin" aria-hidden="true"></span>
         <MaterialIcon v-else :code="gain.code" />
         <span>{{ gain.name }}</span>

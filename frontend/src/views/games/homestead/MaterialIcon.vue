@@ -3,6 +3,7 @@
     v-if="art"
     class="hs-material-icon"
     :style="{ backgroundImage: `url('${art.src}')`, backgroundPosition: art.position }"
+    :data-hs-item="code || undefined"
     aria-hidden="true"
   />
 </template>

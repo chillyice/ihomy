@@ -56,7 +56,9 @@
               {{ cellName }} <small v-if="cell.kind === 'FIGHT'">{{ t('danger', { n: cell.danger }) }}</small>
             </h4>
             <p v-if="cell.text">{{ local(cell, 'text') }}</p>
-            <p v-if="cell.kind === 'CHEST'">{{ t('box', { item: itemName(route.item), chance: extraPercent }) }}</p>
+            <p v-if="cell.kind === 'CHEST'" :data-hs-item="route.item">
+              {{ t('box', { item: itemName(route.item), chance: extraPercent }) }}
+            </p>
             <p v-if="cell.kind === 'END'">{{ t(cell.moves.length ? 'dock' : 'missing', { n: route.inns - trip.inns }) }}</p>
             <p v-if="cell.kind === 'INN'">{{ t(cell.done ? 'shop' : 'mooring') }}</p>
             <button

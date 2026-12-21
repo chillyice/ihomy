@@ -115,6 +115,7 @@
               type="button"
               v-for="need in plan?.bill || row.inputs"
               :key="need.item"
+              :data-hs-item="need.item"
               :class="{ 'is-short': need.have < need.qty && (need.atTail ?? need.have) < need.qty }"
               @click="inspectMaterial(need.item)"
             >
@@ -156,6 +157,7 @@
               v-for="gain in gainRows"
               :key="gain.key"
               type="button"
+              :data-hs-item="gain.item"
               :class="{ chance: gain.rare }"
               @click="inspectMaterial(gain.item)"
             >
@@ -276,7 +278,7 @@
           </button>
         </div>
         <div v-if="expanded" class="work-math">
-          <button v-if="row.toolText" class="tool-open" type="button" @click="inspectMaterial(row.toolCode)">
+          <button v-if="row.toolText" class="tool-open" type="button" :data-hs-item="row.toolCode" @click="inspectMaterial(row.toolCode)">
             <GearIcon :code="row.toolCode" />{{ row.toolText }}
             <span v-if="!preview?.toolEquipped">{{
               $t('games.homestead.prepStatus.' + (row.toolStatus === 'unmade' ? 'unmade' : 'unworn'))

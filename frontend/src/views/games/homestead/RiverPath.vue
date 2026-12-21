@@ -16,6 +16,7 @@
           class="source"
           type="button"
           :disabled="busy"
+          :data-hs-item="row.item"
           @click="$emit('chain', row.item, plan)"
         >
           {{ trailText('source', { item: itemName(row.item), count: row.count }) }} ↗

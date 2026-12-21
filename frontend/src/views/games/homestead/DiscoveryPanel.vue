@@ -8,7 +8,7 @@
       <small>{{ $t('games.homestead.growth.areas') }}</small>
       <ul>
         <li v-for="row in rows" :key="row.key">
-          <button type="button" class="find-name" @click="$emit('inspect', row.item)">
+          <button type="button" class="find-name" :data-hs-item="row.item" @click="$emit('inspect', row.item)">
             <MaterialIcon :code="row.item" /> {{ itemName(row.item) }}
           </button>
           <div>

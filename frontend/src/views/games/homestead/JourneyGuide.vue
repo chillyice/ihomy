@@ -50,7 +50,9 @@
         </p>
         <p v-if="goal.pending" role="status">{{ goal.pending }}</p>
         <p v-if="goal.subject">{{ goal.subject }} · {{ label('rank', { n: goal.rank }) }}</p>
-        <p v-if="goal.need" class="stock">{{ label('stock', { item: itemName(goal.need.item), n: goal.have, target: goal.need.qty }) }}</p>
+        <p v-if="goal.need" class="stock" :data-hs-item="goal.need.item">
+          {{ label('stock', { item: itemName(goal.need.item), n: goal.have, target: goal.need.qty }) }}
+        </p>
       </div>
       <button type="button" class="go" :disabled="expansions?.[goal.pane]?.open === false" @click="$emit('go', goal)">
         {{

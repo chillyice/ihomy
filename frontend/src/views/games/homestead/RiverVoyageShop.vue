@@ -70,7 +70,7 @@
           <p>{{ t(kind + 'Hint') }}</p>
         </div>
         <div v-if="shop[kind]?.length" class="offers trades">
-          <article v-for="row in shop[kind]" :key="row.code">
+          <article v-for="row in shop[kind]" :key="row.code" :data-hs-item="row.code">
             <div class="line">
               <strong>{{ kind === 'trades' ? t(row.code) : itemName(row.code) }} ×{{ row.amount }}</strong>
               <small v-if="row.remaining >= 0">{{ t('left', { n: row.remaining }) }}</small>

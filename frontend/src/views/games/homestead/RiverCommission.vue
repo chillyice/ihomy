@@ -10,13 +10,13 @@
     <p v-else>{{ t(route.code + '.hint') }}</p>
     <progress v-if="sailing" :value="task.progress" :max="task.goal" :aria-label="t(route.code + '.name')" />
     <template v-else>
-      <button type="button" class="material" @click="$emit('inspect', task.material)">
+      <button type="button" class="material" :data-hs-item="task.material" @click="$emit('inspect', task.material)">
         <MaterialIcon :code="task.material" />
         {{ t('reward', { item: itemName(task.material), n: stock, qty: offer?.material || 2 }) }} ↗
       </button>
       <div class="prizes">
         <div>
-          <strong><GearIcon :code="task.gear" /> {{ local('gearName') }}</strong>
+          <strong :data-hs-item="task.gear"><GearIcon :code="task.gear" /> {{ local('gearName') }}</strong>
           <span>{{ skillName(task.gather) }} · {{ $t('games.homestead.river.' + task.effect) }} +{{ task.bp / 100 }}%</span>
           <button v-if="task.pattern" type="button" class="hs-mini" :disabled="busy" @click="$emit('blueprint', task.blueprint)">
             {{ t('craft') }} ↗
@@ -27,7 +27,14 @@
           <strong>{{ local('art') }}</strong>
           <span>{{ skillName(task.process) }} · {{ $t('games.homestead.river.' + task.bonus) }} +{{ task.bonusBp / 100 }}%</span>
           <small v-if="task.studied">✓ {{ t('learned') }}</small>
-          <button v-else-if="task.completed && stock" type="button" class="hs-mini" :disabled="busy" @click="$emit('study', route.code)">
+          <button
+            v-else-if="task.completed && stock"
+            type="button"
+            class="hs-mini"
+            :disabled="busy"
+            :data-hs-item="task.material"
+            @click="$emit('study', route.code)"
+          >
             {{ t('study', { item: itemName(task.material) }) }}
           </button>
           <small v-else>{{ t(task.completed ? 'again' : 'art') }}</small>

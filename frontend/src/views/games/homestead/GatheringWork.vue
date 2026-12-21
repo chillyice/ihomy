@@ -33,6 +33,7 @@
               v-for="row in masteryRows"
               :key="row.code"
               :class="{ 'is-locked': row.state === 'LOCKED', 'is-active': row.current || selected === row.code }"
+              :data-hs-item="row.outputs?.[0]?.item || undefined"
               @click="open(row.code)"
               aria-haspopup="dialog"
             >

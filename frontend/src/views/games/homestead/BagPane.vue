@@ -6,7 +6,7 @@
   </h2>
   <section v-if="!serviceMode && meals.length" class="bag-meals">
     <strong>{{ saleLabel('active', { n: meals.length, max: mealLimits.active }) }}</strong>
-    <div v-for="buff in meals" :key="buff.item">
+    <div v-for="buff in meals" :key="buff.item" :data-hs-item="buff.item">
       <span><ReferenceIcon :code="buff.item" />{{ buff.name }} · {{ buff.effect }}</span>
       <b>{{ buff.timeLeft }}</b>
     </div>
@@ -65,7 +65,7 @@
       />
     </div>
     <div v-if="serviceMode && item" class="hs-item-acts">
-      <button type="button" class="hs-mini" :disabled="busy" @click="serviceOpen = true">
+      <button type="button" class="hs-mini" :disabled="busy" :data-hs-item="item.code" @click="serviceOpen = true">
         <ReferenceIcon :code="item.code" />{{ item.name }} · {{ $t(modeLabel(serviceMode)) }} ↗
       </button>
     </div>
@@ -78,7 +78,7 @@
       @update:model-value="serviceOpen = $event"
     >
       <div class="bag-heading">
-        <h3 v-if="!serviceMode"><ReferenceIcon :code="item.code" :size="26" />{{ item.name }}</h3>
+        <h3 v-if="!serviceMode" :data-hs-item="item.code"><ReferenceIcon :code="item.code" :size="26" />{{ item.name }}</h3>
         <b>{{ saleLabel('have', { n: item.qty }) }}</b>
         <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
       </div>
@@ -209,8 +209,10 @@
           </template>
           <template v-if="swapOffer">
             <b v-if="swapTotal"
-              ><ReferenceIcon :code="item.code" />{{ item.name }} ×{{ swapTotal.give }} →
-              <ReferenceIcon :code="swapOffer.targetItemCode" />{{ swapOffer.name }} ×{{ swapTotal.receive }}</b
+              ><ReferenceIcon :code="item.code" :data-hs-item="item.code" />{{ item.name }} ×{{ swapTotal.give }} →
+              <ReferenceIcon :code="swapOffer.targetItemCode" :data-hs-item="swapOffer.targetItemCode" />{{ swapOffer.name }} ×{{
+                swapTotal.receive
+              }}</b
             >
             <p v-if="swapTotal">{{ saleLabel('keep', { name: item.name, n: swapTotal.left }) }}</p>
             <p v-else class="bag-note">
@@ -292,7 +294,7 @@
       <em>{{ marketResetText }}</em>
     </h2>
     <p class="hs-market-hint">{{ $t('games.homestead.market.hint', { p: marketBonusPercent, n: market.quota }) }}</p>
-    <div v-for="row in marketOrders" :key="row.code" class="hs-market-row" :class="{ 'is-done': !row.remaining }">
+    <div v-for="row in marketOrders" :key="row.code" class="hs-market-row" :class="{ 'is-done': !row.remaining }" :data-hs-item="row.code">
       <span class="hs-market-name"><ReferenceIcon :code="row.code" />{{ row.name }}</span>
       <b class="hs-market-price">{{ compact(row.price) }}</b>
       <span class="hs-market-left">

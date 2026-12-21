@@ -24,7 +24,11 @@
     <article v-if="queueRows.length" class="idle-queue">
       <h3>{{ $t('games.homestead.queue.workTitle', { n: queueRows.length }) }}</h3>
       <ol class="idle-queue-list">
-        <li v-for="(item, index) in queueRows" :key="item.index ?? index">
+        <li
+          v-for="(item, index) in queueRows"
+          :key="item.index ?? index"
+          :data-hs-item="!item.monster && !item.skill ? item.artCode : undefined"
+        >
           <span class="idle-queue-order" aria-hidden="true">{{ index + 1 }}</span>
           <b class="idle-queue-name"><ReferenceIcon :code="item.artCode" :monster="item.monster" :skill="item.skill" />{{ item.name }}</b>
           <small v-if="item.loadoutName" class="idle-queue-loadout">

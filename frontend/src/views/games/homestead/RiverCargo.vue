@@ -5,6 +5,7 @@
       v-for="(qty, item) in items"
       :key="item"
       type="button"
+      :data-hs-item="item"
       :class="{ shortage: inventory && (inventory[item] || 0) < qty }"
       @click="$emit('inspect', item)"
     >

@@ -16,7 +16,7 @@
       </button>
     </div>
     <div class="hs-hand-pair">
-      <article v-for="slot in hands" :key="slot.code" class="hs-hand">
+      <article v-for="slot in hands" :key="slot.code" class="hs-hand" :data-hs-item="slot.gear?.code">
         <small>{{ slot.name }}</small>
         <b v-if="slot.gear || slot.reserved || !slot.tool">{{
           slot.gear?.name || (slot.reserved ? $t('games.homestead.hands.occupied') : $t('games.homestead.slotEmpty'))
@@ -25,7 +25,7 @@
         <button v-if="slot.gear" type="button" class="hs-mini" :disabled="busy || slot.active" @click="selectHand(slot.code)">
           {{ $t(slot.active ? 'games.homestead.hands.selected' : 'games.homestead.hands.select') }}
         </button>
-        <span v-if="slot.tool">
+        <span v-if="slot.tool" :data-hs-item="slot.tool.code">
           <GearIcon :code="slot.tool.code" :fallback="slot.tool.icon" /> {{ slot.tool.name
           }}<template v-if="slot.tool.enhance"> +{{ slot.tool.enhance }}</template>
         </span>

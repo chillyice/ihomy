@@ -157,6 +157,7 @@
         @jump="guideJump"
         @chain="openChain"
       />
+      <ItemHoverCard v-if="hoverGuide" :guide="hoverGuide" :anchor="hoverAnchor" />
     </template>
 
     <div class="hs-wrap" :data-pane="pane" :class="{ 'is-text': textMode }">
@@ -1037,6 +1038,8 @@ import SkillRail from './homestead/SkillRail.vue'
 import IdlePanel from './homestead/IdlePanel.vue'
 import { skillArt } from './homestead/skillArt.js'
 import ItemGuideDialog from './homestead/ItemGuideDialog.vue'
+import ItemHoverCard from './homestead/ItemHoverCard.vue'
+import { useItemHover } from './homestead/useItemHover.js'
 import WorkPane from './homestead/WorkPane.vue'
 import BagPane from './homestead/BagPane.vue'
 import CodexPane from './homestead/CodexPane.vue'
@@ -1166,6 +1169,7 @@ const {
   sellGear,
   guideCode,
   guide,
+  guideFor,
   codex,
   content,
   inspectItem,
@@ -1413,6 +1417,7 @@ const {
   devGrantGear,
   devReset,
 } = useHomestead((before, after) => sound.reward(before, after))
+const { hoverGuide, hoverAnchor } = useItemHover(guideFor)
 provideToolGrowth(toolRows, content)
 const apprenticeNow = computed(() => Math.floor(arenaClock.value / 1000) * 1000)
 provide(apprenticeSupplyKey, {

@@ -21,7 +21,7 @@
       <template v-if="offlineItemRows.length">
         <h4 class="hs-settle-title">{{ $t('games.homestead.offline.itemsLabel') }}</h4>
         <ul class="hs-settle-list">
-          <li v-for="row in offlineItemRows" :key="row.code" class="hs-settle-row">
+          <li v-for="row in offlineItemRows" :key="row.code" class="hs-settle-row" :data-hs-item="row.code">
             <span class="hs-settle-icon" aria-hidden="true">
               <MaterialIcon v-if="itemArt(row.code)" :code="row.code" />
               <GearIcon v-else-if="isTieredTool(row.code) || gearArtwork(row.code)" :code="row.code" />
@@ -76,13 +76,13 @@
       </div>
       <p v-for="name in reportBlueprints" :key="name" class="pattern-found">{{ $t('games.homestead.remake.learnedPattern', { name }) }}</p>
       <ul v-if="reportItems.length || reportGear.length" class="trip-rewards">
-        <li v-for="row in reportItems" :key="row.code">
+        <li v-for="row in reportItems" :key="row.code" :data-hs-item="row.code">
           <MaterialIcon v-if="itemArt(row.code)" :code="row.code" />
           <el-icon v-else aria-hidden="true"><Handbag /></el-icon>
           <span>{{ row.name }}</span>
           <b>×{{ compact(row.qty) }}</b>
         </li>
-        <li v-for="(row, i) in reportGear" :key="'g' + i" class="wide">
+        <li v-for="(row, i) in reportGear" :key="'g' + i" class="wide" :data-hs-item="row.code">
           <GearIcon :code="row.code" />
           <span>
             {{ $t('games.homestead.explore.reportGear', { name: row.name, q: row.quality }) }}
@@ -123,7 +123,7 @@
     :title="$t('games.homestead.explore.openedTitle')"
   >
     <ul v-if="openedRows.length" class="trip-rewards">
-      <li v-for="row in openedRows" :key="row.key" :class="{ wide: row.gear }">
+      <li v-for="row in openedRows" :key="row.key" :class="{ wide: row.gear }" :data-hs-item="row.gear || row.item || undefined">
         <GearIcon v-if="row.gear" :code="row.gear" />
         <MaterialIcon v-else-if="row.item && itemArt(row.item)" :code="row.item" />
         <el-icon v-else aria-hidden="true"><Handbag /></el-icon>

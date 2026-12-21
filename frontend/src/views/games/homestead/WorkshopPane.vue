@@ -52,6 +52,7 @@
           :key="m.item"
           type="button"
           class="hs-mini"
+          :data-hs-item="m.item"
           :class="{ 'hs-short': (inventory?.[m.item] || 0) < m.qty }"
           @click="$emit('supply', m.item, researchGoal)"
         >
@@ -134,6 +135,7 @@
           <WorkHeading
             v-if="entry"
             :title-id="titleId"
+            :data-hs-item="entry.code"
             :name="entry.name"
             :brief="entry.tool ? $t('games.homestead.codex.toolUse', { skill: entry.row.skillName }) : entry.row.desc || entry.row.slotName"
             :level="entry.row.requireLevel"
@@ -357,6 +359,7 @@
           <WorkHeading
             v-if="gemEntry"
             :title-id="titleId"
+            :data-hs-item="gemEntry.code"
             :name="gemEntry.name"
             :brief="$t('games.homestead.gem.craftLine', { n: gemEntry.tier })"
             :level="gemEntry.requireLevel"
@@ -436,7 +439,7 @@
           <div v-if="cost" class="hs-recipe-line">
             <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
             <span>{{ $t('games.homestead.costCoins', { coins: cost.coins.toLocaleString() }) }}</span>
-            <button v-for="m in cost.materials" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
+            <button v-for="m in cost.materials" :key="m.item" class="hs-mini" :data-hs-item="m.item" @click="$emit('inspect', m.item)">
               {{ itemName(m.item) }} ×{{ m.qty }}
             </button>
           </div>
@@ -474,6 +477,7 @@
                 :key="index"
                 type="button"
                 class="hs-protect-slot"
+                :data-hs-item="slot || undefined"
                 :class="{ 'is-filled': slot }"
                 :disabled="busy || !slot"
                 @click="clearProtect(index)"

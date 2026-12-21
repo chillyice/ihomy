@@ -110,7 +110,9 @@
           <button v-if="partner" type="button" @click="pick(partner.code)">
             {{ label(selected.group === 'DECOR' ? 'house' : 'detail') }} · {{ partner.name }} ↗
           </button>
-          <button v-if="short" type="button" @click="prepare(short.item)">{{ label('source', { name: itemName(short.item) }) }} ↗</button>
+          <button v-if="short" type="button" :data-hs-item="short.item" @click="prepare(short.item)">
+            {{ label('source', { name: itemName(short.item) }) }} ↗
+          </button>
         </div>
       </div>
     </div>

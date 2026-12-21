@@ -80,7 +80,7 @@
                 <span class="hs-chain-action">{{ pickName(row.process, locale) }}</span>
                 <small>{{ $t('games.homestead.chain.perRun', { n: row.produceQty }) }}</small>
               </button>
-              <button v-else type="button" class="hs-chain-item" @click="center(row.code)">
+              <button v-else type="button" class="hs-chain-item" :data-hs-item="row.code" @click="center(row.code)">
                 <span class="hs-chain-art" aria-hidden="true">
                   <GearIcon v-if="isTieredTool(row.code) || gearArtwork(row.code)" :code="row.code" />
                   <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
@@ -103,7 +103,14 @@
             </button>
             <span v-else class="hs-chain-detail">{{ linkDetail(link, 'up') }}</span>
             <div v-if="linkChips(link).length" class="hs-recipe-line">
-              <button v-for="chip in linkChips(link)" :key="chip.code" type="button" class="hs-mini" @click="center(chip.code)">
+              <button
+                v-for="chip in linkChips(link)"
+                :key="chip.code"
+                type="button"
+                class="hs-mini"
+                :data-hs-item="chip.code"
+                @click="center(chip.code)"
+              >
                 <ReferenceIcon :code="chip.code" :size="18" />{{ itemName(chip.code) }}
               </button>
             </div>
@@ -112,7 +119,7 @@
         <p v-if="!view.up.blocks.length && !upExtras.length" class="hs-empty">{{ $t('games.homestead.chain.noneUp') }}</p>
       </section>
 
-      <section class="hs-chain-self">
+      <section class="hs-chain-self" :data-hs-item="view.code">
         <span class="hs-chain-self-art" aria-hidden="true">
           <GearIcon v-if="isTieredTool(view.code) || gearArtwork(view.code)" :code="view.code" />
           <MaterialIcon v-else-if="itemArt(view.code)" :code="view.code" />
@@ -198,7 +205,7 @@
                 <span class="hs-chain-action">{{ pickName(row.process, locale) }}</span>
                 <small>{{ $t('games.homestead.chain.perRun', { n: row.produceQty }) }}</small>
               </button>
-              <button v-else type="button" class="hs-chain-item" @click="center(row.code)">
+              <button v-else type="button" class="hs-chain-item" :data-hs-item="row.code" @click="center(row.code)">
                 <span class="hs-chain-art" aria-hidden="true">
                   <GearIcon v-if="isTieredTool(row.code) || gearArtwork(row.code)" :code="row.code" />
                   <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
@@ -220,7 +227,14 @@
             </button>
             <span v-else class="hs-chain-detail">{{ linkDetail(link, 'down') }}</span>
             <div v-if="linkChips(link).length" class="hs-recipe-line">
-              <button v-for="chip in linkChips(link)" :key="chip.code" type="button" class="hs-mini" @click="center(chip.code)">
+              <button
+                v-for="chip in linkChips(link)"
+                :key="chip.code"
+                type="button"
+                class="hs-mini"
+                :data-hs-item="chip.code"
+                @click="center(chip.code)"
+              >
                 <ReferenceIcon :code="chip.code" :size="18" />{{ itemName(chip.code) }}
               </button>
             </div>
@@ -237,7 +251,7 @@
       </h3>
       <p class="hs-chain-bom-hint">{{ $t('games.homestead.chain.baseHint') }}</p>
       <div v-if="view.base.length" class="hs-recipe-line">
-        <button v-for="row in view.base" :key="row.code" type="button" class="hs-mini" @click="center(row.code)">
+        <button v-for="row in view.base" :key="row.code" type="button" class="hs-mini" :data-hs-item="row.code" @click="center(row.code)">
           <ReferenceIcon :code="row.code" :size="18" />{{ itemName(row.code) }} ×{{ fmtQty(row.qty) }}
         </button>
       </div>

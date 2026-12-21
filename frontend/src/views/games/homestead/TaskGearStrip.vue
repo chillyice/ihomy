@@ -3,7 +3,7 @@
     <div v-for="row in taskGearRows" :key="row.slot" class="hs-taskgear-slot">
       <b>{{ row.slotName }}</b>
       <template v-if="row.worn">
-        <span class="hs-taskgear-worn">
+        <span class="hs-taskgear-worn" :data-hs-item="row.worn.code">
           <GearIcon :code="row.worn.code" /> {{ row.worn.name }}
           <em v-if="row.worn.qualityText">· {{ row.worn.qualityText }}</em>
           +{{ row.worn.enhance }}
@@ -22,7 +22,7 @@
         <span class="hs-taskgear-empty">{{ $t('games.homestead.quest.noGear') }}</span>
       </template>
       <span v-for="gear in row.owned" :key="gear.id" class="hs-taskgear-own">
-        <button type="button" class="hs-mini" :disabled="busy" @click="wearTaskGear(gear.id)">
+        <button type="button" class="hs-mini" :disabled="busy" :data-hs-item="gear.code" @click="wearTaskGear(gear.id)">
           <GearIcon :code="gear.code" /> {{ gear.name }}<template v-if="gear.qualityText"> · {{ gear.qualityText }}</template> +{{
             gear.enhance
           }}

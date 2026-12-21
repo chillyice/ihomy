@@ -33,7 +33,7 @@
       <p v-if="!entry" class="hs-empty">{{ $t('games.homestead.compareGear.empty') }}</p>
       <div v-else class="book-entry" :class="kind === 'merge' ? 'is-merge' : 'is-single'">
         <div class="book-info">
-          <div class="book-name">
+          <div class="book-name" :data-hs-item="entry.output">
             <GearIcon :code="entry.output" fallback="⚒" />
             <div>
               <strong>{{ gearName(entry.output) }}</strong>
@@ -97,6 +97,7 @@
                 type="button"
                 class="hs-mini"
                 :aria-label="$t('games.homestead.remake.partRecipe', { name: gearName(code) })"
+                :data-hs-item="code"
                 @click="inspect(code)"
               >
                 <GearIcon :code="code" /> {{ gearName(code) }} ↗

@@ -5,6 +5,7 @@
       v-for="row in rows"
       :key="(row.item || row.patterns?.join('/') || row.kind) + (row.extra ? '+' : '')"
       :type="row.item ? 'button' : undefined"
+      :data-hs-item="row.item || undefined"
       class="drop"
       :class="{ inactive: state(row), book: row.item?.startsWith('BOOK_') }"
       @click="row.item && $emit('inspect', row.item)"

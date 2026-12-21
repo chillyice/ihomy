@@ -5,7 +5,9 @@
       <section v-for="(row, i) of rows" :key="row.entryId" class="job" :class="{ active: row.current }" :aria-label="row.name">
         <header class="job-title">
           <span>{{ row.current ? $t('games.homestead.queue.active') : $t('games.homestead.queue.waiting', { n: i }) }}</span>
-          <b><ReferenceIcon :code="row.artCode" :monster="row.monster" :skill="row.skill" :size="23" />{{ row.name }}</b>
+          <b :data-hs-item="!row.monster && !row.skill ? row.artCode : undefined"
+            ><ReferenceIcon :code="row.artCode" :monster="row.monster" :skill="row.skill" :size="23" />{{ row.name }}</b
+          >
           <span class="job-progress">{{ progress(row) }}</span>
         </header>
         <div v-if="row.swap && previewCount(row)" class="job-detail">

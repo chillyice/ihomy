@@ -1,5 +1,11 @@
 <template>
-  <span v-if="art" class="reference-icon" :style="{ '--reference-size': size + 'px' }" aria-hidden="true">
+  <span
+    v-if="art"
+    class="reference-icon"
+    :style="{ '--reference-size': size + 'px' }"
+    :data-hs-item="art.kind === 'item' || art.kind === 'gear' ? code : undefined"
+    aria-hidden="true"
+  >
     <BestiaryPortrait v-if="art.kind === 'monster'" :code="art.code" class="portrait" />
     <GearIcon v-else-if="art.kind === 'gear'" :code="art.code" />
     <MaterialIcon v-else-if="art.kind === 'item'" :code="art.code" />

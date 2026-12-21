@@ -21,10 +21,16 @@
     <strong v-if="wildSummary" class="report-summary report-wild-summary">{{ wildSummary }}</strong>
     <div v-if="highlights.length" class="report-choices">
       <template v-for="row in highlights" :key="row.key">
-        <button v-if="row.blueprint" type="button" class="hs-mini report-pattern" @click="$emit('blueprint', row.blueprint)">
+        <button
+          v-if="row.blueprint"
+          type="button"
+          class="hs-mini report-pattern"
+          :data-hs-item="row.blueprint.slice(3)"
+          @click="$emit('blueprint', row.blueprint)"
+        >
           <ReferenceIcon :code="row.blueprint.slice(3)" /> {{ row.name }} ↗
         </button>
-        <button v-else-if="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">
+        <button v-else-if="row.item" type="button" class="hs-mini" :data-hs-item="row.item" @click="$emit('inspect', row.item)">
           <ReferenceIcon :code="row.item" /> {{ row.name }} {{ row.value }}
         </button>
         <strong v-else>{{ row.name }} {{ row.value }}</strong>
@@ -91,10 +97,16 @@
       </div>
       <div v-else class="report-detail">
         <div v-for="row in highlights" :key="row.key" class="report-reward">
-          <button v-if="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">
+          <button v-if="row.item" type="button" class="hs-mini" :data-hs-item="row.item" @click="$emit('inspect', row.item)">
             <ReferenceIcon :code="row.item" /> {{ row.name }}
           </button>
-          <button v-else-if="row.blueprint" type="button" class="hs-mini" @click="$emit('blueprint', row.blueprint)">
+          <button
+            v-else-if="row.blueprint"
+            type="button"
+            class="hs-mini"
+            :data-hs-item="row.blueprint.slice(3)"
+            @click="$emit('blueprint', row.blueprint)"
+          >
             <ReferenceIcon :code="row.blueprint.slice(3)" /> {{ row.name }} ↗
           </button>
           <span v-else>{{ row.name }}</span>
