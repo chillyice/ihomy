@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.mapper.StoreCaseMapper">
+    <sql id="entry">
+        id, kind, family_id AS familyId, actor_id AS actorId, subject_id AS subjectId, state, note
+    </sql>
+    <select id="members" resultType="com.ihomy.mapper.StoreCaseMapper$Member">
+        SELECT u.id, COALESCE(NULLIF(u.nickname,''),CONCAT('#',u.id)) AS nickname, r.role_code AS role,
+            IF(r.role_code='CHILD' OR TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) &lt; 18,1,0) AS minor,
+            IF(r.role_code IN ('OWNER','MEMBER') AND TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) >= 18,1,0) AS adult
+        FROM sys_user_role ur JOIN sys_role r ON ur.role_id=r.id AND r.status='ENABLED'
+        JOIN sys_user u ON u.id=ur.user_id AND u.deleted=0 AND u.status='ACTIVE'
+        JOIN sys_family_info f ON f.id=ur.family_id AND f.deleted=0
+        WHERE ur.family_id=#{f} AND r.role_code IN ('OWNER','MEMBER','CHILD','GUEST')
+    </select>
+    <select id="families" resultType="map">
+        SELECT f.id,f.name,r.role_code AS role,
+          (SELECT COUNT(*) FROM sys_user_role m WHERE m.family_id=f.id) AS members,
+          (SELECT COUNT(*) FROM sys_user_role m WHERE m.family_id=f.id AND m.role_id=ur.role_id) AS sameRole
+        FROM sys_user_role ur JOIN sys_role r ON ur.role_id=r.id
+        JOIN sys_family_info f ON f.id=ur.family_id AND f.deleted=0 WHERE ur.user_id=#{u} ORDER BY f.id
+    </select>
+    <select id="ops" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM sys_user_role ur JOIN sys_role r ON ur.role_id=r.id
+          JOIN sys_user u ON u.id=ur.user_id AND u.deleted=0 AND u.status='ACTIVE'
+          WHERE ur.user_id=#{u} AND ur.family_id IS NULL AND r.role_code='OPS' AND r.status='ENABLED')
+    </select>
+    <select id="mine" resultType="com.ihomy.mapper.StoreCaseMapper$Entry">
+        SELECT <include refid="entry"/> FROM sys_store_case
+        WHERE ((actor_id=#{u} AND family_id IN (0,#{f}))
+           OR (subject_id=#{u} AND family_id=#{f} AND kind IN ('OFFER','GUARDIAN')))
+          AND (kind!='OFFER' OR updated_at > NOW() - INTERVAL 48 HOUR)
+    </select>
+    <select id="queue" resultType="com.ihomy.mapper.StoreCaseMapper$Entry">
+        SELECT <include refid="entry"/> FROM sys_store_case WHERE kind=#{kind} AND state='PENDING' ORDER BY id LIMIT 100
+    </select>
+    <select id="lock" resultType="com.ihomy.mapper.StoreCaseMapper$Entry">
+        SELECT <include refid="entry"/> FROM sys_store_case WHERE id=#{id}
+          AND (kind!='OFFER' OR updated_at > NOW() - INTERVAL 48 HOUR) FOR UPDATE
+    </select>
+    <select id="lockUser" resultType="long">
+        SELECT id FROM sys_user WHERE id=#{u} AND deleted=0 AND status='ACTIVE' FOR UPDATE
+    </select>
+    <insert id="save">
+        INSERT INTO sys_store_case(kind,family_id,actor_id,subject_id,state,note)
+        VALUES(#{e.kind},#{e.familyId},#{e.actorId},#{e.subjectId},#{e.state},#{e.note})
+        ON DUPLICATE KEY UPDATE state=#{e.state},note=#{e.note},updated_at=NOW()
+    </insert>
+    <update id="transition">
+        UPDATE sys_store_case SET state=#{state} WHERE id=#{id}
+    </update>
+    <update id="cancelOffers">
+        UPDATE sys_store_case SET state='CANCELLED' WHERE actor_id=#{u} AND kind='OFFER'
+        AND state IN ('PENDING','ACCEPTED') AND (#{f}=0 OR family_id=#{f})
+    </update>
+    <select id="sources" resultType="map">
+        SELECT 'REMINDER' AS kind,id,created_by AS author FROM family_reminder WHERE family_id=#{f}
+        UNION ALL SELECT 'ANNIVERSARY',id,created_by FROM family_anniversary WHERE family_id=#{f} AND deleted=0
+        UNION ALL SELECT 'PLAN',id,created_by FROM family_plan WHERE family_id=#{f}
+    </select>
+</mapper>

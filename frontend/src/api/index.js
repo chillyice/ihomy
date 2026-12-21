@@ -34,6 +34,14 @@ export const dailyApi = {
 }
 
 // 认证相关:图形验证码
+// 仅由 Store 独立入口引用。后端未开启时不可回退到普通首页。
+export const storeApi = {
+  profile: () => request.get('/store/profile'),
+  home: () => request.get('/store/home'),
+  photos: (id) => request.get(`/store/albums/${id}`),
+  act: (action, target, note, password) => request.post('/store/actions', { action, target, note, password }),
+}
+
 export const authApi = {
   captcha: () => request.get('/auth/captcha'),
   families: () => request.get('/auth/families'),

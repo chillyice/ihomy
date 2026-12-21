@@ -32,7 +32,7 @@ export function frontendConfig({ mode }, iosStore = false) {
       __APP_VERSION__: JSON.stringify(appVersion),
     },
     plugins: [
-      isApp && appGameAssets(appVersion, iosStore ? 'dist-ios-store-game-assets' : 'dist-game-assets'),
+      isApp && !iosStore && appGameAssets(appVersion),
       vue(),
       AutoImport({
         imports: ['vue', 'vue-router', 'pinia'],

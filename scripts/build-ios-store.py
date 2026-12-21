@@ -36,6 +36,46 @@ def check_config(config):
     require(not any(server.get(k) for k in ("url", "allowNavigation", "appStartPath")), "Unexpected server override")
 
 
+def prepare_store(ios):
+    """Apply the Store-only entitlement, bridge, permission and privacy resource set to a copy."""
+    require(ios.resolve() != IOS.resolve(), "Use a disposable project")
+    app = ios / "App"
+    project = app / "App.xcodeproj/project.pbxproj"
+    text = project.read_text(encoding="utf-8")
+    require("path = IhomyPluginsSystem.swift;" in text, "Review Store bridge reference")
+    text = text.replace("path = IhomyPluginsSystem.swift;", 'path = "../../Store/IhomyStore.swift";')
+    text = text.replace("App/HealthApp.entitlements", "App/App.entitlements")
+    info = app / "App/Info.plist"
+    source = plist(info)
+    for k in list(source):
+        if k.endswith("UsageDescription") or k in ("BGTaskSchedulerPermittedIdentifiers", "UIBackgroundModes"):
+            del source[k]
+    source["NSCameraUsageDescription"] = "如选择拍照，将照片添加到你确认的相册。"
+    source["NSPhotoLibraryUsageDescription"] = "选择照片并在确认后添加到你的家庭或私人相册。"
+    source["UIApplicationShortcutItems"] = [s for s in source["UIApplicationShortcutItems"]
+                                             if s["UIApplicationShortcutItemType"] in ("schedule", "album")]
+    info.write_bytes(plistlib.dumps(source))
+    share = app / "IhomyShare/Info.plist"
+    source = plist(share)
+    source["NSExtension"]["NSExtensionAttributes"]["NSExtensionActivationRule"] = {
+        "NSExtensionActivationSupportsImageWithMaxCount": 10
+    }
+    share.write_bytes(plistlib.dumps(source))
+    phases = ("504EC3021FED79650016851F", "D1000005D1000005D1000005", "D1000008D1000008D1000008")
+    for n, (target, phase) in enumerate(zip(("App", *EXTENSIONS), phases)):
+        ref = f"F81{n:021X}"
+        obj = f"F82{n:021X}"
+        source = ios / "Store" / target / "PrivacyInfo.xcprivacy"
+        require(plist(source)["NSPrivacyTracking"] is False, "Check privacy declaration")
+        text = text.replace("/* Begin PBXFileReference section */", "/* Begin PBXFileReference section */\n"
+                            f'{ref} = {{isa = PBXFileReference; lastKnownFileType = text.xml; path = "../Store/{target}/PrivacyInfo.xcprivacy"; sourceTree = SOURCE_ROOT; }};')
+        text = text.replace("/* Begin PBXBuildFile section */", "/* Begin PBXBuildFile section */\n"
+                            f"{obj} = {{isa = PBXBuildFile; fileRef = {ref}; }};")
+        anchor = text.index("files = (", text.index(phase + " /* Resources */ = {")) + len("files = (")
+        text = text[:anchor] + obj + "," + text[anchor:]
+    project.write_bytes(text.encode("utf-8"))
+
+
 def check_sources():
     require(re.fullmatch(r"V\d+\.\d+", VERSION), "Invalid VERSION")
     check_config(json.loads((FRONT / "capacitor.config.json").read_text(encoding="utf-8")))
@@ -63,6 +103,8 @@ def check_web(web):
     require((web / "index.html").is_file() and not (web / "sw.js").exists(), "Missing entry or unexpected SW")
     scripts = list((web / "assets").rglob("*.js"))
     require(scripts, "Missing JS chunks")
+    for name in ("game-assets.json", "mini-games", "emulatorjs", "ruffle"):
+        require(not (web / name).exists(), "Unexpected external game asset: " + name)
     for path in scripts:
         data = path.read_bytes()
         for token in BLOCKED_JS:
@@ -82,7 +124,10 @@ def check_app(app, platform):
         require(info["DTPlatformName"] == platform, f"Wrong SDK for {target}")
         binary = (bundle / info["CFBundleExecutable"]).read_bytes()
         require(binary, f"Empty executable: {target}")
+        require(plist(bundle / "PrivacyInfo.xcprivacy") == plist(IOS / "Store" / target / "PrivacyInfo.xcprivacy"),
+                f"Wrong privacy manifest for {target}")
         if target == "App":
+            require(b"IhomyStorePlugin" in binary, "Store bridge missing")
             require(b"IhomyLockedWebView" in binary, "WebView directory lock missing")
             for marker in (b"IhomyUpdater", b"IhomyWebLaunch", b"IhomyWebArchive", b"IhomyWebRelease"):
                 require(marker not in binary, f"Unexpected updater in binary: {marker!r}")
@@ -106,6 +151,7 @@ def build():
         (stage / "node_modules").symlink_to(FRONT / "node_modules", target_is_directory=True)
         shutil.copytree(IOS, stage / "ios", ignore=shutil.ignore_patterns(
             "public", ".build", "build", "DerivedData", "xcuserdata", "Pods", "capacitor.config.json", "config.xml"))
+        prepare_store(stage / "ios")
         shutil.copytree(FRONT / "public/app-icons", stage / "public/app-icons")
         shutil.copytree(WEB, stage / "dist")
         subprocess.run([FRONT / "node_modules/.bin/cap", "sync", "ios"], cwd=stage, check=True)

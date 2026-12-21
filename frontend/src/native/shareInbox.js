@@ -6,7 +6,7 @@ import router from '@/router'
 import { useUserStore } from '@/stores/user'
 import { fileFromBase64 } from '@/utils/file'
 
-const IhomyShare = registerPlugin('IhomyShare')
+export const IhomyShare = registerPlugin('IhomyShare')
 /** 会话内缓存:登录跳转/刷新页面后仍能拿回同一份分享内容 */
 const CACHE_KEY = 'ihomy:share:pending'
 

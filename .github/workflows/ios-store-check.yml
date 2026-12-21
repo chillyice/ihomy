@@ -1,20 +1,8 @@
 name: iOS Store unsigned verification
 
+# macOS minutes are reserved for explicit release checks.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/ios-store-check.yml'
-      - 'scripts/build-ios-store.py'
-      - 'frontend/ios/**'
-      - 'frontend/capacitor.config.json'
-      - 'frontend/package*.json'
-      - 'frontend/vite*.js'
-      - 'frontend/scripts/app-game-assets.mjs'
-      - 'frontend/src/App.vue'
-      - 'frontend/src/native/**'
-      - 'frontend/src/views/settings/AppSettings.vue'
-      - 'docs/设计想法/功能/iOS数据与权限清单.md'
 
 permissions:
   contents: read

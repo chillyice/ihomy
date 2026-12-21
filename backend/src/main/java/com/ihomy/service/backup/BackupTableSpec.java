@@ -69,6 +69,7 @@ public final class BackupTableSpec {
         if (table == null || columns == null) return null;
         if (NEVER_DUMP.contains(table) || FAMILY_GLOBAL_SKIP.contains(table)) return null;
         if (Set.of("sys_ai_conversation", "sys_ai_message", "sys_ai_action").contains(table)) return null;
+        if ("sys_store_case".equals(table)) return null; // 举报身份、注销与监护审核不得随单家庭导出
         if ("content_diary".equals(table)) return new FamilyFilter("`family_id` = ? AND `visibility` <> 'PRIVATE'", 1);
         if ("content_comment".equals(table)) return new FamilyFilter(
                 "`family_id` = ? AND (`content_type` <> 'diary' OR NOT EXISTS "

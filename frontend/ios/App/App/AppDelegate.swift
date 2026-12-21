@@ -12,7 +12,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         // 必须在启动结束前注册 BGTask,且标识与 Info.plist 的
         // BGTaskSchedulerPermittedIdentifiers 完全一致,否则注册即崩。
+        #if !IHOMY_IOS_STORE
         IhomyBackground.register()
+        #endif
 
         // 冷启动的快捷方式先存住,等 WebView 装好监听再投递。
         // URL 型深链由 `SceneDelegateProxy` 在 `capacitorViewDidAppear` 后统一转发,这里不重复接。
@@ -24,11 +26,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func applicationDidEnterBackground(_ application: UIApplication) {
         // 每次退后台都重排一次:系统执行过一轮后不会自动续排。
+        #if !IHOMY_IOS_STORE
         IhomyBackground.schedule()
+        #endif
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
+        #if !IHOMY_IOS_STORE
         IhomyBackground.schedule()
+        #endif
     }
 
     /// iOS 12 及之前的快捷方式回调;Scene 工程里通常走 SceneDelegate,两处都留。

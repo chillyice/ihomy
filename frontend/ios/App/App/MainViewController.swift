@@ -53,6 +53,11 @@ class MainViewController: CAPBridgeViewController {
         }
 
         // 与前端 `src/native/*.js` 的 registerPlugin 名一一对应,改名会直接让调用落空。
+        #if IHOMY_IOS_STORE
+        bridge.registerPluginInstance(IhomyStorePlugin())
+        bridge.registerPluginInstance(IhomySharePlugin())
+        bridge.registerPluginInstance(IhomyLockedWebView())
+        #else
         bridge.registerPluginInstance(IhomyBiometricPlugin())
         bridge.registerPluginInstance(IhomyHapticsPlugin())
         bridge.registerPluginInstance(IhomyAppIconPlugin())
@@ -78,6 +83,8 @@ class MainViewController: CAPBridgeViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             IhomyBackground.schedule()
         }
+
+        #endif
 
         // 快捷方式冷启动:AppDelegate/SceneDelegate 已把待处理深链存下来。
         // 此时桥与 App 插件都已就绪(`registerPlugins()` 在 init 里跑过),把桥交出去后即可按

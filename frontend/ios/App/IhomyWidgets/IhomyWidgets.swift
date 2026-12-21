@@ -65,7 +65,7 @@ struct IhomyTodayProvider: TimelineProvider {
     private func load() -> IhomyTodayEntry {
         IhomyTodayEntry(
             date: Date(),
-            loggedIn: !IhomyPrefs.token.isEmpty,
+            loggedIn: IhomyWidgetStore.storeSnapshotVisible,
             items: IhomyWidgetStore.readCache("today"),
             info: IhomyWidgetStore.readTodayInfo(),
             updatedAt: IhomyPrefs.updatedAt("today")
@@ -150,13 +150,18 @@ struct IhomyTodayWidget: Widget {
             IhomyTodayView(entry: entry)
         }
         .configurationDisplayName(IhomyL10n.t("今日概览", "Today"))
+        #if IHOMY_IOS_STORE
+        .description(IhomyL10n.t("最近同步的家庭日程。", "Recently synced family events."))
+        #else
         .description(IhomyL10n.t("农历、天气与最近的日程。", "Lunar date, weather and upcoming plans."))
+        #endif
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
 
 // MARK: - 今日提醒(桌面勾选)
 
+#if !IHOMY_IOS_STORE
 @available(iOS 17.0, *)
 struct IhomyToggleReminderIntent: AppIntent {
     static var title: LocalizedStringResource = "完成提醒"
@@ -186,6 +191,8 @@ struct IhomyToggleReminderIntent: AppIntent {
     }
 }
 
+#endif
+
 struct IhomyReminderEntry: TimelineEntry {
     let date: Date
     let loggedIn: Bool
@@ -211,7 +218,7 @@ struct IhomyReminderProvider: TimelineProvider {
     private func load() -> IhomyReminderEntry {
         IhomyReminderEntry(
             date: Date(),
-            loggedIn: !IhomyPrefs.token.isEmpty,
+            loggedIn: IhomyWidgetStore.storeSnapshotVisible,
             items: IhomyWidgetStore.readCache("reminder"),
             updatedAt: IhomyPrefs.updatedAt("reminder")
         )
@@ -249,6 +256,7 @@ struct IhomyReminderView: View {
                         ForEach(Array(today.prefix(maxRows).enumerated()), id: \.offset) { _, item in
                             HStack(spacing: 6) {
                                 IhomyOccurrenceRow(item: item)
+                                #if !IHOMY_IOS_STORE
                                 if #available(iOSApplicationExtension 17.0, *) {
                                     Button(intent: IhomyToggleReminderIntent(key: item.key)) {
                                         Image(systemName: "circle")
@@ -257,6 +265,7 @@ struct IhomyReminderView: View {
                                     }
                                     .buttonStyle(.plain)
                                 }
+                                #endif
                             }
                         }
                     }
@@ -280,7 +289,11 @@ struct IhomyReminderWidget: Widget {
             IhomyReminderView(entry: entry)
         }
         .configurationDisplayName(IhomyL10n.t("今日提醒", "Reminders"))
+        #if IHOMY_IOS_STORE
+        .description(IhomyL10n.t("查看今天的提醒。", "View today’s reminders."))
+        #else
         .description(IhomyL10n.t("今天的提醒与待办,可直接勾选。", "Today's reminders and tasks, checkable from the home screen."))
+        #endif
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
@@ -322,7 +335,7 @@ struct IhomyCountdownProvider: TimelineProvider {
         }
         return IhomyCountdownEntry(
             date: Date(),
-            loggedIn: !IhomyPrefs.token.isEmpty,
+            loggedIn: IhomyWidgetStore.storeSnapshotVisible,
             next: next,
             days: next.map { ihomyDaysLeft($0) } ?? 0,
             updatedAt: IhomyPrefs.updatedAt("countdown")
@@ -415,7 +428,7 @@ struct IhomyBookProvider: TimelineProvider {
     private func load() -> IhomyBookEntry {
         IhomyBookEntry(
             date: Date(),
-            loggedIn: !IhomyPrefs.token.isEmpty,
+            loggedIn: IhomyWidgetStore.storeSnapshotVisible,
             hasCache: !IhomyPrefs.cache("book").isEmpty,
             summary: IhomyWidgetStore.readBook(),
             updatedAt: IhomyPrefs.updatedAt("book")
@@ -560,6 +573,59 @@ struct IhomyCallWidget: Widget {
     }
 }
 
+#if IHOMY_IOS_STORE
+@available(iOSApplicationExtension 16.2, *)
+struct IhomyTimerWidget: Widget {
+    private func badge(_ ctx: ActivityViewContext<IhomyTimerAttributes>) -> some View {
+        Image(systemName: ctx.isStale ? "checkmark.circle.fill" : "timer")
+            .foregroundStyle(ctx.isStale ? Color.green : Color.orange)
+    }
+
+    private func remaining(_ ctx: ActivityViewContext<IhomyTimerAttributes>) -> some View {
+        Text(timerInterval: ctx.attributes.start...ctx.attributes.end, countsDown: true)
+            .monospacedDigit().multilineTextAlignment(.trailing)
+    }
+
+    private var brand: some View {
+        HStack(spacing: 4) {
+            Image("icon-96").resizable().frame(width: 16, height: 16).clipShape(RoundedRectangle(cornerRadius: 4))
+            Text("ihomy").font(.system(size: 12, weight: .semibold, design: .rounded))
+        }
+    }
+
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: IhomyTimerAttributes.self) { ctx in
+            HStack {
+                brand
+                badge(ctx)
+                Text(ctx.isStale ? IhomyL10n.t("已到时", "Time’s up") : IhomyL10n.t("厨房计时", "Kitchen timer"))
+                Spacer()
+                remaining(ctx)
+            }.padding().widgetURL(URL(string: "ihomy://timer"))
+        } dynamicIsland: { ctx in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { badge(ctx) }
+                DynamicIslandExpandedRegion(.trailing) { brand }
+                DynamicIslandExpandedRegion(.bottom) {
+                    HStack {
+                        Text(ctx.isStale ? IhomyL10n.t("已到时", "Time’s up") : IhomyL10n.t("厨房计时", "Kitchen timer"))
+                        Spacer()
+                        remaining(ctx).font(.title2)
+                    }
+                }
+            } compactLeading: {
+                remaining(ctx).font(.caption).frame(width: 55)
+            } compactTrailing: {
+                brand
+            } minimal: {
+                badge(ctx)
+            }
+            .widgetURL(URL(string: "ihomy://timer"))
+        }
+    }
+}
+#endif
+
 // MARK: - 卡片包
 
 @main
@@ -569,9 +635,13 @@ struct IhomyWidgetsBundle: WidgetBundle {
         IhomyTodayWidget()
         IhomyReminderWidget()
         IhomyCountdownWidget()
+        #if !IHOMY_IOS_STORE
         IhomyBookWidget()
         if #available(iOSApplicationExtension 16.2, *) {
             IhomyCallWidget()
         }
+        #else
+        if #available(iOSApplicationExtension 16.2, *) { IhomyTimerWidget() }
+        #endif
     }
 }

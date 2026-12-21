@@ -5027,3 +5027,23 @@ INSERT IGNORE INTO `sys_dict_item` (`dict_group`, `dict_value`, `meaning`) VALUE
 ('health_metric', 'RUNNING_GROUND_CONTACT_TIME',   '跑步触地时间'),
 ('health_metric', 'RUNNING_VERTICAL_OSCILLATION',  '跑步垂直振幅'),
 ('health_metric', 'RUNNING_CADENCE',               '跑步步频');
+
+-- iOS 商店版，默认关闭，仅全站备份包含敏感工单
+CREATE TABLE IF NOT EXISTS `sys_store_case` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `kind` VARCHAR(24) NOT NULL COMMENT '事项类型',
+  `family_id` BIGINT NOT NULL COMMENT '发起家庭，账号级为0',
+  `actor_id` BIGINT NOT NULL COMMENT '发起人',
+  `subject_id` BIGINT NOT NULL DEFAULT 0 COMMENT '相对方成员',
+  `object_id` BIGINT NOT NULL DEFAULT 0 COMMENT '关联内容或申请',
+  `state` VARCHAR(24) NOT NULL,
+  `note` VARCHAR(240) NOT NULL DEFAULT '' COMMENT '最少必要说明或政策版本',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_store_item` (`actor_id`,`family_id`,`kind`,`subject_id`,`object_id`),
+  KEY `idx_store_inbox` (`subject_id`,`family_id`,`kind`,`state`,`id`),
+  KEY `idx_store_queue` (`kind`,`state`,`id`),
+  KEY `idx_store_actor` (`actor_id`,`kind`,`state`,`id`),
+  KEY `idx_store_family` (`family_id`,`kind`,`state`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商店版授权、家庭移交、举报与注销处理记录';

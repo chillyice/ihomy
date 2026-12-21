@@ -11,6 +11,15 @@ import Foundation
 #if canImport(ActivityKit) && !IHOMY_PERSONAL
 import ActivityKit
 
+#if IHOMY_IOS_STORE
+@available(iOS 16.2, *)
+struct IhomyTimerAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {}
+    let start: Date
+    let end: Date
+}
+#endif
+
 @available(iOS 16.2, *)
 struct IhomyCallAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
@@ -444,6 +453,14 @@ struct IhomyUnread {
 enum IhomyWidgetStore {
     private static let windowDays = 30
 
+    static var storeSnapshotVisible: Bool {
+        #if IHOMY_IOS_STORE
+        return IhomyAppGroup.defaults.double(forKey: "store.snapshotUntil") > Date().timeIntervalSince1970
+        #else
+        return !IhomyPrefs.token.isEmpty
+        #endif
+    }
+
     static func fetchOccurrences(token: String) async throws -> [IhomyOccurrence] {
         let from = Date()
         let to = Calendar.current.date(byAdding: .day, value: windowDays - 1, to: from) ?? from
@@ -479,6 +496,7 @@ enum IhomyWidgetStore {
         return info
     }
 
+    #if !IHOMY_IOS_STORE
     static func fetchBookSummary(token: String) async throws -> IhomyBookSummary {
         guard let data = try await IhomyAPI.get("/book/summary", token: token) as? [String: Any] else {
             return IhomyBookSummary()
@@ -504,6 +522,8 @@ enum IhomyWidgetStore {
         try await IhomyAPI.post("/reminder/\(id)/toggle-done?date=\(date)", token: token)
     }
 
+    #endif
+
     // MARK: 缓存读写
 
     static func cache(items: [IhomyOccurrence], for widgetId: String) {
@@ -514,6 +534,9 @@ enum IhomyWidgetStore {
     }
 
     static func readCache(_ widgetId: String) -> [IhomyOccurrence] {
+        #if IHOMY_IOS_STORE
+        guard storeSnapshotVisible else { return [] }
+        #endif
         guard let text = IhomyPrefs.cache(widgetId).data(using: .utf8),
               let root = try? JSONSerialization.jsonObject(with: text) as? [String: Any],
               let items = root["items"] as? [[String: Any]] else {
@@ -552,6 +575,7 @@ enum IhomyWidgetStore {
 
     /// App 在前台改过提醒/账目后由 JS 调 `refreshWidgets`,
     /// 拉一轮数据并让卡片立刻重绘(不指望下一个 30 分钟)。
+    #if !IHOMY_IOS_STORE
     static func syncAll() async {
         let token = IhomyPrefs.token
         guard !token.isEmpty else { return }
@@ -568,6 +592,8 @@ enum IhomyWidgetStore {
         }
         reloadWidgets()
     }
+
+    #endif
 
     static func reloadWidgets() {
         #if canImport(WidgetKit)
@@ -870,7 +896,7 @@ enum IhomyNotify {
 
 // MARK: - 后台刷新
 
-#if !IHOMY_EXTENSION
+#if !IHOMY_EXTENSION && !IHOMY_IOS_STORE
 enum IhomyBackground {
     static let refreshTaskIdentifier = "top.ihomy.app.refresh"
 
@@ -1015,6 +1041,15 @@ enum IhomyShareStore {
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
         }
+        #if IHOMY_IOS_STORE
+        let now = Date().timeIntervalSince1970 * 1000
+        guard let received = root["receivedAt"] as? Double, received <= now, now - received < 3600000,
+              let owner = root["storeOwner"] as? String, !owner.isEmpty,
+              owner == IhomyAppGroup.defaults.string(forKey: "store.owner") else {
+            clear()
+            return nil
+        }
+        #endif
         return root
     }
 

@@ -1,6 +1,7 @@
 """Exercise the Store artifact verifier using synthetic bundles, without Xcode or credentials."""
 import importlib.util
 import json
+import shutil
 import plistlib
 import tempfile
 import unittest
@@ -36,11 +37,44 @@ class StoreChecks(unittest.TestCase):
             if target != "App":
                 info["NSExtension"] = {"NSExtensionPointIdentifier": store.EXTENSIONS[target]}
             (bundle / "Info.plist").write_bytes(plistlib.dumps(info))
-            (bundle / target).write_bytes(b"IhomyLockedWebView" if target == "App" else b"extension")
+            shutil.copy2(store.IOS / "Store" / target / "PrivacyInfo.xcprivacy", bundle)
+            (bundle / target).write_bytes(b"IhomyStorePlugin IhomyLockedWebView" if target == "App" else b"extension")
 
     def test_project_and_complete_bundle(self):
         store.check_sources()
         store.check_app(self.app, "iphoneos")
+
+    def test_manual_mac_runs_only(self):
+        workflows = store.IOS.parent.parent / ".github/workflows"
+        for name in ("ios-ipa.yml", "ios-store-check.yml"):
+            text = (workflows / name).read_text(encoding="utf-8")
+            triggers = text.split("\non:\n", 1)[1].split("\n\n", 1)[0].strip()
+            self.assertEqual(triggers, "workflow_dispatch:")
+
+    def test_external_games_and_wrong_privacy_rejected(self):
+        public = self.web
+        (public / "emulatorjs").mkdir()
+        with self.assertRaisesRegex(ValueError, "Unexpected external game asset"):
+            store.check_web(public)
+        (public / "emulatorjs").rmdir()
+        (self.app / "PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps({"NSPrivacyTracking": True}))
+        with self.assertRaisesRegex(ValueError, "Wrong privacy"):
+            store.check_app(self.app, "iphoneos")
+
+    def test_staged_project(self):
+        ios = self.app.parent / "ios"
+        shutil.copytree(store.IOS, ios, ignore=shutil.ignore_patterns("public", "build", ".build", "Pods"))
+        store.prepare_store(ios)
+        pbx = (ios / "App/App.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+        self.assertEqual(pbx.count("/PrivacyInfo.xcprivacy"), 3)
+        self.assertNotIn("HealthApp.entitlements", pbx)
+        info = store.plist(ios / "App/App/Info.plist")
+        self.assertNotIn("UIBackgroundModes", info)
+        self.assertEqual({k for k in info if k.endswith("UsageDescription")},
+                         {"NSCameraUsageDescription", "NSPhotoLibraryUsageDescription"})
+        self.assertEqual(len(info["UIApplicationShortcutItems"]), 2)
+        with self.assertRaises(ValueError):
+            store.prepare_store(store.IOS)
 
     def test_wrong_platform(self):
         with self.assertRaisesRegex(ValueError, "Wrong SDK"):
@@ -65,7 +99,7 @@ class StoreChecks(unittest.TestCase):
 
     def test_reject_updater_and_missing_directory_lock(self):
         for binary in (b"IhomyLockedWebView IhomyUpdaterPlugin", b"IhomyLockedWebView IhomyWebLaunch", b"unlocked"):
-            (self.app / "App").write_bytes(binary)
+            (self.app / "App").write_bytes(b"IhomyStorePlugin " + binary)
             with self.assertRaisesRegex(ValueError, "Unexpected updater|directory lock"):
                 store.check_app(self.app, "iphoneos")
 

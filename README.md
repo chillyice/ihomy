@@ -52,7 +52,7 @@ ihomy 不是又一个「家庭群 + 网盘」的拼装组合。它把一家人�
 | 前端 | Vue 3.5 + Vite 8 + Element Plus + Pinia + vue-i18n + GSAP + PWA |
 | 移动端 | Capacitor 8（Android / iOS 原生壳，与 Web 同构） |
 | 后端 | Spring Boot 4.1（JDK 21 虚拟线程）+ MyBatis-Plus + JWT 双 token |
-| 数据 | MySQL 8.4（主库 134 张表 + 独立 `games` 库）+ Redis 8（缓存 / 验证码 / 令牌黑名单） |
+| 数据 | MySQL 8.4（主库 135 张表 + 独立 `games` 库）+ Redis 8（缓存 / 验证码 / 令牌黑名单） |
 | 通信 | REST + WebSocket（聊天室 / 牌局房间）+ WebRTC（通话） |
 | 媒体 | HLS.js、Ruffle、EmulatorJS、Jellyfin、three.js（3D 麻将） |
 

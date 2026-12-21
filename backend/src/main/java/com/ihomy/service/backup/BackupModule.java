@@ -89,7 +89,7 @@ public enum BackupModule {
             "sys_family_ai_model", "sys_family_ai_feature", "sys_synonym", "sys_oss_component",
             "sys_media_server", "sys_media_user_config", "sys_iot_config", "sys_iot_device", "sys_iot_data",
             "sys_holiday", "sys_ai_conversation", "sys_ai_message", "sys_ai_action",
-            "sys_backup_policy"
+            "sys_backup_policy", "sys_store_case"
     )),
 
     /** 上传文件:uploads 目录下的照片/视频/图书等实体文件,不对应表 */

@@ -21,6 +21,9 @@ final class ShareViewController: UIViewController {
     private static let thumbSide = 720
 
     private let statusLabel = UILabel()
+    #if IHOMY_IOS_STORE
+    private let storeOwner = IhomyAppGroup.defaults.string(forKey: "store.owner") ?? ""
+    #endif
     private let receivedAt = Int(Date().timeIntervalSince1970 * 1000)
 
     private let lock = NSLock()
@@ -64,10 +67,29 @@ final class ShareViewController: UIViewController {
             return
         }
 
+        #if IHOMY_IOS_STORE
+        guard !storeOwner.isEmpty, storeOwner == IhomyAppGroup.defaults.string(forKey: "store.owner") else {
+            statusLabel.text = IhomyL10n.t("请先在 ihomy 登录并允许接收照片", "Sign in and enable photo sharing in ihomy first")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.finish(empty: false) }
+            return
+        }
+        let providers = items.flatMap { $0.attachments ?? [] }
+        guard (1...10).contains(providers.count),
+              providers.allSatisfy({ $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }) else {
+            finish(empty: true)
+            return
+        }
+        #endif
+
         // 先清空上一份收件,再往里复制;清空与写入都在扩展里完成。
         IhomyShareStore.clear()
 
         let group = DispatchGroup()
+        #if IHOMY_IOS_STORE
+        for provider in providers {
+            loadFile(provider: provider, typeIdentifier: typeIdentifier(for: provider, conformingTo: .image), isImage: true, group: group)
+        }
+        #else
         for item in items {
             if let title = item.attributedTitle?.string, !title.isEmpty {
                 lock.lock()
@@ -95,6 +117,7 @@ final class ShareViewController: UIViewController {
             }
         }
 
+        #endif
         group.notify(queue: .main) { [weak self] in
             self?.persistAndOpen()
         }
@@ -285,14 +308,30 @@ final class ShareViewController: UIViewController {
             "skippedImages": images,
             "skippedDocs": docs
         ]
-        guard IhomyShareStore.save(payload) else {
+        #if IHOMY_IOS_STORE
+        guard !storeOwner.isEmpty, storeOwner == IhomyAppGroup.defaults.string(forKey: "store.owner") else {
+            IhomyShareStore.clear()
+            statusLabel.text = IhomyL10n.t("请先在 ihomy 登录并允许接收照片", "Sign in and enable photo sharing in ihomy first")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.finish(empty: false) }
+            return
+        }
+        let outgoing = payload.merging(["storeOwner": storeOwner]) { _, new in new }
+        #else
+        let outgoing = payload
+        #endif
+        guard IhomyShareStore.save(outgoing) else {
             statusLabel.text = IhomyL10n.t("保存分享内容失败", "Failed to save the shared content")
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
                 self?.finish(empty: true)
             }
             return
         }
+        #if IHOMY_IOS_STORE
+        statusLabel.text = IhomyL10n.t("已暂存，请在一小时内打开 ihomy 选择相册", "Open ihomy within an hour to choose an album")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.finish(empty: false) }
+        #else
         openHostApp()
+        #endif
     }
 
     private func clip(_ text: String) -> String {
@@ -303,6 +342,7 @@ final class ShareViewController: UIViewController {
 
     /// 分享扩展不能直接 `UIApplication.shared.open`;沿响应链找 `openURL:` 是通用做法,
     /// 找不到时再退 `extensionContext.open`。
+    #if !IHOMY_IOS_STORE
     private func openHostApp() {
         let target = URL(string: "ihomy://share")!
         var responder: UIResponder? = self
@@ -319,6 +359,8 @@ final class ShareViewController: UIViewController {
             self?.finish(empty: false)
         }
     }
+
+    #endif
 
     private func finish(empty: Bool) {
         guard !finished else { return }

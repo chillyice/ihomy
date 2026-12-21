@@ -1,17 +1,8 @@
 name: iOS personal IPA
 
+# macOS minutes are reserved for explicit release checks.
 on:
   workflow_dispatch:
-  push:
-    branches: [main, codex/ios-ipa]
-    paths:
-      - '.github/workflows/ios-ipa.yml'
-      - 'scripts/build-ios-ipa.py'
-      - 'frontend/ios/**'
-      - '!frontend/ios/**/*.md'
-      - 'frontend/capacitor.config.json'
-      - 'frontend/package.json'
-      - 'frontend/package-lock.json'
 
 permissions:
   contents: read

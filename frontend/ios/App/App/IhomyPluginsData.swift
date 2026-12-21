@@ -17,6 +17,7 @@ import CryptoKit
 import UniformTypeIdentifiers
 import Darwin
 
+#if !IHOMY_IOS_STORE
 // MARK: - 系统日历
 
 /// 单向导出到本机「ihomy」日历,给站内提醒做兜底。
@@ -775,6 +776,8 @@ private extension FileManager {
         return cancelled
     }
 }
+
+#endif
 
 // MARK: - 系统分享收件
 
