@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import com.ihomy.homestead.core.HomesteadVoyageShop.Supply;
 
 import static com.ihomy.homestead.core.HomesteadVoyageAtlas.ROUTES;
 import static com.ihomy.homestead.core.HomesteadVoyageBoard.*;
@@ -34,11 +35,11 @@ public final class HomesteadVoyage {
     public record Order(int quantity, int tickets, Map<String, Long> cost, int completed, boolean active,
                         boolean delivered, int progress) {}
 
-    private static Map<String, Long> orderCost(Route route) {
+    static Map<String, Long> orderCost(Route route, Map<String, Long> supply) {
         int tier = route.required() < 4 ? 1 : route.required() < 10 ? 4 : 7;
         String food = "P2_FOOD_T" + tier + "_1";
         String drink = "P2_DRINK_T" + tier + "_1";
-        var cost = new LinkedHashMap<>(route.cost());
+        var cost = new LinkedHashMap<>(supply);
         cost.put(food, 2L);
         cost.put(drink, 1L);
         return cost;
@@ -46,18 +47,18 @@ public final class HomesteadVoyage {
 
     private static Order order(Context ctx, Route route) {
         boolean active = ctx.value(ORDER) > 0 && ctx.value(TRIP + route.code()) > 0;
-        return new Order(route.capacity() - 1, route.capacity() - 3, orderCost(route),
+        return new Order(route.capacity() - 1, route.capacity() - 3, orderCost(route, route.cost()),
                 ctx.value("VOY_ORDERS_" + route.code()), active, active && ctx.value(DELIVERED) > 0,
                 active ? ctx.value(TRIP + "WORK") + ctx.value(TRIP + "FIGHT") : 0);
     }
 
     public record RouteView(String code, String name, String nameEn, String desc, String descEn,
                             int tier, int inns, int required, int finished, boolean found, String item,
-                            Map<String, Long> cost, Map<String, Long> reward, Order order, Commission commission) {}
+                            Map<String, Long> cost, Map<String, Long> reward, Order order, Commission commission, List<Supply> supplies) {}
     public record Commission(String material, String blueprint, String gear, String gearName, String gearNameEn,
                              String gather, String effect, int bp, String process, String art, String artEn,
                              String bonus, int bonusBp, int progress, int goal, int completed, boolean studied,
-                             boolean delivered) {}
+                             boolean delivered, boolean pattern) {}
 
     private static Commission commission(Context ctx, Route route) {
         var d = RiverDiscipline.valueOf(route.code());
@@ -65,7 +66,8 @@ public final class HomesteadVoyage {
         return new Commission(d.material(), d.blueprint(), d.gear(), d.gearName, d.gearNameEn,
                 d.gather, d.effect, d.bp, d.process, d.art, d.artEn, d.bonus, d.bonusBp,
                 current ? Math.min(d.goal, progress(ctx, d)) : 0, d.goal, ctx.value(d.completed()),
-                ctx.value(d.studied()) > 0, current && ctx.value(TRIP + "COMMISSION") > 0);
+                ctx.value(d.studied()) > 0, current && ctx.value(TRIP + "COMMISSION") > 0,
+                ctx.patterns().contains(d.blueprint()));
     }
 
     private static int progress(Context ctx, RiverDiscipline d) {
@@ -84,9 +86,9 @@ public final class HomesteadVoyage {
     public record JournalPage(String code, String route, String name, String nameEn, String hint, String hintEn,
                               boolean unlocked, String text, String textEn) {}
     public record Trip(String route, String crew, int crewLevel, int step, int steps, int position, int inns,
-                       Pack pack, List<Cell> cells, int found) {}
+                       Pack pack, List<Cell> cells, int found, int loads, int shells, List<Integer> rowShifts) {}
     public record Last(String route, boolean finished, boolean lost, int explored, int found,
-                       int tickets, Map<String, Long> loot) {}
+                       int tickets, Map<String, Long> loot, int shells, int clearShells, boolean pattern, int patternChance) {}
 
     public static List<Map<String, String>> materialSources() {
         return ROUTES.stream().map(route -> {
@@ -111,7 +113,8 @@ public final class HomesteadVoyage {
             return new RouteView(route.code(), route.name().zh(), route.name().en(),
                     route.description().zh(), route.description().en(), tier, innRings(tier).size(), route.required(),
                     ctx.value(FINISHED + "_" + route.code()), ctx.value("VOY_FOUND_" + route.code()) > 0,
-                    route.item(), route.cost(), route.reward(), order(ctx, route), commission(ctx, route));
+                    route.item(), route.cost(), route.reward(), order(ctx, route), commission(ctx, route),
+                    List.of(1, 2, 3).stream().map(n -> HomesteadVoyageShop.supply(route, n)).toList());
         }).toList());
         result.put("crew", HomesteadRiverside.places().stream().map(place -> crew(ctx, place)).toList());
         result.put("pages", pages(ctx));
@@ -120,7 +123,8 @@ public final class HomesteadVoyage {
         result.put("trip", sailing ? trip(ctx, route) : null);
         result.put("last", route != null && !sailing ? new Last(route.code(), ctx.value(CLOSED) == ARRIVED,
                 ctx.value(CLOSED) == LOST, new HomesteadVoyageBoard(ctx, route).explored(), ctx.value(TRIP + "FOUND"),
-                ctx.value(TRIP + "TICKETS"), loot(ctx, route)) : null);
+                ctx.value(TRIP + "TICKETS"), loot(ctx, route), ctx.value(TRIP + "SHELLS"), ctx.value(TRIP + "CLEAR_SHELLS"),
+                ctx.value(TRIP + "PATTERN") > 0, ctx.value(TRIP + "PATTERN_CHANCE")) : null);
         return result;
     }
 
@@ -175,25 +179,30 @@ public final class HomesteadVoyage {
         var crew = HomesteadRiverside.places().stream().map(Place::skill)
                 .filter(key -> ctx.value(TRIP + key) > 0).findFirst().orElse(SOLO);
         return new Trip(route.code(), crew, ctx.value(TRIP + crew), board.explored(), END, ctx.value(TRIP + "POSITION"),
-                ctx.value(TRIP + "INN"), board.pack(), board.visible(), ctx.value(TRIP + "FOUND"));
+                ctx.value(TRIP + "INN"), board.pack(), board.visible(), ctx.value(TRIP + "FOUND"),
+                HomesteadVoyageShop.loads(ctx), ctx.value(TRIP + "SHELLS"), board.rowShifts());
     }
 
     // Only the old hold and the delivery are settled here. Chests pay into the yard immediately.
     private static Map<String, Long> loot(Context ctx, Route route) {
         var items = new LinkedHashMap<String, Long>();
         if (ctx.value(CARGO) > 0) items.put(route.item(), (long) ctx.value(CARGO));
-        if (ctx.value(CLOSED) == ARRIVED) items.putAll(route.reward());
-        if (ctx.value(TRIP + "COMMISSION") > 0) items.put(RiverDiscipline.valueOf(route.code()).material(), 2L);
+        if (ctx.value(CLOSED) == ARRIVED) {
+            var supply = HomesteadVoyageShop.supply(route, HomesteadVoyageShop.loads(ctx));
+            items.putAll(supply.reward());
+            if (ctx.value(TRIP + "COMMISSION") > 0)
+                items.put(RiverDiscipline.valueOf(route.code()).material(), (long) supply.material());
+        }
         return items;
     }
 
     public static Change act(Context ctx, String action, String target, int quantity) {
-        if (quantity != 1 || target == null) throw new IllegalArgumentException("行舟每次只能选一项");
+        if (target == null || (!"VOY_SAIL".equals(action) && quantity != 1)) throw new IllegalArgumentException("行舟每次只能选一项");
         Route route = currentRoute(ctx);
         boolean sailing = route != null && ctx.value(CLOSED) == 0;
         if ("VOY_SAIL".equals(action)) {
             if (sailing) throw new IllegalArgumentException("已有一条船在途中");
-            return sail(ctx, target);
+            return sail(ctx, target, quantity);
         }
         if (!sailing) throw new IllegalArgumentException("请先选择航线出发");
         if ("VOY_LAND".equals(action) && route.code().equals(target)) {
@@ -218,6 +227,7 @@ public final class HomesteadVoyage {
                     && ctx.progress().putIfAbsent("VOY_PAGE_" + route.pages().get(i).code(), 1) == null)
                 ctx.progress().merge("VOY_PAGES", 1, Integer::sum);
         }
+        if (found > 0 || id == END) HomesteadVoyageShop.credit(ctx, route, id);
         if (id == END) return finish(ctx, route);
         return new Change(Map.of(), found > 0 ? Map.of(route.item(), (long) found) : Map.of(),
                 "水路已更新。", "Course updated.");
@@ -227,7 +237,7 @@ public final class HomesteadVoyage {
         return ctx.value(TRIP + "INN") > 0 && ctx.value(CLOSED) == 0 && currentRoute(ctx) != null;
     }
 
-    private static Change sail(Context ctx, String target) {
+    private static Change sail(Context ctx, String target, int loads) {
         String[] parts = target.split(":", -1);
         boolean order = parts.length == 3 && "ORDER".equals(parts[2]);
         if (parts.length != 2 && !order) throw new IllegalArgumentException("请选择航线和同行人");
@@ -252,6 +262,8 @@ public final class HomesteadVoyage {
         }
         var progress = ctx.progress();
         progress.keySet().removeIf(key -> key.startsWith(TRIP));
+        var supply = HomesteadVoyageShop.supply(route, loads);
+        HomesteadVoyageShop.embark(ctx, loads);
         if (order) progress.put(ORDER, 1);
         progress.put(TRIP + route.code(), 1);
         if (level > 0) progress.put(TRIP + parts[1], level);
@@ -259,7 +271,7 @@ public final class HomesteadVoyage {
         progress.put("VOY_DAY", ctx.day());
         progress.put("VOY_USED", 1);
         progress.merge(SAILED, 1, Integer::sum);
-        return new Change(order ? orderCost(route) : route.cost(), Map.of(),
+        return new Change(order ? supply.orderCost() : supply.cost(), Map.of(),
                 "解缆出发，" + route.name().zh() + "。", "Cast off for " + route.name().en() + ".");
     }
 
@@ -267,9 +279,11 @@ public final class HomesteadVoyage {
         var progress = ctx.progress();
         progress.put(CLOSED, ARRIVED);
         var discipline = RiverDiscipline.valueOf(route.code());
+        String blueprint = null;
         if (progress(ctx, discipline) >= discipline.goal) {
             progress.merge(discipline.completed(), 1, Math::addExact);
             progress.put(TRIP + "COMMISSION", 1);
+            blueprint = HomesteadVoyageShop.drawPattern(ctx, route, discipline.blueprint());
         }
         progress.merge(FINISHED, 1, Integer::sum);
         int tickets = progress.merge(FINISHED + "_" + route.code(), 1, Integer::sum) == 1 ? 6 : 0;
@@ -281,6 +295,6 @@ public final class HomesteadVoyage {
         }
         progress.put(TRIP + "TICKETS", tickets);
         progress.merge("FERRY_TICKETS", tickets, Math::addExact);
-        return new Change(Map.of(), loot(ctx, route), "已抵达终点。", "Arrived.");
+        return new Change(Map.of(), loot(ctx, route), "已抵达终点。", "Arrived.", blueprint);
     }
 }

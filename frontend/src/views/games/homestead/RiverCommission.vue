@@ -12,16 +12,16 @@
     <template v-else>
       <button type="button" class="material" @click="$emit('inspect', task.material)">
         <MaterialIcon :code="task.material" />
-        {{ t('reward', { item: itemName(task.material), n: stock }) }} ↗
+        {{ t('reward', { item: itemName(task.material), n: stock, qty: offer?.material || 2 }) }} ↗
       </button>
       <div class="prizes">
         <div>
           <strong><GearIcon :code="task.gear" /> {{ local('gearName') }}</strong>
           <span>{{ skillName(task.gather) }} · {{ $t('games.homestead.river.' + task.effect) }} +{{ task.bp / 100 }}%</span>
-          <button v-if="task.completed" type="button" class="hs-mini" :disabled="busy" @click="$emit('blueprint', task.blueprint)">
+          <button v-if="task.pattern" type="button" class="hs-mini" :disabled="busy" @click="$emit('blueprint', task.blueprint)">
             {{ t('craft') }} ↗
           </button>
-          <small v-else>{{ t('gear') }}</small>
+          <small v-else-if="offer">{{ t('gear', { chance: offer.patternPercent }) }}</small>
         </div>
         <div>
           <strong>{{ local('art') }}</strong>
@@ -42,7 +42,15 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MaterialIcon from './MaterialIcon.vue'
 import GearIcon from './GearIcon.vue'
-const props = defineProps({ route: Object, inventory: Object, itemName: Function, skillName: Function, sailing: Boolean, busy: Boolean })
+const props = defineProps({
+  route: Object,
+  offer: Object,
+  inventory: Object,
+  itemName: Function,
+  skillName: Function,
+  sailing: Boolean,
+  busy: Boolean,
+})
 defineEmits(['inspect', 'blueprint', 'study'])
 const task = computed(() => props.route.commission)
 const stock = computed(() => props.inventory[task.value.material] || 0)
@@ -54,9 +62,9 @@ const { t, locale } = useI18n({
       optional: '可选委托',
       clears: '完成 {n} 次',
       ready: '目标已达成，走到终点即可交付。提前靠岸不计。',
-      reward: '达标到岸得 {item} ×2 · 已有 {n}',
+      reward: '达标到岸得 {item} ×{qty} · 已有 {n}',
       craft: '查看制作图样',
-      gear: '首次交付解锁装备图样',
+      gear: '完成委托并抵达终点时，有 {chance}% 概率获得图样。每次独立判定。',
       art: '首次交付解锁技法蓝图',
       learned: '已研习 · 永久生效',
       study: '用 1 份{item}研习',
@@ -72,9 +80,9 @@ const { t, locale } = useI18n({
       optional: 'Optional errand',
       clears: 'Completed {n} times',
       ready: 'Goal met. Reach the destination to deliver it. Early landing does not count.',
-      reward: 'Earn 2 × {item} on delivery · Owned {n}',
+      reward: 'Earn {qty} × {item} on delivery · Owned {n}',
       craft: 'View crafting pattern',
-      gear: 'First delivery unlocks the gear pattern',
+      gear: 'Each completed delivery has an independent {chance}% chance of a pattern.',
       art: 'First delivery unlocks the technique',
       learned: 'Mastered · Permanent',
       study: 'Study with 1 × {item}',

@@ -1,6 +1,6 @@
 package com.ihomy.homestead.content;
 
-/** 每条航线一份装具图样、一份加工技法。素材只从完成沿途委托的航次结算。 */
+/** 每条航线一份装具图样、一份加工技法。首次完成委托后，还可用渡贝兑换该航线素材。 */
 public enum RiverDiscipline {
     REEDS("WOOD", "CRAFT", 1, "灯芯木", "Lantern heartwood", "芦灯护腕", "Reedlight cuffs",
             "SPEED", 400, "顺纹开榫", "Grainwise joinery", "SPEED", 300, 1),

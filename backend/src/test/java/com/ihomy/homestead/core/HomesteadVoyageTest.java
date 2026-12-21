@@ -61,12 +61,13 @@ class HomesteadVoyageTest {
         var second = trip(ctx);
         assertEquals(1, second.pack().blade());
         assertTrue(second.cells().stream().anyMatch(c -> c.id() == 10));
-        assertTrue(second.cells().stream().allMatch(c -> distance(0, c.id()) <= 1 || distance(work.id(), c.id()) == 1));
+        assertTrue(second.cells().stream().allMatch(c -> distance(0, c.id(), first.rowShifts()) <= 1 || distance(work.id(), c.id(), first.rowShifts()) == 1));
         assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_CELL", work.id() + ":WORK"));
         assertEquals(second, trip(ctx));
-        assertEquals(1, distance(9, 19));
-        assertEquals(2, distance(10, 18));
-        assertEquals(6, java.util.stream.IntStream.range(0, 81).filter(i -> distance(40, i) == 1).count());
+        assertEquals(1, distance(9, 18, first.rowShifts()));
+        assertEquals(2, distance(9, 19, first.rowShifts()));
+        assertEquals(14, distance(0, 80, first.rowShifts()));
+        assertEquals(6, java.util.stream.IntStream.range(0, 81).filter(i -> distance(40, i, first.rowShifts()) == 1).count());
     }
 
     @Test
@@ -179,6 +180,129 @@ class HomesteadVoyageTest {
         assertEquals(trip(ctx), trip(ctx));
         assertEquals(3, act(ctx, "VOY_LAND", "REEDS").reward().get("P2_WOOD_T1_WORK_ITEM"));
         assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_LAND", "REEDS"));
+    }
+
+    @Test
+    void oppositeCornersAreTheUniqueHorizontalExtremesAndOldRunsKeepTheirMap() {
+        var ctx = context();
+        act(ctx, "VOY_SAIL", "REEDS:SOLO");
+        var rows = trip(ctx).rowShifts();
+        for (int i = 1; i < END; i++) {
+            int x = 2 * (i % SIDE) + rows.get(i / SIDE);
+            assertTrue(x > rows.getFirst() && x < 2 * (SIDE - 1) + rows.getLast());
+        }
+        for (int row = 1; row < SIDE; row++) assertEquals(1, Math.abs(rows.get(row) - rows.get(row - 1)));
+        assertEquals(1, distance(71, END, rows));
+        assertEquals(1, distance(79, END, rows));
+        ctx.progress().remove(TRIP + "LOADS");
+        assertEquals(12, distance(0, END, trip(ctx).rowShifts()));
+        assertEquals(1, trip(ctx).loads());
+    }
+
+    @Test
+    void shellsPayOnceAndUpgradesApplyOnlyAtTheNextDeparture() {
+        var ctx = context();
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_TRAIN", "HEALTH"));
+        ctx.progress().put("VOY_SHELLS", 55);
+        assertThrows(IllegalArgumentException.class, () -> HomesteadRiver.act(ctx, 0, ctx.day(), "FERRY_TRAIN", "HEALTH", 2));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_TRAIN", "TONICS"));
+        assertEquals(12, HomesteadVoyageShop.view(ctx).offers().size());
+        act(ctx, "FERRY_TRAIN", "HEALTH");
+        assertThrows(IllegalArgumentException.class, () -> HomesteadRiver.act(ctx, 0, ctx.day(), "FERRY_TRAIN", "HEALTH", 1));
+        assertEquals(52, HomesteadVoyageShop.view(ctx).shells());
+        act(ctx, "VOY_SAIL", "REEDS:SOLO");
+        Trip t = trip(ctx);
+        assertEquals(108, t.pack().life());
+        for (int i = 0; i < 4; i++) act(ctx, "FERRY_TRAIN", "HEALTH");
+        assertEquals(t, trip(ctx));
+        assertEquals(0, ctx.value("VOY_SHELLS"));
+        ctx.progress().put("VOY_SHELLS", 100);
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_TRAIN", "HEALTH"));
+        assertEquals(100, ctx.value("VOY_SHELLS"));
+        act(ctx, "VOY_LAND", "REEDS");
+        var next = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day() + 1);
+        act(next, "VOY_SAIL", "REEDS:SOLO");
+        assertEquals(140, trip(next).pack().life());
+        assertEquals(1, trip(next).pack().level());
+    }
+
+    @Test
+    void tradingRequiresActualInnVisitsOrAPreviouslyDeliveredCommissionAndNeverTeachesGear() {
+        var ctx = context();
+        ctx.progress().put("VOY_SHELLS", 20);
+        act(ctx, "VOY_SAIL", "REEDS:SOLO");
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_EXCHANGE", "RIVER_MAT_REEDS"));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_EXCHANGE", "TONICS"));
+        ctx.progress().put(TRIP + "INN", 1);
+        act(ctx, "FERRY_EXCHANGE", "TONICS");
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_EXCHANGE", "TONICS"));
+        ctx.progress().put(TRIP + "INN", 2);
+        for (var code : List.of("TONICS", "BOMBS", "COINS")) act(ctx, "FERRY_EXCHANGE", code);
+        assertEquals(2, trip(ctx).pack().tonics());
+        assertEquals(1, trip(ctx).pack().bombs());
+        assertEquals(15, trip(ctx).pack().coins());
+        act(ctx, "VOY_LAND", "REEDS");
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_EXCHANGE", "BOMBS"));
+        ctx.progress().put("VOY_TASK_REEDS", 1);
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_EXCHANGE", "BP_RIVER_REEDS"));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_EXCHANGE", "RIVER_MAT_LOOM"));
+        assertNull(act(ctx, "FERRY_EXCHANGE", "RIVER_MAT_REEDS").blueprint());
+        assertEquals(1, ctx.count("RIVER_MAT_REEDS"));
+        assertEquals(3, ctx.value("VOY_SHELLS"));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_EXCHANGE", "RIVER_MAT_REEDS"));
+    }
+
+    @Test
+    void loadPricesAndIndependentPatternOddsAreFixedAndArrivalPaysOnlyOnce() {
+        var route = HomesteadVoyageAtlas.ROUTES.getFirst();
+        for (int n = 1; n <= 3; n++) {
+            var supply = HomesteadVoyageShop.supply(route, n);
+            assertEquals(10 + n * 10, supply.patternPercent());
+            assertEquals(35, supply.chestPercent());
+            assertEquals(75, supply.clearPercent());
+            assertEquals(2L, supply.orderCost().get("P2_FOOD_T1_1"));
+            assertEquals(4L * n, supply.orderCost().get("SMALL_TIMBER"));
+        }
+        var ctx = context();
+        ctx.stock().put("SMALL_TIMBER", 8L);
+        assertThrows(IllegalArgumentException.class, () -> HomesteadRiver.act(ctx, 0, ctx.day(), "VOY_SAIL", "REEDS:SOLO", 3));
+        ctx.stock().put("SMALL_TIMBER", 100L);
+        assertThrows(IllegalArgumentException.class, () -> HomesteadRiver.act(ctx, 0, ctx.day(), "VOY_SAIL", "REEDS:SOLO", 4));
+        assertEquals(12L, HomesteadRiver.act(ctx, 0, ctx.day(), "VOY_SAIL", "REEDS:SOLO", 3).cost().get("SMALL_TIMBER"));
+        assertEquals(3, trip(ctx).loads());
+        ctx.progress().put(TRIP + "WORK", 1);
+        ctx.progress().put(TRIP + "INN", 2);
+        ctx.progress().put(TRIP + "ROW_2", 1 << 25);
+        var reward = act(ctx, "VOY_CELL", "80:ARRIVE").reward();
+        assertEquals(6L, reward.get("P2_DRINK_T1_2"));
+        assertEquals(4L, reward.get("RIVER_MAT_REEDS"));
+        assertEquals(40, last(ctx).patternChance());
+        int shells = ctx.value("VOY_SHELLS");
+        assertTrue(shells == 7 || shells == 0);
+        assertEquals(shells, last(ctx).shells());
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_CELL", "80:ARRIVE"));
+        assertEquals(shells, ctx.value("VOY_SHELLS"));
+    }
+
+    @Test
+    void everyPatternDrawUsesOnlyThisRunsSuppliesAndKnownPatternsAreSkipped() {
+        var ctx = context();
+        var route = HomesteadVoyageAtlas.ROUTES.getFirst();
+        var code = RiverDiscipline.REEDS.blueprint();
+        act(ctx, "VOY_SAIL", "REEDS:SOLO");
+        int hits = 0;
+        for (int seed = 1; seed <= 120; seed++) {
+            ctx.progress().put(TRIP + "SEED", seed);
+            long roll = HomesteadLoot.base(ctx.userId(), "VOY_PATTERN_REEDS_" + seed, 1);
+            boolean win = Long.remainderUnsigned(roll, 100) < 20;
+            assertEquals(win ? code : null, HomesteadVoyageShop.drawPattern(ctx, route, code));
+            assertEquals(20, ctx.value(TRIP + "PATTERN_CHANCE"));
+            if (win) hits++;
+        }
+        assertTrue(hits > 0 && hits < 120);
+        var known = new Context(CONTENT, new HashMap<>(), ctx.stock(), ctx.userId(), ctx.day(), java.util.Set.of(code));
+        assertNull(HomesteadVoyageShop.drawPattern(known, route, code));
+        assertTrue(known.progress().isEmpty());
     }
 
     private static void step(Context ctx) {

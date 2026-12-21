@@ -8,8 +8,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
 
-/** Odd rows sit half a hex to the right. Only the server knows the seed and the unrevealed cells. */
+import static com.ihomy.homestead.core.HomesteadVoyageShop.Trait.*;
+
+/** 行偏移以半格为单位。首尾是唯一最左和最右的两格，旧局保留原邻接关系及随机地图。 */
 final class HomesteadVoyageBoard {
+    private static final List<Integer> CORNERS = List.of(0, 1, 2, 1, 2, 3, 2, 3, 4);
+    private static final List<Integer> LEGACY = List.of(0, 1, 0, 1, 0, 1, 0, 1, 0);
     static final int SIDE = 9, END = SIDE * SIDE - 1;
     static final int EXTRA_PERCENT = 25, XP_PER_LEVEL = 6, MAX_GEAR = 5;
     static final String TRIP = "VOY_TRIP_";
@@ -26,6 +30,7 @@ final class HomesteadVoyageBoard {
     private final Context ctx;
     private final Route route;
     private final int tier;
+    private final List<Integer> shifts;
     private final Kind[] kinds = new Kind[END + 1];
     private final int[] variants = new int[END + 1];
     private final int[] rolls = new int[END + 1];
@@ -33,6 +38,7 @@ final class HomesteadVoyageBoard {
     HomesteadVoyageBoard(Context ctx, Route route) {
         this.ctx = ctx;
         this.route = route;
+        this.shifts = value("LOADS") == 0 ? LEGACY : CORNERS;
         this.tier = HomesteadVoyageAtlas.ROUTES.indexOf(route) + 1;
         // An older voyage keeps its hold and companion. Its first board is stable across reloads.
         int seed = value("SEED");
@@ -70,14 +76,23 @@ final class HomesteadVoyageBoard {
         kinds[pool.get(random.nextInt(pool.size()))] = kind;
     }
 
-    private static int q(int id) { return id % SIDE - id / SIDE / 2; }
+    List<Integer> rowShifts() { return shifts; }
 
-    static int distance(int a, int b) {
-        int dx = q(a) - q(b), dz = a / SIDE - b / SIDE;
+    private static int q(int id, List<Integer> shifts) {
+        int row = id / SIDE;
+        return id % SIDE + (shifts.get(row) - row) / 2;
+    }
+
+    static int distance(int a, int b, List<Integer> shifts) {
+        int dx = q(a, shifts) - q(b, shifts), dz = a / SIDE - b / SIDE;
         return Math.max(Math.abs(dx + dz), Math.max(Math.abs(dx), Math.abs(dz)));
     }
 
-    private static int depth(int id) { return distance(0, id); }
+    private int depth(int id) {
+        int d = distance(0, id, shifts);
+        // Keep the twelve difficulty bands and inn spacing on the longer diagonal.
+        return shifts == LEGACY ? d : (d * 12 + 7) / 14;
+    }
 
     private int value(String key) { return ctx.value(TRIP + key); }
     private void change(String key, int delta) {
@@ -91,7 +106,7 @@ final class HomesteadVoyageBoard {
 
     private boolean frontier(int id) {
         for (int next = Math.max(0, id - SIDE - 1); next <= Math.min(END, id + SIDE + 1); next++) {
-            if (distance(id, next) == 1 && done(next)) return true;
+            if (distance(id, next, shifts) == 1 && done(next)) return true;
         }
         return false;
     }
@@ -102,10 +117,10 @@ final class HomesteadVoyageBoard {
 
     Pack pack() {
         int level = 1 + value("XP") / XP_PER_LEVEL;
-        int max = 100 + 3 * (level - 1);
+        int max = 100 + HEALTH.bonus(ctx) + 3 * (level - 1);
         return new Pack(max - value("DAMAGE"), max, level, value("XP") % XP_PER_LEVEL, XP_PER_LEVEL,
                 value("COINS"), value("BLADE"), value("COAT"), value("TONICS"), value("BOMBS"),
-                Math.min(value("DAMAGE"), 18 + value("FARM")));
+                Math.min(value("DAMAGE"), 18 + value("FARM") + TONIC.bonus(ctx)));
     }
 
     int inns() { return innRings(tier).size(); }
@@ -135,36 +150,40 @@ final class HomesteadVoyageBoard {
         var moves = new ArrayList<Move>();
         if (done(id)) {
             if (kind == Kind.INN) {
-                if (p.life < p.maxLife) moves.add(new Move("REST", Math.min(24, p.maxLife - p.life), -12 - 4 * value("RESTS"), 0, 0, 0, 0, 0));
-                if (p.blade > 0 && p.blade < MAX_GEAR) moves.add(new Move("FORGE", 0, -6 - 3 * p.blade, 0, 1, 0, 0, 0));
-                if (p.coat > 0 && p.coat < MAX_GEAR) moves.add(new Move("SEW", 0, -6 - 3 * p.coat, 0, 0, 1, 0, 0));
+                if (p.life < p.maxLife) moves.add(new Move("REST", Math.min(24 + CAMP.bonus(ctx), p.maxLife - p.life), -12 - 4 * value("RESTS"), 0, 0, 0, 0, 0));
+                if (p.blade > 0 && p.blade < MAX_GEAR) moves.add(new Move("FORGE", 0, -6 + FORGE.bonus(ctx) - 3 * p.blade, 0, 1, 0, 0, 0));
+                if (p.coat > 0 && p.coat < MAX_GEAR) moves.add(new Move("SEW", 0, -6 + FORGE.bonus(ctx) - 3 * p.coat, 0, 0, 1, 0, 0));
             }
             return moves;
         }
         switch (kind) {
             case WORK -> {
-                int cost = Math.max(0, danger / 2 - value("RANCH"));
+                int cost = Math.max(0, danger / 2 - value("RANCH") - LABOR.bonus(ctx));
                 int pay = 3 + value("WOOD");
                 moves.add(new Move("WORK", -cost, pay, 1, p.blade == 0 ? 1 : 0, 0, 0, 0));
                 moves.add(new Move("RUSH", -cost - 5, pay + 3, 2, 0, 0, 0, 0));
             }
             case EVENT -> {
                 moves.add(new Move("HELP", -danger / 2, 4 + value("FORAGE"), 1, 0, p.coat == 0 ? 1 : 0, 0, 0));
-                moves.add(new Move("SCOUT", Math.min(6, p.maxLife - p.life), 1, 1, 0, 0, 0, 0));
+                moves.add(new Move("SCOUT", Math.min(6 + SCOUT.bonus(ctx), p.maxLife - p.life), 1, 1, 0, 0, 0, 0));
             }
             case FIGHT -> {
-                int hit = Math.max(4, 6 + danger * 2 - p.blade * 2 - p.coat * 2 - p.level / 2 - value("STONE"));
-                moves.add(new Move("FIGHT", -hit, 3, 2, 0, 0, 0, 0));
+                int hit = Math.max(4, 6 + danger * 2 - p.blade * 2 - p.coat * 2 - p.level / 2 - value("STONE") - GUARD.bonus(ctx));
+                moves.add(new Move("FIGHT", -hit, 3 + BOUNTY.bonus(ctx), 2, 0, 0, 0, 0));
                 if (p.coat > 0) moves.add(new Move("GUARD", -Math.max(1, hit - 4), 0, 1, 0, 0, 0, 0));
-                if (p.bombs > 0) moves.add(new Move("BOMB", -Math.max(0, hit - 12), 3, 2, 0, 0, 0, -1));
+                if (p.bombs > 0) moves.add(new Move("BOMB", -Math.max(0, hit - 12 - POWDER.bonus(ctx)), 3 + BOUNTY.bonus(ctx), 2, 0, 0, 0, -1));
             }
-            case CHEST -> moves.add(new Move("OPEN", 0, 2 + value("FISHING"), 1, 0, 0, 1, 1));
-            case INN -> moves.add(new Move("MOOR", 0, 2, 1, 0, 0, 0, 0));
+            case CHEST -> moves.add(new Move("OPEN", 0, 2 + value("FISHING") + SALVAGE.bonus(ctx), 1, 0, 0, 1, 1));
+            case INN -> moves.add(new Move("MOOR", 0, 2 + MOOR.bonus(ctx), 1, 0, 0, 0, 0));
             case END -> {
                 if (value("INN") == inns()) moves.add(new Move("ARRIVE", 0, 0, 0, 0, 0, 0, 0));
             }
             default -> throw new IllegalStateException();
         }
+        int bonus = LEARNING.bonus(ctx);
+        if (bonus > 0 && (explored() + 1) % 5 == 0 && kind != Kind.END)
+            moves.replaceAll(move -> new Move(move.code, move.life, move.coins, move.xp + bonus,
+                    move.blade, move.coat, move.tonics, move.bombs));
         return moves;
     }
 

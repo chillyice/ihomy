@@ -7,19 +7,23 @@
       </div>
       <span>{{ t('xp') }} {{ pack.xp }}/{{ pack.next }}</span>
       <span class="coins">{{ t('coins') }} {{ pack.coins }}</span>
+      <span v-if="trip.shells">{{ t('shellGain', { n: trip.shells }) }}</span>
       <span>{{ t('explored', { n: trip.step }) }} / {{ trip.steps }}</span>
       <strong>{{ t('INN') }} {{ trip.inns }}/{{ route.inns }}</strong>
     </div>
     <div class="play">
       <div class="map">
-        <div class="grid" role="group" :aria-label="t('map')">
+        <div class="grid" :style="{ '--span': 9 + Math.max(...shifts) / 2 }" role="group" :aria-label="t('map')">
           <button
             v-for="(node, id) in grid"
             :key="id"
             type="button"
             class="hex"
-            :class="[node?.kind || 'fog', { visited: node?.done, current: id === trip.position, chosen: id === selected, goal: id === 80 }]"
-            :style="{ '--x': (id % 9) + 0.5 * (Math.floor(id / 9) % 2), '--y': Math.floor(id / 9) }"
+            :class="[
+              node?.kind || 'fog',
+              { visited: node?.done, current: id === trip.position, chosen: id === selected, origin: id === 0, goal: id === 80 },
+            ]"
+            :style="{ '--x': (id % 9) + 0.5 * shifts[Math.floor(id / 9)], '--y': Math.floor(id / 9) }"
             :aria-label="cellLabel(node, id)"
             :title="cellLabel(node, id)"
             :aria-pressed="selected === id"
@@ -114,6 +118,7 @@ const { t, locale } = useI18n({ useScope: 'local', messages })
 const local = (row, key) => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
 const pack = computed(() => props.trip.pack)
 const gear = (n) => (n ? t('level', { n }) : t('empty'))
+const shifts = computed(() => props.trip.rowShifts || [0, 1, 2, 1, 2, 3, 2, 3, 4])
 const grid = computed(() => {
   const slots = Array(81).fill(null)
   for (const node of props.trip.cells) slots[node.id] = node
@@ -167,6 +172,7 @@ watch(
       notes.push(t('resolved', { kind: t(node.kind) }))
       if (node.kind !== 'INN') selected.value = null
     }
+    if (now.shells > old.shells) notes.push(t('shellGain', { n: now.shells - old.shells }))
     if (now.found > old.found) notes.push(t('banked', { name: props.itemName(props.route.item), n: now.found - old.found }))
     if (now.pack.level > old.pack.level) notes.push(t('levelUp', { n: now.pack.level }))
     for (const key of ['life', 'coins', 'xp', 'blade', 'coat', 'tonics', 'bombs']) {
@@ -189,11 +195,13 @@ const cellLabel = (node, id) =>
   (node?.done ? ' · ' + t('done') : '')
 function icon(node, id) {
   if (id === props.trip.position) return 'START'
+  if (id === 0) return 'anchor'
   if (id === 80) return 'END'
   if (node?.done && node.kind !== 'INN') return 'done'
   return node?.kind || 'fog'
 }
 const glyphs = {
+  anchor: 'M16 10v17 M8 13h16 M4 19q2 8 12 9 10-1 12-9 M3 22l1-5 5 3 M23 20l5-3 1 5 M16 4a3 3 0 1 0 .1 0Z',
   START: 'M3 19h26l-5 7H8z M15 18V4L5 16h10 M18 6l8 10h-8z M7 29q4-2 9 0t9 0',
   END: 'M8 28V4m1 2q5-4 10-1t9 0l-4 6 4 5q-5 3-10 0t-9 0 M4 28h10',
   WORK: 'M6 4h11l6 6-5 5-6-6H6z M20 13L7 28l-3-3 13-14 M23 10l4 4-5 5-4-4',
@@ -270,15 +278,16 @@ const glyphs = {
   margin: auto;
   position: relative;
   width: min(100%, max(465px, 68vh));
-  aspect-ratio: 9.5/8.083;
+  --span: 11;
+  aspect-ratio: var(--span) / 8.083;
 }
 .hex {
   --x: 0;
   --y: 0;
   position: absolute;
-  left: calc(var(--x) * 100% / 9.5);
+  left: calc(var(--x) * 100% / var(--span));
   top: calc(var(--y) * 100% * 3 / 28);
-  width: calc(100% / 9.5);
+  width: calc(100% / var(--span));
   height: calc(100% / 7);
   border: 0;
   cursor: pointer;
@@ -351,10 +360,20 @@ const glyphs = {
   --rim: #628f8b;
   color: #a6cebe;
 }
+.hex.origin {
+  --fill: #24584e;
+  --rim: #f9d697;
+  color: #f9d697;
+}
 .hex.current {
   --fill: #ebbf70;
   --rim: #fff1b1;
   color: #412d1c;
+}
+.hex.goal {
+  --rim: #ffde9e;
+  color: #fff5be;
+  --fill: #a04e44;
 }
 .hex.current svg {
   filter: none;

@@ -22,7 +22,7 @@
           <span class="counts"
             ><span>{{ t('notes') }} {{ pages(row).filter((p) => p.unlocked).length }}/{{ pages(row).length }}</span>
             <span>{{ t('items') }} {{ itemCount(row) }}/{{ Object.keys(row.reward).length + 2 }}</span>
-            <span>{{ t('pattern') }} {{ row.commission?.completed ? 1 : 0 }}/1</span>
+            <span>{{ t('pattern') }} {{ row.commission?.pattern ? 1 : 0 }}/1</span>
             <span>{{ t('tech') }} {{ row.commission?.completed ? 1 : 0 }}/1</span></span
           >
           <small v-if="lock(row, i)" class="lock">{{ lock(row, i) }}</small>
@@ -58,9 +58,10 @@
             <p v-for="key in ['jobsPay', 'eventsPay', 'fightPay', 'visitPay']" :key="key">{{ t(key) }}</p>
           </details>
           <p>{{ t('treasure', { item: itemName(route.item), chance: voyage.extraPercent }) }}</p>
+          <p v-if="offer">{{ t('shellOdds', offer) }}</p>
           <p>{{ t('lights') }}</p>
           <strong>{{ t('arrival') }}</strong>
-          <RiverCargo v-bind="manifest" :items="route.reward" />
+          <RiverCargo v-bind="manifest" :items="offer?.reward || route.reward" />
           <p>{{ t('first') }} {{ route.finished ? '✓' : '' }}</p>
           <p v-if="next">{{ t('opens', { name: name(next), n: next.required }) }}</p>
           <p v-if="route === voyage.routes[0]">{{ t('stamp') }}</p>
@@ -69,6 +70,7 @@
           <p>{{ t('journal', { nums: voyage.thresholds.join(' / ') }) }}</p>
         </div>
         <RiverCommission
+          :offer="offer"
           :route="route"
           v-bind="{ inventory, itemName, skillName, busy }"
           @study="act('FERRY_STUDY', $event)"
@@ -106,6 +108,12 @@
           <span>{{ t('explored', { n: last.explored }) }}</span>
           <span v-if="last.found">{{ itemName(route.item) }} ×{{ last.found }}</span>
           <span v-if="last.tickets">{{ t('tickets', { n: last.tickets }) }}</span>
+          <button v-if="last.shells" type="button" class="hs-mini" @click="$emit('shop')">
+            {{ t('shellGain', { n: last.shells }) }} · {{ t('visitShop') }} ↗
+          </button>
+          <span v-else-if="last.finished">{{ t('noShell') }}</span>
+          <strong v-if="last.pattern">{{ t('patternWin', { gear: name(route.commission, 'gearName') }) }}</strong>
+          <span v-else-if="last.patternChance">{{ t('patternMiss', { chance: last.patternChance }) }}</span>
           <RiverCargo v-bind="manifest" :items="last.loot" />
           <span v-if="route.commission?.delivered">✓ {{ t('delivered') }}</span>
           <span v-if="route.order?.active">{{ t(route.order.delivered ? 'fulfilled' : 'missed') }}</span>
@@ -125,12 +133,23 @@
             >
           </div>
           <div class="line">
+            <div class="supplies" v-if="offer">
+              <label
+                >{{ t('loads') }}
+                <select v-model="loads" :disabled="busy">
+                  <option v-for="pack in route.supplies" :key="pack.loads" :value="pack.loads">{{ t('batch', { n: pack.loads }) }}</option>
+                </select>
+              </label>
+              <small>{{ t('profit', { mult: offer.loads, n: offer.material }) }}</small>
+              <small v-if="!route.commission?.pattern">{{ t('patternOdds', { chance: offer.patternPercent }) }}</small>
+              <small>{{ t('clearOdds', offer) }}</small>
+            </div>
             <RiverCargo :label="t('cost')" :items="cost" :item-name="itemName" :inventory="inventory" @inspect="prepare" />
             <button
               type="button"
               class="hs-mini is-main depart"
               :disabled="busy || !ready"
-              @click="act('VOY_SAIL', route.code + ':' + crewCode + (ordered ? ':ORDER' : ''))"
+              @click="act('VOY_SAIL', route.code + ':' + crewCode + (ordered ? ':ORDER' : ''), loads)"
             >
               {{ t('sail') }}
             </button>
@@ -160,8 +179,9 @@ const props = defineProps({
   initialRoute: String,
   initialCrew: String,
   initialOrder: Boolean,
+  initialLoads: Number,
 })
-const emit = defineEmits(['blueprint', 'act', 'inspect', 'supply', 'remember'])
+const emit = defineEmits(['blueprint', 'act', 'inspect', 'supply', 'remember', 'shop'])
 const { t, locale } = useI18n({ useScope: 'local', messages })
 const name = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
 const art = {
@@ -172,7 +192,7 @@ const art = {
   KILN: 'ZONE_FISHING_T6',
   STARS: 'ZONE_FISHING_T9',
 }
-const act = (action, target) => emit('act', { action, target, quantity: 1 })
+const act = (action, target, quantity = 1) => emit('act', { action, target, quantity })
 const manifest = computed(() => ({ itemName: props.itemName, onInspect: (item) => emit('inspect', item) }))
 const pages = (row) => props.voyage.pages.filter((p) => p.route === row.code)
 const itemCount = (row) => Number(!!row.found) + Number(!!row.commission?.completed) + (row.finished ? Object.keys(row.reward).length : 0)
@@ -198,7 +218,9 @@ const crewCode = ref(
 const companion = computed(() => companions.value.find((c) => c.code === crewCode.value))
 const order = ref(props.initialOrder)
 const ordered = computed(() => !!(order.value && route.value.order && route.value.finished))
-const cost = computed(() => (ordered.value ? route.value.order.cost : route.value.cost))
+const loads = ref(props.initialLoads || 1)
+const offer = computed(() => route.value.supplies?.find((pack) => pack.loads === (playing.value ? trip.value.loads : loads.value)))
+const cost = computed(() => (ordered.value ? offer.value?.orderCost || route.value.order.cost : offer.value?.cost || route.value.cost))
 const ready = computed(() => Object.entries(cost.value).every(([key, n]) => (props.inventory[key] || 0) >= n))
 function focus() {
   detail.value?.focus({ preventScroll: true })
@@ -209,6 +231,7 @@ function selectRoute(code, scroll = false) {
   if (index < 0 || lock(props.voyage.routes[index], index)) return
   if (code !== selected.value) {
     panel.value = ''
+    loads.value = 1
     order.value = false
   }
   selected.value = code
@@ -225,12 +248,13 @@ watch(
       detail.value?.scrollIntoView({ block: 'start' })
     } else {
       order.value = false
+      loads.value = 1
       await nextTick()
       focus()
     }
   },
 )
-const selection = computed(() => ({ route: route.value.code, crew: crewCode.value, order: ordered.value }))
+const selection = computed(() => ({ route: route.value.code, crew: crewCode.value, order: ordered.value, loads: loads.value }))
 watch(selection, (value) => emit('remember', value))
 function prepare(item) {
   if ((props.inventory[item] || 0) >= cost.value[item]) emit('inspect', item)
@@ -399,6 +423,13 @@ small,
 .summary {
   padding-top: 12px;
   border-top: 1px solid var(--hs-line);
+}
+.supplies {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  flex-wrap: wrap;
 }
 .prepare select {
   font: inherit;

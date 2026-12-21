@@ -231,11 +231,12 @@ class HomesteadQuestFlowTest {
         assertEquals(2L, items.get(4).getQty());
     }
 
-    @Test
-    void restoringAndSailingShareTheLockedInventoryWithoutOverwritingQuestUpgrades() {
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    void restoringAndSailingShareTheLockedInventoryWithoutOverwritingQuestUpgrades(boolean win) {
         var saved = metaRow(currentEpoch());
         saved.setUpgrades("{\"PARALLEL\":1,\"OPEN_RIVER\":1}");
-        Map.of("SMALL_TIMBER", 12L, "PINE_TWIG", 4L, "P2_WOOD_T1_FIELD_ITEM", 0L, "RIVER_MAT_REEDS", 0L).forEach((code, qty) -> {
+        Map.of("SMALL_TIMBER", 72L, "PINE_TWIG", 24L, "P2_WOOD_T1_FIELD_ITEM", 0L, "RIVER_MAT_REEDS", 0L, "REPAIR_STONE", 0L).forEach((code, qty) -> {
             var item = new HomesteadItem();
             item.setUserId(USER);
             item.setQty(qty);
@@ -257,7 +258,7 @@ class HomesteadQuestFlowTest {
         assertEquals(4L, items.stream().filter(item -> item.getItemCode().equals("SMALL_TIMBER")).findFirst().orElseThrow().getQty());
         var sail = new HomesteadRiverDTO(1, day, "VOY_SAIL", "REEDS:WOOD", 1);
         service.visitRiver(USER, 1L, sail, null);
-        assertEquals(1L, items.stream().mapToLong(HomesteadItem::getQty).sum());
+        assertEquals(2L, items.stream().mapToLong(HomesteadItem::getQty).sum());
         var reloaded = service.river(USER, 1L);
         var trip = (HomesteadVoyage.Trip) ((Map<?, ?>) reloaded.get("voyage")).get("trip");
         assertEquals("WOOD", trip.crew());
@@ -274,6 +275,10 @@ class HomesteadQuestFlowTest {
         assertEquals(work, continued.position());
         // Restore a save with all intermediate hexes cleared and verify the actual crafting unlock on arrival.
         var nearEnd = (tools.jackson.databind.node.ObjectNode) json.readTree(saved.getUpgrades());
+        int seed = java.util.stream.IntStream.range(1, 200).filter(n ->
+                (Long.remainderUnsigned(com.ihomy.homestead.core.HomesteadLoot.base(USER, "VOY_PATTERN_REEDS_" + n, 1), 100) < 20) == win)
+                .findFirst().orElseThrow();
+        nearEnd.put("VOY_TRIP_SEED", seed);
         nearEnd.put("VOY_TRIP_INN", 2);
         nearEnd.put("VOY_TRIP_ROW_0", (1 << 27) - 2);
         nearEnd.put("VOY_TRIP_ROW_1", (1 << 27) - 1);
@@ -282,7 +287,11 @@ class HomesteadQuestFlowTest {
         var arrival = new HomesteadRiverDTO(3, day, "VOY_CELL", "80:ARRIVE", 1);
         assertNotNull(service.visitRiver(USER, 1L, arrival, null).get("riverReceipt"));
         assertFalse(service.visitRiver(USER, 1L, arrival, null).containsKey("riverReceipt"));
-        assertTrue(player.getCraftBlueprints().contains("BP_RIVER_REEDS"));
+        assertEquals(win, player.getCraftBlueprints() != null && player.getCraftBlueprints().contains("BP_RIVER_REEDS"));
+        var route = (HomesteadVoyage.RouteView) ((List<?>) ((Map<?, ?>) service.river(USER, 1L).get("voyage")).get("routes")).getFirst();
+        assertEquals(win, route.commission().pattern());
+        assertEquals(1, route.commission().completed());
+        assertEquals(20, route.supplies().getFirst().patternPercent());
         assertEquals(2L, items.stream().filter(row -> "RIVER_MAT_REEDS".equals(row.getItemCode())).mapToLong(HomesteadItem::getQty).sum());
         var progress = new ObjectMapper().readTree(saved.getUpgrades());
         assertEquals(1, progress.get("PARALLEL").asInt());

@@ -8,10 +8,10 @@
     <p v-else-if="!river" class="hs-empty">{{ t('common.loading') }}</p>
     <template v-if="river">
       <p v-if="!boatyard.level && !river.voyage.trip">{{ t('games.homestead.newQuay') }}</p>
-      <p v-else-if="!arrived && !river.voyage.trip && tab !== 'voyage'">{{ t('games.homestead.castOff') }}</p>
+      <p v-else-if="!arrived && !river.voyage.trip && tab === 'quay'">{{ t('games.homestead.castOff') }}</p>
       <p v-else-if="arrived && nextShop && tab === 'quay'">{{ t('games.homestead.nextShop', { site: local(nextShop) }) }}</p>
       <RiverPath
-        v-if="tab !== 'voyage'"
+        v-if="tab !== 'voyage' && tab !== 'voyageShop'"
         :river="river"
         :inventory="inventory"
         :item-name="itemName"
@@ -23,6 +23,7 @@
         <button v-for="name in tabs" :key="name" type="button" :aria-pressed="tab === name" :disabled="pending" @click="showTab(name)">
           {{ label(name) }}
           <small v-if="name === 'voyage' && river.voyage.trip">{{ river.voyage.trip.step }}/{{ river.voyage.trip.steps }}</small>
+          <small v-if="name === 'voyageShop'">{{ label('shells', { n: river.voyageShop.shells }) }}</small>
           <small v-if="name === 'stamps'">{{ river.collected.length }}/6</small>
         </button>
       </nav>
@@ -93,6 +94,8 @@
         :initial-route="route"
         :initial-crew="crew"
         :initial-order="order"
+        :initial-loads="loads"
+        @shop="showTab('voyageShop')"
         @quay="showTab('quay')"
         @supply="forwardSupply"
         @remember="rememberVoyage"
@@ -109,6 +112,14 @@
           </details>
         </template>
       </RiverVoyage>
+      <RiverVoyageShop
+        v-else-if="tab === 'voyageShop'"
+        :shop="river.voyageShop"
+        :item-name="itemName"
+        :busy="pending"
+        @act="act"
+        @sail="showTab('voyage')"
+      />
       <RiverFreight
         v-else-if="tab === 'cargo'"
         ref="freightPanel"
@@ -182,6 +193,7 @@ import RiverPath from './RiverPath.vue'
 import RiverCargo from './RiverCargo.vue'
 import RiverVoyage from './RiverVoyage.vue'
 import RiverFreight from './RiverFreight.vue'
+import RiverVoyageShop from './RiverVoyageShop.vue'
 import RiverWaterway from './RiverWaterway.vue'
 
 const props = defineProps({
@@ -213,6 +225,7 @@ function accessible(site) {
 const tabs = computed(() => [
   'quay',
   ...(boatyard.value.level || river.value.voyage.trip ? ['voyage'] : []),
+  ...(boatyard.value.level && river.value.voyageShop ? ['voyageShop'] : []),
   ...(arrived.value || river.value.collected.length ? ['stamps'] : []),
   ...(river.value.wharves.some((row) => row.limit) ? ['cargo'] : []),
 ])
@@ -240,16 +253,18 @@ const preview = ref(initial.step || 0)
 const route = ref(initial.route || '')
 const crew = ref(initial.crew || '')
 const order = ref(!!initial.order)
+const loads = ref(initial.loads || 1)
 function rememberVoyage(selection) {
   route.value = selection.route
   crew.value = selection.crew
   order.value = !!selection.order
+  loads.value = selection.loads || 1
 }
 function rememberCargo(selection) {
   if (siteCode.value !== selection.skill) choose(selection)
   cargo.value = selection.cargo
 }
-watch([tab, siteCode, preview, route, crew, order, cargo], () => {
+watch([tab, siteCode, preview, route, crew, order, loads, cargo], () => {
   emit('remember', {
     tab: tab.value,
     skill: siteCode.value,
@@ -257,6 +272,7 @@ watch([tab, siteCode, preview, route, crew, order, cargo], () => {
     route: route.value,
     crew: crew.value,
     order: order.value,
+    loads: loads.value,
     cargo: cargo.value,
   })
 })

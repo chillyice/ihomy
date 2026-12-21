@@ -29,7 +29,7 @@ class HomesteadRiversideTest {
                 var material = CONTENT.production().material(code);
                 assertEquals(place.skill(), material.skill());
                 assertEquals(1, material.tier());
-                assertTrue(qty > 0 && qty <= 12);
+                assertTrue(qty >= 24 && qty <= 72);
             });
             var ctx = new Context(CONTENT, progress, cost, 73L, 20000);
             if ("STONE".equals(place.skill())) {
@@ -56,7 +56,8 @@ class HomesteadRiversideTest {
                 assertEquals(revision, HomesteadRiverside.view(ctx).get("total"));
                 assertEquals(ctx.value("QUAY_" + place.skill()) + 1, stage.level());
                 assertFalse(stage.cost().isEmpty());
-                assertFalse(stage.reward().isEmpty());
+                assertTrue(stage.reward().getOrDefault("REPAIR_STONE", 0L) > 0);
+                assertTrue(stage.cost().values().stream().mapToLong(Long::longValue).sum() >= 72);
                 for (String line : List.of(stage.name(), stage.nameEn(), stage.request(), stage.requestEn(),
                         stage.reply(), stage.replyEn())) assertFalse(line.isBlank());
                 var change = HomesteadRiver.act(ctx, revision++, ctx.day(), "QUAY_RESTORE", place.skill(), stage.level());

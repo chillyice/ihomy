@@ -71,7 +71,7 @@
               <span v-else>✓</span>
             </button>
           </div>
-          <RiverCargo :label="label('gift')" :items="stage.reward" :item-name="itemName" @inspect="$emit('inspect', $event)" />
+          <RiverCargo :label="msg('gifts')" :items="stage.reward" :item-name="itemName" @inspect="$emit('inspect', $event)" />
           <div class="line">
             <button type="button" class="hs-mini is-main" :disabled="pending || !ready" @click="$emit('restore', stage.level)">
               {{ label('restore') }}
@@ -123,6 +123,7 @@ const { t: msg } = useI18n({
   useScope: 'local',
   messages: {
     'zh-CN': {
+      gifts: '谢礼（修复石按用料追加）',
       meet: '一期建好后，{resident}可同行，{skill}速度提升 0.5%。',
       stoneworks: '先建好乌篷船坞第一期，走完「{route}」再开石作坊。',
       arrive: '走完「{route}」后开放建设。',
@@ -135,6 +136,7 @@ const { t: msg } = useI18n({
       scene: '{place}，已建设 {level} 期',
     },
     en: {
+      gifts: 'Gifts including extra repair stones based on supplies',
       meet: 'Finish stage 1 to recruit {resident} and gain 0.5% {skill} speed.',
       stoneworks: 'Finish stage 1 of the boatyard and complete {route} to open the stoneworks.',
       arrive: 'Complete {route} to start building.',

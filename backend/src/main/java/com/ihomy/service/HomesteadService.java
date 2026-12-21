@@ -83,7 +83,6 @@ import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
 import com.ihomy.homestead.core.HomesteadTrade;
 import com.ihomy.homestead.core.HomesteadRiver;
-import com.ihomy.homestead.content.RiverDiscipline;
 import com.ihomy.dto.HomesteadRiverDTO;
 import com.ihomy.dto.HomesteadTrailDTO;
 import com.ihomy.dto.HomesteadWildDTO;
@@ -1073,7 +1072,7 @@ public class HomesteadService {
                 && !key.startsWith("WILD_SCOUT_") && !"WILD_REV".equals(key));
         return Map.of("TRAIL", gate(progress, "TRAIL", power, 30, trail),
                 "WILD", gate(progress, "WILD", power, 150, wild),
-                "RIVER", gate(progress, "RIVER", lowest, 5, HomesteadRiver.revision(progress) > 0));
+                "RIVER", gate(progress, "RIVER", lowest, 13, HomesteadRiver.revision(progress) > 0));
     }
 
     private Map<String, Object> gate(Map<String, Integer> progress, String code, int value, int need, boolean started) {
@@ -1369,7 +1368,8 @@ public class HomesteadService {
 
     private HomesteadRiver.Context riverContext(Profile profile) {
         int day = Math.toIntExact(LocalDate.now(ZoneId.of("Asia/Shanghai")).toEpochDay());
-        return new HomesteadRiver.Context(content, profile.upgrades, qtyMap(profile.items), profile.player.getUserId(), day);
+        return new HomesteadRiver.Context(content, profile.upgrades, qtyMap(profile.items), profile.player.getUserId(),
+                day, learnedCraftBlueprints(profile).keySet());
     }
 
     @Transactional
@@ -1386,10 +1386,9 @@ public class HomesteadService {
             }
             applyItems(profile, Map.of(), receipt.cost());
             applyItems(profile, receipt.reward(), Map.of());
-            for (var discipline : RiverDiscipline.values()) {
-                if (!receipt.reward().containsKey(discipline.material())) continue;
+            if (receipt.blueprint() != null) {
                 var learned = learnedCraftBlueprints(profile);
-                if (learned.putIfAbsent(discipline.blueprint(), HomesteadCrafting.RIVER) == null) {
+                if (learned.putIfAbsent(receipt.blueprint(), HomesteadCrafting.RIVER) == null) {
                     profile.player.setCraftBlueprints(objectMapper.writeValueAsString(learned));
                     playerMapper.updateProgress(profile.player);
                 }

@@ -26,6 +26,11 @@ const routes = [
     cost: { PINE_TWIG: 5, P2_FOOD_T1_1: 2, P2_DRINK_T1_1: 1 },
   } : null,
   cost: { PINE_TWIG: 5 },
+  supplies: [1,2,3].map(loads => ({
+    loads, cost: { PINE_TWIG: 5 * loads }, orderCost: { PINE_TWIG: 5 * loads, P2_FOOD_T1_1: 2, P2_DRINK_T1_1: 1 },
+    reward: { MINT: loads }, material: loads + 1, patternPercent: 10 + loads * 10,
+    chestPercent: 35, chestShells: 1, clearPercent: 75, clearShells: 1 + 2 * loads,
+  })),
   item: 'STREAM_FISH',
   reward: { MINT: 1 },
 }))
@@ -38,6 +43,7 @@ const page = {
   hint: '沿着灯影行舟。', hintEn: 'Follow the lights.', text: '灯下有封信。', textEn: 'A letter was tucked inside.',
 }
 const trip = {
+  loads: 1, shells: 0, rowShifts: [0,1,2,1,2,3,2,3,4],
   route: 'REEDS', step: 3, steps: 80, crew: 'WOOD', crewLevel: 2, position: 9, inns: 1, found: 0,
   pack: {level:1, xp:4, next:6, coins:12, life:30, maxLife:100, blade:1, coat:1, tonics:1, bombs:0, heal:24},
   cells:[
@@ -78,6 +84,8 @@ const river = reactive({
   day: 1, version: 1, tickets: 0, pages: 0, collected: [], active: '', goods: [],
   quay: { places, total: 0, fair: { claimed: false, reward: { MINT: 2 } } },
   voyage: structuredClone(voyage),
+  voyageShop: { shells: 3, offers: [{code:'HEALTH',rank:0,max:5,price:3,amount:8}],
+    trades:[{code:'TONICS',price:2,amount:1,remaining:0}], materials:[] },
   water: { start: 0, stops: [5, 6], end: 9, rocks: [1], lights: [10, 11, 12], maxSteps: 14, best: -1, clears: 0 },
   wharves: places.map(({skill}) => ({ skill, limit: 0, sent: 0, cargo: [{ item: 'MINT', size: 12, tier: 1, wanted: true, price: 3 }] })),
   stamps: [{ skill: 'WOOD', name: '风满篷', nameEn: 'Full Sail', price: 6, pages: 0, kind: 'GATHER', effect: 'SPEED', bp: 400 }],
@@ -92,6 +100,16 @@ const app = createApp({
     onSupply: (code, goal) => calls.push([code, goal.focus]),
     visitRiver: async (payload) => {
       calls.push(payload)
+      if (payload.action === 'FERRY_TRAIN') {
+        river.voyageShop.shells -= 3
+        Object.assign(river.voyageShop.offers[0],{rank:1,price:6})
+        return { river, riverReceipt: { message:'永久提升一级',messageEn:'Upgraded',reward:{} } }
+      }
+      if (payload.action === 'FERRY_EXCHANGE') {
+        river.voyageShop.shells -= 2
+        river.voyageShop.trades[0].remaining--
+        return { river, riverReceipt: { message:'已补给',messageEn:'Supplied',reward:{} } }
+      }
       if (payload.action === 'QUAY_RESTORE') {
         river.quay.places.find(site=>site.skill===payload.target).level = payload.quantity
         river.quay.total++

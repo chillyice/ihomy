@@ -9,6 +9,7 @@ import com.ihomy.homestead.content.SkillDef;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class HomesteadRiver {
     private static final String VERSION = "QUAY_REV";
@@ -26,12 +27,19 @@ public final class HomesteadRiver {
     }
 
     public record Context(HomesteadContent content, Map<String, Integer> progress,
-                          Map<String, Long> stock, long userId, int day) {
+                          Map<String, Long> stock, long userId, int day, Set<String> patterns) {
+        public Context(HomesteadContent content, Map<String, Integer> progress, Map<String, Long> stock, long userId, int day) {
+            this(content, progress, stock, userId, day, Set.of());
+        }
         public int value(String key) { return progress.getOrDefault(key, 0); }
         public long count(String item) { return stock.getOrDefault(item, 0L); }
     }
 
-    public record Change(Map<String, Long> cost, Map<String, Long> reward, String message, String messageEn) {}
+    public record Change(Map<String, Long> cost, Map<String, Long> reward, String message, String messageEn, String blueprint) {
+        public Change(Map<String, Long> cost, Map<String, Long> reward, String message, String messageEn) {
+            this(cost, reward, message, messageEn, null);
+        }
+    }
     public record Stamp(String skill, String name, String nameEn, int price, int pages,
                         String kind, String effect, int bp) {}
     public record Cargo(String item, int tier, int size, int price, boolean wanted) {}
@@ -55,6 +63,7 @@ public final class HomesteadRiver {
         out.put("day", ctx.day());
         out.put("quay", HomesteadRiverside.view(ctx));
         out.put("voyage", HomesteadVoyage.view(ctx));
+        out.put("voyageShop", HomesteadVoyageShop.view(ctx));
         out.put("water", HomesteadWaterway.view(ctx));
         out.put("tickets", ctx.value(TICKETS));
         out.put("pages", ctx.value("VOY_PAGES"));
@@ -73,7 +82,7 @@ public final class HomesteadRiver {
         }
         if (quantity < 1 || quantity > 100_000) throw new IllegalArgumentException("数量超出范围");
         var next = new LinkedHashMap<>(ctx.progress());
-        var attempt = new Context(ctx.content(), next, ctx.stock(), ctx.userId(), ctx.day());
+        var attempt = new Context(ctx.content(), next, ctx.stock(), ctx.userId(), ctx.day(), ctx.patterns());
         Change change;
         if (action.startsWith("QUAY_")) change = HomesteadRiverside.act(attempt, action, target, quantity);
         else if (action.startsWith("VOY_")) change = HomesteadVoyage.act(attempt, action, target, quantity);
@@ -82,6 +91,8 @@ public final class HomesteadRiver {
                 if (!HomesteadVoyage.atStop(attempt)) throw new IllegalArgumentException("请先在棋盘上停靠一处驿站");
                 yield HomesteadWaterway.act(attempt, action, target, quantity);
             }
+            case "FERRY_EXCHANGE" -> HomesteadVoyageShop.exchange(attempt, target, quantity);
+            case "FERRY_TRAIN" -> HomesteadVoyageShop.buy(attempt, target, quantity);
             case "FERRY_STUDY" -> study(attempt, target, quantity);
             case "FERRY_SEND" -> ship(attempt, target, quantity);
             case "FERRY_BUY" -> purchase(attempt, target, quantity);

@@ -200,12 +200,13 @@ class HomesteadFirstDayTest {
         assertThrows(BizException.class, () -> service.trail(USER, FAMILY));
         assertThrows(BizException.class, () -> service.wild(USER, FAMILY));
         assertThrows(BizException.class, () -> service.river(USER, FAMILY));
-        rows.skills().forEach(row -> row.setLevel(5));
+        rows.skills().forEach(row -> row.setLevel(13));
         var last = rows.skills().stream().filter(row -> "SMITH".equals(row.getSkillCode())).findFirst().orElseThrow();
-        last.setLevel(4);
+        last.setLevel(12);
         assertThrows(BizException.class, () -> service.river(USER, FAMILY));
-        last.setLevel(5);
+        last.setLevel(13);
         var gates = (Map<?, ?>) service.state(USER, FAMILY).get("expansions");
+        assertEquals(13, ((Map<?, ?>) gates.get("RIVER")).get("need"));
         assertEquals(true, ((Map<?, ?>) gates.get("RIVER")).get("open"));
         last.setLevel(1);
         assertNotNull(service.river(USER, FAMILY));
@@ -264,9 +265,9 @@ class HomesteadFirstDayTest {
         var meta = rows.meta().getFirst();
         var upgrades = (tools.jackson.databind.node.ObjectNode) json.readTree(meta.getUpgrades());
         meta.setUpgrades(json.writeValueAsString(upgrades.put("OPEN_TRAIL", 1).put("OPEN_RIVER", 1)));
-        // 船坞第一期需十二根原木和四根松枝，回赠四根原木，正好可用于交信。
-        if (count("SMALL_TIMBER") < 12) work("G2_WOOD_T1_MAIN", (int) Math.ceil((12 - count("SMALL_TIMBER")) / 4.0));
-        if (count("PINE_TWIG") < 4) work("G2_WOOD_T1_A", 2);
+        // 按新的一期工料备货，回赠四根原木，正好可用于交信。
+        if (count("SMALL_TIMBER") < 72) work("G2_WOOD_T1_MAIN", (int) Math.ceil((72 - count("SMALL_TIMBER")) / 4.0));
+        if (count("PINE_TWIG") < 24) work("G2_WOOD_T1_A", 6);
         var river = service.river(USER, FAMILY);
         var repair = service.visitRiver(USER, FAMILY, new HomesteadRiverDTO((Integer) river.get("version"),
                 (Integer) river.get("day"), "QUAY_RESTORE", "WOOD", 1), null);
