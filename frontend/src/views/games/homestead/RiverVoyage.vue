@@ -50,24 +50,28 @@
         </button>
       </div>
       <section v-if="panel === 'rewards'" class="prizes">
-        <div>
-          <strong>{{ t('during') }}</strong>
-          <p>{{ t('earn') }}</p>
-          <details>
-            <summary>{{ t('yield') }}</summary>
-            <p v-for="key in ['jobsPay', 'eventsPay', 'fightPay', 'visitPay']" :key="key">{{ t(key) }}</p>
-          </details>
-          <p>{{ t('treasure', { item: itemName(route.item), chance: voyage.extraPercent }) }}</p>
-          <p v-if="offer">{{ t('shellOdds', offer) }}</p>
-          <p>{{ t('lights') }}</p>
-          <strong>{{ t('arrival') }}</strong>
-          <RiverCargo v-bind="manifest" :items="offer?.reward || route.reward" />
-          <p>{{ t('first') }} {{ route.finished ? '✓' : '' }}</p>
-          <p v-if="next">{{ t('opens', { name: name(next), n: next.required }) }}</p>
-          <p v-if="route === voyage.routes[0]">{{ t('stamp') }}</p>
-          <p v-if="route.order">{{ t('delivery', route.order) }}</p>
-          <strong>{{ t('progress') }}</strong>
-          <p>{{ t('journal', { nums: voyage.thresholds.join(' / ') }) }}</p>
+        <div class="reward-list">
+          <section class="reward-group">
+            <strong>{{ t('chestRewards') }}</strong>
+            <p>{{ t('treasure', { item: itemName(route.item), chance: voyage.extraPercent }) }}</p>
+            <p v-if="offer">{{ t('chestShellOdds', offer) }}</p>
+          </section>
+          <section class="reward-group">
+            <strong>{{ t('exploreRewards') }}</strong>
+            <p>{{ t('journal', { nums: voyage.thresholds.join(' / ') }) }}</p>
+          </section>
+          <section class="reward-group">
+            <strong>{{ t('finishRewards') }}</strong>
+            <p>{{ t('arrival') }}</p>
+            <RiverCargo v-bind="manifest" :items="offer?.reward || route.reward" />
+            <p v-if="offer">{{ t('clearShellOdds', offer) }}</p>
+            <p>{{ t('first') }} <span v-if="route.finished">✓</span></p>
+          </section>
+          <section class="reward-group">
+            <strong>{{ t('extraRewards') }}</strong>
+            <p>{{ t('lightsReward') }}</p>
+            <p v-if="route.order">{{ t('orderReward', route.order) }}</p>
+          </section>
         </div>
         <RiverCommission
           :offer="offer"
@@ -86,7 +90,17 @@
       </section>
       <div v-if="panel === 'rules'" class="rules">
         <p v-if="playing">{{ name(route, 'desc') }}</p>
-        <p v-for="line in ['fog', 'survive', 'gear', 'end']" :key="line">{{ t(line) }}</p>
+        <p>{{ t('fog') }}</p>
+        <p>{{ t('survive') }}</p>
+        <p>{{ t('gear') }}</p>
+        <p>{{ t('earn') }}</p>
+        <p v-for="key in ['jobsPay', 'eventsPay', 'fightPay', 'visitPay']" :key="key">{{ t(key) }}</p>
+        <p>{{ t('lightsRule') }}</p>
+        <p v-if="route.order">{{ t('orderRule', route.order) }}</p>
+        <p v-if="next">{{ t('opens', { name: name(next), n: next.required }) }}</p>
+        <p v-if="route === voyage.routes[0]">{{ t('stamp') }}</p>
+        <p>{{ t('shellRule') }}</p>
+        <p>{{ t('end') }}</p>
       </div>
       <template v-if="playing">
         <RiverVoyageBoard
@@ -405,13 +419,22 @@ small,
   align-content: start;
   gap: 6px;
 }
-.prizes summary {
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--hs-wood-ink);
+.reward-list {
+  gap: 12px;
 }
-.prizes strong:not(:first-child) {
-  margin-top: 7px;
+.reward-group {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  border-top: 1px solid var(--hs-line);
+  padding-top: 8px;
+}
+.reward-group:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.reward-group strong {
+  color: var(--hs-wood-ink);
 }
 .prizes p,
 .journal p,
