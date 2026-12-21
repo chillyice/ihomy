@@ -2,7 +2,7 @@
   <span
     v-if="art"
     class="hs-material-icon"
-    :style="{ backgroundImage: `url('${art.src}')`, backgroundPosition: art.position }"
+    :style="{ backgroundImage: `url('${art.src}')`, backgroundPosition: art.position, backgroundSize: art.size }"
     :data-hs-item="code || undefined"
     aria-hidden="true"
   />

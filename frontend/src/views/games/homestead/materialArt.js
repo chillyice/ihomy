@@ -351,7 +351,7 @@ for (const [src, codes] of sheets) {
 export const fieldArt = Object.fromEntries(
   ['WOOD', 'STONE', 'RANCH', 'FORAGE', 'FISHING', 'FARM'].map((skill, i) => [skill, materialCell(fieldKits, 6 + i)]),
 )
-export const starLensArt = materialCell(fieldKits, 15)
+
 export const observationArt = Object.fromEntries(['WILD', 'CRAFT', 'TRAVEL'].map((kind, i) => [kind, materialCell(fieldKits, 12 + i)]))
 
 ;['REEDS', 'LOOM', 'KILN', 'HERON', 'STARS', 'BELL'].forEach((route, index) => {
