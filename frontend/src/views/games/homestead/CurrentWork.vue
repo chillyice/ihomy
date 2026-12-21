@@ -405,7 +405,7 @@ watch(
   overflow: hidden;
 }
 .receipt-summary,
-.receipt-summary span,
+.receipt-summary > span,
 .receipt-line {
   display: flex;
   align-items: center;
@@ -442,7 +442,7 @@ watch(
   min-height: 40px;
   gap: 8px;
 }
-.receipt-line span {
+.receipt-line > span:not(.hs-material-icon):not(.hs-receipt-coin) {
   flex: 1;
 }
 .receipt-line small {
