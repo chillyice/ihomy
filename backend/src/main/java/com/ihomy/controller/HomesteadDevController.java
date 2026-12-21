@@ -46,13 +46,15 @@ public class HomesteadDevController {
         return Result.success(devService.setItem(user.getUserId(), user.getFamilyId(), itemCode, qty));
     }
 
-    @Operation(summary = "[测试] 设置铜板与探险点")
+    @Operation(summary = "[测试] 设置钱包、追加渡贝或恢复行舟次数")
     @OperationLog(module = "GAME", operationType = "UPDATE", description = "调试设置钱包")
     @PostMapping("/wallet")
     public Result<Map<String, Object>> wallet(@RequestParam(required = false) Long coins,
-                                              @RequestParam(required = false) Long explorePoints) {
+                                              @RequestParam(required = false) Long explorePoints,
+                                              @RequestParam(required = false) Integer addShells,
+                                              @RequestParam(defaultValue = "false") boolean resetVoyage) {
         LoginUser user = current();
-        return Result.success(devService.setWallet(user.getUserId(), user.getFamilyId(), coins, explorePoints));
+        return Result.success(devService.setWallet(user.getUserId(), user.getFamilyId(), coins, explorePoints, addShells, resetVoyage));
     }
 
     @Operation(summary = "[测试] 设置技能等级与经验")

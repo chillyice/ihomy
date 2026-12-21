@@ -48,6 +48,23 @@
       </div>
     </section>
 
+    <section class="hs-dev-section">
+      <h4>{{ $t('games.homestead.tabRiver') }}</h4>
+      <div class="hs-dev-row">
+        <el-button type="primary" size="small" plain :disabled="busy" @click="changeVoyage(true)">{{ tr('reset') }}</el-button>
+        <el-input-number
+          v-model="shells"
+          :aria-label="tr('add')"
+          :min="1"
+          :max="100000"
+          :precision="0"
+          :step="100"
+          controls-position="right"
+        />
+        <el-button type="primary" size="small" plain :disabled="busy || !shells" @click="changeVoyage(false)">{{ tr('add') }}</el-button>
+      </div>
+    </section>
+
     <!-- 技能等级与经验 -->
     <section class="hs-dev-section">
       <h4>{{ $t('games.homestead.dev.skillTitle') }}</h4>
@@ -175,7 +192,25 @@ const props = defineProps({
   reset: null,
 })
 const emit = defineEmits(['update:modelValue'])
-const { t } = useI18n()
+const { t: tr } = useI18n({
+  useScope: 'local',
+  messages: {
+    'zh-CN': { reset: '重置今日行舟次数', add: '增加渡贝', done: '今日可再启航 1 次，当前棋局保留', added: '已增加 {n} 枚渡贝' },
+    en: {
+      reset: 'Reset daily voyage',
+      add: 'Add shells',
+      done: 'One departure available today. Current board preserved.',
+      added: 'Added {n} shells',
+    },
+  },
+})
+const { t } = useI18n({ useScope: 'global' })
+const shells = ref(100)
+async function changeVoyage(reset) {
+  const n = shells.value
+  if (await props.setWallet?.(undefined, undefined, reset ? { resetVoyage: true } : { addShells: n }))
+    ElMessage.success(reset ? tr('done') : tr('added', { n }))
+}
 
 const form = reactive({
   itemCode: '',

@@ -1366,6 +1366,26 @@ public class HomesteadService {
         return HomesteadRiver.view(riverContext(expansionProfile(userId, familyId, "RIVER")));
     }
 
+    // Only called inside the dev service's guarded transaction. Leave the live board intact.
+    Map<String, Object> adjustDevVoyage(Long userId, Long familyId, Integer addShells) {
+        var profile = expansionProfile(userId, familyId, "RIVER");
+        var progress = profile.upgrades;
+        if (addShells == null) {
+            progress.remove("VOY_USED");
+        } else {
+            int balance = progress.getOrDefault("VOY_SHELLS", 0);
+            if (balance > Integer.MAX_VALUE - addShells)
+                throw new BizException(ResultCode.BAD_REQUEST, "渡贝数量超出上限");
+            progress.put("VOY_SHELLS", balance + addShells);
+        }
+        progress.put("QUAY_REV", Math.incrementExact(HomesteadRiver.revision(progress)));
+        profile.questMeta.setUpgrades(objectMapper.writeValueAsString(progress));
+        questMetaMapper.updateById(profile.questMeta);
+        var result = snapshot(profile, advance(profile, familyId));
+        result.put("river", HomesteadRiver.view(riverContext(profile)));
+        return result;
+    }
+
     private HomesteadRiver.Context riverContext(Profile profile) {
         int day = Math.toIntExact(LocalDate.now(ZoneId.of("Asia/Shanghai")).toEpochDay());
         return new HomesteadRiver.Context(content, profile.upgrades, qtyMap(profile.items), profile.player.getUserId(),

@@ -127,8 +127,15 @@ public class HomesteadDevService {
 
     /** 设置铜板 / 探险点(任一为 null 表示不改) */
     @Transactional
-    public Map<String, Object> setWallet(Long userId, Long familyId, Long coins, Long explorePoints) {
+    public Map<String, Object> setWallet(Long userId, Long familyId, Long coins, Long explorePoints,
+                                         Integer addShells, boolean resetVoyage) {
         requireEnabled();
+        if (resetVoyage || addShells != null) {
+            if (coins != null || explorePoints != null || (addShells != null && (resetVoyage || addShells < 1 || addShells > 100000))) {
+                throw new BizException(ResultCode.BAD_REQUEST, "请选择恢复航次或增加 1 至 100000 枚渡贝");
+            }
+            return homesteadService.adjustDevVoyage(userId, familyId, addShells);
+        }
         if (coins == null && explorePoints == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "至少填一项");
         }

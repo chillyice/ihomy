@@ -71,7 +71,22 @@ class HomesteadDevServiceTest {
     @Test
     void resetIsHiddenWhenDevToolsAreOff() {
         assertThrows(BizException.class, () -> service.reset(USER, FAMILY));
+        assertThrows(BizException.class, () -> service.setWallet(USER, FAMILY, null, null, null, true));
+        assertThrows(BizException.class, () -> service.setWallet(USER, FAMILY, null, null, 100, false));
         verifyNoInteractions(homestead, players, items);
+    }
+
+    @Test
+    void voyageToolsAreSeparateFromWalletEdits() {
+        ReflectionTestUtils.setField(service, "enabled", true);
+        for (int n : new int[]{-1, 0, 100001})
+            assertThrows(BizException.class, () -> service.setWallet(USER, FAMILY, null, null, n, false));
+        assertThrows(BizException.class, () -> service.setWallet(USER, FAMILY, null, null, 5, true));
+        service.setWallet(USER, FAMILY, null, null, 100, false);
+        service.setWallet(USER, FAMILY, null, null, null, true);
+        verify(homestead).adjustDevVoyage(USER, FAMILY, 100);
+        verify(homestead).adjustDevVoyage(USER, FAMILY, null);
+        verifyNoInteractions(players, items);
     }
 
     @Test

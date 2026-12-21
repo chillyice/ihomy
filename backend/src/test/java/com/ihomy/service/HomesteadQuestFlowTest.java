@@ -292,6 +292,16 @@ class HomesteadQuestFlowTest {
         assertEquals(win, route.commission().pattern());
         assertEquals(1, route.commission().completed());
         assertEquals(20, route.supplies().getFirst().patternPercent());
+        var before = json.valueToTree(service.river(USER, 1L));
+        service.adjustDevVoyage(USER, 1L, 100);
+        var added = json.valueToTree(service.river(USER, 1L));
+        assertEquals(100 + before.at("/voyageShop/shells").asInt(), added.at("/voyageShop/shells").asInt());
+        assertEquals(0, added.at("/voyage/remaining").asInt());
+        service.adjustDevVoyage(USER, 1L, null);
+        var reset = json.valueToTree(service.river(USER, 1L));
+        assertEquals(1, reset.at("/voyage/remaining").asInt());
+        assertEquals(added.get("voyageShop"), reset.get("voyageShop"));
+        assertEquals(before.at("/voyage/last"), reset.at("/voyage/last"));
         assertEquals(2L, items.stream().filter(row -> "RIVER_MAT_REEDS".equals(row.getItemCode())).mapToLong(HomesteadItem::getQty).sum());
         var progress = new ObjectMapper().readTree(saved.getUpgrades());
         assertEquals(1, progress.get("PARALLEL").asInt());

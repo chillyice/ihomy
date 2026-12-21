@@ -3228,7 +3228,7 @@ export function useHomestead(onSettlement) {
   })
   const devGears = computed(() => (content.value?.equipment || []).map((row) => ({ code: row.code, name: pickName(row, locale.value) })))
   const devSetItem = (itemCode, qty) => runOp(() => homesteadApi.devItem(itemCode, qty))
-  const devSetWallet = (nextCoins, nextPoints) => runOp(() => homesteadApi.devWallet(nextCoins, nextPoints))
+  const devSetWallet = (nextCoins, nextPoints, voyage) => runOp(() => homesteadApi.devWallet(nextCoins, nextPoints, voyage))
   const devSetSkill = (skillCode, level, xp) => runOp(() => homesteadApi.devSkill(skillCode, level, xp))
   const devSetTool = (toolCode, tier, enhance, wear) => runOp(() => homesteadApi.devTool(toolCode, tier, enhance, wear))
   const devGrantGear = (gearCode, quality, enhance) => runOp(() => homesteadApi.devGear(gearCode, quality, enhance))

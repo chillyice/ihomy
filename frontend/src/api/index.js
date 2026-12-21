@@ -652,7 +652,8 @@ export const homesteadApi = {
   // 调试面板:只在 app.dev-tools-enabled=true 的测试环境可用(生产后端按 404 处理);
   // 写入后服务端直接回全量存档,前端沿用正常写操作的 applyState 回填
   devItem: (itemCode, qty) => request.post('/game/homestead/dev/item', null, { params: { itemCode, qty } }),
-  devWallet: (coins, explorePoints) => request.post('/game/homestead/dev/wallet', null, { params: { coins, explorePoints } }),
+  devWallet: (coins, explorePoints, voyage) =>
+    request.post('/game/homestead/dev/wallet', null, { params: { coins, explorePoints, ...voyage } }),
   devSkill: (skillCode, level, xp) => request.post('/game/homestead/dev/skill', null, { params: { skillCode, level, xp } }),
   devTool: (toolCode, tier, enhance, wear) => request.post('/game/homestead/dev/tool', null, { params: { toolCode, tier, enhance, wear } }),
   devGear: (gearCode, quality, enhance) => request.post('/game/homestead/dev/gear', null, { params: { gearCode, quality, enhance } }),
