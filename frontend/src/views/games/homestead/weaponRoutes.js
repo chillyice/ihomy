@@ -31,6 +31,9 @@ export function armament(def) {
     baseIntervalMs: def.baseIntervalMs,
     basicPercent: def.basicPercent,
     branch: def.branch,
+    artLevel: Number(def.requireLevel) || 1,
+    workLine: def.line,
+    imprintSlot: ['NECK', 'CHARM'].includes(def.slot),
     previousGear: def.previousGear,
   }
 }

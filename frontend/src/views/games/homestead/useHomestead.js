@@ -1983,6 +1983,7 @@ export function useHomestead(onSettlement) {
         canWear: levelOk && bandOk && !pending && !row.reservedForMerge,
         weapon: !!def.attackType,
         ...armament(def),
+        special: row.special,
         hasAffixes: !!row.affixes?.length,
         offBlocked: !!slotRows.value.find((slot) => slot.code === 'WEAPON')?.twoHanded,
         // 副手无论是武器还是工作工具,双手武器都穿不上(后端会顺手把副手工具卸掉)

@@ -96,6 +96,17 @@ public final class HomesteadDungeon {
         return waveIndex == 0 && !region.deep() && region.tier() == 1;
     }
 
+    /** 外图进阶区域的三波增援。原始名单仍负责掉落、经验和书，首领与深处不变。 */
+    public static int formationSize(Region region, int waveIndex, int originals) {
+        if (region == null || region.deep() || region.rank() < 4 || originals < 2) return originals;
+        return switch (waveIndex) {
+            case 2 -> 6;
+            case 5 -> 7;
+            case 8 -> 9;
+            default -> originals;
+        };
+    }
+
     public static int groupScaleBp(Region region, int waveIndex, int count) {
         if (count <= 1) return 10000;
         return openingPair(region, waveIndex) ? 7400 : 30000 / (count + 1);

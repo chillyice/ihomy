@@ -48,10 +48,10 @@ class HomesteadContentTest {
         assertEquals(516 + 15 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(CONTENT.skills().size(), CONTENT.tools().size(), "每门现役和历史技能都有工具定义");
-        assertEquals(932 + 9 + 17 * 4, CONTENT.equipment().size(),
-                "原网格 932 件，另有九档单手战锤、12 条武器和 5 条防具分支");
+        assertEquals(932 + 9 + 19 * 4, CONTENT.equipment().size(),
+                "原网格 932 件，另有九档单手战锤、14 条武器和 5 条防具分支");
         assertEquals(5, CONTENT.rarities().size());
-        assertEquals(5, CONTENT.gearSets().size(), "破军/惊羽/玄机三套流派套 + 磐石/琳琅两套槽位套");
+        assertEquals(7, CONTENT.gearSets().size(), "三流派、两部位、两武库主题套");
         assertEquals(40, CONTENT.affixPool().size());
         assertEquals(20, CONTENT.dropGear().size(), "12 个普通装备家族各一件掉落专属 + 8 条工作线各一件");
         assertEquals(49, CONTENT.buildings().size(), "30 座可升级场地 + 19 座 1 级工坊摆件");
@@ -223,7 +223,7 @@ class HomesteadContentTest {
         // 第五轮材质分线:木作武器 +30、WRIST +29、CHARM +29;缝纫六部位各 +29、水法器 +5;
         // 锻造肩/颈/戒各 +29、四类武器 +19(都是主材版之外的特产版,掉落不变)。
         Map<String, int[]> expected = Map.ofEntries(
-                Map.entry("WEAPON", new int[]{212, 211}),
+                Map.entry("WEAPON", new int[]{220, 219}),
                 Map.entry("HEAD", new int[]{73, 71}),
                 Map.entry("BODY", new int[]{88, 87}),
                 Map.entry("WAIST", new int[]{71, 69}),
@@ -523,7 +523,10 @@ class HomesteadContentTest {
                 // 成员名单套:同件蓝本可同时计入多个套,所以不能按 gear.set() 找成员
                 assertTrue(set.members().size() > pieces, "成员套成员不足:" + set.code());
                 set.members().forEach(code -> assertNotNull(CONTENT.gear(code), "成员套引用未知装备:" + code));
-                assertEquals(HomesteadConst.CROWN_SET_PIECES, set.crownedSteps().get(set.crownedSteps().size() - 1).pieces(),
+                if (List.of("RAMPART", "METEOR").contains(set.code())) {
+                    assertEquals(2, pieces, "双件主题套不加冕");
+                    assertEquals(1, set.steps().size());
+                } else assertEquals(HomesteadConst.CROWN_SET_PIECES, set.crownedSteps().get(set.crownedSteps().size() - 1).pieces(),
                         "加冕套最高档应为九件:" + set.code());
             } else if (set.bySchool()) {
                 assertTrue(List.of("MELEE", "RANGED", "MAGIC").contains(set.school()), "流派套口径非法:" + set.code());

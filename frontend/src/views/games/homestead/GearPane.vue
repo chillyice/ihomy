@@ -345,9 +345,10 @@
                   {{ $t('games.homestead.gear.crownSet') }}
                 </button>
               </div>
-              <p v-else-if="row.pieces > 0" class="hs-set-crown-cost">
+              <p v-else-if="row.pieces > 0 && row.steps.some((step) => step.pieces === 9)" class="hs-set-crown-cost">
                 {{ $t('games.homestead.gear.crownNeed', { n: crownMeta.setPieces, have: row.pieces }) }}
               </p>
+              <p class="hs-set-crown-cost">{{ art(row.code + '.d') }}</p>
               <p v-for="step in row.steps" :key="step.pieces" class="hs-set-step" :class="{ 'is-on': step.active }">
                 <i>{{ step.pieces }}</i>
                 <span>{{ step.text }}</span>
@@ -934,6 +935,7 @@
 // 1–50 套换装预设(可绑技能自动换装)、套装(含加冕)、筛选与实例强化/洗练/分解。
 import { computed, nextTick, ref, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useArtText } from './artMessages'
 import CarryDock from '@/components/games/CarryDock.vue'
 import CarryTiers from './CarryTiers.vue'
 import GearStatSheet from './GearStatSheet.vue'
@@ -955,6 +957,7 @@ import { supplyGoal } from '@/utils/games/homesteadPlan'
 import { selectedMaterial, craftEffectLines } from './craftMaterials'
 
 const { t, te, locale } = useI18n()
+const art = useArtText()
 /** 装备工艺档位名(T1 学徒…T9 宗师),档位只可能是 1/3/5/7/9 */
 const bandName = (tier) => {
   const key = 'games.homestead.workshop.gearBand.T' + tier

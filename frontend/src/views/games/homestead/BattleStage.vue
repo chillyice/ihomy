@@ -200,6 +200,7 @@
 <script setup>
 import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useArtText } from './artMessages'
 import { pickDesc, pickName } from '@/utils/games/homestead.js'
 import {
   EVENT_KIND,
@@ -237,6 +238,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['done', 'vitals', 'inspect-monster'])
 const { t } = useI18n()
+const art = useArtText()
 const { describe } = useWildBattle()
 
 let remainingMs = 0
@@ -393,6 +395,7 @@ function toneOf(frame) {
 }
 
 function skillName(code) {
+  if (code?.startsWith('ART_')) return art(code.slice(4) + '.n')
   return pickName(props.table?.get(code), props.locale) || code
 }
 
@@ -410,6 +413,7 @@ const skillMp = (code) => Number(props.table?.get(code)?.mp) || 0
 const cooldown = (code) => Number(current.value?.cds?.[code]) || 0
 
 function labelOf(frame) {
+  if (frame.skill === 'ART_GUARD') return art('absorb', { n: frame.value })
   const source = frame.actor === 1 ? frame.foes?.find((one) => one.slot === frame.actorSlot) : null
   const who =
     frame.actor === 1

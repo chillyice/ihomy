@@ -632,6 +632,8 @@ public final class HomesteadBonus {
             }
         }
 
+        boolean profession = false;
+        boolean relic = false;
         // 2) 装备:蓝本值 × 品质倍率 × 本件强化倍率，词缀直接相加
         if (worn != null) {
             for (WornGear wornGear : worn) {
@@ -644,6 +646,14 @@ public final class HomesteadBonus {
                 }
                 int multiplier = multiplierOf(content, gear, wornGear);
                 int qualityBp = qualityBp(content, wornGear.quality());
+                if (skillCode != null && skillCode.equals(gear.line())) {
+                    boolean drop = "DROP".equals(gear.source());
+                    if (drop ? !relic : !profession) {
+                        crafted = crafted.plus(HomesteadWorkArts.service(skillCode, drop));
+                        if (drop) relic = true;
+                        else profession = true;
+                    }
+                }
                 crafted = crafted.plus(craftEffects(wornGear.craftSpec(), skillCode, kind, stage));
                 for (EquipmentDef.EffectDef effect : gear.effects()) {
                     if (!matches(effect.target(), skillCode, kind) && !isGlobal(effect.kind())
@@ -914,12 +924,18 @@ public final class HomesteadBonus {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (GearSetDef set : content.gearSets()) {
             int pieces = 0;
+            boolean themed = "RAMPART".equals(set.code()) || "METEOR".equals(set.code());
+            boolean weapon = false;
             for (WornGear wornGear : worn) {
                 EquipmentDef gear = wornGear == null ? null : content.gear(wornGear.code());
                 if (gear == null) {
                     continue;
                 }
                 if (belongsTo(set, gear)) {
+                    if (themed && gear.attackType() != null) {
+                        if (weapon) continue;
+                        weapon = true;
+                    }
                     pieces++;
                 }
             }

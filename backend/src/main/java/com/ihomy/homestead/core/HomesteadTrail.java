@@ -93,7 +93,7 @@ public final class HomesteadTrail {
         public HomesteadDuel.Loadout apply(HomesteadDuel.Loadout base) {
             int[] values = base.gearStats().clone();
             stats.forEach((stat, bp) -> values[stat.ordinal()] += bp);
-            return new HomesteadDuel.Loadout(base.weapon(), values, base.professions());
+            return new HomesteadDuel.Loadout(base.weapon(), values, base.professions(), base.arts());
         }
     }
 

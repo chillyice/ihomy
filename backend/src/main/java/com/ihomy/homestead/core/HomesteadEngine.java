@@ -77,7 +77,15 @@ public final class HomesteadEngine {
             HomesteadDuel.Loadout loadout,
             long xpCarryBp,
             /** 按已完成次数切换的静态加成(工具/装备磨损掉级);afterCompletions 是已完成的件数 */
-            List<BonusStep> bonusSteps) {
+            List<BonusStep> bonusSteps, HomesteadWorkArts arts) {
+        public SettleInput(ActionDef action, int level, long xp, long actionSeq, long progressMs,
+                           long lastSettleAt, long now, Map<String, Long> materials,
+                           HomesteadBonus.Bonus bonus, List<HomesteadBonus.BuffSpan> buffs,
+                           long capMs, long seed, Map<String, Long> rareSince,
+                           HomesteadDuel.Loadout loadout, long xpCarryBp, List<BonusStep> bonusSteps) {
+            this(action, level, xp, actionSeq, progressMs, lastSettleAt, now, materials, bonus,
+                    buffs, capMs, seed, rareSince, loadout, xpCarryBp, bonusSteps, HomesteadWorkArts.NONE);
+        }
 
         public SettleInput {
             materials = materials == null ? Map.of() : Map.copyOf(materials);
@@ -354,6 +362,8 @@ public final class HomesteadEngine {
                 bonusStepIndex++;
             }
             HomesteadBonus.Bonus eff = HomesteadBonus.withBuffs(stageBonus, action.skill(), skillKind, in.buffs(), cursor);
+            long baseRoll = roll(in.seed(), actionHash, seq);
+            if (!combat && in.arts() != null) eff = in.arts().apply(eff, baseRoll);
             // 数量只属于采集:加工/精炼即使吃到 ALL 目标的数量加成也按 0 算
             int yieldBp = SkillDef.KIND_GATHER.equals(skillKind) ? eff.yieldBp() : 0;
             long perItem = msPerItem(action.baseMs(), level, eff.speedBp(), action.level(), combat);
@@ -365,7 +375,6 @@ public final class HomesteadEngine {
                 pendingMs = remaining;
                 break;
             }
-            long baseRoll = roll(in.seed(), actionHash, seq);
 
             // 节约:每条输入各掷一次,整除必省 + 余数掷点(计划 §5.6)
             List<ActionDef.ItemAmount> inputs = action.inputs();

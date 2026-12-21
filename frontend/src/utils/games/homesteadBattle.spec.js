@@ -467,3 +467,14 @@ describe('玩家与每格敌人的出手时钟', () => {
     expect(replayPosition([{ durationMs: 1200 }, { durationMs: 3300 }], 2200)).toEqual({ wave: 1, offset: 1000 })
   })
 })
+
+it('装备触发不占招式栏，骤雨按服务端给出的毫秒数减冷却', () => {
+  const events = [
+    { actor: 0, skill: 'HUNT_RAIN', kind: EVENT_KIND.SKILL, atMs: 2000 },
+    { actor: 0, skill: 'ART_RAIN', kind: EVENT_KIND.BUFF, value: 2000, atMs: 2000 },
+    { actor: 0, skill: 'ART_THUNDER', kind: EVENT_KIND.SKILL, atMs: 2000 },
+  ]
+  expect(waveCasts({ events })).toEqual(['HUNT_RAIN'])
+  const frames = waveFrames({ events }, new Map([['HUNT_RAIN', { cdMs: 7000 }]]))
+  expect(frames.at(-1).cds).toEqual({ HUNT_RAIN: 5 })
+})

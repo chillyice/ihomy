@@ -94,6 +94,7 @@
               >
             </template>
           </ItemTiles>
+          <p v-if="selected !== 'DEEP' && region.rank >= 4" class="arena-path">{{ art('extra') }}</p>
           <div v-if="selected !== 'DEEP' && region.boss" class="arena-path">
             <div v-if="region.boss === patternMap?.boss">{{ explain('plans') }}</div>
             <div v-else-if="region.tier >= 4">{{ explain('progress') }}</div>
@@ -603,6 +604,7 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useArtText } from './artMessages'
 import { ElMessage } from '@/utils/overlayFeedback'
 import { homesteadApi } from '@/api'
 import { battleBudget, battleSession, campaignRounds, projectedHp } from '@/utils/games/homesteadBattle'
@@ -674,6 +676,7 @@ const props = defineProps({
 const emit = defineEmits(['inspect', 'update:tab', 'prepared', 'trail', 'wild', 'locate', 'go', 'blueprint', 'vitals'])
 const explain = useBattleGuide()
 const { t, locale } = useI18n()
+const art = useArtText()
 const TABS = ['FIELD', 'STAGE', 'LOG']
 const selected = ref(props.dungeons?.[0]?.code || '')
 const chosen = ref('')

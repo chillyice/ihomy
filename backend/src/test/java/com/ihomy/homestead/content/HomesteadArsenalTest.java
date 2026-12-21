@@ -17,7 +17,7 @@ class HomesteadArsenalTest {
     private static final HomesteadContent CONTENT = new HomesteadContent();
 
     @Test
-    void allEighteenRoutesLeadToRealHigherTierGear() {
+    void allTwentyRoutesLeadToRealHigherTierGear() {
         var routes = new HashMap<String, Map<Integer, EquipmentDef>>();
         for (var gear : CONTENT.equipment()) {
             String branch = HomesteadArsenal.branch(gear);
@@ -29,7 +29,7 @@ class HomesteadArsenalTest {
             assertNull(CONTENT.crafting().blueprintFor(gear.code()), "工艺研习即可解锁 " + gear.code());
             assertNull(routes.computeIfAbsent(branch, key -> new TreeMap<>()).put(gear.requireLevel(), gear));
         }
-        assertEquals(18, routes.size());
+        assertEquals(20, routes.size());
         routes.forEach((branch, pieces) -> {
             boolean hammer = "HAMMER".equals(branch);
             assertEquals(hammer ? HomesteadTier.LEVELS : List.of(25, 50, 75, 100), List.copyOf(pieces.keySet()), branch);

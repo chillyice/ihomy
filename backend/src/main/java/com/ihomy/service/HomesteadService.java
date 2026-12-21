@@ -56,6 +56,8 @@ import com.ihomy.homestead.content.RarityDef;
 import com.ihomy.homestead.content.SkillDef;
 import com.ihomy.homestead.content.ToolDef;
 import com.ihomy.homestead.content.ZoneDef;
+import com.ihomy.homestead.core.HomesteadArts;
+import com.ihomy.homestead.core.HomesteadWorkArts;
 import com.ihomy.homestead.core.HomesteadBonus;
 import com.ihomy.homestead.core.HomesteadBattleLog;
 import com.ihomy.homestead.core.HomesteadCombatBook;
@@ -7207,8 +7209,8 @@ public class HomesteadService {
                     nz(profile.player.getUserId()),
                     rareSince,
                     action.battle() == null ? null : combatLoadout(profile),
-                    carry,
-                    bonusSteps);
+                    carry, bonusSteps, action.battle() == null
+                            ? HomesteadWorkArts.find(content, action.skill(), wornList(profile)) : HomesteadWorkArts.NONE);
             final HomesteadEngine.SettleInput battleInput = input;
             HomesteadEngine.SettleResult part = HomesteadEngine.settle(input, content,
                     action.battle() == null ? null : (lvl, bp, seed, at) -> {
@@ -9997,7 +9999,8 @@ public class HomesteadService {
             long waveSeed = HomesteadEngine.mix64(seed + waves.size());
             // 九宫格站位由波次种子决定;首领波把首领固定在中宫,其余按种子洗牌
             int bossIndex = monster == null && lastWave ? group.indexOf(region.boss()) : -1;
-            int[] slots = HomesteadFormation.place(waveSeed, count, bossIndex);
+            int fighters = HomesteadDungeon.formationSize(region, waves.size(), count);
+            int[] slots = HomesteadFormation.place(waveSeed, fighters, bossIndex);
             var foes = new ArrayList<HomesteadDuel.Foe>(count);
             boolean boss = false;
             int waveLevel = 1;
@@ -10010,9 +10013,14 @@ public class HomesteadService {
                 foes.add(new HomesteadDuel.Foe(action.battle(), finalBoss, monsterSlots(action.code()), scaleBp,
                         region.difficultyBp(grade.hpBp()), region.difficultyBp(attackBp), slots[index], code));
             }
+            for (int i = count; i < fighters; i++) {
+                String code = group.get((i - count) % count);
+                foes.add(new HomesteadDuel.Foe(content.action(code).battle(), false, List.of(), 1500,
+                        region.difficultyBp(grade.hpBp()), region.difficultyBp(attackBp), slots[i], code));
+            }
             ActionDef lead = content.action(group.getFirst());
             var plan = battlePlan(profile, loadout);
-            String name = count == 1 ? lead.battle().name() : lead.battle().name() + " ×" + count;
+            String name = fighters == 1 ? lead.battle().name() : lead.battle().name() + " ×" + fighters;
             var outcome = fight(profile, foes, lead.code(), name, powerBp, plan, loadout,
                     waveSeed, max, at, boss, region.tier(), HomesteadDuel.MAX_EVENTS).outcome();
             waves.add(new HomesteadCampaign.Wave(lead.code(), boss, outcome, profile.waveSupply));
@@ -10145,7 +10153,8 @@ public class HomesteadService {
     private HomesteadDuel.Loadout combatLoadout(Profile profile) {
         var worn = wornList(profile);
         return new HomesteadDuel.Loadout(equippedWeapon(profile),
-                HomesteadBonus.combatStats(content, worn, crownedSets(profile)), profile.professions);
+                HomesteadBonus.combatStats(content, worn, crownedSets(profile)), profile.professions,
+                HomesteadArts.of(content, heldGear(profile, activeHand(profile)), worn));
     }
 
     private HomesteadQueueSupply.Bill projectSupply(Profile profile, HomesteadQueueSupply supply, QueueJob job) {
@@ -10555,6 +10564,7 @@ public class HomesteadService {
             affixes.add(one);
         }
         view.put("affixes", affixes);
+        if (!affixes.isEmpty()) view.put("special", HomesteadArts.special(def, worn(row)));
         view.put("craftSpec", decodeCraftSpec(row.getCraftSpec()));
         view.put("power", carryGear ? 0 : HomesteadBonus.powerOf(content, List.of(worn(row))));
         view.put("stats", carryGear ? Map.of() : HomesteadBonus.statsOfInstance(content, worn(row)));

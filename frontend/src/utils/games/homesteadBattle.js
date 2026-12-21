@@ -235,7 +235,8 @@ export function waveFrames(wave, table) {
       if (!event.hits.length && foes.length === 1) foes[0].hp = Math.max(0, Number(hp) || 0)
     }
     if (actor === 0 && skill && kind === EVENT_KIND.RESTORE_MP) flaskCasts.add(skill)
-    if (actor === 0 && skill && (CAST_KINDS.has(kind) || kind === EVENT_KIND.INTERRUPT)) {
+    if (actor === 0 && skill === 'ART_RAIN' && cds.HUNT_RAIN) cds.HUNT_RAIN = Math.max(atMs, cds.HUNT_RAIN - amount)
+    if (actor === 0 && skill && !skill.startsWith('ART_') && (CAST_KINDS.has(kind) || kind === EVENT_KIND.INTERRUPT)) {
       const base = Number(def?.cdMs) || (Number(def?.cdTurns) || 0) * 1000
       const gear = kind === EVENT_KIND.INTERRUPT ? 0 : Number(wave?.cooldownBp) || 0
       const duration = Math.floor((base * (10000 - gear)) / 10000)
@@ -393,6 +394,7 @@ export function waveCasts(wave) {
   for (const row of wave?.events || []) {
     const event = readEvent(row)
     if (!event) continue
+    if (event.skill?.startsWith('ART_')) continue
     if ((CAST_KINDS.has(event.kind) || event.kind === EVENT_KIND.CAST) && event.skill && !seen.includes(event.skill)) {
       seen.push(event.skill)
     }

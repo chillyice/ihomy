@@ -172,7 +172,7 @@ public class HomesteadContent {
             equipmentFile = load(mapper, "equipment.json", EquipmentFile.class);
             this.equipment = HomesteadArsenal.extend(equipmentFile.slots(), production);
             this.rarities = List.copyOf(equipmentFile.rarities());
-            this.gearSets = List.copyOf(equipmentFile.sets());
+            this.gearSets = HomesteadArsenal.themes(equipmentFile.sets(), equipment);
             this.affixPool = List.copyOf(equipmentFile.affixes());
             BuildingsFile sites = load(mapper, "buildings.json", BuildingsFile.class);
             this.buildings = List.copyOf(sites.buildings());
@@ -2505,6 +2505,7 @@ public class HomesteadContent {
                 digest.update(crafting.gear(discipline.gear()).toString().getBytes(StandardCharsets.UTF_8));
             }
             digest.update(HomesteadStarRoutes.items().toString().getBytes(StandardCharsets.UTF_8));
+            digest.update("arsenal-arts-1".getBytes(StandardCharsets.UTF_8));
             digest.update(HomesteadArsenal.signature(equipment).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception e) {

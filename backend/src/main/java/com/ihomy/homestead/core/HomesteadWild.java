@@ -171,7 +171,7 @@ public final class HomesteadWild {
         public HomesteadDuel.Loadout dine(HomesteadDuel.Loadout loadout) {
             int[] stats = loadout.gearStats().clone();
             stats[stat.ordinal()] += bp;
-            return new HomesteadDuel.Loadout(loadout.weapon(), stats, loadout.professions());
+            return new HomesteadDuel.Loadout(loadout.weapon(), stats, loadout.professions(), loadout.arts());
         }
     }
 

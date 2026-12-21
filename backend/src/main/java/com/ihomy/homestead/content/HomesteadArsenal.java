@@ -17,6 +17,8 @@ public final class HomesteadArsenal {
     private HomesteadArsenal() {}
 
     private enum Route {
+        BASTION_SHIELD(AttackType.BASH, "回山盾", "Rebound Shield"),
+        RICOCHET(AttackType.THROW, "流星环", "Falling Star"),
         HAMMER(AttackType.BLUNT, "战锤", "War Hammer"),
         BOW_AIM(AttackType.BOW, "穿云弓", "Longshot Bow"),
         BOW_VOLLEY(AttackType.BOW, "飞羽弓", "Volley Bow"),
@@ -107,7 +109,8 @@ public final class HomesteadArsenal {
         if (gear.attackType() == AttackType.BOW) return true;
         if (gear.attackType() == AttackType.CROSSBOW) return false;
         Entry entry = ENTRIES.get(gear.code());
-        return entry != null && entry.route() != Route.HAMMER;
+        return entry != null && entry.route() != Route.HAMMER && entry.route() != Route.BASTION_SHIELD
+                && entry.route() != Route.RICOCHET;
     }
 
     /** 单手战锤已计入 AttackType 的九档基数，只有分支需要在格外计数。 */
@@ -137,6 +140,23 @@ public final class HomesteadArsenal {
         return List.copyOf(all);
     }
 
+    /** 武器与对应防具各一件，两个武器不能代替防具。 */
+    static List<GearSetDef> themes(List<GearSetDef> base, List<EquipmentDef> gear) {
+        var all = new java.util.ArrayList<>(base);
+        all.add(theme(gear, "RAMPART", "山岳套", "Mountain Guard", "PLATE", "HAMMER", "BASTION_SHIELD", "BLOCK"));
+        all.add(theme(gear, "METEOR", "逐星套", "Star Chaser", "LIGHT", "BOW_VOLLEY", "RICOCHET", "AREA_DMG"));
+        return List.copyOf(all);
+    }
+
+    private static GearSetDef theme(List<EquipmentDef> gear, String code, String name, String en,
+                                    String body, String first, String second, String stat) {
+        var routes = List.of(body, first, second);
+        var members = gear.stream().filter(g -> branch(g) != null && routes.contains(branch(g)) && g.requireLevel() >= 25)
+                .map(EquipmentDef::code).toList();
+        return new GearSetDef(code, name, en, true, "MEMBERS", null, List.of(), members,
+                List.of(new GearSetDef.SetStep(2, List.of(), Map.of(stat, 300))));
+    }
+
     // 原弓弩与材质变体原本完全同值。同档两种材质加同一份预算，旧合炼继续取各属性较高值。
     private static EquipmentDef tuneRanged(EquipmentDef gear) {
         boolean bow = gear.attackType() == AttackType.BOW;
@@ -161,6 +181,8 @@ public final class HomesteadArsenal {
 
     private static Map<String, Integer> stats(Route route, int tier) {
         Map<CombatStat, Integer> weights = switch (route) {
+            case BASTION_SHIELD -> Map.of(ATK, 142, ATK_MELEE, 92, BLOCK, 950, DEF, 85, REFLECT, 550);
+            case RICOCHET -> Map.of(ATK, 150, ATK_RANGED, 95, AREA_DMG, 1200, ACCURACY, 500);
             case HAMMER -> Map.of(ATK, 200, ATK_MELEE, 110, PIERCE, 700, BLOCK, 700, TENACITY, 400);
             case MAUL -> Map.of(ATK, 250, ATK_MELEE, 145, PIERCE, 1600, BOSS_DMG, 700);
             case LANCE -> Map.of(ATK, 235, ATK_MELEE, 135, PIERCE, 950, ACCURACY, 1200, SINGLE_DMG, 1000);
@@ -194,7 +216,7 @@ public final class HomesteadArsenal {
     private static EquipmentDef.EquipmentStep recipe(Route route, int tier, HomesteadProductionCatalog production) {
         String workshop = route.workshop();
         String support = switch (route) {
-            case HAMMER, MAUL, LANCE, GREATSWORD, RAIDER, LIGHT -> "CRAFT";
+            case HAMMER, BASTION_SHIELD, MAUL, LANCE, GREATSWORD, RAIDER, LIGHT -> "CRAFT";
             case BOW_AIM, BOW_VOLLEY, ROBE, MYSTIC -> "SEWING";
             default -> "SMITH";
         };

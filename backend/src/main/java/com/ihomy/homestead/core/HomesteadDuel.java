@@ -35,9 +35,13 @@ public final class HomesteadDuel {
     public static final int MAX_EVENTS = 144;
 
     /** 出战配装:武器 + 装备属性合计(int[],按 {@link CombatStat} ordinal)+ 职业训练 */
-    public record Loadout(AttackType weapon, int[] gearStats, HomesteadProfessions professions) {
+    public record Loadout(AttackType weapon, int[] gearStats, HomesteadProfessions professions, HomesteadArts arts) {
+        public Loadout(AttackType weapon, int[] gearStats, HomesteadProfessions professions) {
+            this(weapon, gearStats, professions, HomesteadArts.NONE);
+        }
 
         public Loadout {
+            arts = arts == null ? HomesteadArts.NONE : arts;
             gearStats = gearStats == null || gearStats.length != CombatStat.values().length
                     ? CombatStat.zeros() : gearStats.clone();
         }
@@ -68,7 +72,7 @@ public final class HomesteadDuel {
 
         Loadout atLevel(int legacyLevel) {
             return professions == null
-                    ? new Loadout(weapon, gearStats, HomesteadProfessions.migrate(legacyLevel, weapon))
+                    ? new Loadout(weapon, gearStats, HomesteadProfessions.migrate(legacyLevel, weapon), arts)
                     : this;
         }
 
@@ -861,6 +865,11 @@ public final class HomesteadDuel {
                 int next = Math.min(nextRegenMs, playerClock.readyAtMs);
                 for (var foe : foes) if (foe.alive) next = Math.min(next, foe.clock.readyAtMs);
                 for (var dot : dots) next = Math.min(next, dot.nextTickMs());
+                if ("STAFF_FIRE".equals(gear.arts().route())) {
+                    for (int i = 0; i < foes.size(); i++) {
+                        if (arts.burn[i] > 0) next = Math.min(next, arts.tick[i]);
+                    }
+                }
                 now = Math.min(next, MAX_TIME_MS);
                 if (next > now) break;
                 playerBuffs.removeIf(buff -> buff.expiresMs() <= now);
@@ -877,6 +886,7 @@ public final class HomesteadDuel {
                     nextRegenMs += 1000;
                 }
                 tickDots();
+                if (playerHp > 0) arts.flameTick();
                 if (playerHp <= 0 || allDead()) break;
                 if (playerClock.readyAtMs == now) act(null);
                 for (var foe : foes) if (foe.alive && playerHp > 0 && foe.clock.readyAtMs == now) act(foe);
@@ -904,6 +914,541 @@ public final class HomesteadDuel {
                     playerReadyAtMs, foeReadyAtMs);
         }
 
+        private final BattleArts arts = new BattleArts();
+
+        private final class BattleArts {
+            // All meters belong to this wave. Weapon counters are mutually exclusive.
+            int points, guardReady, until, ready, free, paid, cycle;
+            int chain, attacks, casts, areaHits, stoneReady, wardReady, healingReady;
+            long barrier;
+            boolean marked, firstAid;
+            long shield;
+            int[] crossed = new int[9];
+            boolean boosted, armed;
+            FoeState lock;
+            int[] burn = new int[9], tick = new int[9], count = new int[9];
+
+            boolean mid() {
+                return gear.arts().level() >= 50;
+            }
+
+            boolean high() {
+                return gear.arts().level() >= 75;
+            }
+
+            boolean top() {
+                return gear.arts().level() >= 100;
+            }
+
+            void faster(int ms) {
+                int before = playerClock.readyAtMs;
+                playerClock.readyAtMs = Math.min(before, Math.max(now + 500, before - ms));
+                if (before > playerClock.readyAtMs) {
+                    emitPlayer(EVENT_BUFF, "ART_HASTE", before - playerClock.readyAtMs);
+                }
+            }
+
+            long echo(FoeState t, int percent) {
+                return echo(t, percent, 0);
+            }
+
+            long echo(FoeState t, int percent, int ignore) {
+                return echo(t, percent, ignore, gear.arts().route());
+            }
+
+            long echo(FoeState t, int percent, int ignore, String name) {
+                if (t == null || !t.alive || percent <= 0 || playerHp <= 0) return 0;
+                int r = targetResist(t, weapon);
+                if (r > 0) r = r * (100 - ignore) / 100;
+                long raw = attackPower * percent * (10000 - r) / 1000000;
+                long dealt = t.hurt(applyOutgoingBuffs(raw, t), now);
+                emit(
+                        EVENT_SKILL,
+                        null,
+                        t.slot,
+                        "ART_" + name,
+                        dealt,
+                        List.of(new Hit(t.slot, dealt, t.hp)));
+                return dealt;
+            }
+
+            void wave(int k, int p) {
+                for (var f : foes) if (f.alive && k-- > 0) echo(f, p);
+            }
+
+            long defend(FoeState f, long v) {
+                long save = 0;
+                switch (gear.arts().route()) {
+                    case "BASTION_SHIELD" -> {
+                        if (now >= ready) {
+                            save = v * (mid() ? 24 : 16) / 100;
+                            points = Math.min(2, points + 1);
+                            ready = now + 1800;
+                        }
+                    }
+                    case "HAMMER" -> {
+                        if (points == 0) {
+                            points = 1;
+                            save = v * (armed ? 35 : 10) / 100;
+                            armed = false;
+                        }
+                    }
+                    case "STAFF_WOOD" -> {
+                        if (now >= until) shield = 0;
+                        save = Math.min(shield, v);
+                        shield -= save;
+                        if (save > 0 && high()) armed = true;
+                    }
+                    case "STAFF_EARTH" -> {
+                        if (now >= until) shield = 0;
+                        if (shield == 0 && now >= ready) {
+                            armed = false;
+                            shield = playerMax * 4 / 100;
+                            until = now + 5000;
+                            ready = now + 8000;
+                        }
+                        if (shield > 0) {
+                            save = Math.min(shield, v);
+                            shield -= save;
+                            if (shield == 0 && mid()) {
+                                if (high()) wave(3, 32);
+                                else echo(f, 38);
+                            }
+                        }
+                    }
+                }
+                var art = gear.arts();
+                if (art.has("BASTION_6") && now >= wardReady && v >= playerMax / 25) {
+                    barrier = playerMax * 3 / 100;
+                    wardReady = now + 12000;
+                }
+                long absorb = Math.min(v - save, barrier);
+                save += absorb;
+                barrier -= absorb;
+                if (art.has("SHELL") && now >= stoneReady && v - save > 0) {
+                    save += (v - save) / 4;
+                    stoneReady = now + 9000;
+                }
+                if (art.has("RAMPART_2") && save > 0 && now >= healingReady) {
+                    echo(f, 16, 0, "RAMPART");
+                    healingReady = now + 4000;
+                }
+                if (save > 0) emitPlayer(EVENT_BUFF, "ART_GUARD", save);
+                return save;
+            }
+
+            void castDone(BattleSkillDef def) {
+                if (playerHp <= 0) return;
+                if (def.mp() > 0) {
+                    casts++;
+                    if (gear.arts().has("TREASURE_5") && casts % 4 == 0) faster(450);
+                    if (gear.arts().has("ARCANIST_6") && casts % 3 == 0) {
+                        playerMp = Math.min(plan.playerMpMax(), playerMp + 8);
+                        if (gear.arts().has("ARCANIST_9")) echo(front(), 24, 0, "ARCANIST");
+                    }
+                }
+                if (gear.arts().route().equals("STAFF_WATER")) {
+                    if (boosted) {
+                        if (mid()) faster(650);
+                        if (top()) echo(front(), 40);
+                        boosted = false;
+                    }
+                    if (paid > 0) {
+                        points += paid;
+                        paid = 0;
+                    }
+                    if (high() && def.type().equals("RESTORE")) points += 12;
+                    if (points >= 40 && free == 0) {
+                        points %= 40;
+                        free = 12;
+                    }
+                    points = Math.min(points, 39);
+                }
+                if (gear.arts().route().equals("STAFF_EARTH")
+                        && top()
+                        && def.type().equals("BUFF")
+                        && now >= guardReady) {
+                    guardReady = now + 8000;
+                    ready = Math.max(now, ready - 2000);
+                    faster(700);
+                }
+            }
+
+            void ignite(FoeState t, int stacks) {
+                int i = t.index;
+                if (burn[i] == 0) tick[i] = now + 1000;
+                burn[i] = Math.min(mid() ? 3 : 1, burn[i] + stacks);
+                count[i] = 4;
+            }
+
+            void flameTick() {
+                if (!gear.arts().route().equals("STAFF_FIRE")) return;
+                for (var f : foes) {
+                    int i = f.index;
+                    if (burn[i] == 0) continue;
+                    if (f.alive && tick[i] <= now) {
+                        echo(f, burn[i] * 4);
+                        tick[i] += 1000;
+                        if (--count[i] <= 0 && f.alive) burn[i] = 0;
+                    }
+                    if (!f.alive && burn[i] > 0) {
+                        burn[i] = 0;
+                        if (high() && front() != null && now >= ready) {
+                            ignite(front(), 1);
+                            ready = now + 1000;
+                        }
+                    }
+                }
+            }
+
+            void weaponHit(
+                    FoeState t,
+                    boolean crit,
+                    BattleSkillDef def,
+                    List<Hit> hits,
+                    long before,
+                    long leech,
+                    long heal) {
+                if (playerHp <= 0 || weapon == null) return;
+                boolean basic = def == null, single = !area(weapon, ratings, def);
+                int n = hits.size();
+                // Only a primary, direct single-target kill qualifies. Extra strikes cannot chain.
+                if (foes.size() >= 6 && single && !t.alive) {
+                    for (int i = foes.size() - 1; i >= 0; i--) {
+                        if (foes.get(i).alive) {
+                            echo(foes.get(i), 35, 0, "PURSUIT");
+                            break;
+                        }
+                    }
+                }
+                var art = gear.arts();
+                attacks++;
+                if (art.has("THUNDER") && attacks % 5 == 0) echo(front(), 25, 0, "THUNDER");
+                if (art.has("VITAL") && !firstAid && playerHp * 2 < playerMax) {
+                    firstAid = true;
+                    restoreHp(playerMax / 16, "ART_VITAL");
+                }
+                if (art.has("HUNT") && !marked && t.alive && t.hp * 4 <= t.maxHp) {
+                    marked = true;
+                    echo(t, 42, 0, "HUNT");
+                }
+                if (!basic) {
+                    switch (def.code()) {
+                        case "MELEE_CRESCENT" -> {
+                            if (art.has("MOON"))
+                                for (var f : foes)
+                                    if (f.alive && f.slot % 3 == t.slot % 3) echo(f, 25, 0, "MOON");
+                        }
+                        case "HUNT_RAIN" -> {
+                            if (art.has("RAIN") && hits.stream().anyMatch(h -> h.hp() == 0)) {
+                                playerClock.cooldowns.computeIfPresent(
+                                        def.code(), (k, end) -> Math.max(now, end - 2000));
+                                emitPlayer(EVENT_BUFF, "ART_RAIN", 2000);
+                            }
+                        }
+                        case "EXORCISE_BLOOM" -> {
+                            if (art.has("BLOOM"))
+                                barrier = Math.min(playerMax / 20, barrier + leech / 2);
+                        }
+                        case "MELEE_QUAKE" -> {
+                            if (art.has("QUAKE"))
+                                for (var f : foes) if (f.alive && f != t) echo(f, 15, 0, "QUAKE");
+                        }
+                        default -> {}
+                    }
+                }
+                if (n >= 2 && art.has("METEOR_2") && ++areaHits % 2 == 0) {
+                    var all = aliveFoes();
+                    if (!all.isEmpty()) echo(all.getLast(), 26, 0, "METEOR");
+                }
+                if (channelType(def) != weapon && weapon.group != AttackType.Group.MAGIC) return;
+                if (weapon.group == AttackType.Group.MAGIC
+                        && channelType(def).group != AttackType.Group.MAGIC) return;
+                if (weapon.group == AttackType.Group.MELEE
+                        && art.has("VANGUARD_6")
+                        && ++chain % 4 == 0) {
+                    faster(300);
+                    if (art.has("VANGUARD_9")) echo(front(), 30, 0, "VANGUARD");
+                }
+                if (weapon.group == AttackType.Group.RANGED
+                        && art.has("MARKSMAN_6")
+                        && crit
+                        && ++chain % 3 == 0) {
+                    echo(front(), 18, 0, "MARKSMAN");
+                    if (art.has("MARKSMAN_9"))
+                        for (var a : aliveFoes().stream().limit(3).toList())
+                            echo(a, 12, 0, "MARKSMAN");
+                }
+                switch (gear.arts().route()) {
+                    case "STAR_SABRE" -> {
+                        if (crit && ++points == 3) {
+                            points = 0;
+                            wave(3, 60);
+                        }
+                    }
+                    case "BASTION_SHIELD" -> {
+                        if (points > 0) {
+                            if (def != null && BattleSkillDef.SCHOOL_DEFENSE.equals(def.school())) {
+                                wave(3, points * 35);
+                            } else {
+                                echo(front(), points * 20);
+                            }
+                            if (high() && points == 2) faster(450);
+                            if (top() && points == 2) wave(3, 22);
+                            points = 0;
+                        }
+                    }
+                    case "RICOCHET" -> {
+                        if (++points == 2) {
+                            points = 0;
+                            int bounces = 0;
+                            for (var f : foes)
+                                if (f.alive && f != t) {
+                                    echo(f, 28);
+                                    if (++bounces >= (mid() ? 3 : 2)) break;
+                                }
+                            if (high() && bounces == 0) echo(t, 25);
+                            if (top() && bounces > 0) echo(t, 30);
+                        }
+                    }
+                    case "HAMMER" -> {
+                        if (points > 0) {
+                            points = 0;
+                            echo(t.alive ? t : front(), 27);
+                            if (mid()) faster(250);
+                            if (high() && bluntHits > 0 && bluntHits % 4 == 0) {
+                                echo(front(), 24);
+                                if (top()) {
+                                    armed = true;
+                                }
+                            }
+                        }
+                    }
+                    case "MAUL" -> {
+                        if (lock != t) {
+                            points = 0;
+                            lock = t;
+                            armed = false;
+                        }
+                        if (armed) {
+                            armed = false;
+                            echo(t, basic ? 22 : 45);
+                        }
+                        if (!t.alive) {
+                            if (front() != null) {
+                                echo(front(), 18 + points * 10, mid() ? 80 : 0);
+                                lock = front();
+                                points = 0;
+                            }
+                            return;
+                        }
+                        if (++points == 3) {
+                            points = 0;
+                            echo(t, 95, mid() ? 80 : 0);
+                            if (high()) armed = true;
+                            if (top() && (t.finalBoss || t.def.kind().equals("BOSS"))) faster(1050);
+                        }
+                    }
+                    case "LANCE" -> {
+                        if (!single) return;
+                        if (armed) {
+                            armed = false;
+                            echo(t, 35);
+                        }
+                        if (mid()
+                                && before * 10 >= t.maxHp * 7
+                                && t.hp * 10 < t.maxHp * 7
+                                && t.alive
+                                && (crossed[t.index] & 1) == 0) {
+                            crossed[t.index] |= 1;
+                            faster(350);
+                        }
+                        if (top()
+                                && before * 10 > t.maxHp * 3
+                                && t.hp * 10 <= t.maxHp * 3
+                                && t.alive
+                                && (crossed[t.index] & 2) == 0) {
+                            crossed[t.index] |= 2;
+                            echo(t, 48);
+                        }
+                        if (!t.alive && front() != null) {
+                            armed = true;
+                            if (high() && (crossed[t.index] & 1) == 0) faster(350);
+                        }
+                    }
+                    case "GREATSWORD" -> {
+                        points += Math.min(n, 3);
+                        if (points >= 3) {
+                            points -= 3;
+                            wave(3, 27);
+                            if (mid() && n >= 2) faster(250);
+                            if (high() && n == 1) echo(front(), 43);
+                            if (top() && ++cycle % 2 == 0) {
+                                var a = aliveFoes();
+                                if (!a.isEmpty()) echo(a.getLast(), 36);
+                            }
+                        }
+                    }
+                    case "BOW_AIM" -> {
+                        if (!single) return;
+                        if (t != lock) {
+                            points = 0;
+                            lock = t;
+                        }
+                        if (top() && armed && !basic) {
+                            faster(600);
+                            armed = false;
+                        }
+                        if (++points >= 3) {
+                            points = 0;
+                            echo(t.alive ? t : front(), 49, mid() ? 50 : 0);
+                            if (top()) armed = true;
+                        }
+                        if (!t.alive && front() != null) {
+                            lock = front();
+                            if (high()) points = Math.max(1, points);
+                            faster(250);
+                        }
+                    }
+                    case "BOW_VOLLEY" -> {
+                        if (n < 2) {
+                            if (high() && ++points >= 3) {
+                                points = 0;
+                                echo(t, 30);
+                            }
+                            return;
+                        }
+                        points += Math.min(n - 1, 2);
+                        if (points >= 3) {
+                            points -= 3;
+                            var a = aliveFoes();
+                            java.util.Collections.reverse(a);
+                            for (int i = 0; i < Math.min(mid() ? 4 : 2, a.size()); i++)
+                                echo(a.get(i), i < 2 ? 24 : 12);
+                            if (top() && n >= 3) faster(400);
+                        }
+                    }
+                    case "CROSSBOW_RAPID" -> {
+                        if (!basic && !mid()) return;
+                        if (++points >= (top() ? 2 : 3)) {
+                            points = 0;
+                            echo(high() && !t.alive ? front() : t, 32);
+                            echo(high() && !t.alive ? front() : t, 32);
+                            if (top() && ++cycle % 2 == 0) faster(300);
+                        }
+                    }
+                    case "CROSSBOW_CRIT" -> {
+                        if (lock != t || now >= until) {
+                            points = 0;
+                            lock = t;
+                            armed = false;
+                        }
+                        if (crit) {
+                            if (points == 0) {
+                                points = 1;
+                                until = now + 6000;
+                                armed = false;
+                                if (!t.alive) {
+                                    lock = front();
+                                }
+                            } else {
+                                points = 0;
+                                echo(
+                                        t.alive ? t : front(),
+                                        high() && t.alive && t.hp * 2 <= t.maxHp ? 32 : 22);
+                                if (top() && !t.alive && front() != null) {
+                                    points = 1;
+                                    lock = front();
+                                    until = now + 6000;
+                                    armed = false;
+                                }
+                            }
+                        } else if (mid() && points == 1 && !armed) {
+                            until += 2000;
+                            armed = true;
+                        }
+                    }
+                    case "STAFF_METAL" -> {
+                        if (lock != t) {
+                            armed = false;
+                            lock = t;
+                        }
+                        if (armed) {
+                            echo(t.alive ? t : front(), !basic && mid() ? 34 : 22, 100);
+                            armed = false;
+                            if (top() && !basic && t.alive) {
+                                for (var f : foes)
+                                    if (f != t && f.alive && f.slot / 3 == t.slot / 3) {
+                                        echo(f, 22, 100);
+                                        break;
+                                    }
+                            }
+                        } else if (basic || high()) {
+                            armed = true;
+                            if (!t.alive) lock = front();
+                        }
+                    }
+                    case "STAFF_WOOD" -> {
+                        if (now >= until) shield = 0;
+                        if (armed) {
+                            armed = false;
+                            echo(t, 12);
+                        }
+                        long increase =
+                                Math.min(
+                                        playerMax * 2 / 100, leech - heal + (mid() ? heal / 5 : 0));
+                        long cap = playerMax * 5 / 100;
+                        if (increase > 0) {
+                            if (top() && shield + increase > cap && now >= ready) {
+                                echo(t, 26);
+                                ready = now + 6000;
+                            }
+                            shield = Math.min(cap, shield + increase);
+                            until = now + 6000;
+                        }
+                    }
+                    case "STAFF_WATER" -> {
+                        if (basic) {
+                            if (free > 0) {
+                                free = 0;
+                                echo(t.alive ? t : front(), 40);
+                            } else {
+                                points += 10;
+                                if (points >= 40) {
+                                    points -= 40;
+                                    free = 12;
+                                }
+                            }
+                        }
+                    }
+                    case "STAFF_FIRE" -> {
+                        if (channelType(def) != weapon) return;
+                        if (!t.alive && burn[t.index] == 0 && front() != null && now >= ready) {
+                            ignite(front(), 1);
+                            ready = now + 1000;
+                        }
+                        for (var h : hits)
+                            for (var f : foes)
+                                if (f.slot == h.slot() && f.alive) {
+                                    int i = f.index;
+                                    if (top() && burn[i] == 3) {
+                                        echo(f, 65);
+                                        burn[i] = 0;
+                                        if (f.alive) ignite(f, 1);
+                                    } else ignite(f, 1);
+                                }
+                        flameTick();
+                    }
+                    case "STAFF_EARTH" -> {
+                        if (mid() && shield > 0 && now < until && !armed) {
+                            echo(t, high() ? 36 : 23);
+                            armed = true;
+                        }
+                    }
+                }
+            }
+        }
+
         private void act(FoeState foe) {
             boolean player = foe == null;
             ActorClock clock = player ? playerClock : foe.clock;
@@ -916,7 +1461,10 @@ public final class HomesteadDuel {
                 clock.startCooldown(slot.code(), now, cooldown);
                 clock.readyAtMs = now + swing + slot.def().recoverMs();
                 long draw = HomesteadEngine.mix64(seed + serial++ * 0x9E3779B97F4A7C15L);
-                if (player) castPlayer(slot, draw); else castFoe(foe, slot, draw);
+                if (player) {
+                    castPlayer(slot, draw);
+                    arts.castDone(slot.def());
+                } else castFoe(foe, slot, draw);
                 turn++;
                 return;
             }
@@ -926,6 +1474,11 @@ public final class HomesteadDuel {
                     // 照常校验完整法力需求，起手时返还一半实耗。被打断也不会重复返还。
                     int cost = mpCost(slot.def());
                     playerMp -= cost;
+                    if ("STAFF_WATER".equals(gear.arts().route())) {
+                        arts.paid = cost;
+                        arts.boosted = cost > 0 && arts.free > 0;
+                        if (arts.boosted) arts.free = 0;
+                    }
                     if (wild != null) wild.spent(cost);
                     if (cost > 0 && trigger("FORAGE")) playerMp += Math.ceilDiv(cost, 2);
                 } else {
@@ -982,6 +1535,7 @@ public final class HomesteadDuel {
                 case BattleSkillDef.TYPE_ATTACK -> {
                     List<FoeState> targets = targetsFor(def);
                     List<Hit> hitList = new ArrayList<>(targets.size());
+                    long before = targets.isEmpty() ? 0 : targets.getFirst().hp;
                     long total = 0;
                     swings++;
                     boolean hit = isHit(draw, playerHit(def));
@@ -1003,8 +1557,8 @@ public final class HomesteadDuel {
                     int lifesteal = Math.min(10000, ratings.lifeStealBp()
                             + instantValue(def, BattleSkillDef.STAT_LIFESTEAL)
                             + buffValue(playerBuffs, BattleSkillDef.STAT_LIFESTEAL));
+                    long restored = Math.min(playerMax - playerHp, total * lifesteal / 10000);
                     if (total > 0 && lifesteal > 0) {
-                        long restored = Math.min(playerMax - playerHp, total * lifesteal / 10000);
                         restoreHp(restored, skill);
                     }
                     if (hit && !targets.isEmpty()) {
@@ -1012,6 +1566,8 @@ public final class HomesteadDuel {
                         bluntStrike(targets.getFirst(), def);
                     }
                     emit(EVENT_SKILL, null, targets.isEmpty() ? -1 : targets.getFirst().slot, skill, total, hitList);
+                    if (total > 0) arts.weaponHit(targets.getFirst(), crit, def, hitList, before,
+                            total * lifesteal / 10000, restored);
                 }
                 case BattleSkillDef.TYPE_DOT -> {
                     List<FoeState> targets = targetsFor(def);
@@ -1082,6 +1638,7 @@ public final class HomesteadDuel {
             hits++;
             boolean crit = isCrit(draw, playerCrit(null)) || trigger("FISHING");
             if (crit) crits++;
+            long before = target.hp;
             long total = basicHit(target, playerDamage, crit);
             var first = new Hit(target.slot, total, target.hp);
             List<Hit> struck = List.of(first);
@@ -1103,6 +1660,7 @@ public final class HomesteadDuel {
             long restored = Math.min(playerMax - playerHp, total * lifesteal / 10000);
             if (restored > 0) restoreHp(restored, null);
             emit(EVENT_BASIC, null, target.slot, null, total, struck);
+            if (total > 0) arts.weaponHit(target, crit, null, struck, before, total * lifesteal / 10000, restored);
         }
 
         private long basicHit(FoeState target, long power, boolean crit) {
@@ -1126,7 +1684,9 @@ public final class HomesteadDuel {
         private long directHit(FoeState target, long value, BattleSkillDef def, boolean crit) {
             if (weapon == AttackType.THRUST && channelType(def) == weapon && !area(weapon, ratings, def)
                     && target.hp * 10 >= target.maxHp * 7) value += value / 4;
-            if (value > 0 && (target.finalBoss || "BOSS".equals(target.def.kind())) && trigger("FARM")) {
+            if (value > 0
+                    && (target.finalBoss || "BOSS".equals(target.def.kind()))
+                    && trigger("FARM")) {
                 value += Math.max(1L, value / 2);
             }
             if (wild != null && value > 0) {
@@ -1209,6 +1769,7 @@ public final class HomesteadDuel {
         private void receiveStrike(FoeState foe, long raw, long draw, BattleSkillDef def) {
             long damage = foeStrike(foe, raw, draw, def);
             long blocked = wild == null ? 0 : wild.blocked(damage);
+            if (damage > blocked) damage -= arts.defend(foe, damage - blocked);
             long value = Math.min(playerHp, damage - blocked);
             damageTaken += value;
             playerHp -= value;
@@ -1311,8 +1872,14 @@ public final class HomesteadDuel {
         private AttackType channelType(BattleSkillDef def) {
             if (def == null) return weapon;
             return switch (def.channel()) {
-                case "MELEE" -> weapon != null && weapon.group == AttackType.Group.MELEE ? weapon : AttackType.SLASH;
-                case "RANGED" -> weapon != null && weapon.group == AttackType.Group.RANGED ? weapon : AttackType.BOW;
+                case "MELEE" ->
+                        weapon != null && weapon.group == AttackType.Group.MELEE
+                                ? weapon
+                                : AttackType.SLASH;
+                case "RANGED" ->
+                        weapon != null && weapon.group == AttackType.Group.RANGED
+                                ? weapon
+                                : AttackType.BOW;
                 case "MAGIC" -> {
                     AttackType element = elementType(def);
                     yield element != null ? element : AttackType.METAL;
@@ -1398,7 +1965,7 @@ public final class HomesteadDuel {
                 return 0;
             }
             int base = Math.max(1, cost * (10000 - ratings.mpCostBp()) / 10000);
-            return wild == null ? base : wild.cost(base);
+            return Math.max(1, (wild == null ? base : wild.cost(base)) - arts.free);
         }
 
         private void reflect(FoeState foe, long damage, long counter) {
@@ -1589,7 +2156,13 @@ public final class HomesteadDuel {
             }
             buffs.add(new Buff(effect.stat(), value, expires));
             if (interrupted != null) {
-                emit("INTERRUPT", foe, affectedSlot, interrupted.code(), now - clock.castStartMs, List.of());
+                emit(
+                        "INTERRUPT",
+                        foe,
+                        affectedSlot,
+                        interrupted.code(),
+                        now - clock.castStartMs,
+                        List.of());
             }
             emit("CONTROL", foe, affectedSlot, effect.stat(), duration, List.of());
         }
