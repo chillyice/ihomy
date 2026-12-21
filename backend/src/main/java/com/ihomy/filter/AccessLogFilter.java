@@ -60,7 +60,8 @@ public class AccessLogFilter extends OncePerRequestFilter {
         boolean ws = isWebSocketUpgrade(request);
         // multipart/octet-stream 不捕获请求体(大二进制无日志价值)
         String path = request.getServletPath();
-        boolean privateBody = path.startsWith("/ai/assistant/") || path.equals("/diary") || path.startsWith("/diary/")
+        boolean privateBody = path.startsWith("/store/") || path.startsWith("/public/store/")
+                || path.startsWith("/ai/assistant/") || path.equals("/diary") || path.startsWith("/diary/")
                 || path.equals("/home/feed");
         boolean captureReq = !ws && !privateBody && isTextBody(request.getContentType());
         CaptureRequestWrapper reqW = captureReq ? new CaptureRequestWrapper(request, MAX_REQ_CAPTURE) : null;

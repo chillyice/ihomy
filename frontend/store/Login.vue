@@ -4,10 +4,10 @@ import { useI18n } from 'vue-i18n'
 import { authApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import Policy from './Policy.vue'
+import Account from './Account.vue'
 const user = useUserStore(),
   { t } = useI18n()
 const reg = ref(false),
-  join = ref(false),
   agreed = ref(false),
   adult = ref(false),
   busy = ref(false),
@@ -37,7 +37,7 @@ async function submit() {
     }
     if (!agreed.value || (reg.value && !adult.value)) return
     if (reg.value) {
-      await user.register({ ...form, familyName: join.value ? '' : form.familyName, inviteCode: join.value ? form.inviteCode : '' })
+      await user.register({ ...form, familyName: '' })
       reg.value = false
       tip.value = t('store.registered')
       await refresh()
@@ -94,10 +94,8 @@ function quit() {
     />
     <template v-if="!user.mustChangePassword">
       <template v-if="reg">
-        <label><input v-model="join" type="checkbox" />{{ $t('store.join') }}</label>
-        <input v-if="join" v-model.trim="form.inviteCode" required :placeholder="$t('store.invite')" />
-        <input v-else v-model.trim="form.familyName" required :placeholder="$t('store.family')" />
-        <label><input type="checkbox" v-model="adult" required />{{ $t('store.adult') }}</label>
+        <input v-model.trim="form.inviteCode" required maxlength="64" :placeholder="$t('store.invite')" />
+        <label><input type="checkbox" v-model="adult" required />{{ $t('store.joinConfirm') }}</label>
       </template>
       <div class="row">
         <input v-model.trim="form.captchaCode" required :placeholder="$t('store.captcha')" /><button
@@ -116,10 +114,11 @@ function quit() {
       {{ $t(user.mustChangePassword ? 'store.change' : reg ? 'store.register' : 'store.login') }}
     </button>
     <button v-if="!user.mustChangePassword" type="button" @click="toggleRegistration">
-      {{ $t(reg ? 'store.back' : 'store.new') }}
+      {{ $t(reg ? 'store.back' : 'store.newInvite') }}
     </button>
     <button v-else type="button" @click="quit">
       {{ $t('store.logout') }}
     </button>
   </form>
+  <Account />
 </template>

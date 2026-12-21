@@ -6,11 +6,12 @@
     </sql>
     <select id="members" resultType="com.ihomy.mapper.StoreCaseMapper$Member">
         SELECT u.id, COALESCE(NULLIF(u.nickname,''),CONCAT('#',u.id)) AS nickname, r.role_code AS role,
-            IF(r.role_code='CHILD' OR TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) &lt; 18,1,0) AS minor,
-            IF(r.role_code IN ('OWNER','MEMBER') AND TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) >= 18,1,0) AS adult
+            IF(r.role_code='CHILD' OR v.state='MINOR' OR TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) &lt; 18,1,0) AS minor,
+            IF(r.role_code IN ('OWNER','MEMBER') AND v.state='ADULT' AND (u.birthday IS NULL OR TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) >= 18),1,0) AS adult
         FROM sys_user_role ur JOIN sys_role r ON ur.role_id=r.id AND r.status='ENABLED'
         JOIN sys_user u ON u.id=ur.user_id AND u.deleted=0 AND u.status='ACTIVE'
         JOIN sys_family_info f ON f.id=ur.family_id AND f.deleted=0
+        LEFT JOIN sys_store_case v ON v.actor_id=u.id AND v.family_id=f.id AND v.kind='VERIFIED' AND v.subject_id=0 AND v.object_id=0
         WHERE ur.family_id=#{f} AND r.role_code IN ('OWNER','MEMBER','CHILD','GUEST')
     </select>
     <select id="families" resultType="map">
@@ -26,8 +27,9 @@
           WHERE ur.user_id=#{u} AND ur.family_id IS NULL AND r.role_code='OPS' AND r.status='ENABLED')
     </select>
     <select id="mine" resultType="com.ihomy.mapper.StoreCaseMapper$Entry">
-        SELECT <include refid="entry"/> FROM sys_store_case
-        WHERE ((actor_id=#{u} AND family_id IN (0,#{f}))
+        SELECT id,kind,family_id AS familyId,actor_id AS actorId,subject_id AS subjectId,state,
+            IF(kind='DELETION','',note) AS note FROM sys_store_case
+        WHERE kind NOT IN ('PURGE','NOTICE','OUTCOME') AND ((actor_id=#{u} AND family_id IN (0,#{f}))
            OR (subject_id=#{u} AND family_id=#{f} AND kind IN ('OFFER','GUARDIAN')))
           AND (kind!='OFFER' OR updated_at > NOW() - INTERVAL 48 HOUR)
     </select>

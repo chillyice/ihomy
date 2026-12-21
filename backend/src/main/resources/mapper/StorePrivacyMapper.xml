@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.mapper.StorePrivacyMapper">
+    <select id="restricted" resultType="long">
+        SELECT DISTINCT ur.user_id FROM sys_user_role ur JOIN sys_store_case s ON s.actor_id=ur.user_id
+         AND s.kind='SUSPEND' AND s.state='ACTIVE' WHERE ur.family_id=#{f}
+    </select>
+    <update id="endGuardianship">
+        UPDATE sys_store_case SET state='REVOKED' WHERE family_id=#{f} AND kind='GUARDIAN'
+            AND (actor_id=#{u} OR subject_id=#{u}) AND state IN ('PENDING','APPROVED')
+    </update>
+    <select id="jobs" resultType="long">
+        SELECT actor_id FROM sys_store_case WHERE kind='DELETION' AND state='RETRY' ORDER BY id LIMIT 100
+    </select>
+    <update id="resolveNotice">
+        UPDATE sys_store_case SET state=#{state} WHERE subject_id=#{u} AND object_id=#{report} AND kind='NOTICE'
+    </update>
+    <select id="databaseName" resultType="string">SELECT DATABASE()</select>
+    <select id="seats" resultType="com.ihomy.mapper.StorePrivacyMapper$Seat">
+        SELECT f.id AS family, ur.user_id AS user, r.role_code AS role,
+          IF(u.status='ACTIVE' AND u.deleted=0 AND r.status='ENABLED'
+             AND r.role_code IN ('OWNER','MEMBER') AND (u.birthday IS NULL OR TIMESTAMPDIFF(YEAR,u.birthday,CURDATE())>=18)
+             AND EXISTS(SELECT 1 FROM sys_store_case v WHERE v.actor_id=u.id AND v.family_id=f.id
+                AND v.kind='VERIFIED' AND v.state='ADULT')
+             AND NOT EXISTS(SELECT 1 FROM sys_store_case b WHERE b.actor_id=u.id AND b.kind='SUSPEND' AND b.state='ACTIVE'),1,0) AS eligible,
+          COALESCE(o.id,0) AS accepted
+        FROM sys_user_role mine JOIN sys_family_info f ON mine.family_id=f.id
+        JOIN sys_user_role ur ON ur.family_id=f.id JOIN sys_user u ON ur.user_id=u.id
+        JOIN sys_role r ON ur.role_id=r.id
+        LEFT JOIN sys_store_case o ON o.actor_id=mine.user_id AND o.family_id=f.id AND o.kind='OFFER'
+            AND o.subject_id=ur.user_id AND o.state='ACCEPTED' AND o.updated_at>NOW()-INTERVAL 48 HOUR
+        WHERE mine.user_id=#{u} ORDER BY f.id,ur.user_id FOR UPDATE
+    </select>
+    <update id="promote">
+        UPDATE sys_user_role ur JOIN sys_role r ON r.id=ur.role_id AND r.role_code='MEMBER'
+        JOIN sys_role o ON o.role_code='OWNER' AND o.status='ENABLED' SET ur.role_id=o.id
+        WHERE ur.family_id=#{f} AND ur.user_id=#{u}
+    </update>
+    <update id="owner">
+        UPDATE sys_family_info SET owner_id=#{next},share_token=NULL,is_public=0,
+          name=IF(#{close},'Closed',name),deleted=IF(#{close},1,deleted) WHERE id=#{f}
+    </update>
+    <select id="ownerId" resultType="long">SELECT owner_id FROM sys_family_info WHERE id=#{f} AND deleted=0 FOR UPDATE</select>
+    <delete id="cancelInvites">DELETE FROM family_invitation_code WHERE family_id=#{f}</delete>
+    <update id="settleOffer">
+        UPDATE sys_store_case SET state=IF(subject_id=#{next},'APPLIED','CANCELLED')
+        WHERE actor_id=#{u} AND family_id=#{f} AND kind='OFFER' AND state IN ('PENDING','ACCEPTED')
+    </update>
+    <update id="singleUse">
+        UPDATE family_invitation_code SET max_uses=1,expires_at=NOW()+INTERVAL 1 DAY WHERE code=#{code} AND family_id=#{f}
+    </update>
+    <select id="lockInvite" resultType="string">
+        SELECT r.role_code FROM family_invitation_code i JOIN sys_role r ON r.id=i.preset_role_id
+        JOIN sys_family_info f ON f.id=i.family_id AND f.deleted=0 AND f.owner_id=i.created_by
+        WHERE i.code=#{code} AND i.max_uses=1 AND i.used_count=0 AND i.expires_at>NOW()
+        AND r.role_code IN ('CHILD','MEMBER') FOR UPDATE
+    </select>
+    <select id="otherOps" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM sys_user_role ur JOIN sys_role r ON r.id=ur.role_id AND r.role_code='OPS'
+          JOIN sys_user u ON u.id=ur.user_id AND u.deleted=0 AND u.status='ACTIVE'
+          WHERE ur.family_id IS NULL AND ur.user_id!=#{u} AND r.status='ENABLED')
+    </select>
+    <update id="anonymizeAlbums">
+        UPDATE content_photo_album a SET a.created_by=0,a.name='Family',a.share_token=NULL,a.cover_photo_url=NULL,
+          a.cover_url=NULL,a.backup_key=NULL
+          WHERE a.created_by=#{u} AND a.visibility='FAMILY'
+          AND EXISTS(SELECT 1 FROM content_photo p WHERE p.album_id=a.id AND p.author_id!=#{u})
+    </update>
+    <update id="clearCovers">
+        UPDATE content_photo_album a JOIN content_photo p ON p.url=a.cover_photo_url OR p.url=a.cover_url
+        SET a.cover_photo_url=NULL,a.cover_url=NULL WHERE p.author_id=#{u}
+    </update>
+    <update id="releaseTasks">
+        UPDATE family_task SET assignee_id=NULL,status=IF(status IN ('IN_PROGRESS','REVIEW'),'OPEN',status)
+          WHERE assignee_id=#{u}
+    </update>
+    <delete id="clearChecks">
+        DELETE c FROM family_reminder_check c JOIN family_reminder r ON r.id=c.reminder_id WHERE r.created_by=#{u}
+    </delete>
+    <delete id="clearAnniversaries">
+        DELETE m FROM family_anniversary_member m JOIN family_anniversary a ON m.anniversary_id=a.id WHERE a.created_by=#{u}
+    </delete>
+    <delete id="clearPlans">
+        DELETE t FROM family_plan_task t JOIN family_plan p ON t.plan_id=p.id WHERE p.created_by=#{u}
+    </delete>
+    <delete id="erase">DELETE FROM sys_user WHERE id=#{u} AND deleted=0</delete>
+    <select id="media" resultType="com.ihomy.mapper.StorePrivacyMapper$Media">
+        SELECT id,url AS path FROM content_photo WHERE author_id=#{u} ORDER BY id
+    </select>
+    <select id="referenced" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM content_photo WHERE url=#{path} OR live_video_url=#{path})
+            OR EXISTS(SELECT 1 FROM content_photo_album WHERE cover_photo_url=#{path} OR cover_url=#{path})
+            OR EXISTS(SELECT 1 FROM sys_user WHERE avatar=#{path})
+            OR EXISTS(SELECT 1 FROM sys_family_info WHERE cover_image=#{path})
+    </select>
+    <select id="readable" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM content_photo p JOIN content_photo_album a ON a.id=p.album_id
+          WHERE p.url=#{path} AND a.family_id=#{f} AND p.family_id=#{f} AND a.deleted=0 AND p.deleted=0
+          AND (a.visibility='FAMILY' OR (a.visibility='PRIVATE' AND a.created_by=#{u}))
+          AND NOT EXISTS(SELECT 1 FROM sys_store_case s WHERE s.kind='SUSPEND' AND s.state='ACTIVE'
+             AND s.actor_id IN (#{u},p.author_id,a.created_by))
+          AND NOT EXISTS(SELECT 1 FROM sys_store_case b WHERE b.actor_id=#{u} AND b.family_id=#{f}
+            AND b.kind='BLOCK' AND b.state='ACTIVE' AND b.subject_id IN (p.author_id,a.created_by)))
+    </select>
+    <insert id="record">
+        INSERT INTO sys_store_case(kind,family_id,actor_id,subject_id,object_id,state,note)
+        VALUES(#{kind},#{f},#{u},#{subject},#{object},#{state},#{note})
+        <if test="kind == 'OUTCOME'">
+            ON DUPLICATE KEY UPDATE state=#{state},note=#{note},updated_at=NOW()
+        </if>
+    </insert>
+    <select id="inbox" resultType="map">
+        SELECT c.id,c.actor_id AS actor,c.subject_id AS subject,c.family_id AS family,c.kind,c.state,
+            IF(c.kind='DELETION','',c.note) AS note,c.created_at AS createdAt,
+            IF(c.updated_at &lt; NOW()-INTERVAL 24 HOUR,1,0) AS overdue,
+            u.nickname AS applicant,m.nickname AS member,f.name AS household
+        FROM sys_store_case c LEFT JOIN sys_user u ON u.id=c.actor_id LEFT JOIN sys_user m ON m.id=c.subject_id
+          LEFT JOIN sys_family_info f ON f.id=c.family_id
+        WHERE c.kind IN ('REPORT','APPEAL','GUARDIAN','DELETION','AGE','RECOVERY')
+          AND c.state IN ('PENDING','RETRY') AND c.id>#{cursor} ORDER BY c.id LIMIT 50
+    </select>
+    <select id="history" resultType="map">
+        SELECT id,kind,state,note,object_id AS reference,updated_at AS updatedAt
+        FROM sys_store_case WHERE subject_id=#{u} AND kind IN ('NOTICE','OUTCOME')
+        ORDER BY id DESC LIMIT 100
+    </select>
+    <delete id="forget">
+        DELETE FROM sys_store_case WHERE (actor_id=#{u} OR subject_id=#{u})
+            AND kind NOT IN ('DELETION','PURGE','RECOVERY')
+    </delete>
+    <select id="receipt" resultType="string">
+        SELECT state FROM sys_store_case WHERE kind='DELETION' AND LEFT(note,64)=#{digest} LIMIT 1
+    </select>
+    <select id="pendingFiles" resultType="com.ihomy.mapper.StorePrivacyMapper$Media">
+        SELECT id,note AS path FROM sys_store_case WHERE actor_id=#{u} AND kind='PURGE' ORDER BY id LIMIT 100 FOR UPDATE
+    </select>
+    <delete id="removeFile">DELETE FROM sys_store_case WHERE id=#{id} AND kind='PURGE'</delete>
+    <select id="fileJob" resultType="long">
+        SELECT id FROM sys_store_case WHERE actor_id=#{u} AND kind='DELETION' AND state='RETRY' FOR UPDATE
+    </select>
+    <update id="complete">
+        UPDATE sys_store_case SET state='COMPLETED',note=LEFT(note,64) WHERE actor_id=#{u} AND kind='DELETION' AND state='RETRY'
+    </update>
+    <delete id="expire">
+        DELETE FROM sys_store_case WHERE updated_at &lt; NOW()-INTERVAL 30 DAY
+        AND ((kind='DELETION' AND state IN ('COMPLETED','CANCELLED','DECLINED'))
+          OR (kind IN ('OUTCOME','NOTICE','REPORT','APPEAL','OFFER','SUSPEND') AND state NOT IN ('PENDING','ACTIVE','SUSPENDED','UPHELD')))
+    </delete>
+    <select id="suspended" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM sys_store_case WHERE actor_id=#{u} AND kind='SUSPEND' AND state='ACTIVE')
+    </select>
+    <update id="revoke">
+        UPDATE sys_store_case SET state='REVOKED' WHERE actor_id=#{u} AND kind='SUSPEND'
+          AND object_id=#{report} AND state='ACTIVE'
+    </update>
+    <select id="rows" resultType="map">
+        <choose>
+            <when test="section == 'profile'">SELECT id,email,username,nickname,birthday,gender,created_at,updated_at FROM sys_user WHERE id=#{u}</when>
+            <when test="section == 'memberships'">SELECT family_id,role_id,created_at FROM sys_user_role WHERE user_id=#{u}</when>
+            <when test="section == 'preferences'">SELECT pref_key,pref_value,updated_at FROM sys_user_pref WHERE user_id=#{u}</when>
+            <when test="section == 'albums'">SELECT id,family_id,name,visibility,created_at,updated_at,deleted FROM content_photo_album WHERE created_by=#{u}</when>
+            <when test="section == 'photos'">SELECT id,album_id,family_id,title,description,taken_at,location,created_at,deleted FROM content_photo WHERE author_id=#{u}</when>
+            <when test="section == 'tasks'">SELECT id,family_id,title,description,status,created_at,updated_at FROM family_task WHERE created_by=#{u}</when>
+            <when test="section == 'assignments'">SELECT id,family_id,status,updated_at FROM family_task WHERE assignee_id=#{u}</when>
+            <when test="section == 'plans'">SELECT id,family_id,title,description,target_date,status,created_at FROM family_plan WHERE created_by=#{u}</when>
+            <when test="section == 'reminders'">SELECT id,family_id,title,content,remind_date,remind_time,repeat_type,calendar,done,created_at FROM family_reminder WHERE created_by=#{u}</when>
+            <when test="section == 'checks'">SELECT id,reminder_id,check_date,created_at FROM family_reminder_check WHERE done_by=#{u}</when>
+            <when test="section == 'anniversaries'">SELECT id,family_id,name,calendar,month,day,recurring,created_at,deleted FROM family_anniversary WHERE created_by=#{u}</when>
+            <when test="section == 'invitations'">SELECT id,family_id,preset_role_id,expires_at,created_at,status FROM family_invitation_code WHERE created_by=#{u}</when>
+            <when test="section == 'notifications'">SELECT id,type,content,is_read,created_at FROM family_notification WHERE receiver_id=#{u}</when>
+            <when test="section == 'outcomes'">SELECT kind,state,object_id AS reference,note,updated_at FROM sys_store_case
+              WHERE subject_id=#{u} AND kind IN ('NOTICE','OUTCOME')</when>
+            <when test="section == 'consents'">SELECT id,kind,family_id,state,created_at,updated_at,
+              CASE WHEN kind IN ('REPORT','APPEAL','CONSENT','GUARDIAN') THEN note END AS details FROM sys_store_case WHERE actor_id=#{u} AND kind NOT IN ('PURGE','OUTCOME','NOTICE')</when>
+            <when test="section == 'checkins'">SELECT id,checkin_date,points,streak,created_at FROM family_checkin WHERE user_id=#{u}</when>
+            <when test="section == 'points'">SELECT id,change_type,`change`,balance,created_at FROM family_points_record WHERE user_id=#{u}</when>
+            <when test="section == 'achievements'">SELECT code,score,unlocked_at FROM family_achievement WHERE user_id=#{u}</when>
+            <when test="section == 'labels'">SELECT id,family_id,label,color,created_at FROM family_user_label WHERE user_id=#{u}</when>
+            <when test="section == 'groups'">SELECT group_id,created_at FROM sys_user_group_member WHERE user_id=#{u}</when>
+            <when test="section == 'anniversaryLinks'">SELECT anniversary_id,family_id,created_at FROM family_anniversary_member WHERE user_id=#{u}</when>
+            <when test="section == 'likes'">SELECT content_type,content_id,created_at FROM content_like WHERE user_id=#{u}</when>
+            <when test="section == 'orders'">SELECT product_name,points_spent,status,created_at FROM family_points_order WHERE user_id=#{u}</when>
+            <when test="section == 'bookPermissions'">SELECT family_id,perm_level FROM family_book_permission WHERE user_id=#{u}</when>
+            <when test="section == 'chatRead'">SELECT family_id FROM family_chat_read WHERE user_id=#{u}</when>
+            <when test="section == 'healthTokens'">SELECT id,name,revoked,created_at FROM sys_health_token WHERE user_id=#{u}</when>
+            <when test="section == 'resetTokens'">SELECT id,created_at FROM sys_password_reset_token WHERE user_id=#{u}</when>
+            <otherwise>SELECT 1 WHERE FALSE</otherwise>
+        </choose>
+    </select>
+    <delete id="purge">
+        <choose>
+            <when test="section == 'memberships'">DELETE FROM sys_user_role WHERE user_id=#{u}</when>
+            <when test="section == 'preferences'">DELETE FROM sys_user_pref WHERE user_id=#{u}</when>
+            <when test="section == 'albums'">DELETE FROM content_photo_album WHERE created_by=#{u}</when>
+            <when test="section == 'photos'">DELETE FROM content_photo WHERE author_id=#{u}</when>
+            <when test="section == 'tasks'">DELETE FROM family_task WHERE created_by=#{u}</when>
+            <when test="section == 'plans'">DELETE FROM family_plan WHERE created_by=#{u}</when>
+            <when test="section == 'reminders'">DELETE FROM family_reminder WHERE created_by=#{u}</when>
+            <when test="section == 'checks'">DELETE FROM family_reminder_check WHERE done_by=#{u}</when>
+            <when test="section == 'anniversaries'">DELETE FROM family_anniversary WHERE created_by=#{u}</when>
+            <when test="section == 'invitations'">DELETE FROM family_invitation_code WHERE created_by=#{u}</when>
+            <when test="section == 'notifications'">DELETE FROM family_notification WHERE receiver_id=#{u}</when>
+            <when test="section == 'checkins'">DELETE FROM family_checkin WHERE user_id=#{u}</when>
+            <when test="section == 'points'">DELETE FROM family_points_record WHERE user_id=#{u}</when>
+            <when test="section == 'achievements'">DELETE FROM family_achievement WHERE user_id=#{u}</when>
+            <when test="section == 'labels'">DELETE FROM family_user_label WHERE user_id=#{u}</when>
+            <when test="section == 'groups'">DELETE FROM sys_user_group_member WHERE user_id=#{u}</when>
+            <when test="section == 'anniversaryLinks'">DELETE FROM family_anniversary_member WHERE user_id=#{u}</when>
+            <when test="section == 'likes'">DELETE FROM content_like WHERE user_id=#{u}</when>
+            <when test="section == 'orders'">DELETE FROM family_points_order WHERE user_id=#{u}</when>
+            <when test="section == 'bookPermissions'">DELETE FROM family_book_permission WHERE user_id=#{u}</when>
+            <when test="section == 'chatRead'">DELETE FROM family_chat_read WHERE user_id=#{u}</when>
+            <when test="section == 'healthTokens'">DELETE FROM sys_health_token WHERE user_id=#{u}</when>
+            <when test="section == 'resetTokens'">DELETE FROM sys_password_reset_token WHERE user_id=#{u}</when>
+            <otherwise>DELETE FROM sys_store_case WHERE FALSE</otherwise>
+        </choose>
+    </delete>
+</mapper>

@@ -1,4 +1,6 @@
-export const version = '2026-12-21'
+export const version = '2026-12-21.2'
+export const operatorEmail = 'chillyice@live.com'
+export const deployment = { region: '', backupDays: 0 }
 export function destination(url) {
   try {
     const u = new URL(url)
@@ -37,14 +39,16 @@ export function validInbox(p, scope, now) {
     p.files.every((f) => f.mime?.startsWith('image/'))
   )
 }
-export function exportRecord(user, profile) {
-  const { id, nickname, username } = user
-  return {
-    id,
-    nickname,
-    username,
-    version: profile.version,
-    families: profile.families,
-    cases: profile.cases.filter((e) => e.actorId === id),
-  }
+export function deletionReceipt() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) => v.toString(16).padStart(2, '0')).join('')
+}
+export function recognizedServer(data) {
+  return (
+    data?.version === version &&
+    typeof data.region === 'string' &&
+    data.region.trim().length > 0 &&
+    Number.isInteger(data.backupDays) &&
+    data.backupDays >= 1 &&
+    data.backupDays <= 30
+  )
 }

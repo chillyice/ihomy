@@ -8,7 +8,11 @@ export default defineConfig((env) => {
   if (env.mode !== 'app' || env.command !== 'build') throw new Error('Use npm run ios:store:web')
   const config = frontendConfig(env, true)
   config.publicDir = false
-  config.resolve.alias = { '@/router': fileURLToPath(new URL('./store/router.js', import.meta.url)), ...config.resolve.alias }
+  config.resolve.alias = {
+    '@/stores/user': fileURLToPath(new URL('./store/session.js', import.meta.url)),
+    '@/router': fileURLToPath(new URL('./store/router.js', import.meta.url)),
+    ...config.resolve.alias,
+  }
   config.plugins.push({
     name: 'ihomy-store-entry',
     transformIndexHtml: {

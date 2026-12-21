@@ -43,6 +43,14 @@ logging:
   level:
     mybatis.sql: warn            # SQL 语句+入参日志级别(默认 warn 静默,防敏感数据入日志);排查时改 debug
 
+# 仅用于独立 iOS 商店实例。综合版保持关闭。region 和 backup-days 必须反映已核实的云端设置。
+# ihomy:
+#   store:
+#     enabled: false
+#     database: ihomy_store_family
+#     region:
+#     backup-days:
+
 # === 应用差异化配置 ===
 app:
   # 站内备份/迁移(可选覆盖,基线见 application.yml):

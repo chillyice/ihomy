@@ -1,17 +1,14 @@
 package com.ihomy.service;
 
 import com.ihomy.common.BizException;
-import com.ihomy.entity.SysUser;
 import com.ihomy.mapper.StoreCaseMapper;
 import com.ihomy.mapper.StoreCaseMapper.Entry;
 import com.ihomy.mapper.StoreCaseMapper.Member;
-import com.ihomy.mapper.SysUserMapper;
 import com.ihomy.security.LoginUser;
 import com.ihomy.security.SecurityHelper;
 import com.ihomy.service.backup.BackupTableSpec;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.List;
 import java.util.Set;
 
@@ -21,9 +18,8 @@ import static org.mockito.Mockito.*;
 class StoreServiceTest {
     private final StoreCaseMapper db = mock(StoreCaseMapper.class);
     private final SecurityHelper security = mock(SecurityHelper.class);
-    private final SysUserMapper users = mock(SysUserMapper.class);
-    private final PasswordEncoder passwords = mock(PasswordEncoder.class);
-    private final StoreService store = new StoreService(db,security,users,passwords,null,null,null,null);
+    private final com.ihomy.mapper.StorePrivacyMapper privacy = mock(com.ihomy.mapper.StorePrivacyMapper.class);
+    private final StoreService store = new StoreService(db,security,null,null,null,null,privacy);
     private final Member owner = new Member(1,"A","OWNER",false,true);
     private final Member member = new Member(2,"B","MEMBER",false,true);
     private final Member child = new Member(3,"C","CHILD",true,false);
@@ -59,9 +55,7 @@ class StoreServiceTest {
         verify(db,never()).save(any());
     }
 
-    @Test void householdOwnerCannotReadReportsOrApproveGuardians() {
-        assertThrows(BizException.class,() -> store.queue("REPORT"));
-        assertThrows(BizException.class,() -> store.review(9,"APPROVED"));
+    @Test void noPrivateReportsInHouseholdBackup() {
         assertNull(BackupTableSpec.familyFilter("sys_store_case",Set.of("family_id")));
     }
 
@@ -97,17 +91,10 @@ class StoreServiceTest {
         assertThrows(BizException.class,() -> act("ACCEPT",8));
     }
 
-    @Test void passwordRequiredAndCannotTargetAnotherAccount() {
-        SysUser user = mock(SysUser.class);
-        when(users.selectById(1L)).thenReturn(user);
-        when(user.getPassword()).thenReturn("hash");
+    @Test void legacyDeleteAndUnverifiedGuardianCommandsAreClosed() {
+        as(1);
         assertThrows(BizException.class,() -> act("DELETE",2));
-        when(passwords.matches("test","hash")).thenReturn(true);
-        var cmd = new StoreService.Command("DELETE",2L,null,"test");
-        store.act(cmd);
-        store.act(cmd);
-        verify(db,times(2)).save(new Entry(0,"DELETION",0,1,0,"PENDING",version));
-        act("WITHDRAW",2);
-        verify(db).cancelOffers(1,0);
+        assertThrows(BizException.class,() -> act("GUARDIAN",3));
+        verify(db,never()).save(any());
     }
 }

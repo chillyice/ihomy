@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { destination, validInbox, snapshot, exportRecord } from '../../store/policy'
+import { destination, validInbox, snapshot, deletionReceipt, recognizedServer, version } from '../../store/policy'
 import { messages } from '../../store/messages'
 describe('Store boundary', () => {
   it('ignores unknown destinations and redirect parameters', () => {
@@ -21,10 +21,16 @@ describe('Store boundary', () => {
     expect(result).toHaveLength(1)
     expect(JSON.stringify(result)).not.toContain('private')
   })
-  it('omits credentials and other members from the summary', () => {
-    const r = exportRecord({ id: 1, password: 'hidden' }, { members: ['hidden'], cases: [{ actorId: 2, note: 'hidden' }, { actorId: 1 }] })
-    expect(JSON.stringify(r)).not.toContain('hidden')
-    expect(r.cases).toHaveLength(1)
+  it('uses independent high-entropy receipts without account information', () => {
+    const first = deletionReceipt()
+    expect(first).toMatch(/^[a-f0-9]{64}$/)
+    expect(deletionReceipt()).not.toBe(first)
+  })
+  it('refuses to start against an unrelated or incomplete deployment', () => {
+    const expected = { version, region: 'test', backupDays: 30 }
+    expect(recognizedServer(expected)).toBe(true)
+    for (const change of [{ version: 'unknown' }, { region: ' ' }, { backupDays: 31 }, { backupDays: '30' }])
+      expect(recognizedServer({ ...expected, ...change })).toBe(false)
   })
   it('maintains translations in both languages', () => {
     expect(Object.keys(messages.en)).toEqual(Object.keys(messages['zh-CN']))

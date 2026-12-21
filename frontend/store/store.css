@@ -192,6 +192,45 @@ button:disabled {
 .danger {
   color: var(--red);
 }
+.review-button {
+  margin-bottom: 16px;
+  width: 100%;
+}
+.ticket {
+  text-align: left;
+  display: grid;
+  gap: 5px;
+  line-height: 1.55;
+  font-weight: 400;
+}
+.pair-code {
+  text-align: center;
+  font-size: clamp(18px, 5vw, 25px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 12px;
+}
+textarea {
+  width: 100%;
+  min-height: 100px;
+  color: var(--ink);
+  font: inherit;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  border-radius: 12px;
+}
+input[type='radio'] {
+  width: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
 .photos {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

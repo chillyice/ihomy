@@ -4,13 +4,23 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Calendar, Picture, Timer, User, Refresh, ArrowLeft } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
-import { albumApi, photoApi, storeApi, taskApi } from '@/api'
+import { photoApi, storeApi, taskApi } from '@/api'
 import { assetUrl } from '@/utils/assetUrl'
-import { exportRecord, snapshot, version } from './policy'
+import { snapshot, version } from './policy'
 import * as device from './native'
 import Login from './Login.vue'
 import Policy from './Policy.vue'
 import Safety from './Safety.vue'
+import Review from './Review.vue'
+const reviewing = ref(false),
+  pairCode = ref('')
+async function showCode() {
+  pairCode.value = await storeApi.code()
+}
+function leaveReview() {
+  reviewing.value = false
+  refresh()
+}
 
 const { t } = useI18n(),
   user = useUserStore(),
@@ -42,6 +52,8 @@ const remaining = computed(() => Math.max(0, Math.ceil(((prefs.value.until || 0)
 const digits = computed(() => [Math.floor(remaining.value / 60), remaining.value % 60].map((n) => String(n).padStart(2, '0')).join(':'))
 let interval
 function reset() {
+  reviewing.value = false
+  pairCode.value = ''
   profile.value = null
   data.value = {}
   photos.value = []
@@ -199,7 +211,7 @@ async function upload() {
   notice.value = t('store.saved')
 }
 async function addAlbum() {
-  const a = await albumApi.create({ name: albumName.value, visibility: visibility.value })
+  const a = await storeApi.createAlbum({ name: albumName.value, visibility: visibility.value })
   albumName.value = ''
   await reload()
   const match = data.value.albums?.find((v) => v.id === a.id)
@@ -226,7 +238,8 @@ watch(
 )
 function edgeBack() {
   if (busy.value || !user.isLoggedIn) return
-  if (screen.value === 'safety') router.replace('/settings')
+  if (reviewing.value) leaveReview()
+  else if (screen.value === 'safety') router.replace('/settings')
   else if (screen.value === 'album' && selected.value) closeAlbum()
   else if (profile.value?.open && screen.value !== 'home') router.replace('/home')
 }
@@ -277,19 +290,40 @@ function closeAlbum() {
     <template v-else-if="profile">
       <fieldset :disabled="busy">
         <p v-if="notice" role="status">{{ notice }}</p>
-        <Safety v-if="screen === 'safety'" :profile="profile" :user="info" @act="act" />
+        <Review v-if="reviewing && profile.operator" :user="info" @close="leaveReview" />
+        <Safety v-else-if="screen === 'safety'" :profile="profile" :user="info" @act="act" @reload="refresh" />
         <template v-else-if="!profile.open || screen === 'settings'">
           <h1>{{ info.nickname || info.username }}</h1>
+          <button v-if="profile.operator" class="primary review-button" @click="reviewing = true">{{ t('store.inbox') }} ›</button>
           <section v-if="!profile.consent" class="panel stack">
             <Policy />
             <label><input type="checkbox" v-model="agreed" />{{ t('store.agree') }}</label>
-            <label v-if="!profile.minor"><input type="checkbox" v-model="adult" />{{ t('store.adult') }}</label>
-            <button class="primary" :disabled="!agreed || (!profile.minor && !adult)" @click="act('CONSENT', undefined, version)">
+            <label v-if="profile.verified && !profile.minor"><input type="checkbox" v-model="adult" />{{ t('store.adult') }}</label>
+            <button
+              class="primary"
+              :disabled="!agreed || (profile.verified && !profile.minor && !adult)"
+              @click="act('CONSENT', undefined, version)"
+            >
               {{ t('store.continue') }}
             </button>
           </section>
-          <section v-else-if="!profile.open" class="panel">
+          <section v-else-if="profile.suspended" class="panel">
+            <p>{{ t('store.suspended') }}</p>
+          </section>
+          <section v-else-if="!profile.verified" class="panel stack">
+            <h2>{{ t('store.age') }}</h2>
+            <p v-if="profile.cases.some((e) => e.kind === 'AGE' && e.state === 'PENDING')">{{ t('store.waitingReview') }}</p>
+            <div v-else class="row">
+              <button v-for="k in ['ADULT', 'MINOR']" :key="k" @click="act('AGE', undefined, k)">{{ t('store.' + k) }}</button>
+            </div>
+          </section>
+          <section v-else-if="!profile.open" class="panel stack">
             <p>{{ t('store.waiting') }}</p>
+            <template v-if="profile.minor">
+              <p>{{ t('store.pairing') }}</p>
+              <strong class="pair-code" v-if="pairCode">{{ pairCode }}</strong>
+              <button @click="run(showCode)">{{ t('store.issue') }}</button>
+            </template>
           </section>
           <section class="panel stack" v-if="profile.open">
             <h2>{{ t('store.permissions') }}</h2>
@@ -309,7 +343,6 @@ function closeAlbum() {
               </button>
             </details>
             <button @click="router.replace('/safety')">{{ t('store.safety') }} · {{ t('store.DELETION') }}</button>
-            <button @click="run(() => device.exportData(exportRecord(info, profile)))">{{ t('store.export') }}</button>
             <button v-if="profile.consent" class="danger" @click="act('REVOKE')">{{ t('store.revoke') }}</button>
             <button @click="signOut">{{ t('store.logout') }}</button>
           </section>
@@ -408,7 +441,7 @@ function closeAlbum() {
           </section>
         </template>
       </fieldset>
-      <nav v-if="profile.open">
+      <nav v-if="profile.open && !reviewing">
         <button
           v-for="(icon, name) in tabs"
           :key="name"

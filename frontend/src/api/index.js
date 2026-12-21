@@ -37,6 +37,17 @@ export const dailyApi = {
 // 仅由 Store 独立入口引用。后端未开启时不可回退到普通首页。
 export const storeApi = {
   profile: () => request.get('/store/profile'),
+  createAlbum: (data) => request.post('/store/albums', data),
+  inbox: (cursor = 0) => request.get('/store/inbox', { params: { cursor } }),
+  decision: (id, data) => request.post('/store/review/' + id, data),
+  retry: (id) => request.post('/store/retry/' + id),
+  invite: (role) => request.post('/store/invite/' + role),
+  code: () => request.post('/store/code'),
+  pair: (data) => request.post('/store/pair', data),
+  appeal: (report, reason) => request.post('/store/appeal', { report, reason }),
+  preview: () => request.get('/store/preview'),
+  deletion: (data) => request.post('/store/deletion', data),
+  receipt: (receipt) => request.post('/public/store/receipt', { receipt }),
   home: () => request.get('/store/home'),
   photos: (id) => request.get(`/store/albums/${id}`),
   act: (action, target, note, password) => request.post('/store/actions', { action, target, note, password }),

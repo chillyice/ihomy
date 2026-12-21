@@ -2,8 +2,12 @@ package com.ihomy.controller;
 
 import com.ihomy.annotation.OperationLog;
 import com.ihomy.common.Result;
-import com.ihomy.mapper.StoreCaseMapper.Entry;
-import com.ihomy.service.StoreService;
+import com.ihomy.dto.AlbumDTO;
+import com.ihomy.security.SecurityHelper;
+import com.ihomy.service.*;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.constraints.*;
+import java.io.IOException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -39,19 +43,96 @@ public class StoreController {
     @OperationLog(module = "STORE", operationType = "UPDATE", description = "处理本人隐私及家庭安全申请", saveArgs = false)
     @PostMapping("/actions")
     public Result<Void> action(@RequestBody @Valid StoreService.Command cmd) {
+        guard.checkRate("store-action",String.valueOf(security.currentUserId()),40,60);
         store.act(cmd);
         return Result.success();
     }
 
-    @GetMapping("/review/{kind}")
-    public Result<List<Entry>> queue(@PathVariable String kind) {
-        return Result.success(store.queue(kind));
+    private final StoreReviewService review;
+    private final StoreAccountService accounts;
+    private final AuthGuardService guard;
+    private final SecurityHelper security;
+    private final AlbumService albums;
+
+    public record Deletion(@NotBlank @Size(max=100) String password,@NotBlank @Size(max=64) String version,
+                           @NotBlank @Size(max=64) String receipt) {}
+    public record Secret(@NotBlank @Size(max=100) String password) {}
+    public record Appeal(@Positive long report,@NotBlank @Size(max=180) String reason) {}
+    public record AlbumName(@NotBlank @Size(max=60) String name,@NotBlank @Pattern(regexp="PRIVATE|FAMILY") String visibility) {}
+
+    @GetMapping("/preview")
+    public Result<Map<String,Object>> preview() {
+        return Result.success(accounts.preview());
     }
 
-    @OperationLog(module = "STORE", operationType = "UPDATE", description = "复核商店版举报或监护申请", saveArgs = false)
-    @PostMapping("/review/{id}/{decision}")
-    public Result<Void> review(@PathVariable long id, @PathVariable String decision) {
-        store.review(id,decision);
+    @OperationLog(module="STORE",operationType="UPDATE",description="申请注销商店账号",saveArgs=false)
+    @PostMapping("/deletion")
+    public Result<Void> delete(@Valid @RequestBody Deletion body) {
+        accounts.request(body.password(),body.version(),body.receipt());
+        return Result.success();
+    }
+
+    @OperationLog(module="STORE",operationType="EXPORT",description="导出本人商店数据",saveArgs=false)
+    @PostMapping("/export")
+    public void export(@Valid @RequestBody Secret body,HttpServletResponse response) throws IOException {
+        response.setContentType("application/zip");
+        response.setHeader("Content-Disposition","attachment; filename=ihomy.zip");
+        response.setHeader("Cache-Control","private, no-store");
+        accounts.export(body.password(),response.getOutputStream());
+    }
+
+    @OperationLog(module="STORE",operationType="CREATE",description="创建家庭相册或私人相册",saveArgs=false)
+    @PostMapping("/albums")
+    public Result<Map<String,Long>> album(@Valid @RequestBody AlbumName body) {
+        store.requireOpen();
+        AlbumDTO dto=new AlbumDTO();
+        dto.setName(body.name().trim());
+        dto.setVisibility(body.visibility());
+        return Result.success(Map.of("id",albums.create(security.currentUser(),security.current().getFamilyId(),dto).getId()));
+    }
+
+    @OperationLog(module="STORE",operationType="CREATE",description="生成一次性家庭邀请",saveArgs=false)
+    @PostMapping("/invite/{role}")
+    public Result<String> invite(@PathVariable String role) {
+        return Result.success(review.invite(role));
+    }
+
+    @OperationLog(module="STORE",operationType="CREATE",description="生成当面配对码",saveArgs=false)
+    @PostMapping("/code")
+    public Result<String> code() {
+        return Result.success(review.code());
+    }
+
+    @OperationLog(module="STORE",operationType="UPDATE",description="确认监护关系和单独同意",saveArgs=false)
+    @PostMapping("/pair")
+    public Result<Void> pair(@Valid @RequestBody StoreReviewService.Pair body) {
+        review.pair(body);
+        return Result.success();
+    }
+
+    @OperationLog(module="STORE",operationType="CREATE",description="提交商店访问申诉",saveArgs=false)
+    @PostMapping("/appeal")
+    public Result<Void> appeal(@Valid @RequestBody Appeal body) {
+        review.appeal(body.report(),body.reason());
+        return Result.success();
+    }
+
+    @GetMapping("/inbox")
+    public Result<List<Map<String,Object>>> inbox(@RequestParam(defaultValue="0") long cursor) {
+        return Result.success(review.inbox(cursor));
+    }
+
+    @OperationLog(module="STORE",operationType="UPDATE",description="复核商店版家庭与账号事项",saveArgs=false)
+    @PostMapping("/review/{id}")
+    public Result<Void> review(@PathVariable long id,@Valid @RequestBody StoreReviewService.Decision body) {
+        review.review(id,body);
+        return Result.success();
+    }
+
+    @OperationLog(module="STORE",operationType="UPDATE",description="重试注销文件清理",saveArgs=false)
+    @PostMapping("/retry/{id}")
+    public Result<Void> retry(@PathVariable long id) throws IOException {
+        review.retry(id);
         return Result.success();
     }
 }

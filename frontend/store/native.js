@@ -1,8 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { App } from '@capacitor/app'
 import { LocalNotifications } from '@capacitor/local-notifications'
-import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
-import { Share } from '@capacitor/share'
 import { IhomyShare as inbox, readShareFile } from '@/native/shareInbox'
 import { destination, validInbox } from './policy'
 
@@ -36,20 +34,6 @@ export async function timer(until, notify, body) {
     })
   }
   return activity.active
-}
-export async function exportData(record) {
-  const path = 'ihomy-' + Date.now() + '.json'
-  const { uri } = await Filesystem.writeFile({
-    path,
-    directory: Directory.Cache,
-    data: JSON.stringify(record, null, 2),
-    encoding: Encoding.UTF8,
-  })
-  try {
-    await Share.share({ files: [uri] })
-  } finally {
-    await Filesystem.deleteFile({ path, directory: Directory.Cache })
-  }
 }
 export async function listen(go, resume) {
   if (!native) return
