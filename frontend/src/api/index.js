@@ -420,6 +420,8 @@ export const planApi = {
 // 游客可读 events(只返回演示家庭纪念日),upcoming 游客为空列表。
 export const scheduleApi = {
   events: (from, to) => request.get('/schedule/events', { params: { from, to } }),
+  // 清单分类筛选:按分类返回全部记录(不受月份区间限制;游客仅纪念日)
+  categoryEvents: (type) => request.get('/schedule/category-events', { params: { type } }),
   upcoming: (days = 7) => request.get('/schedule/upcoming', { params: { days } }),
   // 闹钟/卡片数据源:循环事项每期一条,带 key/link/timeZone(原生壳提醒与桌面卡片用)
   occurrences: (from, to) => request.get('/schedule/occurrences', { params: { from, to } }),

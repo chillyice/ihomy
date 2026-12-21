@@ -1260,7 +1260,7 @@ export default {
     listEmpty: 'No schedule in this period',
     type: { PLAN: 'Plan', ITEM: 'Item', REMINDER: 'Reminder', TASK: 'Recurring task', ANNIVERSARY: 'Anniversary' },
     filter: {
-      all: 'All',
+      recent: 'Recent',
       ANNIVERSARY: 'Anniversaries',
       REMINDER: 'Reminders',
       TASK: 'Recurring tasks',

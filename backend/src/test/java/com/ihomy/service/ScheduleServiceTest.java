@@ -2,8 +2,10 @@ package com.ihomy.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.ihomy.common.AnniversaryDate;
 import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
+import com.ihomy.common.RepeatSchedule;
 import com.ihomy.entity.FamilyPlan;
 import com.ihomy.entity.PlanTask;
 import com.ihomy.entity.Reminder;
@@ -343,6 +345,159 @@ class ScheduleServiceTest {
         assertThat(undated(result).get(0)).containsEntry("kind", "PLAN")
                 .containsEntry("title", "学做三道新菜")
                 .containsEntry("createdAt", "2026-10-12");
+    }
+
+    // ---------------------------------------------------------------- 清单分类全部
+
+    @Test
+    void categoryAnniversaryReturnsAllWithNextOccurrenceAndShared() {
+        LocalDate today = LocalDate.now();
+        LocalDate targetMonth = today.plusMonths(3);
+        int month = targetMonth.getMonthValue();
+        int day = Math.min(targetMonth.getDayOfMonth(), 28);
+        when(anniversaryService.list(FAMILY, true))
+                .thenReturn(List.of(anniversary(1, "solar", month, day, 0), sharedAnniversary(8, month, day)));
+        when(familyPlanService.undated(FAMILY)).thenReturn(List.of());
+
+        Map<String, Object> result = service.categoryEvents(FAMILY, "ANNIVERSARY", false);
+
+        LocalDate expected = AnniversaryDate.nextOccurrence("solar", month, day, 0, today);
+        List<Map<String, Object>> items = day(result, expected.toString());
+        assertThat(items).hasSize(2);
+        assertThat(items).anySatisfy(m -> assertThat(m).containsEntry("id", 1L));
+        assertThat(items).anySatisfy(m -> assertThat(m).containsEntry("id", 8L)
+                .containsEntry("readOnly", true)
+                .containsEntry("shared", true));
+    }
+
+    @Test
+    void categoryGuestOnlyAllowsAnniversary() {
+        when(anniversaryService.list(FAMILY, false)).thenReturn(List.of(anniversary(1, "solar", 10, 30, 0)));
+
+        Map<String, Object> anniversary = service.categoryEvents(FAMILY, "ANNIVERSARY", true);
+        Map<String, Object> reminder = service.categoryEvents(FAMILY, "REMINDER", true);
+
+        assertThat(anniversary.get("days")).isNotNull();
+        assertThat(undated(anniversary)).isEmpty();
+        assertThat((Map<?, ?>) reminder.get("days")).isEmpty();
+        assertThat(undated(reminder)).isEmpty();
+        verifyNoInteractions(reminderMapper, planMapper, planTaskMapper, audienceService);
+    }
+
+    @Test
+    void categoryReminderReturnsAllOneOffIncludingDoneAndShared() {
+        LocalDate past = LocalDate.of(2020, 1, 2);
+        LocalDate today = LocalDate.now();
+        Reminder done = reminder(1L, DictConst.REPEAT_ONCE, past, LocalTime.of(9, 0), 1);
+        Reminder active = reminder(2L, DictConst.REPEAT_ONCE, today, LocalTime.of(10, 0), 0);
+        Reminder recurring = reminder(3L, DictConst.REPEAT_DAILY, today, LocalTime.of(8, 0), 0);
+        Reminder planManaged = reminder(4L, DictConst.REPEAT_ONCE, today, LocalTime.of(11, 0), 0);
+        planManaged.setPlanId(7L);
+        when(reminderMapper.selectList(any())).thenReturn(List.of(done, active, recurring, planManaged));
+        when(audienceService.sharedIds(ContentKind.REMINDER, FAMILY)).thenReturn(List.of(12L));
+        when(reminderMapper.selectBatchIds(List.of(12L)))
+                .thenReturn(List.of(sharedReminder(12L, DictConst.REPEAT_ONCE, past, LocalTime.of(12, 0))));
+        when(audienceService.sharedSources(ContentKind.REMINDER, List.of(12L), FAMILY))
+                .thenReturn(Map.of(12L, Map.of("familyName", "爸妈家", "alias", "我爸妈")));
+        when(familyPlanService.undated(FAMILY)).thenReturn(List.of());
+
+        Map<String, Object> result = service.categoryEvents(FAMILY, "REMINDER", false);
+
+        List<Map<String, Object>> pastItems = day(result, past.toString());
+        assertThat(pastItems).hasSize(2);
+        assertThat(pastItems).anySatisfy(m -> assertThat(m).containsEntry("id", 1L).containsEntry("done", true));
+        assertThat(pastItems).anySatisfy(m -> assertThat(m).containsEntry("id", 12L)
+                .containsEntry("readOnly", true)
+                .containsEntry("shared", true));
+        assertThat(day(result, today.toString())).hasSize(1);
+        assertThat(day(result, today.toString()).get(0)).containsEntry("id", 2L);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void categoryTaskReturnsOneNextOccurrencePerRecurringReminder() {
+        LocalDate today = LocalDate.now();
+        Reminder daily = reminder(1L, DictConst.REPEAT_DAILY, today.minusMonths(1), LocalTime.of(7, 30), 0);
+        Reminder weekly = reminder(2L, DictConst.REPEAT_WEEKLY, today.minusDays(1), LocalTime.of(8, 0), 0);
+        Reminder once = reminder(3L, DictConst.REPEAT_ONCE, today, LocalTime.of(9, 0), 0);
+        when(reminderMapper.selectList(any())).thenReturn(List.of(daily, weekly, once));
+        ReminderCheck checked = new ReminderCheck();
+        checked.setReminderId(1L);
+        checked.setCheckDate(today);
+        when(checkMapper.selectList(any())).thenReturn(List.of(checked));
+        when(familyPlanService.undated(FAMILY)).thenReturn(List.of());
+
+        Map<String, Object> result = service.categoryEvents(FAMILY, "TASK", false);
+
+        Map<String, List<Map<String, Object>>> days = (Map<String, List<Map<String, Object>>>) result.get("days");
+        List<Map<String, Object>> all = new java.util.ArrayList<>();
+        days.values().forEach(all::addAll);
+        assertThat(all).hasSize(2);
+        Map<String, Object> dailyItem = all.stream()
+                .filter(m -> Long.valueOf(1L).equals(m.get("id"))).findFirst().orElseThrow();
+        assertThat(dailyItem).containsEntry("date", today.toString())
+                .containsEntry("done", true)
+                .containsEntry("doneToday", true);
+        Map<String, Object> weeklyItem = all.stream()
+                .filter(m -> Long.valueOf(2L).equals(m.get("id"))).findFirst().orElseThrow();
+        LocalDate weeklyDate = LocalDate.parse((String) weeklyItem.get("date"));
+        assertThat(weeklyDate).isAfterOrEqualTo(today);
+        assertThat(RepeatSchedule.dueToday(DictConst.REPEAT_WEEKLY, today.minusDays(1), weeklyDate)).isTrue();
+    }
+
+    @Test
+    void categoryItemAndPlanReturnAllDatedPlansAndSubtasks() {
+        LocalDate past = LocalDate.of(2020, 1, 2);
+        LocalDate future = LocalDate.of(2030, 12, 31);
+        FamilyPlan pastPlan = plan(1L, "旧计划", past, DictConst.PLAN_ACTIVE);
+        FamilyPlan futurePlan = plan(2L, "远计划", future, DictConst.PLAN_ACTIVE);
+        FamilyPlan undatedPlan = plan(3L, "无日期计划", null, DictConst.PLAN_ACTIVE);
+        when(planMapper.selectList(any())).thenReturn(List.of(pastPlan, futurePlan, undatedPlan));
+        Reminder planReminder = reminder(11L, DictConst.REPEAT_ONCE, past, LocalTime.of(9, 0), 0);
+        planReminder.setPlanId(1L);
+        when(reminderMapper.selectList(any())).thenReturn(List.of(planReminder));
+        when(familyPlanService.undated(FAMILY)).thenReturn(List.of(Map.of("kind", "PLAN", "id", 3L)));
+
+        Map<String, Object> itemResult = service.categoryEvents(FAMILY, "ITEM", false);
+
+        assertThat(day(itemResult, past.toString())).extracting(m -> m.get("id")).containsExactly(1L);
+        assertThat(day(itemResult, future.toString())).extracting(m -> m.get("id")).containsExactly(2L);
+        assertThat(undated(itemResult)).hasSize(1);
+
+        PlanTask oldTask = new PlanTask();
+        oldTask.setId(21L);
+        oldTask.setPlanId(1L);
+        oldTask.setTitle("旧子任务");
+        oldTask.setDueDate(past);
+        oldTask.setDone(1);
+        PlanTask futureTask = new PlanTask();
+        futureTask.setId(22L);
+        futureTask.setPlanId(2L);
+        futureTask.setTitle("远子任务");
+        futureTask.setDueDate(future);
+        futureTask.setDone(0);
+        PlanTask noDueTask = new PlanTask();
+        noDueTask.setId(23L);
+        noDueTask.setPlanId(2L);
+        noDueTask.setTitle("无截止子任务");
+        when(planTaskMapper.selectList(any())).thenReturn(List.of(oldTask, futureTask, noDueTask));
+
+        Map<String, Object> planResult = service.categoryEvents(FAMILY, "PLAN", false);
+
+        assertThat(day(planResult, past.toString())).hasSize(1);
+        assertThat(day(planResult, past.toString()).get(0))
+                .containsEntry("kind", "PLAN_TASK").containsEntry("done", true);
+        assertThat(day(planResult, future.toString())).hasSize(1);
+        assertThat((Map<?, ?>) planResult.get("days")).hasSize(2);
+    }
+
+    @Test
+    void categoryRejectsUnknownType() {
+        assertThatThrownBy(() -> service.categoryEvents(FAMILY, "RECENT", false))
+                .isInstanceOf(BizException.class)
+                .hasMessageContaining("分类");
+        assertThatThrownBy(() -> service.categoryEvents(FAMILY, null, false))
+                .isInstanceOf(BizException.class);
     }
 
     // ---------------------------------------------------------------- 近期提醒

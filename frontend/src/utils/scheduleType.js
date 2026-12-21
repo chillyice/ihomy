@@ -26,8 +26,8 @@ export const REMIND = {
 /** 用户可选的循环周期(弹窗顺序) */
 export const REPEAT_OPTIONS = [REPEAT.NONE, REPEAT.DAILY, REPEAT.WEEKLY, REPEAT.MONTHLY, REPEAT.YEARLY]
 
-/** 清单筛选顺序:全部 → 纪念日 → 提醒 → 每日任务 → 事项 → 计划 */
-export const TYPE_FILTERS = ['ALL', 'ANNIVERSARY', 'REMINDER', 'TASK', 'ITEM', 'PLAN']
+/** 清单筛选顺序:近期(本月+下月) → 纪念日 → 提醒 → 每日任务 → 事项 → 计划 */
+export const TYPE_FILTERS = ['RECENT', 'ANNIVERSARY', 'REMINDER', 'TASK', 'ITEM', 'PLAN']
 
 /**
  * 按三个开关推导分类。
@@ -59,5 +59,5 @@ export const typeOfKind = (kind) => KIND_TYPE[kind] || 'ITEM'
 
 export const typeLabelKey = (type) => `schedule.type.${type}`
 
-/** 清单筛选:filter=ALL 不过滤,其余按 kind 映射后的类型匹配 */
-export const matchFilter = (kind, filter) => filter === 'ALL' || typeOfKind(kind) === filter
+/** 清单筛选:filter=RECENT 不过滤(旧链接 ALL 兼容),其余按 kind 映射后的类型匹配 */
+export const matchFilter = (kind, filter) => filter === 'RECENT' || filter === 'ALL' || typeOfKind(kind) === filter

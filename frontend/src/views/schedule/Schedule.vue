@@ -1,5 +1,6 @@
 <!-- 日程提醒页:近期条 + 月历 + 当日详情 + 待安排 + 日历/清单切换。
-     地址栏兼容:?date=YYYY-MM-DD 选中该日;?tab=today 选中今天;?tab=plan 清单(全部);
+     清单筛选:近期=本月+下月;其余分类=该类全部记录(不按月截断)。
+     地址栏兼容:?date=YYYY-MM-DD 选中该日;?tab=today 选中今天;?tab=plan 清单(近期);
      ?tab=anniversary 清单(纪念日);?tab=plan&focus=<planId> 清单定位高亮。 -->
 <template>
   <div class="page">
@@ -86,16 +87,6 @@
       </div>
 
       <template v-else>
-        <!-- 清单与月历共用同一份区间数据,所以翻月放在清单头上,否则进清单后无法换月 -->
-        <div class="list-month card paper-surface">
-          <el-button size="small" text :aria-label="$t('schedule.prevMonth')" @click="changeMonth(-1)">
-            <el-icon><ArrowLeft /></el-icon>
-          </el-button>
-          <span class="list-month-title">{{ $t('schedule.monthTitle', { year: cursor.year, month: cursor.month }) }}</span>
-          <el-button size="small" text :aria-label="$t('schedule.nextMonth')" @click="changeMonth(1)">
-            <el-icon><ArrowRight /></el-icon>
-          </el-button>
-        </div>
         <ScheduleList
           :groups="listGroups"
           :focus="focusId"
@@ -135,19 +126,19 @@
 </template>
 
 <script setup>
-// 数据分三路:月历基础数据(公共)+ 区间聚合(游客可读)+ 家庭明细(登录后,用于编辑与子任务)
-// 切月只重拉前两路,家庭明细与近期提醒只在挂载/保存后刷新
+// 数据分三路:月历基础数据(公共)+ 区间聚合/清单分类数据(游客可读)+ 家庭明细(登录后,用于编辑与子任务)
+// 切月只重拉月历基础数据与区间聚合;清单按「近期(本月+下月)」或分类全部单独取数,家庭明细与近期提醒只在挂载/保存后刷新
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft, ArrowRight, Filter } from '@element-plus/icons-vue'
+import { Filter } from '@element-plus/icons-vue'
 import { anniversaryApi, memberApi, planApi, publicApi, reminderApi, scheduleApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useDevice } from '@/composables/useDevice'
 import { useWideCols } from '@/composables/useWideCols'
 import { isNativeApp } from '@/utils/platform'
-import { buildMonthGrid, isDateString, monthKey, monthRange, shiftMonth, todayString } from '@/utils/scheduleCalendar'
+import { buildMonthGrid, isDateString, monthKey, monthRange, monthSpanRange, shiftMonth, todayString } from '@/utils/scheduleCalendar'
 import { buildList, sortEvents } from '@/utils/scheduleList'
 import { TYPE_FILTERS } from '@/utils/scheduleType'
 import {
@@ -178,13 +169,14 @@ const { isWide: viewWide } = useDevice()
 
 const today = todayString()
 const view = ref('calendar')
-const filter = ref('ALL')
+const filter = ref('RECENT')
 const selectedDate = ref(today)
 const cursor = reactive({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) })
 const focusId = ref(null)
 
 const calendarDays = ref({})
 const eventsDays = ref({})
+const listDays = ref({})
 const undated = ref([])
 const upcoming = ref([])
 const sourcePrefs = ref(loadSourcePrefs())
@@ -203,10 +195,11 @@ const detailRef = ref(null)
 const grid = computed(() => buildMonthGrid(cursor.year, cursor.month))
 // 来源开关只影响前端展示:后端仍返回全量,关掉某来源后当月圆点、当日列表、清单与近期条一起消失
 const visibleEventsDays = computed(() => filterEventDays(eventsDays.value, sourcePrefs.value))
+const visibleListDays = computed(() => filterEventDays(listDays.value, sourcePrefs.value))
 const visibleUpcoming = computed(() => filterSourceItems(upcoming.value, sourcePrefs.value))
 const dayItems = computed(() => sortEvents(visibleEventsDays.value[selectedDate.value] || []))
 const dayInfo = computed(() => calendarDays.value[selectedDate.value] || null)
-const listGroups = computed(() => buildList(visibleEventsDays.value, filter.value))
+const listGroups = computed(() => buildList(visibleListDays.value, filter.value))
 // 待安排只对登录用户有意义(游客拿到的是空数组,也从未请求过)
 const showUndated = computed(() => userStore.isLoggedIn && undated.value.length > 0)
 
@@ -224,7 +217,12 @@ const detailRecord = computed(() => {
   return pool.find((x) => x.id === detailRef.value.id) || null
 })
 
-const filterLabel = (f) => t('schedule.filter.' + (f === 'ALL' ? 'all' : f))
+const filterLabel = (f) => t('schedule.filter.' + (f === 'RECENT' ? 'recent' : f))
+// 旧链接 ?type=ALL 映射为近期;未知值也回落近期
+const normalizeFilter = (raw) => {
+  if (raw === 'ALL') return 'RECENT'
+  return TYPE_FILTERS.includes(raw) ? raw : 'RECENT'
+}
 
 // 事件 → 完整记录:纪念日看提前提醒,计划看子任务,提醒看重复与时刻
 const recordOf = (it) => {
@@ -283,7 +281,7 @@ const mergeDeviceEvents = (days, deviceItems) => {
   return out
 }
 
-// 月历基础数据 + 区间聚合:两次请求并行;切月只重拉这两个。
+// 月历数据:基础日历 + 当月区间聚合(含补格);切月只重拉这一路。
 // pending 与 seq 只做两件事:同一月份的并发重复请求直接跳过、旧月份的慢响应丢弃,
 // 否则快速连点翻月会被先发后到的响应覆盖成上个月。
 let monthSeq = 0
@@ -307,6 +305,41 @@ const loadMonth = async () => {
     if (seq === monthSeq) {
       loading.value = false
       pendingKey = ''
+    }
+  }
+}
+
+// 清单数据:近期=本月+下月区间聚合(含系统日历);其他分类=该分类全部记录。
+// 与月历各自独立缓存,切筛选/切视图时只重拉当前清单这一路。
+let listSeq = 0
+let pendingListKey = ''
+const loadListData = async () => {
+  const key = filter.value === 'RECENT' ? `RECENT:${today.slice(0, 7)}` : `CATEGORY:${filter.value}`
+  if (pendingListKey === key) return
+  pendingListKey = key
+  const seq = ++listSeq
+  loading.value = true
+  try {
+    let ev
+    if (filter.value === 'RECENT') {
+      const year = Number(today.slice(0, 4))
+      const month = Number(today.slice(5, 7))
+      const { from, to } = monthSpanRange(year, month, 2)
+      const [res, dev] = await Promise.all([scheduleApi.events(from, to), loadDeviceEvents(from, to)])
+      if (seq !== listSeq) return
+      ev = { ...res, days: mergeDeviceEvents(res?.days || {}, dev) }
+    } else {
+      ev = await scheduleApi.categoryEvents(filter.value)
+      if (seq !== listSeq) return
+    }
+    listDays.value = ev?.days || {}
+    undated.value = userStore.isLoggedIn && Array.isArray(ev?.undated) ? ev.undated : []
+  } catch (e) {
+    // 失败保留上一份数据,错误提示由 request 拦截器统一给出
+  } finally {
+    if (seq === listSeq) {
+      loading.value = false
+      pendingListKey = ''
     }
   }
 }
@@ -335,7 +368,7 @@ const loadLists = async () => {
 }
 
 const reloadAll = async () => {
-  await Promise.all([loadMonth(), loadLists()])
+  await Promise.all([view.value === 'calendar' ? loadMonth() : loadListData(), loadLists()])
   if (view.value === 'list') await scrollToFocus()
 }
 
@@ -378,7 +411,7 @@ const applyQuery = () => {
   }
   if (q.tab === 'plan') {
     view.value = 'list'
-    filter.value = typeof q.type === 'string' && TYPE_FILTERS.includes(q.type) ? q.type : 'ALL'
+    filter.value = normalizeFilter(typeof q.type === 'string' ? q.type : '')
     const nextFocus = q.focus != null ? String(q.focus) : null
     // 换了一条深链才重新允许抢定位;同一条深链被用户打断后保持不动
     if (nextFocus !== focusId.value) focusAborted = false
@@ -398,7 +431,7 @@ const syncQuery = () => {
   else
     query = {
       tab: 'plan',
-      ...(filter.value !== 'ALL' ? { type: filter.value } : {}),
+      ...(filter.value !== 'RECENT' ? { type: filter.value } : {}),
       ...(focusId.value ? { focus: focusId.value } : {}),
     }
   const same = ['date', 'tab', 'type', 'focus'].every((k) => String(route.query[k] ?? '') === String(query[k] ?? ''))
@@ -507,7 +540,7 @@ const onToggle = async (it) => {
   if (it.readOnly) return
   // 循环提醒按当日勾选;一次性提醒忽略日期
   await reminderApi.toggleDone(it.id, it.kind === 'TASK' ? it.date : undefined)
-  await Promise.all([loadMonth(), loadUpcoming()])
+  await Promise.all([view.value === 'calendar' ? loadMonth() : loadListData(), loadUpcoming()])
   // 原生壳内立即重排闹钟(勾完成的那期不再响);Web 端动态 import 直接跳过
   if (isNativeApp()) {
     import('@/native/reminders').then((m) => m.syncNotifications()).catch(() => {})
@@ -659,7 +692,12 @@ const scrollToFocus = () => {
   focusTimer = setInterval(tick, 250)
 }
 
-watch(() => [cursor.year, cursor.month], loadMonth)
+watch(
+  () => [cursor.year, cursor.month],
+  () => {
+    if (view.value === 'calendar') loadMonth()
+  },
+)
 // 选中日落到别的月份(点「今天」、点补格日期、点近期条)时跟着换月,
 // 否则详情显示的日子不在当前网格里,看不到它在月历上的圆点
 watch(selectedDate, (d) => {
@@ -670,6 +708,11 @@ watch(selectedDate, (d) => {
     cursor.year = y
     cursor.month = m
   }
+})
+// 切视图或换筛选时按当前视图重拉对应数据:月历拉当月,清单拉近期/分类全部
+watch([view, filter], () => {
+  if (view.value === 'calendar') loadMonth()
+  else loadListData()
 })
 watch([view, filter, selectedDate, focusId], syncQuery)
 watch(
@@ -735,25 +778,5 @@ onBeforeUnmount(() => {
 .source-item {
   height: 28px;
   margin-right: 0;
-}
-.list-month {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding: 8px 12px;
-}
-.list-month-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text);
-  min-width: 120px;
-  text-align: center;
-}
-@media (max-width: 480px) {
-  .list-month-title {
-    min-width: 0;
-  }
 }
 </style>

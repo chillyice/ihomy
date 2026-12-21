@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { buildMonthGrid, monthRange, shiftMonth, weekdayKey, todayString, isDateString, addDays, monthKey } from './scheduleCalendar'
+import {
+  buildMonthGrid,
+  monthRange,
+  monthSpanRange,
+  shiftMonth,
+  weekdayKey,
+  todayString,
+  isDateString,
+  addDays,
+  monthKey,
+} from './scheduleCalendar'
 
 describe('buildMonthGrid 网格边界', () => {
   it('恒为 6 行 × 7 列', () => {
@@ -50,9 +60,16 @@ describe('buildMonthGrid 网格边界', () => {
   })
 })
 
-describe('monthRange / shiftMonth / monthKey', () => {
+describe('monthRange / monthSpanRange / shiftMonth / monthKey', () => {
   it('区间取首末格日期', () => {
     expect(monthRange(2026, 2)).toEqual({ from: '2026-01-26', to: '2026-03-08' })
+  })
+
+  it('近期区间=本月首日到下月末日,跨年且最长 62 天', () => {
+    expect(monthSpanRange(2026, 12, 2)).toEqual({ from: '2026-12-01', to: '2027-01-31' })
+    expect(monthSpanRange(2026, 7, 2)).toEqual({ from: '2026-07-01', to: '2026-08-31' })
+    expect(monthSpanRange(2026, 2, 2)).toEqual({ from: '2026-02-01', to: '2026-03-31' })
+    expect(monthSpanRange(2026, 2)).toEqual({ from: '2026-02-01', to: '2026-02-28' })
   })
 
   it('翻月跨年', () => {

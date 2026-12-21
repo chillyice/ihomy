@@ -42,6 +42,18 @@ export function monthRange(year, month, weekStart = 1) {
   return { from: grid[0].date, to: grid[grid.length - 1].date }
 }
 
+/**
+ * 从 year/month 起连续 span 个自然月的首日到末日(含首尾)。
+ * 清单「近期」取本月+下月,最长 62 天,正好在 /schedule/events 的 62 天上限内。
+ */
+export function monthSpanRange(year, month, span = 1) {
+  const months = Math.max(1, Number(span) || 1)
+  const from = `${monthKey(year, month)}-01`
+  const end = shiftMonth(year, month, months - 1)
+  const lastDay = new Date(Date.UTC(end.year, end.month, 0)).getUTCDate()
+  return { from, to: ymd(end.year, end.month, lastDay) }
+}
+
 /** 前后翻月,自动跨年 */
 export function shiftMonth(year, month, delta) {
   const d = new Date(Date.UTC(year, month - 1 + delta, 1))

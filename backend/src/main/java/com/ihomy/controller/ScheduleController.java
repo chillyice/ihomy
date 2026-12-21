@@ -49,6 +49,20 @@ public class ScheduleController {
         return Result.success(scheduleService.events(user.getFamilyId(), start, end, false));
     }
 
+    @Operation(summary = "清单分类全部日程(游客仅纪念日)")
+    @GetMapping("/category-events")
+    public Result<Map<String, Object>> categoryEvents(@RequestParam(name = "type", required = false) String type) {
+        SysUser user = securityHelper.currentUser();
+        if (user == null) {
+            String normalized = type == null ? "" : type.trim().toUpperCase(java.util.Locale.ROOT);
+            Long familyId = "ANNIVERSARY".equals(normalized)
+                    ? publicController.resolveVisibleFamilyId(null, null)
+                    : null;
+            return Result.success(scheduleService.categoryEvents(familyId, type, true));
+        }
+        return Result.success(scheduleService.categoryEvents(user.getFamilyId(), type, false));
+    }
+
     @Operation(summary = "近期日程提醒(未来 N 天,默认 7,上限 30)")
     @GetMapping("/upcoming")
     public Result<List<Map<String, Object>>> upcoming(@RequestParam(name = "days", required = false) Integer days) {

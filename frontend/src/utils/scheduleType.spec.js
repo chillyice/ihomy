@@ -37,8 +37,9 @@ describe('后端 kind → 用户类型', () => {
     expect(typeOfKind('WHATEVER')).toBe('ITEM')
   })
 
-  it('筛选 ALL 全通过', () => {
+  it('近期筛选全通过(旧 ALL 兼容)', () => {
     for (const kind of ['PLAN', 'PLAN_TASK', 'REMINDER', 'TASK', 'ANNIVERSARY']) {
+      expect(matchFilter(kind, 'RECENT')).toBe(true)
       expect(matchFilter(kind, 'ALL')).toBe(true)
     }
   })
@@ -51,7 +52,7 @@ describe('后端 kind → 用户类型', () => {
     expect(matchFilter('TASK', 'REMINDER')).toBe(false)
   })
 
-  it('筛选顺序覆盖五种类型 + 全部', () => {
-    expect(TYPE_FILTERS).toEqual(['ALL', 'ANNIVERSARY', 'REMINDER', 'TASK', 'ITEM', 'PLAN'])
+  it('筛选顺序覆盖五种类型 + 近期', () => {
+    expect(TYPE_FILTERS).toEqual(['RECENT', 'ANNIVERSARY', 'REMINDER', 'TASK', 'ITEM', 'PLAN'])
   })
 })

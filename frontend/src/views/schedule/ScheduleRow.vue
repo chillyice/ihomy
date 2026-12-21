@@ -85,7 +85,7 @@ const hint = computed(() => {
 
 const done = computed(() => {
   if (props.item.kind === 'TASK') return !!props.item.done
-  if (props.item.kind === 'REMINDER') return props.item.done === 1
+  if (props.item.kind === 'REMINDER') return !!props.item.done
   if (props.item.kind === 'PLAN_TASK') return !!props.item.done
   return false
 })

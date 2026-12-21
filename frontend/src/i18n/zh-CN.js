@@ -1227,7 +1227,7 @@ export default {
     actionUndone: '取消完成',
     listEmpty: '这段时间还没有日程',
     type: { PLAN: '计划', ITEM: '事项', REMINDER: '提醒', TASK: '每日任务', ANNIVERSARY: '纪念日' },
-    filter: { all: '全部', ANNIVERSARY: '纪念日', REMINDER: '提醒', TASK: '每日任务', ITEM: '事项', PLAN: '计划' },
+    filter: { recent: '近期', ANNIVERSARY: '纪念日', REMINDER: '提醒', TASK: '每日任务', ITEM: '事项', PLAN: '计划' },
     sources: '显示来源',
     source: {
       PLAN_TASK: '计划子任务',

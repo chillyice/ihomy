@@ -1,5 +1,5 @@
-// 清单模式的数据整形纯函数:/schedule/events 的 days 键 → 按日期分组的行。
-// 与月历共用同一份事件数据;排序口径与后端一致(时刻升序、全天在后,同时刻按类型与 id)。
+// 清单模式的数据整形纯函数:/schedule/events 或 /schedule/category-events 的 days 键 → 按日期分组的行。
+// 排序口径与后端一致(时刻升序、全天在后,同时刻按类型与 id)。
 
 import { matchFilter, typeOfKind } from './scheduleType'
 
@@ -49,7 +49,7 @@ export function flattenEvents(days = {}) {
  * 清单模式:[{date, items}] 分组;filter 取 TYPE_FILTERS 的值。
  * 空日期组不输出(筛选后没有事项的日期不占位)。
  */
-export function buildList(days = {}, filter = 'ALL') {
+export function buildList(days = {}, filter = 'RECENT') {
   const groups = []
   Object.keys(days)
     .sort()

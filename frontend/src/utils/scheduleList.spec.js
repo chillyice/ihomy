@@ -81,7 +81,8 @@ describe('buildList 分组与筛选', () => {
     expect(groups[0].items.map((r) => r.title)).toEqual(['浇花', '吃药'])
   })
 
-  it('全部筛选保留所有分组', () => {
+  it('近期筛选保留所有分组(旧 ALL 兼容)', () => {
+    expect(buildList(days, 'RECENT')).toHaveLength(2)
     expect(buildList(days, 'ALL')).toHaveLength(2)
   })
 })

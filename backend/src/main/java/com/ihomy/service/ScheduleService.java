@@ -31,8 +31,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * 日程聚合读服务:把纪念日/提醒/每日任务/计划/计划子任务按日期摊平,供月历与近期提醒使用。
@@ -59,6 +61,8 @@ public class ScheduleService {
     private static final int MAX_UPCOMING_DAYS = 30;
     /** 近期提醒最多返回条数 */
     private static final int UPCOMING_LIMIT = 20;
+    /** 清单分类筛选支持的分类(与前端 TYPE_FILTERS 去掉 RECENT 后一致) */
+    private static final Set<String> CATEGORY_TYPES = Set.of("ANNIVERSARY", "REMINDER", "TASK", "ITEM", "PLAN");
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -97,6 +101,50 @@ public class ScheduleService {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("days", days);
         data.put("undated", anniversaryOnly ? List.of() : familyPlanService.undated(familyId));
+        return data;
+    }
+
+    /**
+     * 清单分类筛选:按分类返回全部记录(不受月份区间限制),每项只在所属日期出现一次。
+     * <ul>
+     *   <li>ANNIVERSARY:全部纪念日按今天以后的最近一次发生日落位;</li>
+     *   <li>REMINDER:全部一次性提醒(含已完成),按原定日期落位;</li>
+     *   <li>TASK:全部循环提醒各按最近一次到期日落位,带当日完成态;</li>
+     *   <li>ITEM:全部未取消且有目标日的计划,按 target_date 落位;</li>
+     *   <li>PLAN:全部未取消计划下带截止日的子任务,按 due_date 落位。</li>
+     * </ul>
+     * 游客口径(anniversaryOnly=true)只允许 ANNIVERSARY,且不并入亲友圈分享,也不返回待安排。
+     */
+    public Map<String, Object> categoryEvents(Long familyId, String rawType, boolean anniversaryOnly) {
+        String type = rawType == null ? "" : rawType.trim().toUpperCase(Locale.ROOT);
+        if (!CATEGORY_TYPES.contains(type)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "不支持的日程分类");
+        }
+        List<Map<String, Object>> items = new ArrayList<>();
+        boolean visible = familyId != null && (!anniversaryOnly || "ANNIVERSARY".equals(type));
+        if (visible) {
+            boolean includeShared = !anniversaryOnly;
+            LocalDate today = LocalDate.now();
+            switch (type) {
+                case "ANNIVERSARY" -> appendAllAnniversaries(familyId, today, items, includeShared);
+                case "REMINDER" -> appendAllOneOffReminders(familyId, items, includeShared);
+                case "TASK" -> appendAllRecurringReminders(familyId, today, items, includeShared);
+                case "ITEM" -> appendAllDatedPlans(familyId, items);
+                case "PLAN" -> appendAllDatedPlanTasks(familyId, items);
+                default -> throw new BizException(ResultCode.BAD_REQUEST, "不支持的日程分类");
+            }
+        }
+        List<Map<String, Object>> undated = anniversaryOnly || familyId == null
+                ? List.of()
+                : familyPlanService.undated(familyId);
+        Map<String, List<Map<String, Object>>> days = new TreeMap<>();
+        for (Map<String, Object> item : items) {
+            days.computeIfAbsent((String) item.get("date"), k -> new ArrayList<>()).add(item);
+        }
+        days.values().forEach(ScheduleService::sortDay);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("days", days);
+        data.put("undated", undated);
         return data;
     }
 
@@ -216,33 +264,47 @@ public class ScheduleService {
             while (!cursor.isAfter(to)) {
                 LocalDate occurrence = AnniversaryDate.nextOccurrence(calendar, month, day, isLeap, cursor);
                 if (occurrence == null || occurrence.isAfter(to)) break;
-                Map<String, Object> item = new LinkedHashMap<>();
-                item.put("kind", "ANNIVERSARY");
-                item.put("id", a.get("id"));
-                item.put("title", a.get("name"));
-                item.put("date", occurrence.toString());
-                item.put("time", null);
-                item.put("days", (int) ChronoUnit.DAYS.between(today, occurrence));
-                item.put("calendar", calendar);
-                item.put("members", a.getOrDefault("memberNames", List.of()));
-                if (Boolean.TRUE.equals(a.get("readOnly"))) {
-                    item.put("readOnly", true);
-                    item.put("shared", true);
-                    item.put("sharedFrom", a.get("sharedFrom"));
-                }
-                items.add(item);
+                items.add(anniversaryItem(a, occurrence, today));
                 cursor = occurrence.plusDays(1);
             }
         }
     }
 
-    /**
-     * 提醒与每日任务:一次性未完成的按当天落一个,循环事项逐日判定。
-     * 计划托管的提醒(planId 非空)跳过:同一天的计划项已带提醒时刻,避免一条日程出现两次。
-     * includeShared=true 时并入亲友圈分享给本家庭的提醒,只读(完成态跟所属家庭走,本家庭不能勾)。
-     */
-    private void appendReminders(Long familyId, LocalDate from, LocalDate to, List<Map<String, Object>> items,
-                                 boolean includeShared) {
+    /** 分类口径:每条纪念日只取今天以后最近一次发生日,不按月份截断 */
+    private void appendAllAnniversaries(Long familyId, LocalDate today, List<Map<String, Object>> items,
+                                        boolean includeShared) {
+        for (Map<String, Object> a : anniversaryService.list(familyId, includeShared)) {
+            if (!DictConst.RECUR_YEARLY.equals(a.get("recurring"))) continue;
+            LocalDate occurrence = AnniversaryDate.nextOccurrence((String) a.get("calendar"), intValue(a.get("month")),
+                    intValue(a.get("day")), intValue(a.get("isLeap")), today);
+            if (occurrence == null) continue;
+            items.add(anniversaryItem(a, occurrence, today));
+        }
+    }
+
+    private Map<String, Object> anniversaryItem(Map<String, Object> a, LocalDate occurrence, LocalDate today) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("kind", "ANNIVERSARY");
+        item.put("id", a.get("id"));
+        item.put("title", a.get("name"));
+        item.put("date", occurrence.toString());
+        item.put("time", null);
+        item.put("days", (int) ChronoUnit.DAYS.between(today, occurrence));
+        item.put("calendar", a.get("calendar"));
+        item.put("members", a.getOrDefault("memberNames", List.of()));
+        if (Boolean.TRUE.equals(a.get("readOnly"))) {
+            item.put("readOnly", true);
+            item.put("shared", true);
+            item.put("sharedFrom", a.get("sharedFrom"));
+        }
+        return item;
+    }
+
+    /** 家庭提醒 + 亲友圈分享给本家庭的提醒(一次查询,来源家庭映射一并带回) */
+    private record ReminderScope(List<Reminder> reminders, Map<Long, Map<String, Object>> sharedSources) {
+    }
+
+    private ReminderScope loadReminderScope(Long familyId, boolean includeShared) {
         List<Reminder> reminders = new ArrayList<>(reminderMapper.selectList(new LambdaQueryWrapper<Reminder>()
                 .eq(Reminder::getFamilyId, familyId)));
         Map<Long, Map<String, Object>> sharedSources = Map.of();
@@ -253,12 +315,26 @@ public class ScheduleService {
                 reminders.addAll(reminderMapper.selectBatchIds(sharedIds));
             }
         }
+        return new ReminderScope(reminders, sharedSources);
+    }
+
+    /**
+     * 提醒与每日任务:一次性未完成的按当天落一个,循环事项逐日判定。
+     * 计划托管的提醒(planId 非空)跳过:同一天的计划项已带提醒时刻,避免一条日程出现两次。
+     * includeShared=true 时并入亲友圈分享给本家庭的提醒,只读(完成态跟所属家庭走,本家庭不能勾)。
+     */
+    private void appendReminders(Long familyId, LocalDate from, LocalDate to, List<Map<String, Object>> items,
+                                 boolean includeShared) {
+        ReminderScope scope = loadReminderScope(familyId, includeShared);
+        List<Reminder> reminders = scope.reminders();
+        Map<Long, Map<String, Object>> sharedSources = scope.sharedSources();
         if (reminders.isEmpty()) return;
         List<Long> recurringIds = new ArrayList<>();
         for (Reminder r : reminders) {
             if (ReminderService.isRecurring(r)) recurringIds.add(r.getId());
         }
         Set<String> checked = checkedKeys(recurringIds, from, to);
+        LocalDate today = LocalDate.now();
         for (Reminder r : reminders) {
             if (r.getPlanId() != null) continue;
             boolean shared = !familyId.equals(r.getFamilyId());
@@ -269,33 +345,97 @@ public class ScheduleService {
                 if (!RepeatSchedule.dueToday(r.getRepeatType(), r.getRemindDate(), d,
                         r.getCalendar(), r.getLunarMonth(), r.getLunarDay(), r.getIsLeap())) continue;
                 boolean done = recurring && checked.contains(r.getId() + "|" + d);
-                Map<String, Object> item = new LinkedHashMap<>();
-                item.put("kind", kind);
-                item.put("id", r.getId());
-                item.put("title", r.getTitle());
-                item.put("date", d.toString());
-                item.put("time", formatTime(r.getRemindTime()));
-                item.put("repeat", r.getRepeatType());
-                item.put("calendar", r.getCalendar());
-                item.put("done", done);
-                item.put("doneToday", done && d.equals(LocalDate.now()));
-                // 应用内提醒开关:原生闹钟注册端据此跳过「只勾了邮箱」的提醒
-                item.put("appNotify", NotifyChannels.appEnabled(r.getNotifyChannels()));
-                if (shared) {
-                    item.put("readOnly", true);
-                    item.put("shared", true);
-                    item.put("sharedFrom", sharedSources.get(r.getId()));
-                }
-                items.add(item);
+                items.add(reminderItem(r, d, kind, done, shared, sharedSources, today));
             }
         }
     }
 
+    private Map<String, Object> reminderItem(Reminder r, LocalDate date, String kind, boolean done, boolean shared,
+                                             Map<Long, Map<String, Object>> sharedSources, LocalDate today) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("kind", kind);
+        item.put("id", r.getId());
+        item.put("title", r.getTitle());
+        item.put("date", date.toString());
+        item.put("time", formatTime(r.getRemindTime()));
+        item.put("repeat", r.getRepeatType());
+        item.put("calendar", r.getCalendar());
+        item.put("done", done);
+        item.put("doneToday", done && date.equals(today));
+        // 应用内提醒开关:原生闹钟注册端据此跳过「只勾了邮箱」的提醒
+        item.put("appNotify", NotifyChannels.appEnabled(r.getNotifyChannels()));
+        if (shared) {
+            item.put("readOnly", true);
+            item.put("shared", true);
+            item.put("sharedFrom", sharedSources.get(r.getId()));
+        }
+        return item;
+    }
+
+    /** 清单「提醒」分类:全部一次性提醒(含已完成、历史日期),按原定日期落位 */
+    private void appendAllOneOffReminders(Long familyId, List<Map<String, Object>> items, boolean includeShared) {
+        ReminderScope scope = loadReminderScope(familyId, includeShared);
+        LocalDate today = LocalDate.now();
+        for (Reminder r : scope.reminders()) {
+            if (r.getPlanId() != null || ReminderService.isRecurring(r) || r.getRemindDate() == null) continue;
+            boolean shared = !familyId.equals(r.getFamilyId());
+            boolean done = r.getDone() != null && r.getDone() == 1;
+            items.add(reminderItem(r, r.getRemindDate(), "REMINDER", done, shared, scope.sharedSources(), today));
+        }
+    }
+
+    /** 清单「每日任务」分类:每条循环提醒只取最近一次到期日,带当日完成态 */
+    private void appendAllRecurringReminders(Long familyId, LocalDate today, List<Map<String, Object>> items,
+                                             boolean includeShared) {
+        ReminderScope scope = loadReminderScope(familyId, includeShared);
+        if (scope.reminders().isEmpty()) return;
+        List<Reminder> recurring = new ArrayList<>();
+        List<Long> recurringIds = new ArrayList<>();
+        Map<Long, LocalDate> nextDates = new HashMap<>();
+        LocalDate maxDate = today;
+        for (Reminder r : scope.reminders()) {
+            if (r.getPlanId() != null || !ReminderService.isRecurring(r)) continue;
+            LocalDate next = nextRecurringDate(r, today);
+            if (next == null) continue;
+            recurring.add(r);
+            recurringIds.add(r.getId());
+            nextDates.put(r.getId(), next);
+            if (next.isAfter(maxDate)) maxDate = next;
+        }
+        if (recurring.isEmpty()) return;
+        Set<String> checked = checkedKeys(recurringIds, today, maxDate);
+        for (Reminder r : recurring) {
+            LocalDate d = nextDates.get(r.getId());
+            boolean shared = !familyId.equals(r.getFamilyId());
+            boolean done = checked.contains(r.getId() + "|" + d);
+            items.add(reminderItem(r, d, "TASK", done, shared, scope.sharedSources(), today));
+        }
+    }
+
+    /** 循环提醒下一次到期日:沿用 RepeatSchedule/AnniversaryDate 的既有口径 */
+    private static LocalDate nextRecurringDate(Reminder r, LocalDate today) {
+        if (r.getRemindDate() == null || today == null) return null;
+        String repeat = r.getRepeatType();
+        if (DictConst.REPEAT_DAILY.equals(repeat)) return today;
+        if (DictConst.REPEAT_YEARLY.equals(repeat)) {
+            boolean lunar = DictConst.CALENDAR_LUNAR.equalsIgnoreCase(r.getCalendar());
+            Integer month = lunar ? r.getLunarMonth() : r.getRemindDate().getMonthValue();
+            Integer day = lunar ? r.getLunarDay() : r.getRemindDate().getDayOfMonth();
+            return AnniversaryDate.nextOccurrence(r.getCalendar(), month, day, r.getIsLeap(), today);
+        }
+        int maxOffset = DictConst.REPEAT_MONTHLY.equals(repeat) ? 62
+                : DictConst.REPEAT_WEEKLY.equals(repeat) ? 7 : 0;
+        for (int i = 0; i <= maxOffset; i++) {
+            LocalDate d = today.plusDays(i);
+            if (RepeatSchedule.dueToday(repeat, r.getRemindDate(), d,
+                    r.getCalendar(), r.getLunarMonth(), r.getLunarDay(), r.getIsLeap())) return d;
+        }
+        return null;
+    }
+
     /** 计划(按目标日)与计划子任务(按截止日);计划已取消的不出现 */
     private void appendPlans(Long familyId, LocalDate from, LocalDate to, List<Map<String, Object>> items) {
-        List<FamilyPlan> plans = planMapper.selectList(new LambdaQueryWrapper<FamilyPlan>()
-                .eq(FamilyPlan::getFamilyId, familyId)
-                .ne(FamilyPlan::getStatus, DictConst.PLAN_CANCELLED));
+        List<FamilyPlan> plans = activePlans(familyId);
         if (plans.isEmpty()) return;
         List<Long> planIds = new ArrayList<>();
         for (FamilyPlan p : plans) planIds.add(p.getId());
@@ -303,28 +443,69 @@ public class ScheduleService {
         for (FamilyPlan p : plans) {
             LocalDate target = p.getTargetDate();
             if (target == null || target.isBefore(from) || target.isAfter(to)) continue;
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("kind", "PLAN");
-            item.put("id", p.getId());
-            item.put("title", p.getTitle());
-            item.put("date", target.toString());
-            item.put("time", remindTimes.get(p.getId()));
-            item.put("status", p.getStatus());
-            items.add(item);
+            items.add(planItem(p, remindTimes.get(p.getId())));
         }
         // 子任务一次 in 查询,不按计划逐条查
         for (PlanTask t : planTaskMapper.selectList(new LambdaQueryWrapper<PlanTask>()
                 .in(PlanTask::getPlanId, planIds)
                 .between(PlanTask::getDueDate, from, to))) {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("kind", "PLAN_TASK");
-            item.put("id", t.getId());
-            item.put("planId", t.getPlanId());
-            item.put("title", t.getTitle());
-            item.put("date", t.getDueDate().toString());
-            item.put("time", null);
-            item.put("done", t.getDone() != null && t.getDone() == 1);
-            items.add(item);
+            items.add(planTaskItem(t));
+        }
+    }
+
+    private List<FamilyPlan> activePlans(Long familyId) {
+        return planMapper.selectList(new LambdaQueryWrapper<FamilyPlan>()
+                .eq(FamilyPlan::getFamilyId, familyId)
+                .ne(FamilyPlan::getStatus, DictConst.PLAN_CANCELLED));
+    }
+
+    private Map<String, Object> planItem(FamilyPlan p, String remindTime) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("kind", "PLAN");
+        item.put("id", p.getId());
+        item.put("title", p.getTitle());
+        item.put("date", p.getTargetDate().toString());
+        item.put("time", remindTime);
+        item.put("status", p.getStatus());
+        return item;
+    }
+
+    private Map<String, Object> planTaskItem(PlanTask t) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("kind", "PLAN_TASK");
+        item.put("id", t.getId());
+        item.put("planId", t.getPlanId());
+        item.put("title", t.getTitle());
+        item.put("date", t.getDueDate().toString());
+        item.put("time", null);
+        item.put("done", t.getDone() != null && t.getDone() == 1);
+        return item;
+    }
+
+    /** 清单「事项」分类:全部未取消且有目标日的计划,不按月份截断 */
+    private void appendAllDatedPlans(Long familyId, List<Map<String, Object>> items) {
+        List<FamilyPlan> plans = activePlans(familyId);
+        if (plans.isEmpty()) return;
+        List<Long> planIds = new ArrayList<>();
+        for (FamilyPlan p : plans) planIds.add(p.getId());
+        Map<Long, String> remindTimes = planRemindTimes(planIds);
+        for (FamilyPlan p : plans) {
+            if (p.getTargetDate() == null) continue;
+            items.add(planItem(p, remindTimes.get(p.getId())));
+        }
+    }
+
+    /** 清单「计划」分类:全部未取消计划下带截止日的子任务;无截止日的仍走待安排段 */
+    private void appendAllDatedPlanTasks(Long familyId, List<Map<String, Object>> items) {
+        List<FamilyPlan> plans = activePlans(familyId);
+        if (plans.isEmpty()) return;
+        List<Long> planIds = new ArrayList<>();
+        for (FamilyPlan p : plans) planIds.add(p.getId());
+        for (PlanTask t : planTaskMapper.selectList(new LambdaQueryWrapper<PlanTask>()
+                .in(PlanTask::getPlanId, planIds)
+                .isNotNull(PlanTask::getDueDate))) {
+            if (t.getDueDate() == null) continue;
+            items.add(planTaskItem(t));
         }
     }
 
