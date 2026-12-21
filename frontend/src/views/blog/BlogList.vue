@@ -166,7 +166,7 @@
           <img v-if="b.coverImage" :src="thumbUrl(b.coverImage)" class="blog-cover" :alt="b.title || ''" />
           <div class="blog-info">
             <!-- 第一行:标题+草稿/来源标记 -->
-            <div class="blog-title-row">
+            <div class="blog-title-row" :data-xmas="ornaments?.get(b)">
               <span class="blog-title">{{ b.title }}</span>
               <span v-if="b.status === 'DRAFT'" class="draft-badge">{{ $t('blog.draft') }}</span>
               <span v-if="b.sharedFrom" class="shared-badge">{{ sharedFromText(b.sharedFrom) }}</span>
@@ -283,11 +283,13 @@ import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import { thumbUrl } from '@/utils/image'
 import { formatDate } from '@/utils/datetime'
+import { useChristmasOrnaments } from '@/composables/useChristmasOrnaments'
 
 const { t } = useI18n()
 const router = useRouter()
 const userStore = useUserStore()
 const list = ref([])
+const ornaments = useChristmasOrnaments(list, 'blog', true)
 const catCountRaw = ref([])
 const activeCategory = ref('')
 const activeTag = ref('')

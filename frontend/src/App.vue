@@ -102,7 +102,7 @@ import { isNativeApp } from '@/utils/platform'
 import { startSceneRotation } from '@/utils/sceneRotation'
 import { initPrefSync } from '@/utils/userPref'
 import { useDevice } from '@/composables/useDevice'
-import { useWarmHoliday } from '@/composables/useWarmHoliday'
+import { useWarmHoliday, WARM_HOLIDAY_KEY } from '@/composables/useWarmHoliday'
 import { isMobileGamePath } from '@/utils/mobileNav'
 import { initLastDoing, lastDoingMode, resetLastDoing } from '@/utils/lastDoing'
 import { useHotkeys } from '@/composables/useHotkeys'
@@ -222,6 +222,7 @@ watch(warmPaperPage, (active) => document.documentElement.classList.toggle('warm
 onBeforeUnmount(() => document.documentElement.classList.remove('warm-paper-page'))
 
 const warmHoliday = useWarmHoliday(warmPaperPage)
+provide(WARM_HOLIDAY_KEY, warmHoliday)
 watch(warmHoliday, (holiday) => {
   if (holiday === 'christmas') return import('@/styles/warmChristmas.css')
 })

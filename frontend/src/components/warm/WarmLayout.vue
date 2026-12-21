@@ -117,7 +117,7 @@
                   >
                     <path d="M9 18l6-6-6-6" />
                   </svg>
-                  <span class="gc-group-label">{{ g.label }}</span>
+                  <span class="gc-group-label" :data-xmas="ornaments?.get(g)">{{ g.label }}</span>
                 </button>
                 <div v-if="expanded[g.category]" class="gc-nav-group-body">
                   <div
@@ -177,6 +177,7 @@ import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { useWeatherBg } from '@/composables/useWeatherBg'
+import { useChristmasOrnaments } from '@/composables/useChristmasOrnaments'
 import { initWarmBg, warmBgLayer, warmBgState } from '@/utils/warmBackground'
 import WarmHome from '@/components/warm/WarmHome.vue'
 import WarmLampToggle from '@/components/warm/WarmLampToggle.vue'
@@ -290,6 +291,7 @@ const navGroups = computed(() => {
   })
   return groupNavItems(items)
 })
+const ornaments = useChristmasOrnaments(navGroups, 'sidebar', true)
 const navigate = (path) => {
   if (route.path !== path) router.push(path)
 }

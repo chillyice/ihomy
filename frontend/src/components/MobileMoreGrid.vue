@@ -1,7 +1,7 @@
 <template>
   <div class="mobile-more">
     <div class="more-section paper-surface" v-for="(g, gi) in groups" :key="g.category">
-      <div class="more-section-title">{{ g.label }}</div>
+      <div class="more-section-title" :data-xmas="ornaments?.get(g)">{{ g.label }}</div>
       <div class="more-grid">
         <div
           v-a11y-click
@@ -36,6 +36,7 @@ import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
 import { iconComp, buildNavGroups } from '@/utils/navModules'
 import { useDisplayMode } from '@/composables/useDisplayMode'
+import { useChristmasOrnaments } from '@/composables/useChristmasOrnaments'
 import { isFeatureVisibleNow } from '@/composables/useFeatureGates'
 
 const router = useRouter()
@@ -51,6 +52,7 @@ const groups = computed(() =>
   }),
 )
 
+const ornaments = useChristmasOrnaments(groups, 'more')
 const navigate = (path) => router.push(path)
 </script>
 

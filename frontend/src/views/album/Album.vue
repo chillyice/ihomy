@@ -222,7 +222,7 @@
                 </svg>
               </span>
             </div>
-            <div class="album-info">
+            <div class="album-info" :data-xmas="selectMode ? null : ornaments?.get(a)">
               <div class="album-name">{{ a.name }}</div>
               <div class="album-meta">{{ formatDate(a.createdAt) }}</div>
             </div>
@@ -286,6 +286,7 @@ import { useSyncStore } from '@/stores/sync'
 import { usePullRefresh } from '@/composables/usePullRefresh'
 import { useDevice } from '@/composables/useDevice'
 import { useWideCols } from '@/composables/useWideCols'
+import { useChristmasOrnaments } from '@/composables/useChristmasOrnaments'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { Edit, Delete, Close, MoreFilled } from '@element-plus/icons-vue'
@@ -311,6 +312,7 @@ const root = ref(null)
 const syncVisible = ref(false)
 const cascadeVisible = ref(false)
 const albums = ref([])
+const ornaments = useChristmasOrnaments(albums, 'album', true)
 const loading = ref(false)
 const loadError = ref(false)
 const editor = reactive({ visible: false, form: { id: null, name: '', visibility: VISIBILITY.PUBLIC } })

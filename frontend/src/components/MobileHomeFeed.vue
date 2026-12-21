@@ -36,6 +36,7 @@
             :key="f.type + '-' + (f.id ?? i)"
             class="feed-card anim-rise"
             :data-paper="isWarm ? cardPaper(f.type + '-' + (f.id ?? f.createdAt)) : undefined"
+            :data-xmas="ornaments?.get(f)"
             :style="{ '--i': Math.min(i, 12) }"
             v-a11y-click
             @click="goFeed(f)"
@@ -93,6 +94,7 @@ import { showCoverBanner } from '@/utils/shareLanding'
 import { usePullRefresh } from '@/composables/usePullRefresh'
 import { bindHorizontalWheel } from '@/utils/horizontalWheel'
 import { cardPaper } from '@/utils/warmMaterials'
+import { useChristmasOrnaments } from '@/composables/useChristmasOrnaments'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -110,6 +112,7 @@ const vHorizontalWheel = {
 const { t } = useI18n()
 const root = ref(null)
 const feeds = ref([])
+const ornaments = useChristmasOrnaments(feeds, 'feed', true)
 const loading = ref(true)
 const loadError = ref(false)
 const { scope, fetchFeed } = useHomeFeed()

@@ -48,6 +48,7 @@
         class="gc-card"
         :data-wid="w.id"
         :data-paper="cardPaper(w.id)"
+        :data-xmas="ornaments?.get(w)"
         :inert="w.kind === 'preview'"
         :class="[
           `gc-c${w.span}`,
@@ -419,6 +420,7 @@ import { useWarmCardReorder } from '@/composables/useWarmCardReorder'
 import { pickInsertIndex } from '@/utils/dragInsert'
 import { addedCodes } from '@/utils/warmHomeShared'
 import { cardPaper } from '@/utils/warmMaterials'
+import { useChristmasOrnaments } from '@/composables/useChristmasOrnaments'
 import { bookApi, financeApi, itemApi, taskApi, wishApi, planApi, aiApi, notificationApi } from '@/api'
 import { useVoiceRecorder } from '@/composables/useVoiceRecorder'
 import { useDaily } from '@/composables/useDaily'
@@ -794,6 +796,10 @@ const displayWidgets = computed(() => {
     (w) => (userStore.canReadBook || baseOf(w) !== 'finance') && !(guest && GUEST_HIDDEN_WIDGETS.includes(baseOf(w))) && !gatedOut(w),
   )
 })
+const ornaments = useChristmasOrnaments(
+  computed(() => (editMode.value ? [] : displayWidgets.value.filter((w) => !compact(w)))),
+  'home',
+)
 const previewMeta = (code) => {
   const def = widgetById(MODULE_DEFAULT_WIDGET[code])
   if (def) return { label: widgetLabel(def), icon: def.icon }

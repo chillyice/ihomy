@@ -1,6 +1,8 @@
 import { computed } from 'vue'
 import { useDayTick } from './useDayTick'
 
+export const WARM_HOLIDAY_KEY = Symbol('warm-holiday')
+
 // 只认设备当地的公历日期，不跟随光影测试的模拟时间。
 export function useWarmHoliday(active) {
   const { now } = useDayTick()
