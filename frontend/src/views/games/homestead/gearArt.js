@@ -537,14 +537,16 @@ const routes = [
   'LIGHT',
   'MYSTIC',
 ]
+const arsenalRow = (route) => [25, 50, 75, 100].map((level) => `AR_${route}_${level}`)
 registerSheet(
   arsenal,
   [
-    ...routes.map((route) => [25, 50, 75, 100].map((level) => `AR_${route}_${level}`)),
+    ...routes.map(arsenalRow),
     ['AR_HAMMER_1', 'AR_HAMMER_13', 'AR_HAMMER_25', 'AR_HAMMER_37'],
     ['AR_HAMMER_50', 'AR_HAMMER_62', 'AR_HAMMER_75', 'AR_HAMMER_88'],
     ['AR_HAMMER_100'],
+    ...['BASTION_SHIELD', 'RICOCHET'].map(arsenalRow),
   ],
   4,
-  20,
+  22,
 )

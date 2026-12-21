@@ -149,14 +149,165 @@
       <ItemGuideDialog
         v-if="actionLayer"
         :guide="guide"
+        :item-name="itemName"
+        :target-label="targetLabel"
         :has-chain="guideHasChain"
         :can-back="!!guideHistory.length"
-        @back="inspectItem(guideHistory.pop())"
+        :links="inspection?.links"
+        @update:links="inspection.links = $event"
+        @choose="choosePiece"
+        @back="backToItem"
         @dismiss="dismissGuide"
         @inspect="inspectRelated"
         @jump="guideJump"
         @chain="openChain"
-      />
+      >
+        <GearActions
+          v-if="guide?.piece"
+          :key="guide.piece.id"
+          :inspected="guide.piece"
+          :preferred-slot="inspection.slot"
+          :now-ms="arenaClock"
+          v-bind="{
+            itemName,
+            inventory,
+            upgradeLabel,
+            durationText,
+            ascendCostText,
+            ascendPads,
+            ascendPick,
+            busy,
+            changeStance,
+            compact,
+            confirmAscend,
+            confirmMerge,
+            dismantleGear,
+            queueFull,
+            queueRows,
+            gemRows,
+            socketGem,
+            removeGem,
+            mergePick,
+            mergePartners,
+            openAscend,
+            openMerge,
+            refineGear,
+            rerollCostText,
+            rerollGear,
+            selectHand,
+            sellGear,
+            slotRows,
+            toggleLock,
+            toggleMergePartner,
+            togglePad,
+            unwearInstance,
+            wearGear,
+          }"
+          v-model:ascend-panel="ascendPanel"
+          v-model:merge-panel="mergePanel"
+          @supply="openSupply"
+          @craft-pad="craftPads"
+          @scheduled="viewScheduled"
+          @study="studyForTrial"
+          @trail="openTrail($event, 'pack')"
+          @carry="openCarry"
+          @trial="tryEquipment"
+          @replace="replaceEquipment"
+          @enhance="openGearEnhance"
+        />
+        <template v-else-if="guide?.tool && guide.tier">
+          <p v-if="guide.tool.pending" role="status">{{ guide.tool.pending }}</p>
+          <div class="hs-inst-acts">
+            <button
+              type="button"
+              class="hs-mini is-main"
+              :disabled="busy"
+              @click="guide.wornSlot ? unwearTool(guide.wornSlot) : wearTool(guide.tool, guide.tool.rank ? 'OFF_HAND' : 'WEAPON')"
+            >
+              {{ $t(guide.wornSlot ? 'games.homestead.guide.unequip' : 'games.homestead.guide.equip') }}
+            </button>
+            <button
+              v-if="guide.tool.maxEnhance > guide.enhance || guide.tool.wornDown"
+              class="hs-mini"
+              type="button"
+              :disabled="busy || !!guide.tool.pending"
+              @click="openGearEnhance(guide.code)"
+            >
+              {{ $t('games.homestead.gear.enhance') }}
+            </button>
+            <button v-if="guide.wornSlot" class="hs-mini" type="button" @click="replaceEquipment(guide.wornSlot)">
+              {{ $t('games.homestead.guide.replace') }}
+            </button>
+            <button v-if="guide.tool.craftable" class="hs-mini" type="button" @click="guideJump(guide.sources[0].target)">
+              {{ $t('games.homestead.gear.craft') }}
+            </button>
+          </div>
+          <details v-if="guide.tool.canCrown">
+            <summary>{{ $t('games.homestead.gear.crownTool') }}</summary>
+            <button type="button" class="hs-mini" :disabled="busy || !guide.tool.crownOk" @click="crownTool(guide.tool)">
+              {{ crownToolCostText }}
+            </button>
+          </details>
+        </template>
+        <div v-else-if="guide?.carried" class="hs-inst-acts">
+          <button
+            type="button"
+            class="hs-mini is-main"
+            v-if="guide.bag.cap && guide.carried.kind !== 'RESTORE_MP'"
+            :disabled="busy || (guide.carried.kind === 'HEAL' && !!aidHint)"
+            @click="useCarry(guide.code)"
+          >
+            {{ guide.carried.kind === 'HEAL' && aidHint ? aidHint : $t('games.homestead.carry.one') }}
+          </button>
+          <button type="button" class="hs-mini" :disabled="busy" @click="unpackCarry(guide.bag.bag, guide.carried.slot)">
+            {{ $t('games.homestead.carry.off') }}
+          </button>
+          <button v-if="guide.canAdd" type="button" class="hs-mini" :disabled="busy" @click="openCarry(guide.bag.bag, guide.code)">
+            {{ $t('games.homestead.carry.add') }}
+          </button>
+        </div>
+        <BagItemActions
+          v-else-if="guide?.item"
+          :item="guide.item"
+          v-bind="{
+            aidHint,
+            mealQuote,
+            bagAvailable,
+            mealLimits,
+            durationText,
+            busy,
+            coins,
+            compact,
+            confirmQty,
+            market,
+            marketOrders,
+            openQty,
+            redeemFind,
+            qtyMax,
+            qtyPanel,
+            queueFull,
+            serviceEtaText,
+          }"
+          v-model:qty-value="qtyValue"
+          @pack="openCarry"
+          @cargo="openCargo"
+          @swap-target="qtyPanel.targetItemCode = $event"
+        />
+        <button
+          v-else-if="guide?.kind === 'CURRENCY' && guide.code !== 'COIN'"
+          type="button"
+          class="hs-mini is-main"
+          @click="jumpWallet(guide.code)"
+        >
+          {{ $t('games.homestead.bagWallet.' + guide.code + '.action') }} ↗
+        </button>
+        <template v-else-if="guide?.kind === 'CHEST'">
+          <p>{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</p>
+          <button type="button" class="hs-mini is-main" @click="openChest(guide.code)">
+            {{ $t('games.homestead.bagWallet.CHEST.action') }} ↗
+          </button>
+        </template>
+      </ItemGuideDialog>
       <ItemHoverCard v-if="hoverGuide" :guide="hoverGuide" :anchor="hoverAnchor" />
     </template>
 
@@ -598,11 +749,9 @@
             </button>
           </div>
           <BagPane
-            :aid-hint="aidHint"
-            @pack="openCarry"
-            :initial-sale="saleFocus"
             v-if="['BAG', 'CONVERT', 'TRADE'].includes(pane)"
             :key="pane + marketMode"
+            :initial-sale="saleFocus"
             :service-mode="pane === 'BAG' ? '' : marketMode"
             :service-art="!textMode && pane !== 'BAG' ? skillArt[pane] : undefined"
             :tool-rows="ownedTools"
@@ -612,40 +761,19 @@
               bagGroups,
               buffRows,
               mealLimits,
-              mealQuote,
-              bagAvailable,
-              durationText,
               busy,
-              coins,
               compact,
-              confirmQty,
               itemKinds,
               market,
               marketBonusPercent,
               marketOrders,
               marketResetText,
               openQty,
-              points,
-              questInfo,
-              queueFull,
-              redeemFind,
-              qtyMax,
-              qtyPanel,
-              qtyValue,
-              riverOpen,
-              serviceEtaText,
-              shopRows,
-              wallet: riverWallet,
+              walletRows,
+              chestRows,
+              offhandRows,
             }"
-            v-model:qty-value="qtyValue"
-            @wallet="jumpWallet"
-            @chest="openChest"
-            @cargo="openCargo"
-            @swap-target="
-              (target) => {
-                if (qtyPanel) qtyPanel.targetItemCode = target
-              }
-            "
+            @update:qty-value="qtyValue = $event"
             @inspect="inspectItem"
           />
           <WildAdventure
@@ -740,30 +868,15 @@
             :work-action="currentAction?.code"
             :initial-slot="focusSlot"
             :initial-carry="carryFocus"
-            :aid-hint="aidHint"
             :initial-trial="initialTrial"
-            @supply="openSupply"
-            @craft-pad="craftPads"
-            :inventory="inventory"
-            :upgrade-label="upgradeLabel"
             :bonus-provider-names="bonusProviderNames"
-            :now-ms="arenaClock"
-            :duration-text="durationText"
-            :queue-rows="queueRows"
-            @scheduled="workBar?.showDetails()"
             @study="studyForTrial"
             v-else-if="pane === 'GEAR'"
-            @trail="openTrail($event, 'pack')"
-            :item-name="itemName"
             :attribute-summary="attributeSummary"
             :slot-name="slotName"
             v-bind="{
               AUTO_FOCUS,
               applyLoadout,
-              ascendCostText,
-              ascendPads,
-              ascendPanel,
-              ascendPick,
               autoWear,
               buffRows,
               buildingRows,
@@ -772,69 +885,41 @@
               carryBags,
               carryables,
               compact,
-              confirmAscend,
-              confirmMerge,
-              changeStance,
               craftWorkHand,
               crownMeta,
               crownSet,
               queueFull,
               crownSetCostText,
-              dismantleGear,
               filterFamily,
               filterSchool,
               gearFamilies,
               gearSchools,
               gearInstRows,
               gearRows,
-              gemRows,
               createLoadout,
               loadoutFree,
               loadoutMax,
               loadoutNames,
               loadoutNext,
               loadoutRows,
-              mergePanel,
-              mergePartners,
-              mergePick,
               offhandRows,
-              openAscend,
-              openMerge,
               openGearStats,
               packCarry,
               power,
-              refineGear,
-              removeGem,
-              rerollCostText,
-              rerollGear,
               saveLoadout,
-              selectHand,
-              sellGear,
               sellTotal: gearSellable,
               setLoadoutName,
-              socketGem,
               setRows,
               skills: skillRows,
               slotRows,
               statSheet,
               statsLoading,
-              toggleLock,
-              toggleMergePartner,
-              togglePad,
               toolRows,
-              unpackCarry,
-              unwearInstance,
-              useCarry,
               wearGear,
-              wearTool,
-              unwearTool,
               workHands,
             }"
             v-model:filter-family="filterFamily"
             v-model:filter-school="filterSchool"
-            v-model:ascend-panel="ascendPanel"
-            v-model:merge-panel="mergePanel"
-            @enhance="openGearEnhance"
             @inspect="inspectItem"
           />
           <CombatSkillBoard
@@ -876,6 +961,7 @@
           />
           <ShopPane
             v-else-if="pane === 'SHOP'"
+            @inspect="inspectItem"
             v-bind="{
               busy,
               compact,
@@ -919,13 +1005,9 @@
               questSlotRows,
               refreshQuest,
               serviceEtaText,
-              slotName,
               taskGearRows,
-              unwearTaskGear,
-              wearTaskGear,
             }"
-            @enhance="openGearEnhance"
-            @ascend="openTaskGearAscend"
+            @inspect="inspectItem"
             @go="goQuest"
           />
           <DungeonPane
@@ -1046,6 +1128,8 @@ import SkillRail from './homestead/SkillRail.vue'
 import IdlePanel from './homestead/IdlePanel.vue'
 import { skillArt } from './homestead/skillArt.js'
 import ItemGuideDialog from './homestead/ItemGuideDialog.vue'
+import GearActions from './homestead/GearActions.vue'
+import BagItemActions from './homestead/BagItemActions.vue'
 import ItemHoverCard from './homestead/ItemHoverCard.vue'
 import { useItemHover } from './homestead/useItemHover.js'
 import WorkPane from './homestead/WorkPane.vue'
@@ -1199,7 +1283,12 @@ const {
   bpToPercent,
   dismantleGear,
   sellGear,
-  guideCode,
+  inspection,
+  targetLabel,
+  walletRows,
+  chestRows,
+  crownTool,
+  crownToolCostText,
   guide,
   guideFor,
   codex,
@@ -1348,8 +1437,6 @@ const {
   claimVisitorRow,
   questGift,
   exchangeQuestRow,
-  wearTaskGear,
-  unwearTaskGear,
   apprentice,
   hireApprentice,
   collectApprentice,
@@ -1359,7 +1446,6 @@ const {
   claimWeekly,
   regionRows,
   shopRows,
-  riverWallet,
   loadRiverWallet,
   tripHistory,
   reportName,
@@ -1627,6 +1713,7 @@ function repeatWork() {
   if (prior?.action && !queueRows.value.length) openWorkAction(prior.skill, prior.action, prior.times, prior.loadout, true)
 }
 function viewScheduled() {
+  if (inspection.value) dismissGuide()
   ElMessage.info(t('games.homestead.prepStatus.scheduled'))
   workBar.value?.showDetails()
 }
@@ -1681,23 +1768,56 @@ function inspectWorkItem(item, origin) {
   inspectItem(item)
 }
 function inspectRelated(item) {
-  if (!item || item === guideCode.value) return
-  if (guideCode.value) guideHistory.value.push(guideCode.value)
+  if (!item || item === inspection.value?.code) return
+  if (inspection.value) guideHistory.value.push(inspection.value)
+  qtyPanel.value = null
   inspectItem(item)
 }
+function backToItem() {
+  qtyPanel.value = null
+  inspection.value = guideHistory.value.pop()
+}
+function choosePiece(id) {
+  inspection.value.id = id
+  ascendPanel.value = 0
+  mergePanel.value = 0
+}
 function dismissGuide() {
-  guideCode.value = ''
+  inspection.value = null
   guideOrigin.value = null
   guideHistory.value = []
+  qtyPanel.value = null
+  ascendPanel.value = 0
+  mergePanel.value = 0
+}
+watch(guide, (current) => {
+  if (!current && inspection.value) dismissGuide()
+})
+// 追踪材料返回、任务升阶和详情内的升品/合并都定位到同一件。
+watch([ascendPanel, mergePanel], ([ascend, merge]) => {
+  const id = ascend || merge
+  if (!id || id === inspection.value?.id) return
+  const piece = gearInstRows.value.find((row) => row.id === id)
+  if (piece) inspectItem(piece)
+})
+function tryEquipment(piece, slot) {
+  navigate('GEAR')
+  initialTrial.value = { id: piece.id, slot }
+}
+async function replaceEquipment(slot) {
+  navigate('GEAR')
+  await nextTick()
+  focusSlot.value = slot
 }
 function craftPads(piece, runs, goal) {
   keepOrigin(goal)
   openBlueprintCraft({ workshop: piece.craftSkill, output: piece.code }, { code: piece.code, runs, selections: {}, replace: false })
 }
+// 点击缺少的材料也先看详情。点来源时再按原配方计算要补的数量。
 function openSupply(item, goal) {
-  const step = recipeFor(goal).steps.find((s) => s.item === item)
-  if (!step?.action || textMode.value) return inspectWorkItem(item, goal)
-  traceIngredient(goal, step)
+  if (!inspection.value) return inspectWorkItem(item, goal)
+  guideOrigin.value = goal
+  inspectRelated(item)
 }
 function keepOrigin(origin) {
   if (!origin) return false
@@ -1900,6 +2020,7 @@ function pickText(action) {
 function navigate(code, keepTrace = false) {
   const gate = expansions.value[code]
   if (gate && !gate.open) return ElMessage.info(t('games.homestead.' + (code === 'RIVER' ? 'workGate' : 'powerGate'), gate))
+  if (inspection.value) dismissGuide()
   battleDraft.value = null
   if (!keepTrace) workTrail.value = []
   restoreCraft.value = null
@@ -2017,16 +2138,12 @@ function openChain(code) {
 function jumpFromChain(target) {
   if (target?.code) guideJump(target)
 }
-/** 从装备详情打开强化页并选中这件装备。 */
-function openGearEnhance(gearId) {
-  enhanceFocus.value = Number(gearId) || 0
+// 强化选择器按装备实例 id 或工具码定位。重复打开同一件也要重新触发选择。
+async function openGearEnhance(key) {
   navigate('ENHANCE')
-}
-/** 任务装备条 → 装备页:任务装备是孤品,升阶不用垫子,直接把面板摊开 */
-function openTaskGearAscend(gearId) {
-  ascendPick.value = []
-  ascendPanel.value = Number(gearId) || 0
-  navigate('GEAR')
+  enhanceFocus.value = 0
+  await nextTick()
+  enhanceFocus.value = key
 }
 const carryFocus = ref(null)
 function openCarry(bag, item, keep = false) {

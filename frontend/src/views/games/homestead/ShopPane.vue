@@ -34,7 +34,9 @@
   <div class="hs-shop-grid">
     <article v-for="row in shopRows" :key="row.code" class="hs-shop-item">
       <header class="hs-shop-head">
-        <b :data-hs-item="row.item || row.code"><ReferenceIcon :code="row.item || row.code" :size="25" />{{ row.name }}</b>
+        <button type="button" class="shop-name" :data-hs-item="row.item || row.code" @click="$emit('inspect', row.item || row.code)">
+          <ReferenceIcon :code="row.item || row.code" :size="25" />{{ row.name }}
+        </button>
         <em>{{ $t('games.homestead.explore.pointsCost', { n: row.points }) }}</em>
       </header>
       <p class="hs-craft-line">{{ row.info }}</p>
@@ -81,10 +83,23 @@ defineProps({
   openShopQty: null,
   confirmExchange: null,
 })
-defineEmits(['update:shopQty'])
+defineEmits(['update:shopQty', 'inspect'])
 </script>
 
 <style scoped>
+.shop-name {
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-align: start;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.shop-name:hover {
+  color: var(--gs-accent);
+}
 .hs-upgrade-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

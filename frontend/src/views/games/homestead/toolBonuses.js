@@ -1,5 +1,5 @@
 // 工具详情的「图标 + 数值」加成:主手工具按阶与强化倍率折算,副手工具按阶位取固定值。
-const EFFECT_STATS = {
+export const EFFECT_STATS = {
   SPEED: 'speedBp',
   XP: 'xpBp',
   YIELD: 'yieldBp',
@@ -12,6 +12,8 @@ const EFFECT_STATS = {
   TASK_SPEED: 'taskSpeedBp',
   TASK_DAMAGE: 'taskDamageBp',
   GATHER_PROCESS: 'gatherProcessBp',
+  WEAR_GUARD: 'wearGuard',
+  OFFLINE_CAP: 'capHours',
 }
 
 const OFFHAND_STATS = {
@@ -21,6 +23,8 @@ const OFFHAND_STATS = {
 }
 
 export const BONUS_META = Object.freeze({
+  capHours: { glyph: '⏳', label: 'cap' },
+  wearGuard: { glyph: '🛡️' },
   speedBp: { glyph: '⚡', label: 'speed' },
   xpBp: { glyph: '✨', label: 'xp' },
   yieldBp: { glyph: '🌾', label: 'yield' },
@@ -35,12 +39,12 @@ export const BONUS_META = Object.freeze({
   gatherProcessBp: { glyph: '🪵', label: 'gatherProcess' },
 })
 
-function addBonus(rows, stat, bp) {
+function addBonus(rows, stat, bp, target = '') {
   const value = Math.floor(Number(bp) || 0)
   if (!stat || value <= 0) return
-  const found = rows.find((row) => row.code === stat)
+  const found = rows.find((row) => row.code === stat && (row.target || '') === target)
   if (found) found.bp += value
-  else rows.push({ code: stat, bp: value })
+  else rows.push({ code: stat, bp: value, ...(target && { target }) })
 }
 
 /**
@@ -50,7 +54,7 @@ function addBonus(rows, stat, bp) {
  * @param {number} multiplierBp 强化倍率(10000 = 不变)
  * @param {{ effects?: Array }} craftSpec 当前应用的辅材快照
  */
-export function toolBonusRows(effects, tier, multiplierBp = 10000, craftSpec = null) {
+export function toolBonusRows(effects, tier, multiplierBp = 10000, craftSpec = null, crownSpeed = 0) {
   const rows = []
   const shown = Math.max(1, Number(tier) || 0)
   const multiplier = Number(multiplierBp) || 10000
@@ -60,7 +64,11 @@ export function toolBonusRows(effects, tier, multiplierBp = 10000, craftSpec = n
     const bp = Math.floor(((Number(effect.bp) || 0) * (shown - minTier + 1) * multiplier) / 10000)
     addBonus(rows, EFFECT_STATS[effect.kind], bp)
   }
-  for (const effect of craftSpec?.effects || []) addBonus(rows, EFFECT_STATS[effect.kind], effect.bp)
+  addBonus(rows, 'speedBp', crownSpeed)
+  for (const effect of craftSpec?.effects || []) {
+    const phase = effect.target?.match(/_(PREP|MIX|MATURE|FINISH)$/)?.[1]
+    addBonus(rows, EFFECT_STATS[effect.kind], effect.bp, phase)
+  }
   return rows
 }
 
@@ -68,5 +76,22 @@ export function toolBonusRows(effects, tier, multiplierBp = 10000, craftSpec = n
 export function offhandBonusRows(code, bonusBp) {
   const rows = []
   addBonus(rows, OFFHAND_STATS[code], bonusBp)
+  return rows
+}
+
+// 成品战斗属性已经计入战斗词缀、辅材与战斗宝石。生活加成只合并作用范围相同的数值。
+export function gearBonusRows(effects, craftSpec, gems, skill) {
+  const rows = []
+  const active = craftSpec?.stances?.[craftSpec.stance] || craftSpec
+  for (const effect of [...(effects || []), ...(active?.effects || []), ...(gems || [])]) {
+    const { kind, target, bp, hours } = effect
+    if (target === 'COMBAT') continue
+    const scope = !target || target === 'ALL' || target === 'ACTION' ? '' : target
+    addBonus(rows, EFFECT_STATS[kind], kind === 'OFFLINE_CAP' ? hours : bp, scope)
+  }
+  // 本门专属与全局同项并存时，必须区分目标。只有一项时由下方技能行说明。
+  for (const row of rows) {
+    if (row.target === skill && !rows.some((other) => other !== row && other.code === row.code)) delete row.target
+  }
   return rows
 }

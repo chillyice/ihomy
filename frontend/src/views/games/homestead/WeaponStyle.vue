@@ -5,11 +5,11 @@
     <span>{{ $t('games.homestead.arsenal.styles.' + row.attackType) }}</span>
   </div>
   <div v-else-if="row.branch" class="weapon-style">{{ $t('games.homestead.arsenal.armorStyles.' + row.branch) }}</div>
-  <ArtBook :row="row" />
+  <ArtBook :row="row" :compact="compact" />
 </template>
 <script setup>
 import ArtBook from './ArtBook.vue'
-defineProps({ row: { type: Object, required: true } })
+defineProps({ compact: Boolean, row: { type: Object, required: true } })
 </script>
 <style scoped>
 .weapon-style {

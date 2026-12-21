@@ -71,7 +71,8 @@ import {
  */
 import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
 import { craftEffectLines, selectedMaterial } from './craftMaterials'
-import { toolBonusRows } from './toolBonuses'
+import { EFFECT_STATS, gearBonusRows, offhandBonusRows, toolBonusRows } from './toolBonuses'
+import { inspectionFor } from './itemDetail'
 import { upgradeCandidates } from '@/utils/games/homesteadComparison'
 import { armament, inheritedPieces } from './weaponRoutes'
 import { productUses } from '@/utils/games/homesteadWorkList'
@@ -1081,7 +1082,7 @@ export function useHomestead(onSettlement) {
     }
   }
   const planWork = (code, runs, before) => planMaterials(actionMap.value[code]?.inputs, runs, before)
-  const guideCode = ref('')
+  const inspection = ref(null)
   /** 全量图鉴条目:内容表 + 持有状态,页面图鉴页签与物品栏共用这份 */
   const codex = computed(() => codexEntries(content.value, state.value))
   /** 跳转目标:技能进工作页的对应技能,物品就地换一份详情 */
@@ -1123,13 +1124,6 @@ export function useHomestead(onSettlement) {
         },
         { label: t('games.homestead.guide.price'), value: t('games.homestead.guide.noPrice') },
       ],
-      stats: [
-        skillLine,
-        t('games.homestead.codex.toolTiers', { n: steps.length }),
-        enhanceNote,
-        ...effectLines,
-        ...craftEffectLines(owned.craftSpec, t, te).map((effect) => t('games.homestead.prepStatus.onlyBonus', { effect })),
-      ].filter(Boolean),
       // 悬停浮卡只放最直观的效果与归属,完整来源/用途留给点击详情
       hoverStats: [
         ...effectLines,
@@ -1185,15 +1179,7 @@ export function useHomestead(onSettlement) {
           value: bestSell > 0 ? t('games.homestead.guide.priceValue', { n: compact(bestSell) }) : t('games.homestead.guide.priceUnknown'),
         },
       ],
-      stats: [
-        t('games.homestead.codex.gearSlot', { slot: weaponSlotName(gear) }),
-        gear.band > research.value.tier ? t('games.homestead.workshop.bandGate', { n: gear.band, name: bandName(gear.band) }) : '',
-        gear.material ? t('games.homestead.codex.gearMaterial', { material: itemName(gear.material) }) : '',
-        setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
-        ...attr,
-        powerLine,
-        ...effectLines,
-      ].filter(Boolean),
+      equipment: { ...armament(gear), code: gear.code, stats: gear.stats, power: gear.power, slotName: weaponSlotName(gear), setName },
       hoverStats: [...attr, ...effectLines, powerLine].filter(Boolean),
       sources: equipmentSources(gear, content.value.equipment).map(({ key, target }) => ({
         text: t('games.homestead.' + key),
@@ -1216,7 +1202,20 @@ export function useHomestead(onSettlement) {
     if (!itemMap.value[code] && toolMap.value[code]) return toolGuide(toolMap.value[code])
     if (!itemMap.value[code] && gearMap.value[code]) return gearGuide(gearMap.value[code])
     const def = itemMap.value[code]
-    if (!def) return null
+    if (!def) {
+      const offhand = offhandRows.value.find((row) => row.code === code)
+      if (offhand)
+        return {
+          code,
+          name: offhand.name,
+          icon: offhandIcon(code),
+          kind: 'TOOL',
+          category: 'TOOL',
+          hoverStats: [offhand.bonusText],
+          related: materialGroup(offhand.materials),
+        }
+      return walletRows.value.find((row) => row.code === code) || chestRows.value.find((row) => row.code === code) || null
+    }
     const links = guideIndex.value[def.code] || { sources: [], uses: [] }
     /** 一行来源/用途:文本 + 可跳转目标(没有对应功能就只展示文字) */
     const line = (entry) => {
@@ -1303,7 +1302,7 @@ export function useHomestead(onSettlement) {
     const stats = []
     if (def.buff) stats.push(buffDescription(def.buff, def.carry))
     if (Number(def.expectedHours) > 0 && links.sources.some((row) => row.kind !== 'dungeon' && row.kind !== 'battle'))
-      stats.push(t('games.homestead.guide.rareExpected', { hours: def.expectedHours }))
+      sources.push({ text: t('games.homestead.guide.rareExpected', { hours: def.expectedHours }) })
     if (def.buff && def.buff.kind !== 'RESTORE_MP' && def.category !== 'REPAIR') {
       uses.push({ text: t('games.homestead.guide.eatBuff'), target: { type: 'pane', code: 'BAG' } })
     }
@@ -1379,26 +1378,110 @@ export function useHomestead(onSettlement) {
       name: itemName(def.code),
       nameEn: def.nameEn || '',
       kind: 'ITEM',
+      tier,
+      qty,
+      price,
+      rarityName,
       category: def.category,
       desc:
         pickDesc(def, locale.value) ||
         (def.category === 'PRODUCT' && !price ? t('games.homestead.materialsPlan.notSold') : te(descKey) ? t(descKey) : ''),
       owned: qty > 0 ? t('games.homestead.codex.ownedQty', { n: qty }) : '',
       meta,
-      stats,
+      bonusText: stats.join(listSep.value),
+      bonusIcon:
+        EFFECT_STATS[def.buff?.kind] ||
+        { HEAL: 'HP', RESTORE_MP: 'MP', REGEN_HP: 'HP_REGEN', REGEN_MP: 'MP_REGEN', RARE_GUARANTEE: 'rareBp' }[def.buff?.kind],
       hoverStats: stats,
       sources: dedupe(sources),
       uses: dedupe(uses),
       related,
     }
   }
-  const guide = computed(() => guideFor(guideCode.value))
+  // 详情只保存定位信息，每次对账后重新取当前实例、工具阶位与库存。
+  const guide = computed(() => {
+    const current = inspection.value
+    if (!current) return null
+    const { code, id } = current
+    const base = guideFor(code)
+    if (!base) return null
+    if (base.kind === 'TOOL') {
+      const tool = toolRows.value.find((row) => row.code === code)
+      const offhand = !tool && offhandRows.value.find((row) => row.code === code)
+      const row = tool || offhand
+      if (!row) return null
+      const skill = tool?.skill || offhand?.trade
+      return {
+        ...base,
+        tool: row,
+        tier: tool?.tier || offhand?.rank,
+        enhance: tool?.enhance,
+        skill,
+        skillName: skillName(skill),
+        wornSlot: row.wornSlot,
+        slotName: t(tool ? 'games.homestead.hands.main' : 'games.homestead.slot.OFF_HAND'),
+        bonuses: tool ? tool.bonusRows : offhandBonusRows(code, offhand.bonusBp),
+        materials: tool?.craftSpec?.selections,
+      }
+    }
+    if (base.kind === 'GEAR') {
+      const def = gearMap.value[code]
+      const instances = gearInstRows.value.filter((piece) => piece.code === code)
+      const piece = instances.find((row) => row.id === id)
+      // 卖出、合并、分解后禁止改指同蓝本的另一件。
+      if (id != null && !piece) return null
+      const equipment = piece || base.equipment
+      const spec = piece?.craftSpec
+      const active = spec?.stances?.[spec.stance] || spec
+      const gems = (piece?.gems || []).flatMap((slot) => (slot.combat ? [] : gemMap.value[slot.code]?.effects || []))
+      const skill = def.line || def.skill
+      return {
+        ...base,
+        equipment,
+        piece,
+        instances: current.choose ? instances : [],
+        skill,
+        skillName: skillName(skill),
+        tier: piece?.carryTier || piece?.tier || def.band,
+        enhance: piece?.enhance,
+        slotName: equipment.slotName,
+        wornSlot: piece?.wornSlot,
+        bonuses: gearBonusRows(piece?.workEffects || def.effects, spec, gems, skill),
+        materials: active?.selections,
+        bonusText: !piece?.attrsText && piece?.combatAffixText,
+        trail: piece?.wornSlot && /^TRAIL_([A-Z]+)_(?:A|B|PAIR)$/.exec(piece.code)?.[1],
+      }
+    }
+    if (base.kind === 'ITEM') {
+      const item = bagGroups.value.flatMap((group) => group.rows).find((row) => row.code === code && row.qty > 0)
+      if (current.bag) {
+        const bag = carryBags.value.find((row) => row.bag === current.bag)
+        const carried = bag?.slots.find((slot) => slot.code === code)
+        if (!carried) return null
+        return {
+          ...base,
+          bag,
+          carried,
+          qty: carried.qty,
+          slotName: bag.label,
+          bonusText: carried.buffText,
+          price: 0,
+          canAdd: bag.cap && !!item,
+        }
+      }
+      const gem = gemMap.value[code]
+      return { ...base, item, price: item?.price ?? base.price, bonusText: gem ? gemEffectText(gem) : base.bonusText }
+    }
+    return base
+  })
   const serviceFinds = computed(() => {
     const skill = pane.value === 'WORK' ? activeSkill.value : pane.value
     return (content.value?.items || []).filter((item) => item.serviceSkill === skill)
   })
-  const inspectItem = (code) => {
-    guideCode.value = code
+  const inspectItem = (input) => {
+    if (!input) return
+    const code = typeof input === 'string' ? input : input.code
+    inspection.value = inspectionFor(input, gearMap.value[code] ? gearInstRows.value : [])
   }
   const bagGroups = computed(() =>
     BAG_CATEGORIES.map((category) => ({
@@ -1622,7 +1705,7 @@ export function useHomestead(onSettlement) {
       const multiplier = 10000 + (enhanceMeta.value.levels[enhance - 1]?.bonusBp || 0)
       const base = toolEffectLines(tool, tier, multiplier, false)
       const auxiliary = craftEffectLines(row.craftSpec, t, te)
-      const bonusRows = toolBonusRows(tool.effects, tier, multiplier, row.craftSpec)
+      const bonusRows = toolBonusRows(tool.effects, tier, multiplier, row.craftSpec, row.crowned ? crownMeta.value.toolSpeedBp : 0)
       const currentEffect = [...base, ...auxiliary].join(listSep.value)
       return {
         code: tool.code,
@@ -1893,13 +1976,14 @@ export function useHomestead(onSettlement) {
       const gap = costGap(step, coins.value, inventory.value)
       const levelOk = levelOf(def.skill) >= (Number(def.requireLevel) || 1)
       const pending = projectText('ASCEND', row.id)
-      const auxiliary = selectedMaterial(row.craftSpec?.stances?.[row.craftSpec.stance] || row.craftSpec)
+      const activeSpec = row.craftSpec?.stances?.[row.craftSpec.stance] || row.craftSpec
+      const auxiliary = selectedMaterial(activeSpec)
       const workEffects = bagTiers
         ? []
         : [...(row.effects || def.effects || []), ...(row.affixes || [])].filter((e) => e.target !== 'COMBAT')
       const baseWorkText = effectsText(workEffects)
       const headline = workEffects.find((e) => e.bp > 0 && te('games.homestead.buffKind.' + e.kind))
-      const extraWork = row.craftSpec?.effects?.length ? craftEffectLines({ effects: row.craftSpec.effects }, t, te) : []
+      const extraWork = activeSpec?.effects?.length ? craftEffectLines({ effects: activeSpec.effects }, t, te) : []
       const bandOk = (def.band || 1) <= research.value.tier
       const rerollable = !bagTiers && (Number(rarity.affixes) || 0) > 0
       const rerollOk =
@@ -1995,6 +2079,7 @@ export function useHomestead(onSettlement) {
         enhanceLackText: step ? lackTextOf(gap) : '',
         // 垫子筛选仍需判断所有词缀。展示时拆开生活和战斗，实例效果已由服务端计入品质和强化。
         affixText: bagTiers ? '' : effectsText(row.affixes),
+        workEffects,
         baseWorkText,
         workBadge: headline ? t('games.homestead.buffKind.' + headline.kind) + ' +' + bpToPercent(headline.bp) + '%' : '',
         workText: [baseWorkText, ...extraWork].filter(Boolean).join(listSep.value),
@@ -2573,7 +2658,7 @@ export function useHomestead(onSettlement) {
   const taskGearRows = computed(() => {
     const gearRows = state.value?.gear || []
     const fullOf = (id) => gearInstRows.value.find((one) => one.id === id) || null
-    // 任务装备条上顺手带品质与强化,「强化」「升阶」入口据此判断能不能点
+    // 任务装备条只负责打开对应实例，操作与装备页共用。
     const stripOf = (one) => {
       const full = fullOf(one.id)
       return {
@@ -2582,7 +2667,6 @@ export function useHomestead(onSettlement) {
         name: full ? full.name : pickName(gearMap.value[one.code], locale.value),
         enhance: full ? full.enhance : Number(one.enhance) || 0,
         qualityText: full ? full.qualityText : '',
-        canAscend: !!full && !full.ascendTop,
       }
     }
     return (questInfo.value.taskGear || []).map((slot) => {
@@ -2668,8 +2752,6 @@ export function useHomestead(onSettlement) {
     runOp((key) =>
       row.kind === 'UPGRADE' ? homesteadApi.questUpgrade(row.code, row.level, key) : homesteadApi.questExchange(row.code, key),
     )
-  const wearTaskGear = (id) => runOp((key) => homesteadApi.wear('', id, key))
-  const unwearTaskGear = (row) => runOp((key) => homesteadApi.wear(row.slot, null, key))
 
   // ---------- 学徒 ----------
   /** 学徒页:每门技能一行(未雇的也在),hired 行带待领取产出与攒取进度 */
@@ -2795,6 +2877,48 @@ export function useHomestead(onSettlement) {
   )
 
   const riverWallet = ref({ tickets: 0, shells: 0, loaded: false })
+  const walletRows = computed(() => {
+    const rows = [
+      { code: 'COIN', icon: '🪙', qty: Number(coins.value) || 0 },
+      { code: 'EXPLORE_POINTS', icon: '⭐', qty: Number(points.value) || 0 },
+      { code: 'TASK_TOKEN', icon: '🎟', qty: Number(questInfo.value?.taskToken) || 0 },
+      { code: 'QUEST_POINTS', icon: '🎁', qty: Number(questInfo.value?.points) || 0 },
+    ]
+    if (state.value?.expansions?.RIVER?.open) {
+      rows.push(
+        { code: 'TICKETS', icon: '🎫', qty: Number(riverWallet.value?.tickets) || 0 },
+        { code: 'SHELLS', icon: '🐚', qty: Number(riverWallet.value?.shells) || 0 },
+      )
+    }
+    return rows.map((row) => ({
+      kind: 'CURRENCY',
+      category: 'CURRENCY',
+      desc: t('games.homestead.bagWallet.' + row.code + '.desc'),
+      key: 'CUR:' + row.code,
+      code: row.code,
+      name: t('games.homestead.bagWallet.' + row.code + '.name'),
+      icon: row.icon,
+      qty: row.qty,
+      badge: compact(row.qty),
+    }))
+  })
+  const chestRows = computed(() =>
+    (shopRows.value || [])
+      .filter((row) => String(row.kind) === 'CHEST')
+      .map((row) => ({
+        kind: 'CHEST',
+        category: 'CHEST',
+        icon: '🎁',
+        key: 'CHEST:' + row.code,
+        code: row.code,
+        name: row.name,
+        points: Number(row.points) || 0,
+        info: row.info,
+        desc: row.desc,
+        badge: t('games.homestead.bagWallet.chestCost', { n: compact(Number(row.points) || 0) }),
+      })),
+  )
+
   /** 百工渡代币余额:未开放时不请求;进入物品页时按需刷新,失败静默保留旧值 */
   async function loadRiverWallet() {
     if (!state.value?.expansions?.RIVER?.open) {
@@ -4381,9 +4505,12 @@ export function useHomestead(onSettlement) {
     bpToPercent,
     dismantleGear,
     sellGear,
-    guideCode,
+    inspection,
+    walletRows,
+    chestRows,
     guide,
     guideFor,
+    targetLabel,
     codex,
     bookSources,
     content,
@@ -4527,8 +4654,6 @@ export function useHomestead(onSettlement) {
     claimVisitorRow,
     questGift,
     exchangeQuestRow,
-    wearTaskGear,
-    unwearTaskGear,
     apprentice,
     hireApprentice,
     collectApprentice,

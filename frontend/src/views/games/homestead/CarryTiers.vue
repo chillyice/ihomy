@@ -1,17 +1,7 @@
 <template>
   <section class="carry-tiers">
-    <p v-if="instance?.max && instance.carryBonusBp != null">
-      <strong>{{
-        $t('games.homestead.carry.enhanced', { n: instance.enhance, effect: $t(bonusKey, { p: bpToPercent(instance.carryBonusBp) }) })
-      }}</strong>
-      <span v-if="instance.nextCarryBonusBp != null">
-        {{
-          $t('games.homestead.carry.nextEffect', {
-            n: instance.enhance + 1,
-            effect: $t(bonusKey, { p: bpToPercent(instance.nextCarryBonusBp) }),
-          })
-        }}
-      </span>
+    <p v-if="instance?.carryBonusBp">
+      <strong>{{ $t(bonusKey, { p: bpToPercent(instance.carryBonusBp) }) }}</strong>
     </p>
     <details>
       <summary>

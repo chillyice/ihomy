@@ -129,11 +129,7 @@
       <span>{{ $t('games.homestead.quest.taskGear') }}</span>
       <em>{{ $t('games.homestead.quest.taskGearHint', { n: bpToPercent(questInfo.setRewardBp) }) }}</em>
     </h2>
-    <TaskGearStrip
-      v-bind="{ busy, slotName, taskGearRows, unwearTaskGear, wearTaskGear }"
-      @enhance="$emit('enhance', $event)"
-      @ascend="$emit('ascend', $event)"
-    />
+    <TaskGearStrip :task-gear-rows="taskGearRows" @inspect="$emit('inspect', $event)" />
     <h2 class="hs-pane-title">
       <span>{{ $t('games.homestead.quest.upgrade') }}</span>
       <em>{{ $t('games.homestead.quest.upgradeHint') }}</em>
@@ -281,13 +277,10 @@ const props = defineProps({
   questSlotRows: null,
   refreshQuest: null,
   serviceEtaText: Function,
-  slotName: null,
   taskGearRows: null,
-  unwearTaskGear: null,
-  wearTaskGear: null,
   initialTab: String,
 })
-defineEmits(['enhance', 'ascend', 'go'])
+defineEmits(['inspect', 'go'])
 const tabs = ['quest', 'upgrade', 'exchange', 'block']
 const tab = ref(props.initialTab && tabs.includes(props.initialTab) ? props.initialTab : 'quest')
 const upgradeRows = computed(() => (props.exchangeRows || []).filter((row) => row.kind === 'UPGRADE'))

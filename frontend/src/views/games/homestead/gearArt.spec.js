@@ -36,12 +36,12 @@ it('illustrates every catalog item and tool with a dedicated cell', () => {
   const positions = [0, 100 / 3, 200 / 3, 100]
   const validCells = new Set(positions.flatMap((x) => positions.map((y) => `${x}% ${y}%`)))
   const occupied = new Set()
-  const weaponCells = new Set(positions.flatMap((x) => Array.from({ length: 20 }, (_, y) => x + '% ' + (y * 100) / 19 + '%')))
+  const weaponCells = new Set(positions.flatMap((x) => Array.from({ length: 22 }, (_, y) => x + '% ' + (y * 100) / 21 + '%')))
   const trailCells = new Set([0, 20, 40, 60, 80, 100].flatMap((x) => [0, 50, 100].map((y) => `${x}% ${y}%`)))
   for (const [code, { backgroundImage, backgroundPosition, backgroundSize }] of gearArt) {
     const trail = trailCodes.has(code)
     const weapon = code.startsWith('AR_')
-    expect(backgroundSize, code).toBe(weapon ? '400% 2000%' : trail ? '600% 300%' : '400% 400%')
+    expect(backgroundSize, code).toBe(weapon ? '400% 2200%' : trail ? '600% 300%' : '400% 400%')
     expect((weapon ? weaponCells : trail ? trailCells : validCells).has(backgroundPosition), code).toBe(true)
     const cell = `${backgroundImage} ${backgroundPosition}`
     expect(occupied.has(cell), code).toBe(false)
@@ -57,12 +57,12 @@ it('奖励装备图样沿用原件图标，不产生新的图集格', () => {
 
 it('武库图集的分支与等级逐格对应，奖励图样也可取图', () => {
   const svg = readFileSync(new URL('../../../assets/games/homestead/gear-arsenal.svg', import.meta.url), 'utf8')
-  expect(arsenalCodes).toHaveLength(77)
+  expect(arsenalCodes).toHaveLength(85)
   for (const code of arsenalCodes) {
     const art = gearArtwork(code)
     const [x, y] = art.backgroundPosition.split(' ').map(parseFloat)
     expect(svg, code).toContain(
-      'id="' + code + '" transform="translate(' + Math.round((x * 3 * 80) / 100) + ' ' + Math.round((y * 19 * 80) / 100) + ')"',
+      'id="' + code + '" transform="translate(' + Math.round((x * 3 * 80) / 100) + ' ' + Math.round((y * 21 * 80) / 100) + ')"',
     )
     expect(gearArtwork('R_' + code)).toBe(art)
   }

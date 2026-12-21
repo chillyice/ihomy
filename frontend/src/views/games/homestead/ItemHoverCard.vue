@@ -9,7 +9,9 @@
       <span class="hs-hover-title">
         <strong>{{ guide.name }}</strong>
         <span class="hs-hover-sub">
-          <span class="hs-hover-kind">{{ $t('games.homestead.category.' + guide.category) }}</span>
+          <span class="hs-hover-kind">{{
+            $t('games.homestead.' + (['CHEST', 'CURRENCY'].includes(guide.kind) ? 'bagSection.' : 'category.') + guide.category)
+          }}</span>
           <span v-if="guide.owned" class="hs-hover-owned">{{ guide.owned }}</span>
         </span>
       </span>

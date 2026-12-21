@@ -418,24 +418,13 @@
         </button>
         <button v-else class="hs-card-go" disabled>{{ $t('games.homestead.picker.enhanceStart') }}</button>
       </article>
-      <!-- 强化:点虚线方框里的工具/装备弹窗看强化面板(消耗、成功率、保护料、开工),页内只留选物区 -->
+      <!-- 选物共用详情，点强化才进消耗、成功率和保护料确认。 -->
       <ActionDialog v-if="enhancing" v-model="enhanceOpen" :title="entry?.name || ''">
         <template v-if="entry">
-          <ToolGallery v-if="entry.tool" :code="entry.code" :tier="entry.row.tier" />
-          <p>{{ entry.tool ? $t('games.homestead.codex.toolUse', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
-          <p v-if="entry.row.materialName" class="hs-inst-set">
-            {{ $t('games.homestead.codex.gearMaterial', { material: entry.row.materialName }) }}
-          </p>
-          <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
-          <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" :instance="entry.row" />
-          <p v-if="entry.row.attrsText" class="hs-inst-attrs"><GearStatLine :stats="entry.row.stats" :fallback="entry.row.attrsText" /></p>
-          <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
-          <p v-if="entry.row.power">
-            <StatIcon code="powerBp" :size="16" /> {{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}
-          </p>
-          <p>
-            <button type="button" class="hs-mini" @click="openGuide">{{ $t('games.homestead.guide.openDetail') }}</button>
-          </p>
+          <button type="button" class="hs-mini" @click="openGuide">
+            <GearIcon :code="entry.code" :tier="entry.row.tier" :fallback="entry.icon" />
+            {{ $t('games.homestead.guide.openDetail') }} ›
+          </button>
           <div v-if="cost" class="hs-recipe-line">
             <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
             <span>{{ $t('games.homestead.costCoins', { coins: cost.coins.toLocaleString() }) }}</span>
@@ -793,7 +782,7 @@ watch(quote, () => {
 })
 /** 图纸/强化面板里点「完整详情」:交给页面那份物品详情(图标、描述、实值属性、来源用途) */
 function openGuide() {
-  if (entry.value?.code) emit('inspect', entry.value.code)
+  if (entry.value?.code) emit('inspect', props.enhancing ? { code: entry.value.code, id: entry.value.row.id } : entry.value.code)
 }
 /** 开工成功就把弹窗收起,工序进度回到工作位那条卡上 */
 /** queued=true 是「加入队列」:排到队尾,正在做的活不被打断;不带就是插到队头立即开工 */
@@ -852,7 +841,7 @@ watch(
 )
 function pickEnhance(key) {
   chosen.value = key
-  enhanceOpen.value = true
+  openGuide()
 }
 const entry = computed(
   () => entries.value.find((r) => String(r.key) === String(chosen.value)) || (props.enhancing ? null : entries.value[0]),
@@ -891,6 +880,7 @@ const pickerGroups = computed(() =>
       name: t('games.homestead.category.GEAR'),
       rows: gearEntries.value.map((row) => ({
         key: String(row.key),
+        code: row.code,
         name: row.name,
         icon: row.icon,
         badge: '+' + row.row.enhance,

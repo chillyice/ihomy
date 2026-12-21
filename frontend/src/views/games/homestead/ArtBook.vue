@@ -1,5 +1,10 @@
 <template>
-  <div v-if="route" class="arts">
+  <div v-if="compact && route && row.artLevel >= stages[0]" class="arts">
+    <strong>{{ art(route + '.n') }}</strong> · {{ activeArt }}
+    <span v-if="row.encounterBonus"> · {{ art('bonus', { n: row.encounterBonus }) }}</span>
+    <p v-if="extra[route]">{{ art(extra[route]) }}</p>
+  </div>
+  <div v-else-if="route && !compact" class="arts">
     <strong>{{ art(route + '.n') }}</strong> · {{ art('weapon') }}
     <ol>
       <li v-for="(level, i) in stages" :key="level" :class="{ active: row.artLevel >= level }">
@@ -14,25 +19,24 @@
     <small>{{ art('basis') }}</small>
   </div>
   <div v-if="job" class="arts">
-    <strong>{{ art(job.key + '.n') }}</strong> · {{ art(job.kind) }}
-    <div>{{ art(job.key + '.d') }}</div>
+    <strong>{{ art(job.key + '.n') }}</strong> · {{ art(job.kind) }} · {{ art(job.key + '.d') }}
   </div>
   <div v-if="row.code === 'STAR_SABRE'" class="arts">
     <strong>{{ art('STAR_SABRE.n') }}</strong> · {{ art('STAR_SABRE.d') }}
   </div>
   <div v-if="row.special" class="arts">
-    <strong>{{ art(row.special + '.n') }}</strong> · {{ art('special') }}
-    <div>{{ art(row.special + '.d') }}</div>
-    <small v-if="synergy[row.special]"
+    <strong>{{ art(row.special + '.n') }}</strong> · <template v-if="!compact">{{ art('special') }} · </template
+    >{{ art(row.special + '.d') }}
+    <small style="display: block" v-if="synergy[row.special]"
       >{{ art('combo', { set: art(synergy[row.special] + '.n') }) }} · {{ art('combo_' + row.special) }}</small
     >
   </div>
-  <div v-else-if="row.imprintSlot" class="arts">{{ art('imprint') }}</div>
+  <div v-else-if="!compact && row.imprintSlot" class="arts">{{ art('imprint') }}</div>
 </template>
 <script setup>
 import { computed } from 'vue'
 import { isRoute, stages, useArtText, workArt } from './artMessages'
-const props = defineProps({ row: { type: Object, required: true } })
+const props = defineProps({ compact: Boolean, row: { type: Object, required: true } })
 const art = useArtText()
 const extra = { MAUL: 'shatter', LANCE: 'skewer', BOW_AIM: 'snipe', STAFF_WOOD: 'thorn', STAFF_EARTH: 'rock', BASTION_SHIELD: 'rebound' }
 const synergy = {
@@ -46,6 +50,12 @@ const synergy = {
   QUAKE: 'VANGUARD',
 }
 const route = computed(() => (isRoute(props.row.branch) ? props.row.branch : null))
+const activeArt = computed(() =>
+  stages
+    .filter((level) => level <= props.row.artLevel)
+    .map((_, i) => art(route.value + '.s.' + i))
+    .join(' · '),
+)
 const job = computed(() => workArt(props.row))
 </script>
 <style scoped>
