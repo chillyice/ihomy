@@ -320,7 +320,7 @@ public final class HomesteadVoyage {
         if (parts.length != 2 && !order) throw new IllegalArgumentException("请选择航线和同行人");
         Route route = ROUTES.stream().filter(row -> row.code().equals(parts[0])).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("没有这条航线"));
-        if (ctx.value("QUAY_WOOD") < 1) throw new IllegalArgumentException("先修好乌篷船坞");
+        if (ctx.value("QUAY_WOOD") < 1) throw new IllegalArgumentException("先建好乌篷船坞");
         int index = ROUTES.indexOf(route);
         if (index > 0 && ctx.value(FINISHED + "_" + route.code()) == 0
                 && ctx.value(FINISHED + "_" + ROUTES.get(index - 1).code()) == 0)
@@ -329,7 +329,7 @@ public final class HomesteadVoyage {
             if (ctx.value(FINISHED + "_" + route.code()) == 0) throw new IllegalArgumentException("先完整走完这条航线再承运");
             route = commission(route);
         }
-        if (route.required() > stages(ctx)) throw new IllegalArgumentException("请先修缮渡口");
+        if (route.required() > stages(ctx)) throw new IllegalArgumentException("请先建设渡口");
         int used = usedToday(ctx);
         if (used >= DAILY_LIMIT) throw new IllegalArgumentException("今日航次已用完");
         int level = 0;

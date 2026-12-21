@@ -164,7 +164,7 @@ public final class HomesteadRiver {
         Stamp stamp = STAMPS.get(index);
         if ((ctx.value("VOY_FINISHED_REEDS") == 0 && ctx.value("FERRY_STAMP_" + skill) == 0)
                 || ctx.value("QUAY_" + skill) < 1 || ctx.value("VOY_PAGES") < stamp.pages())
-            throw new IllegalArgumentException("先修缮对应铺子并收集足够手记");
+            throw new IllegalArgumentException("先建成对应铺子并收集足够手记");
         String owned = "FERRY_STAMP_" + skill;
         if (ctx.value(owned) == 0) {
             pay(ctx, stamp.price());

@@ -19,7 +19,7 @@ public final class HomesteadRiverside {
     public record Fair(boolean claimed, Map<String, Long> reward, String message, String messageEn) {}
 
     private static final String FAIR_KEY = "QUAY_FAIR";
-    private static final List<Place> PLACES = List.of(boatyard(), bridge(), sailLoft(), lanterns(), jetty(), teahouse());
+    private static final List<Place> PLACES = List.of(boatyard(), stoneworks(), sailLoft(), lanterns(), jetty(), teahouse());
 
     private HomesteadRiverside() {}
 
@@ -43,7 +43,7 @@ public final class HomesteadRiverside {
             Fair fair = fair(ctx);
             if (fair.claimed()) throw new IllegalArgumentException("已收下六灯开市的谢礼");
             if (PLACES.stream().anyMatch(place -> level(ctx, place) != place.stages().size())) {
-                throw new IllegalArgumentException("请先修好河街六处铺面");
+                throw new IllegalArgumentException("请先建好河街六处铺面");
             }
             ctx.progress().put(FAIR_KEY, 1);
             return new Change(Map.of(), fair.reward(), fair.message(), fair.messageEn());
@@ -53,19 +53,19 @@ public final class HomesteadRiverside {
                 .orElseThrow(() -> new IllegalArgumentException("河街没有这间铺子"));
         int current = level(ctx, place);
         if (current == 1 && "WOOD".equals(target) && ctx.value("VOY_FINISHED_REEDS") == 0)
-            throw new IllegalArgumentException("先走完芦湾拾灯，带回修街的消息");
+            throw new IllegalArgumentException("先走完芦湾拾灯，带回开埠的消息");
         if (current == 0) {
             Place next = PLACES.stream().filter(row -> level(ctx, row) == 0).findFirst().orElseThrow();
-            if (next != place) throw new IllegalArgumentException("请先修好" + next.name());
+            if (next != place) throw new IllegalArgumentException("请先建好" + next.name());
             if (!"WOOD".equals(target) && ctx.value("VOY_FINISHED_REEDS") == 0)
-                throw new IllegalArgumentException("先走完芦湾拾灯，带回修街的消息");
+                throw new IllegalArgumentException("先走完芦湾拾灯，带回开埠的消息");
         }
         if (current == place.stages().size() || quantity != current + 1) {
-            throw new IllegalArgumentException("修缮进度已变，请查看下一道工序");
+            throw new IllegalArgumentException("建设进度已变，请查看下一道工序");
         }
         Stage stage = place.stages().get(current);
         if (stage.cost().entrySet().stream().anyMatch(entry -> ctx.count(entry.getKey()) < entry.getValue())) {
-            throw new IllegalArgumentException("修缮所需的物资还没备齐");
+            throw new IllegalArgumentException("建设所需的物资还没备齐");
         }
         ctx.progress().put("QUAY_" + place.skill(), stage.level());
         return new Change(stage.cost(), stage.reward(), stage.reply(), stage.replyEn());
@@ -74,8 +74,8 @@ public final class HomesteadRiverside {
     private static Fair fair(Context ctx) {
         return new Fair(ctx.value(FAIR_KEY) > 0,
                 Map.of("REPAIR_STONE", 24L, "STAR_TRAVEL_LOG", 6L, "P2_FOOD_T9_1", 6L, "P2_DRINK_T9_2", 6L),
-                "船灯领头，桥灯应声。帆、纸、鱼、茶四盏沿街亮起。禾娘把第七只碗递给你。今夜，轮到我们请你。",
-                "A boat light, a bridge chime. Four more lamps for sail, paper, fish and tea. Madam He hands you a seventh bowl. Tonight we treat you.");
+                "船坞挑起头一盏灯，石狮脚下亮起第二盏。帆、纸、鱼、茶四盏沿街亮起。禾娘把第七只碗递给你。今夜，轮到我们请你。",
+                "The boatyard lights the first lamp and the stone lion guards the second. Four more for sail, paper, fish and tea. Madam He hands you a seventh bowl. Tonight we treat you.");
     }
 
     private static Map<String, Long> launchGift(String skill) {
@@ -86,8 +86,8 @@ public final class HomesteadRiverside {
         return new Place("WOOD", "乌篷船坞", "Black Awning Boatyard", "阿桐", "A-Tong", List.of(
                 new Stage(1, "垫平船台", "Level the slipway",
                         "我爹走后，这条船搁浅了三年。拿几根小径原木来，咱们试着把它推下水。",
-                        "Dad's boat has sat here for three years. Bring trail logs and we'll see if she still floats.",
-                        "浮起来了！我把剩的木头绑在船头，头一趟我陪你去。",
+                        "这片浅滩正好下船。咱们垫几根原木作船台，再拿松枝当滚杠，把第一条船送下水。",
+                        "The shallows are just right. Lay logs for a slipway and roll our first boat down on pine branches.",
                         "She floats! I'll lash the spare logs to the bow and come along on your first trip.",
                         Map.of("SMALL_TIMBER", 12L, "PINE_TWIG", 4L), launchGift("WOOD")),
                 new Stage(2, "补漏听声", "Listen for leaks",
@@ -113,33 +113,33 @@ public final class HomesteadRiverside {
                         Map.of("WOOD_RARE_PRIMER", 2L, "P2_WOOD_T7_FIELD_ITEM", 24L))));
     }
 
-    private static Place bridge() {
-        return new Place("STONE", "鸣潮桥", "Tidebell Bridge", "石伯", "Uncle Shi", List.of(
-                new Stage(1, "试水踏石", "Stepping stones",
-                        "先蹲下听听。水在桥脚打旋，缺的那几块卵石，就填在声儿最响处。",
-                        "Crouch and listen. Water churns at the pier. Set the missing pebbles where it's loudest.",
-                        "听，静了。等你行船，我教你听出哪儿藏着暗礁。",
-                        "Hear the hush? Take me aboard and I'll teach you the sound of a hidden reef.",
+    private static Place stoneworks() {
+        return new Place("STONE", "听潮石作", "Tidewater Stoneworks", "石伯", "Uncle Shi", List.of(
+                new Stage(1, "凿石系舟", "A mooring stone",
+                        "阿桐带回消息，芦湾的船也想来靠岸。拿卵石铺个平地，打把铁凿，咱们开张吧。",
+                        "A-Tong says the boatmen from Reed Bay want a berth. Pave a yard with pebbles and forge a chisel from iron. We have our first order!",
+                        "第一根缆绳系上了！下回出船捎上我，我去听听哪段水下藏着好石头。",
+                        "Our first mooring line! Take me along next time. I can hear where good stone lies below the water.",
                         Map.of("PEBBLE", 8L, "IRON_ORE", 4L), launchGift("STONE")),
-                new Stage(2, "桥耳复鸣", "A tuning ear",
-                        "桥洞挂的石片缺了个角。得拿磨石慢慢调音，磨渴了就喝口野莓饮。",
-                        "A chime under the arch has chipped. I'll tune it with whetstones. A berry drink would help.",
-                        "叮，叮。两声是涨潮。退潮的调子，等对岸那片也挂上你就听见了。",
-                        "Two notes for rising water. You'll hear the ebb when we hang its twin across the river.",
+                new Stage(2, "磨石成磬", "A stone chime",
+                        "客船靠岸时听不见招呼。拿磨石来，咱们磨一片会唱歌的石头。野莓饮就摆在案头。",
+                        "Our calls get lost on the water. Bring whetstones to tune a stone chime, and a berry drink for the bench.",
+                        "叮，叮。云姨隔着河应了一声。她说以后听见这声，就知道新布到了。",
+                        "Two clear notes. Aunt Yun called back from across the river. Now she knows when her cloth comes in.",
                         Map.of("P2_STONE_T1_CARE_ITEM", 6L, "P2_DRINK_T1_1", 3L),
                         Map.of("STONE_SALT_CHARM", 2L)),
                 new Stage(3, "刻水位尺", "Cut a tide gauge",
-                        "桥东新开了货道。用玉砂磨平青砂石，把水位刻出来，满载的船才好过桥。",
-                        "Freight is coming east. Polish sandstone with jade grit and mark the safe clearance for laden boats.",
-                        "最高那道刻痕是我年轻时的水灾。往后，孩子们一瞧就晓得哪儿该停船。",
-                        "That highest notch marks the flood of my youth. Now even a child can tell when boats must wait.",
+                        "满载的货船吃水深。拿玉砂磨平青砂石，刻把水尺，立在咱们铺子前。",
+                        "Freight boats sit low. Polish bluestone with jade grit and carve a depth gauge for the landing.",
+                        "第一条货船照着刻度靠了岸。船家说，往后不用再拿长篙一点点试了。",
+                        "The first trader docked by the marks. No more feeling for the bottom with a pole!",
                         Map.of("BLUESTONE", 80L, "M2_STONE_T4_C", 32L, "P2_STONE_T4_WORK_ITEM", 24L),
                         Map.of("SMITH_EDGE_OIL", 4L, "REPAIR_STONE", 6L)),
-                new Stage(4, "隔岸和鸣", "Across the arch",
-                        "两岸石阶都得加固。再替我挑几块黑纹玉，音色要低，好叫雾里的船认清方向。",
-                        "Brace both landings. Pick dark jade with a low note so boats in fog can tell the banks apart.",
-                        "一高一低，退潮了。桥灯交给你点，我闭着眼也能听见家在哪儿。",
-                        "High, then low. The tide is turning. Light the bridge lamp for me. I can hear my way home.",
+                new Stage(4, "石狮望渡", "The watchful lion",
+                        "给渡口雕一头守夜的石狮吧。选两块黑纹玉做眼睛，叫它望着来船的方向。",
+                        "Let us carve a guardian lion for the landing. Pick two pieces of dark jade for eyes that look out for the boats.",
+                        "小满给狮子挂了盏灯。入夜后，船家远远就能看见它那双亮眼睛。",
+                        "Xiaoman hung a lantern on the lion. After dusk the boatmen can see its bright eyes from far away.",
                         Map.of("P2_STONE_T7_FIELD_ITEM", 1024L, "M2_STONE_T7_D", 192L, "P2_WOOD_T7_CARE_ITEM", 128L),
                         Map.of("STONE_RARE_PRIMER", 2L, "P2_STONE_T7_CARE_ITEM", 24L))));
     }
@@ -209,8 +209,8 @@ public final class HomesteadRiverside {
     private static Place jetty() {
         return new Place("FISHING", "归潮埠", "Home Tide Jetty", "阿鲤", "A-Li", List.of(
                 new Stage(1, "试探回水", "Find the eddy",
-                        "水草把旧泊位全盖住了。拿些田螺和溪鱼来，引那只老鹭给咱们带路。",
-                        "Weeds cover the old berth. Bring snails and creek fish to coax that old heron into leading us.",
+                        "这片芦苇里哪儿能停船？拿些田螺和溪鱼来，引那只老鹭给咱们带路。",
+                        "Where can we moor among these reeds? Bring snails and creek fish to coax that heron into leading us.",
                         "它落脚的地方刚够一条船靠。水深我记下了，带我去掌舵吧！",
                         "There's room for one boat where it landed. I've marked the depth. Let me take the helm!",
                         Map.of("STREAM_FISH", 8L, "POND_SNAIL", 4L), launchGift("FISHING")),
@@ -239,15 +239,15 @@ public final class HomesteadRiverside {
 
     private static Place teahouse() {
         return new Place("FARM", "半碗茶寮", "Half Bowl Teahouse", "禾娘", "Madam He", List.of(
-                new Stage(1, "重开茶炉", "Wake the stove",
-                        "这茶寮从来只倒半碗，空下半碗好添热的。先炒把豆子，加点甜菜试味。",
+                new Stage(1, "茶炉初火", "The first brew",
+                        "我想在这儿开间茶寮，只倒半碗，空下半碗好添热的。先炒把豆子，加点甜菜试味。",
                         "I pour half a bowl so there's room for a hot refill. Let's roast some beans and sweeten them with beet.",
                         "炉火旺了。哪天你去行船，我拎上小壶，路上也能喝口热的。",
                         "The stove's roaring! I'll bring my little kettle so we can have a hot drink afloat.",
                         Map.of("BEAN", 8L, "M2_FARM_T1_L", 4L), launchGift("FARM")),
                 new Stage(2, "甜酿旧坛", "The old crock",
-                        "柜底翻出一只旧坛。找些发酵料，添点野莓清酿，听听它还会不会唱歌。",
-                        "I found a crock behind the counter. Add starter and a splash of berry brew. Let's see if it still sings.",
+                        "我从老家带来一只酒坛。找些发酵料，添点野莓清酿，听听它还会不会唱歌。",
+                        "I brought a crock from home. Add starter and a splash of berry brew. Let's see if it still sings.",
                         "咕嘟，咕嘟。隔壁的猫天天来听，赶都赶不走。",
                         "Bubble, bubble. The cat next door comes to listen every day. Won't leave for anything.",
                         Map.of("P2_FARM_T1_WORK_ITEM", 6L, "P2_DRINK_T1_2", 3L),
@@ -255,8 +255,8 @@ public final class HomesteadRiverside {
                 new Stage(3, "赶集长桌", "The market table",
                         "开市总有人赶不上饭点。搭张长桌，温上清谷饮，留几十份便当。",
                         "Someone always misses lunch on market day. Set out a long table with warm grain drinks and packed meals.",
-                        "桌子从屋里摆到了街上。最后坐下的客人说，他上回在这儿吃饭还够不着桌沿。",
-                        "The table reaches into the street. Our last guest was too small to see over it the last time he ate here.",
+                        "桌子从屋里摆到了街上。最后坐下的客人，正是当初载咱们来这儿的船家。",
+                        "The table reaches into the street. The last to sit down was the boatman who brought us here.",
                         Map.of("BARLEY", 80L, "P2_DRINK_T4_2", 24L, "P2_FOOD_T4_1", 24L),
                         Map.of("BREWING_YEAST_SACHET", 4L, "REPAIR_STONE", 6L)),
                 new Stage(4, "留灯等渡", "A light for late ferries",

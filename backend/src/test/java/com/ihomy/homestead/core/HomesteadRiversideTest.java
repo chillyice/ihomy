@@ -19,6 +19,9 @@ class HomesteadRiversideTest {
     void eachShopOpensInOrderWithOnlyThatSkillsStartingMaterials() {
         assertEquals(List.of("WOOD", "STONE", "RANCH", "FORAGE", "FISHING", "FARM"),
                 HomesteadRiverside.places().stream().map(Place::skill).toList());
+        var stoneworks = HomesteadRiverside.places().get(1);
+        assertEquals("听潮石作", stoneworks.name());
+        assertEquals("Tidewater Stoneworks", stoneworks.nameEn());
         var progress = new HashMap<String, Integer>();
         for (var place : HomesteadRiverside.places()) {
             var cost = place.stages().getFirst().cost();

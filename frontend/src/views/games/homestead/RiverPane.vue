@@ -7,7 +7,7 @@
     <button v-if="failed" class="hs-mini" type="button" @click="load">{{ t('common.retry') }}</button>
     <p v-else-if="!river" class="hs-empty">{{ t('common.loading') }}</p>
     <template v-if="river">
-      <p v-if="!boatyard.level && !river.voyage.trip">{{ t('games.homestead.flood') }}</p>
+      <p v-if="!boatyard.level && !river.voyage.trip">{{ t('games.homestead.newQuay') }}</p>
       <p v-else-if="!arrived && !river.voyage.trip">{{ t('games.homestead.castOff') }}</p>
       <p v-else-if="arrived && nextShop && tab === 'quay'">{{ t('games.homestead.nextShop', { site: local(nextShop) }) }}</p>
       <RiverPath
@@ -31,31 +31,42 @@
         <RiverCargo v-if="tab !== 'voyage'" :items="receipt.reward" :item-name="itemName" @inspect="$emit('inspect', $event)" />
       </section>
       <template v-if="tab === 'quay'">
-        <div class="street">
-          <RiverSite
-            v-for="(site, index) in river.quay.places"
-            :key="site.skill"
-            ref="sitePanels"
-            :index="index"
-            :place="site"
-            :open="accessible(site)"
-            :selected="site.skill === place.skill"
-            :preview="site.skill === place.skill ? preview : 0"
-            :previous="index && !river.quay.places[index - 1].level ? local(river.quay.places[index - 1]) : ''"
-            :first-route="local(river.voyage.routes[0])"
-            :arrived="arrived"
-            :pending="pending"
-            :text-mode="textMode"
-            :inventory="inventory"
-            :item-name="itemName"
-            :skill-name="skillName(site.skill)"
-            :receipt="receiptSite === site.skill ? receipt : null"
-            @select="choose(site, $event)"
-            @restore="restore(site, $event)"
-            @visit="visit(site, $event)"
-            @supply="prepareRepair"
-            @inspect="$emit('inspect', $event)"
-          />
+        <header class="quay-progress" aria-live="polite">
+          <strong>{{ bankName }}</strong>
+          <span v-if="bankLevel < 4">{{
+            label('nextBank', { name: label('bank' + (bankLevel + 1)), n: bankLevel + 1, count: readyShops })
+          }}</span>
+          <span v-else>{{ label('nightMarket') }}</span>
+        </header>
+        <div class="landscape" :class="{ plain: textMode }">
+          <img v-if="!textMode" class="banks" :src="bankArt" :alt="label('map')" width="756" height="2079" />
+          <div class="street">
+            <RiverSite
+              v-for="(site, index) in river.quay.places"
+              :key="site.skill"
+              ref="sitePanels"
+              :index="index"
+              :place="site"
+              :open="accessible(site)"
+              :selected="site.skill === place.skill"
+              :preview="site.skill === place.skill ? preview : 0"
+              :previous="index && !river.quay.places[index - 1].level ? local(river.quay.places[index - 1]) : ''"
+              :first-route="local(river.voyage.routes[0])"
+              :arrived="arrived"
+              :pending="pending"
+              :text-mode="textMode"
+              :inventory="inventory"
+              :item-name="itemName"
+              :skill-name="skillName(site.skill)"
+              :upgrade="receiptSite === site.skill && upgraded ? bankName : null"
+              :receipt="receiptSite === site.skill ? receipt : null"
+              @select="selectSite(site, $event)"
+              @restore="restore(site, $event)"
+              @visit="visit(site, $event)"
+              @supply="prepareRepair"
+              @inspect="$emit('inspect', $event)"
+            />
+          </div>
         </div>
         <details v-if="!nextShop" ref="fairPanel" :open="river.quay.total === 24" class="fair" tabindex="-1">
           <summary>{{ label('fair') }} · {{ label('progress', { n: river.quay.total }) }}</summary>
@@ -207,6 +218,13 @@ const tabs = computed(() => [
 ])
 const river = ref(null)
 const receipt = ref(null)
+// A highly developed shop cannot advance the banks ahead of its neighbours.
+const banks = import.meta.glob('../../../assets/games/homestead/quay/bank-*.webp', { eager: true, import: 'default', query: '?url' })
+const bankLevel = computed(() => Math.min(...river.value.quay.places.map((site) => site.level)))
+const readyShops = computed(() => river.value.quay.places.filter((site) => site.level > bankLevel.value).length)
+const bankName = computed(() => label('bank' + bankLevel.value))
+const bankArt = computed(() => banks[`../../../assets/games/homestead/quay/bank-${bankLevel.value}.webp`])
+const upgraded = ref(false)
 const receiptSite = ref('')
 const failed = ref(false)
 const sending = ref(false)
@@ -278,6 +296,16 @@ function choose(site, step = 0) {
   if (siteCode.value !== site.skill) cargo.value = ''
   siteCode.value = site.skill
   preview.value = step
+}
+async function selectSite(site, step) {
+  const changed = siteCode.value !== site.skill
+  choose(site, step)
+  if (changed && !props.textMode) {
+    await nextTick()
+    const panel = currentPanel()
+    // On small screens the previous site's task folds away above the new one.
+    if (panel?.querySelector('.sign')?.offsetWidth) panel.scrollIntoView({ block: 'nearest' })
+  }
 }
 function restore(site, quantity) {
   if (pending.value) return
@@ -370,6 +398,8 @@ watch([() => props.riverRevision, () => props.snapshotTime], ([version, time]) =
 })
 async function act({ action, target, quantity = 1 }) {
   if (pending.value) return
+  const previousLevel = bankLevel.value
+  upgraded.value = false
   sending.value = true
   receiptSite.value = action === 'QUAY_RESTORE' ? target : ''
   receipt.value = null
@@ -378,6 +408,7 @@ async function act({ action, target, quantity = 1 }) {
     const response = await props.visitRiver({ day, version, action, target, quantity })
     if (!response?.river) return
     river.value = response.river
+    upgraded.value = bankLevel.value > previousLevel
     preview.value = 0
     if (!response.riverReceipt) receipt.value = { message: label('stale'), reward: {} }
     else if (!action.startsWith('VOY_')) {
@@ -440,12 +471,59 @@ async function act({ action, target, quantity = 1 }) {
   border-color: var(--color-brand);
   font-weight: 700;
 }
+.quay-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  margin: 14px 0 0;
+  background: var(--hs-grain), var(--hs-wood);
+  color: var(--hs-wood-ink);
+  padding: 10px 16px;
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius) var(--hs-radius) 0 0;
+}
+.quay-progress strong {
+  font-size: 16px;
+  letter-spacing: 0.05em;
+}
+.quay-progress span {
+  font-size: 13px;
+}
+.landscape {
+  position: relative;
+  isolation: isolate;
+  border-radius: 0 0 var(--hs-radius) var(--hs-radius);
+  overflow: hidden;
+  background: var(--hs-paper);
+}
+.banks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .street {
-  margin-top: 12px;
-  background: var(--hs-grain), var(--hs-paper);
-  border-radius: var(--hs-radius);
-  border-block: 4px double var(--hs-line);
-  box-shadow: var(--hs-inset);
+  position: relative;
+  padding: 11% 0 3%;
+}
+.plain .street {
+  padding: 0;
+}
+.landscape:has(.site:focus-visible, .site button:focus-visible) .banks {
+  filter: brightness(0.76);
+}
+@media (hover: hover) {
+  .landscape:has(.site:hover) .banks {
+    filter: brightness(0.76);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .banks {
+    transition: filter 0.25s ease;
+  }
 }
 .stamps article,
 .fair {

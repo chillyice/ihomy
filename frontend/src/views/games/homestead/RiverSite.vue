@@ -7,18 +7,16 @@
     :aria-label="local(place)"
   >
     <button v-if="!textMode" type="button" class="painting" :aria-label="sceneName" :aria-pressed="selected" @click="$emit('select', 0)">
-      <img :src="painting" :alt="sceneName" width="760" height="332" :loading="index < 2 || selected ? 'eager' : 'lazy'" />
+      <img :src="painting" :alt="sceneName" width="512" height="512" :loading="index < 2 || selected ? 'eager' : 'lazy'" />
     </button>
-    <div v-if="!textMode" class="channel" aria-hidden="true">
-      <svg viewBox="0 0 100 200" preserveAspectRatio="none" fill="none">
-        <path d="M50 -1 C56 46 21 55 27 101 S56 150 50 201" stroke="currentColor" stroke-width="23" opacity=".09" />
-        <path d="M42 -1 C48 44 14 56 19 102 S48 150 42 201 M59 -1 C65 48 29 55 36 100 S65 147 59 201" stroke="currentColor" opacity=".4" />
-        <path d="M50 -1 C56 46 21 55 27 101 S56 150 50 201" stroke="currentColor" stroke-dasharray="2 4" />
-      </svg>
-      <span class="lantern" :class="{ lit: place.level }">{{ number }}</span>
-    </div>
+    <button v-if="!textMode" type="button" class="sign" :aria-pressed="selected" @click="$emit('select', 0)">
+      <span v-if="!textMode" aria-hidden="true" class="lantern" :class="{ lit: place.level }">{{ number }}</span>
+      <strong>{{ local(place) }}</strong>
+      <span>{{ place.level }}/{{ place.stages.length }}</span>
+    </button>
     <div class="entry">
       <header class="line">
+        <span v-if="!textMode" aria-hidden="true" class="lantern" :class="{ lit: place.level }">{{ number }}</span>
         <h3>{{ textMode ? number + ' · ' : '' }}{{ local(place) }}</h3>
         <span class="count">{{ place.level }}/{{ place.stages.length }}</span>
         <div v-if="open" class="stages">
@@ -52,6 +50,7 @@
           <small v-if="place.level">{{ label('bonus', { skill: skillName, n: place.level / 2 }) }} · {{ label('crewReady') }}</small>
         </div>
         <div v-if="receipt" role="status" class="reply">
+          <strong v-if="upgrade">{{ label('upgraded', { name: upgrade }) }}</strong>
           {{ local(receipt, 'message') }}
           <RiverCargo :items="receipt.reward" :item-name="itemName" @inspect="$emit('inspect', $event)" />
         </div>
@@ -110,6 +109,7 @@ const props = defineProps({
   firstRoute: String,
   arrived: Boolean,
   receipt: Object,
+  upgrade: String,
   previous: String,
   textMode: Boolean,
   pending: Boolean,
@@ -123,40 +123,40 @@ const { t: msg } = useI18n({
   useScope: 'local',
   messages: {
     'zh-CN': {
-      meet: '一期修好后，{resident}可同行，{skill}速度提升 0.5%。',
-      bridge: '先修好乌篷船坞第一期，走完「{route}」再来修桥。',
-      arrive: '走完「{route}」后开放修缮。',
-      after: '修好{place}第一期后开放修缮。',
+      meet: '一期建好后，{resident}可同行，{skill}速度提升 0.5%。',
+      stoneworks: '先建好乌篷船坞第一期，走完「{route}」再开石作坊。',
+      arrive: '走完「{route}」后开放建设。',
+      after: '建好{place}第一期后开放建设。',
       sail: '去行舟 · {route}',
       first: '结识{resident}，开启行舟与同行',
       join: '邀请{resident}同行',
       port: '开通本铺货船',
       expand: '扩充本铺货舱',
-      scene: '{place}，已修缮 {level} 期',
+      scene: '{place}，已建设 {level} 期',
     },
     en: {
       meet: 'Finish stage 1 to recruit {resident} and gain 0.5% {skill} speed.',
-      bridge: 'Finish stage 1 of the boatyard and complete {route} to repair the bridge.',
-      arrive: 'Complete {route} to start repairs.',
-      after: 'Finish stage 1 at {place} to start repairs.',
+      stoneworks: 'Finish stage 1 of the boatyard and complete {route} to open the stoneworks.',
+      arrive: 'Complete {route} to start building.',
+      after: 'Finish stage 1 at {place} to start building.',
       sail: 'Sail · {route}',
       first: 'Meet {resident} and unlock voyages with crew',
       join: 'Recruit {resident}',
       port: 'Open freight here',
       expand: 'Expand freight capacity here',
-      scene: '{place}, {level} stages restored',
+      scene: '{place}, {level} stages built',
     },
   },
 })
 const local = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
 const label = (key, params) => t('games.homestead.river.' + key, params || {})
-const frames = import.meta.glob('../../../assets/games/homestead/quay/*.webp', { eager: true, import: 'default', query: '?url' })
+const frames = import.meta.glob('../../../assets/games/homestead/quay/[A-Z]*.webp', { eager: true, import: 'default', query: '?url' })
 const painting = computed(() => frames[`../../../assets/games/homestead/quay/${props.place.skill}-${props.place.level}.webp`])
 const number = computed(() => (locale.value.startsWith('en') ? props.index + 1 : '壹贰叁肆伍陆'[props.index]))
 const sceneName = computed(() => msg('scene', { place: local(props.place), level: props.place.level }))
 const lockHint = computed(() =>
   props.index === 1 && !props.arrived
-    ? msg(props.previous ? 'bridge' : 'arrive', { route: props.firstRoute })
+    ? msg(props.previous ? 'stoneworks' : 'arrive', { route: props.firstRoute })
     : msg('after', { place: props.previous }),
 )
 const needsVoyage = computed(() => props.place.skill === 'WOOD' && props.place.level === 1 && !props.arrived)
@@ -172,121 +172,86 @@ const benefit = computed(() => {
 <style scoped>
 .site {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: 36% 43%;
+  justify-content: space-between;
   align-items: center;
   position: relative;
+  min-height: 42cqi;
+  margin: 0 2.5%;
   scroll-margin-block: 16px;
   overflow-wrap: anywhere;
-  --toward: right;
 }
 .site:nth-child(even) {
-  --toward: left;
+  grid-template-columns: 43% 36%;
 }
 .painting {
-  grid-area: 1 / 1;
-  background: none;
-  padding: 0;
-  border: none;
+  grid-area: 1/1;
   display: block;
-  width: 104%;
+  width: 100%;
+  background: none;
   cursor: pointer;
+  border: none;
+  padding: 0;
   position: relative;
-  mask-image: linear-gradient(to var(--toward), black 75%, transparent), linear-gradient(transparent, black 10% 86%, transparent);
-  mask-composite: intersect;
 }
 .site:nth-child(even) .painting {
   grid-column: 2;
-  justify-self: end;
+}
+.painting::before {
+  content: '';
+  position: absolute;
+  inset: 50% 3% 3%;
+  background: radial-gradient(ellipse closest-side, #3f2d10a6, transparent);
 }
 .painting img {
   display: block;
+  position: relative;
   width: 100%;
   height: auto;
-  filter: brightness(0.93);
-  transition: filter 0.26s ease;
+  filter: drop-shadow(0 5px 4px #39270b44);
 }
 .locked .painting img {
-  filter: brightness(0.75) saturate(0.62);
-}
-.selected .painting img {
-  filter: brightness(1.04);
+  filter: brightness(0.87) saturate(0.77);
 }
 .street:has(:focus-visible) .site:not(:focus-within) img {
-  filter: brightness(0.53) saturate(0.55);
+  filter: brightness(0.56) saturate(0.6);
 }
 .site:focus-within .painting img {
-  filter: brightness(1.09) saturate(1.08);
+  filter: brightness(1.1) saturate(1.09) drop-shadow(0 0 10px #ffe695);
 }
 @media (hover: none) {
   .street:has(.site:focus-within) .site:not(:focus-within) img {
-    filter: brightness(0.53) saturate(0.55);
+    filter: brightness(0.56) saturate(0.6);
   }
 }
 @media (hover: hover) {
   .street:has(.site:hover) .site:not(:hover) img {
-    filter: brightness(0.53) saturate(0.55);
+    filter: brightness(0.56) saturate(0.6);
   }
   .street .site:hover img {
-    filter: brightness(1.09) saturate(1.08);
+    filter: brightness(1.1) saturate(1.09) drop-shadow(0 0 10px #ffe695);
+    transform: scale(1.035);
   }
 }
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
   .painting img {
-    transition: none;
+    transition:
+      filter 0.25s ease,
+      transform 0.25s ease;
   }
-}
-.channel {
-  position: absolute;
-  width: 10%;
-  height: 100%;
-  left: 45%;
-  top: 0;
-  pointer-events: none;
-  color: var(--color-brand);
-}
-.channel svg {
-  width: 100%;
-  height: 100%;
-}
-.site:nth-child(even) .channel svg {
-  transform: scaleX(-1);
 }
 .lantern {
-  position: absolute;
-  top: 50%;
-  left: 27%;
-  transform: translate(-50%, -50%);
-  display: grid;
+  display: inline-grid;
   place-items: center;
-  font-weight: 700;
-  font-size: 17px;
-  width: 36px;
-  height: 42px;
-  border-radius: 45%;
-  border: 1px solid #e4bf79;
-  box-shadow:
-    inset 0 0 0 3px #50251042,
-    0 2px 6px #3827083d;
-  background: radial-gradient(#c54b39, #852314);
+  width: 28px;
+  height: 34px;
+  border: 1px solid #dbad64;
+  box-shadow: inset 0 0 0 2px #73331e61;
+  font-size: 16px;
+  font-weight: bold;
   color: #fff1b7;
-}
-.site:nth-child(even) .lantern {
-  left: 73%;
-}
-.lantern::before,
-.lantern::after {
-  content: '';
-  position: absolute;
-  width: 16px;
-  height: 4px;
-  border-radius: 1px;
-  background: #996635;
-  top: -3px;
-  border-bottom: 1px solid #ffd782;
-}
-.lantern::after {
-  top: auto;
-  bottom: -3px;
+  background: linear-gradient(100deg, #802318, #bb4333, #802318);
+  border-radius: 40% / 25%;
 }
 .locked .lantern {
   background: #476260;
@@ -295,19 +260,35 @@ const benefit = computed(() => {
 .lantern.lit {
   background: radial-gradient(#fff0a7, #f99d3e);
   color: #803417;
-  box-shadow: 0 0 18px #ffa0289c;
+  box-shadow: 0 0 12px #ffa02875;
+}
+.entry,
+.sign {
+  grid-area: 1/2;
+  min-width: 0;
+  color: var(--color-text);
+  background:
+    var(--hs-grain),
+    linear-gradient(115deg, color-mix(in srgb, var(--color-card) 97%, transparent), color-mix(in srgb, var(--color-card) 92%, transparent));
+  border: 1px solid #ac803e;
+  border-radius: var(--hs-radius);
+  box-shadow:
+    0 4px 14px #2b221640,
+    inset 0 0 0 3px var(--color-card),
+    inset 0 0 0 4px #b58b4459;
 }
 .entry {
-  grid-area: 1/2;
-  padding: 24px clamp(16px, 3cqi, 56px) 24px 5cqi;
   display: grid;
   gap: 10px;
-  min-width: 0;
   line-height: 1.55;
+  padding: clamp(15px, 1.7cqi, 26px);
+  margin-block: 14px;
 }
-.site:nth-child(even) .entry {
+.sign {
+  display: none;
+}
+.site:nth-child(even) :is(.entry, .sign) {
   grid-column: 1;
-  padding-inline: clamp(16px, 3cqi, 56px) 5cqi;
 }
 .entry p,
 .entry h3 {
@@ -412,46 +393,52 @@ header {
 }
 .site.plain {
   display: block;
+  margin: 0;
+  min-height: 0;
   border-bottom: 1px solid var(--hs-line);
 }
 .site.plain .entry {
+  background: none;
+  border: 0;
+  box-shadow: none;
   padding: 14px;
+  margin: 0;
 }
 @container (max-width: 760px) {
-  .site {
-    display: block;
-    padding-block: 10px;
+  .site:not(.plain) {
+    min-height: 44cqi;
   }
-  .site + .site {
-    border-top: 1px solid var(--hs-line);
+  .site:not(.plain):nth-child(odd) {
+    grid-template-columns: 43% 46%;
   }
-  .site .painting {
-    width: calc(100% - 32px);
-    mask-image: linear-gradient(to var(--toward), black 84%, transparent), linear-gradient(transparent, black 8% 84%, transparent);
-  }
-  .site:nth-child(even) .painting {
-    margin-left: auto;
-  }
-  .site .channel {
-    left: auto;
-    right: 0;
-    width: 56px;
-    height: calc((100cqi - 32px) * 332 / 760);
-    top: 10px;
-  }
-  .site:nth-child(even) .channel {
-    left: 0;
-    right: auto;
-  }
-  .site .channel .lantern {
-    left: 50%;
-  }
-  .site .channel svg {
-    display: none;
+  .site:not(.plain):nth-child(even) {
+    grid-template-columns: 46% 43%;
   }
   .site .entry,
   .site:nth-child(even) .entry {
-    padding: 8px 14px 14px;
+    grid-area: 2/1/3/3;
+    margin: 0 auto 12px;
+    width: min(100%, 500px);
+  }
+  .site:not(.selected, .plain) .entry {
+    display: none;
+  }
+  .site .sign {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 10px;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .sign strong {
+    font-size: clamp(15px, 3cqi, 18px);
+  }
+  .sign .lantern {
+    width: 23px;
+    height: 27px;
+    font-size: 14px;
   }
   .site .stages {
     margin: 0;

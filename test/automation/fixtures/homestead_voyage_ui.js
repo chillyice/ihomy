@@ -52,7 +52,7 @@ const names = { P2_FOOD_T1_1: ['豆面饼','Bean Griddle Cake'], P2_DRINK_T1_1:[
 const itemName = (code) => names[code][i18n.global.locale.value === 'en' ? 1 : 0]
 const shops = [
   ['WOOD', '乌篷船坞', 'Black Awning Boatyard', '阿桐', 'A-Tong', '伐木'],
-  ['STONE', '鸣潮桥', 'Tidebell Bridge', '石伯', 'Uncle Shi', '采石'],
+  ['STONE', '听潮石作', 'Tidewater Stoneworks', '石伯', 'Uncle Shi', '采石'],
   ['RANCH', '暖帆坊', 'Warm Sail Loft', '云姨', 'Aunt Yun', '牧养'],
   ['FORAGE', '纸灯铺', 'Paper Lantern Shop', '小满', 'Xiaoman', '采集'],
   ['FISHING', '归潮埠', 'Home Tide Jetty', '阿鲤', 'A-Li', '钓鱼'],
@@ -62,8 +62,8 @@ const places = shops.map(([code, site, siteEn, name, nameEn], index) => ({
   skill: code, resident: name, residentEn: nameEn, level: 0,
   name: site, nameEn: siteEn,
   stages: [1, 2, 3, 4].map(level => ({
-    level, name: !index && level === 1 ? '垫平船台' : '修缮', nameEn: 'Restore',
-    request: !index && level === 1 ? '我爹走后，这条船搁浅了三年。拿几根小径原木来，咱们试着把它推下水。' : '备料',
+    level, name: !index && level === 1 ? '垫平船台' : '建设', nameEn: 'Build',
+    request: !index && level === 1 ? '这片浅滩正好下船。咱们垫几根原木作船台，再拿松枝当滚杠，把第一条船送下水。' : '备料',
     requestEn: 'Prepare', reply: '船浮起来了。', replyEn: 'The boat floats.',
     cost: { PINE_TWIG: 5 }, reward: { MINT: 1 },
   })),
@@ -90,7 +90,7 @@ const app = createApp({
         river.quay.places.find(site=>site.skill===payload.target).level = payload.quantity
         river.quay.total++
         river.voyage.stages++
-        return { river, riverReceipt: { message: '修缮成功', messageEn: 'Repaired', reward: { MINT: 1 } } }
+        return { river, riverReceipt: { message: '建设成功', messageEn: 'Built', reward: { MINT: 1 } } }
       }
     },
   }) : h(RiverVoyage, {

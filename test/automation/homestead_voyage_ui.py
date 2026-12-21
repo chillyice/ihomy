@@ -26,7 +26,7 @@ def verify():
         page.evaluate("state.inventory.PINE_TWIG = 5;state.voyage.routes[0].finished=1")
         button("回声窑峡").click()
         expect(button("出航")).to_be_disabled()
-        expect(page.get_by_text("再修缮河街 3 段即可通航")).to_be_visible()
+        expect(page.get_by_text("再建设河街 3 段即可通航")).to_be_visible()
         button("芦湾拾灯").click()
         page.evaluate("state.voyage.routes[0].finished=0")
         page.get_by_label("同行者").select_option("WOOD")
@@ -118,7 +118,7 @@ def verify():
             Object.assign(state, { guide: true, textMode: false, inventory: {} })""")
         trail = page.locator(".trail")
         go = trail.locator(".is-main")
-        expect(trail).to_contain_text("修缮乌篷船坞")
+        expect(trail).to_contain_text("建设乌篷船坞")
         trail.locator(".toggle").click()
         expect(trail.locator("li")).to_have_count(9)
         fits()
@@ -130,9 +130,9 @@ def verify():
         supply = ["PINE_TWIG", {"tab": "quay", "skill": "WOOD", "step": 1}]
         assert page.evaluate("calls.pop()") == supply
         sites = page.locator(".site")
-        wood, bridge = sites.nth(0), sites.nth(1)
+        wood, stoneworks = sites.nth(0), sites.nth(1)
         expect(sites).to_have_count(6)
-        expect(bridge).to_contain_text("走完「芦湾拾灯」")
+        expect(stoneworks).to_contain_text("走完「芦湾拾灯」")
         expect(page.locator(".locked .bill")).to_have_count(0)
         expect(wood.locator(".is-main")).to_be_disabled()
         wood.locator(".bill").last.click()
@@ -143,12 +143,13 @@ def verify():
             art = sites.nth(i).locator(".painting")
             entry = sites.nth(i).locator(".entry")
             assert (art.bounding_box()["x"] < entry.bounding_box()["x"]) == (i % 2 == 0)
-        bridge.hover()
+        stoneworks.locator(".painting").hover()
+        expect(stoneworks.locator(".painting img")).to_have_css("filter", re.compile(r"brightness\(1[.]"))
         def brightness():
             return page.locator(".painting img").evaluate_all(
                 "imgs => imgs.map(img=>parseFloat(getComputedStyle(img).filter.split('(')[1]))")
         values = brightness()
-        assert values[1] > 1 and all(v < 0.8 for i, v in enumerate(values) if i != 1)
+        assert values[1] > 1 and all(v < 0.8 for i, v in enumerate(values) if i != 1), values
         page.mouse.move(0, 0)
         wood.locator(".painting").focus()
         assert brightness()[0] > 1
@@ -158,7 +159,7 @@ def verify():
         expect(trail.locator("li")).to_have_count(0)
         wood.locator(".is-main").click()
         assert page.evaluate("calls.pop()") == {"day": 1, "version": 1, "action": "QUAY_RESTORE", "target": "WOOD", "quantity": 1}
-        expect(wood).to_contain_text("修缮成功")
+        expect(wood).to_contain_text("建设成功")
         expect(wood.locator(".stages button").nth(1)).to_be_disabled()
         expect(wood.locator("img")).to_have_attribute("src", re.compile(r"WOOD-1[.]webp"))
         wood.locator(".is-main").click()
@@ -167,7 +168,7 @@ def verify():
         page.evaluate("river.voyage.routes[0].finished=1")
         button("回声窑峡").click()
         page.get_by_label("同行者").select_option("WOOD")
-        button("去修河街").click()
+        button("去建河街").click()
         expect(page.locator(".street")).to_be_visible()
         page.evaluate("state.inventory.PINE_TWIG=0")
         page.locator(".tabs button").nth(1).click()
@@ -213,24 +214,41 @@ def verify():
         fits()
         page.evaluate("state.textMode=false")
         page.set_viewport_size({"width": 320, "height": 640})
+        bank = page.locator(".banks")
+        status = page.locator(".quay-progress")
+        expect(bank).to_have_count(1)
+        page.evaluate("""river.quay.places.forEach((s,i)=>s.level=i===5?0:i===0?4:1)
+            river.quay.total=8
+            state.inventory.PINE_TWIG=12""")
+        expect(bank).to_have_attribute("src", re.compile(r"bank-0[.]webp"))
+        expect(status).to_contain_text("5/6")
+        sites.last.locator(".sign").click()
+        sites.last.locator(".is-main").click()
+        assert page.evaluate("calls.pop().target") == "FARM"
+        expect(sites.last.get_by_role("status")).to_contain_text("Wooden walks")
+        expect(bank).to_have_attribute("src", re.compile(r"bank-1[.]webp"))
         frames = set()
         for level in range(5):
-            page.evaluate("n => {river.quay.places.forEach(s=>s.level=n); river.quay.total=n*6}", level)
+            page.evaluate("""n => {river.quay.places.forEach(s=>s.level=n); river.quay.total=n*6
+                river.wharves.forEach(w=>w.limit=n>=3?8:0)}""", level)
             urls = page.locator(".painting img").evaluate_all("""async imgs=>Promise.all(imgs.map(async img=>{
                 img.loading='eager'
                 await img.decode()
                 return img.src
             }))""")
             assert all(f"-{level}.webp" in url for url in urls)
+            expect(bank).to_have_attribute("src", re.compile(f"bank-{level}[.]webp"))
+            bank.evaluate("img => img.decode()")
             frames.update(urls)
             fits()
         assert len(frames) == 30
-        bridge.locator(".stages button").first.click()
-        expect(bridge.locator(".painting img")).to_have_attribute("src", re.compile(r"STONE-4[.]webp"))
+        stoneworks.locator(".sign").click()
+        stoneworks.locator(".stages button").first.click()
+        expect(stoneworks.locator(".painting img")).to_have_attribute("src", re.compile(r"STONE-4[.]webp"))
         page.evaluate("state.focus=state.remembered;state.key=4")
-        expect(bridge).to_be_focused()
-        expect(bridge.locator(".stages button").first).to_have_attribute("aria-pressed", "true")
-        print("PASS alternating street, focus, repair, 30 art frames, mobile, text mode and stage recall")
+        expect(stoneworks).to_be_focused()
+        expect(stoneworks.locator(".stages button").first).to_have_attribute("aria-pressed", "true")
+        print("PASS alternating street, focus, construction, five riverbanks, 30 art frames, mobile, text mode and stage recall")
         print("PASS river guide milestones, source lookup, repair, resume, lights, seal, freight and direct route without purchases")
 
 
