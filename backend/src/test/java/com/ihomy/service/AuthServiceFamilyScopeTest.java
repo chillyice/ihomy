@@ -73,7 +73,7 @@ class AuthServiceFamilyScopeTest {
         service = new AuthService(sysUserMapper, sysRoleMapper, sysUserRoleMapper, familyMapper, jwtUtils,
                 mock(PasswordEncoder.class), redisTemplate, securityHelper,
                 mock(InvitationCodeMapper.class), mock(CaptchaService.class), mock(AuthGuardService.class),
-                mock(BlogService.class), bookPermissionService);
+                mock(BlogService.class), bookPermissionService, new PrivacyAgreement(null, null, false, "", 0));
     }
 
     private void set(String name, Object value) throws Exception {
@@ -188,5 +188,15 @@ class AuthServiceFamilyScopeTest {
         // 本会话在家庭 2:即使全局最近家庭写着 1,isCurrent 也标在 2 上(另一台设备不受影响)
         List<Map<String, Object>> list = service.listFamilies(6L, 2L);
         assertThat(list).extracting(m -> m.get("isCurrent")).containsExactly(false, true);
+    }
+
+    @Test void registrationRejectsMissingOrOutdatedAgreementBeforeConsumingCaptcha() {
+        var request = new com.ihomy.dto.RegisterDTO();
+        request.setPrivacyVersion((String) new PrivacyAgreement(null, null, false, "", 0).document().get("version"));
+        org.junit.jupiter.api.Assertions.assertThrows(com.ihomy.common.BizException.class, () -> service.register(request));
+        request.setPrivacyAccepted(true);
+        request.setPrivacyVersion("obsolete");
+        org.junit.jupiter.api.Assertions.assertThrows(com.ihomy.common.BizException.class, () -> service.register(request));
+        org.mockito.Mockito.verifyNoInteractions(sysUserMapper);
     }
 }

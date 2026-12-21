@@ -28,7 +28,7 @@ class FileAccessServiceTest {
 
     private final FileAccessMapper mapper = mock(FileAccessMapper.class);
     private final JwtUtils jwtUtils = mock(JwtUtils.class);
-    private final com.ihomy.mapper.StorePrivacyMapper privacy = mock(com.ihomy.mapper.StorePrivacyMapper.class);
+    private final com.ihomy.service.PrivacyAgreement privacy = mock(com.ihomy.service.PrivacyAgreement.class);
     private final FileAccessService service = new FileAccessService(mapper, jwtUtils, new AuthCookie(), privacy);
 
     @AfterEach
@@ -67,7 +67,7 @@ class FileAccessServiceTest {
     void bearerSessionSkipsLookup() {
         var auth = new UsernamePasswordAuthenticationToken(
                 new LoginUser(1L, "admin", "OWNER", 1L), null, List.of());
-        when(privacy.accessState(1L,1L,StoreService.VERSION)).thenReturn("ACTIVE");
+        when(privacy.accessState(1L,1L)).thenReturn("ACTIVE");
         SecurityContextHolder.getContext().setAuthentication(auth);
         assertThat(service.allowed(req("/api/files/pictures/d.jpg"))).isTrue();
         verify(mapper, never()).countPublicHits(anyString());
@@ -80,7 +80,7 @@ class FileAccessServiceTest {
         io.jsonwebtoken.Claims claims = mock(io.jsonwebtoken.Claims.class);
         when(claims.getSubject()).thenReturn("1");
         when(claims.get("familyId", Long.class)).thenReturn(1L);
-        when(privacy.accessState(1L,1L,StoreService.VERSION)).thenReturn("ACTIVE","SUSPENDED",null);
+        when(privacy.accessState(1L,1L)).thenReturn("ACTIVE","SUSPENDED",null);
         when(claims.get("type", String.class)).thenReturn("ACCESS");
         when(jwtUtils.parse("tok")).thenReturn(claims);
         assertThat(service.allowed(request)).isTrue();

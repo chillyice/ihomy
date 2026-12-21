@@ -52,10 +52,14 @@
     </el-form>
   </div>
 
-  <div class="card settings-card">
-    <div class="section-label">{{ $t('privacyNav.title') }}</div>
-    <el-button @click="$router.push('/privacy')">{{ $t('privacyNav.manage') }}</el-button>
-  </div>
+  <router-link class="card settings-card privacy-entry paper-surface" to="/privacy">
+    <el-icon class="privacy-lock"><Lock /></el-icon>
+    <span
+      ><strong>{{ $t('privacyNav.title') }}</strong
+      ><small>{{ $t('agreement.manageHint') }}</small></span
+    >
+    <el-icon><ArrowRight /></el-icon>
+  </router-link>
 
   <!-- 退出登录:个人设置最下方 -->
   <div class="card settings-card">
@@ -83,6 +87,7 @@
 </template>
 
 <script setup>
+import { Lock, ArrowRight } from '@element-plus/icons-vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { profileApi, fileApi, memberApi } from '@/api'
@@ -208,6 +213,39 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.privacy-entry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.privacy-entry:is(:hover, :focus-visible) {
+  border-color: var(--leaf-accent);
+}
+.privacy-entry span {
+  flex: 1;
+}
+.privacy-entry strong {
+  font-size: 15px;
+}
+.privacy-entry small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.privacy-entry .el-icon {
+  color: var(--leaf-ink);
+}
+.privacy-lock {
+  font-size: 20px;
+  border-radius: 50%;
+  background: var(--leaf-wash);
+  padding: 10px;
+  box-sizing: content-box;
+}
+
 .settings-card {
   margin-bottom: 16px;
   background: var(--color-card);

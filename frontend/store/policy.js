@@ -1,5 +1,4 @@
 export const version = '2026-12-21.2'
-export const operatorEmail = 'chillyice@live.com'
 export const deployment = { region: '', backupDays: 0 }
 export function destination(url) {
   try {

@@ -3,12 +3,14 @@ import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { authApi } from '@/api'
 import { useUserStore } from '@/stores/user'
+import RegistrationAgreement from '@/components/privacy/RegistrationAgreement.vue'
 import Policy from './Policy.vue'
 import Account from './Account.vue'
 const user = useUserStore(),
   { t } = useI18n()
 const reg = ref(false),
-  agreed = ref(false),
+  consent = ref(null),
+  agreed = ref(''),
   adult = ref(false),
   busy = ref(false),
   tip = ref(''),
@@ -35,9 +37,9 @@ async function submit() {
       await user.changePassword({ oldPassword: form.password, newPassword: form.confirmPassword })
       return
     }
-    if (!agreed.value || (reg.value && !adult.value)) return
+    if (reg.value && (!agreed.value || !adult.value)) return
     if (reg.value) {
-      await user.register({ ...form, familyName: '' })
+      await user.register({ ...form, familyName: '', privacyAccepted: true, privacyVersion: agreed.value })
       reg.value = false
       tip.value = t('store.registered')
       await refresh()
@@ -46,6 +48,7 @@ async function submit() {
       await user.login({ email, password, captchaId, captchaCode })
     }
   } catch {
+    if (reg.value) consent.value?.load()
     tip.value = t('store.bad')
     if (!user.mustChangePassword) await refresh()
   } finally {
@@ -56,7 +59,8 @@ async function submit() {
 }
 function toggleRegistration() {
   reg.value = !reg.value
-  agreed.value = false
+  agreed.value = ''
+  adult.value = false
   form.password = ''
   tip.value = ''
 }
@@ -106,11 +110,11 @@ function quit() {
           <img v-if="image" :src="image" :alt="$t('store.refresh')" /><span v-else>{{ $t('store.refresh') }}</span>
         </button>
       </div>
-      <Policy />
-      <label><input type="checkbox" v-model="agreed" required />{{ $t('store.agree') }}</label>
+      <RegistrationAgreement v-if="reg" ref="consent" v-model="agreed" />
+      <Policy v-else />
     </template>
     <p v-if="tip" role="status">{{ tip }}</p>
-    <button class="primary" :disabled="busy">
+    <button class="primary" :disabled="busy || (reg && (!agreed || !adult))">
       {{ $t(user.mustChangePassword ? 'store.change' : reg ? 'store.register' : 'store.login') }}
     </button>
     <button v-if="!user.mustChangePassword" type="button" @click="toggleRegistration">

@@ -10,6 +10,13 @@ import lombok.Data;
  */
 @Data
 public class RegisterDTO {
+    @jakarta.validation.constraints.AssertTrue(message = "请先阅读并勾选同意隐私协议")
+    private boolean privacyAccepted;
+
+    @NotBlank(message = "请确认当前隐私协议版本")
+    @Size(max = 64)
+    private String privacyVersion;
+
     // 注册不再输入用户名/昵称:username 由后端取 email(账号即邮箱),nickname 默认取邮箱前缀,可在个人设置中修改
 
     @NotBlank(message = "密码不能为空")

@@ -1,7 +1,6 @@
 <template>
   <div class="page ops-page">
     <Breadcrumb v-if="!userStore.isPureOps" :items="[{ label: $t('mobile.title.ops') }]" />
-    <el-button v-if="userStore.isOps" @click="$router.push('/privacy?review=1')">{{ $t('privacyNav.review') }}</el-button>
     <div class="ops-directory">
       <header v-if="userStore.isPureOps" class="console-header">
         <strong>{{ $t('mobile.title.ops') }}</strong>
@@ -44,6 +43,19 @@
         ><strong>{{
           summary ? $t(summary.open ? 'ops.pendingAlerts' : 'ops.noPendingAlerts', { n: summary.open }) : $t('ops.viewAlerts')
         }}</strong></span
+      >
+      <el-icon><ArrowRight /></el-icon>
+    </button>
+    <button
+      v-if="userStore.isOps && tab === 'stats'"
+      type="button"
+      class="alert-entry paper-surface"
+      @click="$router.push('/privacy?review=1')"
+    >
+      <el-icon><Tickets /></el-icon>
+      <span class="alert-text"
+        ><span>{{ $t('agreement.reviewHint') }}</span
+        ><strong>{{ $t('privacyNav.review') }}</strong></span
       >
       <el-icon><ArrowRight /></el-icon>
     </button>

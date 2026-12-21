@@ -1,7 +1,8 @@
 <!-- 根组件:移动端 → MobileLayout;桌面端 → 光影层 + 左侧导航 + 页面内容 -->
 <template>
   <el-config-provider :locale="elLocale">
-    <router-view v-if="standalone" v-slot="{ Component, route }">
+    <AgreementDialog v-if="gate.locked" :gate="gate" @leave="declineAgreement" />
+    <router-view v-else-if="standalone" v-slot="{ Component, route }">
       <component :is="Component" :key="route.path" />
     </router-view>
     <template v-else-if="routeReady">
@@ -51,8 +52,12 @@
       :arrangement="desk.arrangement"
       :plan="desk.plan"
     />
-    <PawTrail v-if="routeReady && desk.enabled && route.name !== 'Wallpaper' && route.name !== 'Homestead'" />
-    <div v-if="route.name === 'Home' && appStore.loadFailed && !userStore.mustChangePassword" class="home-load-error" role="status">
+    <PawTrail v-if="!gate.locked && routeReady && desk.enabled && route.name !== 'Wallpaper' && route.name !== 'Homestead'" />
+    <div
+      v-if="!gate.locked && route.name === 'Home' && appStore.loadFailed && !userStore.mustChangePassword"
+      class="home-load-error"
+      role="status"
+    >
       <span>{{ $t('home.familyLoadFailed') }}</span>
       <el-button text :loading="appStore.loading" @click="appStore.init()">{{ $t('common.retry') }}</el-button>
     </div>
@@ -64,11 +69,11 @@
     <!-- 网页端新版本提示(仅 Web):线上 dist 已更新就提示刷新,别让 PWA 预缓存拖着跑旧 bundle -->
     <WebUpdateBanner v-if="!isNative && routeReady" />
     <!-- 全局聊天浮窗(懒加载,内部自守卫:登录且非独立页);儿童模式不显示 -->
-    <ChatFloat v-if="userStore.isLoggedIn && !userStore.isPureOps && !isChild" />
+    <ChatFloat v-if="!gate.locked && userStore.isLoggedIn && !userStore.isPureOps && !isChild" />
     <!-- 上次在做:窄窗口电脑的续做浮卡 -->
     <LastDoingFloat v-if="showDoingFloat" />
     <!-- 1:1 通话覆盖层(懒加载,内部自守卫登录态) -->
-    <CallOverlay v-if="userStore.isLoggedIn && !userStore.isPureOps" />
+    <CallOverlay v-if="!gate.locked && userStore.isLoggedIn && !userStore.isPureOps" />
     <!-- 应用内更新弹窗(仅原生壳):懒加载,Web 端永不加载 Capacitor 运行时 -->
     <AppUpdateDialog v-if="isNative && AppUpdateDialog" />
     <!-- 命令面板(Ctrl/⌘+K):独立页与沉浸页不渲染,触屏由组件内 hasPointer 兜底;儿童模式关闭 -->
@@ -80,6 +85,8 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, provide, nextTick, defineAsyncComponent } from 'vue'
+import { useAgreement } from '@/components/privacy/useAgreement'
+import AgreementDialog from '@/components/privacy/AgreementDialog.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
@@ -139,6 +146,11 @@ const devGardenReview = import.meta.env.DEV
 const { lightAvailable, isMobile, isWide } = useDevice()
 const appStore = useAppStore()
 const userStore = useUserStore()
+const gate = useAgreement(userStore)
+function declineAgreement() {
+  userStore.logout()
+  router.replace('/login')
+}
 const themeStore = useThemeStore()
 // 浮窗开关(音乐页/聊天室可关,拖到底部删除条关的也是这个键)
 const floatsStore = useFloatsStore()
@@ -177,7 +189,7 @@ const immersive = computed(() => !!route.meta.immersive)
 // (含 OPS 权限 403 弹错、appStore 重复拉首页)。故外壳一律等解析完成后再渲染。
 const routeReady = ref(false)
 // 独立站点页(咔哒软件首页等)：完全独立全屏，不套 ihomy 外壳/光影/侧栏/页脚
-const standalone = computed(() => routeReady.value && !!route.meta.standalone)
+const standalone = computed(() => gate.locked || (routeReady.value && !!route.meta.standalone))
 // 全局快捷键:模块级单例,只绑一次;面板状态由这里与 CommandPalette 共享
 const { closePalette, openPalette, paletteOpen } = useHotkeys()
 const paletteUsed = ref(false)
@@ -312,7 +324,7 @@ watch(
 
 // 上次在做:登录后与账号偏好按记录时间合并;退出/切号清空内存态(游客不展示)
 watch(
-  [() => userStore.isLoggedIn, () => userStore.userInfo?.id],
+  [() => !gate.locked && userStore.isLoggedIn, () => userStore.userInfo?.id],
   ([logged, uid]) => {
     if (logged && uid && !userStore.isPureOps) initLastDoing()
     else resetLastDoing()

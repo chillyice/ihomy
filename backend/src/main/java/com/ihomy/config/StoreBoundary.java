@@ -33,6 +33,7 @@ public class StoreBoundary implements WebMvcConfigurer, HandlerInterceptor {
     private final StorePrivacyMapper privacy;
     private final AuthCookie cookie;
     private final JwtUtils jwt;
+    private final com.ihomy.service.PrivacyAgreement agreement;
 
     @Override public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(this).order(-100);
@@ -54,7 +55,7 @@ public class StoreBoundary implements WebMvcConfigurer, HandlerInterceptor {
                     login=new LoginUser(Long.valueOf(claims.getSubject()),"","",((Number)claims.get("familyId")).longValue());
                 } catch (Exception e) { throw new BizException(ResultCode.UNAUTHORIZED); }
             }
-            if (!store.canRead(login) || !privacy.readable(login.getUserId(),login.getFamilyId(),
+            if (!store.canRead(login) || !agreement.accepted(login.getUserId()) || !privacy.readable(login.getUserId(),login.getFamilyId(),
                     UriUtils.decode(request.getRequestURI().substring(request.getContextPath().length()), StandardCharsets.UTF_8)))
                 throw new BizException(ResultCode.NOT_FOUND);
             return true;

@@ -84,7 +84,8 @@ class StorePrivacyTest {
     }
 
     @Test void originalDatabaseAndMissingPrivacyConfigurationAreRejected() {
-        var service=new StoreAccountService(privacy,cases,null,null,null,null,null,null);
+        var service=new StoreAccountService(privacy,cases,null,null,null,null,null,null,
+                new PrivacyAgreement(privacy,cases,false,"",0));
         assertDoesNotThrow(service::validateDeployment);
         assertEquals(false,service.details().get("dedicated"));
         ReflectionTestUtils.setField(service,"dedicated",true);

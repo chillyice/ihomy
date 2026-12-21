@@ -29,7 +29,7 @@ describe('common privacy center', () => {
     expect(Object.keys(en)).toEqual(Object.keys(zh))
     expect(zh.impact).toContain('家庭账本')
     expect(en.impact).not.toContain('Store account')
-    expect(en.thirdText).toContain('browser')
+    expect(en.revoke).toContain('family safety')
   })
   it.each(['ios', 'android'])('uses secure storage and native ZIP sharing on %s', async (name) => {
     platform.value = name

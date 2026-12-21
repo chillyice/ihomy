@@ -36,6 +36,8 @@ export const dailyApi = {
 // 沿用已有路径，所有客户端共用账号安全、审核、监护和导出接口。
 export const storeApi = {
   policy: () => request.get('/public/store/policy'),
+  agreement: () => request.get('/store/agreement'),
+  acceptAgreement: (version) => request.post('/store/agreement', { accepted: true, version }),
   profile: () => request.get('/store/profile'),
   createAlbum: (data) => request.post('/store/albums', data),
   inbox: (cursor = 0) => request.get('/store/inbox', { params: { cursor } }),

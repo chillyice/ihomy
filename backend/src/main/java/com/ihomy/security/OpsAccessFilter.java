@@ -102,7 +102,7 @@ public class OpsAccessFilter extends OncePerRequestFilter {
                 || path.startsWith("/api/auth")
                 || path.equals("/api/profile/password")
                 || java.util.Set.of("/api/public/store/policy","/api/public/store/receipt","/api/store/profile",
-                        "/api/store/inbox","/api/store/preview","/api/store/export","/api/store/deletion",
+                        "/api/store/agreement","/api/store/inbox","/api/store/preview","/api/store/export","/api/store/deletion",
                         "/api/store/actions").contains(path)
                 || path.matches("/api/store/(review|retry)/[0-9]+");
     }

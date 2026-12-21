@@ -18,7 +18,8 @@ class StoreBoundaryTest {
     private final SysUserMapper users=mock(SysUserMapper.class);
     private final StoreService store=mock(StoreService.class);
     private final StorePrivacyMapper privacy=mock(StorePrivacyMapper.class);
-    private final StoreBoundary boundary=new StoreBoundary(security,users,store,privacy,null,null);
+    private final PrivacyAgreement agreement=mock(PrivacyAgreement.class);
+    private final StoreBoundary boundary=new StoreBoundary(security,users,store,privacy,null,null,agreement);
     private final LoginUser login=new LoginUser(701L,"qa","OWNER",811L);
 
     private boolean request(String method,String path) {
@@ -48,6 +49,8 @@ class StoreBoundaryTest {
         when(store.canRead(login)).thenReturn(true);
         assertThrows(BizException.class,()->request("GET","/files/pictures/a.jpg"));
         when(privacy.readable(701,811,"/files/pictures/a.jpg")).thenReturn(true);
+        assertThrows(BizException.class,()->request("GET","/files/pictures/a.jpg"));
+        when(agreement.accepted(701)).thenReturn(true);
         assertTrue(request("GET","/files/pictures/a.jpg"));
     }
 

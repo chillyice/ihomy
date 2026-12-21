@@ -23,6 +23,20 @@ import java.util.Map;
 public class StoreController {
     private final StoreService store;
 
+    public record Agreement(@AssertTrue boolean accepted, @NotBlank @Size(max=64) String version) {}
+
+    @GetMapping("/agreement")
+    public Result<Map<String,Object>> agreement() {
+        return Result.success(accounts.agreement());
+    }
+
+    @OperationLog(module="STORE", operationType="UPDATE", description="同意当前隐私协议", saveArgs=false)
+    @PostMapping("/agreement")
+    public Result<Void> acceptAgreement(@RequestBody @Valid Agreement body) {
+        accounts.acceptAgreement(body.accepted(), body.version());
+        return Result.success();
+    }
+
     @GetMapping("/profile")
     public Result<Map<String, Object>> profile() {
         return Result.success(store.profile());

@@ -143,40 +143,41 @@ onMounted(async () => {
       <fieldset :key="scope" :disabled="busy">
         <Review v-if="profile?.operator && reviewing" :user="info" @close="reviewing = false" />
         <template v-else>
-          <section class="panel stack">
-            <Policy :key="loaded" />
-            <template v-if="profile">
-              <button v-if="profile.operator" class="primary" @click="reviewing = true">{{ t('store.inbox') }} ›</button>
-              <label v-if="profile.families.length > 1"
-                >{{ t('store.choose') }}
-                <select :value="profile.familyId" @change="switchHousehold($event)">
-                  <option v-for="family in profile.families" :key="family.id" :value="family.id">{{ family.name }}</option>
-                </select>
-              </label>
-              <p v-if="profile.suspended" class="danger">{{ t('store.suspended') }}</p>
-              <template v-else-if="profile.member && !profile.consent">
-                <label><input v-model="agreed" type="checkbox" />{{ t('store.agree') }}</label>
-                <button class="primary" :disabled="!agreed" @click="act('CONSENT', undefined, version)">{{ t('store.continue') }}</button>
-              </template>
-              <template v-else-if="profile.member && !profile.verified">
-                <h2>{{ t('store.age') }}</h2>
-                <p v-if="pendingAge">{{ t('store.waitingReview') }}</p>
-                <template v-else>
-                  <p>{{ t('store.confirmGroup') }}</p>
-                  <div class="row">
-                    <button v-for="k in ['ADULT', 'MINOR']" :key="k" @click="act('AGE', undefined, k)">{{ t('store.' + k) }}</button>
-                  </div>
-                </template>
-              </template>
-              <template v-else-if="profile.minor && !profile.open">
-                <p>{{ t('store.pairing') }}</p>
-                <strong v-if="code" class="pair-code">{{ code }}</strong>
-                <button class="primary" @click="issue">{{ t('store.issue') }}</button>
-              </template>
-              <p v-else-if="profile.open" class="confirmed">{{ t('store.active') }}</p>
-            </template>
+          <section v-if="loaded" class="panel paper-surface policy-entry">
+            <Policy :key="scope" />
           </section>
-          <Safety v-if="profile" :profile="profile" :user="info" @act="act" @reload="reload()" />
+          <section v-if="profile" class="panel paper-surface stack">
+            <div class="section-label">{{ t('agreement.household') }}</div>
+            <button v-if="profile.operator" class="primary" @click="reviewing = true">{{ t('store.inbox') }} ›</button>
+            <label v-if="profile.families.length > 1"
+              >{{ t('store.choose') }}
+              <select :value="profile.familyId" @change="switchHousehold($event)">
+                <option v-for="family in profile.families" :key="family.id" :value="family.id">{{ family.name }}</option>
+              </select>
+            </label>
+            <p v-if="profile.suspended" class="danger">{{ t('store.suspended') }}</p>
+            <template v-else-if="profile.member && !profile.consent">
+              <label><input v-model="agreed" type="checkbox" />{{ t('agreement.family') }}</label>
+              <button class="primary" :disabled="!agreed" @click="act('CONSENT', undefined, version)">{{ t('agreement.enable') }}</button>
+            </template>
+            <template v-else-if="profile.member && !profile.verified">
+              <h2>{{ t('store.age') }}</h2>
+              <p v-if="pendingAge">{{ t('store.waitingReview') }}</p>
+              <template v-else>
+                <p>{{ t('store.confirmGroup') }}</p>
+                <div class="row">
+                  <button v-for="k in ['ADULT', 'MINOR']" :key="k" @click="act('AGE', undefined, k)">{{ t('store.' + k) }}</button>
+                </div>
+              </template>
+            </template>
+            <template v-else-if="profile.minor && !profile.open">
+              <p>{{ t('store.pairing') }}</p>
+              <strong v-if="code" class="pair-code">{{ code }}</strong>
+              <button class="primary" @click="issue">{{ t('store.issue') }}</button>
+            </template>
+            <p v-else-if="profile.open" class="confirmed">{{ t('store.active') }}</p>
+          </section>
+          <Safety v-if="profile" embedded :profile="profile" :user="info" @act="act" @reload="reload()" />
           <Account v-else-if="!user.isLoggedIn" />
           <button v-if="profile?.consent" class="danger" @click="act('REVOKE')">{{ t('store.revoke') }}</button>
         </template>
@@ -200,6 +201,23 @@ onMounted(async () => {
   color: var(--color-text);
   line-height: 1.6;
   font-size: 15px;
+}
+.privacy-center .section-label {
+  margin-bottom: 0;
+}
+.privacy-center .policy-entry {
+  padding-block: 12px;
+  border-inline-start: 4px solid var(--leaf-accent);
+}
+.privacy-center .policy-entry summary {
+  color: var(--leaf-ink);
+  font-size: 16px;
+}
+.privacy-center header.row button {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 4px;
+  color: var(--leaf-ink);
 }
 .privacy-center .identity {
   display: flex;

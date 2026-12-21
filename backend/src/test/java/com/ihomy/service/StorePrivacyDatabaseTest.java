@@ -75,28 +75,40 @@ class StorePrivacyDatabaseTest {
         stmt.execute("INSERT INTO family_vault_item(family_id,owner_id,name,password_enc,visibility) VALUES"
                 +"(88101,88101,'secret','secret','PRIVATE'),(88101,88101,'shared','secret','FAMILY')");
         String version=StoreService.VERSION;
-        assertEquals("ACTIVE",db.accessState(88101,88101L,version));
-        assertNull(db.accessState(88109,88101L,version));
+        var agreement = new PrivacyAgreement(db,cases,false,"",0);
+        assertEquals("PRIVACY",agreement.accessState(88101,88101L));
+        cases.save(new StoreCaseMapper.Entry(0,"PRIVACY",0,88101,0,"ACTIVE","previous"));
+        assertFalse(agreement.accepted(88101));
+        assertEquals("PRIVACY",agreement.accessState(88101,88101L));
+        agreement.record(88101);
+        assertTrue(agreement.accepted(88101));
+        assertFalse(new PrivacyAgreement(db,cases,false,"",7).accepted(88101));
+        assertFalse(new PrivacyAgreement(db,cases,false,"new-region",0).accepted(88101));
+        assertEquals("ACTIVE",agreement.accessState(88101,88102L));
+        assertEquals("PRIVACY",agreement.accessState(88102,88101L));
+        agreement.record(88102);
+        assertEquals("ACTIVE",agreement.accessState(88101,88101L));
+        assertNull(agreement.accessState(88109,88101L));
         stmt.execute("UPDATE sys_user SET birthday=CURDATE() WHERE id=88102");
         db.record("VERIFIED",88101,88101,0,0,"ADULT",version);
         db.record("CONSENT",88102,88101,0,0,"ACTIVE",version);
-        assertEquals("GUARDIAN",db.accessState(88102,88101L,version));
+        assertEquals("GUARDIAN",agreement.accessState(88102,88101L));
         db.record("GUARDIAN",88101,88101,88102,0,"APPROVED",version);
-        assertEquals("ACTIVE",db.accessState(88102,88101L,version));
+        assertEquals("ACTIVE",agreement.accessState(88102,88101L));
         assertEquals(1,db.endGuardianship(88102,88101));
-        assertEquals("GUARDIAN",db.accessState(88102,88101L,version));
+        assertEquals("GUARDIAN",agreement.accessState(88102,88101L));
         stmt.execute("UPDATE sys_user SET birthday=NULL WHERE id=88102");
         db.record("VERIFIED",88102,88101,0,0,"ADULT",StoreService.VERSION);
         db.record("OFFER",88101,88101,88102,0,"ACCEPTED",StoreService.VERSION);
         db.record("SUSPEND",88102,0,0,501,"ACTIVE",StoreService.VERSION);
         assertTrue(db.restricted(88101).contains(88102L));
         assertTrue(db.hidden(88101,88101).contains(88102L));
-        assertEquals("SUSPENDED",db.accessState(88102,88101L,version));
+        assertEquals("SUSPENDED",agreement.accessState(88102,88101L));
         assertFalse(db.readable(88102,88101,"/files/pictures/shared.jpg"));
         assertTrue(db.readable(88101,88101,"/files/pictures/shared.jpg"));
         assertEquals(1,db.revoke(88102,501));
         assertFalse(db.suspended(88102));
-        assertEquals("ACTIVE",db.accessState(88102,88101L,version));
+        assertEquals("ACTIVE",agreement.accessState(88102,88101L));
         var security=mock(SecurityHelper.class);
         when(security.currentUserId()).thenReturn(88101L);
         var users=mock(SysUserMapper.class);
@@ -106,7 +118,7 @@ class StorePrivacyDatabaseTest {
         var passwords=mock(PasswordEncoder.class);
         when(passwords.matches("correct","secret")).thenReturn(true);
         var service=new StoreAccountService(db,cases,users,security,passwords,mock(AuthGuardService.class),
-                new ObjectMapper(),mock(PresenceRegistry.class));
+                new ObjectMapper(),mock(PresenceRegistry.class),agreement);
         ReflectionTestUtils.setField(service,"uploadDir",root.toString());
         assertEquals(2,cases.members(88101).size());
         assertEquals(2,cases.families(88101).size());
@@ -151,7 +163,7 @@ class StorePrivacyDatabaseTest {
         try {
             service.execute(cases.lock(entry.id()));
             assertNull(cases.lockUser(88101));
-            assertNull(db.accessState(88101,88101L,version));
+            assertNull(agreement.accessState(88101,88101L));
             try(var rs=stmt.executeQuery("SELECT (SELECT COUNT(*) FROM family_health_sample WHERE user_id=88101),"
                     +"(SELECT COUNT(*) FROM family_health_sample WHERE user_id=88102),"
                     +"(SELECT COUNT(*) FROM sys_media_user_config WHERE user_id=88101),"

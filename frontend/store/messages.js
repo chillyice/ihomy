@@ -23,41 +23,10 @@ const pairs = {
   offline: ['暂时无法连接商店服务，请稍后重试。', 'The Store service is unavailable. Try again later.'],
   registered: ['注册成功，请登录', 'Account created. Sign in to continue.'],
   intro: ['把家里的事放在一起', 'Your family, in one place'],
-  retentionPending: [
-    '账号资料保留至主动删除或注销处理。举报目标 24 小时内查看，申诉及注销目标 7 天内处理。注销回执和一般结案记录保留 30 天。备份周期待确认，安全日志单独保存。',
-    'Account data stays until removal or deletion. We aim to review reports within 24 hours and handle appeals and deletions within 7 days. Receipts and ordinary closed cases stay for 30 days. Backup retention is unconfirmed. Security logs are separate.',
-  ],
-  policy: ['隐私与服务条款', 'Privacy and terms'],
-  privacy: ['隐私说明', 'Privacy notice'],
-  terms: ['用户协议', 'Terms of use'],
-  third: ['第三方与系统服务', 'Services and third parties'],
-  privacyText: [
-    '登录时使用邮箱、密码、验证码和会话标识。家庭关系与昵称用于成员识别。日程、任务、照片仅按你选择的范围展示。原图可能包含拍摄时间和位置，分享前请检查。家庭相册供本家查看，私人相册仅本人可见。',
-    'Sign-in uses an email, password, verification code and session IDs. Names and memberships identify family members. Events, tasks and photos follow their visibility settings. Check time and location metadata before sharing. Family albums are for this household, private albums are for you.',
-  ],
-  rights: [
-    '可退出、撤回同意、导出本人资料或申请注销。撤回会停止内容访问和本机同步。处理申请前可撤回注销，批准后账号与本人内容将被清除。他人的独立贡献和仍由他人引用的文件保留。',
-    'Sign out, withdraw consent, export your data or request deletion. Withdrawal stops content access and local sync. Cancel deletion before review. Approval removes your account and contributions. Others’ contributions and files still in use remain.',
-  ],
-  termsText: [
-    '服务仅供中国大陆受邀家人使用。请妥善保管密码和一次性邀请码，在获得授权后分享。禁止骚扰、违法、侵权或泄露他人隐私。在家庭安全页可屏蔽、举报或申诉，管理员可以限制违规账号的访问。',
-    'This service is for invited family members in mainland China. Keep passwords and single-use invitations private. Share only with permission. Harassment, unlawful material and privacy or copyright violations are prohibited. Block, report or appeal in Family safety. Administrators may restrict access.',
-  ],
   minorTerms: [
     '未成年成员由家人按年龄组邀请。由实际监护人当面确认配对，单独同意处理家庭关系、日程、任务和主动分享的照片，可随时撤回。仅记录家庭账号、同意版本和处理结论，无需提供身份证件或人脸。',
     'Minors join by age-group invitation. The actual guardian pairs in person and separately consents to processing family relationships, events, tasks and shared photos. Consent may be revoked. Records use account IDs, policy versions and decisions. No ID or face scan is requested.',
   ],
-  retention: [
-    '账号资料和本人内容保留至主动删除或注销处理。举报目标 24 小时内查看，申诉及注销目标 7 天内处理。注销回执和已办结记录一般保留 30 天，持续有效的限制和未结事项除外。备份滚动保留最多 {days} 天。安全日志按适用规定单独保存。',
-    'Account data stays until removal or account deletion. Our targets are 24 hours for initial report review and 7 days for appeals and deletion. Closed records and deletion receipts normally remain for 30 days, except for active restrictions and unresolved matters. Backups rotate within {days} days. Security logs follow applicable retention rules.',
-  ],
-  thirdText: [
-    '阿里云提供服务器与存储。Capacitor 调用 iOS 本机服务。系统钥匙串保存登录凭据和注销回执。选图时才使用照片或相机。系统分享收件一小时内可读取。组件仅展示脱敏事项，快照有效期一天。通知与实时活动在本机运行。导出文件由你选择的应用接收。',
-    'Alibaba Cloud provides hosting and storage. Capacitor connects to iOS services. Keychain stores login and deletion receipts. Camera and photo access occur on selection. Shared photos can be read for one hour. Redacted widget snapshots last a day. Notifications and Live Activities are local. Exported files go to your chosen app.',
-  ],
-  contact: ['运营与隐私联系', 'Operator and privacy contact'],
-  location: ['阿里云 · {region}', 'Alibaba Cloud · {region}'],
-  operator: ['高尚', 'Gao Shang'],
   age: ['请家人确认年龄组', 'Ask your family to confirm your age group'],
   AGE: ['年龄组确认', 'Age group'],
   ADULT: ['成年人', 'Adult'],
@@ -126,7 +95,6 @@ const pairs = {
     '成员年龄组由邀请人确认，未成年人须另行完成监护配对。',
     'The inviter confirms the age group. Minors also need guardian pairing.',
   ],
-  agree: ['我已阅读并同意隐私说明与用户协议', 'I accept the privacy notice and terms'],
   adult: ['我已满 18 周岁', 'I am 18 or older'],
   continue: ['确认并继续', 'Agree and continue'],
   waiting: [
@@ -170,7 +138,7 @@ const pairs = {
   share: ['接收系统分享的照片', 'Receive photos from the share sheet'],
   ios: ['前往 iOS 设置', 'Open iOS Settings'],
   export: ['导出个人数据与照片', 'Export personal data and photos'],
-  revoke: ['撤回同意并退出', 'Withdraw consent and sign out'],
+  revoke: ['撤回家庭安全授权并退出', 'Withdraw family safety consent and sign out'],
   switch: ['切换家庭', 'Switch household'],
   members: ['成员与举报', 'Members and reports'],
   BLOCK: ['屏蔽', 'Block'],

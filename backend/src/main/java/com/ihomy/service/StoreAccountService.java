@@ -37,6 +37,7 @@ public class StoreAccountService {
     private final AuthGuardService guard;
     private final ObjectMapper json;
     private final PresenceRegistry presence;
+    private final PrivacyAgreement agreement;
     @Value("${file.upload-dir}") private String uploadDir;
     @Value("${ihomy.store.enabled:false}") private boolean dedicated;
     @Value("${ihomy.store.database:}") private String database;
@@ -75,7 +76,18 @@ public class StoreAccountService {
 
     public Map<String,Object> details() {
         return Map.of("region",region,"backupDays",backupDays,"version",StoreService.VERSION,
-                "dedicated",dedicated);
+                "dedicated",dedicated,"agreement",agreement.document());
+    }
+
+    public Map<String,Object> agreement() {
+        long user = security.currentUserId();
+        return Map.of("userId", user, "accepted", agreement.accepted(user), "policy", details());
+    }
+
+    @Transactional
+    public void acceptAgreement(boolean accepted, String version) {
+        agreement.validate(accepted, version);
+        agreement.record(current());
     }
 
     static void require(boolean valid) {

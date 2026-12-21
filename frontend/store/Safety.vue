@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeApi } from '@/api'
 import Account from './Account.vue'
-const props = defineProps({ profile: Object, user: Object })
+const props = defineProps({ profile: Object, user: Object, embedded: Boolean })
 const emit = defineEmits(['act', 'reload'])
 const { t } = useI18n()
 const busy = ref(false),
@@ -59,7 +59,8 @@ async function submitAppeal(id) {
 }
 </script>
 <template>
-  <h1>{{ $t('store.safety') }}</h1>
+  <h2 v-if="embedded" class="section-label">{{ $t('store.safety') }}</h2>
+  <h1 v-else>{{ $t('store.safety') }}</h1>
   <fieldset :disabled="busy">
     <p v-if="message" role="status">{{ message }}</p>
     <section class="panel stack" v-if="me?.role === 'OWNER' && me.adult">

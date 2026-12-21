@@ -145,3 +145,19 @@ it('routes only account restrictions to self-service without logging out', async
   expect(router.replace).toHaveBeenCalledTimes(1)
   delete router.currentRoute.value.name
 })
+
+it('requests the privacy dialog on 40322 without ending the session', async () => {
+  const dispatchEvent = vi.fn()
+  vi.stubGlobal('window', { dispatchEvent })
+  try {
+    store.token = VALID
+    request.defaults.adapter = async (config) => {
+      throw Object.assign(new Error('agreement'), { config, response: { status: 403, data: { code: 40322 } } })
+    }
+    await expect(request.get('/album/list')).rejects.toThrow('agreement')
+    expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'ihomy:privacy-required' }))
+    expect(store.logout).not.toHaveBeenCalled()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

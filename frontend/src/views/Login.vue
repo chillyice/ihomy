@@ -47,20 +47,17 @@
           </div>
         </el-form-item>
 
-        <el-button type="primary" class="submit-btn" :loading="loading" @click="onSubmit">
+        <RegistrationAgreement v-if="isRegister" ref="consent" v-model="privacyVersion" />
+        <el-button type="primary" class="submit-btn" :disabled="isRegister && !privacyVersion" :loading="loading" @click="onSubmit">
           {{ isRegister ? $t('login.register') : $t('login.title') }}
         </el-button>
       </el-form>
 
-      <div v-a11y-click v-if="!isRegister" class="forgot" @click="router.push('/reset-password')">
-        {{ $t('login.forgotPassword') }}
-      </div>
-
-      <router-link v-if="!isRegister" class="app-download" to="/app">
-        {{ $t('login.androidApp') }}
-      </router-link>
-
-      <router-link class="app-download" to="/privacy">{{ $t('privacyNav.policy') }}</router-link>
+      <nav v-if="!isRegister" class="login-links">
+        <router-link to="/reset-password">{{ $t('login.forgotPassword') }}</router-link>
+        <router-link to="/privacy">{{ $t('privacyNav.policy') }}</router-link>
+        <router-link to="/app">{{ $t('login.androidApp') }}</router-link>
+      </nav>
 
       <div v-a11y-click class="toggle" @click="toggleMode">
         {{ isRegister ? $t('login.hasAccount') : $t('login.noAccount') }}
@@ -70,6 +67,7 @@
 </template>
 
 <script setup>
+import RegistrationAgreement from '@/components/privacy/RegistrationAgreement.vue'
 import IhomyWordmark from '@/components/IhomyWordmark.vue'
 import { ref, reactive, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -83,6 +81,8 @@ const route = useRoute()
 const userStore = useUserStore()
 const { t } = useI18n()
 
+const consent = ref(null)
+const privacyVersion = ref('')
 const isRegister = ref(route.query.register === '1' || !!route.query.invite)
 const regMode = ref(route.query.invite ? 'join' : 'create')
 const loading = ref(false)
@@ -139,6 +139,7 @@ const loadCaptcha = async () => {
 loadCaptcha()
 
 const toggleMode = () => {
+  privacyVersion.value = ''
   isRegister.value = !isRegister.value
   if (isRegister.value) {
     form.email = ''
@@ -154,11 +155,14 @@ const toggleMode = () => {
 }
 
 const onSubmit = async () => {
+  if (loading.value || (isRegister.value && !privacyVersion.value)) return
   await formRef.value.validate()
   loading.value = true
   try {
     if (isRegister.value) {
       const payload = {
+        privacyAccepted: true,
+        privacyVersion: privacyVersion.value,
         email: form.email.trim(),
         password: form.password,
         confirmPassword: form.confirmPassword,
@@ -187,6 +191,7 @@ const onSubmit = async () => {
       if (!userStore.mustChangePassword) router.push(route.query.redirect || '/')
     }
   } catch (e) {
+    if (isRegister.value) consent.value?.load()
     // 验证码一次性:失败后强制刷新,避免用旧验证码反复试
     loadCaptcha()
   } finally {
@@ -277,22 +282,25 @@ html.dark .login-card {
   width: 100%;
   margin-top: 8px;
 }
-.forgot {
-  text-align: right;
-  margin-top: 10px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  cursor: pointer;
+.login-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  gap: 4px 0;
 }
-.app-download {
-  display: block;
-  text-align: center;
-  margin-top: 8px;
+.login-links a {
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 1.35;
   color: var(--color-text-secondary);
-  font-size: 12.5px;
   text-decoration: none;
 }
-.app-download:is(:hover, :focus-visible) {
+.login-links a + a {
+  border-inline-start: 1px solid var(--color-border);
+}
+.login-links a:is(:hover, :focus-visible) {
   color: var(--leaf-ink);
 }
 .toggle {

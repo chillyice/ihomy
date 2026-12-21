@@ -56,6 +56,7 @@ public class AuthService {
     private final AuthGuardService authGuard;
     private final BlogService blogService;
     private final BookPermissionService bookPermissionService;
+    private final PrivacyAgreement agreement;
 
     private static final String BLACKLIST_PREFIX = "jwt:blacklist:";
     private static final String CUR_FAMILY_PREFIX = "user:curfamily:";
@@ -121,6 +122,7 @@ public class AuthService {
     /** 注册:创建家庭(OWNER)或凭邀请码加入(MEMBER/预设角色),注册成功不自动登录 */
     @Transactional
     public Map<String, Object> register(RegisterDTO dto) {
+        agreement.validate(dto.isPrivacyAccepted(), dto.getPrivacyVersion());
         // 图形验证码校验(一次性,失败即删除)
         if (!captchaService.verify(dto.getCaptchaId(), dto.getCaptchaCode())) {
             throw new BizException(ResultCode.CAPTCHA_ERROR);
@@ -154,6 +156,7 @@ public class AuthService {
             if (ic.getUsedCount() >= ic.getMaxUses()) throw new BizException(ResultCode.CONFLICT, "邀请码已使用完");
             user.setFamilyId(ic.getFamilyId());
             sysUserMapper.insert(user);
+            agreement.record(user.getId());
 
             SysUserRole ur = new SysUserRole();
             ur.setUserId(user.getId());
@@ -178,6 +181,7 @@ public class AuthService {
 
         user.setFamilyId(family.getId());
         sysUserMapper.insert(user);
+        agreement.record(user.getId());
 
         family.setOwnerId(user.getId());
         familyMapper.updateById(family);

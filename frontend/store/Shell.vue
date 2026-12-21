@@ -8,6 +8,8 @@ import { photoApi, storeApi, taskApi } from '@/api'
 import { assetUrl } from '@/utils/assetUrl'
 import { snapshot, version } from './policy'
 import * as device from './native'
+import { useAgreement } from '@/components/privacy/useAgreement'
+import AgreementDialog from '@/components/privacy/AgreementDialog.vue'
 import Login from './Login.vue'
 import Policy from './Policy.vue'
 import Safety from './Safety.vue'
@@ -26,6 +28,7 @@ const { t } = useI18n(),
   user = useUserStore(),
   route = useRoute(),
   router = useRouter()
+const gate = useAgreement(user)
 const tabs = { home: Calendar, album: Picture, timer: Timer, settings: User }
 const profile = ref(null),
   data = ref({}),
@@ -101,7 +104,7 @@ async function clearNative() {
   await Promise.allSettled([device.setScope('', {}), device.timer(0, false, '')])
 }
 async function reload() {
-  if (!user.isLoggedIn || user.mustChangePassword) return
+  if (gate.locked || !user.isLoggedIn || user.mustChangePassword) return
   const id = scope.value
   failed.value = false
   try {
@@ -231,7 +234,7 @@ function taskAction(row) {
   return ''
 }
 watch(
-  () => user.isLoggedIn && !user.mustChangePassword && !!info.value,
+  () => !gate.locked && user.isLoggedIn && !user.mustChangePassword && !!info.value,
   (ready) => {
     if (ready) refresh()
   },
@@ -273,7 +276,8 @@ function closeAlbum() {
 }
 </script>
 <template>
-  <main>
+  <AgreementDialog v-if="gate.locked" :gate="gate" @leave="signOut" />
+  <main v-else>
     <header>
       <button v-if="screen === 'safety'" :aria-label="t('store.settings')" @click="router.replace('/settings')"><ArrowLeft /></button>
       <img :src="'/app-icons/window-dark/icon-96.png'" alt="ihomy" /><strong>ihomy</strong>
@@ -297,14 +301,14 @@ function closeAlbum() {
           <button v-if="profile.operator" class="primary review-button" @click="reviewing = true">{{ t('store.inbox') }} ›</button>
           <section v-if="!profile.consent" class="panel stack">
             <Policy />
-            <label><input type="checkbox" v-model="agreed" />{{ t('store.agree') }}</label>
+            <label><input type="checkbox" v-model="agreed" />{{ t('agreement.family') }}</label>
             <label v-if="profile.verified && !profile.minor"><input type="checkbox" v-model="adult" />{{ t('store.adult') }}</label>
             <button
               class="primary"
               :disabled="!agreed || (profile.verified && !profile.minor && !adult)"
               @click="act('CONSENT', undefined, version)"
             >
-              {{ t('store.continue') }}
+              {{ t('agreement.enable') }}
             </button>
           </section>
           <section v-else-if="profile.suspended" class="panel">

@@ -9,7 +9,9 @@ import java.util.Map;
 public interface StorePrivacyMapper {
     record Seat(long family, long user, String role, boolean eligible, long accepted) {}
     record Media(long id, String path) {}
-    String accessState(@Param("u") long user,@Param("f") Long family,@Param("version") String version);
+    String accessState(@Param("u") long user, @Param("f") Long family, @Param("version") String version,
+                      @Param("privacyVersion") String privacyVersion);
+    boolean accepted(@Param("u") long user, @Param("privacyVersion") String privacyVersion);
     List<Long> hidden(@Param("u") long user,@Param("f") long family);
     List<Long> dependents(@Param("u") long user);
     List<Long> jobs();

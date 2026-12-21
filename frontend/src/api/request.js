@@ -120,6 +120,10 @@ request.interceptors.response.use(
     const status = error.response?.status
     // 拿到了真实响应(哪怕 4xx/5xx)说明网络是通的:断网计数清零
     if (error.response) netFailGate.ok()
+    if (status === 403 && error.response?.data?.code === 40322) {
+      window.dispatchEvent(new Event('ihomy:privacy-required'))
+      return Promise.reject(error)
+    }
     if (!import.meta.env.IHOMY_IOS_STORE && status === 403 && error.response?.data?.code === 40321) {
       if (router.currentRoute.value.name !== 'AccountPrivacy') router.replace({ name: 'AccountPrivacy' })
       return Promise.reject(error)

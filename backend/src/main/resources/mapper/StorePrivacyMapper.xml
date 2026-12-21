@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ihomy.mapper.StorePrivacyMapper">
-    <!-- One indexed lookup for ordinary accounts. Only minors require a current guardian. -->
+    <sql id="privacyAccepted">
+        EXISTS(SELECT 1 FROM sys_store_case p WHERE p.actor_id=#{u} AND p.kind='PRIVACY'
+          AND p.family_id=0 AND p.subject_id=0 AND p.object_id=0 AND p.state='ACTIVE' AND p.note=#{privacyVersion})
+    </sql>
+    <select id="accepted" resultType="boolean">SELECT <include refid="privacyAccepted"/></select>
     <select id="accessState" resultType="string">
         SELECT CASE
+          WHEN NOT <include refid="privacyAccepted"/> THEN 'PRIVACY'
           WHEN EXISTS(SELECT 1 FROM sys_store_case s WHERE s.actor_id=u.id AND s.kind='SUSPEND' AND s.state='ACTIVE')
             THEN 'SUSPENDED'
           WHEN (r.role_code='CHILD' OR TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) &lt; 18 OR v.state='MINOR')
@@ -279,7 +284,7 @@
             <when test="section == 'outcomes'">SELECT kind,state,object_id AS reference,note,updated_at FROM sys_store_case
               WHERE subject_id=#{u} AND kind IN ('NOTICE','OUTCOME')</when>
             <when test="section == 'consents'">SELECT id,kind,family_id,state,created_at,updated_at,
-              CASE WHEN kind IN ('REPORT','APPEAL','CONSENT','GUARDIAN') THEN note END AS details FROM sys_store_case WHERE actor_id=#{u} AND kind NOT IN ('PURGE','OUTCOME','NOTICE')</when>
+              CASE WHEN kind IN ('REPORT','APPEAL','CONSENT','GUARDIAN','PRIVACY') THEN note END AS details FROM sys_store_case WHERE actor_id=#{u} AND kind NOT IN ('PURGE','OUTCOME','NOTICE')</when>
             <when test="section == 'checkins'">SELECT id,checkin_date,points,streak,created_at FROM family_checkin WHERE user_id=#{u}</when>
             <when test="section == 'points'">SELECT id,change_type,`change`,balance,created_at FROM family_points_record WHERE user_id=#{u}</when>
             <when test="section == 'achievements'">SELECT code,score,unlocked_at FROM family_achievement WHERE user_id=#{u}</when>
