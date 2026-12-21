@@ -23,7 +23,7 @@ const files = new Map()
 function asset(group, content, usage) {
   const data = Buffer.from(content)
   const name = group + '_' + createHash('sha256').update(data).digest('hex').slice(0, 24) + '.webp'
-  files.set(name, { group, name, data, usage })
+  files.set(name, { group, key: `games/${group}/${content}.webp`, name, data, usage })
   return name
 }
 const cover = asset('homestead', 'image', 'css')
@@ -68,7 +68,7 @@ describe('原生游戏素材', () => {
     const progress = vi.fn()
     await Promise.all([ensureGameAssets('homestead', progress), ensureGameAssets('homestead')])
     expect(progress).toHaveBeenCalledWith(0, 9)
-    expect(CapacitorHttp.get).toHaveBeenCalledTimes(1)
+    expect(CapacitorHttp.get).toHaveBeenCalledTimes(groups.homestead.length)
     expect(store.get(cover).toString()).toBe('image')
     expect(store.get(tile).toString()).toBe('tile')
     expect(store.has(card)).toBe(false)
@@ -99,8 +99,9 @@ describe('原生游戏素材', () => {
       { group: 'emulator', count: 1, bytes: 7 },
     ])
     expect(clearEmulatorCache).not.toHaveBeenCalled()
+    const downloaded = CapacitorHttp.get.mock.calls.length
     await ensureGameAssets('poker')
-    expect(CapacitorHttp.get).toHaveBeenCalledTimes(3)
+    expect(CapacitorHttp.get).toHaveBeenCalledTimes(downloaded + groups.poker.length)
     await clearGameCache(['emulator', 'poker', 'homestead'])
     expect(clearEmulatorCache).toHaveBeenCalledOnce()
     expect([...store.keys()]).toEqual(['save.json'])
@@ -128,5 +129,40 @@ describe('原生游戏素材', () => {
     fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ groups: { poker: groups.homestead } }) })
     await expect(ensureGameAssets('poker')).rejects.toThrow('game-assets-invalid')
     expect(CapacitorHttp.get).not.toHaveBeenCalled()
+  })
+
+  it('升级替换单个素材时只下载它所在的包，已有缓存与其他包保持不动', async () => {
+    const make = (entries) => {
+      const map = new Map()
+      for (const [key, content] of entries) {
+        const data = Buffer.from(content)
+        const name = 'poker_' + createHash('sha256').update(data).digest('hex').slice(0, 24) + '.webp'
+        map.set(name, { group: 'poker', key, name, data })
+      }
+      return map
+    }
+    const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((key) => [`games/poker/${key}.webp`, key])
+    const before = make(entries)
+    const changedName = [...before.values()].find((file) => file.key === 'games/poker/a.webp').name
+    const after = make(entries.map(([key, content]) => [key, key === 'games/poker/a.webp' ? 'replaced' : content]))
+    const newName = [...after.values()].find((file) => file.key === 'games/poker/a.webp').name
+    const packsBefore = makeGamePacks(before, (digest, buffer) => packs.set(digest, buffer))
+    const packsAfter = makeGamePacks(after, (digest, buffer) => packs.set(digest, buffer))
+    const unchanged = packsBefore.poker.filter((pack) => packsAfter.poker.some((next) => next.sha256 === pack.sha256))
+    expect(unchanged).toHaveLength(packsBefore.poker.length - 1)
+
+    fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ groups: packsBefore }) })
+    await ensureGameAssets('poker')
+    expect(store.has(changedName)).toBe(true)
+
+    const downloads = CapacitorHttp.get.mock.calls.length
+    const writes = Filesystem.writeFile.mock.calls.length
+    fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ groups: packsAfter }) })
+    await ensureGameAssets('poker')
+    expect(CapacitorHttp.get).toHaveBeenCalledTimes(downloads + 1)
+    expect(Filesystem.writeFile).toHaveBeenCalledTimes(writes + 1)
+    expect(store.has(changedName)).toBe(true)
+    expect(store.has(newName)).toBe(true)
+    expect(store.get(newName).toString()).toBe('replaced')
   })
 })

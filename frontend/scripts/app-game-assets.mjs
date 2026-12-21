@@ -7,32 +7,40 @@ const hash = (data) => createHash('sha256').update(data).digest('hex')
 const slash = (path) => path.replaceAll('\\', '/')
 const pinball = 'mini-games/space-cadet/'
 const engines = ['SpaceCadetPinball.data', 'SpaceCadetPinball.wasm']
-const maxPart = 2 * 1024 * 1024
+const largeFile = 1024 * 1024
+// 按素材来源路径稳定分桶：替换某个素材只改变所在包的哈希，其它包保持原样，升级时无需重下。
+// 桶数固定，避免增删素材改变分界让后面的包一起失效。大文件单独成包。
+const packBuckets = { homestead: 16 }
+const defaultBuckets = 4
 
 // 顺序拼接、由壳内清单记录边界，避免为数百张小图逐个发请求，也不用解压任意远程路径。
 export function makeGamePacks(files, emit) {
+  const grouped = new Map()
+  for (const file of files.values()) {
+    if (!grouped.has(file.group)) grouped.set(file.group, [])
+    grouped.get(file.group).push(file)
+  }
   const groups = {}
-  let parts = []
-  let bytes = 0
-  let group
-  function flush() {
-    if (!parts.length) return
-    const data = Buffer.concat(parts.map((part) => part.data))
-    const sha256 = hash(data)
-    emit(sha256, data)
-    const entries = parts.map(({ name, data, usage }) => (usage ? [name, data.length, usage] : [name, data.length]))
-    ;(groups[group] ??= []).push({ sha256, bytes, files: entries })
-    parts = []
-    bytes = 0
+  for (const group of [...grouped.keys()].sort()) {
+    const count = packBuckets[group] ?? defaultBuckets
+    const buckets = new Map()
+    for (const file of grouped.get(group)) {
+      const key = file.key ?? file.name
+      const bucket = file.data.length > largeFile ? 'file:' + key : String(parseInt(hash(key).slice(0, 8), 16) % count)
+      if (!buckets.has(bucket)) buckets.set(bucket, [])
+      buckets.get(bucket).push(file)
+    }
+    const packs = []
+    for (const bucket of [...buckets.keys()].sort()) {
+      const parts = buckets.get(bucket).sort((a, b) => ((a.key ?? a.name) < (b.key ?? b.name) ? -1 : 1))
+      const data = Buffer.concat(parts.map((part) => part.data))
+      const sha256 = hash(data)
+      emit(sha256, data)
+      const entries = parts.map(({ name, data, usage }) => (usage ? [name, data.length, usage] : [name, data.length]))
+      packs.push({ sha256, bytes: data.length, files: entries })
+    }
+    groups[group] = packs
   }
-  for (const key of [...files.keys()].sort()) {
-    const file = files.get(key)
-    if (group !== file.group || bytes + file.data.length > maxPart) flush()
-    group = file.group
-    parts.push(file)
-    bytes += file.data.length
-  }
-  flush()
   return groups
 }
 
@@ -42,8 +50,15 @@ export function appGameAssets(version, packDir = 'dist-game-assets') {
   function register(group, path, usage) {
     const data = readFileSync(path)
     const name = group + '_' + hash(data).slice(0, 24) + extname(path)
-    if (!files.has(name)) files.set(name, { group, name, data })
-    if (usage) files.get(name).usage = usage
+    const key = slash(relative(root, path))
+    const existing = files.get(name)
+    if (existing) {
+      // 内容相同的多个引用共用一份缓存，稳定键取字典序最小的来源路径。
+      if (key < existing.key) existing.key = key
+      if (usage) existing.usage = usage
+    } else {
+      files.set(name, { group, key, name, data, usage })
+    }
     return name
   }
   function gameFile(path, usage) {
