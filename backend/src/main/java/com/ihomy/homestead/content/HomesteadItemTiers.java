@@ -54,6 +54,7 @@ final class HomesteadItemTiers {
                 tiers.merge(drop.item(), tier, Math::min);
             }
         }
+        for (var discipline : RiverDiscipline.values()) tiers.put(discipline.material(), discipline.tier);
         for (ItemDef item : items) {
             if (item.serviceSkill() != null) tiers.put(item.code(), item.serviceTier());
             // 技能精华没有产出动作(副产物通道):按固定中档入池,与 T4 加工料同池互换

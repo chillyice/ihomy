@@ -1,5 +1,7 @@
 package com.ihomy.homestead.core;
 
+import com.ihomy.homestead.content.RiverDiscipline;
+
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.content.SkillDef;
@@ -80,6 +82,7 @@ public final class HomesteadRiver {
                 if (!HomesteadVoyage.atStop(attempt)) throw new IllegalArgumentException("请在行舟第二段引灯过闸");
                 yield HomesteadWaterway.act(attempt, action, target, quantity);
             }
+            case "FERRY_STUDY" -> study(attempt, target, quantity);
             case "FERRY_SEND" -> ship(attempt, target, quantity);
             case "FERRY_BUY" -> purchase(attempt, target, quantity);
             case "FERRY_STAMP" -> stamp(attempt, target, quantity);
@@ -139,6 +142,15 @@ public final class HomesteadRiver {
         ctx.progress().put(TICKETS, ctx.value(TICKETS) - price);
     }
 
+    private static Change study(Context ctx, String target, int quantity) {
+        var d = java.util.Arrays.stream(RiverDiscipline.values()).filter(row -> row.name().equals(target))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("未知航线"));
+        if (quantity != 1 || ctx.value(d.completed()) == 0 || ctx.value(d.studied()) > 0)
+            throw new IllegalArgumentException("请先完成航线委托，已学技法不能重复研习");
+        ctx.progress().put(d.studied(), 1);
+        return new Change(Map.of(d.material(), 1L), Map.of(), "已习得" + d.art, "Mastered " + d.artEn);
+    }
+
     private static Change purchase(Context ctx, String item, int quantity) {
         Exchange offer = GOODS.stream().filter(row -> row.item().equals(item)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("没有这件渡口货物"));
@@ -170,6 +182,17 @@ public final class HomesteadRiver {
     public static HomesteadBonus.Bonus bonus(Map<String, Integer> progress, String skill, String kind) {
         boolean gathering = SkillDef.KIND_GATHER.equals(kind);
         if (!gathering && !SkillDef.KIND_PROCESS.equals(kind) && !SkillDef.KIND_REFINE.equals(kind)) return HomesteadBonus.NONE;
+        var base = stampBonus(progress, skill, gathering);
+        if (!gathering) for (var d : RiverDiscipline.values()) {
+            if (d.process.equals(skill) && progress.getOrDefault(d.studied(), 0) > 0)
+                return base.plus(new HomesteadBonus.Bonus("SPEED".equals(d.bonus) ? d.bonusBp : 0,
+                        "XP".equals(d.bonus) ? d.bonusBp : 0, 0, 0, 0,
+                        "SAVE".equals(d.bonus) ? d.bonusBp : 0, 0, 0));
+        }
+        return base;
+    }
+
+    private static HomesteadBonus.Bonus stampBonus(Map<String, Integer> progress, String skill, boolean gathering) {
         int speed = gathering ? 50 * progress.getOrDefault("QUAY_" + skill, 0) : 0;
         Stamp stamp = activeStamp(progress);
         if (stamp == null || gathering != SkillDef.KIND_GATHER.equals(stamp.kind())) {

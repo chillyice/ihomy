@@ -83,6 +83,7 @@ import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
 import com.ihomy.homestead.core.HomesteadTrade;
 import com.ihomy.homestead.core.HomesteadRiver;
+import com.ihomy.homestead.content.RiverDiscipline;
 import com.ihomy.dto.HomesteadRiverDTO;
 import com.ihomy.dto.HomesteadTrailDTO;
 import com.ihomy.dto.HomesteadWildDTO;
@@ -1385,6 +1386,14 @@ public class HomesteadService {
             }
             applyItems(profile, Map.of(), receipt.cost());
             applyItems(profile, receipt.reward(), Map.of());
+            for (var discipline : RiverDiscipline.values()) {
+                if (!receipt.reward().containsKey(discipline.material())) continue;
+                var learned = learnedCraftBlueprints(profile);
+                if (learned.putIfAbsent(discipline.blueprint(), HomesteadCrafting.RIVER) == null) {
+                    profile.player.setCraftBlueprints(objectMapper.writeValueAsString(learned));
+                    playerMapper.updateProgress(profile.player);
+                }
+            }
             profile.questMeta.setUpgrades(objectMapper.writeValueAsString(profile.upgrades));
             questMetaMapper.updateById(profile.questMeta);
         }
@@ -1913,7 +1922,7 @@ public class HomesteadService {
 
     private static int blueprintPpm(HomesteadCrafting.Blueprint blueprint) {
         String source = blueprint.source();
-        if (HomesteadCrafting.BASIC.equals(source) || source.startsWith("REWARD:")) return 0;
+        if (HomesteadCrafting.BASIC.equals(source) || HomesteadCrafting.RIVER.equals(source) || source.startsWith("REWARD:")) return 0;
         if (HomesteadCrafting.WILD.equals(source)) {
             int id = Integer.parseInt(blueprint.code().substring("BP_WILD_GEAR_".length()));
             return id % 4 <= 1 ? HomesteadFinds.PATTERN : HomesteadFinds.SPECIAL;
@@ -11826,6 +11835,7 @@ public class HomesteadService {
                                 "deep", HomesteadFinds.bookPpm(false, true, grade.rareBp()),
                                 "deepBoss", HomesteadFinds.bookPpm(true, true, grade.rareBp()))))));
         out.put("dungeons", HomesteadDungeon.all());
+        out.put("riverSources", com.ihomy.homestead.core.HomesteadVoyage.materialSources());
         out.put("wildIndex", HomesteadWild.index(content));
         out.put("wildBattles", content.wilds().enemies().stream().collect(java.util.stream.Collectors.toMap(
                 ActionDef::code, this::enemyDetails)));

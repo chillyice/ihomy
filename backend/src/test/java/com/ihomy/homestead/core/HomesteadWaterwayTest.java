@@ -63,7 +63,7 @@ class HomesteadWaterwayTest {
         return new Context(null, new HashMap<>(), Map.of(), 5L, day);
     }
 
-    private static final class Solver {
+    static final class Solver {
         private final int start;
         private final int end;
         private final List<Integer> stops;

@@ -102,9 +102,9 @@ final class HomesteadProductionRules {
         content.buildings().forEach(b -> b.steps().forEach(s -> collect(used, s.materials())));
         content.enhance().levels().forEach(s -> collect(used, s.materials()));
         content.regions().forEach(r -> collect(used, r.supplies()));
-        // 奇境图样在独立的制造目录，合并图的用料也要纳入用途和可达阶位校验。
+        // 奇境及航线图样在独立的制造目录，合并图的用料也要纳入用途和可达阶位校验。
         for (var pattern : content.crafting().blueprints()) {
-            if (!HomesteadCrafting.WILD.equals(pattern.source())) continue;
+            if (!HomesteadCrafting.WILD.equals(pattern.source()) && !HomesteadCrafting.RIVER.equals(pattern.source())) continue;
             requireTier(content, pattern.code(), pattern.materials(), HomesteadTier.of(pattern.level()));
             collect(used, pattern.materials());
             collect(crafted, pattern.materials());

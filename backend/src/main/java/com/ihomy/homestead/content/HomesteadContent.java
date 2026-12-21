@@ -143,6 +143,7 @@ public class HomesteadContent {
             rawItems.addAll(HomesteadStarRoutes.items());
             rawItems.addAll(production.items());
             rawItems.addAll(wilds.items());
+            for (var discipline : RiverDiscipline.values()) rawItems.add(discipline.item());
             rawItems = rawItems.stream().map(production::itemNames).toList();
             this.items = rawItems;
             List<ActionDef> rawActions = new ArrayList<>(load(mapper, "actions.json", ActionsFile.class).actions());
@@ -2499,6 +2500,10 @@ public class HomesteadContent {
             // 运行期校准的工期与经验也会下发到工作预览。
             digest.update(actions.stream().map(ActionDef::seconds).toList().toString().getBytes(StandardCharsets.UTF_8));
             digest.update(java.util.Arrays.toString(timedXpPerHour).getBytes(StandardCharsets.UTF_8));
+            for (var discipline : RiverDiscipline.values()) {
+                digest.update(discipline.item().toString().getBytes(StandardCharsets.UTF_8));
+                digest.update(crafting.gear(discipline.gear()).toString().getBytes(StandardCharsets.UTF_8));
+            }
             digest.update(HomesteadStarRoutes.items().toString().getBytes(StandardCharsets.UTF_8));
             digest.update(HomesteadArsenal.signature(equipment).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest.digest());

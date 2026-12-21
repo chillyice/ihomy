@@ -43,7 +43,7 @@ class HomesteadContentTest {
         assertEquals(Set.of("MILL", "DAIRY", "FISHERY", "SALVAGE", "CONVERT"), CONTENT.skills().stream()
                 .map(SkillDef::code).filter(code -> !CONTENT.activeSkill(code)).collect(java.util.stream.Collectors.toSet()));
         assertEquals(58, CONTENT.battleSkills().size(), "新增 12 本武器技能书");
-        assertEquals(700 + 12 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16,
+        assertEquals(700 + 12 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16 + RiverDiscipline.values().length,
                 CONTENT.items().size());
         assertEquals(516 + 15 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
@@ -970,6 +970,12 @@ class HomesteadContentTest {
             }
         }
         Set<String> reachable = new HashSet<>(serviceFinds);
+        for (var d : RiverDiscipline.values()) {
+            assertEquals(0, CONTENT.item(d.material()).sellPrice());
+            assertEquals(d.tier, CONTENT.tierOfItem(d.material()));
+            assertTrue(CONTENT.swapPool(d.material()).isEmpty());
+            reachable.add(d.material());
+        }
         reachable.add(HomesteadConst.ITEM_REPAIR_STONE);
         for (var pack : CONTENT.questContent().exchange()) {
             if (!QuestDef.KIND_PACK.equals(pack.kind())) continue;
@@ -1020,7 +1026,7 @@ class HomesteadContentTest {
         CONTENT.equipment().stream().filter(EquipmentDef::craftable)
                 .forEach(gear -> gear.craft().materials().forEach(m -> used.add(m.item())));
         // 奇境原件和合并图在独立图样目录。整张图的材料可达，才算有实际用途。
-        CONTENT.crafting().blueprints().stream().filter(bp -> HomesteadCrafting.WILD.equals(bp.source()))
+        CONTENT.crafting().blueprints().stream().filter(bp -> HomesteadCrafting.WILD.equals(bp.source()) || HomesteadCrafting.RIVER.equals(bp.source()))
                 .forEach(bp -> {
                     assertTrue(bp.materials().stream().allMatch(m -> reachable.contains(m.item())), bp.code());
                     bp.materials().forEach(m -> used.add(m.item()));

@@ -1251,6 +1251,12 @@ export function useHomestead(onSettlement) {
     }
     const uses = links.uses.map(line)
     const sources = links.sources.map(line)
+    const crossing = content.value?.riverSources?.find((row) => row.material === def.code)
+    if (crossing) {
+      const target = { type: 'pane', code: 'RIVER', focus: crossing.code }
+      sources.push({ text: t('games.homestead.tabRiver') + ' · ' + pickName(crossing, locale.value), target })
+      uses.push({ text: pickName({ name: crossing.art, nameEn: crossing.artEn }, locale.value), target })
+    }
     for (const map of content.value?.wildIndex || []) {
       const region = pickName(map, locale.value)
       for (const rival of map.foes) {

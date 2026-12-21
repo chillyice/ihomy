@@ -235,7 +235,7 @@ class HomesteadQuestFlowTest {
     void restoringAndSailingShareTheLockedInventoryWithoutOverwritingQuestUpgrades() {
         var saved = metaRow(currentEpoch());
         saved.setUpgrades("{\"PARALLEL\":1,\"OPEN_RIVER\":1}");
-        Map.of("SMALL_TIMBER", 12L, "PINE_TWIG", 4L, "P2_WOOD_T1_FIELD_ITEM", 0L).forEach((code, qty) -> {
+        Map.of("SMALL_TIMBER", 12L, "PINE_TWIG", 4L, "P2_WOOD_T1_FIELD_ITEM", 0L, "RIVER_MAT_REEDS", 0L).forEach((code, qty) -> {
             var item = new HomesteadItem();
             item.setUserId(USER);
             item.setQty(qty);
@@ -263,6 +263,15 @@ class HomesteadQuestFlowTest {
         assertEquals("WOOD", trip.crew());
         assertEquals(1, trip.crewLevel());
         assertEquals(2, reloaded.get("version"));
+        int revision = 2;
+        for (int leg = 1; leg <= 3; leg++) {
+            if (leg == 2) service.visitRiver(USER, 1L, new HomesteadRiverDTO(revision++, day, "VOY_REST", "REEDS", 1), null);
+            var pick = new HomesteadRiverDTO(revision++, day, "VOY_CHOOSE", "1:" + leg + ":" + (leg == 2 ? 1 : 0), 1);
+            service.visitRiver(USER, 1L, pick, null);
+            assertFalse(service.visitRiver(USER, 1L, pick, null).containsKey("riverReceipt"));
+        }
+        assertTrue(player.getCraftBlueprints().contains("BP_RIVER_REEDS"));
+        assertEquals(2L, items.stream().filter(row -> "RIVER_MAT_REEDS".equals(row.getItemCode())).mapToLong(HomesteadItem::getQty).sum());
         var progress = new ObjectMapper().readTree(saved.getUpgrades());
         assertEquals(1, progress.get("PARALLEL").asInt());
         assertEquals(1, progress.get("QUAY_WOOD").asInt());

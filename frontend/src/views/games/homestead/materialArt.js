@@ -1,3 +1,4 @@
+import riverRewards from '@/assets/games/homestead/river-rewards.svg'
 import routeBooks from '@/assets/games/homestead/materials-routes.svg'
 import woodland from '@/assets/games/homestead/materials-woodland.webp'
 import riverstone from '@/assets/games/homestead/materials-riverstone.webp'
@@ -352,3 +353,7 @@ export const fieldArt = Object.fromEntries(
 )
 export const starLensArt = materialCell(fieldKits, 15)
 export const observationArt = Object.fromEntries(['WILD', 'CRAFT', 'TRAVEL'].map((kind, i) => [kind, materialCell(fieldKits, 12 + i)]))
+
+;['REEDS', 'LOOM', 'KILN', 'HERON', 'STARS', 'BELL'].forEach((route, index) => {
+  materialArt['RIVER_MAT_' + route] = materialCell(riverRewards, index + 6)
+})

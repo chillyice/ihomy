@@ -692,6 +692,7 @@
           <RiverPane
             v-else-if="pane === 'RIVER'"
             :initial-cargo="cargoItem"
+            @blueprint="openTrailBlueprint"
             :initial-focus="riverFocus"
             @remember="riverFocus = $event"
             v-bind="{ busy, inventory, itemName, skillName, visitRiver, riverRevision, snapshotTime, textMode }"
@@ -1945,6 +1946,7 @@ function locateSource(target, context) {
     dungeonTab.value = 'FIELD'
   }
   navigate(target.code, keep)
+  if (target.code === 'RIVER') riverFocus.value = { tab: 'voyage', route: target.focus }
   if (target.code === 'SKILLS') skillFocus.value = target.focus || ''
   if (target.code === 'YARD') yardFocus.value = target.focus || ''
   if (target.code === 'EXPLORE') wildExplore.value = target.focus || ''

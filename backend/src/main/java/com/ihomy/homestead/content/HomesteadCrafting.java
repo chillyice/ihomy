@@ -14,6 +14,7 @@ public final class HomesteadCrafting {
     public static final String BASIC = "BASIC";
     public static final String CRAFT = "CRAFT";
     public static final String MERGE = "MERGE";
+    public static final String RIVER = "RIVER";
     public static final String TRAIL = "TRAIL";
     public static final String WILD = "WILD";
     private static final List<Integer> WORKWEAR_TIERS = List.of(1, 4, 7, 9);
@@ -133,6 +134,7 @@ public final class HomesteadCrafting {
             registerWild(frames, book, wilds, region);
         }
         this.wild = Map.copyOf(journeys);
+        for (var discipline : RiverDiscipline.values()) registerRiver(frames, book, discipline);
         var bracer = legacy.get("TASK_BRACER");
         book.put("BP_TASK_BRACER", new Blueprint("BP_TASK_BRACER", CRAFT, bracer.code(), bracer.name(), bracer.nameEn(),
                 bracer.craftSkill(), bracer.requireLevel(), "TASK_BRACER", List.of(), bracer.craft().materials(), bracer.craft().coins()));
@@ -243,6 +245,31 @@ public final class HomesteadCrafting {
     }
 
     /** 三章对应出行用品、开工用品和保养用品，合并沿用指定实例与预留校验。 */
+    private void registerRiver(Map<String, EquipmentDef> frames, Map<String, Blueprint> book, RiverDiscipline d) {
+        String workshop = switch (d) {
+            case REEDS, STARS -> "CRAFT";
+            case LOOM, HERON -> "SEWING";
+            case KILN, BELL -> "SMITH";
+        };
+        String slot = switch (d) {
+            case REEDS, BELL -> "WRIST";
+            case LOOM, HERON -> "WAIST";
+            case KILN -> "RING";
+            case STARS -> "NECK";
+        };
+        var base = baseCost(workshop, d.tier);
+        var materials = new ArrayList<>(base.materials());
+        materials.add(ActionDef.ItemAmount.of(d.material(), 1));
+        var cost = new EquipmentDef.EquipmentStep(base.coins(), List.copyOf(materials));
+        var gear = new EquipmentDef(d.gear(), slot, d.gather, workshop, HomesteadTier.LEVELS.get(d.tier - 1),
+                CRAFT, null, EquipmentDef.SCHOOL_COMMON, d.gather, null, Map.of(), null, d.gearName, d.gearNameEn,
+                "百工渡航线委托图样，需用" + d.materialName + "制作。",
+                "A ferry commission pattern made with " + d.materialNameEn + ".",
+                List.of(new EquipmentDef.EffectDef(d.effect, d.gather, d.bp, 0)),
+                cost, List.of(ActionDef.ItemAmount.of(materials.getFirst().item(), 1)), List.of());
+        register(frames, book, gear, CRAFT, RIVER, List.of(), cost);
+    }
+
     private void registerTrail(Map<String, EquipmentDef> frames, Map<String, Blueprint> book, TrailSeries line) {
         String prefix = "TRAIL_" + line.skill() + "_";
         var pieces = List.of(line.a(), line.b(), line.pair());

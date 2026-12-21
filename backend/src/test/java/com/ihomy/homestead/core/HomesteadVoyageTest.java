@@ -154,6 +154,82 @@ class HomesteadVoyageTest {
     }
 
     @Test
+    void lanternCreditIsPerTripButTicketsRemainDailyAndEarlyLandingDoesNotPay() {
+        var ctx = context(5);
+        for (var place : HomesteadRiverside.places()) ctx.progress().put("QUAY_" + place.skill(), 4);
+        ctx.progress().put("VOY_FINISHED_HERON", 1);
+        var route = HomesteadVoyageAtlas.ROUTES.stream().filter(r -> "STARS".equals(r.code())).findFirst().orElseThrow();
+        String path = new HomesteadWaterwayTest.Solver(HomesteadWaterway.view(ctx)).solve()[2];
+        for (int attempt = 0; attempt < 2; attempt++) {
+            ctx.stock().putAll(route.cost());
+            act(ctx, "VOY_SAIL", "STARS:WOOD");
+            assertThrows(IllegalArgumentException.class, () -> act(ctx, "WATER_SOLVE", path));
+            act(ctx, "VOY_CHOOSE", trip(ctx).choices().getFirst().code());
+            assertEquals(0, ctx.value("VOY_TRIP_LIGHTS"));
+            act(ctx, "WATER_SOLVE", path);
+            assertEquals(7, ctx.value("FERRY_TICKETS"));
+            if (attempt == 0) {
+                act(ctx, "VOY_LAND", "STARS");
+                assertEquals(0L, ctx.count("RIVER_MAT_STARS"));
+                assertEquals(0, ctx.value("VOY_TASK_STARS"));
+            } else {
+                for (int i = 2; i <= route.steps(); i++) act(ctx, "VOY_CHOOSE", trip(ctx).choices().getFirst().code());
+                assertEquals(2L, ctx.count("RIVER_MAT_STARS"));
+                assertEquals(1, ctx.value("VOY_TASK_STARS"));
+            }
+        }
+    }
+
+    @Test
+    void allSixErrandsAwardStudyAndGearMaterialsOnlyOnArrival() {
+        for (var route : HomesteadVoyageAtlas.ROUTES) {
+            var d = com.ihomy.homestead.content.RiverDiscipline.valueOf(route.code());
+            var ctx = context(5);
+            for (var place : HomesteadRiverside.places()) ctx.progress().put("QUAY_" + place.skill(), 4);
+            for (var line : HomesteadVoyageAtlas.ROUTES) ctx.progress().put("VOY_FINISHED_" + line.code(), 1);
+            assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_STUDY", route.code()));
+            for (int attempt = 0; attempt < 20 && ctx.value(d.completed()) == 0; attempt++) {
+                ctx.progress().remove("VOY_DAY");
+                ctx.stock().putAll(route.cost());
+                act(ctx, "VOY_SAIL", route.code() + ":FISHING");
+                for (int leg = 1; leg <= route.steps(); leg++) {
+                    if (leg == 2) {
+                        act(ctx, "VOY_REST", route.code());
+                        if ("STARS".equals(route.code())) {
+                            var path = new HomesteadWaterwayTest.Solver(HomesteadWaterway.view(ctx)).solve()[2];
+                            act(ctx, "WATER_SOLVE", path);
+                        }
+                    }
+                    int index = switch (d) {
+                        case REEDS -> leg == 2 ? 1 : 0;
+                        case LOOM -> (leg - 1) % 3;
+                        case HERON, KILN -> 2;
+                        case STARS -> 0;
+                        case BELL -> 1;
+                    };
+                    var choice = trip(ctx).choices().get(index);
+                    ctx.stock().putAll(choice.cost());
+                    assertEquals(0L, ctx.count(d.material()));
+                    act(ctx, "VOY_CHOOSE", choice.code());
+                }
+            }
+            assertEquals(2L, ctx.count(d.material()), route.code());
+            assertEquals(1, ctx.value(d.completed()));
+            assertEquals(2L, last(ctx).loot().get(d.material()));
+            var gear = CONTENT.gear(d.gear());
+            assertEquals(d.gather, gear.effects().getFirst().target());
+            assertTrue(gear.craft().materials().stream().anyMatch(row -> row.item().equals(d.material()) && row.qty() == 1));
+            assertEquals("RIVER", CONTENT.crafting().blueprint(d.blueprint()).source());
+            act(ctx, "FERRY_STUDY", route.code());
+            assertEquals(1L, ctx.count(d.material()));
+            assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_STUDY", route.code()));
+            var bonus = HomesteadRiver.bonus(ctx.progress(), d.process, "PROCESS");
+            assertEquals(d.bonusBp, bonus.speedBp() + bonus.saveBp() + bonus.xpBp());
+            assertEquals(HomesteadBonus.NONE, HomesteadRiver.bonus(ctx.progress(), "MILL", "PROCESS"));
+        }
+    }
+
+    @Test
     void innIsOncePerTripAndFirstArrivalFundsOneStamp() {
         var ctx = context(5);
         ctx.progress().put("QUAY_WOOD", 4);

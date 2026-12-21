@@ -132,6 +132,7 @@ export function equipmentSources(gear, definitions = []) {
 export function patternRoutes(entry, content) {
   const source = entry?.source
   if (!source || source === 'BASIC') return []
+  if (source === 'RIVER') return [{ label: 'tabRiver', type: 'pane', code: 'RIVER', focus: entry.output.slice(6) }]
   if (source === 'TRAIL') {
     const [, skill, part] = entry.output.split('_')
     return [{ label: 'tabTrail', type: 'trail', skill, tab: 'book', step: ['A', 'B', 'PAIR'].indexOf(part) + 1 }]

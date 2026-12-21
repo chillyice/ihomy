@@ -11,6 +11,8 @@
           <strong>{{ nameOf(routeOf(last.route)) }} · {{ last.finished ? t('complete') : t('returned') }}</strong>
           <span v-if="newPage">{{ t('recorded', { name: nameOf(newPage) }) }}</span>
         </div>
+        <strong v-if="routeOf(last.route)?.commission?.delivered">{{ t('deliveredTask') }}</strong>
+        <small v-else-if="last.finished">{{ t('retryTask') }}</small>
         <strong v-if="routeOf(last.route)?.order?.active">{{
           t(routeOf(last.route).order.delivered ? 'delivered' : 'missedOrder', routeOf(last.route).order)
         }}</strong>
@@ -25,6 +27,7 @@
         </details>
       </div>
 
+      <p v-if="lockedTarget" class="warn">{{ t('previous', { name: nameOf(lockedTarget), route: nameOf(visibleRoutes.at(-1)) }) }}</p>
       <div class="routes" role="group" :aria-label="t('routes')">
         <button
           v-for="entry in visibleRoutes"
@@ -46,6 +49,13 @@
         </button>
       </div>
 
+      <RiverCommission
+        :route="route"
+        v-bind="{ inventory, itemName, skillName, busy }"
+        @study="act('FERRY_STUDY', $event)"
+        @blueprint="$emit('blueprint', $event)"
+        @inspect="$emit('inspect', $event)"
+      />
       <section class="paper chart">
         <div class="bill">
           <p>{{ textOf(route, 'desc') }}</p>
@@ -124,6 +134,7 @@
         </div>
       </section>
 
+      <RiverCommission :route="route" sailing />
       <section v-if="voyage.stop && !landing" class="paper">
         <button type="button" class="hs-mini" :disabled="busy || voyage.rested" @click="act('VOY_REST', trip.route)">
           {{ $t(voyage.rested ? 'games.homestead.pilot' : 'games.homestead.stopOver') }}
@@ -214,6 +225,7 @@ import { useI18n } from 'vue-i18n'
 import { pickName } from '@/utils/games/homestead'
 import PlaceArt from './PlaceArt.vue'
 import MaterialIcon from './MaterialIcon.vue'
+import RiverCommission from './RiverCommission.vue'
 import RiverCargo from './RiverCargo.vue'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
 import messages from './riverVoyageMessages'
@@ -221,13 +233,14 @@ import messages from './riverVoyageMessages'
 const props = defineProps({
   voyage: { type: Object, required: true },
   inventory: { type: Object, default: () => ({}) },
+  skillName: Function,
   itemName: { type: Function, required: true },
   busy: Boolean,
   initialRoute: String,
   initialCrew: String,
   initialOrder: Boolean,
 })
-const emit = defineEmits(['act', 'inspect', 'supply', 'remember', 'quay'])
+const emit = defineEmits(['blueprint', 'act', 'inspect', 'supply', 'remember', 'quay'])
 const { locale, t } = useI18n({ useScope: 'local', messages })
 const visibleRoutes = computed(() =>
   props.voyage.routes.filter((entry, index) => !index || entry.finished || props.voyage.routes[index - 1].finished),
@@ -264,7 +277,10 @@ const crewName = (code, level) => {
   return level ? t('level', { name, level }) : name
 }
 
-const selectedRoute = ref(visibleRoutes.value.find((row) => row.code === props.initialRoute)?.code || '')
+const lockedTarget = computed(() =>
+  visibleRoutes.value.some((row) => row.code === props.initialRoute) ? null : routeOf(props.initialRoute),
+)
+const selectedRoute = ref(lockedTarget.value ? visibleRoutes.value.at(-1).code : routeOf(props.initialRoute)?.code || '')
 function selectRoute(code) {
   if (!props.voyage.trip && visibleRoutes.value.some((row) => row.code === code)) selectedRoute.value = code
 }

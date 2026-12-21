@@ -125,6 +125,8 @@
         ref="voyagePanel"
         tabindex="-1"
         :voyage="river.voyage"
+        :skill-name="skillName"
+        @blueprint="$emit('blueprint', $event)"
         :initial-route="route"
         :initial-crew="crew"
         :initial-order="order"
@@ -138,9 +140,9 @@
         @inspect="$emit('inspect', $event)"
       >
         <template #stop>
-          <details :open="river.water.best < 0">
+          <details :open="river.water.best < 0 || starsPending">
             <summary>{{ t('games.homestead.lightStop') }}</summary>
-            <RiverWaterway :key="river.day" :board="river.water" :busy="pending" @act="act" />
+            <RiverWaterway :challenge="starsPending" :key="river.day" :board="river.water" :busy="pending" @act="act" />
           </details>
         </template>
       </RiverVoyage>
@@ -233,10 +235,14 @@ const props = defineProps({
   initialFocus: Object,
   textMode: Boolean,
 })
-const emit = defineEmits(['chain', 'inspect', 'remember', 'supply'])
+const emit = defineEmits(['blueprint', 'chain', 'inspect', 'remember', 'supply'])
 const { t, locale } = useI18n()
 const label = (key, params) => t('games.homestead.river.' + key, params || {})
 const local = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
+const starsPending = computed(
+  () =>
+    river.value.voyage.trip?.route === 'STARS' && river.value.voyage.routes.find((row) => row.code === 'STARS').commission?.progress < 2,
+)
 const boatyard = computed(() => river.value.quay.places[0])
 const arrived = computed(() => river.value.voyage.routes[0].finished > 0)
 const nextShop = computed(() => river.value.quay.places.find((site) => !site.level))

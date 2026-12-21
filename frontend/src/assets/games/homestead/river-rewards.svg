@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+ <linearGradient id="gold" x2=".3" y2="1"><stop stop-color="#fff1a7"/><stop offset=".5" stop-color="#eba748"/><stop offset="1" stop-color="#a35a28"/></linearGradient>
+ <linearGradient id="jade" x2=".7" y2="1"><stop stop-color="#bff7da"/><stop offset=".5" stop-color="#42b6a9"/><stop offset="1" stop-color="#18626c"/></linearGradient>
+ <linearGradient id="blue" x2=".4" y2="1"><stop stop-color="#c5e7ff"/><stop offset=".5" stop-color="#6297da"/><stop offset="1" stop-color="#404481"/></linearGradient>
+ <radialGradient id="pearl" cx=".35" cy=".25" r=".8"><stop stop-color="white"/><stop offset=".6" stop-color="#95cee8"/><stop offset="1" stop-color="#545394"/></radialGradient>
+ <path id="star" d="M0 -12 3 -3 11 0 3 3 0 12 -3 3 -11 0 -3 -3Z" fill="#fff1ab"/>
+</defs>
+<g stroke="#402c2c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="url(#gold)">
+<!-- Six pieces of work gear -->
+<g transform="rotate(-25 32 32)"><path fill="#99603b" d="M12 12Q32 5 52 12L47 53Q32 59 17 53Z"/><path d="M11 10Q32 3 53 10V18Q32 12 11 18ZM15 46Q32 51 49 46V54Q32 60 15 54Z"/><path d="M32 17L45 31 32 46 19 31Z"/><path fill="url(#jade)" d="M32 23Q44 39 32 39Q20 39 32 23Z"/></g>
+<g transform="translate(64)"><path fill="url(#blue)" d="M7 17Q30 26 57 13L55 34 9 40ZM30 33L17 56 33 51 37 37 48 56 56 50 42 32Z"/><path d="M7 19L56 30M10 36L55 17" stroke="#f1db95"/><path d="M19 30L33 17 45 30 33 42Z"/><circle cx="32" cy="30" r="6" fill="url(#blue)"/></g>
+<g transform="translate(128) rotate(24 32 32)"><path fill-rule="evenodd" d="M11 35a21 22 0 1 0 42 0a21 22 0 1 0 -42 0M19 35a13 14 0 1 0 26 0a13 14 0 1 0 -26 0"/><path fill="#d76035" d="M15 14L25 5H40L49 14 34 29 22 25Z"/><path stroke="#ffcc75" d="M21 14H43M28 9L25 14 32 24"/></g>
+<g transform="translate(192)"><path fill="url(#jade)" d="M20 20L13 7 28 11 37 5 50 10 43 21Q69 53 33 57Q-3 53 20 20Z"/><path d="M18 18H46V24H18Z"/><path fill="#fffae5" d="M20 47Q19 27 44 26L39 35 33 37 36 39Q31 46 20 47Z"/><path d="M18 51L34 35"/></g>
+<g transform="translate(0 64)"><path d="M10 5Q15 23 32 27Q50 20 54 5" fill="none" stroke="#b87741" stroke-width="5"/><path d="M32 13L40 25 55 35 40 47 32 59 24 47 9 35 24 25Z"/><circle fill="url(#blue)" cx="32" cy="35" r="14"/><use href="#star" transform="translate(32 35)" stroke="none"/></g>
+<g transform="translate(64 64) rotate(-18 32 32)"><path fill-rule="evenodd" d="M5 31a27 20 0 1 0 54 0a27 20 0 1 0 -54 0M13 29a19 11 0 1 0 38 0a19 11 0 1 0 -38 0"/><circle cx="35" cy="50" r="6"/><path d="M23 49Q28 43 27 37Q35 25 43 37Q42 43 48 49Z"/><path d="M30 43H41" stroke="#fff1a7"/></g>
+<!-- Route materials -->
+<g transform="translate(128 64) rotate(-34 32 32)"><path d="M18 8H44V55H18Z" fill="#bd7745"/><path d="M26 9V50M36 8V54" stroke="#ffc876"/><ellipse cx="31" cy="10" rx="14" ry="6"/><ellipse cx="31" cy="54" rx="14" ry="6"/><path fill="#eb6135" d="M31 10Q17 29 31 40Q44 31 31 10Z"/></g>
+<g transform="translate(192 64) rotate(25 32 32)"><rect x="14" y="6" width="36" height="52" rx="5"/><rect fill="url(#blue)" x="12" y="14" width="40" height="36" rx="8"/><path d="M16 21L45 29M17 29L46 37M17 37L43 44" stroke="#ceeeff"/><path d="M47 40Q61 42 57 55" stroke="#4971c7" fill="none"/></g>
+<g transform="translate(0 128)"><path d="M5 47L16 32 26 29 33 16 42 28 49 31 59 48Q31 59 5 47Z" fill="#df7542"/><path d="M13 45L30 37 35 27 42 39 51 45" stroke="#ffc369" fill="none"/><use href="#star" transform="translate(18 18) scale(.8)"/></g>
+<g transform="translate(64 128)"><path fill="url(#jade)" d="M32 4Q51 27 51 39A19 19 0 1 1 13 39Q13 27 32 4Z"/><path d="M21 39Q20 33 28 24" stroke="white" fill="none" stroke-width="5"/></g>
+<g transform="translate(128 128)"><circle cx="31" cy="35" r="23" fill="url(#pearl)"/><use href="#star" transform="translate(44 17) scale(1.15)"/><circle cx="22" cy="27" r="5" stroke="none" fill="white"/></g>
+<g transform="translate(192 128)"><path d="M9 22L37 8 56 19 52 42 25 56 6 44Z"/><path fill="#9f5836" d="M26 34L56 19 52 42 25 56Z"/><path d="M9 22L26 34M21 22L37 14 44 18 28 26Z" fill="#ba6735"/><path d="M33 39L48 31" stroke="#f7be6e"/></g>
+</g></svg>

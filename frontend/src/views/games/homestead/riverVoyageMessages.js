@@ -1,5 +1,8 @@
 export default {
   'zh-CN': {
+    deliveredTask: '委托已交付，专属素材入库，装备图样与技法蓝图已开放。',
+    retryTask: '本趟未完成委托，可再次启航。',
+    previous: '{name}尚未开放，先抵达{route}终点。',
     routes: '选择航线',
     order: '承运委托 · {steps} 段 · 已交 {completed} 趟',
     firstArrival: '完整到岸一次，解锁两站承运委托。',
@@ -57,6 +60,9 @@ export default {
     clue: '线索',
   },
   en: {
+    deliveredTask: 'Errand delivered. Material stored, gear pattern and technique unlocked.',
+    retryTask: 'Errand incomplete. Try again on another sailing.',
+    previous: '{name} is locked. Reach the end of {route} first.',
     routes: 'Choose a route',
     order: 'Freight contract · {steps} legs · {completed} delivered',
     firstArrival: 'Reach the end once to unlock a contract with two extra stops.',

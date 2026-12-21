@@ -1,3 +1,4 @@
+import riverRewards from '@/assets/games/homestead/river-rewards.svg'
 import arsenal from '@/assets/games/homestead/gear-arsenal.svg'
 import collection01 from '@/assets/games/homestead/gear-final-01.webp'
 import collection02 from '@/assets/games/homestead/gear-final-02.webp'
@@ -81,6 +82,10 @@ function registerSheet(sheet, rows, columns = 4, height = 4) {
   })
 }
 
+registerSheet(riverRewards, [
+  ['RIVER_REEDS', 'RIVER_LOOM', 'RIVER_KILN', 'RIVER_HERON'],
+  ['RIVER_STARS', 'RIVER_BELL'],
+])
 registerSheet(
   wildGear,
   Array.from({ length: 4 }, (_, row) => Array.from({ length: 4 }, (_, column) => `WILD_GEAR_${row * 4 + column}`)),

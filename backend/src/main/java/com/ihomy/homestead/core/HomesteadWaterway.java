@@ -104,6 +104,8 @@ public final class HomesteadWaterway {
     public static Change act(Context ctx, String action, String target, int quantity) {
         if (!"WATER_SOLVE".equals(action) || quantity != 1) throw new IllegalArgumentException("请提交一条水路");
         int lights = score(board(ctx.day()), target);
+        if (ctx.value("VOY_TRIP_STARS") > 0 && HomesteadVoyage.atStop(ctx))
+            ctx.progress().merge("VOY_TRIP_LIGHTS", lights, Math::max);
         int previous = best(ctx);
         if (lights <= previous) {
             return new Change(Map.of(), Map.of(), "今日最佳仍是 " + previous + " 盏。", "Today's best is still " + previous + ".");

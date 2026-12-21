@@ -37,8 +37,14 @@
         <button type="button" class="hs-mini" :disabled="busy || path.length === 1" @click="path = [board.start]">
           {{ label('reset') }}
         </button>
-        <button v-if="docked && payout > 0" type="button" class="hs-mini is-main" :disabled="busy" @click="submit">
-          {{ label('settle', { n: payout }) }}
+        <button
+          v-if="docked && (payout > 0 || (challenge && lights >= 2))"
+          type="button"
+          class="hs-mini is-main"
+          :disabled="busy"
+          @click="submit"
+        >
+          {{ payout ? label('settle', { n: payout }) : $t('games.homestead.river.water') }}
         </button>
       </div>
       <p role="status" v-if="docked && !payout">{{ label(board.best === 3 ? 'perfect' : 'improve') }}</p>
@@ -49,7 +55,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-const props = defineProps({ board: { type: Object, required: true }, busy: Boolean })
+const props = defineProps({ challenge: Boolean, board: { type: Object, required: true }, busy: Boolean })
 const emit = defineEmits(['act'])
 const { t } = useI18n()
 const label = (key, params) => t('games.homestead.river.' + key, params || {})
@@ -105,7 +111,7 @@ function onKey(event) {
   move(current.value + shift)
 }
 function submit() {
-  if (!docked.value || !payout.value) return
+  if (!docked.value || (!payout.value && !(props.challenge && lights.value >= 2))) return
   emit('act', { action: 'WATER_SOLVE', target: path.value.map((index) => String.fromCharCode(65 + index)).join(''), quantity: 1 })
 }
 </script>

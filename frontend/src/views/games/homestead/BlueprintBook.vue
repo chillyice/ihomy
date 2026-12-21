@@ -50,7 +50,7 @@
               <GearStatLine v-if="recipe.attrsText" :stats="recipe.stats" :fallback="recipe.attrsText" />
             </p>
             <p class="book-source">
-              {{ sourceLabel(entry.source) }}
+              {{ sourceLabel(entry) }}
               <template v-if="!entry.unlocked && entry.chancePpm">
                 · {{ $t('games.homestead.remake.poolChance', { n: entry.chancePpm / 10000 }) }}</template
               >
@@ -216,7 +216,12 @@ const canMerge = computed(() => {
   )
 })
 const gearName = (code) => pickName(props.gearMap?.[code], locale.value) || code
-function sourceLabel(code) {
+function sourceLabel(entry) {
+  const code = entry.source
+  if (code === 'RIVER') {
+    const route = props.content?.riverSources?.find((row) => 'RIVER_' + row.code === entry.output)
+    return t('games.homestead.tabRiver') + ' · ' + (route ? pickName(route, locale.value) : t('games.homestead.river.voyage'))
+  }
   const key = 'games.homestead.remake.sources.' + (code?.startsWith('REWARD:') ? 'REWARD' : code)
   return te(key) ? t(key) : code
 }

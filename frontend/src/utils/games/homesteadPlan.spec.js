@@ -43,6 +43,9 @@ describe('图样和技能书来源', () => {
     expect(patternRoutes({ source: 'WILD', output: 'WILD_GEAR_7' })).toMatchObject([{ map: 1, enemy: undefined }])
     expect(patternRoutes({ source: 'WILD', output: 'WILD_GEAR_7', unlocked: true })).toMatchObject([{ map: 1, enemy: 6 }])
     expect(patternRoutes({ source: 'BATTLE_CHALLENGE' })).toMatchObject([{ code: 'DUNGEON', monster: 'HUNT_BOSS_4' }])
+    expect(patternRoutes({ source: 'RIVER', output: 'RIVER_KILN' })).toEqual([
+      { type: 'pane', code: 'RIVER', label: 'tabRiver', focus: 'KILN' },
+    ])
     expect(patternRoutes({ source: 'TASK_BRACER' })).toMatchObject([{ code: 'QUEST' }])
     expect(patternRoutes({ source: 'SURVEY' })).toMatchObject([{ code: 'EXPLORE' }])
     const content = {
