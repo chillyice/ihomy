@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOLL_CARRY, DOLL_SLOTS, groupGearBySlot, offhandIcon } from './homesteadDoll'
+import { DOLL_CARRY, DOLL_SLOTS, groupGearByCategory, inventoryTile, offhandIcon } from './homesteadDoll'
 import { slotFamily } from './homestead'
 
 // 与后端 HomesteadConst.GEAR_SLOTS 同口径:后端加格时这里必须一起加,
@@ -29,35 +29,48 @@ describe('homesteadDoll 纸娃娃布局', () => {
     expect(offhandIcon('SOMETHING_ELSE')).toBe('🛠️')
   })
 
-  it('按穿戴槽分组:武器在前,行囊两袋并组、任务装备并组,未识别家族仍可查看', () => {
-    const rows = ['RING', 'HEAD', 'WEAPON', 'TASK_BADGE', 'CHARM', 'SKIN', 'BOX', 'NEW'].map((family) => ({ family }))
-    expect(groupGearBySlot(rows)).toEqual([
-      ['WEAPON', [rows[2]]],
-      ['HEAD', [rows[1]]],
-      ['RING', [rows[0]]],
-      ['CHARM', [rows[4]]],
-      ['CARRY', [rows[5], rows[6]]],
-      ['TASK', [rows[3]]],
-      ['OTHER', [rows[7]]],
+  it('库存按大类排成独立的组，跳过空组，保留同类原顺序和未识别家族', () => {
+    const rows = ['RING', 'HEAD', 'WEAPON', 'TASK_BADGE', 'CHARM', 'SKIN', 'BOX', 'NEW', 'WRIST', 'TASK_BRACER'].map((family) => ({
+      family,
+    }))
+    expect(groupGearByCategory(rows)).toEqual([
+      ['weapon', [rows[2]]],
+      ['armor', [rows[1], rows[8]]],
+      ['accessory', [rows[0], rows[4]]],
+      ['bag', [rows[5], rows[6]]],
+      ['quest', [rows[3], rows[9]]],
+      ['other', [rows[7]]],
     ])
-    expect(groupGearBySlot([])).toEqual([])
+    expect(groupGearByCategory([])).toEqual([])
   })
 
-  it('同槽位按工作线再分组:混装件在前,线按技能码排序,行囊/任务不拆线', () => {
+  it('筛选后同类的不同部位、不同工作线不再拆组', () => {
     const rows = [
       { family: 'HEAD', line: 'COOKING' },
       { family: 'HEAD' },
       { family: 'HEAD', line: 'ALCHEMY' },
       { family: 'BODY', line: 'SEWING' },
-      { family: 'BOX', line: 'CRAFT' },
     ]
-    expect(groupGearBySlot(rows)).toEqual([
-      ['HEAD', [rows[1]]],
-      ['HEAD:ALCHEMY', [rows[2]]],
-      ['HEAD:COOKING', [rows[0]]],
-      ['BODY:SEWING', [rows[3]]],
-      ['CARRY', [rows[4]]],
-    ])
+    expect(groupGearByCategory(rows)).toEqual([['armor', rows]])
+  })
+
+  it('物品栏与装备页保留同名实例、强化值、穿戴状态及工具和行囊的正确阶位', () => {
+    const sword = { code: 'IRON_SWORD', name: '铁剑', tier: 5 }
+    expect(inventoryTile({ ...sword, id: 1, enhance: 3, wornSlot: 'WEAPON' })).toMatchObject({
+      key: 'GEAR:1',
+      id: 1,
+      name: '铁剑 +3',
+      badge: 'T5',
+      wornSlot: 'WEAPON',
+    })
+    expect(inventoryTile({ ...sword, id: 2, enhance: 0 })).toMatchObject({ key: 'GEAR:2', id: 2, name: '铁剑' })
+    expect(inventoryTile({ code: 'OFF_GATHER', rank: 2 })).toMatchObject({ key: 'TOOL:OFF_GATHER', badge: 'T2' })
+    expect(inventoryTile({ code: 'LUNCHBOX', id: 10, tier: 1, carryTier: 4 }).badge).toBe('T4')
+    expect(inventoryTile({ code: 'T_WOOD', name: '铁伐斧', tier: 4, enhance: 5 })).toMatchObject({
+      key: 'TOOL:T_WOOD',
+      name: '铁伐斧 +5',
+      badge: 'T4',
+    })
   })
 
   it('14 格与后端 GEAR_SLOTS 一一对应且不重复', () => {

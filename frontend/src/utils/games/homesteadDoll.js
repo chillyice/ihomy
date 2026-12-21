@@ -25,57 +25,38 @@ export const DOLL_CARRY = Object.freeze([
 export const OFFHAND_ICONS = Object.freeze({ OFF_GATHER: '🧺', OFF_PROCESS: '🥣', OFF_SERVICE: '🛠️' })
 export const offhandIcon = (code) => OFFHAND_ICONS[code] || '🛠️'
 
-// 库存按穿戴槽分组:武器在前,身体各槽各一组;行囊两袋并成一组,任务三格并成一组。
-// 工具不是掉落实例,由 GearPane 单独拼一组(工具也是装备,只占主手/副手)。
-const gearGroupOrder = [
-  'WEAPON',
-  'HEAD',
-  'NECK',
-  'SHOULDER',
-  'BODY',
-  'CLOAK',
-  'WRIST',
-  'HANDS',
-  'WAIST',
-  'FEET',
-  'RING',
-  'CHARM',
-  'CARRY',
-  'TASK',
-]
-const groupOfFamily = (family) =>
-  family === 'BOX' || family === 'SKIN' ? 'CARRY' : String(family || '').startsWith('TASK_') ? 'TASK' : family
+// 库存按用途大类展示。部位、流派等仍由装备页筛选，不随工作线拆出零散小组。
+const gearCategories = {
+  weapon: ['WEAPON'],
+  armor: ['HEAD', 'SHOULDER', 'BODY', 'CLOAK', 'HANDS', 'WRIST', 'WAIST', 'FEET'],
+  accessory: ['NECK', 'RING', 'CHARM'],
+  bag: ['BOX', 'SKIN'],
+}
+const categoryByFamily = new Map(Object.entries(gearCategories).flatMap(([key, families]) => families.map((family) => [family, key])))
 
-// 工作装备带蓝本工作线(line=技能码):同槽内按线再分组,键形如 HEAD:ALCHEMY;行囊/任务合并组不拆线。
-const groupKeyOf = (piece) => {
-  const family = groupOfFamily(piece.family)
-  return piece.line && family !== 'CARRY' && family !== 'TASK' ? `${family}:${piece.line}` : family
+export function groupGearByCategory(rows) {
+  const groups = new Map([...Object.keys(gearCategories), 'quest', 'other'].map((key) => [key, []]))
+  for (const piece of rows) {
+    const category = piece.family?.startsWith('TASK_') ? 'quest' : categoryByFamily.get(piece.family) || 'other'
+    groups.get(category).push(piece)
+  }
+  return [...groups].filter(([, pieces]) => pieces.length)
 }
 
-export function groupGearBySlot(rows) {
-  const order = new Map(gearGroupOrder.map((key, index) => [key, index]))
-  const buckets = new Map()
-  const other = []
-  for (const piece of rows) {
-    const key = groupKeyOf(piece)
-    if (!order.has(key.split(':')[0])) {
-      other.push(piece)
-      continue
-    }
-    const bucket = buckets.get(key) || []
-    bucket.push(piece)
-    buckets.set(key, bucket)
+// 两页的同一件装备共用实例键。工具按编号唯一，行囊的容器阶位优先。
+export function inventoryTile(row) {
+  const tier = row.carryTier || row.tier || row.rank
+  return {
+    key: row.id == null ? 'TOOL:' + row.code : 'GEAR:' + row.id,
+    id: row.id,
+    code: row.code,
+    name: row.enhance > 0 ? row.name + ' +' + row.enhance : row.name,
+    tier,
+    badge: tier ? 'T' + tier : null,
+    icon: row.icon,
+    wornSlot: row.wornSlot,
+    locked: row.locked,
+    pending: row.pending,
+    reservedForMerge: row.reservedForMerge,
   }
-  // 同槽内先放没登记工作线的混装件,再按工作线码排;槽位顺序仍按 gearGroupOrder
-  const rank = (key) => {
-    const [family, line] = key.split(':')
-    return [order.get(family), line ? 1 : 0, line || '']
-  }
-  const out = [...buckets].sort((a, b) => {
-    const [fa, la, sa] = rank(a[0])
-    const [fb, lb, sb] = rank(b[0])
-    return fa - fb || la - lb || sa.localeCompare(sb)
-  })
-  if (other.length) out.push(['OTHER', other])
-  return out
 }

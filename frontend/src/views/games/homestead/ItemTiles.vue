@@ -13,6 +13,9 @@
         ['is-tier-' + row.tier]: row.tier >= 1 && row.tier <= 9,
       }"
       :aria-pressed="(row.key ?? row.code) === selected"
+      :title="row.tileTitle"
+      :aria-label="row.tileTitle"
+      :aria-haspopup="row.opensDialog ? 'dialog' : undefined"
       :data-hs-item="row.item || row.code || row.key || undefined"
       @click="select(row, $event)"
     >
@@ -32,6 +35,7 @@
         <span class="hs-tile-name">{{ row.name }}</span>
         <small v-if="row.badge != null" class="hs-tile-count">{{ row.badge }}</small>
       </slot>
+      <slot name="marker" :row="row" />
     </button>
   </div>
 </template>

@@ -32,15 +32,9 @@
         </template>
       </ItemTiles>
     </section>
-    <section v-if="ownedToolRows.length" class="hs-bag-group">
-      <h3 class="hs-sub">{{ $t('games.homestead.bagSection.TOOL') }}</h3>
-      <ItemTiles :rows="ownedToolRows" selected="" :label="$t('games.homestead.bagSection.TOOL')" @select="$emit('inspect', $event)" />
-    </section>
-    <section v-if="ownedGearRows.length" class="hs-bag-group">
-      <h3 class="hs-sub">{{ $t('games.homestead.bagSection.GEAR') }}</h3>
-      <ItemTiles :rows="ownedGearRows" selected="" :label="$t('games.homestead.bagSection.GEAR')" @select="$emit('inspect', $event)" />
-    </section>
-    <p v-if="!itemSections.length && !ownedToolRows.length && !ownedGearRows.length" class="hs-empty">
+    <GearInventoryGroup :rows="ownedToolRows" :label="$t('games.homestead.bagSection.TOOL')" @inspect="$emit('inspect', $event)" />
+    <GearInventoryGroup :rows="gearRows" :label="$t('games.homestead.bagSection.GEAR')" @inspect="$emit('inspect', $event)" />
+    <p v-if="!itemSections.length && !ownedToolRows.length && !gearRows.length" class="hs-empty">
       {{ $t('games.homestead.bagEmpty') }}
     </p>
   </template>
@@ -126,6 +120,7 @@ import { directSale } from './directSale'
 import { mealBuffs } from '@/utils/games/homesteadBag'
 import { offhandIcon } from '@/utils/games/homesteadDoll'
 import ItemTiles from './ItemTiles.vue'
+import GearInventoryGroup from './GearInventoryGroup.vue'
 import ItemPicker from './ItemPicker.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -214,30 +209,10 @@ function pickService(code, mode = props.serviceMode) {
   props.openQty(item.value, mode)
   emit('inspect', code)
 }
-const ownedToolRows = computed(() =>
-  [
-    ...props.toolRows,
-    ...props.offhandRows.filter((row) => row.rank > 0).map((row) => ({ ...row, tier: row.rank, icon: offhandIcon(row.code) })),
-  ]
-    .filter((row) => row.tier > 0)
-    .map((row) => ({
-      key: 'TOOL:' + row.code,
-      code: row.code,
-      icon: row.icon,
-      name: row.name,
-      tier: row.tier,
-      badge: 'T' + row.tier,
-    })),
-)
-const ownedGearRows = computed(() =>
-  (props.gearRows || []).map((row) => ({
-    key: 'GEAR:' + row.id,
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    badge: row.carryTier ? 'T' + row.carryTier : Number(row.enhance) > 0 ? '+' + row.enhance : '',
-  })),
-)
+const ownedToolRows = computed(() => [
+  ...props.toolRows.filter((row) => row.tier > 0),
+  ...props.offhandRows.filter((row) => row.rank > 0).map((row) => ({ ...row, icon: offhandIcon(row.code) })),
+])
 const modeLabel = (mode) =>
   ({
     CONVERT: 'games.homestead.services.convert',

@@ -844,24 +844,6 @@ html .hs-shell .hs-upgrade-card,
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
 }
-.hs-stock-groups {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px 12px;
-}
-.hs-stock-groups section {
-  min-width: 0;
-  max-width: 100%;
-}
-.hs-stock-groups h4 {
-  margin: 0 0 3px;
-  font-size: 12px;
-}
-.hs-stock-groups h4 small {
-  font-weight: normal;
-  color: var(--color-text-secondary);
-}
 .hs-stock-grid {
   display: flex;
   gap: 4px;
