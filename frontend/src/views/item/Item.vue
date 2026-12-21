@@ -139,17 +139,15 @@ const onShareSaved = () => panelRef.value?.loadHouses()
     height: calc(100dvh - 100px);
   }
 }
-/* 暖居外壳为户型图全出血把 gc-main/.page 的留白清零(见 main.css item 段),
- * 列表模式只是普通内容页,补回与其它内容页一致的 24px 留白,表格不再顶到容器边界 */
-html.theme-warm .fp-list {
+/* 暖居桌面外壳为户型图全出血把 gc-main/.page 的留白清零(见 main.css item 段),
+ * 列表模式只是普通内容页,补回与其它内容页一致的 24px 留白,表格不再顶到容器边界。
+ * 只在 gc-main 内生效(:where 不增优先级):手机布局没有这层清零,列表沿用 .page 的 12px 标尺,不再另补 */
+html.theme-warm :where(.gc-main) .fp-list {
   padding: 24px;
 }
 @media (max-width: 768px) {
   .fp-page {
     height: calc(100dvh - 120px);
-  }
-  html.theme-warm .fp-list {
-    padding: 16px;
   }
 }
 </style>

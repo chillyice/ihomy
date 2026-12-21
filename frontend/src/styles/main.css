@@ -624,8 +624,11 @@ html.theme-warm .music-player {
   background: var(--color-card) !important;
   border-color: var(--color-border) !important;
 }
-/* 内容页:去掉 .page 上/左右 padding(顶部留白交给 gc-main 一层,避免两层叠加让工具栏太靠下;左右留白同理交给 gc-main) */
-html.theme-warm .page {
+/* 内容页:去掉 .page 上/左右 padding(顶部留白交给 gc-main 一层,避免两层叠加让工具栏太靠下;左右留白同理交给 gc-main)。
+   只在暖居桌面外壳内生效:留白既然交给 gc-main,就只该在 gc-main 里有这一让。手机布局没有 gc-main、也没有别的容器
+   替 .page 留白,运维账号的旧版 .app-main 同样不带内边距;不限定宿主时这条的 (0,2,1) 会压过下面移动端的 .page 12px 标尺
+   (以及 .page.ops-page),内容贴着屏幕边。:where() 不计优先级,gc-main 内的层叠与限定前完全一致 */
+html.theme-warm :where(.gc-main) .page {
   padding-top: 0;
   padding-left: 0;
   padding-right: 0;
@@ -869,7 +872,7 @@ html.game-wide .page.game-page {
   background: var(--gs-bg);
 }
 /* 暖居主题把内容页的上/左右内边距清零(留白交给 gc-main 一层),游戏外壳必须保留自己四周的一圈,
-   否则头部与棋盘会贴到容器边缘;这里显式压过 `html.theme-warm .page`,任何主题档 --gs-pad 都生效 */
+   否则头部与棋盘会贴到容器边缘;这里显式压过 `html.theme-warm :where(.gc-main) .page`,任何主题档 --gs-pad 都生效 */
 html.theme-warm .page.game-shell {
   --gs-page-ground:
     linear-gradient(var(--album-page-wash), var(--album-page-wash)), var(--home-grain) center / var(--home-grain-size) var(--color-bg);
@@ -1649,11 +1652,14 @@ html.theme-warm .gc-pin .game-topbar {
 html.theme-warm .gc-main:has(.fp-page) {
   padding: 0;
 }
-html.theme-warm .fp-page {
+/* 画板铺满主区同样只属于暖居桌面外壳(与上面 .page 那条同理,:where 不增优先级)。
+   手机布局里没有 gc-main:height:100% 在不定高的容器里会塌成内容高(画布只剩一百多像素),
+   padding:0 让顶栏与画布贴死屏幕左右边——手机端交给 Item.vue 的 100dvh 档与 .page 标尺 */
+html.theme-warm :where(.gc-main) .fp-page {
   height: 100%;
   padding: 0;
 }
-html.theme-warm .fp-main {
+html.theme-warm :where(.gc-main) .fp-main {
   border-radius: 0;
 }
 /* 网页/开源小游戏页(iframe):与画板同款「铺满主区」——gc-main 让出内边距,页面高度由
@@ -2172,13 +2178,45 @@ html.dark .section-label {
   .el-button:not(.is-link):not(.el-button--small):not(.is-circle) {
     min-height: 44px;
   }
-  /* 移动端子页面:顶部已有 fixed header,补顶部间距 */
+  /* 移动端子页面:顶部已有 fixed header,补 8px 顶部间距。安全区不再加一次——页头高度与
+     .mobile-sub-content 的顶部占位都已含 safe-area-inset-top,这里再加会让刘海/状态栏机型
+     (原生壳、添加到主屏幕的 PWA)页头下方多空出一条状态栏的高度 */
   .mobile-sub-content .page {
-    padding-top: calc(8px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+    padding-top: 8px;
+  }
+  /* 分页条:EP 默认不换行,「共 N 条 + 每页 N 条 + 页码」在手机宽度下整行放不下会顶出页面内容盒,
+     被 .page 的 overflow-x:hidden 静默裁掉半截(贷款计算器的记录/月供明细)。放开换行并收进内容宽;
+     换行后的各行沿用所在容器的对齐方式(靠右的分页条换行后各行仍靠右,块级容器里照旧靠左) */
+  .el-pagination {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    max-width: 100%;
+    justify-content: inherit;
+  }
+  .el-pagination .el-pager {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  /* 顺手收紧间距,七格页码 + 前后钮(约 330px)在 390 宽的内容盒里才排得进同一行;
+     带 html 前缀提权:EP 的分页样式按需注入,可能晚于本文件,同权时会盖回去 */
+  html .el-pagination {
+    --el-pagination-item-gap: 8px;
+  }
+  html .el-pagination.is-background .el-pager li {
+    margin-inline: 2px;
   }
   /* 移动端隐藏光影测试控制台 */
   .light-test-console {
     display: none !important;
+  }
+}
+
+/* 分页条窄屏(≤560px):页码组(上一页 / 页码 / 下一页)留在第一行,「共 N 条 / 每页 N 条」排在其后,
+   整行放不下时整体落到第二行——否则断行点落在「上一页」之后,页码与上一页按钮被拆到两行。
+   560 以上整行放得下,保持 EP 的原顺序 */
+@media (max-width: 560px) {
+  .el-pagination > :is(.el-pagination__total, .el-pagination__sizes) {
+    order: 1;
   }
 }
 

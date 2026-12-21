@@ -101,3 +101,42 @@ describe('收支色 token', () => {
     expect(main.match(/--color-expense:/g).length).toBeGreaterThanOrEqual(2)
   })
 })
+
+// 手机留白守门:暖居主题把内容页内边距「交给外壳」的规则只属于桌面外壳 gc-main。
+// 脱离宿主后它的 (0,2,1) 会压过移动端的 .page 标尺,手机上整页内容贴边(健康页等所有 .page 页面)。
+describe('手机页面留白守门', () => {
+  const main = css('styles/main.css')
+  const mobile = main.slice(main.indexOf('@media (max-width: 768px)', main.indexOf('移动端触控与安全区')))
+
+  it('暖居清空 .page 内边距的规则只在 gc-main 内生效', () => {
+    expect(rule(main, 'html.theme-warm .page'), '暖居 .page 清零规则不得脱离 gc-main 宿主').toBe('')
+    const body = rule(main, 'html.theme-warm :where(.gc-main) .page')
+    expect(body, '缺少限定在 gc-main 内的暖居 .page 规则').not.toBe('')
+    for (const decl of ['padding-top: 0', 'padding-left: 0', 'padding-right: 0']) {
+      expect(has(body, decl), `gc-main 内的暖居 .page 规则缺少 ${decl}`).toBe(true)
+    }
+  })
+
+  it('户型图页铺满主区的规则与列表补偿同样只在 gc-main 内生效', () => {
+    expect(rule(main, 'html.theme-warm .fp-page'), '暖居 .fp-page 铺满规则不得脱离 gc-main 宿主').toBe('')
+    expect(rule(main, 'html.theme-warm .fp-main'), '暖居 .fp-main 规则不得脱离 gc-main 宿主').toBe('')
+    expect(rule(main, 'html.theme-warm :where(.gc-main) .fp-page')).not.toBe('')
+    expect(rule(main, 'html.theme-warm :where(.gc-main) .fp-main')).not.toBe('')
+    const item = css('views/item/Item.vue')
+    expect(rule(item, 'html.theme-warm .fp-list'), '列表留白补偿不得脱离 gc-main 宿主(手机端沿用 .page 标尺)').toBe('')
+    expect(rule(item, 'html.theme-warm :where(.gc-main) .fp-list')).not.toBe('')
+  })
+
+  it('移动端 .page 标尺:左右 12px、页头下 8px,页头已含安全区不再叠加', () => {
+    expect(has(rule(mobile, '.page'), 'padding: 12px'), '移动端 .page 左右标尺应为 12px').toBe(true)
+    const top = rule(mobile, '.mobile-sub-content .page')
+    expect(has(top, 'padding-top: 8px'), '移动端子页面顶部间距应为 8px').toBe(true)
+    expect(top, '页头与 .mobile-sub-content 的占位都已含安全区,.page 不得再叠一次').not.toContain('safe-area-inset-top')
+  })
+
+  it('分页条在移动端可换行并收进内容宽', () => {
+    const body = rule(mobile, '.el-pagination')
+    expect(has(body, 'flex-wrap: wrap'), '分页条不换行会在手机上被顶出内容盒裁掉半截').toBe(true)
+    expect(has(body, 'max-width: 100%')).toBe(true)
+  })
+})

@@ -967,7 +967,7 @@ gsap.from('.dash-card', { y: 16, autoAlpha: 0, duration: 0.4, stagger: 0.04, eas
 2. **选择态行**:选中行 = `pick-badge` 圆标 + 1.5px 主色描边 + 主色 10% 底;选中粒度是整行,不做行内多选;工具栏同步换成 选中计数 + 取消 + 删除所选(危险)。
 3. **视图模式**:`composables/useViewMode.js` 以 `ihomy:view:<pageKey>` 记忆,默认 `grid`;切换只改渲染分支、不重新请求;刷新后保持上次模式。
 4. **资源行规格**:`.resource-list` 竖排 `gap:6px`;`.rl-row` 横排 `gap:12px` + `padding:8px 12px` + 圆角 12 + hover 主色 6%;`.rl-thumb` 56×56 圆角 10;`.rl-name` 14px、`.rl-meta` 12px 次要色;选择态下 `.pick-badge` 改 `position:static` 占位到行尾(不浮在缩略图上);`.rl-actions` 靠右且只用图标按钮。
-5. **列表留白**:暖居主题物品列表 `html.theme-warm .fp-list` padding 24px,≤768px 收到 16px;其余页面沿用 `.page` 标尺,不在页面容器里再叠一层 padding。
+5. **列表留白**:暖居主题下户型图页画板全出血,由桌面外壳让出 `.gc-main`/`.page` 的留白,列表模式补回——`html.theme-warm :where(.gc-main) .fp-list` padding 24px(V18.32 起限定在 `.gc-main` 内,暖居「把留白交给外壳」的规则都按这个写法带宿主);手机端沿用 `.page` 标尺(≤768px 左右 12px、页头下 8px),不另补;其余页面同样沿用 `.page` 标尺,不在页面容器里再叠一层 padding。
 6. **批量操作文案**:跨类型选中时按钮文案区分实际动作(如映射相册显示「解除映射」),确认框给出数量;一次操作完成即退出选择态,不做持久记忆。
 
 ## 43. 小游戏统一外壳(GameShell)

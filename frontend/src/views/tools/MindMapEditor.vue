@@ -1692,6 +1692,14 @@ onBeforeUnmount(() => {
   .mm-page {
     height: calc(100dvh - 120px);
   }
+  /* 工具行放不下就换行;相邻按钮的 EP 兄弟边距与 gap 叠成 20px,十个图标钮一行要 420px,会被顶出屏幕右侧裁掉 */
+  .mm-tools {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .mm-tools :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
   .mm-title-text {
     max-width: 140px;
   }
