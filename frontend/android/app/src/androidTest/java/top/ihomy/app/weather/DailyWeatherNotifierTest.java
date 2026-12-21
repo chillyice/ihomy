@@ -2,6 +2,7 @@ package top.ihomy.app.weather;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -11,6 +12,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.UiAutomation;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.os.Build;
 import android.service.notification.StatusBarNotification;
 
@@ -24,7 +27,7 @@ import top.ihomy.app.R;
 
 /**
  * 每日天气通知的设备内验证:用样例快照直接走一遍「渲染 → 贴通知」,
- * 覆盖三件纯 JVM 测不到的事——七枚矢量图标能光栅化、格式化文案带参数不崩、通道参数真的是「无声 + 锁屏可见」。
+ * 覆盖三件纯 JVM 测不到的事——和风图标字体能把字形光栅化、格式化文案带参数不崩、通道参数真的是「无声 + 锁屏可见」。
  *
  * <p>不发网络请求:真实取数由 {@link DailyWeatherWorker} 负责,这里只锁展示层。
  */
@@ -42,8 +45,33 @@ public class DailyWeatherNotifierTest {
         for (String code : new String[]{"100", "101", "104", "305", "302", "400", "501", "", "999"}) {
             WeatherSnapshot s = snapshot();
             s.iconDay = code;
-            assertNotNull("图标应能光栅化: " + code, WeatherIcons.largeIcon(ctx(), code));
+            Bitmap icon = WeatherIcons.largeIcon(ctx(), code);
+            assertNotNull("图标应能光栅化: " + code, icon);
+            assertTrue("应画出圆底和和风字形: " + code, hasWhiteGlyphPixels(icon));
         }
+        assertNotSame("不同天气码应使用不同字形",
+                WeatherIcons.largeIcon(ctx(), "100"), WeatherIcons.largeIcon(ctx(), "101"));
+    }
+
+    @Test
+    public void mapsWeatherCodeToQWeatherIconGlyph() {
+        assertEquals(0xF101, WeatherIcons.glyphCodePoint("100"));
+        assertEquals(0xF102, WeatherIcons.glyphCodePoint("101"));
+        assertEquals(0xF105, WeatherIcons.glyphCodePoint("104"));
+        assertEquals(0xF10F, WeatherIcons.glyphCodePoint("305"));
+        assertEquals(0xF146, WeatherIcons.glyphCodePoint("999"));
+        // 未知/缺失码回落到同分档的代表图标,仍是和风这一套
+        assertEquals(WeatherIcons.glyphCodePoint("104"), WeatherIcons.glyphCodePoint("9999"));
+        assertEquals(WeatherIcons.glyphCodePoint("104"), WeatherIcons.glyphCodePoint(""));
+    }
+
+    private static boolean hasWhiteGlyphPixels(Bitmap bitmap) {
+        for (int y = 0; y < bitmap.getHeight(); y++) {
+            for (int x = 0; x < bitmap.getWidth(); x++) {
+                if (bitmap.getPixel(x, y) == Color.WHITE) return true;
+            }
+        }
+        return false;
     }
 
     @Test
