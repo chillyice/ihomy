@@ -4251,6 +4251,10 @@ html.chat-sheet-open .mobile-layout .mobile-tab-content,
 html.chat-sheet-open .mobile-layout .mobile-sub-content {
   padding-bottom: calc(var(--chat-sheet-h, 52vh) + env(safe-area-inset-bottom, 0px) + 12px);
 }
+/* 聊天室页自己已经占满一屏,不为浮窗抽屉再缩一截(那个下边距是给其它页面滚到底不被遮) */
+html.chat-sheet-open .mobile-layout.is-chat-route .mobile-sub-content {
+  padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+}
 /* 抽屉高度:ChatFloat 的 .chat-float-sheet 与上面的内容页下边距共用这一个值(移动端用 dvh,地址栏收起时更准) */
 html.chat-sheet-open {
   --chat-sheet-h: 52vh;

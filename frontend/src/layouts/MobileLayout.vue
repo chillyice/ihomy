@@ -1,5 +1,8 @@
 <template>
-  <div class="mobile-layout" :class="{ 'has-tabbar': showTabBar, 'window-wide-host': windowHost && !isMobile }">
+  <div
+    class="mobile-layout"
+    :class="{ 'has-tabbar': showTabBar, 'window-wide-host': windowHost && !isMobile, 'is-chat-route': isChatRoute }"
+  >
     <!-- 首页路由:三 Tab 模式 -->
     <template v-if="isHomeRoute">
       <!-- KeepAlive 保住三个 Tab 的组件状态(筛选/输入),切换只做轻量过渡,不重新拉数据 -->
@@ -222,6 +225,9 @@ const onTouchEnd = (e) => {
 // 首页判据与页头标题键都在 utils/mobileNav.js(纯函数,带单测);路由把 '/' 重定向到 '/home',两者都要认
 const isHomeRoute = computed(() => isMobileHomePath(route.path))
 
+// 手机壳里的聊天室锁成一屏(顶栏与底栏之间),外壳不滚;桌面窗边外壳不算
+const isChatRoute = computed(() => (!props.windowHost || isMobile.value) && route.path === '/chat')
+
 // 游戏沉浸态:进游戏就收起页头/底栏,整屏让给游戏;判据是纯函数(utils/mobileNav.js)
 const isGameRoute = computed(() => (!props.windowHost || isMobile.value) && isMobileGamePath(route.path))
 
@@ -433,6 +439,35 @@ onMounted(ensureSynced)
 /* 子页面也常驻底栏:留出与首页同一份高度,避免最后一行被加号挡住 */
 .has-tabbar .mobile-sub-content {
   padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+}
+/* 聊天室:内容区锁成一屏(顶栏与底栏之间),外壳不滚,滚动只留在消息区内部 */
+.mobile-layout.is-chat-route {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.mobile-layout.is-chat-route .mobile-sub-content {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+/* 聊天页自己铺满这块区域:去掉页面留白与聊天卡外框,圆角/边框/阴影让位给整屏 */
+.mobile-layout.is-chat-route :deep(.page.chat-page) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.mobile-layout.is-chat-route :deep(.chat-box) {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 .window-wide-host .mobile-sub-content,
 .window-wide-host .mobile-tab-content {

@@ -8,7 +8,7 @@
       <el-icon><HomeFilled /></el-icon>
     </span>
     <span class="header-title">{{ title }}</span>
-    <span class="header-right">
+    <span id="mobile-header-actions" class="header-right">
       <slot name="right" />
     </span>
   </div>

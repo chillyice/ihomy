@@ -9,14 +9,14 @@
       :class="{ 'keyboard-open': !!keyboardFrame, 'has-chat-float': chatFloatOn }"
       :style="keyboardFrame"
     >
-      <header v-if="theme.theme === 'window'" class="room-heading">
+      <header v-if="!mobileShell && theme.theme === 'window'" class="room-heading">
         <div>
           <small>{{ user.userInfo?.nickname }}</small>
           <h2>{{ $t(route.query.target === 'assistant' ? 'chat.assistant.title' : 'chat.title') }}</h2>
         </div>
         <label class="float-toggle">{{ $t('chat.floatToggle') }} <el-switch v-model="chatFloatOn" /></label>
       </header>
-      <div v-else class="chat-title">
+      <div v-else-if="!mobileShell" class="chat-title">
         <span class="chat-title-text"
           >{{ $t('chat.title') }} <span class="online-hint">{{ $t('chat.onlineHint') }}</span></span
         >
@@ -26,6 +26,13 @@
           <el-switch v-model="chatFloatOn" size="small" />
         </label>
       </div>
+      <!-- 手机版:聊天室标题与顶栏合并,浮窗开关挪到顶栏右侧 -->
+      <Teleport v-if="mobileShell" to="#mobile-header-actions" defer>
+        <label class="float-toggle header-float-toggle" :title="$t('chat.floatToggle')">
+          <span class="float-toggle-label">{{ $t('chat.floatToggle') }}</span>
+          <el-switch v-model="chatFloatOn" size="small" :aria-label="$t('chat.floatToggle')" />
+        </label>
+      </Teleport>
 
       <div v-if="theme.theme === 'window' && route.query.target === 'assistant' && chatStore.activeKey === 'ai'" class="assistant-desk">
         <aside>
@@ -69,7 +76,9 @@ const route = useRoute()
 const router = useRouter()
 const user = useUserStore()
 const theme = useThemeStore()
-const { isWide } = useDevice()
+const { isWide, isMobile } = useDevice()
+// 手机壳(纯 OPS 走旧控制台,没有手机页头)才把标题并进顶栏、挂浮窗开关
+const mobileShell = computed(() => isMobile.value && !user.isPureOps)
 const singlePane = computed(() => theme.theme === 'window' && !isWide.value)
 const familyScope = computed(() => [user.userInfo?.id, user.userInfo?.familyId].join('/'))
 const showContacts = computed(() => singlePane.value && !['assistant', 'conversation'].includes(route.query.target))
@@ -205,6 +214,10 @@ onBeforeUnmount(() => {
   color: var(--color-text-secondary);
   cursor: pointer;
   flex-shrink: 0;
+}
+.header-float-toggle {
+  gap: 6px;
+  white-space: nowrap;
 }
 .online-hint {
   font-size: 12px;
