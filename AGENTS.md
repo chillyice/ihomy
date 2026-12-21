@@ -1,6 +1,6 @@
 # AGENTS.md — ihomy 项目规则
 
-本文件随会话加载，只保留开发约束、危险操作和查找入口。目标 ≤30 KB，硬上限 45 KB。ihomy 是家庭内容共享平台，前端 Vue 3 / Vite / Element Plus / PWA，后端 Spring Boot 4 / MyBatis-Plus / MySQL 8 / Redis。
+本文件随会话加载，只保留开发约束、危险操作和查找入口。目标 ≤30 KB，CI 硬上限 45,000 字节。Codex 默认累计读取 32 KiB，新增分层指令时也要留出空间。ihomy 是家庭内容共享平台，前端 Vue 3 / Vite / Element Plus / PWA，后端 Spring Boot 4 / MyBatis-Plus / MySQL 8 / Redis。
 
 ## 任务 → 先读哪几个文件
 
@@ -13,14 +13,14 @@
 | UI 与排障 | 通用样式及各页面细则查 [UI 设计提示词](docs/UI设计提示词.md)，已知机制、排障与缓存失效矩阵查 [踩坑速查](docs/踩坑速查.md)。线上日志按 traceId 查 `GET /api/ops/logs/trace?tid=`。 |
 | 查历史 | 近期看 `docs/daily/`，此前从 [归档索引](docs/归档索引.md) 按版本或文件查 [变更归档](docs/变更归档.md)。架构、部署和专题文档见 [文档导航](docs/README.md)。 |
 
-下文的“需求”“UI”“踩坑”分别指上表中的三份文档。跨项目经验库 `../经验库/README.md` 仅作只读参考。
+先按模块名、路由、表名、类名或章节号定位相关小节，跨模块改动再扩展范围。下文的“需求”“UI”“踩坑”分别指上表中的三份文档。跨项目经验库 `../经验库/README.md` 仅作只读参考。
 
 ## Git、工作树与敏感数据
 
 - 主工作目录 `C:\Users\chill\OneDrive\WorkStation\Projects\ihomy`。读写前核对路径并运行 `git status`。其他会话有未提交修改时，只编辑自己负责的段落；禁用 `git stash`，他人的 stash 只用 `git show` 读取。禁止并行跑 `npm run build` 争用模拟器资源与 dist。
-- `git add` 必须逐文件指定，禁止 `git add .` 和 `git add -A`。仅人工指令或已授权的归档收尾允许 commit。push（含 tag）须有用户指示。
+- `git add` 逐文件指定，禁止 `git add .` 和 `git add -A`。仅人工指令或下文已授权的归档收尾允许本地 commit。提交前核对暂存差异，共享文件仅暂存本任务的改动块，不能隔离时保留现场。push（含 tag）须有用户指示。
 - 生产密码、密钥、令牌只存服务器外挂配置，模板是 `backend/src/main/resources/external.yml.template`。本地凭证台账 `Linux部署指导.md`、开发账号指南 `docs/新人上手指南.md` 均由维护者本地保管。前端演示凭证只用 `frontend/.env.development.local`，禁用会进入生产包的 `.env.local`。
-- 中文源码、SQL、配置和文档用 Read/Write/Edit，脚本化修改保留 CRLF。禁用 PowerShell 的 `Get-Content`、`Set-Content`、`WriteAllText` 处理中文文件，PowerShell 用于构建与 HTTP 冒烟。Git Bash 调 Windows 原生命令传 `MSYS_NO_PATHCONV=1`。写 MySQL 中文时用 UTF-8 无 BOM 的 SQL 文件，`docker cp` 后用 mysql 的 `--default-character-set=utf8mb4` 和 `source` 执行。工具链细节见踩坑 §1。
+- 中文源码、SQL、配置和文档用能指定编码并保留行尾的工具处理。保留原编码、BOM 状态和换行格式（含 CRLF），修改后检查实际字节和差异范围。禁用 PowerShell 的 `Get-Content`、`Set-Content`、`WriteAllText` 处理中文文件，PowerShell 用于构建与 HTTP 冒烟。Git Bash 调 Windows 原生命令传 `MSYS_NO_PATHCONV=1`。写 MySQL 中文时用 UTF-8 无 BOM 的 SQL 文件，`docker cp` 后用 mysql 的 `--default-character-set=utf8mb4` 和 `source` 执行。工具链细节见踩坑 §1。
 
 ## 命名与配置
 
@@ -78,7 +78,7 @@
 
 ## 验证基线与部署
 
-- 日常在仓库根执行 `node scripts/related-tests.mjs --run`；没命中时补查调用方或按用例号验证，记录实际范围。全量回归限 CI、发布前或明确要求。前端改动文件须经 Prettier 并过检查。命令和用例入口在 [测试指南](test/README.md)。
+- 日常在仓库根执行 `node scripts/related-tests.mjs --run`。工作区有其他任务时，显式传入本次改动的仓库相对路径。零匹配、删除或重命名时补查调用方或按用例号验证，记录实际范围。全量回归限 CI、发布前或明确要求。前端改动文件须经 Prettier 并过检查。命令和用例入口在 [测试指南](test/README.md)。
 - 参考基线按原测量版本使用：V14.64 前端 Vitest 1726 例 / 162 文件，lint 零警告；V14.4 首屏初始 JS 静态 import 闭包 43 chunk / 1481.00 KiB。字节体积用文件大小，测试结论以本次运行输出为准。
 - 本机 JDK 21，Node 24 LTS（最低 22.12）。`mvnw.cmd` 必须在 backend 目录运行。OneDrive 的 target 被锁先用 `scripts/clean-build-target.ps1`，按 PID 处理目标 Java 进程，禁止 `taskkill /IM java.exe`。后端单实例，日常前端用 `npm run dev`。健康检查 `/api/public/health`，运维细节 `/api/ops/health`。
 - Linux 2 GB 的生产部署用 `scripts/deploy.ps1` 上传本机构建的 jar/dist。服务端仅留产物、外挂配置、uploads、备份、日志、VERSION 与运维脚本。后端用独立 ihomy 用户和小堆，MySQL 本机，Redis 容器仅绑回环、强密码、镜像固定 tag；改密见踩坑 §7.7，版本见 §7.17。
@@ -86,6 +86,8 @@
 
 ## 归档收尾
 
-按维护者本机的 `.agents/skills/archive/SKILL.md` 执行。日常只追加当日 `docs/daily/`、更新代码地图并按文件提交。明确要求全量归档时，按功能就地更新需求 §4/§6/§7/§9，决策及实际执行的 SQL 进变更归档，机制进踩坑，视觉规则进 UI；核完的每日材料移到 `docs/daily/archived/`。进行中的工作留在各自会话。
+每个开发任务完成并验证后，按维护者本机 `.agents/skills/archive/SKILL.md` 轻量收尾。追加当日 `docs/daily/`、更新代码地图并按既有授权自动提交本任务改动到本地。只读审查、方案讨论、未完成工作不触发收尾。用户要求暂不提交时不提交。
 
-代码地图用 `bash scripts/gen-code-map.sh`，归档索引用 `bash scripts/doc-index.sh`，字段和接口明细用 `scripts/docs-gen/build_markdown_detail.py` 生成。不要手改生成物。收尾跑 `bash scripts/doc-drift-check.sh`、`bash scripts/gen-code-map.sh --check`、`bash scripts/doc-index.sh --check`；改接口时使用与目标提交一致的后端契约重生成明细。
+明确要求全量归档时，按功能就地更新需求 §4/§6/§7/§9，决策及实际执行的 SQL 进变更归档（敏感值脱敏），机制进踩坑，视觉规则进 UI；核完的每日材料移到 `docs/daily/archived/`。进行中的工作留在各自会话。
+
+代码地图用 `bash scripts/gen-code-map.sh`，归档索引用 `bash scripts/doc-index.sh`，字段和接口明细用 `scripts/docs-gen/build_markdown_detail.py` 生成。接口变更须传入同一版本后端导出的 `--apidocs <JSON文件>`。不要手改生成物。收尾运行 `bash scripts/doc-drift-check.sh`，已包含地图和索引校验。排查失败项或改动生成器时再单独运行对应的 `--check`。

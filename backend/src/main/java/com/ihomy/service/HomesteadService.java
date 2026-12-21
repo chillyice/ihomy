@@ -3810,6 +3810,28 @@ public class HomesteadService {
         return previewPiece(profile, def, gearId, slot);
     }
 
+    /** 试穿工具:和装备走同一份穿戴快照比较,只把目标格临时换成这把工具。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> previewWearTool(Long userId, String toolCode, String slotCode) {
+        Profile profile = previewProfile(userId);
+        String slot = toolSlotOf(profile, toolCode);
+        String requested = slotCode == null || slotCode.isBlank() ? slot : HomesteadHands.slot(slotCode);
+        if (!slot.equals(requested)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这件工具装不到这个部位");
+        }
+        if (HomesteadHands.OFF.equals(slot) && HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN))) {
+            throw new BizException(ResultCode.BAD_REQUEST, "双手武器占着副手,先换下再拿工具");
+        }
+        var original = wearRow(profile, slot);
+        var outfit = replacing(profile.wear, slot, null, toolCode);
+        var result = compareOutfit(profile, outfit, System.currentTimeMillis());
+        result.put("toolCode", toolCode);
+        result.put("slot", slot);
+        result.put("currentId", original == null ? null : original.getGearId());
+        result.put("currentTool", original == null ? null : original.getToolCode());
+        return result;
+    }
+
     /** 报价试穿使用本次请求内的临时成品，不创建实例、发奖或改动真实穿戴。 */
     private void addCraftComparison(Profile profile, EquipmentDef def, HomesteadCrafting.Spec spec, Map<String, Object> quote) {
         var item = new HomesteadGear();

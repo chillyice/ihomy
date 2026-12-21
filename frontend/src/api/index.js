@@ -612,6 +612,7 @@ export const homesteadApi = {
     request.post('/game/homestead/gear/auto', null, { params: { focus, skill, expected }, ...homesteadOp(opId) }),
   selectHand: (slot, opId) => request.post('/game/homestead/wear/active', null, { params: { slot }, ...homesteadOp(opId) }),
   previewWear: (gearId, slotCode) => request.get('/game/homestead/wear/preview', { params: { gearId, slotCode } }),
+  previewWearTool: (toolCode, slotCode) => request.get('/game/homestead/wear/preview-tool', { params: { toolCode, slotCode } }),
   wear: (slotCode, gearId, opId, toolCode) =>
     request.post(
       '/game/homestead/wear',

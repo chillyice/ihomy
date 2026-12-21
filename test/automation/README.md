@@ -4,6 +4,14 @@
 
 ## 脚本清单
 
+### 本机专用测试实例
+
+从仓库根执行 `python test/automation/instance.py up`。首次启动使用 Docker Compose、JDK 21、Node 22.12 以上、Python 和 bcrypt。家圃的全量 DDL 默认取同级 `ihomy_games/home_garden_moments/db/schema.sql`，其他位置用 `--garden-schema PATH` 指定。前后端产物保存在 `data/automation/`。前端构建期间请避免并行运行其他前端构建。
+
+浏览器和接口测试使用 [本机站点](http://127.0.0.1:15173)。账号、随机密码和固定验证码保存在 [本机账号清单](../../data/automation/accounts.json)。九个账号分别用于家长、成员、儿童、家庭访客、系统运维、圈内家长、圈外家长、多家庭成员和待加入用户。匿名用例使用独立的未登录会话。
+
+运行 `python -X utf8 test/automation/instance.py verify` 验证九个账号、权限码、业务边界、文件及安装包，成功后生成[本机自动化测试环境使用说明](../../data/automation/自动化测试环境使用说明.md)。文档包含实际密码、数据清单、操作步骤和检查结果，由 Git 忽略。`seed` 在运行中的实例补充种子、初始化应用数据并复验，`status` 查看容器，`stop` 停止服务并保留数据。测试依赖 Python 3.11 以上、`bcrypt` 和[权限码矩阵](../../docs/交付/用户权限说明.md)。[第三方服务测试](integrations/README.md)
+
 | 脚本 | 用途 | 依赖 | 说明 |
 |------|------|------|------|
 | `homestead_crafting_ui.py` | 瓦舍炊烟工坊选料、报价与合并 | Python Playwright、Chromium、前端依赖 | 以本地数据挂载真实 Vue 组件，可用 `--base` 指定已有 Vite 服务 |

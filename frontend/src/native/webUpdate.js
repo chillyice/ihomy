@@ -8,10 +8,20 @@ import { getAppVersion } from './version'
 import { getWebInfo, notifyWebReady, stageWeb } from './updater'
 
 const AUTO = 'ihomy:web:autoUpdate'
-const LAST = 'ihomy:web:lastUpdateCheck'
+const NEXT = 'ihomy:web:nextUpdateCheck'
+const RETRY = 60 * 1000
 const HOUR = 60 * 60 * 1000
 const MANIFEST = 'https://ihomy.top/files/app/web/latest.json'
 const VERSION = /^V\d{1,4}\.\d{1,4}$/
+// 两端原生层已明确拒绝的包，按正常间隔检查新版，避免反复下载同一份坏包。
+const REJECTED = new Map([
+  ...['invalid-manifest', 'incompatible-shell', 'bad-version', 'version-blocked'].map((code) => [code, 'manifest']),
+  ...['invalid-signature', 'bad-signature', 'bad-key', 'bad-sha', 'checksum-mismatch', 'size-mismatch'].map((code) => [
+    code,
+    'verification',
+  ]),
+  ...['extract-failed', 'bundle-too-large', 'too-many-entries', 'bad-entry', 'zip-slip', 'missing-index'].map((code) => [code, 'archive']),
+])
 let inFlight = null
 let listening = false
 
@@ -30,6 +40,7 @@ export const webUpdateState = reactive({
   downloading: false,
   pendingVersion: '',
   failedVersion: '',
+  issue: '',
 })
 
 function refresh(info) {
@@ -56,7 +67,7 @@ async function fetchManifest() {
   if (res.status === 404) return null
   if (res.status !== 200) throw new Error('manifest-unavailable')
   const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
-  const { version, sha256, size, minShell, minIOS, signature } = data
+  const { version, sha256, size, minShell, minIOS, signature } = data ?? {}
   if (
     ![version, minShell, minIOS].every((v) => typeof v === 'string' && VERSION.test(v)) ||
     typeof sha256 !== 'string' ||
@@ -95,30 +106,51 @@ async function stage(request) {
   return 'pending'
 }
 
+async function runCheck(request) {
+  let delay = HOUR
+  try {
+    const result = await stage(request)
+    if (result === 'unavailable' || result === 'disabled') delay = RETRY
+    return result
+  } catch (error) {
+    // 仅暴露已知失败阶段，避免把系统异常、网址或签名传到界面。
+    const reason = error instanceof SyntaxError ? 'manifest' : REJECTED.get(error?.code) || REJECTED.get(error?.message ?? error)
+    webUpdateState.issue = reason || (webUpdateState.downloading ? 'download' : 'check')
+    if (!reason) delay = RETRY
+    return 'unavailable'
+  } finally {
+    try {
+      localStorage.setItem(NEXT, String(Date.now() + delay))
+    } catch {
+      // 保存检查时间失败不影响已暂存的页面。
+    }
+  }
+}
+
 // 手动检查可跳过开关和节流。同一时间只跑一次检查，自动检查失败不会打断使用。
 export function checkWebUpdate(interactive = false) {
   if (inFlight) {
     if (interactive) inFlight.interactive = true
     return inFlight.promise
   }
+  webUpdateState.issue = ''
   if (!webUpdateState.supported || navigator.onLine === false) return 'unavailable'
   try {
     const now = Date.now()
-    const age = now - Number(localStorage.getItem(LAST))
-    if (!interactive && (!webUpdateState.auto || (age >= 0 && age < HOUR))) return 'disabled'
-    localStorage.setItem(LAST, String(now))
+    const remaining = Number(localStorage.getItem(NEXT)) - now
+    if (!interactive && (!webUpdateState.auto || (remaining > 0 && remaining <= HOUR))) return 'disabled'
+    // 冷启动过程中可能被系统结束进程。完成前只限流一分钟，下次回前台再试。
+    localStorage.setItem(NEXT, String(now + RETRY))
   } catch {
     if (!interactive) return 'disabled'
   }
   webUpdateState.checking = true
   inFlight = { interactive }
-  inFlight.promise = stage(inFlight)
-    .catch(() => 'unavailable')
-    .finally(() => {
-      webUpdateState.checking = false
-      webUpdateState.downloading = false
-      inFlight = null
-    })
+  inFlight.promise = runCheck(inFlight).finally(() => {
+    webUpdateState.checking = false
+    webUpdateState.downloading = false
+    inFlight = null
+  })
   return inFlight.promise
 }
 

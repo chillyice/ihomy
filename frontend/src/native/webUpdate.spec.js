@@ -20,6 +20,7 @@ vi.mock('./version', () => ({ getAppVersion: mocks.shell }))
 
 const manifest = { version: 'V18.4', minShell: 'V18.2', minIOS: 'V18.3', sha256: 'a'.repeat(64), size: 36879, signature: 'signed' }
 const info = { signedUpdates: true, version: '', pendingVersion: '', failedVersion: '' }
+const minute = 60000
 const hour = 3600000
 
 beforeEach(() => {
@@ -92,6 +93,76 @@ describe('原生客户端共用页面包', () => {
     expect(mocks.get).toHaveBeenCalledTimes(3)
   })
 
+  it('清单请求失败后只在一分钟后回到前台时重试，成功后恢复一小时节流', async () => {
+    const { webPainted, checkWebUpdate } = await import('./webUpdate')
+    mocks.get.mockRejectedValueOnce(new Error('offline'))
+    expect(await webPainted()).toBe('unavailable')
+    const listener = mocks.listen.mock.calls[0][1]
+    vi.advanceTimersByTime(minute - 1)
+    listener({ isActive: true })
+    vi.advanceTimersByTime(1)
+    listener({ isActive: false })
+    expect(mocks.get).toHaveBeenCalledOnce()
+    listener({ isActive: true })
+    expect(await checkWebUpdate()).toBe('pending')
+    expect(mocks.get).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(hour - 1)
+    expect(await checkWebUpdate()).toBe('disabled')
+    vi.advanceTimersByTime(1)
+    mocks.webInfo.mockResolvedValue({ ...info, pendingVersion: manifest.version })
+    expect(await checkWebUpdate()).toBe('pending')
+    expect(mocks.get).toHaveBeenCalledTimes(3)
+    expect(mocks.stageWeb).toHaveBeenCalledOnce()
+  })
+
+  it('未完成暂存时被结束进程，下一次冷启动只受一分钟限制', async () => {
+    const first = await import('./webUpdate')
+    mocks.stageWeb.mockImplementationOnce(() => new Promise(() => {}))
+    void first.webPainted()
+    await vi.waitFor(() => expect(mocks.stageWeb).toHaveBeenCalledOnce())
+    vi.resetModules()
+    const second = await import('./webUpdate')
+    expect(await second.webPainted()).toBe('disabled')
+    vi.advanceTimersByTime(minute)
+    vi.resetModules()
+    const third = await import('./webUpdate')
+    expect(await third.webPainted()).toBe('pending')
+    expect(mocks.stageWeb).toHaveBeenCalledTimes(2)
+  })
+
+  it('慢下载在失败或未返回待启动版本时，从结束时再等一分钟', async () => {
+    const { webPainted, checkWebUpdate } = await import('./webUpdate')
+    mocks.stageWeb
+      .mockImplementationOnce(async () => {
+        vi.advanceTimersByTime(2 * minute)
+        throw new Error('download-failed')
+      })
+      .mockResolvedValueOnce({ pendingVersion: '' })
+    expect(await webPainted()).toBe('unavailable')
+    expect(await checkWebUpdate()).toBe('disabled')
+    vi.advanceTimersByTime(minute)
+    expect(await checkWebUpdate()).toBe('unavailable')
+    vi.advanceTimersByTime(minute)
+    expect(await checkWebUpdate()).toBe('pending')
+    expect(mocks.stageWeb).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([
+    { code: 'invalid-signature' },
+    new Error('bad-signature'),
+    new Error('checksum-mismatch'),
+    new Error('extract-failed'),
+    new Error('bad-entry'),
+  ])('原生拒绝更新包 %o 后仍按小时自动检查，手动检查不受影响', async (error) => {
+    const { webPainted, checkWebUpdate } = await import('./webUpdate')
+    mocks.stageWeb.mockRejectedValueOnce(error)
+    expect(await webPainted()).toBe('unavailable')
+    vi.advanceTimersByTime(hour - 1)
+    expect(await checkWebUpdate()).toBe('disabled')
+    expect(mocks.stageWeb).toHaveBeenCalledOnce()
+    expect(await checkWebUpdate(true)).toBe('pending')
+  })
+
   it('手动检查加入在途请求，关掉自动检查后不会发起新下载', async () => {
     const { webPainted, setWebAutoUpdate, checkWebUpdate } = await import('./webUpdate')
     mocks.get.mockImplementationOnce(async () => {
@@ -135,9 +206,11 @@ describe('原生客户端共用页面包', () => {
   })
 
   it.each([{ minIOS: '' }, { signature: '' }, { version: '../' }, { sha256: 'abc' }, { size: -10 }])('忽略错误清单 %o', async (fields) => {
-    const { webPainted } = await import('./webUpdate')
+    const { webPainted, checkWebUpdate } = await import('./webUpdate')
     mocks.get.mockResolvedValue({ status: 200, data: { ...manifest, ...fields } })
     expect(await webPainted()).toBe('unavailable')
+    vi.advanceTimersByTime(minute)
+    expect(await checkWebUpdate()).toBe('disabled')
     expect(mocks.stageWeb).not.toHaveBeenCalled()
   })
 
@@ -149,6 +222,24 @@ describe('原生客户端共用页面包', () => {
     await webPainted()
     expect(mocks.listen).not.toHaveBeenCalled()
     expect(mocks.get).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['invalid-signature', 'verification'],
+    ['checksum-mismatch', 'verification'],
+    ['extract-failed', 'archive'],
+    ['invalid-manifest', 'manifest'],
+    ['download-failed', 'download'],
+  ])('手动检查显示 %s 对应的阶段，重试成功后清除', async (code, issue) => {
+    const { webPainted, webUpdateState, checkWebUpdate } = await import('./webUpdate')
+    mocks.get.mockRejectedValueOnce(new Error('private-details'))
+    expect(await webPainted()).toBe('unavailable')
+    expect(webUpdateState.issue).toBe('check')
+    mocks.stageWeb.mockRejectedValueOnce({ code, message: 'private-details' })
+    expect(await checkWebUpdate(true)).toBe('unavailable')
+    expect(webUpdateState.issue).toBe(issue)
+    expect(await checkWebUpdate(true)).toBe('pending')
+    expect(webUpdateState.issue).toBe('')
   })
 
   it('网络出错或原生验签拒绝时，不标记待启动，也不改变现有页面', async () => {

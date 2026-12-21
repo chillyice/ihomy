@@ -581,6 +581,27 @@ class HomesteadLoadoutTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void previewToolComparesTheSameHandWithoutWritingWear() {
+        var hand = wornTool("WEAPON", "T_SMITH");
+        when(tools.selectList(any())).thenReturn(List.of(tool("T_WOOD", 3), tool("T_SMITH", 2)));
+        when(wear.selectList(any())).thenReturn(List.of(hand));
+
+        var preview = service.previewWearTool(USER, "T_WOOD", "WEAPON");
+
+        assertEquals("T_WOOD", preview.get("toolCode"));
+        assertEquals("WEAPON", preview.get("slot"));
+        assertEquals("T_SMITH", preview.get("currentTool"));
+        assertNull(preview.get("currentId"));
+        assertNotNull(preview.get("before"));
+        assertNotNull(preview.get("after"));
+        assertEquals("T_SMITH", hand.getToolCode());
+        verify(players, never()).updateProgress(any());
+        assertThrows(BizException.class, () -> service.previewWearTool(USER, "T_WOOD", "OFF_HAND"));
+        assertThrows(BizException.class, () -> service.previewWearTool(USER, "T_MISSING", "WEAPON"));
+    }
+
+    @Test
     void statSheetUsesTheSameNumbersAsTheState() {
         when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 0)));
         when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 21L)));

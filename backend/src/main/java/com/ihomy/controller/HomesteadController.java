@@ -628,6 +628,12 @@ public class HomesteadController {
         return Result.success(homesteadService.previewWear(current().getUserId(), gearId, slotCode));
     }
 
+    @Operation(summary = "试穿工具，比较同一部位换工具前后的工作和战斗属性")
+    @GetMapping("/wear/preview-tool")
+    public Result<Map<String, Object>> previewWearTool(@RequestParam String toolCode, @RequestParam String slotCode) {
+        return Result.success(homesteadService.previewWearTool(current().getUserId(), toolCode, slotCode));
+    }
+
     @Operation(summary = "选择主攻手")
     @PostMapping("/wear/active")
     public Result<Map<String, Object>> activeHand(@RequestParam String slot,

@@ -815,6 +815,7 @@ async function onCheckPage() {
   else if (result === 'pending') ElMessage.success(t('appSettings.pagePending', { version: web.value.pendingVersion }))
   else if (result === 'rolledBack') ElMessage.warning(t('appSettings.pageRollback', { version: web.value.failedVersion }))
   else if (result === 'requiresShell') ElMessage.info(t('appSettings.pageNeedsShell'))
+  else if (web.value.issue) ElMessage.warning(t(`appSettings.pageIssue.${web.value.issue}`))
   else ElMessage.warning(t('appSettings.pageFailed'))
 }
 

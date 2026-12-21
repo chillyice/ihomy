@@ -916,6 +916,7 @@
               statsLoading,
               toolRows,
               wearGear,
+              wearTool,
               workHands,
             }"
             v-model:filter-family="filterFamily"

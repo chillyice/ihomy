@@ -989,11 +989,11 @@ powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1
 
 | 端 | 投递物 | 怎么做 | 何时生效 |
 |----|--------|--------|----------|
-| 网页 / PWA(PC、手机浏览器、iOS 主屏) | `frontend/dist` | `scripts/deploy.ps1`(纯前端改动加 `-FrontendOnly`) | nginx 静态根换新即生效;老页面会跑 PWA 预缓存的旧 bundle,新版上线后站内底部提示「有新版本/刷新」(`/public/version` 与应用内版本比对),点一下即换新(也可 Ctrl+Shift+R) |
-| Android(`frontend/android` 壳) | `ihomy-V<版本>.apk` | `scripts/release-app.ps1`(构建 → 校验版本/签名 → 上传 → 回验) | 上传即生效:`/public/app/latest` 以 `{upload-dir}/app/` 里最高版本为准(扫目录缓存 60s),**不用改 external.yml、不用重启**;App 下次启动弹更新 |
+| 网页 / PWA（PC、手机浏览器、iOS 主屏） | `frontend/dist` | `scripts/deploy.ps1`（纯前端改动加 `-FrontendOnly`） | 用测试端清理 SW 与缓存，核验页脚版本、入口哈希和新增资源。纯前端发布不上传 VERSION、不重启后端，`/public/version` 和运维页仍可能显示上次后端版本，见踩坑 §7.11。 |
+| Android（`frontend/android` 壳） | `ihomy-V<版本>.apk` | `scripts/release-app.ps1`（构建、验签、上传、回验） | 上传即生效。`/public/app/latest` 取 `{upload-dir}/app/` 最高版本，缓存 60 秒。等待刷新时只读复查，`-SkipBuild` 仍会上传。发包无需改外挂配置或重启。 |
 | iOS | App Store 包 / PWA | 原生包走 App Store;PWA 走上面的网页通道 | App Store 审核通过后用户升级 |
 
-**壳内前端是打进 APK 的构建产物**——`deploy.ps1` 发了新 dist 客户端也不会变,必须跟着发一个同版本的 APK;客户端启动时查 `GET /api/public/app/latest` 才会弹更新。**重启 App 没用**,不是重新加载网页(网页那套「刷新」在壳内不生效)。
+Android 壳内的网页随 APK 投递。面向 Android 的改动需发布同版本 APK，客户端启动时通过 `GET /api/public/app/latest` 检查更新。用户仅批准网页部署时，列出待发的 Android 版本，不自行扩大发布范围。
 
 1. **打 APK(一条命令)**:
 

@@ -2450,6 +2450,9 @@ html.dark .el-button.is-loading {
   right: 24px !important;
   left: auto !important;
   transform: none !important;
+  /* 让开顶部安全区:移动端原生壳/刘海屏的提示不再被系统状态栏挡住;桌面端安全区为 0 无影响。
+     用 margin-top 而非覆盖 top,保留 Element Plus 多条提示堆叠时各自计算的内联 top */
+  margin-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) !important;
   border-radius: 10px !important;
   padding: 10px 16px !important;
   box-shadow:

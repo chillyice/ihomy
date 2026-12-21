@@ -40,6 +40,7 @@ export function useItemHover(resolveGuide, options = {}) {
   function locate(target) {
     if (!(target instanceof Element)) return null
     if (target.closest('.hs-guide-overlay')) return null
+    if (target.closest('[data-hs-no-item-hover]')) return null
     let el = target.closest('[data-hs-item]')
     while (el) {
       if (el.closest('.hs-guide-overlay')) return null

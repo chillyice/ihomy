@@ -14,31 +14,30 @@
 bash scripts/docs-gen/pipeline.sh
 ```
 
-脚本会依次：解析源数据 → 生成三份 docx → 注入目录域代码 → 跑 `postcheck.py` 自检 → 转 PDF 渲染抽样页并跑 `visual_audit.py`。找不到 LibreOffice 时只跳过渲染与像素审计（构建 + 自检照跑，退出码 0）。
+依次解析源数据、生成三份 docx、注入目录域、执行 `postcheck.py`，再转 PDF 渲染抽样页并运行 `visual_audit.py`。分别报告构建、自检和视觉验收结果。
 
 **前置条件**
 
 - Python 3 + `python-docx` + `pillow`
-- 项目技能里的 docx 脚本（`add_toc_placeholders.py` / `postcheck.py`，见 `pipeline.sh` 顶部 `S=` 变量）
-- LibreOffice（仅渲染验证需要，路径见 `pipeline.sh` 顶部 `SO=`）；按 R1 版式排版，A4 纵向
+- 与流水线兼容的 docx 工具目录（含 `add_toc_placeholders.py`、`postcheck.py`），通过 `DOCX_SKILL_SCRIPTS` 指定。脚本默认指向 ZCode 插件缓存，使用前确认文件存在。
+- 渲染验证需要 LibreOffice 和 Poppler，通过 `SOFFICE`、`POPPLER` 指向实际可执行文件和工具目录。按 R1 版式排版，A4 纵向。
 
 ### LibreOffice 渲染依赖怎么来
 
-只需要一个能跑的 `soffice.exe`，**不必系统级安装**：
+先检查现有安装。仅需能正常运行的 `soffice.exe`，无需修改脚本中的默认路径。以下 Git Bash 示例适用于已安装到 Windows 标准目录的情况。
 
-```powershell
-winget install -e --id TheDocumentFoundation.LibreOffice   # 正常路径
-# 装完把 pipeline.sh 顶部的 SO= 指向 ...\program\soffice.exe
+```bash
+SOFFICE='/c/Program Files/LibreOffice/program/soffice.exe' bash scripts/docs-gen/pipeline.sh
 ```
 
-本机当前用的是一份**免安装副本** `%TEMP%\lo-root\LibreOffice\program\soffice.exe`，来源是官方安装包解出来再按 MSI 的目录表还原层级：
+早期使用过免安装副本 `%TEMP%\lo-root\LibreOffice\program\soffice.exe`。仅在需要复现旧环境时参考以下记录。
 
 1. 从清华镜像下 `LibreOffice_*_Win_x86-64.msi`（官网直连曾超时；`winget` 的下载源也超时）；
 2. **不要**依赖 `msiexec /a`——本机非管理员，它会停在隐藏的 UAC 上（进程 0 CPU、不落日志、不建目标目录）；
 3. 用 Python 的 `olefile` 把 MSI 里以 `MSCF` 开头的流（即内嵌 CAB）导出，再用 7-Zip 解包 → 得到一万九千多个**平铺**文件（MSI 把目标路径存在 Directory/File 表里，cab 里只有 File 键名）；
 4. 用 Python 3.12 的 `msilib` 读 `Directory`/`Component`/`File` 三张表还原出 `program/`、`share/` 层级 → 平铺目录搬成可运行的树。平铺目录直接跑 `soffice.exe` 会以 127 退出，必须还原层级。
 
-这份副本只在验证步骤用；`pipeline.sh` 找不到 `SO=` 时会跳过渲染与像素审计、只留构建 + 自检，不会失败退出。
+`pipeline.sh` 找不到 LibreOffice 时会跳过渲染与像素审计，并以 0 退出。此时应注明“视觉验收未执行”，不能据此判定版式合格。下表的表数、字段数、接口数和请求体数均为历史示例，当前数量以本次解析结果为准。
 
 ## 文件职责
 

@@ -1,0 +1,74 @@
+name: ihomy-automation
+
+include:
+  - integrations/compose.yml
+
+services:
+  mysql:
+    restart: unless-stopped
+    image: mysql:8.4.10
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysqlroot
+      TZ: Asia/Shanghai
+    secrets: [mysqlroot]
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+      - --performance_schema=OFF
+      - --innodb-buffer-pool-size=96M
+    volumes:
+      - database:/var/lib/mysql
+      - ../../data/automation/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$(cat /run/secrets/mysqlroot) mysql -h127.0.0.1 -uroot -Nse \"SELECT 1 FROM ihomy.sys_parameter WHERE name='automation.instance'\" | grep -qx 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 90
+      start_period: 60s
+  redis:
+    restart: unless-stopped
+    image: redis:8.10.3
+    command: ["redis-server", "/run/secrets/redisconf"]
+    secrets: [redisconf]
+    volumes:
+      - cache:/data
+  backend:
+    restart: unless-stopped
+    image: eclipse-temurin:21-jre
+    environment:
+      IHOMY_CONFIG_PATH: /opt/ihomy/external.yml
+      TZ: Asia/Shanghai
+    working_dir: /opt/ihomy
+    command: ["java", "-Xms96m", "-Xmx384m", "-jar", "ihomy-backend.jar"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - ../../data/automation/ihomy-backend.jar:/opt/ihomy/ihomy-backend.jar:ro
+      - ../../data/automation/VERSION:/opt/ihomy/VERSION:ro
+      - ../../data/automation/external.yml:/opt/ihomy/external.yml:ro
+      - ../../data/automation/uploads:/opt/ihomy/uploads
+      - ../../data/automation/logs:/opt/ihomy/logs
+      - ../../data/automation/backups:/opt/ihomy/backups
+  web:
+    restart: unless-stopped
+    image: nginx:1.24-alpine
+    depends_on: [backend]
+    ports:
+      - "127.0.0.1:15173:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../../data/automation/web:/usr/share/nginx/html:ro
+
+volumes:
+  database:
+  cache:
+
+secrets:
+  mysqlroot:
+    file: ../../data/automation/secrets/mysqlroot
+  redisconf:
+    file: ../../data/automation/secrets/redis.conf

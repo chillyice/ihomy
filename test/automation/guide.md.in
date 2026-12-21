@@ -1,0 +1,146 @@
+# ihomy 本机自动化测试环境使用说明
+
+最近一次接口验收时间为北京时间 $checked，运行版本为 **$version**。进入[登录页]($base/login)，复制下表中的邮箱，输入共用密码和验证码。第一次联调可用主家庭家长，测试权限时为每个账号新建独立浏览器上下文。
+
+## 1. 环境与凭证
+
+| 用途 | 本机地址或文件 | 使用方式 |
+|---|---|---|
+| 应用 | [首页]($base/home) · [登录]($base/login) · [运维]($base/ops) | Docker Compose 项目 `ihomy-automation`，仅监听本机回环地址 |
+| HTTP 接口 | `$base/api` · [公开健康检查]($base/api/public/health) | 期望 HTTP 200、`code=0`、`data.status=UP`。文件走同源 `/files/` |
+| 数据库与缓存 | `ihomy` 134 张表，`games` 11 张家圃表，独立 Redis | 数据库和缓存只在 Compose 内部网络开放。运行目录为仓库下 `data/automation/` |
+| 媒体服务 | [Jellyfin](http://127.0.0.1:18096) | 日常走应用放映厅。需要单独调试媒体库时，服务账号见 `media-account.json` |
+| 测试邮箱 | [邮件列表](http://127.0.0.1:18025/messages) | 可加 `?to=qa-owner@automation.invalid` 筛选。容器内存保存，重启清空 |
+| 设备和模型 | `http://127.0.0.1:18080` | 兼容 Home Assistant 与模型接口的本地测试服务，业务调用经应用后端 |
+| 自动化凭证 | [accounts.json](accounts.json) | 程序读 `baseUrl`、`accounts[].email`、`password`、`captcha`。本文件和凭证清单位于 Git 忽略目录 |
+
+**九个账号共用登录密码** `$password`　　**固定图形验证码** `$captcha`
+
+| 账号邮箱 | 用户 ID | 当前角色与家庭 | 权限码数 | 账本 | 已核验的行为 |
+|---|---:|---|---:|---|---|
+| `qa-owner@automation.invalid` | 73001 | OWNER · 73001 | 36 | MANAGE | 查看邀请码、四档日记和本人的健康报告。访问系统健康返回 403 |
+| `qa-member@automation.invalid` | 73002 | MEMBER · 73001 | 27 | WRITE | 可查家庭账目、创建并删除本人支出、读取共享保险箱。查看邀请列表返回 403，家长私密日记返回 404 |
+| `qa-child@automation.invalid` | 73003 | CHILD · 73001 | 23 | READ | 能查账和查看 45 积分。新增支出返回 403 |
+| `qa-guest@automation.invalid` | 73004 | GUEST · 73001 | 6 | NONE | 可看家庭日记。查账和打开保险箱均返回 403 |
+| `qa-ops@automation.invalid` | 73005 | OPS · 73004 | 1 | 业务路径受限 | 系统健康、告警、备份策略和卡带审核可读。访问账本和家庭日记返回 403 |
+| `qa-peer@automation.invalid` | 73006 | OWNER · 73002 | 36 | MANAGE | 可读来自 73001 的圈分享日记和授权住宅。主家庭日记返回 404 |
+| `qa-outsider@automation.invalid` | 73007 | OWNER · 73003 | 36 | MANAGE | 能看公开日记和自家邀请列表。圈分享与主家庭日记返回 404，住宅列表无 73001 |
+| `qa-multi@automation.invalid` | 73008 | MEMBER · 73001，GUEST · 73002 | 27 → 6 | 主家庭 READ | 写账返回 403。切换后圈分享可读、主家庭日记返回 404，校验结束切回 73001 |
+| `qa-applicant@automation.invalid` | 73009 | GUEST · 待加入 | 0 | NONE | 有独立登录会话，家庭列表为空。查账和查看邀请码返回 403，主家庭日记返回 404 |
+
+`73001` 为主家庭，`73002` 为同圈家庭，`73003` 为圈外家庭。`73004` 是纯运维会话使用的占位家庭，系统权限来自另一个 `family_id IS NULL` 的 OPS 角色绑定。匿名场景使用全新会话，首页返回演示家庭，访问 `/api/book/list` 得到 HTTP 401。家庭角色、权限码、业务归属和账本档位分别影响响应。
+
+## 2. 验收结果与可复现场景
+
+本次自动复验通过 **9 个登录、37 个权限码逐项比对、$sql_count 项 SQL 检查、$count 组非空业务集合、$media_count 个样本文件及 $package_count 个安装包的下载校验**。权限码以[用户权限说明](../../docs/交付/用户权限说明.md)中的五列矩阵为预期值。接口校验同时检查 HTTP 状态和响应 `code`，服务层返回的 403、404 可能使用 HTTP 200。
+
+$image_result 匿名请求公开图可读，匿名请求私密图被拒绝。
+
+2026 年 12 月 12 日另用 Edge 的九个独立浏览器上下文逐一提交登录表单，纯运维进入 `/ops`，其余八个账号进入 `/home`。成员创建了 1 元临时支出，查到后删除并确认已移除。放映厅只读检查通过 29 项，覆盖 MP4 直出、HLS 播放列表、分集和字幕。联调时已在本机邮箱收到找回密码邮件。`verify` 复查上面的接口与文件，可单独运行第 4 节的集成命令再次收信。
+
+| 测试目标 | 操作 | 预期 |
+|---|---|---|
+| 内容范围 | 各账号依次 GET `/api/diary/73001` 到 `/api/diary/73004` | 家长可读四篇，主家庭其余成员前三篇，圈内家长前两篇，圈外家长与申请人仅第一篇。纯运维四次均被拒绝 |
+| 家庭切换 | multi 登录后 POST `/api/auth/family/switch`，请求体为 `{"familyId":73002,"setDefault":false}`，换用新令牌。最后换回 73001 | 第二家庭的角色为 GUEST，旧家庭的 FAMILY 内容不可见 |
+| 本人健康 | 家长和成员分别 GET `/api/health/metric?metric=STEPS`，再带对方 ID 请求 `/api/health/overview?userId=73002` 或 `?userId=73001` | 本人分别有 8200 和 3100 步，交叉查看均返回 404 |
+| 保险箱 | 主家庭家长打开 [保险箱]($base/vault)，在 `QA FAMILY` 或 `QA PRIVATE` 中用登录密码二次确认 | 列表只有掩码，解密后分别为 `QA-sample-FAMILY`、`QA-sample-PRIVATE`。成员和儿童只见共享条目 |
+| 成员存档 | 家长、成员分别 GET `/api/game/73001/saves`，再 GET `/api/game/73001/saves/owner.state` | 家长与成员分别列出 `owner.state`、`member.state`，成员请求家长档返回业务码 404 |
+| 还原与删除 | 先 GET `/api/recycle/list?type=photo`，用新建的副本执行恢复、再删除等写操作 | 基准样本保留在回收站供复验。照片、相册、视频、图书分别使用 `photo`、`album`、`video`、`book` |
+
+## 3. 按需求编号查找数据与资源
+
+以下按[需求说明书](../../docs/交付/需求说明书.md)的 25 个功能域列出入口与样本。日期相对首次造数当天计算，数量和状态可能随操作发生变化。纯前端功能可直接使用对应文件或输入样例。原生设备、真实云服务和每条接口的全部分支需按各自用例另行验收。
+
+| 编号 | 入口与场景 | 数据和操作 |
+|---|---|---|
+| FR-01 | 登录、注册、找回 | 上表九个邮箱。注册用新邮箱及邀请码 `QA73001MEMBER`，预置 MEMBER，初始可用 5 次、90 天有效。找回邮件在测试邮箱读取 |
+| FR-02 | [家庭成员]($base/member) | 主家庭 5 人、周末小组、大厨标签、待审批申请 73001、多家庭账号。批准申请会改变申请人身份 |
+| FR-03 | [首页]($base/home)、公告、偏好、帮助 | 主家庭公告“周末一起做早餐”，首页模块、近期家庭日及匿名演示家庭。用独立浏览器上下文检查设备偏好 |
+| FR-04 | [博客]($base/blog)、[日记]($base/diary)、愿望 | 四档内容 ID 73001 至 73004 分别为 PUBLIC、CIRCLE、FAMILY、PRIVATE。成员草稿 73005，愿望“家庭野餐” |
+| FR-05 | [相册]($base/album)、照片、回收站 | 四档相册及配图、待恢复相册和照片各 1 条，回收站另有视频和电子书各 1 条 |
+| FR-06 | 放映厅、[音乐]($base/music)、[书架]($base/library) | 本地 MP4、视频心愿、MP3 和歌单“晨曲”。Signal 直出、Relay 转码、Clock 第一季第一集，附海报和字幕。EPUB、PDF、TXT 各 1 本可在线读，另有 MOBI 下载样本，成员有 25% 进度及书签 |
+| FR-07 | 亲友圈、分享 | QA Circle 73001 连接 73001 和 73002，日记、博客、相册各有圈分享。73003 用于隔离对照 |
+| FR-08 | 评论、赞、通知、聊天 | 早餐博客 73003 的评论及赞，家长通知、家庭群聊、已读位置和圈内私信。用两套会话进行收发 |
+| FR-09 | [日程]($base/plan) | “准备早餐”计划及关联提醒、“购买牛奶”子任务、每日 19 点阅读及打卡、家庭纪念日 |
+| FR-10 | 悬赏、签到、积分、成就 | “收拾餐桌”待领取、“整理书架”待确认。儿童有签到、奖励和兑换流水，可兑换“选一部电影”，另有订单和已解锁成就 |
+| FR-11 | [账本]($base/book) | 工资卡和零钱账户，收入 8000、餐饮支出 22、转账 500、餐饮预算 1500、周期通信支出 68。主家庭覆盖四个权限档位 |
+| FR-12 | 贷款与理财 | 住房贷款 120000 元、120 期，第 7 期调息。另有一年定期 3000 元 |
+| FR-13 | 家谱、保险箱 | 家长与儿童两代关系，共享和私人加密条目各一条，二次确认步骤见第 2 节 |
+| FR-14 | [住宅]($base/item)、[厨房]($base/kitchen) | 测试住宅 73001 授权给 73002，厨房有平面坐标和冰箱。牛奶 2 盒、燕麦 1 袋及保质期、量杯、热牛奶菜谱 |
+| FR-15 | [健康]($base/health) | 两人步数、心率、体重、步行 30 分钟、睡眠 480 分钟与两段分期。家长的七天步数快照可从 `/api/health/share` 取 `path`，有效至 $share_end |
+| FR-16 | 智能家居 | 模拟灯 `light.qa_lamp`、温度计 `sensor.qa_temperature`，固定 23.5 °C。集成脚本依次开灯、关灯并校验返回状态 |
+| FR-17 | 光影、早安、屏保、[壁纸]($base/wallpaper) | 本机日期的日出日落、日历和家庭照片。济南晴天 18 °C，七日及逐小时预报使用独立 Redis 样本，执行 `seed` 刷新预报日期 |
+| FR-18 | [游戏]($base/games)、存档与房间 | 自制 NES 变色样本、两份即时存档、SWF、下载测试 ZIP 和站内链接。桌面 ZIP 内含说明文件。2048 已结束对局、房间和分数，另有待加入贪吃蛇挑战 |
+| FR-19 | [瓦舍炊烟]($base/games/homestead) | 家长有服务端存档，初始金币 5000、探索点 100、木之精华 `ESSENCE_WOOD` 20 份。后续生产和消耗会改变存档 |
+| FR-20 | 家圃时光 | 登录主家庭，从本机首页窗台入园。家长已领初始邮件并种植虎尾兰，`/api/garden` 可查自己的盆位及家人的盆位 |
+| FR-21 | [工具箱]($base/tools)、[脑图]($base/tools/mindmap)、比特口袋 | 测试挂载盘提供 PNG、PDF、TXT、JSON、CSV、Markdown。脑图“早餐”及第一版快照。可输入 `127.0.0.1/24` 做子网计算，`QA73001` 做编码或哈希 |
+| FR-22 | [咔哒]($base/kada)、[比特口袋]($base/bit-pouch)、[Android]($base/app) | 下载清单见第 5 节。咔哒有待审核卡带 QA Hello。Android 使用本机已有构建，iOS 经 App Store 分发 |
+| FR-23 | [存储]($base/storage/files)、家庭备份 | 共享 `notes.txt`，挂载盘 73001 的物理目录为 `uploads/qa-mount/`。成功的家庭备份任务 $job_id 含 $backup_rows 行记录和 $backup_files 个文件，GET `/api/backup/jobs/$job_id/download` 下载该时点快照 |
+| FR-24 | 助手与外部服务 | 助手已保存“QA 早餐安排”对话，本地兼容服务提供 `QA LLM`、`QA IMAGE`、`QA ASR`。对话返回 `QA chat fixture`，语音返回 `QA audio fixture`，图片返回测试 PNG。物品查找及放置走内置模型 |
+| FR-25 | [运维]($base/ops) | 系统健康、登录及访问日志、下载统计、模拟告警 73001、默认字典与组件台账、家庭备份及停用的 QA 每日备份策略 |
+
+## 4. 启停、复验与接口使用
+
+命令在仓库根目录执行。使用 Docker Desktop、支持 `include` 的 Docker Compose、Python 3.11 以上和 `bcrypt`。首次编译需要 JDK 21、Node 22.12 以上和 npm。家圃建表文件默认位于 `../ihomy_games/home_garden_moments/db/schema.sql`，使用其他位置可在 `up` 后追加 `--garden-schema 路径`。
+
+| 操作 | 命令 |
+|---|---|
+| 启动并补齐数据、服务和凭证 | `python -X utf8 test/automation/instance.py up` |
+| 查看容器 | `python -X utf8 test/automation/instance.py status` |
+| 运行 SQL、账号、权限和资源复验，成功后刷新本文 | `python -X utf8 test/automation/instance.py verify` |
+| 在运行中的实例补充缺失的固定记录和样本，再复验 | `python -X utf8 test/automation/instance.py seed` |
+| 重配媒体、设备、模型，触发一封测试找回邮件 | `python -X utf8 test/automation/integrations/configure.py --check-mail` |
+| 补充官方 Linux 与 macOS 发布包并核对摘要 | `python -X utf8 test/automation/fixtures/releases.py`，完成后运行 `verify` |
+| 查看最近后端日志 | `python -X utf8 test/automation/instance.py logs` |
+| 停止并保留数据卷 | `python -X utf8 test/automation/instance.py stop` |
+
+`up` 复用已存在的构建和本机密钥。更新应用代码后先 `stop`，执行 `python -X utf8 test/automation/build_instance.py`，再 `up`。首次冷启动可能需要数分钟。`media-assets` 是一次性生成片源的任务，正常退出码为 0。长期运行的服务为 web、backend、mysql、redis、media、mail、integrations。
+
+`seed` 按固定主键补缺，重建样本文件与天气缓存，将跨月的三笔基准账目移到本月，刷新七天前的健康样本、过期的未用邀请码和健康快照。审批、兑换、消费、删除等用例优先创建副本，完成后清理自己新增的数据。已审批身份、已改登录密码及已修改的业务状态会影响复验。回收站保留七天。家庭迁移包按项目流程在独立空实例中恢复。
+
+自动化登录时，每个账号先请求新的 `captchaId`。以下代码从本机凭证文件读取登录参数，只输出会话身份和账本档位。
+
+```python
+import json
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+config = json.loads(Path('data/automation/accounts.json').read_text(encoding='utf-8'))
+base = config['baseUrl'] + '/api'
+
+def call(path, body=None, token=None):
+    headers = {'Content-Type': 'application/json'}
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    payload = json.dumps(body).encode() if body is not None else None
+    with urlopen(Request(base + path, data=payload, headers=headers), timeout=30) as response:
+        result = json.load(response)
+    if result['code'] != 0:
+        raise RuntimeError(result['message'])
+    return result['data']
+
+session = call('/auth/login', {
+    'email': 'qa-owner@automation.invalid', 'password': config['password'],
+    'captchaId': call('/auth/captcha')['captchaId'], 'captchaCode': config['captcha'],
+})
+policy = call('/book/permission', token=session['accessToken'])
+print(session['user']['role'], policy['level'])
+```
+
+## 5. 已验证的安装包
+
+下表来自本机 `uploads` 目录，点击文件名会通过应用的计数接口下载。校验程序检查重定向目标并逐字节计算 SHA-256，与本机文件比对。此处记录下载验证，安装和原生功能需使用相应平台。Windows、Android 与 Web 包取自本机已有构建，Linux 与 macOS 发布包核对官方版本摘要。
+
+| 下载文件 | 字节 | SHA-256 |
+|---|---:|---|
+$downloads
+
+## 6. 业务清单实测数量
+
+以下路径统一加 `/api` 前缀，使用主家庭家长会话。数量为本次响应中列表或分页当前页的条目数。日历按天、菜单按分类组、睡眠分期按阶段、助手按消息统计。
+
+| GET 路径 | 返回条目数 |
+|---|---:|
+$collections
+
+相关交付文档包括[需求说明书](../../docs/交付/需求说明书.md)、[数据库设计](../../docs/交付/数据库设计.md)、[接口文档](../../docs/交付/接口文档.md)和[用户权限说明](../../docs/交付/用户权限说明.md)。

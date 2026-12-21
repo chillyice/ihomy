@@ -1,0 +1,52 @@
+services:
+  media-assets:
+    image: ${QA_JELLYFIN_IMAGE:-docker.m.daocloud.io/jellyfin/jellyfin:10.9.11}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mkdir -p "/fixture/movies/Signal (2024)" "/fixture/shows/Clock/Season 01"
+        cd "/fixture/movies/Signal (2024)"
+        /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=320x180:rate=12 -f lavfi -i sine=frequency=440:sample_rate=44100 -t 6 -c:v libx264 -threads 1 -pix_fmt yuv420p -c:a aac -movflags +faststart "Signal (2024).mp4"
+        /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -loglevel error -y -i "Signal (2024).mp4" -frames:v 1 -threads 1 poster.jpg
+        printf '1\n00:00:00,000 --> 00:00:03,000\nihomy QA signal\n' > "Signal (2024).en.srt"
+        cp "Signal (2024).mp4" "/fixture/shows/Clock/Season 01/Clock S01E01.mp4"
+        cp "Signal (2024).en.srt" "/fixture/shows/Clock/Season 01/Clock S01E01.en.srt"
+        cp poster.jpg "/fixture/shows/Clock/poster.jpg"
+        mkdir -p "/fixture/movies/Relay (2024)"
+        /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -loglevel error -y -i "Signal (2024).mp4" -c:v mpeg4 -threads 1 -c:a copy "/fixture/movies/Relay (2024)/Relay (2024).mkv"
+        cp poster.jpg "/fixture/movies/Relay (2024)/poster.jpg"
+    volumes:
+      - automation_media_assets:/fixture
+  media:
+    restart: unless-stopped
+    image: ${QA_JELLYFIN_IMAGE:-docker.m.daocloud.io/jellyfin/jellyfin:10.9.11}
+    depends_on:
+      media-assets:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:18096:8096"
+    volumes:
+      - automation_media_assets:/fixture:ro
+      - automation_jellyfin_config:/config
+      - automation_jellyfin_cache:/cache
+  mail:
+    restart: unless-stopped
+    image: python:3.11-slim
+    command: ["python", "-B", "/fixtures/mailbox.py"]
+    ports:
+      - "127.0.0.1:18025:8025"
+    volumes:
+      - ./mailbox.py:/fixtures/mailbox.py:ro
+  integrations:
+    restart: unless-stopped
+    image: python:3.11-slim
+    command: ["python", "-B", "/fixtures/devices_ai.py"]
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - ./devices_ai.py:/fixtures/devices_ai.py:ro
+
+volumes:
+  automation_media_assets:
+  automation_jellyfin_config:
+  automation_jellyfin_cache:

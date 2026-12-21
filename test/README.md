@@ -37,15 +37,15 @@ test/
 
 ## 快速导航
 
-- **日常调试(一条命令挑用例)**:改完一部分后,在仓库根目录跑
+- **日常调试**在仓库根执行。存在其他任务的改动时显式传入本次文件，路径从仓库根开始。下列最后一条只列出计划，加 `--run` 才执行。
 
   ```bash
   node scripts/related-tests.mjs                # 读 git 改动,列出将要执行的命令
   node scripts/related-tests.mjs --run          # 列出并执行
-  node scripts/related-tests.mjs src/utils/date.js backend/src/main/java/com/ihomy/common/AnniversaryDate.java
+  node scripts/related-tests.mjs frontend/src/utils/date.js backend/src/main/java/com/ihomy/common/AnniversaryDate.java
   ```
 
-  脚本按改动挑:**前端**沿静态 import 关系找引用该模块的 spec(页面/组件只取直接引用,utils/composables 取两跳),全仓扫描型守门 spec(i18n、样式 token、HTML 注入面、游戏外壳)按改动内容特征触发;**后端**取同名 `XxxTest` + 测试源码里引用该类名的测试类。只跑挑中的用例,**不做全量回归**;"其它"改动(文档、图片、配置)不产生用例。
+  前端按静态 import 查找 spec（页面和组件查直接引用，utils 和 composables 查两跳），按改动内容补选 i18n、样式、HTML 注入等守门测试。后端选择同名 `XxxTest` 及引用该类名的测试。文档、图片和部分配置通常不产生用例。删除、重命名、动态加载和未跟踪目录可能漏选，须补查调用方或按用例号验证。零匹配只表示没有选中测试。
 - **日常调试(手工挑)**:每改完一个功能点,运行下表中覆盖该行为的用例。跨前后端的改动分别选取两端用例。下一处改动重新选取,避免把工作区其他人的改动也算进来。
 
 | 改动范围 | 执行方式 |
@@ -65,7 +65,7 @@ test/
 ## 与 CI / 构建验证的关系
 
 - **CI**(`.github/workflows/ci.yml`):每次 push/PR 自动做「前后端构建 + compose 起库导 schema + 后端启动 + captcha/login 冒烟」——这是仓库自给自足的最低门禁。`automation/smoke_login.py` 即从 CI 冒烟逻辑提取的**可本地重复执行版**,两者断言等价。
-- **构建验证基线**(`AGENTS.md` §验证基线):后端 `mvnw clean compile`、前端 `npm run build`(入口 chunk 体积)、接口测试(外部 autotest_framework 项目,不在本仓库)。
+- **构建验证**按 `AGENTS.md` 的验证基线执行。后端在 `backend` 运行 `.\mvnw.cmd -B clean compile -DskipTests`，前端在 `frontend` 串行运行 `npm run build`，记录实际字节数。接口测试见 [自动化指南](automation/README.md)，使用外部工程前核实路径、依赖和测试目标。分别报告已执行、未覆盖及跳过项。
 
 ## 维护规矩
 

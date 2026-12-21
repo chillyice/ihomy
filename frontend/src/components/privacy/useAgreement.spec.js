@@ -16,13 +16,14 @@ afterEach(() => {
   scope.stop()
   vi.unstubAllGlobals()
 })
-it('blocks until the current version is explicitly accepted, including after a stale submission', async () => {
+it('checks in the background and blocks only when the current version is unaccepted', async () => {
   storeApi.agreement
     .mockResolvedValueOnce({ userId: 5, accepted: false, policy: policy('old') })
     .mockResolvedValue({ userId: 5, accepted: false, policy: policy('new') })
   const gate = scope.run(() => useAgreement(user))
-  expect(gate.locked).toBe(true)
+  expect(gate.locked).toBe(false)
   await nextTick()
+  expect(gate.locked).toBe(true)
   storeApi.acceptAgreement.mockRejectedValueOnce(new Error('stale'))
   await gate.accept('old')
   expect(gate.policy.agreement.version).toBe('new')
@@ -32,9 +33,10 @@ it('blocks until the current version is explicitly accepted, including after a s
   await gate.accept('new')
   expect(gate.locked).toBe(false)
   window.dispatchEvent(new Event('ihomy:privacy-required'))
+  await nextTick()
   expect(gate.locked).toBe(true)
 })
-it('ignores a previous login and stays locked on failure until retry', async () => {
+it('ignores a previous login, stays usable on failure and rechecks on demand', async () => {
   let finish
   storeApi.agreement
     .mockReturnValueOnce(
@@ -51,18 +53,23 @@ it('ignores a previous login and stays locked on failure until retry', async () 
   finish({ userId: 5, accepted: true, policy: policy('old') })
   await nextTick()
   expect(gate.failed).toBe(true)
-  expect(gate.locked).toBe(true)
+  expect(gate.locked).toBe(false)
   storeApi.agreement.mockResolvedValueOnce({ userId: 6, accepted: true, policy: policy('new') })
   await gate.reload()
   expect(gate.locked).toBe(false)
+  window.dispatchEvent(new Event('ihomy:privacy-required'))
+  expect(storeApi.agreement).toHaveBeenCalledTimes(4)
 })
 it('skips guests and defers the agreement until password change is complete', async () => {
   user.isLoggedIn = false
+  storeApi.agreement.mockResolvedValue({ userId: 5, accepted: false, policy: policy('current') })
   const gate = scope.run(() => useAgreement(user))
   user.mustChangePassword = true
   user.isLoggedIn = true
   expect(storeApi.agreement).not.toHaveBeenCalled()
   user.mustChangePassword = false
+  expect(gate.locked).toBe(false)
+  await nextTick()
   expect(gate.locked).toBe(true)
   expect(storeApi.agreement).toHaveBeenCalledOnce()
 })

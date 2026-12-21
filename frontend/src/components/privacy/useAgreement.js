@@ -11,10 +11,18 @@ export function useAgreement(user) {
   const account = computed(() => (user.isLoggedIn && !user.mustChangePassword ? String(user.userInfo?.id || 'session') : ''))
   const gate = reactive({ locked: false, policy: null, failed: false, saving: false, reload, accept })
   let generation = 0
+  let checking = false
   async function reload() {
     const run = ++generation
-    Object.assign(gate, { locked: !!account.value, failed: false, saving: false, policy: null })
-    if (!account.value) return
+    checking = true
+    // Keep the dialog open only while refreshing an already visible one; otherwise check in the background.
+    const visible = gate.locked && !!(gate.policy || gate.failed)
+    Object.assign(gate, { locked: visible, failed: false, saving: false, policy: null })
+    if (!account.value) {
+      gate.locked = false
+      checking = false
+      return
+    }
     // Login writes the token just before the user ID. Coalesce those two synchronous changes.
     if (!user.userInfo?.id) {
       await Promise.resolve()
@@ -25,9 +33,14 @@ export function useAgreement(user) {
       if (run !== generation) return
       if ((user.userInfo?.id && result.userId !== user.userInfo.id) || !validPolicy(result.policy)) throw new Error('agreement')
       if (result.accepted === true) gate.locked = false
-      else gate.policy = result.policy
+      else {
+        gate.policy = result.policy
+        gate.locked = true
+      }
     } catch {
       if (run === generation) gate.failed = true
+    } finally {
+      if (run === generation) checking = false
     }
   }
   async function accept(version) {
@@ -45,7 +58,7 @@ export function useAgreement(user) {
     }
   }
   function required() {
-    if (!gate.locked && account.value) void reload()
+    if (!gate.locked && !checking && account.value) void reload()
   }
   watch(account, reload, { immediate: true, flush: 'sync' })
   window.addEventListener('ihomy:privacy-required', required)
