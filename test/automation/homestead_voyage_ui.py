@@ -150,6 +150,9 @@ def verify():
         expect(button("出航")).to_be_enabled()
         expect(page.locator(".routes button").nth(1)).to_be_disabled()
         page.locator(".tabs button").nth(2).click()
+        expect(page.locator(".tabs button").nth(2)).to_contain_text("商行")
+        expect(page.locator(".shop nav")).to_contain_text("升级")
+        expect(page.locator(".shop nav")).not_to_contain_text("永久本领")
         button("强身").click()
         assert page.evaluate("calls.pop()") == {"day":1, "version":1, "action":"FERRY_TRAIN", "target":"HEALTH", "quantity":1}
         expect(button("强身")).to_be_disabled()
@@ -190,7 +193,11 @@ def verify():
         page.locator(".tabs button").first.click()
         expect(trail).to_contain_text("风满篷")
         go.click()
+        expect(page.locator(".shop nav button[aria-pressed=true]")).to_contain_text("印记")
         expect(page.locator(".stamps article")).to_be_focused()
+        button("收藏并启用 · 潮签 6").click()
+        assert page.evaluate("calls.pop()") == {"day": 1, "version": 1, "action": "FERRY_STAMP", "target": "WOOD", "quantity": 1}
+        page.locator(".tabs button").first.click()
         page.evaluate("""river.water.best = 3; river.tickets = 0; river.quay.places[0].level = 3
             river.wharves[0].limit = 8; river.quay.total = 3; state.inventory.MINT = 20""")
         go.click()

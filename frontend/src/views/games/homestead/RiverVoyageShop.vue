@@ -24,7 +24,7 @@
     </header>
     <nav>
       <button
-        v-for="key in ['train', 'trade']"
+        v-for="key in sections"
         :key="key"
         type="button"
         class="hs-mini"
@@ -32,7 +32,8 @@
         :aria-pressed="section === key"
         @click="section = key"
       >
-        {{ t(key) }}
+        {{ sectionLabel(key) }}
+        <small v-if="key === 'stamps'">{{ collectedCount }}/{{ stampTotal }}</small>
       </button>
     </nav>
     <template v-if="section === 'train'">
@@ -63,7 +64,7 @@
         </article>
       </div>
     </template>
-    <template v-else>
+    <template v-else-if="section === 'trade'">
       <template v-for="kind in ['trades', 'materials']" :key="kind">
         <div>
           <strong>{{ t(kind) }}</strong>
@@ -88,15 +89,77 @@
         </div>
       </template>
     </template>
+    <template v-else-if="section === 'stamps'">
+      <p>{{ riverLabel('pages', { n: pages }) }} · {{ riverLabel('oneStamp') }}</p>
+      <div class="stamps">
+        <article
+          v-for="(seal, index) in seals"
+          :key="seal.skill"
+          ref="sealPanels"
+          :data-skill="seal.skill"
+          tabindex="-1"
+          :class="{ active: seal.active }"
+        >
+          <div class="row">
+            <span
+              v-if="!textMode"
+              class="seal"
+              aria-hidden="true"
+              :style="{ backgroundPosition: (index % 3) * 50 + '% ' + Math.floor(index / 3) * 100 + '%' }"
+            ></span>
+            <div>
+              <strong>{{ local(seal) }}</strong>
+              <p>{{ riverLabel(seal.kind) }} · {{ riverLabel(seal.effect) }} +{{ seal.bp / 100 }}%</p>
+            </div>
+          </div>
+          <button v-if="!seal.site.level" type="button" class="hs-mini" @click="$emit('restore', seal.skill)">
+            {{ riverLabel('needPlace', { place: local(seal.site) }) }} ↗
+          </button>
+          <button v-else-if="seal.pages > pages" type="button" class="hs-mini" @click="$emit('sail')">
+            {{ riverLabel('needPages', { n: seal.pages }) }} ↗
+          </button>
+          <button
+            v-else
+            type="button"
+            class="hs-mini"
+            :class="{ 'is-main': seal.active }"
+            :disabled="busy || seal.active || (!seal.owned && tickets < seal.price)"
+            @click="$emit('act', { action: 'FERRY_STAMP', target: seal.skill })"
+          >
+            {{ riverLabel(seal.active ? 'active' : seal.owned ? 'use' : 'unlockStamp')
+            }}<template v-if="!seal.owned"> · {{ riverLabel('tokens', { n: seal.price }) }}</template>
+          </button>
+        </article>
+      </div>
+    </template>
   </section>
 </template>
 <script setup>
-import { ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-defineProps({ shop: Object, busy: Boolean, itemName: Function })
+const props = defineProps({
+  shop: Object,
+  seals: { type: Array, default: () => [] },
+  pages: { type: Number, default: 0 },
+  tickets: { type: Number, default: 0 },
+  collectedCount: { type: Number, default: 0 },
+  stampTotal: { type: Number, default: 0 },
+  showStamps: Boolean,
+  textMode: Boolean,
+  busy: Boolean,
+  itemName: Function,
+})
+defineEmits(['sail', 'act', 'restore'])
 const section = ref('train')
-defineEmits(['sail', 'act'])
-const { t } = useI18n({
+const sections = computed(() => ['train', 'trade', ...(props.showStamps ? ['stamps'] : [])])
+const sealPanels = ref([])
+watch(
+  () => props.showStamps,
+  (shown) => {
+    if (!shown && section.value === 'stamps') section.value = 'train'
+  },
+)
+const { t, locale } = useI18n({
   useScope: 'local',
   messages: {
     'zh-CN': {
@@ -105,8 +168,8 @@ const { t } = useI18n({
       go: '去行舟',
       buy: '{n} 渡贝升级',
       max: '已满级',
-      permanent: '本领永久保留，从下次启航起对所有航线生效。每局仍从 1 级、空装备开始。',
-      train: '永久本领',
+      permanent: '升级永久保留，从下次启航起对所有航线生效。每局仍从 1 级、空装备开始。',
+      train: '升级',
       trade: '补给与素材',
       trades: '驿站补给',
       tradesHint: '每新停靠一处驿站，三种补给各多一次兑换机会。补给送到船上，本局结束后清空。',
@@ -136,8 +199,8 @@ const { t } = useI18n({
       go: 'Go sailing',
       buy: 'Upgrade · {n} shells',
       max: 'Max level',
-      permanent: 'Permanent on all routes starting next voyage. Each run still starts at level 1 with no equipment.',
-      train: 'Permanent skills',
+      permanent: 'Upgrades are permanent on all routes starting next voyage. Each run still starts at level 1 with no equipment.',
+      train: 'Upgrades',
       trade: 'Supplies & materials',
       trades: 'Inn provisions',
       tradesHint: 'Each new inn grants one purchase of each provision. Supplies last until this voyage ends.',
@@ -163,7 +226,20 @@ const { t } = useI18n({
     },
   },
 })
+const { t: riverText } = useI18n({ useScope: 'global' })
+const riverLabel = (key, params) => riverText('games.homestead.river.' + key, params || {})
+const sectionLabel = (key) => (key === 'stamps' ? riverLabel('stamps') : t(key))
+const local = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
 const price = (offer) => (offer.price ? t('buy', { n: offer.price }) : t('max'))
+async function open(target = 'train', skill = '') {
+  section.value = sections.value.includes(target) ? target : 'train'
+  await nextTick()
+  if (section.value !== 'stamps') return
+  const panel = sealPanels.value.find((row) => row.dataset.skill === skill) || sealPanels.value[0]
+  panel?.focus({ preventScroll: true })
+  panel?.scrollIntoView({ block: 'nearest' })
+}
+defineExpose({ open })
 </script>
 <style scoped>
 .shop {
@@ -180,6 +256,7 @@ article {
 }
 nav,
 header,
+.row,
 .line {
   display: flex;
   align-items: center;
@@ -219,6 +296,29 @@ article {
   display: grid;
   align-content: space-between;
   gap: 12px;
+}
+.stamps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 10px;
+}
+.stamps article.active {
+  border-color: var(--color-brand);
+  box-shadow: var(--hs-lift);
+}
+.stamps article.active .hs-mini {
+  opacity: 1;
+}
+.seal {
+  width: 76px;
+  height: 76px;
+  background: url('@/assets/games/homestead/river-seals.webp') no-repeat;
+  background-size: 300% 200%;
+  border: 1px solid var(--hs-line);
+  border-radius: 12px;
+}
+.stamps p {
+  font-size: 12px;
 }
 .trades {
   grid-template-columns: repeat(3, minmax(0, 1fr));

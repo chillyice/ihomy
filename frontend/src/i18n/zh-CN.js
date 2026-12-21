@@ -2305,7 +2305,7 @@ export default {
         nightMarket: '六家铺子齐开张，两岸花灯照夜航。',
         upgraded: '两岸新景 · {name}。',
         voyage: '行舟',
-        voyageShop: '百工渡商店',
+        voyageShop: '商行',
         shells: '渡贝 {n}',
         cargo: '货船',
         stamps: '印记',

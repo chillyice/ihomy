@@ -66,7 +66,7 @@ describe('百工渡游玩指引', () => {
     const state = riverAt([1, 0])
     state.voyage.routes[0].finished = 1
     state.tickets = 6
-    expect(buildRiverPath(state)).toMatchObject({ action: 'unlock', stamp: { skill: 'WOOD' } })
+    expect(buildRiverPath(state)).toMatchObject({ action: 'unlock', tab: 'voyageShop', section: 'stamps', stamp: { skill: 'WOOD' } })
     state.collected.push('WOOD')
     expect(buildRiverPath(state)).toMatchObject({ action: 'repair', site: { skill: 'STONE' } })
   })
@@ -127,7 +127,7 @@ describe('百工渡游玩指引', () => {
     state.water.best = 3
     expect(buildRiverPath(state).tab).toBe('cargo')
     for (const wharf of state.wharves) wharf.sent = wharf.limit
-    expect(buildRiverPath(state).tab).toBe('stamps')
+    expect(buildRiverPath(state)).toMatchObject({ tab: 'voyageShop', section: 'stamps' })
   })
 
   it('中英指引键和插值一致', () => {

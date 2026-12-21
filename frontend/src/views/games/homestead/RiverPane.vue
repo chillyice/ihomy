@@ -24,7 +24,6 @@
           {{ label(name) }}
           <small v-if="name === 'voyage' && river.voyage.trip">{{ river.voyage.trip.step }}/{{ river.voyage.trip.steps }}</small>
           <small v-if="name === 'voyageShop'">{{ label('shells', { n: river.voyageShop.shells }) }}</small>
-          <small v-if="name === 'stamps'">{{ river.collected.length }}/6</small>
         </button>
       </nav>
       <section v-if="receipt && !receiptSite" role="status" class="receipt">
@@ -114,11 +113,20 @@
       </RiverVoyage>
       <RiverVoyageShop
         v-else-if="tab === 'voyageShop'"
+        ref="shopPanel"
         :shop="river.voyageShop"
+        :seals="seals"
+        :pages="river.pages"
+        :tickets="river.tickets"
+        :collected-count="river.collected.length"
+        :stamp-total="river.stamps.length"
+        :show-stamps="arrived || river.collected.length > 0"
+        :text-mode="textMode"
         :item-name="itemName"
         :busy="pending"
         @act="act"
         @sail="showTab('voyage')"
+        @restore="restoreSite"
       />
       <RiverFreight
         v-else-if="tab === 'cargo'"
@@ -136,49 +144,6 @@
         @supply="forwardSupply"
         @inspect="$emit('inspect', $event)"
       />
-      <template v-else-if="tab === 'stamps'">
-        <p>{{ label('pages', { n: river.pages }) }} · {{ label('oneStamp') }}</p>
-        <div class="stamps">
-          <article
-            v-for="(seal, index) in seals"
-            :key="seal.skill"
-            ref="sealPanels"
-            :data-skill="seal.skill"
-            tabindex="-1"
-            :class="{ active: seal.active }"
-          >
-            <header class="row">
-              <span
-                v-if="!textMode"
-                class="seal"
-                aria-hidden="true"
-                :style="{ backgroundPosition: (index % 3) * 50 + '% ' + Math.floor(index / 3) * 100 + '%' }"
-              ></span>
-              <div>
-                <strong>{{ local(seal) }}</strong>
-                <p>{{ label(seal.kind) }} · {{ label(seal.effect) }} +{{ seal.bp / 100 }}%</p>
-              </div>
-            </header>
-            <button v-if="!seal.site.level" type="button" class="hs-mini" @click="restoreSite(seal.skill)">
-              {{ label('needPlace', { place: local(seal.site) }) }} ↗
-            </button>
-            <button v-else-if="seal.pages > river.pages" type="button" class="hs-mini" @click="showTab('voyage')">
-              {{ label('needPages', { n: seal.pages }) }} ↗
-            </button>
-            <button
-              v-else
-              type="button"
-              class="hs-mini"
-              :class="{ 'is-main': seal.active }"
-              :disabled="pending || seal.active || (!seal.owned && river.tickets < seal.price)"
-              @click="act({ action: 'FERRY_STAMP', target: seal.skill })"
-            >
-              {{ label(seal.active ? 'active' : seal.owned ? 'use' : 'unlockStamp')
-              }}<template v-if="!seal.owned"> · {{ label('tokens', { n: seal.price }) }}</template>
-            </button>
-          </article>
-        </div>
-      </template>
     </template>
   </section>
 </template>
@@ -226,7 +191,6 @@ const tabs = computed(() => [
   'quay',
   ...(boatyard.value.level || river.value.voyage.trip ? ['voyage'] : []),
   ...(boatyard.value.level && river.value.voyageShop ? ['voyageShop'] : []),
-  ...(arrived.value || river.value.collected.length ? ['stamps'] : []),
   ...(river.value.wharves.some((row) => row.limit) ? ['cargo'] : []),
 ])
 const river = ref(null)
@@ -361,8 +325,7 @@ function focusPanel(destination) {
 const fairPanel = ref(null)
 const voyagePanel = ref(null)
 const freightPanel = ref(null)
-
-const sealPanels = ref([])
+const shopPanel = ref(null)
 async function follow(plan) {
   if (pending.value) return
   showTab(plan.tab)
@@ -378,8 +341,10 @@ async function follow(plan) {
   } else if (plan.tab === 'cargo') {
     freightPanel.value.choose(plan.site.skill, plan.cargo.item)
     destination = freightPanel.value.$el
-  } else
-    destination = sealPanels.value.find((row) => row.dataset.skill === (plan.stamp?.skill || river.value.active)) || sealPanels.value[0]
+  } else if (plan.tab === 'voyageShop') {
+    await shopPanel.value?.open(plan.section || 'train', plan.stamp?.skill || river.value.active)
+    return
+  }
   await nextTick()
   focusPanel(destination)
 }
@@ -447,9 +412,6 @@ async function act({ action, target, quantity = 1 }) {
 .river :deep(.hs-mini:disabled) {
   opacity: 0.6;
   cursor: default;
-}
-.river .stamps article.active .hs-mini {
-  opacity: 1;
 }
 .river p {
   margin: 0;
@@ -541,7 +503,6 @@ async function act({ action, target, quantity = 1 }) {
     transition: filter 0.25s ease;
   }
 }
-.stamps article,
 .fair {
   background: var(--hs-grain), var(--hs-paper);
   border: 1px solid var(--hs-line);
@@ -563,26 +524,6 @@ async function act({ action, target, quantity = 1 }) {
   cursor: pointer;
   color: var(--hs-wood-ink);
   font-weight: 600;
-}
-.stamps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: 10px;
-}
-.stamps article.active {
-  border-color: var(--color-brand);
-  box-shadow: var(--hs-lift);
-}
-.seal {
-  width: 76px;
-  height: 76px;
-  background: url('@/assets/games/homestead/river-seals.webp') no-repeat;
-  background-size: 300% 200%;
-  border: 1px solid var(--hs-line);
-  border-radius: 12px;
-}
-.stamps p {
-  font-size: 12px;
 }
 @container (max-width:520px) {
   .tabs {

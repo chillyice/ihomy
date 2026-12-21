@@ -46,7 +46,7 @@ export default {
       rest: '明日零时恢复航次、灯阵与货船舱位，届时再来继续。',
       switch: '所有目标都已达成。一次可启用一枚印记，换印免费。',
     },
-    go: { quay: '去河街', voyage: '去行舟', cargo: '查看货船', stamps: '查看印记' },
+    go: { quay: '去河街', voyage: '去行舟', cargo: '查看货船', voyageShop: '去商行' },
     source: '缺{item} ×{count} · 查来源',
   },
   en: {
@@ -96,7 +96,7 @@ export default {
       rest: 'Sailings, lanterns and cargo slots reset at midnight UTC+8. Come back then to continue.',
       switch: 'Trail complete. Use one seal at a time and switch for free.',
     },
-    go: { quay: 'Visit the street', voyage: 'Go to boat', cargo: 'View freight', stamps: 'View seals' },
+    go: { quay: 'Visit the street', voyage: 'Go to boat', cargo: 'View freight', voyageShop: 'Visit shop' },
     source: 'Need {item} ×{count} · Find source',
   },
 }

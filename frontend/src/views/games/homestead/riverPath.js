@@ -71,7 +71,7 @@ export function buildRiverPath(river, inventory = {}) {
         if (site) return repair(goal, [site], { stamp: available[0] })
         continue
       }
-      if (tickets >= stamp.price) return result(goal, { action: 'unlock', tab: 'stamps', stamp })
+      if (tickets >= stamp.price) return result(goal, { action: 'unlock', tab: 'voyageShop', section: 'stamps', stamp })
 
       if (space.length) return result(goal, { ...freight(), stamp })
     }
@@ -87,5 +87,5 @@ export function buildRiverPath(river, inventory = {}) {
   if (done < goals.length) return result(null, { action: 'rest' })
 
   if (space.length) return result(null, freight())
-  return result(null, { action: 'switch', tab: 'stamps' })
+  return result(null, { action: 'switch', tab: 'voyageShop', section: 'stamps' })
 }

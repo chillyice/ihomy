@@ -2364,7 +2364,7 @@ export default {
         nightMarket: 'All six shops are open. Lanterns light the way home.',
         upgraded: 'New riverfront · {name}.',
         voyage: 'Voyage',
-        voyageShop: 'Quay shop',
+        voyageShop: 'Trading house',
         shells: '{n} shells',
         cargo: 'Freight',
         stamps: 'Seals',
