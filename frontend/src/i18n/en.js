@@ -3459,6 +3459,51 @@ export default {
         GEAR: 'Gear',
         GEM: 'Gems',
       },
+      bagSection: {
+        CURRENCY: 'Currency',
+        CHEST: 'Chests',
+        TOOL: 'Tools',
+        GEAR: 'Gear',
+        FOOD: 'Food',
+        DRINK: 'Drinks',
+        CONSUMABLE: 'Consumables',
+        MATERIAL: 'Materials',
+      },
+      bagWallet: {
+        balance: 'Owned {n}',
+        chestCost: '{n} pts',
+        COIN: { name: 'Coins', desc: 'General currency used in the market, inn, enhancement and upgrades.' },
+        EXPLORE_POINTS: {
+          name: 'Explore Points',
+          desc: 'Earned on expeditions; exchange for materials and chests in the market.',
+          action: 'Go to market',
+        },
+        TASK_TOKEN: {
+          name: 'Quest Tokens',
+          desc: 'Earned from commissions; spend at the Token Exchange for items and permanent upgrades.',
+          action: 'Token Exchange',
+        },
+        QUEST_POINTS: {
+          name: 'Quest Points',
+          desc: 'Earned from commissions; every 50 points can be claimed as a Homestead gift bag.',
+          action: 'Claim gift bag',
+        },
+        TICKETS: {
+          name: 'Tide Tokens',
+          desc: 'Earned from first voyages and cargo shipments; exchange for quay goods or unlock shop stamps.',
+          action: 'Quay goods',
+        },
+        SHELLS: {
+          name: 'Ferry Shells',
+          desc: 'Earned while sailing; exchange for permanent upgrades, provisions and route materials in the shop.',
+          action: 'River shop',
+        },
+        CHEST: {
+          name: 'Chests',
+          desc: 'Spend Explore Points in the market to open chests for materials, blueprints or manuals.',
+          action: 'Open in market',
+        },
+      },
       codex: {
         more: 'Show {n} more',
         less: 'Collapse',

@@ -539,7 +539,7 @@ export const homesteadApi = {
   readStars: (route, opId) => request.post('/game/homestead/stargazing/read', { route }, homesteadOp(opId)),
   visitStars: (route, opId) => request.post('/game/homestead/stargazing/visit', { route }, homesteadOp(opId)),
   blueprints: () => request.get('/game/homestead/blueprints'),
-  river: () => request.get('/game/homestead/river'),
+  river: (silent = false) => request.get('/game/homestead/river', silent ? { isBackgroundRead: () => true } : undefined),
   trail: () => request.get('/game/homestead/trail'),
   wild: () => request.get('/game/homestead/wild'),
   visitWild: (data, opId) => request.post('/game/homestead/wild', data, homesteadOp(opId)),

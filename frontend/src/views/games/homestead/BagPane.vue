@@ -11,17 +11,44 @@
       <b>{{ buff.timeLeft }}</b>
     </div>
   </section>
-  <p v-if="!visibleGroups.length" class="hs-empty">
-    {{ $t(serviceMode ? 'games.homestead.services.empty' : 'games.homestead.bagEmpty') }}
+  <template v-if="!serviceMode">
+    <section v-if="walletRows.length" class="hs-bag-group">
+      <h3 class="hs-sub">{{ $t('games.homestead.bagSection.CURRENCY') }}</h3>
+      <ItemTiles :rows="walletRows" selected="" :label="$t('games.homestead.bagSection.CURRENCY')" @select="openWallet" />
+    </section>
+    <section v-if="chestRows.length" class="hs-bag-group">
+      <h3 class="hs-sub">{{ $t('games.homestead.bagSection.CHEST') }}</h3>
+      <ItemTiles :rows="chestRows" selected="" :label="$t('games.homestead.bagSection.CHEST')" @select="openChest">
+        <template #default="{ row }">
+          <ReferenceIcon :code="row.code" :size="28" />
+          <span class="hs-tile-name">{{ row.name }}</span>
+          <small v-if="row.badge" class="hs-tile-count">{{ row.badge }}</small>
+        </template>
+      </ItemTiles>
+    </section>
+    <section v-if="ownedToolRows.length" class="hs-bag-group">
+      <h3 class="hs-sub">{{ $t('games.homestead.bagSection.TOOL') }}</h3>
+      <ItemTiles :rows="ownedToolRows" selected="" :label="$t('games.homestead.bagSection.TOOL')" @select="pickOwned" />
+    </section>
+    <section v-if="ownedGearRows.length" class="hs-bag-group">
+      <h3 class="hs-sub">{{ $t('games.homestead.bagSection.GEAR') }}</h3>
+      <ItemTiles :rows="ownedGearRows" selected="" :label="$t('games.homestead.bagSection.GEAR')" @select="pickOwned" />
+    </section>
+    <p v-if="!itemSections.length && !ownedToolRows.length && !ownedGearRows.length" class="hs-empty">
+      {{ $t('games.homestead.bagEmpty') }}
+    </p>
+  </template>
+  <p v-if="serviceMode && !visibleGroups.length" class="hs-empty">
+    {{ $t('games.homestead.services.empty') }}
   </p>
-  <div v-if="visibleGroups.length" :class="serviceMode ? 'hs-service' : 'hs-bench'">
+  <div v-if="serviceMode ? visibleGroups.length : itemSections.length" :class="serviceMode ? 'hs-service' : 'hs-bench'">
     <div v-if="!serviceMode">
-      <section v-for="group in visibleGroups" :key="group.category" class="hs-bag-group">
-        <h3 class="hs-sub">{{ $t('games.homestead.category.' + group.category) }}</h3>
+      <section v-for="group in itemSections" :key="group.category" class="hs-bag-group">
+        <h3 class="hs-sub">{{ $t('games.homestead.bagSection.' + group.category) }}</h3>
         <ItemTiles
           :rows="group.rows.map((row) => ({ ...row, badge: compact(row.qty) }))"
           :selected="item?.code"
-          :label="$t('games.homestead.category.' + group.category)"
+          :label="$t('games.homestead.bagSection.' + group.category)"
           @select="selected = $event.code"
         />
       </section>
@@ -279,15 +306,6 @@
       </div>
     </component>
   </div>
-  <section v-if="!serviceMode && ownedToolRows.length" class="hs-bag-group">
-    <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
-    <ItemTiles :rows="ownedToolRows" selected="" :label="$t('games.homestead.category.TOOL')" @select="pickOwned" />
-  </section>
-  <section v-if="!serviceMode && ownedGearRows.length" class="hs-bag-group">
-    <h3 class="hs-sub">{{ $t('games.homestead.category.GEAR') }}</h3>
-    <ItemTiles :rows="ownedGearRows" selected="" :label="$t('games.homestead.category.GEAR')" @select="pickOwned" />
-  </section>
-
   <section v-if="!serviceMode && marketOrders.length" class="hs-market">
     <h2 class="hs-pane-title">
       <span>{{ $t('games.homestead.market.title') }}</span>
@@ -302,6 +320,43 @@
       </span>
     </div>
   </section>
+
+  <ActionDialog v-if="walletDetail" v-model="walletOpen" :title="walletDetail.name">
+    <div class="wallet-detail">
+      <p class="wallet-balance">
+        <span class="wallet-icon" aria-hidden="true">{{ walletDetail.icon }}</span>
+        <b>{{ $t('games.homestead.bagWallet.balance', { n: compact(walletDetail.qty) }) }}</b>
+      </p>
+      <p class="wallet-desc">{{ $t('games.homestead.bagWallet.' + walletDetail.code + '.desc') }}</p>
+      <div class="hs-item-acts">
+        <button v-if="walletDetail.code !== 'COIN'" type="button" class="hs-mini is-main" @click="goWallet(walletDetail.code)">
+          {{ $t('games.homestead.bagWallet.' + walletDetail.code + '.action') }} ↗
+        </button>
+        <button type="button" class="hs-mini" @click="walletOpen = false">
+          {{ $t('common.close') }}
+        </button>
+      </div>
+    </div>
+  </ActionDialog>
+  <ActionDialog v-if="chestDetail" v-model="chestOpen" :title="chestDetail.name">
+    <div class="wallet-detail">
+      <p class="wallet-chest">
+        <ReferenceIcon :code="chestDetail.code" :size="44" />
+        <b>{{ $t('games.homestead.explore.pointsCost', { n: chestDetail.points }) }}</b>
+      </p>
+      <p class="wallet-desc">{{ chestDetail.desc }}</p>
+      <p v-if="chestDetail.info" class="wallet-desc">{{ chestDetail.info }}</p>
+      <p class="wallet-note">{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</p>
+      <div class="hs-item-acts">
+        <button type="button" class="hs-mini is-main" @click="goChest(chestDetail.code)">
+          {{ $t('games.homestead.bagWallet.CHEST.action') }} ↗
+        </button>
+        <button type="button" class="hs-mini" @click="chestOpen = false">
+          {{ $t('common.close') }}
+        </button>
+      </div>
+    </div>
+  </ActionDialog>
 </template>
 
 <script setup>
@@ -385,7 +440,7 @@ const { t: saleLabel } = useI18n({
 const selected = ref('')
 // 换物/换钱选中物品就弹详情弹窗;页内只留虚线选物区和空闲提示卡
 const serviceOpen = ref(false)
-const emit = defineEmits(['update:qtyValue', 'inspect', 'swap-target', 'cargo', 'pack'])
+const emit = defineEmits(['update:qtyValue', 'inspect', 'swap-target', 'cargo', 'pack', 'wallet', 'chest'])
 const props = defineProps({
   bagGroups: null,
   mealQuote: Object,
@@ -404,19 +459,24 @@ const props = defineProps({
   marketOrders: null,
   marketResetText: null,
   openQty: null,
+  points: null,
+  questInfo: null,
   redeemFind: Function,
   pane: null,
   qtyMax: null,
   qtyPanel: null,
   queueFull: Boolean,
   qtyValue: null,
+  riverOpen: Boolean,
   serviceMode: { type: String, default: '' },
   serviceArt: String,
   initialSale: Object,
   serviceEtaText: Function,
   serviceTool: { type: Object, default: null },
+  shopRows: { type: Array, default: () => [] },
   toolRows: { type: Array, default: () => [] },
   gearRows: { type: Array, default: () => [] },
+  wallet: Object,
 })
 const visibleGroups = computed(() => {
   if (!props.serviceMode) return props.bagGroups
@@ -427,11 +487,81 @@ const visibleGroups = computed(() => {
     }))
     .filter((group) => group.rows.length)
 })
-const rows = computed(() => visibleGroups.value.flatMap((group) => group.rows))
+// 物品页展示口径:食物/饮品/消耗品/素材;素材合并 MATERIAL、PRODUCT、RARE
+const ITEM_SECTIONS = [
+  ['FOOD', ['FOOD']],
+  ['DRINK', ['DRINK']],
+  ['CONSUMABLE', ['SUPPLY', 'BOOSTER', 'REPAIR', 'BOOK']],
+  ['MATERIAL', ['MATERIAL', 'PRODUCT', 'RARE']],
+]
+const itemSections = computed(() => {
+  if (props.serviceMode) return visibleGroups.value
+  const allRows = (props.bagGroups || []).flatMap((group) => group.rows)
+  return ITEM_SECTIONS.map(([category, kinds]) => ({
+    category,
+    rows: allRows.filter((row) => kinds.includes(row.category || 'MATERIAL')),
+  })).filter((group) => group.rows.length)
+})
+const rows = computed(() => (props.serviceMode ? visibleGroups.value : itemSections.value).flatMap((group) => group.rows))
 // 服务页要先从选择框挑物品;普通背包仍默认展示第一件的详情
-const item = computed(
-  () => rows.value.find((row) => row.code === selected.value) || (props.serviceMode ? null : visibleGroups.value[0]?.rows[0]),
+const item = computed(() => rows.value.find((row) => row.code === selected.value) || (props.serviceMode ? null : rows.value[0]))
+const walletRows = computed(() => {
+  const rows = [
+    { code: 'COIN', icon: '🪙', qty: Number(props.coins) || 0 },
+    { code: 'EXPLORE_POINTS', icon: '⭐', qty: Number(props.points) || 0 },
+    { code: 'TASK_TOKEN', icon: '🎟', qty: Number(props.questInfo?.taskToken) || 0 },
+    { code: 'QUEST_POINTS', icon: '🎁', qty: Number(props.questInfo?.points) || 0 },
+  ]
+  if (props.riverOpen) {
+    rows.push(
+      { code: 'TICKETS', icon: '🎫', qty: Number(props.wallet?.tickets) || 0 },
+      { code: 'SHELLS', icon: '🐚', qty: Number(props.wallet?.shells) || 0 },
+    )
+  }
+  return rows.map((row) => ({
+    key: 'CUR:' + row.code,
+    code: row.code,
+    name: t('games.homestead.bagWallet.' + row.code + '.name'),
+    icon: row.icon,
+    qty: row.qty,
+    badge: props.compact(row.qty),
+  }))
+})
+const chestRows = computed(() =>
+  (props.shopRows || [])
+    .filter((row) => String(row.kind) === 'CHEST')
+    .map((row) => ({
+      key: 'CHEST:' + row.code,
+      code: row.code,
+      name: row.name,
+      points: Number(row.points) || 0,
+      info: row.info,
+      desc: row.desc,
+      badge: t('games.homestead.bagWallet.chestCost', { n: props.compact(Number(row.points) || 0) }),
+    })),
 )
+const walletOpen = ref(false)
+const walletCode = ref('')
+const walletDetail = computed(() => walletRows.value.find((row) => row.code === walletCode.value) || null)
+const chestOpen = ref(false)
+const chestCode = ref('')
+const chestDetail = computed(() => chestRows.value.find((row) => row.code === chestCode.value) || null)
+function openWallet(row) {
+  walletCode.value = row.code
+  walletOpen.value = true
+}
+function openChest(row) {
+  chestCode.value = row.code
+  chestOpen.value = true
+}
+function goWallet(code) {
+  walletOpen.value = false
+  emit('wallet', code)
+}
+function goChest(code) {
+  chestOpen.value = false
+  emit('chest', code)
+}
 const meals = computed(() => mealBuffs(props.buffRows))
 const activePanel = computed(() => (props.qtyPanel && props.qtyPanel.code === item.value?.code ? props.qtyPanel : null))
 const count = computed(() => (props.qtyMax > 0 ? clampQty(props.qtyValue, { max: props.qtyMax }) : 0))
@@ -619,5 +749,42 @@ const modeLabel = (mode) =>
   line-height: 1.55;
   font-size: 12px;
   color: var(--color-warning);
+}
+.wallet-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wallet-balance,
+.wallet-chest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+.wallet-balance b,
+.wallet-chest b {
+  color: var(--gs-accent);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.wallet-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+.wallet-desc,
+.wallet-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.wallet-note {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.wallet-detail .hs-item-acts {
+  margin-top: 2px;
 }
 </style>

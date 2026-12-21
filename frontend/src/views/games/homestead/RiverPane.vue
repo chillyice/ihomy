@@ -355,10 +355,14 @@ async function load() {
   try {
     const firstLoad = !river.value
     const data = await homesteadApi.river()
-    if (!river.value && !props.initialCargo && data.voyage.trip) tab.value = 'voyage'
+    if (!river.value && !props.initialCargo && !initial.tab && data.voyage.trip) tab.value = 'voyage'
     river.value = data
     if (!tabs.value.includes(tab.value)) tab.value = 'quay'
     if (!accessible(place.value)) choose(boatyard.value)
+    if (tab.value === 'cargo' && !river.value.wharves.find((port) => port.skill === siteCode.value)?.limit) {
+      const port = river.value.wharves.find((row) => row.limit)
+      if (port) choose(port)
+    }
     if (firstLoad && !initial.skill && !initial.tab && arrived.value && nextShop.value && tab.value === 'quay') choose(nextShop.value)
     if (firstLoad && !arrived.value && boatyard.value.level && !initial.tab && !props.initialCargo) tab.value = 'voyage'
     if (firstLoad && tab.value === 'quay' && initial.skill && accessible(place.value)) {

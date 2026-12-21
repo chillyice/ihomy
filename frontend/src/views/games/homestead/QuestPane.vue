@@ -285,10 +285,11 @@ const props = defineProps({
   taskGearRows: null,
   unwearTaskGear: null,
   wearTaskGear: null,
+  initialTab: String,
 })
 defineEmits(['enhance', 'ascend', 'go'])
 const tabs = ['quest', 'upgrade', 'exchange', 'block']
-const tab = ref('quest')
+const tab = ref(props.initialTab && tabs.includes(props.initialTab) ? props.initialTab : 'quest')
 const upgradeRows = computed(() => (props.exchangeRows || []).filter((row) => row.kind === 'UPGRADE'))
 const exchangeShopRows = computed(() => (props.exchangeRows || []).filter((row) => row.kind !== 'UPGRADE'))
 const blockedRows = computed(() => (props.questSlotRows || []).filter((row) => row.blocked && row.type))

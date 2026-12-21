@@ -3392,6 +3392,51 @@ export default {
         GEAR: '装备',
         GEM: '宝石',
       },
+      bagSection: {
+        CURRENCY: '货币',
+        CHEST: '宝箱',
+        TOOL: '工具',
+        GEAR: '装备',
+        FOOD: '食物',
+        DRINK: '饮品',
+        CONSUMABLE: '消耗品',
+        MATERIAL: '素材',
+      },
+      bagWallet: {
+        balance: '当前持有 {n}',
+        chestCost: '{n} 积分',
+        COIN: { name: '铜板', desc: '通用货币，赶集、客栈、强化与升级都会用到。' },
+        EXPLORE_POINTS: {
+          name: '探险积分',
+          desc: '出门探险获得，可在集市兑换材料与宝箱。',
+          action: '去集市兑换',
+        },
+        TASK_TOKEN: {
+          name: '任务凭证',
+          desc: '完成委托获得，可在凭证兑换所换物品和永久升级。',
+          action: '去凭证兑换所',
+        },
+        QUEST_POINTS: {
+          name: '任务点数',
+          desc: '完成委托获得，每 50 点可以领一份瓦舍福袋。',
+          action: '去领福袋',
+        },
+        TICKETS: {
+          name: '潮签',
+          desc: '百工渡首航与货船发货获得，可在货船换取渡口货物，也能解锁商行印记。',
+          action: '去渡口货物',
+        },
+        SHELLS: {
+          name: '渡贝',
+          desc: '百工渡行舟获得，可在商行兑换永久升级、补给与航线素材。',
+          action: '去商行',
+        },
+        CHEST: {
+          name: '宝箱',
+          desc: '消耗探险积分在集市开箱，获得材料、图样或秘籍。',
+          action: '去集市开箱',
+        },
+      },
       codex: {
         more: '再看 {n} 项',
         less: '收起',

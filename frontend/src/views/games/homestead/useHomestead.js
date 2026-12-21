@@ -2794,6 +2794,25 @@ export function useHomestead(onSettlement) {
     }),
   )
 
+  const riverWallet = ref({ tickets: 0, shells: 0, loaded: false })
+  /** 百工渡代币余额:未开放时不请求;进入物品页时按需刷新,失败静默保留旧值 */
+  async function loadRiverWallet() {
+    if (!state.value?.expansions?.RIVER?.open) {
+      riverWallet.value = { tickets: 0, shells: 0, loaded: false }
+      return
+    }
+    try {
+      const data = await homesteadApi.river(true)
+      riverWallet.value = {
+        tickets: Number(data?.tickets) || 0,
+        shells: Number(data?.voyageShop?.shells) || 0,
+        loaded: true,
+      }
+    } catch {
+      /* 未达到条件或网络失败时保留现有余额,不弹错 */
+    }
+  }
+
   const tripHistory = computed(() =>
     (expedition.value.history || []).map((row) => {
       const report = row.report || {}
@@ -4519,6 +4538,8 @@ export function useHomestead(onSettlement) {
     claimWeekly,
     regionRows,
     shopRows,
+    riverWallet,
+    loadRiverWallet,
     tripHistory,
     reportName,
     reportSteps,

@@ -625,14 +625,21 @@
               marketOrders,
               marketResetText,
               openQty,
+              points,
+              questInfo,
               queueFull,
               redeemFind,
               qtyMax,
               qtyPanel,
               qtyValue,
+              riverOpen,
               serviceEtaText,
+              shopRows,
+              wallet: riverWallet,
             }"
             v-model:qty-value="qtyValue"
+            @wallet="jumpWallet"
+            @chest="openChest"
             @cargo="openCargo"
             @swap-target="
               (target) => {
@@ -903,6 +910,7 @@
               queueFull,
               exchangeRows,
               heldTallies,
+              initialTab: questFocus,
               redeemFind,
               index,
               itemName,
@@ -1088,8 +1096,10 @@ function openWildExplore(region) {
   wildExplore.value = region
 }
 const riverFocus = ref(null)
+const questFocus = ref('')
 const saleFocus = ref(null)
 const shopFocus = ref('')
+const riverOpen = computed(() => !!expansions.value?.RIVER?.open)
 const focusedShops = computed(() => {
   const rows = shopRows.value
   const match = rows.find((row) => row.code === shopFocus.value)
@@ -1122,6 +1132,27 @@ const cargoItem = ref('')
 function openCargo(code) {
   navigate('RIVER')
   cargoItem.value = code
+}
+/** 物品页货币格 → 对应兑换去处;铜板没有专属商店,只展示说明 */
+function jumpWallet(code) {
+  if (code === 'EXPLORE_POINTS') {
+    navigate('SHOP')
+    return
+  }
+  if (code === 'TASK_TOKEN' || code === 'QUEST_POINTS') {
+    navigate('QUEST')
+    if (pane.value === 'QUEST') questFocus.value = code === 'TASK_TOKEN' ? 'exchange' : 'quest'
+    return
+  }
+  if (code === 'TICKETS' || code === 'SHELLS') {
+    navigate('RIVER')
+    if (pane.value === 'RIVER') riverFocus.value = { tab: code === 'TICKETS' ? 'cargo' : 'voyageShop' }
+  }
+}
+/** 物品页宝箱格 → 集市并置顶对应宝箱 */
+function openChest(code) {
+  navigate('SHOP')
+  if (pane.value === 'SHOP') shopFocus.value = code
 }
 
 const {
@@ -1328,6 +1359,8 @@ const {
   claimWeekly,
   regionRows,
   shopRows,
+  riverWallet,
+  loadRiverWallet,
   tripHistory,
   reportName,
   reportSteps,
@@ -1872,6 +1905,7 @@ function navigate(code, keepTrace = false) {
   restoreCraft.value = null
   guided.value = ''
   yardFocus.value = ''
+  questFocus.value = ''
   saleFocus.value = null
   shopFocus.value = ''
   focusSlot.value = ''
@@ -2009,6 +2043,13 @@ watch(pane, (now) => {
     mergePick.value = 0
   }
 })
+watch(
+  [pane, riverOpen],
+  ([now]) => {
+    if (now === 'BAG') loadRiverWallet()
+  },
+  { immediate: true },
+)
 watch([activeSkill, pane, textMode], () => {
   section.value = 'work'
 })
