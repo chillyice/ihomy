@@ -7,7 +7,7 @@
     :title="isEdit ? $t('schedule.dialog.edit') : $t('schedule.dialog.create')"
     :show-close="!saving"
     :close-on-click-modal="!saving"
-    :close-on-press-escape="!saving && !contentFullscreen"
+    :close-on-press-escape="!saving && !contentExpanded"
     width="480px"
   >
     <div class="type-line">
@@ -26,7 +26,7 @@
           v-model="form.content"
           :maxlength="500"
           :placeholder="$t('schedule.dialog.contentPlaceholder')"
-          @fullscreen-change="contentFullscreen = $event"
+          @expanded-change="contentExpanded = $event"
         />
       </el-form-item>
 
@@ -191,7 +191,7 @@ const blank = () => {
 
 const form = reactive(blank())
 const contentEditorRef = ref(null)
-const contentFullscreen = ref(false)
+const contentExpanded = ref(false)
 
 // 从完整记录回填表单:ONCE 映射成 NONE,每年循环按历法取月日
 const fill = (it) => {
@@ -263,9 +263,9 @@ watch(
   () => props.modelValue,
   async (open) => {
     if (!open) {
-      // 父弹窗被关闭时把全屏编辑器一并收起,避免浮层留在页面上
-      contentEditorRef.value?.leaveFullscreen?.()
-      contentFullscreen.value = false
+      // 父弹窗被关闭时把内联编辑器一并收起
+      contentEditorRef.value?.leaveExpanded?.()
+      contentExpanded.value = false
       return
     }
     reset()

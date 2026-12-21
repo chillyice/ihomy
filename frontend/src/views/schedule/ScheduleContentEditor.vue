@@ -1,45 +1,29 @@
-<!-- 日程内容输入:小输入框右上角展开按钮 → 全屏富文本编辑(加粗/斜体/下划线/删除线 + 勾选条目),
-     完成后回到原输入框;存储仍是 Markdown 轻量文本,详情页与邮件等旧消费方都能直接读。 -->
+<!-- 日程内容输入:小输入框右上角展开按钮 → 在表单内容项内展开富文本编辑(加粗/斜体/下划线/删除线 + 勾选条目),
+     完成后收起回到原输入框;存储仍是 Markdown 轻量文本,详情页与邮件等旧消费方都能直接读。 -->
 <template>
-  <div class="sce-compact">
-    <el-input
-      :model-value="modelValue"
-      type="textarea"
-      :rows="2"
-      resize="none"
-      :maxlength="maxlength"
-      :placeholder="placeholder"
-      @update:model-value="onCompactInput"
-    />
-    <el-tooltip :content="$t('schedule.editor.expand')" placement="top" :show-after="300">
-      <el-button
-        class="sce-expand"
-        size="small"
-        text
-        :icon="FullScreen"
-        :aria-label="$t('schedule.editor.expand')"
-        @click="openFullscreen"
+  <div class="sce-root">
+    <div v-if="!expanded" class="sce-compact">
+      <el-input
+        :model-value="modelValue"
+        type="textarea"
+        :rows="2"
+        resize="none"
+        :maxlength="maxlength"
+        :placeholder="placeholder"
+        @update:model-value="onCompactInput"
       />
-    </el-tooltip>
-  </div>
+      <el-tooltip :content="$t('schedule.editor.expand')" placement="top" :show-after="300">
+        <el-button class="sce-expand" size="small" text :icon="Expand" :aria-label="$t('schedule.editor.expand')" @click="openExpanded" />
+      </el-tooltip>
+    </div>
 
-  <Teleport to="body">
     <div
-      v-if="fullscreen"
-      class="sce-fullscreen"
-      role="dialog"
-      aria-modal="true"
+      v-if="expanded"
+      class="sce-inline"
+      role="region"
       :aria-label="$t('schedule.editor.title')"
-      @keydown.esc.stop.prevent="closeFullscreen"
+      @keydown.esc.stop.prevent="closeExpanded"
     >
-      <header class="sce-head">
-        <div class="sce-head-main">
-          <span class="sce-title">{{ $t('schedule.editor.title') }}</span>
-          <span class="sce-sub">{{ $t('schedule.editor.hint') }}</span>
-        </div>
-        <el-button size="small" :icon="Close" @click="closeFullscreen">{{ $t('schedule.editor.exit') }}</el-button>
-      </header>
-
       <div class="sce-toolbar" role="toolbar" :aria-label="$t('schedule.editor.toolbar')">
         <button
           type="button"
@@ -99,6 +83,9 @@
           <span>{{ $t('schedule.editor.toggleTask') }}</span>
         </button>
         <span class="sce-count" :class="{ over: overLimit }">{{ charCount }}/{{ maxlength }}</span>
+        <el-button size="small" :icon="Close" :aria-label="$t('schedule.editor.exit')" @click="closeExpanded">{{
+          $t('schedule.editor.exit')
+        }}</el-button>
       </div>
 
       <div class="sce-body" @click.self="focusSurface">
@@ -117,19 +104,18 @@
         ></div>
       </div>
 
-      <footer class="sce-foot">
+      <div class="sce-foot">
         <span class="sce-foot-hint">{{ $t('schedule.editor.footHint') }}</span>
-        <el-button type="primary" size="small" @click="closeFullscreen">{{ $t('schedule.editor.done') }}</el-button>
-      </footer>
+      </div>
     </div>
-  </Teleport>
+  </div>
 </template>
 
 <script setup>
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { Check, Close, FullScreen } from '@element-plus/icons-vue'
+import { Check, Close, Expand } from '@element-plus/icons-vue'
 import { renderInlineMarkdown } from '@/utils/markdown'
 import { isBlankScheduleContent, parseScheduleContent, scheduleContentLength, serializeScheduleContent } from '@/utils/scheduleContent'
 
@@ -138,10 +124,10 @@ const props = defineProps({
   placeholder: { type: String, default: '' },
   maxlength: { type: Number, default: 500 },
 })
-const emit = defineEmits(['update:modelValue', 'fullscreen-change'])
+const emit = defineEmits(['update:modelValue', 'expanded-change'])
 const { t } = useI18n()
 
-const fullscreen = ref(false)
+const expanded = ref(false)
 const surface = ref(null)
 const charCount = ref(0)
 const overLimit = ref(false)
@@ -156,7 +142,7 @@ const syncCount = (value) => {
 watch(
   () => props.modelValue,
   (value) => {
-    if (!fullscreen.value) syncCount(value)
+    if (!expanded.value) syncCount(value)
   },
   { immediate: true },
 )
@@ -413,7 +399,7 @@ const onPaste = (e) => {
 
 // ---- 工具栏 ----
 const applyFormat = (cmd) => {
-  if (!fullscreen.value || !surface.value) return
+  if (!expanded.value || !surface.value) return
   surface.value.focus()
   try {
     document.execCommand('styleWithCSS', false, false)
@@ -434,7 +420,7 @@ const toggleTaskLine = () => {
 }
 
 const updateSelectionState = () => {
-  if (!fullscreen.value || !surface.value) return
+  if (!expanded.value || !surface.value) return
   const sel = window.getSelection()
   if (!sel || !sel.rangeCount || !surface.value.contains(sel.anchorNode)) return
   const line = currentLineFromNode(sel.anchorNode)
@@ -453,11 +439,11 @@ const updateSelectionState = () => {
 
 const onSelectionChange = () => updateSelectionState()
 
-// ---- 全屏开关 ----
-const openFullscreen = async () => {
-  if (fullscreen.value) return
-  fullscreen.value = true
-  emit('fullscreen-change', true)
+// ---- 内容项内展开/收起 ----
+const openExpanded = async () => {
+  if (expanded.value) return
+  expanded.value = true
+  emit('expanded-change', true)
   await nextTick()
   const root = surface.value
   if (!root) return
@@ -474,40 +460,43 @@ const openFullscreen = async () => {
   updateSelectionState()
 }
 
-const teardownFullscreen = () => {
+const teardownExpanded = () => {
   document.removeEventListener('selectionchange', onSelectionChange)
-  fullscreen.value = false
+  expanded.value = false
   activeLineTask.value = false
   activeFormats.value = { bold: false, italic: false, underline: false, strike: false }
-  emit('fullscreen-change', false)
+  emit('expanded-change', false)
 }
 
-const closeFullscreen = () => {
-  if (!fullscreen.value) return
+const closeExpanded = () => {
+  if (!expanded.value) return
   const content = serializeSurface()
   if (scheduleContentLength(content) > props.maxlength) {
     ElMessage.warning(t('schedule.dialog.contentTooLong', { max: props.maxlength }))
     return
   }
   emit('update:modelValue', content)
-  teardownFullscreen()
+  teardownExpanded()
 }
 
-// 父弹窗被关闭时强制收起全屏,不再校验字数(丢弃的编辑回写保持与可见一致)
-const leaveFullscreen = () => {
-  if (!fullscreen.value) return
+// 父弹窗被关闭时强制收起内联编辑器,不再校验字数(丢弃的编辑回写保持与可见一致)
+const leaveExpanded = () => {
+  if (!expanded.value) return
   emit('update:modelValue', serializeSurface())
-  teardownFullscreen()
+  teardownExpanded()
 }
 
 onBeforeUnmount(() => {
   document.removeEventListener('selectionchange', onSelectionChange)
 })
 
-defineExpose({ leaveFullscreen, openFullscreen, closeFullscreen })
+defineExpose({ leaveExpanded, openExpanded, closeExpanded })
 </script>
 
 <style scoped>
+.sce-root {
+  width: 100%;
+}
 .sce-compact {
   position: relative;
   width: 100%;
@@ -527,54 +516,22 @@ defineExpose({ leaveFullscreen, openFullscreen, closeFullscreen })
 .sce-expand:hover {
   color: var(--color-text);
 }
-.sce-fullscreen {
-  position: fixed;
-  inset: 0;
-  z-index: calc(var(--z-overlay) + 1);
-  display: flex;
-  flex-direction: column;
-  background: var(--color-bg);
-  color: var(--color-text);
-  padding-top: var(--safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-.sce-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px clamp(14px, 3vw, 28px);
+/* 在表单内容项内展开,不覆盖整屏也不改变弹窗宽度 */
+.sce-inline {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
   background: var(--color-card);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-.sce-head-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.sce-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-.sce-sub {
-  font-size: 12px;
-  color: var(--color-text-secondary);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .sce-toolbar {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  padding: 8px clamp(14px, 3vw, 28px);
+  padding: 8px 10px;
   background: var(--color-card);
   border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
 }
 .sce-tool {
   display: inline-flex;
@@ -623,23 +580,19 @@ defineExpose({ leaveFullscreen, openFullscreen, closeFullscreen })
   font-weight: 600;
 }
 .sce-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: clamp(16px, 3vw, 28px) clamp(14px, 3vw, 28px);
+  padding: 10px 12px;
   cursor: text;
 }
 .sce-surface {
   position: relative;
-  max-width: 820px;
-  min-height: 100%;
-  margin: 0 auto;
-  padding: 20px clamp(16px, 3vw, 28px);
-  border-radius: 12px;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow);
-  font-size: 16px;
+  width: 100%;
+  min-height: 144px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 15px;
   line-height: 1.75;
   outline: none;
   word-break: break-word;
@@ -647,8 +600,8 @@ defineExpose({ leaveFullscreen, openFullscreen, closeFullscreen })
 .sce-surface[data-empty='true']::before {
   content: attr(data-placeholder);
   position: absolute;
-  top: 20px;
-  left: clamp(16px, 3vw, 28px);
+  top: 0;
+  left: 0;
   color: var(--color-text-tertiary, var(--color-text-secondary));
   pointer-events: none;
 }
@@ -702,38 +655,23 @@ defineExpose({ leaveFullscreen, openFullscreen, closeFullscreen })
   text-decoration: line-through;
 }
 .sce-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px clamp(14px, 3vw, 28px);
-  background: var(--color-card);
-  border-top: 1px solid var(--color-border);
-  flex-shrink: 0;
+  padding: 0 12px 8px;
 }
 .sce-foot-hint {
   font-size: 12px;
+  line-height: 1.5;
   color: var(--color-text-secondary);
-  min-width: 0;
 }
 @media (max-width: 600px) {
-  .sce-sub {
-    display: none;
-  }
   .sce-surface {
-    font-size: 17px;
-    padding: 16px 14px;
-    min-height: 100%;
-  }
-  .sce-surface[data-empty='true']::before {
-    top: 16px;
-    left: 14px;
+    min-height: 128px;
+    max-height: 210px;
   }
   .sce-foot-hint {
     display: none;
   }
   .sce-foot {
-    justify-content: flex-end;
+    display: none;
   }
 }
 </style>

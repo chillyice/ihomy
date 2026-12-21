@@ -1289,11 +1289,11 @@ export default {
       deleteMessage: '确定删除「{title}」吗？',
     },
     editor: {
-      expand: '全屏编辑',
+      expand: '展开编辑',
       title: '编辑日程内容',
       hint: '支持加粗、斜体、下划线与勾选条目',
       toolbar: '格式工具栏',
-      exit: '退出全屏',
+      exit: '收起',
       done: '完成',
       bold: '加粗',
       italic: '斜体',

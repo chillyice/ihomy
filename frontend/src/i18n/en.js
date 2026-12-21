@@ -1328,11 +1328,11 @@ export default {
       deleteMessage: 'Delete “{title}”?',
     },
     editor: {
-      expand: 'Full-screen edit',
+      expand: 'Expand editor',
       title: 'Edit event details',
       hint: 'Bold, italic, underline and checkable lines are supported',
       toolbar: 'Formatting toolbar',
-      exit: 'Exit full screen',
+      exit: 'Collapse',
       done: 'Done',
       bold: 'Bold',
       italic: 'Italic',
