@@ -6,13 +6,15 @@
       type="button"
       class="hs-tile"
       :class="{
-        'is-chosen': (row.key ?? row.code) === selected,
+        'is-chosen': isSelected(row),
         'is-muted': row.muted,
+        'is-disabled': row.disabled,
         'is-region': row.accent,
         'is-dashed': dashed || row.dashed,
         ['is-tier-' + row.tier]: row.tier >= 1 && row.tier <= 9,
       }"
-      :aria-pressed="(row.key ?? row.code) === selected"
+      :aria-pressed="isSelected(row)"
+      :aria-disabled="row.disabled || undefined"
       :title="row.tileTitle"
       :aria-label="row.tileTitle"
       :aria-haspopup="row.opensDialog ? 'dialog' : undefined"
@@ -52,11 +54,14 @@ import { isTieredTool } from './ToolArt'
 import { gearArtwork } from './gearArt'
 import { itemArt } from './productionArt'
 import { tierLabel } from '@/utils/games/homesteadTier.js'
-defineProps({ rows: { type: Array, required: true }, selected: [String, Number], label: String, dashed: Boolean })
+const props = defineProps({ rows: { type: Array, required: true }, selected: [String, Number, Array], label: String, dashed: Boolean })
 const emit = defineEmits(['select'])
 const { locale } = useI18n()
 const tierText = (tier) => tierLabel(tier, locale.value)
+const keyOf = (row) => row.key ?? row.code
+const isSelected = (row) => (Array.isArray(props.selected) ? props.selected.includes(keyOf(row)) : keyOf(row) === props.selected)
 async function select(row, event) {
+  if (row.disabled) return
   const bench = event.currentTarget.closest('.hs-bench')
   emit('select', row)
   await nextTick()
@@ -217,6 +222,12 @@ html:not(.ht-mode) .hs-text-glyph {
 .hs-tile.is-muted .hs-tile-art {
   filter: grayscale(0.9);
   opacity: 0.55;
+}
+.hs-tile.is-disabled {
+  cursor: default;
+}
+.hs-tile.is-disabled:hover {
+  border-color: var(--tile-border, var(--color-border));
 }
 /* 地区动作(在这一带扫一片):常亮描边 + 淡底,和普通单采分开 */
 .hs-tile.is-region {

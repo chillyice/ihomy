@@ -4550,28 +4550,28 @@ public class HomesteadService {
         view.put("workerCoins", workerCoinsFor(workerSaved));
         List<Map<String, Object>> foods = new ArrayList<>();
         List<Map<String, Object>> items = new ArrayList<>();
+        Map<String, Long> ownedQty = new HashMap<>();
         for (HomesteadItem owned : profile.items) {
             long qty = nz(owned.getQty());
-            if (qty <= 0) {
-                continue;
+            if (qty > 0 && owned.getItemCode() != null) {
+                ownedQty.put(owned.getItemCode(), qty);
             }
-            ItemDef item = content.item(owned.getItemCode());
-            if (item == null) {
-                continue;
-            }
+        }
+        for (ItemDef item : content.items()) {
             long valueMs = content.constructionItemValueMs(item.code());
             if (valueMs <= 0) {
                 continue;
             }
+            long qty = ownedQty.getOrDefault(item.code(), 0L);
             if (ItemDef.CAT_FOOD.equals(item.category())) {
+                // 食物候选列全量(含未持有),让玩家先看清可用的料理和所需份数再制作。
                 Map<String, Object> one = new LinkedHashMap<>();
                 one.put("item", item.code());
                 one.put("qty", qty);
                 one.put("valueMs", valueMs);
                 one.put("needQty", workerSaved <= 0 ? 0L : ceilDiv(workerSaved, valueMs));
                 foods.add(one);
-            }
-            if (accelerationAllowed(def, item)) {
+            } else if (qty > 0 && accelerationAllowed(def, item)) {
                 Map<String, Object> one = new LinkedHashMap<>();
                 one.put("item", item.code());
                 one.put("qty", qty);

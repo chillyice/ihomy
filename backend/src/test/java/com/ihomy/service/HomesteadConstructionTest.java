@@ -236,6 +236,11 @@ class HomesteadConstructionTest {
         assertEquals(expectedFood, ((Number) riceView.get("needQty")).longValue());
         assertEquals(content.constructionItemValueMs("RICE_MEAL"),
                 ((Number) riceView.get("valueMs")).longValue());
+        var soupView = foodsView.stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> "FISH_SOUP".equals(row.get("item"))).findFirst().orElseThrow();
+        assertEquals(0L, ((Number) soupView.get("qty")).longValue(), "未持有的料理也列出供制作参考");
+        assertEquals(ceilDiv(saved, content.constructionItemValueMs("FISH_SOUP")),
+                ((Number) soupView.get("needQty")).longValue());
         var itemsView = (List<?>) acc.get("items");
         var twigView = itemsView.stream().map(row -> (Map<?, ?>) row)
                 .filter(row -> "PINE_TWIG".equals(row.get("item"))).findFirst().orElseThrow();
