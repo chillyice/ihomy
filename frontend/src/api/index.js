@@ -546,8 +546,17 @@ export const homesteadApi = {
   visitTrail: (data, opId) => request.post('/game/homestead/trail', data, homesteadOp(opId)),
   visitRiver: (data, opId) => request.post('/game/homestead/river', data, homesteadOp(opId)),
   claimDiscoveries: (opId) => request.post('/game/homestead/gather/discoveries/claim', null, homesteadOp(opId)),
-  assignApprentice: (skill, action, opId) =>
-    request.post('/game/homestead/apprentice/assign', null, { ...homesteadOp(opId), params: { skill, action } }),
+  assignApprentice: (skill, action, config, opId) => {
+    const params = {
+      skill,
+      action,
+      targetLevel: config?.targetLevel,
+      charm: config?.charm,
+      minProtectLevel: config?.minProtectLevel,
+      protect: Array.isArray(config?.protect) && config.protect.length ? JSON.stringify(config.protect) : undefined,
+    }
+    return request.post('/game/homestead/apprentice/assign', null, { ...homesteadOp(opId), params })
+  },
   gearQuote: (gearCode, selections) => request.post('/game/homestead/gear/quote', { gearCode, selections }),
   toolQuote: (toolCode, selections, replace) => request.post('/game/homestead/tool/quote', { toolCode, selections, replace }),
   gearStance: (gearId, stance, opId) => request.post('/game/homestead/gear/stance', { gearId, stance }, homesteadOp(opId)),
@@ -578,12 +587,23 @@ export const homesteadApi = {
   repairEnhance: (ownerType, ownerId, opId) => request.post('/game/homestead/enhance/repair', { ownerType, ownerId }, homesteadOp(opId)),
   // 服务加急券:立刻完成当前服务正在做的那一件(kind=CONVERT/TRADE/ENHANCE/SALVAGE)
   rushService: (kind, opId) => request.post('/game/homestead/service/rush', null, { ...homesteadOp(opId), params: { kind } }),
-  // 学徒:一门技能一名,离线按最低阶动作 40% 产量攒在待领取里(最多 12 小时)
-  apprenticeHire: (skill, opId, action) =>
-    request.post('/game/homestead/apprentice/hire', null, { ...homesteadOp(opId), params: { skill, action } }),
+  // 学徒:需先解锁学堂,每级开两个槽位;按技能雇一名,档位决定聘金与初始免费升级
+  apprenticeHire: (skill, opId, action, tier) =>
+    request.post('/game/homestead/apprentice/hire', null, { ...homesteadOp(opId), params: { skill, action, tier } }),
   apprenticeCollectAll: (opId) => request.post('/game/homestead/apprentice/collect-all', null, homesteadOp(opId)),
   apprenticeCollect: (skill, opId) => request.post('/game/homestead/apprentice/collect', null, { ...homesteadOp(opId), params: { skill } }),
   apprenticeDismiss: (skill, opId) => request.post('/game/homestead/apprentice/dismiss', null, { ...homesteadOp(opId), params: { skill } }),
+  apprenticeUpgrade: (skill, track, opId) =>
+    request.post('/game/homestead/apprentice/upgrade', null, { ...homesteadOp(opId), params: { skill, track } }),
+  apprenticeAssignPipeline: (skill, pipelineId, opId) =>
+    request.post('/game/homestead/apprentice/pipeline/assign', null, {
+      ...homesteadOp(opId),
+      params: { skill, pipelineId },
+    }),
+  apprenticeSavePipeline: (payload, opId) => request.post('/game/homestead/apprentice/pipeline/save', payload, homesteadOp(opId)),
+  apprenticeDeletePipeline: (id, opId) =>
+    request.post('/game/homestead/apprentice/pipeline/delete', null, { ...homesteadOp(opId), params: { id } }),
+  apprenticeExpandPipeline: (opId) => request.post('/game/homestead/apprentice/pipeline/expand', null, homesteadOp(opId)),
   // 技能周常:每门技能每周一单,做完领本门经验 + 任务水晶(采集/加工还带稀有引子)
   weeklyClaim: (skill, opId) => request.post('/game/homestead/weekly/claim', null, { ...homesteadOp(opId), params: { skill } }),
   // 升品:同家族两件同品质垫子喂给基底,上限 EPIC
@@ -632,8 +652,14 @@ export const homesteadApi = {
     request.post('/game/homestead/expedition/start', { regionCode, ...(fieldItem ? { fieldItem } : {}) }, homesteadOp(opId)),
   // 兑换可一次换多份,积分合计在服务端一次结算
   exchange: (shopCode, qty, opId) => request.post('/game/homestead/shop/exchange', { shopCode, qty: qty || 1 }, homesteadOp(opId)),
+  // 大集:每日轮换货品,基础道具可买多份,装备/稀有每次 1 件
+  bazaarBuy: (offerCode, qty, opId) => request.post('/game/homestead/bazaar/buy', { offerCode, qty: qty || 1 }, homesteadOp(opId)),
   building: (buildingCode, opId, expectedLevel, useFind) =>
     request.post('/game/homestead/building', { buildingCode, expectedLevel, useFind }, homesteadOp(opId)),
+  buildingWorker: (buildingCode, opId, expectedLevel, foodItem) =>
+    request.post('/game/homestead/building/worker', { buildingCode, expectedLevel, foodItem }, homesteadOp(opId)),
+  buildingInvest: (buildingCode, opId, expectedLevel, items) =>
+    request.post('/game/homestead/building/invest', { buildingCode, expectedLevel, items }, homesteadOp(opId)),
   // from:'BAG'(默认)背包 / 'CARRY' 随身行囊
   consume: (itemCode, qty, opId, from) => request.post('/game/homestead/consume', { itemCode, qty, from: from || null }, homesteadOp(opId)),
   // 整袋全量提交(空列表=清空),服务端按差额守恒:背包扣数、卸下原数回背包
@@ -645,8 +671,10 @@ export const homesteadApi = {
   questAbandon: (slot, opId) => request.post('/game/homestead/quest/abandon', { slot }, homesteadOp(opId)),
   questRefresh: (slot, opId) => request.post('/game/homestead/quest/refresh', { slot }, homesteadOp(opId)),
   questDelete: (slot, opId) => request.post('/game/homestead/quest/delete', { slot }, homesteadOp(opId)),
-  // 屏蔽牌:讨伐单传地图码,杂务委托不传
-  questBlock: (slot, opId, targetCode) => request.post('/game/homestead/quest/block', { slot, targetCode }, homesteadOp(opId)),
+  // 屏蔽槽:前 9 格选/清技能(skillCode 为空即清空),第 10 格开关讨伐屏蔽
+  questBlockSlot: (slot, skillCode, opId) =>
+    request.post('/game/homestead/quest/block', { slot, skillCode: skillCode || null }, homesteadOp(opId)),
+  questBlockCombat: (blocked, opId) => request.post('/game/homestead/quest/block-combat', { blocked: !!blocked }, homesteadOp(opId)),
   questVisitor: (opId) => request.post('/game/homestead/quest/visitor', null, homesteadOp(opId)),
   questGift: (expected, opId) => request.post('/game/homestead/quest/gift', null, { ...homesteadOp(opId), params: { expected } }),
   questUpgrade: (code, expected, opId) =>

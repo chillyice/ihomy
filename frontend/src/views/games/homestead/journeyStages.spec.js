@@ -10,12 +10,19 @@ it('每处场地只落一次，全部摆件挂到同一门手艺，寻址点留�
   const sites = locateSites(buildings)
   expect(sites).toHaveLength(30)
   expect(sites.filter((site) => site.decor)).toHaveLength(19)
+  /** 第五轮新增学堂暂未入长卷,仍可从寻址与文字清单进入 */
+  const UNMAPPED = ['ACADEMY']
   expect(
     sites
       .flatMap((site) => [site.code, site.decor?.code])
       .filter(Boolean)
       .sort(),
-  ).toEqual(buildings.map((b) => b.code).sort())
+  ).toEqual(
+    buildings
+      .map((b) => b.code)
+      .filter((code) => !UNMAPPED.includes(code))
+      .sort(),
+  )
   for (const { x, y, district } of sites) {
     expect(Math.floor(x / span)).toBe(district)
     expect(y).toBeLessThan(height)

@@ -89,21 +89,26 @@ class HomesteadConstructionTest {
             return row;
         }).toList();
         when(items.selectList(any())).thenReturn(materials);
+        site.setWorkers(4);
         service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, false, null);
         long started = player.getLastSettleAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
         assertEquals(started + 20 * DAY, site.getConstructionAt());
         assertEquals(started + 76 * DAY, site.getFinishAt());
         assertEquals(9, site.getLevel());
+        assertEquals(0, site.getWorkers(), "新开项目清空上一处工地留下的工人");
         assertEquals(1945176L, player.getCoins());
         assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
         site.setConstructionAt(started - 1);
+        site.setWorkers(3);
         service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, false, null);
         assertEquals(9, site.getLevel());
+        assertEquals(3, site.getWorkers(), "已有工地的在建状态不被重复开工改动");
         site.setFinishAt(started);
         service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, false, null);
         service.state(USER, 1L);
         assertEquals(10, site.getLevel());
         assertEquals(0L, site.getFinishAt());
+        assertEquals(0, site.getWorkers(), "竣工后工人归零");
         assertEquals(1945176L, player.getCoins());
         assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
     }
@@ -149,6 +154,237 @@ class HomesteadConstructionTest {
         assertEquals(now - DAY, site.getConstructionAt());
         assertEquals(now + DAY, site.getFinishAt());
         verify(sites, never()).updateById(site);
+    }
+
+    private HomesteadItem itemRow(String code, long qty) {
+        var row = new HomesteadItem();
+        row.setItemCode(code);
+        row.setQty(qty);
+        return row;
+    }
+
+    private long scheduleDurationMs(int level) {
+        return content.constructionSchedule(level).buildingDays() * DAY;
+    }
+
+    private long ceilDiv(long value, long divisor) {
+        return value / divisor + (value % divisor == 0 ? 0L : 1L);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> activeBuilding(Map<String, Object> state, String code) {
+        for (Object value : (List<?>) state.get("buildings")) {
+            var view = (Map<String, Object>) value;
+            if (code.equals(view.get("code"))) return view;
+        }
+        return fail("missing building " + code);
+    }
+
+    @Test
+    void constructionValuesUseRawGatherCraftAndDropTime() {
+        assertEquals(125L, content.constructionItemValueMs("PINE_TWIG"), "多来源取最快：3 秒产 8–16 枝的原始工时再减半");
+        assertEquals(1562L, content.constructionItemValueMs("BEAN_MEAL"), "加工工时计入最快原料采集工时");
+        assertEquals(2812L, content.constructionItemValueMs("RICE_MEAL"), "多级加工链逐层累加原料原始工时");
+        long resin = content.constructionItemValueMs("PINE_RESIN");
+        assertTrue(resin > 3_000_000L && resin < 4_000_000L, "稀有掉落按掉率反推原始工时");
+        assertTrue(content.constructionCoinRawMs() > 0);
+        assertTrue(content.constructionCoinValueMs() > 0);
+        assertTrue(content.constructionCoinValueMs() <= content.constructionCoinRawMs());
+    }
+
+    @Test
+    void hiringWorkersCostsCoinsAndFoodAndCutsOnlyTheRemainingConstruction() {
+        site.setLevel(0);
+        long now = Instant.now().toEpochMilli();
+        site.setConstructionAt(now + 5 * DAY);
+        long duration = scheduleDurationMs(0);
+        long finish = site.getConstructionAt() + duration;
+        site.setFinishAt(finish);
+        player.setCoins(100_000_000L);
+        var meal = itemRow("RICE_MEAL", 1_000_000L);
+        var twig = itemRow("PINE_TWIG", 20L);
+        when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(List.of(meal, twig)));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "PINE_TWIG", null),
+                "非食物不能雇工");
+        assertEquals(100_000_000L, player.getCoins());
+        assertEquals(1_000_000L, meal.getQty());
+        long constructionAt = site.getConstructionAt();
+        long totalWorkerMs = duration / 3;
+        long shareMs = totalWorkerMs / 5;
+        long saved = Math.min(shareMs, duration);
+        long expectedCoins = ceilDiv(saved, content.constructionCoinValueMs());
+        long expectedFood = ceilDiv(saved, content.constructionItemValueMs("RICE_MEAL"));
+        var state = service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "RICE_MEAL", null);
+        assertEquals(constructionAt, site.getConstructionAt(), "筹建长度不因雇工变化");
+        assertEquals(finish - saved, site.getFinishAt());
+        assertEquals(1, site.getWorkers());
+        assertEquals(100_000_000L - expectedCoins, player.getCoins(), "铜板按本次缩短时长的时间价值扣除");
+        assertEquals(1_000_000L - expectedFood, meal.getQty(), "食物按本次缩短时长的时间价值扣除");
+        var active = activeBuilding(state, "LUMBER_YARD");
+        assertEquals(1, active.get("workers"));
+        assertEquals(5, active.get("maxWorkers"));
+        assertEquals(totalWorkerMs, ((Number) active.get("workerTotalMs")).longValue());
+        assertEquals(shareMs, ((Number) active.get("workerShareMs")).longValue());
+        assertEquals(expectedCoins, ((Number) active.get("workerCoins")).longValue());
+        var acc = (Map<?, ?>) active.get("acceleration");
+        assertEquals(finish - saved - constructionAt, ((Number) acc.get("remainingMs")).longValue());
+        assertEquals(saved, ((Number) acc.get("workerSavedMs")).longValue());
+        var foodsView = (List<?>) acc.get("foods");
+        var riceView = foodsView.stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> "RICE_MEAL".equals(row.get("item"))).findFirst().orElseThrow();
+        assertEquals(expectedFood, ((Number) riceView.get("needQty")).longValue());
+        assertEquals(content.constructionItemValueMs("RICE_MEAL"),
+                ((Number) riceView.get("valueMs")).longValue());
+        var itemsView = (List<?>) acc.get("items");
+        var twigView = itemsView.stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> "PINE_TWIG".equals(row.get("item"))).findFirst().orElseThrow();
+        assertEquals(content.constructionItemValueMs("PINE_TWIG"),
+                ((Number) twigView.get("valueMs")).longValue());
+    }
+
+    @Test
+    void workerHiringStopsAtTheCapAndResetsWhenTheProjectFinishes() {
+        site.setLevel(0);
+        long now = Instant.now().toEpochMilli();
+        site.setConstructionAt(now + 5 * DAY);
+        long duration = scheduleDurationMs(0);
+        site.setFinishAt(site.getConstructionAt() + duration);
+        player.setCoins(100_000_000L);
+        var meal = itemRow("RICE_MEAL", 1_000_000L);
+        when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(List.of(meal)));
+        long totalWorkerMs = duration / 3;
+        long shareMs = totalWorkerMs / 5;
+        long expectedCoins = 0L;
+        long expectedFood = 0L;
+        for (int i = 0; i < 5; i++) {
+            long before = site.getFinishAt();
+            long constructionAt = site.getConstructionAt();
+            long left = before - constructionAt;
+            long saved = Math.min(i == 4 ? totalWorkerMs - shareMs * 4 : shareMs, left);
+            expectedCoins += ceilDiv(saved, content.constructionCoinValueMs());
+            expectedFood += ceilDiv(saved, content.constructionItemValueMs("RICE_MEAL"));
+            service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "RICE_MEAL", null);
+            assertEquals(before - saved, site.getFinishAt(), "每次按份额缩短，最后一人拿余数");
+        }
+        assertEquals(5, site.getWorkers());
+        assertEquals(site.getConstructionAt() + duration - totalWorkerMs, site.getFinishAt(),
+                "5 名工人合计恰好缩短原施工时长的 1/3");
+        assertEquals(100_000_000L - expectedCoins, player.getCoins());
+        assertEquals(1_000_000L - expectedFood, meal.getQty());
+        long finish = site.getFinishAt();
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "RICE_MEAL", null),
+                "雇满后不能再雇");
+        assertEquals(5, site.getWorkers());
+        assertEquals(100_000_000L - expectedCoins, player.getCoins());
+        assertEquals(1_000_000L - expectedFood, meal.getQty());
+        assertEquals(finish, site.getFinishAt());
+        site.setConstructionAt(now - DAY);
+        site.setFinishAt(now - 1);
+        service.state(USER, 1L);
+        assertEquals(1, site.getLevel());
+        assertEquals(0, site.getWorkers(), "竣工后工人归零");
+        assertEquals(0L, site.getFinishAt());
+    }
+
+    @Test
+    void repeatedWorkerAndInvestmentRequestsDoNotChargeOrConsumeTwice() {
+        site.setLevel(0);
+        long now = Instant.now().toEpochMilli();
+        site.setConstructionAt(now + 5 * DAY);
+        long duration = scheduleDurationMs(0);
+        site.setFinishAt(site.getConstructionAt() + duration);
+        player.setCoins(100_000_000L);
+        var meal = itemRow("RICE_MEAL", 1_000_000L);
+        var twig = itemRow("PINE_TWIG", 5000L);
+        when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(List.of(meal, twig)));
+        var values = mock(org.springframework.data.redis.core.ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true, false, true, false);
+        long saved = duration / 3 / 5;
+        long expectedCoins = ceilDiv(saved, content.constructionCoinValueMs());
+        long expectedFood = ceilDiv(saved, content.constructionItemValueMs("RICE_MEAL"));
+        service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "RICE_MEAL", "op-hire");
+        long finishAfterHire = site.getFinishAt();
+        service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "RICE_MEAL", "op-hire");
+        assertEquals(1, site.getWorkers());
+        assertEquals(100_000_000L - expectedCoins, player.getCoins());
+        assertEquals(1_000_000L - expectedFood, meal.getQty());
+        assertEquals(finishAfterHire, site.getFinishAt());
+        service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("PINE_TWIG", 100L), "op-invest");
+        long finishAfterInvest = site.getFinishAt();
+        service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("PINE_TWIG", 100L), "op-invest");
+        assertEquals(4900L, twig.getQty());
+        assertEquals(finishAfterInvest, site.getFinishAt());
+        assertEquals(100_000_000L - expectedCoins, player.getCoins());
+    }
+
+    @Test
+    void investingSkillMaterialsCutsTimeByRawTimeValueAndRejectsOthers() {
+        site.setLevel(0);
+        long now = Instant.now().toEpochMilli();
+        site.setConstructionAt(now + 5 * DAY);
+        long finish = site.getConstructionAt() + 100 * DAY;
+        site.setFinishAt(finish);
+        player.setCoins(500_000L);
+        var twig = itemRow("PINE_TWIG", 1000L);
+        var resin = itemRow("PINE_RESIN", 10L);
+        var meal = itemRow("RICE_MEAL", 100L);
+        when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(List.of(twig, resin, meal)));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("RICE_MEAL", 1L), null),
+                "不同手艺的食物不能当作木场素材");
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("NOT_AN_ITEM", 1L), null));
+        assertEquals(100L, meal.getQty());
+        assertEquals(finish, site.getFinishAt());
+        var state = service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("PINE_TWIG", 10L), null);
+        long twigValue = content.constructionItemValueMs("PINE_TWIG");
+        long saved = 10L * twigValue;
+        assertEquals(finish - saved, site.getFinishAt(), "素材按绝对时间价值缩短，不再按剩余比例缩放");
+        assertEquals(site.getConstructionAt(), now + 5 * DAY);
+        assertEquals(990L, twig.getQty());
+        assertEquals(500_000L, player.getCoins(), "投入素材不扣铜板");
+        assertTrue(content.constructionItemValueMs("PINE_RESIN") > twigValue,
+                "稀有素材每件折算的施工时长更高");
+        var active = activeBuilding(state, "LUMBER_YARD");
+        var acc = (Map<?, ?>) active.get("acceleration");
+        assertEquals(finish - saved - site.getConstructionAt(), ((Number) acc.get("remainingMs")).longValue());
+        var itemsView = (List<?>) acc.get("items");
+        var twigView = itemsView.stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> "PINE_TWIG".equals(row.get("item"))).findFirst().orElseThrow();
+        assertEquals(twigValue, ((Number) twigView.get("valueMs")).longValue());
+
+        long rare = content.constructionItemValueMs("PINE_RESIN");
+        site.setFinishAt(finish);
+        twig.setQty(1000L);
+        service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("PINE_TWIG", 1L), null);
+        assertEquals(finish - twigValue, site.getFinishAt());
+        site.setFinishAt(finish);
+        service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("PINE_RESIN", 1L), null);
+        assertEquals(finish - rare, site.getFinishAt());
+        assertTrue(rare > twigValue, "同样一件稀有素材应缩短更多时间");
+        assertEquals(9L, resin.getQty());
+    }
+
+    @Test
+    void investingEnoughMaterialCompletesTheBuildingInTheSameRequest() {
+        site.setLevel(0);
+        long now = Instant.now().toEpochMilli();
+        site.setConstructionAt(now - 5 * DAY);
+        site.setFinishAt(now + 10 * DAY);
+        player.setCoins(500_000L);
+        var resin = itemRow("PINE_RESIN", 1000L);
+        when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(List.of(resin)));
+        long value = content.constructionItemValueMs("PINE_RESIN");
+        long bulk = ceilDiv(11 * DAY, value) + 1L;
+        service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("PINE_RESIN", bulk), null);
+        assertEquals(1, site.getLevel(), "投入足量素材当次请求即竣工");
+        assertEquals(0L, site.getFinishAt());
+        assertEquals(0, site.getWorkers());
+        assertEquals(1000L - bulk, resin.getQty());
+        assertEquals(500_000L, player.getCoins());
     }
 
     @Test
@@ -577,7 +813,7 @@ class HomesteadConstructionTest {
         player.setLastSettleAt(LocalDateTime.now().minusHours(6));
         var output = service.state(USER, 1L);
         var summary = (Map<?,?>)output.get("offline");
-        // 升级带来的等级效率会触发额外完成,额外完成同样耗料,所以材料限定下完成次数会少于材料组数
+        // 升级带来的等级效率会带来额外份额,额外份额同样耗料,所以材料限定下执行次数会少于材料组数
         long completions = ((Number) summary.get("completions")).longValue();
         assertTrue(completions > 0 && completions < count, "材料限定下应完成但少做若干次: " + completions);
         String item = "INTACT_PART_" + content.tierOfItem(material.item());

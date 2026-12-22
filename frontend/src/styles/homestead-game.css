@@ -305,6 +305,16 @@ html .game-shell.hs-shell .work-cards .hs-tile.is-muted:is(:hover, :focus-visibl
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
+.hs-shell .hs-token {
+  cursor: help;
+}
+.hs-shell button.hs-token:not(:disabled) {
+  cursor: pointer;
+}
+.hs-shell :is(em, span, b, small).hs-token:not(.hs-page-chip):not(.hs-exp-points):not(.hs-purse) {
+  text-decoration: underline dotted color-mix(in srgb, currentColor 55%, transparent);
+  text-underline-offset: 2px;
+}
 .hs-shell .hs-exp-points,
 .hs-shell .hs-quest-token,
 .hs-shell .hs-page-chip {
@@ -328,6 +338,19 @@ html .game-shell.hs-shell .work-cards .hs-tile.is-muted:is(:hover, :focus-visibl
 }
 .hs-shell .hs-page-head .hs-mini {
   flex: 0 0 auto;
+}
+.hs-shell .hs-quest-gift {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+.hs-shell .hs-quest-gift-points {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hs-wood-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .hs-shell .hs-page-tabs {
   display: flex;
@@ -546,11 +569,13 @@ html .game-shell.hs-shell .work-cards .hs-tile.is-muted:is(:hover, :focus-visibl
 /* ===== 物品格:格子化背包 ===== */
 /* 物品格里有 scoped 同名规则(0,2,0,与本表打平且注入更晚),这里用 html 前缀提一级 */
 html .hs-shell .hs-tile {
-  min-height: 74px;
-  padding: 10px 7px 22px;
+  min-height: 92px;
+  padding: 0;
   border: 1px solid var(--hs-line-soft);
   border-radius: 10px;
   background: var(--color-card);
+  overflow: hidden;
+  container-type: inline-size;
   transition:
     background-color 0.12s ease,
     border-color 0.12s ease;
@@ -564,21 +589,85 @@ html .hs-shell .hs-tile[class*='is-tier-'] {
   border-width: 1px;
   border-bottom: 3px solid var(--tile-border);
 }
-html .hs-shell .hs-tile-name {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+/* 图标铺满格子,文字与角标直接盖在图标上 */
+html .hs-shell .hs-tile-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: inherit;
 }
+html .hs-shell .hs-tile-art > .gear-icon,
+html .hs-shell .hs-tile-art > .hs-tile-icon,
+html .hs-shell .hs-tile-art > .hs-material-icon,
+html .hs-shell .hs-tile-art > .reference-icon {
+  --hs-material-size: clamp(34px, 58cqw, 64px);
+  --reference-size: clamp(34px, 58cqw, 64px);
+  margin-inline-end: 0;
+  font-size: clamp(34px, 58cqw, 64px);
+  line-height: 1;
+}
+html.ht-mode .hs-shell .hs-tile-art > .gear-icon,
+html.ht-mode .hs-shell .hs-tile-art > .hs-tile-icon {
+  font-size: 22px;
+}
+html .hs-shell .hs-tile-tier,
+html .hs-shell .hs-tile-enhance,
+html .hs-shell .hs-tile-name,
 html .hs-shell .hs-tile-count {
-  right: 6px;
-  bottom: 5px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: rgba(var(--color-brand-rgb), 0.14);
-  color: var(--color-text-secondary);
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+html .hs-shell .hs-tile-tier {
+  top: 3px;
+  left: 4px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-card) 78%, transparent);
+  color: var(--color-text);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 14px;
+}
+html .hs-shell .hs-tile-enhance {
+  top: 3px;
+  right: 4px;
+  color: var(--gs-accent);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px var(--color-card);
+}
+html .hs-shell .hs-tile-name {
+  left: 4px;
+  bottom: 3px;
+  max-width: calc(100% - 8px);
   font-size: 10.5px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-shadow: 0 1px 2px var(--color-card);
+}
+html .hs-shell .hs-tile-count {
+  right: 4px;
+  bottom: 3px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.18);
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
 }
 html .hs-shell .hs-tile.is-chosen {
   border-color: var(--gs-accent);
@@ -587,6 +676,10 @@ html .hs-shell .hs-tile.is-chosen {
 }
 html .hs-shell .hs-tile.is-muted {
   background: transparent;
+  opacity: 0.55;
+}
+html .hs-shell .hs-tile.is-muted .hs-tile-art {
+  filter: grayscale(0.9);
   opacity: 0.55;
 }
 /* 服务选择格:虚线圈出候选,选中后转实线,一眼看出这里要点 */
@@ -894,13 +987,15 @@ html .hs-shell .hs-upgrade-card,
 }
 .hs-bag-count {
   position: absolute;
-  top: 1px;
   right: 3px;
-  font-weight: 600;
+  bottom: 2px;
+  z-index: 2;
+  font-weight: 700;
   line-height: 1.1;
   font-size: 10px;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
+  text-shadow: 0 1px 2px var(--color-card);
 }
 /* 食盒/水囊没穿上时与其它空槽一样是虚线格,穿上了才由 .is-filled 变成实框 */
 @container (min-width: 670px) {
@@ -919,10 +1014,10 @@ html .hs-shell .hs-upgrade-card,
   aspect-ratio: 1;
   min-width: 0;
   display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 1px;
-  padding: 2px;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  container-type: inline-size;
   border: 1px dashed var(--hs-line);
   border-radius: 5px;
   background: rgba(var(--color-card-rgb), 0.45);
@@ -946,20 +1041,34 @@ html .hs-shell .hs-upgrade-card,
   outline-offset: 1px;
 }
 .hs-doll-name {
-  font-size: 11px;
+  position: absolute;
+  left: 3px;
+  bottom: 2px;
+  z-index: 1;
+  max-width: calc(100% - 6px);
+  font-size: 10px;
   font-weight: 650;
-  line-height: 1.1;
+  line-height: 1.12;
+  text-align: left;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  pointer-events: none;
+  text-shadow: 0 1px 2px var(--color-card);
 }
 .hs-doll-icon {
-  font-size: 25px;
+  font-size: clamp(26px, 58cqw, 38px);
   line-height: 1;
+  pointer-events: none;
 }
 /* 装备和工具的强化值固定在右上角，阶位、在用状态与容量各自留位。 */
 .hs-gear-enhance {
   position: absolute;
   top: 3px;
   right: 5px;
+  z-index: 2;
   color: var(--gs-accent);
   font-size: 12px;
   font-weight: 800;
@@ -968,16 +1077,14 @@ html .hs-shell .hs-upgrade-card,
   pointer-events: none;
 }
 .hs-doll-slot .hs-gear-enhance {
-  top: 1px;
-  right: 2px;
+  top: 2px;
+  right: 3px;
   font-size: 10px;
-  line-height: 1;
+  line-height: 14px;
+  text-shadow: 0 1px 2px var(--color-card);
 }
 .hs-doll-board .hs-doll-slot {
   min-height: 56px;
-}
-.hs-doll-board .hs-doll-slot.is-filled {
-  padding-top: 12px;
 }
 .hs-doll-level,
 .hs-doll-active {
@@ -987,24 +1094,27 @@ html .hs-shell .hs-upgrade-card,
 }
 .hs-doll-level {
   left: 3px;
+  z-index: 2;
+  padding: 0 2px;
   color: var(--color-warning);
-  background: var(--color-card);
+  background: color-mix(in srgb, var(--color-card) 78%, transparent);
   border-radius: 3px;
-  font-size: 11px;
+  font-size: 9px;
+  line-height: 14px;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
-.hs-bag-tile .hs-bag-count,
-.hs-doll-active {
-  left: 3px;
-  right: auto;
-}
-.hs-doll-level ~ .hs-doll-active {
-  top: auto;
-  bottom: 3px;
+.hs-bag-tile .hs-bag-count {
+  left: auto;
+  right: 3px;
 }
 .hs-doll-active {
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
   color: var(--gs-accent);
   font-size: 9px;
+  pointer-events: none;
 }
 
 /* 图鉴 / 背包分组:一条纸带托住物品格 */

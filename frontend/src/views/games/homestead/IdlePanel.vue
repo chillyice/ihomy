@@ -39,6 +39,21 @@
       </ol>
     </article>
 
+    <section class="idle-visitor">
+      <h3 class="idle-visitor-title">
+        <span>{{ $t('games.homestead.quest.visitor') }}</span>
+        <em>{{ $t('games.homestead.quest.visitorHint', { min: visitor.min, max: visitor.max }) }}</em>
+      </h3>
+      <div class="hs-visitor">
+        <span v-for="gift in visitor.gift" :key="gift.item" class="hs-visitor-item" :data-hs-item="gift.item">
+          <ReferenceIcon :code="gift.item" />{{ itemName(gift.item) }} ×{{ gift.qty }}
+        </span>
+        <button type="button" class="hs-mini is-main" :disabled="busy || visitor.claimed" @click="$emit('claim-visitor')">
+          {{ visitor.claimed ? $t('games.homestead.quest.visitorClaimed') : $t('games.homestead.quest.visitorClaim') }}
+        </button>
+      </div>
+    </section>
+
     <footer class="village-foot">
       <nav :aria-label="$t('games.homestead.workshop.yard')">
         <button type="button" @click="$emit('select', 'BAG')">
@@ -62,12 +77,16 @@ import { skillArt } from './skillArt.js'
 const props = defineProps({
   choices: { type: Array, required: true },
   skillName: { type: Function, required: true },
+  itemName: { type: Function, required: true },
   activity: Object,
+  busy: Boolean,
+  questInfo: Object,
   /** 排在工作位后面等待的队列项(队头就是上面那张「当前工作」卡) */
   queueRows: { type: Array, default: () => [] },
 })
-defineEmits(['prepare', 'select', 'enter'])
+defineEmits(['prepare', 'select', 'enter', 'claim-visitor'])
 const { t } = useI18n()
+const visitor = computed(() => props.questInfo?.visitor || { min: 1, max: 3, claimed: true, gift: [] })
 const status = computed(() => {
   if (props.activity) return t(props.activity.paused ? 'games.homestead.actionLack' : 'games.homestead.current')
   return t(props.choices.some((row) => row.state === 'READY') ? 'games.homestead.village.ready' : 'games.homestead.idle')
@@ -250,6 +269,23 @@ function queueText(item) {
   font-style: normal;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
+}
+.idle-visitor {
+  margin-top: 12px;
+}
+.idle-visitor-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.idle-visitor-title em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
 }
 .village-foot {
   flex-wrap: wrap;

@@ -1,5 +1,6 @@
 // 图鉴/物品栏共用的纯函数:把内容表(蓝本)与存档(持有)拼成可检索的条目清单。
 // 物品、工具、装备三类都在这里归并——图鉴查全部,物品栏只取已拥有的那一份。
+import { gearTier } from './homesteadTier.js'
 
 /** 物品分类的展示顺序(与后端 ItemDef 的分类常量一致,顺序即图鉴分组顺序) */
 export const CODEX_ITEM_CATEGORIES = ['MATERIAL', 'RARE', 'PRODUCT', 'FOOD', 'DRINK', 'SUPPLY', 'BOOSTER', 'REPAIR', 'BOOK']
@@ -69,7 +70,7 @@ export function codexEntries(content, state) {
       nameEn: def.nameEn || '',
       qty,
       owned: qty > 0,
-      tier: Number(def.requireLevel) || 1,
+      tier: gearTier(def),
       price: 0,
       slot: def.slot || '',
       // 材质是蓝本维度(同格两件互为独立蓝本),主材版/特产版靠它区分

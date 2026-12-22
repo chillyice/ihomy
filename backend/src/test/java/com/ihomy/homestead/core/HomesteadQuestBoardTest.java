@@ -53,29 +53,41 @@ class HomesteadQuestBoardTest {
     }
 
     @Test
-    void combatBlockChangesOnlyHuntOffersFromTheChosenMap() {
+    void blockedSkillsAreExcludedFromFutureOffers() {
+        var levels = new HashMap<>(LEVELS);
+        levels.replaceAll((code, level) -> 20);
+        var access = new QuestAccess(CONTENT, levels, BUILDINGS, HomesteadDuel.Loadout.UNARMED, a -> 0);
+        Set<String> blocked = Set.of("WOOD");
+        int matched = 0;
+        for (int nonce = 0; nonce < 400; nonce++) {
+            var quest = QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, blocked, false, 5);
+            assertNotNull(quest);
+            assertNotEquals("WOOD", quest.targetCode(), "被屏蔽的技能不应再出现在新委托里");
+            if ("WOOD".equals(QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, false, 5).targetCode())) {
+                matched++;
+            }
+        }
+        assertTrue(matched > 0, "原始生成中应能采到 WOOD 委托");
+    }
+
+    @Test
+    void combatBlockSkipsHuntingOffers() {
         var levels = new HashMap<>(LEVELS);
         levels.replaceAll((code, level) -> 150);
         var gear = new HomesteadDuel.Loadout(AttackType.SLASH, EquipmentDef.Attrs.ZERO,
                 HomesteadProfessions.migrate(150, AttackType.SLASH));
         var access = new QuestAccess(CONTENT, levels, BUILDINGS, gear, a -> 0);
-        var maps = access.huntMaps(CONTENT);
-        assertFalse(maps.isEmpty(), "满级应至少有一张打得过的地图");
-        String mapCode = maps.getFirst().code();
-        int matched = 0;
+        int hunts = 0;
         for (int nonce = 0; nonce < 400; nonce++) {
-            var original = QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, false, 5);
-            var filtered = QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, true, 5, mapCode);
-            if (original != null && QuestDef.TYPE_HUNT.equals(original.type())
-                    && mapCode.equals(original.targetCode()) && QuestBoard.RARITY_COMMON.equals(original.rarity())) {
-                matched++;
-                assertNotNull(filtered);
-                assertNotEquals(mapCode, filtered.targetCode(), "被屏蔽的地图不应再出讨伐单");
-            } else {
-                assertEquals(original, filtered);
+            var original = QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, Set.of(), false, 5);
+            var filtered = QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, Set.of(), true, 5);
+            assertNotNull(filtered);
+            assertNotEquals(QuestDef.TYPE_HUNT, filtered.type(), "屏蔽讨伐后不应再生成讨伐单");
+            if (original != null && QuestDef.TYPE_HUNT.equals(original.type())) {
+                hunts++;
             }
         }
-        assertTrue(matched > 0, "应能采到被屏蔽地图的普通讨伐单");
+        assertTrue(hunts > 0, "原始生成中应能采到讨伐委托");
     }
 
     @Test
@@ -153,13 +165,24 @@ class HomesteadQuestBoardTest {
     }
 
     @Test
-    void taskGearAmplifiesProgressAndDamage() {
+    void taskGearSummarizesWorkSpeedWorkXpAndDamage() {
         assertEquals(125, QuestBoard.damage(100, 2500), "战力 100 +25% 伤害");
         assertEquals(100, QuestBoard.damage(100, 0));
         assertEquals(0, QuestBoard.damage(0, 0), "没有命中时不记伤害");
-        assertEquals(3, QuestBoard.progress(3, 1000), "3 次 ×1.1 向下取整");
-        assertEquals(3, QuestBoard.progress(3, 0));
-        assertEquals(0, QuestBoard.progress(0, 5000));
+
+        QuestBoard.TaskBonus empty = QuestBoard.taskBonus(CONTENT, List.of());
+        assertEquals(0, empty.workSpeedBp());
+        assertEquals(0, empty.workXpBp());
+        assertEquals(0, empty.damageBp());
+
+        List<HomesteadBonus.WornGear> gear = List.of(
+                new HomesteadBonus.WornGear("TASK_BADGE", "COMMON", 0, List.of()),
+                new HomesteadBonus.WornGear("TASK_BRACER", "COMMON", 0, List.of()),
+                new HomesteadBonus.WornGear("TASK_BANNER", "COMMON", 0, List.of()));
+        QuestBoard.TaskBonus bonus = QuestBoard.taskBonus(CONTENT, gear);
+        assertEquals(1500, bonus.workSpeedBp(), "腰牌初始当前任务工作速度 +15%");
+        assertEquals(500, bonus.workXpBp(), "护腕初始当前任务工作经验 +5%");
+        assertEquals(1500, bonus.damageBp(), "令旗初始任务伤害 +15%");
     }
 
     @Test
@@ -204,14 +227,17 @@ class HomesteadQuestBoardTest {
     @Test
     void boardConfigIsSane() {
         QuestDef.Board board = QUESTS.board();
-        assertEquals(20, board.maxTasks(), "任务列表上限 20 条");
+        assertEquals(10, board.maxTasks(), "任务列表默认 10 条");
+        assertEquals(50, board.maxTasksMax(), "任务列表最多扩到 50 条");
+        assertEquals(List.of(25, 30, 35, 45, 50), board.maxTaskCosts(), "任务格扩容价目");
         assertEquals(8, board.spawnHours(), "每 8 小时补一条");
         assertEquals(2, board.parallel(0));
         assertEquals(3, board.parallel(board.parallelDeskLevel()), "任务台到门槛解锁第三条并行");
         assertTrue(board.refreshCoins() >= 1, "刷新基础价至少 1 文");
-        assertTrue(board.blockCosts().get(0) < board.blockCosts().get(1));
-        assertTrue(board.blockCosts().get(1) < board.blockCosts().get(2));
-        assertEquals(board.blockMax() + 2, board.blockCosts().size(), "屏蔽牌张数与价格档一致");
+        assertEquals(List.of(50, 75, 100, 125, 150), board.blockCosts(), "屏蔽槽扩容价目");
+        assertEquals(9, board.blockSkillSlots(), "前 9 格为采集/加工技能屏蔽槽");
+        assertEquals(10, board.blockMax(), "屏蔽槽上限 10 格(含讨伐槽)");
+        assertEquals(board.blockSkillSlots() + 1, board.blockMax(), "第 10 格为讨伐屏蔽槽");
         assertFalse(QUESTS.exchange().isEmpty(), "兑换所不能为空");
         assertFalse(QUESTS.visitor().pool().isEmpty(), "访客赠礼池不能为空");
         List<QuestDef.Template> templates = QUESTS.templates();

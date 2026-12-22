@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 小院慢生活任务行(game_homestead_quest_state):一人在 0–19 里按需占行。
+ * 小院慢生活任务行(game_homestead_quest_state):一人在 0–49 里按需占行。
  * 内容按 (用户, 生成轮次 spawn_epoch, 行号, 刷新次数) 现算,接取时才把任务字段快照进来,
  * 所以升级换档不会把手上接的任务算丢;progress 只由已发生的动作累计。
  */
@@ -18,7 +18,7 @@ public class HomesteadQuestState {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long userId;
-    /** 行号(0–19,重删后复用最小空位) */
+    /** 行号(0–49,重删后复用最小空位) */
     private Integer slot;
     /** IDLE 空闲 / QUEUED 排队 / ACTIVE 进行中 */
     private String state;
@@ -43,9 +43,9 @@ public class HomesteadQuestState {
     private Long coins;
     private Integer tokens;
     private Integer progress;
-    /** 此格已用屏蔽牌(不再出杂务) */
+    /** 旧屏蔽牌标记(保留兼容,筛选改存 quest_meta.block_slots) */
     private Integer blocked;
-    /** 屏蔽的归属编码(地图码或技能码) */
+    /** 旧屏蔽归属编码(保留兼容) */
     private String blockedCode;
     private LocalDateTime cooldownUntil;
     private LocalDateTime acceptedAt;

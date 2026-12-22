@@ -143,7 +143,12 @@ const workRows = computed(() => {
       label: t('games.homestead.bonus.cap'),
       value: t('games.homestead.bonusCap', { label: '', h: Number(bonus.capHours) || 0 }).trim(),
     },
-    { code: 'taskSpeedBp', label: t('games.homestead.gear.statsTaskSpeed'), value: percent(bonus.taskSpeedBp) },
+    {
+      code: 'taskWorkSpeedBp',
+      label: t('games.homestead.gear.statsTaskWorkSpeed'),
+      value: percent(bonus.taskWorkSpeedBp),
+    },
+    { code: 'taskWorkXpBp', label: t('games.homestead.gear.statsTaskWorkXp'), value: percent(bonus.taskWorkXpBp) },
     { code: 'taskDamageBp', label: t('games.homestead.gear.statsTaskDamage'), value: percent(bonus.taskDamageBp) },
   ]
 })

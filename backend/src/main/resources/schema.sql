@@ -3597,6 +3597,7 @@ CREATE TABLE `game_homestead_building` (
   `level`         INT         NOT NULL DEFAULT 0 COMMENT '等级(0=未建,10=满级)',
   `construction_at` BIGINT NOT NULL DEFAULT 0 COMMENT '施工开始的 Unix 毫秒，空闲为 0',
   `finish_at`       BIGINT NOT NULL DEFAULT 0 COMMENT '竣工的 Unix 毫秒，空闲为 0',
+  `workers`         INT    NOT NULL DEFAULT 0 COMMENT '当前施工已雇工人数，空闲为 0',
   `created_at`    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at`    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
@@ -3691,7 +3692,7 @@ DROP TABLE IF EXISTS `game_homestead_quest_state`;
 CREATE TABLE `game_homestead_quest_state` (
   `id`             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id`        BIGINT      NOT NULL COMMENT '用户ID',
-  `slot`           INT         NOT NULL COMMENT '任务行号(0–19,重删后复用最小空位)',
+  `slot`           INT         NOT NULL COMMENT '任务行号(0–49,重删后复用最小空位)',
   `state`          VARCHAR(12) NOT NULL DEFAULT 'IDLE' COMMENT 'IDLE 空闲 / QUEUED 排队 / ACTIVE 进行中',
   `board_epoch`    BIGINT      NOT NULL DEFAULT 0 COMMENT '接取时的板面轮次(保留列,新模型不再按轮次过期)',
   `spawn_epoch`    BIGINT      NOT NULL DEFAULT 0 COMMENT '生成该任务的 8 小时轮次(未接取时按此现算内容)',
@@ -3721,15 +3722,16 @@ DROP TABLE IF EXISTS `game_homestead_quest_meta`;
 CREATE TABLE `game_homestead_quest_meta` (
   `id`           BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id`      BIGINT NOT NULL COMMENT '用户ID',
-  `blocks`       INT    NOT NULL DEFAULT 0 COMMENT '持有的屏蔽牌数(上限 3,买来未用时留在这里)',
+  `blocks`       INT    NOT NULL DEFAULT 0 COMMENT '旧屏蔽牌计数(保留兼容,筛选改存 block_slots)',
   `upgrades` JSON DEFAULT NULL,
+  `block_slots`  JSON DEFAULT NULL COMMENT '屏蔽槽选择(JSON: slots 技能码数组, combat 是否屏蔽讨伐)',
   `last_spawn_epoch` BIGINT NOT NULL DEFAULT 0 COMMENT '上次补充任务的生成轮次(满了也照常前移,间隙不补)',
   `visitor_date` DATE   DEFAULT NULL COMMENT '上次领取访客赠礼的日期(等于今天即已领)',
   `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活任务元数据(屏蔽牌/访客赠礼)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活任务元数据(屏蔽槽/访客赠礼)';
 
 DROP TABLE IF EXISTS `game_homestead_quest_exchange`;
 CREATE TABLE `game_homestead_quest_exchange` (
@@ -3752,11 +3754,27 @@ CREATE TABLE `game_homestead_apprentice` (
   `hired_at`       DATETIME(3) NOT NULL COMMENT '雇佣时刻',
   `last_settle_at` DATETIME(3) NOT NULL COMMENT '上次结算时刻(最多攒 12 小时)',
   `pending`        JSON        DEFAULT NULL COMMENT '待领取产出(物品编码 → 数量)',
+  `tier`           INT         NOT NULL DEFAULT 1 COMMENT '学徒档位(1–5,影响聘金与初始升级)',
+  `upgrades`       JSON        DEFAULT NULL COMMENT '升级等级(JSON:{DURATION:..,QUANTITY:..,SPEED:..,COOLDOWN:..,EFFICIENCY:..,INSIGHT:..})',
+  `work_day`       VARCHAR(10) DEFAULT NULL COMMENT '当前工作日(yyyy-MM-dd,本地自然日)',
+  `work_used_ms`   BIGINT      NOT NULL DEFAULT 0 COMMENT '当日已用工作时长(毫秒)',
+  `cooldown_until` DATETIME(3) DEFAULT NULL COMMENT '当日工时耗尽后的冷却截止时刻',
+  `pipeline_id`    BIGINT      DEFAULT NULL COMMENT '当前绑定的流水线 id(game_homestead_apprentice_meta.pipelines)',
   `created_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_skill` (`user_id`, `skill_code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活学徒(离线 40% 产量,12 小时封顶)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活学徒(学堂解锁,每日工时与冷却,按技能工作)';
+
+DROP TABLE IF EXISTS `game_homestead_apprentice_meta`;
+CREATE TABLE `game_homestead_apprentice_meta` (
+  `user_id`        BIGINT   NOT NULL COMMENT '用户ID(一人一行)',
+  `pipeline_level` INT      NOT NULL DEFAULT 0 COMMENT '流水线扩容等级(0=基础 1 条,每级 +1 条)',
+  `pipelines`      JSON     DEFAULT NULL COMMENT '已保存流水线(JSON 数组:[{id,name,steps:[{skill,action,config}]}])',
+  `created_at`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
+  `updated_at`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活学徒流水线(每人一行)';
 
 DROP TABLE IF EXISTS `game_homestead_weekly`;
 CREATE TABLE `game_homestead_weekly` (

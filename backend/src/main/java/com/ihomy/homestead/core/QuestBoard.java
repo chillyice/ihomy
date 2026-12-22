@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 任务板生成与任务口径(纯函数,唯一来源)。
@@ -173,40 +174,63 @@ public final class QuestBoard {
     /** Draw from a fixed skill family and fall back to practice at a reachable template level. */
     public static Quest generate(HomesteadContent content, QuestDef.QuestsFile quests,
                                  long userId, long epoch, int slot, int nonce,
-                                 QuestAccess access, boolean blocked, int deskLevel) {
-        return generate(content, quests, userId, epoch, slot, nonce, access, blocked, deskLevel, null);
+                                 QuestAccess access, int deskLevel) {
+        return generate(content, quests, userId, epoch, slot, nonce, access, Set.of(), false, deskLevel);
     }
 
+    /** 旧调用兼容:不再按单条任务挂屏蔽牌,统一走全局屏蔽槽。 */
+    public static Quest generate(HomesteadContent content, QuestDef.QuestsFile quests,
+                                 long userId, long epoch, int slot, int nonce,
+                                 QuestAccess access, boolean blocked, int deskLevel) {
+        String blockedCode = null;
+        return generate(content, quests, userId, epoch, slot, nonce, access, Set.of(), false, deskLevel);
+    }
+
+    /** 旧调用兼容:blockedCode 若为技能码则按技能屏蔽,否则忽略。 */
     public static Quest generate(HomesteadContent content, QuestDef.QuestsFile quests,
                                  long userId, long epoch, int slot, int nonce, QuestAccess access,
                                  boolean blocked, int deskLevel, String blockedCode) {
+        return generate(content, quests, userId, epoch, slot, nonce, access,
+                blocked && blockedCode != null ? Set.of(blockedCode) : Set.of(), false, deskLevel);
+    }
+
+    /**
+     * 全局屏蔽槽过滤:blockedSkills 里的技能不会出现在任何委托里;blockCombat 为真时不生成讨伐单。
+     * 屏蔽只影响后续生成,不改已经接取的任务快照。
+     */
+    public static Quest generate(HomesteadContent content, QuestDef.QuestsFile quests,
+                                 long userId, long epoch, int slot, int nonce, QuestAccess access,
+                                 Set<String> blockedSkills, boolean blockCombat, int deskLevel) {
         if (quests == null) return null;
-        if (blocked) {
-            var raw = generate(content, quests, userId, epoch, slot, nonce, access, false, deskLevel, null);
-            if (raw == null || !RARITY_COMMON.equals(raw.rarity())) return raw;
-            boolean hunt = QuestDef.TYPE_HUNT.equals(raw.type());
-            if (hunt ? !raw.targetCode().equals(blockedCode) : blockedCode != null) return raw;
-            blockedCode = raw.targetCode();
-        }
+        Set<String> blocked = blockedSkills == null ? Set.of() : blockedSkills;
         long seed = HomesteadEngine.mix64(userId ^ epoch ^ (slot * GOLDEN) ^ ((long) nonce * 0xD6E8FEB86659FD93L));
         String rarity = rarityOf(seed, quests.board().epicBp(deskLevel));
-        if (blocked && RARITY_COMMON.equals(rarity)) rarity = RARITY_FINE;
         String rolled = typeOf(seed);
         if (QuestDef.TYPE_HUNT.equals(rolled)) {
-            Quest hunt = huntQuest(content, quests, access, seed, rarity, blocked, blockedCode);
-            if (hunt != null || blocked) return hunt;
+            if (!blockCombat) {
+                Quest hunt = huntQuest(content, quests, access, seed, rarity);
+                if (hunt != null) return hunt;
+            }
+            rolled = QuestDef.TYPE_PRACTICE;
         }
         // 当前配装打不过任何目标时，用同一种子生成修习单，避免委托空格或刷新失败。
         String type = QuestDef.TYPE_HUNT.equals(rolled) ? QuestDef.TYPE_PRACTICE : rolled;
-        var family = content.skills().stream().filter(s -> matchesType(s, type)).toList();
+        var family = content.skills().stream()
+                .filter(s -> content.activeSkill(s.code()))
+                .filter(s -> matchesType(s, type))
+                .filter(s -> !blocked.contains(s.code()))
+                .toList();
+        if (family.isEmpty()) return null;
         int start = (int)((seed >>> 40) % family.size());
         var rarities = List.of(RARITY_COMMON, RARITY_FINE, RARITY_RARE, RARITY_EPIC);
-        for (int rank = rarities.indexOf(rarity); rank >= (blocked ? 1 : 0); rank--) {
+        for (int rank = rarities.indexOf(rarity); rank >= 0; rank--) {
             String grade = rarities.get(rank);
             var template = pickTemplate(quests, type, grade);
             if (template == null) continue;
             if (QuestDef.TYPE_DELIVER.equals(type) && content.production() != null && (seed >>> 52) % 3 == 0) {
-                var recipes = access.supplyRecipes(content, template.minLevel(), blocked ? blockedCode : null);
+                var recipes = access.supplyRecipes(content, template.minLevel(), null).stream()
+                        .filter(recipe -> !blocked.contains(recipe.skill()))
+                        .toList();
                 if (!recipes.isEmpty()) {
                     ActionDef recipe = recipes.get((int) ((seed >>> 20) % recipes.size()));
                     String item = recipe.yields().getFirst().item();
@@ -218,7 +242,6 @@ public final class QuestBoard {
             }
             for (int i = 0; i < family.size(); i++) {
                 var skill = family.get((start + i) % family.size());
-                if (blocked && !skill.code().equals(blockedCode)) continue;
                 if (access.level(skill.code()) < template.minLevel()) continue;
                 var actions = access.options(content, skill, type);
                 if (!actions.isEmpty()) return taskFor(content, access, template, actions, seed);
@@ -232,14 +255,11 @@ public final class QuestBoard {
         return null;
     }
 
-    /**
-     * 讨伐委托:按七维和配装挑选能打赢的目标(三次模拟胜两场)。
-     * 屏蔽牌按地图生效——同品质区间内换一张图,换不到就降档。
-     */
+    /** 讨伐委托:按七维和配装挑选能打赢的目标(三次模拟胜两场)。 */
     private static Quest huntQuest(HomesteadContent content, QuestDef.QuestsFile quests, QuestAccess access,
-                                   long seed, String rarity, boolean blocked, String blockedMap) {
+                                   long seed, String rarity) {
         var rarities = List.of(RARITY_COMMON, RARITY_FINE, RARITY_RARE, RARITY_EPIC);
-        for (int rank = rarities.indexOf(rarity); rank >= (blocked ? 1 : 0); rank--) {
+        for (int rank = rarities.indexOf(rarity); rank >= 0; rank--) {
             var template = pickTemplate(quests, QuestDef.TYPE_HUNT, rarities.get(rank));
             if (template == null) continue;
             var maps = access.huntMaps(content);
@@ -247,7 +267,6 @@ public final class QuestBoard {
             int start = (int) ((seed >>> 44) % maps.size());
             for (int i = 0; i < maps.size(); i++) {
                 var map = maps.get((start + i) % maps.size());
-                if (blocked && map.code().equals(blockedMap)) continue;
                 var monsters = access.huntMonsters(content, map);
                 if (monsters.isEmpty()) continue;
                 return huntTaskFor(content, access, template, monsters, map, seed);
@@ -397,14 +416,8 @@ public final class QuestBoard {
         return Math.clamp(Math.max(0L, damage) * bp / HomesteadConst.BP_BASE, 0, Integer.MAX_VALUE);
     }
 
-    /** 历练/精炼进度:完成次数 ×(1 + TASK_SPEED),向下取整(不足 1 次不记) */
-    public static int progress(long completions, int taskSpeedBp) {
-        if (completions <= 0) {
-            return 0;
-        }
-        long bp = HomesteadConst.BP_BASE + Math.max(0, taskSpeedBp);
-        return (int) Math.min(Integer.MAX_VALUE, completions * bp / HomesteadConst.BP_BASE);
-    }
+    /** 任务装备汇总:当前任务工作速度 / 工作经验 / 讨伐伤害(均为整数基点)。 */
+    public record TaskBonus(int workSpeedBp, int workXpBp, int damageBp) {}
 
     /**
      * 同一项工作的多条任务共用一份进度:按任务板显示顺序先补满前一条,溢出的才算给下一条。
@@ -435,11 +448,12 @@ public final class QuestBoard {
      * 任务装备提供的加成(整数基点)，品质与强化同主线口径。
      * 任务装备不进主线穿戴列表,所以战力/套装/磨损都不受影响。
      */
-    public static int[] taskBonus(HomesteadContent content, List<HomesteadBonus.WornGear> taskGear) {
-        int speed = 0;
+    public static TaskBonus taskBonus(HomesteadContent content, List<HomesteadBonus.WornGear> taskGear) {
+        int workSpeed = 0;
+        int workXp = 0;
         int damage = 0;
         if (content == null || taskGear == null) {
-            return new int[]{0, 0};
+            return new TaskBonus(0, 0, 0);
         }
         for (HomesteadBonus.WornGear worn : taskGear) {
             EquipmentDef def = worn == null ? null : content.gear(worn.code());
@@ -452,14 +466,16 @@ public final class QuestBoard {
                 long byQuality = (long) Math.max(0, effect.bp()) * qualityBp / HomesteadConst.BP_BASE;
                 int value = (int) (byQuality * multiplier / HomesteadConst.BP_BASE);
                 value = (int) ((long) value * HomesteadBonus.Refine.parse(worn.refine()).powerBp() / HomesteadConst.BP_BASE);
-                if (EffectKind.TASK_SPEED.equals(effect.kind())) {
-                    speed += value;
+                if (EffectKind.TASK_WORK_SPEED.equals(effect.kind())) {
+                    workSpeed += value;
+                } else if (EffectKind.TASK_WORK_XP.equals(effect.kind())) {
+                    workXp += value;
                 } else if (EffectKind.TASK_DAMAGE.equals(effect.kind())) {
                     damage += value;
                 }
             }
         }
-        return new int[]{speed, damage};
+        return new TaskBonus(workSpeed, workXp, damage);
     }
 
     /**

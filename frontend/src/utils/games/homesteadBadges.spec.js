@@ -38,7 +38,7 @@ describe('小院导航红点', () => {
         { skill: 'STONE', discoveries: [{ key: 'D2_STONE_2_ghi' }] },
       ],
     })
-    expect(badges).toEqual({ QUEST: 3, YARD: 1, WEEKLY: 1, WOOD: 2, STONE: 1 })
+    expect(badges).toEqual({ QUEST: 4, VILLAGE: 1, WOOD: 2, STONE: 1 })
   })
 
   it('未达成或已领取时不点亮,学徒够一整批才提醒', () => {

@@ -12,7 +12,8 @@ const workLabels = {
   sellBonusBp: 'sell',
   powerBp: 'power',
   capHours: 'cap',
-  taskSpeedBp: 'taskSpeed',
+  taskWorkSpeedBp: 'taskWorkSpeed',
+  taskWorkXpBp: 'taskWorkXp',
   taskDamageBp: 'taskDamage',
 }
 

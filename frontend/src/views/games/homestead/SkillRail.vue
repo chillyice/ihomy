@@ -10,7 +10,7 @@
           :aria-label="$t('games.homestead.workshop.navigation')"
           @change="$emit('select', $event.target.value)"
         >
-          <option v-if="showVillage" value="VILLAGE">{{ $t('games.homestead.village.map') }}</option>
+          <option v-if="showVillage" value="VILLAGE">{{ $t('games.homestead.village.map') }} {{ badgeOf('VILLAGE') ? '●' : '' }}</option>
           <optgroup v-for="group in groups" :key="group.key" :label="group.name">
             <option v-for="entry in group.entries" :key="entry.code" :value="entry.code">
               {{ entry.name }} {{ entry.level != null ? $t('games.homestead.level', { n: entry.level }) : '' }}
@@ -31,6 +31,8 @@
       >
         <el-icon aria-hidden="true"><House /></el-icon>
         <span>{{ $t('games.homestead.village.map') }}</span>
+        <span v-if="badgeOf('VILLAGE')" class="hs-nav-sr-only">{{ $t('games.homestead.navBadge', { n: badgeOf('VILLAGE') }) }}</span>
+        <i v-if="badgeOf('VILLAGE')" class="hs-nav-dot" aria-hidden="true" />
       </button>
       <section v-for="group in groups" :key="group.key" :class="'is-' + group.key">
         <h3>
@@ -127,7 +129,7 @@ const groups = computed(() => {
     },
   ].filter((group) => group.entries.length)
 })
-const totalBadge = computed(() => groups.value.reduce((sum, group) => sum + groupBadge(group), 0))
+const totalBadge = computed(() => badgeOf('VILLAGE') + groups.value.reduce((sum, group) => sum + groupBadge(group), 0))
 /** 折叠状态按组独立记:默认全展开,点哪组只动哪组 */
 const collapsed = ref(new Set())
 function toggleGroup(key) {

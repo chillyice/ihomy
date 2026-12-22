@@ -122,6 +122,9 @@
             }}
           </option>
         </select>
+        <p v-if="guide.source" class="detail-desc">
+          <strong>{{ $t('games.homestead.bagWallet.source') }} · </strong>{{ guide.source }}
+        </p>
         <p v-if="guide.desc" class="detail-desc">{{ guide.desc }}</p>
         <p v-if="guide.info">{{ guide.info }}</p>
         <section v-if="stats.length">

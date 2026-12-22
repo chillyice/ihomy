@@ -113,6 +113,38 @@ class HomesteadServiceJobTest {
     }
 
     @Test
+    void convertEfficiencyGrantsExtraSwapsAndChargesPerShare() {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        long stock = 100L;
+        wood.setQty(stock);
+        when(items.selectList(any())).thenReturn(List.of(wood));
+        var boost = new HomesteadBuff();
+        boost.setKind(com.ihomy.homestead.content.EffectKind.EFFICIENCY);
+        boost.setTarget("TRADE");
+        boost.setBp(10_000);
+        boost.setExpireAt(LocalDateTime.now().plusHours(2));
+        when(buffs.selectList(any())).thenReturn(List.of(boost));
+        String target = "IRON_ORE";
+        var quote = com.ihomy.homestead.core.HomesteadTrade.directedOffer(target,
+                content.item(wood.getItemCode()).sellPrice(), content.item(target).sellPrice(), 1);
+
+        service.convert(USER, 1L, wood.getItemCode(), target, 2, false, null);
+        var job = slot().job();
+        assertEquals(2, job.qty(), "qty 仍按自然执行次数计");
+        rewind(job.perMs() * 2L + 1000L);
+
+        var state = service.state(USER, 1L);
+        assertNull(state.get("serviceJob"));
+        var receipt = (HomesteadService.ServiceReceipt) state.get("serviceDone");
+        assertEquals(2, receipt.done(), "2 次自然执行");
+        assertEquals(stock - quote.sourceQty() * 4L, wood.getQty(), "每次执行 2 份额，逐份扣源件");
+        assertEquals(2_000_000L - quote.coins() * 4L, player.getCoins(), "手续费也按份额扣");
+        assertEquals((long) quote.targetQty() * 4L, ((Map<?, ?>) state.get("workGains")).get(target),
+                "产出按份额放大");
+    }
+
+    @Test
     void previewUsesLongTermXpAndExplainsEveryBonusSource() {
         var plain = service.actionPreview(USER, "G2_WOOD_T1_MAIN");
         assertEquals(3_000L, plain.get("perMs"));
@@ -646,10 +678,10 @@ class HomesteadServiceJobTest {
         var job = slot().job();
         int ppm = HomesteadEngine.scaledPpm(
                 content.essencePpm("TRADE", Math.max(1, content.tierOfItem("PINE_TWIG")), job.perMs()), 0);
-        long seed = HomesteadEngine.serviceSeed(job.id(), job.done());
         long expected = 0;
-        for (int i = 0; i < 4000; i++) {
-            if (HomesteadEngine.essenceHit(seed, i, ppm)) {
+        for (long slot = 0; slot < 4000; slot++) {
+            long seed = HomesteadEngine.serviceSeed(job.id(), slot + 1);
+            if (HomesteadEngine.essenceHit(seed, 0, ppm)) {
                 expected++;
             }
         }
@@ -684,8 +716,8 @@ class HomesteadServiceJobTest {
         long t0 = System.currentTimeMillis();
         seedService(job("job-eff", "TRADE", 10, 1000, t0 - 1000),
                 List.of());
-        int[] expected = {2, 4, 6, 8, 10};
-        for (int i = 0; i < expected.length; i++) {
+        int[] expected = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+        for (int i = 0; i < 10; i++) {
             long startedAt = System.currentTimeMillis() - (i + 1) * 1000L;
             var current = slot().job();
             var shifted = new HomesteadService.ServiceJob(current.id(), current.kind(), current.target(), current.qty(),
@@ -695,17 +727,18 @@ class HomesteadServiceJobTest {
                     new HomesteadService.ServiceSlot(shifted, null)));
             player.setLastSettleAt(LocalDateTime.now().minusNanos((i + 1) * 1000_000_000L));
             var state = service.state(USER, 1L);
-            if (i < expected.length - 1) {
+            if (i < expected.length) {
                 var view = (Map<?, ?>) state.get("serviceJob");
                 assertNotNull(view);
-                assertEquals(expected[i], view.get("done"), "每秒刷新第 " + (i + 1) + " 秒应完成 " + expected[i] + " 件");
+                assertEquals(expected[i], view.get("done"),
+                        "每秒刷新第 " + (i + 1) + " 秒只完成 " + expected[i] + " 次执行");
             } else {
                 assertNull(state.get("serviceJob"));
                 var receipt = (HomesteadService.ServiceReceipt) state.get("serviceDone");
-                assertEquals(10, receipt.done());
+                assertEquals(10, receipt.done(), "10 次自然执行；每次效率额外 1 份，共卖 20 份");
             }
         }
-        assertEquals(10L, wood.getQty(), "初始 20 件卖出 10 件");
+        assertEquals(0L, wood.getQty(), "初始 20 件按 10 次执行、每次 2 份额扣完");
     }
 
     @Test
@@ -721,7 +754,8 @@ class HomesteadServiceJobTest {
         boost.setExpireAt(LocalDateTime.now().plusHours(2));
         when(buffs.selectList(any())).thenReturn(List.of(boost));
         long now = System.currentTimeMillis();
-        seedService(job("job-hand", "TRADE", 10, 1000, now - 8200),
+        // 10 次执行固定 10 秒工期；从 13.2 秒前开工，完工后下一格应接着用剩下的 3.2 秒
+        seedService(job("job-hand", "TRADE", 10, 1000, now - 13_200),
                 List.of(new HomesteadService.QueueJob("G2_WOOD_T1_A", 0, 0)));
         var state = service.state(USER, 1L);
         assertEquals(10, ((HomesteadService.ServiceReceipt) state.get("serviceDone")).done());

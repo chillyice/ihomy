@@ -10,7 +10,8 @@ import java.util.List;
 
 /**
  * 只推演可确定的队列收支。入队前校验和快照共用同一口径，不冻结物品、不预发产出。
- * 加工按剩余耗料份数，定向采集只计每轮最低数量和等级保证的额外次数。
+ * 一次执行按等级保底获得若干份(整除必得，余数掷点不计入保底)：加工按份耗料，
+ * 采集与换物按份计数，队列次数始终按执行次数推演。
  */
 public final class HomesteadQueueSupply {
     private final Map<String, Long> inventory;
@@ -56,30 +57,65 @@ public final class HomesteadQueueSupply {
 
     /** 议价只计必扣的原料，不预支成交款。定向换物另计手续费和确定的入库量。 */
     public Bill appendTrade(String source, long unit, int remaining, String target, long output, long fee) {
-        if (!known) return null;
-        if (source == null || unit < 1 || remaining < 1 || fee < 0 || (target != null && output < 1)) {
+        return appendTradeShares(source, unit, remaining, remaining, 1, target, output, fee);
+    }
+
+    /**
+     * 换物/换钱按执行次数推演：每次执行保底产出 sharesPerExecution 份，
+     * 原料、手续费与入库量都按份折算，Bill.available 返回可执行次数。
+     */
+    public Bill appendTradeExecutions(String source, long unitPerShare, int remainingExecutions,
+                                      int sharesPerExecution, String target, long outputPerShare,
+                                      long feePerShare) {
+        int ratio = Math.max(1, sharesPerExecution);
+        long shares = (long) Math.max(0, remainingExecutions) * ratio;
+        if (shares > Integer.MAX_VALUE) {
             known = false;
             return null;
         }
-        long required = unit * remaining;
-        long cost = fee * remaining;
+        return appendTradeShares(source, unitPerShare, (int) shares, remainingExecutions, ratio,
+                target, outputPerShare, feePerShare);
+    }
+
+    private Bill appendTradeShares(String source, long unit, int requiredShares, int remainingExecutions,
+                                   int sharesPerExecution, String target, long output, long fee) {
+        if (!known) return null;
+        if (source == null || unit < 1 || remainingExecutions < 1 || fee < 0 || (target != null && output < 1)) {
+            known = false;
+            return null;
+        }
+        long required = unit * requiredShares;
+        long cost = fee * requiredShares;
         long have = amount(source);
-        long available = Math.min(HomesteadTrade.MAX_QUANTITY, Math.min(have / unit, fee > 0 ? coins / fee : Long.MAX_VALUE));
+        long maxShares = Math.min(HomesteadTrade.MAX_QUANTITY * (long) sharesPerExecution,
+                Math.min(have / unit, fee > 0 ? coins / fee : Long.MAX_VALUE));
+        long available = Math.min(HomesteadTrade.MAX_QUANTITY, maxShares / sharesPerExecution);
         Map<String, Long> missing = have < required ? Map.of(source, required - have) : Map.of();
-        boolean waiting = available >= remaining && inventory.getOrDefault(source, 0L) < required;
+        boolean waiting = available >= remainingExecutions && inventory.getOrDefault(source, 0L) < required;
         var bill = new Bill(available, missing, waiting, atTail(), Math.max(0L, cost - coins), Map.of(), cost);
         spend(source, required);
-        if (available < remaining) {
+        if (available < remainingExecutions) {
             known = false;
             return bill;
         }
         coins -= cost;
-        if (target != null) projected.put(target, amount(target) + output * remaining);
+        if (target != null) projected.put(target, amount(target) + output * requiredShares);
         return bill;
     }
 
-    public static int minimumGatherRuns(int level, int required) {
+    /** 已冻结效率(bp)下每次执行保底获得的份数：整除必得，余数掷点不计入队列保底。 */
+    public static int guaranteedShares(int effBp) {
+        int capped = Math.min(HomesteadConst.MAX_EFFICIENCY_BP, Math.max(0, effBp));
+        return 1 + capped / HomesteadConst.BP_BASE;
+    }
+
+    /** 一次执行内保底获得的份数：整除必得，余数掷点不计入队列保底。 */
+    public static int minimumShares(int level, int required) {
         return 1 + HomesteadEngine.totalEfficiencyBp(0, level, required, false) / HomesteadConst.BP_BASE;
+    }
+
+    public static int minimumGatherRuns(int level, int required) {
+        return minimumShares(level, required);
     }
 
     private long amount(String code) {
@@ -99,8 +135,16 @@ public final class HomesteadQueueSupply {
                 .allMatch(row -> stock.getOrDefault(row.getKey(), 0L) >= row.getValue());
     }
 
+    /** 兼容旧调用：runs 直接按耗料份数计；生产路径请使用带等级的 covers/append。 */
     public boolean covers(ActionDef action, int runs) {
         return known && runs > 0 && covers(stock(), action.inputs(), runs);
+    }
+
+    /** 按执行次数校验：加工/采集都按等级保底的份额折算原料。 */
+    public boolean covers(ActionDef action, int runs, int level) {
+        if (!known || action == null || runs <= 0 || level < action.level()) return false;
+        int shares = action.inputs().isEmpty() ? runs : runs * minimumShares(level, action.level());
+        return covers(stock(), action.inputs(), shares);
     }
 
     private long available(Map<String, Long> stock, List<ActionDef.ItemAmount> inputs, int hi) {
@@ -113,19 +157,41 @@ public final class HomesteadQueueSupply {
         return lo;
     }
 
-    /** 普通生产和装备、工具制造都只计剩余的实际耗料份数。 */
+    /** 兼容旧调用：count 按耗料份数计，制造服务当前效率为 0 时执行次数与份数一致。 */
     public Bill appendInputs(List<ActionDef.ItemAmount> inputs, int count, long fee, int max) {
+        return appendInputsInternal(inputs, count, 1, fee, max);
+    }
+
+    /** 普通生产和制造服务按执行次数消耗原料：每次执行保底 sharesPerExecution 份。 */
+    public Bill appendInputsExecutions(List<ActionDef.ItemAmount> inputs, int executions,
+                                       int sharesPerExecution, long feePerShare, int maxExecutions) {
+        return appendInputsInternal(inputs, executions, sharesPerExecution, feePerShare, maxExecutions);
+    }
+
+    private Bill appendInputsInternal(List<ActionDef.ItemAmount> inputs, int executions,
+                                      int sharesPerExecution, long feePerShare, int maxExecutions) {
         if (!known) return null;
+        int per = Math.max(1, sharesPerExecution);
+        long shareCount = (long) Math.max(0, executions) * per;
+        if (shareCount > Integer.MAX_VALUE) {
+            known = false;
+            return null;
+        }
+        int requiredShares = (int) shareCount;
         var stock = stock();
-        var costs = crafting.ingredientCosts(stock, inputs, count);
+        var costs = crafting.ingredientCosts(stock, inputs, requiredShares);
         Map<String, Long> missing = new LinkedHashMap<>();
         costs.forEach((code, qty) -> {
             if (qty > amount(code)) missing.put(code, qty - amount(code));
         });
-        long total = fee * count;
-        int affordable = fee == 0 ? max : (int) Math.min(max, coins / fee);
-        boolean waiting = missing.isEmpty() && total <= coins && !covers(inventory, inputs, count);
-        var bill = new Bill(available(stock, inputs, affordable), missing, waiting, atTail(),
+        long total = feePerShare * requiredShares;
+        long feePerExecution = feePerShare * per;
+        int affordable = feePerExecution <= 0 ? maxExecutions
+                : (int) Math.min(maxExecutions, coins / feePerExecution);
+        long availableShares = available(stock, inputs, Math.max(0, affordable) * per);
+        long availableExecutions = Math.min(affordable, availableShares / per);
+        boolean waiting = missing.isEmpty() && total <= coins && !covers(inventory, inputs, requiredShares);
+        var bill = new Bill(availableExecutions, missing, waiting, atTail(),
                 Math.max(0L, total - coins), costs, total);
         costs.forEach(this::spend);
         if (!missing.isEmpty() || total > coins) known = false;
@@ -139,15 +205,17 @@ public final class HomesteadQueueSupply {
             known = false;
             return null;
         }
+        int sharesPerRun = minimumShares(level, action.level());
         Bill bill = action.inputs().isEmpty() ? null
-                : appendInputs(action.inputs(), Math.max(1, remaining), 0L, HomesteadConst.QUEUE_TIMES_MAX);
+                : appendInputsInternal(action.inputs(), Math.max(1, remaining), sharesPerRun,
+                        0L, HomesteadConst.QUEUE_TIMES_MAX);
         if (!known) return bill;
         if (remaining == 0) {
             known = false;
             return bill;
         }
         if (!randomPool && !HomesteadEngine.isZone(action)) {
-            long units = (long) remaining * (action.inputs().isEmpty() ? minimumGatherRuns(level, action.level()) : 1);
+            long units = (long) remaining * sharesPerRun;
             action.yields().forEach(drop -> projected.put(drop.item(), amount(drop.item()) + drop.qty() * units));
         }
         return bill;

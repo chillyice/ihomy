@@ -21,6 +21,7 @@ public class HomesteadBuilding {
     private Integer level;
     private Long constructionAt;
     private Long finishAt;
+    private Integer workers;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

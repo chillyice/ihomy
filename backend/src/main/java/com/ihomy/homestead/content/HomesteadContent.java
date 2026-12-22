@@ -85,6 +85,8 @@ public class HomesteadContent {
     private final List<EquipmentDef> dropGear;
     private final List<BuildingDef> buildings;
     private final List<BuildingDef.Schedule> constructionSchedule;
+    private final ConstructionAccelerationDef constructionAcceleration;
+    private volatile ConstructionValues constructionValues;
     private final Map<String, BuildingDef> buildingByCode;
     private final List<ExpeditionDef.Region> regions;
     private final Map<String, ExpeditionDef.Region> regionByCode;
@@ -177,6 +179,9 @@ public class HomesteadContent {
             BuildingsFile sites = load(mapper, "buildings.json", BuildingsFile.class);
             this.buildings = List.copyOf(sites.buildings());
             this.constructionSchedule = List.copyOf(sites.schedule());
+            this.constructionAcceleration = sites.acceleration() == null
+                    ? new ConstructionAccelerationDef(5, 3, 2)
+                    : sites.acceleration();
             expeditionsFile = load(mapper, "expeditions.json", ExpeditionsFile.class);
             this.regions = List.copyOf(expeditionsFile.regions());
             this.shops = List.copyOf(expeditionsFile.shop());
@@ -387,7 +392,8 @@ public class HomesteadContent {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record BuildingsFile(@JsonProperty("buildings") List<BuildingDef> buildings,
-                                 @JsonProperty("schedule") List<BuildingDef.Schedule> schedule) {
+                                 @JsonProperty("schedule") List<BuildingDef.Schedule> schedule,
+                                 @JsonProperty("acceleration") ConstructionAccelerationDef acceleration) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -1873,7 +1879,7 @@ public class HomesteadContent {
                 throw new IllegalStateException("homestead content 非法:掉落/任务装备 " + gear.code() + " 不应有制造配方");
             }
             if (task) {
-                // 任务装备独立于主线:不绑技能、没有战斗属性、不进套装,只挂任务速度/伤害两条效果
+                // 任务装备独立于主线:不绑技能、没有战斗属性、不进套装,只挂当前任务工作速度/经验与任务伤害
                 if (!HomesteadConst.SOURCE_TASK.equals(gear.source())) {
                     throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code() + " source 应为 "
                             + HomesteadConst.SOURCE_TASK);
@@ -1891,9 +1897,10 @@ public class HomesteadContent {
                     throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code() + " 没有效果");
                 }
                 for (EquipmentDef.EffectDef effect : gear.effects()) {
-                    if (!EffectKind.TASK_SPEED.equals(effect.kind()) && !EffectKind.TASK_DAMAGE.equals(effect.kind())) {
+                    if (!EffectKind.TASK_WORK_SPEED.equals(effect.kind()) && !EffectKind.TASK_WORK_XP.equals(effect.kind())
+                            && !EffectKind.TASK_DAMAGE.equals(effect.kind())) {
                         throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code()
-                                + " 效果只能用 TASK_SPEED/TASK_DAMAGE,实际 " + effect.kind());
+                                + " 效果只能用 TASK_WORK_SPEED/TASK_WORK_XP/TASK_DAMAGE,实际 " + effect.kind());
                     }
                     validateEffect("装备 " + gear.code(), effect.kind(), effect.target(), effect.bp(), effect.hours());
                 }
@@ -2200,8 +2207,17 @@ public class HomesteadContent {
             throw new IllegalStateException("homestead content 非法:任务板 spawn_hours 必须整除 24");
         }
         if (!board.spawnSteps().equals(List.of(8, 6, 4))) throw new IllegalStateException("任务发榜档位无效");
-        if (board.maxTasks() < 1 || board.maxTasks() > 200) {
+        if (board.maxTasks() < 1 || board.maxTasksMax() < board.maxTasks() || board.maxTasksMax() > 200) {
             throw new IllegalStateException("homestead content 非法:任务列表上限越界");
+        }
+        if (board.maxTaskCosts().isEmpty()) {
+            throw new IllegalStateException("homestead content 非法:任务扩容缺少价目");
+        }
+        for (int i = 0; i < board.maxTaskCosts().size(); i++) {
+            if (board.maxTaskCosts().get(i) < 1
+                    || (i > 0 && board.maxTaskCosts().get(i) < board.maxTaskCosts().get(i - 1))) {
+                throw new IllegalStateException("homestead content 非法:任务扩容价目必须递增");
+            }
         }
         if (board.refreshCoins() < 1) {
             throw new IllegalStateException("homestead content 非法:任务刷新基础价非法");
@@ -2209,13 +2225,17 @@ public class HomesteadContent {
         if (board.parallelBase() < 1 || board.parallelDeskSlots() < board.parallelBase()) {
             throw new IllegalStateException("homestead content 非法:任务并行上限非法");
         }
-        if (board.blockCosts().size() != board.blockMax() + 2 || board.blockMax() < 1) {
-            throw new IllegalStateException("homestead content 非法:任务屏蔽牌价位与上限不一致");
+        if (board.blockMax() < 1 || board.blockSkillSlots() < 0
+                || board.blockMax() != board.blockSkillSlots() + 1) {
+            throw new IllegalStateException("homestead content 非法:任务屏蔽槽上限不一致");
+        }
+        if (board.blockCosts().isEmpty()) {
+            throw new IllegalStateException("homestead content 非法:任务屏蔽槽缺少价目");
         }
         for (int i = 0; i < board.blockCosts().size(); i++) {
             if (board.blockCosts().get(i) < 1
-                    || (i > 0 && board.blockCosts().get(i) <= board.blockCosts().get(i - 1))) {
-                throw new IllegalStateException("homestead content 非法:任务屏蔽牌价位必须递增");
+                    || (i > 0 && board.blockCosts().get(i) < board.blockCosts().get(i - 1))) {
+                throw new IllegalStateException("homestead content 非法:任务屏蔽槽价目必须递增");
             }
         }
         if (board.epicBpMax() < board.epicBpBase() || board.epicBpMax() > 2000) {
@@ -2282,9 +2302,25 @@ public class HomesteadContent {
             }
             switch (exchange.kind()) {
                 case "UPGRADE" -> {
-                    if (!Set.of("SPAWN", "PARALLEL", "BLOCK_CAP", "COMBAT_BLOCK").contains(exchange.code())
-                            || exchange.tokens() <= 0 || exchange.qty() > 2) {
+                    if (!Set.of("SPAWN", "MAX_TASKS", "BLOCK_CAP", "COMBAT_BLOCK").contains(exchange.code())
+                            || exchange.tokens() <= 0 || exchange.qty() > 200) {
                         throw new IllegalStateException("任务永久升级配置无效 " + exchange.code());
+                    }
+                    if ("MAX_TASKS".equals(exchange.code())
+                            && (exchange.qty() != board.maxTasksMax() - board.maxTasks()
+                            || exchange.tokens() != board.upgradePrice(board.maxTaskCosts(), 0, exchange.tokens()))) {
+                        throw new IllegalStateException("任务扩容升级与任务板上限不一致");
+                    }
+                    if ("BLOCK_CAP".equals(exchange.code())
+                            && (exchange.qty() != board.blockSkillSlots()
+                            || exchange.tokens() != board.upgradePrice(board.blockCosts(), 0, exchange.tokens()))) {
+                        throw new IllegalStateException("屏蔽槽升级与屏蔽配置不一致");
+                    }
+                    if ("COMBAT_BLOCK".equals(exchange.code()) && exchange.qty() != 1) {
+                        throw new IllegalStateException("讨伐屏蔽解锁应为一次性升级");
+                    }
+                    if ("SPAWN".equals(exchange.code()) && exchange.qty() > 2) {
+                        throw new IllegalStateException("发榜提速升级档位过多");
                     }
                 }
                 case "GEAR" -> {
@@ -2413,7 +2449,7 @@ public class HomesteadContent {
     private void validateEffect(String where, String kind, String target, int bp, int hours) {
         Set<String> effectKinds = Set.of(EffectKind.SPEED, EffectKind.XP, EffectKind.YIELD, EffectKind.RARE,
                 EffectKind.EFFICIENCY, EffectKind.SAVE, EffectKind.OFFLINE_CAP, EffectKind.SELL_BONUS,
-                EffectKind.POWER, EffectKind.HEAL, EffectKind.TASK_SPEED, EffectKind.TASK_DAMAGE,
+                EffectKind.POWER, EffectKind.HEAL, EffectKind.TASK_WORK_SPEED, EffectKind.TASK_WORK_XP, EffectKind.TASK_DAMAGE,
                 EffectKind.GATHER_PROCESS, EffectKind.RESTORE_MP, EffectKind.REGEN_HP, EffectKind.REGEN_MP,
                 EffectKind.WEAR_GUARD, EffectKind.RARE_GUARANTEE, EffectKind.ESSENCE);
         if (!effectKinds.contains(kind)) {
@@ -2515,6 +2551,139 @@ public class HomesteadContent {
 
     public BuildingDef.Schedule constructionSchedule(int completedLevel) {
         return constructionSchedule.get(completedLevel);
+    }
+
+    public ConstructionAccelerationDef constructionAcceleration() {
+        return constructionAcceleration;
+    }
+
+    /** 单件物品折算的施工时长(毫秒);无采集/制作来源时返回 0。 */
+    public long constructionItemValueMs(String itemCode) {
+        return itemCode == null ? 0L : constructionValues().itemValueMs().getOrDefault(itemCode, 0L);
+    }
+
+    /** 可售物品推导的每铜板原始工时(毫秒)。 */
+    public long constructionCoinRawMs() {
+        return constructionValues().coinRawMs();
+    }
+
+    /** 单枚铜板折算的施工时长(毫秒)。 */
+    public long constructionCoinValueMs() {
+        return constructionValues().coinValueMs();
+    }
+
+    private ConstructionValues constructionValues() {
+        ConstructionValues cached = constructionValues;
+        if (cached != null) {
+            return cached;
+        }
+        synchronized (this) {
+            if (constructionValues != null) {
+                return constructionValues;
+            }
+            Map<String, Double> rawMs = new HashMap<>();
+            for (int round = 0; round < 128; round++) {
+                boolean changed = false;
+                for (ActionDef action : actions) {
+                    long seconds = action.seconds();
+                    if (seconds <= 0) {
+                        continue;
+                    }
+                    double inputMs = 0.0;
+                    boolean ready = true;
+                    for (ActionDef.ItemAmount input : action.inputs()) {
+                        if (input.qty() <= 0) {
+                            continue;
+                        }
+                        Double inputCost = rawMs.get(input.item());
+                        if (inputCost == null) {
+                            ready = false;
+                            break;
+                        }
+                        inputMs += input.qty() * inputCost;
+                    }
+                    if (!ready) {
+                        continue;
+                    }
+                    double totalMs = seconds * 1000.0 + inputMs;
+                    for (ActionDef.ItemAmount yield : action.yields()) {
+                        double qty = (yield.qty() + yield.maxQty()) / 2.0;
+                        if (qty > 0 && relaxRawMs(rawMs, yield.item(), totalMs / qty)) {
+                            changed = true;
+                        }
+                    }
+                    for (ActionDef.RareDrop rare : action.rares()) {
+                        if (rare == null || rare.item() == null || rare.item().isBlank() || rare.qty() <= 0) {
+                            continue;
+                        }
+                        long ppm = rareChancePpm(action, rare);
+                        if (ppm <= 0) {
+                            continue;
+                        }
+                        double candidate = totalMs * 1_000_000.0 / (ppm * rare.qty());
+                        if (relaxRawMs(rawMs, rare.item(), candidate)) {
+                            changed = true;
+                        }
+                    }
+                }
+                if (!changed) {
+                    break;
+                }
+            }
+            int divisor = constructionAcceleration.valueDivisor();
+            Map<String, Long> itemValues = new HashMap<>();
+            for (Map.Entry<String, Double> entry : rawMs.entrySet()) {
+                long value = (long) Math.floor(entry.getValue() / divisor);
+                itemValues.put(entry.getKey(), Math.max(1L, value));
+            }
+            double rateSum = 0.0;
+            int rateCount = 0;
+            for (ItemDef item : itemByCode.values()) {
+                if (item.sellPrice() <= 0) {
+                    continue;
+                }
+                Double raw = rawMs.get(item.code());
+                if (raw == null || raw <= 0) {
+                    continue;
+                }
+                rateSum += raw / item.sellPrice();
+                rateCount++;
+            }
+            long coinRawMs = rateCount == 0 ? 1000L : Math.max(1L, Math.round(rateSum / rateCount));
+            long coinValueMs = Math.max(1L, coinRawMs / divisor);
+            constructionValues = new ConstructionValues(Map.copyOf(itemValues), coinRawMs, coinValueMs);
+            return constructionValues;
+        }
+    }
+
+    private static boolean relaxRawMs(Map<String, Double> rawMs, String item, double candidate) {
+        if (item == null || item.isBlank() || candidate <= 0) {
+            return false;
+        }
+        Double old = rawMs.get(item);
+        if (old == null || candidate < old - 1e-6) {
+            rawMs.put(item, candidate);
+            return true;
+        }
+        return false;
+    }
+
+    private long rareChancePpm(ActionDef action, ActionDef.RareDrop rare) {
+        long ppm = rare.chancePpm() > 0
+                ? rare.chancePpm()
+                : Math.min(1_000_000L, rare.chanceBp() * 100L);
+        if (ppm <= 0) {
+            ItemDef item = itemByCode.get(rare.item());
+            if (item != null && item.expectedHours() > 0 && action.seconds() > 0) {
+                double expected = 3_600_000.0 * item.expectedHours();
+                ppm = Math.min(1_000_000L,
+                        Math.max(1L, Math.round(1_000_000.0 * action.baseMs() / expected)));
+            }
+        }
+        return ppm;
+    }
+
+    private record ConstructionValues(Map<String, Long> itemValueMs, long coinRawMs, long coinValueMs) {
     }
 
     public int maxLevel() {

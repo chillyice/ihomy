@@ -142,7 +142,7 @@
     </div>
     <template v-if="cost || rows.length > 1" #footer>
       <div class="job-ops">
-        <button v-if="cost" type="button" class="hs-mini" :disabled="busy || coins < cost" @click="expand()">
+        <button v-if="cost" type="button" class="hs-mini hs-token" data-hs-item="COIN" :disabled="busy || coins < cost" @click="expand()">
           {{ $t('games.homestead.queue.expand', { n: cost.toLocaleString(locale) }) }}
         </button>
         <small v-if="cost > coins">{{ $t('games.homestead.queue.shortCoins', { n: cost - coins }) }}</small>

@@ -28,7 +28,9 @@
       <h3 class="hs-sub">{{ $t('games.homestead.bagSection.CHEST') }}</h3>
       <ItemTiles :rows="chestRows" selected="" :label="$t('games.homestead.bagSection.CHEST')" @select="$emit('inspect', $event)">
         <template #default="{ row }">
-          <ReferenceIcon :code="row.code" :size="28" />
+          <span class="hs-tile-art" aria-hidden="true">
+            <ReferenceIcon :code="row.code" :size="46" />
+          </span>
           <span class="hs-tile-name">{{ row.name }}</span>
           <small v-if="row.badge" class="hs-tile-count">{{ row.badge }}</small>
         </template>
@@ -69,7 +71,6 @@
               code: serviceTool.code,
               name: serviceTool.name,
               tier: serviceTool.tier,
-              badge: serviceTool.tier > 0 ? 'T' + serviceTool.tier : '',
               muted: !serviceTool.tier,
             },
           ]"
@@ -99,22 +100,6 @@
       </button>
     </div>
   </div>
-  <section v-if="!serviceMode && marketOrders.length" class="hs-market">
-    <h2 class="hs-pane-title">
-      <span>{{ $t('games.homestead.market.title') }}</span>
-      <em>{{ marketResetText }}</em>
-    </h2>
-    <p class="hs-market-hint">{{ $t('games.homestead.market.hint', { p: marketBonusPercent, n: market.quota }) }}</p>
-    <div v-for="row in marketOrders" :key="row.code" class="hs-market-row" :class="{ 'is-done': !row.remaining }" :data-hs-item="row.code">
-      <button type="button" class="bag-link hs-market-name" @click="$emit('inspect', row.code)">
-        <ReferenceIcon :code="row.code" />{{ row.name }}
-      </button>
-      <b class="hs-market-price">{{ compact(row.price) }}</b>
-      <span class="hs-market-left">
-        {{ row.remaining ? $t('games.homestead.market.left', { n: row.remaining }) : $t('games.homestead.market.soldOut') }}
-      </span>
-    </div>
-  </section>
 </template>
 <script setup>
 import PageHead from './PageHead.vue'
@@ -142,10 +127,7 @@ const props = defineProps({
   busy: null,
   compact: null,
   itemKinds: null,
-  market: null,
-  marketBonusPercent: null,
   marketOrders: null,
-  marketResetText: null,
   openQty: null,
   serviceMode: { type: String, default: '' },
   serviceArt: String,

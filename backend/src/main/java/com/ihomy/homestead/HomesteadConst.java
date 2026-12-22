@@ -111,7 +111,7 @@ public final class HomesteadConst {
     public static final int MAX_CHANCE_BP = 5000;
     /** 顺手加工按读条独立判定，叠加后最高 15%。 */
     public static final int MAX_GATHER_PROCESS_BP = 1500;
-    /** 效率是「额外完成次数」,允许超过 100%:封顶 40000 = 最多多做四次 */
+    /** 效率是「每次执行额外获得的份数」,允许超过 100%:封顶 40000 = 最多额外获得四份 */
     public static final int MAX_EFFICIENCY_BP = 40000;
 
     /** 铜板上限与物品堆上限:防极端离线把数值推到溢出 */
@@ -198,13 +198,47 @@ public final class HomesteadConst {
     public static final java.util.Set<String> RUSH_CODES = java.util.Set.of(
             "CONVERT_RUSH", "TRADE_RUSH", "ENHANCE_RUSH", "SALVAGE_RUSH");
     /**
-     * 学徒(第四轮 §8 D):一门技能一名,离线按该技能最低阶动作 40% 产量结算,最多攒 12 小时;
-     * 稀有掉率与动作本身相同。只有带挂机动作的技能可雇(换物/换钱/强化是即时服务,没有基础动作)。
+     * 学徒 v2:学堂解锁,每级学堂 2 个槽位(最多 16 名),按技能雇佣;
+     * L1–3 只能采集,L4+ 可加工,L7+ 可参与高阶服务并解锁流水线。
      */
-    public static final int APPRENTICE_KEEP_BP = 4000;
-    public static final int APPRENTICE_CAP_HOURS = 12;
-    public static final long APPRENTICE_CAP_MS = APPRENTICE_CAP_HOURS * 3600L * 1000L;
+    public static final String APPRENTICE_ACADEMY = "ACADEMY";
+    public static final int APPRENTICE_MAX_SLOTS = 16;
+    public static final int APPRENTICE_PROCESS_ACADEMY_LEVEL = 4;
+    public static final int APPRENTICE_SERVICE_ACADEMY_LEVEL = 7;
+    public static final int APPRENTICE_PIPELINE_ACADEMY_LEVEL = 7;
+    public static final int APPRENTICE_BASE_HOURS = 2;
+    public static final int APPRENTICE_MAX_HOURS = 8;
+    public static final int APPRENTICE_BASE_COOLDOWN_HOURS = 22;
+    public static final int APPRENTICE_MIN_COOLDOWN_HOURS = 16;
+    public static final int APPRENTICE_DURATION_STEP_HOURS = 1;
+    public static final int APPRENTICE_DURATION_MAX_RANK = 6;
+    public static final int APPRENTICE_COOLDOWN_STEP_HOURS = 1;
+    public static final int APPRENTICE_COOLDOWN_MAX_RANK = 6;
+    public static final int APPRENTICE_BASE_QUANTITY_BP = 10000;
+    public static final int APPRENTICE_QUANTITY_STEP_BP = 500;
+    public static final int APPRENTICE_BASE_SPEED_BP = 4000;
+    public static final int APPRENTICE_SPEED_STEP_BP = 600;
+    public static final int APPRENTICE_BASE_EFFICIENCY_BP = 0;
+    public static final int APPRENTICE_EFFICIENCY_STEP_BP = 1200;
+    public static final int APPRENTICE_BASE_INSIGHT_BP = 0;
+    public static final int APPRENTICE_INSIGHT_STEP_BP = 1000;
+    public static final int APPRENTICE_MAX_UPGRADE_RANK = 10;
+    /** 兼容旧口径:初始速度 4000bp(40%),最低档聘金 600 */
+    public static final int APPRENTICE_KEEP_BP = APPRENTICE_BASE_SPEED_BP;
     public static final long APPRENTICE_HIRE_COINS = 600L;
+    /// 学徒档位 1–5 的单次聘金与初始升级等级(tier-1)
+    public static final long[] APPRENTICE_HIRE_TIERS = {600L, 2_400L, 7_200L, 18_000L, 42_000L};
+    /** 各升级轨道从 rank r 升到 r+1 的铜板花费;下标 = 当前 rank */
+    public static final long[] APPRENTICE_DURATION_COSTS = {500L, 900L, 1_600L, 2_800L, 4_800L, 8_000L};
+    public static final long[] APPRENTICE_COOLDOWN_COSTS = {400L, 700L, 1_200L, 2_000L, 3_200L, 5_200L};
+    public static final long[] APPRENTICE_QUANTITY_COSTS = {300L, 450L, 600L, 800L, 1_000L, 1_250L, 1_550L, 1_900L, 2_300L, 2_800L};
+    public static final long[] APPRENTICE_SPEED_COSTS = {400L, 600L, 800L, 1_050L, 1_350L, 1_700L, 2_100L, 2_600L, 3_200L, 3_900L};
+    public static final long[] APPRENTICE_EFFICIENCY_COSTS = {500L, 750L, 1_000L, 1_300L, 1_650L, 2_050L, 2_500L, 3_000L, 3_600L, 4_300L};
+    public static final long[] APPRENTICE_INSIGHT_COSTS = {600L, 900L, 1_200L, 1_600L, 2_100L, 2_700L, 3_400L, 4_200L, 5_100L, 6_100L};
+    /** 流水线:学堂 7 级解锁基础 1 条,元数据每升 1 级 +1 条,最多 6 条 */
+    public static final int APPRENTICE_PIPELINE_BASE_SLOTS = 1;
+    public static final int APPRENTICE_PIPELINE_MAX_LEVEL = 5;
+    public static final long[] APPRENTICE_PIPELINE_COSTS = {2_000L, 6_000L, 18_000L, 48_000L, 120_000L};
     /** 战败的经验折扣(30%,不卡进度只亏补给) */
     public static final int BATTLE_LOSS_XP_BP = 3000;
     /** 修具石掉落(万分比):普通 35% ×1、精英 50% ×2、首领必掉 3 */

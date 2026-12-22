@@ -29,7 +29,7 @@ class HomesteadProductionProgressionTest {
         assertTrue(newYard.getLast().elapsedMs() >= 3 * day && newYard.getLast().elapsedMs() < 5 * day);
         assertTrue(oldYard.getLast().elapsedMs() >= 55 * day && oldYard.getLast().elapsedMs() <= 60 * day);
         for (var stage : List.of(newYard.getLast(), oldYard.getLast())) {
-            // 等级效率会额外完成并额外产出,末档至少留下一次配方的基础产出(2 件)
+            // 等级效率按每次执行额外份额结算并放大产出,末档至少留下一次配方的基础产出(2 件)
             assertTrue(stage.stock() >= 2L, "末档应至少留下一份配方产出: " + stage.stock());
             assertTrue(stage.elapsedMs() > 0 && stage.gather() > 0 && stage.craft() > 0);
             assertTrue(HomesteadTier.of(stage.woodLevel()) >= stage.tier());
@@ -96,7 +96,7 @@ class HomesteadProductionProgressionTest {
         if (action.inputs().isEmpty()) {
             assertEquals(runs, result.completions(), action.code());
         } else {
-            // 耗材动作的等级效率额外完成会多耗材料,材料不够时先完成部分,由外层循环续补料
+            // 耗材动作的等级效率额外份额同样多耗材料,材料不够时只结算能承担的份额,由外层循环续补料
             assertTrue(result.completions() > 0 && result.completions() <= runs, action.code());
         }
         result.consumed().forEach((item, qty) -> assertTrue(stock.merge(item, -qty, Long::sum) >= 0));

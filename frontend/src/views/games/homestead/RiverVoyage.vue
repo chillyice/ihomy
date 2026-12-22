@@ -166,8 +166,8 @@
           <strong>{{ t(last.finished ? 'complete' : last.lost ? 'lost' : 'returned') }}</strong>
           <span>{{ t('explored', { n: last.explored }) }}</span>
           <span v-if="last.found">{{ itemName(route.item) }} ×{{ last.found }}</span>
-          <span v-if="last.tickets">{{ t('tickets', { n: last.tickets }) }}</span>
-          <button v-if="last.shells" type="button" class="hs-mini" @click="$emit('shop')">
+          <span v-if="last.tickets" class="hs-token" data-hs-item="TICKETS">{{ t('tickets', { n: last.tickets }) }}</span>
+          <button v-if="last.shells" type="button" class="hs-mini hs-token" data-hs-item="SHELLS" @click="$emit('shop')">
             {{ t('shellGain', { n: last.shells }) }} · {{ t('visitShop') }} ↗
           </button>
           <span v-else-if="last.finished">{{ t('noShell') }}</span>

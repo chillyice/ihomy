@@ -61,17 +61,35 @@ describe('homesteadDoll 纸娃娃布局', () => {
       id: 1,
       name: '铁剑',
       enhance: 3,
-      badge: 'T5',
+      tier: 5,
+      badge: null,
       wornSlot: 'WEAPON',
     })
-    expect(inventoryTile({ ...sword, id: 2, enhance: 0 })).toMatchObject({ key: 'GEAR:2', id: 2, name: '铁剑', enhance: 0 })
-    expect(inventoryTile({ code: 'OFF_GATHER', rank: 2 })).toMatchObject({ key: 'TOOL:OFF_GATHER', badge: 'T2', enhance: 0 })
-    expect(inventoryTile({ code: 'LUNCHBOX', id: 10, tier: 1, carryTier: 4, enhance: 2 })).toMatchObject({ badge: 'T4', enhance: 2 })
+    expect(inventoryTile({ ...sword, id: 2, enhance: 0 })).toMatchObject({
+      key: 'GEAR:2',
+      id: 2,
+      name: '铁剑',
+      enhance: 0,
+      tier: 5,
+      badge: null,
+    })
+    expect(inventoryTile({ code: 'OFF_GATHER', rank: 2, qty: 3 })).toMatchObject({
+      key: 'TOOL:OFF_GATHER',
+      tier: 2,
+      badge: '3',
+      enhance: 0,
+    })
+    expect(inventoryTile({ code: 'LUNCHBOX', id: 10, tier: 1, carryTier: 4, enhance: 2 })).toMatchObject({
+      tier: 4,
+      badge: null,
+      enhance: 2,
+    })
     expect(inventoryTile({ code: 'T_WOOD', name: '铁伐斧', tier: 4, enhance: 5 })).toMatchObject({
       key: 'TOOL:T_WOOD',
       name: '铁伐斧',
       enhance: 5,
-      badge: 'T4',
+      tier: 4,
+      badge: null,
     })
   })
 

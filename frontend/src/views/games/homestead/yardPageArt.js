@@ -6,7 +6,6 @@ import river from '@/assets/games/homestead/yard-nav-river.webp'
 import trail from '@/assets/games/homestead/yard-nav-trail.webp'
 import wild from '@/assets/games/homestead/yard-nav-wild.webp'
 import quest from '@/assets/games/homestead/yard-nav-quest.webp'
-import weekly from '@/assets/games/homestead/yard-nav-weekly.webp'
 import apprentice from '@/assets/games/homestead/yard-nav-apprentice.webp'
 import shop from '@/assets/games/homestead/yard-nav-shop.webp'
 import codex from '@/assets/games/homestead/yard-nav-codex.webp'
@@ -21,7 +20,6 @@ export const yardPageArt = {
   TRAIL: trail,
   WILD: wild,
   QUEST: quest,
-  WEEKLY: weekly,
   APPRENTICE: apprentice,
   SHOP: shop,
   CODEX: codex,

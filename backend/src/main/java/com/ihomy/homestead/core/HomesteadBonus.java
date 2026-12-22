@@ -55,7 +55,7 @@ public final class HomesteadBonus {
 
     /**
      * 一组加成(全部整数)。生活技能口径:
-     * speed 速度,xp 经验,efficiency 效率(额外完成次数,10000=必定多做一次),
+     * speed 速度,xp 经验,efficiency 效率(每次执行额外获得的份数,10000=必定额外 1 份),
      * yield 数量(仅采集),rare 稀有,essence 精华获取概率,save 节约(材料少耗),
      * sellBonusBp 卖价,extraCapHours 离线补时,gatherProcessBp 顺手加工概率。
      */
@@ -671,7 +671,6 @@ public final class HomesteadBonus {
                         case EffectKind.EFFICIENCY -> efficiency += value;
                     case EffectKind.SAVE -> save += value;
                         case EffectKind.POWER -> power += value;
-                        case EffectKind.TASK_SPEED -> taskSpeed += value;
                         case EffectKind.TASK_DAMAGE -> taskDamage += value;
                         case EffectKind.OFFLINE_CAP -> capHours += hours;
                         case EffectKind.SELL_BONUS -> sell += value;
@@ -694,7 +693,6 @@ public final class HomesteadBonus {
                         case EffectKind.EFFICIENCY -> efficiency += value;
                     case EffectKind.SAVE -> save += value;
                         case EffectKind.POWER -> power += value;
-                        case EffectKind.TASK_SPEED -> taskSpeed += value;
                         case EffectKind.TASK_DAMAGE -> taskDamage += value;
                         case EffectKind.SELL_BONUS -> sell += value;
                         default -> {
@@ -740,7 +738,6 @@ public final class HomesteadBonus {
                     case EffectKind.EFFICIENCY -> efficiency += value;
                     case EffectKind.SAVE -> save += value;
                     case EffectKind.POWER -> power += value;
-                    case EffectKind.TASK_SPEED -> taskSpeed += value;
                     case EffectKind.TASK_DAMAGE -> taskDamage += value;
                     case EffectKind.OFFLINE_CAP -> capHours += hours;
                     case EffectKind.SELL_BONUS -> sell += value;
@@ -776,7 +773,6 @@ public final class HomesteadBonus {
                         case EffectKind.EFFICIENCY -> efficiency += value;
                     case EffectKind.SAVE -> save += value;
                         case EffectKind.POWER -> power += value;
-                        case EffectKind.TASK_SPEED -> taskSpeed += value;
                         case EffectKind.TASK_DAMAGE -> taskDamage += value;
                         case EffectKind.OFFLINE_CAP -> capHours += Math.max(0, hours);
                         case EffectKind.SELL_BONUS -> sell += value;

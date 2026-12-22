@@ -14,7 +14,7 @@ describe('学徒派工与待领估算', () => {
       stock: [{ item: 'WOOD', qty: 6 }],
     })
   })
-  it('服务端快照包含先前改派的库存，单次离线最多计入十二小时', () => {
+  it('服务端快照包含先前改派的库存，单次离线最多计入可用工时', () => {
     const pending = [
       { item: 'TWIG', qty: 2 },
       { item: 'WOOD', qty: 6 },
@@ -39,6 +39,49 @@ describe('学徒派工与待领估算', () => {
     )
     expect(pre).toMatchObject({ cycleMs: 7500, outputs: [{ item: 'X', qty: 6, hourly: 2880 }], ready: false })
     expect(apprenticeProjection({ ...row, randomPool: true }, job, 4000, 70000)).toMatchObject({ stock: [], ready: true, random: true })
+  })
+  it('V2 效果按产量与速度计算，并按当日剩余工时封顶', () => {
+    const v2 = {
+      ...row,
+      cycleMs: 50000,
+      remainingMs: 100000,
+      lastSettleAt: 10000,
+      effects: { speedBp: 5000, yieldBp: 12000 },
+    }
+    const plan = apprenticeProjection(v2, job, 4000, 300000)
+    expect(plan).toMatchObject({
+      cycleMs: 50000,
+      runs: 2,
+      ready: true,
+      outputs: [{ item: 'WOOD', qty: 7, hourly: 504 }],
+      stock: [{ item: 'WOOD', qty: 14 }],
+    })
+  })
+  it('冷却期间不推算产出，琢石与换物按服务产物预估', () => {
+    expect(apprenticeProjection({ ...row, cooldownLeftMs: 5000 }, job, 4000, 70000).ready).toBe(false)
+    expect(
+      apprenticeProjection(
+        { ...row, action: 'GEM:GEM_XP_T1', workKind: 'GEM', cycleMs: 40000, lastSettleAt: 10000, pendingCapMs: 3600000 },
+        null,
+        4000,
+        90000,
+      ),
+    ).toMatchObject({ stock: [{ item: 'GEM_XP_T1', qty: 2 }], ready: true })
+    expect(
+      apprenticeProjection(
+        {
+          ...row,
+          action: 'CONVERT:PINE_TWIG:IRON_ORE',
+          workKind: 'CONVERT',
+          cycleMs: 25000,
+          lastSettleAt: 10000,
+          pendingCapMs: 3600000,
+        },
+        { code: 'CONVERT:PINE_TWIG:IRON_ORE', kind: 'CONVERT', target: 'IRON_ORE', targetQty: 2 },
+        4000,
+        60000,
+      ),
+    ).toMatchObject({ stock: [{ item: 'IRON_ORE', qty: 4 }], ready: true })
   })
   it('配方只给缺口提供收取入口，同一学徒的多种材料合并领，已排够的不重复推荐', () => {
     const apprentice = {

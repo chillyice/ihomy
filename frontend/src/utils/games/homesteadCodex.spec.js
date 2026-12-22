@@ -51,11 +51,11 @@ describe('homestead codex entries', () => {
     expect(byCode.PINE_TWIG).toMatchObject({ kind: 'ITEM', category: 'MATERIAL', qty: 12, owned: true })
     expect(byCode.BREAD).toMatchObject({ qty: 0, owned: false })
     expect(byCode.T_WOOD).toMatchObject({ kind: 'TOOL', category: 'TOOL', tier: 3, owned: true })
-    expect(byCode.STRAW_HAT).toMatchObject({ kind: 'GEAR', category: 'GEAR', qty: 2, owned: true })
+    expect(byCode.STRAW_HAT).toMatchObject({ kind: 'GEAR', category: 'GEAR', qty: 2, owned: true, tier: 1 })
     expect(byCode.STRAW_HAT).toMatchObject({ material: 'PINE_TWIG', materialName: '松枝' })
-    expect(byCode.STRAW_HAT_ALT).toMatchObject({ material: 'PINE_RESIN', materialName: '松脂', owned: false })
+    expect(byCode.STRAW_HAT_ALT).toMatchObject({ material: 'PINE_RESIN', materialName: '松脂', owned: false, tier: 1 })
     // 没有材质的旧蓝本留空,筛选时不会被任何材质命中
-    expect(byCode.IRON_SWORD).toMatchObject({ qty: 0, owned: false, material: '', materialName: '' })
+    expect(byCode.IRON_SWORD).toMatchObject({ qty: 0, owned: false, material: '', materialName: '', tier: 3 })
   })
 
   it('lists gear materials present in the entries only', () => {

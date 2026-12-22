@@ -262,7 +262,7 @@ export function serviceJobProgress(job, elapsedMs = 0) {
   const add = Math.max(0, Number(elapsedMs) || 0)
   const confirmed = Math.max(0, Number(job.done) || 0)
   const partial = Math.max(0, Number(job.unitElapsedMs) || 0)
-  // 预计工期已包含未来的效率加成。不能用缩短的工期反推已做件数，否则刚开工便会显示完成了好几件。
+  // remainingMs 是服务端按执行次数算出的剩余工时；效率只放大每次份额，不改变工期。
   const remainingMs = Math.max(0, (job.remainingMs ?? (qty - confirmed) * perMs - partial) - add)
   const finished = confirmed >= qty || remainingMs === 0
   const done = finished ? qty : Math.min(qty - 1, confirmed + Math.floor((partial + add) / perMs))

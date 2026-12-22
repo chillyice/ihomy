@@ -43,7 +43,6 @@ export const yardPages = {
   SKILLS: 'battle.tabs.skill',
   YARD: 'tabYard',
   QUEST: 'tabQuest',
-  WEEKLY: 'tabWeekly',
   APPRENTICE: 'tabApprentice',
   SHOP: 'tabShop',
   CODEX: 'tabCodex',

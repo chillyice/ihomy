@@ -455,8 +455,8 @@ class HomesteadNumericalSimulationTest {
         long oldTen = 1332L * (6 + 6 * 1000 / 10000);
         StringBuilder out = new StringBuilder();
         out.append(row("item", "before", "after", "note"));
-        out.append(row("serviceRefresh5s", "2,2,4,4,6,6,8,8,10(9s才完成)", "2,4,6,8,10(5s完成)",
-                "10件/1s时段/效率+100%,每秒刷新;旧版按已完成件数取掷点序号与时钟对齐"));
+        out.append(row("serviceRefresh5s", "2,2,4,4,6,6,8,8,10(9s才完成)", "1,2,3,4,5,6,7,8,9,10(10s完成)",
+                "10次执行/1s时段/效率+100%,每秒刷新;每次执行多 1 份产出,执行次数与工期不变"));
         out.append(row("xpCarry1pct1332", oldOne, one.xp() + " / carryBp=" + one.carryBp(),
                 "6经验×1%×1332次;旧版每批向下取整,新版余数带走"));
         out.append(row("xpCarry10pct1332", oldTen, ten.xp() + " / carryBp=" + ten.carryBp(),

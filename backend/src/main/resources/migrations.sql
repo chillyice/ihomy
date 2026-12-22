@@ -4522,7 +4522,7 @@ DEALLOCATE PREPARE hs_add_task_token_stmt;
 CREATE TABLE IF NOT EXISTS `game_homestead_quest_state` (
   `id`             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id`        BIGINT      NOT NULL COMMENT '用户ID',
-  `slot`           INT         NOT NULL COMMENT '任务行号(0–19,重删后复用最小空位)',
+  `slot`           INT         NOT NULL COMMENT '任务行号(0–49,重删后复用最小空位)',
   `state`          VARCHAR(12) NOT NULL DEFAULT 'IDLE' COMMENT 'IDLE 空闲 / QUEUED 排队 / ACTIVE 进行中',
   `board_epoch`    BIGINT      NOT NULL DEFAULT 0 COMMENT '接取时的板面轮次(保留列,新模型不再按轮次过期)',
   `spawn_epoch`    BIGINT      NOT NULL DEFAULT 0 COMMENT '生成该任务的 8 小时轮次(未接取时按此现算内容)',
@@ -5048,6 +5048,14 @@ CREATE TABLE IF NOT EXISTS `sys_store_case` (
   KEY `idx_store_family` (`family_id`,`kind`,`state`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商店版授权、家庭移交、举报与注销处理记录';
 
+-- 2026-12-22: 瓦舍炊烟任务屏蔽槽。前 9 格选采集/加工技能,第 10 格讨伐屏蔽需先解锁 COMBAT_BLOCK。
+SET @hs_quest_block_slots := IF(EXISTS(SELECT 1 FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'game_homestead_quest_meta' AND column_name = 'block_slots'), 'SELECT 1',
+  'ALTER TABLE game_homestead_quest_meta ADD COLUMN block_slots JSON DEFAULT NULL COMMENT ''屏蔽槽选择(JSON: slots 技能码数组, combat 是否屏蔽讨伐)'' AFTER upgrades');
+PREPARE hs_quest_block_slots_stmt FROM @hs_quest_block_slots;
+EXECUTE hs_quest_block_slots_stmt;
+DEALLOCATE PREPARE hs_quest_block_slots_stmt;
+
 -- 2026-12-22 V18.82 开源组件台账：Android 系统密码记录器（Credential Manager）
 INSERT INTO `sys_oss_component` (`name`, `component_type`, `package_ref`, `current_version`, `license`, `repo_url`, `purpose`, `integration_status`)
 SELECT 'AndroidX Credential Manager', 'MAVEN', 'androidx.credentials:credentials', '1.6.0', 'Apache-2.0', 'https://developer.android.com/jetpack/androidx/releases/credentials', 'Android 系统密码记录器读写登录凭据', 'FULL'
@@ -5055,6 +5063,47 @@ WHERE NOT EXISTS (SELECT 1 FROM `sys_oss_component` WHERE `package_ref` = 'andro
 INSERT INTO `sys_oss_component` (`name`, `component_type`, `package_ref`, `current_version`, `license`, `repo_url`, `purpose`, `integration_status`)
 SELECT 'Credential Manager Play Services Auth', 'MAVEN', 'androidx.credentials:credentials-play-services-auth', '1.6.0', 'Apache-2.0', 'https://developer.android.com/jetpack/androidx/releases/credentials', 'Android Credential Manager 的 Google Play 服务实现', 'FULL'
 WHERE NOT EXISTS (SELECT 1 FROM `sys_oss_component` WHERE `package_ref` = 'androidx.credentials:credentials-play-services-auth');
+-- 2026-12-22: 瓦舍炊烟场地施工加速。记录当前在建项目已雇工人数，开工/竣工时归零。
+SET @hs_building_workers := IF(EXISTS(SELECT 1 FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'game_homestead_building' AND column_name = 'workers'), 'SELECT 1',
+  'ALTER TABLE game_homestead_building ADD COLUMN workers INT NOT NULL DEFAULT 0 COMMENT ''当前施工已雇工人数，空闲为 0'' AFTER finish_at');
+PREPARE hs_building_workers_stmt FROM @hs_building_workers;
+EXECUTE hs_building_workers_stmt;
+DEALLOCATE PREPARE hs_building_workers_stmt;
+-- 2026-12-22: 瓦舍炊烟学徒 v2。学堂解锁、档位/升级、每日工时与冷却、流水线;流水线存 meta 一行。
+SET @hs_apprentice_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_apprentice' AND COLUMN_NAME = 'tier') = 0,
+  'ALTER TABLE `game_homestead_apprentice` ADD COLUMN `tier` INT NOT NULL DEFAULT 1 COMMENT ''学徒档位(1–5)'' AFTER `level`', 'DO 0');
+PREPARE hs_apprentice_col_stmt FROM @hs_apprentice_col; EXECUTE hs_apprentice_col_stmt; DEALLOCATE PREPARE hs_apprentice_col_stmt;
+SET @hs_apprentice_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_apprentice' AND COLUMN_NAME = 'upgrades') = 0,
+  'ALTER TABLE `game_homestead_apprentice` ADD COLUMN `upgrades` JSON DEFAULT NULL COMMENT ''升级等级(JSON)'' AFTER `pending`', 'DO 0');
+PREPARE hs_apprentice_col_stmt FROM @hs_apprentice_col; EXECUTE hs_apprentice_col_stmt; DEALLOCATE PREPARE hs_apprentice_col_stmt;
+SET @hs_apprentice_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_apprentice' AND COLUMN_NAME = 'work_day') = 0,
+  'ALTER TABLE `game_homestead_apprentice` ADD COLUMN `work_day` VARCHAR(10) DEFAULT NULL COMMENT ''当前工作日(yyyy-MM-dd)'' AFTER `upgrades`', 'DO 0');
+PREPARE hs_apprentice_col_stmt FROM @hs_apprentice_col; EXECUTE hs_apprentice_col_stmt; DEALLOCATE PREPARE hs_apprentice_col_stmt;
+SET @hs_apprentice_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_apprentice' AND COLUMN_NAME = 'work_used_ms') = 0,
+  'ALTER TABLE `game_homestead_apprentice` ADD COLUMN `work_used_ms` BIGINT NOT NULL DEFAULT 0 COMMENT ''当日已用工作时长(毫秒)'' AFTER `work_day`', 'DO 0');
+PREPARE hs_apprentice_col_stmt FROM @hs_apprentice_col; EXECUTE hs_apprentice_col_stmt; DEALLOCATE PREPARE hs_apprentice_col_stmt;
+SET @hs_apprentice_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_apprentice' AND COLUMN_NAME = 'cooldown_until') = 0,
+  'ALTER TABLE `game_homestead_apprentice` ADD COLUMN `cooldown_until` DATETIME(3) DEFAULT NULL COMMENT ''冷却截止时刻'' AFTER `work_used_ms`', 'DO 0');
+PREPARE hs_apprentice_col_stmt FROM @hs_apprentice_col; EXECUTE hs_apprentice_col_stmt; DEALLOCATE PREPARE hs_apprentice_col_stmt;
+SET @hs_apprentice_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_apprentice' AND COLUMN_NAME = 'pipeline_id') = 0,
+  'ALTER TABLE `game_homestead_apprentice` ADD COLUMN `pipeline_id` BIGINT DEFAULT NULL COMMENT ''当前绑定流水线 id'' AFTER `cooldown_until`', 'DO 0');
+PREPARE hs_apprentice_col_stmt FROM @hs_apprentice_col; EXECUTE hs_apprentice_col_stmt; DEALLOCATE PREPARE hs_apprentice_col_stmt;
+CREATE TABLE IF NOT EXISTS `game_homestead_apprentice_meta` (
+  `user_id` BIGINT NOT NULL,
+  `pipeline_level` INT NOT NULL DEFAULT 0,
+  `pipelines` JSON DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活学徒流水线(每人一行)';
+
 
 -- 2026-12-22 V18.85 家庭保险箱支持保密文本条目:kind 区分账密/保密文本,secret_enc 存加密长文本。
 SET @vault_kind_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS

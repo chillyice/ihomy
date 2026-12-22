@@ -1,7 +1,15 @@
 {
-  "comment": "任务模式内容:任务板规则 / 16 个模板(四类 × 四档)/ 凭证兑换所 / 访客赠礼池。模板只写时长与奖励系数,具体动作、目标次数与奖励铜板由 QuestBoard 按玩家等级现算(纯函数,内容不落库)。reward_bp 是「奖励 = 目标动作产出 × 系数」的万分比,1200 = 12%,整周任务收益因此天然低于同期挂机产出的 15%。任务板是累计列表:每 spawn_hours 小时新增一条,最多 max_tasks 条;满了不再新增(间隙不补),刷新单条按 refresh_coins × 2^刷新次数收费,未接取的任务可删除。",
+  "comment": "任务模式内容:任务板规则 / 16 个模板(四类 × 四档)/ 凭证兑换所 / 访客赠礼池。模板只写时长与奖励系数,具体动作、目标次数与奖励铜板由 QuestBoard 按玩家等级现算(纯函数,内容不落库)。reward_bp 是「奖励 = 目标动作产出 × 系数」的万分比,1200 = 12%,整周任务收益因此天然低于同期挂机产出的 15%。任务板是累计列表:每 spawn_hours 小时新增一条,默认最多 max_tasks 条,可升级到 max_tasks_max 条;满了不再新增(间隙不补),刷新单条按 refresh_coins × 2^刷新次数收费,未接取的任务可删除。屏蔽槽前 block_skill_slots 个可选采集/加工技能,最后一个讨伐槽需解锁 COMBAT_BLOCK 后可切换是否屏蔽战斗。",
   "board": {
-    "max_tasks": 20,
+    "max_tasks": 10,
+    "max_tasks_max": 50,
+    "max_task_costs": [
+      25,
+      30,
+      35,
+      45,
+      50
+    ],
     "spawn_hours": 8,
     "spawn_steps": [
       8,
@@ -15,13 +23,14 @@
     "epic_bp_max": 1200,
     "refresh_coins": 200,
     "block_costs": [
-      3,
-      6,
-      12,
-      18,
-      24
+      50,
+      75,
+      100,
+      125,
+      150
     ],
-    "block_max": 3,
+    "block_skill_slots": 9,
+    "block_max": 10,
     "reward_set_bonus_bp": 500
   },
   "templates": [
@@ -359,22 +368,22 @@
       "tokens": 100
     },
     {
-      "code": "PARALLEL",
+      "code": "MAX_TASKS",
       "kind": "UPGRADE",
-      "qty": 2,
+      "qty": 40,
       "tokens": 25
     },
     {
       "code": "BLOCK_CAP",
       "kind": "UPGRADE",
-      "qty": 2,
-      "tokens": 12
+      "qty": 9,
+      "tokens": 50
     },
     {
       "code": "COMBAT_BLOCK",
       "kind": "UPGRADE",
       "qty": 1,
-      "tokens": 20
+      "tokens": 200
     },
     {
       "code": "QEX_COMMON_PACK",

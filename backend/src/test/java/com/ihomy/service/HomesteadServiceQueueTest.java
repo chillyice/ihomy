@@ -62,23 +62,25 @@ class HomesteadServiceQueueTest {
     }
 
     @Test
-    void craftingProgressAndWeeklyCountTheSameSevenOrdersAtHighEfficiency() {
+    void craftingProgressAndWeeklyCountExecutionsWhileEfficiencyAddsShares() {
         var craft = new HomesteadSkill();
         craft.setSkillCode("CRAFT");
         craft.setLevel(76);
         var material = new HomesteadItem();
         material.setItemCode("MULBERRY_BRANCH");
-        material.setQty(60L);
+        material.setQty(150L);
         when(skills.selectList(any())).thenReturn(List.of(craft));
         when(items.selectList(any())).thenReturn(List.of(material));
         service.startAction(USER, 1L, "CRAFT_ALT_T1", 7, null);
         rewind(60_000);
         var state = service.state(USER, 1L);
         var gains = (Map<?, ?>) state.get("workGains");
-        assertEquals(21L, gains.get("WOOD_PLANK"));
-        assertEquals(18L, material.getQty());
+        long shares = (150L - material.getQty()) / 6L;
+        assertTrue(shares >= 14L && shares <= 21L, "7 次执行、15000bp 效率：每次保底 2 份，最多 3 份");
+        assertEquals(3L * shares, gains.get("WOOD_PLANK"), "按份额放大产出");
         assertNull(player.getActionCode());
-        assertEquals(7, weeklySkill(state, "CRAFT").get("progress"));
+        assertEquals(7, weeklySkill(state, "CRAFT").get("progress"), "周常只记 7 次自然执行");
+        assertEquals(7L, player.getTotalActions());
     }
 
     @Test
@@ -93,7 +95,10 @@ class HomesteadServiceQueueTest {
         farm.setSkillCode("FARM");
         farm.setLevel(content.maxLevel() - 1);
         farm.setXp(content.xpForNextLevel(farm.getLevel()) - 17L);
-        when(skills.selectList(any())).thenReturn(List.of(wood, forage, farm));
+        var craft = new HomesteadSkill();
+        craft.setSkillCode("CRAFT");
+        craft.setLevel(76);
+        when(skills.selectList(any())).thenReturn(List.of(wood, forage, farm, craft));
         var state = service.state(USER, 1L);
         var skillsView = (List<?>) state.get("skills");
         var woodView = (Map<?, ?>) skillsView.stream().filter(r -> "WOOD".equals(((Map<?, ?>) r).get("code")))
@@ -101,6 +106,11 @@ class HomesteadServiceQueueTest {
         var counts = (Map<?, ?>) woodView.get("gatherMinimumRuns");
         assertEquals(2, counts.get(13));
         assertNull(counts.get(75));
+        var craftView = (Map<?, ?>) skillsView.stream().filter(r -> "CRAFT".equals(((Map<?, ?>) r).get("code")))
+                .findFirst().orElseThrow();
+        var craftCounts = (Map<?, ?>) craftView.get("gatherMinimumRuns");
+        var craftAction = content.action("CRAFT_ALT_T1");
+        assertEquals(2, craftCounts.get(craftAction.level()), "加工动作同样提供保底份额备料口径");
         assertEquals(0, weeklySkill(state, "FORAGE").get("xp"));
         assertEquals(17, weeklySkill(state, "FARM").get("xp"));
     }
@@ -424,19 +434,33 @@ class HomesteadServiceQueueTest {
         supply.append(content.action("G2_STONE_T1_C"), 3, 100, false);
         assertEquals(48L, supply.atTail().get("FLINT"));
         var grind = content.action("SMITH_ALT_T1");
-        assertTrue(supply.covers(grind, 6));
-        assertFalse(supply.covers(grind, 7));
-        assertTrue(supply.append(grind, 6, 76, false).waiting());
-        assertEquals(18L, supply.atTail().get("ROUGH_GRIND"), "加工效率只缩短耗时");
-        assertFalse(supply.covers(grind, 1));
+        assertTrue(supply.covers(grind, 3, 76));
+        assertFalse(supply.covers(grind, 4, 76));
+        assertTrue(supply.append(grind, 3, 76, false).waiting());
+        assertEquals(18L, supply.atTail().get("ROUGH_GRIND"), "加工效率按份额放大产出与扣料");
+        assertFalse(supply.covers(grind, 1, 76));
         var iron = content.action("SMELT_IRON");
-        assertTrue(supply.covers(iron, 8));
+        assertTrue(supply.covers(iron, 8, 2));
         assertTrue(supply.append(iron, 8, 2, false).waiting());
         assertEquals(0L, supply.atTail().get("IRON_ORE"));
         assertEquals(2L, supply.atTail().get("ROUGH_GRIND"));
         assertEquals(16L, supply.atTail().get("IRON_INGOT"));
         assertEquals(Map.of("IRON_ORE", 2L), supply.append(iron, 1, 2, false).missing());
         assertNull(supply.atTail(), "前面缺料时不承诺后续库存");
+    }
+
+    @Test
+    void tradeQueueSupplyScalesPerExecutionShares() {
+        var supply = new HomesteadQueueSupply(Map.of("PINE_TWIG", 6L), content.crafting(), 100L);
+        var bill = supply.appendTradeExecutions("PINE_TWIG", 1, 3, 2, "PEA", 2, 5L);
+        assertEquals(3, bill.available(), "6 件每份额 1 件、每次 2 份额，只够 3 次执行");
+        assertEquals(0L, supply.atTail().get("PINE_TWIG"));
+        assertEquals(12L, supply.atTail().get("PEA"));
+        assertEquals(70L, supply.coinsAtTail());
+        var shortSupply = new HomesteadQueueSupply(Map.of("PINE_TWIG", 5L), content.crafting(), 100L);
+        var shortBill = shortSupply.appendTradeExecutions("PINE_TWIG", 1, 3, 2, "PEA", 2, 5L);
+        assertEquals(2, shortBill.available(), "5 件只够 2 次执行保底份额");
+        assertFalse(shortBill.waiting());
     }
 
     @Test

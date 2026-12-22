@@ -35,15 +35,13 @@ export function weeklyPlan(row, actions, inventory, queue, steps = []) {
   return { code: job.code, skill: row.skill, runs: Math.min(wanted, job.stockRuns || wanted) }
 }
 
-// 以一段离线时间能做完的完整轮数为准，加工只计每轮确定执行的份数。
+// 以一段离线时间能做完的完整执行次数为准；效率额外获得的是每次的份额，不增加执行次数。
 // 不假定途中能升级或继续吃喝，也不提前改写玩家的长单。
 export function offlineBatch(preview, runs) {
   const hours = Number(preview?.capHours)
   if (!(hours > 0 && preview.perMs > 0 && runs > 0)) return null
   const rounds = Math.floor((hours * 3600000) / preview.perMs)
-  const extra = preview.stockLimited ? Math.floor(Math.max(0, Number(preview.efficiencyBp) || 0) / 10000) : 0
-  const count = rounds * (1 + extra)
-  return count > 0 && count < runs && count < 9999 ? { hours, count } : null
+  return rounds > 0 && rounds < runs && rounds < 9999 ? { hours, count: rounds } : null
 }
 
 // 稀有发现按场景累计。普通同阶不同原料共用一条记录，120/140 级工法各有自己的进度。

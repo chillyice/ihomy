@@ -53,6 +53,7 @@
           }}</span>
         </button>
         <div class="hs-now-meta">
+          <CombatVitals v-if="inBattle && campaign?.maxHp > 0" :campaign="campaign" :now="arenaClock" @click="$emit('battle')" />
           <WorkBonuses
             ref="boosts"
             v-if="currentAction"
@@ -74,7 +75,6 @@
           <span v-else-if="!battleSummary && !currentAction" class="receipt-placeholder">
             {{ finished ? $t('games.homestead.idle') : loadoutName || currentYieldText }}
           </span>
-          <CombatVitals v-if="campaign?.maxHp > 0" :campaign="campaign" :now="arenaClock" @click="$emit('battle')" />
         </div>
       </div>
       <div class="hs-now-controls">
@@ -214,6 +214,8 @@ const queueBlocked = computed(() => props.queueRows?.slice(0, -1).some((row) => 
 const serviceRuns = computed(() => props.serviceRunRows?.runs || [])
 const serviceKind = computed(() => props.serviceRunRows?.kind)
 const finished = computed(() => !props.currentAction && !props.serviceJob && !props.pendingBattle && !props.queueRows?.length)
+// 血蓝只在真的开打时跟在战况信息后面，平时不占工作栏。
+const inBattle = computed(() => !!props.pendingBattle)
 const battleSummary = computed(() => !!props.pendingBattle || (finished.value && !!props.campaign && !props.recent))
 const status = computed(() => battleStatus(props.pendingBattle, props.campaign, props.arenaClock, t))
 const showGains = ref(false)

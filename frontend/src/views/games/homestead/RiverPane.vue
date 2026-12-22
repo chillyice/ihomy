@@ -2,7 +2,10 @@
   <section class="river">
     <h2 class="hs-pane-title">
       <span>{{ t('games.homestead.tabRiver') }}</span>
-      <em v-if="river">{{ label('progress', { n: river.quay.total }) }} · {{ label('tokens', { n: river.tickets }) }}</em>
+      <em v-if="river"
+        >{{ label('progress', { n: river.quay.total }) }} ·
+        <span class="hs-token" data-hs-item="TICKETS">{{ label('tokens', { n: river.tickets }) }}</span></em
+      >
     </h2>
     <button v-if="failed" class="hs-mini" type="button" @click="load">{{ t('common.retry') }}</button>
     <p v-else-if="!river" class="hs-empty">{{ t('common.loading') }}</p>
@@ -23,7 +26,9 @@
         <button v-for="name in tabs" :key="name" type="button" :aria-pressed="tab === name" :disabled="pending" @click="showTab(name)">
           {{ label(name) }}
           <small v-if="name === 'voyage' && river.voyage.trip">{{ river.voyage.trip.step }}/{{ river.voyage.trip.steps }}</small>
-          <small v-if="name === 'voyageShop'">{{ label('shells', { n: river.voyageShop.shells }) }}</small>
+          <small v-if="name === 'voyageShop'" class="hs-token" data-hs-item="SHELLS">{{
+            label('shells', { n: river.voyageShop.shells })
+          }}</small>
         </button>
       </nav>
       <section v-if="receipt && !receiptSite" role="status" class="receipt">

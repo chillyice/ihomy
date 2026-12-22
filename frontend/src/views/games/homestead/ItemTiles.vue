@@ -9,7 +9,7 @@
         'is-chosen': (row.key ?? row.code) === selected,
         'is-muted': row.muted,
         'is-region': row.accent,
-        'is-dashed': dashed,
+        'is-dashed': dashed || row.dashed,
         ['is-tier-' + row.tier]: row.tier >= 1 && row.tier <= 9,
       }"
       :aria-pressed="(row.key ?? row.code) === selected"
@@ -20,20 +20,24 @@
       @click="select(row, $event)"
     >
       <slot :row="row">
-        <GearIcon
-          v-if="isTieredTool(row.code) || gearArtwork(row.code)"
-          class="hs-tile-icon"
-          :code="row.code"
-          :tier="row.tier"
-          :fallback="row.icon"
-        />
-        <template v-else-if="itemArt(row.code || row.key)">
-          <MaterialIcon :code="row.code || row.key" />
-          <span v-if="row.icon" class="hs-tile-icon hs-text-glyph" aria-hidden="true">{{ row.icon }}</span>
-        </template>
-        <span v-else-if="row.icon" class="hs-tile-icon" aria-hidden="true">{{ row.icon }}</span>
+        <span class="hs-tile-art" aria-hidden="true">
+          <GearIcon
+            v-if="isTieredTool(row.code) || gearArtwork(row.code)"
+            class="hs-tile-icon"
+            :code="row.code"
+            :tier="row.tier"
+            :fallback="row.icon"
+          />
+          <template v-else-if="itemArt(row.code || row.key)">
+            <MaterialIcon :code="row.code || row.key" />
+            <span v-if="row.icon" class="hs-tile-icon hs-text-glyph" aria-hidden="true">{{ row.icon }}</span>
+          </template>
+          <span v-else-if="row.icon" class="hs-tile-icon" aria-hidden="true">{{ row.icon }}</span>
+        </span>
+        <span v-if="tierText(row.tier)" class="hs-tile-tier">{{ tierText(row.tier) }}</span>
+        <b v-if="row.enhance > 0" class="hs-tile-enhance">+{{ row.enhance }}</b>
         <span class="hs-tile-name">{{ row.name }}</span>
-        <small v-if="row.badge != null" class="hs-tile-count">{{ row.badge }}</small>
+        <small v-if="row.badge != null && row.badge !== ''" class="hs-tile-count">{{ row.badge }}</small>
       </slot>
       <slot name="marker" :row="row" />
     </button>
@@ -41,13 +45,17 @@
 </template>
 <script setup>
 import { nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MaterialIcon from './MaterialIcon.vue'
 import GearIcon from './GearIcon.vue'
 import { isTieredTool } from './ToolArt'
 import { gearArtwork } from './gearArt'
 import { itemArt } from './productionArt'
+import { tierLabel } from '@/utils/games/homesteadTier.js'
 defineProps({ rows: { type: Array, required: true }, selected: [String, Number], label: String, dashed: Boolean })
 const emit = defineEmits(['select'])
+const { locale } = useI18n()
+const tierText = (tier) => tierLabel(tier, locale.value)
 async function select(row, event) {
   const bench = event.currentTarget.closest('.hs-bench')
   emit('select', row)
@@ -68,21 +76,23 @@ async function select(row, event) {
 .hs-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 6px;
+  gap: 8px;
   align-content: start;
 }
 .hs-tile {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 68px;
-  padding: 10px 6px 20px;
+  min-height: 92px;
+  padding: 0;
   border: 1px solid var(--tile-border, var(--color-border));
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--color-card);
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
+  overflow: hidden;
+  container-type: inline-size;
   transition:
     border-color 0.15s ease,
     background-color 0.15s ease;
@@ -119,36 +129,94 @@ async function select(row, event) {
 .hs-tile[class*='is-tier-'] {
   border-width: 2px;
 }
-.hs-tile-name {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+.hs-tile-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: inherit;
 }
-/* 装备/工具的图标是文字符号,和材料图标一样占一行 */
-.hs-tile-icon {
-  font-size: 22px;
+.hs-tile-art > .gear-icon,
+.hs-tile-art > .hs-tile-icon,
+.hs-tile-art > .hs-material-icon,
+.hs-tile-art > .reference-icon {
+  --hs-material-size: clamp(34px, 58cqw, 64px);
+  --reference-size: clamp(34px, 58cqw, 64px);
+  margin-inline-end: 0;
+  font-size: clamp(34px, 58cqw, 64px);
   line-height: 1;
+}
+html.ht-mode .hs-tile-art > .gear-icon,
+html.ht-mode .hs-tile-art > .hs-tile-icon {
+  font-size: 22px;
 }
 html:not(.ht-mode) .hs-text-glyph {
   display: none;
 }
-html:not(.ht-mode) .hs-tile:has(> .hs-material-icon) {
-  align-content: center;
-  row-gap: 2px;
-  padding-block: 4px 20px;
-}
+.hs-tile-tier,
+.hs-tile-enhance,
+.hs-tile-name,
 .hs-tile-count {
   position: absolute;
-  right: 5px;
-  bottom: 3px;
+  z-index: 1;
+  pointer-events: none;
+}
+.hs-tile-tier {
+  top: 3px;
+  left: 4px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-card) 78%, transparent);
+  color: var(--color-text);
   font-size: 10px;
+  font-weight: 800;
+  line-height: 14px;
+}
+.hs-tile-enhance {
+  top: 3px;
+  right: 4px;
+  color: var(--gs-accent);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px var(--color-card);
+}
+.hs-tile-name {
+  left: 4px;
+  bottom: 3px;
+  max-width: calc(100% - 8px);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: left;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-shadow: 0 1px 2px var(--color-card);
+}
+.hs-tile-count {
+  right: 4px;
+  bottom: 3px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.18);
   color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
   font-variant-numeric: tabular-nums;
 }
 .hs-tile.is-muted {
   background: transparent;
   color: var(--color-text-secondary);
+}
+.hs-tile.is-muted .hs-tile-art {
+  filter: grayscale(0.9);
+  opacity: 0.55;
 }
 /* 地区动作(在这一带扫一片):常亮描边 + 淡底,和普通单采分开 */
 .hs-tile.is-region {

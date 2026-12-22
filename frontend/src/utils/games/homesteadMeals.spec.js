@@ -52,7 +52,7 @@ describe('食饮说明与生效范围', () => {
     expect(describeBuff('REGEN_HP')).toContain('战斗 · 每秒回复生命上限的 4.25% · 每份 32 分钟')
     expect(describeBuff('REGEN_MP', 'COMBAT', true)).toBe('战斗 · 每秒回复法力上限的 0.26%，技能前摇 −2.6%（最多 10%）')
   })
-  it('制作效率限定加工和精炼，额外工作耗料', () => {
+  it('制作效率限定加工和精炼，每次额外获得份额且同样耗料', () => {
     const buff = { kind: 'EFFICIENCY', target: 'WORKSHOP' }
     expect(matchesMeal(buff, 'COOK', 'PROCESS')).toBe(true)
     expect(matchesMeal(buff, 'ALCHEMY', 'REFINE')).toBe(true)
@@ -61,7 +61,7 @@ describe('食饮说明与生效范围', () => {
     expect(matchesMeal(buff, 'HUNT', 'COMBAT')).toBe(false)
     expect(matchesMeal({ target: 'COOK' }, 'COOK', 'PROCESS')).toBe(true)
     expect(matchesMeal({ target: 'ALL' }, 'WOOD', 'GATHER')).toBe(true)
-    expect(describeBuff('EFFICIENCY', 'WORKSHOP')).toContain('额外加工也耗材')
+    expect(describeBuff('EFFICIENCY', 'WORKSHOP')).toContain('额外份同样耗材')
     expect(describeBuff('SPEED', 'GATHER')).toBe('采集 · 速度 +4.25% · 每份 32 分钟')
   })
   it('中英共用同一组效果，行囊增幅向下取整且不改目录', () => {

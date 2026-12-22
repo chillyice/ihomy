@@ -32,7 +32,7 @@
         >
           <span><MaterialIcon :code="entry.item" />{{ itemName(entry.item) }}</span>
           <small>{{ label('have', { n: stock(entry) }) }} · {{ label('crate', { n: entry.size }) }}</small>
-          <b
+          <b class="hs-token" data-hs-item="TICKETS"
             >{{ label('payment', { n: entry.price }) }} <em v-if="entry.wanted">{{ label('wanted') }}</em></b
           >
         </button>
@@ -45,7 +45,7 @@
         <button type="button" class="hs-mini" @click="prepare">{{ label('chain') }} ↗</button>
       </div>
       <div class="line">
-        <b>{{ label('total', { n: count * current.size, tokens: count * current.price }) }}</b>
+        <b class="hs-token" data-hs-item="TICKETS">{{ label('total', { n: count * current.size, tokens: count * current.price }) }}</b>
         <button v-if="!confirm" type="button" class="hs-mini is-main" :disabled="busy || !valid" @click="confirm = true">
           {{ label(!remaining ? 'noSpace' : !maxCrates ? 'noStock' : 'send') }}
         </button>
@@ -78,6 +78,7 @@
             type="button"
             class="hs-mini"
             :disabled="busy || !canBuy(offer)"
+            data-hs-item="TICKETS"
             @click="$emit('act', { action: 'FERRY_BUY', target: offer.item, quantity: amounts[offer.item] })"
           >
             {{ label('exchange') }} · {{ label('tokens', { n: offer.price * (amounts[offer.item] || 0) }) }}

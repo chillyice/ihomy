@@ -249,17 +249,22 @@ describe('配方和备料', () => {
     expect(queueAdmission('READY', 0, 0).allowed).toBe(false)
     expect(queueAdmission('READY', 1, null)).toEqual({ allowed: true, check: false })
   })
-  it('按服务器效率推算加工时间和采集数量，不把随机池当作必得', () => {
+  it('按服务器效率推算执行次数、每次份额产出和耗时，不把随机池当作必得', () => {
     const job = { outputs: [{ qty: 4, qtyMax: 8 }], inputs: [], perMs: 3000 }
     const preview = { efficiencyBp: 15000, yieldBp: 500 }
     expect(batchEstimate(job, 2, preview)).toMatchObject({ minMs: 6000, maxMs: 6000, outputs: [{ qty: 16, qtyMax: 54 }] })
     expect(batchEstimate({ ...job, gatherAll: true }, 2, preview).outputs).toEqual([])
-    expect(batchEstimate({ ...job, inputs }, 5, preview)).toMatchObject({ minMs: 6000, maxMs: 9000, outputs: [{ qty: 20, qtyMax: 40 }] })
+    expect(batchEstimate({ ...job, inputs }, 5, preview)).toMatchObject({
+      minMs: 15000,
+      maxMs: 15000,
+      estimatedMs: 15000,
+      outputs: [{ qty: 40, qtyMax: 120 }],
+    })
     expect(batchEstimate(job, 0, preview)).toBeNull()
   })
 })
 
-it('备料使用服务端给出的等级保底，只减少采集次数，不减少耗料加工份数', () => {
+it('备料按服务端等级保底放大每次执行的份额，加工同样多耗料多出产', () => {
   const wood = { code: 'YANG', skill: 'WOOD', level: 13, yields: [{ item: 'WOOD', qty: 4 }], inputs: [] }
   const board = { code: 'SAW', skill: 'CRAFT', level: 1, yields: [{ item: 'BOARD', qty: 3 }], inputs: [{ item: 'WOOD', qty: 6 }] }
   const routes = { WOOD: { sources: [{ kind: 'action', def: wood }] }, BOARD: { sources: [{ kind: 'action', def: board }] } }
@@ -275,11 +280,19 @@ it('备料使用服务端给出的等级保底，只减少采集次数，不减�
     undefined,
     floors,
   )
+  // 木板每次执行产 3×3=9 件、耗 6×3=18 木料；缺口 20 件需 3 次执行、54 木料，连直系共缺 167 木料。
   expect(plan.steps).toMatchObject([
-    { item: 'WOOD', missing: 155, runs: 20 },
-    { item: 'BOARD', missing: 20, runs: 7 },
+    { item: 'WOOD', missing: 167, runs: 21 },
+    { item: 'BOARD', missing: 20, runs: 3 },
   ])
   expect(materialPlan([{ item: 'WOOD', qty: 113 }], 1, {}, routes, undefined, floors).steps[0].runs).toBe(15)
+  // 目标动作自身效率 2 份/次时，一次执行按 2 份备料，可用执行次数也按份额折算。
+  const own = { item: 'BOARD', skill: 'CRAFT', level: 1, yields: [{ item: 'BOARD', qty: 3 }], inputs: [] }
+  const ownRoutes = { BOARD: { sources: [{ kind: 'action', def: own }] } }
+  const doubled = materialPlan([{ item: 'WOOD', qty: 6 }], 1, { WOOD: 12 }, ownRoutes, undefined, { WOOD: { 13: 2 } }, 2)
+  expect(doubled.bill).toEqual([{ item: 'WOOD', qty: 12, have: 12, missing: 0 }])
+  expect(doubled.available).toBe(1)
+  expect(materialPlan([{ item: 'WOOD', qty: 6 }], 1, { WOOD: 24 }, ownRoutes, undefined, {}, 2).available).toBe(2)
 })
 
 it('同名在途单累计剩余量，不占用真实库存，旧连锁工单不参加抵扣', () => {

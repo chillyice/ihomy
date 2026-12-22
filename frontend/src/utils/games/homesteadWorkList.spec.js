@@ -14,7 +14,7 @@ describe('工作分类', () => {
     expect(filterWorkSections(groups, '', true)).toHaveLength(1)
     expect(filterWorkSections(groups, 'HEAL', false)[0].rows).toHaveLength(2)
   })
-  it('战斗的即时与持续补给分组，顺手加工和额外加工分别列出', () => {
+  it('战斗的即时与持续补给分组，顺手加工和效率增益分别列出', () => {
     const kinds = ['HEAL', 'RESTORE_MP', 'REGEN_HP', 'REGEN_MP', 'GATHER_PROCESS', 'EFFICIENCY']
     const groups = workSections(kinds.map((kind) => make(kind, kind)).reverse())
     expect(groups.map((group) => group.stage)).toEqual(kinds)

@@ -251,7 +251,7 @@
             <when test="section == 'homestead_tool'">SELECT id,tool_code,tier,enhance,wear,worn_level,craft_spec,crowned,created_at,updated_at FROM game_homestead_tool WHERE user_id=#{u}</when>
             <when test="section == 'homestead_gear'">SELECT id,gear_code,quality,affixes,enhance,craft_spec,legacy_enhance,wear,worn_level,locked,reroll_seq,refine,gems,created_at,updated_at FROM game_homestead_gear WHERE user_id=#{u}</when>
             <when test="section == 'homestead_wear'">SELECT id,slot_code,gear_id,tool_code,created_at,updated_at FROM game_homestead_wear WHERE user_id=#{u}</when>
-            <when test="section == 'homestead_building'">SELECT id,building_code,level,construction_at,finish_at,created_at,updated_at FROM game_homestead_building WHERE user_id=#{u}</when>
+            <when test="section == 'homestead_building'">SELECT id,building_code,level,construction_at,finish_at,workers,created_at,updated_at FROM game_homestead_building WHERE user_id=#{u}</when>
             <when test="section == 'homestead_buff'">SELECT id,item_code,kind,target,bp,expire_at,created_at FROM game_homestead_buff WHERE user_id=#{u}</when>
             <when test="section == 'homestead_loadout'">SELECT id,slot_index,name,payload,combat_skills,created_at,updated_at FROM game_homestead_loadout WHERE user_id=#{u}</when>
             <when test="section == 'homestead_expedition'">SELECT id,region_code,star_route,status,started_at,ends_at,report,created_at FROM game_homestead_expedition WHERE user_id=#{u}</when>
@@ -259,9 +259,10 @@
             <when test="section == 'homestead_enhance_stat'">SELECT id,owner_type,owner_id,attempt_seq,total_attempts,total_fails,created_at,updated_at FROM game_homestead_enhance_stat WHERE user_id=#{u}</when>
             <when test="section == 'homestead_carry'">SELECT id,bag,slot,item_code,qty,updated_at FROM game_homestead_carry WHERE user_id=#{u}</when>
             <when test="section == 'homestead_quest_state'">SELECT id,slot,state,board_epoch,spawn_epoch,nonce,quest_code,type,rarity,target_code,action_code,item_code,target,hits,minutes,coins,tokens,progress,blocked_code,blocked,cooldown_until,accepted_at,updated_at FROM game_homestead_quest_state WHERE user_id=#{u}</when>
-            <when test="section == 'homestead_quest_meta'">SELECT id,blocks,upgrades,last_spawn_epoch,visitor_date,created_at,updated_at FROM game_homestead_quest_meta WHERE user_id=#{u}</when>
+            <when test="section == 'homestead_quest_meta'">SELECT id,blocks,upgrades,block_slots,last_spawn_epoch,visitor_date,created_at,updated_at FROM game_homestead_quest_meta WHERE user_id=#{u}</when>
             <when test="section == 'homestead_quest_exchange'">SELECT id,exchange_code,week_key,used,updated_at FROM game_homestead_quest_exchange WHERE user_id=#{u}</when>
-            <when test="section == 'homestead_apprentice'">SELECT id,skill_code,level,hired_at,last_settle_at,pending,created_at,updated_at FROM game_homestead_apprentice WHERE user_id=#{u}</when>
+            <when test="section == 'homestead_apprentice'">SELECT id,skill_code,level,tier,hired_at,last_settle_at,pending,upgrades,work_day,work_used_ms,cooldown_until,pipeline_id,created_at,updated_at FROM game_homestead_apprentice WHERE user_id=#{u}</when>
+            <when test="section == 'homestead_apprentice_meta'">SELECT user_id,pipeline_level,pipelines,created_at,updated_at FROM game_homestead_apprentice_meta WHERE user_id=#{u}</when>
             <when test="section == 'homestead_weekly'">SELECT id,skill_code,week_key,target,progress,claimed,created_at,updated_at FROM game_homestead_weekly WHERE user_id=#{u}</when>
             <otherwise>SELECT 1 WHERE FALSE</otherwise>
         </choose>
@@ -364,6 +365,7 @@
             <when test="section == 'homestead_quest_meta'">DELETE FROM game_homestead_quest_meta WHERE user_id=#{u}</when>
             <when test="section == 'homestead_quest_exchange'">DELETE FROM game_homestead_quest_exchange WHERE user_id=#{u}</when>
             <when test="section == 'homestead_apprentice'">DELETE FROM game_homestead_apprentice WHERE user_id=#{u}</when>
+            <when test="section == 'homestead_apprentice_meta'">DELETE FROM game_homestead_apprentice_meta WHERE user_id=#{u}</when>
             <when test="section == 'homestead_weekly'">DELETE FROM game_homestead_weekly WHERE user_id=#{u}</when>
             <otherwise>DELETE FROM sys_store_case WHERE FALSE</otherwise>
         </choose>

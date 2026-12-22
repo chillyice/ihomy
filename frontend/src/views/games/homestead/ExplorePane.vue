@@ -14,7 +14,14 @@
           >
         </span>
       </div>
-      <button type="button" class="hs-exp-points" :disabled="busy" :title="$t('games.homestead.explore.toShop')" @click="$emit('gotoShop')">
+      <button
+        type="button"
+        class="hs-exp-points hs-token"
+        data-hs-item="EXPLORE_POINTS"
+        :disabled="busy"
+        :aria-label="$t('games.homestead.explore.toShop')"
+        @click="$emit('gotoShop')"
+      >
         {{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }} · {{ $t('games.homestead.explore.exchange') }} ↗
       </button>
     </div>

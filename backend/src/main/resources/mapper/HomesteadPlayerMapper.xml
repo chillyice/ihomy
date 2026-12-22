@@ -51,7 +51,7 @@
                 FROM game_homestead_wear WHERE user_id = #{userId}), JSON_ARRAY()),
             'buildings', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
                     'id', `id`, 'userId', `user_id`, 'buildingCode', `building_code`,
-                    'level', `level`, 'constructionAt', `construction_at`, 'finishAt', `finish_at`))
+                    'level', `level`, 'constructionAt', `construction_at`, 'finishAt', `finish_at`, 'workers', `workers`))
                 FROM game_homestead_building WHERE user_id = #{userId}), JSON_ARRAY()),
             'buffs', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
                     'id', `id`, 'userId', `user_id`, 'itemCode', `item_code`,
@@ -76,7 +76,8 @@
                     'blocked', `blocked`, 'blockedCode', `blocked_code`, 'cooldownUntil', DATE_FORMAT(`cooldown_until`, '%Y-%m-%dT%H:%i:%s.%f'), 'acceptedAt', DATE_FORMAT(`accepted_at`, '%Y-%m-%dT%H:%i:%s.%f')))
                 FROM game_homestead_quest_state WHERE user_id = #{userId}), JSON_ARRAY()),
             'meta', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
-                    'id', `id`, 'userId', `user_id`, 'blocks', `blocks`, 'upgrades', CAST(`upgrades` AS CHAR), 'lastSpawnEpoch', `last_spawn_epoch`,
+                    'id', `id`, 'userId', `user_id`, 'blocks', `blocks`, 'upgrades', CAST(`upgrades` AS CHAR),
+                    'blockSlots', CAST(`block_slots` AS CHAR), 'lastSpawnEpoch', `last_spawn_epoch`,
                     'visitorDate', `visitor_date`))
                 FROM game_homestead_quest_meta WHERE user_id = #{userId}), JSON_ARRAY()),
             'exchanges', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(

@@ -16,6 +16,10 @@
         </span>
       </span>
     </p>
+    <p v-if="guide.source" class="hs-hover-source">
+      <i>{{ $t('games.homestead.bagWallet.source') }}</i
+      >{{ guide.source }}
+    </p>
     <p v-if="guide.desc" class="hs-hover-desc">{{ guide.desc }}</p>
     <div v-if="guide.meta?.length" class="hs-hover-meta">
       <span v-for="row in guide.meta" :key="row.label"
@@ -143,6 +147,26 @@ watch(
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.hs-hover-source {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: var(--hs-tone, var(--color-card-2));
+  color: var(--color-text);
+  line-height: 1.45;
+}
+.hs-hover-source i {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(var(--color-card-rgb), 0.72);
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  font-style: normal;
 }
 .hs-hover-desc {
   display: -webkit-box;

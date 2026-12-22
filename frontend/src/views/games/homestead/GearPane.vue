@@ -63,6 +63,7 @@
               :title="slot.description"
               @click="pickSlot(slot)"
             >
+              <b v-if="slot.tier" class="hs-doll-level">{{ tierText(slot.tier) }}</b>
               <b v-if="slot.enhance > 0" class="hs-gear-enhance">+{{ slot.enhance }}</b>
               <span v-if="slot.active" class="hs-doll-active" aria-hidden="true">◆</span>
               <GearIcon
@@ -93,6 +94,7 @@
               aria-haspopup="dialog"
               @click="bag.gearId ? inspectBag(bag.gearId) : (bagCode = bag.bag)"
             >
+              <b v-if="bag.tier" class="hs-doll-level">{{ tierText(bag.tier) }}</b>
               <b v-if="bag.enhance > 0" class="hs-gear-enhance">+{{ bag.enhance }}</b>
               <small v-if="bag.cap" class="hs-bag-count">{{ bag.slots.length + '/' + bag.cap }}</small>
               <GearIcon v-if="bag.cap" class="hs-doll-icon" :code="bag.bag === 'DRINK' ? 'WATER_SKIN' : 'LUNCHBOX'" :fallback="bag.icon" />
@@ -135,7 +137,7 @@
                 @blur="closeSlotHover"
               >
                 <b v-if="tool.enhance > 0" class="hs-gear-enhance">+{{ tool.enhance }}</b>
-                <b class="hs-doll-level">T{{ tool.tier || tool.rank }}</b>
+                <b v-if="tool.tier || tool.rank" class="hs-doll-level">{{ tierText(tool.tier || tool.rank) }}</b>
                 <span v-if="selectedTile?.tool?.code === tool.code" class="hs-doll-active" aria-hidden="true">✓</span>
                 <GearIcon class="hs-doll-icon" :code="tool.code" :tier="tool.tier || tool.rank" :fallback="toolIcon(tool)" />
                 <span class="hs-stock-name hs-doll-name">{{ tool.name }}</span>
@@ -162,7 +164,9 @@
                 @focus="startGearHover(row, $event)"
                 @blur="closeSlotHover"
               >
-                <b v-if="row.carryTier" class="hs-doll-level">T{{ row.carryTier }}</b>
+                <b v-if="row.carryTier || row.tier || row.band" class="hs-doll-level">{{
+                  tierText(row.carryTier || row.tier || row.band)
+                }}</b>
                 <b v-if="row.enhance > 0" class="hs-gear-enhance">+{{ row.enhance }}</b>
                 <GearIcon class="hs-doll-icon" :code="row.code" :fallback="inventoryIcon(row)" />
                 <span class="hs-stock-name hs-doll-name" :class="'is-' + row.quality.toLowerCase()">{{ row.name }}</span>
@@ -480,12 +484,14 @@ import CharacterEditor from './CharacterEditor.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import ActionDialog from './ActionDialog.vue'
 import { DOLL_CARRY, DOLL_SLOTS, groupGearByCategory, offhandIcon } from '@/utils/games/homesteadDoll'
+import { tierLabel } from '@/utils/games/homesteadTier.js'
 import { slotFamily } from '@/utils/games/homestead'
 import { trialSlotsFor, wearRequirement as requirementFor } from './itemDetail'
 import { hoverCardPlacement } from './itemHover'
 
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 const art = useArtText()
+const tierText = (tier) => tierLabel(tier, locale.value)
 const wearRequirement = (piece) => requirementFor(piece, t, te)
 
 const props = defineProps({
@@ -748,6 +754,7 @@ const tiles = computed(() =>
     const quality = slot?.gear?.quality
     // 纸娃娃的说明也要带具体属性:实例行里有 attrsText/affixText
     const inst = slot?.gear ? props.gearInstRows.find((row) => row.id === slot.gear.id) : null
+    const tier = inst?.carryTier || inst?.tier || tool?.tier || tool?.rank || 0
     const description = [
       name,
       item || (reserved && t('games.homestead.hands.occupied')) || (!tool && t('games.homestead.slotEmpty')),
@@ -771,6 +778,7 @@ const tiles = computed(() =>
       name,
       item,
       enhance,
+      tier,
       active,
       reserved,
       attackType,
@@ -816,6 +824,7 @@ const previewTiles = computed(() =>
               artCode: trialPiece.value.code,
               quality: trialPiece.value.quality,
               enhance: trialPiece.value.enhance,
+              tier: trialPiece.value.carryTier || trialPiece.value.tier || trialPiece.value.band,
               attackType: trialPiece.value.attackType,
               tool: null,
             }
@@ -1283,11 +1292,22 @@ watch([statsSkill, () => props.workAction, outfitKey], ([skill]) => {
   flex: none;
   min-height: 80px;
   aspect-ratio: auto;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 28px 1fr auto;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 3px;
+  padding: 0;
+}
+.hs-piece-grid .hs-doll-slot .gear-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  z-index: 2;
+  max-width: 55%;
+  font-size: 9px;
+  line-height: 1.1;
+  text-align: right;
+  text-shadow: 0 1px 2px var(--color-card);
+  pointer-events: none;
+}
+.hs-piece-grid .hs-doll-slot:has(.gear-badge) .hs-doll-name {
+  max-width: calc(100% - 28px);
 }
 .gear-badge {
   line-height: 1.35;

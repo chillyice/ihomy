@@ -41,6 +41,8 @@ public final class QuestDef {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Board(
             @JsonProperty("max_tasks") int maxTasks,
+            @JsonProperty("max_tasks_max") int maxTasksMax,
+            @JsonProperty("max_task_costs") List<Integer> maxTaskCosts,
             @JsonProperty("spawn_hours") int spawnHours,
             @JsonProperty("spawn_steps") List<Integer> spawnSteps,
             @JsonProperty("parallel_base") int parallelBase,
@@ -50,11 +52,14 @@ public final class QuestDef {
             @JsonProperty("epic_bp_max") int epicBpMax,
             @JsonProperty("refresh_coins") long refreshCoins,
             @JsonProperty("block_costs") List<Integer> blockCosts,
+            @JsonProperty("block_skill_slots") int blockSkillSlots,
             @JsonProperty("block_max") int blockMax,
             @JsonProperty("reward_set_bonus_bp") int rewardSetBonusBp) {
 
         public Board {
-            maxTasks = maxTasks <= 0 ? 20 : maxTasks;
+            maxTasks = maxTasks <= 0 ? 10 : maxTasks;
+            maxTasksMax = maxTasksMax <= 0 ? 50 : Math.max(maxTasks, maxTasksMax);
+            maxTaskCosts = maxTaskCosts == null ? List.of() : List.copyOf(maxTaskCosts);
             spawnHours = spawnHours <= 0 || 24 % spawnHours != 0 ? 8 : spawnHours;
             spawnSteps = spawnSteps == null ? List.of(spawnHours) : List.copyOf(spawnSteps);
             parallelBase = parallelBase <= 0 ? 2 : parallelBase;
@@ -65,7 +70,19 @@ public final class QuestDef {
             refreshCoins = refreshCoins <= 0 ? 200 : refreshCoins;
             blockCosts = blockCosts == null ? List.of() : List.copyOf(blockCosts);
             blockMax = blockMax < 0 ? 0 : blockMax;
+            blockSkillSlots = blockSkillSlots <= 0 ? Math.max(0, blockMax - 1) : blockSkillSlots;
             rewardSetBonusBp = rewardSetBonusBp < 0 ? 0 : rewardSetBonusBp;
+        }
+
+        /** 任务列表上限:基础 maxTasks + MAX_TASKS 升级级数,封顶 maxTasksMax */
+        public int maxTasksFor(int level) {
+            return Math.min(maxTasksMax, maxTasks + Math.max(0, level));
+        }
+
+        /** 永久升级价目:按当前已升等级取阶梯价,最后一档重复 */
+        public int upgradePrice(List<Integer> costs, int level, int fallback) {
+            if (costs == null || costs.isEmpty()) return fallback;
+            return costs.get(Math.clamp(level, 0, costs.size() - 1));
         }
 
         /** 并行上限:任务台到 5 级升到 3 */

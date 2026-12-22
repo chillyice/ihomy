@@ -10,11 +10,11 @@ describe('采集发现与周常', () => {
     expect(discoveryBatch(drop, 100000, 0, 2)).toEqual({ low: 4, high: 4 })
     expect(discoveryBatch(drop, 10000, 0, 0)).toBeNull()
   })
-  it('离线建议按实际时长取整轮，采集填轮数，加工只计保底份数', () => {
+  it('离线建议按实际时长取整轮，效率只加份额不增加执行次数', () => {
     const preview = { capHours: 24, perMs: 50792, efficiencyBp: 14100 }
     const rounds = Math.floor(86400000 / 50792)
     expect(offlineBatch(preview, 9999)).toEqual({ hours: 24, count: rounds })
-    expect(offlineBatch({ ...preview, stockLimited: true }, 9999)).toEqual({ hours: 24, count: rounds * 2 })
+    expect(offlineBatch({ ...preview, stockLimited: true }, 9999)).toEqual({ hours: 24, count: rounds })
     expect(offlineBatch(preview, rounds)).toBeNull()
     expect(offlineBatch(preview, 0)).toBeNull()
     expect(offlineBatch({ ...preview, perMs: 1000 }, 9999)).toBeNull()

@@ -19,7 +19,7 @@ public final class EffectKind {
      * (ppm × (10000+bp)/10000,封顶 +50%);只放大概率,不加单次数量。
      */
     public static final String ESSENCE = "ESSENCE";
-    /** 效率:额外完成次数(10000=必定多做一次,10400=必定两次且 4% 再做一次) */
+    /** 效率:每次执行额外获得的份数(10000=必定额外 1 份,10400=必定额外 1 份且 4% 再额外 1 份) */
     public static final String EFFICIENCY = "EFFICIENCY";
     /** 节约:材料少耗(1000=只消耗 90%) */
     public static final String SAVE = "SAVE";
@@ -29,8 +29,10 @@ public final class EffectKind {
     public static final String POWER = "POWER";
     /** 战斗内按上限百分比回血(只作用于战斗动作,计划 §7.5) */
     public static final String HEAL = "HEAL";
-    /** 任务进度速率 / 战斗任务伤害(只对任务生效,计划 §11.5.2) */
-    public static final String TASK_SPEED = "TASK_SPEED";
+    /** 当前任务的工作速度 / 工作经验,只在动作属于进行中的任务时生效(计划 §11.5.2) */
+    public static final String TASK_WORK_SPEED = "TASK_WORK_SPEED";
+    public static final String TASK_WORK_XP = "TASK_WORK_XP";
+    /** 战斗任务伤害(只对讨伐任务生效) */
     public static final String TASK_DAMAGE = "TASK_DAMAGE";
     /** 磨损守卫:保养件修具后给对应技能一段磨损减速(5000=磨损 −50%,第四轮 §8 A) */
     public static final String WEAR_GUARD = "WEAR_GUARD";

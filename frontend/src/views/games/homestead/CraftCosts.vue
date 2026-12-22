@@ -2,7 +2,7 @@
   <section class="cost">
     <div class="cost-title">
       <strong>{{ $t('games.homestead.workCard.cost') }}</strong>
-      <span v-if="coins" :class="{ 'is-short': wallet < coins * count }">
+      <span v-if="coins" class="hs-token" data-hs-item="COIN" :class="{ 'is-short': wallet < coins * count }">
         {{ $t('games.homestead.costCoins', { coins: (coins * count).toLocaleString() }) }}
         <template v-if="wallet < coins * count">
           · {{ $t('games.homestead.workCard.below', { n: (coins * count - wallet).toLocaleString() }) }}</template

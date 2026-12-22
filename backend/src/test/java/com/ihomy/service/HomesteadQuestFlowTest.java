@@ -34,7 +34,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * 任务列表口径:每 8 小时补一条、满 20 条不再补、删除即空位、刷新成本按已刷次数翻倍。
+ * 任务列表口径:默认 10 条并可扩容到 50 条、每 8 小时补一条、满额不再补、删除即空位、刷新成本按已刷次数翻倍。
  * 只走 mock 装配,不依赖 Spring 上下文。
  */
 class HomesteadQuestFlowTest {
@@ -341,6 +341,126 @@ class HomesteadQuestFlowTest {
         verify(questStates).delete(any());
     }
 
+    @Test
+    void maxTasksUpgradeFollowsLadderAndCapsAtFifty() {
+        var meta = metaRow(currentEpoch());
+        player.setTaskToken(5_000);
+        int[] prices = {25, 30, 35, 45, 50};
+        int spent = 0;
+        for (int level = 0; level < 7; level++) {
+            var quest = (Map<?, ?>) service.upgradeQuest(USER, 1L, "MAX_TASKS", level, null).get("quest");
+            spent += prices[Math.min(level, prices.length - 1)];
+            assertEquals(10 + level + 1, quest.get("maxTasks"), "每级只增加一格任务");
+            assertEquals(5_000 - spent, player.getTaskToken(), "按价目扣任务凭证");
+            assertEquals(level + 1, new ObjectMapper().readTree(meta.getUpgrades()).get("MAX_TASKS").asInt());
+        }
+        for (int level = 7; level < 40; level++) {
+            service.upgradeQuest(USER, 1L, "MAX_TASKS", level, null);
+        }
+        assertEquals(40, new ObjectMapper().readTree(meta.getUpgrades()).get("MAX_TASKS").asInt());
+        var maxed = (Map<?, ?>) service.state(USER, 1L).get("quest");
+        assertEquals(50, maxed.get("maxTasks"), "任务列表最多扩到 50 条");
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.upgradeQuest(USER, 1L, "MAX_TASKS", 40, null), "满 50 条后不能再扩容");
+    }
+
+    @Test
+    void blockSlotsUseSeparateLadderAndCombatSlotCostsTwoHundred() {
+        metaRow(currentEpoch());
+        player.setTaskToken(3_000);
+        int[] prices = {50, 75, 100, 125, 150, 150, 150, 150, 150};
+        int spent = 0;
+        for (int level = 0; level < 9; level++) {
+            var quest = (Map<?, ?>) service.upgradeQuest(USER, 1L, "BLOCK_CAP", level, null).get("quest");
+            spent += prices[level];
+            assertEquals(level + 1, quest.get("blockSkillSlots"));
+            assertEquals(level + 1, quest.get("blockOwned"));
+            assertEquals(3_000 - spent, player.getTaskToken());
+            int nextPrice = prices[Math.min(level + 1, prices.length - 1)];
+            var offer = ((List<Map<?, ?>>) quest.get("exchange")).stream()
+                    .filter(row -> "BLOCK_CAP".equals(row.get("code"))).findFirst().orElseThrow();
+            assertEquals(nextPrice, offer.get("tokens"));
+        }
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.upgradeQuest(USER, 1L, "BLOCK_CAP", 9, null), "前 9 格技能槽已满");
+        var combat = (Map<?, ?>) service.upgradeQuest(USER, 1L, "COMBAT_BLOCK", 0, null).get("quest");
+        assertEquals(3_000 - spent - 200, player.getTaskToken(), "解锁讨伐屏蔽需 200 凭证");
+        assertEquals(9, combat.get("blockSkillSlots"));
+        assertEquals(10, combat.get("blockOwned"));
+        assertEquals(true, combat.get("combatBlockUnlocked"));
+        assertEquals(false, combat.get("combatBlock"), "解锁后默认仍不屏蔽,由玩家决定");
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.upgradeQuest(USER, 1L, "COMBAT_BLOCK", 1, null), "讨伐屏蔽只需解锁一次");
+    }
+
+    @Test
+    void blockSlotSelectionsPersistAndValidate() {
+        var meta = metaRow(currentEpoch());
+        meta.setUpgrades("{\"BLOCK_CAP\":2}");
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.setQuestCombatBlock(USER, 1L, true, null), "未解锁不能屏蔽讨伐");
+        service.setQuestBlockSlot(USER, 1L, 0, "WOOD", null);
+        assertTrue(meta.getBlockSlots().contains("\"WOOD\""));
+        var quest = (Map<?, ?>) service.state(USER, 1L).get("quest");
+        assertEquals(1, quest.get("blocks"));
+        assertEquals(2, quest.get("blockSkillSlots"));
+        var slots = (List<Map<?, ?>>) quest.get("blockSlots");
+        assertEquals("WOOD", slots.get(0).get("skillCode"));
+        assertEquals(true, slots.get(0).get("unlocked"));
+        assertEquals(false, slots.get(2).get("unlocked"));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.setQuestBlockSlot(USER, 1L, 1, "WOOD", null), "同一技能不能占两个槽");
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.setQuestBlockSlot(USER, 1L, 2, "COOKING", null), "未解锁的槽不能选技能");
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.setQuestBlockSlot(USER, 1L, 1, "TRADE", null), "只能屏蔽采集/加工/精炼技能");
+        service.setQuestBlockSlot(USER, 1L, 1, "COOKING", null);
+        service.setQuestBlockSlot(USER, 1L, 0, null, null);
+        var after = (List<Map<?, ?>>) ((Map<?, ?>) service.state(USER, 1L).get("quest")).get("blockSlots");
+        assertNull(after.get(0).get("skillCode"), "清空槽后不再屏蔽该技能");
+        assertEquals("COOKING", after.get(1).get("skillCode"));
+        assertTrue(meta.getBlockSlots().contains("COOKING"));
+    }
+
+    @Test
+    void combatBlockTogglesFreelyAfterUnlock() {
+        var meta = metaRow(currentEpoch());
+        meta.setUpgrades("{\"COMBAT_BLOCK\":1}");
+        service.setQuestCombatBlock(USER, 1L, true, null);
+        var blocked = (Map<?, ?>) service.state(USER, 1L).get("quest");
+        assertEquals(true, blocked.get("combatBlock"));
+        assertEquals(1, blocked.get("blocks"));
+        assertTrue(meta.getBlockSlots().contains("\"combat\":true"));
+        service.setQuestCombatBlock(USER, 1L, false, null);
+        var free = (Map<?, ?>) service.state(USER, 1L).get("quest");
+        assertEquals(false, free.get("combatBlock"));
+        assertEquals(0, free.get("blocks"));
+    }
+
+    @Test
+    void blockedSkillsAndCombatOnlyAffectFutureOffers() {
+        var meta = metaRow(currentEpoch());
+        meta.setUpgrades("{\"BLOCK_CAP\":1,\"COMBAT_BLOCK\":1}");
+        meta.setBlockSlots("{\"slots\":[\"WOOD\"],\"combat\":true}");
+        long epoch = currentEpoch();
+        var accepted = activePracticeRow(0, epoch, "PICK_TWIG", 1);
+        accepted.setTargetCode("WOOD");
+        for (int slot = 1; slot < 10; slot++) {
+            idleRow(slot, epoch - 1, 0);
+        }
+        var quest = (Map<?, ?>) service.state(USER, 1L).get("quest");
+        var slots = (List<Map<?, ?>>) quest.get("slots");
+        var kept = slots.stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> ((Number) row.get("slot")).intValue() == 0).findFirst().orElseThrow();
+        assertEquals("WOOD", ((Map<?, ?>) kept.get("quest")).get("targetCode"), "已接任务快照不受后续屏蔽影响");
+        for (var row : slots) {
+            if (((Number) row.get("slot")).intValue() == 0) continue;
+            var offer = (Map<?, ?>) row.get("quest");
+            assertNotEquals("WOOD", offer.get("targetCode"), "新任务不再出现被屏蔽技能");
+            assertNotEquals(QuestDef.TYPE_HUNT, offer.get("type"), "屏蔽讨伐后新任务不再是讨伐单");
+        }
+    }
+
     private static long currentEpoch() {
         QuestDef.Board board = new HomesteadContent().questContent().board();
         LocalDateTime at = LocalDateTime.now(ZoneId.systemDefault());
@@ -495,7 +615,7 @@ class HomesteadQuestFlowTest {
     @Test
     void fullListStopsSpawningEvenAfterSeveralRounds() {
         long epoch = currentEpoch();
-        for (int slot = 0; slot < 20; slot++) {
+        for (int slot = 0; slot < content.questContent().board().maxTasks(); slot++) {
             idleRow(slot, epoch - 4, 0);
         }
         metaRow(epoch - 4);
@@ -555,7 +675,10 @@ class HomesteadQuestFlowTest {
         var state = service.state(USER, 1L);
         var quest = (Map<?, ?>) state.get("quest");
         assertEquals(2, quest.get("count"));
-        assertEquals(20, quest.get("maxTasks"));
+        assertEquals(10, quest.get("maxTasks"));
+        assertEquals(50, quest.get("maxTasksMax"));
+        assertEquals(10, quest.get("blockMax"));
+        assertEquals(9, quest.get("blockSkillSlotMax"));
         assertEquals(8, quest.get("spawnHours"));
         var slots = (List<?>) quest.get("slots");
         assertEquals(2, slots.size(), "空行不再是空卡,只列真实存在的任务");

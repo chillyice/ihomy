@@ -519,6 +519,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
+import { gearTier } from '@/utils/games/homesteadTier.js'
 import ItemPicker from './ItemPicker.vue'
 import ActionDialog from './ActionDialog.vue'
 import WorkHeading from './WorkHeading.vue'
@@ -635,7 +636,8 @@ const toolEntries = computed(() =>
       tier: row.tier,
       name: row.name,
       icon: row.icon,
-      badge: props.enhancing ? '+' + row.enhance : t('games.homestead.workCard.level', { n: row.requireLevel }),
+      enhance: props.enhancing ? row.enhance : 0,
+      badge: props.enhancing ? '' : t('games.homestead.workCard.level', { n: row.requireLevel }),
       muted: !props.enhancing && (row.levelOk === false || !!row.gate),
       row,
       tool: true,
@@ -649,7 +651,9 @@ const gearEntries = computed(() =>
       code: row.code,
       name: row.name,
       icon: familyIcons[row.family] || '🏅',
-      badge: props.enhancing ? '+' + row.enhance : t('games.homestead.workCard.level', { n: row.requireLevel }),
+      tier: row.tier || gearTier(row),
+      enhance: props.enhancing ? row.enhance : 0,
+      badge: props.enhancing ? '' : t('games.homestead.workCard.level', { n: row.requireLevel }),
       muted: !props.enhancing && (row.levelOk === false || !!row.gate),
       row,
       tool: false,
@@ -872,7 +876,8 @@ const pickerGroups = computed(() =>
         tier: row.tier,
         name: row.name,
         icon: row.icon,
-        badge: '+' + row.row.enhance,
+        enhance: row.row.enhance,
+        badge: '',
       })),
     },
     {
@@ -883,7 +888,9 @@ const pickerGroups = computed(() =>
         code: row.code,
         name: row.name,
         icon: row.icon,
-        badge: '+' + row.row.enhance,
+        tier: row.row.tier || gearTier(row.row),
+        enhance: row.row.enhance,
+        badge: '',
       })),
     },
   ].filter((group) => group.rows.length),
@@ -1227,13 +1234,7 @@ async function attempt(queued = false) {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 135px), 1fr));
 }
 .gear-section :deep(.hs-tile-count) {
-  position: static;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.gear-section :deep(.hs-tile) {
-  padding: 8px;
-  gap: 4px;
+  line-height: 15px;
 }
 
 .hs-protect-slots {

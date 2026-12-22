@@ -6,6 +6,8 @@ import com.ihomy.common.ResultCode;
 import com.ihomy.dto.HomesteadActionDTO;
 import com.ihomy.dto.HomesteadBattleQueueDTO;
 import com.ihomy.dto.HomesteadBuildingDTO;
+import com.ihomy.dto.HomesteadBuildingInvestDTO;
+import com.ihomy.dto.HomesteadBuildingWorkerDTO;
 import com.ihomy.dto.HomesteadCarryDTO;
 import com.ihomy.dto.HomesteadCombatDTO;
 import com.ihomy.dto.HomesteadConsumeDTO;
@@ -19,6 +21,8 @@ import com.ihomy.dto.HomesteadGearIdDTO;
 import com.ihomy.dto.HomesteadGearLockDTO;
 import com.ihomy.dto.HomesteadGemDTO;
 import com.ihomy.dto.HomesteadLoadoutDTO;
+import com.ihomy.dto.HomesteadQuestBlockCombatDTO;
+import com.ihomy.dto.HomesteadQuestBlockDTO;
 import com.ihomy.dto.HomesteadQuestExchangeDTO;
 import com.ihomy.dto.HomesteadQuestSlotDTO;
 import com.ihomy.dto.HomesteadQueueMoveDTO;
@@ -31,6 +35,7 @@ import com.ihomy.dto.HomesteadTrailDTO;
 import com.ihomy.dto.HomesteadWildDTO;
 import com.ihomy.dto.HomesteadSellDTO;
 import com.ihomy.dto.HomesteadSetCrownDTO;
+import com.ihomy.dto.HomesteadBazaarDTO;
 import com.ihomy.dto.HomesteadShopDTO;
 import com.ihomy.dto.HomesteadStarRouteDTO;
 import com.ihomy.dto.HomesteadToolDTO;
@@ -217,14 +222,15 @@ public class HomesteadController {
         return Result.success(homesteadService.ackBattle(user.getUserId(), user.getFamilyId(), id));
     }
 
-    @Operation(summary = "雇佣一门技能的学徒(离线按该技能基础动作 40% 产量)")
+    @Operation(summary = "雇佣一门技能的学徒(需要先解锁学堂;可挑档位)")
     @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "雇佣学徒")
     @PostMapping("/apprentice/hire")
     public Result<Map<String, Object>> hireApprentice(@RequestParam String skill,
             @RequestParam(required = false) String action,
+            @RequestParam(required = false) Integer tier,
             @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
-        return Result.success(homesteadService.hireApprentice(user.getUserId(), user.getFamilyId(), skill, action, opId));
+        return Result.success(homesteadService.hireApprentice(user.getUserId(), user.getFamilyId(), skill, action, tier, opId));
     }
 
     @Operation(summary = "收取剩余产出并解雇学徒")
@@ -253,13 +259,70 @@ public class HomesteadController {
         return Result.success(homesteadService.collectAllApprentices(user.getUserId(), user.getFamilyId(), opId));
     }
 
-    @Operation(summary = "设置学徒的采集目标")
-    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "设置学徒采集目标")
+    @Operation(summary = "设置学徒的工作目标(采集/加工/宝石/换物/换钱/强化)")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "设置学徒工作目标")
     @PostMapping("/apprentice/assign")
     public Result<Map<String, Object>> assignApprentice(@RequestParam String skill, @RequestParam String action,
+            @RequestParam(required = false) Integer targetLevel,
+            @RequestParam(required = false) Boolean charm,
+            @RequestParam(required = false) Integer minProtectLevel,
+            @RequestParam(required = false) String protect,
             @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
-        return Result.success(homesteadService.assignApprentice(user.getUserId(), user.getFamilyId(), skill, action, opId));
+        return Result.success(homesteadService.assignApprentice(user.getUserId(), user.getFamilyId(), skill, action,
+                targetLevel, charm, minProtectLevel, protect, opId));
+    }
+
+    @Operation(summary = "升级学徒的一条升级线")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "升级学徒")
+    @PostMapping("/apprentice/upgrade")
+    public Result<Map<String, Object>> upgradeApprentice(@RequestParam String skill, @RequestParam String track,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.upgradeApprentice(user.getUserId(), user.getFamilyId(), skill, track, opId));
+    }
+
+    @Operation(summary = "把学徒绑定到流水线")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "学徒绑定流水线")
+    @PostMapping("/apprentice/pipeline/assign")
+    public Result<Map<String, Object>> assignApprenticePipeline(@RequestParam String skill,
+            @RequestParam Long pipelineId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.assignApprenticePipeline(user.getUserId(), user.getFamilyId(), skill,
+                pipelineId, opId));
+    }
+
+    @Operation(summary = "保存或更新一条学徒流水线")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "保存学徒流水线")
+    @PostMapping("/apprentice/pipeline/save")
+    @SuppressWarnings("unchecked")
+    public Result<Map<String, Object>> savePipeline(@RequestBody Map<String, Object> body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        Long id = body.get("id") instanceof Number number ? number.longValue() : null;
+        String name = body.get("name") == null ? null : String.valueOf(body.get("name"));
+        List<Map<String, Object>> steps = body.get("steps") instanceof List<?> list
+                ? (List<Map<String, Object>>) list : null;
+        return Result.success(homesteadService.savePipeline(user.getUserId(), user.getFamilyId(), id, name, steps, opId));
+    }
+
+    @Operation(summary = "删除一条学徒流水线")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "删除学徒流水线")
+    @PostMapping("/apprentice/pipeline/delete")
+    public Result<Map<String, Object>> deletePipeline(@RequestParam Long id,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.deletePipeline(user.getUserId(), user.getFamilyId(), id, opId));
+    }
+
+    @Operation(summary = "扩充流水线数量")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "扩充学徒流水线")
+    @PostMapping("/apprentice/pipeline/expand")
+    public Result<Map<String, Object>> expandPipeline(
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.expandPipeline(user.getUserId(), user.getFamilyId(), opId));
     }
 
     @Operation(summary = "领取本周某门技能的周常奖励(经验 + 任务水晶 + 稀有引子)")
@@ -700,6 +763,16 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getShopCode(), dto.qtyOrOne(), opId));
     }
 
+    @Operation(summary = "大集买入每日货品")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "大集买入")
+    @PostMapping("/bazaar/buy")
+    public Result<Map<String, Object>> buyBazaar(@RequestBody @Valid HomesteadBazaarDTO dto,
+                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.buyBazaar(
+                user.getUserId(), user.getFamilyId(), dto.getOfferCode(), dto.qtyOrOne(), opId));
+    }
+
     @Operation(summary = "建造或升级场地")
     @PostMapping("/building")
     public Result<Map<String, Object>> upgradeBuilding(@RequestBody @Valid HomesteadBuildingDTO dto,
@@ -707,6 +780,34 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.upgradeBuilding(
                 user.getUserId(), user.getFamilyId(), dto.getBuildingCode(), dto.getExpectedLevel(), dto.isUseFind(), opId));
+    }
+
+    @Operation(summary = "雇佣工人加速场地施工")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "雇佣施工工人")
+    @PostMapping("/building/worker")
+    public Result<Map<String, Object>> hireWorker(@RequestBody @Valid HomesteadBuildingWorkerDTO dto,
+                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.hireWorker(
+                user.getUserId(), user.getFamilyId(), dto.getBuildingCode(), dto.getExpectedLevel(), dto.getFoodItem(), opId));
+    }
+
+    @Operation(summary = "投入素材加速场地施工")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "投入素材加速施工")
+    @PostMapping("/building/invest")
+    public Result<Map<String, Object>> investBuilding(@RequestBody @Valid HomesteadBuildingInvestDTO dto,
+                                                      @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        java.util.Map<String, Long> items = new java.util.LinkedHashMap<>();
+        if (dto.getItems() != null) {
+            for (HomesteadBuildingInvestDTO.Stack stack : dto.getItems()) {
+                if (stack.getItem() != null && stack.getQty() != null) {
+                    items.merge(stack.getItem(), stack.getQty(), Long::sum);
+                }
+            }
+        }
+        return Result.success(homesteadService.investBuilding(
+                user.getUserId(), user.getFamilyId(), dto.getBuildingCode(), dto.getExpectedLevel(), items, opId));
     }
 
     @Operation(summary = "整理随身行囊(食盒/水囊)")
@@ -791,13 +892,24 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getSlot(), opId));
     }
 
-    @Operation(summary = "给一格挂屏蔽牌")
+    @Operation(summary = "设置或清空一个技能屏蔽槽")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "设置任务屏蔽槽")
     @PostMapping("/quest/block")
-    public Result<Map<String, Object>> blockQuest(@RequestBody @Valid HomesteadQuestSlotDTO dto,
+    public Result<Map<String, Object>> blockQuest(@RequestBody @Valid HomesteadQuestBlockDTO dto,
                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
-        return Result.success(homesteadService.blockQuest(
-                user.getUserId(), user.getFamilyId(), dto.getSlot(), dto.getTargetCode(), opId));
+        return Result.success(homesteadService.setQuestBlockSlot(
+                user.getUserId(), user.getFamilyId(), dto.getSlot(), dto.getSkillCode(), opId));
+    }
+
+    @Operation(summary = "开关讨伐委托屏蔽")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "切换讨伐屏蔽")
+    @PostMapping("/quest/block-combat")
+    public Result<Map<String, Object>> blockCombat(@RequestBody @Valid HomesteadQuestBlockCombatDTO dto,
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.setQuestCombatBlock(
+                user.getUserId(), user.getFamilyId(), Boolean.TRUE.equals(dto.getBlocked()), opId));
     }
 
     @Operation(summary = "领取任务福袋")

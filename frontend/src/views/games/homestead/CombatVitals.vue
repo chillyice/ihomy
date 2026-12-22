@@ -35,7 +35,6 @@ const label = computed(() =>
   gap: 8px;
   width: clamp(184px, 23vw, 252px);
   min-height: 28px;
-  margin-inline-start: auto;
   padding: 0;
   border: none;
   background: none;

@@ -11,12 +11,11 @@ export function homesteadBadges({ questInfo, questSlots, apprentice, actions, no
   const badges = {}
   const claimable = (questSlots || []).filter((row) => row.claimable).length
   const gift = Number(questInfo?.points) >= QUEST_GIFT_POINTS ? 1 : 0
-  if (claimable + gift > 0) badges.QUEST = claimable + gift
-  if (questInfo?.visitor && !questInfo.visitor.claimed) badges.YARD = 1
   const weeklyReady = (weekly?.rows || []).filter(
     (row) => !row.claimed && Number(row.target) > 0 && Number(row.progress) >= Number(row.target),
   ).length
-  if (weeklyReady > 0) badges.WEEKLY = weeklyReady
+  if (claimable + gift + weeklyReady > 0) badges.QUEST = claimable + gift + weeklyReady
+  if (questInfo?.visitor && !questInfo.visitor.claimed) badges.VILLAGE = 1
   const apprenticeReady = (apprentice?.rows || []).filter(
     (row) => row.hired && apprenticeProjection(row, actions?.[row.action], apprentice?.keepBp, nowMs).ready,
   ).length

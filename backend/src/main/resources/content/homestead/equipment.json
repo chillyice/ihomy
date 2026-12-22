@@ -13900,13 +13900,13 @@
       "set": null,
       "name": "任务腰牌",
       "name_en": "Quest Badge",
-      "desc": "接任务时别在腰间的小木牌，做活更快。",
-      "desc_en": "A wooden badge worn while on quests; work goes faster.",
+      "desc": "接任务时别在腰间的小木牌，做当前任务的工作更快。",
+      "desc_en": "A wooden badge worn while on quests; work for your current quest goes faster.",
       "effects": [
         {
-          "kind": "TASK_SPEED",
+          "kind": "TASK_WORK_SPEED",
           "target": "ALL",
-          "bp": 200
+          "bp": 1500
         }
       ],
       "dismantle": [
@@ -14107,13 +14107,13 @@
       "set": null,
       "name": "任务令旗",
       "name_en": "Quest Banner",
-      "desc": "插在任务板边的令旗，讨伐时出手更重。",
-      "desc_en": "A banner by the quest board; hunts hit harder.",
+      "desc": "插在任务板边的令旗，任务讨伐伤害更高。",
+      "desc_en": "A banner by the quest board; quest hunts deal more damage.",
       "effects": [
         {
           "kind": "TASK_DAMAGE",
           "target": "ALL",
-          "bp": 250
+          "bp": 1500
         }
       ],
       "dismantle": [
@@ -14319,13 +14319,13 @@
       "set": null,
       "name": "任务护腕",
       "name_en": "Quest Bracer",
-      "desc": "做粗活时护住手腕的布护腕，进度更顺。",
-      "desc_en": "A cloth bracer for rough work; quests move along.",
+      "desc": "做粗活时护住手腕的布护腕，当前任务的工作经验更多。",
+      "desc_en": "A cloth bracer for rough work; current quest work grants more XP.",
       "effects": [
         {
-          "kind": "TASK_SPEED",
+          "kind": "TASK_WORK_XP",
           "target": "ALL",
-          "bp": 150
+          "bp": 500
         }
       ],
       "dismantle": [

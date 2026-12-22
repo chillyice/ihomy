@@ -3,7 +3,6 @@
     <h3 class="hs-sub">{{ label }}</h3>
     <ItemTiles :rows="tiles" :label="label" :selected="selectedId ? 'GEAR:' + selectedId : ''" @select="$emit('inspect', $event)">
       <template #marker="{ row }">
-        <b v-if="row.enhance > 0" class="hs-gear-enhance">+{{ row.enhance }}</b>
         <span v-if="row.wornSlot || row.locked || row.pending || row.reservedForMerge" class="markers">
           <span v-if="row.wornSlot" role="img" :aria-label="$t('games.homestead.gear.worn')">✓</span>
           <span v-if="row.locked" role="img" :aria-label="$t('games.homestead.compareGear.locked')">🔒</span>
@@ -45,14 +44,20 @@ const tiles = computed(() =>
 <style scoped>
 .markers {
   position: absolute;
-  bottom: 5px;
-  left: 6px;
+  top: 2px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
   display: flex;
-  gap: 2px;
+  gap: 1px;
   align-items: center;
-  font-size: 11px;
-  line-height: 16px;
+  padding: 0 2px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-card) 78%, transparent);
+  font-size: 9px;
+  line-height: 14px;
   color: var(--gs-accent);
   font-weight: 700;
+  pointer-events: none;
 }
 </style>

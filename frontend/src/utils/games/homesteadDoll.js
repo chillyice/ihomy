@@ -53,7 +53,7 @@ export function inventoryTile(row) {
     name: row.name,
     enhance: row.enhance || 0,
     tier,
-    badge: tier ? 'T' + tier : null,
+    badge: row.qty > 0 ? String(row.qty) : null,
     icon: row.icon,
     wornSlot: row.wornSlot,
     locked: row.locked,

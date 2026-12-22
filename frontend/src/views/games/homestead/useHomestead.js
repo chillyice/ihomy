@@ -963,6 +963,63 @@ export function useHomestead(onSettlement) {
       : t('games.homestead.market.resetMinutes', { m: Math.max(1, minutes) })
   })
 
+  // ---------- 大集(多个主题集市按「逢几开集」轮换,每个集市货单和随机价格独立) ----------
+  const bazaar = computed(() => state.value?.bazaar || { markets: [], resetAt: 0 })
+  const bazaarOfferView = (offer) => {
+    const isGear = offer.kind === 'GEAR'
+    const def = isGear ? gearMap.value[offer.itemCode] : itemMap.value[offer.itemCode]
+    const rarity = offer.quality ? rarityMap.value[offer.quality] : null
+    const qty = Math.max(1, Number(offer.maxQty) || 1)
+    const price = Number(offer.price) || 0
+    return {
+      ...offer,
+      kind: offer.kind,
+      itemCode: offer.itemCode,
+      quality: offer.quality || '',
+      qualityName: rarity ? pickName(rarity, locale.value) : '',
+      name: pickName(def || {}, locale.value) || offer.itemCode,
+      price,
+      basePrice: Number(offer.basePrice) || 0,
+      maxQty: qty,
+      affordable: price > 0 ? Math.min(qty, Math.floor(coins.value / price)) : qty,
+    }
+  }
+  const bazaarText = (marketId, field) => {
+    const key = `games.homestead.bazaar.markets.${marketId}.${field}`
+    return te(key) ? t(key) : ''
+  }
+  const bazaarMarkets = computed(() =>
+    (bazaar.value.markets || []).map((market) => {
+      const id = market.id
+      const offers = (market.offers || []).map(bazaarOfferView)
+      return {
+        ...market,
+        id,
+        theme: String(market.theme || id || '').toLowerCase(),
+        days: Array.isArray(market.days) ? market.days.map(Number) : [],
+        open: !!market.open,
+        nextOpenInDays: Math.max(0, Number(market.nextOpenInDays) || 0),
+        name: bazaarText(id, 'name') || id,
+        schedule: bazaarText(id, 'schedule'),
+        desc: bazaarText(id, 'desc'),
+        offers,
+      }
+    }),
+  )
+  const bazaarOffers = computed(() => bazaarMarkets.value.filter((market) => market.open).flatMap((market) => market.offers))
+  const bazaarResetText = computed(() => {
+    const resetAt = Number(bazaar.value.resetAt) || 0
+    const serverNow = Number(state.value?.serverNow) || 0
+    if (!resetAt || !serverNow) return ''
+    const left = resetAt - serverNow - elapsedMs.value
+    if (left <= 0) return t('games.homestead.bazaar.resetSoon')
+    const hours = Math.floor(left / 3600000)
+    const minutes = Math.floor((left % 3600000) / 60000)
+    return hours > 0
+      ? t('games.homestead.bazaar.resetHours', { h: hours, m: minutes })
+      : t('games.homestead.bazaar.resetMinutes', { m: Math.max(1, minutes) })
+  })
+
   /** 加成效果文案(工具/装备/场地/词缀/套装共用):基点转百分比,带目标时前置「采集·」或技能名 */
   const targetLabel = (target) => {
     if (skillMap.value[target]) return pickName(skillMap.value[target], locale.value)
@@ -1047,7 +1104,7 @@ export function useHomestead(onSettlement) {
   const gatherMinimum = computed(() =>
     Object.fromEntries((state.value?.skills || []).filter((s) => s.gatherMinimumRuns).map((s) => [s.code, s.gatherMinimumRuns])),
   )
-  function planMaterials(inputs, runs = 1, before = state.value?.player?.queueStock) {
+  function planMaterials(inputs, runs = 1, before = state.value?.player?.queueStock, shares = 1) {
     const plan = plannedMaterials(
       inputs,
       runs,
@@ -1057,6 +1114,7 @@ export function useHomestead(onSettlement) {
       gatherMinimum.value,
       queueRows.value,
       before,
+      shares,
     )
     return {
       ...plan,
@@ -1081,7 +1139,11 @@ export function useHomestead(onSettlement) {
       }),
     }
   }
-  const planWork = (code, runs, before) => planMaterials(actionMap.value[code]?.inputs, runs, before)
+  const planWork = (code, runs, before) => {
+    const def = actionMap.value[code]
+    const shares = Math.max(1, Number(gatherMinimum.value[def?.skill]?.[def?.level]) || 1)
+    return planMaterials(def?.inputs, runs, before, shares)
+  }
   const inspection = ref(null)
   /** 全量图鉴条目:内容表 + 持有状态,页面图鉴页签与物品栏共用这份 */
   const codex = computed(() => codexEntries(content.value, state.value))
@@ -2150,6 +2212,10 @@ export function useHomestead(onSettlement) {
   /** 一键估价:没穿、没锁、没有进行中升品的装备才卖得掉,合计按服务端下发的卖价累加 */
   const gearSellable = computed(() => sellableGear(gearInstRows.value))
 
+  /** 大集卖出区:背包里能卖的道具 + 闲置可卖装备 */
+  const bazaarSellRows = computed(() => bagGroups.value.flatMap((group) => group.rows).filter((row) => row.qty > 0 && row.price > 0))
+  const bazaarGearRows = computed(() => sellableGear(gearInstRows.value))
+
   // 升品面板:一次只开一件,垫子从同部位同品质里选两件
   const ascendPanel = ref(0)
   const ascendPick = ref([])
@@ -2411,8 +2477,12 @@ export function useHomestead(onSettlement) {
   })
   function buildSchedule(step) {
     if (!step) return ''
-    if (!step.planningDays) return t('games.homestead.yard.buildOnly', { build: step.buildingDays })
-    return t('games.homestead.yard.schedule', { plan: step.planningDays, build: step.buildingDays })
+    const days = (value) => {
+      const n = Number(value) || 0
+      return Number.isInteger(n) ? n : Math.round(n * 10) / 10
+    }
+    if (!step.planningDays) return t('games.homestead.yard.buildOnly', { build: days(step.buildingDays) })
+    return t('games.homestead.yard.schedule', { plan: days(step.planningDays), build: days(step.buildingDays) })
   }
   const buildingRows = computed(() =>
     (content.value?.buildings || []).map((def) => {
@@ -2441,6 +2511,12 @@ export function useHomestead(onSettlement) {
         alternate: alternateCost(step?.alternate, !project && !maxed),
         phaseText,
         finishText,
+        workers: Number(site?.workers) || 0,
+        maxWorkers: Number(site?.maxWorkers) || 0,
+        workerTotalMs: Number(site?.workerTotalMs) || 0,
+        workerShareMs: Number(site?.workerShareMs) || 0,
+        workerCoins: Number(site?.workerCoins) || 0,
+        acceleration: site?.acceleration || null,
         scheduleText: buildSchedule(schedule),
         timer:
           project && schedule
@@ -2499,7 +2575,7 @@ export function useHomestead(onSettlement) {
 
   // ---------- 任务板 ----------
   // 任务内容由服务端按 (账号, 生成轮次, 行号, 刷新次数) 现算,这里只渲染 /state 给的 quest 段:
-  // 每 8 小时补一条、列表上限 20 条;刷新成本按这条已刷次数逐次翻倍。
+  // 每 8 小时补一条、默认上限 10 条(可扩容到 50 条);刷新成本按这条已刷次数逐次翻倍。
   const questInfo = computed(
     () =>
       state.value?.quest || {
@@ -2509,11 +2585,23 @@ export function useHomestead(onSettlement) {
         visitor: { min: 1, max: 3, claimed: true, gift: [] },
         taskGear: [],
         blockCosts: [],
-        maxTasks: 20,
+        maxTasks: 10,
+        maxTasksMax: 50,
+        maxTaskCosts: [],
+        blocks: 0,
+        blockOwned: 0,
+        blockMax: 10,
+        blockSkillSlots: 0,
+        blockSkillSlotMax: 9,
+        blockSlots: [],
+        blockSkillOptions: [],
+        combatBlock: false,
+        combatBlockUnlocked: false,
         count: 0,
         spawnHours: 8,
         nextSpawnAt: 0,
-        taskSpeedBp: 0,
+        taskWorkSpeedBp: 0,
+        taskWorkXpBp: 0,
         taskDamageBp: 0,
         setBonusBp: 0,
         setRewardBp: 0,
@@ -2546,25 +2634,41 @@ export function useHomestead(onSettlement) {
     const name = pickName(actionMap.value[quest.action], locale.value)
     return t('games.homestead.quest.targetCount', { name, n: quest.target })
   }
+  const blockSkillRows = computed(() => {
+    const info = questInfo.value
+    const options = (info.blockSkillOptions || []).map((opt) => ({
+      code: opt.code,
+      kind: opt.kind,
+      icon: opt.icon || skillMap.value[opt.code]?.icon || '·',
+      name: skillName(opt.code),
+    }))
+    return (info.blockSlots || []).map((slot, index) => {
+      const code = slot.skillCode || ''
+      const opt = options.find((one) => one.code === code)
+      return {
+        slot: Number(slot.slot ?? index),
+        unlocked: !!slot.unlocked,
+        skillCode: code,
+        skillName: opt ? opt.name : code ? skillName(code) : '',
+        skillIcon: opt ? opt.icon : code ? skillMap.value[code]?.icon || '·' : '',
+      }
+    })
+  })
+  const blockSkillOptions = computed(() =>
+    (questInfo.value.blockSkillOptions || []).map((opt) => ({
+      code: opt.code,
+      kind: opt.kind,
+      icon: opt.icon || skillMap.value[opt.code]?.icon || '·',
+      name: skillName(opt.code),
+    })),
+  )
   const questSlotRows = computed(() => {
     const info = questInfo.value
-    const costs = info.blockCosts || []
-    const blockCost = Number(costs[Math.min(Number(info.blocks) || 0, Math.max(0, costs.length - 1))]) || 0
     return (info.slots || []).map((slot, index) => {
       const row = {
         slot: Number(slot.slot ?? index),
         state: String(slot.state || 'IDLE'),
-        blocked: !!slot.blocked,
-        /** 讨伐单挂的地图(杂务委托为 null),屏蔽牌按它挂 */
-        map: slot.quest?.map || null,
         mapName: '',
-        blockedCode: slot.blockedCode || null,
-        blockedMapName: '',
-        blockedLabel: '',
-        blockCost,
-        blockLocked: false,
-        blockReady: false,
-        blockTarget: '',
         refreshCost: Number(slot.refreshCost) || 0,
         nonce: Number(slot.nonce) || 0,
         tone: 'idle',
@@ -2597,15 +2701,6 @@ export function useHomestead(onSettlement) {
       row.skill = quest.targetCode || ''
       row.action = quest.action || ''
       row.mapName = quest.map ? pickName(quest.map, locale.value) : ''
-      row.blockedMapName = slot.blockedMap ? pickName(slot.blockedMap, locale.value) : ''
-      row.blockedLabel = row.blocked
-        ? row.blockedMapName
-          ? t('games.homestead.quest.blockedMapNote', { map: row.blockedMapName })
-          : t('games.homestead.quest.blockedNote')
-        : ''
-      row.blockLocked = !!row.map && !info.combatBlock
-      row.blockReady = !row.blockLocked && Number(info.blocks) < Number(info.blockMax)
-      row.blockTarget = row.map ? row.map.code : ''
       row.progress = progress
       row.total = total
       row.ratio = questRatio(progress, total)
@@ -2650,7 +2745,6 @@ export function useHomestead(onSettlement) {
       row.materialText = mats.length ? t('games.homestead.quest.materialLine', { list: mats.join(' · ') }) : ''
       if (row.state === 'QUEUED') row.note = t('games.homestead.quest.queued')
       else if (row.claimable) row.note = t('games.homestead.quest.claimable')
-      else if (row.blocked) row.note = row.blockedLabel
       return row
     })
   })
@@ -2743,8 +2837,9 @@ export function useHomestead(onSettlement) {
   const abandonQuest = (slot) => runOp((key) => homesteadApi.questAbandon(slot, key))
   const refreshQuest = (slot) => runOp((key) => homesteadApi.questRefresh(slot, key))
   const deleteQuest = (slot) => runOp((key) => homesteadApi.questDelete(slot, key))
-  /** 挂屏蔽牌:讨伐单带地图码,杂务委托不带 */
-  const blockQuest = (slot, targetCode) => runOp((key) => homesteadApi.questBlock(slot, key, targetCode))
+  /** 屏蔽槽:前 9 格选/清技能,第 10 格开关讨伐屏蔽 */
+  const setBlockSlot = (slot, skillCode) => runOp((key) => homesteadApi.questBlockSlot(slot, skillCode, key))
+  const setBlockCombat = (blocked) => runOp((key) => homesteadApi.questBlockCombat(blocked, key))
   const questGift = () => runOp((key) => homesteadApi.questGift(questInfo.value.giftSeq, key))
   const claimVisitorRow = () => runOp((key) => homesteadApi.questVisitor(key))
   const exchangeQuestRow = (row) =>
@@ -2754,8 +2849,38 @@ export function useHomestead(onSettlement) {
 
   // ---------- 学徒 ----------
   /** 学徒页:每门技能一行(未雇的也在),hired 行带待领取产出与攒取进度 */
-  const apprentice = computed(() => state.value?.apprentice || { hireCoins: 0, keepBp: 0, capHours: 0, rows: [] })
-  const hireApprentice = (row, action) => runOp((key) => homesteadApi.apprenticeHire(row.skill, key, action))
+  const apprentice = computed(
+    () =>
+      state.value?.apprentice || {
+        unlocked: false,
+        academyLevel: 0,
+        slots: 0,
+        slotsUsed: 0,
+        categoryOpen: {},
+        pipelineOpen: false,
+        pipelineLevel: 0,
+        pipelineSlots: 0,
+        pipelineExpandCost: 0,
+        pipelines: [],
+        hireCoins: 0,
+        hireTiers: [],
+        upgradeTracks: [],
+        keepBp: 4000,
+        capHours: 8,
+        rows: [],
+      },
+  )
+  const hireApprentice = (row, action, tier = 1) => runOp((key) => homesteadApi.apprenticeHire(row.skill, key, action || undefined, tier))
+  const upgradeApprentice = (row, track) => runOp((key) => homesteadApi.apprenticeUpgrade(row.skill, track, key))
+  const assignApprenticePipeline = (row, pipelineId) => runOp((key) => homesteadApi.apprenticeAssignPipeline(row.skill, pipelineId, key))
+  const saveApprenticePipeline = (payload) => runOp((key) => homesteadApi.apprenticeSavePipeline(payload, key))
+  async function deleteApprenticePipeline(row) {
+    const label = t('games.homestead.apprentice.pipeline.delete')
+    const name = row.name || t('games.homestead.apprentice.pipeline.defaultName')
+    if (!(await confirmWork(t('games.homestead.apprentice.pipeline.deleteAsk', { name }), label, label))) return
+    await runOp((key) => homesteadApi.apprenticeDeletePipeline(row.id, key))
+  }
+  const expandApprenticePipeline = () => runOp((key) => homesteadApi.apprenticeExpandPipeline(key))
   function showApprenticeReceipts(items) {
     if (!items?.length) return
     const list = items.map((one) => itemName(one.item) + ' ×' + one.qty).join(listSep.value)
@@ -2770,7 +2895,9 @@ export function useHomestead(onSettlement) {
   }
   async function dismissApprentice(row) {
     const label = t('games.homestead.apprentice.dismiss')
-    const message = t('games.homestead.apprentice.dismissAsk', { name: skillName(row.skill), coins: apprentice.value.hireCoins })
+    const tier = (apprentice.value.hireTiers || []).find((one) => Number(one.tier) === Number(row.tier))
+    const coins = tier?.coins ?? apprentice.value.hireCoins
+    const message = t('games.homestead.apprentice.dismissAsk', { name: skillName(row.skill), coins })
     if (!(await confirmWork(message, label, label))) return
     const res = await runOp((key) => homesteadApi.apprenticeDismiss(row.skill, key))
     showApprenticeReceipts(res?.apprenticeDismiss?.items)
@@ -2893,12 +3020,14 @@ export function useHomestead(onSettlement) {
       kind: 'CURRENCY',
       category: 'CURRENCY',
       desc: t('games.homestead.bagWallet.' + row.code + '.desc'),
+      source: t('games.homestead.bagWallet.' + row.code + '.source'),
       key: 'CUR:' + row.code,
       code: row.code,
       name: t('games.homestead.bagWallet.' + row.code + '.name'),
       icon: row.icon,
       qty: row.qty,
       badge: compact(row.qty),
+      owned: t('games.homestead.bagWallet.balance', { n: compact(row.qty) }),
     }))
   })
   const chestRows = computed(() =>
@@ -3731,7 +3860,7 @@ export function useHomestead(onSettlement) {
     shopPanel.value = shopPanel.value === row.code ? '' : row.code
     shopQty.value = 1
   }
-  /** 兑换上限 = 探险积分够买几份(单价 0 不限制,服务端仍会拦) */
+  /** 兑换上限 = 探险券够买几份(单价 0 不限制,服务端仍会拦) */
   const shopMax = (row) => affordableQty(points.value, Number(row.points) || 0)
   function confirmExchange(row) {
     const count = clampQty(shopQty.value, { max: shopMax(row) })
@@ -3759,7 +3888,14 @@ export function useHomestead(onSettlement) {
     const level = buildingLevel(code)
     return runOp((key) => homesteadApi.building(code, key, level, useFind))
   }
-
+  const hireWorker = (code, foodItem) => {
+    const level = buildingLevel(code)
+    return runOp((key) => homesteadApi.buildingWorker(code, key, level, foodItem))
+  }
+  const investBuilding = (code, items) => {
+    const level = buildingLevel(code)
+    return runOp((key) => homesteadApi.buildingInvest(code, key, level, items))
+  }
   // ---------- 装备 ----------
   const craftGear = async (code, useFind = false, qty = 1, queued = false, selections, feedIds) => {
     const res = await runWork((key) => homesteadApi.craftGear(code, key, useFind, qty, queued, feedIds, selections), queued)
@@ -3868,6 +4004,19 @@ export function useHomestead(onSettlement) {
     }
     const res = await runWork((key) => homesteadApi.dismantleGear(row.id, key, queued), queued)
     if (res) noticeStarted('SALVAGE', row.name, serviceEtaMs('SALVAGE', row.tier, 1), queued)
+  }
+
+  /** 大集买入:成功后提示买到的货品(装备带品质名) */
+  async function buyBazaarOffer(offer, qty = 1) {
+    if (!offer?.code) return null
+    const max = Math.max(1, Number(offer.maxQty) || 1)
+    const count = clampQty(qty, { max })
+    const result = await runOp((key) => homesteadApi.bazaarBuy(offer.code, count, key))
+    if (result) {
+      const name = offer.kind === 'GEAR' && offer.qualityName ? `${offer.qualityName}·${offer.name}` : offer.name
+      ElMessage.success(t('games.homestead.bazaar.bought', { name, n: count }))
+    }
+    return result
   }
 
   /** 卖出装备:即时成交换铜板,价格只读服务端下发的 sellPrice */
@@ -4478,7 +4627,7 @@ export function useHomestead(onSettlement) {
     visitStars: (route) => runOp((key) => homesteadApi.visitStars(route, key)),
     mergeBlueprint: (code, first, second, queued = false) =>
       runWork((key) => homesteadApi.mergeGear(first, second, key, code, queued), queued),
-    assignApprentice: (skill, action) => runOp((key) => homesteadApi.assignApprentice(skill, action, key)),
+    assignApprentice: (skill, action, config) => runOp((key) => homesteadApi.assignApprentice(skill, action, config, key)),
     changeStance: (gearId, stance) => runOp((key) => homesteadApi.gearStance(gearId, stance, key)),
     snapshotTime: computed(() => state.value?.serverNow),
     campaign,
@@ -4588,6 +4737,13 @@ export function useHomestead(onSettlement) {
     actionRows,
     idleChoices,
     inventory,
+    bazaar,
+    bazaarOffers,
+    bazaarMarkets,
+    bazaarResetText,
+    bazaarSellRows,
+    bazaarGearRows,
+    buyBazaarOffer,
     market,
     marketBonusPercent,
     marketOrders,
@@ -4642,6 +4798,8 @@ export function useHomestead(onSettlement) {
     questInfo,
     questResetText,
     questSlotRows,
+    blockSkillRows,
+    blockSkillOptions,
     taskGearRows,
     exchangeRows,
     acceptQuest,
@@ -4649,7 +4807,8 @@ export function useHomestead(onSettlement) {
     abandonQuest,
     refreshQuest,
     deleteQuest,
-    blockQuest,
+    setBlockSlot,
+    setBlockCombat,
     claimVisitorRow,
     questGift,
     exchangeQuestRow,
@@ -4657,6 +4816,11 @@ export function useHomestead(onSettlement) {
     hireApprentice,
     collectApprentice,
     dismissApprentice,
+    upgradeApprentice,
+    assignApprenticePipeline,
+    saveApprenticePipeline,
+    deleteApprenticePipeline,
+    expandApprenticePipeline,
     weekly,
     weeklyResetText,
     claimWeekly,
@@ -4702,6 +4866,8 @@ export function useHomestead(onSettlement) {
     redeemFind,
     craftTool,
     upgradeBuilding,
+    hireWorker,
+    investBuilding,
     craftGear,
     craftGem,
     socketGem,

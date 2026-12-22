@@ -14,9 +14,10 @@ const work = [
   'sellBonusBp',
   'powerBp',
   'capHours',
-  'taskSpeedBp',
+  'taskWorkSpeedBp',
   'taskDamageBp',
 ]
+const workAliases = ['taskWorkXpBp']
 const derived = ['evadeBp', 'physicalResistBp', 'magicResistBp', 'armor', 'elementResist', 'intervalMs', 'hasteBp', 'controlResistBp']
 
 it('战斗目录、工作加成与派生属性各有独立的图集位置', () => {
@@ -30,16 +31,18 @@ it('战斗目录、工作加成与派生属性各有独立的图集位置', () =
   }
   expect(cells.size).toBe(codes.length)
   expect(statArt.gatherProcessBp.backgroundImage).toBeTruthy()
+  expect(statArt.taskWorkXpBp).toEqual(statArt.xpBp)
   expect(statArt.UNKNOWN).toBeUndefined()
 })
 
 it('试穿对比沿用原属性图标，工作加成分组和气血上限变化不影响匹配', () => {
+  const allWork = [...work, ...workAliases]
   const snapshot = {
     before: { power: 12, maxHp: 120, stats: { ATK_WOOD: 5 } },
     after: { power: 14, maxHp: 135, stats: { ATK_WOOD: 6 } },
-    work: work.map((key) => ({ skill: 'WOOD', key, before: 0, after: 12 })),
+    work: allWork.map((key) => ({ skill: 'WOOD', key, before: 0, after: 12 })),
   }
   const changes = compareGear(snapshot, [{ code: 'WOOD', name: 'WOOD' }], [], (key) => key)
-  expect(changes.work.map((row) => row.statCode)).toEqual(work)
+  expect(changes.work.map((row) => row.statCode)).toEqual(allWork)
   expect(changes.combat.map((row) => row.statCode)).toEqual(['powerBp', 'HP', 'ATK_WOOD'])
 })

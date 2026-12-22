@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.mapper.HomesteadApprenticeMapper">
+
+    <select id="selectMeta" resultType="com.ihomy.entity.HomesteadApprenticeMeta">
+        SELECT `user_id` AS `userId`, `pipeline_level` AS `pipelineLevel`, `pipelines`,
+               `created_at` AS `createdAt`, `updated_at` AS `updatedAt`
+        FROM `game_homestead_apprentice_meta`
+        WHERE `user_id` = #{userId}
+    </select>
+
+    <insert id="upsertMeta">
+        INSERT INTO `game_homestead_apprentice_meta` (`user_id`, `pipeline_level`, `pipelines`)
+        VALUES (#{meta.userId}, #{meta.pipelineLevel}, #{meta.pipelines})
+        ON DUPLICATE KEY UPDATE
+            `pipeline_level` = VALUES(`pipeline_level`),
+            `pipelines` = VALUES(`pipelines`)
+    </insert>
+
+</mapper>

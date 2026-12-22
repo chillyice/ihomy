@@ -17,7 +17,7 @@
         />
       </svg>
       <div>
-        <strong>{{ t('balance', { n: shop.shells }) }}</strong>
+        <strong class="hs-token" data-hs-item="SHELLS">{{ t('balance', { n: shop.shells }) }}</strong>
         <p>{{ t('source') }}</p>
       </div>
       <button type="button" class="hs-mini" @click="$emit('sail')">{{ t('go') }} ↗</button>
@@ -56,6 +56,7 @@
               :class="{ 'is-main': offer.price && shop.shells >= offer.price }"
               :disabled="busy || !offer.price || shop.shells < offer.price"
               :aria-label="t(offer.code + '.name') + ' · ' + price(offer)"
+              data-hs-item="SHELLS"
               @click="$emit('act', { action: 'FERRY_TRAIN', target: offer.code })"
             >
               {{ price(offer) }}
@@ -81,6 +82,7 @@
               class="hs-mini"
               :class="{ 'is-main': shop.shells >= row.price && row.remaining !== 0 }"
               :disabled="busy || shop.shells < row.price || row.remaining === 0"
+              data-hs-item="SHELLS"
               @click="$emit('act', { action: 'FERRY_EXCHANGE', target: row.code })"
             >
               {{ t('redeem', { n: row.price }) }}
@@ -124,6 +126,7 @@
             class="hs-mini"
             :class="{ 'is-main': seal.active }"
             :disabled="busy || seal.active || (!seal.owned && tickets < seal.price)"
+            :data-hs-item="seal.owned ? undefined : 'TICKETS'"
             @click="$emit('act', { action: 'FERRY_STAMP', target: seal.skill })"
           >
             {{ riverLabel(seal.active ? 'active' : seal.owned ? 'use' : 'unlockStamp')

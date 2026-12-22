@@ -9,7 +9,7 @@ describe('homestead skill directory', () => {
     const rows = codes.map((code) => ({ code, icon: '★', level: 0, xp: 3, nextXp: 12 }))
     const groups = railGroups(JSON.parse(readFileSync(file, 'utf8')).skills.reverse(), rows, (key) => key)
     expect(Object.keys(journeys)).toEqual(['TRAIL', 'WILD', 'RIVER'])
-    expect(Object.keys(yardPages)).toEqual(['BAG', 'GEAR', 'SKILLS', 'YARD', 'QUEST', 'WEEKLY', 'APPRENTICE', 'SHOP', 'CODEX', 'CHAIN'])
+    expect(Object.keys(yardPages)).toEqual(['BAG', 'GEAR', 'SKILLS', 'YARD', 'QUEST', 'APPRENTICE', 'SHOP', 'CODEX', 'CHAIN'])
     expect(groups.map((g) => g.key)).toEqual(['gather', 'process', 'service', 'combat'])
     expect(groups.map((g) => g.entries.map((s) => s.code))).toEqual([
       ['WOOD', 'FORAGE', 'FISHING', 'STONE', 'RANCH', 'FARM'],

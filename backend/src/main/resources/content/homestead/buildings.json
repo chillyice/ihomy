@@ -1,5 +1,10 @@
 {
-  "comment": "小院慢生活场地表:30 座可升级场地与 19 座 1 级工坊摆件，共 49 栋。max_level=10,每级按 effects 的 bp/hours 线性累加;旧工坊的 production_effects 用于现行料理和酿造，原效果保留给旧队列，所有场地等级合计每级另给全局经验/稀有 +1bp。",
+  "acceleration": {
+    "maxWorkers": 5,
+    "workerTotalDivisor": 3,
+    "valueDivisor": 2
+  },
+  "comment": "小院慢生活场地表:31 座可升级场地与 19 座 1 级工坊摆件，共 50 栋;学堂最高 8 级,其余可按 steps 升级;max_level 为场地各自上限;每级按 effects 的 bp/hours 线性累加;旧工坊的 production_effects 用于现行料理和酿造，原效果保留给旧队列，所有场地等级合计每级另给全局经验/稀有 +1bp。",
   "buildings": [
     {
       "code": "LUMBER_YARD",
@@ -7157,6 +7162,26 @@
         }
       ],
       "skill": "ENHANCE"
+    },
+    {
+      "code": "ACADEMY",
+      "name": "学堂",
+      "name_en": "Academy",
+      "icon": "🏫",
+      "desc": "教手艺的学堂，解锁学徒并在升级后开放更多学徒、加工、高阶服务与流水线。",
+      "desc_en": "An academy that unlocks apprentices, more slots, processing, high-tier services and pipelines as it levels up.",
+      "max_level": 8,
+      "effects": [],
+      "steps": [
+        { "coins": 120, "materials": [{ "item": "SMALL_TIMBER", "qty": 60 }] },
+        { "coins": 960, "materials": [{ "item": "DRY_WOOD", "qty": 600 }, { "item": "WOOD_PLANK", "qty": 60 }] },
+        { "coins": 2200, "materials": [{ "item": "DRY_WOOD", "qty": 1800 }, { "item": "WOOD_PLANK", "qty": 160 }] },
+        { "coins": 9800, "materials": [{ "item": "PINE_LOG", "qty": 1680 }, { "item": "BLUESTONE", "qty": 840 }, { "item": "TIMBER_TRUSS", "qty": 120 }] },
+        { "coins": 19000, "materials": [{ "item": "PINE_LOG", "qty": 4200 }, { "item": "BLUESTONE", "qty": 2104 }, { "item": "TIMBER_TRUSS", "qty": 320 }] },
+        { "coins": 30000, "materials": [{ "item": "PINE_LOG", "qty": 10080 }, { "item": "BLUESTONE", "qty": 5040 }, { "item": "TIMBER_TRUSS", "qty": 720 }] },
+        { "coins": 140000, "materials": [{ "item": "CAMPHOR_WOOD", "qty": 7680 }, { "item": "BLUESTONE", "qty": 11200 }, { "item": "TIMBER_TRUSS", "qty": 1280 }, { "item": "IRON_BRACKET", "qty": 1600 }] },
+        { "coins": 230000, "materials": [{ "item": "CAMPHOR_WOOD", "qty": 15120 }, { "item": "BLUESTONE", "qty": 22400 }, { "item": "TIMBER_TRUSS", "qty": 2560 }, { "item": "IRON_BRACKET", "qty": 3200 }] }
+      ]
     }
   ],
   "schedule": [

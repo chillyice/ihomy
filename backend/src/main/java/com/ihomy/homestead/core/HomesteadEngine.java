@@ -29,7 +29,7 @@ import java.util.Map;
  * 另有 2 倍期望次数的硬保底(计数由调用方传入、结算后回传,引擎不读库)。
  * <p>
  * 等级效率加成:生活技能每级 +1% 效率(等级−1),超过动作门槛后再每级 +1%,
- * 熟练级差封顶 +100%;战斗动作不吃效率,保留等级速度。效率合计封顶 +400%(最多额外完成 4 次)。
+ * 熟练级差封顶 +100%;战斗动作不吃效率,保留等级速度。效率合计封顶 +400%(每次执行最多额外获得 4 份)。
  * <p>
  * 一次结算只推进「当前一个动作」:挂机时长先按加成上限封顶(默认 24h,仓房/鞋可放宽),
  * 之后逐次完成——每次按当时等级与生效中的料理 buff 重算单次耗时/加成,材料耗尽停在 MATERIALS。
@@ -188,7 +188,7 @@ public final class HomesteadEngine {
             long xpCredited,
             /** 触及单次保护上限后尚未处理的完整时段毫秒；后续结算从真实游标继续 */
             long pendingMs,
-            /** 队列实际完成数。耗料工作含效率连做，采集仍按轮计，磨损、委托与掷点用 completions。 */
+            /** 队列实际执行次数(自然轮次)。效率额外份额不折算执行次数，磨损、委托与掷点用 completions。 */
             long orderUnits) {
 
         /** 是否停下来了(材料耗尽/做满次数) */
@@ -241,7 +241,7 @@ public final class HomesteadEngine {
         return base + mastery;
     }
 
-    /** 合并装备/工具/场地/buff 效率与等级效率,并按效率总封顶截断(10000 = 必得多做 1 次) */
+    /** 合并装备/工具/场地/buff 效率与等级效率,并按效率总封顶截断(10000 = 每次执行必得额外 1 份) */
     public static int totalEfficiencyBp(int bonusBp, int level, int actionLevel, boolean combat) {
         long total = Math.max(0, bonusBp) + levelEfficiencyBp(level, actionLevel, combat);
         return (int) Math.min(HomesteadConst.MAX_EFFICIENCY_BP, total);
@@ -281,8 +281,8 @@ public final class HomesteadEngine {
     }
 
     /**
-     * 带「本次最多做几次」的结算(队列任务用):做满 limit 次即停,stopReason=TIMES,
-     * 窗口里剩下的时间放进 leftoverMs,由调用方交给下一件任务;limit<=0 表示不限。
+     * 带「本次最多执行几次」的结算(队列任务用):做满 limit 次执行即停,stopReason=TIMES,
+     * 效率额外份额不增加执行次数;窗口里剩下的时间放进 leftoverMs,由调用方交给下一件任务;limit<=0 表示不限。
      */
     public static SettleResult settle(SettleInput in, HomesteadContent content, Encounter encounter,
                                       java.util.function.Consumer<WorkBattle> report, long limit) {
@@ -402,18 +402,13 @@ public final class HomesteadEngine {
                 }
             }
 
-            // 效率:一次完成之外再做 floor(bp/10000) 次,余数按概率多做一次;战斗不重复。
+            // 效率:这一次执行额外获得 floor(bp/10000) 份,余数按概率再多一份;战斗不重复。
             // 等级带来的效率与装备/工具/场地/buff 效率合并后同样受 +400% 封顶。
-            // 额外完成的次数同样按次扣材料(节约照常生效),材料不够就少做几次。
+            // 额外份数同样按份扣材料(节约照常生效),材料不够就少得几份;执行次数始终只算 1 次。
             int workEffBp = totalEfficiencyBp(eff.efficiencyBp(), level, action.level(), combat);
             int extraWork = won && !combat
                     ? (int) Math.min(4L, extraUnits(1L, workEffBp, baseRoll, SALT_WORK, 0))
                     : 0;
-            // 点击做 N 份配方，只能消耗 N 份原料。效率让订单更快做完，最后一轮不能多扣料。
-            // 采集没有材料成本，仍然按轮数执行，完整保留额外产出。
-            if (limit > 0 && !inputs.isEmpty()) {
-                extraWork = (int) Math.min(extraWork, limit - orderUnits - 1L);
-            }
             for (int rep = 1; rep <= extraWork; rep++) {
                 if (!inputs.isEmpty()
                         && !consumeRep(action, stock, consumed, eff.saveBp(), derived(baseRoll, SALT_WORK, rep),
@@ -428,7 +423,7 @@ public final class HomesteadEngine {
                 for (int rep = 0; rep <= extraWork; rep++) {
                     long repRoll = rep == 0 ? baseRoll : derived(baseRoll, SALT_WORK, rep);
                     if (pool && !yields.isEmpty()) {
-                        // 地区采集每次等权抽取一种，沿用该素材的定向区间。效率额外产出不重复推进新场景委托。
+                        // 地区采集每次等权抽取一种，沿用该素材的定向区间。效率额外份数不重复推进新场景委托。
                         ActionDef.ItemAmount output = poolOutput(yields, repRoll, rep);
                         zonePicks.merge(output.item(), 1L, Long::sum);
                         long base = rollQty(output, repRoll, rep);
@@ -515,8 +510,9 @@ public final class HomesteadEngine {
 
             seq++;
             completions++;
+            // 执行次数只按自然轮次推进;效率带来的额外份数只放大产出、经验、稀有与精华,不折算额外执行。
             long reps = extraWork + 1L;
-            orderUnits += inputs.isEmpty() ? 1L : reps;
+            orderUnits++;
             XpGrant grant = xpGrant(action.xp(), eff.xpBp(), level < maxLevel ? carryBp : 0L, reps);
             long xpGain = grant.xp();
             if (!won) {
@@ -692,8 +688,8 @@ public final class HomesteadEngine {
     }
 
     /**
-     * 按次扣材料(节约按该次的掷点算)。库存不够时一件都不扣并返回 false;
-     * 基础一次与效率额外做的每一次都各调一次,序号不同、节约掷点也不同。
+     * 按份扣材料(节约按该份的掷点算)。库存不够时这一份都不扣并返回 false;
+     * 基础一份与效率额外获得的每一份都各调一次,序号不同、节约掷点也不同。
      */
     private static boolean consumeRep(ActionDef action, Map<String, Long> stock, Map<String, Long> consumed,
                                       int saveBp, long repRoll, HomesteadCrafting ingredientCatalog) {

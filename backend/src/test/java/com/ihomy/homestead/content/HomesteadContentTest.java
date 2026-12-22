@@ -54,12 +54,15 @@ class HomesteadContentTest {
         assertEquals(7, CONTENT.gearSets().size(), "三流派、两部位、两武库主题套");
         assertEquals(40, CONTENT.affixPool().size());
         assertEquals(20, CONTENT.dropGear().size(), "12 个普通装备家族各一件掉落专属 + 8 条工作线各一件");
-        assertEquals(49, CONTENT.buildings().size(), "30 座可升级场地 + 19 座 1 级工坊摆件");
+        assertEquals(50, CONTENT.buildings().size(), "31 座可升级场地 + 19 座 1 级工坊摆件");
         assertEquals(10, CONTENT.regions().size());
         assertEquals(59, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 29 增幅 + 3 保养 + 4 加急 + 12 引子");
         assertEquals(150, CONTENT.maxLevel());
         assertEquals(64, CONTENT.contentVersion().length());
-        assertEquals(20, CONTENT.questContent().board().maxTasks(), "任务列表上限 20 条");
+        assertEquals(10, CONTENT.questContent().board().maxTasks(), "任务列表默认 10 条");
+        assertEquals(50, CONTENT.questContent().board().maxTasksMax(), "任务列表最多扩到 50 条");
+        assertEquals(9, CONTENT.questContent().board().blockSkillSlots(), "前 9 格为采集/加工技能屏蔽槽");
+        assertEquals(10, CONTENT.questContent().board().blockMax(), "屏蔽槽上限 10 格");
         assertEquals(8, CONTENT.questContent().board().spawnHours(), "每 8 小时补一条");
         assertEquals(16, CONTENT.questContent().templates().size(), "四类 × 四档");
     }
@@ -167,7 +170,9 @@ class HomesteadContentTest {
                 assertEquals(0, gear.power(), "任务件不给战力:" + gear.code());
                 assertTrue(!gear.effects().isEmpty(), "任务件缺效果:" + gear.code());
                 gear.effects().forEach(effect -> assertTrue(
-                        EffectKind.TASK_SPEED.equals(effect.kind()) || EffectKind.TASK_DAMAGE.equals(effect.kind()),
+                        EffectKind.TASK_WORK_SPEED.equals(effect.kind())
+                                || EffectKind.TASK_WORK_XP.equals(effect.kind())
+                                || EffectKind.TASK_DAMAGE.equals(effect.kind()),
                         "任务件效果非法:" + gear.code()));
                 taskPerFamily.merge(gear.slot(), 1, Integer::sum);
                 return;
@@ -785,7 +790,8 @@ class HomesteadContentTest {
                 assertNull(building.unlockAction(), "摆件不解锁动作:" + building.code());
             } else {
                 assertEquals(BuildingDef.GROUP_YARD, building.group(), "场地的分组只能是 YARD:" + building.code());
-                assertEquals(10, building.maxLevel(), "场地上限应为 10:" + building.code());
+                int expectedMax = HomesteadConst.APPRENTICE_ACADEMY.equals(building.code()) ? 8 : 10;
+                assertEquals(expectedMax, building.maxLevel(), "场地上限不符:" + building.code());
                 assertEquals(building.maxLevel(), building.steps().size(), "场地档数应等于上限:" + building.code());
                 assertNull(building.nextStep(building.maxLevel()));
             }
@@ -794,6 +800,11 @@ class HomesteadContentTest {
                 assertTrue(building.effects().isEmpty(), "任务台不加属性:" + building.code());
                 assertNull(building.skill(), "任务台不挂技能:" + building.code());
                 assertNull(building.unlockAction(), "任务台不解锁动作:" + building.code());
+            } else if (HomesteadConst.APPRENTICE_ACADEMY.equals(building.code())) {
+                // 学堂只作学徒解锁门槛,不加属性也不解锁动作
+                assertTrue(building.effects().isEmpty(), "学堂不加属性:" + building.code());
+                assertNull(building.skill(), "学堂不挂技能:" + building.code());
+                assertNull(building.unlockAction(), "学堂不解锁动作:" + building.code());
             } else {
                 assertTrue(!building.effects().isEmpty(), "场地缺效果:" + building.code());
             }

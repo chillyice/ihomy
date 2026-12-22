@@ -19,15 +19,19 @@ function sourceFor(item, routes, status, gatherMinimum) {
     const state = status(def)
     if (state === 'HIDDEN') continue
     const rank = state === 'READY' ? 0 : state === 'MATERIALS' ? 1 : 2
-    const minimum = def.inputs?.length ? 1 : Math.max(1, Number(gatherMinimum[def.skill]?.[def.level]) || 1)
-    sources.push({ def, qty: Number(amount.qty) * minimum, state, rank })
+    const shares = Math.max(1, Number(gatherMinimum[def.skill]?.[def.level]) || 1)
+    sources.push({ def, shares, qty: Number(amount.qty) * shares, state, rank })
   }
   return sources.sort((a, b) => a.rank - b.rank || a.def.level - b.def.level || b.qty - a.qty)[0]
 }
 
-/** 保留所有直系材料，再逐层拆缺口。一份库存和每批的余料只用一次。 */
-export function materialPlan(inputs, runs, inventory, routes, status = () => 'READY', gatherMinimum = {}) {
+/**
+ * 保留所有直系材料，再逐层拆缺口。一份库存和每批的余料只用一次。
+ * runs 是执行次数，shares 是本次执行保底获得的份额数；每份都按配方耗料、按产出计件。
+ */
+export function materialPlan(inputs, runs, inventory, routes, status = () => 'READY', gatherMinimum = {}, shares = 1) {
   const count = Math.max(1, Math.floor(Number(runs) || 1))
+  const perRun = Math.max(1, Math.floor(Number(shares) || 1))
   const stock = { ...inventory }
   const steps = new Map()
   const required = new Map()
@@ -52,7 +56,7 @@ export function materialPlan(inputs, runs, inventory, routes, status = () => 'RE
       }
       const batches = Math.ceil(missing / source.qty)
       path.add(item)
-      expand(source.def.inputs, batches, depth + 1)
+      expand(source.def.inputs, batches * source.shares, depth + 1)
       path.delete(item)
       if (steps.get(item)?.state === 'GUIDE') continue
       stock[item] = (stock[item] || 0) + batches * source.qty - missing
@@ -63,17 +67,18 @@ export function materialPlan(inputs, runs, inventory, routes, status = () => 'RE
     return bill
   }
 
-  const bill = expand(inputs, count, 0)
+  const bill = expand(inputs, count * perRun, 0)
   // 预计的整批余料可用于减少下一步的开工次数，但在入库前仍属于总缺口。
   for (const step of steps.values()) step.missing = Math.max(0, required.get(step.item) - (inventory[step.item] || 0))
-  return { bill, count, available: ingredientRuns(inputs, inventory), steps: [...steps.values()].sort((a, b) => b.depth - a.depth) }
+  const available = Math.floor(ingredientRuns(inputs, inventory) / perRun)
+  return { bill, count, available, steps: [...steps.values()].sort((a, b) => b.depth - a.depth) }
 }
 
 // 背包与队尾分开算。后端给出的稀疏覆盖表已经扣完前序消耗，不能再减一次在途次数。
-export function plannedMaterials(inputs, runs, inventory, routes, status, gatherMinimum, queue, tail) {
-  const plan = materialPlan(inputs, runs, inventory, routes, status, gatherMinimum)
+export function plannedMaterials(inputs, runs, inventory, routes, status, gatherMinimum, queue, tail, shares = 1) {
+  const plan = materialPlan(inputs, runs, inventory, routes, status, gatherMinimum, shares)
   const projected = tail ? { ...inventory, ...tail } : null
-  const future = projected && materialPlan(inputs, runs, projected, routes, status, gatherMinimum)
+  const future = projected && materialPlan(inputs, runs, projected, routes, status, gatherMinimum, shares)
   const steps = new Map(plan.steps.map((step) => [step.item, step]))
   const futureSteps = new Map()
   for (const step of future?.steps || []) {
@@ -134,26 +139,24 @@ export function plannedRuns(step, queue) {
   return { endless, pending, remaining: endless ? 0 : Math.max(0, step.runs - pending) }
 }
 
-/** 采集次数按轮，加工按实际耗料份数。有限订单最后一轮只做剩余的份数。 */
+/** 次数按自然执行计，效率只在每次执行里额外获得份额；有限订单最后一轮照做。 */
 export function batchEstimate(row, runs, preview) {
   if (!row || !runs) return null
   const eff = Math.max(0, Number(preview?.efficiencyBp) || 0) / 10000
   const processing = row.inputs.length > 0
-  const minTimes = processing ? Math.ceil(runs / (1 + Math.ceil(eff))) : runs
-  const maxTimes = processing ? Math.ceil(runs / (1 + Math.floor(eff))) : runs
   const perMs = preview?.perMs || row.perMs
   const outputs =
     row.zone || row.gatherAll
       ? []
       : row.outputs.map((out) => {
-          // 采集以当前增益推算上下界，不把长期均值当成单次保底。
+          // 采集以当前增益推算上下界，不把长期均值当成单次保底；加工不参与多收。
           const yieldRate = processing ? 0 : Math.max(0, Number(preview?.yieldBp) || 0) / 10000
           const low = Number(out.qty) || 0
           const high = Math.max(low, Number(out.qtyMax) || 0)
-          const min = (low + Math.floor(low * yieldRate)) * (processing ? 1 : 1 + Math.floor(eff)) * runs
-          const max = (high + Math.ceil(high * yieldRate)) * (processing ? 1 : 1 + Math.ceil(eff)) * runs
+          const min = (low + Math.floor(low * yieldRate)) * (1 + Math.floor(eff)) * runs
+          const max = (high + Math.ceil(high * yieldRate)) * (1 + Math.ceil(eff)) * runs
           return { ...out, qty: min, qtyMax: max }
         })
-  const typical = processing ? Math.ceil(runs / (1 + eff)) : runs
-  return { minMs: minTimes * perMs, maxMs: maxTimes * perMs, estimatedMs: typical * perMs, outputs }
+  const ms = runs * perMs
+  return { minMs: ms, maxMs: ms, estimatedMs: ms, outputs }
 }

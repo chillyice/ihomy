@@ -37,7 +37,7 @@ export function nextProjectFinish(state) {
   return next
 }
 
-// 效率可使同一轮完成多件。最后一轮按服务端预计的剩余时长停表。
+// 效率只放大每次执行的份额，不缩短工期。最后一轮按服务端预计的剩余时长停表。
 export function serviceTiming(anchor, job) {
   if (!job) return null
   const left = Math.max(0, job.qty - (job.done || 0))

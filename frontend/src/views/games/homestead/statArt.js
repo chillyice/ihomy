@@ -29,13 +29,13 @@ const sheets = [
   [craft, [
     'speedBp', 'xpBp', 'yieldBp', 'rareBp',
     'essenceBp', 'efficiencyBp', 'saveBp', 'sellBonusBp',
-    'powerBp', 'capHours', 'taskSpeedBp', 'taskDamageBp',
+    'powerBp', 'capHours', 'taskWorkSpeedBp', 'taskDamageBp',
     'elementResist', 'intervalMs', 'hasteBp', 'controlResistBp',
   ]],
 ]
 
 export const statArt = Object.create(null)
-// 顺手加工沿用手艺栏的木刨。
+// 顺手加工沿用手艺栏的木刨；任务工作经验沿用经验的图标。
 statArt.gatherProcessBp = { backgroundImage: `url('${plane}')`, backgroundSize: 'contain', backgroundPosition: 'center' }
 for (const [src, codes] of sheets) {
   codes.forEach((code, index) => {
@@ -44,6 +44,8 @@ for (const [src, codes] of sheets) {
     statArt[code] = { backgroundImage: `url('${src}')`, backgroundPosition: `${x}% ${y}%` }
   })
 }
+
+statArt.taskWorkXpBp = statArt.xpBp
 
 // 技能图集的第四行保留给对应的新属性。
 const routeStats = ['BUFF_DURATION', 'SINGLE_DMG', 'AREA_DMG']

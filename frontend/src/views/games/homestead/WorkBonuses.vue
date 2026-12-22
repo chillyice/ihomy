@@ -76,7 +76,8 @@ const STAT_ICONS = {
   efficiencyBp: '♻️',
   saveBp: '🪶',
   powerBp: '⚔️',
-  taskSpeedBp: '🏃',
+  taskWorkSpeedBp: '🏃',
+  taskWorkXpBp: '✨',
   taskDamageBp: '🗡️',
 }
 const STAT_LABELS = {
@@ -90,7 +91,8 @@ const STAT_LABELS = {
   efficiencyBp: 'efficiency',
   saveBp: 'save',
   powerBp: 'power',
-  taskSpeedBp: 'taskSpeed',
+  taskWorkSpeedBp: 'taskWorkSpeed',
+  taskWorkXpBp: 'taskWorkXp',
   taskDamageBp: 'taskDamage',
 }
 const STAT_KIND = {
@@ -129,7 +131,7 @@ const statKeys = computed(() => {
   if (!action.battle) keys.push('efficiencyBp')
   if ((action.inputs || []).length) keys.push('saveBp')
   if (props.sheet) keys.push('sellBonusBp')
-  if (action.battle) keys.push('powerBp', 'taskSpeedBp', 'taskDamageBp')
+  if (action.battle) keys.push('powerBp', 'taskDamageBp')
   return keys
 })
 function buffMatchesTarget(buff) {
@@ -193,7 +195,7 @@ const buffIcons = computed(() => {
         guaranteed: true,
       })
     }
-    total = Number(preview.value?.bonusTotal?.[stat] ?? (total || props.bonus?.[stat] || 0))
+    total = Number(preview.value?.bonusTotal?.[stat] || total || props.bonus?.[stat] || 0)
     if (stat === 'gatherProcessBp' && preview.value?.gatherBonus) total = preview.value.gatherBonus.chancePpm / 100
     if (total <= 0 && !providers.length) continue
     icons.push({

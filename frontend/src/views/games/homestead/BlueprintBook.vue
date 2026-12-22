@@ -1,12 +1,7 @@
 <template>
   <section ref="book" class="hs-inspector book">
-    <h3 class="hs-sub">{{ $t('games.homestead.remake.blueprints') }}</h3>
-    <p v-if="error" role="alert">
-      {{ $t('games.homestead.loadFailed') }}
-      <button class="hs-mini" type="button" @click="refresh++">{{ $t('games.homestead.retry') }}</button>
-    </p>
-    <p v-else-if="!loaded" role="status">{{ $t('common.loading') }}</p>
-    <template v-else>
+    <header class="book-head">
+      <h3 class="hs-sub">{{ $t('games.homestead.remake.blueprints') }}</h3>
       <div class="book-filters">
         <select v-model="use" :aria-label="$t('games.homestead.remake.gearUse')">
           <option v-for="value in ['ALL', 'LIFE', 'COMBAT', 'BOTH']" :key="value" :value="value">
@@ -17,126 +12,167 @@
           <option value="craft">{{ $t('games.homestead.remake.manufacture') }}</option>
           <option value="merge">{{ $t('games.homestead.remake.merge') }}</option>
         </select>
-        <div class="book-select">
-          <el-select
-            v-model="selected"
-            filterable
-            :aria-label="$t('games.homestead.remake.findBlueprint')"
-            :placeholder="$t('games.homestead.remake.findBlueprint')"
-          >
-            <el-option-group v-for="group in groups" :key="group.label" :label="$t('games.homestead.remake.' + group.label)">
-              <el-option v-for="row in group.rows" :key="row.code" :value="row.code" :label="pickName(row, locale)" />
-            </el-option-group>
-          </el-select>
-        </div>
+        <input
+          v-model="keyword"
+          class="book-search"
+          type="search"
+          :aria-label="$t('games.homestead.remake.findBlueprint')"
+          :placeholder="$t('games.homestead.remake.findBlueprint')"
+        />
       </div>
-      <p v-if="!entry" class="hs-empty">{{ $t('games.homestead.compareGear.empty') }}</p>
-      <div v-else class="book-entry" :class="kind === 'merge' ? 'is-merge' : 'is-single'">
-        <div class="book-info">
-          <div class="book-name" :data-hs-item="entry.output">
-            <GearIcon :code="entry.output" fallback="⚒" />
-            <div>
-              <strong>{{ gearName(entry.output) }}</strong>
-              <p :class="{ 'hs-short': recipe && !recipe.levelOk }">
-                {{ skillName(entry.workshop) }} · {{ $t('games.homestead.workCard.level', { n: entry.level }) }}
-              </p>
-            </div>
-            <b :class="{ learned: entry.unlocked }">{{ $t('games.homestead.remake.' + (entry.unlocked ? 'learned' : 'undiscovered')) }}</b>
-          </div>
-          <div class="book-details">
-            <p v-if="recipe?.gate" class="hs-short">{{ recipe.gate }}</p>
-            <p v-if="recipe?.effectText || recipe?.attrsText" class="book-attributes">
-              {{ recipe.effectText }}<template v-if="recipe.effectText && recipe.attrsText"> · </template>
-              <GearStatLine v-if="recipe.attrsText" :stats="recipe.stats" :fallback="recipe.attrsText" />
-            </p>
-            <p class="book-source">
-              {{ sourceLabel(entry) }}
-              <template v-if="!entry.unlocked && entry.chancePpm">
-                · {{ $t('games.homestead.remake.poolChance', { n: entry.chancePpm / 10000 }) }}</template
-              >
-            </p>
-          </div>
-          <div class="book-actions">
+    </header>
+    <p v-if="error" role="alert">
+      {{ $t('games.homestead.loadFailed') }}
+      <button class="hs-mini" type="button" @click="refresh++">{{ $t('games.homestead.retry') }}</button>
+    </p>
+    <p v-else-if="!loaded" role="status">{{ $t('common.loading') }}</p>
+    <template v-else>
+      <p v-if="!filtered.length" class="hs-empty">{{ $t('games.homestead.compareGear.empty') }}</p>
+      <template v-else>
+        <section v-for="group in groups" :key="group.label" class="book-group">
+          <h4 class="hs-sub book-group-title">
+            {{ $t('games.homestead.remake.' + group.label) }}
+            <em>{{ group.rows.length }}</em>
+          </h4>
+          <ItemTiles
+            :rows="group.rows.slice(0, limit(group)).map(toTile)"
+            :selected="selected"
+            :label="$t('games.homestead.remake.' + group.label)"
+            @select="pickTile"
+          >
+            <template #marker="{ row }">
+              <span v-if="!row.unlocked" class="book-lock" aria-hidden="true">🔒</span>
+            </template>
+          </ItemTiles>
+          <div v-if="group.rows.length > step" class="book-more">
             <button
-              v-for="target in patternRoutes(entry, content)"
-              :key="target.focus || target.label"
+              v-if="limit(group) < group.rows.length"
               type="button"
               class="hs-mini"
-              @click="$emit('locate', target, origin())"
+              @click="limits[group.label] = limit(group) + step"
             >
-              {{
-                target.region
-                  ? pickName(target.region, locale)
-                  : target.box
-                    ? pickName(target.box, locale)
-                    : $t('games.homestead.' + target.label)
-              }}
-              <template v-if="target.box">
-                · {{ target.box.patternPpm / 10000 }}%<template v-if="target.box.gearRolls > 1">
-                  ×{{ target.box.gearRolls }}</template
-                ></template
-              >
-              ↗
+              {{ $t('games.homestead.codex.more', { n: Math.min(group.rows.length - limit(group), step) }) }}
             </button>
-            <p v-if="entry.progress != null && !entry.unlocked">
-              {{
-                entry.progress >= entry.threshold
-                  ? $t('games.homestead.remake.retry')
-                  : $t('games.homestead.remake.tracked', { n: entry.progress, max: entry.threshold })
-              }}
-            </p>
-            <button v-if="kind !== 'merge' && entry.unlocked" type="button" class="hs-card-go" @click="$emit('craft', entry, origin())">
-              {{ $t('games.homestead.gear.craft') }}
+            <button v-if="limit(group) > step" type="button" class="hs-mini" @click="limits[group.label] = step">
+              {{ $t('games.homestead.codex.less') }}
             </button>
           </div>
+        </section>
+        <div v-if="entry" ref="entryCard" class="book-entry" :class="kind === 'merge' ? 'is-merge' : 'is-single'">
+          <div class="book-info">
+            <div class="book-name" :data-hs-item="entry.output">
+              <GearIcon :code="entry.output" fallback="⚒" />
+              <div>
+                <strong>{{ gearName(entry.output) }}</strong>
+                <p :class="{ 'hs-short': recipe && !recipe.levelOk }">
+                  {{ skillName(entry.workshop) }} · {{ $t('games.homestead.workCard.level', { n: entry.level }) }}
+                </p>
+              </div>
+              <b :class="{ learned: entry.unlocked }">{{
+                $t('games.homestead.remake.' + (entry.unlocked ? 'learned' : 'undiscovered'))
+              }}</b>
+            </div>
+            <div class="book-details">
+              <p v-if="recipe?.gate" class="hs-short">{{ recipe.gate }}</p>
+              <p v-if="recipe?.effectText || recipe?.attrsText" class="book-attributes">
+                {{ recipe.effectText }}<template v-if="recipe.effectText && recipe.attrsText"> · </template>
+                <GearStatLine v-if="recipe.attrsText" :stats="recipe.stats" :fallback="recipe.attrsText" />
+              </p>
+              <p class="book-source">
+                {{ sourceLabel(entry) }}
+                <template v-if="!entry.unlocked && entry.chancePpm">
+                  · {{ $t('games.homestead.remake.poolChance', { n: entry.chancePpm / 10000 }) }}</template
+                >
+              </p>
+            </div>
+            <div class="book-actions">
+              <button
+                v-for="target in patternRoutes(entry, content)"
+                :key="target.focus || target.label"
+                type="button"
+                class="hs-mini"
+                @click="$emit('locate', target, origin())"
+              >
+                {{
+                  target.region
+                    ? pickName(target.region, locale)
+                    : target.box
+                      ? pickName(target.box, locale)
+                      : $t('games.homestead.' + target.label)
+                }}
+                <template v-if="target.box">
+                  · {{ target.box.patternPpm / 10000 }}%<template v-if="target.box.gearRolls > 1">
+                    ×{{ target.box.gearRolls }}</template
+                  ></template
+                >
+                ↗
+              </button>
+              <p v-if="entry.progress != null && !entry.unlocked">
+                {{
+                  entry.progress >= entry.threshold
+                    ? $t('games.homestead.remake.retry')
+                    : $t('games.homestead.remake.tracked', { n: entry.progress, max: entry.threshold })
+                }}
+              </p>
+              <button v-if="kind !== 'merge' && entry.unlocked" type="button" class="hs-card-go" @click="$emit('craft', entry, origin())">
+                {{ $t('games.homestead.gear.craft') }}
+              </button>
+            </div>
+          </div>
+          <template v-if="kind === 'merge'">
+            <div class="book-gear">
+              <div v-for="(code, index) in entry.inputs" :key="index" class="book-part">
+                <button
+                  type="button"
+                  class="hs-mini"
+                  :aria-label="$t('games.homestead.remake.partRecipe', { name: gearName(code) })"
+                  :data-hs-item="code"
+                  @click="inspect(code)"
+                >
+                  <GearIcon :code="code" /> {{ gearName(code) }} ↗
+                </button>
+                <select
+                  v-model="inputs[index]"
+                  :aria-label="gearName(code)"
+                  :disabled="!entry.unlocked || busy || !available[index]?.length"
+                >
+                  <option :value="null">
+                    {{ available[index]?.length ? $t('games.homestead.remake.chooseGear') : partReason(code) }}
+                  </option>
+                  <option v-for="row in available[index]" :key="row.id" :value="row.id">
+                    {{ [row.qualityText, row.auxName, row.enhance > 0 && '+' + row.enhance, '#' + row.id].filter(Boolean).join(' · ') }}
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div class="book-cost">
+              <CraftCosts
+                :coins="entry.coins"
+                :wallet="coins"
+                :inventory="inventory"
+                :materials="entry.materials"
+                :item-name="itemName"
+                @inspect="inspect"
+              />
+              <p v-if="entry.unlocked" class="inherit">{{ $t('games.homestead.remake.mergeInheritance') }}</p>
+              <div v-if="entry.unlocked" class="hs-recipe-line">
+                <button type="button" class="hs-card-go" :disabled="busy || !canMerge" @click="submit(false)">
+                  {{ $t('games.homestead.remake.merge') }}
+                </button>
+                <button
+                  v-if="queueFull != null"
+                  type="button"
+                  class="hs-mini"
+                  :disabled="busy || queueFull || !canMerge"
+                  @click="submit(true)"
+                >
+                  {{ $t('games.homestead.queue.add') }}
+                </button>
+              </div>
+            </div>
+          </template>
         </div>
-        <template v-if="kind === 'merge'">
-          <div class="book-gear">
-            <div v-for="(code, index) in entry.inputs" :key="index" class="book-part">
-              <button
-                type="button"
-                class="hs-mini"
-                :aria-label="$t('games.homestead.remake.partRecipe', { name: gearName(code) })"
-                :data-hs-item="code"
-                @click="inspect(code)"
-              >
-                <GearIcon :code="code" /> {{ gearName(code) }} ↗
-              </button>
-              <select v-model="inputs[index]" :aria-label="gearName(code)" :disabled="!entry.unlocked || busy || !available[index]?.length">
-                <option :value="null">{{ available[index]?.length ? $t('games.homestead.remake.chooseGear') : partReason(code) }}</option>
-                <option v-for="row in available[index]" :key="row.id" :value="row.id">
-                  {{ [row.qualityText, row.auxName, row.enhance > 0 && '+' + row.enhance, '#' + row.id].filter(Boolean).join(' · ') }}
-                </option>
-              </select>
-            </div>
-          </div>
-          <div class="book-cost">
-            <CraftCosts
-              :coins="entry.coins"
-              :wallet="coins"
-              :inventory="inventory"
-              :materials="entry.materials"
-              :item-name="itemName"
-              @inspect="inspect"
-            />
-            <p v-if="entry.unlocked" class="inherit">{{ $t('games.homestead.remake.mergeInheritance') }}</p>
-            <div v-if="entry.unlocked" class="hs-recipe-line">
-              <button type="button" class="hs-card-go" :disabled="busy || !canMerge" @click="submit(false)">
-                {{ $t('games.homestead.remake.merge') }}
-              </button>
-              <button
-                v-if="queueFull != null"
-                type="button"
-                class="hs-mini"
-                :disabled="busy || queueFull || !canMerge"
-                @click="submit(true)"
-              >
-                {{ $t('games.homestead.queue.add') }}
-              </button>
-            </div>
-          </div>
-        </template>
-      </div>
+      </template>
     </template>
   </section>
 </template>
@@ -147,9 +183,11 @@ import { useI18n } from 'vue-i18n'
 import { homesteadApi } from '@/api'
 import { pickName } from '@/utils/games/homestead'
 import { matchesGearUse } from '@/utils/games/homesteadComparison'
+import { gearTier } from '@/utils/games/homesteadTier.js'
 import CraftCosts from './CraftCosts.vue'
 import GearIcon from './GearIcon.vue'
 import GearStatLine from './GearStatLine.vue'
+import ItemTiles from './ItemTiles.vue'
 const props = defineProps({
   gear: { type: Array, default: () => [] },
   gearMap: Object,
@@ -169,6 +207,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['craft', 'locate', 'inspect'])
 const book = ref(null)
+const entryCard = ref(null)
 function origin() {
   const pattern = entry.value
   return {
@@ -184,20 +223,70 @@ function inspect(code) {
 }
 const { locale, t, te } = useI18n()
 const records = ref([])
+const apiGear = ref([])
 const loaded = ref(false)
 const error = ref(false)
 const refresh = ref(0)
 const kind = ref('craft')
 const use = ref(props.initialUse || 'ALL')
+const keyword = ref('')
 const selected = ref('')
 const inputs = ref([null, null])
-const filtered = computed(() =>
-  records.value.filter((row) => {
-    if ((row.type === 'MERGE') !== (kind.value === 'merge')) return false
-    const piece = props.gearMap?.[row.output]
-    return piece ? matchesGearUse(piece, use.value) : use.value === 'ALL' || row.use === use.value
-  }),
+const step = 18
+const limits = ref({})
+function limit(group) {
+  const base = limits.value[group.label] || step
+  const index = group.rows.findIndex((row) => row.code === selected.value)
+  return index >= 0 ? Math.max(base, index + 1) : base
+}
+watch([keyword, kind, use], () => {
+  limits.value = {}
+})
+const apiGearMap = computed(() =>
+  Object.fromEntries(
+    apiGear.value.map((row) => [
+      row.code,
+      {
+        ...row,
+        nameEn: row.nameEn || row.name_en,
+        requireLevel: row.requireLevel ?? row.require_level,
+      },
+    ]),
+  ),
 )
+const resolveGear = (code) => props.gearMap?.[code] || apiGearMap.value[code]
+const SLOT_GLYPHS = {
+  HEAD: '👒',
+  NECK: '📿',
+  SHOULDER: '🛡️',
+  BODY: '🥋',
+  CLOAK: '🧥',
+  WRIST: '📿',
+  HANDS: '🧤',
+  WAIST: '🪢',
+  FEET: '🥾',
+  RING: '💍',
+  CHARM: '🧿',
+  WEAPON: '⚔️',
+  OFF_HAND: '🗡️',
+  BOX: '📦',
+  SKIN: '🧴',
+}
+const filtered = computed(() => {
+  const needle = keyword.value.trim().toLowerCase()
+  return records.value.filter((row) => {
+    if ((row.type === 'MERGE') !== (kind.value === 'merge')) return false
+    const piece = resolveGear(row.output)
+    if (!(piece ? matchesGearUse(piece, use.value) : use.value === 'ALL' || row.use === use.value)) return false
+    if (!needle) return true
+    const name = piece ? pickName(piece, locale.value) : pickName(row, locale.value)
+    return [row.code, row.output, name, piece?.name, piece?.nameEn, row.name, row.nameEn].some((value) =>
+      String(value || '')
+        .toLowerCase()
+        .includes(needle),
+    )
+  })
+})
 const groups = computed(() =>
   [
     { label: 'learned', rows: filtered.value.filter((row) => row.unlocked) },
@@ -216,7 +305,33 @@ const canMerge = computed(() => {
     row.inputs.every((_, index) => available.value[index].some((gear) => gear.id === inputs.value[index]))
   )
 })
-const gearName = (code) => pickName(props.gearMap?.[code], locale.value) || code
+const gearName = (code) => pickName(resolveGear(code), locale.value) || code
+function toTile(row) {
+  const piece = resolveGear(row.output)
+  const name = piece ? pickName(piece, locale.value) : pickName(row, locale.value)
+  return {
+    key: row.code,
+    code: row.output,
+    name,
+    icon: SLOT_GLYPHS[piece?.slot] || '⚒',
+    tier: gearTier(piece || { requireLevel: row.level }),
+    muted: !row.unlocked,
+    dashed: !row.unlocked,
+    unlocked: row.unlocked,
+    badge: !row.unlocked && row.progress != null ? `${row.progress}/${row.threshold}` : '',
+    tileTitle: [name, t('games.homestead.remake.' + (row.unlocked ? 'learned' : 'undiscovered'))].join(' · '),
+  }
+}
+function pickTile(row) {
+  selected.value = row.key
+  nextTick(() => {
+    const card = entryCard.value
+    const scroller = book.value?.closest('.hs-main')
+    if (card && scroller && card.getBoundingClientRect().top > scroller.getBoundingClientRect().bottom - 80) {
+      card.scrollIntoView({ block: 'start' })
+    }
+  })
+}
 function sourceLabel(entry) {
   const code = entry.source
   if (code === 'RIVER') {
@@ -269,6 +384,7 @@ watch(
       const data = await homesteadApi.blueprints()
       if (active) {
         records.value = data.blueprints || []
+        apiGear.value = data.gear || []
         if (!loaded.value && props.initialBlueprint) {
           const target = records.value.find((row) => row.code === props.initialBlueprint)
           if (target) {
@@ -302,21 +418,30 @@ watch(selected, (code, previous) => {
 <style scoped>
 .hs-inspector.book {
   container-type: inline-size;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 14px 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  justify-items: stretch;
+  gap: 10px;
 }
-.book > h3.hs-sub {
+.book-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.book-head > h3.hs-sub {
   margin: 0;
+  margin-inline-end: auto;
 }
 .book-filters {
   display: grid;
-  width: min(100%, 594px);
-  justify-self: end;
-  grid-template-columns: minmax(105px, 1fr) minmax(95px, 1fr) minmax(128px, 1.65fr);
+  width: min(100%, 560px);
+  grid-template-columns: minmax(105px, 1fr) minmax(95px, 1fr) minmax(128px, 1.5fr);
   gap: 8px;
 }
-.book select {
+.book select,
+.book-search {
   min-width: 0;
   width: 100%;
   height: 32px;
@@ -332,11 +457,39 @@ watch(selected, (code, previous) => {
   color: var(--color-text-secondary);
   background: var(--hs-tone);
 }
-.book-select {
+.book-group {
+  display: grid;
+  gap: 6px;
   min-width: 0;
 }
+.book-group-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 2px 0 0;
+}
+.book-group-title em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.book-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.book-more {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
 .book-entry {
-  grid-column: 1 / -1;
   width: 100%;
   display: grid;
   align-items: start;
@@ -412,9 +565,6 @@ watch(selected, (code, previous) => {
 .book-cost {
   grid-template-columns: minmax(0, 1fr);
 }
-.book > .hs-empty {
-  grid-column: 1/-1;
-}
 @container (min-width: 655px) {
   .is-merge {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -442,10 +592,10 @@ watch(selected, (code, previous) => {
 }
 @container (max-width: 560px) {
   .book-filters {
-    grid-column: 1/-1;
+    width: 100%;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .book-select {
+  .book-search {
     grid-column: 1/-1;
   }
 }

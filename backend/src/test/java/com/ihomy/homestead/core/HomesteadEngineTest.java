@@ -93,28 +93,37 @@ class HomesteadEngineTest {
     }
 
     @Test
-    void finiteProcessingUsesTheOrderQuantityEvenWithExtraWork() {
+    void finiteProcessingLimitsExecutionsButKeepsExtraShares() {
         String code = "P2_FOOD_T1_PREP";
         long ms = CONTENT.action(code).baseMs();
+        int workEffBp = HomesteadEngine.totalEfficiencyBp(0, 150, CONTENT.action(code).level(), false);
+        long firstShares = executionShares(code, 0, 0, workEffBp);
+        assertTrue(firstShares > 1L, "150 级做 1 级动作，单次执行必带效率额外份");
         var input = in(code, 150, 0, 0, 0, 0, 6 * ms, Map.of("BEAN", 100L));
         var one = HomesteadEngine.settle(input, CONTENT, null, null, 1);
         assertEquals(1L, one.completions());
         assertEquals(1L, one.orderUnits());
-        assertEquals(2L, one.consumed().get("BEAN"));
-        assertEquals(4L, one.gained().get("P2_FOOD_T1_BASE"));
+        assertEquals(2L * firstShares, one.consumed().get("BEAN"),
+                "限量 1 次执行仍按本次完整份额扣料，不因限量截断额外份");
+        assertEquals(4L * firstShares, one.gained().get("P2_FOOD_T1_BASE"));
         assertEquals(5 * ms, one.leftoverMs());
+        long fiveShares = 0;
+        for (int seq = 0; seq < 5; seq++) fiveShares += executionShares(code, 0, seq, workEffBp);
         var five = HomesteadEngine.settle(input, CONTENT, null, null, 5);
-        assertEquals(2L, five.completions());
+        assertEquals(5L, five.completions(), "限量按执行次数计");
         assertEquals(5L, five.orderUnits());
-        assertEquals(10L, five.consumed().get("BEAN"));
-        assertEquals(20L, five.gained().get("P2_FOOD_T1_BASE"));
-        assertEquals(4 * ms, five.leftoverMs());
-        assertEquals(2L, five.actionSeqAfter(), "掷点、磨损仍按轮数推进");
+        assertEquals(2L * fiveShares, five.consumed().get("BEAN"));
+        assertEquals(4L * fiveShares, five.gained().get("P2_FOOD_T1_BASE"));
+        assertEquals(ms, five.leftoverMs());
+        assertEquals(5L, five.actionSeqAfter(), "掷点、磨损按执行次数推进");
+        long sixShares = 0;
+        for (int seq = 0; seq < 6; seq++) sixShares += executionShares(code, 0, seq, workEffBp);
         var unlimited = HomesteadEngine.settle(input, CONTENT);
         assertEquals(6L, unlimited.completions());
-        assertTrue(unlimited.orderUnits() >= 18L);
-        assertEquals(unlimited.orderUnits() * 2, unlimited.consumed().get("BEAN"));
-        assertEquals(5 + unlimited.orderUnits(), unlimited.after(five).orderUnits());
+        assertEquals(6L, unlimited.orderUnits());
+        assertEquals(2L * sixShares, unlimited.consumed().get("BEAN"));
+        assertEquals(4L * sixShares, unlimited.gained().get("P2_FOOD_T1_BASE"));
+        assertEquals(unlimited.orderUnits() + five.orderUnits(), unlimited.after(five).orderUnits());
     }
 
     @Test
@@ -197,7 +206,7 @@ class HomesteadEngineTest {
                 in("PICK_TWIG", 1, 0, 0, 0, 0, thirtyHours, Map.of()), CONTENT);
         assertTrue(r.capped());
         assertEquals(HomesteadConst.OFFLINE_CAP_MS, r.elapsedMs());
-        // 生活技能等级不加单次速度,24 小时恰好完成 8,640 件;等级涨的是额外完成效率
+        // 生活技能等级不加单次速度,24 小时恰好完成 8,640 次执行;升级只放大每次的额外份额
         assertEquals(HomesteadConst.OFFLINE_CAP_MS / 3000, r.completions());
         assertTrue(r.levelAfter() > 1);
     }
@@ -232,9 +241,9 @@ class HomesteadEngineTest {
     }
 
     @Test
-    void essenceDropsFollowDeterministicRollsOnePerCompletion() {
-        // 精华与稀有不共用通道:每次完成独立掷一次,件数恒为 1,离线重算可复现
-        // 用 0 经验的测试动作隔离等级效率,避免结算中途升级改变额外完成次数
+    void essenceDropsFollowDeterministicRollsOnePerShare() {
+        // 精华与稀有不共用通道:每份独立掷一次,每份件数恒为 1,离线重算可复现
+        // 用 0 经验的测试动作隔离等级效率,避免结算中途升级改变每次的额外份额
         ActionDef action = syntheticEssenceAction();
         String code = CONTENT.essenceItem(action.skill());
         assertEquals("ESSENCE_WOOD", code);
@@ -246,7 +255,7 @@ class HomesteadEngineTest {
         long hits = r.gained().getOrDefault(code, 0L);
         assertEquals(essenceHits(action.code(), 0, n, ppm), hits);
         assertTrue(hits > 0, "10 小时拾柴该出几件");
-        assertTrue(hits <= n, "每次完成最多一件");
+        assertTrue(hits <= n, "每份最多一件");
     }
 
     @Test
@@ -390,28 +399,28 @@ class HomesteadEngineTest {
     }
 
     @Test
-    void efficiencyDoublesWorkAndConsumesMaterialsPerRun() {
-        // 效率 100%:每次必定做两次,产出与经验翻倍,材料也按次多扣一份
+    void efficiencyDoublesSharesAndConsumesMaterialsPerShare() {
+        // 效率 100%:每次执行额外得 1 份,产出与经验按 2 份结算,材料也按 2 份扣
         HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 10000, 0, 0L, 0);
         HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
                 CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
                 Map.of("BEAN_MEAL", 20L), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
-        assertEquals(5, r.completions(), "每次两遍共扣 4 份,20 份刚好 5 次");
+        assertEquals(5, r.completions(), "每次执行两份额共扣 4 份,20 份刚好执行 5 次");
         assertEquals(20, r.gained().getOrDefault("RICE_MEAL", 0L));
         assertEquals(20, r.consumed().getOrDefault("BEAN_MEAL", 0L));
         assertEquals(HomesteadEngine.xpFor(CONTENT.action("COOK_RICE").xp(), 0) * 10, r.xpGained());
     }
 
     @Test
-    void efficiencyWithoutMaterialsStopsAtAffordableRuns() {
-        // 材料只够 1 次:效率再高也只能做这一遍,不会凭空产出
+    void efficiencyWithoutMaterialsStopsAtAffordableShares() {
+        // 3 份材料够基础 1 份 + 额外 1 份中的一半:额外份额扣不起就不发,执行仍只算 1 次
         HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 10000, 0, 0L, 0);
         HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
                 CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
                 Map.of("BEAN_MEAL", 3L), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
-        assertEquals(1, r.completions(), "每次两遍要 4 份,3 份只够一遍,第二次做不成");
+        assertEquals(1, r.completions(), "材料只够执行 1 次");
         assertEquals(2, r.gained().getOrDefault("RICE_MEAL", 0L));
         assertEquals(2, r.consumed().getOrDefault("BEAN_MEAL", 0L));
     }
@@ -452,14 +461,14 @@ class HomesteadEngineTest {
     }
 
     @Test
-    void levelEfficiencyAddsExtraCompletions() {
-        // 101 级做 1 级动作:等级效率 20000bp → 每轮必定额外完成 2 次,3000ms 仍是 1 轮
+    void levelEfficiencyAddsExtraSharesPerExecution() {
+        // 101 级做 1 级动作:等级效率 20000bp → 单次执行额外得 2 份,3000ms 仍是 1 次执行
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in("PICK_TWIG", 101, 0, 0, 0, 0, 3000, Map.of()), CONTENT);
         assertEquals(1, r.completions());
         assertEquals(0, r.progressMs());
-        assertEquals(18, r.xpGained(), "6 经验 × 3 遍");
-        assertTrue(r.gained().getOrDefault("PINE_TWIG", 0L) >= 3, "三遍产出都应入账");
+        assertEquals(18, r.xpGained(), "6 经验 × 3 份");
+        assertTrue(r.gained().getOrDefault("PINE_TWIG", 0L) >= 3, "三份额产出都应入账");
     }
 
     @Test
@@ -681,7 +690,7 @@ class HomesteadEngineTest {
         int extraWork = (int) Math.min(4L,
                 HomesteadEngine.extraUnits(1L, workEffBp, maxRoll, HomesteadEngine.SALT_WORK, 0));
         assertEquals(1, max.completions(), "生活技能等级不再缩短单轮耗时");
-        assertEquals(6L * (extraWork + 1), max.xpGained(), "仍统计工作产生的经验(含等级效率额外完成)");
+        assertEquals(6L * (extraWork + 1), max.xpGained(), "仍统计工作产生的经验(含等级效率额外份额)");
         assertEquals(0L, max.xpCredited(), "满级不再入账可用经验");
         assertEquals(0L, max.xpAfter());
         assertEquals(0L, max.xpCarryBpAfter());
@@ -749,6 +758,13 @@ class HomesteadEngineTest {
             out.merge(one.item(), HomesteadEngine.rollQty(one, baseRoll, 0), Long::sum);
         }
         return out;
+    }
+
+    /** 与引擎同口径:第 seqIndex 次自然执行在给定效率下结算的份额数(1 + 额外份) */
+    private static long executionShares(String actionCode, long seed, long seqIndex, int workEffBp) {
+        long baseRoll = HomesteadEngine.roll(seed, HomesteadEngine.actionHash(actionCode), seqIndex);
+        return 1 + Math.min(4L,
+                HomesteadEngine.extraUnits(1L, workEffBp, baseRoll, HomesteadEngine.SALT_WORK, 0));
     }
 
     /** 与引擎同口径:某动作 n 次完成按节约加成实扣的材料件数(单输入动作) */

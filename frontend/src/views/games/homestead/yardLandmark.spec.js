@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { yardLayers } from './yardLandmark'
+import { hasArt, yardLayers } from './yardLandmark'
 import { landscapes } from './yardLandscape'
 import { districts } from './yardMap'
 
@@ -19,6 +19,10 @@ describe('场地位图分层', () => {
     for (const { code, max_level: max } of buildings) {
       for (let level = 0; level <= max; level++) {
         const layers = yardLayers(code, level)
+        if (!code.startsWith('DECOR_') && !hasArt(code)) {
+          expect(layers).toEqual([])
+          continue
+        }
         expect(layers.length).toBeGreaterThan(0)
         for (const layer of layers) expect(layer.style.backgroundImage).toMatch(/\.webp|^url\("data:image\/webp/)
         const key = JSON.stringify(layers)

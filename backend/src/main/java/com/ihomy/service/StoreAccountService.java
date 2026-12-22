@@ -54,7 +54,7 @@ public class StoreAccountService {
             "recipes", "music", "homestead_player", "homestead_skill", "homestead_item",
             "homestead_tool", "homestead_gear", "homestead_wear", "homestead_building", "homestead_buff",
             "homestead_loadout", "homestead_expedition", "homestead_rare_stat", "homestead_enhance_stat", "homestead_carry",
-            "homestead_quest_state", "homestead_quest_meta", "homestead_quest_exchange", "homestead_apprentice", "homestead_weekly",
+            "homestead_quest_state", "homestead_quest_meta", "homestead_quest_exchange", "homestead_apprentice", "homestead_apprentice_meta", "homestead_weekly",
             "aiPrompts");
     private static final Set<String> SHARED = Set.of("tasks","plans","reminders","anniversaries",
             "sentMessages","directMessages","files","recipes","music");

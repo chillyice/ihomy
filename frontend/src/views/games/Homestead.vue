@@ -15,7 +15,7 @@
     body-align="stretch"
   >
     <template #titleExtra>
-      <span class="hs-purse" :title="$t('games.homestead.coins') + ' ' + coins.toLocaleString()">
+      <span class="hs-purse hs-token" data-hs-item="COIN" :aria-label="$t('games.homestead.coins') + ' ' + coins.toLocaleString()">
         <span class="hs-purse-unit">{{ $t('games.homestead.coins') }}</span>
         <b>{{ compact(coins) }}</b>
       </span>
@@ -387,11 +387,15 @@
             v-if="pane === 'VILLAGE'"
             :choices="idleChoices"
             :skill-name="skillName"
+            :item-name="itemName"
             :activity="villageActivity"
+            :busy="busy"
+            :quest-info="questInfo"
             :queue-rows="queuePending"
             @prepare="prepareVillageWork"
             @select="navigate"
             @enter="enterGame"
+            @claim-visitor="claimVisitorRow"
           >
             <template #guide>
               <JourneyGuide v-bind="journeyData" @go="startJourney" />
@@ -399,7 +403,7 @@
                 <button type="button" class="hs-mini" v-for="trade in villageTrades" :key="trade.code" @click="navigate(trade.code)">
                   {{ trade.name }} · {{ $t('games.homestead.level', { n: trade.level }) }} ↗
                 </button>
-                <button type="button" class="hs-mini" :class="{ 'is-main': weeklyReady }" @click="navigate('WEEKLY')">
+                <button type="button" class="hs-mini" :class="{ 'is-main': weeklyReady }" @click="openWeekly">
                   {{ weeklyReady ? $t('games.homestead.growth.allWeeks', { n: weeklyReady }) : $t('games.homestead.tabWeekly') }} ↗
                 </button>
               </div>
@@ -484,7 +488,7 @@
                       xp: Math.max(0, activeTrade.need - activeTrade.xp).toLocaleString(),
                     })
               }}</span>
-              <button v-if="activeWeekly" type="button" class="hs-mini" @click="navigate('WEEKLY')">
+              <button v-if="activeWeekly" type="button" class="hs-mini" @click="openWeekly">
                 {{ $t('games.homestead.growth.totalWeekly', { n: activeWeekly.progress, total: activeWeekly.target }) }}
                 {{ activeWeekly.claimed ? '✓' : '↗' }}
               </button>
@@ -764,10 +768,7 @@
               busy,
               compact,
               itemKinds,
-              market,
-              marketBonusPercent,
               marketOrders,
-              marketResetText,
               openQty,
               walletRows,
               chestRows,
@@ -968,8 +969,14 @@
           <ShopPane
             v-else-if="pane === 'SHOP'"
             @inspect="inspectItem"
+            @goto="gotoShop"
             v-bind="{
+              bazaarGearRows,
+              bazaarMarkets,
+              bazaarResetText,
+              bazaarSellRows,
               busy,
+              buyBazaarOffer,
               compact,
               confirmExchange,
               expandQueue,
@@ -978,6 +985,9 @@
               queueExpandCost,
               queueMax,
               queueSlots,
+              riverOpen,
+              sellGear,
+              sellItem,
               shopMax,
               shopPanel,
               shopQty,
@@ -990,7 +1000,10 @@
             v-bind="{
               abandonQuest,
               acceptQuest,
-              blockQuest,
+              setBlockSlot,
+              setBlockCombat,
+              blockSkillRows,
+              blockSkillOptions,
               bpToPercent,
               busy,
               claimQuest,
@@ -1012,9 +1025,15 @@
               refreshQuest,
               serviceEtaText,
               taskGearRows,
+              weekly,
+              weeklyResetText,
+              skillName,
+              claimWeekly,
+              weeklyFocusSeq,
             }"
             @inspect="inspectItem"
             @go="goQuest"
+            @weekly-go="goWeekly"
           />
           <DungeonPane
             :inventory="inventory"
@@ -1072,7 +1091,17 @@
           />
           <YardPane
             v-else-if="pane === 'YARD'"
-            v-bind="{ buildingRows, busy, upgradeBuilding, itemName, textMode, inventory, questInfo, claimVisitorRow }"
+            v-bind="{
+              buildingRows,
+              busy,
+              upgradeBuilding,
+              hireWorker,
+              investBuilding,
+              coins,
+              itemName,
+              textMode,
+              inventory,
+            }"
             :initial-code="yardFocus"
             @supply="openSupply"
             @inspect="inspectItem"
@@ -1091,19 +1120,17 @@
             :busy="busy"
             :skill-name="skillName"
             :item-name="itemName"
+            :protection-options="protectionOptions"
+            :protection-rules="protectionRules"
+            :charm-qty="charmQty"
             @hire="hireApprentice"
             @collect="collectApprentice"
             @dismiss="dismissApprentice"
-          />
-          <WeeklyPane
-            v-else-if="pane === 'WEEKLY'"
-            :weekly="weekly"
-            :reset-text="weeklyResetText"
-            :busy="busy"
-            :skill-name="skillName"
-            :item-name="itemName"
-            @claim="claimWeekly"
-            @go="goWeekly"
+            @upgrade="upgradeApprentice"
+            @pipeline-assign="assignApprenticePipeline"
+            @save-pipeline="saveApprenticePipeline"
+            @delete-pipeline="deleteApprenticePipeline"
+            @expand-pipeline="expandApprenticePipeline"
           />
         </section>
       </div>
@@ -1161,7 +1188,6 @@ import { apprenticeStock, apprenticeSupplyKey } from '@/utils/games/homesteadApp
 import { homesteadBadges } from '@/utils/games/homesteadBadges'
 import { provideToolGrowth } from './homestead/toolGrowth'
 import JourneyGuide from './homestead/JourneyGuide.vue'
-import WeeklyPane from './homestead/WeeklyPane.vue'
 import DiscoveryPanel from './homestead/DiscoveryPanel.vue'
 import { scheduledWork, weeklyPlan } from '@/utils/games/homesteadGrowth'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
@@ -1190,6 +1216,7 @@ function openWildExplore(region) {
 }
 const riverFocus = ref(null)
 const questFocus = ref('')
+const weeklyFocusSeq = ref(0)
 const saleFocus = ref(null)
 const shopFocus = ref('')
 const riverOpen = computed(() => !!expansions.value?.RIVER?.open)
@@ -1248,6 +1275,16 @@ function openChest(code) {
   navigate('SHOP')
   if (pane.value === 'SHOP') shopFocus.value = code
 }
+/** 集市商铺总览 → 其他商店页面(保持原页面,只做跳转与定位) */
+function gotoShop(target) {
+  if (target === 'QUEST_EXCHANGE') {
+    navigate('QUEST')
+    if (pane.value === 'QUEST') questFocus.value = 'exchange'
+  } else if (target === 'RIVER_SHOP' || target === 'RIVER_CARGO') {
+    navigate('RIVER')
+    if (pane.value === 'RIVER') riverFocus.value = { tab: target === 'RIVER_CARGO' ? 'cargo' : 'voyageShop' }
+  }
+}
 
 const {
   attributeSummary,
@@ -1293,6 +1330,7 @@ const {
   bpToPercent,
   dismantleGear,
   sellGear,
+  sellItem,
   inspection,
   targetLabel,
   walletRows,
@@ -1387,9 +1425,12 @@ const {
   bagAvailable,
   actionRows,
   market,
-  marketBonusPercent,
   marketOrders,
-  marketResetText,
+  bazaarMarkets,
+  bazaarResetText,
+  bazaarSellRows,
+  bazaarGearRows,
+  buyBazaarOffer,
   bagGroups,
   itemKinds,
   carryBags,
@@ -1436,6 +1477,8 @@ const {
   questInfo,
   questResetText,
   questSlotRows,
+  blockSkillRows,
+  blockSkillOptions,
   taskGearRows,
   exchangeRows,
   acceptQuest,
@@ -1443,7 +1486,8 @@ const {
   abandonQuest,
   refreshQuest,
   deleteQuest,
-  blockQuest,
+  setBlockSlot,
+  setBlockCombat,
   claimVisitorRow,
   questGift,
   exchangeQuestRow,
@@ -1451,6 +1495,11 @@ const {
   hireApprentice,
   collectApprentice,
   dismissApprentice,
+  upgradeApprentice,
+  assignApprenticePipeline,
+  saveApprenticePipeline,
+  deleteApprenticePipeline,
+  expandApprenticePipeline,
   weekly,
   weeklyResetText,
   claimWeekly,
@@ -1495,6 +1544,8 @@ const {
   useCarry,
   craftTool,
   upgradeBuilding,
+  hireWorker,
+  investBuilding,
   craftGear,
   enhanceGear,
   repairGear,
@@ -1555,7 +1606,7 @@ provide(apprenticeSupplyKey, {
   collect: collectApprentice,
   skillName,
 })
-/** 主导航红点:任务/福袋、周常、学徒产出、今日访客与采集发现 */
+/** 主导航红点:任务(含周常)/福袋、学徒产出、今日访客与采集发现 */
 const navBadges = computed(() =>
   homesteadBadges({
     questInfo: questInfo.value,
@@ -1726,6 +1777,12 @@ function viewScheduled() {
   if (inspection.value) dismissGuide()
   ElMessage.info(t('games.homestead.prepStatus.scheduled'))
   workBar.value?.showDetails()
+}
+function openWeekly() {
+  navigate('QUEST')
+  if (pane.value !== 'QUEST') return
+  questFocus.value = 'quest'
+  weeklyFocusSeq.value++
 }
 function goWeekly(row) {
   openWorkGoal(row)
@@ -4080,6 +4137,31 @@ watch([activeSkill, pane, textMode], () => {
   font-size: 11px;
   font-style: normal;
   color: var(--color-text-secondary);
+}
+.hs-block-index {
+  flex: 0 0 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.14);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+.hs-block-row.is-locked {
+  opacity: 0.68;
+}
+.hs-block-select {
+  flex: 0 1 auto;
+  max-width: 150px;
+  padding: 4px 7px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font-size: 12px;
 }
 .hs-block-note {
   flex: 0 0 auto;

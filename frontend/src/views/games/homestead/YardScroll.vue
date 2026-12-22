@@ -61,7 +61,8 @@
               <YardLandmark :code="site.code" :level="site.code === selected?.code ? viewLevel : site.row.level" />
               <span v-if="site.code === selected?.code && viewLevel !== site.row.level" class="flag">{{
                 label('see', { n: viewLevel })
-              }}</span><span v-else-if="site.row.phaseText" class="flag">{{ label('working') }}</span>
+              }}</span
+              ><span v-else-if="site.row.phaseText" class="flag">{{ label('working') }}</span>
               <span class="plaque"
                 ><b>{{ site.row.name }}</b
                 ><em>{{ site.row.level }}</em></span
@@ -112,7 +113,12 @@
         </div>
       </div>
       <div class="budget">
-        <YardBuild class="illustrated" :row="selected" v-bind="{ busy, itemName, upgradeBuilding }" @inspect="prepare" />
+        <YardBuild
+          class="illustrated"
+          :row="selected"
+          v-bind="{ busy, itemName, upgradeBuilding, hireWorker, investBuilding, coins }"
+          @inspect="prepare"
+        />
         <div class="links">
           <button v-if="partner" type="button" @click="pick(partner.code)">
             {{ label(selected.group === 'DECOR' ? 'house' : 'detail') }} · {{ partner.name }} ↗
@@ -141,6 +147,9 @@ const props = defineProps({
   busy: Boolean,
   itemName: Function,
   upgradeBuilding: Function,
+  hireWorker: Function,
+  investBuilding: Function,
+  coins: Number,
   initialCode: String,
   inventory: Object,
 })
