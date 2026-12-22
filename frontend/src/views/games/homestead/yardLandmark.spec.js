@@ -46,7 +46,7 @@ it('筹备绘图，施工敲锤，等待确认和空闲时停止', async () => {
   const source = readFileSync(new URL('./YardActivity.vue', import.meta.url), 'utf8')
   const YardActivity = { props: ['phase'], template: parse(source).descriptor.template.content }
   const render = (phase) => renderToString(h(YardActivity, { phase }))
-  expect(await render('planning')).toContain('class="pencil"')
-  expect(await render('constructing')).toContain('class="mallet"')
-  for (const phase of ['confirming', undefined]) expect(await render(phase)).not.toContain('<svg')
+  expect(await render('planning')).toContain('class="yard-activity planning"')
+  expect(await render('constructing')).toContain('class="yard-activity constructing"')
+  for (const phase of ['confirming', undefined]) expect(await render(phase)).not.toContain('yard-activity')
 })

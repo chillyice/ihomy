@@ -517,6 +517,9 @@ button.ornament {
 .growth-art {
   position: relative;
 }
+.site:has(+ .ornament) .yard-activity {
+  right: max(12%, 30px - 5%);
+}
 button.ornament .yard-activity {
   width: 90%;
   top: 5%;
