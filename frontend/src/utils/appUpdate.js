@@ -83,27 +83,32 @@ export function updatePlan({ current, latest, minSupported } = {}) {
 }
 
 /**
- * 分级更新判定:先大更新(APK),再小更新(Web 资源包),都没有则最新。
+ * 分级更新判定:优先热更新(Web 资源包),热更装不下时才下载安装包。
  *
- * - 壳版本低于服务端 APK 最新版 → `apk`(受 `minSupported` 影响,可强制);
+ * - 壳版本低于 `minSupported` → `apk`(强制更新,必须先换壳);
  * - 否则 `web` 存在、版本高于当前页面版本,且壳版本不低于 `web.minShell` → `web`(可选,不重装);
- * - 老壳没有热更能力(`webSupported === false`)或 web 信息不合法 → 只按 APK 判定;
- * - 壳版本解析失败 → `unknown`,不打扰用户。
+ * - 热更不能满足(老壳没有热更能力、web 信息不合法或壳低于 minShell)且 APK 有新版 → `apk`;
+ * - 都没有 → `none`;壳版本解析失败 → `unknown`,不打扰用户。
  */
 export function chooseUpdate({ shellVersion, pageVersion, apkLatest, minSupported, web, webSupported = true } = {}) {
-  const apkPlan = updatePlan({ current: shellVersion, latest: apkLatest, minSupported })
-  if (apkPlan.kind === 'optional' || apkPlan.kind === 'required') {
-    return { kind: 'apk', required: apkPlan.required, version: String(apkLatest || '') }
-  }
   if (!parseVersion(shellVersion)) return { kind: 'unknown', required: false, version: '' }
-  if (!webSupported || !web || typeof web !== 'object') return { kind: 'none', required: false, version: '' }
-  const webVersion = web.version
-  const minShell = web.minShell
-  if (!parseVersion(webVersion) || !parseVersion(minShell)) return { kind: 'none', required: false, version: '' }
-  if (compareVersion(shellVersion, minShell) < 0) return { kind: 'none', required: false, version: '' }
-  const page = parseVersion(pageVersion) ? pageVersion : shellVersion
-  const cmpPage = compareVersion(webVersion, page)
-  if (cmpPage > 0) return { kind: 'web', required: false, version: webVersion }
+  const apkPlan = updatePlan({ current: shellVersion, latest: apkLatest, minSupported })
+  if (apkPlan.kind === 'required') {
+    return { kind: 'apk', required: true, version: String(apkLatest || '') }
+  }
+  if (webSupported && web && typeof web === 'object') {
+    const webVersion = web.version
+    const minShell = web.minShell
+    if (parseVersion(webVersion) && parseVersion(minShell) && compareVersion(shellVersion, minShell) >= 0) {
+      const page = parseVersion(pageVersion) ? pageVersion : shellVersion
+      if (compareVersion(webVersion, page) > 0) {
+        return { kind: 'web', required: false, version: webVersion }
+      }
+    }
+  }
+  if (apkPlan.kind === 'optional') {
+    return { kind: 'apk', required: false, version: String(apkLatest || '') }
+  }
   return { kind: 'none', required: false, version: '' }
 }
 

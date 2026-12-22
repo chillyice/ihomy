@@ -93,8 +93,9 @@ public class UpdaterPlugin extends Plugin {
             call.reject("bad-file");
             return;
         }
+        boolean silent = Boolean.TRUE.equals(call.getBoolean("silent", false));
         try {
-            long id = ApkDownloads.enqueue(getContext(), url, name, false);
+            long id = ApkDownloads.enqueue(getContext(), url, name, silent);
             JSObject ret = new JSObject();
             ret.put("id", id);
             ret.put("file", name);
@@ -152,6 +153,23 @@ public class UpdaterPlugin extends Plugin {
             Log.w(TAG, "调起安装器失败", e);
             call.reject("no-installer");
         }
+    }
+
+    /** 已下好的安装包自动安装:设备所有者静默安装,其余人给一条「点此安装」通知 */
+    @PluginMethod
+    public void autoInstall(PluginCall call) {
+        String name = ApkDownloads.safeName(call.getString("file", ""));
+        if (name == null) {
+            call.reject("bad-file");
+            return;
+        }
+        File apk = ApkDownloads.find(getContext(), name);
+        if (apk == null || apk.length() < ApkDownloads.MIN_BYTES) {
+            call.reject("file-missing");
+            return;
+        }
+        ApkInstallHelper.autoInstall(getContext(), name);
+        call.resolve();
     }
 
     /** 清理安装包(默认只留 {@code keep} 指定的那个,避免缓存越攒越大);两处落点都清 */

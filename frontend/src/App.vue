@@ -307,7 +307,13 @@ watch(
       requestAnimationFrame(() => {
         window.__ihomyBootPainted = true
         // 试用新页面时，首屏真正绘制后立即确认启动成功。离线和关闭自动更新也要确认。
-        if (!import.meta.env.IHOMY_IOS_STORE && isNative) import('@/native/webUpdate').then((m) => m.webPainted()).catch(() => {})
+        // 确认后再做后台更新检查，避免和热更新首轮检查抢同一份清单。
+        if (!import.meta.env.IHOMY_IOS_STORE && isNative) {
+          import('@/native/webUpdate')
+            .then((m) => m.webPainted())
+            .then(() => import('@/native/updateCenter').then((m) => m.onAppReady()))
+            .catch(() => {})
+        }
       }),
     )
   },

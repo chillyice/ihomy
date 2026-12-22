@@ -139,12 +139,21 @@ export async function checkAppUpdate({ interactive = false } = {}) {
     if (interactive) ElMessage.warning(t('appUpdate.checkFailed'))
     return
   }
+  return presentAppUpdate(data, plan, { interactive })
+}
+
+/**
+ * 把一次更新判定落到弹窗状态；`autoStart = true` 时直接开始下载，不再等弹窗里的「立即更新」。
+ * 手动「下载更新」与后台自动下载都走这里，避免两套下载入口状态不一致。
+ */
+export async function presentAppUpdate(data, plan, { interactive = true, autoStart = false } = {}) {
+  if (!data || !plan) return false
   if (plan.kind === 'web') {
     const web = data.web || {}
     const file = webFileName(web.version)
     if (!file || !web.url || !web.sha256) {
       if (interactive) ElMessage.warning(t('appUpdate.checkFailed'))
-      return
+      return false
     }
     info = data
     fileName = file
@@ -169,35 +178,48 @@ export async function checkAppUpdate({ interactive = false } = {}) {
       error: '',
     })
     if (running) resumeDownload('web')
-    return
+    else if (autoStart) {
+      if (ready) await installNow()
+      else startDownload()
+    }
+    return true
   }
-  info = data
-  fileName = apkFileName(data.version)
-  if (!fileName) return
-  // 上次的下载还在跑 / 已经下好:接着用,别从头再拉 54MB
-  const pending = await queryApkDownload()
-  const sameFile = !!(pending && pending.file === fileName)
-  const ready = sameFile && pending.status === 'SUCCESSFUL' && Number(pending.size) >= MIN_APK_BYTES
-  // 入队/跑着/等网络都算「在飞」:别清它的落盘文件,也别重复入队
-  const running = sameFile && ['PENDING', 'RUNNING', 'PAUSED'].includes(pending.status)
-  // 其他版本的安装包与残留任务没用了(原生在入队新下载时也会撤掉旧任务);
-  // 查询失败(返回 null)时不清,免得把正在写的包当残留删掉
-  if (pending && !running) cleanupApks(ready ? fileName : '')
-  hookResume()
-  Object.assign(updateState, {
-    visible: true,
-    phase: 'available',
-    kind: 'apk',
-    version: data.version,
-    notes: data.notes || '',
-    required: plan.required,
-    downloaded: ready,
-    percent: 0,
-    done: 0,
-    total: 0,
-    error: '',
-  })
-  if (running) resumeDownload('apk')
+  if (plan.kind === 'apk') {
+    const name = apkFileName(data.version)
+    if (!name) return false
+    info = data
+    fileName = name
+    // 上次的下载还在跑 / 已经下好:接着用,别从头再拉 54MB
+    const pending = await queryApkDownload()
+    const sameFile = !!(pending && pending.file === fileName)
+    const ready = sameFile && pending.status === 'SUCCESSFUL' && Number(pending.size) >= MIN_APK_BYTES
+    // 入队/跑着/等网络都算「在飞」:别清它的落盘文件,也别重复入队
+    const running = sameFile && ['PENDING', 'RUNNING', 'PAUSED'].includes(pending.status)
+    // 其他版本的安装包与残留任务没用了(原生在入队新下载时也会撤掉旧任务);
+    // 查询失败(返回 null)时不清,免得把正在写的包当残留删掉
+    if (pending && !running) cleanupApks(ready ? fileName : '')
+    hookResume()
+    Object.assign(updateState, {
+      visible: true,
+      phase: 'available',
+      kind: 'apk',
+      version: data.version,
+      notes: data.notes || '',
+      required: !!plan.required,
+      downloaded: ready,
+      percent: 0,
+      done: 0,
+      total: 0,
+      error: '',
+    })
+    if (running) resumeDownload('apk')
+    else if (autoStart) {
+      if (ready) await installNow()
+      else startDownload()
+    }
+    return true
+  }
+  return false
 }
 
 /** 把一次进度响应落到界面状态上(查询失败不算失败,继续等) */

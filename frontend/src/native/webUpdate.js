@@ -6,6 +6,7 @@ import { compareVersion } from '@/utils/appUpdate'
 import { getWebVersion, isIOSApp } from '@/utils/platform'
 import { getAppVersion } from './version'
 import { getWebInfo, notifyWebReady, stageWeb } from './updater'
+import { onWifi } from './wifi'
 
 const AUTO = 'ihomy:web:autoUpdate'
 const NEXT = 'ihomy:web:nextUpdateCheck'
@@ -82,28 +83,70 @@ async function fetchManifest() {
   return { version, sha256, size, minShell, minIOS, signature }
 }
 
-async function stage(request) {
+function issueFor(error) {
+  return (
+    (error instanceof SyntaxError ? 'manifest' : REJECTED.get(error?.code) || REJECTED.get(error?.message ?? error)) ||
+    (webUpdateState.downloading ? 'download' : 'check')
+  )
+}
+
+// 只查清单和版本，不下载：手动检查时先看有没有新内容，再由用户点「下载更新」。
+async function inspect() {
   const [info, rawShell] = await Promise.all([getWebInfo(), getAppVersion()])
-  if (!info?.signedUpdates) return 'unavailable'
+  if (!info?.signedUpdates) return { status: 'unavailable', manifest: null }
   refresh(info)
   const manifest = await fetchManifest()
   const pending = webUpdateState.pendingVersion
   const noUpdate = pending ? 'pending' : 'latest'
-  if (!manifest) return noUpdate
+  if (!manifest) return { status: noUpdate, manifest: null }
   const { version, minShell, minIOS } = manifest
   const shell = /^V/i.test(rawShell) ? rawShell : 'V' + rawShell
   const page = getWebVersion()
-  if (!VERSION.test(shell) || !VERSION.test(page)) return 'unavailable'
-  if (compareVersion(version, page) !== 1 || (pending && compareVersion(version, pending) !== 1)) return noUpdate
-  if (webUpdateState.failedVersion === version) return 'rolledBack'
-  if (compareVersion(shell, isIOSApp() ? minIOS : minShell) === -1) return 'requiresShell'
-  if (!request.interactive && !webUpdateState.auto) return 'disabled'
+  if (!VERSION.test(shell) || !VERSION.test(page)) return { status: 'unavailable', manifest: null }
+  if (compareVersion(version, page) !== 1 || (pending && compareVersion(version, pending) !== 1)) {
+    return { status: noUpdate, manifest }
+  }
+  if (webUpdateState.failedVersion === version) return { status: 'rolledBack', manifest }
+  if (compareVersion(shell, isIOSApp() ? minIOS : minShell) === -1) return { status: 'requiresShell', manifest }
+  return { status: 'available', manifest }
+}
 
+/** 检查页面热更新是否有新内容，不下载。 */
+export async function peekWebUpdate() {
+  webUpdateState.issue = ''
+  try {
+    return await inspect()
+  } catch (error) {
+    // 仅暴露已知失败阶段，避免把系统异常、网址或签名传到界面。
+    webUpdateState.issue = issueFor(error)
+    return { status: 'unavailable', manifest: null, issue: webUpdateState.issue }
+  }
+}
+
+/** 下载并暂存一份已确认的签名页面包（手动下载与 Wi-Fi 自动更新共用）。 */
+export async function stageWebRelease(manifest) {
+  if (!manifest || typeof manifest !== 'object' || !manifest.version) throw new Error('invalid-manifest')
   webUpdateState.downloading = true
-  const result = await stageWeb(manifest)
-  if (result?.pendingVersion !== version) return 'unavailable'
-  webUpdateState.pendingVersion = version
-  return 'pending'
+  webUpdateState.issue = ''
+  try {
+    const result = await stageWeb(manifest)
+    if (result?.pendingVersion !== manifest.version) throw new Error('stage-failed')
+    webUpdateState.pendingVersion = manifest.version
+    return manifest.version
+  } catch (error) {
+    webUpdateState.issue = issueFor(error)
+    throw error
+  } finally {
+    webUpdateState.downloading = false
+  }
+}
+
+async function stage(request) {
+  const probe = await inspect()
+  if (probe.status !== 'available') return probe.status
+  if (!request.interactive && (!webUpdateState.auto || !(await onWifi()))) return 'disabled'
+  const pendingVersion = await stageWebRelease(probe.manifest)
+  return pendingVersion ? 'pending' : 'unavailable'
 }
 
 async function runCheck(request) {
@@ -115,7 +158,7 @@ async function runCheck(request) {
   } catch (error) {
     // 仅暴露已知失败阶段，避免把系统异常、网址或签名传到界面。
     const reason = error instanceof SyntaxError ? 'manifest' : REJECTED.get(error?.code) || REJECTED.get(error?.message ?? error)
-    webUpdateState.issue = reason || (webUpdateState.downloading ? 'download' : 'check')
+    webUpdateState.issue = reason || webUpdateState.issue || (webUpdateState.downloading ? 'download' : 'check')
     if (!reason) delay = RETRY
     return 'unavailable'
   } finally {

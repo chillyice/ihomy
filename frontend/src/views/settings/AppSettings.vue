@@ -12,57 +12,23 @@
     <div class="opt">
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.aboutTitle') }}</div>
-        <div class="opt-meta">{{ $t('appSettings.currentVersion', { version: appVersion }) }}</div>
-        <div v-if="!web?.supported" class="opt-meta">{{ $t('appSettings.pageVersion', { version: pageVersion }) }}</div>
-        <div class="opt-desc">{{ isIOS ? $t('appSettings.updateDescIos') : $t('appSettings.updateDesc') }}</div>
+        <div class="opt-meta">
+          {{ $t('appSettings.currentVersion', { version: appVersion }) }} ·
+          {{ $t('appSettings.pageVersion', { version: pageVersion }) }}
+        </div>
+        <div class="opt-desc" role="status" aria-live="polite">{{ updateStatusText }}</div>
       </div>
-      <el-button type="primary" plain :loading="checking" @click="onCheckUpdate">
-        {{ $t('appUpdate.check') }}
+      <el-button type="primary" plain :loading="updateBusy" :disabled="updateBusy" @click="onUpdateButton">
+        {{ updateButtonText }}
       </el-button>
     </div>
 
-    <template v-if="web?.supported">
-      <div class="opt">
-        <div class="opt-main">
-          <div class="opt-title">{{ $t('appSettings.pageVersion', { version: pageVersion }) }}</div>
-          <div class="opt-desc" role="status" aria-live="polite">
-            <template v-if="web.downloading">{{ $t('appSettings.pageDownloading') }}</template>
-            <template v-else-if="web.pendingVersion">{{ $t('appSettings.pagePending', { version: web.pendingVersion }) }}</template>
-            <template v-else-if="web.failedVersion">{{ $t('appSettings.pageRollback', { version: web.failedVersion }) }}</template>
-            <template v-else>{{ $t('appSettings.pageDesc') }}</template>
-          </div>
-        </div>
-        <el-button type="primary" plain :loading="web.checking" @click="onCheckPage">
-          {{ $t('appSettings.checkPage') }}
-        </el-button>
-      </div>
-      <div class="opt">
-        <div class="opt-main">
-          <div class="opt-title">{{ $t('appSettings.pageAuto') }}</div>
-          <div class="opt-desc">{{ $t('appSettings.pageAutoDesc') }}</div>
-        </div>
-        <el-switch :model-value="web.auto" :aria-label="$t('appSettings.pageAuto')" @change="onPageAutoChange" />
-      </div>
-    </template>
-
-    <div v-if="isIOS" class="opt">
+    <div class="opt">
       <div class="opt-main">
-        <div class="opt-title">{{ $t('appSettings.iosAutoCheck') }}</div>
-        <div class="opt-desc">{{ $t('appSettings.iosAutoCheckDesc') }}</div>
+        <div class="opt-title">{{ $t('appSettings.wifiUpdateTitle') }}</div>
+        <div class="opt-desc">{{ isIOS ? $t('appSettings.wifiUpdateDescIos') : $t('appSettings.wifiUpdateDesc') }}</div>
       </div>
-      <el-switch v-model="autoUpdate" :aria-label="$t('appSettings.iosAutoCheck')" @change="onAutoUpdateChange" />
-    </div>
-    <div v-else-if="isAndroid" class="opt">
-      <div class="opt-main">
-        <div class="opt-title">{{ $t('appSettings.autoUpdateTitle') }}</div>
-        <div class="opt-desc">{{ $t('appSettings.autoUpdateDesc') }}</div>
-        <div class="opt-meta">
-          <el-tag size="small" :type="autoUpdateDeviceOwner ? 'success' : 'info'">
-            {{ autoUpdateDeviceOwner ? $t('appSettings.autoUpdateSilent') : $t('appSettings.autoUpdateNeedConfirm') }}
-          </el-tag>
-        </div>
-      </div>
-      <el-switch v-model="autoUpdate" @change="onAutoUpdateChange" />
+      <el-switch v-model="autoUpdate" :aria-label="$t('appSettings.wifiUpdateTitle')" @change="onAutoUpdateChange" />
     </div>
   </div>
 
@@ -277,14 +243,13 @@
 import { computed, defineAsyncComponent, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getWebVersion, isAndroidApp, isIOSApp } from '@/utils/platform'
+import { getWebVersion, isIOSApp } from '@/utils/platform'
 import { haptic, hapticsEnabled, setHapticsEnabled } from '@/utils/haptics'
 
 const GameCacheSettings = defineAsyncComponent(() => import('./GameCacheSettings.vue'))
 const { t } = useI18n()
 /** 页面资源共用同一更新通道，原生安装包分别检查 APK 和 IPA。 */
 const isStore = import.meta.env.IHOMY_IOS_STORE
-const isAndroid = isAndroidApp()
 const isIOS = isIOSApp()
 
 const status = ref({ granted: false, count: 0, last: null })
@@ -293,8 +258,9 @@ const busy = ref(false)
 const appVersion = ref(getWebVersion())
 const pageVersion = getWebVersion()
 const webUpdater = shallowRef(null)
+const updateModule = shallowRef(null)
 const web = computed(() => webUpdater.value?.webUpdateState)
-const checking = ref(false)
+const uc = computed(() => updateModule.value?.updateCenterState)
 /** 保险箱指纹门:本机是否具备可用指纹/人脸 + 开关状态 */
 const bioAvailable = ref(false)
 const vaultLock = ref(false)
@@ -470,9 +436,8 @@ function onHapticsChange(v) {
 // 后台未读提醒:开关状态存在原生(Worker 直接读),这里只做界面回填
 const widgetNative = () => import('@/native/widgets')
 
-/** 闲时自动更新(默认开):排期与去重都在原生;设备所有者才真静默,其余人下好给一条通知 */
+/** Wi-Fi 自动下载更新(默认开):热更与安装包共用这个开关,原生排期/自动安装按同名偏好执行 */
 const autoUpdate = ref(true)
-const autoUpdateDeviceOwner = ref(false)
 const updaterNative = () => (import.meta.env.IHOMY_IOS_STORE ? null : import('@/native/updater'))
 
 async function loadAutoUpdate() {
@@ -481,12 +446,12 @@ async function loadAutoUpdate() {
     if (isIOS) {
       const m = await import('@/native/iosUpdate')
       autoUpdate.value = m.iosAutoCheckEnabled()
-      return
+    } else {
+      const m = await updaterNative()
+      const st = await m.getAutoUpdate()
+      autoUpdate.value = !!st.enabled
     }
-    const m = await updaterNative()
-    const st = await m.getAutoUpdate()
-    autoUpdate.value = !!st.enabled
-    autoUpdateDeviceOwner.value = !!st.deviceOwner
+    webUpdater.value?.setWebAutoUpdate(autoUpdate.value)
   } catch (e) {
     autoUpdate.value = !isIOS
   }
@@ -494,17 +459,24 @@ async function loadAutoUpdate() {
 
 async function onAutoUpdateChange(v) {
   if (import.meta.env.IHOMY_IOS_STORE) return
-  if (isIOS) {
-    try {
+  const enabled = !!v
+  try {
+    if (isIOS) {
       const m = await import('@/native/iosUpdate')
-      m.setIosAutoCheck(v)
-    } catch {
-      autoUpdate.value = !v
-      ElMessage.error(t('appSettings.fail'))
+      m.setIosAutoCheck(enabled)
+    } else {
+      const m = await updaterNative()
+      await m.setAutoUpdate(enabled)
     }
-    return
+    webUpdater.value?.setWebAutoUpdate(enabled)
+    if (enabled && updateModule.value) {
+      if (isIOS) updateModule.value.onAppReady?.()
+      else updateModule.value.autoCheckUpdate({ force: true })
+    }
+  } catch (e) {
+    autoUpdate.value = !enabled
+    ElMessage.error(t('appSettings.fail'))
   }
-  updaterNative().then((m) => m.setAutoUpdate(!!v))
 }
 
 async function loadUnreadNotify() {
@@ -800,49 +772,93 @@ async function loadVersion() {
   }
 }
 
-function onPageAutoChange(value) {
-  try {
-    webUpdater.value.setWebAutoUpdate(value)
-    if (value) webUpdater.value.checkWebUpdate()
-  } catch {
-    ElMessage.error(t('appSettings.fail'))
+const canDownloadUpdate = computed(() => {
+  const target = uc.value?.target
+  return !!target && target.kind !== 'none' && target.kind !== 'pending'
+})
+
+const updateButtonText = computed(() => (canDownloadUpdate.value ? t('appSettings.downloadUpdate') : t('appSettings.checkUpdate')))
+
+const updateBusy = computed(() => !!(uc.value?.checking || uc.value?.downloading || web.value?.checking || web.value?.downloading))
+
+const updateStatusText = computed(() => {
+  if (web.value?.downloading) return t('appSettings.pageDownloading')
+  if (web.value?.pendingVersion) return t('appSettings.pagePending', { version: web.value.pendingVersion })
+  if (web.value?.failedVersion) return t('appSettings.pageRollback', { version: web.value.failedVersion })
+  const state = uc.value
+  if (state?.phase === 'available' && state.target) {
+    const target = state.target
+    if (target.kind === 'web' || target.kind === 'legacy-web') {
+      return t('appSettings.updateFoundWeb', { version: target.version })
+    }
+    if (target.kind === 'apk') return t('appSettings.updateFoundApk', { version: target.version })
+    if (target.kind === 'ios') return t('appSettings.updateFoundIos', { version: target.version })
   }
-}
+  if (state?.phase === 'downloaded') return t('appSettings.updateDownloaded')
+  if (state?.phase === 'latest') return t('appSettings.updateLatest')
+  if (state?.phase === 'error') {
+    const issue = state.issue || web.value?.issue || 'check'
+    if (['check', 'manifest', 'verification', 'archive', 'download'].includes(issue)) {
+      return t(`appSettings.pageIssue.${issue}`)
+    }
+    return t('appUpdate.checkFailed')
+  }
+  return isIOS ? t('appSettings.updateDescIos') : t('appSettings.updateDesc')
+})
 
-async function onCheckPage() {
-  const result = await webUpdater.value.checkWebUpdate(true)
-  if (result === 'latest') ElMessage.success(t('appSettings.pageLatest'))
-  else if (result === 'pending') ElMessage.success(t('appSettings.pagePending', { version: web.value.pendingVersion }))
-  else if (result === 'rolledBack') ElMessage.warning(t('appSettings.pageRollback', { version: web.value.failedVersion }))
-  else if (result === 'requiresShell') ElMessage.info(t('appSettings.pageNeedsShell'))
-  else if (web.value.issue) ElMessage.warning(t(`appSettings.pageIssue.${web.value.issue}`))
-  else ElMessage.warning(t('appSettings.pageFailed'))
-}
-
-/** 手动检查更新:有新版本会弹出更新弹窗,已是最新/失败给一条轻提示 */
-async function onCheckUpdate() {
-  if (import.meta.env.IHOMY_IOS_STORE) return
-  checking.value = true
-  try {
-    const m = await import('@/native/appUpdate')
-    await m.checkAppUpdate({ interactive: true })
+/** 同一个按钮:先检查,发现新内容后变成「下载更新」,点击按热更优先下载。 */
+async function onUpdateButton() {
+  if (import.meta.env.IHOMY_IOS_STORE || !updateModule.value) return
+  const m = updateModule.value
+  const state = m.updateCenterState
+  const target = state.target
+  if (target && target.kind !== 'none' && target.kind !== 'pending') {
+    const kind = target.kind
+    const ok = await m.downloadUpdate()
+    if (!ok) {
+      if (kind !== 'ios') ElMessage.warning(t('appSettings.pageFailed'))
+      return
+    }
+    if (state.phase === 'downloaded' && state.target) {
+      ElMessage.success(t('appSettings.pagePending', { version: state.target.version }))
+    } else if (state.phase === 'error') {
+      ElMessage.warning(t('appSettings.pageFailed'))
+    }
     await loadVersion()
-  } catch (e) {
-    console.warn('[appSettings] 检查更新失败', e)
+    return
+  }
+  const result = await m.checkForUpdate()
+  if (!result) {
     ElMessage.warning(t('appUpdate.checkFailed'))
-  } finally {
-    checking.value = false
+    return
+  }
+  if (result.kind === 'none') ElMessage.success(t('appSettings.updateLatest'))
+  else if (result.kind === 'pending') ElMessage.success(t('appSettings.pagePending', { version: result.version }))
+  else if (result.kind === 'web' || result.kind === 'legacy-web') {
+    ElMessage.info(t('appSettings.updateFoundWeb', { version: result.version }))
+  } else if (result.kind === 'apk') ElMessage.info(t('appSettings.updateFoundApk', { version: result.version }))
+  else if (result.kind === 'ios') ElMessage.info(t('appSettings.updateFoundIos', { version: result.version }))
+  await loadVersion()
+}
+
+async function loadUpdateModules() {
+  if (import.meta.env.IHOMY_IOS_STORE) return
+  try {
+    const [w, u] = await Promise.all([import('@/native/webUpdate'), import('@/native/updateCenter')])
+    webUpdater.value = w
+    updateModule.value = u
+  } catch (e) {
+    console.warn('[appSettings] 加载更新模块失败', e)
   }
 }
 
 onMounted(async () => {
   load()
   loadVersion()
-  if (!import.meta.env.IHOMY_IOS_STORE) import('@/native/webUpdate').then((m) => (webUpdater.value = m)).catch(() => {})
+  if (!import.meta.env.IHOMY_IOS_STORE) loadUpdateModules().then(loadAutoUpdate)
   loadDiagnostics()
   loadUnreadNotify()
   loadDailyWeather()
-  if (!isStore) loadAutoUpdate()
   loadPhotoBackup()
   await loadBiometric()
   await loadAppLock()

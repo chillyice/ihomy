@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from '@/utils/overlayFeedback'
 import { IOS_REPO, iosBuildUrl, iosCandidates } from '@/utils/appUpdate'
 import i18n from '@/i18n'
 import { getAppVersion } from './version'
+import { onWifi } from './wifi'
 
 const t = (key, params) => i18n.global.t(key, params)
 const AUTO = 'ihomy:ios:checkUpdates'
@@ -37,7 +38,7 @@ async function github(path, signal) {
   return res.json()
 }
 
-async function findUpdate() {
+export async function findIosUpdate() {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 10000)
   try {
@@ -56,24 +57,30 @@ async function findUpdate() {
   }
 }
 
+export async function openIosUpdate(update) {
+  if (!update || !update.url) return false
+  try {
+    await ElMessageBox.confirm(t('appUpdate.iosInstructions'), t('appUpdate.title', { version: update.version }), {
+      confirmButtonText: t('appUpdate.iosOpenBuild'),
+      cancelButtonText: t('appUpdate.later'),
+      type: 'info',
+    })
+  } catch {
+    return false
+  }
+  await Browser.open({ url: update.url })
+  return true
+}
+
 async function check(request) {
   try {
-    const update = await findUpdate()
-    if (!request.interactive && (!iosAutoCheckEnabled() || document.hidden)) return
+    const update = await findIosUpdate()
+    if (!request.interactive && (!iosAutoCheckEnabled() || document.hidden || !(await onWifi()))) return
     if (!update) {
       if (request.interactive) ElMessage.info(t('appUpdate.iosNoUpdate'))
       return
     }
-    try {
-      await ElMessageBox.confirm(t('appUpdate.iosInstructions'), t('appUpdate.title', { version: update.version }), {
-        confirmButtonText: t('appUpdate.iosOpenBuild'),
-        cancelButtonText: t('appUpdate.later'),
-        type: 'info',
-      })
-    } catch {
-      return
-    }
-    await Browser.open({ url: update.url })
+    await openIosUpdate(update)
   } catch {
     if (request.interactive) ElMessage.warning(t('appUpdate.checkFailed'))
   }

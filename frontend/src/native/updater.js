@@ -27,10 +27,15 @@ export async function installApk(file) {
   await IhomyUpdater.install({ file })
 }
 
-/** 交给系统下载器后台下载(锁屏/切后台/进程被杀都继续);返回 { id, file } */
-export async function startApkDownload({ url, file }) {
-  const res = await IhomyUpdater.download({ url, file })
+/** 交给系统下载器后台下载(锁屏/切后台/进程被杀都继续);silent=true 时不显示下载通知;返回 { id, file } */
+export async function startApkDownload({ url, file, silent = false }) {
+  const res = await IhomyUpdater.download({ url, file, silent: !!silent })
   return res || null
+}
+
+/** 已下好的安装包走原生自动安装:设备所有者静默安装,其余人给一条「点此安装」通知 */
+export async function autoInstallApk(file) {
+  await IhomyUpdater.autoInstall({ file })
 }
 
 /** 查后台下载进度:返回 { status, bytes, total, size, file };查询失败返回 null(调用方按「未知」继续等) */

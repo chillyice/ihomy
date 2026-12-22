@@ -33,8 +33,7 @@ export function bootNative() {
       isIOSApp()
         ? import('./appleHealth').then((m) => m.installAppleHealthBridge())
         : import('./health').then((m) => m.installHealthBridge()),
-      // 更新检查放最后:等前面的能力就绪,且不阻塞其它初始化
-      !import.meta.env.IHOMY_IOS_STORE && import('./appUpdate').then((m) => m.checkAppUpdate()),
+      // 更新检查在首屏确认后由 App.vue 启动 updateCenter，不再于启动时弹可选更新窗
     ]).then((results) => {
       for (const r of results) {
         if (r.status === 'rejected') console.warn('[native] 初始化项失败', r.reason)

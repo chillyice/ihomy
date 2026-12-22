@@ -132,7 +132,7 @@ describe('webFileName Web 资源包缓存文件名', () => {
 describe('chooseUpdate 分级更新判定', () => {
   const web = (version, minShell = 'V17.84') => ({ version, minShell, sha256: 'a'.repeat(64), size: 1000 })
 
-  it('APK 有新版本时优先走大更新(即使 web 也更新)', () => {
+  it('APK 与 web 都有新版时优先走热更新', () => {
     expect(
       chooseUpdate({
         shellVersion: 'V17.84',
@@ -141,7 +141,19 @@ describe('chooseUpdate 分级更新判定', () => {
         minSupported: 'V17.80',
         web: web('V17.95'),
       }),
-    ).toEqual({ kind: 'apk', required: false, version: 'V17.90' })
+    ).toEqual({ kind: 'web', required: false, version: 'V17.95' })
+  })
+
+  it('热更新不满足条件时回落到安装包', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.84',
+        apkLatest: 'V17.99',
+        minSupported: 'V17.80',
+        web: web('V18.0', 'V17.99'),
+      }),
+    ).toEqual({ kind: 'apk', required: false, version: 'V17.99' })
   })
 
   it('低于最低支持版本时标记强制更新', () => {
