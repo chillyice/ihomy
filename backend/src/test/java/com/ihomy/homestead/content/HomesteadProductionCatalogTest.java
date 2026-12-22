@@ -13,6 +13,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -251,22 +252,47 @@ class HomesteadProductionCatalogTest {
         }
         List<String> oldActions = new ArrayList<>();
         CATALOG.legacyFood().forEach(row -> oldActions.add(row.legacyAction()));
-        assertTrue(oldActions.stream().allMatch(code -> CONTENT.action(code) != null));
-        CATALOG.legacyFood().forEach(row -> assertEquals(row.action(), CATALOG.currentWork(row.legacyAction())));
-        assertEquals("P2_FOOD_T1_FINISH_1", CATALOG.currentWork("COOK_RICE"));
-        assertEquals("P2_DRINK_T1_PREP", CATALOG.currentWork("PRESS_BERRIES"));
+        assertTrue(oldActions.stream().allMatch(code -> CONTENT.action(code) == null));
+        assertNull(CONTENT.action("DIG_GRAPHITE"));
+        assertNull(CONTENT.action("ZONE_STONE_T2"));
+        assertNull(CONTENT.item("GRAPHITE"));
+        assertNotNull(CONTENT.action("G2_STONE_T2_D"));
+        assertNotNull(CONTENT.item(CONTENT.action("G2_STONE_T2_D").yields().getFirst().item()));
         assertFalse(CATALOG.visibleActions(CONTENT.actions()).stream().anyMatch(action -> oldActions.contains(action.code())));
     }
 
     @Test
-    void ordinaryWorkshopJobsCombineRetiredStockWithCurrentMaterialsAndChargeOnlyCompletedWork() {
+    void currentRewardsAndWorkNeverReintroduceRetiredStock() {
+        var recipes = CONTENT.crafting();
+        var quests = CONTENT.questContent();
+        quests.templates().forEach(template -> template.materials().forEach(row -> assertNotNull(CONTENT.item(row.item()), row.item())));
+        quests.giftPool().forEach(code -> assertNotNull(CONTENT.item(code), code));
+        quests.visitor().pool().forEach(code -> assertNotNull(CONTENT.item(code), code));
+        for (var region : CONTENT.regions()) {
+            for (var event : region.events()) for (var loot : event.loot()) {
+                if (loot.item() != null) assertFalse(recipes.retiredItem(loot.item()), loot.item());
+            }
+        }
+        for (var shop : CONTENT.shops()) {
+            assertFalse(recipes.retiredItem(shop.item()), shop.code());
+            shop.pool().forEach(loot -> assertFalse(recipes.retiredItem(loot.item()), shop.code()));
+        }
+        for (var action : CONTENT.actions()) {
+            assertFalse(CATALOG.retiredWork(action.code()), action.code());
+            action.inputs().forEach(input -> assertFalse(recipes.retiredItem(input.item()), action.code()));
+            action.yields().forEach(output -> assertFalse(recipes.retiredItem(output.item()), action.code()));
+        }
+    }
+
+    @Test
+    void ordinaryWorkshopJobsIgnoreRetiredStockAndChargeOnlyCompletedWork() {
         var action = CONTENT.action("MAKE_WILLOW_STRIP");
         long start = 1_000_000L;
         var inventory = Map.of("DRY_WOOD", 1L, "M2_WOOD_T2_MAIN", 6L, "WILLOW", 6L);
         var result = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 13, 0, 0, 0,
                 start, start + action.baseMs() * 3, inventory), CONTENT);
         assertEquals(1, result.completions());
-        assertEquals(Map.of("DRY_WOOD", 1L, "M2_WOOD_T2_MAIN", 3L, "WILLOW", 3L), result.consumed());
+        assertEquals(Map.of("M2_WOOD_T2_MAIN", 4L, "WILLOW", 3L), result.consumed());
         assertEquals(Map.of("WILLOW_STRIP", 4L), result.gained());
     }
 

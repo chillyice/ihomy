@@ -96,7 +96,7 @@ class HomesteadBazaarTest {
                 if (HomesteadBazaar.KIND_BASIC.equals(offer.kind())) {
                     ItemDef item = CONTENT.item(offer.itemCode());
                     assertNotNull(item);
-                    assertTrue(item.sellPrice() > 0);
+                    assertTrue(item.sellPrice() > 0 || CONTENT.kitchenPrice(item.code()) > 0);
                     assertTrue(Set.of(ItemDef.CAT_MATERIAL, ItemDef.CAT_PRODUCT, ItemDef.CAT_FOOD, ItemDef.CAT_DRINK)
                             .contains(item.category()));
                 } else if (HomesteadBazaar.KIND_RARE.equals(offer.kind())) {

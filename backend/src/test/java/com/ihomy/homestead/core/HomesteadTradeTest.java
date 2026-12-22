@@ -83,7 +83,7 @@ class HomesteadTradeTest {
         assertTrue(toolCost.materials().stream().anyMatch(m -> m.item().equals("INTACT_PART_9")));
         assertTrue(gearCost.materials().stream().anyMatch(m -> m.item().equals("QUENCH_CRYSTAL_9")));
         for (var row : gear.materials()) {
-            if (content.item(row.item()).rarity() != null || List.of("TIMBER_TRUSS","IRON_BRACKET").contains(row.item())) {
+            if (content.item(content.crafting().replacementIngredient(row).item()).rarity() != null || List.of("TIMBER_TRUSS","IRON_BRACKET").contains(row.item())) {
                 assertTrue(gearCost.materials().contains(row));
             }
         }

@@ -63,7 +63,7 @@ class HomesteadGearMergeTest {
                 skills.selectList(null), items.selectList(null), tools.selectList(null), wear.selectList(null),
                 List.of(), List.of(), outfits.selectList(null), List.of(), List.of(),
                 List.of(), List.of(), rareStats.selectList(null)));
-        when(items.selectList(any())).thenReturn(List.of(item("COTTON", 3), item("JUTE", 3)));
+        when(items.selectList(any())).thenReturn(List.of(item("M2_FORAGE_T2_H", 3), item("JUTE", 3)));
     }
 
     @Test

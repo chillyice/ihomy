@@ -3304,19 +3304,6 @@
       }
     },
     {
-      "code": "DAIRY_MILK_INCENSE",
-      "name": "奶香熏盏",
-      "name_en": "Milk Incense",
-      "category": "BOOSTER",
-      "sell_price": 0,
-      "buff": {
-        "kind": "XP",
-        "target": "DAIRY",
-        "bp": 1500,
-        "minutes": 30
-      }
-    },
-    {
       "code": "SEWING_GOLD_NEEDLE",
       "name": "金线针包",
       "name_en": "Gold-Thread Needle Kit",
@@ -3417,32 +3404,6 @@
         "kind": "EFFICIENCY",
         "target": "SALVAGE",
         "bp": 1000,
-        "minutes": 30
-      }
-    },
-    {
-      "code": "MILL_WIND_WHISTLE",
-      "name": "风车哨",
-      "name_en": "Windmill Whistle",
-      "category": "BOOSTER",
-      "sell_price": 0,
-      "buff": {
-        "kind": "SPEED",
-        "target": "MILL",
-        "bp": 1200,
-        "minutes": 30
-      }
-    },
-    {
-      "code": "FISHERY_SALT_JAR",
-      "name": "腌鱼香料",
-      "name_en": "Curing Spice Jar",
-      "category": "BOOSTER",
-      "sell_price": 0,
-      "buff": {
-        "kind": "SAVE",
-        "target": "FISHERY",
-        "bp": 800,
         "minutes": 30
       }
     },
@@ -3676,45 +3637,6 @@
       "buff": {
         "kind": "RARE_GUARANTEE",
         "target": "BREWING",
-        "bp": 10000,
-        "minutes": 10
-      }
-    },
-    {
-      "code": "DAIRY_RARE_PRIMER",
-      "name": "乳香引子",
-      "name_en": "Cream Primer",
-      "category": "BOOSTER",
-      "sell_price": 0,
-      "buff": {
-        "kind": "RARE_GUARANTEE",
-        "target": "DAIRY",
-        "bp": 10000,
-        "minutes": 10
-      }
-    },
-    {
-      "code": "FISHERY_RARE_PRIMER",
-      "name": "盐卤引子",
-      "name_en": "Brine Primer",
-      "category": "BOOSTER",
-      "sell_price": 0,
-      "buff": {
-        "kind": "RARE_GUARANTEE",
-        "target": "FISHERY",
-        "bp": 10000,
-        "minutes": 10
-      }
-    },
-    {
-      "code": "MILL_RARE_PRIMER",
-      "name": "麦风引子",
-      "name_en": "Mill Primer",
-      "category": "BOOSTER",
-      "sell_price": 0,
-      "buff": {
-        "kind": "RARE_GUARANTEE",
-        "target": "MILL",
         "bp": 10000,
         "minutes": 10
       }

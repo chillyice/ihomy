@@ -105,7 +105,7 @@ class HomesteadToolHandTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, HomesteadBonus.Bonus> bonusRows() {
-        return (Map<String, HomesteadBonus.Bonus>) service.actionPreview(USER, "PICK_TWIG").get("bonusRows");
+        return (Map<String, HomesteadBonus.Bonus>) service.actionPreview(USER, "G2_WOOD_T1_A").get("bonusRows");
     }
 
     private HomesteadBonus.Bonus toolRow() {

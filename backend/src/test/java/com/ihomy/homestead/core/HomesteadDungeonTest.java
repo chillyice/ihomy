@@ -242,7 +242,7 @@ class HomesteadDungeonTest {
         var skills = new HomesteadDuel.SkillBook(List.of(
                 new HomesteadDuel.SkillSlot(content.battleSkill("COMMON_HEAL"), 5),
                 new HomesteadDuel.SkillSlot(content.battleSkill("COMMON_STRIKE"), 5)));
-        long portion = max * content.item("FIELD_RATION").buff().bp() / 10000;
+        long portion = max * content.item("P2_FOOD_T3_2").buff().bp() / 10000;
         int clears = 0;
         long score = 0, wavesCleared = 0, xp = 0, coins = 0, elapsed = 0;
         for (int seed = 0; seed < RUNS; seed++) {

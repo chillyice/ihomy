@@ -2033,7 +2033,6 @@ export default {
           L: 'L · Fermentation',
         },
         phases: { PREP: 'Prep', MIX: 'Blend', MATURE: 'Age', FINISH: 'Finish' },
-        reclaimQuote: 'Reclaim {target} current materials per {source} legacy items.',
         blueprints: 'Workshop blueprints',
         blueprint: 'Blueprint',
         recipeType: 'Pattern type',

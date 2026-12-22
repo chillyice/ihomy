@@ -1990,7 +1990,6 @@ export default {
           L: 'L · 发酵',
         },
         phases: { PREP: '备料', MIX: '调配', MATURE: '熟成', FINISH: '出品' },
-        reclaimQuote: '每批用 {source} 件旧料换回 {target} 件新版物料。',
         blueprints: '工坊图册',
         blueprint: '装备蓝图',
         recipeType: '图样类别',

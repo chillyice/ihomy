@@ -324,11 +324,11 @@ const swapOffer = computed(() =>
     ? item.value?.directedSwap?.find((offer) => offer.targetItemCode === props.qtyPanel.targetItemCode)
     : undefined,
 )
-const swapLocked = computed(() => !!swapOffer.value && !swapOffer.value.legacy && item.value.tradeLevel < item.value.swapLevel)
+const swapLocked = computed(() => !!swapOffer.value && item.value.tradeLevel < item.value.swapLevel)
 const swapTotal = computed(() => swapTotals(item.value, swapOffer.value, count.value))
 const swapQuote = computed(() =>
   swapOffer.value
-    ? t(swapOffer.value.legacy ? 'games.homestead.remake.reclaimQuote' : 'games.homestead.remake.swapQuote', {
+    ? t('games.homestead.remake.swapQuote', {
         source: props.compact(swapOffer.value.sourceQty),
         target: props.compact(swapOffer.value.targetQty),
         coins: props.compact(swapOffer.value.coins),

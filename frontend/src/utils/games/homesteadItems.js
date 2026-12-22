@@ -10,9 +10,7 @@ export function itemRoutes(content) {
     }
   }
   const jobs = new Map((content?.production?.gatheringJobs || []).map((job) => [job.code, job]))
-  const byAction = new Map(
-    [...(content?.production?.compatibilityActions || []), ...(content?.actions || [])].map((row) => [row.code, row]),
-  )
+  const byAction = new Map((content?.actions || []).map((row) => [row.code, row]))
   const discoveries = new Set()
   for (const listed of content?.actions || []) {
     const job = jobs.get(listed.code)

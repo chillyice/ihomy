@@ -77,8 +77,8 @@ describe('chain index', () => {
     const actions = targets.map((target) => ({ code: target.action, skill: 'WOOD', yields: [{ item: target.item, qty: 4 }] }))
     const index = chainIndex({
       items: targets.map(({ item }) => ({ code: item, category: 'MATERIAL' })),
-      actions: [{ code: 'AUX', skill: 'WOOD', yields: actions.flatMap((action) => action.yields) }],
-      production: { gatheringJobs: [{ code: 'AUX', targets }], compatibilityActions: actions },
+      actions,
+      production: { gatheringJobs: [{ code: 'AUX', targets }] },
     })
     for (const target of targets) {
       const [source] = index.producers.get(target.item)

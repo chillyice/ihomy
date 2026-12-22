@@ -527,7 +527,7 @@ class HomesteadApprenticeTest {
     @Test
     void enhanceRunsUntilTargetAndStops() {
         academy.setLevel(7);
-        HomesteadItem log = addBag("PINE_LOG", 1000L);
+        HomesteadItem log = addBag("M2_WOOD_T3_A", 1000L);
         HomesteadTool tool = addTool("T_WOOD", 1, 0);
         academy.setLevel(7);
         var out = hire("ENHANCE", "ENHANCE:TOOL:T_WOOD", 1);
@@ -557,7 +557,7 @@ class HomesteadApprenticeTest {
     @Test
     void enhanceGearAlsoStopsAtTarget() {
         academy.setLevel(7);
-        HomesteadItem log = addBag("PINE_LOG", 1000L);
+        HomesteadItem log = addBag("M2_WOOD_T3_A", 1000L);
         HomesteadGear gear = addGear(55L, "STRAW_HAT");
         player.setCoins(1_000_000L);
         var out = hire("ENHANCE", "ENHANCE:GEAR:55", 1);
@@ -593,13 +593,13 @@ class HomesteadApprenticeTest {
         assertEquals(99_400L, player.getCoins());
         verify(tools, never()).updateById(any(HomesteadTool.class));
 
-        addBag("PINE_LOG", 1000L);
+        addBag("M2_WOOD_T3_A", 1000L);
         player.setCoins(0L);
         row.setLastSettleAt(ago(cycle + 1_000L));
         var noCoins = service.state(USER, FAMILY);
         assertEquals("COINS", rowOf(noCoins, "ENHANCE").get("stopReason"));
         assertEquals(0, tool.getEnhance());
-        assertEquals(1000L, bagItem("PINE_LOG").getQty());
+        assertEquals(1000L, bagItem("M2_WOOD_T3_A").getQty());
 
         player.setCoins(100_000L);
         row.setLastSettleAt(LocalDateTime.now().plusHours(1));
@@ -610,7 +610,7 @@ class HomesteadApprenticeTest {
         var noCharm = service.state(USER, FAMILY);
         assertEquals("CHARM", rowOf(noCharm, "ENHANCE").get("stopReason"));
         assertEquals(0, tool.getEnhance());
-        assertEquals(1000L, bagItem("PINE_LOG").getQty());
+        assertEquals(1000L, bagItem("M2_WOOD_T3_A").getQty());
 
         tool.setEnhance(1);
         row.setLastSettleAt(LocalDateTime.now().plusHours(1));
@@ -622,7 +622,7 @@ class HomesteadApprenticeTest {
         assertEquals("PROTECTION", rowOf(noProtect, "ENHANCE").get("stopReason"));
         assertEquals(1, tool.getEnhance());
         assertEquals(0L, row.getWorkUsedMs());
-        assertEquals(1000L, bagItem("PINE_LOG").getQty());
+        assertEquals(1000L, bagItem("M2_WOOD_T3_A").getQty());
     }
 
     @Test

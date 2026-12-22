@@ -154,7 +154,8 @@ public final class HomesteadLoot {
         Map<String, Long> merged = new LinkedHashMap<>();
         for (ActionDef.ItemAmount amount : gear.dismantle()) {
             long qty = Math.max(1L, (long) amount.qty() * qualityBp / HomesteadConst.BP_BASE);
-            merged.merge(amount.item(), qty, Long::sum);
+            var output = content.crafting().replacementIngredient(ActionDef.ItemAmount.of(amount.item(), qty));
+            merged.merge(output.item(), output.qty(), Long::sum);
         }
         merged.forEach((item, qty) -> out.add(ActionDef.ItemAmount.of(item, qty)));
         return List.copyOf(out);

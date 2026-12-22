@@ -352,7 +352,7 @@ class HomesteadLoadoutTest {
         when(outfits.selectList(any())).thenReturn(List.of(loadout(1, "HEAD:STRAW_HAT"), selected));
         when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 3), gear(22L, "STRAW_HAT", 1)));
         when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
-        var receipt = service.startAction(USER, 1L, "PICK_BERRY", 1, 2, null);
+        var receipt = service.startAction(USER, 1L, "G2_FORAGE_T1_MAIN", 1, 2, null);
         assertEquals(2, receipt.get("loadoutApplied"));
         assertEquals("HEAD", gearView(22L).get("wornSlot"));
         assertNull(gearView(21L).get("wornSlot"));
@@ -364,7 +364,7 @@ class HomesteadLoadoutTest {
         when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 3), gear(22L, "STRAW_HAT", 1)));
         when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
 
-        service.startAction(USER, 1L, "PICK_BERRY", 1, null);
+        service.startAction(USER, 1L, "G2_FORAGE_T1_MAIN", 1, null);
 
         assertEquals("HEAD", gearView(22L).get("wornSlot"), "不指定配装就保持当前穿戴");
         assertNull(gearView(21L).get("wornSlot"));
@@ -639,10 +639,10 @@ class HomesteadLoadoutTest {
     void carryingRequiresTheMatchingEquippedContainer() {
         when(gears.selectList(any())).thenReturn(List.of(gear(21L, "LUNCHBOX", 0), gear(22L, "WATER_SKIN", 0)));
         var food = new HomesteadItem();
-        food.setItemCode("RICE_MEAL");
+        food.setItemCode("P2_FOOD_T1_1");
         food.setQty(8L);
         when(items.selectList(any())).thenReturn(List.of(food));
-        var packed = List.of(new Slot(1, "RICE_MEAL", 3));
+        var packed = List.of(new Slot(1, "P2_FOOD_T1_1", 3));
         assertThrows(BizException.class, () -> service.putCarry(USER, 1L, "FOOD", packed, null));
         when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L)));
 
@@ -650,23 +650,23 @@ class HomesteadLoadoutTest {
         assertEquals(1, carryBag(state, "FOOD").get("cap"));
         assertEquals(0, carryBag(state, "DRINK").get("cap"));
         assertEquals(5L, food.getQty());
-        assertEquals(List.of(Map.of("slot", 1, "code", "RICE_MEAL", "qty", 3L)), carryBag(state, "FOOD").get("slots"));
-        assertThrows(BizException.class, () -> service.putCarry(USER, 1L, "DRINK", List.of(new Slot(1, "BERRY_WINE", 1)), null));
+        assertEquals(List.of(Map.of("slot", 1, "code", "P2_FOOD_T1_1", "qty", 3L)), carryBag(state, "FOOD").get("slots"));
+        assertThrows(BizException.class, () -> service.putCarry(USER, 1L, "DRINK", List.of(new Slot(1, "P2_DRINK_T1_1", 1)), null));
     }
 
     @Test
     void removingContainerReturnsItsContentsAndPreservesTheOtherBag() {
         when(gears.selectList(any())).thenReturn(List.of(gear(21L, "LUNCHBOX", 0), gear(22L, "WATER_SKIN", 0)));
         when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L), worn("SKIN", 22L)));
-        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 1, "RICE_MEAL", 5),
-                carried(2, "DRINK", 1, "BERRY_WINE", 3)));
+        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 1, "P2_FOOD_T1_1", 5),
+                carried(2, "DRINK", 1, "P2_DRINK_T1_1", 3)));
         var state = service.wear(USER, 1L, "BOX", null, null, null);
         assertEquals(List.of(), carryBag(state, "FOOD").get("slots"));
         assertEquals(0, carryBag(state, "FOOD").get("cap"));
-        assertEquals(List.of(Map.of("slot", 1, "code", "BERRY_WINE", "qty", 3L)), carryBag(state, "DRINK").get("slots"));
+        assertEquals(List.of(Map.of("slot", 1, "code", "P2_DRINK_T1_1", "qty", 3L)), carryBag(state, "DRINK").get("slots"));
         var returned = ArgumentCaptor.forClass(HomesteadItem.class);
         verify(items).insert(returned.capture());
-        assertEquals("RICE_MEAL", returned.getValue().getItemCode());
+        assertEquals("P2_FOOD_T1_1", returned.getValue().getItemCode());
         assertEquals(5L, returned.getValue().getQty());
         verify(carry).deleteById(1L);
         verify(carry, never()).deleteById(2L);
@@ -676,21 +676,21 @@ class HomesteadLoadoutTest {
     void legacyOverflowReturnsOnlyWhatFitsAndNeverConsumesTheReservedRest() {
         when(gears.selectList(any())).thenReturn(List.of(gear(22L, "WATER_SKIN", 0)));
         when(wear.selectList(any())).thenReturn(List.of(worn("SKIN", 22L)));
-        var legacy = carried(1, "DRINK", 2, "BRAVE_WINE", 5);
-        var retained = carried(2, "DRINK", 1, "BERRY_WINE", 2);
+        var legacy = carried(1, "DRINK", 2, "P2_DRINK_T2_1", 5);
+        var retained = carried(2, "DRINK", 1, "P2_DRINK_T1_1", 2);
         when(carry.selectList(any())).thenReturn(List.of(legacy, retained));
         var drink = new HomesteadItem();
-        drink.setItemCode("BRAVE_WINE");
+        drink.setItemCode("P2_DRINK_T2_1");
         drink.setQty(HomesteadConst.MAX_ITEM_QTY - 2);
         when(items.selectList(any())).thenReturn(List.of(drink));
 
         var state = service.state(USER, 1L);
         assertEquals(1, carryBag(state, "DRINK").get("cap"));
-        assertEquals(List.of(Map.of("slot", 1, "code", "BERRY_WINE", "qty", 2L)), carryBag(state, "DRINK").get("slots"));
+        assertEquals(List.of(Map.of("slot", 1, "code", "P2_DRINK_T1_1", "qty", 2L)), carryBag(state, "DRINK").get("slots"));
         assertEquals(HomesteadConst.MAX_ITEM_QTY, drink.getQty());
         assertEquals(3L, legacy.getQty());
         verify(carry).updateById(legacy);
-        assertThrows(BizException.class, () -> service.consume(USER, 1L, "BRAVE_WINE", 1, true, null));
+        assertThrows(BizException.class, () -> service.consume(USER, 1L, "P2_DRINK_T2_1", 1, true, null));
         assertThrows(BizException.class, () -> service.putCarry(USER, 1L, "DRINK", List.of(), null));
         assertFalse(service.startAction(USER, 1L, "HUNT_RABBIT", null).containsKey("carryUsed"));
         verify(buffs, never()).insert(any(HomesteadBuff.class));
@@ -704,8 +704,8 @@ class HomesteadLoadoutTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"EPIC,0,RARE,20,612,500", "RARE,20,EPIC,0,600,510", "LEGENDARY,1,EPIC,20,613,530",
-            "EPIC,20,LEGENDARY,1,636,511"})
+    @CsvSource({"EPIC,0,RARE,20,428,420", "RARE,20,EPIC,0,420,428", "LEGENDARY,1,EPIC,20,429,445",
+            "EPIC,20,LEGENDARY,1,445,429"})
     void onlyTheMatchingContainerAmplifiesItsFoodOrDrink(String boxQuality, int boxEnhance, String skinQuality, int skinEnhance,
                                                           int foodBp, int drinkBp) {
         var box = gear(21L, "LUNCHBOX", boxEnhance);
@@ -714,14 +714,14 @@ class HomesteadLoadoutTest {
         skin.setQuality(skinQuality);
         when(gears.selectList(any())).thenReturn(List.of(box, skin));
         when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L), worn("SKIN", 22L)));
-        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 1, "RICE_MEAL", 2),
-                carried(2, "DRINK", 1, "BERRY_WINE", 2)));
+        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 1, "P2_FOOD_T1_1", 2),
+                carried(2, "DRINK", 1, "P2_DRINK_T1_1", 2)));
 
-        service.consume(USER, 1L, "RICE_MEAL", 1, true, null);
-        service.consume(USER, 1L, "BERRY_WINE", 1, true, null);
+        service.consume(USER, 1L, "P2_FOOD_T1_1", 1, true, null);
+        service.consume(USER, 1L, "P2_DRINK_T1_1", 1, true, null);
 
-        verify(buffs).insert(argThat((HomesteadBuff row) -> "RICE_MEAL".equals(row.getItemCode()) && row.getBp() == foodBp));
-        verify(buffs).insert(argThat((HomesteadBuff row) -> "BERRY_WINE".equals(row.getItemCode()) && row.getBp() == drinkBp));
+        verify(buffs).insert(argThat((HomesteadBuff row) -> "P2_FOOD_T1_1".equals(row.getItemCode()) && row.getBp() == foodBp));
+        verify(buffs).insert(argThat((HomesteadBuff row) -> "P2_DRINK_T1_1".equals(row.getItemCode()) && row.getBp() == drinkBp));
     }
 
     @Test
@@ -730,24 +730,24 @@ class HomesteadLoadoutTest {
         box.setQuality("EPIC");
         when(gears.selectList(any())).thenReturn(List.of(box));
         when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L)));
-        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 1, "RICE_MEAL", 2)));
+        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 1, "P2_FOOD_T1_1", 2)));
         var food = new HomesteadItem();
-        food.setItemCode("RICE_MEAL");
+        food.setItemCode("P2_FOOD_T1_1");
         food.setQty(2L);
         when(items.selectList(any())).thenReturn(List.of(food));
         var active = new HomesteadBuff();
         active.setUserId(USER);
-        active.setItemCode("RICE_MEAL");
+        active.setItemCode("P2_FOOD_T1_1");
         active.setKind("SPEED");
         active.setTarget("ALL");
-        active.setBp(600);
+        active.setBp(420);
         active.setExpireAt(LocalDateTime.now().plusMinutes(10));
         when(buffs.selectList(any())).thenReturn(List.of(active));
 
-        service.consume(USER, 1L, "RICE_MEAL", 1, true, null);
-        assertEquals(612, active.getBp());
-        service.consume(USER, 1L, "RICE_MEAL", 1, false, null);
-        assertEquals(600, active.getBp());
+        service.consume(USER, 1L, "P2_FOOD_T1_1", 1, true, null);
+        assertEquals(428, active.getBp());
+        service.consume(USER, 1L, "P2_FOOD_T1_1", 1, false, null);
+        assertEquals(420, active.getBp());
         verify(buffs, times(2)).updateById(active);
     }
 

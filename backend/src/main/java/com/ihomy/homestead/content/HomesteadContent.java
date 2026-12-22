@@ -48,6 +48,11 @@ public class HomesteadContent {
     /** 九个阶位的计时技能 xp/小时中位:服务技能的单件经验按同一节奏折算 */
     private final int[] timedXpPerHour;
     private final List<SkillDef> skills;
+    private final List<SkillDef> activeSkills;
+    private final List<ItemDef> activeItems;
+    private final List<ActionDef> activeActions;
+    private final Map<String, List<ActionDef>> activeBySkill;
+    private final Map<String, ActionDef> activeByCode;
     private final List<ProfessionDef> professions;
     private final List<BattleDifficulty> difficulties;
     private final Map<String, SkillDef> skillByCode;
@@ -311,6 +316,15 @@ public class HomesteadContent {
             throw new IllegalStateException("homestead crafting-v2 内容加载失败", e);
         }
         HomesteadProductionRules.validate(this);
+        // 全表校验结束后，运行时只暴露现行内容。
+        activeSkills = skills.stream().filter(skill -> activeSkill(skill.code())).toList();
+        activeItems = items.stream().filter(item -> !crafting.retiredItem(item.code())).toList();
+        activeActions = production.visibleActions(actions).stream().map(this::currentRecipe).toList();
+        activeByCode = new HashMap<>(index(activeActions, ActionDef::code, "active action"));
+        monsters.forEach(monster -> activeByCode.put(monster.code(), currentRecipe(monster)));
+        activeBySkill = new HashMap<>();
+        actionsBySkill.forEach((code, list) -> activeBySkill.put(code, list.stream()
+                .map(action -> activeByCode.get(action.code())).filter(java.util.Objects::nonNull).toList()));
         this.kitchenPrices = HomesteadMarket.kitchenPrices(this);
         this.contentVersion = computeVersion();
         log.info("[homestead] content loaded: {} skills, {} items, {} actions, {} monsters, {} zones, {} tools, {} gear ({} drop-only), "
@@ -2528,6 +2542,7 @@ public class HomesteadContent {
                 digest.update(bytes);
             }
             // 行囊进阶表也从 /content 下发，数值变化时让已打开的小院重新取表。
+            digest.update("current-production-only".getBytes(StandardCharsets.UTF_8));
             digest.update(java.util.Arrays.toString(HomesteadConst.CARRY_CAP_BY_QUALITY).getBytes(StandardCharsets.UTF_8));
             digest.update(java.util.Arrays.toString(HomesteadConst.CARRY_BP_BY_QUALITY).getBytes(StandardCharsets.UTF_8));
             digest.update(Integer.toString(HomesteadConst.CARRY_BP_PER_ENHANCE).getBytes(StandardCharsets.UTF_8));
@@ -2735,7 +2750,7 @@ public class HomesteadContent {
     public List<BattleDifficulty> difficulties() { return difficulties; }
 
     public List<SkillDef> skills() {
-        return skills;
+        return activeSkills == null ? skills : activeSkills;
     }
 
     public SkillDef skill(String code) {
@@ -2822,7 +2837,7 @@ public class HomesteadContent {
     }
 
     public List<ItemDef> items() {
-        return items;
+        return activeItems == null ? items : activeItems;
     }
 
     public long kitchenPrice(String itemCode) {
@@ -2834,7 +2849,7 @@ public class HomesteadContent {
     }
 
     public ItemDef item(String code) {
-        return code == null ? null : itemByCode.get(code);
+        return code == null || activeItems != null && crafting.retiredItem(code) ? null : itemByCode.get(code);
     }
 
     public int tierOfItem(String code) {
@@ -2842,7 +2857,8 @@ public class HomesteadContent {
     }
 
     public List<String> swapPool(String code) {
-        return itemTiers.swapPool(code);
+        return crafting.retiredItem(code) ? List.of() : itemTiers.swapPool(code).stream()
+                .filter(item -> !crafting.retiredItem(item)).toList();
     }
 
     public boolean ordinaryTradeItem(String code) {
@@ -2904,14 +2920,24 @@ public class HomesteadContent {
         return (int) Math.max(1, Math.min(1_000_000L, ppm));
     }
 
+    private ActionDef currentRecipe(ActionDef action) {
+        if (action.inputs().stream().noneMatch(input -> crafting.retiredItem(input.item()))) return action;
+        var inputs = crafting.ingredientCosts(Map.of(), action.inputs(), 1).entrySet().stream()
+                .map(entry -> ActionDef.ItemAmount.of(entry.getKey(), entry.getValue())).toList();
+        return new ActionDef(action.code(), action.skill(), action.name(), action.nameEn(), action.level(),
+                action.seconds(), action.xp(), inputs, action.yields(), action.rare(), action.rareList(),
+                action.byproduct(), action.battle(), action.requireBuilding(), action.requireBuildingLevel());
+    }
+
     public List<ActionDef> actions() {
-        return actions;
+        return activeActions == null ? actions : activeActions;
     }
 
     public ActionDef action(String code) {
         if (code == null) {
             return null;
         }
+        if (activeByCode != null) return activeByCode.get(code);
         ActionDef action = actionByCode.get(code);
         return action != null ? action : zoneByCode.get(code);
     }
@@ -2926,7 +2952,7 @@ public class HomesteadContent {
     }
 
     public List<ActionDef> actionsOf(String skillCode) {
-        return actionsBySkill.getOrDefault(skillCode, List.of());
+        return (activeBySkill == null ? actionsBySkill : activeBySkill).getOrDefault(skillCode, List.of());
     }
 
     /** 采集地区清单(每技能每阶一个,见 zones.json) */
@@ -3086,7 +3112,10 @@ public class HomesteadContent {
 
     /** 技能周常配置(quests.json 的 weekly 段;缺失时为 null,周常整体关闭) */
     public QuestDef.Weekly weeklyContent() {
-        return quests == null ? null : quests.weekly();
+        if (quests == null || quests.weekly() == null) return null;
+        var weekly = quests.weekly();
+        return new QuestDef.Weekly(weekly.crystal(), weekly.skills().stream()
+                .filter(row -> activeSkill(row.skill())).toList());
     }
 
     /** 强化上限(表驱动;未提供表时退回老常量) */

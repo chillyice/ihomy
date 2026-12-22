@@ -161,11 +161,11 @@ public final class HomesteadBazaar {
         for (BasicSlot slot : slots) {
             List<ItemDef> pool = sorted.stream()
                     .filter(item -> slot.category().equals(item.category()))
-                    .filter(item -> item.sellPrice() > 0)
+                    .filter(item -> item.sellPrice() > 0 || content.kitchenPrice(item.code()) > 0)
                     .toList();
             long pickSalt = market.salt() * 31L + slot.salt();
             for (ItemDef item : pick(pool, slot.count(), day, pickSalt)) {
-                out.add(itemOffer(market, KIND_BASIC, item,
+                out.add(itemOffer(content, market, KIND_BASIC, item,
                         market.basicMinBp(), market.basicMaxBp(), MAX_BASIC_QTY, day));
             }
         }
@@ -193,7 +193,7 @@ public final class HomesteadBazaar {
                 .filter(item -> item.sellPrice() > 0)
                 .toList();
         for (ItemDef item : pick(rarePool, market.rareCount(), day, market.salt() * 89L + 20)) {
-            out.add(itemOffer(market, KIND_RARE, item,
+            out.add(itemOffer(content, market, KIND_RARE, item,
                     market.rareMinBp(), market.rareMaxBp(), MAX_RARE_QTY, day));
         }
         return List.copyOf(out);
@@ -250,9 +250,9 @@ public final class HomesteadBazaar {
         return new HomesteadLoot.Instance(offer.itemCode(), quality, HomesteadLoot.formatAffixes(affixes));
     }
 
-    private static Offer itemOffer(Market market, String kind, ItemDef item,
+    private static Offer itemOffer(HomesteadContent content, Market market, String kind, ItemDef item,
                                    int minBp, int maxBp, int maxQty, long day) {
-        long base = item.sellPrice();
+        long base = Math.max(item.sellPrice(), content.kitchenPrice(item.code()));
         String code = market.id() + ":" + kind + ":" + item.code();
         long price = randomPrice(base, minBp, maxBp, offerSeed(day, market.salt(), code));
         return new Offer(market.id(), code, kind, item.code(), null, price, base, maxQty);

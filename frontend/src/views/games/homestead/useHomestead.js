@@ -158,13 +158,7 @@ export function useHomestead(onSettlement) {
   const skillMap = computed(() => byCode(content.value?.skills))
   const itemMap = computed(() => byCode(content.value?.items))
   /** 工作动作与怪物分开下发(怪物不绑生活技能),界面按码取名字/战斗数据时共用一张索引 */
-  const actionMap = computed(() =>
-    byCode([
-      ...(content.value?.production?.compatibilityActions || []),
-      ...(content.value?.actions || []),
-      ...(content.value?.monsters || []),
-    ]),
-  )
+  const actionMap = computed(() => byCode([...(content.value?.actions || []), ...(content.value?.monsters || [])]))
   /** 装备索引:网格蓝本 + 合并蓝本(合并产物只出现在实例里,不进制作表/图鉴计数) */
   const gearMap = computed(() => byCode([...(content.value?.equipment || []), ...(content.value?.merges || [])]))
   /** 合并配方按输入蓝本反查:主材版与特产版都能找到自己那条配方 */
@@ -3266,8 +3260,7 @@ export function useHomestead(onSettlement) {
     if (!selectedSkill.value) {
       const skills = content.value?.skills || []
       const active = res.player?.actionCode
-      const current = content.value?.production?.workAliases?.[active] || active
-      selectedSkill.value = actionMap.value[current]?.skill || skills[0]?.code || ''
+      selectedSkill.value = actionMap.value[active]?.skill || skills[0]?.code || ''
     }
     syncLoadoutNames(res.loadouts)
     if (res.offline && res.offline.completions > 0) {

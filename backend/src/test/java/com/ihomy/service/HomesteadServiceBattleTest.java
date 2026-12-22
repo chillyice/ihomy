@@ -516,8 +516,7 @@ class HomesteadServiceBattleTest {
     }
 
     @Test
-    void aBattleDrinkFiresOnceAndLandsAsACombatBuff() {
-        // 目标不是 COMBAT 的加成挡不住这瓶酒;战斗动作没有生活技能,也必须按 COMBAT 认
+    void retiredDrinkIsRemovedBeforeCombat() {
         var shard = powerBuff("PEARL", "FISHING");
         var wine = drink(1L, "BRAVE_WINE", 2);
         wearWaterskin();
@@ -525,11 +524,8 @@ class HomesteadServiceBattleTest {
 
         service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
 
-        assertEquals(1L, wine.getQty(), "目标不对的加成不挡酒,喝完扣一份");
-        verify(buffs).insert(argThat((HomesteadBuff row) -> "BRAVE_WINE".equals(row.getItemCode())
-                && EffectKind.POWER.equals(row.getKind())
-                && EffectKind.TARGET_COMBAT.equals(row.getTarget())));
-        verify(carry).updateById(wine);
+        verify(carry).deleteById(1L);
+        verify(buffs, never()).insert(any(HomesteadBuff.class));
     }
 
     @Test
@@ -537,7 +533,7 @@ class HomesteadServiceBattleTest {
         // YIELD/ALL 的料理和装备只加采集产量:加工预览再显示「产量 +6%」就是骗人
         var cheese = new HomesteadBuff();
         cheese.setUserId(USER);
-        cheese.setItemCode("FRESH_CHEESE");
+        cheese.setItemCode("P2_FOOD_T1_3");
         cheese.setKind(EffectKind.YIELD);
         cheese.setTarget(EffectKind.TARGET_ALL);
         cheese.setBp(600);

@@ -281,7 +281,7 @@ function describe(link) {
     const name = itemName(link.code)
     const quote =
       offer &&
-      t(offer.legacy ? 'games.homestead.remake.reclaimQuote' : 'games.homestead.remake.swapQuote', {
+      t('games.homestead.remake.swapQuote', {
         source: offer.sourceQty,
         target: offer.targetQty,
         coins: offer.coins,

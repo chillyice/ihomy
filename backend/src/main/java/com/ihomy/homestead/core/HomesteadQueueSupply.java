@@ -129,7 +129,7 @@ public final class HomesteadQueueSupply {
         return stock;
     }
 
-    /** 与结算共用旧料优先折算。合并同名输入后再校验，避免一份材料被重复使用。 */
+    /** 与结算共用现行配方。合并同名输入后再校验，避免一份材料被重复使用。 */
     private boolean covers(Map<String, Long> stock, List<ActionDef.ItemAmount> inputs, int runs) {
         return crafting.ingredientCosts(stock, inputs, runs).entrySet().stream()
                 .allMatch(row -> stock.getOrDefault(row.getKey(), 0L) >= row.getValue());

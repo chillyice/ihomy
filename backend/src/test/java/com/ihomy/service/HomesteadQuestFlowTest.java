@@ -42,8 +42,9 @@ class HomesteadQuestFlowTest {
     private final HomesteadContent content = new HomesteadContent();
     private final HomesteadPlayerMapper players = mock(HomesteadPlayerMapper.class);
     private final HomesteadQuestStateMapper questStates = mock(HomesteadQuestStateMapper.class);
+    private final HomesteadItemMapper inventory = mock(HomesteadItemMapper.class);
     private final HomesteadService service = new HomesteadService(content, players,
-            mock(HomesteadSkillMapper.class), mock(HomesteadItemMapper.class), mock(HomesteadToolMapper.class),
+            mock(HomesteadSkillMapper.class), inventory, mock(HomesteadToolMapper.class),
             mock(HomesteadGearMapper.class), mock(HomesteadWearMapper.class), mock(HomesteadBuildingMapper.class),
             mock(HomesteadBuffMapper.class), mock(HomesteadLoadoutMapper.class), mock(HomesteadExpeditionMapper.class),
             mock(HomesteadRareStatMapper.class), mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
@@ -315,6 +316,40 @@ class HomesteadQuestFlowTest {
     }
 
     @Test
+    void retiredDeliveryAndStockAreDeletedBeforeOfflineWork() {
+        long epoch = currentEpoch();
+        metaRow(epoch);
+        var old = activePracticeRow(0, epoch, "DIG_GRAPHITE", 40);
+        old.setType(QuestDef.TYPE_DELIVER);
+        old.setTargetCode("STONE");
+        old.setItemCode("GRAPHITE");
+        var current = activePracticeRow(1, epoch, "G2_WOOD_T1_A", 10);
+        current.setProgress(2);
+        var stock = new HomesteadItem();
+        stock.setId(123L);
+        stock.setUserId(USER);
+        stock.setItemCode("GRAPHITE");
+        stock.setQty(40L);
+        items.add(stock);
+        player.setActionCode("DIG_GRAPHITE");
+        player.setLastSettleAt(LocalDateTime.now().minusHours(1));
+        player.setActionQueue("""
+                [{"action":"DIG_GRAPHITE","times":10,"done":0},{"action":"G2_WOOD_T1_A","times":10,"done":0,"paced":true},
+                 {"action":"COOK_RICE","times":2,"done":0}]
+                """);
+        var board = (Map<?, ?>) service.state(USER, 1L).get("quest");
+        verify(questStates).delete(any());
+        verify(inventory).deleteById(123L);
+        assertEquals(1, ((List<?>) board.get("slots")).size());
+        assertEquals(2, current.getProgress());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode());
+        assertFalse(player.getActionQueue().contains("DIG_GRAPHITE"));
+        assertFalse(player.getActionQueue().contains("COOK_RICE"));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.startAction(USER, 1L, "DIG_GRAPHITE", 1, null));
+    }
+
+    @Test
     void purposeOrderShowsAndSpendsOnlyMatchingItemsOnce() {
         long epoch = currentEpoch();
         metaRow(epoch);
@@ -449,7 +484,7 @@ class HomesteadQuestFlowTest {
         meta.setUpgrades("{\"BLOCK_CAP\":1,\"COMBAT_BLOCK\":1}");
         meta.setBlockSlots("{\"slots\":[\"WOOD\"],\"combat\":true}");
         long epoch = currentEpoch();
-        var accepted = activePracticeRow(0, epoch, "PICK_TWIG", 1);
+        var accepted = activePracticeRow(0, epoch, "G2_WOOD_T1_A", 1);
         accepted.setTargetCode("WOOD");
         for (int slot = 1; slot < 10; slot++) {
             idleRow(slot, epoch - 1, 0);
@@ -506,7 +541,7 @@ class HomesteadQuestFlowTest {
         metaRow(epoch);
         var first = activePracticeRow(0, epoch, "G2_WOOD_T1_A", 2);
         var second = activePracticeRow(1, epoch, "G2_WOOD_T1_A", 3);
-        service.startAction(USER, 1L, "PICK_TWIG", 3, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 3, null);
         player.setLastSettleAt(LocalDateTime.now().minusSeconds(10));
         service.state(USER, 1L);
         assertEquals(2, first.getProgress(), "先在第一条上做满");
@@ -699,7 +734,7 @@ class HomesteadQuestFlowTest {
         hunt.setTargetCode("HUNT_1");
         var lateSkill = activePracticeRow(1, epoch, "BOIL_WATER", 1);
         lateSkill.setTargetCode("COOKING");
-        var earlySkill = activePracticeRow(2, epoch, "PICK_TWIG", 1);
+        var earlySkill = activePracticeRow(2, epoch, "G2_WOOD_T1_A", 1);
         earlySkill.setTargetCode("WOOD");
         var quest = (Map<?, ?>) service.state(USER, 1L).get("quest");
         var slots = (List<?>) quest.get("slots");

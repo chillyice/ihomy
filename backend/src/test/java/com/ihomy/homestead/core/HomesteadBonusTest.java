@@ -26,7 +26,7 @@ class HomesteadBonusTest {
 
     @Test
     void previewSourcesSumToSettlementWithTheSameCapsAndBuffs() {
-        var action = CONTENT.action("PICK_TWIG");
+        var action = CONTENT.action("G2_WOOD_T1_A");
         var gear = List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 10));
         var buildings = Map.of("WAREHOUSE", 5);
         var buffs = List.of(new HomesteadBonus.BuffSpan("SPEED", "ALL", 50_000, NOW + 1000));
@@ -45,25 +45,25 @@ class HomesteadBonusTest {
     @Test
     void toolOnlyAppliesToItsOwnSkill() {
         // 一技能一件:3 阶 = 每阶 +400bp × 3,取的是动作所属技能那件
-        assertEquals("T_WOOD", CONTENT.toolForAction(CONTENT.action("PICK_TWIG")).code());
-        assertEquals("T_RANCH", CONTENT.toolForAction(CONTENT.action("MILK_GOAT")).code());
+        assertEquals("T_WOOD", CONTENT.toolForAction(CONTENT.action("G2_WOOD_T1_A")).code());
+        assertEquals("T_RANCH", CONTENT.toolForAction(CONTENT.action("G2_RANCH_T1_MAIN")).code());
         HomesteadBonus.Bonus own = HomesteadBonus.resolve(
-                CONTENT, CONTENT.action("PICK_TWIG"), 3, List.of(), Map.of());
+                CONTENT, CONTENT.action("G2_WOOD_T1_A"), 3, List.of(), Map.of());
         assertEquals(1200, own.speedBp());
     }
 
     @Test
     void gearEnhanceScalesByStep() {
         // 第四轮工作线收窄后草帽只给采集(FORAGE),换用采莓动作验证强化倍率
-        HomesteadBonus.Bonus plain = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0,
+        HomesteadBonus.Bonus plain = HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_FORAGE_T1_MAIN"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 0)), Map.of());
         assertEquals(150, plain.speedBp());
         // 普通装备 +5 为 1.36 倍
-        HomesteadBonus.Bonus strong = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0,
+        HomesteadBonus.Bonus strong = HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_FORAGE_T1_MAIN"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 5)), Map.of());
         assertEquals(204, strong.speedBp());
         // 超过上限按上限算(enhance.json 10 级 → (10+3×10)/10 = 4.0×)
-        HomesteadBonus.Bonus clamped = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0,
+        HomesteadBonus.Bonus clamped = HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_FORAGE_T1_MAIN"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 99)), Map.of());
         assertEquals(600, clamped.speedBp());
     }
@@ -71,9 +71,9 @@ class HomesteadBonusTest {
     @Test
     void gearTargetFiltersBySkillKind() {
         List<HomesteadBonus.WornGear> apron = List.of(HomesteadBonus.WornGear.plain("CLOTH_APRON", 0));
-        assertEquals(250, HomesteadBonus.resolve(CONTENT, CONTENT.action("COOK_RICE"), 0, apron, Map.of())
+        assertEquals(250, HomesteadBonus.resolve(CONTENT, CONTENT.action("P2_FOOD_T1_FINISH_1"), 0, apron, Map.of())
                 .speedBp());
-        assertEquals(0, HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0, apron, Map.of())
+        assertEquals(0, HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_WOOD_T1_A"), 0, apron, Map.of())
                 .speedBp());
     }
 
@@ -81,10 +81,10 @@ class HomesteadBonusTest {
     void qualityMultipliesBlueprintValue() {
         // 羊毛披风 牧场速度 250,稀有品质(12500) → 312
         HomesteadBonus.WornGear fine = new HomesteadBonus.WornGear("WOOL_CLOAK", "RARE", 0, List.of());
-        assertEquals(312, HomesteadBonus.resolve(CONTENT, CONTENT.action("MILK_GOAT"), 0, List.of(fine), Map.of())
+        assertEquals(312, HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_RANCH_T1_MAIN"), 0, List.of(fine), Map.of())
                 .speedBp());
         HomesteadBonus.WornGear epic = new HomesteadBonus.WornGear("WOOL_CLOAK", "EPIC", 0, List.of());
-        assertEquals(362, HomesteadBonus.resolve(CONTENT, CONTENT.action("MILK_GOAT"), 0, List.of(epic), Map.of())
+        assertEquals(362, HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_RANCH_T1_MAIN"), 0, List.of(epic), Map.of())
                 .speedBp());
     }
 
@@ -92,9 +92,9 @@ class HomesteadBonusTest {
     void skillCodeTargetOnlyAffectsThatSkill() {
         // 羊毛披风只加 RANCH,木作与采集都不该吃
         List<HomesteadBonus.WornGear> cloak = List.of(HomesteadBonus.WornGear.plain("WOOL_CLOAK", 0));
-        assertEquals(250, HomesteadBonus.resolve(CONTENT, CONTENT.action("MILK_GOAT"), 0, cloak, Map.of())
+        assertEquals(250, HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_RANCH_T1_MAIN"), 0, cloak, Map.of())
                 .speedBp());
-        assertEquals(0, HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0, cloak, Map.of())
+        assertEquals(0, HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_WOOD_T1_A"), 0, cloak, Map.of())
                 .speedBp(), "定向到别的技能不应生效");
     }
 
@@ -105,7 +105,7 @@ class HomesteadBonusTest {
                 new HomesteadBonus.Affix("XP", "RANCH", 80),
                 new HomesteadBonus.Affix("XP", "FARM", 999));
         HomesteadBonus.WornGear gear = new HomesteadBonus.WornGear("WOOL_CLOAK", "FINE", 5, affixes);
-        HomesteadBonus.Bonus bonus = HomesteadBonus.resolve(CONTENT, CONTENT.action("MILK_GOAT"), 0,
+        HomesteadBonus.Bonus bonus = HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_RANCH_T1_MAIN"), 0,
                 List.of(gear), Map.of());
         // 配件 +5 为 2.8 倍，词缀仍全额相加
         assertEquals(770 + 120, bonus.speedBp());
@@ -121,9 +121,9 @@ class HomesteadBonusTest {
         assertEquals(Map.of("BASTION", 2), HomesteadBonus.setCounts(CONTENT, two));
         assertEquals(0, HomesteadBonus.setSteps(CONTENT, two).size(), "护具套 3 件才触发");
         // 套装效果已下线,生活速度只来自蓝本自身:草帽已收窄到采集 +150,围裙只给加工 +250
-        assertEquals(150, HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, two, Map.of())
+        assertEquals(150, HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_FORAGE_T1_MAIN"), 0, two, Map.of())
                 .speedBp(), "采集动作只吃草帽的 +150");
-        assertEquals(250, HomesteadBonus.resolve(CONTENT, CONTENT.action("COOK_RICE"), 0, two, Map.of())
+        assertEquals(250, HomesteadBonus.resolve(CONTENT, CONTENT.action("P2_FOOD_T1_FINISH_1"), 0, two, Map.of())
                 .speedBp(), "加工动作只吃围裙 +250(草帽不再跨技能)");
 
         // 9 件近战流派件(武器也算)按 school 计入破军
@@ -183,13 +183,13 @@ class HomesteadBonusTest {
     void buildingsAccumulatePerLevel() {
         Map<String, Integer> levels = Map.of("LUMBER_YARD", 5, "WELL", 2);
         HomesteadBonus.Bonus wood = HomesteadBonus.resolve(
-                CONTENT, CONTENT.action("PICK_TWIG"), 0, List.of(), levels);
+                CONTENT, CONTENT.action("G2_WOOD_T1_A"), 0, List.of(), levels);
         assertEquals(1250 + 240, wood.speedBp());
         // 7 级场地整体再给 +7bp 经验与稀有(每级 1bp)
         assertEquals(900 + 7, wood.xpBp());
         assertEquals(7, wood.rareBp());
         HomesteadBonus.Bonus cook = HomesteadBonus.resolve(
-                CONTENT, CONTENT.action("COOK_RICE"), 0, List.of(), levels);
+                CONTENT, CONTENT.action("P2_FOOD_T1_FINISH_1"), 0, List.of(), levels);
         assertEquals(240, cook.speedBp());
         assertEquals(7, cook.xpBp());
     }
@@ -199,18 +199,18 @@ class HomesteadBonusTest {
         Map<String, Integer> levels = Map.of(
                 "LUMBER_YARD", 4, "HERB_SHED", 3, "CONVERT_STAND", 5, "TRADE_OFFICE", 3);
         HomesteadBonus.Bonus wood = HomesteadBonus.resolve(
-                CONTENT, CONTENT.action("PICK_TWIG"), 0, List.of(), levels);
+                CONTENT, CONTENT.action("G2_WOOD_T1_A"), 0, List.of(), levels);
         // 木料场 4 级只作用于拾柴，不叠加采药棚；所有场地等级合计 15 级仍给全局 +15bp 经验/稀有
         assertEquals(4 * 250, wood.speedBp());
         assertEquals(4 * 180 + 15, wood.xpBp());
         assertEquals(15, wood.rareBp());
         HomesteadBonus.Bonus forage = HomesteadBonus.resolve(
-                CONTENT, CONTENT.action("PICK_BERRY"), 0, List.of(), levels);
+                CONTENT, CONTENT.action("G2_FORAGE_T1_MAIN"), 0, List.of(), levels);
         assertEquals(3 * 250, forage.speedBp());
         assertEquals(3 * 180 + 15, forage.xpBp());
         assertEquals(15, forage.rareBp());
         HomesteadBonus.Bonus cook = HomesteadBonus.resolve(
-                CONTENT, CONTENT.action("COOK_RICE"), 0, List.of(), levels);
+                CONTENT, CONTENT.action("P2_FOOD_T1_FINISH_1"), 0, List.of(), levels);
         assertEquals(0, cook.speedBp(), "没有灶房时其他技能场地不给速度");
         assertEquals(15, cook.xpBp(), "没有本技能场地仍有全场等级全局小额经验");
         assertEquals(15, cook.rareBp());
@@ -398,9 +398,9 @@ class HomesteadBonusTest {
         var bare = new HomesteadBonus.WornGear("STRAW_HAT", "COMMON", 99, List.of(), "", 0, List.of());
         var gemmed = new HomesteadBonus.WornGear("STRAW_HAT", "COMMON", 99, List.of(), "", 0,
                 List.of("GEM_SPEED_T1"));
-        int plainSpeed = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, List.of(bare), Map.of())
+        int plainSpeed = HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_FORAGE_T1_MAIN"), 0, List.of(bare), Map.of())
                 .speedBp();
-        int gemSpeed = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, List.of(gemmed), Map.of())
+        int gemSpeed = HomesteadBonus.resolve(CONTENT, CONTENT.action("G2_FORAGE_T1_MAIN"), 0, List.of(gemmed), Map.of())
                 .speedBp();
         assertEquals(100, gemSpeed - plainSpeed, "一阶速度宝石 +100bp,不吃强化倍率");
         // 战斗族:ATK 进实例属性,同样不吃强化

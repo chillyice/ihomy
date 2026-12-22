@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class HomesteadContentTest {
 
-    private static final HomesteadContent CONTENT = new HomesteadContent();
+    private static final HomesteadContent CONTENT = new com.ihomy.homestead.content.HomesteadSourceFixture();
 
     @Test
     void loadsAllSevenFiles() {
@@ -43,7 +43,7 @@ class HomesteadContentTest {
         assertEquals(Set.of("MILL", "DAIRY", "FISHERY", "SALVAGE", "CONVERT"), CONTENT.skills().stream()
                 .map(SkillDef::code).filter(code -> !CONTENT.activeSkill(code)).collect(java.util.stream.Collectors.toSet()));
         assertEquals(58, CONTENT.battleSkills().size(), "新增 12 本武器技能书");
-        assertEquals(699 + 12 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16 + RiverDiscipline.values().length,
+        assertEquals(693 + 12 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16 + RiverDiscipline.values().length,
                 CONTENT.items().size());
         assertEquals(516 + 15 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
@@ -56,7 +56,7 @@ class HomesteadContentTest {
         assertEquals(20, CONTENT.dropGear().size(), "12 个普通装备家族各一件掉落专属 + 8 条工作线各一件");
         assertEquals(50, CONTENT.buildings().size(), "31 座可升级场地 + 19 座 1 级工坊摆件");
         assertEquals(10, CONTENT.regions().size());
-        assertEquals(59, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 29 增幅 + 3 保养 + 4 加急 + 12 引子");
+        assertEquals(53, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 26 增幅 + 3 保养 + 4 加急 + 9 引子");
         assertEquals(150, CONTENT.maxLevel());
         assertEquals(64, CONTENT.contentVersion().length());
         assertEquals(10, CONTENT.questContent().board().maxTasks(), "任务列表默认 10 条");

@@ -82,7 +82,7 @@ class HomesteadConstructionTest {
     void stockedPlayerPaysOnceAndOnlyReceivesTheNewLevelAtCompletion() {
         // 满级木场改按素材价值计价(4,054,824),这个用例需备足铜板
         player.setCoins(6000000L);
-        var materials = content.building("LUMBER_YARD").nextStep(9).materials().stream().map(material -> {
+        var materials = content.building("LUMBER_YARD").nextStep(9).materials().stream().map(content.crafting()::replacementIngredient).map(material -> {
             var row = new HomesteadItem();
             row.setItemCode(material.item());
             row.setQty(material.qty() + 1);
@@ -201,7 +201,7 @@ class HomesteadConstructionTest {
         long finish = site.getConstructionAt() + duration;
         site.setFinishAt(finish);
         player.setCoins(100_000_000L);
-        var meal = itemRow("RICE_MEAL", 1_000_000L);
+        var meal = itemRow("P2_FOOD_T1_1", 1_000_000L);
         var twig = itemRow("PINE_TWIG", 20L);
         when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(List.of(meal, twig)));
         assertThrows(com.ihomy.common.BizException.class,
@@ -214,8 +214,8 @@ class HomesteadConstructionTest {
         long shareMs = totalWorkerMs / 5;
         long saved = Math.min(shareMs, duration);
         long expectedCoins = ceilDiv(saved, content.constructionCoinValueMs());
-        long expectedFood = ceilDiv(saved, content.constructionItemValueMs("RICE_MEAL"));
-        var state = service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "RICE_MEAL", null);
+        long expectedFood = ceilDiv(saved, content.constructionItemValueMs("P2_FOOD_T1_1"));
+        var state = service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "P2_FOOD_T1_1", null);
         assertEquals(constructionAt, site.getConstructionAt(), "筹建长度不因雇工变化");
         assertEquals(finish - saved, site.getFinishAt());
         assertEquals(1, site.getWorkers());
@@ -232,14 +232,14 @@ class HomesteadConstructionTest {
         assertEquals(saved, ((Number) acc.get("workerSavedMs")).longValue());
         var foodsView = (List<?>) acc.get("foods");
         var riceView = foodsView.stream().map(row -> (Map<?, ?>) row)
-                .filter(row -> "RICE_MEAL".equals(row.get("item"))).findFirst().orElseThrow();
+                .filter(row -> "P2_FOOD_T1_1".equals(row.get("item"))).findFirst().orElseThrow();
         assertEquals(expectedFood, ((Number) riceView.get("needQty")).longValue());
-        assertEquals(content.constructionItemValueMs("RICE_MEAL"),
+        assertEquals(content.constructionItemValueMs("P2_FOOD_T1_1"),
                 ((Number) riceView.get("valueMs")).longValue());
         var soupView = foodsView.stream().map(row -> (Map<?, ?>) row)
-                .filter(row -> "FISH_SOUP".equals(row.get("item"))).findFirst().orElseThrow();
+                .filter(row -> "P2_FOOD_T2_1".equals(row.get("item"))).findFirst().orElseThrow();
         assertEquals(0L, ((Number) soupView.get("qty")).longValue(), "未持有的料理也列出供制作参考");
-        assertEquals(ceilDiv(saved, content.constructionItemValueMs("FISH_SOUP")),
+        assertEquals(ceilDiv(saved, content.constructionItemValueMs("P2_FOOD_T2_1")),
                 ((Number) soupView.get("needQty")).longValue());
         var itemsView = (List<?>) acc.get("items");
         var twigView = itemsView.stream().map(row -> (Map<?, ?>) row)
@@ -256,7 +256,7 @@ class HomesteadConstructionTest {
         long duration = scheduleDurationMs(0);
         site.setFinishAt(site.getConstructionAt() + duration);
         player.setCoins(100_000_000L);
-        var meal = itemRow("RICE_MEAL", 1_000_000L);
+        var meal = itemRow("P2_FOOD_T1_1", 1_000_000L);
         when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(List.of(meal)));
         long totalWorkerMs = duration / 3;
         long shareMs = totalWorkerMs / 5;
@@ -268,8 +268,8 @@ class HomesteadConstructionTest {
             long left = before - constructionAt;
             long saved = Math.min(i == 4 ? totalWorkerMs - shareMs * 4 : shareMs, left);
             expectedCoins += ceilDiv(saved, content.constructionCoinValueMs());
-            expectedFood += ceilDiv(saved, content.constructionItemValueMs("RICE_MEAL"));
-            service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "RICE_MEAL", null);
+            expectedFood += ceilDiv(saved, content.constructionItemValueMs("P2_FOOD_T1_1"));
+            service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "P2_FOOD_T1_1", null);
             assertEquals(before - saved, site.getFinishAt(), "每次按份额缩短，最后一人拿余数");
         }
         assertEquals(5, site.getWorkers());
@@ -279,7 +279,7 @@ class HomesteadConstructionTest {
         assertEquals(1_000_000L - expectedFood, meal.getQty());
         long finish = site.getFinishAt();
         assertThrows(com.ihomy.common.BizException.class,
-                () -> service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "RICE_MEAL", null),
+                () -> service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "P2_FOOD_T1_1", null),
                 "雇满后不能再雇");
         assertEquals(5, site.getWorkers());
         assertEquals(100_000_000L - expectedCoins, player.getCoins());
@@ -301,7 +301,7 @@ class HomesteadConstructionTest {
         long duration = scheduleDurationMs(0);
         site.setFinishAt(site.getConstructionAt() + duration);
         player.setCoins(100_000_000L);
-        var meal = itemRow("RICE_MEAL", 1_000_000L);
+        var meal = itemRow("P2_FOOD_T1_1", 1_000_000L);
         var twig = itemRow("PINE_TWIG", 5000L);
         when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(List.of(meal, twig)));
         var values = mock(org.springframework.data.redis.core.ValueOperations.class);
@@ -309,10 +309,10 @@ class HomesteadConstructionTest {
         when(values.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true, false, true, false);
         long saved = duration / 3 / 5;
         long expectedCoins = ceilDiv(saved, content.constructionCoinValueMs());
-        long expectedFood = ceilDiv(saved, content.constructionItemValueMs("RICE_MEAL"));
-        service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "RICE_MEAL", "op-hire");
+        long expectedFood = ceilDiv(saved, content.constructionItemValueMs("P2_FOOD_T1_1"));
+        service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "P2_FOOD_T1_1", "op-hire");
         long finishAfterHire = site.getFinishAt();
-        service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "RICE_MEAL", "op-hire");
+        service.hireWorker(USER, 1L, "LUMBER_YARD", 0, "P2_FOOD_T1_1", "op-hire");
         assertEquals(1, site.getWorkers());
         assertEquals(100_000_000L - expectedCoins, player.getCoins());
         assertEquals(1_000_000L - expectedFood, meal.getQty());
@@ -335,10 +335,10 @@ class HomesteadConstructionTest {
         player.setCoins(500_000L);
         var twig = itemRow("PINE_TWIG", 1000L);
         var resin = itemRow("PINE_RESIN", 10L);
-        var meal = itemRow("RICE_MEAL", 100L);
+        var meal = itemRow("P2_FOOD_T1_1", 100L);
         when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(List.of(twig, resin, meal)));
         assertThrows(com.ihomy.common.BizException.class,
-                () -> service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("RICE_MEAL", 1L), null),
+                () -> service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("P2_FOOD_T1_1", 1L), null),
                 "不同手艺的食物不能当作木场素材");
         assertThrows(com.ihomy.common.BizException.class,
                 () -> service.investBuilding(USER, 1L, "LUMBER_YARD", 0, Map.of("NOT_AN_ITEM", 1L), null));
@@ -582,7 +582,7 @@ class HomesteadConstructionTest {
         assertTrue(report.loot().isEmpty());
         assertThrows(com.ihomy.common.BizException.class, () -> service.challenge(USER, 1L, "HUNT_1", "FIGHT_WOLF", 1, null));
         assertThrows(com.ihomy.common.BizException.class, () -> service.startAction(USER,1L,"HUNT_RABBIT",null));
-        service.startAction(USER,1L,"PICK_TWIG",null);
+        service.startAction(USER,1L,"G2_WOOD_T1_A",null);
         assertEquals("G2_WOOD_T1_A",player.getActionCode());
     }
 
@@ -662,12 +662,12 @@ class HomesteadConstructionTest {
         hand.setSlotCode("OFF_HAND");
         hand.setToolCode(def.name());
         when(wear.selectList(any())).thenReturn(List.of(hand));
-        var state = service.startAction(USER, 1L, "PICK_TWIG", null);
+        var state = service.startAction(USER, 1L, "G2_WOOD_T1_A", null);
         assertEquals(200, ((Map<?, ?>)state.get("bonus")).get("yieldBp"));
     }
 
     private List<HomesteadItem> stock(List<com.ihomy.homestead.content.ActionDef.ItemAmount> cost) {
-        var rows = cost.stream().map(amount -> {
+        var rows = cost.stream().map(content.crafting()::replacementIngredient).map(amount -> {
             HomesteadItem row = new HomesteadItem();
             row.setItemCode(amount.item());
             row.setQty(amount.qty() + 1);
@@ -1570,7 +1570,7 @@ class HomesteadConstructionTest {
         wood.setLevel(150);
         wood.setXp(0L);
         when(skills.selectList(any())).thenReturn(List.of(wood));
-        player.setActionCode("PICK_TWIG");
+        player.setActionCode("G2_WOOD_T1_A");
         player.setLastSettleAt(LocalDateTime.ofInstant(Instant.ofEpochMilli(start), ZoneId.systemDefault()));
         var result = service.state(USER, 1L);
         long end = player.getLastSettleAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
@@ -1595,7 +1595,7 @@ class HomesteadConstructionTest {
         wood.setLevel(150);
         wood.setXp(0L);
         when(skills.selectList(any())).thenReturn(List.of(wood));
-        player.setActionCode("GODWOOD_RITE");
+        player.setActionCode("G2_WOOD_M140");
         player.setLastSettleAt(LocalDateTime.ofInstant(Instant.ofEpochMilli(finish - 5 * DAY), ZoneId.systemDefault()));
         var result = service.state(USER, 1L);
         long end = player.getLastSettleAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();

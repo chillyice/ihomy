@@ -159,7 +159,7 @@ final class HomesteadProductionRules {
                 }
                 String zoneCode = "ZONE_" + skill + "_T" + HomesteadTier.of(level);
                 var site = content.zone(zoneCode);
-                var together = catalog.action(catalog.currentWork(zoneCode));
+                var together = catalog.action("G2_" + skill + "_T" + HomesteadTier.of(level) + "_ALL");
                 if (site == null || together == null || !catalog.gatherAll(together.code())
                         || !skill.equals(together.skill()) || together.level() != level || !site.name().equals(together.name())
                         || !together.inputs().isEmpty() || !together.rares().isEmpty() || together.byproduct() != null

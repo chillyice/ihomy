@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Versioned production definitions. Existing item and action codes remain readable from the legacy content. */
+/** 当前生产目录。退役工作码仅用于清理存档，不能用来启动新工作。 */
 public final class HomesteadProductionCatalog {
     public static final String FILE = "production-v2.json";
     public static final int DISCOVERY_POINTS_PER_ACTION = 10_000;
@@ -25,8 +25,7 @@ public final class HomesteadProductionCatalog {
     private final List<ActionDef> actions;
     private final List<FoodChain> foodChains;
     private final List<LegacyFood> legacyFood;
-    private final Map<String, String> legacyGather;
-    private final Map<String, String> workAliases;
+    private final java.util.Set<String> retiredWork;
     private final List<Usage> usages;
     private final Map<String, List<Discovery>> discoveries;
     private final Map<String, Material> byItem;
@@ -59,11 +58,10 @@ public final class HomesteadProductionCatalog {
         this.actions = actions.stream().map(HomesteadPace::timed).toList();
         this.foodChains = List.copyOf(foodChains);
         this.legacyFood = List.copyOf(legacyFood);
-        this.legacyGather = Map.copyOf(legacyGather);
-        Map<String, String> aliases = new LinkedHashMap<>(legacyGather);
-        aliases.putAll(legacyStation);
-        legacyFood.forEach(row -> aliases.put(row.legacyAction(), row.action()));
-        this.workAliases = Map.copyOf(aliases);
+        var retired = new java.util.HashSet<>(legacyGather.keySet());
+        retired.addAll(legacyStation.keySet());
+        legacyFood.forEach(row -> retired.add(row.legacyAction()));
+        this.retiredWork = java.util.Set.copyOf(retired);
         this.usages = List.copyOf(usages);
         this.discoveries = discoveries.entrySet().stream()
                 .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> List.copyOf(entry.getValue())));
@@ -121,10 +119,8 @@ public final class HomesteadProductionCatalog {
     public List<ActionDef> actions() { return actions; }
     public List<FoodChain> foodChains() { return foodChains; }
     public List<LegacyFood> legacyFood() { return legacyFood; }
-    public Map<String, String> legacyGather() { return legacyGather; }
-    /** Redirect new orders from old clients while already saved orders retain their original definitions. */
-    public String currentWork(String code) { return code == null ? null : workAliases.getOrDefault(code, code); }
-    public Map<String, String> workAliases() { return workAliases; }
+    public boolean retiredWork(String code) { return code != null && retiredWork.contains(code); }
+    public boolean retiredSkill(String code) { return code != null && HomesteadContent.RETIRED_SKILLS.contains(code); }
     public List<Usage> usages() { return usages; }
 
     public Material material(String item) { return item == null ? null : byItem.get(item); }
@@ -224,7 +220,7 @@ public final class HomesteadProductionCatalog {
     }
 
     private boolean hide(ActionDef action) {
-        return legacyGather.containsKey(action.code())
+        return retiredWork(action.code())
                 || switch (action.skill()) {
                     case "FISHERY", "DAIRY", "MILL" -> true;
                     case "COOKING", "BREWING" -> action(action.code()) == null;
@@ -236,7 +232,7 @@ public final class HomesteadProductionCatalog {
         return gatheringAction(action.code()) || !hide(action);
     }
 
-    public record Material(String item, String legacyItem, String skill, int tier, String line, String name, String nameEn) {}
+    public record Material(String item, @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String legacyItem, String skill, int tier, String line, String name, String nameEn) {}
     public record Target(String item, String action) {}
     public record GatheringJob(String code, String skill, int tier, int level, String name, String nameEn, List<Target> targets) {
         public GatheringJob { targets = List.copyOf(targets); }

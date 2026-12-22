@@ -47,10 +47,7 @@ public final class HomesteadTrade {
         return new DirectedOffer(targetItemCode, sourceQty, 2, swapFee(tier));
     }
 
-    public record DirectedOffer(String targetItemCode, long sourceQty, int targetQty, long coins, boolean legacy) {
-        public DirectedOffer(String targetItemCode, long sourceQty, int targetQty, long coins) {
-            this(targetItemCode, sourceQty, targetQty, coins, false);
-        }
+    public record DirectedOffer(String targetItemCode, long sourceQty, int targetQty, long coins) {
     }
 
     public static Swap swap(long userId, long previousSeq, int level, int tier, int quantity, List<String> pool) {

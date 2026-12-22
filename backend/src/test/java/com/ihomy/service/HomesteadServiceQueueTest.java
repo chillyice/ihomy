@@ -123,7 +123,7 @@ class HomesteadServiceQueueTest {
 
     @Test
     void startingWithTimesRunsThatManyThenFreesTheWorkSlot() {
-        service.startAction(USER, 1L, "PICK_TWIG", 3, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 3, null);
         assertEquals("G2_WOOD_T1_A", player.getActionCode());
         assertEquals(1, queue().size());
         assertEquals(3, queue().get(0).times(), "输入框的次数要落在队头");
@@ -141,8 +141,8 @@ class HomesteadServiceQueueTest {
 
     @Test
     void editingAnEndlessJobKeepsItsProgressAndReleasesTheNextJob() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
-        service.enqueueAction(USER, 1L, "CATCH_MINNOW", 5, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
+        service.enqueueAction(USER, 1L, "G2_FISHING_T1_MAIN", 5, null);
         var current = queue().getFirst();
         var next = queue().getLast();
         rewind(4_000);
@@ -161,8 +161,8 @@ class HomesteadServiceQueueTest {
 
     @Test
     void editsFollowTheSelectedJobEvenWhenNamesMatch() {
-        service.startAction(USER, 1L, "PICK_TWIG", 5, null);
-        service.enqueueAction(USER, 1L, "PICK_TWIG", 5, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 5, null);
+        service.enqueueAction(USER, 1L, "G2_WOOD_T1_A", 5, null);
         var first = queue().getFirst();
         var second = queue().getLast();
         assertNotEquals(first.entryId(), second.entryId());
@@ -180,10 +180,10 @@ class HomesteadServiceQueueTest {
 
     @Test
     void startingTheSameActionAgainCountsFromNow() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
         var id = queue().getFirst().entryId();
         rewind(10_000);
-        service.startAction(USER, 1L, "PICK_TWIG", 2, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 2, null);
         var head = queue().getFirst();
         assertEquals(3, head.done());
         assertEquals(5, head.times());
@@ -192,8 +192,8 @@ class HomesteadServiceQueueTest {
 
     @Test
     void staleRemovalReturnsSettlementInsteadOfCancellingTheNewHead() {
-        service.startAction(USER, 1L, "PICK_TWIG", 1, null);
-        service.enqueueAction(USER, 1L, "CATCH_MINNOW", 5, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 1, null);
+        service.enqueueAction(USER, 1L, "G2_FISHING_T1_MAIN", 5, null);
         var first = queue().getFirst();
         var next = queue().getLast();
         rewind(3_200);
@@ -207,7 +207,7 @@ class HomesteadServiceQueueTest {
 
     @Test
     void legacyJobsGainAStableIdAndRespectRunLimits() {
-        service.startAction(USER, 1L, "PICK_TWIG", 5, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 5, null);
         player.setActionQueue("[{\"action\":\"G2_WOOD_T1_A\",\"times\":5,\"done\":0}]");
         service.state(USER, 1L);
         var id = queue().getFirst().entryId();
@@ -337,10 +337,10 @@ class HomesteadServiceQueueTest {
     void offlineWorkPassesTheRestOfTheWindowThroughTwoTradesAndBackToWork() {
         var wood = tradingStock(43L);
         player.setQueueSlots(4);
-        service.startAction(USER, 1L, "CATCH_MINNOW", 1, null);
+        service.startAction(USER, 1L, "G2_FISHING_T1_MAIN", 1, null);
         service.sell(USER, 1L, "PINE_TWIG", 1, "BARGAIN", true, null);
         service.sell(USER, 1L, "PINE_TWIG", 2, "BARGAIN", true, null);
-        service.enqueueAction(USER, 1L, "PICK_TWIG", 1, null);
+        service.enqueueAction(USER, 1L, "G2_WOOD_T1_A", 1, null);
         assertEquals(4, queue().size());
         long coins = player.getCoins();
         rewind(3_600_000L);
@@ -370,7 +370,7 @@ class HomesteadServiceQueueTest {
         assertThrows(BizException.class, () -> service.changeQueueTimes(USER, 1L, 0, id, 9, null));
         service.changeQueueTimes(USER, 1L, 0, id, 3, null);
         assertEquals(3, queue().getFirst().batchLimit());
-        service.startAction(USER, 1L, "CATCH_MINNOW", 1, null);
+        service.startAction(USER, 1L, "G2_FISHING_T1_MAIN", 1, null);
         assertEquals(id, queue().getLast().entryId());
         assertThrows(BizException.class, () -> service.changeQueueTimes(USER, 1L, 1, id, 4, null));
         service.moveQueue(USER, 1L, 1, 0, id, null);
@@ -541,35 +541,35 @@ class HomesteadServiceQueueTest {
     }
 
     @Test
-    void queueSupplyUsesPartialLegacyStacksBeforeReplacementIngredients() {
+    void queueSupplyNeverSpendsRetiredIngredients() {
         var supply = new HomesteadQueueSupply(Map.of("WILD_BERRY", 8L, "TALISMAN_ASH", 8L,
-                "FRESH_CHEESE", 3L, "P2_FOOD_T1_BASE", 1L), content.crafting());
+                "FRESH_CHEESE", 3L, "P2_FOOD_T1_BASE", 4L), content.crafting());
         var oil = content.action("MAKE_HERB_OIL");
         assertTrue(supply.covers(oil, 2));
         assertFalse(supply.covers(oil, 3));
         assertEquals(2, supply.append(oil, 2, 1, false).available());
-        assertEquals(0L, supply.atTail().get("FRESH_CHEESE"));
+        assertFalse(supply.atTail().containsKey("FRESH_CHEESE"));
         assertEquals(0L, supply.atTail().get("P2_FOOD_T1_BASE"));
     }
 
     @Test
     void enqueueRespectsSlotsAndExpandingCosts() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
         assertEquals(2, player.getQueueSlots(), "默认 2 格:正在做一件 + 还能排下一件");
         // 有活在干时直接能把下一件排进去
-        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 5, null);
         assertEquals(2, queue().size());
         assertEquals(5, queue().get(1).times());
 
         var full = assertThrows(BizException.class,
-                () -> service.enqueueAction(USER, 1L, "PICK_TWIG", 5, null));
+                () -> service.enqueueAction(USER, 1L, "G2_WOOD_T1_A", 5, null));
         assertEquals("队列已经排满,先收工或扩容队列", full.getMessage());
 
         service.expandQueue(USER, 1L, null);
         assertEquals(3, player.getQueueSlots());
         assertEquals(2_000_000L - 12_000L, player.getCoins(), "2 → 3 按当前 2 格计价");
 
-        service.enqueueAction(USER, 1L, "PICK_TWIG", 1, null);
+        service.enqueueAction(USER, 1L, "G2_WOOD_T1_A", 1, null);
         assertEquals(3, queue().size());
         assertEquals(1, queue().get(2).times());
 
@@ -598,12 +598,12 @@ class HomesteadServiceQueueTest {
         wood.setItemCode("PINE_TWIG");
         wood.setQty(60L);
         when(items.selectList(any())).thenReturn(List.of(wood));
-        service.startAction(USER, 1L, "PICK_TWIG", 1, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 1, null);
         service.expandQueue(USER, 1L, null);
         service.expandQueue(USER, 1L, null);
         // 没有豆粉:中间这件一做就材料不够,应当让给后面那件,而不是占着队头
-        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
-        service.enqueueAction(USER, 1L, "PICK_TWIG", 1, null);
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 5, null);
+        service.enqueueAction(USER, 1L, "G2_WOOD_T1_A", 1, null);
         assertEquals(3, queue().size());
 
         rewind(10_000);
@@ -616,7 +616,7 @@ class HomesteadServiceQueueTest {
 
     @Test
     void theOnlyJobKeepsWaitingForMaterials() {
-        service.startAction(USER, 1L, "COOK_RICE", 5, null);
+        service.startAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 5, null);
         rewind(10_000);
         assertFalse(service.state(USER, 1L).containsKey("workGains"), "缺料空转不显示收获");
         assertEquals("P2_FOOD_T1_FINISH_1", player.getActionCode(), "队列只剩这一件时保持选中,补上材料接着做");
@@ -667,10 +667,11 @@ class HomesteadServiceQueueTest {
     }
 
     @Test
-    void scenePreviewAveragesTheThreeChoicesAndOldZoneCodesKeepWorking() {
+    void scenePreviewAveragesTheThreeChoicesAndRejectsRetiredZones() {
+        assertThrows(BizException.class, () -> service.startAction(USER, 1L, "ZONE_WOOD_T1", 3, null));
         var preview = service.actionPreview(USER, "G2_WOOD_T1_ALL");
         assertEquals(12_000L, preview.get("outputPerHour"), "(6 + 12 + 12) ÷ 3 份，每小时 1,200 次");
-        service.startAction(USER, 1L, "ZONE_WOOD_T1", 3, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_ALL", 3, null);
         assertEquals("G2_WOOD_T1_ALL", player.getActionCode());
         service.enqueueAction(USER, 1L, "G2_WOOD_T1_B", 2, null);
         assertEquals("G2_WOOD_T1_ALL", queue().getFirst().action());
@@ -872,7 +873,7 @@ class HomesteadServiceQueueTest {
 
     @Test
     void immediateBattlePausesTheCurrentWorkAndHandsBackOnlyTimeAfterTheLastRound() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
         String workId = queue().getFirst().entryId();
         rewind(1_000);
         service.enqueueBattle(USER, 1L, "HUNT_1", "HUNT_RABBIT", "NORMAL", null, 1, true, null);
@@ -917,7 +918,7 @@ class HomesteadServiceQueueTest {
     void enteringABattleNeverDisplacesAFullQueueOrDropsWorkWhileWaitingForMoney() {
         player.setCoins(0L);
         service.enqueueBattle(USER, 1L, "HUNT_1", null, "NORMAL", null, 0, true, null);
-        service.enqueueAction(USER, 1L, "PICK_TWIG", 1, null);
+        service.enqueueAction(USER, 1L, "G2_WOOD_T1_A", 1, null);
         var original = queue().stream().map(HomesteadService.QueueJob::entryId).toList();
         assertEquals(2, original.size());
         service.state(USER, 1L);
@@ -943,8 +944,8 @@ class HomesteadServiceQueueTest {
     /** 「立即执行」:目标挪到队头开工,正在做的那件退回第一位并保留半件进度。 */
     @Test
     void runNowPreemptsTheHeadAndRemembersItsHalfPiece() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
-        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 5, null);
         // 走 4 秒:3 秒一件,做满 1 件,第 2 件走了 1 秒
         rewind(4_000);
         service.moveQueue(USER, 1L, 1, 0, null);
@@ -968,11 +969,11 @@ class HomesteadServiceQueueTest {
     /** 队满时「开工」不再被拦:新件当场开工,原来在做的退回队列,挤不下的队尾那件静默丢弃。 */
     @Test
     void startingWhenTheQueueIsFullRunsNowAndDropsTheWaitingTail() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
-        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 5, null);
         assertEquals(2, queue().size(), "默认 2 格已排满");
 
-        service.startAction(USER, 1L, "CATCH_MINNOW", 4, null);
+        service.startAction(USER, 1L, "G2_FISHING_T1_MAIN", 4, null);
         var rows = queue();
         assertEquals(2, rows.size(), "格数不变:新件 + 被顶下来的在做的活");
         assertEquals("G2_FISHING_T1_MAIN", rows.get(0).action(), "新件插到队头立即开工");
@@ -987,8 +988,8 @@ class HomesteadServiceQueueTest {
     @Test
     void runningACraftNowWhenTheQueueIsFullDropsTheWaitingTail() {
         stubToolUpgradeReady();
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
-        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 5, null);
 
         service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
         var rows = queue();
@@ -1002,10 +1003,10 @@ class HomesteadServiceQueueTest {
     /** 只换等待中的两件:正在做的队头不动,顺序按新的排。 */
     @Test
     void reorderingWaitingJobsKeepsTheRunningOneGoing() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
         service.expandQueue(USER, 1L, null);
-        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
-        service.enqueueAction(USER, 1L, "COOK_RICE", 7, null);
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 5, null);
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 7, null);
 
         service.moveQueue(USER, 1L, 1, 2, null);
         var rows = queue();
@@ -1018,8 +1019,8 @@ class HomesteadServiceQueueTest {
     /** 队列在两次请求之间变短时,旧序号必须打回而不是挪错一件。 */
     @Test
     void movingAnIndexThatNoLongerExistsIsRejected() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
-        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 5, null);
         var error = assertThrows(BizException.class, () -> service.moveQueue(USER, 1L, 0, 3, null));
         assertEquals("队列已经变了,请刷新后再试", error.getMessage());
     }
@@ -1027,8 +1028,8 @@ class HomesteadServiceQueueTest {
     /** 删等待中的那一格:只摘掉它,正在做的队头不受影响。 */
     @Test
     void removingAWaitingJobLeavesTheRunningOneGoing() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
-        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 5, null);
 
         service.removeQueue(USER, 1L, 1, null);
         var rows = queue();
@@ -1040,8 +1041,8 @@ class HomesteadServiceQueueTest {
     /** 删队头:正在做的那件连同半截进度一起取消,下一格顶上开工。 */
     @Test
     void removingTheHeadCancelsItAndStartsTheNextJob() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
-        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 5, null);
         rewind(4_000);
 
         service.removeQueue(USER, 1L, 0, null);
@@ -1056,7 +1057,7 @@ class HomesteadServiceQueueTest {
     @Test
     void removingTheServiceHeadDropsItsRunningSlot() throws Exception {
         stubToolUpgradeReady();
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
         service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
         assertTrue(queue().get(0).isService(), "立即执行的制造占着队头");
 
@@ -1075,7 +1076,7 @@ class HomesteadServiceQueueTest {
     /** 删一个已经不在的序号:打回让前端刷新,别删错一件。 */
     @Test
     void removingAnIndexThatNoLongerExistsIsRejected() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
         var error = assertThrows(BizException.class, () -> service.removeQueue(USER, 1L, 2, null));
         assertEquals("队列已经变了,请刷新后再试", error.getMessage());
     }
@@ -1083,7 +1084,7 @@ class HomesteadServiceQueueTest {
     /** 删掉唯一的队头:队列清空回到空闲,存档写 NULL。 */
     @Test
     void removingTheOnlyJobGoesIdle() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
         service.removeQueue(USER, 1L, 0, null);
         assertNull(player.getActionCode());
         assertNull(player.getActionQueue(), "队列空了要写 NULL");
@@ -1093,7 +1094,7 @@ class HomesteadServiceQueueTest {
     @Test
     void queueingACraftBehindGatheringKeepsTheGatherGoing() {
         stubToolUpgradeReady();
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
         service.craftTool(USER, 1L, "T_STONE", 1, false, true, null);
         var rows = queue();
         assertEquals(2, rows.size());
@@ -1107,7 +1108,7 @@ class HomesteadServiceQueueTest {
     @Test
     void runningACraftNowPushesTheGatherBackWithItsHalfPiece() {
         stubToolUpgradeReady();
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
         rewind(4_000);
         service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
         var rows = queue();
@@ -1132,7 +1133,7 @@ class HomesteadServiceQueueTest {
     @Test
     void aQueuedCraftStartsOnceTheGatherInFrontWrapsUp() {
         stubToolUpgradeReady();
-        service.startAction(USER, 1L, "PICK_TWIG", 1, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 1, null);
         service.craftTool(USER, 1L, "T_STONE", 1, false, true, null);
         rewind(10_000);
         service.state(USER, 1L);

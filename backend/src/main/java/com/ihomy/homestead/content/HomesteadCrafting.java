@@ -167,7 +167,8 @@ public final class HomesteadCrafting {
         Map<String, IngredientReplacement> replacements = new LinkedHashMap<>();
         Map<String, ActionDef> byCode = new LinkedHashMap<>();
         for (ActionDef action : actions) byCode.put(action.code(), action);
-        Set<String> retainedRare = new java.util.HashSet<>();
+        // 星辉碎屑仍由探险和宝箱产出。
+        Set<String> retainedRare = new java.util.HashSet<>(Set.of("STAR_SHARD"));
         for (ActionDef action : production.visibleActions(actions)) {
             for (var rare : action.rares()) retainedRare.add(rare.item());
         }
@@ -205,8 +206,17 @@ public final class HomesteadCrafting {
     /** 木盆并入木桶：旧存档里的 WOODEN_BASIN 库存按 1:1 折成木桶。 */
     private static final Map<String, IngredientReplacement> RENAMED_INGREDIENTS =
             Map.of("WOODEN_BASIN", new IngredientReplacement("WOODEN_BUCKET", 1));
-    /** 新配方写 WOODEN_BUCKET 时，旧库存 WOODEN_BASIN 仍优先抵扣。 */
-    private static final Map<String, List<String>> RENAMED_SOURCES = Map.of("WOODEN_BUCKET", List.of("WOODEN_BASIN"));
+    private static final Set<String> REMOVED_ITEMS = Set.of(
+            "DAIRY_MILK_INCENSE", "MILL_WIND_WHISTLE", "FISHERY_SALT_JAR",
+            "DAIRY_RARE_PRIMER", "FISHERY_RARE_PRIMER", "MILL_RARE_PRIMER",
+            "ESSENCE_DAIRY", "ESSENCE_FISHERY", "ESSENCE_MILL");
+
+    public boolean retiredItem(String code) {
+        if (code == null) return false;
+        var material = production.replacementMaterial(code);
+        return REMOVED_ITEMS.contains(code) || RENAMED_INGREDIENTS.containsKey(code) || retiredIngredients.containsKey(code)
+                || material != null && !material.item().equals(code);
+    }
 
     public ActionDef.ItemAmount replacementIngredient(ActionDef.ItemAmount original) {
         IngredientReplacement renamed = RENAMED_INGREDIENTS.get(original.item());
@@ -217,28 +227,11 @@ public final class HomesteadCrafting {
         return source == null ? original : ActionDef.ItemAmount.of(source.item(), original.qty());
     }
 
-    /** Quote with the player's remaining stock. Old stacks pay first, including partially filled requirements. */
     public Map<String, Long> ingredientCosts(Map<String, Long> inventory, List<ActionDef.ItemAmount> inputs, int units) {
         Map<String, Long> costs = new LinkedHashMap<>();
         for (var input : inputs) {
-            long quantity = input.qty() * units;
-            long left = quantity;
-            for (String legacy : RENAMED_SOURCES.getOrDefault(input.item(), List.of())) {
-                long legacyStock = Math.max(0L, inventory.getOrDefault(legacy, 0L) - costs.getOrDefault(legacy, 0L));
-                long useLegacy = Math.min(legacyStock, left);
-                if (useLegacy > 0) {
-                    costs.merge(legacy, useLegacy, Long::sum);
-                    left -= useLegacy;
-                }
-            }
-            long stock = Math.max(0L, inventory.getOrDefault(input.item(), 0L) - costs.getOrDefault(input.item(), 0L));
-            long old = Math.min(stock, left);
-            if (old > 0) costs.merge(input.item(), old, Long::sum);
-            left -= old;
-            if (left > 0) {
-                var replacement = replacementIngredient(ActionDef.ItemAmount.of(input.item(), left));
-                costs.merge(replacement.item(), replacement.qty(), Long::sum);
-            }
+            var need = replacementIngredient(input);
+            costs.merge(need.item(), need.qty() * units, Long::sum);
         }
         return costs;
     }

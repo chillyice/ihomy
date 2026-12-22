@@ -315,13 +315,10 @@ describe('homestead display helpers', () => {
       { item: 'BASE', qty: 1 },
     ]
     const stock = { BASE: 4, OLD: 1 }
-    expect(ingredientBill(materials, stock)).toEqual([
-      { item: 'OLD', qty: 1 },
-      { item: 'BASE', qty: 4 },
-    ])
-    expect(actionState({ inputs: materials }, 1, stock)).toBe('READY')
+    expect(ingredientBill(materials, stock)).toEqual([{ item: 'BASE', qty: 7 }])
+    expect(actionState({ inputs: materials }, 1, stock)).not.toBe('READY')
     expect(costGap({ materials }, 0, { BASE: 3, OLD: 1 }).ok).toBe(false)
-    expect(ingredientRuns(materials, { BASE: 11, OLD: 1 })).toBe(2)
+    expect(ingredientRuns(materials, { BASE: 11, OLD: 1 })).toBe(1)
     // 到顶(没有下一级 step)按 maxed 处理,前端据此显示「已到顶」
     expect(costGap(null, 9999, {})).toEqual({ ok: false, maxed: true, missingCoins: 0, missingItems: [] })
   })

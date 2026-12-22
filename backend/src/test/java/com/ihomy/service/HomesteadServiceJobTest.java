@@ -65,7 +65,7 @@ class HomesteadServiceJobTest {
         wood.setItemCode("PINE_TWIG");
         wood.setQty(10L);
         when(items.selectList(any())).thenReturn(List.of(wood));
-        service.startAction(USER, 1L, "PICK_TWIG", null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", null);
         assertEquals("G2_WOOD_T1_A", player.getActionCode(), "旧采集入口继续转到同阶同物料的新工作");
         service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", false, null);
         assertNull(player.getActionCode(), "服务工作要独占工作位");
@@ -74,7 +74,7 @@ class HomesteadServiceJobTest {
         assertEquals(10, job.qty());
         assertTrue(job.perMs() > 0);
         assertTrue(job.finishAt() > job.startedAt());
-        service.startAction(USER, 1L, "PICK_TWIG", null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", null);
         assertNull(player.getServiceJob(), "开工挂机要丢掉没做完的服务工作");
     }
 
@@ -232,7 +232,7 @@ class HomesteadServiceJobTest {
     }
 
     @Test
-    void legacyServicesCarryOnlyTheHigherSkillProgress() {
+    void retiredServicesCannotOverwriteCurrentSkillProgress() {
         var converted = new HomesteadSkill();
         converted.setSkillCode("CONVERT");
         converted.setLevel(35);
@@ -244,15 +244,14 @@ class HomesteadServiceJobTest {
         when(skills.selectList(any())).thenReturn(List.of(converted, trade));
 
         service.state(USER, 1L);
-        assertEquals(35, trade.getLevel());
-        assertEquals(42L, trade.getXp());
-        assertEquals(35, converted.getLevel());
+        assertEquals(28, trade.getLevel());
+        assertEquals(62L, trade.getXp());
         service.state(USER, 1L);
-        assertEquals(42L, trade.getXp());
+        assertEquals(62L, trade.getXp());
     }
 
     @Test
-    void regionsStarRoutesAndNewGemJobsQuoteObtainableIngredientsWithCreditForOldStock() {
+    void regionsStarRoutesAndNewGemJobsQuoteObtainableIngredientsWithoutOldStock() {
         var oldMeal = new HomesteadItem();
         oldMeal.setItemCode("RICE_MEAL");
         oldMeal.setQty(1L);
@@ -261,15 +260,14 @@ class HomesteadServiceJobTest {
         var replacementMeal = content.crafting().replacementIngredient(
                 com.ihomy.homestead.content.ActionDef.ItemAmount.of("RICE_MEAL", 1));
         assertNotEquals("RICE_MEAL", replacementMeal.item());
-        var expectedMeals = List.of(Map.of("item", "RICE_MEAL", "qty", 1L),
-                Map.of("item", replacementMeal.item(), "qty", replacementMeal.qty()));
+        var expectedMeals = List.of(Map.of("item", replacementMeal.item(), "qty", 2L * replacementMeal.qty()));
         var expedition = (Map<?, ?>) state.get("expedition");
         assertEquals(expectedMeals, ((Map<?, ?>) expedition.get("suppliesByRegion")).get("HILL_PATH"));
         var routes = (List<?>) state.get("starRoutes");
         assertTrue(routes.stream().anyMatch(row -> row instanceof Map<?, ?> route
                 && "HILLSIDE".equals(route.get("code")) && route.get("needed") instanceof Map<?, ?> need
-                && Long.valueOf(1).equals(need.get("RICE_MEAL"))
-                && Long.valueOf(replacementMeal.qty()).equals(need.get(replacementMeal.item()))));
+                && !need.containsKey("RICE_MEAL")
+                && Long.valueOf(2L * replacementMeal.qty()).equals(need.get(replacementMeal.item()))));
 
         var replacementMalt = content.crafting().replacementIngredient(
                 com.ihomy.homestead.content.ActionDef.ItemAmount.of("MALT", 6));
@@ -297,7 +295,7 @@ class HomesteadServiceJobTest {
         when(gears.selectList(any())).thenReturn(List.of(crown));
         when(wear.selectList(any())).thenReturn(List.of(hat));
         var food = new HomesteadItem();
-        food.setItemCode("RICE_MEAL");
+        food.setItemCode("P2_FOOD_T1_1");
         food.setQty(2L);
         var kit = new HomesteadItem();
         kit.setItemCode("P2_WOOD_T1_FIELD_ITEM");
@@ -498,7 +496,7 @@ class HomesteadServiceJobTest {
         badge.setQuality("COMMON");
         when(gears.selectList(any())).thenReturn(List.of(badge));
         var log = new HomesteadItem();
-        log.setItemCode("PINE_LOG");
+        log.setItemCode("M2_WOOD_T3_A");
         log.setQty(100L);
         when(items.selectList(any())).thenReturn(List.of(log));
         service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), false, null);
@@ -809,7 +807,7 @@ class HomesteadServiceJobTest {
         long before = player.getCoins();
         long price = content.kitchenPrice(food.getItemCode());
         assertTrue(price > 0);
-        service.startAction(USER, 1L, "PICK_TWIG", null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", null);
         var result = service.sell(USER, 1L, food.getItemCode(), 56, "SUPPLY", false, null);
         assertEquals(56 * price, result.get("saleCoins"));
         assertEquals(10L, food.getQty());

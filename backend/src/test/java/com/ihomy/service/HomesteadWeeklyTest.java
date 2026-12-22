@@ -85,7 +85,7 @@ class HomesteadWeeklyTest {
 
     @Test
     void settledActionsAdvanceTheirOwnSkillOnly() {
-        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 0, null);
         player.setLastSettleAt(LocalDateTime.now().minusSeconds(30));
 
         var view = weeklyView(service.state(USER, 1L));

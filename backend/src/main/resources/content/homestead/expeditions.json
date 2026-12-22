@@ -11,7 +11,7 @@
       "fee_coins": 600,
       "supplies": [
         {
-          "item": "RICE_MEAL",
+          "item": "P2_FOOD_T1_1",
           "qty": 2
         }
       ],
@@ -36,7 +36,7 @@
               "weight": 60
             },
             {
-              "item": "MINT",
+              "item": "M2_FORAGE_T2_MAIN",
               "qty": 2,
               "weight": 40
             }
@@ -50,7 +50,7 @@
           "fail_points": 1,
           "loot": [
             {
-              "item": "MUSHROOM",
+              "item": "M2_FORAGE_T3_MAIN",
               "qty": 2,
               "weight": 70
             },
@@ -93,7 +93,7 @@
           "fail_points": 1,
           "loot": [
             {
-              "item": "MINT",
+              "item": "M2_FORAGE_T2_MAIN",
               "qty": 3,
               "weight": 60
             },
@@ -121,7 +121,7 @@
       "fee_coins": 5100,
       "supplies": [
         {
-          "item": "FISH_SOUP",
+          "item": "P2_FOOD_T2_1",
           "qty": 5
         }
       ],
@@ -231,7 +231,7 @@
       "fee_coins": 40460,
       "supplies": [
         {
-          "item": "MUSHROOM_STEW",
+          "item": "P2_FOOD_T3_1",
           "qty": 7
         }
       ],
@@ -251,12 +251,12 @@
           "fail_points": 0,
           "loot": [
             {
-              "item": "PINE_LOG",
+              "item": "M2_WOOD_T3_A",
               "qty": 3,
               "weight": 60
             },
             {
-              "item": "MUSHROOM",
+              "item": "M2_FORAGE_T3_MAIN",
               "qty": 2,
               "weight": 40
             }
@@ -360,7 +360,7 @@
       "fee_coins": 584647,
       "supplies": [
         {
-          "item": "HERBAL_FEAST",
+          "item": "P2_FOOD_T5_1",
           "qty": 5
         }
       ],
@@ -380,7 +380,7 @@
           "fail_points": 0,
           "loot": [
             {
-              "item": "INKSTONE",
+              "item": "M2_STONE_T3_MAIN",
               "qty": 2,
               "weight": 60
             },
@@ -399,7 +399,7 @@
           "fail_points": 4,
           "loot": [
             {
-              "item": "JADE_ORE",
+              "item": "M2_STONE_T4_C",
               "qty": 1,
               "weight": 40
             },
@@ -442,7 +442,7 @@
           "fail_points": 4,
           "loot": [
             {
-              "item": "JADE_ORE",
+              "item": "M2_STONE_T4_C",
               "qty": 2,
               "weight": 45
             },
@@ -494,7 +494,7 @@
       "fee_coins": 3123685,
       "supplies": [
         {
-          "item": "GINSENG_BREW",
+          "item": "P2_DRINK_T5_1",
           "qty": 10
         }
       ],
@@ -515,7 +515,7 @@
           "fail_points": 0,
           "loot": [
             {
-              "item": "CASHMERE",
+              "item": "M2_RANCH_T5_E",
               "qty": 2,
               "weight": 50
             },
@@ -558,7 +558,7 @@
           "fail_points": 0,
           "loot": [
             {
-              "item": "CREAM",
+              "item": "M2_RANCH_T2_MAIN",
               "qty": 3,
               "weight": 45
             },
@@ -582,7 +582,7 @@
           "fail_points": 6,
           "loot": [
             {
-              "item": "JADE_ORE",
+              "item": "M2_STONE_T4_C",
               "qty": 2,
               "weight": 40
             },
@@ -630,7 +630,7 @@
           "fail_points": 6,
           "loot": [
             {
-              "item": "CASHMERE",
+              "item": "M2_RANCH_T5_E",
               "qty": 3,
               "weight": 40
             },
@@ -658,7 +658,7 @@
       "fee_coins": 39392513,
       "supplies": [
         {
-          "item": "CASHMERE_CHEESE",
+          "item": "P2_FOOD_T5_BASE",
           "qty": 5
         },
         {
@@ -681,7 +681,7 @@
           "fail_points": 0,
           "loot": [
             {
-              "item": "SILK_LEAF",
+              "item": "M2_FORAGE_T3_H",
               "qty": 2,
               "weight": 45
             },
@@ -729,7 +729,7 @@
               "weight": 20
             },
             {
-              "item": "JADE_ORE",
+              "item": "M2_STONE_T4_C",
               "qty": 2,
               "weight": 35
             },
@@ -748,7 +748,7 @@
           "fail_points": 8,
           "loot": [
             {
-              "item": "CASHMERE",
+              "item": "M2_RANCH_T5_E",
               "qty": 4,
               "weight": 35
             },
@@ -828,7 +828,7 @@
           "qty": 5
         },
         {
-          "item": "SHARK",
+          "item": "M2_FISHING_T8_J",
           "qty": 8
         }
       ],
@@ -872,7 +872,7 @@
               "weight": 40
             },
             {
-              "item": "MUSK",
+              "item": "M2_RANCH_T7_E",
               "qty": 1,
               "weight": 30
             },
@@ -891,12 +891,12 @@
           "fail_points": 0,
           "loot": [
             {
-              "item": "AGARWOOD",
+              "item": "M2_WOOD_T7_MAIN",
               "qty": 1,
               "weight": 35
             },
             {
-              "item": "INKSTONE",
+              "item": "M2_STONE_T3_MAIN",
               "qty": 2,
               "weight": 65
             }
@@ -929,7 +929,7 @@
           "fail_points": 0,
           "loot": [
             {
-              "item": "KOI",
+              "item": "M2_FISHING_T6_I",
               "qty": 1,
               "weight": 45
             },
@@ -1002,7 +1002,7 @@
               "weight": 10
             },
             {
-              "item": "MUSK",
+              "item": "M2_RANCH_T7_E",
               "qty": 2,
               "weight": 40
             },
@@ -1082,7 +1082,7 @@
       "fee_coins": 172301209,
       "supplies": [
         {
-          "item": "SNOW_MILK_CRYSTAL",
+          "item": "GOLDEN_EGG",
           "qty": 7
         }
       ],
@@ -1121,7 +1121,7 @@
           "fail_points": 12,
           "loot": [
             {
-              "item": "FERRET_DOWN",
+              "item": "M2_RANCH_T8_E",
               "qty": 1,
               "weight": 40
             },
@@ -1150,7 +1150,7 @@
               "weight": 40
             },
             {
-              "item": "SNOW_MILK_CRYSTAL",
+              "item": "GOLDEN_EGG",
               "qty": 1,
               "weight": 30
             }
@@ -1210,7 +1210,7 @@
           "qty": 4
         },
         {
-          "item": "KOI",
+          "item": "M2_FISHING_T6_I",
           "qty": 6
         }
       ],
@@ -1230,7 +1230,7 @@
           "fail_points": 14,
           "loot": [
             {
-              "item": "QILIN_HORN",
+              "item": "M2_RANCH_T9_E",
               "qty": 1,
               "weight": 30
             },
@@ -1316,7 +1316,7 @@
               "weight": 30
             },
             {
-              "item": "COTTON",
+              "item": "M2_FORAGE_T2_H",
               "qty": 2,
               "weight": 50
             }
@@ -1374,7 +1374,7 @@
       "book_ppm": 20000,
       "pool": [
         {
-          "item": "MUSHROOM",
+          "item": "M2_FORAGE_T3_MAIN",
           "qty": 2,
           "weight": 25
         },
@@ -1421,7 +1421,7 @@
           "weight": 25
         },
         {
-          "item": "JADE_ORE",
+          "item": "M2_STONE_T4_C",
           "qty": 1,
           "weight": 25
         },
@@ -1457,23 +1457,23 @@
     {
       "code": "ITEM_JADE",
       "kind": "ITEM",
-      "name": "玉矿",
-      "name_en": "Jade Ore",
-      "desc": "直接换一块玉矿，磨护肩用。",
-      "desc_en": "Trade for a chunk of jade ore.",
+      "name": "玉砂",
+      "name_en": "Jade Grit",
+      "desc": "用探险积分兑换玉砂。",
+      "desc_en": "Exchange expedition points for Jade Grit.",
       "points": 240,
-      "item": "JADE_ORE",
+      "item": "M2_STONE_T4_C",
       "qty": 1
     },
     {
       "code": "ITEM_GINSENG_BREW",
       "kind": "ITEM",
-      "name": "参茸酒",
-      "name_en": "Ginseng Brew",
-      "desc": "直接换一壶参茸酒，进山前喝一口。",
-      "desc_en": "Trade for a flask of ginseng brew.",
+      "name": "山葡萄酿",
+      "name_en": "Wild Grape Brew",
+      "desc": "用探险积分兑换山葡萄酿。",
+      "desc_en": "Exchange expedition points for Wild Grape Brew.",
       "points": 300,
-      "item": "GINSENG_BREW",
+      "item": "P2_DRINK_T5_1",
       "qty": 1
     },
     {
@@ -1490,12 +1490,12 @@
     {
       "code": "ITEM_LAMP_OIL",
       "kind": "ITEM",
-      "name": "灯油",
-      "name_en": "Lamp Oil",
-      "desc": "灯油只管够，守夜时灯火不熄。",
-      "desc_en": "Keep the watch-lamp burning.",
+      "name": "石斛米浆",
+      "name_en": "Dendrobium Rice Drink",
+      "desc": "用探险积分兑换石斛米浆。",
+      "desc_en": "Exchange expedition points for Dendrobium Rice Drink.",
       "points": 30,
-      "item": "LAMP_OIL",
+      "item": "P2_DRINK_T6_2",
       "qty": 10
     },
     {
@@ -1606,17 +1606,6 @@
       "desc_en": "Yeast Sachet; effective for 30 minutes after use.",
       "points": 50,
       "item": "BREWING_YEAST_SACHET",
-      "qty": 1
-    },
-    {
-      "code": "ITEM_DAIRY_MILK_INCENSE",
-      "kind": "ITEM",
-      "name": "奶香熏盏",
-      "name_en": "Milk Incense",
-      "desc": "奶香熏盏，用后 30 分钟内见效。",
-      "desc_en": "Milk Incense; effective for 30 minutes after use.",
-      "points": 60,
-      "item": "DAIRY_MILK_INCENSE",
       "qty": 1
     },
     {
@@ -1782,28 +1771,6 @@
       "desc_en": "Gale Pill; effective for 20 minutes after use.",
       "points": 130,
       "item": "GALE_PILL",
-      "qty": 1
-    },
-    {
-      "code": "ITEM_MILL_WIND_WHISTLE",
-      "kind": "ITEM",
-      "name": "风车哨",
-      "name_en": "Windmill Whistle",
-      "desc": "风车哨，用后 30 分钟内见效。",
-      "desc_en": "Windmill Whistle; effective for 30 minutes after use.",
-      "points": 50,
-      "item": "MILL_WIND_WHISTLE",
-      "qty": 1
-    },
-    {
-      "code": "ITEM_FISHERY_SALT_JAR",
-      "kind": "ITEM",
-      "name": "腌鱼香料",
-      "name_en": "Curing Spice Jar",
-      "desc": "腌鱼香料，用后 30 分钟内见效。",
-      "desc_en": "Curing Spice Jar; effective for 30 minutes after use.",
-      "points": 50,
-      "item": "FISHERY_SALT_JAR",
       "qty": 1
     },
     {
@@ -2002,39 +1969,6 @@
       "desc_en": "Stir in a wort primer: brewing rares are guaranteed for 10 minutes.",
       "points": 160,
       "item": "BREWING_RARE_PRIMER",
-      "qty": 1
-    },
-    {
-      "code": "ITEM_DAIRY_RARE_PRIMER",
-      "kind": "ITEM",
-      "name": "乳香引子",
-      "name_en": "Cream Primer",
-      "desc": "乳香引子悬在乳坊，10 分钟内乳坊的稀有产出必定掉落。",
-      "desc_en": "Hang a cream primer: dairy rares are guaranteed for 10 minutes.",
-      "points": 160,
-      "item": "DAIRY_RARE_PRIMER",
-      "qty": 1
-    },
-    {
-      "code": "ITEM_FISHERY_RARE_PRIMER",
-      "kind": "ITEM",
-      "name": "盐卤引子",
-      "name_en": "Brine Primer",
-      "desc": "盐卤引子下缸，10 分钟内鱼作的稀有产出必定掉落。",
-      "desc_en": "Drop a brine primer: fish-curing rares are guaranteed for 10 minutes.",
-      "points": 160,
-      "item": "FISHERY_RARE_PRIMER",
-      "qty": 1
-    },
-    {
-      "code": "ITEM_MILL_RARE_PRIMER",
-      "kind": "ITEM",
-      "name": "麦风引子",
-      "name_en": "Mill Primer",
-      "desc": "麦风引子催动风车，10 分钟内磨坊的稀有产出必定掉落。",
-      "desc_en": "Spin a mill primer: milling rares are guaranteed for 10 minutes.",
-      "points": 160,
-      "item": "MILL_RARE_PRIMER",
       "qty": 1
     },
     {

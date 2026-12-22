@@ -148,13 +148,10 @@ describe('配方和备料', () => {
     const plan = materialPlan([make('FLOUR', 5), make('BEAN', 2)], 1, { BEAN: 3 }, routes)
     expect(plan.steps[0]).toMatchObject({ item: 'BEAN', missing: 3, runs: 1 })
   })
-  it('沿用旧料优先折算并合并共用的材料和余料', () => {
+  it('忽略旧库存并合并共用材料', () => {
     const legacy = { ...make('FLOUR', 2), legacyItem: 'OLD', legacyQty: 1 }
     const plan = materialPlan([legacy, legacy], 2, { OLD: 2, FLOUR: 1 }, routes)
-    expect(plan.bill).toEqual([
-      { item: 'OLD', qty: 2, have: 2, missing: 0 },
-      { item: 'FLOUR', qty: 4, have: 1, missing: 3 },
-    ])
+    expect(plan.bill).toEqual([{ item: 'FLOUR', qty: 8, have: 1, missing: 7 }])
     const mix = itemRoutes({
       items: ['B', 'C', 'FLOUR', 'BEAN'].map((code) => ({ code })),
       actions: [

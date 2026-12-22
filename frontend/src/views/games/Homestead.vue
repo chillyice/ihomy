@@ -2125,16 +2125,13 @@ function prepareVillageWork(row) {
   openWorkAction(row.skill, row.code, row.runs)
 }
 function openWorkAction(skill, action, runs = 0, loadout = null, keepTrace = false, order = null) {
-  const production = content.value?.production
-  const legacy = production?.legacyFood?.find((row) => row.legacyAction === action)
-  const resolved = production?.workAliases?.[action] || legacy?.action || production?.legacyGather?.[action] || action
-  navigate(actionMap.value[resolved]?.skill || legacy?.station || skill, keepTrace)
-  section.value = resolved?.startsWith('RECYCLE_') ? 'recycle' : 'work'
+  navigate(actionMap.value[action]?.skill || skill, keepTrace)
+  section.value = action?.startsWith('RECYCLE_') ? 'recycle' : 'work'
   pendingRuns.value = Math.min(9999, Math.max(0, Math.floor(Number(runs) || 0)))
   pendingLoadout.value = loadout
   pendingOrder.value = order
   pendingSeq.value += 1
-  pendingWork.value = resolved
+  pendingWork.value = action
 }
 /** 任务「前往」:打开对应工作并预填还能执行的次数,由玩家自己点「开始」或「加入队列」 */
 function openHunt(action, origin, map) {

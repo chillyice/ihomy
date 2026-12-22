@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HomesteadEngineTest {
 
     private static final long T0 = 1_700_000_000_000L;
-    private static final HomesteadContent CONTENT = new HomesteadContent();
+    private static final HomesteadContent CONTENT = new com.ihomy.homestead.content.HomesteadSourceFixture();
 
     private HomesteadEngine.SettleInput in(String actionCode, int level, long xp, int tier,
                                           long seq, long progressMs, long elapsedMs,
@@ -179,21 +179,21 @@ class HomesteadEngineTest {
 
     @Test
     void stopsWhenMaterialsRunOut() {
-        // 柴火饭:每次耗 2 份豆粉,库存 4 → 刚好 2 次,余下时间不入账
+        // 豆面饼:每次耗 2 份底料和 1 份豌豆,库存 4 → 刚好 2 次,余下时间不入账
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("COOK_RICE", 1, 0, 0, 0, 0, 100_000, Map.of("BEAN_MEAL", 4L)), CONTENT);
+                in("P2_FOOD_T1_FINISH_1", 1, 0, 0, 0, 0, 100_000, Map.of("P2_FOOD_T1_BASE", 4L, "PEA", 2L)), CONTENT);
         assertEquals(2, r.completions());
         assertEquals(HomesteadConst.STOP_MATERIALS, r.stopReason());
         assertEquals(0, r.progressMs());
-        assertEquals(Map.of("BEAN_MEAL", 4L), r.consumed());
-        assertEquals(4L, r.gained().getOrDefault("RICE_MEAL", 0L));
+        assertEquals(Map.of("P2_FOOD_T1_BASE", 4L, "PEA", 2L), r.consumed());
+        assertEquals(6L, r.gained().getOrDefault("P2_FOOD_T1_1", 0L));
         assertEquals(100_000, r.elapsedMs());
     }
 
     @Test
     void noMaterialsMeansImmediateStop() {
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("COOK_RICE", 1, 0, 0, 0, 0, 60_000, Map.of()), CONTENT);
+                in("P2_FOOD_T1_FINISH_1", 1, 0, 0, 0, 0, 60_000, Map.of()), CONTENT);
         assertEquals(0, r.completions());
         assertEquals(HomesteadConst.STOP_MATERIALS, r.stopReason());
         assertEquals(0, r.progressMs());
@@ -388,14 +388,14 @@ class HomesteadEngineTest {
     void saveBonusCutsMaterialsDeterministically() {
         HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 0, 5000, 0L, 0);
         HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
-                CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
-                Map.of("BEAN_MEAL", 100L), bonus);
+                CONTENT.action("P2_FOOD_T1_FINISH_1"), 1, 0, 0, 0, T0, T0 + 60_000,
+                Map.of("P2_FOOD_T1_BASE", 100L, "PEA", 50L), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
         long n = r.completions();
         assertTrue(n > 0);
-        assertEquals(consumedUnits("COOK_RICE", 2, n, 5000),
-                r.consumed().getOrDefault("BEAN_MEAL", 0L));
-        assertEquals(2 * n, r.gained().getOrDefault("RICE_MEAL", 0L), "每次产 2 份饭");
+        assertEquals(consumedUnits("P2_FOOD_T1_FINISH_1", 2, n, 5000),
+                r.consumed().getOrDefault("P2_FOOD_T1_BASE", 0L));
+        assertEquals(3 * n, r.gained().getOrDefault("P2_FOOD_T1_1", 0L), "每次产 3 份饼");
     }
 
     @Test
@@ -403,13 +403,13 @@ class HomesteadEngineTest {
         // 效率 100%:每次执行额外得 1 份,产出与经验按 2 份结算,材料也按 2 份扣
         HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 10000, 0, 0L, 0);
         HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
-                CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
-                Map.of("BEAN_MEAL", 20L), bonus);
+                CONTENT.action("P2_FOOD_T1_FINISH_1"), 1, 0, 0, 0, T0, T0 + 60_000,
+                Map.of("P2_FOOD_T1_BASE", 20L, "PEA", 10L), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
         assertEquals(5, r.completions(), "每次执行两份额共扣 4 份,20 份刚好执行 5 次");
-        assertEquals(20, r.gained().getOrDefault("RICE_MEAL", 0L));
-        assertEquals(20, r.consumed().getOrDefault("BEAN_MEAL", 0L));
-        assertEquals(HomesteadEngine.xpFor(CONTENT.action("COOK_RICE").xp(), 0) * 10, r.xpGained());
+        assertEquals(30, r.gained().getOrDefault("P2_FOOD_T1_1", 0L));
+        assertEquals(20, r.consumed().getOrDefault("P2_FOOD_T1_BASE", 0L));
+        assertEquals(HomesteadEngine.xpFor(CONTENT.action("P2_FOOD_T1_FINISH_1").xp(), 0) * 10, r.xpGained());
     }
 
     @Test
@@ -417,12 +417,12 @@ class HomesteadEngineTest {
         // 3 份材料够基础 1 份 + 额外 1 份中的一半:额外份额扣不起就不发,执行仍只算 1 次
         HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 10000, 0, 0L, 0);
         HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
-                CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
-                Map.of("BEAN_MEAL", 3L), bonus);
+                CONTENT.action("P2_FOOD_T1_FINISH_1"), 1, 0, 0, 0, T0, T0 + 60_000,
+                Map.of("P2_FOOD_T1_BASE", 3L, "PEA", 1L), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
         assertEquals(1, r.completions(), "材料只够执行 1 次");
-        assertEquals(2, r.gained().getOrDefault("RICE_MEAL", 0L));
-        assertEquals(2, r.consumed().getOrDefault("BEAN_MEAL", 0L));
+        assertEquals(3, r.gained().getOrDefault("P2_FOOD_T1_1", 0L));
+        assertEquals(2, r.consumed().getOrDefault("P2_FOOD_T1_BASE", 0L));
     }
 
     @Test

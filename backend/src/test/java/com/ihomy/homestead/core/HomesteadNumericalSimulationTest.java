@@ -391,7 +391,7 @@ class HomesteadNumericalSimulationTest {
         var skills = new HomesteadDuel.SkillBook(List.of(
                 new HomesteadDuel.SkillSlot(CONTENT.battleSkill("COMMON_HEAL"), 5),
                 new HomesteadDuel.SkillSlot(CONTENT.battleSkill("COMMON_STRIKE"), 5)));
-        long portion = max * CONTENT.item("FIELD_RATION").buff().bp() / 10000;
+        long portion = max * CONTENT.item("P2_FOOD_T3_2").buff().bp() / 10000;
         int clears = 0;
         long waves = 0, xp = 0, netCoins = 0, elapsed = 0;
         List<Long> durations = new ArrayList<>(64);
