@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { guideTarget, itemRoutes } from './homesteadItems'
-import { baseMaterials, chainIndex, chainView, processOf, roundQty } from './homesteadChain'
+import { baseMaterials, chainGroups, chainIndex, chainView, processOf, roundQty } from './homesteadChain'
 
 // 与 content/homestead/*.json 同形的极小蓝本:一条采集 → 一条加工 → 一条再加工
 const content = {
@@ -165,6 +165,59 @@ describe('chain view', () => {
   it('totals base materials along the first recipe of each item', () => {
     // 1 份面包 = 0.5 份面粉 = 0.75 份小麦,小麦由种植产出(无投入)
     expect(baseMaterials(index, 'BREAD')).toEqual([{ code: 'WHEAT', qty: 0.75 }])
+  })
+})
+
+describe('chain diagram', () => {
+  const skills = { FARM: { kind: 'GATHER' }, MILL: { kind: 'PROCESS' } }
+  const index = chainIndex(content)
+
+  it('groups direct materials and outputs, keeping detailed recipes behind their own group', () => {
+    const wheat = chainView(index, 'WHEAT')
+    const [gather] = chainGroups(wheat, 'up', skills)
+    expect(gather.kind).toBe('gather')
+    expect(gather.nodes).toMatchObject([{ kind: 'process', process: { code: 'GROW_WHEAT' }, related: 2 }])
+    const [make, sell] = chainGroups(wheat, 'down', skills)
+    expect(make.kind).toBe('make')
+    expect(make.nodes).toMatchObject([
+      { code: 'FLOUR', qty: 0.67 },
+      { code: 'GEM_A1', qty: 0.5 },
+    ])
+    expect(make.recipes[0].rows.some((row) => row.code === 'BREAD')).toBe(true)
+    expect(sell.kind).toBe('sell')
+    const bread = chainView(index, 'BREAD', { maxRows: 0 })
+    expect(chainGroups(bread, 'up', skills)[0].nodes).toMatchObject([{ kind: 'item', code: 'FLOUR', qty: 0.5 }])
+  })
+
+  it('keeps directed barter and redemption separate and lists only the actual counterpart once', () => {
+    const offer = { targetItemCode: 'B', sourceQty: 3, targetQty: 2, coins: 20 }
+    const content = {
+      items: [
+        { code: 'A', swapPool: ['A', 'B', 'B', 'C'], directedSwap: [offer] },
+        { code: 'B', swapPool: ['D'], redeemTargets: ['A', 'A'] },
+        { code: 'C', redeemTargets: ['B'] },
+        { code: 'D' },
+      ],
+    }
+    const view = chainView(chainIndex(content), 'B')
+    const up = chainGroups(view, 'up')
+    expect(up).toMatchObject([
+      { kind: 'swap', nodes: [{ code: 'A', offer }] },
+      { kind: 'redeem', nodes: [{ code: 'C' }] },
+    ])
+    expect(chainGroups(view, 'down')).toMatchObject([
+      { kind: 'redeem', nodes: [{ code: 'A' }] },
+      { kind: 'swap', nodes: [{ code: 'D' }] },
+    ])
+    expect(chainGroups(chainView(chainIndex(content), 'A'), 'down')[0].nodes.map((node) => node.code)).toEqual(['B', 'C'])
+  })
+
+  it('keeps drops and services out of manufacturing and leaves missing sides empty', () => {
+    expect(chainGroups(chainView(index, 'RELIC'), 'up')).toMatchObject([{ kind: 'rare' }])
+    expect(chainGroups(chainView(index, 'RELIC'), 'down')).toEqual([])
+    const ticket = chainView(chainIndex({ items: [{ code: 'TICKET', serviceSkill: 'TRADE', buff: {} }] }), 'TICKET')
+    expect(chainGroups(ticket, 'up')).toMatchObject([{ kind: 'find' }])
+    expect(chainGroups(ticket, 'down', {}, [{ code: 'HAT' }]).map((group) => group.kind)).toEqual(['findUse', 'compatible', 'consume'])
   })
 })
 

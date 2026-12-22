@@ -1,7 +1,7 @@
 // 工料谱:从内容表展开一件物品的上下游链路(纯函数,只读蓝本,不碰存档)。
 // 链接口径与图鉴「来源与用途」共用 itemRoutes,这里再补三件事:
 // 1) 把配方段拆成「工序标题 + 原料/产物行」,并按配方递归到更上层/更下层;
-// 2) 收口 itemRoutes 没覆盖的几类:技能精华掉落、宝石合成、兑换与换物;
+// 2) 收口 itemRoutes 没覆盖的几类:宝石合成、兑换与换物;
 // 3) 汇总「做 1 份要备哪些基础原料」。
 // 数量一律折算成「每 1 份上一级需要多少」,小数保留两位,整数不带小数点。
 import { itemRoutes } from './homesteadItems.js'
@@ -116,13 +116,16 @@ export function chainIndex(content) {
 
   // 兑换与换物是一对多:两个方向都要能查到
   for (const def of content?.items || []) {
-    for (const target of def.redeemTargets || []) {
+    for (const target of new Set(def.redeemTargets || [])) {
       pushLink(routes, target, 'sources', { kind: 'redeem', def })
       pushLink(routes, def.code, 'uses', { kind: 'redeem', def, target })
     }
-    for (const other of def.swapPool || []) {
-      pushLink(routes, def.code, 'uses', { kind: 'swap', def, other })
-      pushLink(routes, other, 'sources', { kind: 'swap', def })
+    for (const other of new Set(def.swapPool || [])) {
+      if (other === def.code) continue
+      const offer = def.directedSwap?.find((row) => row.targetItemCode === other)
+      const link = { kind: 'swap', def, other, offer }
+      pushLink(routes, def.code, 'uses', link)
+      pushLink(routes, other, 'sources', link)
     }
   }
 
@@ -133,6 +136,57 @@ export function chainIndex(content) {
     for (const link of sides.uses) addUnique(consumers, code, processOf(link))
   }
   return { routes, items, producers, consumers }
+}
+
+// 只把与中心物品直接相连的节点画在图上。完整配方保留在所属分组，按需展开。
+function processGroup(process, skills) {
+  if (process.skill === 'STARGAZING') return 'observe'
+  if (process.skill === 'SALVAGE') return 'salvage'
+  if (process.zone || skills[process.skill]?.kind === 'GATHER' || !process.inputs.length) return 'gather'
+  return 'make'
+}
+
+export function chainGroups(view, side, skills = {}, crafts = []) {
+  const up = side === 'up'
+  const groups = new Map()
+  function group(kind) {
+    if (!groups.has(kind)) groups.set(kind, { kind, nodes: [], recipes: [] })
+    return groups.get(kind)
+  }
+  for (const block of view[side].blocks) {
+    const { process, related } = block
+    const bucket = group(processGroup(process, skills))
+    const amounts = up ? process.inputs : process.outputs
+    if (!amounts.length) {
+      bucket.nodes.push({ kind: 'process', process, related })
+      continue
+    }
+    bucket.recipes.push(block)
+    // 深层配方有行数预算，不能用截断后的树反推直连物品。
+    for (const row of amounts) {
+      const qty = related ? roundQty(row.qty / related) : null
+      bucket.nodes.push({ kind: 'item', code: row.item, qty, process })
+    }
+  }
+  for (const link of view[side].others) {
+    if (link.kind === 'redeem' || link.kind === 'swap') {
+      const code = up ? link.def.code : link.target || link.other
+      group(link.kind).nodes.push({ kind: 'item', code, offer: link.offer })
+    } else {
+      group(link.kind).nodes.push(link)
+    }
+  }
+  const def = view.item
+  if (def?.serviceSkill) {
+    const kind = up ? 'find' : 'findUse'
+    group(kind).nodes.push({ kind, def })
+  }
+  if (!up) {
+    for (const craft of crafts) group('compatible').nodes.push({ kind: 'compatible', def: craft })
+    if (def?.buff) group('consume').nodes.push({ kind: 'consume', def })
+    if (num(def?.sellPrice) > 0) group('sell').nodes.push({ kind: 'sell', def })
+  }
+  return [...groups.values()]
 }
 
 /** 递归展开一侧的配方行:配方标题与原料/产物行交错,带缩进层级 */
