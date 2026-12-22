@@ -72,7 +72,7 @@
 | 光影、天气、早安、屏保 | 天文由 `SolarUtil` 计算，位置用 `Ips.realIp` / `IpGeoService`，禁止另接 ip-api。页面与光影测试共用日表及时隙；手机光影限 DEV/test/staging。新桌沿物件按规范登记。早安用 `morning.js`；屏保共用本机偏好。 | 需求 §4.7、§4.11.6，[桌沿物件接入规范](docs/桌沿物件接入规范.md)，UI §38、§40、§44–45 |
 | 聊天、游戏房间 | WS 由 `stores/chat.js` 单持有；同家庭或同圈可私聊。房主裁判，访客退出走 leave、房主走 end；房间局不领单机奖励。四种牌局用 `useCardRoomPlay.js`，手牌点对点发本人，公开状态只含张数与出牌区。 | 需求 §4.4.4、§4.13.2，踩坑 §11、§13 |
 | 模拟器、小游戏、成就 | 新机种同步 `GameSystem`、`emulatorSystems.js`、`copy-emulatorjs.mjs`。存档按成员隔离，载入 ROM 前预置，退出先暂停并停止主循环再拆 DOM。舞台布局用 `GameShell.vue` / `useGameView.js`。成就用 `AchievementCatalog`，只落已解锁，成就分只换等级。 | 需求 §4.13.2、§4.5.11，踩坑 §3.48、§3.52、§14，UI §43 |
-| 瓦舍炊烟（小院慢生活） | `/games/homestead` 的存档、离线结算、掉落和战斗均由服务端裁决。客户端只插值展示并定时对账，数值以 `resources/content/homestead/` 和后端引擎为准。 | 需求 §4.13.2，踩坑 §15–16，UI §49 |
+| 瓦舍炊烟（小院慢生活） | `/games/homestead` 的存档、离线结算、掉落和战斗均由服务端裁决。客户端只插值展示并定时对账，数值以 `resources/content/homestead/` 和后端引擎为准。设计与内容事实源在同级独立仓 `homestead`（与 `home_garden_moments` 平级）。 | 需求 §4.13.2，踩坑 §15–16，UI §49 |
 | 家圃时光 | 后端 `com.ihomy.garden`，Mapper 显式写 `games.garden_*`，DDL 在独立仓 `home_garden_moments`。入口在自家首页，须为 DEV 或非原生回环地址；`gardenPreview=1` 仅替代其中的登录条件。 | 需求 §4.21，踩坑 §16.6，UI §50 |
 | 独立产品、工具、运维 | `/kada`、`/bit-pouch`、`/wallpaper` 自管外壳；工具元数据取注册表。产品下载经 `/public/product/download` 计数再跳转。运维分页明细复用 `OpsService` 目录。 | 需求 §4.6.4、§4.12、§4.14–§4.15 |
 
