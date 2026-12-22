@@ -260,6 +260,9 @@ class HomesteadQuestFlowTest {
         var sail = new HomesteadRiverDTO(1, day, "VOY_SAIL", "REEDS:WOOD", 1);
         service.visitRiver(USER, 1L, sail, null);
         assertEquals(2L, items.stream().mapToLong(HomesteadItem::getQty).sum());
+        var initial = (tools.jackson.databind.node.ObjectNode) new ObjectMapper().readTree(saved.getUpgrades());
+        initial.put("VOY_TRIP_SEED", 19);
+        saved.setUpgrades(new ObjectMapper().writeValueAsString(initial));
         var reloaded = service.river(USER, 1L);
         var trip = (HomesteadVoyage.Trip) ((Map<?, ?>) reloaded.get("voyage")).get("trip");
         assertEquals("WOOD", trip.crew());
@@ -269,7 +272,16 @@ class HomesteadQuestFlowTest {
         var cells = json.valueToTree(trip).get("cells");
         int work = cells.get(1).get("kind").asString().equals("WORK") ? 1 : 9;
         var pick = new HomesteadRiverDTO(2, day, "VOY_CELL", work + ":WORK", 1);
-        var picked = service.visitRiver(USER, 1L, pick, null);
+        var started = service.visitRiver(USER, 1L, pick, null);
+        assertTrue(json.valueToTree(started).at("/river/voyage/trip/work/rounds").isEmpty());
+        assertEquals(0, json.valueToTree(started).at("/river/voyage/trip/step").asInt());
+        assertEquals(2L, items.stream().mapToLong(HomesteadItem::getQty).sum());
+        var settleWork = new HomesteadRiverDTO(3, day, "VOY_CELL", work + ":SETTLE", 1);
+        var underway = (tools.jackson.databind.node.ObjectNode) json.readTree(saved.getUpgrades());
+        underway.put("VOY_TRIP_JOB_DAY", underway.get("VOY_TRIP_JOB_DAY").asInt() - 1);
+        saved.setUpgrades(json.writeValueAsString(underway));
+        var picked = service.visitRiver(USER, 1L, settleWork, null);
+        assertFalse(service.visitRiver(USER, 1L, settleWork, null).containsKey("riverReceipt"));
         var challenge = json.valueToTree(picked.get("riverReceipt")).get("challenge");
         assertTrue(challenge.get("won").asBoolean());
         assertTrue(challenge.get("xp").asLong() > 0);
@@ -291,7 +303,7 @@ class HomesteadQuestFlowTest {
         nearEnd.put("VOY_TRIP_ROW_1", (1 << 27) - 1);
         nearEnd.put("VOY_TRIP_ROW_2", (1 << 26) - 1);
         saved.setUpgrades(json.writeValueAsString(nearEnd));
-        var arrival = new HomesteadRiverDTO(3, day, "VOY_CELL", "80:ARRIVE", 1);
+        var arrival = new HomesteadRiverDTO(4, day, "VOY_CELL", "80:ARRIVE", 1);
         assertNotNull(service.visitRiver(USER, 1L, arrival, null).get("riverReceipt"));
         assertFalse(service.visitRiver(USER, 1L, arrival, null).containsKey("riverReceipt"));
         assertEquals(win, player.getCraftBlueprints() != null && player.getCraftBlueprints().contains("BP_RIVER_REEDS"));

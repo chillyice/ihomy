@@ -21,14 +21,14 @@
             class="hex"
             :class="[
               node?.kind || 'fog',
-              { linked: node?.challenge?.linked, rough: node?.challenge?.rush, locked: blocked(node) },
+              { linked: node?.challenge?.linked, rough: node?.challenge?.rush },
               { visited: node?.done, current: id === trip.position, chosen: id === selected, origin: id === 0, goal: id === 80 },
             ]"
             :style="{ '--x': (id % 9) + 0.5 * shifts[Math.floor(id / 9)], '--y': Math.floor(id / 9) }"
             :aria-label="cellLabel(node, id)"
             :title="cellLabel(node, id)"
             :aria-pressed="selected === id"
-            :disabled="busy || !node || (node.done && node.kind !== 'INN')"
+            :disabled="busy || !!live || !node || (node.done && node.kind !== 'INN')"
             @click="choose(id)"
           >
             <MaterialIcon v-if="!textMode && node?.challenge?.job" :code="node.challenge.job.item" />
@@ -51,7 +51,7 @@
           <span>{{ t('blade') }} {{ gear(pack.blade) }}</span>
           <span>{{ t('coat') }} {{ gear(pack.coat) }}</span>
           <span>{{ t('bombs') }} ×{{ pack.bombs }}</span>
-          <button class="hs-mini" type="button" :disabled="busy || !pack.tonics || !pack.heal" @click="act('VOY_DRINK')">
+          <button class="hs-mini" type="button" :disabled="busy || !!live || !pack.tonics || !pack.heal" @click="act('VOY_DRINK')">
             {{ t('tonics') }} ×{{ pack.tonics }} <b v-if="pack.heal && pack.tonics">+{{ pack.heal }}</b>
           </button>
         </div>
@@ -59,8 +59,15 @@
           <span v-for="k in ['WORK', 'PROCESS', 'FIGHT']" :key="k" :class="{ active: nextKind === k }">{{ t(k) }}</span>
           <small>{{ t(nextKind ? 'chain' + nextKind : 'chain') }}</small>
         </div>
-        <div class="decide" ref="decision" aria-live="polite">
-          <template v-if="showReport">
+        <div class="decide" ref="decision">
+          <RiverChallenge
+            v-if="live"
+            :brief="grid[live.id].challenge"
+            v-bind="{ live, skillName, itemName, textMode, busy }"
+            :life="pack.life"
+            @push="act('VOY_PUSH', String(live.id))"
+          />
+          <template v-else-if="showReport">
             <RiverChallenge
               @playing="playing = $event"
               :brief="report.brief"
@@ -84,7 +91,7 @@
               type="button"
               class="move"
               :class="{ warn: fatal(move), bypass: move.code === 'BOMB' }"
-              :disabled="busy || move.coins + pack.coins < 0 || (blocked(cell) && move.code !== 'BOMB')"
+              :disabled="busy || move.coins + pack.coins < 0"
               @click="play(move)"
             >
               <strong>{{ moveLabel(move) }}</strong>
@@ -117,7 +124,7 @@
           </template>
           <p class="feedback" v-if="feedback && !(showReport && playing)">{{ feedback }}</p>
         </div>
-        <div v-if="trip.inns" class="stops">
+        <div v-if="trip.inns && !live" class="stops">
           <button v-if="!cell?.done" class="hs-mini" type="button" :disabled="busy" @click="choose(inn.id)">{{ t('returnInn') }}</button>
           <slot name="stop" />
         </div>
@@ -126,7 +133,7 @@
           <RiverCommission :route="route" sailing />
         </details>
         <small v-if="route.order?.active">{{ t('carry') }} {{ route.order.progress }}/{{ route.order.quantity }}</small>
-        <div class="leave">
+        <div v-if="!live" class="leave">
           <template v-if="leaving">
             <span>{{ t('leaveWarn') }}</span>
             <button class="hs-mini is-danger" type="button" :disabled="busy" @click="act('VOY_LAND')">{{ t('leaveNow') }}</button>
@@ -178,23 +185,23 @@ const decision = ref(null)
 const selected = ref(null)
 const cell = computed(() => grid.value[selected.value])
 const nextKind = computed(() => props.trip.nextKind)
-const showReport = ref(false)
-const playing = ref(false)
-const blocked = (node) => !!node?.challenge?.job && node.challenge.job.trained < node.challenge.level
+const live = computed(() => props.trip.work)
+const showReport = ref(!!props.report && !live.value)
+const playing = ref(!!props.report?.wave)
 function marker(node) {
-  if (blocked(node)) return '×'
   if (node.challenge.linked) return '↑'
   if (node.challenge.rush) return '!'
   return node.challenge.battle?.enemies.length > 1 ? '×2' : ''
 }
 onMounted(() => {
-  if (grid.value[props.resumeCell]?.challenge) choose(props.resumeCell)
+  if (live.value) choose(live.value.id)
+  else if (grid.value[props.resumeCell]?.challenge) choose(props.resumeCell)
 })
 watch(
   () => props.report,
   (value) => {
     showReport.value = !!value
-    playing.value = !!value
+    playing.value = !!value?.wave
     if (value) selected.value = null
   },
 )
@@ -230,6 +237,8 @@ watch(
   (now, old) => {
     confirm.value = ''
     if (!now || !old) return
+    if (now.work && !old.work) choose(now.work.id)
+    if (!now.work && old.work && !props.report) selected.value = null
     const notes = []
     if (now.step > old.step) {
       const node = grid.value[now.position]
@@ -265,7 +274,7 @@ const cellLabel = (node, id) =>
       (node.challenge.linked ? ' · ' + t('boost') : '') +
       (node.challenge.rush ? ' · ' + t('rush') : '')
     : '') +
-  (blocked(node) ? ' · ' + t('blocked', { skill: props.skillName(node.challenge.job.skill), n: node.challenge.level }) : '') +
+  (node?.challenge?.job ? ' · ' + t('successRate') + ' ' + node.challenge.job.successBp / 100 + '%' : '') +
   (node?.done ? ' · ' + t('done') : '')
 function icon(node, id) {
   if (id === props.trip.position) return 'START'
@@ -411,9 +420,6 @@ function icon(node, id) {
 }
 .hex.linked .mark {
   color: #ffe275;
-}
-.hex.locked {
-  filter: saturate(0.38);
 }
 .legend {
   text-align: center;

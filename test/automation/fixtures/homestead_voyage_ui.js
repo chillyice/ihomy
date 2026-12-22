@@ -52,11 +52,11 @@ const trip = {
     {id:2,kind:'PROCESS',done:true,moves:[]},
     {id:3,kind:'WORK',moves:[{code:'WORK',coins:3,xp:1}],challenge:{
       code:'G2_WOOD_T1_MAIN',name:'小径原木',nameEn:'Trail timber',level:1,risk:4,linked:true,
-      job:{skill:'WOOD',trained:13,item:'SMALL_TIMBER',goal:12,perMs:3000,limitMs:12000,minYield:4,maxYield:8,efficiencyBp:2400}
+      job:{skill:'WOOD',trained:13,item:'SMALL_TIMBER',goal:12,perMs:3000,limitMs:12000,minYield:4,maxYield:8,efficiencyBp:2400,successBp:8480}
     }},
     {id:11,kind:'PROCESS',moves:[{code:'PROCESS',coins:4,xp:1},{code:'BOMB',bombs:-1,life:-10,coins:0}],challenge:{
       code:'P2_WOOD_T3_CARE',name:'护木楔包',nameEn:'Wood Bracing Pack',level:25,risk:7,rush:true,
-      job:{skill:'CRAFT',trained:13,item:'P2_WOOD_T3_CARE_ITEM',goal:8,perMs:4000,limitMs:16000,minYield:2,maxYield:2,efficiencyBp:1200}
+      job:{skill:'CRAFT',trained:13,item:'P2_WOOD_T3_CARE_ITEM',goal:8,perMs:4000,limitMs:16000,minYield:2,maxYield:2,efficiencyBp:1200,successBp:7040}
     }},
     {id:9,kind:'INN',done:true,moves:[{code:'REST',life:24,coins:-12}]},
     {id:10,kind:'FIGHT',danger:3,moves:[{code:'FIGHT',life:0,xp:2,coins:3}],challenge:{
@@ -103,7 +103,20 @@ const river = reactive({
   wharves: places.map(({skill}) => ({ skill, limit: 0, sent: 0, cargo: [{ item: 'MINT', size: 12, tier: 1, wanted: true, price: 3 }] })),
   stamps: [{ skill: 'WOOD', name: '风满篷', nameEn: 'Full Sail', price: 6, pages: 0, kind: 'GATHER', effect: 'SPEED', bp: 400 }],
 })
-homesteadApi.river = async () => river
+// End-to-end panel clock fixture. Only a read after each real deadline can reveal the next roll.
+let startedAt = 0
+function workState() {
+  const snapshot = JSON.parse(JSON.stringify(river))
+  const board = snapshot.voyage.trip
+  const elapsedMs = Math.floor(performance.now()-startedAt)
+  const rounds = [
+    {atMs:3000,total:6,drawBp:4010,success:true,baseYield:6},
+    {atMs:6000,total:12,drawBp:5000,success:true,baseYield:6},
+  ].filter(row=>row.atMs<=elapsedMs)
+  board.work = {id:3,elapsedMs,nextMs:[3000,6000,0][rounds.length],rounds,pushCost:2}
+  return snapshot
+}
+homesteadApi.river = async () => startedAt ? workState() : river
 const app = createApp({
   render: () => state.guide ? h(RiverPane, {
     itemName, inventory: state.inventory, textMode: state.textMode, busy: state.busy,
@@ -113,6 +126,23 @@ const app = createApp({
     onSupply: (code, goal) => calls.push([code, goal.focus]),
     visitRiver: async (payload) => {
       calls.push(payload)
+      if (payload.target === '3:WORK') {
+        startedAt = performance.now()
+        river.version++
+        return {river:workState(),riverReceipt:{}}
+      }
+      if (payload.target === '3:SETTLE') {
+        const {rounds} = workState().voyage.trip.work
+        if(rounds.length !== 2) throw Error('Settled before the second cycle')
+        startedAt = 0
+        river.version++
+        const board = river.voyage.trip
+        const cell = board.cells.find(row=>row.id === 3)
+        board.step++
+        board.position = 3
+        cell.done=true
+        return {river,riverReceipt:{challenge:{id:3,brief:cell.challenge,rounds,won:true,xp:18,loot:{SMALL_TIMBER:1}}}}
+      }
       if (payload.action === 'FERRY_TRAIN') {
         river.voyageShop.shells -= 3
         Object.assign(river.voyageShop.offers[0],{rank:1,price:6})

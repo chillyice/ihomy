@@ -331,7 +331,7 @@ class HomesteadVoyageTest {
         assertEquals("PROCESS", trip(ctx).nextKind());
         var linked = trip(ctx).cells().stream().filter(c -> c.id() == process.id()).findFirst().orElseThrow().challenge();
         assertEquals(process.challenge().code(), linked.code());
-        assertEquals(process.challenge().job().limitMs() + CONTENT.action(linked.code()).baseMs(), linked.job().limitMs());
+        assertEquals(process.challenge().job().limitMs() + HomesteadVoyageWork.BASE_MS, linked.job().limitMs());
         var order = act(ctx, "VOY_CELL", process.id() + ":PROCESS");
         assertTrue(order.cost().isEmpty());
         assertTrue(order.challenge().won());
@@ -356,10 +356,9 @@ class HomesteadVoyageTest {
         start.stock().put("P2_DRINK_T1_1", 1L);
         act(start, "VOY_SAIL", "REEDS:SOLO:ORDER");
         var ctx = new Context(CONTENT, start.progress(), start.stock(), start.userId(), start.day());
-        // 第 71 格是终点前的工坊，需要 13 级手艺。即使拿旧客户端也不能越级领取。
+        // 第 71 格是终点前的工坊。
         ctx.progress().put(TRIP + "ROW_2", 1 << (70 - 54));
         ctx.progress().put(TRIP + "SEED", 73);
-        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_CELL", "71:PROCESS"));
         // 单一技能压线，寻找需要效率或备料加成的急流订单。
         var gear = ctx.hands().gear();
         var hands = new HomesteadVoyageChallenge.Hands(a -> new HomesteadVoyageChallenge.Work(a.level(), 0,
@@ -370,10 +369,11 @@ class HomesteadVoyageTest {
             var snapshot = trip(trainee);
             var order = snapshot.cells().stream().filter(cell -> cell.id() == 71).findFirst().orElseThrow();
             if (!order.challenge().rush()) continue;
-            var test = HomesteadVoyageChallenge.at(trainee, HomesteadVoyageAtlas.ROUTES.getFirst(), 71,
-                    Kind.PROCESS, 11, snapshot.pack());
-            if (test.run(trainee).won()) continue;
+            var trial = new Context(CONTENT, new HashMap<>(trainee.progress()), new HashMap<>(trainee.stock()),
+                    trainee.userId(), trainee.day(), trainee.patterns(), hands);
+            if (act(trial, "VOY_CELL", "71:PROCESS").challenge().won()) continue;
             var failure = act(trainee, "VOY_CELL", "71:PROCESS");
+            assertEquals(order.challenge().job().limitMs() / order.challenge().job().perMs(), failure.challenge().rounds().size());
             assertFalse(failure.challenge().won());
             assertTrue(failure.reward().isEmpty());
             assertEquals(0, failure.challenge().xp());
@@ -440,6 +440,109 @@ class HomesteadVoyageTest {
         assertEquals("WORK", trip(ctx).nextKind());
     }
 
+    @Test
+    void skillGapAdjustsEachRollAndDoesNotBlockWorkingBelowLevel() {
+        assertEquals(8000, HomesteadVoyageWork.successBp(25, 25));
+        assertEquals(7200, HomesteadVoyageWork.successBp(15, 25));
+        assertEquals(8400, HomesteadVoyageWork.successBp(35, 25));
+        assertEquals(500, HomesteadVoyageWork.successBp(1, 150));
+        assertEquals(10000, HomesteadVoyageWork.successBp(150, 1));
+        var start = context();
+        act(start, "VOY_SAIL", "REEDS:SOLO");
+        var ctx = new Context(CONTENT, start.progress(), start.stock(), 8L, start.day());
+        ctx.progress().put(TRIP + "ROW_2", 1 << (70 - 54));
+        ctx.progress().put(TRIP + "SEED", 73);
+        var order = trip(ctx).cells().stream().filter(c -> c.id() == 71).findFirst().orElseThrow().challenge();
+        assertTrue(order.level() > order.job().trained());
+        assertTrue(order.job().successBp() < 8000);
+        var begin = request(ctx, "VOY_CELL", "71:PROCESS");
+        assertNull(begin.challenge());
+        assertTrue(begin.reward().isEmpty());
+        assertEquals(0, trip(ctx).work().rounds().size());
+        var result = request(later(ctx, order.job().limitMs()), "VOY_CELL", "71:SETTLE").challenge();
+        long prev = 0;
+        for (var round : result.rounds()) {
+            assertEquals(round.drawBp() <= order.job().successBp(), round.success());
+            assertEquals(round.success(), round.total() > prev);
+            prev = round.total();
+        }
+        assertEquals(prev >= order.job().goal(), result.won());
+    }
+
+    @Test
+    void serverTimeLocksTheCellAndWorkStatsUntilTheLastFullRoundEvenAcrossMidnight() {
+        var ctx = context();
+        act(ctx, "VOY_SAIL", "REEDS:SOLO");
+        var work = open(ctx, Kind.WORK);
+        var job = work.challenge().job();
+        assertEquals(5000, job.perMs());
+        var id = work.id();
+        var initial = trip(ctx);
+        request(ctx, "VOY_CELL", id + ":WORK");
+        var early = later(ctx, job.perMs() - 1);
+        assertEquals(initial.step(), trip(early).step());
+        assertEquals(initial.pack(), trip(early).pack());
+        assertTrue(trip(early).work().rounds().isEmpty());
+        for (String target : List.of(id + ":WORK", id + ":SETTLE", "9:BOMB", "1:PROCESS"))
+            assertThrows(IllegalArgumentException.class, () -> request(early, "VOY_CELL", target));
+        assertThrows(IllegalArgumentException.class, () -> request(early, "VOY_LAND", "REEDS"));
+        var changed = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day() + 1,
+                ctx.patterns(), HomesteadVoyageChallenge.Hands.BARE, ctx.nowMs() + job.perMs());
+        assertEquals(job, open(changed, Kind.WORK).challenge().job());
+        assertEquals(1, trip(changed).work().rounds().size());
+        var first = trip(changed).work().rounds().getFirst();
+        assertTrue(first.baseYield() >= job.minYield() && first.baseYield() <= job.maxYield());
+        assertTrue(first.total() >= first.baseYield() + 4 * job.minYield());
+        assertEquals(trip(changed).work(), trip(later(ctx, job.perMs())).work());
+        var back = later(changed, 240_000);
+        assertEquals(0, trip(back).work().nextMs());
+        var rounds = trip(back).work().rounds();
+        var done = request(back, "VOY_CELL", id + ":SETTLE");
+        assertTrue(done.challenge().won());
+        assertEquals(rounds, done.challenge().rounds());
+        assertNull(trip(back).work());
+        assertThrows(IllegalArgumentException.class, () -> request(back, "VOY_CELL", id + ":SETTLE"));
+        assertTrue(ctx.progress().keySet().stream().noneMatch(k -> k.startsWith(TRIP + "JOB_")));
+    }
+
+    @Test
+    void aMissConsumesRealTimeAndMayBeRecoveredOnceAtTheCostOfHealth() {
+        var ctx = new Context(CONTENT, new HashMap<>(), new HashMap<>(), 8L, 20000);
+        ctx.progress().put("QUAY_WOOD", 1);
+        ctx.stock().put("SMALL_TIMBER", 4L);
+        act(ctx, "VOY_SAIL", "REEDS:SOLO");
+        for (int seed = 1; seed <= 100; seed++) {
+            ctx.progress().put(TRIP + "SEED", seed);
+            var work = open(ctx, Kind.WORK);
+            var id = work.id();
+            var job = work.challenge().job();
+            assertEquals(10_000, job.perMs());
+            request(ctx, "VOY_CELL", id + ":WORK");
+            assertThrows(IllegalArgumentException.class, () -> request(ctx, "VOY_PUSH", "" + id));
+            var first = later(ctx, job.perMs());
+            var roll = trip(first).work().rounds().getFirst();
+            if (roll.success()) {
+                HomesteadVoyageWork.clear(ctx);
+                continue;
+            }
+            assertEquals(0, roll.total());
+            assertEquals(100, trip(first).pack().life());
+            request(first, "VOY_PUSH", "" + id);
+            assertEquals(98, trip(first).pack().life());
+            assertEquals(job.limitMs() + job.perMs(), open(first, Kind.WORK).challenge().job().limitMs());
+            assertEquals(roll, trip(first).work().rounds().getFirst());
+            assertThrows(IllegalArgumentException.class, () -> request(first, "VOY_PUSH", "" + id));
+            assertEquals(98, trip(first).pack().life());
+            return;
+        }
+        fail("No miss found");
+    }
+
+    private static Context later(Context ctx, long ms) {
+        return new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day(), ctx.patterns(),
+                ctx.hands(), ctx.nowMs() + ms);
+    }
+
     private static Cell open(Context ctx, Kind kind) {
         return trip(ctx).cells().stream().filter(c -> !c.done() && c.kind() == kind).findFirst().orElseThrow();
     }
@@ -479,6 +582,13 @@ class HomesteadVoyageTest {
     private static Last last(Context ctx) { return (Last) HomesteadVoyage.view(ctx).get("last"); }
 
     private static Change act(Context ctx, String action, String target) {
+        Change begin = request(ctx, action, target);
+        if (!"VOY_CELL".equals(action) || HomesteadVoyageWork.active(ctx) == 0) return begin;
+        assertNull(begin.challenge());
+        return request(later(ctx, 240_000), action, HomesteadVoyageWork.active(ctx) + ":SETTLE");
+    }
+
+    private static Change request(Context ctx, String action, String target) {
         Change change = HomesteadRiver.act(ctx, HomesteadRiver.revision(ctx.progress()), ctx.day(), action, target, 1);
         change.cost().forEach((item, qty) -> ctx.stock().merge(item, -qty, Long::sum));
         change.reward().forEach((item, qty) -> ctx.stock().merge(item, qty, Long::sum));

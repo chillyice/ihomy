@@ -28,7 +28,11 @@ public final class HomesteadRiver {
 
     public record Context(HomesteadContent content, Map<String, Integer> progress,
                           Map<String, Long> stock, long userId, int day, Set<String> patterns,
-                          HomesteadVoyageChallenge.Hands hands) {
+                          HomesteadVoyageChallenge.Hands hands, long nowMs) {
+        public Context(HomesteadContent content, Map<String, Integer> progress, Map<String, Long> stock,
+                       long userId, int day, Set<String> patterns, HomesteadVoyageChallenge.Hands hands) {
+            this(content, progress, stock, userId, day, patterns, hands, System.currentTimeMillis());
+        }
         public Context(HomesteadContent content, Map<String, Integer> progress, Map<String, Long> stock,
                        long userId, int day, Set<String> patterns) {
             this(content, progress, stock, userId, day, patterns, HomesteadVoyageChallenge.Hands.BARE);
@@ -91,7 +95,7 @@ public final class HomesteadRiver {
         }
         if (quantity < 1 || quantity > 100_000) throw new IllegalArgumentException("数量超出范围");
         var next = new LinkedHashMap<>(ctx.progress());
-        var attempt = new Context(ctx.content(), next, ctx.stock(), ctx.userId(), ctx.day(), ctx.patterns(), ctx.hands());
+        var attempt = new Context(ctx.content(), next, ctx.stock(), ctx.userId(), ctx.day(), ctx.patterns(), ctx.hands(), ctx.nowMs());
         Change change;
         if (action.startsWith("QUAY_")) change = HomesteadRiverside.act(attempt, action, target, quantity);
         else if (action.startsWith("VOY_")) change = HomesteadVoyage.act(attempt, action, target, quantity);

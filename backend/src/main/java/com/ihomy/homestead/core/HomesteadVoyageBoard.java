@@ -193,6 +193,18 @@ final class HomesteadVoyageBoard {
         return moves;
     }
 
+    HomesteadVoyageWork.Live live() {
+        int id = HomesteadVoyageWork.active(ctx);
+        return id == 0 ? null : HomesteadVoyageWork.read(ctx, challenge(id)).live();
+    }
+
+    void push() {
+        var work = live();
+        if (work.nextMs() == 0) throw new IllegalArgumentException("本格已经收工");
+        HomesteadVoyageWork.push(ctx, work, pack().life());
+        change("DAMAGE", work.pushCost());
+    }
+
     void drink() {
         if (value("TONICS") < 1 || pack().heal == 0) throw new IllegalArgumentException("没有可用的药，或气血已满");
         change("TONICS", -1);
@@ -201,16 +213,29 @@ final class HomesteadVoyageBoard {
 
     Result resolve(int id, String code) {
         if (id < 1 || id > END || (!done(id) && !frontier(id))) throw new IllegalArgumentException("水路尚未探明");
+        int active = HomesteadVoyageWork.active(ctx);
+        boolean settle = "SETTLE".equals(code);
+        if (active == 0 ? settle : !settle || active != id) throw new IllegalArgumentException("工单状态已变更");
         var challenge = challenge(id);
         var brief = challenge == null ? null : challenge.brief();
+        String moveCode = settle ? kinds[id].name() : code;
         Move move = moves(id, kinds[id], Math.max(0, depth(id) - 2) + tier - 1, brief).stream()
-                .filter(m -> m.code.equals(code)).findFirst()
+                .filter(m -> m.code.equals(moveCode)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("此处无法执行该操作"));
         if (value("COINS") + move.coins < 0) throw new IllegalArgumentException("舟钱不足");
         Report report = null;
         boolean bypass = "BOMB".equals(code);
         if (challenge != null && !bypass) {
-            report = challenge.run(ctx);
+            if (challenge.work() == null) {
+                report = challenge.run(ctx);
+            } else if (!settle) {
+                HomesteadVoyageWork.start(ctx, challenge);
+                return new Result(0, null);
+            } else {
+                report = HomesteadVoyageWork.read(ctx, challenge).report();
+                if (report == null) throw new IllegalArgumentException("工单尚未完成");
+                HomesteadVoyageWork.clear(ctx);
+            }
             if (report.loss() >= pack().life()) report = report.stranded(pack().life());
             change("DAMAGE", report.loss());
             if (!report.won()) {

@@ -82,12 +82,28 @@ def verify():
         expect(page.locator(".challenge")).to_contain_text("接力生效")
         button("开工").click()
         assert page.evaluate("calls.pop().target") == "3:WORK"
-        page.evaluate("""state.report = {id:3,brief:trip.cells.find(c=>c.id===3).challenge,won:true,xp:18,loot:{SMALL_TIMBER:1},
-            rounds:[{atMs:3000,total:6},{atMs:6000,total:12}]}""")
+        page.evaluate("""state.voyage.trip.work={id:3,elapsedMs:0,nextMs:3000,rounds:[],pushCost:2}""")
+        expect(page.locator(".odds")).to_contain_text("84.8%")
+        expect(page.locator(".work-progress")).to_be_visible()
+        expect(button("跳过回放")).to_have_count(0)
+        expect(cells.nth(11)).to_be_disabled()
+        expect(page.get_by_role("progressbar",name="交付目标")).to_have_attribute("aria-valuenow","0")
+        page.evaluate("""state.voyage.trip.work={id:3,elapsedMs:3000,nextMs:6000,pushCost:2,
+            rounds:[{atMs:3000,total:0,success:false,drawBp:9020}]}""")
+        expect(page.locator(".record")).to_contain_text("失手 +0")
+        button("抢工一次").click()
+        assert page.evaluate("calls.pop()") == {"action":"VOY_PUSH","target":"3","quantity":1}
+        page.evaluate("""state.voyage.trip.work=null
+            state.report = {id:3,brief:trip.cells.find(c=>c.id===3).challenge,won:true,xp:18,loot:{SMALL_TIMBER:1},
+            rounds:[{atMs:3000,total:0,success:false,drawBp:9020},{atMs:6000,total:6,success:true,drawBp:6000},
+            {atMs:9000,total:12,success:true,drawBp:3400}]}""")
         expect(page.get_by_role("progressbar")).to_have_attribute("aria-valuenow","12")
         expect(page.locator(".result")).to_contain_text("拾柴经验 +18")
+        page.locator(".rolls button").first.click()
+        expect(page.locator(".record")).to_contain_text("90.2% > 84.8%")
         cells.nth(11).click()
-        expect(button("开工")).to_be_disabled()
+        expect(button("开工")).to_be_enabled()
+        expect(page.locator(".odds")).to_contain_text("70.4%")
         button("火雷开路").click()
         assert page.evaluate("calls.pop().target") == "11:BOMB"
         cells.nth(10).click()
@@ -124,7 +140,7 @@ def verify():
         page.set_viewport_size({"width": 360, "height": 780})
         page.evaluate("changeLocale('en');document.documentElement.classList.add('dark','ht-mode')")
         cells.nth(11).click()
-        expect(page.locator(".challenge")).to_contain_text("Requires CRAFT")
+        expect(page.locator(".challenge")).to_contain_text("CRAFT Lv. 13")
         fits()
         cells.nth(10).click()
         expect(page.locator(".challenge")).to_contain_text("Hearth ash sprite")
@@ -136,7 +152,7 @@ def verify():
         page.locator(".tools button").nth(1).click()
         expect(page.locator(".journal")).to_contain_text("A letter was tucked inside.")
         fits()
-        print("PASS routes, fog, skill gates, production, bombs, gear return, combat replay, retry, inn, potions, landing, journal and English")
+        print("PASS routes, fog, skill odds, cycle progress, recovery, production, bombs, gear return, combat replay, retry, inn, potions, landing, journal and English")
         page.evaluate("""changeLocale('zh-CN'); document.documentElement.classList.remove('dark', 'ht-mode')
             Object.assign(state, { guide: true, textMode: false, inventory: {} })""")
         trail = page.locator(".trail")
@@ -291,6 +307,23 @@ def verify():
         expect(stoneworks.locator(".stages button").first).to_have_attribute("aria-pressed", "true")
         print("PASS alternating street, focus, construction, five riverbanks, 30 art frames, mobile, text mode and stage recall")
         print("PASS river guide milestones, source lookup, repair, resume, lights, seal, freight and direct route without purchases")
+
+        # Mount RiverPane so its real timer, reload path and settlement run through the request callbacks.
+        page.evaluate("""changeLocale('zh-CN'); calls.length=0; river.voyage.trip=trip
+            state.focus={tab:'voyage'};state.key='timed-work'""")
+        cells.nth(3).click()
+        button("开工").click()
+        expect(page.locator(".work-progress")).to_be_visible()
+        expect(page.locator(".quota")).to_contain_text("0 / 12")
+        expect(page.locator(".result")).to_have_count(0)
+        expect(page.locator(".quota")).to_contain_text("6 / 12",timeout=8000)
+        expect(page.locator(".rolls button")).to_have_count(1)
+        assert page.evaluate("calls.map(row=>row.target)") == ["3:WORK"]
+        page.evaluate("state.key='resume-timed-work'")
+        expect(page.locator(".result")).to_contain_text("水路已通",timeout=8000)
+        expect(page.locator(".rolls button")).to_have_count(2)
+        assert page.evaluate("calls.map(row=>row.target)") == ["3:WORK","3:SETTLE"]
+        print("PASS timed work, intermediate GET, reload and settlement exactly once")
 
 
 if __name__ == "__main__":

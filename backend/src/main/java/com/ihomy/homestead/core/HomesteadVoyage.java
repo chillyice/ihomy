@@ -88,7 +88,7 @@ public final class HomesteadVoyage {
     public record JournalPage(String code, String route, String name, String nameEn, String hint, String hintEn,
                               boolean unlocked, String text, String textEn) {}
     public record Trip(String route, String crew, int crewLevel, int step, int steps, int position, int inns,
-                       Pack pack, List<Cell> cells, int found, int loads, int shells, List<Integer> rowShifts, String nextKind, int bypassed) {}
+                       Pack pack, List<Cell> cells, int found, int loads, int shells, List<Integer> rowShifts, String nextKind, int bypassed, HomesteadVoyageWork.Live work) {}
     public record Last(String route, boolean finished, boolean lost, int explored, int found,
                        int tickets, Map<String, Long> loot, int shells, int clearShells, boolean pattern, int patternChance) {}
 
@@ -186,7 +186,7 @@ public final class HomesteadVoyage {
                 ctx.value(TRIP + "INN"), board.pack(), board.visible(), ctx.value(TRIP + "FOUND"),
                 HomesteadVoyageShop.loads(ctx), ctx.value(TRIP + "SHELLS"), board.rowShifts(),
                 List.of("WORK", "PROCESS", "FIGHT").stream().filter(k -> ctx.value(TRIP + "CHAIN_" + k) > 0)
-                        .findFirst().orElse(""), ctx.value(TRIP + "BYPASS"));
+                        .findFirst().orElse(""), ctx.value(TRIP + "BYPASS"), board.live());
     }
 
     // Only the old hold and the delivery are settled here. Chests pay into the yard immediately.
@@ -211,6 +211,13 @@ public final class HomesteadVoyage {
             return sail(ctx, target, quantity);
         }
         if (!sailing) throw new IllegalArgumentException("请先选择航线出发");
+        int active = HomesteadVoyageWork.active(ctx);
+        if (active > 0 && "VOY_PUSH".equals(action) && target.equals(Integer.toString(active))) {
+            new HomesteadVoyageBoard(ctx, route).push();
+            return new Change(Map.of(), Map.of(), "已加一轮工时。", "One more cycle added.");
+        }
+        if (active > 0 && !("VOY_CELL".equals(action) && target.equals(active + ":SETTLE")))
+            throw new IllegalArgumentException("先完成正在进行的工单");
         if ("VOY_LAND".equals(action) && route.code().equals(target)) {
             ctx.progress().put(CLOSED, ASHORE);
             return new Change(Map.of(), loot(ctx, route), "已提前靠岸。", "Moored early.");
@@ -224,6 +231,8 @@ public final class HomesteadVoyage {
             throw new IllegalArgumentException("请选择相邻水域");
         int id = Integer.parseInt(target.substring(0, target.indexOf(':')));
         var result = board.resolve(id, target.substring(target.indexOf(':') + 1));
+        if (HomesteadVoyageWork.active(ctx) > 0)
+            return new Change(Map.of(), Map.of(), "已开工。", "Work started.");
         int found = result.found();
         var report = result.challenge();
         if (board.pack().life() == 0) {

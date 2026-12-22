@@ -30,13 +30,13 @@ public final class HomesteadVoyageChallenge {
     }
 
     public record Job(String skill, int trained, String item, long goal, long perMs, long limitMs,
-                      int efficiencyBp, long minYield, long maxYield) {}
+                      int successBp, int efficiencyBp, long minYield, long maxYield) {}
     public record Enemy(String code, String name, String nameEn, int slot, long hp, AttackType move,
                         List<AttackType> weak, List<AttackType> tough) {}
     public record Battle(long hp, AttackType weapon, int level, List<Enemy> enemies) {}
     public record Brief(String code, String name, String nameEn, int level, boolean rush, boolean linked,
                         int risk, int attempts, Job job, Battle battle) {}
-    public record Round(long atMs, long total) {}
+    public record Round(long atMs, long total, int drawBp, boolean success, long baseYield, long extraYield) {}
     public record Report(int id, Brief brief, boolean won, int loss, long xp, List<Round> rounds,
                          Map<String, Object> wave, Map<String, Long> loot) {
         Report stranded(int remaining) {
@@ -52,7 +52,8 @@ public final class HomesteadVoyageChallenge {
     // 失败只重掷本格的产出或交战序列。换装、折返、跨日均不重抽工作、工期或敌阵。
     record Challenge(int id, long seed, Brief brief, ActionDef action, Work work, List<HomesteadDuel.Foe> foes) {
         Report run(Context ctx) {
-            return work == null ? fight(ctx, this) : produce(ctx, this);
+            if (work != null) throw new IllegalStateException("船上工单需要按时结算");
+            return fight(ctx, this);
         }
     }
 
@@ -105,49 +106,23 @@ public final class HomesteadVoyageChallenge {
                 && !route.item().equals(a.yields().getFirst().item())
                 && a.consumesMaterials() != gather && (!local || a.skill().equals(specialty))).toList();
         var action = pool.get(random.nextInt(pool.size()));
-        var work = ctx.hands().work().apply(action);
+        var work = HomesteadVoyageWork.active(ctx) == id
+                ? HomesteadVoyageWork.resume(ctx) : ctx.hands().work().apply(action);
         var output = action.yields().getFirst();
-        int turns = 3 + random.nextInt(4);
-        long total = (output.qty() + output.maxQty()) * turns;
-        // 顺水够交基础产量，急流则要靠效率、工具或上格备料。开局按最低产量保底。
-        long goal = opening ? output.qty() * 2 : Math.max(1, total * (82 + level + (rush ? 38 : 0)) / 200);
-        long limit = action.baseMs() * (turns + (linked ? 1 : 0));
-        long per = HomesteadEngine.msPerItem(action.baseMs(), work.level(), work.bonus().speedBp(), level, false);
+        int turns = opening ? 4 : 4 + depth / 2 + random.nextInt(3);
+        // 以本格等级的基础效率估算交货量。急流多要两成产量，接力额外的工时不增加目标。
+        long average = output.qty() + output.maxQty();
+        long goal = opening ? average : Math.max(1, average * turns * (99 + level) * (rush ? 84 : 64) / 20000);
+        long per = HomesteadEngine.msPerItem(HomesteadVoyageWork.BASE_MS, work.level(), work.bonus().speedBp(), level, false);
+        long limit = HomesteadVoyageWork.BASE_MS * (turns + (linked ? 1 : 0));
+        if (HomesteadVoyageWork.active(ctx) == id && HomesteadVoyageWork.pushed(ctx)) limit += per;
         var job = new Job(action.skill(), work.level(), output.item(), goal, per, limit,
+                HomesteadVoyageWork.successBp(work.level(), level),
                 HomesteadEngine.totalEfficiencyBp(work.bonus().efficiencyBp(), work.level(), level, false),
                 output.qty(), output.maxQty());
         int risk = Math.max(1, 4 + danger / 2 + (rush ? 3 : 0) - ctx.value(TRIP + "RANCH") - LABOR.bonus(ctx));
         var brief = new Brief(action.code(), action.name(), action.nameEn(), level, rush, linked, risk, attempts, job, null);
         return new Challenge(id, seed, brief, action, work, List.of());
-    }
-
-    private static Report produce(Context ctx, Challenge challenge) {
-        var a = challenge.action;
-        var job = challenge.brief.job;
-        var work = challenge.work;
-        if (work.level() < a.level()) throw new IllegalArgumentException("手艺等级不足，请换一条水路");
-        // 船家供料，成品交给船家。每轮最多 1 次自然执行 + 4 份效率，独立于玩家的存货与稀有保底。
-        var supplies = new HashMap<String, Long>();
-        for (var input : a.inputs()) supplies.merge(input.item(), 5 * input.qty(), Long::sum);
-        var rounds = new ArrayList<Round>();
-        int level = work.level();
-        long elapsed = 0, amount = 0, xp = work.xp(), carry = 0, earned = 0;
-        while (amount < job.goal() && elapsed < job.limitMs()) {
-            var input = new HomesteadEngine.SettleInput(a, level, xp, rounds.size(), 0, elapsed, job.limitMs(),
-                    supplies, work.bonus(), List.of(), job.limitMs(), challenge.seed, Map.of(), null, carry, List.of(), work.arts());
-            var part = HomesteadEngine.settle(input, ctx.content(), null, null, 1);
-            if (part.completions() == 0) break;
-            level = part.levelAfter();
-            xp = part.xpAfter();
-            carry = part.xpCarryBpAfter();
-            earned += part.xpCredited();
-            elapsed = job.limitMs() - part.leftoverMs();
-            amount += part.gained().getOrDefault(job.item(), 0L);
-            rounds.add(new Round(elapsed, amount));
-        }
-        boolean won = amount >= job.goal();
-        return new Report(challenge.id, challenge.brief, won, won ? 0 : challenge.brief.risk, won ? earned : 0,
-                rounds, null, won ? Map.of(job.item(), 1L) : Map.of());
     }
 
     private static Report fight(Context ctx, Challenge challenge) {

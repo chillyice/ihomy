@@ -157,7 +157,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { homesteadApi } from '@/api'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
@@ -359,6 +359,36 @@ async function follow(plan) {
   await nextTick()
   focusPanel(destination)
 }
+// 时钟只负责安排对账。每轮读一次渡口，只有服务端确认达标或到时才提交结算。
+function acceptRiver(data) {
+  const live = data.voyage.trip?.work
+  if (live) live.receivedAt = performance.now()
+  if (data.version !== river.value?.version) report.value = null
+  river.value = data
+}
+const work = computed(() => river.value?.voyage.trip?.work)
+let workTimer
+let failures = 0
+function scheduleWork() {
+  clearTimeout(workTimer)
+  const live = work.value
+  if (!live || pending.value || failed.value) return
+  const delay = live.nextMs ? live.nextMs - live.elapsedMs - (performance.now() - live.receivedAt) + 30 : 0
+  workTimer = setTimeout(
+    async () => {
+      if (work.value !== live || pending.value) return
+      if (live.nextMs) await load()
+      else await act({ action: 'VOY_CELL', target: live.id + ':SETTLE' })
+      if (work.value === live && !pending.value && ++failures >= 3) failed.value = true
+    },
+    Math.max(delay, failures ? 2000 : 0),
+  )
+}
+watch(work, () => {
+  failures = 0
+})
+watch([work, pending, failed], scheduleWork, { flush: 'post' })
+onBeforeUnmount(() => clearTimeout(workTimer))
 async function load() {
   if (fetching.value || sending.value) return
   fetching.value = true
@@ -367,7 +397,7 @@ async function load() {
     const firstLoad = !river.value
     const data = await homesteadApi.river()
     if (!river.value && !props.initialCargo && !initial.tab && data.voyage.trip) tab.value = 'voyage'
-    river.value = data
+    acceptRiver(data)
     if (!tabs.value.includes(tab.value)) tab.value = 'quay'
     if (!accessible(place.value)) choose(boatyard.value)
     if (tab.value === 'cargo' && !river.value.wharves.find((port) => port.skill === siteCode.value)?.limit) {
@@ -403,7 +433,7 @@ async function act({ action, target, quantity = 1 }) {
     const { day, version } = river.value
     const response = await props.visitRiver({ day, version, action, target, quantity })
     if (!response?.river) return
-    river.value = response.river
+    acceptRiver(response.river)
     upgraded.value = bankLevel.value > previousLevel
     preview.value = 0
     const challenge = response.riverReceipt?.challenge

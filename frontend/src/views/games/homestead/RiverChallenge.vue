@@ -1,44 +1,26 @@
 <template>
   <section class="challenge">
     <header>
-      <MaterialIcon v-if="job" :code="job.item" />
+      <WorkIllustration
+        v-if="live && !textMode"
+        :skill="job.skill"
+        :paused="!live.nextMs || live.nextMs < (live.rounds.length + 1) * job.perMs"
+      />
+      <MaterialIcon v-else-if="job" :code="job.item" />
       <BestiaryPortrait v-else-if="!textMode" :code="brief.code" />
       <RiverGlyph v-else name="FIGHT" />
       <div>
-        <small>{{ job ? skillName(job.skill) : t('FIGHT') }} · {{ t('level', { n: brief.level }) }}</small>
+        <small v-if="!job">{{ t('FIGHT') }} · {{ t('level', { n: brief.level }) }}</small>
+        <small v-else-if="!report">{{ t('workingOn') }}</small>
         <strong>{{ name(brief) }}</strong>
       </div>
       <b v-if="brief.rush" class="risk">{{ t('rush') }}</b>
-      <button v-if="report" type="button" class="hs-mini" @click="finished ? restart() : skip()">
+      <button v-if="report && !job" type="button" class="hs-mini" @click="finished ? restart() : skip()">
         {{ t(finished ? 'replay' : 'skip') }}
       </button>
     </header>
 
-    <template v-if="job">
-      <div class="meter">
-        <b>{{ t('target') }}</b>
-        <span>{{ report ? current.total + ' / ' : '×' }}{{ job.goal }}</span>
-        <span>{{ report ? seconds(current.atMs) + ' / ' : '' }}{{ t('seconds', { n: seconds(job.limitMs) }) }}</span>
-      </div>
-      <div
-        v-if="report"
-        class="track"
-        role="progressbar"
-        :aria-label="itemName(job.item)"
-        :aria-valuenow="Math.min(current.total, job.goal)"
-        :aria-valuemax="job.goal"
-      >
-        <i :style="{ transform: 'scaleX(' + Math.min(1, current.total / job.goal) + ')' }" />
-      </div>
-      <div v-if="report" class="rounds">
-        <span v-for="(row, i) in report.rounds.slice(0, step)" :key="i"> +{{ row.total - (report.rounds[i - 1]?.total || 0) }} </span>
-      </div>
-      <template v-else>
-        <span>{{ t('pace', { level: job.trained, s: seconds(job.perMs), n: job.efficiencyBp / 100 }) }}</span>
-        <small>{{ t('yield', { n: job.minYield === job.maxYield ? job.minYield : job.minYield + '–' + job.maxYield }) }}</small>
-        <b v-if="job.trained < brief.level" class="risk">{{ t('blocked', { skill: skillName(job.skill), n: brief.level }) }}</b>
-      </template>
-    </template>
+    <RiverWork v-if="job" v-bind="{ brief, live, report, skillName, busy, life }" @push="$emit('push')" />
     <template v-else>
       <BattleStage
         v-if="report?.wave"
@@ -65,11 +47,11 @@
         <span>{{ t('armed', { type: attack(brief.battle.weapon), level: brief.battle.level, hp: brief.battle.hp }) }}</span>
       </template>
     </template>
-    <template v-if="!report">
+    <template v-if="!report && !live">
       <strong v-if="brief.linked" class="link">{{ t(job ? 'linkedWork' : 'linkedFight') }}</strong>
       <small class="risk">{{ t(job ? 'workRisk' : 'fightRisk', { n: brief.risk }) }}</small>
     </template>
-    <div v-else-if="finished" class="result" role="status">
+    <div v-else-if="report && (job || finished)" class="result" role="status">
       <strong :class="report.won && !lost ? 'link' : 'risk'">{{ t(lost ? 'lost' : report.won ? 'cleared' : 'failed') }}</strong>
       <span v-if="report.loss"> {{ t('life') }} −{{ report.loss }}</span>
       <template v-if="report.won && !lost">
@@ -82,18 +64,23 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BestiaryPortrait from './BestiaryPortrait.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import BattleStage from './BattleStage.vue'
+import WorkIllustration from './WorkIllustration.vue'
+import RiverWork from './RiverWork.vue'
 import RiverGlyph from './RiverGlyph.vue'
 import messages from './riverVoyageMessages'
 
-const emit = defineEmits(['playing'])
+const emit = defineEmits(['playing', 'push'])
 const props = defineProps({
   brief: Object,
   report: Object,
+  live: Object,
+  life: Number,
+  busy: Boolean,
   skillName: Function,
   itemName: Function,
   battleTable: Object,
@@ -107,40 +94,23 @@ const attack = (code) => globalT('games.homestead.attackTypes.' + (code || 'UNAR
 const enemyName = (code) => name(props.brief.battle.enemies.find((enemy) => enemy.code === code))
 const job = computed(() => props.brief.job)
 const xp = computed(() => (job.value ? props.report.xp : Object.values(props.report.professionXp || {}).reduce((a, b) => a + b, 0)))
-const seconds = (ms) => Number((ms / 1000).toFixed(2))
 const stage = ref(null)
 const inspect = ref('')
-const step = ref(0)
 const finished = ref(false)
 const playId = ref(0)
-const current = computed(() => props.report?.rounds[step.value - 1] || { atMs: 0, total: 0 })
-let timer
 function skip() {
-  clearTimeout(timer)
-  if (job.value) step.value = props.report.rounds.length
-  else stage.value?.jumpToEnd()
+  stage.value?.jumpToEnd()
   finished.value = true
 }
 function restart() {
-  clearTimeout(timer)
   playId.value++
   inspect.value = ''
   finished.value = false
-  step.value = 0
-  if (!props.report || !job.value) return
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !props.report.rounds.length) return skip()
-  function advance() {
-    step.value++
-    if (step.value < props.report.rounds.length) timer = setTimeout(advance, 390)
-    else finished.value = true
-  }
-  timer = setTimeout(advance, 240)
 }
 watch(finished, (done) => {
   if (props.report) emit('playing', !done)
 })
 watch(() => props.report, restart, { immediate: true })
-onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <style scoped>
@@ -154,8 +124,6 @@ onBeforeUnmount(() => clearTimeout(timer))
   overflow-wrap: anywhere;
 }
 header,
-.meter,
-.rounds,
 .result {
   display: flex;
   align-items: center;
@@ -182,37 +150,14 @@ small {
   font-size: 12px;
   color: var(--color-text-secondary);
 }
-.meter,
 .foe {
   border-radius: 7px;
   padding: 7px 10px;
   background: var(--hs-paper);
   box-shadow: var(--hs-inset);
-}
-.meter span:last-child {
-  margin-inline-start: auto;
-  font-variant-numeric: tabular-nums;
-}
-.foe {
   display: grid;
   border-inline-start: 3px solid var(--color-expense);
 }
-.track {
-  height: 10px;
-  background: var(--hs-line);
-  overflow: hidden;
-  border-radius: 8px;
-  box-shadow: var(--hs-inset);
-}
-.track i {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: var(--color-brand);
-  transform-origin: left;
-  transition: transform 240ms ease-out;
-}
-.rounds span,
 .link {
   color: var(--color-brand);
   font-weight: 700;
@@ -226,10 +171,5 @@ small {
 }
 .result span {
   white-space: normal;
-}
-@media (prefers-reduced-motion: reduce) {
-  .track i {
-    transition: none;
-  }
 }
 </style>
