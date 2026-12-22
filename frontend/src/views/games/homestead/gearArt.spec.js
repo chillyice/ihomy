@@ -6,6 +6,15 @@ import { gearArt, gearArtwork } from './gearArt'
 const dir = new URL('../../../../../backend/src/main/resources/content/homestead/', import.meta.url)
 const read = (file) => JSON.parse(readFileSync(new URL(file, dir), 'utf8'))
 
+const crafting = readFileSync(new URL('../../../java/com/ihomy/homestead/content/HomesteadCrafting.java', dir), 'utf8')
+const tiers = crafting
+  .match(/WORKWEAR_TIERS = List\.of\(([^)]+)\)/)[1]
+  .split(',')
+  .map(Number)
+const patterns = [
+  ...crafting.matchAll(/(?:cloneAs\(sword, |buildWorkwear\(fishing, 4, |registerMerge\(frames, book, \w+, )"([A-Z_]+)"/g),
+].map((match) => match[1])
+
 // 武库由服务端运行时生成，目录文件只列原有装备。
 const arsenal = readFileSync(new URL('../../../java/com/ihomy/homestead/content/HomesteadArsenal.java', dir), 'utf8')
 const branches = [...arsenal.matchAll(/^\s+([A-Z_]+)\((?:AttackType\.|"(?:MELEE|RANGED|MAGIC)")/gm)].map((match) => match[1])
@@ -18,7 +27,10 @@ it('illustrates every catalog item and tool with a dedicated cell', () => {
   const trailCodes = new Set(
     read('crafting-v2.json').trail.flatMap(({ skill }) => ['A', 'B', 'PAIR'].map((part) => `TRAIL_${skill}_${part}`)),
   )
+  expect(patterns).toHaveLength(6)
   const codes = [
+    ...read('crafting-v2.json').workwear.flatMap(({ skill }) => tiers.map((tier) => `WORK_${skill}_${tier}`)),
+    ...patterns,
     ...read('equipment.json').slots.map((row) => row.code),
     ...read('tools.json').tools.map((row) => row.code),
     ...trailCodes,
@@ -52,6 +64,7 @@ it('illustrates every catalog item and tool with a dedicated cell', () => {
 it('奖励装备图样沿用原件图标，不产生新的图集格', () => {
   expect(gearArtwork('R_TIDE_AMULET')).toBeTruthy()
   expect(gearArtwork('R_TIDE_AMULET')).toBe(gearArt.get('TIDE_AMULET'))
+  expect(gearArtwork('R_FLOW_PENDANT')).toBe(gearArt.get('ALL_THINGS_FLOW_PENDANT'))
   expect(gearArtwork('R_UNKNOWN')).toBeUndefined()
 })
 

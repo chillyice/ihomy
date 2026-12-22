@@ -1,3 +1,4 @@
+import wallet from '@/assets/games/homestead/materials-wallet.webp'
 import { fieldArt, materialArt, observationArt } from './materialArt'
 import harvest from '@/assets/games/homestead/production-harvest.webp'
 import outfit from '@/assets/games/homestead/production-outfit.webp'
@@ -15,6 +16,14 @@ function register(src, codes, side = 6) {
     production.set(code, { src, position: `${x}% ${y}%`, size: `${side * 100}% ${side * 100}%` })
   })
 }
+
+// 背包货币、探险商店箱匣和任务兑换礼包。
+// prettier-ignore
+register(wallet, [
+  'COIN', 'EXPLORE_POINTS', 'TASK_TOKEN', 'QUEST_POINTS',
+  'TICKETS', 'SHELLS', 'CHEST_WOOD', 'CHEST_IRON',
+  'CHEST_SECRET', 'QEX_COMMON_PACK', 'QEX_FINE_PACK', 'QEX_PACK',
+], 4)
 
 // prettier-ignore
 register(harvest, [

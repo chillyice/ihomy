@@ -1,3 +1,8 @@
+import gatheringWear from '@/assets/games/homestead/gear-craft-gathering.webp'
+import tradeWear from '@/assets/games/homestead/gear-craft-trades.webp'
+import domesticWear from '@/assets/games/homestead/gear-craft-domestic.webp'
+import artisanWear from '@/assets/games/homestead/gear-craft-artisan.webp'
+import craftPatterns from '@/assets/games/homestead/gear-craft-patterns.webp'
 import riverRewards from '@/assets/games/homestead/river-rewards.svg'
 import arsenal from '@/assets/games/homestead/gear-arsenal.svg'
 import collection01 from '@/assets/games/homestead/gear-final-01.webp'
@@ -67,6 +72,7 @@ export const gearArt = new Map()
 
 // 同名奖励装改为图样制作后带有 R_ 前缀，继续使用原画格。
 export function gearArtwork(code) {
+  if (code === 'R_FLOW_PENDANT') return gearArt.get('ALL_THINGS_FLOW_PENDANT')
   return gearArt.get(code) || (code?.startsWith('R_') ? gearArt.get(code.slice(2)) : undefined)
 }
 
@@ -81,6 +87,22 @@ function registerSheet(sheet, rows, columns = 4, height = 4) {
     })
   })
 }
+
+// 行对应工种，列按 HomesteadCrafting.WORKWEAR_TIERS 排列。
+function registerWorkwear(sheet, skills) {
+  registerSheet(
+    sheet,
+    skills.map((skill) => [1, 4, 7, 9].map((tier) => `WORK_${skill}_${tier}`)),
+  )
+}
+registerWorkwear(gatheringWear, ['WOOD', 'FORAGE', 'FISHING', 'STONE'])
+registerWorkwear(tradeWear, ['RANCH', 'FARM', 'CRAFT', 'SMITH'])
+registerWorkwear(domesticWear, ['SEWING', 'COOKING', 'BREWING', 'ALCHEMY'])
+registerWorkwear(artisanWear, ['TRADE', 'ENHANCE', 'STARGAZING', 'GEMCUTTING'])
+registerSheet(craftPatterns, [
+  ['BLADE_OPEN', 'BLADE_GUARD', 'BLADE_FOLD'],
+  ['REEL_FAST', 'WATER_GUARD', 'WATER_WRAP'],
+])
 
 registerSheet(riverRewards, [
   ['RIVER_REEDS', 'RIVER_LOOM', 'RIVER_KILN', 'RIVER_HERON'],
