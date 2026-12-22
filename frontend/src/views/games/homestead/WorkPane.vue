@@ -21,7 +21,7 @@
       <p v-else class="hs-empty">{{ $t('games.homestead.workshop.recycleEmpty') }}</p>
     </template>
     <slot v-else-if="$slots.catalog" name="catalog" :selected="isOpen ? chosen : ''" :open="openWork" :qty-text="qtyText" />
-    <div v-else class="work-layout" :class="{ 'hs-place-dir': !!region }">
+    <div v-else-if="!embedded" class="work-layout" :class="{ 'hs-place-dir': !!region }">
       <!-- 采集地区目录:左列竖排(图标 + 地区名),右侧摆这一带的活 -->
       <nav v-if="region" class="hs-place-list work-zones" :aria-label="$t('games.homestead.workshop.stage.ZONE')">
         <button
@@ -77,7 +77,7 @@
       </div>
     </div>
 
-    <ActionDialog v-model="isOpen" sheet :title="row?.name || ''">
+    <ActionDialog :embedded="embedded" v-model="isOpen" sheet :title="row?.name || ''">
       <template #header="{ titleId }">
         <WorkHeading
           v-if="row"
@@ -407,6 +407,7 @@ import { gatheringExtra } from '@/utils/games/homesteadMeals'
 const { t, locale } = useI18n()
 const fmtNumber = (n) => Number(n || 0).toLocaleString(locale.value)
 const props = defineProps({
+  embedded: Boolean,
   actionRows: Array,
   buffs: Array,
   bonusProviderNames: Object,
@@ -441,7 +442,7 @@ const props = defineProps({
   /** 拆解页:先选背包里有的稀有物,再展开该物品的拆解面板 */
   picker: Boolean,
 })
-const emit = defineEmits(['inspect', 'prepared', 'trace', 'back'])
+const emit = defineEmits(['selection', 'inspect', 'prepared', 'trace', 'back'])
 const isOpen = ref(false)
 const chosen = ref('')
 const expanded = ref(false)
@@ -504,6 +505,7 @@ const catalogGroups = computed(() => {
   const rows = all.map((r) => ({
     ...r,
     outputItem: r.outputs?.[0]?.item,
+    tier: r.product?.tier || r.zoneTier,
     badge: t('games.homestead.workCard.level', { n: r.level }),
     accent: r.zone,
     muted: r.state === 'LOCKED' || r.state === 'BUILDING',
@@ -524,6 +526,9 @@ watch(
     knownOnly.value = false
   },
 )
+watch(isOpen, (value) => {
+  if (!value && props.embedded) emit('selection', '')
+})
 watch(row, (value) => {
   if (!value) isOpen.value = false
 })
@@ -531,7 +536,7 @@ function openWork(code, preset = null) {
   if (!props.actionRows.some((r) => r.code === code)) return
   expanded.value = false
   begin(code, preset?.runs, preset?.outfit, preset?.order)
-  // 工作/拆解都点开即弹详情:拆解那栏照样用同一个 ActionDialog,不再在页内摊开操作卡
+  if (props.embedded) emit('selection', code)
   isOpen.value = true
 }
 async function perform(operation) {

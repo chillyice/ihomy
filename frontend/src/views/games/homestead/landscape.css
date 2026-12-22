@@ -1,0 +1,664 @@
+/* 瓦舍炊烟 · 远景随场地切换。文字模式不加载景图。 */
+.page.game-shell.hs-shell {
+  --hs-gold: #805017;
+  --hs-brass: #ac7c37;
+  --hs-gilt: linear-gradient(175deg, #ffe8ac, #e6b15d);
+  --hs-line-soft: color-mix(in srgb, var(--color-border) 84%, var(--hs-brass));
+  --hs-paper: linear-gradient(145deg, var(--hs-tone), var(--color-card) 75%);
+  --hs-inset: inset 0 1px rgb(255 255 255 / 9%);
+  --hs-lift: 0 4px 10px -7px rgb(7 20 24 / 42%);
+  --hs-frame: linear-gradient(
+    110deg,
+    var(--color-card) 12%,
+    color-mix(in srgb, var(--color-card) 94%, transparent) 43%,
+    color-mix(in srgb, var(--color-card) 40%, transparent)
+  );
+  --hs-radius: 9px;
+}
+html.dark .page.game-shell.hs-shell {
+  --color-bg: #101b22;
+  --color-card: #192932;
+  --color-card-rgb: 25, 41, 50;
+  --color-card-2: #213942;
+  --color-border: #35474f;
+  --hs-gold: #ffda8f;
+  --hs-brass: #c4934f;
+  --tier-1: #b7b2a8;
+  --tier-2: #8cc86a;
+  --tier-3: #44d4ae;
+  --tier-4: #62b5fc;
+  --tier-5: #b99aff;
+  --tier-6: #fa91be;
+  --tier-7: #f89355;
+  --tier-8: #ffcf54;
+  --tier-9: #ff6861;
+}
+.hs-shell:not(:has(.hs-wrap.is-text)) {
+  --fields: url('@/assets/games/homestead/landscape/fields.webp');
+  --forge: url('@/assets/games/homestead/landscape/forge.webp');
+  --peaks: url('@/assets/games/homestead/landscape/peaks.webp');
+  --grove: url('@/assets/games/homestead/landscape/grove.webp');
+  --quay: url('@/assets/games/homestead/landscape/quay.webp');
+  --scene: var(--fields);
+}
+.hs-wrap:is(
+  [data-pane='CODEX'],
+  [data-pane='GEAR'],
+  [data-pane='DUNGEON'],
+  [data-pane='EXPLORE'],
+  [data-pane='WILD'],
+  [data-skill='STONE']
+) {
+  --scene: var(--peaks);
+}
+.hs-wrap:is([data-pane='SHOP'], [data-pane='TRADE'], [data-pane='RIVER'], [data-skill='FISHING']) {
+  --scene: var(--quay);
+}
+.hs-wrap:where([data-pane='WORK'], [data-pane='CHAIN']) {
+  --scene: var(--forge);
+}
+.hs-wrap[data-skill]:is([data-skill='WOOD'], [data-skill='FORAGE']) {
+  --scene: var(--grove);
+}
+.hs-wrap[data-skill]:is([data-skill='FARM'], [data-skill='RANCH']) {
+  --scene: var(--fields);
+}
+.hs-shell.game-shell .gs-head {
+  background:
+    linear-gradient(90deg, #0c191ff5 0%, #14242a75 42%, #0d191fee 88%),
+    var(--fields, none) center 14% / cover;
+  border-bottom: 1px solid #987743;
+}
+html .game-shell.hs-shell .gs-head .gs-title {
+  color: #ffebbe;
+  text-shadow: 0 2px 4px #071519;
+  letter-spacing: 0.1em;
+}
+.hs-shell .gs-head :is(.hs-mode-btn, .gs-back, .gs-rules, .el-button, .hs-purse) {
+  background: #192931ed;
+  color: #f4ead5;
+  border: 1px solid #a48b614d;
+}
+.hs-shell .gs-head .hs-purse :is(b, .hs-purse-unit) {
+  color: #ffda8f;
+}
+.hs-shell .gs-head :is(.hs-mode-btn, .el-button):hover {
+  color: #ffda8f;
+  border-color: #c4934f;
+}
+html .game-shell.hs-shell .hs-now.current-work {
+  background: var(--hs-paper);
+  border-color: var(--hs-line-soft);
+}
+.hs-shell .hs-navigation {
+  background: linear-gradient(165deg, var(--color-card), var(--color-bg));
+  border-inline-end: 1px solid var(--hs-line-soft);
+}
+.hs-shell .hs-directory .hs-nav-group {
+  color: var(--hs-gold);
+  letter-spacing: 0.06em;
+}
+.hs-shell .hs-directory :is(section, .hs-home-link) button[aria-current='page'],
+.hs-shell .hs-directory .hs-home-link[aria-current='page'] {
+  color: var(--hs-gold);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--hs-brass) 22%, var(--color-card)), var(--color-card));
+  box-shadow: inset 0 0 0 1px var(--hs-brass);
+}
+.hs-shell .hs-directory section button small {
+  border-radius: 50%;
+  background: var(--color-bg);
+  min-width: 21px;
+  text-align: center;
+  padding: 2px;
+  color: var(--hs-gold);
+}
+.hs-shell .hs-directory .hs-rail-art {
+  filter: drop-shadow(0 2px 1px #0003);
+}
+/* 场景页头、村庄与角色 */
+.hs-shell .hs-main :is(.hs-page-head, .hs-work-heading, .hs-bazaar-hero, .arena-health) {
+  background:
+    var(--hs-frame),
+    var(--scene, none) center 29% / cover,
+    var(--color-card);
+  border: 1px solid var(--hs-line-soft);
+  border-radius: var(--hs-radius);
+  padding: 10px 14px;
+  box-shadow: var(--hs-inset), var(--hs-lift);
+}
+.hs-shell .hs-page-head .hs-now-title,
+.hs-shell .hs-work-heading :is(h2, h3),
+.hs-shell .hs-doll-title {
+  color: var(--hs-gold);
+  letter-spacing: 0.06em;
+}
+.hs-shell .hs-page-head .hs-page-chip {
+  background: var(--color-card);
+  border-color: var(--hs-line-soft);
+}
+.hs-shell .hs-main .village {
+  width: min(100%, 1000px);
+  max-width: 1000px;
+  padding: 0;
+}
+.hs-shell .village .idle-title {
+  min-height: clamp(120px, 22vh, 245px);
+  padding: clamp(14px, 3vw, 34px);
+  align-items: end;
+  flex-wrap: wrap;
+  background:
+    linear-gradient(0deg, #08191ff5, transparent 85%),
+    var(--fields, none) center 36% / cover,
+    var(--color-card);
+  border-radius: 12px;
+  border: 1px solid var(--hs-brass);
+  box-shadow: var(--hs-lift);
+  color: #fff1cf;
+  text-shadow: 0 2px 4px #08191f;
+}
+.hs-shell .idle-title .idle-status {
+  color: #c1ffe4;
+}
+.hs-shell .village .journal .next,
+.hs-shell .hs-loadout-preview,
+.hs-shell .hs-main .hs-inspector {
+  border: 1px solid var(--hs-line-soft);
+  border-radius: 9px;
+  box-shadow: var(--hs-inset), var(--hs-lift);
+  background: var(--hs-paper);
+}
+.hs-shell .hs-loadout-preview {
+  padding: 8px;
+  justify-content: center;
+}
+.hs-shell .hs-loadout-character {
+  background:
+    linear-gradient(0deg, var(--color-card), transparent),
+    var(--peaks, none) center/cover;
+  border-radius: 8px;
+  align-self: stretch;
+}
+.hs-shell .hs-doll-board .hs-doll-slot:not(.is-filled) {
+  background: color-mix(in srgb, var(--color-bg) 77%, transparent);
+  border-color: var(--hs-line-soft);
+}
+.hs-shell .hs-sub {
+  color: var(--hs-gold);
+  font-size: 15px;
+  letter-spacing: 0.03em;
+}
+.hs-shell .hs-sub::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: var(--hs-brass);
+}
+.hs-shell .hs-sub::after {
+  background: linear-gradient(90deg, var(--hs-line-soft), transparent);
+}
+/* 工位、委托、货架和战斗 */
+.hs-shell .hs-main :is(.hs-quest, .hs-region, .hs-bazaar-item, .hs-tool, .idle-skills button, .hs-place-item, .arena-targets .hs-tile) {
+  background: var(--hs-paper);
+  border: 1px solid var(--hs-line-soft);
+  border-radius: var(--hs-radius);
+  box-shadow: var(--hs-inset), var(--hs-lift);
+}
+.hs-shell .hs-main :is(.hs-region, .hs-bazaar-item, .hs-quest, .idle-skills button, .hs-place-item, .arena-targets .hs-tile):hover,
+.hs-shell .hs-main .hs-place-item.is-on {
+  border-color: var(--hs-brass);
+  box-shadow:
+    var(--hs-inset),
+    inset 0 0 16px color-mix(in srgb, var(--hs-brass) 12%, transparent);
+}
+.hs-shell .hs-main .hs-quest-index {
+  background: var(--hs-gilt);
+  color: #513615;
+  border: 1px solid var(--hs-brass);
+}
+.hs-shell .hs-main .hs-bazaar-item .hs-token {
+  color: var(--hs-gold);
+}
+.hs-shell .hs-main .hs-place-art,
+.hs-shell .hs-main .hs-quest-art {
+  background: radial-gradient(circle, var(--hs-tone), var(--color-bg));
+  border: 1px solid var(--hs-line-soft);
+  border-radius: 7px;
+}
+.hs-shell .bs-arena:not(.bs-wild, .bs-text) {
+  background:
+    linear-gradient(0deg, var(--color-card), color-mix(in srgb, var(--color-bg) 56%, transparent)),
+    var(--peaks, none) center/cover;
+}
+.hs-shell .hs-main :is(.arena-tabs, .hs-page-tabs, .hs-work-choices, .hs-codex-tabs, .hs-gear-tabs) {
+  gap: 5px;
+}
+.hs-shell .hs-main :is(.hs-filter-chip, .arena-tab) {
+  border-radius: 6px;
+  border: 1px solid var(--hs-line);
+  background: var(--color-card);
+  color: var(--color-text);
+  min-height: 32px;
+}
+.hs-shell .hs-main :is(.hs-filter-chip.is-on, .arena-tab.on, .hs-filter-chip:hover, .arena-tab:hover) {
+  color: var(--color-brand);
+  border-color: var(--color-brand);
+  background: var(--hs-tone);
+}
+html .game-shell.hs-shell :is(.hs-card-go, .hs-mini.is-main, .journal .go, .hearth-primary):enabled:not(.is-danger) {
+  border: 1px solid #bb8846;
+  border-radius: 6px;
+  color: #39291a;
+  background: var(--hs-gilt);
+  box-shadow:
+    inset 0 0 0 1px #fff3c780,
+    0 2px #805423;
+  font-weight: 700;
+}
+html .game-shell.hs-shell :is(.hs-card-go, .hs-mini.is-main, .journal .go, .hearth-primary):enabled:hover {
+  filter: brightness(1.06);
+}
+
+/* 图鉴与物品：只给图标格设置正方形，工位、敌人等自定义插槽保留各自排版。 */
+.hs-shell .hs-main .hs-blueprints {
+  flex: none;
+  border: 1px solid var(--hs-line-soft);
+  border-radius: 8px;
+  background: var(--color-card);
+}
+.hs-shell .hs-blueprints > summary {
+  padding: 10px 14px;
+  color: var(--hs-gold);
+}
+.hs-shell .hs-main .hs-codex-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 0;
+}
+.hs-shell .hs-main .hs-codex-tabs {
+  flex-basis: 100%;
+  order: 1;
+}
+.hs-shell .hs-codex-bar :is(input, select) {
+  border: 1px solid var(--hs-line);
+  background: var(--color-card);
+  color: var(--color-text);
+  border-radius: 6px;
+  min-height: 36px;
+  padding: 5px 9px;
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+.hs-shell .hs-codex-bar input {
+  flex: 1 1 155px;
+  max-width: 320px;
+}
+.hs-shell .hs-main :is(.hs-codex-group, .hs-bag-group, .book-group) {
+  border: 0;
+  margin: 0;
+  padding: 2px;
+  flex: none;
+}
+.hs-shell .hs-main :is(.hs-codex-group, .hs-bag-group, .book-group) .hs-sub {
+  margin: 4px 0 9px;
+}
+.hs-shell .hs-main :is(.hs-codex-group, .hs-bag-group, .book-group) .hs-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cell, 80px)), 1fr));
+  gap: 6px;
+}
+.hs-shell .hs-codex-group.is-compact {
+  --cell: 66px;
+}
+.hs-shell .hs-main :is(.hs-codex-group, .hs-bag-group, .book-group) .hs-tile {
+  aspect-ratio: 1/1.09;
+  min-height: 0;
+  min-width: 0;
+}
+html .game-shell.hs-shell .hs-tile:has(.hs-tile-art),
+html .game-shell.hs-shell .hs-doll-slot.is-filled,
+html .game-shell.hs-shell .hs-tiles .hs-tile[class*='is-tier-'] {
+  --rim: var(--tile-border, var(--hs-line-soft));
+  border: 1px solid var(--rim);
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 43%, color-mix(in srgb, var(--rim) 22%, var(--color-card)), var(--color-bg) 92%);
+  box-shadow: inset 0 0 0 2px rgb(6 14 21 / 6%);
+}
+html .game-shell.hs-shell .hs-tiles .hs-tile.is-muted:has(.hs-tile-art) {
+  opacity: 1;
+}
+html .game-shell.hs-shell .hs-tiles .hs-tile.is-muted .hs-tile-art {
+  filter: saturate(0.64);
+  opacity: 0.73;
+}
+html .game-shell.hs-shell .hs-tiles .hs-tile.is-muted .hs-tile-name {
+  color: var(--color-text-secondary);
+}
+html .game-shell.hs-shell .hs-tiles .hs-tile:is(.is-chosen, .is-region, :focus-visible),
+html .game-shell.hs-shell .hs-doll-slot[aria-pressed='true'] {
+  outline: 2px solid var(--hs-gold);
+  outline-offset: 1px;
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--rim, var(--gs-accent)) 45%, transparent);
+}
+@media (hover: hover) {
+  html .game-shell.hs-shell .hs-tiles .hs-tile:not(.is-disabled):hover {
+    box-shadow: inset 0 0 14px color-mix(in srgb, var(--rim, var(--gs-accent)) 45%, transparent);
+    outline: 1px solid var(--hs-gold);
+    outline-offset: 1px;
+  }
+  html .game-shell.hs-shell .hs-tiles .hs-tile:hover .hs-tile-art {
+    filter: none;
+    opacity: 1;
+  }
+}
+html .hs-shell .hs-tile .hs-tile-art {
+  inset: 5px 0 9px;
+  filter: drop-shadow(0 2px 2px #0003);
+}
+html .hs-shell .hs-tile .hs-tile-name {
+  left: 1px;
+  right: 1px;
+  bottom: 2px;
+  text-align: center;
+  max-width: none;
+  line-height: 1.15;
+  font-size: clamp(10px, 14cqw, 12px);
+  text-shadow:
+    0 1px 2px var(--color-bg),
+    0 -1px 2px var(--color-bg);
+  color: var(--color-text);
+}
+html .hs-shell .hs-tile .hs-tile-count {
+  top: 2px;
+  bottom: auto;
+  right: 2px;
+  max-width: calc(100% - 4px);
+  border-radius: 3px;
+  padding: 0 2px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font-size: clamp(9px, 13cqw, 11px);
+}
+html .hs-shell .hs-tile .hs-tile-tier,
+html .hs-shell .hs-doll-slot .hs-doll-level {
+  color: color-mix(in srgb, var(--tile-border, var(--color-text)) 72%, var(--color-text));
+  font-weight: 800;
+}
+html .hs-shell .hs-tile .hs-tile-tier {
+  left: 1px;
+  font-size: clamp(10px, 14cqw, 11px);
+}
+html .hs-shell .hs-tile .hs-tile-enhance,
+html .hs-shell .hs-doll-slot .hs-gear-enhance {
+  color: var(--hs-gold);
+  font-size: 12px;
+}
+html .hs-shell .hs-tile .hs-tile-enhance ~ .hs-tile-count {
+  top: 16px;
+}
+html .hs-shell .hs-tile:has(.hs-tile-tier) .hs-tile-count {
+  max-width: calc(100% - 29px);
+  overflow-wrap: anywhere;
+}
+.hs-shell .hs-tile .markers,
+.hs-shell .hs-tile .book-lock {
+  top: 17px;
+  left: auto;
+  right: 2px;
+  transform: none;
+  font-size: 11px;
+}
+.hs-shell .hs-codex-group .hs-tile.is-muted::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border: 1px solid var(--color-text-secondary);
+  border-radius: 50%;
+}
+/* 与原有物品来源、用途和配装操作共用一个详情层，保留弹窗焦点和返回路径。 */
+.hs-shell .hs-guide-overlay .hs-order-sheet.el-dialog > .el-dialog__header {
+  background:
+    var(--hs-frame),
+    var(--peaks, none) center 25% / cover,
+    var(--color-card);
+  border-bottom: 1px solid var(--hs-line-soft);
+}
+.hs-shell .hs-guide-overlay .detail-icon {
+  background: var(--hs-paper);
+  border: 1px solid var(--hs-brass);
+  box-shadow: var(--hs-lift);
+}
+.hs-shell .hs-guide-overlay .el-overlay-dialog .hs-action-dialog {
+  margin-inline: auto 8px;
+  border-color: var(--hs-brass);
+}
+@media (max-width: 800px) {
+  .hs-shell .hs-main :is(.hs-codex-group, .hs-bag-group, .book-group) {
+    --cell: 72px;
+  }
+  .hs-shell .hs-main .hs-codex-group.is-compact {
+    --cell: 61px;
+  }
+  .hs-shell .hs-main :is(.hs-page-head, .hs-work-heading, .arena-health) {
+    padding: 7px 9px;
+  }
+  .hs-shell .hs-main .hs-codex-bar {
+    gap: 5px;
+  }
+  .hs-shell .hs-codex-bar input {
+    flex-basis: 115px;
+  }
+  .hs-shell .hs-guide-overlay .el-overlay-dialog {
+    --hs-dialog-margin: auto 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .hs-shell .hs-guide-overlay .el-overlay-dialog .hs-action-dialog {
+    margin-inline: auto;
+  }
+  .hs-shell .village .idle-title {
+    min-height: 116px;
+    margin-bottom: 10px;
+  }
+  .hs-shell .hs-loadout-preview {
+    padding: 4px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .hs-shell .village .idle-title {
+    min-height: 64px;
+    padding: 10px;
+  }
+  .hs-shell .hs-main :is(.hs-page-head, .hs-work-heading, .arena-health) {
+    padding: 4px 8px;
+  }
+}
+
+/* 小院入口读取已建场地；手机留出标题与状态的位置。 */
+.hs-shell .village .idle-title {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.hs-shell .village .idle-title h2 {
+  color: #ffebbe;
+}
+.village-sites {
+  position: absolute;
+  inset: 0 12%;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+.village-sites button {
+  width: min(31%, 26vh);
+  background: none;
+  border: 0;
+  padding: 0;
+  filter: drop-shadow(0 4px 3px #20150750);
+}
+.village-sites button:nth-child(2) {
+  align-self: center;
+}
+.village-sites button:hover {
+  filter: brightness(1.12);
+}
+.hs-shell .gs-head .el-button {
+  --color-line: #192931ed;
+  --color-card-2: #34554f;
+  --color-text: #fff1cf;
+}
+.hs-shell .hs-main .hs-shop-item {
+  border-radius: 8px;
+  box-shadow: var(--hs-lift);
+  background: var(--hs-paper);
+}
+.hs-shell .hs-main .hs-work-host {
+  display: contents;
+}
+.hs-production {
+  min-width: 0;
+  flex: none;
+  display: grid;
+  align-items: start;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.hs-production[data-focused='true'] {
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 29vw, 456px);
+}
+.hs-production[data-focused='false'] > .hs-order {
+  display: none;
+}
+.hs-order {
+  position: sticky;
+  top: 2px;
+  max-height: calc(100dvh - 186px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  min-width: 0;
+  border: 1px solid var(--hs-brass);
+  border-radius: 10px;
+  background: var(--color-card);
+  box-shadow: var(--hs-lift);
+  container-type: inline-size;
+}
+.hs-order .research {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--hs-line);
+}
+.hs-order .hs-bench.is-solo {
+  display: block;
+}
+.inline-order {
+  padding: 0 13px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.inline-order > header {
+  display: flex;
+  align-items: start;
+  gap: 5px;
+  justify-content: space-between;
+  margin: 0 -13px 10px;
+  padding: 13px;
+  background:
+    var(--hs-frame),
+    var(--forge, none) center/cover;
+}
+.inline-order .dismiss {
+  flex: none;
+  color: var(--color-text);
+  background: var(--color-card);
+  border: 1px solid var(--hs-line);
+  border-radius: 6px;
+  cursor: pointer;
+  width: 30px;
+  height: 30px;
+  font-size: 20px;
+}
+.inline-order > footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--color-card);
+  padding: 10px 0 14px;
+  border-top: 1px solid var(--hs-line-soft);
+  z-index: var(--z-sticky);
+}
+.inline-order > footer .hs-card-go {
+  min-height: 40px;
+  width: 100%;
+  white-space: normal;
+}
+.hs-shell .hs-main > .job-search {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .hs-production,
+  .hs-production[data-focused='true'] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .hs-production .hs-order {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    margin-bottom: 12px;
+  }
+  .inline-order > footer {
+    position: static;
+  }
+}
+@media (max-width: 680px), (orientation: landscape) and (max-height: 550px) {
+  .hs-shell .hs-main > .job-search {
+    display: block;
+    margin: 0;
+  }
+  .hs-shell .hs-main:has(.arena[data-phase='FIGHT']) > .job-search {
+    display: none;
+  }
+  .hs-shell .hs-page-head .hs-now-top {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hs-shell .hs-page-head .hs-now-text {
+    flex: 1 1 130px;
+  }
+  .hs-shell .hs-page-head .hs-page-chip {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .hs-shell .hs-page-head .hs-now-sub {
+    overflow-wrap: anywhere;
+  }
+  .hs-shell .village-sites {
+    inset: 0 4% 32px;
+  }
+  .hs-shell .village-sites button {
+    width: min(32%, 100px);
+  }
+
+  .hs-shell .hs-guide-overlay .el-overlay-dialog .hs-action-dialog {
+    margin-inline: auto;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .hs-shell .village-sites {
+    inset: 0 20%;
+  }
+  .hs-shell .village-sites button {
+    width: 80px;
+  }
+}

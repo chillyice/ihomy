@@ -57,7 +57,7 @@
               class="hs-doll-slot"
               :data-hs-item="slot.item || slot.tool ? slot.artCode : undefined"
               :class="{ 'is-filled': slot.item || slot.tool, 'is-reserved': slot.reserved }"
-              :style="{ gridRow: slot.row, gridColumn: slot.col }"
+              :style="{ '--tile-border': tierColor(slot.tier), gridRow: slot.row, gridColumn: slot.col }"
               :aria-pressed="selectedSlot === slot.code"
               :aria-label="slot.description"
               :title="slot.description"
@@ -84,7 +84,7 @@
               class="hs-doll-slot hs-bag-tile"
               :data-hs-item="bag.cap ? (bag.bag === 'DRINK' ? 'WATER_SKIN' : 'LUNCHBOX') : undefined"
               :class="{ 'is-filled': bag.cap > 0 }"
-              :style="{ gridRow: bag.row, gridColumn: bag.col }"
+              :style="{ '--tile-border': tierColor(bag.tier), gridRow: bag.row, gridColumn: bag.col }"
               :aria-label="
                 bag.label +
                 (bag.enhance > 0 ? ' +' + bag.enhance : '') +
@@ -126,6 +126,7 @@
                 :key="tool.code"
                 type="button"
                 class="hs-doll-slot is-filled slot-candidate"
+                :style="{ '--tile-border': tierColor(tool.tier || tool.rank) }"
                 data-hs-no-item-hover
                 :class="{ 'is-disabled': toolDisabled(tool) }"
                 :aria-disabled="toolDisabled(tool) || undefined"
@@ -154,6 +155,7 @@
                 :key="row.id"
                 type="button"
                 class="hs-doll-slot is-filled slot-candidate"
+                :style="{ '--tile-border': tierColor(row.carryTier || row.tier || row.band) }"
                 data-hs-no-item-hover
                 :class="{ 'is-disabled': gearDisabled(row) }"
                 :aria-disabled="gearDisabled(row) || undefined"
@@ -491,6 +493,7 @@ import { hoverCardPlacement } from './itemHover'
 
 const { t, te, locale } = useI18n()
 const art = useArtText()
+const tierColor = (tier) => (tier >= 1 && tier <= 9 ? `var(--tier-${tier})` : undefined)
 const tierText = (tier) => tierLabel(tier, locale.value)
 const wearRequirement = (piece) => requirementFor(piece, t, te)
 

@@ -7,6 +7,13 @@
       :placeholder="$t('games.homestead.codex.search')"
       :aria-label="$t('games.homestead.codex.search')"
     />
+    <select v-model="tier" class="hs-codex-rank" :aria-label="label('tiers')">
+      <option :value="0">{{ label('tiers') }}</option>
+      <option v-for="n in 9" :key="n" :value="n">{{ tierLabel(n, locale) }}</option>
+    </select>
+    <button type="button" class="hs-filter-chip" :class="{ 'is-on': compact }" :aria-pressed="compact" @click="compact = !compact">
+      {{ label('compact') }}
+    </button>
     <div class="hs-codex-tabs">
       <button
         v-for="tab in CODEX_TABS"
@@ -32,7 +39,7 @@
     </select>
   </div>
   <p v-if="!groups.length" class="hs-empty">{{ $t('games.homestead.codex.empty') }}</p>
-  <section v-for="group in groups" :key="group.category" class="hs-codex-group">
+  <section v-for="group in groups" :key="group.category" class="hs-codex-group" :class="{ 'is-compact': compact }">
     <h3 class="hs-sub">
       {{ $t('games.homestead.category.' + group.category) }}
       <em>{{ $t('games.homestead.codex.groupCount', { n: group.rows.length }) }}</em>
@@ -60,6 +67,7 @@ import { useI18n } from 'vue-i18n'
 import { CODEX_TABS, codexGearMaterials, filterCodex, groupCodex } from '@/utils/games/homesteadCodex.js'
 
 import { pickName } from '@/utils/games/homestead'
+import { tierLabel } from '@/utils/games/homesteadTier.js'
 import ItemTiles from './ItemTiles.vue'
 
 const props = defineProps({
@@ -67,6 +75,15 @@ const props = defineProps({
 })
 const emit = defineEmits(['inspect'])
 const { t, locale } = useI18n()
+const { t: label } = useI18n({
+  useScope: 'local',
+  messages: {
+    'zh-CN': { tiers: '全部阶位', compact: '紧凑排列' },
+    en: { tiers: 'All tiers', compact: 'Compact grid' },
+  },
+})
+const compact = ref(false)
+const tier = ref(0)
 const keyword = ref('')
 const activeTab = ref('ALL')
 const selected = ref('')
@@ -74,12 +91,13 @@ const materialPick = ref('ALL')
 const step = 18
 const limits = ref({})
 const limit = (group) => limits.value[group.category] || step
-watch([keyword, activeTab, materialPick], () => {
+watch([keyword, activeTab, materialPick, tier], () => {
   limits.value = {}
 })
 const materialOptions = computed(() => codexGearMaterials(props.entries))
+const tierEntries = computed(() => (tier.value ? props.entries.filter((entry) => entry.tier === tier.value) : props.entries))
 const groups = computed(() =>
-  groupCodex(filterCodex(props.entries, activeTab.value, keyword.value, activeTab.value === 'GEAR' ? materialPick.value : '')),
+  groupCodex(filterCodex(tierEntries.value, activeTab.value, keyword.value, activeTab.value === 'GEAR' ? materialPick.value : '')),
 )
 const tabLabel = (tab) => (tab === 'ALL' ? t('games.homestead.codex.all') : t('games.homestead.category.' + tab))
 function toTile(entry) {

@@ -1,5 +1,22 @@
 <template>
+  <section v-if="embedded" v-show="open" class="inline-order hs-action-dialog" :aria-label="title">
+    <template v-if="open">
+      <header>
+        <slot name="header" :title-id="titleId" /><button
+          class="dismiss"
+          type="button"
+          :aria-label="$t('common.close')"
+          @click="open = false"
+        >
+          ×
+        </button>
+      </header>
+      <slot />
+      <footer v-if="$slots.footer"><slot name="footer" /></footer>
+    </template>
+  </section>
   <el-dialog
+    v-else
     v-model="open"
     :title="title"
     class="hs-action-dialog"
@@ -17,7 +34,9 @@
 </template>
 
 <script setup>
-defineProps({ sheet: Boolean, title: { type: String, required: true } })
+import { useId } from 'vue'
+const titleId = useId()
+defineProps({ embedded: Boolean, sheet: Boolean, title: { type: String, required: true } })
 const open = defineModel({ type: Boolean, default: false })
 </script>
 
@@ -25,7 +44,7 @@ const open = defineModel({ type: Boolean, default: false })
 .hs-shell .el-overlay-dialog .hs-action-dialog {
   --gs-accent: var(--color-green);
   margin: auto;
-  margin-block: auto !important;
+  margin-block: var(--hs-dialog-margin, auto) !important;
   padding: 0;
   border: 1px solid var(--hs-line);
   border-radius: 14px;

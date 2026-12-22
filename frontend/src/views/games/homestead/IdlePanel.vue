@@ -1,6 +1,18 @@
 <template>
   <section class="village">
     <header class="idle-title">
+      <div v-if="landmarks.length" class="village-sites">
+        <button
+          v-for="site in landmarks"
+          :key="site.code"
+          type="button"
+          :title="site.name"
+          :aria-label="site.name"
+          @click="$emit('site', site.code)"
+        >
+          <YardLandmark :code="site.code" :level="site.level" :max-level="site.maxLevel" />
+        </button>
+      </div>
       <h2>{{ $t('games.homestead.village.map') }}</h2>
       <span class="idle-status" :class="{ 'is-running': activity && !activity.paused }">{{ status }}</span>
     </header>
@@ -68,6 +80,8 @@
 </template>
 
 <script setup>
+import YardLandmark from './YardLandmark.vue'
+import { hasArt } from './yardLandmark'
 import ReferenceIcon from './ReferenceIcon.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -75,6 +89,7 @@ import { ArrowRight, Handbag, Timer } from '@element-plus/icons-vue'
 import { skillArt } from './skillArt.js'
 
 const props = defineProps({
+  sites: { type: Array, default: () => [] },
   choices: { type: Array, required: true },
   skillName: { type: Function, required: true },
   itemName: { type: Function, required: true },
@@ -84,7 +99,13 @@ const props = defineProps({
   /** 排在工作位后面等待的队列项(队头就是上面那张「当前工作」卡) */
   queueRows: { type: Array, default: () => [] },
 })
-defineEmits(['prepare', 'select', 'enter', 'claim-visitor'])
+const landmarks = computed(() =>
+  props.sites
+    .filter((site) => site.group !== 'DECOR' && hasArt(site.code))
+    .sort((a, b) => b.level - a.level)
+    .slice(0, 3),
+)
+defineEmits(['site', 'prepare', 'select', 'enter', 'claim-visitor'])
 const { t } = useI18n()
 const visitor = computed(() => props.questInfo?.visitor || { min: 1, max: 3, claimed: true, gift: [] })
 const status = computed(() => {

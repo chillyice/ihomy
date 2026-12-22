@@ -83,7 +83,7 @@
   </p>
   <template v-else>
     <div :class="enhancing ? 'hs-service' : 'hs-bench is-solo'">
-      <div v-if="!enhancing" class="hs-bench-list">
+      <div v-if="!enhancing && !embedded" class="hs-bench-list">
         <section v-if="toolEntries.length" class="hs-bench-group">
           <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
           <ItemTiles
@@ -122,7 +122,7 @@
       </div>
       <!-- 强化 / 修复:先在选择框里挑出能动手的工具或装备,点一件后弹窗展开强化面板 -->
       <ItemPicker
-        v-else
+        v-else-if="enhancing"
         :model-value="chosen"
         :label="$t('games.homestead.picker.enhanceItem')"
         :placeholder="$t('games.homestead.picker.choose', { n: entries.length })"
@@ -130,7 +130,7 @@
         @update:model-value="pickEnhance"
       />
       <!-- 制作装备:点图纸弹窗看配方(消耗、产出、开工),页内只留图纸列表 -->
-      <ActionDialog v-if="!enhancing" v-model="craftOpen" sheet :title="entry?.name || ''">
+      <ActionDialog :embedded="embedded" v-if="!enhancing" v-model="craftOpen" sheet :title="entry?.name || ''">
         <template #header="{ titleId }">
           <WorkHeading
             v-if="entry"
@@ -541,6 +541,7 @@ import { DOLL_SLOTS } from '@/utils/games/homesteadDoll'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
 import { slotFamily } from '@/utils/games/homestead'
 const props = defineProps({
+  embedded: Boolean,
   itemName: Function,
   enhancing: Boolean,
   customCraft: Boolean,
@@ -581,7 +582,7 @@ const props = defineProps({
   inventory: Object,
   coins: Number,
 })
-const emit = defineEmits(['inspect', 'trace', 'supply', 'remember', 'locate'])
+const emit = defineEmits(['selection', 'inspect', 'trace', 'supply', 'remember', 'locate'])
 const { t, te } = useI18n()
 /** 装备工艺档位名(T1 学徒…T9 宗师),档位只可能是 1/3/5/7/9 */
 const bandName = (tier) => {
@@ -619,7 +620,7 @@ function viewResearch() {
   studyOpen.value = true
   studyTier.value = entry.value.row.band
   emit('remember', origin())
-  craftOpen.value = false
+  if (!props.embedded) craftOpen.value = false
   nextTick(() => researchPanel.value?.scrollIntoView({ block: 'nearest' }))
 }
 // 工具与装备分开列,同一门手艺里两样都可能造;分组后按组各自成网格
@@ -780,7 +781,11 @@ function pickCraft(key) {
   const row = toolEntries.value.find((one) => one.key === key)
   chooseMode(!!(props.customCraft && row?.row.maxed && !row.code.startsWith('OFF_')))
   craftOpen.value = true
+  if (props.embedded) emit('selection', key)
 }
+watch(craftOpen, (value) => {
+  if (!value && props.embedded) emit('selection', '')
+})
 watch(quote, () => {
   confirmation.value = null
 })

@@ -311,7 +311,7 @@
       <ItemHoverCard v-if="hoverGuide" :guide="hoverGuide" :anchor="hoverAnchor" />
     </template>
 
-    <div class="hs-wrap" :data-pane="pane" :class="{ 'is-text': textMode }">
+    <div class="hs-wrap" :data-pane="pane" :data-skill="pane === 'WORK' ? activeSkill : undefined" :class="{ 'is-text': textMode }">
       <CurrentWork
         ref="workBar"
         v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queueRows.length || recentWork || recentBattle)"
@@ -381,11 +381,32 @@
           :working-skill="workingSkill"
           :badges="navBadges"
           @select="navigate"
-        />
+        >
+          <JobSearch
+            v-if="!textMode"
+            :content="content"
+            :skills="skillRows"
+            :tools="toolRows"
+            :gear="craftRows"
+            :item-name="itemName"
+            @choose="locateJob"
+          />
+        </SkillRail>
         <section class="hs-main" :key="pane === 'WORK' ? activeSkill : pane">
+          <JobSearch
+            v-if="!textMode"
+            :content="content"
+            :skills="skillRows"
+            :tools="toolRows"
+            :gear="craftRows"
+            :item-name="itemName"
+            @choose="locateJob"
+          />
           <IdlePanel
             v-if="pane === 'VILLAGE'"
             :choices="idleChoices"
+            :sites="textMode ? [] : buildingRows"
+            @site="openSite"
             :skill-name="skillName"
             :item-name="itemName"
             :activity="villageActivity"
@@ -473,7 +494,7 @@
                 ↗
               </button>
             </div>
-            <div v-if="activeTrade && !textMode && section === 'work'" class="hs-work-level">
+            <div v-if="activeTrade && !textMode && (section === 'work' || productionBoard)" class="hs-work-level">
               <progress
                 v-if="!activeTrade.maxed"
                 :max="activeTrade.need"
@@ -524,7 +545,7 @@
                 ×
               </button>
             </div>
-            <div v-if="sections.length > 1" class="hs-work-choices">
+            <div v-if="sections.length > 1 && !productionBoard" class="hs-work-choices">
               <button
                 v-for="part in sections"
                 :key="part.key"
@@ -536,133 +557,153 @@
                 {{ part.name }}
               </button>
             </div>
-            <WorkshopPane
-              :item-name="itemName"
-              @inspect="inspectWorkItem"
-              :plan-materials="planMaterials"
-              :restore-craft="restoreCraft"
-              :workshop="activeSkill"
-              @remember="keepOrigin"
-              @supply="openSupply"
-              @trace="traceIngredient"
-              @locate="locateSource"
-              v-if="section === 'craft'"
-              :custom-craft="!!content?.production"
-              :focus="craftFocus"
-              :tools="tradeTools"
-              :gear="tradeGear"
-              :research-focus="researchFocus"
-              :now-ms="arenaClock"
-              v-bind="{
-                busy,
-                craftTool,
-                craftGear,
-                research,
-                researchGear,
-                etaText,
-                queueFull,
-                inventory,
-                coins,
-                durationText,
-                attrsTextOf,
-                skillRows,
-                slotRows,
-                setRows,
-              }"
-            />
-            <WorkshopPane
-              v-else-if="section === 'gems' || (activeSkill === 'GEMCUTTING' && !actionRows.length)"
-              :tools="[]"
-              :gear="[]"
-              :focus="craftFocus"
-              v-bind="{ itemName, busy, craftGem, gemRows, etaText, queueFull, inventory, coins }"
-              @inspect="inspectItem"
-            />
-            <template v-else-if="gatheringJobs.length">
-              <GatheringWork
-                :buffs="buffRows"
-                :bonus-provider-names="bonusProviderNames"
-                v-bind="{
-                  jobs: gatheringJobs,
-                  rows: gatheringRows,
-                  itemName,
-                  busy,
-                  startAction,
-                  stopAction,
-                  enqueueAction,
-                  enqueuePlan,
-                  queueSlots,
-                  queueFull,
-                  queueRows,
-                  changeQueueTimes,
-                  moveQueueRow,
-                  removeQueueRow,
-                  initialOrder: pendingOrder,
-                  snapshotTime,
-                }"
-                :level="skillRows.find((row) => row.code === activeSkill)?.level"
-                :account="user.userInfo?.id"
-                :materials="content?.production?.materials"
-                :requested-action="pendingWork"
-                :initial-runs="pendingRuns"
-                :initial-seq="pendingSeq"
-                :loadouts="loadoutRows"
-                :initial-loadout="pendingLoadout"
-                :return-work="returnWork"
-                :plan-work="planWork"
-                :eta-text="durationText"
-                @back="returnToRecipe"
-                @trace="traceIngredient"
-                @prepared="pendingWork = ''"
-                @inspect="inspectWorkItem"
+            <div :class="productionBoard ? 'hs-production' : 'hs-work-host'" :data-focused="!!boardPick || section === 'craft'">
+              <ProductionBoard
+                v-if="productionBoard"
+                :actions="visibleActions"
+                :tools="tradeTools"
+                :gear="tradeGear"
+                :item-name="itemName"
+                :selected="boardPick"
+                :research="!!research && !!(tradeTools.length || tradeGear.length)"
+                @pick="pickProduction"
+                @clear="clearProduction"
+                @study="openResearch(activeSkill, research.next?.tier || research.tier)"
               />
-            </template>
-            <TextMode
-              v-else-if="textMode"
-              class="hs-text"
-              :blocks="textBlocks"
-              :log-rows="textLogRows"
-              :log-title="$t('games.homestead.textMode.log')"
-              :log-empty="$t('games.homestead.textMode.emptyLog')"
-              @pick="pickText"
-            />
-            <WorkPane
-              v-else
-              :key="section"
-              :action-rows="visibleActions"
-              :buffs="buffRows"
-              :bonus-provider-names="bonusProviderNames"
-              :initial-work="pendingWork"
-              :initial-runs="pendingRuns"
-              :initial-seq="pendingSeq"
-              :initial-loadout="pendingLoadout"
-              :return-work="returnWork"
-              :plan-work="planWork"
-              :eta-text="durationText"
-              @back="returnToRecipe"
-              @trace="traceIngredient"
-              @prepared="pendingWork = ''"
-              :stage-split="stageSplit"
-              :zone-split="zoneSplit"
-              :loadouts="loadoutRows"
-              :snapshot-time="snapshotTime"
-              :picker="section === 'recycle'"
-              v-bind="{
-                busy,
-                startAction,
-                stopAction,
-                enqueueAction,
-                enqueuePlan,
-                queueSlots,
-                queueFull,
-                queueRows,
-                changeQueueTimes,
-                moveQueueRow,
-                removeQueueRow,
-                initialOrder: pendingOrder,
-              }"
-              @inspect="inspectWorkItem"
-            />
+              <div :class="productionBoard ? 'hs-order' : 'hs-work-host'">
+                <WorkshopPane
+                  :embedded="productionBoard"
+                  @selection="selectCraft"
+                  :item-name="itemName"
+                  @inspect="inspectWorkItem"
+                  :plan-materials="planMaterials"
+                  :restore-craft="restoreCraft"
+                  :workshop="activeSkill"
+                  @remember="keepOrigin"
+                  @supply="openSupply"
+                  @trace="traceIngredient"
+                  @locate="locateSource"
+                  v-if="section === 'craft'"
+                  :custom-craft="!!content?.production"
+                  :focus="craftFocus"
+                  :tools="tradeTools"
+                  :gear="tradeGear"
+                  :research-focus="researchFocus"
+                  :now-ms="arenaClock"
+                  v-bind="{
+                    busy,
+                    craftTool,
+                    craftGear,
+                    research,
+                    researchGear,
+                    etaText,
+                    queueFull,
+                    inventory,
+                    coins,
+                    durationText,
+                    attrsTextOf,
+                    skillRows,
+                    slotRows,
+                    setRows,
+                  }"
+                />
+                <WorkshopPane
+                  v-else-if="section === 'gems' || (activeSkill === 'GEMCUTTING' && !actionRows.length)"
+                  :tools="[]"
+                  :gear="[]"
+                  :focus="craftFocus"
+                  v-bind="{ itemName, busy, craftGem, gemRows, etaText, queueFull, inventory, coins }"
+                  @inspect="inspectItem"
+                />
+                <template v-else-if="gatheringJobs.length">
+                  <GatheringWork
+                    :buffs="buffRows"
+                    :bonus-provider-names="bonusProviderNames"
+                    v-bind="{
+                      jobs: gatheringJobs,
+                      rows: gatheringRows,
+                      itemName,
+                      busy,
+                      startAction,
+                      stopAction,
+                      enqueueAction,
+                      enqueuePlan,
+                      queueSlots,
+                      queueFull,
+                      queueRows,
+                      changeQueueTimes,
+                      moveQueueRow,
+                      removeQueueRow,
+                      initialOrder: pendingOrder,
+                      snapshotTime,
+                    }"
+                    :level="skillRows.find((row) => row.code === activeSkill)?.level"
+                    :account="user.userInfo?.id"
+                    :materials="content?.production?.materials"
+                    :requested-action="pendingWork"
+                    :initial-runs="pendingRuns"
+                    :initial-seq="pendingSeq"
+                    :loadouts="loadoutRows"
+                    :initial-loadout="pendingLoadout"
+                    :return-work="returnWork"
+                    :plan-work="planWork"
+                    :eta-text="durationText"
+                    @back="returnToRecipe"
+                    @trace="traceIngredient"
+                    @prepared="pendingWork = ''"
+                    @inspect="inspectWorkItem"
+                  />
+                </template>
+                <TextMode
+                  v-else-if="textMode"
+                  class="hs-text"
+                  :blocks="textBlocks"
+                  :log-rows="textLogRows"
+                  :log-title="$t('games.homestead.textMode.log')"
+                  :log-empty="$t('games.homestead.textMode.emptyLog')"
+                  @pick="pickText"
+                />
+                <WorkPane
+                  v-else-if="!productionBoard || pendingWork || boardPick"
+                  :key="section"
+                  :embedded="productionBoard"
+                  @selection="boardPick = $event ? 'job:' + $event : ''"
+                  :action-rows="visibleActions"
+                  :buffs="buffRows"
+                  :bonus-provider-names="bonusProviderNames"
+                  :initial-work="pendingWork"
+                  :initial-runs="pendingRuns"
+                  :initial-seq="pendingSeq"
+                  :initial-loadout="pendingLoadout"
+                  :return-work="returnWork"
+                  :plan-work="planWork"
+                  :eta-text="durationText"
+                  @back="returnToRecipe"
+                  @trace="traceIngredient"
+                  @prepared="pendingWork = ''"
+                  :stage-split="stageSplit"
+                  :zone-split="zoneSplit"
+                  :loadouts="loadoutRows"
+                  :snapshot-time="snapshotTime"
+                  :picker="section === 'recycle'"
+                  v-bind="{
+                    busy,
+                    startAction,
+                    stopAction,
+                    enqueueAction,
+                    enqueuePlan,
+                    queueSlots,
+                    queueFull,
+                    queueRows,
+                    changeQueueTimes,
+                    moveQueueRow,
+                    removeQueueRow,
+                    initialOrder: pendingOrder,
+                  }"
+                  @inspect="inspectWorkItem"
+                />
+              </div>
+            </div>
             <StarRoutes
               :pattern-ppm="content?.findRates?.special"
               v-if="activeSkill === 'STARGAZING'"
@@ -845,20 +886,22 @@
                 $t('games.homestead.codex.counts', { i: codexSummary.items, t: codexSummary.tools, g: codexSummary.gears })
               }}</span>
             </PageHead>
-            <BlueprintBook
-              :key="bookSeq"
-              :gear="gearInstRows"
-              :initial-blueprint="bookFocus"
-              :initial-parts="bookParts"
-              :initial-use="bookUse"
-              @inspect="inspectWorkItem"
-              :recipes="craftRows"
-              :content="content"
-              @locate="locateSource"
-              :merge="mergeBlueprint"
-              v-bind="{ busy, itemName, gearMap, skillName, snapshotTime, coins, inventory, queueFull }"
-              @craft="(entry, source) => openBlueprintCraft(entry, null, keepOrigin(source))"
-            />
+            <details :key="bookSeq" class="hs-blueprints" :open="!!bookFocus">
+              <summary>{{ $t('games.homestead.remake.blueprints') }}</summary>
+              <BlueprintBook
+                :gear="gearInstRows"
+                :initial-blueprint="bookFocus"
+                :initial-parts="bookParts"
+                :initial-use="bookUse"
+                @inspect="inspectWorkItem"
+                :recipes="craftRows"
+                :content="content"
+                @locate="locateSource"
+                :merge="mergeBlueprint"
+                v-bind="{ busy, itemName, gearMap, skillName, snapshotTime, coins, inventory, queueFull }"
+                @craft="(entry, source) => openBlueprintCraft(entry, null, keepOrigin(source))"
+              />
+            </details>
             <CodexPane :entries="codex" @inspect="inspectItem" />
           </template>
           <ChainPane
@@ -1168,6 +1211,8 @@ import GearActions from './homestead/GearActions.vue'
 import BagItemActions from './homestead/BagItemActions.vue'
 import ItemHoverCard from './homestead/ItemHoverCard.vue'
 import { useItemHover } from './homestead/useItemHover.js'
+import ProductionBoard from './homestead/ProductionBoard.vue'
+import JobSearch from './homestead/JobSearch.vue'
 import WorkPane from './homestead/WorkPane.vue'
 import BagPane from './homestead/BagPane.vue'
 import CodexPane from './homestead/CodexPane.vue'
@@ -1816,6 +1861,41 @@ const visibleActions = computed(() =>
 const stageSplit = computed(() => ['PROCESS', 'REFINE'].includes(skillRows.value.find((row) => row.code === activeSkill.value)?.kind))
 // 采集技能按地区分块:先挑地区,再挑这一带的活(见 WorkPane)
 const zoneSplit = computed(() => skillRows.value.find((row) => row.code === activeSkill.value)?.kind === 'GATHER')
+const productionBoard = computed(
+  () => stageSplit.value && !textMode.value && !gatheringJobs.value.length && activeSkill.value !== 'GEMCUTTING',
+)
+const boardPick = ref('')
+function clearProduction() {
+  boardPick.value = ''
+  craftFocus.value = ''
+  researchFocus.value = 0
+  section.value = 'work'
+  pendingWork.value = ''
+}
+function selectCraft(code) {
+  if (!code) return clearProduction()
+  boardPick.value = 'craft:' + code
+}
+function pickProduction(node) {
+  restoreCraft.value = null
+  researchFocus.value = 0
+  if (node.stage === 3) {
+    section.value = 'craft'
+    craftFocus.value = node.code
+    return
+  }
+  section.value = 'work'
+  craftFocus.value = ''
+  pendingOrder.value = null
+  pendingRuns.value = 0
+  pendingLoadout.value = null
+  pendingSeq.value++
+  pendingWork.value = node.code
+}
+function locateJob(row) {
+  if (row.craft) return openBlueprintCraft({ workshop: row.skill, output: row.code })
+  openWorkAction(row.skill, row.code)
+}
 const guideHistory = ref([])
 const guideOrigin = ref(null)
 const workTrail = ref([])
@@ -1921,6 +2001,7 @@ async function openResearch(skill, tier = 0) {
   if (!valid(skill)) skill = workshop
   if (!skill && !workshop) return
   navigate(skill || workshop, true)
+  boardPick.value = ''
   researchFocus.value = tier
   section.value = 'work'
   await nextTick()
@@ -2087,6 +2168,10 @@ function pickText(action) {
   }
   onTextPick(action)
 }
+function openSite(code) {
+  navigate('YARD')
+  yardFocus.value = code
+}
 function openAcademy() {
   navigate('YARD')
   yardFocus.value = 'ACADEMY'
@@ -2115,6 +2200,8 @@ function navigate(code, keepTrace = false) {
   bookUse.value = ''
   cargoItem.value = ''
   craftFocus.value = ''
+  boardPick.value = ''
+  if (productionBoard.value) section.value = 'work'
   pendingWork.value = ''
   qtyPanel.value = null
   focusProfession.value = ''
@@ -2242,6 +2329,7 @@ watch(
   { immediate: true },
 )
 watch([activeSkill, pane, textMode], () => {
+  boardPick.value = ''
   section.value = 'work'
 })
 </script>
@@ -4251,3 +4339,4 @@ watch([activeSkill, pane, textMode], () => {
 </style>
 <style src="./homestead/game-window.css"></style>
 <style src="./homestead/wallet.css"></style>
+<style src="./homestead/landscape.css"></style>

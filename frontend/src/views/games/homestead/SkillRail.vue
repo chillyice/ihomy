@@ -22,6 +22,7 @@
       </div>
     </Teleport>
     <div class="hs-directory" :lang="locale">
+      <slot />
       <button
         v-if="showVillage"
         class="hs-home-link"
