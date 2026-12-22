@@ -8,10 +8,9 @@ const { buildings } = JSON.parse(
 )
 it('每处场地只落一次，全部摆件挂到同一门手艺，寻址点留在长卷内', () => {
   const sites = locateSites(buildings)
-  expect(sites).toHaveLength(30)
+  expect(sites).toHaveLength(buildings.filter((row) => row.group !== 'DECOR').length)
   expect(sites.filter((site) => site.decor)).toHaveLength(19)
-  /** 第五轮新增学堂暂未入长卷,仍可从寻址与文字清单进入 */
-  const UNMAPPED = ['ACADEMY']
+  expect(sites.find((site) => site.code === 'ACADEMY')?.district).toBe(0)
   expect(
     sites
       .flatMap((site) => [site.code, site.decor?.code])
@@ -20,7 +19,7 @@ it('每处场地只落一次，全部摆件挂到同一门手艺，寻址点留�
   ).toEqual(
     buildings
       .map((b) => b.code)
-      .filter((code) => !UNMAPPED.includes(code))
+
       .sort(),
   )
   for (const { x, y, district } of sites) {

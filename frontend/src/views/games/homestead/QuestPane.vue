@@ -1,7 +1,7 @@
 <template>
   <PageHead :art="yardPageArt.QUEST" :title="$t('games.homestead.tabQuest')" :desc="$t('games.homestead.pageDesc.QUEST')">
     <span class="hs-page-chip hs-token" data-hs-item="TASK_TOKEN"
-      >🎟 {{ $t('games.homestead.quest.token') }} {{ compact(questInfo.taskToken) }}</span
+      >{{ $t('games.homestead.quest.token') }} {{ compact(questInfo.taskToken) }}</span
     >
     <span class="hs-quest-gift">
       <span class="hs-quest-gift-points hs-token" data-hs-item="QUEST_POINTS">{{ questInfo.points || 0 }}/{{ QUEST_GIFT_POINTS }}</span>

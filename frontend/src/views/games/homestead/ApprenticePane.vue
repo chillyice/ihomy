@@ -4,6 +4,9 @@
     :title="t('games.homestead.tabApprentice')"
     :desc="t('games.homestead.pageDesc.APPRENTICE', { h: apprentice.capHours, p: apprentice.keepBp / 100 })"
   >
+    <button type="button" class="hs-mini" :class="{ 'is-main': !apprentice.unlocked }" @click="$emit('academy')">
+      <ReferenceIcon code="ACADEMY" :size="22" /> {{ t('games.homestead.apprentice.openAcademy') }} ↗
+    </button>
     <button
       v-if="apprentice.unlocked && hiredCount"
       type="button"
@@ -11,7 +14,8 @@
       :disabled="busy || !readyCount"
       @click="$emit('collect')"
     >
-      {{ t('games.homestead.apprentice.all', { n: readyCount, total: hiredCount }) }}
+      <span class="academy-art" aria-hidden="true" :style="artwork.collect"></span
+      >{{ t('games.homestead.apprentice.all', { n: readyCount, total: hiredCount }) }}
     </button>
   </PageHead>
 
@@ -39,6 +43,7 @@
           <b class="hs-tool-tier">{{ t('games.homestead.apprentice.' + row.status) }}</b>
         </div>
         <p class="trainee-meta">
+          <span class="academy-art portrait" aria-hidden="true" :style="artwork[row.category || row.kind || 'GATHER']"></span>
           {{ t('games.homestead.apprentice.categories.' + (row.category || row.kind || 'GATHER')) }}
           <template v-if="row.requiredAcademy > apprentice.academyLevel">
             · {{ t('games.homestead.apprentice.lockedNeed', { n: row.requiredAcademy }) }}</template
@@ -176,7 +181,10 @@
             <div v-if="row.tracks.length" class="trainee-tracks">
               <b>{{ t('games.homestead.apprentice.tracks.title') }}</b>
               <div v-for="track in row.tracks" :key="track.key" class="trainee-track">
-                <span>{{ t('games.homestead.apprentice.tracks.' + track.key) }} · {{ trackValue(track.key, row.effects) }}</span>
+                <span
+                  ><span class="academy-art" aria-hidden="true" :style="artwork[track.key]"></span
+                  >{{ t('games.homestead.apprentice.tracks.' + track.key) }} · {{ trackValue(track.key, row.effects) }}</span
+                >
                 <span>{{ t('games.homestead.apprentice.tracks.rank', { rank: track.rank, max: track.maxRank }) }}</span>
                 <button
                   v-if="!track.maxed"
@@ -185,7 +193,7 @@
                   :disabled="busy || !track.affordable"
                   @click="$emit('upgrade', row, track.key)"
                 >
-                  {{ t('games.homestead.apprentice.tracks.upgrade') }} ·
+                  {{ t('games.homestead.apprentice.tracks.upgrade') }} · <ReferenceIcon code="COIN" :size="16" />
                   {{ t('games.homestead.apprentice.tracks.cost', { coins: track.cost.toLocaleString(locale) }) }}
                 </button>
                 <span v-else>{{ t('games.homestead.apprentice.tracks.maxed') }}</span>
@@ -194,7 +202,7 @@
 
             <div class="hs-tool-foot">
               <button type="button" class="hs-mini is-main" :disabled="busy || !row.plan.ready" @click="$emit('collect', row)">
-                {{ t('games.homestead.apprentice.collect') }}
+                <span class="academy-art" aria-hidden="true" :style="artwork.collect"></span>{{ t('games.homestead.apprentice.collect') }}
               </button>
               <button type="button" class="hs-mini" :disabled="busy" @click="$emit('dismiss', row)">
                 {{ t('games.homestead.apprentice.dismiss') }}
@@ -256,7 +264,9 @@
 
     <section v-if="apprentice.pipelineOpen" class="trainee-pipelines">
       <div class="trainee-pipeline-head">
-        <h3>{{ t('games.homestead.apprentice.pipeline.title') }}</h3>
+        <h3>
+          <span class="academy-art" aria-hidden="true" :style="artwork.pipeline"></span>{{ t('games.homestead.apprentice.pipeline.title') }}
+        </h3>
         <span>{{ t('games.homestead.apprentice.pipeline.summary', { used: pipelines.length, max: apprentice.pipelineSlots }) }}</span>
         <button
           type="button"
@@ -356,6 +366,7 @@
 </template>
 
 <script setup>
+import { sprite } from './yardLandmark'
 import PageHead from './PageHead.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
 import { yardPageArt } from './yardPageArt'
@@ -363,7 +374,13 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apprenticeProjection } from '@/utils/games/homesteadApprentice'
 
+const artwork = Object.fromEntries(
+  ['GATHER', 'PROCESS', 'SERVICE', 'DURATION', 'COOLDOWN', 'QUANTITY', 'SPEED', 'EFFICIENCY', 'INSIGHT', 'pipeline', 'collect'].map(
+    (key, i) => [key, sprite('ACADEMY', i + 5, 4, 4)],
+  ),
+)
 const emit = defineEmits([
+  'academy',
   'hire',
   'collect',
   'dismiss',
@@ -708,6 +725,21 @@ function pipelineStepText(step) {
 </script>
 
 <style scoped>
+.academy-art {
+  display: inline-block;
+  width: 19px;
+  height: 19px;
+  vertical-align: middle;
+  margin-right: 4px;
+  flex: none;
+}
+.academy-art.portrait {
+  width: 28px;
+  height: 28px;
+}
+html.ht-mode .academy-art {
+  display: none;
+}
 .hs-pane-hint {
   margin-block: 8px 12px;
 }

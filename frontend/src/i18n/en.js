@@ -2498,6 +2498,7 @@ export default {
         title: 'Apprentices',
         intro:
           'Unlocked by the Academy. Each Academy level opens 2 slots (max 16), one apprentice per trade. Lv1–3 gathering, Lv4+ processing, Lv7+ services and pipelines.',
+        openAcademy: 'Go to Academy',
         needAcademy: 'Unlock the Academy before hiring apprentices.',
         academySummary: 'Academy Lv.{level} · Apprentice slots {used}/{slots}',
         lockedNeed: 'Academy Lv.{n} required',

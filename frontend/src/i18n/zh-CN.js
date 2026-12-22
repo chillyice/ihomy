@@ -2437,6 +2437,7 @@ export default {
       apprentice: {
         title: '学徒',
         intro: '学堂解锁后开启。每级学堂开 2 个槽位（最多 16 位），按技能雇佣；1–3 级采集，4 级起加工，7 级起高阶服务与流水线。',
+        openAcademy: '前往学堂',
         needAcademy: '先解锁学堂才能雇佣学徒。',
         academySummary: '学堂 Lv.{level} · 学徒槽位 {used}/{slots}',
         lockedNeed: '需学堂 {n} 级',

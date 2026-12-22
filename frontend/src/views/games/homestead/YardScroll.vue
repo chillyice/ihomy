@@ -3,6 +3,16 @@
     <div class="atlas-nav">
       <nav :aria-label="label('journey')">
         <button
+          v-if="academy"
+          type="button"
+          class="hs-filter-chip"
+          :class="{ 'is-on': selected?.code === academy.code }"
+          :aria-pressed="selected?.code === academy.code"
+          @click="pick(academy.code, true)"
+        >
+          <ReferenceIcon code="ACADEMY" :size="22" /> {{ academy.name }}
+        </button>
+        <button
           v-for="(district, i) in districts"
           :key="district.key"
           type="button"
@@ -139,6 +149,7 @@ import { districts, height, span, locateSites } from './yardMap'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
 import { landscapes } from './yardLandscape'
 import YardBuild from './YardBuild.vue'
+import ReferenceIcon from './ReferenceIcon.vue'
 import YardLandmark from './YardLandmark.vue'
 
 const props = defineProps({
@@ -205,6 +216,7 @@ const { t: label } = useI18n({
 const width = districts.length * span
 const viewport = ref(null),
   sheet = ref(null)
+const academy = computed(() => props.buildingRows.find((row) => row.code === 'ACADEMY'))
 const sites = computed(() => locateSites(props.buildingRows))
 const built = computed(() => sites.value.filter((site) => site.row.level > 0).length)
 const code = ref(props.initialCode || props.buildingRows.find((row) => row.phaseText)?.code || '')

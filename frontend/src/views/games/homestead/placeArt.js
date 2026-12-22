@@ -1,3 +1,4 @@
+import academy from '@/assets/games/homestead/growth/ACADEMY.webp'
 import orchards from '@/assets/games/homestead/places-orchards.webp'
 import waters from '@/assets/games/homestead/places-waters.webp'
 import pastures from '@/assets/games/homestead/places-pastures.webp'
@@ -9,6 +10,7 @@ import courtyards from '@/assets/games/homestead/places-courtyards.webp'
 // Codes follow the artwork from left to right, then top to bottom.
 // prettier-ignore
 const sheets = [
+  [academy, ['ACADEMY']],
   [orchards, [
     'ZONE_WOOD_T1', 'ZONE_WOOD_T2', 'ZONE_WOOD_T3', 'ZONE_WOOD_T4',
     'ZONE_WOOD_T5', 'ZONE_WOOD_T6', 'ZONE_WOOD_T7', 'ZONE_WOOD_T8',

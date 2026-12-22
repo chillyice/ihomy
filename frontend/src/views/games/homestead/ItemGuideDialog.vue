@@ -27,8 +27,10 @@
             <span v-if="gear?.locked" :title="$t('games.homestead.compareGear.locked')">🔒</span>
             <span v-if="guide.wornSlot" class="worn">✓ {{ $t('games.homestead.gear.worn') }}</span>
             <span v-if="guide.qty != null && (guide.qty || special)">×{{ guide.qty.toLocaleString() }}</span>
-            <span v-if="guide.price > 0" :title="$t('games.homestead.guide.price')">🪙 {{ guide.price.toLocaleString() }}</span>
-            <span v-if="guide.kind === 'CHEST'">⭐ {{ guide.badge }}</span>
+            <span v-if="guide.price > 0" :title="$t('games.homestead.guide.price')"
+              ><ReferenceIcon code="COIN" :size="18" /> {{ guide.price.toLocaleString() }}</span
+            >
+            <span v-if="guide.kind === 'CHEST'"><ReferenceIcon code="EXPLORE_POINTS" :size="18" /> {{ guide.badge }}</span>
           </div>
         </div>
       </header>

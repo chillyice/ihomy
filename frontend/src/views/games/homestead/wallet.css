@@ -1,0 +1,43 @@
+/* 与 productionArt 中的钱袋图集同序，统一价格、余额和本轮收获的图案。 */
+.hs-shell .hs-token[data-hs-item='COIN'] {
+  --currency-position: 0% 0%;
+}
+.hs-shell .hs-token[data-hs-item='EXPLORE_POINTS'] {
+  --currency-position: 33.333333333333336% 0%;
+}
+.hs-shell .hs-token[data-hs-item='TASK_TOKEN'] {
+  --currency-position: 66.66666666666667% 0%;
+}
+.hs-shell .hs-token[data-hs-item='QUEST_POINTS'] {
+  --currency-position: 100% 0%;
+}
+.hs-shell .hs-token[data-hs-item='TICKETS'] {
+  --currency-position: 0% 33.333333333333336%;
+}
+.hs-shell .hs-token[data-hs-item='SHELLS'] {
+  --currency-position: 33.333333333333336% 33.333333333333336%;
+}
+html:not(.ht-mode)
+  .hs-shell
+  .hs-token:is(
+    [data-hs-item='COIN'],
+    [data-hs-item='EXPLORE_POINTS'],
+    [data-hs-item='TASK_TOKEN'],
+    [data-hs-item='QUEST_POINTS'],
+    [data-hs-item='TICKETS'],
+    [data-hs-item='SHELLS']
+  )::before,
+html:not(.ht-mode) .hs-shell .hs-receipt-coin {
+  content: '';
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  background: url('@/assets/games/homestead/materials-wallet.webp') var(--currency-position, 0% 0%) / 400% 400% no-repeat;
+  border-radius: 0;
+  box-shadow: none;
+}
+html:not(.ht-mode) .hs-shell .hs-token:not(.hs-purse)::before {
+  margin-right: 3px;
+}

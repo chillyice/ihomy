@@ -68,7 +68,7 @@
     </div>
     <div v-else class="hs-tool-foot">
       <span class="hs-tool-cost">
-        {{ row.costText }}
+        <ReferenceIcon code="COIN" :size="17" /> {{ row.costText }}
         <button
           v-for="m in row.materials"
           type="button"

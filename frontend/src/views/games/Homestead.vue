@@ -1103,11 +1103,13 @@
               inventory,
             }"
             :initial-code="yardFocus"
+            @apprentices="navigate('APPRENTICE')"
             @supply="openSupply"
             @inspect="inspectItem"
           />
           <ApprenticePane
             v-else-if="pane === 'APPRENTICE'"
+            @academy="openAcademy"
             :jobs="content?.production?.gatheringJobs || []"
             :skills="skillRows"
             @assign="assignApprentice"
@@ -2083,6 +2085,10 @@ function pickText(action) {
     return
   }
   onTextPick(action)
+}
+function openAcademy() {
+  navigate('YARD')
+  yardFocus.value = 'ACADEMY'
 }
 function navigate(code, keepTrace = false) {
   const gate = expansions.value[code]
@@ -4243,3 +4249,4 @@ watch([activeSkill, pane, textMode], () => {
 }
 </style>
 <style src="./homestead/game-window.css"></style>
+<style src="./homestead/wallet.css"></style>

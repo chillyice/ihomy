@@ -40,18 +40,20 @@ export function yardLayers(code, level) {
     return i < 0 ? [] : [{ position: level ? 'placed' : 'planned', style: sprite('DECOR', i, 5, 5) }]
   }
   if (!hasArt(code)) return []
-  const stage = Math.ceil(level / 3)
+  const academy = code === 'ACADEMY'
+  const stage = academy ? Math.ceil(level / 2) : Math.ceil(level / 3)
+  const supplies = academy ? sprite(code, 4, 4, 4) : sprite(code, 0)
   const layers = []
   function add(position, style) {
     layers.push({ position, style })
   }
   if (level === 0) {
     add('lot', sprite('EXTRAS', 4, 4, 2))
-    add('supply', sprite(code, 0))
+    add('supply', supplies)
     return layers
   }
-  add('building size-' + stage, sprite(code, stage))
-  if (level >= 2) add('stock', sprite(code, 0))
+  add('building size-' + stage, academy ? sprite(code, stage - 1, 4, 4) : sprite(code, stage))
+  if (academy ? level % 2 === 0 : level >= 2) add('stock', supplies)
   if (level >= 3) add('rail', sprite('EXTRAS', level >= 9 ? 7 : level >= 6 ? 6 : 4, 4, 2))
   if (level >= 5) add('side', sprite('DECOR', level >= 8 ? 23 : 20, 5, 5))
   if (level >= 8) add('cart', sprite('EXTRAS', 1, 4, 2))

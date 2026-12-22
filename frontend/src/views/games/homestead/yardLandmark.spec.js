@@ -19,10 +19,7 @@ describe('场地位图分层', () => {
     for (const { code, max_level: max } of buildings) {
       for (let level = 0; level <= max; level++) {
         const layers = yardLayers(code, level)
-        if (!code.startsWith('DECOR_') && !hasArt(code)) {
-          expect(layers).toEqual([])
-          continue
-        }
+        if (!code.startsWith('DECOR_')) expect(hasArt(code), code).toBe(true)
         expect(layers.length).toBeGreaterThan(0)
         for (const layer of layers) expect(layer.style.backgroundImage).toMatch(/\.webp|^url\("data:image\/webp/)
         const key = JSON.stringify(layers)
@@ -30,7 +27,7 @@ describe('场地位图分层', () => {
         seen.add(key)
       }
     }
-    expect(seen.size).toBe(368)
+    expect(seen.size).toBe(buildings.reduce((n, row) => n + row.max_level + 1, 0))
   })
   it('同一建筑的扩建先添置器材，再升级主体', () => {
     const base = (n) => yardLayers('LUMBER_YARD', n)[0].style.backgroundPosition

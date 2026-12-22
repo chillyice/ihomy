@@ -1,5 +1,7 @@
 <template>
-  <PageHead :art="yardPageArt.YARD" :title="$t('games.homestead.tabYard')" :desc="$t('games.homestead.pageDesc.YARD')" />
+  <PageHead :art="yardPageArt.YARD" :title="$t('games.homestead.tabYard')" :desc="$t('games.homestead.pageDesc.YARD')">
+    <button class="hs-mini" type="button" @click="$emit('apprentices')">{{ $t('games.homestead.tabApprentice') }} ↗</button>
+  </PageHead>
   <YardScroll
     v-if="!textMode"
     v-bind="{
@@ -48,7 +50,7 @@ import { yardPageArt } from './yardPageArt'
 import YardBuild from './YardBuild.vue'
 import YardScroll from './YardScroll.vue'
 
-defineEmits(['inspect', 'supply'])
+defineEmits(['inspect', 'supply', 'apprentices'])
 const props = defineProps({
   itemName: Function,
   buildingRows: null,
@@ -63,7 +65,7 @@ const props = defineProps({
 })
 /** 按 group 分两段:可升级场地在前,1 级工坊摆件在后 */
 const groups = computed(() => {
-  const rows = props.buildingRows || []
+  const rows = (props.buildingRows || []).slice().sort((a, b) => Number(b.code === 'ACADEMY') - Number(a.code === 'ACADEMY'))
   return [
     { key: 'YARD', title: 'games.homestead.yard.sites', rows: rows.filter((row) => (row.group || 'YARD') !== 'DECOR') },
     { key: 'DECOR', title: 'games.homestead.yard.decor', rows: rows.filter((row) => row.group === 'DECOR') },
