@@ -268,7 +268,13 @@ class HomesteadQuestFlowTest {
         var cells = json.valueToTree(trip).get("cells");
         int work = cells.get(1).get("kind").asString().equals("WORK") ? 1 : 9;
         var pick = new HomesteadRiverDTO(2, day, "VOY_CELL", work + ":WORK", 1);
-        assertNotNull(service.visitRiver(USER, 1L, pick, null).get("riverReceipt"));
+        var picked = service.visitRiver(USER, 1L, pick, null);
+        var challenge = json.valueToTree(picked.get("riverReceipt")).get("challenge");
+        assertTrue(challenge.get("won").asBoolean());
+        assertTrue(challenge.get("xp").asLong() > 0);
+        var wood = ((List<?>) picked.get("skills")).stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> "WOOD".equals(row.get("code"))).findFirst().orElseThrow();
+        assertEquals(challenge.get("xp").asLong(), ((Number) wood.get("xp")).longValue());
         assertFalse(service.visitRiver(USER, 1L, pick, null).containsKey("riverReceipt"));
         var continued = (HomesteadVoyage.Trip) ((Map<?, ?>) service.river(USER, 1L).get("voyage")).get("trip");
         assertEquals(1, continued.step());

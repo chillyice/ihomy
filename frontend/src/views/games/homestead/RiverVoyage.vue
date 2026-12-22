@@ -38,6 +38,19 @@
         </button>
       </div>
       <p v-if="!playing">{{ name(route, 'desc') }}</p>
+      <p v-if="!playing && route.startLevel && route.commission" class="quiet">
+        {{
+          t('range', {
+            from: route.startLevel,
+            to: route.endLevel,
+            first: skillName(route.commission.gather),
+            second: skillName(route.commission.process),
+          })
+        }}
+      </p>
+      <p v-if="!trip && voyage.remaining && untrained" class="opening-warning" role="status">
+        {{ t('openingWarning', { n: route.startLevel }) }}
+      </p>
       <div class="line tools">
         <button
           v-for="tab in ['rewards', 'notes', 'rules']"
@@ -151,6 +164,9 @@
         <RiverVoyageBoard
           :key="voyage.sailed"
           :trip="trip"
+          :resume-cell="resume?.sailed === voyage.sailed ? resume.cell : undefined"
+          @prepare="prepareChallenge"
+          v-bind="{ report, skillName, battleTable, textMode }"
           :route="route"
           :busy="busy"
           :pages="pages(route)"
@@ -177,6 +193,12 @@
           <span v-if="route.commission?.delivered">✓ {{ t('delivered') }}</span>
           <span v-if="route.order?.active">{{ t(route.order.delivered ? 'fulfilled' : 'missed') }}</span>
         </div>
+        <RiverChallenge
+          v-if="last?.lost && last.route === route.code && report"
+          lost
+          :brief="report.brief"
+          v-bind="{ report, skillName, itemName, battleTable, textMode }"
+        />
         <div v-if="voyage.remaining" class="prepare">
           <div class="line">
             <label
@@ -228,21 +250,27 @@ import RiverCargo from './RiverCargo.vue'
 import RiverGlyph from './RiverGlyph.vue'
 import RiverRewardTile from './RiverRewardTile.vue'
 import RiverVoyageBoard from './RiverVoyageBoard.vue'
+import RiverChallenge from './RiverChallenge.vue'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
 import messages from './riverVoyageMessages'
 
 const props = defineProps({
   voyage: Object,
+  report: Object,
+  battleTable: Object,
+  textMode: Boolean,
   inventory: Object,
   skillName: Function,
+  skillRows: Array,
   itemName: Function,
   busy: Boolean,
   initialRoute: String,
+  resume: Object,
   initialCrew: String,
   initialOrder: Boolean,
   initialLoads: Number,
 })
-const emit = defineEmits(['blueprint', 'act', 'inspect', 'supply', 'remember', 'shop'])
+const emit = defineEmits(['blueprint', 'act', 'inspect', 'supply', 'remember', 'shop', 'prepare'])
 const { t, locale } = useI18n({ useScope: 'local', messages })
 const name = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
 const art = {
@@ -282,6 +310,14 @@ const ordered = computed(() => !!(order.value && route.value.order && route.valu
 const loads = ref(props.initialLoads || 1)
 const offer = computed(() => route.value.supplies?.find((pack) => pack.loads === (playing.value ? trip.value.loads : loads.value)))
 const cost = computed(() => (ordered.value ? offer.value?.orderCost || route.value.order.cost : offer.value?.cost || route.value.cost))
+const untrained = computed(() => {
+  const { commission, startLevel } = route.value
+  return (
+    commission &&
+    startLevel &&
+    [commission.gather, commission.process].every((skill) => props.skillRows?.find((row) => row.code === skill)?.level < startLevel)
+  )
+})
 const ready = computed(() => Object.entries(cost.value).every(([key, n]) => (props.inventory[key] || 0) >= n))
 const chestTiles = computed(() => {
   const item = route.value.item
@@ -399,33 +435,19 @@ const pays = computed(() => [
           { icon: 'blade', text: '+1' },
         ],
       },
-      {
-        label: t('RUSH'),
-        parts: [
-          { icon: 'coin', text: '6' },
-          { icon: 'xp', text: '2' },
-        ],
-      },
     ],
   },
   {
-    icon: 'EVENT',
+    icon: 'PROCESS',
     hint: t('eventsPay'),
     lines: [
       {
-        label: t('HELP'),
+        label: t('PROCESS'),
         parts: [
           { icon: 'coin', text: '4' },
           { icon: 'xp', text: '1' },
           { icon: 'armor', text: '+1' },
-        ],
-      },
-      {
-        label: t('SCOUT'),
-        parts: [
-          { icon: 'coin', text: '1' },
-          { icon: 'xp', text: '1' },
-          { icon: 'life', text: '+6' },
+          { icon: 'life', text: '+3' },
         ],
       },
     ],
@@ -441,10 +463,6 @@ const pays = computed(() => [
           { icon: 'xp', text: '2' },
         ],
       },
-      {
-        label: t('GUARD'),
-        parts: [{ icon: 'xp', text: '1' }],
-      },
     ],
   },
   {
@@ -452,7 +470,7 @@ const pays = computed(() => [
     hint: t('visitPay'),
     lines: [
       {
-        label: `${t('INN')} / ${t('CHEST')}`,
+        label: t('INN') + ' / ' + t('CHEST'),
         parts: [
           { icon: 'coin', text: '2' },
           { icon: 'xp', text: '1' },
@@ -495,6 +513,10 @@ watch(
 )
 const selection = computed(() => ({ route: route.value.code, crew: crewCode.value, order: ordered.value, loads: loads.value }))
 watch(selection, (value) => emit('remember', value))
+function prepareChallenge({ pane, cell }) {
+  const focus = { tab: 'voyage', ...selection.value, sailed: props.voyage.sailed, cell }
+  emit('prepare', { pane, origin: { pane: 'RIVER', name: name(route.value), focus, inputs: [], runs: 1 } })
+}
 function prepare(item) {
   if ((props.inventory[item] || 0) >= cost.value[item]) emit('inspect', item)
   else emit('supply', item, supplyGoal('RIVER', name(route.value), cost.value, { tab: 'voyage', ...selection.value }))
@@ -853,5 +875,10 @@ small,
     gap: 2px;
     font-size: 11px;
   }
+}
+.opening-warning {
+  color: var(--color-expense);
+  font-size: 13px;
+  font-weight: 600;
 }
 </style>

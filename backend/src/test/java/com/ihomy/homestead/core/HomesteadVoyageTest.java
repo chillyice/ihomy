@@ -31,7 +31,7 @@ class HomesteadVoyageTest {
         ctx.stock().put("SMALL_TIMBER", 8L);
         assertEquals(Map.of("SMALL_TIMBER", 4L), act(ctx, "VOY_SAIL", "REEDS:WOOD").cost());
         assertEquals(0, HomesteadVoyage.view(ctx).get("remaining"));
-        var next = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day() + 1);
+        var next = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day() + 1, ctx.patterns(), ctx.hands());
         assertEquals(1, HomesteadVoyage.view(next).get("remaining"));
         assertEquals(trip(ctx), trip(next));
         assertThrows(IllegalArgumentException.class, () -> act(next, "VOY_SAIL", "REEDS:SOLO"));
@@ -75,9 +75,12 @@ class HomesteadVoyageTest {
         var ctx = context();
         for (var route : HomesteadVoyageAtlas.ROUTES) {
             var d = RiverDiscipline.valueOf(route.code());
-            var day = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day() + d.ordinal());
+            var day = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day() + d.ordinal(),
+                    ctx.patterns(), ctx.hands());
             act(day, "VOY_SAIL", route.code() + ":WOOD");
             day.progress().put(TRIP + "SEED", 100 + d.ordinal());
+            // 前线工坊的样品可能正是后续航线的宝箱物，逐航次核对本局净入库。
+            long stockBefore = day.count(route.item());
             for (int i = 1; i <= 79; i++) {
                 step(day);
                 assertNotNull(trip(day), route.code() + " fell at cell " + i);
@@ -91,7 +94,7 @@ class HomesteadVoyageTest {
             }
             assertEquals(innRings(d.ordinal() + 1).size(), trip(day).inns());
             assertEquals(81, trip(day).cells().size());
-            assertEquals(trip(day).found(), day.count(route.item()));
+            assertEquals(stockBefore + trip(day).found(), day.count(route.item()), route.code());
             assertTrue(trip(day).found() >= 3);
             int before = ctx.value("FERRY_TICKETS");
             assertEquals(2L, act(day, "VOY_CELL", "80:ARRIVE").reward().get(d.material()));
@@ -220,7 +223,7 @@ class HomesteadVoyageTest {
         assertThrows(IllegalArgumentException.class, () -> act(ctx, "FERRY_TRAIN", "HEALTH"));
         assertEquals(100, ctx.value("VOY_SHELLS"));
         act(ctx, "VOY_LAND", "REEDS");
-        var next = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day() + 1);
+        var next = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day() + 1, ctx.patterns(), ctx.hands());
         act(next, "VOY_SAIL", "REEDS:SOLO");
         assertEquals(140, trip(next).pack().life());
         assertEquals(1, trip(next).pack().level());
@@ -305,6 +308,142 @@ class HomesteadVoyageTest {
         assertTrue(known.progress().isEmpty());
     }
 
+    @Test
+    void suppliesAndActualProductionChainIntoAnEasierFight() {
+        var ctx = new Context(CONTENT, new HashMap<>(), new HashMap<>(), 8L, 20000);
+        ctx.progress().put("QUAY_WOOD", 1);
+        ctx.stock().put("SMALL_TIMBER", 4L);
+        act(ctx, "VOY_SAIL", "REEDS:SOLO");
+        ctx.progress().put(TRIP + "SEED", 19);
+        var work = open(ctx, Kind.WORK);
+        var process = open(ctx, Kind.PROCESS);
+        assertEquals("WOOD", work.challenge().job().skill());
+        assertEquals("CRAFT", process.challenge().job().skill());
+        for (String stale : List.of("HELP", "SCOUT", "RUSH", "GUARD", "BOMB", "FIGHT")) {
+            assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_CELL", process.id() + ":" + stale));
+        }
+        var gather = act(ctx, "VOY_CELL", work.id() + ":WORK");
+        var job = gather.challenge().brief().job();
+        assertTrue(gather.challenge().won());
+        assertTrue(gather.challenge().xp() > 0);
+        assertTrue(gather.challenge().rounds().getLast().total() >= job.goal());
+        assertEquals(1L, gather.reward().get(job.item()));
+        assertEquals("PROCESS", trip(ctx).nextKind());
+        var linked = trip(ctx).cells().stream().filter(c -> c.id() == process.id()).findFirst().orElseThrow().challenge();
+        assertEquals(process.challenge().code(), linked.code());
+        assertEquals(process.challenge().job().limitMs() + CONTENT.action(linked.code()).baseMs(), linked.job().limitMs());
+        var order = act(ctx, "VOY_CELL", process.id() + ":PROCESS");
+        assertTrue(order.cost().isEmpty());
+        assertTrue(order.challenge().won());
+        assertEquals(1, trip(ctx).pack().coat());
+        assertEquals("FIGHT", trip(ctx).nextKind());
+        var route = HomesteadVoyageAtlas.ROUTES.getFirst();
+        var aided = HomesteadVoyageChallenge.at(ctx, route, 44, Kind.FIGHT, 8, trip(ctx).pack());
+        ctx.progress().remove(TRIP + "CHAIN_FIGHT");
+        var plain = HomesteadVoyageChallenge.at(ctx, route, 44, Kind.FIGHT, 8, trip(ctx).pack());
+        assertEquals(plain.brief().code(), aided.brief().code());
+        assertTrue(HomesteadDuel.groupMax(aided.foes()) < HomesteadDuel.groupMax(plain.foes()));
+        var battle = aided.run(ctx);
+        assertTrue(((List<?>) battle.wave().get("events")).size() > 1);
+        assertEquals(battle, aided.run(ctx));
+    }
+
+    @Test
+    void deadlineFailureDoesNotPayOrRevealAndBlastingDoesNotAdvanceTheContract() {
+        var start = context();
+        start.progress().put("VOY_FINISHED_REEDS", 1);
+        start.stock().put("P2_FOOD_T1_1", 2L);
+        start.stock().put("P2_DRINK_T1_1", 1L);
+        act(start, "VOY_SAIL", "REEDS:SOLO:ORDER");
+        var ctx = new Context(CONTENT, start.progress(), start.stock(), start.userId(), start.day());
+        // 第 71 格是终点前的工坊，需要 13 级手艺。即使拿旧客户端也不能越级领取。
+        ctx.progress().put(TRIP + "ROW_2", 1 << (70 - 54));
+        ctx.progress().put(TRIP + "SEED", 73);
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_CELL", "71:PROCESS"));
+        // 单一技能压线，寻找需要效率或备料加成的急流订单。
+        var gear = ctx.hands().gear();
+        var hands = new HomesteadVoyageChallenge.Hands(a -> new HomesteadVoyageChallenge.Work(a.level(), 0,
+                HomesteadBonus.NONE, HomesteadWorkArts.NONE), gear, ctx.hands().plan());
+        var trainee = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day(), ctx.patterns(), hands);
+        for (int seed = 1; seed < 100; seed++) {
+            ctx.progress().put(TRIP + "SEED", seed);
+            var snapshot = trip(trainee);
+            var order = snapshot.cells().stream().filter(cell -> cell.id() == 71).findFirst().orElseThrow();
+            if (!order.challenge().rush()) continue;
+            var test = HomesteadVoyageChallenge.at(trainee, HomesteadVoyageAtlas.ROUTES.getFirst(), 71,
+                    Kind.PROCESS, 11, snapshot.pack());
+            if (test.run(trainee).won()) continue;
+            var failure = act(trainee, "VOY_CELL", "71:PROCESS");
+            assertFalse(failure.challenge().won());
+            assertTrue(failure.reward().isEmpty());
+            assertEquals(0, failure.challenge().xp());
+            var after = trip(trainee);
+            assertEquals(snapshot.cells().stream().map(Cell::id).toList(), after.cells().stream().map(Cell::id).toList());
+            assertEquals(snapshot.step(), after.step());
+            assertEquals(snapshot.pack().life() - order.challenge().risk(), after.pack().life());
+            assertEquals(1, ctx.value(TRIP + "TRY_71"));
+            ctx.progress().put(TRIP + "BOMBS", 1);
+            var bypass = act(trainee, "VOY_CELL", "71:BOMB");
+            assertNull(bypass.challenge());
+            assertTrue(bypass.reward().isEmpty());
+            assertEquals(1, trip(trainee).bypassed());
+            assertEquals(0, trip(trainee).pack().bombs());
+            assertEquals(0, ctx.value(TRIP + "EVENT"));
+            assertEquals(0, ctx.value(TRIP + "XP"));
+            assertThrows(IllegalArgumentException.class, () -> act(trainee, "VOY_CELL", "71:BOMB"));
+            return;
+        }
+        fail("No rapids generated");
+    }
+
+    @Test
+    void sixRoutesOfferDifferentSkillsAndFormationsAndFailureCanBeRetriedAfterEquipping() {
+        var ctx = context();
+        var skills = new java.util.HashSet<String>();
+        var enemies = new java.util.HashSet<String>();
+        var jobs = new java.util.HashSet<String>();
+        boolean pair = false;
+        for (var route : HomesteadVoyageAtlas.ROUTES) {
+            var pack = new HomesteadVoyageBoard(ctx, route).pack();
+            for (int i = 1; i < END; i++) {
+                for (Kind kind : List.of(Kind.WORK, Kind.PROCESS, Kind.FIGHT)) {
+                    var challenge = HomesteadVoyageChallenge.at(ctx, route, i, kind, i % 12 + 1, pack);
+                    if (kind == Kind.FIGHT) {
+                        var foes = challenge.brief().battle().enemies();
+                        pair |= foes.size() > 1;
+                        foes.forEach(f -> enemies.add(f.name()));
+                    } else {
+                        skills.add(challenge.brief().job().skill());
+                        jobs.add(challenge.brief().job().item());
+                    }
+                }
+            }
+        }
+        assertEquals(12, skills.size());
+        assertTrue(jobs.size() > 100 && enemies.size() >= 25 && pair);
+        ctx.progress().put("VOY_FINISHED_STARS", 1);
+        act(ctx, "VOY_SAIL", "BELL:SOLO");
+        ctx.progress().put(TRIP + "SEED", 42);
+        ctx.progress().put(TRIP + "ROW_2", 1 << (78 - 54));
+        var naked = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day());
+        var defeat = act(naked, "VOY_CELL", "79:FIGHT");
+        assertFalse(defeat.challenge().won());
+        assertTrue(defeat.reward().isEmpty());
+        assertEquals(0, ctx.value(TRIP + "FIGHT"));
+        var victory = act(ctx, "VOY_CELL", "79:FIGHT");
+        assertEquals(defeat.challenge().brief().code(), victory.challenge().brief().code());
+        assertEquals(1, victory.challenge().brief().attempts());
+        assertTrue(victory.challenge().won());
+        assertTrue(victory.challenge().xp() > 0);
+        assertFalse(victory.reward().isEmpty());
+        assertEquals(1, ctx.value(TRIP + "FIGHT"));
+        assertEquals("WORK", trip(ctx).nextKind());
+    }
+
+    private static Cell open(Context ctx, Kind kind) {
+        return trip(ctx).cells().stream().filter(c -> !c.done() && c.kind() == kind).findFirst().orElseThrow();
+    }
+
     private static void step(Context ctx) {
         var t = trip(ctx);
         var cell = t.cells().stream().filter(c -> !c.done() && c.id() != END)
@@ -321,13 +460,16 @@ class HomesteadVoyageTest {
             }
         }
         String move = cell.moves().getFirst().code();
-        if (cell.kind() == Kind.FIGHT && t.pack().bombs() > 0) move = "BOMB";
-        else if (cell.kind() == Kind.FIGHT && t.pack().coat() > 0) move = "GUARD";
         act(ctx, "VOY_CELL", cell.id() + ":" + move);
     }
 
     private static Context context() {
-        var ctx = new Context(CONTENT, new HashMap<>(), new HashMap<>(), 8L, 20000);
+        var gear = new HomesteadDuel.Loadout(null, new com.ihomy.homestead.content.EquipmentDef.Attrs(2000, 1000, 5000),
+                HomesteadProfessions.migrate(150, null));
+        var hands = new HomesteadVoyageChallenge.Hands(a -> new HomesteadVoyageChallenge.Work(150, 0,
+                new HomesteadBonus.Bonus(10000, 0, 0, 0, 40000, 0, 0), HomesteadWorkArts.NONE),
+                gear, HomesteadDuel.BattlePlan.NONE);
+        var ctx = new Context(CONTENT, new HashMap<>(), new HashMap<>(), 8L, 20000, java.util.Set.of(), hands);
         for (var place : HomesteadRiverside.places()) ctx.progress().put("QUAY_" + place.skill(), 4);
         for (var route : HomesteadVoyageAtlas.ROUTES) route.cost().forEach((item, qty) -> ctx.stock().put(item, qty * 100));
         return ctx;

@@ -587,6 +587,7 @@ watch(
     if (id !== before) restart()
   },
 )
+defineExpose({ jumpToEnd })
 onMounted(restart)
 onBeforeUnmount(() => {
   clearTimer()

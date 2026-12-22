@@ -89,6 +89,7 @@ import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
 import com.ihomy.homestead.core.HomesteadTrade;
 import com.ihomy.homestead.core.HomesteadRiver;
+import com.ihomy.homestead.core.HomesteadVoyageChallenge;
 import com.ihomy.dto.HomesteadRiverDTO;
 import com.ihomy.dto.HomesteadTrailDTO;
 import com.ihomy.dto.HomesteadWildDTO;
@@ -1406,8 +1407,16 @@ public class HomesteadService {
 
     private HomesteadRiver.Context riverContext(Profile profile) {
         int day = Math.toIntExact(LocalDate.now(ZoneId.of("Asia/Shanghai")).toEpochDay());
+        long now = System.currentTimeMillis();
+        var gear = combatLoadout(profile);
+        var worn = wornList(profile);
+        var hands = new HomesteadVoyageChallenge.Hands(action -> {
+            var skill = skillOf(profile, action.skill());
+            return new HomesteadVoyageChallenge.Work(skill.getLevel(), nz(skill.getXp()),
+                    effectiveBonus(profile, action, now), HomesteadWorkArts.find(content, action.skill(), worn));
+        }, gear, battlePlan(profile, gear));
         return new HomesteadRiver.Context(content, profile.upgrades, qtyMap(profile.items), profile.player.getUserId(),
-                day, learnedCraftBlueprints(profile).keySet());
+                day, learnedCraftBlueprints(profile).keySet(), hands);
     }
 
     @Transactional
@@ -1416,6 +1425,7 @@ public class HomesteadService {
         var settle = advance(profile, familyId);
         var context = riverContext(profile);
         HomesteadRiver.Change receipt = null;
+        Map<String, Long> riverProfessionXp = Map.of();
         if (HomesteadRiver.revision(profile.upgrades) == dto.version() && context.day() == dto.day() && allowOp(userId, opId)) {
             try {
                 receipt = HomesteadRiver.act(context, dto.version(), dto.day(), dto.action(), dto.target(), dto.quantity());
@@ -1424,6 +1434,18 @@ public class HomesteadService {
             }
             applyItems(profile, Map.of(), receipt.cost());
             applyItems(profile, receipt.reward(), Map.of());
+            var report = receipt.challenge();
+            if (report != null && report.won() && report.xp() > 0) {
+                var job = report.brief().job();
+                if (job != null) {
+                    grantServiceExperience(profile, skillOf(profile, job.skill()), report.xp());
+                } else {
+                    riverProfessionXp = profile.professions.grant(report.xp(), true, context.hands().gear().weapon(), content,
+                            HomesteadBonus.professionXpBp(content, buildingLevels(profile)), report.brief().level());
+                    profile.player.setProfessions(profile.professions.write(objectMapper));
+                    playerMapper.updateProgress(profile.player);
+                }
+            }
             if (receipt.blueprint() != null) {
                 var learned = learnedCraftBlueprints(profile);
                 if (learned.putIfAbsent(receipt.blueprint(), HomesteadCrafting.RIVER) == null) {
@@ -1437,6 +1459,7 @@ public class HomesteadService {
         var result = snapshot(profile, settle);
         result.put("river", HomesteadRiver.view(riverContext(profile)));
         if (receipt != null) result.put("riverReceipt", receipt);
+        if (!riverProfessionXp.isEmpty()) result.put("riverProfessionXp", riverProfessionXp);
         return result;
     }
 

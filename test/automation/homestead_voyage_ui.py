@@ -42,6 +42,11 @@ def verify():
         expect(page.locator(".routes button").nth(1)).to_be_disabled()
         page.evaluate("state.voyage.stages=3")
         page.locator(".routes button").nth(1).click()
+        page.evaluate("""Object.assign(state.voyage.routes[1], {startLevel:25,endLevel:50,commission:{gather:'STONE',process:'SMITH'}})
+            state.skillRows=[{code:'STONE',level:12},{code:'SMITH',level:13}]""")
+        expect(page.locator(".opening-warning")).to_contain_text("25")
+        page.evaluate("state.skillRows[0].level=25")
+        expect(page.locator(".opening-warning")).to_have_count(0)
         expect(button("出航")).to_be_enabled()
         page.locator(".routes button").first.click()
         page.locator("input[type=checkbox]").check()
@@ -72,13 +77,42 @@ def verify():
         expect(page.locator(".decide")).to_contain_text("25%")
         button("打开宝箱").click()
         assert page.evaluate("calls.pop()") == {"action":"VOY_CELL","target":"18:OPEN","quantity":1}
+        cells.nth(3).click()
+        expect(page.locator(".challenge")).to_contain_text("小径原木")
+        expect(page.locator(".challenge")).to_contain_text("接力生效")
+        button("开工").click()
+        assert page.evaluate("calls.pop().target") == "3:WORK"
+        page.evaluate("""state.report = {id:3,brief:trip.cells.find(c=>c.id===3).challenge,won:true,xp:18,loot:{SMALL_TIMBER:1},
+            rounds:[{atMs:3000,total:6},{atMs:6000,total:12}]}""")
+        expect(page.get_by_role("progressbar")).to_have_attribute("aria-valuenow","12")
+        expect(page.locator(".result")).to_contain_text("拾柴经验 +18")
+        cells.nth(11).click()
+        expect(button("开工")).to_be_disabled()
+        button("火雷开路").click()
+        assert page.evaluate("calls.pop().target") == "11:BOMB"
         cells.nth(10).click()
+        expect(page.locator(".foe")).to_contain_text("弱点")
+        for label, pane in [("换装", "GEAR"), ("编排战技", "SKILLS")]:
+            button(label).click()
+            origin = page.evaluate("calls.pop()")
+            assert origin["pane"] == pane and origin["origin"]["focus"]["cell"] == 10
+            assert origin["origin"]["focus"]["tab"] == "voyage"
+        page.evaluate("(focus)=>{state.resume=focus;state.key='back-from-gear'}",origin["origin"]["focus"])
+        expect(page.locator(".challenge header")).to_contain_text("灶灰灵")
         page.locator(".move").first.click()
         assert page.evaluate("calls.pop()") == {"action":"VOY_CELL","target":"10:FIGHT","quantity":1}
         page.evaluate("state.voyage.trip.pack.life=8")
         page.locator(".move").first.click()
         expect(button("确认冒险")).to_be_visible()
         assert page.evaluate("calls.length")==0
+        page.evaluate("""state.report = {id:10,brief:trip.cells.find(c=>c.id===10).challenge,won:false,loss:13,loot:{},rounds:[],
+            wave:{code:'CLEAN_HOUSE',name:'灶灰灵',won:false,hp0:150,hpMax:150,mp0:60,mpMax:60,ehp0:90,ehpMax:90,
+            emp0:20,empMax:20,events:[{actor:1,kind:0,value:150,hp:90,mp:20,atMs:3500},{actor:0,kind:7,value:0,hp:0,mp:60,atMs:3500}]}}""")
+        expect(page.locator(".bs-arena")).to_be_visible()
+        button("跳过回放").click()
+        expect(page.locator(".result")).to_contain_text("未通过")
+        button("重新整备").click()
+        expect(button("迎战")).to_be_visible()
         button("回驿站").click()
         button("疗伤").click()
         assert page.evaluate("calls.pop().target")=="9:REST"
@@ -89,6 +123,11 @@ def verify():
         assert page.evaluate("calls.pop().action")=="VOY_LAND"
         page.set_viewport_size({"width": 360, "height": 780})
         page.evaluate("changeLocale('en');document.documentElement.classList.add('dark','ht-mode')")
+        cells.nth(11).click()
+        expect(page.locator(".challenge")).to_contain_text("Requires CRAFT")
+        fits()
+        cells.nth(10).click()
+        expect(page.locator(".challenge")).to_contain_text("Hearth ash sprite")
         fits()
         diagonal()
         page.evaluate("""Object.assign(state.voyage, {trip:null,last:{route:'REEDS',finished:true,explored:80,found:3,tickets:6,loot:{MINT:1}}})
@@ -97,7 +136,7 @@ def verify():
         page.locator(".tools button").nth(1).click()
         expect(page.locator(".journal")).to_contain_text("A letter was tucked inside.")
         fits()
-        print("PASS gates, routes, rewards, fog, moves, lethal confirmation, inn, potions, landing, journal and English")
+        print("PASS routes, fog, skill gates, production, bombs, gear return, combat replay, retry, inn, potions, landing, journal and English")
         page.evaluate("""changeLocale('zh-CN'); document.documentElement.classList.remove('dark', 'ht-mode')
             Object.assign(state, { guide: true, textMode: false, inventory: {} })""")
         trail = page.locator(".trail")

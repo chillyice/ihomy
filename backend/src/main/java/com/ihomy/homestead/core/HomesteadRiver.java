@@ -27,7 +27,12 @@ public final class HomesteadRiver {
     }
 
     public record Context(HomesteadContent content, Map<String, Integer> progress,
-                          Map<String, Long> stock, long userId, int day, Set<String> patterns) {
+                          Map<String, Long> stock, long userId, int day, Set<String> patterns,
+                          HomesteadVoyageChallenge.Hands hands) {
+        public Context(HomesteadContent content, Map<String, Integer> progress, Map<String, Long> stock,
+                       long userId, int day, Set<String> patterns) {
+            this(content, progress, stock, userId, day, patterns, HomesteadVoyageChallenge.Hands.BARE);
+        }
         public Context(HomesteadContent content, Map<String, Integer> progress, Map<String, Long> stock, long userId, int day) {
             this(content, progress, stock, userId, day, Set.of());
         }
@@ -35,7 +40,11 @@ public final class HomesteadRiver {
         public long count(String item) { return stock.getOrDefault(item, 0L); }
     }
 
-    public record Change(Map<String, Long> cost, Map<String, Long> reward, String message, String messageEn, String blueprint) {
+    public record Change(Map<String, Long> cost, Map<String, Long> reward, String message, String messageEn,
+                         String blueprint, HomesteadVoyageChallenge.Report challenge) {
+        public Change(Map<String, Long> cost, Map<String, Long> reward, String message, String messageEn, String blueprint) {
+            this(cost, reward, message, messageEn, blueprint, null);
+        }
         public Change(Map<String, Long> cost, Map<String, Long> reward, String message, String messageEn) {
             this(cost, reward, message, messageEn, null);
         }
@@ -82,7 +91,7 @@ public final class HomesteadRiver {
         }
         if (quantity < 1 || quantity > 100_000) throw new IllegalArgumentException("数量超出范围");
         var next = new LinkedHashMap<>(ctx.progress());
-        var attempt = new Context(ctx.content(), next, ctx.stock(), ctx.userId(), ctx.day(), ctx.patterns());
+        var attempt = new Context(ctx.content(), next, ctx.stock(), ctx.userId(), ctx.day(), ctx.patterns(), ctx.hands());
         Change change;
         if (action.startsWith("QUAY_")) change = HomesteadRiverside.act(attempt, action, target, quantity);
         else if (action.startsWith("VOY_")) change = HomesteadVoyage.act(attempt, action, target, quantity);

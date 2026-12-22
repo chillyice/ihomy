@@ -16,7 +16,7 @@
 |------|------|------|------|
 | `homestead_crafting_ui.py` | 瓦舍炊烟工坊选料、报价与合并 | Python Playwright、Chromium、前端依赖 | 以本地数据挂载真实 Vue 组件，可用 `--base` 指定已有 Vite 服务 |
 | `homestead_production_ui.py` | 采集目标、整批加工与探险补给 | Python Playwright、Chromium、前端依赖 | 读取生产目录并自动启动临时 Vite 服务，使用模拟接口 |
-| `homestead_voyage_ui.py` | 百工渡选航线、携伴、补给、抉择与返航 | Python Playwright、Chromium、前端依赖 | 自动启动临时 Vite 服务，用模拟航程检查中英布局与操作 |
+| `homestead_voyage_ui.py` | 百工渡选航线、携伴、补给、工时挑战、实战回放与返航 | Python Playwright、Chromium、前端依赖 | 自动启动临时 Vite 服务，用模拟航程检查中英布局与操作 |
 | `homestead_trail_ui.py` | 巡山交付、图样、战备、共鸣与研习 | Python Playwright、Chromium、前端依赖 | 用模拟接口挂载营地，验证手机、中英文、错误恢复及物品定位 |
 | `smoke_login.py` | 登录冒烟:取验证码 → 登录 → 校验 token | 标准库 | 从 `.github/workflows/ci.yml` 冒烟逻辑提取的本地可重复版 |
 | `media_engine_check.py` | 放映厅媒体引擎:`/api/media/**` 配置与状态、配置局部更新不降级(未带字段保留)、作品海报墙、电影/剧集详情、播放地址与两条线路(直出/转码 HLS)一致性、直连取流与转码播放列表、字幕轨与签名中转(改 index/sourceId/userId 均须被拒)、成员播放档案(各自续看)、看过标记、进度与续看、海报签名(含篡改必须被拒;只出位图类型不透传 svg)、连通测试 | 标准库 | **39 项断言**;需本机已在设置页配好引擎,未配置则打印 SKIP 退出 0;动过的观看状态收尾自动恢复;`--read-only` 只跑读类断言(跳过配置写类 2 项) |

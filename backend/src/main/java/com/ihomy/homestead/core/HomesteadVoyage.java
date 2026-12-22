@@ -50,11 +50,12 @@ public final class HomesteadVoyage {
         boolean active = ctx.value(ORDER) > 0 && ctx.value(TRIP + route.code()) > 0;
         return new Order(route.capacity() - 1, route.capacity() - 3, orderCost(route, route.cost()),
                 ctx.value("VOY_ORDERS_" + route.code()), active, active && ctx.value(DELIVERED) > 0,
-                active ? ctx.value(TRIP + "WORK") + ctx.value(TRIP + "FIGHT") : 0);
+                active ? ctx.value(TRIP + "WORK") + ctx.value(TRIP + "EVENT") + ctx.value(TRIP + "FIGHT") : 0);
     }
 
     public record RouteView(String code, String name, String nameEn, String desc, String descEn,
                             int tier, int inns, int required, int finished, boolean found, String item,
+                            int startLevel, int endLevel,
                             Map<String, Long> cost, Map<String, Long> reward, Order order, Commission commission, List<Supply> supplies) {}
     public record Commission(String material, String blueprint, String gear, String gearName, String gearNameEn,
                              String gather, String effect, int bp, String process, String art, String artEn,
@@ -87,7 +88,7 @@ public final class HomesteadVoyage {
     public record JournalPage(String code, String route, String name, String nameEn, String hint, String hintEn,
                               boolean unlocked, String text, String textEn) {}
     public record Trip(String route, String crew, int crewLevel, int step, int steps, int position, int inns,
-                       Pack pack, List<Cell> cells, int found, int loads, int shells, List<Integer> rowShifts) {}
+                       Pack pack, List<Cell> cells, int found, int loads, int shells, List<Integer> rowShifts, String nextKind, int bypassed) {}
     public record Last(String route, boolean finished, boolean lost, int explored, int found,
                        int tickets, Map<String, Long> loot, int shells, int clearShells, boolean pattern, int patternChance) {}
 
@@ -111,10 +112,12 @@ public final class HomesteadVoyage {
         result.put("stages", stages(ctx));
         result.put("routes", ROUTES.stream().map(route -> {
             int tier = ROUTES.indexOf(route) + 1;
+            var line = RiverDiscipline.valueOf(route.code());
             return new RouteView(route.code(), route.name().zh(), route.name().en(),
                     route.description().zh(), route.description().en(), tier, innRings(tier).size(), route.required(),
                     ctx.value(FINISHED + "_" + route.code()), ctx.value("VOY_FOUND_" + route.code()) > 0,
-                    route.item(), route.cost(), route.reward(), order(ctx, route), commission(ctx, route),
+                    route.item(), HomesteadVoyageChallenge.levelAt(line, 1), HomesteadVoyageChallenge.levelAt(line, 12),
+                    route.cost(), route.reward(), order(ctx, route), commission(ctx, route),
                     List.of(1, 2, 3).stream().map(n -> HomesteadVoyageShop.supply(route, n)).toList());
         }).toList());
         result.put("crew", HomesteadRiverside.places().stream().map(place -> crew(ctx, place)).toList());
@@ -141,10 +144,10 @@ public final class HomesteadVoyage {
         int level = level(ctx, place);
         int strength = Math.max(1, level);
         Copy ability = switch (place.skill()) {
-            case "WOOD" -> new Copy("工作多得 " + strength + " 舟钱", "Earn " + strength + " more coins per job");
+            case "WOOD" -> new Copy("采集多得 " + strength + " 舟钱", "Earn " + strength + " more coins per job");
             case "STONE" -> new Copy("战斗少受 " + strength + " 伤害", "Take " + strength + " less damage per fight");
-            case "RANCH" -> new Copy("工作少耗 " + strength + " 气血", "Save up to " + strength + " HP per job");
-            case "FORAGE" -> new Copy("事件选第一项多得 " + strength + " 舟钱", "Earn " + strength + " more coins for the first event option");
+            case "RANCH" -> new Copy("采集少耗 " + strength + " 气血", "Save up to " + strength + " HP per job");
+            case "FORAGE" -> new Copy("加工多得 " + strength + " 舟钱", "Earn " + strength + " more coins per workshop order");
             case "FISHING" -> new Copy("宝箱多得 " + strength + " 舟钱", "Earn " + strength + " more coins per chest");
             case "FARM" -> new Copy("用药多回 " + strength + " 气血", "Recover " + strength + " more HP per tonic");
             default -> throw new IllegalStateException("缺少同行本领");
@@ -160,7 +163,7 @@ public final class HomesteadVoyage {
                 boolean unlocked = ctx.value("VOY_PAGE_" + page.code()) > 0;
                 int goal = JOURNAL.get(index);
                 entries.add(new JournalPage(page.code(), route.code(), page.title().zh(), page.title().en(),
-                        "单局探索 " + goal + " 格", "Explore " + goal + " cells in one voyage",
+                        "单局完成 " + goal + " 格（不含火雷）", "Clear " + goal + " cells without bombs in one voyage",
                         unlocked, unlocked ? page.text().zh() : "", unlocked ? page.text().en() : ""));
             }
         }
@@ -181,7 +184,9 @@ public final class HomesteadVoyage {
                 .filter(key -> ctx.value(TRIP + key) > 0).findFirst().orElse(SOLO);
         return new Trip(route.code(), crew, ctx.value(TRIP + crew), board.explored(), END, ctx.value(TRIP + "POSITION"),
                 ctx.value(TRIP + "INN"), board.pack(), board.visible(), ctx.value(TRIP + "FOUND"),
-                HomesteadVoyageShop.loads(ctx), ctx.value(TRIP + "SHELLS"), board.rowShifts());
+                HomesteadVoyageShop.loads(ctx), ctx.value(TRIP + "SHELLS"), board.rowShifts(),
+                List.of("WORK", "PROCESS", "FIGHT").stream().filter(k -> ctx.value(TRIP + "CHAIN_" + k) > 0)
+                        .findFirst().orElse(""), ctx.value(TRIP + "BYPASS"));
     }
 
     // Only the old hold and the delivery are settled here. Chests pay into the yard immediately.
@@ -218,18 +223,24 @@ public final class HomesteadVoyage {
         if (!"VOY_CELL".equals(action) || !target.matches("[0-9]{1,2}:[A-Z]+"))
             throw new IllegalArgumentException("请选择相邻水域");
         int id = Integer.parseInt(target.substring(0, target.indexOf(':')));
-        int found = board.resolve(id, target.substring(target.indexOf(':') + 1));
+        var result = board.resolve(id, target.substring(target.indexOf(':') + 1));
+        int found = result.found();
+        var report = result.challenge();
         if (board.pack().life() == 0) {
             ctx.progress().put(CLOSED, LOST);
-            return new Change(Map.of(), loot(ctx, route), "气血耗尽，船队已返航。", "Out of health. The crew turned back.");
+            return new Change(Map.of(), loot(ctx, route), "气血耗尽，船队已返航。", "Out of health. The crew turned back.", null, report);
+        }
+        if (report != null && !report.won()) {
+            return new Change(Map.of(), Map.of(), "挑战未过，可以整备后重试。", "Challenge failed. Regroup and retry.", null, report);
         }
         for (int i = 0; i < JOURNAL.size(); i++) {
-            if (board.explored() >= JOURNAL.get(i)
+            if (board.explored() - ctx.value(TRIP + "BYPASS") >= JOURNAL.get(i)
                     && ctx.progress().putIfAbsent("VOY_PAGE_" + route.pages().get(i).code(), 1) == null)
                 ctx.progress().merge("VOY_PAGES", 1, Integer::sum);
         }
         if (found > 0 || id == END) HomesteadVoyageShop.credit(ctx, route, id);
         if (id == END) return finish(ctx, route);
+        if (report != null) return new Change(Map.of(), report.loot(), "水路已通。", "Passage cleared.", null, report);
         return new Change(Map.of(), found > 0 ? Map.of(route.item(), (long) found) : Map.of(),
                 "水路已更新。", "Course updated.");
     }
@@ -268,6 +279,7 @@ public final class HomesteadVoyage {
         if (order) progress.put(ORDER, 1);
         progress.put(TRIP + route.code(), 1);
         if (level > 0) progress.put(TRIP + parts[1], level);
+        progress.put(TRIP + "RAPIDS", 1);
         progress.put(TRIP + "SEED", ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE));
         progress.put("VOY_DAY", ctx.day());
         progress.put("VOY_USED", 1);

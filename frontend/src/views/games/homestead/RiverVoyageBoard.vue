@@ -21,6 +21,7 @@
             class="hex"
             :class="[
               node?.kind || 'fog',
+              { linked: node?.challenge?.linked, rough: node?.challenge?.rush, locked: blocked(node) },
               { visited: node?.done, current: id === trip.position, chosen: id === selected, origin: id === 0, goal: id === 80 },
             ]"
             :style="{ '--x': (id % 9) + 0.5 * shifts[Math.floor(id / 9)], '--y': Math.floor(id / 9) }"
@@ -30,16 +31,20 @@
             :disabled="busy || !node || (node.done && node.kind !== 'INN')"
             @click="choose(id)"
           >
+            <MaterialIcon v-if="!textMode && node?.challenge?.job" :code="node.challenge.job.item" />
+            <BestiaryPortrait v-if="!textMode && node?.challenge?.battle" :code="node.challenge.code" />
             <svg viewBox="0 0 32 32" aria-hidden="true">
               <path :d="glyphs[icon(node, id)]" />
             </svg>
+            <b v-if="node?.challenge" class="mark">{{ marker(node) }}</b>
           </button>
         </div>
         <div class="key">
-          <span v-for="kind in ['WORK', 'EVENT', 'CHEST', 'FIGHT', 'INN', 'END']" :key="kind" :class="kind">
+          <span v-for="kind in ['WORK', 'PROCESS', 'CHEST', 'FIGHT', 'INN', 'END']" :key="kind" :class="kind">
             <svg viewBox="0 0 32 32" aria-hidden="true"><path :d="glyphs[kind]" /></svg>{{ t(kind) }}
           </span>
         </div>
+        <div class="legend">{{ t('legend') }}</div>
       </div>
       <div class="aside">
         <div class="kit">
@@ -50,12 +55,24 @@
             {{ t('tonics') }} ×{{ pack.tonics }} <b v-if="pack.heal && pack.tonics">+{{ pack.heal }}</b>
           </button>
         </div>
+        <div class="chain">
+          <span v-for="k in ['WORK', 'PROCESS', 'FIGHT']" :key="k" :class="{ active: nextKind === k }">{{ t(k) }}</span>
+          <small>{{ t(nextKind ? 'chain' + nextKind : 'chain') }}</small>
+        </div>
         <div class="decide" ref="decision" aria-live="polite">
-          <template v-if="cell">
-            <h4>
-              {{ cellName }} <small v-if="cell.kind === 'FIGHT'">{{ t('danger', { n: cell.danger }) }}</small>
-            </h4>
-            <p v-if="cell.text">{{ local(cell, 'text') }}</p>
+          <template v-if="showReport">
+            <RiverChallenge
+              @playing="playing = $event"
+              :brief="report.brief"
+              v-bind="{ report, skillName, itemName, battleTable, textMode }"
+            />
+            <button type="button" class="hs-mini" v-if="!playing && !report.won" :disabled="busy" @click="choose(report.id)">
+              {{ t('retry') }}
+            </button>
+          </template>
+          <template v-else-if="cell">
+            <RiverChallenge v-if="cell.challenge" :brief="cell.challenge" v-bind="{ skillName, itemName, battleTable, textMode }" />
+            <h4 v-else>{{ t(cell.kind) }}</h4>
             <p v-if="cell.kind === 'CHEST'" :data-hs-item="route.item">
               {{ t('box', { item: itemName(route.item), chance: extraPercent }) }}
             </p>
@@ -66,8 +83,8 @@
               :key="move.code"
               type="button"
               class="move"
-              :class="{ warn: fatal(move) }"
-              :disabled="busy || move.coins + pack.coins < 0"
+              :class="{ warn: fatal(move), bypass: move.code === 'BOMB' }"
+              :disabled="busy || move.coins + pack.coins < 0 || (blocked(cell) && move.code !== 'BOMB')"
               @click="play(move)"
             >
               <strong>{{ moveLabel(move) }}</strong>
@@ -75,16 +92,30 @@
                 <b v-for="key in effects(move)" :key="key" :class="{ cost: move[key] < 0 }"
                   >{{ t(key) }} {{ move[key] > 0 ? '+' : '' }}{{ move[key] }}</b
                 >
-                <b v-if="fatal(move)" class="cost">{{ t('fatal') }}</b>
+                <b v-if="fatal(move)" class="cost">{{ t(cell.challenge && move.code !== 'BOMB' ? 'possibleLoss' : 'fatal') }}</b>
               </span>
             </button>
+            <div v-if="cell.challenge && !textMode" class="kit">
+              <button type="button" class="hs-mini" :disabled="busy" @click="emit('prepare', { pane: 'GEAR', cell: cell.id })">
+                {{ t('changeGear') }} ↗
+              </button>
+              <button
+                v-if="cell.challenge.battle"
+                type="button"
+                class="hs-mini"
+                :disabled="busy"
+                @click="emit('prepare', { pane: 'SKILLS', cell: cell.id })"
+              >
+                {{ t('changeSkills') }} ↗
+              </button>
+            </div>
             <button v-if="confirm" type="button" class="hs-mini" @click="confirm = ''">{{ t('cancel') }}</button>
           </template>
           <template v-else>
             <h4>{{ t(trip.inns === route.inns ? 'goEnd' : 'goExplore') }}</h4>
             <p>{{ t(trip.step === 0 ? 'begin' : 'adjacent') }}</p>
           </template>
-          <p class="feedback" v-if="feedback">{{ feedback }}</p>
+          <p class="feedback" v-if="feedback && !(showReport && playing)">{{ feedback }}</p>
         </div>
         <div v-if="trip.inns" class="stops">
           <button v-if="!cell?.done" class="hs-mini" type="button" :disabled="busy" @click="choose(inn.id)">{{ t('returnInn') }}</button>
@@ -109,13 +140,29 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, nextTick } from 'vue'
+import { computed, ref, watch, nextTick, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import glyphs from './riverGlyphs'
+import BestiaryPortrait from './BestiaryPortrait.vue'
+import MaterialIcon from './MaterialIcon.vue'
+import RiverChallenge from './RiverChallenge.vue'
 import RiverCommission from './RiverCommission.vue'
 import messages from './riverVoyageMessages'
 
-const props = defineProps({ trip: Object, route: Object, busy: Boolean, itemName: Function, pages: Array, extraPercent: Number })
-const emit = defineEmits(['act'])
+const props = defineProps({
+  trip: Object,
+  resumeCell: Number,
+  route: Object,
+  report: Object,
+  skillName: Function,
+  battleTable: Object,
+  textMode: Boolean,
+  busy: Boolean,
+  itemName: Function,
+  pages: Array,
+  extraPercent: Number,
+})
+const emit = defineEmits(['act', 'prepare'])
 const { t, locale } = useI18n({ useScope: 'local', messages })
 const local = (row, key) => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
 const pack = computed(() => props.trip.pack)
@@ -130,18 +177,33 @@ const inn = computed(() => props.trip.cells.find((n) => n.done && n.kind === 'IN
 const decision = ref(null)
 const selected = ref(null)
 const cell = computed(() => grid.value[selected.value])
-const cellName = computed(() => {
-  const row = cell.value
-  if (row.name) return local(row, 'name')
-  if (row.kind === 'WORK') return t('jobs.' + props.route.code)
-  if (row.kind === 'FIGHT') return t('foes.' + props.route.code)
-  return t(row.kind)
+const nextKind = computed(() => props.trip.nextKind)
+const showReport = ref(false)
+const playing = ref(false)
+const blocked = (node) => !!node?.challenge?.job && node.challenge.job.trained < node.challenge.level
+function marker(node) {
+  if (blocked(node)) return '×'
+  if (node.challenge.linked) return '↑'
+  if (node.challenge.rush) return '!'
+  return node.challenge.battle?.enemies.length > 1 ? '×2' : ''
+}
+onMounted(() => {
+  if (grid.value[props.resumeCell]?.challenge) choose(props.resumeCell)
 })
+watch(
+  () => props.report,
+  (value) => {
+    showReport.value = !!value
+    playing.value = !!value
+    if (value) selected.value = null
+  },
+)
 const feedback = ref('')
 const confirm = ref('')
 const leaving = ref(false)
 const act = (action, target = props.route.code) => emit('act', { action, target, quantity: 1 })
 async function choose(id) {
+  showReport.value = false
   selected.value = id
   confirm.value = ''
   leaving.value = false
@@ -151,10 +213,10 @@ async function choose(id) {
 }
 function moveLabel(move) {
   if (confirm.value === move.code) return t('confirm')
-  const choice = move.code === 'SCOUT' ? cell.value.safe : move.code === 'HELP' ? cell.value.risky : null
-  return choice ? choice[locale.value.startsWith('en') ? 'en' : 'zh'] : t(move.code)
+  if (cell.value.challenge && move.code !== 'BOMB') return t(cell.value.kind === 'FIGHT' ? 'engage' : 'startWork')
+  return t(move.code)
 }
-const fatal = (move) => move.life + pack.value.life <= 0
+const fatal = (move) => (move.code !== 'BOMB' && cell.value.challenge ? cell.value.challenge.risk : -move.life) >= pack.value.life
 const effects = (move) => ['life', 'coins', 'xp', 'blade', 'coat', 'tonics', 'bombs'].filter((key) => move[key])
 function play(move) {
   if (fatal(move) && confirm.value !== move.code) {
@@ -171,7 +233,7 @@ watch(
     const notes = []
     if (now.step > old.step) {
       const node = grid.value[now.position]
-      notes.push(t('resolved', { kind: t(node.kind) }))
+      if (!props.report) notes.push(now.bypassed > old.bypassed ? t('bypassed') : t('resolved', { kind: t(node.kind) }))
       if (node.kind !== 'INN') selected.value = null
     }
     if (now.shells > old.shells) notes.push(t('shellGain', { n: now.shells - old.shells }))
@@ -179,6 +241,7 @@ watch(
     if (now.pack.level > old.pack.level) notes.push(t('levelUp', { n: now.pack.level }))
     for (const key of ['life', 'coins', 'xp', 'blade', 'coat', 'tonics', 'bombs']) {
       const diff = now.pack[key] - old.pack[key]
+      if (key === 'life' && props.report?.loss && now.pack.level === old.pack.level) continue
       if (diff && !(key === 'xp' && now.pack.level !== old.pack.level)) notes.push(t(key) + (diff > 0 ? '+' : '') + diff)
     }
     if (notes.length) feedback.value = notes.join(' · ')
@@ -194,6 +257,15 @@ const cellLabel = (node, id) =>
   t('location', { row: Math.floor(id / 9) + 1, col: (id % 9) + 1 }) +
   ' ' +
   t(node?.kind || (id === 80 ? 'END' : 'hidden')) +
+  (node?.challenge
+    ? ' · ' +
+      local(node.challenge, 'name') +
+      ' · ' +
+      t('level', { n: node.challenge.level }) +
+      (node.challenge.linked ? ' · ' + t('boost') : '') +
+      (node.challenge.rush ? ' · ' + t('rush') : '')
+    : '') +
+  (blocked(node) ? ' · ' + t('blocked', { skill: props.skillName(node.challenge.job.skill), n: node.challenge.level }) : '') +
   (node?.done ? ' · ' + t('done') : '')
 function icon(node, id) {
   if (id === props.trip.position) return 'START'
@@ -201,18 +273,6 @@ function icon(node, id) {
   if (id === 80) return 'END'
   if (node?.done && node.kind !== 'INN') return 'done'
   return node?.kind || 'fog'
-}
-const glyphs = {
-  anchor: 'M16 10v17 M8 13h16 M4 19q2 8 12 9 10-1 12-9 M3 22l1-5 5 3 M23 20l5-3 1 5 M16 4a3 3 0 1 0 .1 0Z',
-  START: 'M3 19h26l-5 7H8z M15 18V4L5 16h10 M18 6l8 10h-8z M7 29q4-2 9 0t9 0',
-  END: 'M8 28V4m1 2q5-4 10-1t9 0l-4 6 4 5q-5 3-10 0t-9 0 M4 28h10',
-  WORK: 'M6 4h11l6 6-5 5-6-6H6z M20 13L7 28l-3-3 13-14 M23 10l4 4-5 5-4-4',
-  FIGHT: 'M5 4l6 2 14 16-3 3L6 10z M19 26l7-7m-2 5 4 4 M20 10l3-4 5-1-1 5-4 4 M12 18l-6 6 3 3 6-6 M5 19l8 8m-6-2-3 3',
-  EVENT: 'M16 3 29 16 16 29 3 16z M12 13a4 4 0 1 1 6 3.4q-2 1-2 3 M16 22v.4',
-  INN: 'M3 13q6 0 13-9 7 9 13 9L25 16H7z M8 16v11m16-11v11M4 28h24 M13 27v-8h6v8 M16 4V2',
-  CHEST: 'M4 14V9q1-3 4-3h16q3 0 4 3v17H4z M4 14h9m6 0h9M13 13h6v6h-6z M9 7v6m14-6v6M9 17v8m14-8v8',
-  fog: 'M6 15q2-2 5 0t5 0 5 0 5 0 M11 20q2-2 5 0t5 0',
-  done: 'M8 16l5 5L24 10',
 }
 </script>
 <style scoped>
@@ -322,6 +382,73 @@ const glyphs = {
   width: 63%;
   filter: drop-shadow(0 1px 1px #0005);
 }
+.hex :deep(.bestiary-portrait),
+.hex :deep(.hs-material-icon) {
+  position: absolute;
+  width: 64%;
+  height: 55%;
+  filter: drop-shadow(0 1px 2px #071c25);
+}
+.hex:has(.hs-material-icon, .bestiary-portrait) > svg {
+  display: none;
+}
+.hex .mark {
+  position: absolute;
+  bottom: 9%;
+  right: 19%;
+  font-size: clamp(11px, 1.8cqi, 16px);
+  text-shadow:
+    0 1px 3px #142c38,
+    0 0 3px #142c38;
+  color: #fff;
+}
+.hex.linked {
+  --rim: #ffe275;
+  box-shadow: inset 0 0 0 4px #ffe275;
+}
+.hex.linked::before {
+  inset: 3px;
+}
+.hex.linked .mark {
+  color: #ffe275;
+}
+.hex.locked {
+  filter: saturate(0.38);
+}
+.legend {
+  text-align: center;
+  font-size: 12px;
+  color: #d5e6db;
+  margin-top: 6px;
+}
+.chain {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--hs-paper);
+  border-radius: var(--hs-radius);
+  box-shadow: var(--hs-inset);
+  font-size: 13px;
+}
+.chain span + span::before {
+  content: '→';
+  padding-right: 10px;
+  color: var(--color-text-secondary);
+}
+.chain span.active {
+  color: var(--color-brand);
+  font-weight: 800;
+}
+.chain small {
+  flex-basis: 100%;
+}
+.move.bypass {
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
 .fog {
   --rim: #7faca543;
   --fill: #173944;
@@ -335,7 +462,7 @@ const glyphs = {
   --fill: #3a8261;
   --rim: #b4edaf;
 }
-.EVENT {
+.PROCESS {
   --fill: #456d99;
   --rim: #9dd6fb;
 }
@@ -414,6 +541,7 @@ const glyphs = {
 }
 .decide {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   padding: 14px;
   background: var(--color-card);

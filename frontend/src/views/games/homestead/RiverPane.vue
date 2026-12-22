@@ -93,9 +93,12 @@
         ref="voyagePanel"
         tabindex="-1"
         :voyage="river.voyage"
+        v-bind="{ report, battleTable, textMode, skillRows }"
         :skill-name="skillName"
         @blueprint="$emit('blueprint', $event)"
         :initial-route="route"
+        :resume="initial"
+        @prepare="$emit('prepare', $event)"
         :initial-crew="crew"
         :initial-order="order"
         :initial-loads="loads"
@@ -170,7 +173,9 @@ const props = defineProps({
   inventory: Object,
   itemName: Function,
   skillName: Function,
+  skillRows: Array,
   visitRiver: Function,
+  battleTable: Object,
   riverRevision: Number,
   snapshotTime: Number,
   busy: Boolean,
@@ -178,7 +183,7 @@ const props = defineProps({
   initialFocus: Object,
   textMode: Boolean,
 })
-const emit = defineEmits(['blueprint', 'chain', 'inspect', 'remember', 'supply'])
+const emit = defineEmits(['blueprint', 'chain', 'inspect', 'remember', 'supply', 'prepare'])
 const { t, locale } = useI18n()
 const label = (key, params) => t('games.homestead.river.' + key, params || {})
 const local = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
@@ -200,6 +205,7 @@ const tabs = computed(() => [
 ])
 const river = ref(null)
 const receipt = ref(null)
+const report = ref(null)
 // A highly developed shop cannot advance the banks ahead of its neighbours.
 const banks = import.meta.glob('../../../assets/games/homestead/quay/bank-*.webp', { eager: true, import: 'default', query: '?url' })
 const bankLevel = computed(() => Math.min(...river.value.quay.places.map((site) => site.level)))
@@ -400,6 +406,8 @@ async function act({ action, target, quantity = 1 }) {
     river.value = response.river
     upgraded.value = bankLevel.value > previousLevel
     preview.value = 0
+    const challenge = response.riverReceipt?.challenge
+    report.value = challenge ? { ...challenge, professionXp: response.riverProfessionXp, version: response.river.version } : null
     if (!response.riverReceipt) receipt.value = { message: label('stale'), reward: {} }
     else if (!action.startsWith('VOY_')) {
       if (action === 'QUAY_RESTORE' && target === 'WOOD' && quantity === 1) crew.value = 'WOOD'

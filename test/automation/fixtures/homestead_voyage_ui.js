@@ -49,9 +49,22 @@ const trip = {
   cells:[
     {id:0,kind:'START',done:true,moves:[]},
     {id:1,kind:'WORK',done:true,moves:[]},
-    {id:2,kind:'EVENT',done:true,moves:[]},
+    {id:2,kind:'PROCESS',done:true,moves:[]},
+    {id:3,kind:'WORK',moves:[{code:'WORK',coins:3,xp:1}],challenge:{
+      code:'G2_WOOD_T1_MAIN',name:'小径原木',nameEn:'Trail timber',level:1,risk:4,linked:true,
+      job:{skill:'WOOD',trained:13,item:'SMALL_TIMBER',goal:12,perMs:3000,limitMs:12000,minYield:4,maxYield:8,efficiencyBp:2400}
+    }},
+    {id:11,kind:'PROCESS',moves:[{code:'PROCESS',coins:4,xp:1},{code:'BOMB',bombs:-1,life:-10,coins:0}],challenge:{
+      code:'P2_WOOD_T3_CARE',name:'护木楔包',nameEn:'Wood Bracing Pack',level:25,risk:7,rush:true,
+      job:{skill:'CRAFT',trained:13,item:'P2_WOOD_T3_CARE_ITEM',goal:8,perMs:4000,limitMs:16000,minYield:2,maxYield:2,efficiencyBp:1200}
+    }},
     {id:9,kind:'INN',done:true,moves:[{code:'REST',life:24,coins:-12}]},
-    {id:10,kind:'FIGHT',danger:3,moves:[{code:'FIGHT',life:-10,xp:2,coins:3},{code:'GUARD',life:-4,xp:1,coins:0}]},
+    {id:10,kind:'FIGHT',danger:3,moves:[{code:'FIGHT',life:0,xp:2,coins:3}],challenge:{
+      code:'CLEAN_HOUSE',name:'灶灰灵',nameEn:'Hearth ash sprite',level:1,risk:13,
+      battle:{hp:150,level:5,weapon:'BASH',enemies:[
+        {slot:4,code:'CLEAN_HOUSE',name:'灶灰灵',nameEn:'Hearth ash sprite',move:'FIRE',hp:90,weak:['WATER','BASH'],tough:['BOW','FIRE']}
+      ]}
+    }},
     {id:18,kind:'CHEST',moves:[{code:'OPEN',life:0,xp:1,coins:2,tonics:1,bombs:1}]},
   ],
 }
@@ -119,9 +132,11 @@ const app = createApp({
     },
   }) : h(RiverVoyage, {
     ...state,
+    skillName: code => i18n.global.locale.value === 'en' ? code : code === 'WOOD' ? '拾柴' : '木作',
     itemName,
     onInspect: (item) => calls.push(item),
     onSupply: (item) => calls.push(['supply',item]),
+    onPrepare: (payload) => calls.push(payload),
     onAct: (payload) => calls.push(payload),
   }),
 })
