@@ -1920,6 +1920,17 @@ export default {
       tabBag: '物品',
       tabCodex: '图鉴',
       tabChain: '工料谱',
+      pageDesc: {
+        BAG: '查看随身材料、成品与消耗品',
+        GEAR: '穿戴装备、切换配装并查看套装',
+        SKILLS: '编排技能栏，学习与查看招式',
+        YARD: '建造并升级技能场地与工坊摆件',
+        QUEST: '完成委托，领取铜板、凭证与福袋',
+        APPRENTICE: '每门一人，速度 {p}%，离线最多 {h} 小时',
+        SHOP: '一次买断的升级与探险积分兑换',
+        CODEX: '查看物品、工具与装备的来源和用途',
+        CHAIN: '按 1 份折算，追溯材料来源与加工去向',
+      },
       remake: {
         clearPool: '通关图样池',
         openingPlan: '开锋刀图样',

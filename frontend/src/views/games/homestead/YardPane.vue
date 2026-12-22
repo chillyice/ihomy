@@ -1,7 +1,5 @@
 <template>
-  <h2 class="hs-pane-title">
-    <span>{{ $t('games.homestead.yard.title') }}</span>
-  </h2>
+  <PageHead :art="yardPageArt.YARD" :title="$t('games.homestead.tabYard')" :desc="$t('games.homestead.pageDesc.YARD')" />
   <YardScroll
     v-if="!textMode"
     v-bind="{ groups, buildingRows, busy, itemName, upgradeBuilding, initialCode, inventory }"
@@ -51,6 +49,8 @@
 <script setup>
 // 场地页:各栋建筑(含第四轮专属场地与 1 级工坊摆件)的建造与升级。
 import { computed, ref } from 'vue'
+import PageHead from './PageHead.vue'
+import { yardPageArt } from './yardPageArt'
 import { homesteadApi } from '@/api'
 import YardBuild from './YardBuild.vue'
 import YardScroll from './YardScroll.vue'

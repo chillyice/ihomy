@@ -1,8 +1,4 @@
 <template>
-  <h2 class="hs-pane-title">
-    <span>{{ $t('games.homestead.codex.title') }}</span>
-    <em>{{ $t('games.homestead.codex.counts', { i: counts.items, t: counts.tools, g: counts.gears }) }}</em>
-  </h2>
   <div class="hs-codex-bar">
     <input
       v-model="keyword"
@@ -16,8 +12,8 @@
         v-for="tab in CODEX_TABS"
         :key="tab"
         type="button"
-        class="hs-mini"
-        :class="{ 'is-main': tab === activeTab }"
+        class="hs-filter-chip"
+        :class="{ 'is-on': tab === activeTab }"
         :aria-pressed="tab === activeTab"
         @click="activeTab = tab"
       >
@@ -61,7 +57,7 @@
 // 图鉴:按内容表(蓝本)列出全部物品/工具/装备,未拥有的也能查到;点条目开「来源与用途」。
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CODEX_TABS, codexCounts, codexGearMaterials, filterCodex, groupCodex } from '@/utils/games/homesteadCodex.js'
+import { CODEX_TABS, codexGearMaterials, filterCodex, groupCodex } from '@/utils/games/homesteadCodex.js'
 
 import { pickName } from '@/utils/games/homestead'
 import ItemTiles from './ItemTiles.vue'
@@ -81,7 +77,6 @@ const limit = (group) => limits.value[group.category] || step
 watch([keyword, activeTab, materialPick], () => {
   limits.value = {}
 })
-const counts = computed(() => codexCounts(props.entries))
 const materialOptions = computed(() => codexGearMaterials(props.entries))
 const groups = computed(() =>
   groupCodex(filterCodex(props.entries, activeTab.value, keyword.value, activeTab.value === 'GEAR' ? materialPick.value : '')),

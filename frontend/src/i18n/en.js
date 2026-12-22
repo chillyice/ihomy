@@ -1962,6 +1962,17 @@ export default {
       tabBag: 'Items',
       tabCodex: 'Codex',
       tabChain: 'Lineage',
+      pageDesc: {
+        BAG: 'Browse your materials, products and consumables',
+        GEAR: 'Equip gear, switch loadouts and review sets',
+        SKILLS: 'Arrange your skill bar and study moves',
+        YARD: 'Build and upgrade skill sites and workshop trinkets',
+        QUEST: 'Complete requests for coins, tokens and gift bags',
+        APPRENTICE: 'One per trade at {p}% speed, up to {h} hours offline',
+        SHOP: 'One-time upgrades and expedition point exchange',
+        CODEX: 'See where every item, tool and gear comes from and what it does',
+        CHAIN: 'Per unit, trace where materials come from and what they become',
+      },
       remake: {
         clearPool: 'Clear reward pool',
         openingPlan: 'Opening blade plan',

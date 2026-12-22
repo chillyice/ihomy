@@ -1,9 +1,11 @@
 <template>
-  <h2 class="hs-pane-title">
-    <img v-if="serviceArt" class="hs-heading-art" :src="serviceArt" alt="" width="44" height="44" />
-    <span>{{ $t(serviceMode ? modeLabel(serviceMode) : 'games.homestead.bag') }}</span>
-    <em v-if="!serviceMode && itemKinds">{{ $t('games.homestead.kinds', { n: itemKinds }) }}</em>
-  </h2>
+  <PageHead
+    :art="serviceMode ? serviceArt : yardPageArt.BAG"
+    :title="$t(serviceMode ? modeLabel(serviceMode) : 'games.homestead.tabBag')"
+    :desc="serviceMode ? '' : $t('games.homestead.pageDesc.BAG')"
+  >
+    <span v-if="!serviceMode && itemKinds" class="hs-page-chip">{{ $t('games.homestead.kinds', { n: itemKinds }) }}</span>
+  </PageHead>
   <section v-if="!serviceMode && meals.length" class="bag-meals">
     <strong
       >{{ $t('games.homestead.bagSection.FOOD') }} · {{ $t('games.homestead.bagSection.DRINK') }} {{ meals.length }}/{{
@@ -115,7 +117,9 @@
   </section>
 </template>
 <script setup>
+import PageHead from './PageHead.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
+import { yardPageArt } from './yardPageArt'
 import { directSale } from './directSale'
 import { mealBuffs } from '@/utils/games/homesteadBag'
 import { offhandIcon } from '@/utils/games/homesteadDoll'

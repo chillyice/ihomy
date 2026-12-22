@@ -1,13 +1,7 @@
 <template>
-  <header class="hs-now">
-    <div class="hs-now-top">
-      <img class="hs-yard-page-art" :src="yardPageArt.SHOP" alt="" width="36" height="36" />
-      <div class="hs-now-text">
-        <b class="hs-now-title">{{ $t('games.homestead.shop.title') }}</b>
-      </div>
-      <span class="hs-exp-points">{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</span>
-    </div>
-  </header>
+  <PageHead :art="yardPageArt.SHOP" :title="$t('games.homestead.shop.title')" :desc="$t('games.homestead.pageDesc.SHOP')">
+    <span class="hs-page-chip">{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</span>
+  </PageHead>
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.shop.upgrades') }}</span>
@@ -63,6 +57,7 @@
 </template>
 
 <script setup>
+import PageHead from './PageHead.vue'
 import { yardPageArt } from './yardPageArt'
 import ReferenceIcon from './ReferenceIcon.vue'
 // 集市:只放「一次买断、所有技能通用」的永久升级与探险积分兑换,单件加工/洗练/加冕仍留在各个页面

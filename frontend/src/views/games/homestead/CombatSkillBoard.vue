@@ -1,4 +1,5 @@
 <template>
+  <PageHead :art="yardPageArt.SKILLS" :title="$t('games.homestead.battle.tabs.skill')" :desc="$t('games.homestead.pageDesc.SKILLS')" />
   <div class="cs-frame">
     <div class="cs-board">
       <section class="cs-area cs-equipped">
@@ -52,10 +53,10 @@
 
       <section class="cs-area cs-library" @dragover.prevent @drop.prevent="dropPool">
         <div class="cs-filter">
-          <button type="button" class="hs-mini" :aria-pressed="!showAll" :class="{ 'is-main': !showAll }" @click="showAll = false">
+          <button type="button" class="hs-filter-chip" :aria-pressed="!showAll" :class="{ 'is-on': !showAll }" @click="showAll = false">
             {{ $t('games.homestead.remake.mySkills') }}
           </button>
-          <button type="button" class="hs-mini" :aria-pressed="showAll" :class="{ 'is-main': showAll }" @click="showAll = true">
+          <button type="button" class="hs-filter-chip" :aria-pressed="showAll" :class="{ 'is-on': showAll }" @click="showAll = true">
             {{ $t('games.homestead.remake.allSkills') }}
           </button>
         </div>
@@ -239,7 +240,9 @@
 </template>
 
 <script setup>
+import PageHead from './PageHead.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
+import { yardPageArt } from './yardPageArt'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBattleGuide } from './battleGuide'
@@ -476,8 +479,7 @@ async function learn(code) {
 
 <style scoped>
 .cs-frame {
-  width: min(100%, 560px);
-  margin-inline: auto;
+  width: 100%;
 }
 .cs-board {
   display: grid;
@@ -491,8 +493,8 @@ async function learn(code) {
   align-content: start;
 }
 .cs-equipped {
-  justify-items: center;
-  text-align: center;
+  justify-items: start;
+  text-align: start;
 }
 .cs-filter {
   display: flex;
@@ -518,7 +520,7 @@ async function learn(code) {
   font-size: 11px;
 }
 .cs-slots {
-  width: min(100%, 296px);
+  width: min(100%, 360px);
   display: grid;
   gap: 4px;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -633,7 +635,7 @@ async function learn(code) {
   font-size: 9px;
 }
 .cs-footer {
-  justify-content: center;
+  justify-content: flex-start;
 }
 .cs-trigger {
   display: flex;

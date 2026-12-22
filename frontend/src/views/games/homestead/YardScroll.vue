@@ -2,7 +2,15 @@
   <section class="atlas">
     <div class="atlas-nav">
       <nav :aria-label="label('journey')">
-        <button v-for="(district, i) in districts" :key="district.key" type="button" :aria-pressed="i === chapter" @click="visit(i)">
+        <button
+          v-for="(district, i) in districts"
+          :key="district.key"
+          type="button"
+          class="hs-filter-chip"
+          :class="{ 'is-on': i === chapter }"
+          :aria-pressed="i === chapter"
+          @click="visit(i)"
+        >
           {{ label(district.key) }}
         </button>
       </nav>
@@ -53,8 +61,7 @@
               <YardLandmark :code="site.code" :level="site.code === selected?.code ? viewLevel : site.row.level" />
               <span v-if="site.code === selected?.code && viewLevel !== site.row.level" class="flag">{{
                 label('see', { n: viewLevel })
-              }}</span
-              ><span v-else-if="site.row.phaseText" class="flag">{{ label('working') }}</span>
+              }}</span><span v-else-if="site.row.phaseText" class="flag">{{ label('working') }}</span>
               <span class="plaque"
                 ><b>{{ site.row.name }}</b
                 ><em>{{ site.row.level }}</em></span
@@ -298,20 +305,7 @@ nav,
   margin: 0 0 9px;
 }
 nav {
-  gap: 4px;
-}
-.atlas nav button {
-  padding: 6px 12px;
-  font-size: 13px;
-  border-radius: 4px;
-}
-nav button[aria-pressed='true'] {
-  background: var(--gs-accent);
-  color: #fff;
-  font-weight: 600;
-}
-nav button:hover:not([aria-pressed='true']) {
-  background: rgba(var(--color-brand-rgb), 0.1);
+  gap: 6px;
 }
 .atlas-nav label,
 .caption,
@@ -591,12 +585,7 @@ button.ornament:hover {
   }
   nav {
     width: 100%;
-    justify-content: space-between;
-    gap: 0;
-  }
-  .atlas nav button {
-    padding: 7px 4px;
-    font-size: 12px;
+    gap: 6px;
   }
   .atlas-nav {
     gap: 4px;

@@ -838,6 +838,11 @@
             @supply="openSupply"
           />
           <template v-else-if="pane === 'CODEX'">
+            <PageHead :art="yardPageArt.CODEX" :title="$t('games.homestead.tabCodex')" :desc="$t('games.homestead.pageDesc.CODEX')">
+              <span class="hs-page-chip">{{
+                $t('games.homestead.codex.counts', { i: codexSummary.items, t: codexSummary.tools, g: codexSummary.gears })
+              }}</span>
+            </PageHead>
             <BlueprintBook
               :key="bookSeq"
               :gear="gearInstRows"
@@ -1141,6 +1146,9 @@ import WorkshopPane from './homestead/WorkshopPane.vue'
 import GatheringWork from './homestead/GatheringWork.vue'
 import StarRoutes from './homestead/StarRoutes.vue'
 import BlueprintBook from './homestead/BlueprintBook.vue'
+import PageHead from './homestead/PageHead.vue'
+import { yardPageArt } from './homestead/yardPageArt'
+import { codexCounts } from '@/utils/games/homesteadCodex.js'
 import FieldKit from './homestead/FieldKit.vue'
 import CurrentWork from './homestead/CurrentWork.vue'
 import { useRecentBattle } from './homestead/currentWorkBattle'
@@ -1190,6 +1198,7 @@ const focusedShops = computed(() => {
   const match = rows.find((row) => row.code === shopFocus.value)
   return match ? [match, ...rows.filter((row) => row !== match)] : rows
 })
+const codexSummary = computed(() => codexCounts(codex.value))
 const focusSlot = ref('')
 const initialTrial = ref(null)
 const researchFocus = ref(0)

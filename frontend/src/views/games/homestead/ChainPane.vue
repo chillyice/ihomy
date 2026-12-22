@@ -1,9 +1,7 @@
 <template>
-  <h2 class="hs-pane-title">
-    <span>{{ $t('games.homestead.chain.title') }}</span>
-    <em v-if="view">{{ $t('games.homestead.chain.numbers', { name: itemName(view.code) }) }}</em>
-  </h2>
-  <p class="hs-chain-hint">{{ $t('games.homestead.chain.hint') }}</p>
+  <PageHead :art="yardPageArt.CHAIN" :title="$t('games.homestead.tabChain')" :desc="$t('games.homestead.pageDesc.CHAIN')">
+    <span v-if="view" class="hs-page-chip">{{ $t('games.homestead.chain.numbers', { name: itemName(view.code) }) }}</span>
+  </PageHead>
 
   <div class="hs-chain-bar">
     <input
@@ -260,7 +258,9 @@
   </template>
 </template>
 <script setup>
+import PageHead from './PageHead.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
+import { yardPageArt } from './yardPageArt'
 // 工料谱:一件物品的上下游链路。上游看它从哪来(配方一路拆到基础原料),
 // 下游看它能变成什么;菱形节点都是物品,点一下就把它换到中间当新的起点。
 import { computed, ref, watch } from 'vue'
@@ -507,11 +507,6 @@ function linkChips(link) {
 }
 </script>
 <style scoped>
-.hs-chain-hint {
-  margin: 0 0 10px;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
 .hs-chain-bar {
   display: grid;
   grid-template-columns: minmax(160px, 320px) auto minmax(0, 1fr);

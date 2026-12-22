@@ -1,14 +1,14 @@
 <template>
-  <header class="hs-pane-title">
-    <h2>{{ $t('games.homestead.weekly.title') }}</h2>
-    <span>{{ $t('games.homestead.growth.summary', { done, ready, total: rows.length }) }}</span>
+  <PageHead
+    :art="yardPageArt.WEEKLY"
+    :title="$t('games.homestead.tabWeekly')"
+    :desc="$t('games.homestead.growth.reset', { week: weekly.weekKey, time: resetText })"
+  >
+    <span class="hs-page-chip">{{ $t('games.homestead.growth.summary', { done, ready, total: rows.length }) }}</span>
     <button v-if="ready > 1" type="button" class="hs-mini is-main" :disabled="busy" @click="$emit('claim', { skill: 'ALL' })">
       {{ $t('games.homestead.weekly.all', { n: ready }) }}
     </button>
-  </header>
-  <p class="hs-tool-desc hs-pane-hint">
-    {{ $t('games.homestead.growth.reset', { week: weekly.weekKey, time: resetText }) }}
-  </p>
+  </PageHead>
   <details v-if="rows.some((row) => row.extraXp > 0 && !row.claimed)" class="weekly-catch">
     <summary>{{ $t('games.homestead.weekly.catchUp') }}</summary>
     {{ $t('games.homestead.weekly.catchUpHint') }}
@@ -71,7 +71,9 @@
 // 周常页:只列现役技能，本周做完目标即可领经验 + 任务水晶(采集/加工再带一件稀有引子)。
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PageHead from './PageHead.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
+import { yardPageArt } from './yardPageArt'
 
 defineEmits(['claim', 'go'])
 const props = defineProps({
@@ -109,25 +111,5 @@ function statusText(row) {
 .weekly-extra {
   color: var(--gs-accent);
   font-size: 12px;
-}
-.hs-pane-title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.hs-pane-title h2 {
-  margin: 0;
-  font: inherit;
-}
-.hs-pane-title span {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--gs-accent);
-}
-.hs-pane-hint {
-  margin-bottom: 12px;
 }
 </style>

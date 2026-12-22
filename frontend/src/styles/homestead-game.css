@@ -306,7 +306,9 @@ html .game-shell.hs-shell .work-cards .hs-tile.is-muted:is(:hover, :focus-visibl
   font-variant-numeric: tabular-nums;
 }
 .hs-shell .hs-exp-points,
-.hs-shell .hs-quest-token {
+.hs-shell .hs-quest-token,
+.hs-shell .hs-page-chip {
+  flex: 0 0 auto;
   padding: 2px 10px;
   border: 1px solid var(--hs-line);
   border-radius: 999px;
@@ -316,6 +318,22 @@ html .game-shell.hs-shell .work-cards .hs-tile.is-muted:is(:hover, :focus-visibl
   font-weight: 700;
   line-height: 22px;
   color: var(--hs-wood-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hs-shell .hs-page-head .hs-now-sub {
+  overflow: visible;
+  line-height: 1.45;
+  white-space: normal;
+}
+.hs-shell .hs-page-head .hs-mini {
+  flex: 0 0 auto;
+}
+.hs-shell .hs-page-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 10px;
 }
 .hs-shell .hs-now.is-trip {
   border-color: var(--hs-line);
@@ -866,7 +884,6 @@ html .hs-shell .hs-upgrade-card,
   font-size: 12px;
 }
 .hs-gear-tabs {
-  border-bottom: 1px solid var(--hs-line-soft);
   padding-bottom: 5px;
 }
 .hs-stock-name {

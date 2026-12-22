@@ -1,13 +1,13 @@
 <template>
-  <h2 class="hs-pane-title">
-    <span>{{ t('games.homestead.apprentice.title') }}</span>
+  <PageHead
+    :art="yardPageArt.APPRENTICE"
+    :title="t('games.homestead.tabApprentice')"
+    :desc="t('games.homestead.pageDesc.APPRENTICE', { h: apprentice.capHours, p: apprentice.keepBp / 100 })"
+  >
     <button v-if="hiredCount" type="button" class="hs-mini is-main" :disabled="busy || !readyCount" @click="$emit('collect')">
       {{ t('games.homestead.apprentice.all', { n: readyCount, total: hiredCount }) }}
     </button>
-  </h2>
-  <p class="hs-tool-desc hs-pane-hint">
-    {{ t('games.homestead.apprentice.intro', { h: apprentice.capHours, p: apprentice.keepBp / 100 }) }}
-  </p>
+  </PageHead>
   <div class="hs-yard-grid">
     <article v-for="row in rows" :key="row.skill" class="hs-tool trainee" :class="{ 'can-collect': row.plan.ready }">
       <div class="hs-tool-head">
@@ -48,8 +48,11 @@
         <p v-if="row.plan.ready" class="trainee-stock">
           {{ t('games.homestead.apprentice.' + (row.plan.unconfirmed ? 'estimated' : 'stored')) }} ·
           <template v-for="(one, index) in row.plan.stock" :key="one.item">
-            <template v-if="index">{{ t('games.homestead.listSep') }}</template
-            ><ReferenceIcon :code="one.item" :size="17" :data-hs-item="one.item" />{{ itemName(one.item) }} ×{{ one.qty }}
+            <template v-if="index">{{ t('games.homestead.listSep') }}</template><ReferenceIcon
+              :code="one.item"
+              :size="17"
+              :data-hs-item="one.item"
+            />{{ itemName(one.item) }} ×{{ one.qty }}
           </template>
           <span v-if="row.plan.random && row.plan.runs">{{ t('games.homestead.apprentice.random', { n: row.plan.runs }) }}</span>
         </p>
@@ -81,7 +84,9 @@
 </template>
 
 <script setup>
+import PageHead from './PageHead.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
+import { yardPageArt } from './yardPageArt'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apprenticeProjection, gatherTargets } from '@/utils/games/homesteadApprentice'

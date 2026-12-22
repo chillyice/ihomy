@@ -1,4 +1,5 @@
 <template>
+  <PageHead :art="yardPageArt.GEAR" :title="$t('games.homestead.tabGear')" :desc="$t('games.homestead.pageDesc.GEAR')" />
   <div class="hs-gear-page">
     <div class="hs-gear-layout">
       <section class="hs-gear-equipped">
@@ -457,6 +458,8 @@
 </template>
 
 <script setup>
+import PageHead from './PageHead.vue'
+import { yardPageArt } from './yardPageArt'
 // 装备页:纸娃娃 14 格、空位候选、随身行囊、
 // 1–50 套换装预设(可绑技能自动换装)、套装(含加冕)、筛选与实例强化/洗练/分解。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'

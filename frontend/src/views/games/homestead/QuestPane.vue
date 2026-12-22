@@ -1,44 +1,30 @@
 <template>
-  <header class="hs-now">
-    <div class="hs-now-top">
-      <img class="hs-yard-page-art" :src="yardPageArt.QUEST" alt="" width="36" height="36" />
-      <div class="hs-now-text">
-        <b class="hs-now-title">{{ $t('games.homestead.quest.title') }}</b>
-        <span class="hs-now-sub">
-          {{
-            questInfo.count >= questInfo.maxTasks
-              ? $t('games.homestead.quest.boardFull', { max: questInfo.maxTasks })
-              : $t('games.homestead.quest.epochIn', { time: questResetText })
-          }}
-        </span>
-      </div>
-      <span class="hs-quest-token">🎟 {{ $t('games.homestead.quest.token') }} {{ compact(questInfo.taskToken) }}</span>
-    </div>
-    <p class="hs-now-sub">
-      {{
-        $t('games.homestead.quest.bonusLine', {
-          s: bpToPercent(questInfo.taskSpeedBp),
-          d: bpToPercent(questInfo.taskDamageBp),
-          r: bpToPercent(questInfo.setBonusBp),
-        })
-      }}
-    </p>
-    <div class="hs-visitor">
-      <span>{{ $t('games.homestead.quest.giftPoints', { n: questInfo.points || 0 }) }}</span>
-      <button type="button" class="hs-mini is-main" :disabled="busy || !(questInfo.points >= 50)" @click="openGift">
-        {{ $t('games.homestead.quest.openGift') }}
-      </button>
-      <span v-if="giftReceipt">
-        {{ $t('games.homestead.quest.rewardLine', { coins: giftReceipt.coins, tokens: giftReceipt.tokens }) }}
-        <template v-for="(qty, code) in giftReceipt.materials" :key="code">
-          <span :data-hs-item="code">· <ReferenceIcon :code="code" />{{ itemName(code) }} ×{{ qty }}</span>
-        </template>
-      </span>
-    </div>
-  </header>
+  <PageHead :art="yardPageArt.QUEST" :title="$t('games.homestead.tabQuest')" :desc="$t('games.homestead.pageDesc.QUEST')">
+    <span class="hs-page-chip">🎟 {{ $t('games.homestead.quest.token') }} {{ compact(questInfo.taskToken) }}</span>
+  </PageHead>
+  <div class="hs-visitor">
+    <span>{{ $t('games.homestead.quest.giftPoints', { n: questInfo.points || 0 }) }}</span>
+    <button type="button" class="hs-mini is-main" :disabled="busy || !(questInfo.points >= 50)" @click="openGift">
+      {{ $t('games.homestead.quest.openGift') }}
+    </button>
+    <span v-if="giftReceipt">
+      {{ $t('games.homestead.quest.rewardLine', { coins: giftReceipt.coins, tokens: giftReceipt.tokens }) }}
+      <template v-for="(qty, code) in giftReceipt.materials" :key="code">
+        <span :data-hs-item="code">· <ReferenceIcon :code="code" />{{ itemName(code) }} ×{{ qty }}</span>
+      </template>
+    </span>
+  </div>
 
-  <nav class="hs-quest-tabs" :aria-label="$t('games.homestead.quest.title')">
-    <button v-for="item in tabs" :key="item" type="button" class="hs-quest-tab" :aria-pressed="tab === item" @click="tab = item">
+  <nav class="hs-page-tabs" :aria-label="$t('games.homestead.tabQuest')">
+    <button
+      v-for="item in tabs"
+      :key="item"
+      type="button"
+      class="hs-filter-chip"
+      :class="{ 'is-on': tab === item }"
+      :aria-pressed="tab === item"
+      @click="tab = item"
+    >
       {{ $t('games.homestead.quest.tabs.' + item) }}
     </button>
   </nav>
@@ -244,6 +230,7 @@
 </template>
 
 <script setup>
+import PageHead from './PageHead.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
 import { yardPageArt } from './yardPageArt'
 // 任务页:顶部四个分页（任务、升级、凭证兑换所、屏蔽）。委托内容不落库,只落每格状态。
