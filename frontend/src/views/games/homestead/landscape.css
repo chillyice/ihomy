@@ -1,4 +1,4 @@
-/* 瓦舍炊烟 · 远景随场地切换。文字模式不加载景图。 */
+/* 瓦舍炊烟 · 页头随页面、手艺和服务切换。文字模式不加载景图。 */
 .page.game-shell.hs-shell {
   --hs-gold: #805017;
   --hs-brass: #ac7c37;
@@ -11,7 +11,8 @@
     110deg,
     var(--color-card) 12%,
     color-mix(in srgb, var(--color-card) 94%, transparent) 43%,
-    color-mix(in srgb, var(--color-card) 40%, transparent)
+    color-mix(in srgb, var(--color-card) 20%, transparent) 76%,
+    color-mix(in srgb, var(--color-card) 72%, transparent)
   );
   --hs-radius: 9px;
 }
@@ -34,39 +35,22 @@ html.dark .page.game-shell.hs-shell {
   --tier-9: #ff6861;
 }
 .hs-shell:not(:has(.hs-wrap.is-text)) {
-  --fields: url('@/assets/games/homestead/landscape/fields.webp');
-  --forge: url('@/assets/games/homestead/landscape/forge.webp');
-  --peaks: url('@/assets/games/homestead/landscape/peaks.webp');
-  --grove: url('@/assets/games/homestead/landscape/grove.webp');
-  --quay: url('@/assets/games/homestead/landscape/quay.webp');
-  --scene: var(--fields);
+  --hs-current-art: url('@/assets/games/homestead/headers/current.webp');
+  --hs-blueprint-art: url('@/assets/games/homestead/headers/blueprint.webp');
+  --hs-title-art: url('@/assets/games/homestead/headers/title.webp');
+  --hs-hall-art: url('@/assets/games/homestead/headers/hall.webp');
+  --hs-arena-art: url('@/assets/games/homestead/headers/arena.webp');
+  --hs-guide-art: url('@/assets/games/homestead/headers/guide.webp');
+  --hs-order-art: url('@/assets/games/homestead/headers/order.webp');
 }
-.hs-wrap:is(
-  [data-pane='CODEX'],
-  [data-pane='GEAR'],
-  [data-pane='DUNGEON'],
-  [data-pane='EXPLORE'],
-  [data-pane='WILD'],
-  [data-skill='STONE']
-) {
-  --scene: var(--peaks);
-}
-.hs-wrap:is([data-pane='SHOP'], [data-pane='TRADE'], [data-pane='RIVER'], [data-skill='FISHING']) {
-  --scene: var(--quay);
-}
-.hs-wrap:where([data-pane='WORK'], [data-pane='CHAIN']) {
-  --scene: var(--forge);
-}
-.hs-wrap[data-skill]:is([data-skill='WOOD'], [data-skill='FORAGE']) {
-  --scene: var(--grove);
-}
-.hs-wrap[data-skill]:is([data-skill='FARM'], [data-skill='RANCH']) {
-  --scene: var(--fields);
+.hs-wrap:not(.is-text) .hs-bazaar-hero {
+  --hs-scene: url('@/assets/games/homestead/headers/bazaar.webp');
 }
 .hs-shell.game-shell .gs-head {
   background:
-    linear-gradient(90deg, #0c191ff5 0%, #14242a75 42%, #0d191fee 88%),
-    var(--fields, none) center 14% / cover;
+    linear-gradient(90deg, #0c191fee, #14242a33 34%, #14242a26 58%, #0d191fec 95%),
+    var(--hs-title-art, none) center 55% / cover,
+    #101f26;
   border-bottom: 1px solid #987743;
 }
 html .game-shell.hs-shell .gs-head .gs-title {
@@ -86,8 +70,19 @@ html .game-shell.hs-shell .gs-head .gs-title {
   color: #ffda8f;
   border-color: #c4934f;
 }
+.hs-shell .hs-main .book-head {
+  background:
+    var(--hs-frame),
+    var(--hs-blueprint-art, none) center / cover,
+    var(--color-card);
+  border-radius: var(--hs-radius);
+  padding: 6px 8px;
+}
 html .game-shell.hs-shell .hs-now.current-work {
-  background: var(--hs-paper);
+  background:
+    linear-gradient(90deg, var(--color-card), color-mix(in srgb, var(--color-card) 78%, transparent)),
+    var(--hs-current-art, none) center / cover,
+    var(--color-card);
   border-color: var(--hs-line-soft);
 }
 .hs-shell .hs-navigation {
@@ -116,15 +111,29 @@ html .game-shell.hs-shell .hs-now.current-work {
   filter: drop-shadow(0 2px 1px #0003);
 }
 /* 场景页头、村庄与角色 */
-.hs-shell .hs-main :is(.hs-page-head, .hs-work-heading, .hs-bazaar-hero, .arena-health) {
+.hs-shell .hs-main :is(.hs-page-head, .hs-work-heading, .hs-bazaar-hero, .arena-health, .trip-status) {
   background:
     var(--hs-frame),
-    var(--scene, none) center 29% / cover,
+    var(--hs-scene, none) 73% center / cover,
     var(--color-card);
   border: 1px solid var(--hs-line-soft);
   border-radius: var(--hs-radius);
   padding: 10px 14px;
   box-shadow: var(--hs-inset), var(--hs-lift);
+}
+/* 这三页使用短标题栏，保留原来的高度与右侧操作。 */
+.hs-shell .hs-main :is(.river, .trail, .wild) > .hs-pane-title {
+  color: var(--color-text);
+  background:
+    var(--hs-frame),
+    var(--hs-scene, none) 73% center / cover,
+    var(--color-card);
+}
+.hs-shell .hs-main :is(.river, .trail) > .hs-pane-title em {
+  color: var(--color-text);
+  background: var(--color-card);
+  border-radius: 4px;
+  padding-inline: 5px;
 }
 .hs-shell .hs-page-head .hs-now-title,
 .hs-shell .hs-work-heading :is(h2, h3),
@@ -148,7 +157,7 @@ html .game-shell.hs-shell .hs-now.current-work {
   flex-wrap: wrap;
   background:
     linear-gradient(0deg, #08191ff5, transparent 85%),
-    var(--fields, none) center 36% / cover,
+    var(--hs-scene, none) center 55% / cover,
     var(--color-card);
   border-radius: 12px;
   border: 1px solid var(--hs-brass);
@@ -174,7 +183,7 @@ html .game-shell.hs-shell .hs-now.current-work {
 .hs-shell .hs-loadout-character {
   background:
     linear-gradient(0deg, var(--color-card), transparent),
-    var(--peaks, none) center/cover;
+    var(--hs-hall-art, none) center/cover;
   border-radius: 8px;
   align-self: stretch;
 }
@@ -228,7 +237,7 @@ html .game-shell.hs-shell .hs-now.current-work {
 .hs-shell .bs-arena:not(.bs-wild, .bs-text) {
   background:
     linear-gradient(0deg, var(--color-card), color-mix(in srgb, var(--color-bg) 56%, transparent)),
-    var(--peaks, none) center/cover;
+    var(--hs-arena-art, none) center/cover;
 }
 .hs-shell .hs-main :is(.arena-tabs, .hs-page-tabs, .hs-work-choices, .hs-codex-tabs, .hs-gear-tabs) {
   gap: 5px;
@@ -424,7 +433,7 @@ html .hs-shell .hs-tile:has(.hs-tile-tier) .hs-tile-count {
 .hs-shell .hs-guide-overlay .hs-order-sheet.el-dialog > .el-dialog__header {
   background:
     var(--hs-frame),
-    var(--peaks, none) center 25% / cover,
+    var(--hs-guide-art, none) center 25% / cover,
     var(--color-card);
   border-bottom: 1px solid var(--hs-line-soft);
 }
@@ -573,7 +582,7 @@ html .hs-shell .hs-tile:has(.hs-tile-tier) .hs-tile-count {
   padding: 13px;
   background:
     var(--hs-frame),
-    var(--forge, none) center/cover;
+    var(--hs-order-art, none) center/cover;
 }
 .inline-order .dismiss {
   flex: none;

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { journeyStages } from './journeyStages'
-import { locateSites, districts, height, span } from './yardMap'
+import { locateSites, districts, height, width } from './yardMap'
 
 const { buildings } = JSON.parse(
   readFileSync(new URL('../../../../../backend/src/main/resources/content/homestead/buildings.json', import.meta.url), 'utf8'),
@@ -9,7 +9,7 @@ const { buildings } = JSON.parse(
 it('每处场地只落一次，全部摆件挂到同一门手艺，寻址点留在长卷内', () => {
   const sites = locateSites(buildings)
   expect(sites).toHaveLength(buildings.filter((row) => row.group !== 'DECOR').length)
-  expect(sites.filter((site) => site.decor)).toHaveLength(19)
+  expect(sites.filter((site) => site.decor)).toHaveLength(buildings.filter((row) => row.group === 'DECOR').length)
   expect(sites.find((site) => site.code === 'ACADEMY')?.district).toBe(0)
   expect(
     sites
@@ -23,8 +23,16 @@ it('每处场地只落一次，全部摆件挂到同一门手艺，寻址点留�
       .sort(),
   )
   for (const { x, y, district } of sites) {
-    expect(Math.floor(x / span)).toBe(district)
+    const section = districts[district]
+    expect(x - section.left).toBeGreaterThanOrEqual(90)
+    expect(section.left + section.width - x).toBeGreaterThanOrEqual(90)
     expect(y).toBeLessThan(height)
+  }
+  expect(width).toBeLessThan(4200)
+  for (const section of districts) {
+    const rows = sites.filter((site) => districts[site.district] === section)
+    const upper = rows.filter((site) => site.y < height / 2)
+    expect(Math.abs(upper.length * 2 - rows.length)).toBeLessThanOrEqual(1)
   }
   expect(new Set(sites.map((site) => site.district)).size).toBe(districts.length)
 })

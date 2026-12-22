@@ -49,8 +49,8 @@
         @pointerleave="leave"
         @click.capture="cancelDragClick"
       >
-        <div ref="sheet" class="scroll-sheet" :style="{ aspectRatio: width + '/' + height }">
-          <div class="backdrop" aria-hidden="true">
+        <div ref="sheet" class="scroll-sheet" :style="sheetStyle">
+          <div class="backdrop" :style="{ gridTemplateColumns: tracks }" aria-hidden="true">
             <img
               v-for="district in districts"
               :key="district.key"
@@ -65,7 +65,7 @@
             v-for="site in sites"
             :key="site.code"
             class="plot"
-            :style="{ left: (site.x / width) * 100 + '%', top: (site.y / height) * 100 + '%' }"
+            :style="{ width: siteSize, left: (site.x / width) * 100 + '%', top: (site.y / height) * 100 + '%' }"
           >
             <button type="button" class="site" :aria-pressed="selected?.code === site.code" :title="site.row.name" @click="pick(site.code)">
               <YardLandmark :code="site.code" :level="site.code === selected?.code ? viewLevel : site.row.level" />
@@ -153,7 +153,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { districts, height, span, locateSites } from './yardMap'
+import { districts, height, width, locateSites } from './yardMap'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
 import { landscapes } from './yardLandscape'
 import YardBuild from './YardBuild.vue'
@@ -222,7 +222,13 @@ const { t: label } = useI18n({
     },
   },
 })
-const width = districts.length * span
+// 以 840 宽的窗口为基准，在收短长卷的同时保持每处建筑 163 宽。
+const siteSize = (163 / width) * 100 + '%'
+const sheetStyle = {
+  aspectRatio: width + '/' + height,
+  width: `clamp(${width * 0.9}px, ${width / 8.4}cqw, ${width * 1.17}px)`,
+}
+const tracks = districts.map((district) => district.width + 'fr').join(' ')
 const viewport = ref(null),
   sheet = ref(null)
 const academy = computed(() => props.buildingRows.find((row) => row.code === 'ACADEMY'))
@@ -241,10 +247,8 @@ watch([() => selected.value?.level, () => Boolean(selected.value?.phaseText)], (
 const chapter = ref(0)
 function updateChapter() {
   const el = viewport.value
-  chapter.value = Math.min(
-    districts.length - 1,
-    Math.floor(((el.scrollLeft + el.clientWidth / 2) / sheet.value.clientWidth) * districts.length),
-  )
+  const x = ((el.scrollLeft + el.clientWidth / 2) / sheet.value.clientWidth) * width
+  chapter.value = districts.findLastIndex((district) => x >= district.left)
 }
 function center(x, instant) {
   const el = viewport.value
@@ -261,7 +265,9 @@ function pick(key, scroll = false) {
 function visit(i) {
   const first = sites.value.find((site) => site.district === i)
   if (first) pick(first.code)
-  center(viewport.value.clientWidth < sheet.value.clientWidth / districts.length && first ? first.x : span * (i + 0.5))
+  const district = districts[i]
+  const visible = (viewport.value.clientWidth / sheet.value.clientWidth) * width
+  center(visible < district.width && first ? first.x : district.left + district.width / 2)
 }
 onMounted(() => {
   if (location.value) center(location.value.x, true)
@@ -406,7 +412,6 @@ nav {
 }
 .scroll-sheet {
   position: relative;
-  width: clamp(3780px, 450cqw, 4940px);
   container-type: inline-size;
   line-height: 1;
 }
@@ -414,14 +419,13 @@ nav {
   position: absolute;
   inset: 0;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
   grid-template-rows: 100%;
   overflow: hidden;
   pointer-events: none;
 }
 /* 画稿比每段宽 8%，两侧各借 4% 接住相邻的山脊、村路和水线。 */
 .landscape {
+  object-fit: cover;
   width: 108%;
   max-width: none;
   height: 100%;
@@ -432,7 +436,6 @@ nav {
 }
 .plot {
   position: absolute;
-  width: 3.88%;
   transform: translate(-50%, -79%);
 }
 .plot .yard-landmark {

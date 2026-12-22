@@ -6,19 +6,29 @@ export const districts = [
   { key: 'forge', codes: ['ALCHEMY_LAB', 'SMITHY', 'SALVAGE_SHED', 'QUENCH_ROOM', 'TASK_DESK', 'VITALITY'] },
   { key: 'peaks', codes: ['QI', 'SPIRIT', 'ATTACK', 'MELEE', 'RANGED', 'MAGIC'] },
 ]
-export const span = 840
-export const height = 432
-export const yards = districts.flatMap((district, index) =>
-  district.codes.map((code, i) => {
-    const upper = district.codes.length - 3
+// 按两排中较长的一排分配画幅，保持建筑和摆件的点击区域不随分区宽度改变。
+const pitch = 202
+export const height = 368
+export const width = districts.reduce((left, district) => {
+  district.left = left
+  district.width = Math.ceil(district.codes.length / 2) * pitch + 32
+  return left + district.width
+}, 0)
+
+const yards = districts.flatMap(({ codes, left, width }, district) => {
+  const upper = Math.ceil(codes.length / 2)
+  return codes.map((code, i) => {
+    const top = i < upper
+    const columns = top ? upper : codes.length - upper
+    const offset = (width - columns * pitch) / 2
     return {
       code,
-      district: index,
-      x: index * span + (i < upper ? 106 + i * (upper === 4 ? 210 : 260) : 206 + (i - upper) * 260),
-      y: i < upper ? 182 : 327,
+      district,
+      x: left + offset + ((i % upper) + 0.5) * pitch + (top ? -14 : 14),
+      y: top ? 140 : 275,
     }
-  }),
-)
+  })
+})
 
 // 摆件按工种归入场地。未编排的新场地仍能从寻址和文字清单进入。
 export function locateSites(rows) {

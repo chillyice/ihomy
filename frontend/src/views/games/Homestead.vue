@@ -311,7 +311,13 @@
       <ItemHoverCard v-if="hoverGuide" :guide="hoverGuide" :anchor="hoverAnchor" />
     </template>
 
-    <div class="hs-wrap" :data-pane="pane" :data-skill="pane === 'WORK' ? activeSkill : undefined" :class="{ 'is-text': textMode }">
+    <div
+      class="hs-wrap"
+      :style="headerStyle"
+      :data-pane="pane"
+      :data-skill="pane === 'WORK' ? activeSkill : undefined"
+      :class="{ 'is-text': textMode }"
+    >
       <CurrentWork
         ref="workBar"
         v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queueRows.length || recentWork || recentBattle)"
@@ -1204,6 +1210,7 @@ import TextPrompt from './homestead/TextPrompt.vue'
 import { useHomestead } from './homestead/useHomestead.js'
 import { statKey } from '@/utils/games/homesteadStats.js'
 import SkillRail from './homestead/SkillRail.vue'
+import { headerArt } from './homestead/headerArt'
 import IdlePanel from './homestead/IdlePanel.vue'
 import { skillArt } from './homestead/skillArt.js'
 import ItemGuideDialog from './homestead/ItemGuideDialog.vue'
@@ -1734,6 +1741,11 @@ const section = ref('work')
 const craftFocus = ref('')
 const marketMode = ref('TRADE')
 const serviceMode = ref('enhance')
+const headerStyle = computed(() => {
+  if (textMode.value) return
+  const image = headerArt(pane.value, activeSkill.value, marketMode.value, serviceMode.value)
+  return image ? { '--hs-scene': `url("${image}")` } : undefined
+})
 const salvageId = ref(null)
 const salvageGear = computed(() =>
   gearInstRows.value.filter((row) => !row.wornSlot && !row.locked && !row.pending && !row.reservedForMerge),
