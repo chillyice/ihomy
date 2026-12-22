@@ -2509,6 +2509,7 @@ export function useHomestead(onSettlement) {
         maxed,
         ok: !project && !maxed && gap.ok,
         alternate: alternateCost(step?.alternate, !project && !maxed),
+        phase: project?.phase,
         phaseText,
         finishText,
         workers: Number(site?.workers) || 0,

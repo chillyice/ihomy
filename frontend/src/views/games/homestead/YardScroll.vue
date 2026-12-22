@@ -69,6 +69,10 @@
           >
             <button type="button" class="site" :aria-pressed="selected?.code === site.code" :title="site.row.name" @click="pick(site.code)">
               <YardLandmark :code="site.code" :level="site.code === selected?.code ? viewLevel : site.row.level" />
+              <YardActivity
+                v-if="site.row.phase && (site.code !== selected?.code || viewLevel === site.row.level)"
+                :phase="site.row.phase"
+              />
               <span v-if="site.code === selected?.code && viewLevel !== site.row.level" class="flag">{{
                 label('see', { n: viewLevel })
               }}</span
@@ -89,6 +93,7 @@
               @click="pick(site.decor.code)"
             >
               <YardLandmark v-if="site.decor.level" :code="site.decor.code" :level="site.decor.level" :max-level="site.decor.maxLevel" />
+              <YardActivity v-else-if="site.decor.phase === 'planning' || site.decor.phase === 'constructing'" :phase="site.decor.phase" />
               <span v-else aria-hidden="true">{{ site.decor.phaseText ? '…' : '+' }}</span>
             </button>
           </div>
@@ -101,7 +106,10 @@
     </div>
     <div v-if="selected" class="ledger">
       <div class="growth">
-        <YardLandmark :code="selected.code" :level="viewLevel" :max-level="selected.maxLevel" />
+        <div class="growth-art">
+          <YardLandmark :code="selected.code" :level="viewLevel" :max-level="selected.maxLevel" />
+          <YardActivity v-if="viewLevel === selected.level" :phase="selected.phase" />
+        </div>
         <div>
           <div class="preview-label">
             <strong aria-live="polite">{{ label(viewLevel === selected.level ? 'now' : 'see', { n: viewLevel }) }}</strong>
@@ -150,6 +158,7 @@ import { supplyGoal } from '@/utils/games/homesteadPlan'
 import { landscapes } from './yardLandscape'
 import YardBuild from './YardBuild.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
+import YardActivity from './YardActivity.vue'
 import YardLandmark from './YardLandmark.vue'
 
 const props = defineProps({
@@ -504,6 +513,14 @@ button.ornament {
   box-shadow:
     inset 0 0 0 2px #916733,
     0 2px 5px #381b0045;
+}
+.growth-art {
+  position: relative;
+}
+button.ornament .yard-activity {
+  width: 90%;
+  top: 5%;
+  right: 5%;
 }
 button.ornament.built {
   height: auto;

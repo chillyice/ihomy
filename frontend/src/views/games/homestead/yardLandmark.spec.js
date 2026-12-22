@@ -1,3 +1,6 @@
+import { h } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { parse } from 'vue/compiler-sfc'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { hasArt, yardLayers } from './yardLandmark'
@@ -36,4 +39,14 @@ describe('场地位图分层', () => {
     expect(yardLayers('constructor', 0)).toEqual([])
     expect(yardLayers('DECOR_NONE', 0)).toEqual([])
   })
+})
+
+it('筹备绘图，施工敲锤，等待确认和空闲时停止', async () => {
+  // 本仓 Vitest 将 .vue 导入替换为空组件，直接渲染真实模板。
+  const source = readFileSync(new URL('./YardActivity.vue', import.meta.url), 'utf8')
+  const YardActivity = { props: ['phase'], template: parse(source).descriptor.template.content }
+  const render = (phase) => renderToString(h(YardActivity, { phase }))
+  expect(await render('planning')).toContain('class="pencil"')
+  expect(await render('constructing')).toContain('class="mallet"')
+  for (const phase of ['confirming', undefined]) expect(await render(phase)).not.toContain('<svg')
 })
