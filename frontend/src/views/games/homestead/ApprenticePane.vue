@@ -1,9 +1,5 @@
 <template>
-  <PageHead
-    :art="yardPageArt.APPRENTICE"
-    :title="t('games.homestead.tabApprentice')"
-    :desc="t('games.homestead.pageDesc.APPRENTICE', { h: apprentice.capHours, p: apprentice.keepBp / 100 })"
-  >
+  <PageHead :art="yardPageArt.APPRENTICE" :title="t('games.homestead.tabApprentice')" :desc="t('games.homestead.pageDesc.APPRENTICE')">
     <button type="button" class="hs-mini" :class="{ 'is-main': !apprentice.unlocked }" @click="$emit('academy')">
       <ReferenceIcon code="ACADEMY" :size="22" /> {{ t('games.homestead.apprentice.openAcademy') }} ↗
     </button>
