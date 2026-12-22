@@ -92,6 +92,8 @@ def prepare_for_resigning(app, work):
     # An ad-hoc signature carries the requested capabilities to the local signing
     # tool. Installation still requires an Apple provisioning profile and re-sign.
     main = plistlib.loads((IOS / "App/HealthApp.entitlements").read_bytes())
+    # Personal/free signing has no Associated Domains capability, so password
+    # autofill stays hidden in this package; keep only HealthKit when re-signing.
     entitlements = {"com.apple.developer.healthkit": True}
     if main.get("com.apple.developer.healthkit") is not True:
         raise ValueError("Missing HealthKit capability on App")

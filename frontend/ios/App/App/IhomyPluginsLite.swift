@@ -15,9 +15,130 @@ import AVFoundation
 import EventKit
 import Photos
 import Speech
+import AuthenticationServices
+import Security
 #if !IHOMY_PERSONAL
 import ActivityKit
 #endif
+
+// MARK: - 系统密码自动填充
+
+/// 登录页系统密码记录器:iOS 用 AuthenticationServices 读取 iCloud 钥匙串密码(面容/触摸 ID 解锁),
+/// 用 SecAddSharedWebCredential 在登录/注册/改密成功后保存。需要 Associated Domains 中的
+/// `webcredentials:ihomy.top` 与站点 AASA 文件;个人试装包未携带该权限时 available=false,前端隐藏入口。
+@objc(IhomyPasswordAutofillPlugin)
+class IhomyPasswordAutofillPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate,
+    ASAuthorizationControllerPresentationContextProviding {
+    let identifier = "IhomyPasswordAutofillPlugin"
+    let jsName = "IhomyPasswordAutofill"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "available", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getPassword", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "savePassword", returnType: CAPPluginReturnPromise)
+    ]
+
+    private static let serviceDomain = "ihomy.top"
+    private var authController: ASAuthorizationController?
+    private var pendingCall: CAPPluginCall?
+
+    @objc func available(_ call: CAPPluginCall) {
+        call.resolve(["available": Self.hasWebCredentialsEntitlement()])
+    }
+
+    @objc func getPassword(_ call: CAPPluginCall) {
+        guard Self.hasWebCredentialsEntitlement() else {
+            call.reject("unavailable", "UNAVAILABLE")
+            return
+        }
+        if pendingCall != nil {
+            call.reject("busy", "BUSY")
+            return
+        }
+        let provider = ASAuthorizationPasswordProvider()
+        let request = provider.createRequest()
+        let controller = ASAuthorizationController(authorizationRequests: [request])
+        controller.delegate = self
+        controller.presentationContextProvider = self
+        pendingCall = call
+        authController = controller
+        controller.performRequests()
+    }
+
+    @objc func savePassword(_ call: CAPPluginCall) {
+        guard Self.hasWebCredentialsEntitlement() else {
+            call.resolve(["saved": false])
+            return
+        }
+        let username = call.getString("username") ?? ""
+        let password = call.getString("password") ?? ""
+        guard !username.isEmpty, !password.isEmpty else {
+            call.resolve(["saved": false])
+            return
+        }
+        SecAddSharedWebCredential(Self.serviceDomain as CFString, username as CFString,
+                                  password as CFString) { error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    let message = (error as NSError).localizedDescription
+                    call.reject(message, "SAVE_FAILED")
+                } else {
+                    call.resolve(["saved": true])
+                }
+            }
+        }
+    }
+
+    func authorizationController(controller: ASAuthorizationController,
+                                 didCompleteWithAuthorization authorization: ASAuthorization) {
+        let call = pendingCall
+        pendingCall = nil
+        authController = nil
+        guard let call else { return }
+        if let credential = authorization.credential as? ASPasswordCredential {
+            call.resolve(["username": credential.user, "password": credential.password])
+        } else {
+            call.reject("no_credential", "NO_CREDENTIAL")
+        }
+    }
+
+    func authorizationController(controller: ASAuthorizationController,
+                                 didCompleteWithError error: Error) {
+        let call = pendingCall
+        pendingCall = nil
+        authController = nil
+        guard let call else { return }
+        if let authError = error as? ASAuthorizationError {
+            switch authError.code {
+            case .canceled:
+                call.reject("cancel", "USER_CANCELLED")
+            case .failed, .notHandled:
+                call.reject("no_credential", "NO_CREDENTIAL")
+            default:
+                call.reject(error.localizedDescription, "GET_FAILED")
+            }
+        } else {
+            call.reject(error.localizedDescription, "GET_FAILED")
+        }
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        if let window = bridge?.viewController?.view.window {
+            return window
+        }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.flatMap { $0.windows }.first { $0.isKeyWindow } ?? UIWindow()
+    }
+
+    private static func hasWebCredentialsEntitlement() -> Bool {
+#if IHOMY_PERSONAL
+        // 个人试装包用免费签名重签时只保留 HealthKit,不携带 Associated Domains
+        return false
+#else
+        // 正式工程主 App 的 HealthApp.entitlements 已声明 webcredentials:ihomy.top
+        return true
+#endif
+    }
+}
 
 // MARK: - 指纹 / 人脸
 

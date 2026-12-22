@@ -344,16 +344,37 @@
       <form class="wp-login-card" @submit.prevent="doLogin">
         <div class="wp-login-title"><IhomyWordmark /></div>
         <div class="wp-login-sub">{{ $t('wallpaper.loginSub') }}</div>
-        <input v-model="form.email" class="wp-input" type="email" autocomplete="username" :placeholder="$t('wallpaper.email')" />
+        <input
+          v-model="form.email"
+          class="wp-input"
+          type="email"
+          name="username"
+          autocomplete="username"
+          inputmode="email"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          :placeholder="$t('wallpaper.email')"
+        />
         <input
           v-model="form.password"
           class="wp-input"
           type="password"
+          name="password"
           autocomplete="current-password"
           :placeholder="$t('wallpaper.password')"
         />
         <div class="wp-captcha">
-          <input v-model="form.captchaCode" class="wp-input" :placeholder="$t('wallpaper.captcha')" />
+          <input
+            v-model="form.captchaCode"
+            class="wp-input"
+            name="captcha"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            :placeholder="$t('wallpaper.captcha')"
+          />
           <img
             v-a11y-click
             v-if="captchaImage"

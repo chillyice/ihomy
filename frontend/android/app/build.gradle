@@ -77,6 +77,9 @@ dependencies {
     implementation "androidx.work:work-runtime:$androidxWorkVersion"
     // 健康数据:读 Health Connect(只读权限,按组申请)+ Kotlin 协程做阻塞桥接
     implementation "androidx.health.connect:connect-client:$androidxHealthConnectVersion"
+    // 系统密码记录器(Android Credential Manager):登录页保存/面容或指纹填充账号密码
+    implementation "androidx.credentials:credentials:$androidxCredentialsVersion"
+    implementation "androidx.credentials:credentials-play-services-auth:$androidxCredentialsVersion"
     // 健康数据:华为运动健康(HMS Health Kit)——无 Health Connect 的华为/鸿蒙机走这条链
     implementation "com.huawei.hms:health:6.11.0.300"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinxCoroutinesVersion"

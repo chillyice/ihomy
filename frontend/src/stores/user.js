@@ -4,7 +4,7 @@
 import { defineStore } from 'pinia'
 import request from '@/api/request'
 import { isNativeApp } from '@/utils/platform'
-import { writeTokens, clearTokens, readSavedCredentials, saveCredentials } from '@/native/secureStore'
+import { writeTokens, clearTokens } from '@/native/secureStore'
 
 // 壳内 Keystore 是异步的:main.js 在挂载前把令牌预读到这里,store 首次初始化即可拿到,
 // 避免首帧以游客态渲染(否则会先拉一批游客数据再突变登录态)
@@ -122,17 +122,6 @@ export const useUserStore = defineStore('user', {
       await this.setToken(data.accessToken, data.refreshToken)
       this.userInfo = data.user
       localStorage.setItem('userInfo', JSON.stringify(data.user))
-      // 原生 App「记住密码」:改密后同步更新已保存的密码,避免下次登录预填旧密码
-      if (isNativeApp()) {
-        try {
-          const saved = await readSavedCredentials()
-          if (saved && (!data.user?.username || saved.email === data.user.username)) {
-            await saveCredentials(saved.email, payload.newPassword || '')
-          }
-        } catch (e) {
-          // 更新失败不影响改密结果
-        }
-      }
       return data
     },
     // 同步账本档位(账本页每次进入都向 /book/permission 取一次最新值,家长改档后无需重新登录)

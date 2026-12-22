@@ -4,6 +4,10 @@
 <dict>
 	<key>com.apple.developer.healthkit</key>
 	<true/>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>webcredentials:ihomy.top</string>
+	</array>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.top.ihomy.app</string>

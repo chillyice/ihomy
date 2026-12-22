@@ -698,6 +698,7 @@ EOF
 > - nginx 有条硬规则：**location 里只要写了一条 `add_header`，server 级的同类头就不再继承**——所以图片/JS 缓存 location 必须自己带一行 HSTS（上面已带），否则 HSTS 只对 HTML 生效。
 > - 图片扩展名缓存 location 用负向断言 `^/(?!api/|files/)` 排除 `/api/` 与 `/files/`：nginx **正则 location 优先级高于前缀 location**，`/api/` 不排除则反代路径下带扩展名的响应（`/api/swagger-ui/*.css|js` 等）会被这条静态缓存抢走、从 `dist` 里找不到而 404 ——**接口文档页会变成空白页**（`/api/doc.html` 自身仍 200，所以极易漏检，2026-10-15 修，见踩坑速查 §7.10）。
 > - `/.well-known/acme-challenge/` 必须保留，acme.sh `--webroot` 续期时要用（返回的是 `root /var/www/html` 下的静态文件，别被 301 跳转抢走）。
+> - iOS 密码自动填充需要 `https://ihomy.top/.well-known/apple-app-site-association`（无扩展名、无跳转、`application/json`，含团队 ID 的 `webcredentials.apps`）；文件放 `frontend/public/.well-known/`（构建后进入 `dist/.well-known/`）时，在站点 `server {}` 增加 `location = /.well-known/apple-app-site-association { default_type application/json; try_files $uri =404; add_header Strict-Transport-Security "max-age=31536000" always; }`。
 > - **`/ruffle/` 与 `/emulatorjs/` 必须带 `Access-Control-Allow-Origin`**：APK/iOS 壳内页面 origin 是 `https://localhost`，两套 WASM 运行时按需从生产域名加载（不进包，省 38MB）；缺这个头时壳内模拟器/Flash 报跨域失败。**发新 APK 前先在服务器加这块 location 并 `nginx -t && systemctl reload nginx`**，顺序反过来会让新包的游戏功能直接不可用。
 > - WebSocket 的 `proxy_read_timeout 3600s` 防止长连接被 nginx 默认 60s 超时断开。
 > - **必须显式配 `gzip_types`**（见下）：Ubuntu 自带的 `/etc/nginx/nginx.conf` 只写了 `gzip on;`，

@@ -27,7 +27,7 @@ vi.mock('@aparajita/capacitor-secure-storage', () => ({
   },
 }))
 
-const { readTokens, writeTokens, clearTokens, readSavedCredentials, saveCredentials, clearSavedCredentials } = await import('./secureStore')
+const { readTokens, writeTokens, clearTokens } = await import('./secureStore')
 
 let local
 beforeEach(() => {
@@ -89,24 +89,5 @@ describe('原生令牌安全存储', () => {
     local.set('token', 'fallback-access')
     local.set('refreshToken', 'fallback-refresh')
     expect(await readTokens()).toEqual({ token: 'fallback-access', refreshToken: 'fallback-refresh' })
-  })
-})
-
-describe('原生记住密码', () => {
-  it('凭据只写安全存储,可读取与清除', async () => {
-    await saveCredentials('user@example.com', 'secret-1')
-    expect(local.size).toBe(0)
-    expect(await readSavedCredentials()).toEqual({ email: 'user@example.com', password: 'secret-1' })
-    await saveCredentials('user@example.com', 'secret-2')
-    expect(await readSavedCredentials()).toEqual({ email: 'user@example.com', password: 'secret-2' })
-    await clearSavedCredentials()
-    expect(await readSavedCredentials()).toBeNull()
-  })
-
-  it('Web 端不读写凭据', async () => {
-    state.native = false
-    await saveCredentials('user@example.com', 'secret')
-    expect(state.secure.size).toBe(0)
-    expect(await readSavedCredentials()).toBeNull()
   })
 })

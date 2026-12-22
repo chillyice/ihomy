@@ -42,6 +42,8 @@ python3 scripts/build-ios-store.py --check-web
 
 个人版使用仓库 `VERSION` 和正式 API，云端不需要 Apple 证书或业务令牌。脚本在临时工程中仅构建 Release 主应用，关闭 App Group 访问，省略小组件和分享扩展。它检查真机 arm64、网页资源和包结构。云端用临时签名携带 HealthKit 权限，不包含个人证书或描述文件。请在电脑上重新签名安装，确认签名工具保留了这项权限。
 
+个人试装包只携带 HealthKit 权限，不携带 Associated Domains，因此登录页的「面容/指纹填充」在个人试装包中自动隐藏。要使用 Apple 密码自动填充，需用支持 Associated Domains 的开发者证书与描述文件打包，并按下一节配置站点 AASA。
+
 在仓库根执行 `python scripts/build-ios-ipa.py --check` 可检查目标依赖、备用图标配置和图标资源。macOS 上先在 `frontend` 安装依赖并执行 `npm run ios:sync`，再回到根目录运行 `python3 scripts/build-ios-ipa.py /tmp/ihomy-ipa`。
 
 ## 同步 Apple 健康
@@ -51,6 +53,26 @@ python3 scripts/build-ios-store.py --check-web
 - 「自动同步最近 7 天」默认关闭。开启时自动创建限权上报令牌，存入设备钥匙串。启动、回前台和系统允许的后台刷新可触发同步，自动尝试间隔至少一小时。系统锁屏保护、低电量或关闭后台刷新都可能延迟同步。
 - 关闭自动同步会清除本机凭证并请求吊销令牌。退出登录或切换账号会清除本机凭证。若需清理服务器上的旧令牌，可在设置中手动吊销。原生层在上报前通过 `/health/ping` 核对账号，只向 `https://ihomy.top/api/health/ingest` 提交数据，页面只收到本机统计摘要。
 - 若签名工具未保留 `com.apple.developer.healthkit`，主应用仍可使用快捷指令和导出包导入。请勿同时用多个渠道上报同一时段的数据。
+
+## 系统密码自动填充(面容 / 触摸 ID)
+
+登录页通过系统密码管理器保存与填充账号密码，App 内不另存登录密码：
+
+- Android 使用 AndroidX Credential Manager，登录/注册/改密成功后弹出系统保存提示；点「面容/指纹填充」由系统密码记录器完成面容、指纹或锁屏校验后回填。
+- iOS 使用 `ASAuthorizationPasswordProvider` 读取 iCloud 钥匙串，`SecAddSharedWebCredential` 保存。主 App 的 `HealthApp.entitlements` 已声明 `webcredentials:ihomy.top`。
+- 启用 iOS 填充还需要：Apple Developer 中为 `top.ihomy.app` 打开 Associated Domains 并更新描述文件；站点 `https://ihomy.top/.well-known/apple-app-site-association` 返回无跳转的 `application/json`，内容至少包含：
+
+```json
+{
+  "webcredentials": {
+    "apps": ["<TeamID>.top.ihomy.app"]
+  }
+}
+```
+
+- 将 `<TeamID>` 换成 Apple 团队 ID 后放入 `frontend/public/.well-known/apple-app-site-association`（构建后进入发布目录，或由 nginx 对该路径直接返回）。nginx 需为该无扩展名路径设置 `default_type application/json`，参考[部署指导](../../docs/部署指导-Linux.md)。
+- 个人试装包与免费签名不携带 Associated Domains，插件 `available()` 会返回 false，登录页不显示填充按钮；页面提交仍保留 `username` / `current-password` / `new-password` 语义属性，可供系统密码填充识别。
+- 商店版打包会改用 `App.entitlements`；若商店版也要启用，需要另行为主 App 配置 Associated Domains 权限。
 
 ## 检查个人试装包更新
 
@@ -102,6 +124,7 @@ App Group 统一 `group.top.ihomy.app`,完整版主应用采用 `App/HealthApp.e
 | 插件(jsName) | Swift 文件 | 前端入口 | 能力 |
 |--------------|-----------|---------|------|
 | `IhomyBiometric` | IhomyPluginsLite | `native/biometric.js` | Face ID / Touch ID 校验 |
+| `IhomyPasswordAutofill` | IhomyPluginsLite | `native/passwordAutofill.js` | 系统密码记录器读取/保存(面容/指纹填充) |
 | `IhomyHaptics` | IhomyPluginsLite | `native/haptics.js`、`utils/haptics.js` | 触感五档(`UIImpactFeedbackGenerator` 等) |
 | `IhomyAppIcon` | IhomyPluginsLite | `native/appIcon.js` | 查询和切换桌面图标 |
 | `IhomyScreen` | IhomyPluginsLite | `native/screen.js` | 防截屏(切后台/录屏遮罩)、常亮 |

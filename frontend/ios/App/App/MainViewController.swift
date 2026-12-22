@@ -59,6 +59,7 @@ class MainViewController: CAPBridgeViewController {
         bridge.registerPluginInstance(IhomyLockedWebView())
         #else
         bridge.registerPluginInstance(IhomyBiometricPlugin())
+        bridge.registerPluginInstance(IhomyPasswordAutofillPlugin())
         bridge.registerPluginInstance(IhomyHapticsPlugin())
         bridge.registerPluginInstance(IhomyAppIconPlugin())
         bridge.registerPluginInstance(IhomyScreenPlugin())

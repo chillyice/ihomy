@@ -11,32 +11,59 @@
       <div class="login-sub">{{ hasToken ? $t('passwordReset.resetTitle') : $t('passwordReset.forgotTitle') }}</div>
 
       <!-- 邮件链接进入:设置新密码 -->
-      <el-form v-if="hasToken" ref="resetFormRef" :model="resetForm" :rules="resetRules" label-position="top">
+      <el-form v-if="hasToken" ref="resetFormRef" :model="resetForm" :rules="resetRules" label-position="top" @submit.prevent="onReset">
         <el-form-item :label="$t('passwordReset.newPassword')" prop="password">
-          <el-input v-model="resetForm.password" type="password" show-password :placeholder="$t('passwordReset.newPasswordPlaceholder')" />
+          <el-input
+            v-model="resetForm.password"
+            type="password"
+            name="new-password"
+            autocomplete="new-password"
+            show-password
+            :placeholder="$t('passwordReset.newPasswordPlaceholder')"
+          />
         </el-form-item>
         <el-form-item :label="$t('passwordReset.confirmPassword')" prop="confirmPassword">
           <el-input
             v-model="resetForm.confirmPassword"
             type="password"
+            name="confirm-password"
+            autocomplete="new-password"
             show-password
             :placeholder="$t('passwordReset.confirmPasswordPlaceholder')"
-            @keyup.enter="onReset"
           />
         </el-form-item>
-        <el-button type="primary" class="submit-btn" :loading="loading" @click="onReset">{{ $t('passwordReset.submitReset') }}</el-button>
+        <el-button type="primary" native-type="submit" class="submit-btn" :loading="loading">{{
+          $t('passwordReset.submitReset')
+        }}</el-button>
       </el-form>
 
       <!-- 登录页「忘记密码」进入:输入邮箱 + 验证码,发送重置邮件 -->
       <template v-else>
         <div class="hint">{{ $t('passwordReset.intro') }}</div>
-        <el-form ref="forgotFormRef" :model="forgotForm" :rules="forgotRules" label-position="top">
+        <el-form ref="forgotFormRef" :model="forgotForm" :rules="forgotRules" label-position="top" @submit.prevent="onForgot">
           <el-form-item :label="$t('login.email')" prop="email">
-            <el-input v-model="forgotForm.email" :placeholder="$t('login.emailPlaceholder')" />
+            <el-input
+              v-model="forgotForm.email"
+              name="username"
+              autocomplete="username"
+              inputmode="email"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              :placeholder="$t('login.emailPlaceholder')"
+            />
           </el-form-item>
           <el-form-item :label="$t('login.captcha')" prop="captchaCode">
             <div class="captcha-row">
-              <el-input v-model="forgotForm.captchaCode" :placeholder="$t('login.captchaPlaceholder')" @keyup.enter="onForgot" />
+              <el-input
+                v-model="forgotForm.captchaCode"
+                name="captcha"
+                autocomplete="off"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+                :placeholder="$t('login.captchaPlaceholder')"
+              />
               <img
                 v-a11y-click
                 v-if="captchaImage"
@@ -48,7 +75,9 @@
               />
             </div>
           </el-form-item>
-          <el-button type="primary" class="submit-btn" :loading="loading" @click="onForgot">{{ $t('passwordReset.sendMail') }}</el-button>
+          <el-button type="primary" native-type="submit" class="submit-btn" :loading="loading">{{
+            $t('passwordReset.sendMail')
+          }}</el-button>
         </el-form>
       </template>
 

@@ -7,8 +7,6 @@ const SESSION_KEY = 'ihomy_session'
 // 旧版双键,仅用于向上兼容读取与清理
 const TOKEN_KEY = 'token'
 const REFRESH_KEY = 'refreshToken'
-// 原生 App「记住密码」:账号密码存系统安全存储,不落 localStorage
-const CREDENTIALS_KEY = 'ihomy_login_credentials'
 
 // 插件代理对象本身带 then(方法未实现时抛错),绝不能作为 promise 的 resolution value 返回:
 // Promise 会把它当 thenable 采纳,直接以 "SecureStorage.then() is not implemented" 失败。
@@ -146,55 +144,5 @@ export function clearTokens() {
     }
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(REFRESH_KEY)
-  })
-}
-
-/** 读取原生 App 保存的登录账号密码(仅安全存储,永不落 localStorage) */
-export async function readSavedCredentials() {
-  if (!isNativeApp()) return null
-  await queue.catch(() => {})
-  try {
-    await loadStore()
-    if (!storeApi) return null
-    const data = parseStored(await storeApi.get(CREDENTIALS_KEY))
-    if (!data || typeof data !== 'object') return null
-    const email = typeof data.email === 'string' ? data.email : ''
-    const password = typeof data.password === 'string' ? data.password : ''
-    return email && password ? { email, password } : null
-  } catch (e) {
-    return null
-  }
-}
-
-/** 原生 App「记住密码」:登录成功后写入安全存储 */
-export function saveCredentials(email, password) {
-  if (!isNativeApp()) return Promise.resolve()
-  return enqueue(async () => {
-    try {
-      await loadStore()
-      if (!storeApi) return
-      await storeApi.set(
-        CREDENTIALS_KEY,
-        JSON.stringify({ email: String(email || ''), password: String(password || '') }),
-        true,
-        undefined,
-        keychainAccess,
-      )
-    } catch (e) {
-      console.warn('[native] 记住密码保存失败', e)
-    }
-  })
-}
-
-/** 取消“记住密码”/清除已保存凭据 */
-export function clearSavedCredentials() {
-  if (!isNativeApp()) return Promise.resolve()
-  return enqueue(async () => {
-    try {
-      await loadStore()
-      if (storeApi) await storeApi.remove(CREDENTIALS_KEY)
-    } catch (e) {
-      // 清理失败不影响登录流程
-    }
   })
 }

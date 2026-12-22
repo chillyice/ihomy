@@ -24,6 +24,7 @@ import top.ihomy.app.health.HealthPrefs;
 import top.ihomy.app.health.HealthSyncWorker;
 import top.ihomy.app.live.AppVisibility;
 import top.ihomy.app.launcher.AppIconPlugin;
+import top.ihomy.app.password.PasswordAutofillPlugin;
 import top.ihomy.app.photo.PhotoBackupPlugin;
 import top.ihomy.app.pip.PipPlugin;
 import top.ihomy.app.screen.ScreenPlugin;
@@ -62,6 +63,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ShareInboxPlugin.class);
         // 保险箱进页前的本机指纹/人脸校验
         registerPlugin(BiometricPlugin.class);
+        // 登录页系统密码记录器:保存账号密码并由面容/指纹解锁填充
+        registerPlugin(PasswordAutofillPlugin.class);
         // 相机直传:拍照 → 站内相册/记账(用系统相机,不申请 CAMERA 权限)
         registerPlugin(CameraPlugin.class);
         // 语音记账:说一句话 → 识别文本 → 前端解析成金额与备注

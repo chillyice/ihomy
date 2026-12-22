@@ -12,13 +12,34 @@
     <div class="pwd-tip">{{ $t('passwordChange.tip') }}</div>
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
       <el-form-item :label="$t('passwordChange.old')" prop="oldPassword">
-        <el-input v-model="form.oldPassword" type="password" show-password :placeholder="$t('login.passwordPlaceholder')" />
+        <el-input
+          v-model="form.oldPassword"
+          type="password"
+          name="current-password"
+          autocomplete="current-password"
+          show-password
+          :placeholder="$t('login.passwordPlaceholder')"
+        />
       </el-form-item>
       <el-form-item :label="$t('passwordChange.new')" prop="newPassword">
-        <el-input v-model="form.newPassword" type="password" show-password :placeholder="$t('passwordChange.length')" />
+        <el-input
+          v-model="form.newPassword"
+          type="password"
+          name="new-password"
+          autocomplete="new-password"
+          show-password
+          :placeholder="$t('passwordChange.length')"
+        />
       </el-form-item>
       <el-form-item :label="$t('passwordChange.confirm')" prop="confirmPassword">
-        <el-input v-model="form.confirmPassword" type="password" show-password @keyup.enter="submit" />
+        <el-input
+          v-model="form.confirmPassword"
+          type="password"
+          name="confirm-password"
+          autocomplete="new-password"
+          show-password
+          @keyup.enter="submit"
+        />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -34,6 +55,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+import { isNativeApp } from '@/utils/platform'
 
 const userStore = useUserStore()
 const router = useRouter()
@@ -64,6 +86,11 @@ const submit = async () => {
   loading.value = true
   try {
     await userStore.changePassword({ oldPassword: form.oldPassword, newPassword: form.newPassword })
+    const username = userStore.userInfo?.username || userStore.userInfo?.email
+    const newPassword = form.newPassword
+    if (isNativeApp() && username && newPassword) {
+      import('@/native/passwordAutofill').then((mod) => mod.savePasswordToSystem(username, newPassword)).catch(() => {})
+    }
     ElMessage.success(t('passwordChange.success'))
     form.oldPassword = ''
     form.newPassword = ''

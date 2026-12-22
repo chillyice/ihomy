@@ -5047,3 +5047,11 @@ CREATE TABLE IF NOT EXISTS `sys_store_case` (
   KEY `idx_store_actor` (`actor_id`,`kind`,`state`,`id`),
   KEY `idx_store_family` (`family_id`,`kind`,`state`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商店版授权、家庭移交、举报与注销处理记录';
+
+-- 2026-12-22 V18.82 开源组件台账：Android 系统密码记录器（Credential Manager）
+INSERT INTO `sys_oss_component` (`name`, `component_type`, `package_ref`, `current_version`, `license`, `repo_url`, `purpose`, `integration_status`)
+SELECT 'AndroidX Credential Manager', 'MAVEN', 'androidx.credentials:credentials', '1.6.0', 'Apache-2.0', 'https://developer.android.com/jetpack/androidx/releases/credentials', 'Android 系统密码记录器读写登录凭据', 'FULL'
+WHERE NOT EXISTS (SELECT 1 FROM `sys_oss_component` WHERE `package_ref` = 'androidx.credentials:credentials');
+INSERT INTO `sys_oss_component` (`name`, `component_type`, `package_ref`, `current_version`, `license`, `repo_url`, `purpose`, `integration_status`)
+SELECT 'Credential Manager Play Services Auth', 'MAVEN', 'androidx.credentials:credentials-play-services-auth', '1.6.0', 'Apache-2.0', 'https://developer.android.com/jetpack/androidx/releases/credentials', 'Android Credential Manager 的 Google Play 服务实现', 'FULL'
+WHERE NOT EXISTS (SELECT 1 FROM `sys_oss_component` WHERE `package_ref` = 'androidx.credentials:credentials-play-services-auth');

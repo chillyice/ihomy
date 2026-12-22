@@ -11,7 +11,7 @@
       <div class="login-title"><IhomyWordmark /></div>
       <div class="login-sub">{{ isRegister ? $t('login.registerTitle') : $t('login.welcome') }}</div>
 
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="onSubmit">
         <el-radio-group v-if="isRegister" v-model="regMode" class="reg-mode">
           <el-radio-button :value="'create'">{{ $t('login.createFamily') }}</el-radio-button>
           <el-radio-button :value="'join'">{{ $t('login.joinFamily') }}</el-radio-button>
@@ -24,20 +24,48 @@
           <el-input v-model="form.inviteCode" :placeholder="$t('login.inviteCodePlaceholder')" />
         </el-form-item>
         <el-form-item :label="$t('login.email')" prop="email">
-          <el-input v-model="form.email" :placeholder="$t('login.emailPlaceholder')" />
+          <el-input
+            v-model="form.email"
+            name="username"
+            autocomplete="username"
+            inputmode="email"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            :placeholder="$t('login.emailPlaceholder')"
+          />
         </el-form-item>
         <el-form-item :label="$t('login.password')" prop="password">
-          <el-input v-model="form.password" type="password" show-password :placeholder="$t('login.passwordPlaceholder')" />
-        </el-form-item>
-        <el-form-item v-if="isNative && !isRegister" class="remember-row">
-          <el-checkbox v-model="rememberPassword" @change="onRememberChange">{{ $t('login.rememberPassword') }}</el-checkbox>
+          <el-input
+            v-model="form.password"
+            type="password"
+            name="password"
+            :autocomplete="isRegister ? 'new-password' : 'current-password'"
+            show-password
+            :placeholder="$t('login.passwordPlaceholder')"
+          />
         </el-form-item>
         <el-form-item v-if="isRegister" :label="$t('login.confirmPassword')" prop="confirmPassword">
-          <el-input v-model="form.confirmPassword" type="password" show-password :placeholder="$t('login.confirmPasswordPlaceholder')" />
+          <el-input
+            v-model="form.confirmPassword"
+            type="password"
+            name="confirm-password"
+            autocomplete="new-password"
+            show-password
+            :placeholder="$t('login.confirmPasswordPlaceholder')"
+          />
         </el-form-item>
         <el-form-item :label="$t('login.captcha')" prop="captchaCode">
           <div class="captcha-row">
-            <el-input v-model="form.captchaCode" :placeholder="$t('login.captchaPlaceholder')" @keyup.enter="onSubmit" />
+            <el-input
+              v-model="form.captchaCode"
+              name="captcha"
+              autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              :placeholder="$t('login.captchaPlaceholder')"
+            />
             <img
               v-a11y-click
               v-if="captchaImage"
@@ -51,7 +79,10 @@
         </el-form-item>
 
         <RegistrationAgreement v-if="isRegister" ref="consent" v-model="privacyVersion" />
-        <el-button type="primary" class="submit-btn" :disabled="isRegister && !privacyVersion" :loading="loading" @click="onSubmit">
+        <el-button v-if="autofillReady && !isRegister" class="autofill-btn" :loading="autofilling" @click="onAutofill">
+          {{ $t('login.autofill') }}
+        </el-button>
+        <el-button type="primary" native-type="submit" class="submit-btn" :disabled="isRegister && !privacyVersion" :loading="loading">
           {{ isRegister ? $t('login.register') : $t('login.title') }}
         </el-button>
       </el-form>
@@ -79,7 +110,6 @@ import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@/stores/user'
 import { authApi } from '@/api'
 import { isNativeApp } from '@/utils/platform'
-import { readSavedCredentials, saveCredentials, clearSavedCredentials } from '@/native/secureStore'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
@@ -87,7 +117,22 @@ const route = useRoute()
 const userStore = useUserStore()
 const { t } = useI18n()
 const isNative = isNativeApp()
-const rememberPassword = ref(isNative)
+const autofillReady = ref(false)
+const autofilling = ref(false)
+let autofillPromise = null
+
+const loadAutofill = () => {
+  if (!isNative) return Promise.resolve(null)
+  if (!autofillPromise) autofillPromise = import('@/native/passwordAutofill').catch(() => null)
+  return autofillPromise
+}
+
+const saveToSystem = (username, password) => {
+  if (!isNative) return
+  loadAutofill()
+    .then((mod) => mod?.savePasswordToSystem(username, password))
+    .catch(() => {})
+}
 
 const LoginPrivacy = defineAsyncComponent(() => import('./LoginPrivacy.vue'))
 const showPrivacy = ref(false)
@@ -163,25 +208,29 @@ const loadCaptcha = async () => {
 }
 loadCaptcha()
 
-// 原生 App「记住密码」:启动时从系统安全存储回填账号密码(仅登录模式)
-const prefillSaved = async () => {
-  if (!isNative || isRegister.value) return
-  try {
-    const saved = await readSavedCredentials()
-    if (!saved) return
-    rememberPassword.value = true
-    if (!form.email && !form.password) {
-      form.email = saved.email
-      form.password = saved.password
-    }
-  } catch (e) {
-    // 读取失败不影响手动登录
-  }
-}
-onMounted(prefillSaved)
+onMounted(async () => {
+  const mod = await loadAutofill()
+  if (mod) autofillReady.value = await mod.passwordAutofillAvailable()
+})
 
-const onRememberChange = (checked) => {
-  if (isNative && !checked) clearSavedCredentials()
+// 系统密码管理器(面容/指纹解锁)填充账号密码
+const onAutofill = async () => {
+  if (autofilling.value) return
+  const mod = await loadAutofill()
+  if (!mod) return
+  autofilling.value = true
+  try {
+    const credential = await mod.fillPasswordFromSystem()
+    if (!credential) return
+    if (credential.username) form.email = credential.username
+    if (credential.password) form.password = credential.password
+    formRef.value?.clearValidate?.(['email', 'password'])
+  } catch (e) {
+    if (e?.code === 'NO_CREDENTIAL') ElMessage.warning(t('login.autofillEmpty'))
+    else if (e?.code !== 'USER_CANCELLED') ElMessage.warning(t('login.autofillFailed'))
+  } finally {
+    autofilling.value = false
+  }
 }
 
 const toggleMode = () => {
@@ -196,7 +245,6 @@ const toggleMode = () => {
     form.email = DEMO_EMAIL
     form.password = DEMO_PASSWORD
     form.captchaCode = 'qwer'
-    if (isNative) prefillSaved()
   }
   loadCaptcha()
 }
@@ -219,6 +267,7 @@ const onSubmit = async () => {
         inviteCode: regMode.value === 'join' ? form.inviteCode.trim() : '',
       }
       await userStore.register(payload)
+      saveToSystem(payload.email, payload.password)
       // 注册成功后不自动登录:跳转登录页,登录后才能访问自己的家庭
       ElMessage.success(regMode.value === 'create' ? t('login.createdHint') : t('login.joinedHint'))
       isRegister.value = false
@@ -235,10 +284,7 @@ const onSubmit = async () => {
         captchaId: captchaId.value,
         captchaCode: form.captchaCode.trim(),
       })
-      if (isNative) {
-        if (rememberPassword.value) await saveCredentials(email, password)
-        else await clearSavedCredentials()
-      }
+      if (!userStore.mustChangePassword) saveToSystem(email, password)
       ElMessage.success(t('login.loginSuccess'))
       // 首登强制改密:留在登录页让全局改密弹窗处理,改完再跳转(否则会拉一串被后端拦的接口)
       if (!userStore.mustChangePassword) router.push(route.query.redirect || '/')
@@ -325,17 +371,15 @@ html.dark .login-card {
   gap: 10px;
   width: 100%;
 }
-.remember-row {
-  margin-bottom: 12px;
-}
-.remember-row :deep(.el-form-item__content) {
-  line-height: 1.4;
-}
 .captcha-img {
   height: 32px;
   border-radius: 4px;
   cursor: pointer;
   border: 1px solid var(--color-border);
+}
+.autofill-btn {
+  width: 100%;
+  margin-bottom: 12px;
 }
 .submit-btn {
   width: 100%;
