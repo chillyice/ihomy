@@ -29,6 +29,9 @@
         <el-form-item :label="$t('login.password')" prop="password">
           <el-input v-model="form.password" type="password" show-password :placeholder="$t('login.passwordPlaceholder')" />
         </el-form-item>
+        <el-form-item v-if="isNative && !isRegister" class="remember-row">
+          <el-checkbox v-model="rememberPassword" @change="onRememberChange">{{ $t('login.rememberPassword') }}</el-checkbox>
+        </el-form-item>
         <el-form-item v-if="isRegister" :label="$t('login.confirmPassword')" prop="confirmPassword">
           <el-input v-model="form.confirmPassword" type="password" show-password :placeholder="$t('login.confirmPasswordPlaceholder')" />
         </el-form-item>
@@ -70,17 +73,21 @@
 <script setup>
 import RegistrationAgreement from '@/components/privacy/RegistrationAgreement.vue'
 import IhomyWordmark from '@/components/IhomyWordmark.vue'
-import { ref, reactive, computed, defineAsyncComponent, watch } from 'vue'
+import { ref, reactive, computed, defineAsyncComponent, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@/stores/user'
 import { authApi } from '@/api'
+import { isNativeApp } from '@/utils/platform'
+import { readSavedCredentials, saveCredentials, clearSavedCredentials } from '@/native/secureStore'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const { t } = useI18n()
+const isNative = isNativeApp()
+const rememberPassword = ref(isNative)
 
 const LoginPrivacy = defineAsyncComponent(() => import('./LoginPrivacy.vue'))
 const showPrivacy = ref(false)
@@ -156,6 +163,27 @@ const loadCaptcha = async () => {
 }
 loadCaptcha()
 
+// 原生 App「记住密码」:启动时从系统安全存储回填账号密码(仅登录模式)
+const prefillSaved = async () => {
+  if (!isNative || isRegister.value) return
+  try {
+    const saved = await readSavedCredentials()
+    if (!saved) return
+    rememberPassword.value = true
+    if (!form.email && !form.password) {
+      form.email = saved.email
+      form.password = saved.password
+    }
+  } catch (e) {
+    // 读取失败不影响手动登录
+  }
+}
+onMounted(prefillSaved)
+
+const onRememberChange = (checked) => {
+  if (isNative && !checked) clearSavedCredentials()
+}
+
 const toggleMode = () => {
   privacyVersion.value = ''
   isRegister.value = !isRegister.value
@@ -168,6 +196,7 @@ const toggleMode = () => {
     form.email = DEMO_EMAIL
     form.password = DEMO_PASSWORD
     form.captchaCode = 'qwer'
+    if (isNative) prefillSaved()
   }
   loadCaptcha()
 }
@@ -198,12 +227,18 @@ const onSubmit = async () => {
       form.captchaCode = ''
       loadCaptcha()
     } else {
+      const email = form.email.trim()
+      const password = form.password
       await userStore.login({
-        email: form.email.trim(),
-        password: form.password,
+        email,
+        password,
         captchaId: captchaId.value,
         captchaCode: form.captchaCode.trim(),
       })
+      if (isNative) {
+        if (rememberPassword.value) await saveCredentials(email, password)
+        else await clearSavedCredentials()
+      }
       ElMessage.success(t('login.loginSuccess'))
       // 首登强制改密:留在登录页让全局改密弹窗处理,改完再跳转(否则会拉一串被后端拦的接口)
       if (!userStore.mustChangePassword) router.push(route.query.redirect || '/')
@@ -289,6 +324,12 @@ html.dark .login-card {
   display: flex;
   gap: 10px;
   width: 100%;
+}
+.remember-row {
+  margin-bottom: 12px;
+}
+.remember-row :deep(.el-form-item__content) {
+  line-height: 1.4;
 }
 .captcha-img {
   height: 32px;

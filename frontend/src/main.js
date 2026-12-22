@@ -15,7 +15,7 @@ import 'element-plus/es/components/loading/style/css'
 import { initTheme } from './theme'
 import { a11yClick } from './utils/a11y'
 import { isNativeApp } from './utils/platform'
-import { setBootTokens } from './stores/user'
+import { applyBootTokens, setBootTokens } from './stores/user'
 import { useAppIconStore } from './stores/appIcon'
 import { watchServiceWorkerUpdates } from './utils/chunkHeal'
 
@@ -33,14 +33,20 @@ if (isNativeApp()) document.documentElement.classList.add('app-native')
 async function loadBootTokens() {
   const { readTokens } = await import('./native/secureStore')
   const tokens = await readTokens()
-  if (tokens) setBootTokens(tokens)
+  if (!tokens) return
+  setBootTokens(tokens)
+  // 超过等待时限才读到的令牌:补进已创建的 store,避免这次启动一直停在未登录态
+  if (applyBootTokens(tokens)) {
+    const current = router.currentRoute.value
+    if (current.name === 'Login') router.replace(current.query.redirect || '/')
+  }
 }
 
 async function preloadNativeSession() {
   if (!isNativeApp()) return
   try {
-    // 原生桥异常绝不能让启动卡住:最多等 1.5s,读不到就按未登录启动
-    const timeout = new Promise((resolve) => setTimeout(resolve, 1500))
+    // 原生桥异常绝不能让启动卡住:最多等 3s,读不到就按未登录启动(晚到仍会回填)
+    const timeout = new Promise((resolve) => setTimeout(resolve, 3000))
     await Promise.race([loadBootTokens(), timeout])
   } catch (e) {
     console.warn('[native] 启动读取登录态失败', e)

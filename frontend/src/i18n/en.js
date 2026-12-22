@@ -456,6 +456,7 @@ export default {
     inviteCodePlaceholder: 'Enter the invite code from family',
     emailPlaceholder: 'Email is your account',
     passwordPlaceholder: 'Enter your password',
+    rememberPassword: 'Remember password',
     confirmPasswordPlaceholder: 'Enter your password again',
     captchaRefresh: 'Click to refresh',
     emailRequired: 'Please enter your email',

@@ -4,13 +4,30 @@
 import { defineStore } from 'pinia'
 import request from '@/api/request'
 import { isNativeApp } from '@/utils/platform'
-import { writeTokens, clearTokens } from '@/native/secureStore'
+import { writeTokens, clearTokens, readSavedCredentials, saveCredentials } from '@/native/secureStore'
 
 // 壳内 Keystore 是异步的:main.js 在挂载前把令牌预读到这里,store 首次初始化即可拿到,
 // 避免首帧以游客态渲染(否则会先拉一批游客数据再突变登录态)
 let bootTokens = null
+// 用户已显式改过登录态(登录/登出)后,晚到的启动预读结果不得再回填覆盖
+let tokensTouched = false
 export function setBootTokens(tokens) {
-  bootTokens = tokens
+  if (tokens?.token) bootTokens = tokens
+}
+// 启动预读超过等待时限才返回时,把令牌补进已经创建的 store;
+// 若期间已发生登录/登出或 store 已有令牌则忽略,防止旧令牌复活
+export function applyBootTokens(tokens) {
+  if (!tokens?.token || tokensTouched) return false
+  try {
+    const store = useUserStore()
+    if (store.token || store.refreshToken) return false
+    store.token = tokens.token
+    store.refreshToken = tokens.refreshToken || ''
+    bootTokens = tokens
+    return true
+  } catch {
+    return false
+  }
 }
 
 export const useUserStore = defineStore('user', {
@@ -61,7 +78,7 @@ export const useUserStore = defineStore('user', {
     async login(payload) {
       // 登录成功后保存 token 与用户信息,并同步 localStorage
       const data = await request.post('/auth/login', payload)
-      this.setToken(data.accessToken, data.refreshToken)
+      await this.setToken(data.accessToken, data.refreshToken)
       this.userInfo = data.user
       localStorage.setItem('userInfo', JSON.stringify(data.user))
       return data
@@ -85,14 +102,16 @@ export const useUserStore = defineStore('user', {
       if (!this.refreshToken) throw new Error('no refresh token')
       // 用 refresh token 换取新 access token(由请求拦截器 401 流程调用)
       const data = await request.post('/auth/refresh', { refreshToken: this.refreshToken })
-      this.setToken(data.accessToken, data.refreshToken)
+      // 轮换后的 refresh token 必须落盘完成再返回:进程随后被挂起/杀死时,
+      // 旧令牌已被服务端拉黑,丢了新令牌下次启动就会被登出
+      await this.setToken(data.accessToken, data.refreshToken)
       this.userInfo = data.user
       localStorage.setItem('userInfo', JSON.stringify(data.user))
     },
     async switchFamily(familyId, setDefault = false) {
       // 切换当前家庭:后端按新家庭重签 token,前端整体替换本地凭证
       const data = await request.post('/auth/family/switch', { familyId, setDefault })
-      this.setToken(data.accessToken, data.refreshToken)
+      await this.setToken(data.accessToken, data.refreshToken)
       this.userInfo = data.user
       localStorage.setItem('userInfo', JSON.stringify(data.user))
       return data
@@ -100,9 +119,20 @@ export const useUserStore = defineStore('user', {
     async changePassword(payload) {
       // 修改密码:后端重签令牌并清除强制改密标记,整体替换本地凭证
       const data = await request.put('/profile/password', payload)
-      this.setToken(data.accessToken, data.refreshToken)
+      await this.setToken(data.accessToken, data.refreshToken)
       this.userInfo = data.user
       localStorage.setItem('userInfo', JSON.stringify(data.user))
+      // 原生 App「记住密码」:改密后同步更新已保存的密码,避免下次登录预填旧密码
+      if (isNativeApp()) {
+        try {
+          const saved = await readSavedCredentials()
+          if (saved && (!data.user?.username || saved.email === data.user.username)) {
+            await saveCredentials(saved.email, payload.newPassword || '')
+          }
+        } catch (e) {
+          // 更新失败不影响改密结果
+        }
+      }
       return data
     },
     // 同步账本档位(账本页每次进入都向 /book/permission 取一次最新值,家长改档后无需重新登录)
@@ -118,21 +148,24 @@ export const useUserStore = defineStore('user', {
       localStorage.setItem('userInfo', JSON.stringify(this.userInfo))
     },
     setToken(token, refreshToken) {
+      tokensTouched = true
       this.token = token
       // 首登强制改密时后端不签发刷新令牌(refreshToken 为 null),归一为空串避免存成 "null"
       this.refreshToken = refreshToken || ''
       if (isNativeApp()) {
-        // 侧载包无商店保护:令牌只进 Keystore,localStorage 不落敏感值
-        writeTokens(this.token, this.refreshToken).catch(() => {})
-      } else {
-        localStorage.setItem('token', token || '')
-        localStorage.setItem('refreshToken', refreshToken || '')
+        // 侧载包无商店保护:令牌只进 Keystore,localStorage 不落敏感值;
+        // 返回落盘 Promise,续期等关键路径会 await 它确保轮换结果已持久化
+        return writeTokens(this.token, this.refreshToken).catch(() => {})
       }
+      localStorage.setItem('token', token || '')
+      localStorage.setItem('refreshToken', refreshToken || '')
+      return Promise.resolve()
     },
     bumpBgMusic() {
       this.bgMusicVersion++
     },
     logout() {
+      tokensTouched = true
       // 通知后端登出(access 与本次会话的 refresh token 一并吊销),再清空本地登录态
       if (this.token || this.refreshToken) request.post('/auth/logout', { refreshToken: this.refreshToken }).catch(() => {})
       this.token = ''

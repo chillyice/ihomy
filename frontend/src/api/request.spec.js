@@ -17,6 +17,7 @@ const token = (expOffsetSec) => {
 }
 const EXPIRED = token(-60) // access token 已过期
 const VALID = token(3600) // 未过期
+const VALID2 = token(7200) // 续期后的新令牌
 const REFRESH_OK = token(7 * 86400) // 刷新令牌仍在有效期
 
 // 假 adapter:记录每次真正发出的请求,直接回成功响应
@@ -96,6 +97,83 @@ describe('请求预检续期', () => {
     store.refresh.mockRejectedValue(new Error('refresh failed'))
     await request.get('/public/weather')
     expect(sent).toHaveLength(1)
+  })
+
+  it('/auth/widget-token 等需登录端点也参与预检续期,不因过期令牌被拒后登出', async () => {
+    store.token = EXPIRED
+    store.refreshToken = REFRESH_OK
+    await request.post('/auth/widget-token')
+    expect(store.refresh).toHaveBeenCalledTimes(1)
+    expect(sent).toHaveLength(1)
+    expect(sent[0].auth).toBe(`Bearer ${VALID}`)
+    expect(store.logout).not.toHaveBeenCalled()
+  })
+})
+
+describe('业务码 401 续期重放', () => {
+  const biz401 = (config) => ({ data: { code: 401, message: '未登录' }, status: 200, statusText: 'OK', headers: {}, config })
+  const ok = (data, config) => ({ data: { code: 0, message: 'success', data }, status: 200, statusText: 'OK', headers: {}, config })
+
+  it('HTTP 200 + 业务码 401:先续期重放一次,不直接登出', async () => {
+    store.token = VALID
+    store.refreshToken = REFRESH_OK
+    store.refresh.mockImplementation(async () => {
+      store.token = VALID2
+    })
+    let calls = 0
+    request.defaults.adapter = async (config) => {
+      sent.push({ url: config.url, auth: config.headers?.Authorization })
+      calls++
+      return calls === 1 ? biz401(config) : ok({ ok: true }, config)
+    }
+    await expect(request.post('/auth/widget-token')).resolves.toEqual({ ok: true })
+    expect(store.refresh).toHaveBeenCalledTimes(1)
+    expect(sent.map((s) => s.auth)).toEqual([`Bearer ${VALID}`, `Bearer ${VALID2}`])
+    expect(store.logout).not.toHaveBeenCalled()
+  })
+
+  it('请求发出后令牌已被其他请求续期:直接携当前令牌重放,不重复续期', async () => {
+    store.token = VALID
+    store.refreshToken = REFRESH_OK
+    let calls = 0
+    request.defaults.adapter = async (config) => {
+      sent.push({ url: config.url, auth: config.headers?.Authorization })
+      calls++
+      if (calls === 1) {
+        store.token = VALID2 // 模拟并发请求完成续期
+        return biz401(config)
+      }
+      return ok({}, config)
+    }
+    await request.get('/auth/families')
+    expect(store.refresh).not.toHaveBeenCalled()
+    expect(sent.map((s) => s.auth)).toEqual([`Bearer ${VALID}`, `Bearer ${VALID2}`])
+    expect(store.logout).not.toHaveBeenCalled()
+  })
+
+  it('续期后仍是业务码 401:判定会话失效并登出(仅重放一次)', async () => {
+    store.token = VALID
+    store.refreshToken = REFRESH_OK
+    store.refresh.mockImplementation(async () => {
+      store.token = VALID2
+    })
+    let calls = 0
+    request.defaults.adapter = async (config) => {
+      calls++
+      return biz401(config)
+    }
+    await expect(request.get('/auth/families')).rejects.toMatchObject({ code: 401 })
+    expect(calls).toBe(2)
+    expect(store.logout).toHaveBeenCalledTimes(1)
+  })
+
+  it('刷新令牌端点自身被拒(业务码 401)才直接登出,不递归续期', async () => {
+    store.token = VALID
+    store.refreshToken = REFRESH_OK
+    request.defaults.adapter = async (config) => biz401(config)
+    await expect(request.post('/auth/refresh', { refreshToken: REFRESH_OK })).rejects.toMatchObject({ code: 401 })
+    expect(store.refresh).not.toHaveBeenCalled()
+    expect(store.logout).toHaveBeenCalledTimes(1)
   })
 })
 

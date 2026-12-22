@@ -426,6 +426,7 @@ export default {
     inviteCodePlaceholder: '输入家人分享给你的邀请码',
     emailPlaceholder: '邮箱即登录账号',
     passwordPlaceholder: '请输入密码',
+    rememberPassword: '记住密码',
     confirmPasswordPlaceholder: '请再次输入密码',
     captchaRefresh: '点击刷新',
     emailRequired: '请输入注册邮箱',
