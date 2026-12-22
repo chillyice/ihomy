@@ -303,7 +303,7 @@ function cancelDragClick(e) {
   color: var(--color-text);
   min-width: 0;
 }
-.atlas :where(button) {
+.atlas :where(button:not(.hs-filter-chip)) {
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -332,10 +332,26 @@ nav,
   justify-content: space-between;
 }
 .atlas-nav {
-  margin: 0 0 9px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 nav {
+  gap: 10px;
+}
+.atlas-nav .hs-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
+  height: auto;
+  min-height: 34px;
+  padding: 5px 14px;
+  line-height: 1.4;
+}
+.atlas-nav label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .atlas-nav label,
 .caption,
@@ -625,11 +641,15 @@ button.ornament:hover {
     width: 3510px;
   }
   nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
-    gap: 6px;
+    gap: 10px 8px;
   }
-  .atlas-nav {
-    gap: 4px;
+  .atlas-nav .hs-filter-chip {
+    min-height: 38px;
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
   }
   .caption {
     gap: 4px;
@@ -641,6 +661,11 @@ button.ornament:hover {
   }
   .growth small {
     font-size: 11px;
+  }
+}
+@container (max-width:320px) {
+  nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (prefers-reduced-motion: reduce) {
