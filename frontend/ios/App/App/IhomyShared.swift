@@ -882,14 +882,44 @@ enum IhomyNotify {
         center.removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 
-    private static func content(title: String, body: String, link: String?) -> UNMutableNotificationContent {
+    private static func content(title: String, body: String, link: String?, iconCode: String = "") -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         if let link {
             content.userInfo = ["cap_extra": ["link": link]]
         }
+        if !iconCode.isEmpty, let attachment = weatherAttachment(iconCode: iconCode) {
+            content.attachments = [attachment]
+        }
         return content
+    }
+
+    /// 通知图标用 App 资产里的和风天气图标(与 Android 通知同一套);iOS 通知左下角仍是 App 图标,
+    /// 这里通过附件在通知右侧显示天气图标。资源缺失时静默跳过,不影响通知本身。
+    private static func weatherAttachment(iconCode: String) -> UNNotificationAttachment? {
+        #if canImport(UIKit)
+        let name: String
+        switch IhomyWeatherKind.of(iconCode) {
+        case .sun: name = "ihomy_weather_sun"
+        case .partly: name = "ihomy_weather_partly"
+        case .cloud: name = "ihomy_weather_cloud"
+        case .rain: name = "ihomy_weather_rain"
+        case .thunder: name = "ihomy_weather_thunder"
+        case .snow: name = "ihomy_weather_snow"
+        case .fog: name = "ihomy_weather_fog"
+        }
+        guard let image = UIImage(named: name), let data = image.pngData() else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png")
+        do {
+            try data.write(to: url, options: .atomic)
+            return try UNNotificationAttachment(identifier: "ihomy-weather", url: url, options: nil)
+        } catch {
+            return nil
+        }
+        #else
+        return nil
+        #endif
     }
 
     static func postUnread(chat: Int, notice: Int) {
@@ -922,7 +952,7 @@ enum IhomyNotify {
 
     /// 每日天气用重复日历触发器:即使 App 长期没被系统唤醒,到点也会安静显示一条。
     /// 内容取最近一次后台同步抓到的文案,后台任务再跑一次时会覆盖成新的一天。
-    static func scheduleDailyWeather(title: String, body: String) {
+    static func scheduleDailyWeather(title: String, body: String, iconCode: String) {
         remove([weatherIdentifier])
         guard IhomyPrefs.dailyWeatherEnabled else { return }
         let minute = IhomyPrefs.dailyWeatherMinute
@@ -930,7 +960,7 @@ enum IhomyNotify {
         components.hour = minute / 60
         components.minute = minute % 60
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
-        let content = content(title: title, body: body, link: "/weather")
+        let content = content(title: title, body: body, link: "/weather", iconCode: iconCode)
         content.categoryIdentifier = "IHOMY_WEATHER"
         content.interruptionLevel = .passive
         content.sound = nil
@@ -941,8 +971,8 @@ enum IhomyNotify {
         remove([weatherIdentifier])
     }
 
-    static func previewWeather(title: String, body: String) {
-        let content = content(title: title, body: body, link: "/weather")
+    static func previewWeather(title: String, body: String, iconCode: String) {
+        let content = content(title: title, body: body, link: "/weather", iconCode: iconCode)
         content.categoryIdentifier = "IHOMY_WEATHER"
         content.interruptionLevel = .active
         add(UNNotificationRequest(identifier: weatherPrefix + "preview", content: content, trigger: nil))
@@ -1028,17 +1058,20 @@ enum IhomyBackground {
         if today == IhomyPrefs.lastWeatherDate {
             // 已经发过:仍刷新一次重复通知的文案,保证明天到点内容是新的
             if let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token) {
-                IhomyNotify.scheduleDailyWeather(title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot))
+                IhomyNotify.scheduleDailyWeather(
+                    title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot), iconCode: snapshot.iconDay)
             }
             return
         }
         guard let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token) else { return }
         let allowed = await IhomyNotify.ensureAuthorization()
         guard allowed else { return }
-        IhomyNotify.scheduleDailyWeather(title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot))
+        IhomyNotify.scheduleDailyWeather(
+            title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot), iconCode: snapshot.iconDay)
         if distance <= 30 {
             // 到点这个窗口里直接发一条,重复触发器负责后面的日子
-            IhomyNotify.previewWeather(title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot))
+            IhomyNotify.previewWeather(
+                title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot), iconCode: snapshot.iconDay)
         }
         IhomyPrefs.lastWeatherDate = today
     }

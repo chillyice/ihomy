@@ -175,7 +175,8 @@ class IhomyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("network")
                 return
             }
-            IhomyNotify.previewWeather(title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot))
+            IhomyNotify.previewWeather(
+                title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot), iconCode: snapshot.iconDay)
             call.resolve()
         }
     }
@@ -218,7 +219,8 @@ class IhomyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             guard await IhomyNotify.ensureAuthorization() else { return }
             guard let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token) else { return }
-            IhomyNotify.scheduleDailyWeather(title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot))
+            IhomyNotify.scheduleDailyWeather(
+                title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot), iconCode: snapshot.iconDay)
         }
     }
 }
