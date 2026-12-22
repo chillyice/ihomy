@@ -1437,6 +1437,8 @@ INSERT INTO `sys_dict_item` (`dict_group`, `dict_value`, `meaning`) VALUES
 ('vault_category', 'DEVICE', '设备'),
 ('vault_category', 'WIFI',   '无线网络'),
 ('vault_category', 'OTHER',  '其他'),
+('vault_kind', 'CREDENTIAL', '账号密码'),
+('vault_kind', 'SECRET',     '保密文本'),
 -- 家庭贷款记录字典(V9.101)
 ('loan_channel', 'COMMERCIAL', '商业贷款'),
 ('loan_channel', 'FUND',       '公积金贷款'),
@@ -2177,18 +2179,21 @@ INSERT INTO `sys_oss_component` (`name`, `component_type`, `package_ref`, `curre
 -- NPM/MAVEN 直接依赖交由 Renovate 检测 + 生成 PR,SERVICE 独立服务由台账内部维护(默认 INTERNAL)
 
 -- ------------------------------------------------------------
--- 60. family_vault_item 家庭保险箱条目(V9.98):家庭共享的账号密码保管箱
---     password_enc 存 ENC(Base64(iv+密文+tag)) 密文(盐值 sys_parameter.aes-salt);
---     列表接口只出掩码,明文仅经 /vault/{id}/password 揭示(写操作日志)
+-- 60. family_vault_item 家庭保险箱条目(V9.98):家庭共享的账号密码与保密文本保管箱
+--     kind 区分 CREDENTIAL账密 / SECRET保密文本(V18.85);
+--     password_enc / secret_enc 存 ENC(Base64(iv+密文+tag)) 密文(盐值 sys_parameter.aes-salt);
+--     列表接口只出掩码,明文仅经 /vault/{id}/password 或 /vault/{id}/secret 揭示(写操作日志)
 -- ------------------------------------------------------------
 DROP TABLE IF EXISTS `family_vault_item`;
 CREATE TABLE `family_vault_item` (
   `id`           BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
   `family_id`    BIGINT        NOT NULL COMMENT '所属家庭ID',
+  `kind`         VARCHAR(20)   NOT NULL DEFAULT 'CREDENTIAL' COMMENT '条目类型: CREDENTIAL账密/SECRET保密文本',
   `name`         VARCHAR(100)  NOT NULL COMMENT '条目名称(如:家庭网盘)',
   `category`     VARCHAR(30)   NOT NULL DEFAULT 'OTHER' COMMENT '分类: SITE网站/APP应用/BANK银行卡/DEVICE设备/WIFI无线网络/SOCIAL社交/OTHER其他',
   `username`     VARCHAR(200)  DEFAULT NULL COMMENT '账号/用户名',
   `password_enc` VARCHAR(1024) DEFAULT NULL COMMENT '密码密文 ENC(...)(AES-GCM,盐值 sys_parameter.aes-salt)',
+  `secret_enc`   MEDIUMTEXT    COMMENT '保密文本密文 ENC(...)(AES-GCM,盐值 sys_parameter.aes-salt,仅 SECRET)',
   `url`          VARCHAR(500)  DEFAULT NULL COMMENT '登录地址',
   `tags`         VARCHAR(200)  DEFAULT NULL COMMENT '标签(逗号分隔,可搜索)',
   `note`         VARCHAR(1000) DEFAULT NULL COMMENT '备注',
@@ -2199,7 +2204,7 @@ CREATE TABLE `family_vault_item` (
   `updated_at`   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   KEY `idx_family_created` (`family_id`, `deleted`, `created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='家庭保险箱条目(账号密码保管箱)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='家庭保险箱条目(账号密码与保密文本保管箱)';
 
 -- ------------------------------------------------------------
 -- 61. family_loan 家庭贷款记录(V9.101):登记真实贷款,还款流水由前端按事件时间轴重算

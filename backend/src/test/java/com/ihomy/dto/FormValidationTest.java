@@ -55,6 +55,8 @@ class FormValidationTest {
         ok.setNote(repeat("备", 1000));
         ok.setCategory(repeat("c", 30));
         ok.setVisibility(repeat("v", 20));
+        ok.setKind(repeat("k", 20));
+        ok.setSecret(repeat("密", 20000));
         assertThat(invalidFields(ok)).isEmpty();
 
         VaultItemDTO over = new VaultItemDTO();
@@ -66,8 +68,10 @@ class FormValidationTest {
         over.setNote(repeat("备", 1001));
         over.setCategory(repeat("c", 31));
         over.setVisibility(repeat("v", 21));
+        over.setKind(repeat("k", 21));
+        over.setSecret(repeat("密", 20001));
         assertThat(invalidFields(over)).containsExactlyInAnyOrder(
-                "name", "username", "password", "url", "tags", "note", "category", "visibility");
+                "name", "username", "password", "url", "tags", "note", "category", "visibility", "kind", "secret");
     }
 
     @Test

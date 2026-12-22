@@ -1,4 +1,4 @@
-<!-- 家庭保险箱:家庭共用的账号密码条目(内容直接可见,查看/复制密码需再次输入登录密码并留痕) -->
+<!-- 家庭保险箱:家庭共用的账号密码与保密文本条目(内容直接可见,查看/复制密码或保密内容需再次输入登录密码并留痕) -->
 <template>
   <div class="page">
     <!-- 指纹门:开启后进页先验证身份(5 分钟内免二次),只是本地遮挡;密码明文仍由服务端校验 -->
@@ -22,14 +22,21 @@
               ><el-icon><Search /></el-icon
             ></template>
           </el-input>
-          <el-select v-model="category" size="small" class="vault-cat">
+          <el-radio-group v-model="kindFilter" size="small" class="vault-kind">
+            <el-radio-button value="">{{ $t('vault.kindAll') }}</el-radio-button>
+            <el-radio-button value="CREDENTIAL">{{ $t('vault.kindCredential') }}</el-radio-button>
+            <el-radio-button value="SECRET">{{ $t('vault.kindSecret') }}</el-radio-button>
+          </el-radio-group>
+          <el-select v-if="kindFilter !== 'SECRET'" v-model="category" size="small" class="vault-cat">
             <el-option :label="$t('vault.allCategories')" value="" />
             <el-option v-for="c in CATEGORIES" :key="c" :label="catText(c)" :value="c" />
           </el-select>
         </div>
         <div class="tb-right">
           <span v-if="filtered.length" class="vault-count">{{ $t('vault.count', { n: filtered.length }) }}</span>
-          <el-button v-if="canManage" type="primary" @click="openEditor()">{{ $t('vault.add') }}</el-button>
+          <el-button v-if="canManage" type="primary" @click="openEditor()">{{
+            kindFilter === 'SECRET' ? $t('vault.addSecret') : $t('vault.add')
+          }}</el-button>
         </div>
       </PageToolbar>
 
@@ -39,46 +46,71 @@
             <div class="vc-head paper-heading">
               <span class="vc-name" :title="item.name">{{ item.name }}</span>
               <div class="vc-tags">
-                <el-tag size="small" effect="plain">{{ catText(item.category) }}</el-tag>
+                <el-tag v-if="isSecret(item)" size="small" type="success" effect="plain">{{ kindText(item.kind) }}</el-tag>
+                <el-tag v-else size="small" effect="plain">{{ catText(item.category) }}</el-tag>
                 <el-tag v-if="item.visibility === 'PRIVATE'" size="small" type="warning" effect="plain">
                   {{ $t('vault.privateTag') }}
                 </el-tag>
               </div>
             </div>
 
-            <div class="vc-row">
-              <span class="vc-label">{{ $t('vault.username') }}</span>
-              <span v-if="item.username" class="vc-value" :title="item.username">{{ item.username }}</span>
-              <span v-else class="vc-empty">{{ $t('vault.noUsername') }}</span>
-              <span v-a11y-click v-if="item.username" class="vc-icon" :title="$t('vault.copyUsername')" @click="copyUsername(item)">
-                <el-icon><DocumentCopy /></el-icon>
-              </span>
-            </div>
+            <template v-if="isSecret(item)">
+              <div class="vc-row">
+                <span class="vc-label">{{ $t('vault.secret') }}</span>
+                <span v-if="item.secretMasked" class="vc-value vc-mask">{{ item.secretMasked }}</span>
+                <span v-else class="vc-empty">{{ $t('vault.noSecret') }}</span>
+                <template v-if="item.secretMasked">
+                  <span
+                    v-a11y-click
+                    class="vc-icon"
+                    :title="revealed[item.id] !== undefined ? $t('vault.hide') : $t('vault.revealSecret')"
+                    @click="toggleReveal(item)"
+                  >
+                    <el-icon><View v-if="revealed[item.id] === undefined" /><Hide v-else /></el-icon>
+                  </span>
+                  <span v-a11y-click class="vc-icon" :title="$t('vault.copySecret')" @click="copyValue(item)">
+                    <el-icon><DocumentCopy /></el-icon>
+                  </span>
+                </template>
+              </div>
+              <pre v-if="revealed[item.id] !== undefined" class="vc-secret-plain">{{ revealed[item.id] || '—' }}</pre>
+            </template>
 
-            <div class="vc-row">
-              <span class="vc-label">{{ $t('vault.password') }}</span>
-              <span v-if="revealed[item.id] !== undefined" class="vc-value vc-plain">{{ revealed[item.id] || '—' }}</span>
-              <span v-else-if="item.passwordMasked" class="vc-value vc-mask">{{ item.passwordMasked }}</span>
-              <span v-else class="vc-empty">{{ $t('vault.noPassword') }}</span>
-              <template v-if="item.passwordMasked">
-                <span
-                  v-a11y-click
-                  class="vc-icon"
-                  :title="revealed[item.id] !== undefined ? $t('vault.hide') : $t('vault.reveal')"
-                  @click="toggleReveal(item)"
-                >
-                  <el-icon><View v-if="revealed[item.id] === undefined" /><Hide v-else /></el-icon>
-                </span>
-                <span v-a11y-click class="vc-icon" :title="$t('vault.copyPassword')" @click="copyPassword(item)">
+            <template v-else>
+              <div class="vc-row">
+                <span class="vc-label">{{ $t('vault.username') }}</span>
+                <span v-if="item.username" class="vc-value" :title="item.username">{{ item.username }}</span>
+                <span v-else class="vc-empty">{{ $t('vault.noUsername') }}</span>
+                <span v-a11y-click v-if="item.username" class="vc-icon" :title="$t('vault.copyUsername')" @click="copyUsername(item)">
                   <el-icon><DocumentCopy /></el-icon>
                 </span>
-              </template>
-            </div>
+              </div>
 
-            <div v-if="item.url" class="vc-row">
-              <span class="vc-label">{{ $t('vault.url') }}</span>
-              <a class="vc-link" :href="item.url" target="_blank" rel="noopener noreferrer" :title="item.url">{{ item.url }}</a>
-            </div>
+              <div class="vc-row">
+                <span class="vc-label">{{ $t('vault.password') }}</span>
+                <span v-if="revealed[item.id] !== undefined" class="vc-value vc-plain">{{ revealed[item.id] || '—' }}</span>
+                <span v-else-if="item.passwordMasked" class="vc-value vc-mask">{{ item.passwordMasked }}</span>
+                <span v-else class="vc-empty">{{ $t('vault.noPassword') }}</span>
+                <template v-if="item.passwordMasked">
+                  <span
+                    v-a11y-click
+                    class="vc-icon"
+                    :title="revealed[item.id] !== undefined ? $t('vault.hide') : $t('vault.reveal')"
+                    @click="toggleReveal(item)"
+                  >
+                    <el-icon><View v-if="revealed[item.id] === undefined" /><Hide v-else /></el-icon>
+                  </span>
+                  <span v-a11y-click class="vc-icon" :title="$t('vault.copyPassword')" @click="copyValue(item)">
+                    <el-icon><DocumentCopy /></el-icon>
+                  </span>
+                </template>
+              </div>
+
+              <div v-if="item.url" class="vc-row">
+                <span class="vc-label">{{ $t('vault.url') }}</span>
+                <a class="vc-link" :href="item.url" target="_blank" rel="noopener noreferrer" :title="item.url">{{ item.url }}</a>
+              </div>
+            </template>
 
             <div v-if="item.note" class="vc-note">{{ item.note }}</div>
 
@@ -116,13 +148,29 @@
       </div>
     </template>
 
-    <!-- 条目编辑:密码留空表示不改;生成器挂在密码输入框旁 -->
-    <el-dialog v-model="editor.visible" append-to-body :title="editor.form.id ? $t('vault.edit') : $t('vault.add')" width="480px">
+    <!-- 条目编辑:密码/保密内容留空表示不改;生成器挂在密码输入框旁 -->
+    <el-dialog
+      v-model="editor.visible"
+      append-to-body
+      :title="editor.form.id ? $t('vault.edit') : editor.form.kind === 'SECRET' ? $t('vault.addSecret') : $t('vault.add')"
+      width="480px"
+    >
       <el-form :model="editor.form" label-position="top">
-        <el-form-item :label="$t('vault.name')">
-          <el-input v-model="editor.form.name" :placeholder="$t('vault.namePlaceholder')" maxlength="100" />
+        <el-form-item :label="$t('vault.kind')">
+          <el-radio-group v-model="editor.form.kind" :disabled="!!editor.form.id">
+            <el-radio value="CREDENTIAL">{{ $t('vault.kindCredential') }}</el-radio>
+            <el-radio value="SECRET">{{ $t('vault.kindSecret') }}</el-radio>
+          </el-radio-group>
+          <div v-if="!editor.form.id" class="vault-kind-tip">{{ $t('vault.kindTip') }}</div>
         </el-form-item>
-        <el-form-item :label="$t('vault.category')">
+        <el-form-item :label="$t('vault.name')">
+          <el-input
+            v-model="editor.form.name"
+            :placeholder="editor.form.kind === 'SECRET' ? $t('vault.secretNamePlaceholder') : $t('vault.namePlaceholder')"
+            maxlength="100"
+          />
+        </el-form-item>
+        <el-form-item v-if="editor.form.kind !== 'SECRET'" :label="$t('vault.category')">
           <el-select v-model="editor.form.category" style="width: 100%">
             <el-option v-for="c in CATEGORIES" :key="c" :label="catText(c)" :value="c" />
           </el-select>
@@ -133,10 +181,10 @@
             <el-radio value="PRIVATE">{{ $t('vault.visPrivate') }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item :label="$t('vault.username')">
+        <el-form-item v-if="editor.form.kind !== 'SECRET'" :label="$t('vault.username')">
           <el-input v-model="editor.form.username" :placeholder="$t('vault.usernamePlaceholder')" maxlength="200" />
         </el-form-item>
-        <el-form-item :label="$t('vault.password')">
+        <el-form-item v-if="editor.form.kind !== 'SECRET'" :label="$t('vault.password')">
           <div class="vault-pw-row">
             <el-input
               v-model="editor.form.password"
@@ -190,8 +238,19 @@
             {{ strengthHintText }}
           </div>
         </el-form-item>
-        <el-form-item :label="$t('vault.url')">
+        <el-form-item v-if="editor.form.kind !== 'SECRET'" :label="$t('vault.url')">
           <el-input v-model="editor.form.url" :placeholder="$t('vault.urlPlaceholder')" maxlength="500" />
+        </el-form-item>
+        <el-form-item v-else :label="$t('vault.secret')">
+          <el-input
+            v-model="editor.form.secret"
+            type="textarea"
+            class="vault-secret-input"
+            :rows="7"
+            :placeholder="editor.form.id ? $t('vault.secretKeep') : $t('vault.secretPlaceholder')"
+            maxlength="20000"
+            show-word-limit
+          />
         </el-form-item>
         <el-form-item :label="$t('vault.tags')">
           <el-select
@@ -226,7 +285,7 @@
       @closed="resetUnlock"
     >
       <div class="vault-unlock">
-        <p class="vault-unlock-hint">{{ $t('vault.unlockHint', { name: unlock.item?.name || '' }) }}</p>
+        <p class="vault-unlock-hint">{{ unlockHint }}</p>
         <el-input
           ref="unlockInput"
           v-model="unlock.password"
@@ -250,8 +309,8 @@
 </template>
 
 <script setup>
-// 保险箱页:条目卡片墙 + 搜索/分类筛选;内容直接可见,查看/复制密码需再次输入登录密码,
-// 复制后 10 秒自动清剪贴板,揭示 30 秒自动隐藏。
+// 保险箱页:账密/保密文本条目卡片墙 + 搜索/类型/分类筛选;内容直接可见,
+// 查看/复制密码或保密内容需再次输入登录密码,复制后 10 秒自动清剪贴板,揭示 30 秒自动隐藏。
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -287,6 +346,7 @@ const loadError = ref(false)
 const saving = ref(false)
 const list = ref([])
 const keyword = ref('')
+const kindFilter = ref('')
 const category = ref('')
 const revealed = reactive({})
 const editor = reactive({ visible: false, form: {}, tags: [] })
@@ -301,13 +361,27 @@ const generator = reactive({
 
 const canManage = computed(() => userStore.isOwner || userStore.hasPerm('vault:manage'))
 const catText = (c) => dictText(t, 'vault_category', c)
+const kindText = (k) => dictText(t, 'vault_kind', k || 'CREDENTIAL')
+const isSecret = (item) => item?.kind === 'SECRET'
 const tagList = (item) => (item.tags ? item.tags.split(',').filter(Boolean) : [])
+const unlockHint = computed(() =>
+  isSecret(unlock.item)
+    ? t('vault.unlockHintSecret', { name: unlock.item?.name || '' })
+    : t('vault.unlockHint', { name: unlock.item?.name || '' }),
+)
 
-// 密码不参与搜索:列表接口从不返回明文,这里只匹配名称/账号/地址/标签/备注
+// 保密文本没有分类,切到该筛选时清掉旧分类,避免把结果过滤空
+watch(kindFilter, (k) => {
+  if (k === 'SECRET') category.value = ''
+})
+
+// 密码/保密内容不参与搜索:列表接口从不返回明文,这里只匹配名称/账号/地址/标签/备注
 const filtered = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
   return list.value.filter((i) => {
-    if (category.value && i.category !== category.value) return false
+    const kind = i.kind || 'CREDENTIAL'
+    if (kindFilter.value && kind !== kindFilter.value) return false
+    if (category.value && (kind === 'SECRET' || i.category !== category.value)) return false
     if (!kw) return true
     return [i.name, i.username, i.tags, i.note, i.url].filter(Boolean).some((v) => String(v).toLowerCase().includes(kw))
   })
@@ -331,9 +405,13 @@ const load = async () => {
 /* ---------- 剪贴板:复制 + 定时清空(只在剪贴板仍是本次内容时清,避免误清用户其他内容) ---------- */
 const clearTimers = new Map()
 
-/** 取密码明文(唯一入口):先校验当前账号的登录密码,后端每次返回都落一条操作日志 */
-const fetchPlain = async (id, password) => {
-  const res = await vaultApi.password(id, password)
+/** 取密码/保密内容明文(唯一入口):先校验当前账号的登录密码,后端每次返回都落一条操作日志 */
+const fetchPlain = async (item, password) => {
+  if (isSecret(item)) {
+    const res = await vaultApi.secret(item.id, password)
+    return res?.secret ?? ''
+  }
+  const res = await vaultApi.password(item.id, password)
   return res?.password ?? ''
 }
 
@@ -369,23 +447,24 @@ const copyUsername = async (item) => {
 }
 
 const copyPlain = async (item, plain) => {
+  const secret = isSecret(item)
   if (!plain) {
-    ElMessage.warning(t('vault.noPassword'))
+    ElMessage.warning(t(secret ? 'vault.noSecret' : 'vault.noPassword'))
     return false
   }
   const ok = await copyText(plain)
   if (!ok) {
     // 复制被环境拒绝(如验证请求耗时过久、用户手势失效):把明文留在卡片上按原规则自动隐藏,方便长按手动复制
     showReveal(item, plain)
-    ElMessage.warning(t('vault.copyFallback'))
+    ElMessage.warning(t(secret ? 'vault.copyFallbackSecret' : 'vault.copyFallback'))
     return false
   }
-  scheduleClear(`pw-${item.id}`, plain)
-  ElMessage.success(t('vault.clipboardHint', { sec: CLIPBOARD_CLEAR_MS / 1000 }))
+  scheduleClear(`${secret ? 'sec' : 'pw'}-${item.id}`, plain)
+  ElMessage.success(t(secret ? 'vault.clipboardHintSecret' : 'vault.clipboardHint', { sec: CLIPBOARD_CLEAR_MS / 1000 }))
   return true
 }
 
-const copyPassword = async (item) => {
+const copyValue = async (item) => {
   // 已在卡片上揭示过的明文直接复用,不再要求重复验证
   if (revealed[item.id] !== undefined) return copyPlain(item, revealed[item.id])
   openUnlock(item, 'copy')
@@ -417,7 +496,7 @@ const submitUnlock = async () => {
   unlock.loading = true
   unlock.error = ''
   try {
-    const plain = await fetchPlain(item.id, unlock.password)
+    const plain = await fetchPlain(item, unlock.password)
     unlock.visible = false
     unlock.password = ''
     if (action === 'copy') await copyPlain(item, plain)
@@ -430,7 +509,7 @@ const submitUnlock = async () => {
     } else if (e?.code === 429) {
       unlock.error = t('vault.unlockTooMany')
     } else {
-      unlock.error = e?.message || t('vault.revealFailed')
+      unlock.error = e?.message || t(isSecret(item) ? 'vault.revealSecretFailed' : 'vault.revealFailed')
     }
   } finally {
     unlock.loading = false
@@ -484,20 +563,24 @@ const openEditor = (item) => {
   editor.form = item
     ? {
         id: item.id,
+        kind: item.kind || 'CREDENTIAL',
         name: item.name,
         category: item.category,
         username: item.username || '',
         password: '',
+        secret: '',
         url: item.url || '',
         note: item.note || '',
         visibility: item.visibility,
       }
     : {
         id: null,
+        kind: kindFilter.value === 'SECRET' ? 'SECRET' : 'CREDENTIAL',
         name: '',
         category: 'SITE',
         username: '',
         password: '',
+        secret: '',
         url: '',
         note: '',
         visibility: 'FAMILY',
@@ -605,6 +688,9 @@ onBeforeUnmount(() => {
 .vault-search {
   width: 260px;
 }
+.vault-kind {
+  flex-shrink: 0;
+}
 .vault-cat {
   width: 130px;
 }
@@ -653,7 +739,8 @@ onBeforeUnmount(() => {
 .vc-label {
   color: var(--color-text-secondary);
   flex-shrink: 0;
-  width: 40px;
+  min-width: 40px;
+  white-space: nowrap;
 }
 .vc-value {
   overflow: hidden;
@@ -667,6 +754,19 @@ onBeforeUnmount(() => {
 .vc-mask {
   letter-spacing: 2px;
   color: #777;
+}
+.vc-secret-plain {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.12);
+  font-family: monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 220px;
+  overflow: auto;
 }
 .vc-empty {
   color: var(--color-text-secondary);
@@ -744,7 +844,17 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
-/* 编辑弹窗:密码行 + 生成器 + 强度条 */
+/* 编辑弹窗:类型说明 + 密码行 + 生成器 + 强度条 */
+.vault-kind-tip {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.vault-secret-input :deep(textarea) {
+  font-family: monospace;
+}
 .vault-pw-row {
   display: flex;
   gap: 8px;
@@ -821,6 +931,15 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .vault-search {
+    width: 100%;
+  }
+  .vault-kind {
+    width: 100%;
+  }
+  .vault-kind :deep(.el-radio-button) {
+    flex: 1;
+  }
+  .vault-kind :deep(.el-radio-button__inner) {
     width: 100%;
   }
   .vault-cat {

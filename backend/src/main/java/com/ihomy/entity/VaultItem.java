@@ -11,10 +11,11 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 家庭保险箱条目(family_vault_item):家庭共享的账号密码保管箱。
+ * 家庭保险箱条目(family_vault_item):家庭共享的账号密码与保密文本保管箱。
  *
- * passwordEnc 存 ENC(Base64(iv+密文+tag)) 密文(盐值 sys_parameter.aes-salt),
- * 仅在「揭示密码」接口解密返回,列表接口只回固定掩码。
+ * kind=CREDENTIAL 为账密条目(账号/密码/网址),kind=SECRET 为保密文本条目(密钥/密文等长文本)。
+ * passwordEnc / secretEnc 存 ENC(Base64(iv+密文+tag)) 密文(盐值 sys_parameter.aes-salt),
+ * 仅在对应揭示接口解密返回,列表接口只回固定掩码。
  * visibility 复用 PRIVATE(仅创建人可见)/FAMILY(家庭可见) 口径。
  */
 @Data
@@ -25,6 +26,9 @@ public class VaultItem {
     private Long id;
 
     private Long familyId;
+
+    /** 条目类型:CREDENTIAL 账密 / SECRET 保密文本 */
+    private String kind;
 
     /** 条目名称 */
     private String name;
@@ -37,6 +41,9 @@ public class VaultItem {
 
     /** 密码密文 ENC(...) */
     private String passwordEnc;
+
+    /** 保密文本密文 ENC(...)(密钥/密文等长文本,仅 SECRET 使用) */
+    private String secretEnc;
 
     /** 登录地址 */
     private String url;

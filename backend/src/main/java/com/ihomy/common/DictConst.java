@@ -132,6 +132,11 @@ public final class DictConst {
     public static final String BOOK_PERM_MANAGE = "MANAGE";
     private static final String BOOK_PERM_FALLBACK = BOOK_PERM_WRITE;
 
+    /** 保险箱条目类型 vault_kind：账密 / 保密文本 */
+    public static final String VAULT_KIND_CREDENTIAL = "CREDENTIAL";
+    public static final String VAULT_KIND_SECRET = "SECRET";
+    private static final String VAULT_KIND_FALLBACK = VAULT_KIND_CREDENTIAL;
+
     /** 理财类型 finance_type（V10.80） */
     public static final String FINANCE_TYPE_DEPOSIT = "DEPOSIT";
     public static final String FINANCE_TYPE_LARGE_DEPOSIT = "LARGE_DEPOSIT";
@@ -474,5 +479,11 @@ public final class DictConst {
     /** 计息基准天数：只认 360/365，其余按 365（与前端 utils/finance.js 同口径） */
     public static int financeDayCount(Integer v) {
         return v != null && v == 360 ? 360 : 365;
+    }
+
+    /** 保险箱条目类型归一：未知值落账密(CREDENTIAL)，只有 SECRET 走保密文本 */
+    public static String vaultKind(String v) {
+        if (v == null || v.isBlank()) return VAULT_KIND_FALLBACK;
+        return VAULT_KIND_SECRET.equals(v.trim().toUpperCase()) ? VAULT_KIND_SECRET : VAULT_KIND_CREDENTIAL;
     }
 }

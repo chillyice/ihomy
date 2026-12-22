@@ -5055,3 +5055,16 @@ WHERE NOT EXISTS (SELECT 1 FROM `sys_oss_component` WHERE `package_ref` = 'andro
 INSERT INTO `sys_oss_component` (`name`, `component_type`, `package_ref`, `current_version`, `license`, `repo_url`, `purpose`, `integration_status`)
 SELECT 'Credential Manager Play Services Auth', 'MAVEN', 'androidx.credentials:credentials-play-services-auth', '1.6.0', 'Apache-2.0', 'https://developer.android.com/jetpack/androidx/releases/credentials', 'Android Credential Manager 的 Google Play 服务实现', 'FULL'
 WHERE NOT EXISTS (SELECT 1 FROM `sys_oss_component` WHERE `package_ref` = 'androidx.credentials:credentials-play-services-auth');
+
+-- 2026-12-22 V18.85 家庭保险箱支持保密文本条目:kind 区分账密/保密文本,secret_enc 存加密长文本。
+SET @vault_kind_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_vault_item' AND COLUMN_NAME = 'kind') = 0,
+  'ALTER TABLE `family_vault_item` ADD COLUMN `kind` VARCHAR(20) NOT NULL DEFAULT ''CREDENTIAL'' COMMENT ''条目类型: CREDENTIAL账密/SECRET保密文本'' AFTER `family_id`', 'DO 0');
+PREPARE vault_kind_col_stmt FROM @vault_kind_col; EXECUTE vault_kind_col_stmt; DEALLOCATE PREPARE vault_kind_col_stmt;
+SET @vault_secret_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_vault_item' AND COLUMN_NAME = 'secret_enc') = 0,
+  'ALTER TABLE `family_vault_item` ADD COLUMN `secret_enc` MEDIUMTEXT COMMENT ''保密文本密文 ENC(...)(AES-GCM,盐值 sys_parameter.aes-salt,仅 SECRET)'' AFTER `password_enc`', 'DO 0');
+PREPARE vault_secret_col_stmt FROM @vault_secret_col; EXECUTE vault_secret_col_stmt; DEALLOCATE PREPARE vault_secret_col_stmt;
+INSERT IGNORE INTO `sys_dict_item` (`dict_group`, `dict_value`, `meaning`) VALUES
+('vault_kind', 'CREDENTIAL', '账号密码'),
+('vault_kind', 'SECRET',     '保密文本');
