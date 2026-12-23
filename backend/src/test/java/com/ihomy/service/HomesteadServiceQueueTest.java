@@ -62,22 +62,32 @@ class HomesteadServiceQueueTest {
     }
 
     @Test
+    void sceneReceiptOnlyReportsFreshSkillXp() {
+        service.startAction(USER, 1L, "G2_WOOD_T1_A", 1, null);
+        rewind(10_000);
+        var state = service.state(USER, 1L);
+        var earned = (Map<?, ?>) state.get("workSkillXp");
+        assertTrue(((Number) earned.get("WOOD")).longValue() > 0);
+        assertFalse(service.state(USER, 1L).containsKey("workSkillXp"));
+    }
+
+    @Test
     void craftingProgressAndWeeklyCountExecutionsWhileEfficiencyAddsShares() {
         var craft = new HomesteadSkill();
         craft.setSkillCode("CRAFT");
         craft.setLevel(76);
         var material = new HomesteadItem();
-        material.setItemCode("MULBERRY_BRANCH");
+        material.setItemCode("SMALL_TIMBER");
         material.setQty(150L);
         when(skills.selectList(any())).thenReturn(List.of(craft));
         when(items.selectList(any())).thenReturn(List.of(material));
-        service.startAction(USER, 1L, "CRAFT_ALT_T1", 7, null);
+        service.startAction(USER, 1L, "SAW_PLANK", 7, null);
         rewind(60_000);
         var state = service.state(USER, 1L);
         var gains = (Map<?, ?>) state.get("workGains");
-        long shares = (150L - material.getQty()) / 6L;
-        assertTrue(shares >= 14L && shares <= 21L, "7 次执行、15000bp 效率：每次保底 2 份，最多 3 份");
-        assertEquals(3L * shares, gains.get("WOOD_PLANK"), "按份额放大产出");
+        long shares = (150L - material.getQty()) / 2L;
+        assertTrue(shares >= 7L && shares <= 14L, "7 次执行、7500bp 熟练级差：每次保底 1 份，最多 2 份");
+        assertEquals(2L * shares, gains.get("WOOD_PLANK"), "按份额放大产出");
         assertNull(player.getActionCode());
         assertEquals(7, weeklySkill(state, "CRAFT").get("progress"), "周常只记 7 次自然执行");
         assertEquals(7L, player.getTotalActions());
@@ -87,7 +97,7 @@ class HomesteadServiceQueueTest {
     void materialPlannerKnowsGuaranteedGatheringAndWeeklyNeverPromisesUnusableXp() {
         var wood = new HomesteadSkill();
         wood.setSkillCode("WOOD");
-        wood.setLevel(76);
+        wood.setLevel(content.maxLevel());
         var forage = new HomesteadSkill();
         forage.setSkillCode("FORAGE");
         forage.setLevel(content.maxLevel());
@@ -97,7 +107,7 @@ class HomesteadServiceQueueTest {
         farm.setXp(content.xpForNextLevel(farm.getLevel()) - 17L);
         var craft = new HomesteadSkill();
         craft.setSkillCode("CRAFT");
-        craft.setLevel(76);
+        craft.setLevel(content.maxLevel());
         when(skills.selectList(any())).thenReturn(List.of(wood, forage, farm, craft));
         var state = service.state(USER, 1L);
         var skillsView = (List<?>) state.get("skills");
@@ -109,7 +119,7 @@ class HomesteadServiceQueueTest {
         var craftView = (Map<?, ?>) skillsView.stream().filter(r -> "CRAFT".equals(((Map<?, ?>) r).get("code")))
                 .findFirst().orElseThrow();
         var craftCounts = (Map<?, ?>) craftView.get("gatherMinimumRuns");
-        var craftAction = content.action("CRAFT_ALT_T1");
+        var craftAction = content.action("SAW_PLANK");
         assertEquals(2, craftCounts.get(craftAction.level()), "加工动作同样提供保底份额备料口径");
         assertEquals(0, weeklySkill(state, "FORAGE").get("xp"));
         assertEquals(17, weeklySkill(state, "FARM").get("xp"));
@@ -430,22 +440,26 @@ class HomesteadServiceQueueTest {
 
     @Test
     void queueSupplyOnlyCreditsRemainingGuaranteedUnitsAndNeverSpendsAnItemTwice() {
-        var supply = new HomesteadQueueSupply(Map.of("IRON_ORE", 16L), content.crafting());
+        var supply = new HomesteadQueueSupply(Map.of("IRON_ORE", 7L), content.crafting());
         supply.append(content.action("G2_STONE_T1_C"), 3, 100, false);
-        assertEquals(48L, supply.atTail().get("FLINT"));
-        var grind = content.action("SMITH_ALT_T1");
+        assertEquals(24L, supply.atTail().get("FLINT"));
+        supply.append(content.action("G2_STONE_T1_D"), 2, 100, false);
+        assertEquals(16L, supply.atTail().get("PEBBLE"));
+        var grind = content.action("GRIND_ROUGH");
         assertTrue(supply.covers(grind, 3, 76));
         assertFalse(supply.covers(grind, 4, 76));
         assertTrue(supply.append(grind, 3, 76, false).waiting());
-        assertEquals(18L, supply.atTail().get("ROUGH_GRIND"), "加工效率按份额放大产出与扣料");
+        assertEquals(6L, supply.atTail().get("ROUGH_GRIND"), "加工效率按份额放大产出与扣料");
         assertFalse(supply.covers(grind, 1, 76));
+        supply.append(content.action("G2_STONE_T1_MAIN"), 2, 100, false);
         var iron = content.action("SMELT_IRON");
-        assertTrue(supply.covers(iron, 8, 2));
-        assertTrue(supply.append(iron, 8, 2, false).waiting());
-        assertEquals(0L, supply.atTail().get("IRON_ORE"));
-        assertEquals(2L, supply.atTail().get("ROUGH_GRIND"));
-        assertEquals(16L, supply.atTail().get("IRON_INGOT"));
-        assertEquals(Map.of("IRON_ORE", 2L), supply.append(iron, 1, 2, false).missing());
+        assertTrue(supply.covers(iron, 3, 2));
+        assertFalse(supply.covers(iron, 4, 2));
+        assertTrue(supply.append(iron, 3, 2, false).waiting());
+        assertEquals(0L, supply.atTail().get("ROUGH_GRIND"));
+        assertEquals(3L, supply.atTail().get("IRON_ORE"));
+        assertEquals(6L, supply.atTail().get("IRON_INGOT"));
+        assertEquals(Map.of("ROUGH_GRIND", 2L), supply.append(iron, 1, 2, false).missing());
         assertNull(supply.atTail(), "前面缺料时不承诺后续库存");
     }
 
@@ -670,7 +684,8 @@ class HomesteadServiceQueueTest {
     void scenePreviewAveragesTheThreeChoicesAndRejectsRetiredZones() {
         assertThrows(BizException.class, () -> service.startAction(USER, 1L, "ZONE_WOOD_T1", 3, null));
         var preview = service.actionPreview(USER, "G2_WOOD_T1_ALL");
-        assertEquals(12_000L, preview.get("outputPerHour"), "(6 + 12 + 12) ÷ 3 份，每小时 1,200 次");
+        assertEquals(15_555L, preview.get("outputPerHour"),
+                "(6 + 12 + 12) × 35/81 份，每小时 1,200 次，已计保底至少一种");
         service.startAction(USER, 1L, "G2_WOOD_T1_ALL", 3, null);
         assertEquals("G2_WOOD_T1_ALL", player.getActionCode());
         service.enqueueAction(USER, 1L, "G2_WOOD_T1_B", 2, null);

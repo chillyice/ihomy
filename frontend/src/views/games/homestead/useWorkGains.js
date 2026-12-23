@@ -34,9 +34,11 @@ const COINS = '$COINS'
 export function useWorkGains(nameOf, coinName) {
   const items = shallowRef([])
   const total = shallowRef([])
+  const workSkillXp = shallowRef({})
   function resetTotals() {
     clearGains()
     total.value = []
+    workSkillXp.value = {}
   }
   const timers = new Map()
   let serial = 0
@@ -65,6 +67,9 @@ export function useWorkGains(nameOf, coinName) {
     if (snapshot.offline || globalThis.document?.hidden) {
       clearGains()
       return
+    }
+    for (const [skill, xp] of Object.entries(snapshot.workSkillXp || {})) {
+      if (Number.isSafeInteger(xp) && xp > 0) workSkillXp.value = { ...workSkillXp.value, [skill]: (workSkillXp.value[skill] || 0) + xp }
     }
     // 仅使用服务器本次结算的增量，已含多收、发现和精华。不能用背包差额或累计回执推算。
     const nextCodes = Object.entries(snapshot.workGains || {}).filter(([code, qty]) => code && Number.isSafeInteger(qty) && qty > 0)
@@ -97,5 +102,5 @@ export function useWorkGains(nameOf, coinName) {
   const named = (row) => (row.code === COINS ? { ...row, money: true, name: coinName() } : { ...row, name: nameOf(row.code) || row.code })
   const workGains = computed(() => items.value.map(named))
   const workTotals = computed(() => total.value.map(named))
-  return { workGains, workTotals, showGains, clearGains, resetTotals }
+  return { workGains, workTotals, workSkillXp, showGains, clearGains, resetTotals }
 }

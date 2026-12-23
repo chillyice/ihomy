@@ -2726,7 +2726,7 @@ public class HomesteadContent {
 
     /** 越阶服务保留实际工时，但只能按自身已掌握的阶位计经验。 */
     public long serviceXpPerItem(String kind, int tier, int skillLevel) {
-        return timedXpFor(HomesteadServiceTime.rewardMs(kind, tier), tier, skillLevel);
+        return timedXpFor(HomesteadServiceTime.baseMs(kind, tier), tier, skillLevel);
     }
 
     public long timedXpFor(long ms, int tier, int skillLevel) {
@@ -2734,8 +2734,8 @@ public class HomesteadContent {
     }
 
     /**
-     * 按同档未延长前的基准工时折算单件经验，实际工期只用于结算时间。
-     * 服务门(换物/换钱/强化/拆解)与制造类(工具升阶/装备打造/副手)共用这一处。
+     * 按给定基准工时折算单件经验：服务门用按阶延长后的 baseMs 对齐实际工时，
+     * 制造类(工具升阶/装备打造/副手)仍按 rewardMs 基准工期折算。
      */
     public long timedXpFor(long ms, int tier) {
         int index = Math.clamp(tier, 1, timedXpPerHour.length) - 1;

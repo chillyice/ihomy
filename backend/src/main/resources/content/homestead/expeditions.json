@@ -11,7 +11,7 @@
       "fee_coins": 600,
       "supplies": [
         {
-          "item": "P2_FOOD_T1_1",
+          "item": "RICE_MEAL",
           "qty": 2
         }
       ],
@@ -121,7 +121,7 @@
       "fee_coins": 5100,
       "supplies": [
         {
-          "item": "P2_FOOD_T2_1",
+          "item": "FISH_SOUP",
           "qty": 5
         }
       ],
@@ -231,7 +231,7 @@
       "fee_coins": 40460,
       "supplies": [
         {
-          "item": "P2_FOOD_T3_1",
+          "item": "MUSHROOM_STEW",
           "qty": 7
         }
       ],
@@ -360,7 +360,7 @@
       "fee_coins": 584647,
       "supplies": [
         {
-          "item": "P2_FOOD_T5_1",
+          "item": "HERBAL_FEAST",
           "qty": 5
         }
       ],
@@ -494,7 +494,7 @@
       "fee_coins": 3123685,
       "supplies": [
         {
-          "item": "P2_DRINK_T5_1",
+          "item": "GINSENG_BREW",
           "qty": 10
         }
       ],
@@ -1457,10 +1457,10 @@
     {
       "code": "ITEM_JADE",
       "kind": "ITEM",
-      "name": "玉砂",
-      "name_en": "Jade Grit",
-      "desc": "用探险积分兑换玉砂。",
-      "desc_en": "Exchange expedition points for Jade Grit.",
+      "name": "玉矿",
+      "name_en": "Jade Ore",
+      "desc": "直接换一块玉矿，磨护肩用。",
+      "desc_en": "Trade for a chunk of jade ore.",
       "points": 240,
       "item": "M2_STONE_T4_C",
       "qty": 1
@@ -1607,8 +1607,7 @@
       "points": 50,
       "item": "BREWING_YEAST_SACHET",
       "qty": 1
-    },
-    {
+    },    {
       "code": "ITEM_SEWING_GOLD_NEEDLE",
       "kind": "ITEM",
       "name": "金线针包",
@@ -1772,8 +1771,7 @@
       "points": 130,
       "item": "GALE_PILL",
       "qty": 1
-    },
-    {
+    },    {
       "code": "ITEM_CONVERT_TOKEN_DIE",
       "kind": "ITEM",
       "name": "换物骰",
@@ -1970,8 +1968,7 @@
       "points": 160,
       "item": "BREWING_RARE_PRIMER",
       "qty": 1
-    },
-    {
+    },    {
       "code": "ITEM_SEWING_RARE_PRIMER",
       "kind": "ITEM",
       "name": "针脚引子",

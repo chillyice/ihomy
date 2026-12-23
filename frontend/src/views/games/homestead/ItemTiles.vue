@@ -80,7 +80,7 @@ async function select(row, event) {
 <style scoped>
 .hs-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: 8px;
   align-content: start;
 }
@@ -88,7 +88,7 @@ async function select(row, event) {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 92px;
+  min-height: 76px;
   padding: 0;
   border: 1px solid var(--tile-border, var(--color-border));
   border-radius: 10px;
@@ -146,10 +146,10 @@ async function select(row, event) {
 .hs-tile-art > .hs-tile-icon,
 .hs-tile-art > .hs-material-icon,
 .hs-tile-art > .reference-icon {
-  --hs-material-size: clamp(34px, 58cqw, 64px);
-  --reference-size: clamp(34px, 58cqw, 64px);
+  --hs-material-size: clamp(28px, 58cqw, 56px);
+  --reference-size: clamp(28px, 58cqw, 56px);
   margin-inline-end: 0;
-  font-size: clamp(34px, 58cqw, 64px);
+  font-size: clamp(28px, 58cqw, 56px);
   line-height: 1;
 }
 html.ht-mode .hs-tile-art > .gear-icon,
@@ -168,31 +168,31 @@ html:not(.ht-mode) .hs-text-glyph {
   pointer-events: none;
 }
 .hs-tile-tier {
-  top: 3px;
-  left: 4px;
-  padding: 0 3px;
+  top: 2px;
+  left: 3px;
+  padding: 0 2px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--color-card) 78%, transparent);
   color: var(--color-text);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
-  line-height: 14px;
+  line-height: 13px;
 }
 .hs-tile-enhance {
-  top: 3px;
-  right: 4px;
+  top: 2px;
+  right: 3px;
   color: var(--gs-accent);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  line-height: 14px;
+  line-height: 13px;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px var(--color-card);
 }
 .hs-tile-name {
-  left: 4px;
-  bottom: 3px;
-  max-width: calc(100% - 8px);
-  font-size: 10.5px;
+  left: 3px;
+  bottom: 2px;
+  max-width: calc(100% - 6px);
+  font-size: 10px;
   font-weight: 700;
   line-height: 1.15;
   text-align: left;
@@ -204,15 +204,15 @@ html:not(.ht-mode) .hs-text-glyph {
   text-shadow: 0 1px 2px var(--color-card);
 }
 .hs-tile-count {
-  right: 4px;
-  bottom: 3px;
-  padding: 0 4px;
+  right: 3px;
+  bottom: 2px;
+  padding: 0 3px;
   border-radius: 999px;
   background: rgba(var(--color-brand-rgb), 0.18);
   color: var(--color-text-secondary);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  line-height: 15px;
+  line-height: 13px;
   font-variant-numeric: tabular-nums;
 }
 .hs-tile.is-muted {

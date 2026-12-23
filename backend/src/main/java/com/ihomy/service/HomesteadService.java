@@ -2238,7 +2238,7 @@ public class HomesteadService {
 
     /**
      * 强化装备一手:开工后按件计时，完成时才掷点与扣费。
-     * 成功率 = enhance.json 曲线 + 1%×(品质档−1) + 0.5%×本门场地等级,失败归零;
+     * 成功率 = enhance.json 曲线 + 阶位/场地/整备等级/效率修正，总上限 75%,失败归零;
      * 带护符(charm=true 且背包有)失败只掉 1 级。掷点序号落 enhance_stat,失败也 +1。
      */
     @Transactional
@@ -2475,8 +2475,9 @@ public class HomesteadService {
         }
         HomesteadSkill enhancement = skillOf(profile, HomesteadTrade.ENHANCE);
         long unitExperience = content.serviceXpPerItem(HomesteadTrade.ENHANCE, tier, enhancement.getLevel());
-        grantServiceExperience(profile, enhancement,
-                serviceXp(profile, HomesteadTrade.ENHANCE, success ? unitExperience : unitExperience * 2 / 5));
+        long gained = serviceXp(profile, HomesteadTrade.ENHANCE, success ? unitExperience : unitExperience * 2 / 5);
+        grantServiceExperience(profile, enhancement, gained);
+        out.put("xp", gained);
         profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - cost.coins()));
         stat.setAttemptSeq(seq);
         stat.setTotalAttempts(nz(stat.getTotalAttempts()) + 1);
@@ -2536,7 +2537,7 @@ public class HomesteadService {
         // 强化效率只折算进成功率,不增加执行次数也不额外扣料
         int efficiency = skillCode == null ? 0 : serviceBonus(profile, skillCode).efficiencyBp();
         int rate = base + (int) ((long) (10_000 - base) * efficiency / HomesteadConst.BP_BASE);
-        int bonus = HomesteadTrade.levelBonus(skillOf(profile, HomesteadTrade.ENHANCE).getLevel(), 15);
+        int bonus = HomesteadTrade.levelBonus(skillOf(profile, HomesteadTrade.ENHANCE).getLevel(), 10);
         return Math.min(HomesteadEnhance.MAX_SUCCESS_BP, rate + bonus + serviceHandBonus(profile));
     }
 
@@ -7134,6 +7135,7 @@ public class HomesteadService {
         final Map<String, Long> workFinds = new LinkedHashMap<>();
         /** 本次请求各工作段实际产出的物品，随快照返回一次。不能用背包差额，后一段可能已消耗前一段的产物。 */
         final Map<String, Long> workGains = new LinkedHashMap<>();
+        final Map<String, Long> workSkillXp = new LinkedHashMap<>();
         /** 本次议价到账，不混入其他交易，也不使用可能重放的累计回执。 */
         long workCoins;
         List<Project> projects = new ArrayList<>();
@@ -7271,7 +7273,10 @@ public class HomesteadService {
         profile.items = new ArrayList<>(rows.items());
         profile.tools = new ArrayList<>(rows.tools());
         profile.wear = new ArrayList<>(rows.wear());
-        profile.buildings = new ArrayList<>(rows.buildings());
+        // 退役建筑（鱼作/乳坊/磨坊/换物/拆解等）不再参与结算与加成，旧档残留行直接忽略
+        profile.buildings = new ArrayList<>(rows.buildings().stream()
+                .filter(row -> content.building(row.getBuildingCode()) != null)
+                .toList());
         profile.buffs = new ArrayList<>(rows.buffs());
         profile.loadouts = new ArrayList<>(rows.loadouts());
         profile.carry = new ArrayList<>(rows.carry());
@@ -7340,23 +7345,29 @@ public class HomesteadService {
             "DAIRY_HOUSE", "SALVAGE_SHED", "MILL_HOUSE", "FISHERY_SHED", "CONVERT_STAND",
             "DECOR_DAIRY", "DECOR_FISHERY", "DECOR_MILL", "DECOR_SALVAGE", "DECOR_CONVERT");
 
-    /** 在离线结算前移除已下线的生产内容，不折算旧库存或继承旧任务进度。 */
+    /** 在离线结算前移除已下线的生产内容；改名物品按等价折算，旧任务进度不继承。 */
     private void discardRetiredProduction(Profile profile) {
         var catalog = content.production();
         if (catalog == null) return;
         var crafting = content.crafting();
         var player = profile.player;
         for (var row : List.copyOf(profile.quests)) {
-            if (catalog.retiredWork(row.getActionCode()) || crafting.retiredItem(row.getItemCode())
+            if (retiredProductionWork(row.getActionCode()) || crafting.retiredItem(row.getItemCode())
                     || catalog.retiredSkill(row.getTargetCode()) || QuestDef.STATE_QUEUED.equals(row.getState())) {
                 deleteQuestRow(profile, row);
             }
         }
+        Map<String, Long> converted = new LinkedHashMap<>();
         profile.items.removeIf(row -> {
             if (!crafting.retiredItem(row.getItemCode())) return false;
+            var renamed = crafting.renamedStock(row.getItemCode());
+            if (renamed != null && nz(row.getQty()) > 0) {
+                converted.merge(renamed.item(), nz(row.getQty()) * renamed.qty(), Long::sum);
+            }
             itemMapper.deleteById(row.getId());
             return true;
         });
+        if (!converted.isEmpty()) applyItems(profile, converted, Map.of());
         profile.buffs.removeIf(row -> {
             if (!crafting.retiredItem(row.getItemCode())) return false;
             buffMapper.deleteById(row.getId());
@@ -7391,8 +7402,18 @@ public class HomesteadService {
             }
             if (row.getPending() == null) return false;
             var state = readApprenticeState(row);
-            boolean changed = state.items.keySet().removeIf(crafting::retiredItem);
-            if (catalog.retiredWork(state.action)) {
+            boolean changed = false;
+            Map<String, Long> apprenticeConverted = new LinkedHashMap<>();
+            for (var entry : List.copyOf(state.items.entrySet())) {
+                var renamed = crafting.renamedStock(entry.getKey());
+                if (renamed == null || entry.getValue() == null || entry.getValue() <= 0) continue;
+                state.items.remove(entry.getKey());
+                apprenticeConverted.merge(renamed.item(), entry.getValue() * renamed.qty(), Long::sum);
+                changed = true;
+            }
+            apprenticeConverted.forEach((item, qty) -> state.items.merge(item, qty, Long::sum));
+            changed |= state.items.keySet().removeIf(crafting::retiredItem);
+            if (retiredProductionWork(state.action)) {
                 state.action = null;
                 state.config.clear();
                 state.carryMs = 0;
@@ -7404,17 +7425,22 @@ public class HomesteadService {
             }
             return false;
         });
-        boolean stopped = catalog.retiredWork(player.getActionCode());
+        boolean stopped = retiredProductionWork(player.getActionCode());
         if (profile.serviceSlot != null && retiredSwap(profile.serviceSlot.job())) {
             profile.serviceSlot = new ServiceSlot(null, profile.serviceSlot.last());
             saveServiceSlot(profile);
             stopped = true;
         }
-        if (profile.queue.removeIf(job -> catalog.retiredWork(job.action()) || retiredSwap(job.service())) || stopped) {
+        if (profile.queue.removeIf(job -> retiredProductionWork(job.action()) || retiredSwap(job.service())) || stopped) {
             if (stopped) startQueueHead(profile);
             saveQueue(profile);
             playerMapper.updateProgress(player);
         }
+    }
+
+    private boolean retiredProductionWork(String code) {
+        return content.production().retiredWork(code)
+                || (code != null && code.contains("_ALT_T") && content.action(code) == null);
     }
 
     private void discardRetiredSteps(Profile profile) {
@@ -7425,7 +7451,7 @@ public class HomesteadService {
         for (var pipeline : List.copyOf(pipelines)) {
             if (!(pipeline.get("steps") instanceof List<?> steps)) continue;
             var kept = steps.stream().filter(step -> !(step instanceof Map<?, ?> map)
-                    || !catalog.retiredWork(String.valueOf(map.get("action")))
+                    || !retiredProductionWork(String.valueOf(map.get("action")))
                     && !catalog.retiredSkill(String.valueOf(map.get("skill")))).toList();
             if (kept.size() == steps.size()) continue;
             changed = true;
@@ -7591,7 +7617,9 @@ public class HomesteadService {
         for (var boundary : due.entrySet()) {
             earliest = Math.max(earliest, boundary.getKey() - cap);
             for (HomesteadBuilding row : boundary.getValue()) {
-                for (BuildingDef.EffectDef effect : content.building(row.getBuildingCode()).effects()) {
+                BuildingDef def = content.building(row.getBuildingCode());
+                if (def == null) continue;
+                for (BuildingDef.EffectDef effect : def.effects()) {
                     if (EffectKind.OFFLINE_CAP.equals(effect.kind())) cap += Duration.ofHours(effect.hours()).toMillis();
                 }
             }
@@ -7611,6 +7639,7 @@ public class HomesteadService {
             ActionDef current = content.action(profile.player.getActionCode());
             long oldDuration = actionDurationAt(profile, current, finish, progress);
             for (HomesteadBuilding row : boundary.getValue()) {
+                if (content.building(row.getBuildingCode()) == null) continue;
                 row.setLevel(row.getLevel() + 1);
                 row.setConstructionAt(0L);
                 row.setFinishAt(0L);
@@ -7913,6 +7942,7 @@ public class HomesteadService {
         flushMeals(profile);
         if (settle.completions() > 0) {
             applyItems(profile, settle.gained(), settle.consumed());
+            if (settle.xpGained() > 0) profile.workSkillXp.merge(action.skill(), (long) settle.xpGained(), Long::sum);
             // gained 已经包含多收和精华，extraYield 只是其中的明细。
             settle.gained().forEach((code, qty) -> profile.workGains.merge(code, qty, Long::sum));
             if ("SALVAGE".equals(action.skill()) && action.consumesMaterials()) {
@@ -9289,7 +9319,7 @@ public class HomesteadService {
             addSummaryNumber(summary, "attempts", 1);
             addSummaryNumber(summary, success ? "successes" : "failed", 1);
             addSummaryNumber(summary, "spentCoins", costRow.coins());
-            addSummaryNumber(summary, "xp", success ? 30 : 12);
+            addSummaryNumber(summary, "xp", asLong(attempt.get("xp")));
             addSummaryCounts(summary, "finds", countsOf(attempt.get("finds")));
             summary.put("ownerType", ownerType);
             summary.put("target", ownerId);
@@ -10796,11 +10826,14 @@ public class HomesteadService {
                 if (spec.randomPool && catalog != null && !spec.action.yields().isEmpty()) {
                     long roll = HomesteadLoot.base(userId, "APPRENTICE_POOL:" + spec.action.code(),
                             (int) Math.floorMod(seq, Integer.MAX_VALUE));
-                    ActionDef.ItemAmount out = HomesteadEngine.poolOutput(spec.action.yields(), roll, 0);
-                    long baseQty = HomesteadEngine.rollQty(out, roll, 0);
-                    long qty = scaleApprenticeYield(baseQty, fx.yieldBp(), userId,
-                            "APPRENTICE_QTY:" + spec.action.code() + ":" + out.item(), seq);
-                    if (qty > 0) state.items.merge(out.item(), qty, Long::sum);
+                    for (int i : HomesteadEngine.gatherSceneHits(spec.action.yields(), roll, 0)) {
+                        ActionDef.ItemAmount out = spec.action.yields().get(i);
+                        if (out == null || out.item() == null || out.item().isBlank() || out.qty() <= 0) continue;
+                        long baseQty = HomesteadEngine.rollQty(out, roll, i << 3);
+                        long qty = scaleApprenticeYield(baseQty, fx.yieldBp(), userId,
+                                "APPRENTICE_QTY:" + spec.action.code() + ":" + out.item(), seq);
+                        if (qty > 0) state.items.merge(out.item(), qty, Long::sum);
+                    }
                 } else {
                     int idx = 0;
                     for (ActionDef.ItemAmount out : spec.action.yields()) {
@@ -12574,6 +12607,7 @@ public class HomesteadService {
         out.put("gemMaterials", gemMaterials);
         out.put("gemMaxQty", gemMaximum);
         out.put("workFinds", profile.workFinds);
+        if (!profile.workSkillXp.isEmpty()) out.put("workSkillXp", profile.workSkillXp);
         if (!profile.workGains.isEmpty()) out.put("workGains", profile.workGains);
         if (profile.workCoins > 0) out.put("workCoins", profile.workCoins);
         if (settle != null && !settle.extraYield().isEmpty()) out.put("extraYield", settle.extraYield());
@@ -13040,7 +13074,9 @@ public class HomesteadService {
         p.tools = rows.tools();
         p.loadouts = rows.loadouts();
         p.buffs = rows.buffs();
-        p.buildings = rows.buildings();
+        p.buildings = rows.buildings().stream()
+                .filter(row -> content.building(row.getBuildingCode()) != null)
+                .toList();
         if (!rows.meta().isEmpty()) {
             p.questMeta = rows.meta().getFirst();
             if (p.questMeta.getUpgrades() != null) {
@@ -13103,19 +13139,27 @@ public class HomesteadService {
         int yieldBp = gather ? Math.max(0, effective.yieldBp()) : 0;
         int yieldFactor = 10_000 + yieldBp;
         List<ActionDef.ItemAmount> yields = action.yields();
-        boolean pool = HomesteadEngine.isZone(action)
-                || (content.production() != null && content.production().gatherAll(action.code()));
+        boolean gatherScene = content.production() != null && content.production().gatherAll(action.code());
+        boolean pool = HomesteadEngine.isZone(action) || gatherScene;
         int poolSize = pool && !yields.isEmpty() ? yields.size() : 1;
+        // 一起采集每种材料独立按 1/n 判定，全未命中时等权保底一种；有效期望概率按保底后的实际分布计算。
+        java.math.BigInteger shareNum = java.math.BigInteger.ONE;
+        java.math.BigInteger shareDen = java.math.BigInteger.valueOf(poolSize);
+        if (gatherScene && poolSize > 1) {
+            java.math.BigInteger n = java.math.BigInteger.valueOf(poolSize);
+            shareNum = n.pow(poolSize).add(java.math.BigInteger.valueOf(poolSize - 1L).pow(poolSize));
+            shareDen = n.pow(poolSize + 1);
+        }
         List<Map<String, Object>> expectedOutputs = new ArrayList<>();
         java.math.BigInteger commonOutputDen = hourlyRunsDen
-                .multiply(java.math.BigInteger.valueOf(10_000L * 2L * poolSize));
+                .multiply(java.math.BigInteger.valueOf(10_000L * 2L)).multiply(shareDen);
         java.math.BigInteger totalOutputNum = java.math.BigInteger.ZERO;
         for (ActionDef.ItemAmount output : yields) {
             long minQty = Math.max(0L, output.qty());
             long maxQty = Math.max(minQty, output.maxQty());
             java.math.BigInteger runNum = java.math.BigInteger.valueOf(yieldFactor)
-                    .multiply(java.math.BigInteger.valueOf(minQty + maxQty));
-            java.math.BigInteger runDen = java.math.BigInteger.valueOf(10_000L * 2L * poolSize);
+                    .multiply(java.math.BigInteger.valueOf(minQty + maxQty)).multiply(shareNum);
+            java.math.BigInteger runDen = java.math.BigInteger.valueOf(10_000L * 2L).multiply(shareDen);
             java.math.BigInteger hourNum = hourlyRunsNum.multiply(runNum);
             java.math.BigInteger hourDen = hourlyRunsDen.multiply(runDen);
             totalOutputNum = totalOutputNum.add(hourNum.multiply(commonOutputDen).divide(hourDen));
@@ -15254,8 +15298,9 @@ public class HomesteadService {
     }
 
     private HomesteadBuilding buildingRow(Profile profile, String buildingCode) {
+        if (buildingCode == null || content.building(buildingCode) == null) return null;
         for (HomesteadBuilding row : profile.buildings) {
-            if (buildingCode != null && buildingCode.equals(row.getBuildingCode())) {
+            if (buildingCode.equals(row.getBuildingCode())) {
                 return row;
             }
         }

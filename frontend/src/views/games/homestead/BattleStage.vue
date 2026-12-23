@@ -19,19 +19,36 @@
       class="bs-arena"
       :class="{ 'bs-wild': wild, 'bs-illustrated': wild && !textMode, 'bs-duel': duel, 'bs-group': multiFoes, 'bs-text': textMode }"
     >
+      <template v-if="!textMode">
+        <div v-if="!wild" class="bs-landscape" :style="landscape" aria-hidden="true"></div>
+        <div class="bs-track" aria-hidden="true"><i :style="{ width: progress + '%' }"></i></div>
+        <Transition name="rise"
+          ><strong
+            v-if="impact"
+            :key="pulse"
+            class="bs-impact"
+            :class="{ recovery: impact.recovery, enemy: impact.enemy }"
+            aria-hidden="true"
+          >
+            <small v-if="impact.name">{{ impact.name }}</small
+            >{{ impact.amount }}
+          </strong></Transition
+        >
+      </template>
       <div v-if="wild && !textMode" class="bs-scene" aria-hidden="true">
         <i :style="wildScene(Math.floor(wild.id / 4))"></i>
       </div>
       <div class="bs-player">
         <div v-if="!textMode" :key="strike" class="bs-character" :data-motion="motion?.name">
-          <HomesteadCharacter
+          <PaintedActor
+            battle
             class="bs-figure"
-            :tiles="battleTiles"
-            :attack="weapon"
-            :clip="motion?.clip"
+            :skill="stance"
+            :active="attacking"
             :paused="motionPaused"
             :duration="motion?.duration || 650"
           />
+          <i v-if="attacking && stance === 'duel'" class="shot" :class="{ paused: motionPaused }" aria-hidden="true" />
           <CombatCueArt v-if="motion && motion.name !== 'ATTACK'" :motion="motion" :near-lead="nearLead" :paused="motionPaused" />
         </div>
         <BattleBar
@@ -205,6 +222,7 @@ import { pickDesc, pickName } from '@/utils/games/homestead.js'
 import {
   EVENT_KIND,
   frameDuration,
+  hitSide,
   replayPosition,
   waveCasts,
   waveCount,
@@ -213,7 +231,8 @@ import {
   waveRecovery,
   waveStartBars,
 } from '@/utils/games/homesteadBattle.js'
-import HomesteadCharacter from './HomesteadCharacter.vue'
+import { battleTerrain } from './sceneAtlas'
+import PaintedActor from './PaintedActor.vue'
 import { characterKey } from './characterProfile'
 import CombatCueArt from './CombatCueArt.vue'
 import { combatCues } from './characterCombatTimeline'
@@ -274,6 +293,11 @@ const weapon = computed(() => {
 })
 const strike = ref(0)
 const motion = shallowRef()
+const attacking = computed(() => ['ATTACK', 'GALE', 'EMBER', 'COUNTER', 'SPELL'].includes(motion.value?.name))
+const stance = computed(() => {
+  if (motion.value?.name === 'SPELL' || ['METAL', 'WOOD', 'WATER', 'FIRE', 'EARTH', 'MAGIC'].includes(weapon.value)) return 'spell'
+  return ['BOW', 'CROSSBOW', 'RANGED', 'THROW'].includes(weapon.value) ? 'duel' : 'melee'
+})
 const nearLead = computed(() => battleTiles.value.some((tile) => tile.code === 'OFF_HAND' && tile.active))
 const cues = computed(() =>
   combatCues(frames.value, props.table, weapon.value, wave.value?.wild, cursor.wave === waves.value.length - 1, nearLead.value),
@@ -311,6 +335,30 @@ const formationFoes = computed(() =>
 )
 const foeCount = computed(() => waveCount(wave.value))
 const casts = computed(() => waveCasts(wave.value))
+const landscape = computed(() => battleTerrain(props.battle?.region))
+const progress = computed(
+  () => (100 * (cursor.wave + (cursor.step + 1) / Math.max(1, frames.value.length))) / Math.max(1, waves.value.length),
+)
+const impact = computed(() => {
+  let f = current.value
+  if (f?.kind === EVENT_KIND.END) {
+    const prior = frames.value[cursor.step - 1]
+    if (prior?.atMs !== f.atMs) return null
+    f = prior
+  }
+  if (!f || !(f.value > 0) || f.skill === 'ART_GUARD') return null
+  const type = props.table?.get(f.skill)?.type
+  const recovery =
+    [EVENT_KIND.HEAL, EVENT_KIND.EAT, EVENT_KIND.RESTORE_MP].includes(f.kind) || (f.kind === EVENT_KIND.SKILL && type === 'RESTORE')
+  const side = hitSide(f, props.table?.get(f.skill))
+  if (!recovery && !side) return null
+  return {
+    enemy: recovery ? f.actor === 1 : side === 'foe',
+    recovery,
+    name: f.kind === EVENT_KIND.SKILL ? skillName(f.skill) : '',
+    amount: (recovery ? '+' : '−') + f.value,
+  }
+})
 const pulse = computed(() => cursor.wave + ':' + cursor.step)
 const title = computed(() => {
   const def = wave.value
@@ -601,7 +649,7 @@ onBeforeUnmount(() => {
 .bs-character {
   position: relative;
   width: min(100%, 158px);
-  aspect-ratio: 655 / 555;
+  aspect-ratio: 1;
   margin-inline: auto;
 }
 .bs-character .bs-figure {
@@ -1048,6 +1096,162 @@ onBeforeUnmount(() => {
     --wild-h: 76px;
     gap: 5px 10px;
     padding: 4px;
+  }
+}
+</style>
+
+<style scoped>
+.bs-arena:not(.bs-text) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.shot {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bs-duel .shot {
+    display: block;
+    position: absolute;
+    left: 77%;
+    top: 32%;
+    width: 26%;
+    height: 3px;
+    box-shadow: 0 0 6px #ffcd66;
+    background: linear-gradient(to right, transparent, #fffadf);
+    animation: flight 0.25s ease-in 0.39s both;
+  }
+  .shot:after {
+    content: '';
+    position: absolute;
+    right: -5px;
+    top: -3px;
+    border: 5px solid transparent;
+    border-left: 10px solid #fff9db;
+  }
+  .bs-duel .shot.paused {
+    animation-play-state: paused;
+  }
+  @keyframes flight {
+    0% {
+      opacity: 0;
+    }
+    10%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(min(39cqw, 38vw));
+    }
+  }
+}
+.bs-landscape {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('../../../assets/games/homestead/atlas/set-battle.webp') no-repeat;
+  background-size: 303% 303%;
+  box-shadow: inset 0 -45px 60px #241c1740;
+}
+.bs-arena.bs-duel {
+  grid-template-rows: auto clamp(186px, 39vh, 450px);
+}
+.bs-duel .bs-character,
+.bs-duel .bs-foe-portrait {
+  grid-row: 2;
+  align-self: end;
+  margin-bottom: 3%;
+  filter: drop-shadow(0 6px 5px #34231670);
+}
+.bs-duel .bs-character {
+  width: min(95%, 335px, 38vh);
+}
+.bs-duel .bs-foe-portrait {
+  width: min(85%, 220px, 32vh);
+}
+.bs-duel .bs-side {
+  grid-row: 1;
+}
+.bs-arena:not(.bs-text, .bs-wild) .bs-side,
+.bs-group:not(.bs-text) .bs-player {
+  background: color-mix(in srgb, var(--color-bg) 91%, transparent);
+  padding: 8px;
+  border-radius: 10px;
+}
+.bs-duel .bs-vs {
+  display: none;
+}
+.bs-impact,
+.bs-track {
+  position: absolute;
+  pointer-events: none;
+  z-index: var(--z-content);
+}
+.bs-track {
+  inset: auto 0 0;
+  height: 5px;
+  background: #1a2222a6;
+}
+.bs-track i {
+  display: block;
+  height: 100%;
+  background: #ffcf77;
+  transition: width 0.2s;
+}
+.bs-impact {
+  bottom: 42%;
+  left: 25%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: #ffb5a2;
+  font-size: clamp(23px, 5cqw, 42px);
+  line-height: 1.15;
+  text-shadow:
+    0 2px 3px #311b0c,
+    0 0 6px #311b0c;
+  animation: hit-rise 1s both;
+}
+.bs-impact.enemy {
+  left: 75%;
+  color: #ffe49e;
+}
+.bs-impact.recovery {
+  color: #acfdb8;
+}
+.bs-impact small {
+  display: block;
+  font-size: 15px;
+}
+.rise-leave-active {
+  transition: opacity 0.24s;
+}
+.rise-leave-to {
+  opacity: 0;
+}
+@keyframes hit-rise {
+  0% {
+    transform: translate(-50%, 10px) scale(0.8);
+  }
+  20% {
+    transform: translate(-50%, -6px) scale(1.12);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bs-impact {
+    animation: none;
+  }
+  .bs-track i {
+    transition: none;
   }
 }
 </style>

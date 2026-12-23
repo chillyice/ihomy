@@ -5,12 +5,14 @@ import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HomesteadProcessingTest {
@@ -81,13 +83,9 @@ class HomesteadProcessingTest {
             assertEquals(2 + (main.tier() - 1) / 3, out.qty(), job.code());
             assertEquals(0, CONTENT.item(out.item()).sellPrice(), job.code());
         }
-        var alternatives = Map.of("SAW_PLANK", "CRAFT_ALT_T1", "GRIND_ROUGH", "SMITH_ALT_T1", "WEAVE_LINEN", "SEWING_ALT_T1");
-        alternatives.forEach((code, alternative) -> {
-            var regular = CONTENT.action(code).yields().getFirst();
-            var other = CONTENT.action(alternative).yields().getFirst();
-            assertEquals(regular.item(), other.item());
-            assertNotEquals(regular.qty(), other.qty());
-        });
+        for (String line : List.of("CRAFT", "SMITH", "SEWING")) {
+            assertNull(CONTENT.action(line + "_ALT_T1"), "附素材 T1 替代工序应已移除:" + line);
+        }
         assertNotEquals(CONTENT.item("ROUGH_GRIND").name(), CONTENT.item("WHETSTONE").name());
     }
 

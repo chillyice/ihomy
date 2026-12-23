@@ -4,7 +4,7 @@
     "workerTotalDivisor": 3,
     "valueDivisor": 2
   },
-  "comment": "小院慢生活场地表:31 座可升级场地与 19 座 1 级工坊摆件，共 50 栋;学堂最高 8 级,其余可按 steps 升级;max_level 为场地各自上限;每级按 effects 的 bp/hours 线性累加;旧工坊的 production_effects 用于现行料理和酿造，原效果保留给旧队列，所有场地等级合计每级另给全局经验/稀有 +1bp。",
+  "comment": "瓦舍炊烟场地表：26 座可升级场地 + 14 座 1 级工坊摆件，共 40 栋；退役技能不再保留场地与摆件，施工素材数量已按等级上限压缩。施工工期见 schedule，施工加速配置见 acceleration。生成器：scripts/homestead-content-gen.mjs。",
   "buildings": [
     {
       "code": "LUMBER_YARD",
@@ -1661,7 +1661,7 @@
           "materials": [
             {
               "item": "FISH_SOUP",
-              "qty": 600
+              "qty": 400
             },
             {
               "item": "WOOD_PLANK",
@@ -1674,7 +1674,7 @@
           "materials": [
             {
               "item": "FISH_SOUP",
-              "qty": 1800
+              "qty": 900
             },
             {
               "item": "WOOD_PLANK",
@@ -1687,11 +1687,11 @@
           "materials": [
             {
               "item": "MUSHROOM_STEW",
-              "qty": 1680
+              "qty": 1400
             },
             {
               "item": "RICE_MEAL",
-              "qty": 480
+              "qty": 400
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1704,11 +1704,11 @@
           "materials": [
             {
               "item": "MUSHROOM_STEW",
-              "qty": 4200
+              "qty": 1900
             },
             {
               "item": "FISH_SOUP",
-              "qty": 1504
+              "qty": 680
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1721,11 +1721,11 @@
           "materials": [
             {
               "item": "MUSHROOM_STEW",
-              "qty": 10080
+              "qty": 2300
             },
             {
               "item": "FISH_SOUP",
-              "qty": 3600
+              "qty": 821
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1738,11 +1738,11 @@
           "materials": [
             {
               "item": "HONEY_FRUIT",
-              "qty": 7680
+              "qty": 1851
             },
             {
               "item": "MUSHROOM_STEW",
-              "qty": 11200
+              "qty": 2700
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1759,11 +1759,11 @@
           "materials": [
             {
               "item": "HERBAL_FEAST",
-              "qty": 24000
+              "qty": 2583
             },
             {
               "item": "HONEY_FRUIT",
-              "qty": 28800
+              "qty": 3100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1780,11 +1780,11 @@
           "materials": [
             {
               "item": "BUDDHA_JUMP",
-              "qty": 52800
+              "qty": 2829
             },
             {
               "item": "HERBAL_FEAST",
-              "qty": 67200
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1801,11 +1801,11 @@
           "materials": [
             {
               "item": "EIGHT_TREASURE",
-              "qty": 168000
+              "qty": 3818
             },
             {
               "item": "BUDDHA_JUMP",
-              "qty": 176000
+              "qty": 4000
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1855,7 +1855,7 @@
           "materials": [
             {
               "item": "MINT_DEW",
-              "qty": 600
+              "qty": 400
             },
             {
               "item": "WOOD_PLANK",
@@ -1868,7 +1868,7 @@
           "materials": [
             {
               "item": "MINT_DEW",
-              "qty": 1800
+              "qty": 900
             },
             {
               "item": "WOOD_PLANK",
@@ -1881,11 +1881,11 @@
           "materials": [
             {
               "item": "SPRING_BREW",
-              "qty": 1680
+              "qty": 1400
             },
             {
               "item": "BERRY_WINE",
-              "qty": 480
+              "qty": 400
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1898,11 +1898,11 @@
           "materials": [
             {
               "item": "SPRING_BREW",
-              "qty": 4200
+              "qty": 1900
             },
             {
               "item": "MINT_DEW",
-              "qty": 1504
+              "qty": 680
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1915,11 +1915,11 @@
           "materials": [
             {
               "item": "SPRING_BREW",
-              "qty": 10080
+              "qty": 2300
             },
             {
               "item": "MINT_DEW",
-              "qty": 3600
+              "qty": 821
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1932,11 +1932,11 @@
           "materials": [
             {
               "item": "AGED_WINE",
-              "qty": 7680
+              "qty": 1851
             },
             {
               "item": "SPRING_BREW",
-              "qty": 11200
+              "qty": 2700
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1953,11 +1953,11 @@
           "materials": [
             {
               "item": "GINSENG_BREW",
-              "qty": 24000
+              "qty": 2583
             },
             {
               "item": "AGED_WINE",
-              "qty": 28800
+              "qty": 3100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1974,11 +1974,11 @@
           "materials": [
             {
               "item": "HUA_DIAO",
-              "qty": 52800
+              "qty": 2829
             },
             {
               "item": "GINSENG_BREW",
-              "qty": 67200
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1995,11 +1995,11 @@
           "materials": [
             {
               "item": "NU_ER_HONG",
-              "qty": 168000
+              "qty": 3818
             },
             {
               "item": "HUA_DIAO",
-              "qty": 176000
+              "qty": 4000
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2013,207 +2013,6 @@
         }
       ],
       "skill": "BREWING"
-    },
-    {
-      "code": "DAIRY_HOUSE",
-      "name": "乳坊",
-      "name_en": "Dairy House",
-      "icon": "🧈",
-      "desc": "乳坊提升料理经验。",
-      "desc_en": "The dairy increases cooking experience.",
-      "max_level": 10,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "DAIRY",
-          "bp": 250
-        },
-        {
-          "kind": "XP",
-          "target": "DAIRY",
-          "bp": 180
-        }
-      ],
-      "steps": [
-        {
-          "coins": 106,
-          "materials": [
-            {
-              "item": "FRESH_CHEESE",
-              "qty": 32
-            }
-          ]
-        },
-        {
-          "coins": 833,
-          "materials": [
-            {
-              "item": "BUTTER",
-              "qty": 96
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 60
-            }
-          ]
-        },
-        {
-          "coins": 1291,
-          "materials": [
-            {
-              "item": "BUTTER",
-              "qty": 192
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 160
-            }
-          ]
-        },
-        {
-          "coins": 22555,
-          "materials": [
-            {
-              "item": "AGED_CHEESE",
-              "qty": 432
-            },
-            {
-              "item": "FRESH_CHEESE",
-              "qty": 216
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 120
-            }
-          ]
-        },
-        {
-          "coins": 36654,
-          "materials": [
-            {
-              "item": "AGED_CHEESE",
-              "qty": 864
-            },
-            {
-              "item": "BUTTER",
-              "qty": 432
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 320
-            }
-          ]
-        },
-        {
-          "coins": 50148,
-          "materials": [
-            {
-              "item": "AGED_CHEESE",
-              "qty": 1728
-            },
-            {
-              "item": "BUTTER",
-              "qty": 864
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 720
-            }
-          ]
-        },
-        {
-          "coins": 280950,
-          "materials": [
-            {
-              "item": "CREAM_CAKE",
-              "qty": 3360
-            },
-            {
-              "item": "AGED_CHEESE",
-              "qty": 1680
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 1280
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 1600
-            }
-          ]
-        },
-        {
-          "coins": 442686,
-          "materials": [
-            {
-              "item": "CASHMERE_CHEESE",
-              "qty": 7200
-            },
-            {
-              "item": "CREAM_CAKE",
-              "qty": 3600
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 2880
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 3840
-            }
-          ]
-        },
-        {
-          "coins": 940290,
-          "materials": [
-            {
-              "item": "GHEE",
-              "qty": 13440
-            },
-            {
-              "item": "CASHMERE_CHEESE",
-              "qty": 6720
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 5120
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 7680
-            }
-          ]
-        },
-        {
-          "coins": 4989744,
-          "materials": [
-            {
-              "item": "MILK_TEA",
-              "qty": 24000
-            },
-            {
-              "item": "GHEE",
-              "qty": 12000
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 9600
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 14400
-            }
-          ]
-        }
-      ],
-      "skill": "DAIRY",
-      "production_effects": [
-        {
-          "kind": "XP",
-          "target": "COOKING",
-          "bp": 100
-        }
-      ]
     },
     {
       "code": "DYE_WORKS",
@@ -2250,7 +2049,7 @@
           "materials": [
             {
               "item": "WOOL_CLOTH",
-              "qty": 600
+              "qty": 400
             },
             {
               "item": "WOOD_PLANK",
@@ -2263,7 +2062,7 @@
           "materials": [
             {
               "item": "WOOL_CLOTH",
-              "qty": 1800
+              "qty": 900
             },
             {
               "item": "WOOD_PLANK",
@@ -2276,11 +2075,11 @@
           "materials": [
             {
               "item": "SILK_BOLT",
-              "qty": 1680
+              "qty": 1400
             },
             {
               "item": "LINEN_CLOTH",
-              "qty": 480
+              "qty": 400
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2293,11 +2092,11 @@
           "materials": [
             {
               "item": "SILK_BOLT",
-              "qty": 4200
+              "qty": 1900
             },
             {
               "item": "WOOL_CLOTH",
-              "qty": 1504
+              "qty": 680
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2310,11 +2109,11 @@
           "materials": [
             {
               "item": "SILK_BOLT",
-              "qty": 10080
+              "qty": 2300
             },
             {
               "item": "WOOL_CLOTH",
-              "qty": 3600
+              "qty": 821
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2327,11 +2126,11 @@
           "materials": [
             {
               "item": "PADDED_COAT",
-              "qty": 7680
+              "qty": 1851
             },
             {
               "item": "SILK_BOLT",
-              "qty": 11200
+              "qty": 2700
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2348,11 +2147,11 @@
           "materials": [
             {
               "item": "BROCADE",
-              "qty": 24000
+              "qty": 2583
             },
             {
               "item": "PADDED_COAT",
-              "qty": 28800
+              "qty": 3100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2369,11 +2168,11 @@
           "materials": [
             {
               "item": "SHU_BROCADE",
-              "qty": 52800
+              "qty": 2829
             },
             {
               "item": "BROCADE",
-              "qty": 67200
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2390,11 +2189,11 @@
           "materials": [
             {
               "item": "MERMAID_SILK",
-              "qty": 168000
+              "qty": 3818
             },
             {
               "item": "SHU_BROCADE",
-              "qty": 176000
+              "qty": 4000
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2444,7 +2243,7 @@
           "materials": [
             {
               "item": "WOODEN_STOOL",
-              "qty": 600
+              "qty": 400
             },
             {
               "item": "WOOD_PLANK",
@@ -2457,7 +2256,7 @@
           "materials": [
             {
               "item": "WOODEN_STOOL",
-              "qty": 1800
+              "qty": 900
             },
             {
               "item": "WOOD_PLANK",
@@ -2470,11 +2269,11 @@
           "materials": [
             {
               "item": "STONE_MILL",
-              "qty": 1680
+              "qty": 1400
             },
             {
               "item": "WOODEN_BUCKET",
-              "qty": 480
+              "qty": 400
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2487,11 +2286,11 @@
           "materials": [
             {
               "item": "STONE_MILL",
-              "qty": 4200
+              "qty": 1900
             },
             {
               "item": "WOODEN_STOOL",
-              "qty": 1504
+              "qty": 680
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2504,11 +2303,11 @@
           "materials": [
             {
               "item": "STONE_MILL",
-              "qty": 10080
+              "qty": 2300
             },
             {
               "item": "WOODEN_STOOL",
-              "qty": 3600
+              "qty": 821
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2521,11 +2320,11 @@
           "materials": [
             {
               "item": "WOODEN_BOX",
-              "qty": 7680
+              "qty": 1851
             },
             {
               "item": "STONE_MILL",
-              "qty": 11200
+              "qty": 2700
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2542,11 +2341,11 @@
           "materials": [
             {
               "item": "REDWOOD_CABINET",
-              "qty": 24000
+              "qty": 2583
             },
             {
               "item": "WOODEN_BOX",
-              "qty": 28800
+              "qty": 3100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2563,11 +2362,11 @@
           "materials": [
             {
               "item": "CARVED_SHELF",
-              "qty": 52800
+              "qty": 2829
             },
             {
               "item": "REDWOOD_CABINET",
-              "qty": 67200
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
@@ -2584,11 +2383,11 @@
           "materials": [
             {
               "item": "SANDALWOOD_SCREEN",
-              "qty": 168000
+              "qty": 3818
             },
             {
               "item": "CARVED_SHELF",
-              "qty": 176000
+              "qty": 4000
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3202,7 +3001,7 @@
           "materials": [
             {
               "item": "STOP_BLEED",
-              "qty": 480
+              "qty": 400
             },
             {
               "item": "WOOD_PLANK",
@@ -3215,7 +3014,7 @@
           "materials": [
             {
               "item": "STOP_BLEED",
-              "qty": 1440
+              "qty": 900
             },
             {
               "item": "WOOD_PLANK",
@@ -3245,11 +3044,11 @@
           "materials": [
             {
               "item": "EYE_DEW",
-              "qty": 3000
+              "qty": 1900
             },
             {
               "item": "STOP_BLEED",
-              "qty": 1200
+              "qty": 760
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3262,11 +3061,11 @@
           "materials": [
             {
               "item": "EYE_DEW",
-              "qty": 7200
+              "qty": 2300
             },
             {
               "item": "STOP_BLEED",
-              "qty": 2880
+              "qty": 920
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3279,11 +3078,11 @@
           "materials": [
             {
               "item": "LIGHT_BODY",
-              "qty": 6720
+              "qty": 2268
             },
             {
               "item": "EYE_DEW",
-              "qty": 8000
+              "qty": 2700
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3300,15 +3099,15 @@
           "materials": [
             {
               "item": "LIGHT_BODY",
-              "qty": 16800
+              "qty": 2893
             },
             {
               "item": "EYE_DEW",
-              "qty": 18000
+              "qty": 3100
             },
             {
               "item": "STOP_BLEED",
-              "qty": 14400
+              "qty": 2480
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3325,15 +3124,15 @@
           "materials": [
             {
               "item": "LIGHT_BODY",
-              "qty": 33600
+              "qty": 3150
             },
             {
               "item": "EYE_DEW",
-              "qty": 38400
+              "qty": 3600
             },
             {
               "item": "STOP_BLEED",
-              "qty": 30720
+              "qty": 2880
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3350,15 +3149,15 @@
           "materials": [
             {
               "item": "LIGHT_BODY",
-              "qty": 84000
+              "qty": 3360
             },
             {
               "item": "EYE_DEW",
-              "qty": 100000
+              "qty": 4000
             },
             {
               "item": "STOP_BLEED",
-              "qty": 80000
+              "qty": 3200
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3408,7 +3207,7 @@
           "materials": [
             {
               "item": "ROUGH_GRIND",
-              "qty": 480
+              "qty": 400
             },
             {
               "item": "WOOD_PLANK",
@@ -3421,7 +3220,7 @@
           "materials": [
             {
               "item": "ROUGH_GRIND",
-              "qty": 1440
+              "qty": 900
             },
             {
               "item": "WOOD_PLANK",
@@ -3451,11 +3250,11 @@
           "materials": [
             {
               "item": "IRON_SAND",
-              "qty": 3000
+              "qty": 1900
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 1200
+              "qty": 760
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3468,11 +3267,11 @@
           "materials": [
             {
               "item": "IRON_SAND",
-              "qty": 7200
+              "qty": 2300
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 2880
+              "qty": 920
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3485,11 +3284,11 @@
           "materials": [
             {
               "item": "QUENCH_OIL",
-              "qty": 6720
+              "qty": 2268
             },
             {
               "item": "IRON_SAND",
-              "qty": 8000
+              "qty": 2700
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3506,15 +3305,15 @@
           "materials": [
             {
               "item": "QUENCH_OIL",
-              "qty": 16800
+              "qty": 2893
             },
             {
               "item": "IRON_SAND",
-              "qty": 18000
+              "qty": 3100
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 14400
+              "qty": 2480
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3531,15 +3330,15 @@
           "materials": [
             {
               "item": "QUENCH_OIL",
-              "qty": 33600
+              "qty": 3150
             },
             {
               "item": "IRON_SAND",
-              "qty": 38400
+              "qty": 3600
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 30720
+              "qty": 2880
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3556,15 +3355,15 @@
           "materials": [
             {
               "item": "QUENCH_OIL",
-              "qty": 84000
+              "qty": 3360
             },
             {
               "item": "IRON_SAND",
-              "qty": 100000
+              "qty": 4000
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 80000
+              "qty": 3200
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3578,218 +3377,6 @@
         }
       ],
       "skill": "SMITH"
-    },
-    {
-      "code": "SALVAGE_SHED",
-      "name": "拆解棚",
-      "name_en": "Salvage Shed",
-      "icon": "🪚",
-      "desc": "旧物堆到梁上的拆解棚，五级后能物尽其用。",
-      "desc_en": "A shed of salvaged odds and ends; level 5 wastes nothing.",
-      "max_level": 10,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "SALVAGE",
-          "bp": 250
-        },
-        {
-          "kind": "XP",
-          "target": "SALVAGE",
-          "bp": 180
-        },
-        {
-          "kind": "SAVE",
-          "target": "SALVAGE",
-          "bp": 200
-        }
-      ],
-      "steps": [
-        {
-          "coins": 96,
-          "materials": [
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 80
-            }
-          ]
-        },
-        {
-          "coins": 468,
-          "materials": [
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 480
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 60
-            }
-          ]
-        },
-        {
-          "coins": 1032,
-          "materials": [
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 1440
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 160
-            }
-          ]
-        },
-        {
-          "coins": 9300,
-          "materials": [
-            {
-              "item": "OLD_NAIL",
-              "qty": 1200
-            },
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 480
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 120
-            }
-          ]
-        },
-        {
-          "coins": 17916,
-          "materials": [
-            {
-              "item": "OLD_NAIL",
-              "qty": 3000
-            },
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 1200
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 320
-            }
-          ]
-        },
-        {
-          "coins": 27900,
-          "materials": [
-            {
-              "item": "OLD_NAIL",
-              "qty": 7200
-            },
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 2880
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 720
-            }
-          ]
-        },
-        {
-          "coins": 127200,
-          "materials": [
-            {
-              "item": "RAG_SCRAP",
-              "qty": 6720
-            },
-            {
-              "item": "OLD_NAIL",
-              "qty": 8000
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 1280
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 1600
-            }
-          ]
-        },
-        {
-          "coins": 202596,
-          "materials": [
-            {
-              "item": "RAG_SCRAP",
-              "qty": 16800
-            },
-            {
-              "item": "OLD_NAIL",
-              "qty": 18000
-            },
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 14400
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 2880
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 3840
-            }
-          ]
-        },
-        {
-          "coins": 302190,
-          "materials": [
-            {
-              "item": "RAG_SCRAP",
-              "qty": 33600
-            },
-            {
-              "item": "OLD_NAIL",
-              "qty": 38400
-            },
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 30720
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 5120
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 7680
-            }
-          ]
-        },
-        {
-          "coins": 482244,
-          "materials": [
-            {
-              "item": "RAG_SCRAP",
-              "qty": 84000
-            },
-            {
-              "item": "OLD_NAIL",
-              "qty": 100000
-            },
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 80000
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 9600
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 14400
-            }
-          ]
-        }
-      ],
-      "skill": "SALVAGE",
-      "unlock_action": "WASTE_NOT"
     },
     {
       "code": "TASK_DESK",
@@ -3949,10 +3536,10 @@
     },
     {
       "code": "VITALITY",
-      "name": "体魄堂",
-      "name_en": "Vitality Hall",
+      "name": "石锁坪",
+      "name_en": "Stone Weights",
       "icon": "🏋️",
-      "desc": "体魄堂每升一级，体魄等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc": "石锁坪每升一级，体魄等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
       "desc_en": "Each level adds 1 Vitality level; every building level also slightly boosts experience and rare drops.",
       "max_level": 10,
       "effects": [
@@ -3976,11 +3563,11 @@
             },
             {
               "item": "P2_FOOD_T1_1",
-              "qty": 125
+              "qty": 80
             },
             {
               "item": "P2_DRINK_T1_1",
-              "qty": 125
+              "qty": 80
             }
           ]
         },
@@ -4068,11 +3655,11 @@
             },
             {
               "item": "P2_FOOD_T5_1",
-              "qty": 2000
+              "qty": 1900
             },
             {
               "item": "P2_DRINK_T5_1",
-              "qty": 2000
+              "qty": 1900
             }
           ]
         },
@@ -4093,11 +3680,11 @@
             },
             {
               "item": "P2_FOOD_T6_1",
-              "qty": 4000
+              "qty": 2300
             },
             {
               "item": "P2_DRINK_T6_1",
-              "qty": 4000
+              "qty": 2300
             }
           ]
         },
@@ -4118,11 +3705,11 @@
             },
             {
               "item": "P2_FOOD_T7_1",
-              "qty": 8000
+              "qty": 2700
             },
             {
               "item": "P2_DRINK_T7_1",
-              "qty": 8000
+              "qty": 2700
             }
           ]
         },
@@ -4143,11 +3730,11 @@
             },
             {
               "item": "P2_FOOD_T8_1",
-              "qty": 12000
+              "qty": 3100
             },
             {
               "item": "P2_DRINK_T8_1",
-              "qty": 12000
+              "qty": 3100
             }
           ]
         },
@@ -4168,11 +3755,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 16000
+              "qty": 3600
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 16000
+              "qty": 3600
             }
           ]
         },
@@ -4193,11 +3780,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 20000
+              "qty": 4000
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 20000
+              "qty": 4000
             }
           ]
         }
@@ -4206,10 +3793,10 @@
     },
     {
       "code": "QI",
-      "name": "气海阁",
-      "name_en": "Qi Pavilion",
+      "name": "练功台",
+      "name_en": "Practice Platform",
       "icon": "🌬️",
-      "desc": "气海阁每升一级，气等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc": "练功台每升一级，气等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
       "desc_en": "Each level adds 1 Qi level; every building level also slightly boosts experience and rare drops.",
       "max_level": 10,
       "effects": [
@@ -4233,11 +3820,11 @@
             },
             {
               "item": "P2_FOOD_T1_1",
-              "qty": 125
+              "qty": 80
             },
             {
               "item": "P2_DRINK_T1_1",
-              "qty": 125
+              "qty": 80
             }
           ]
         },
@@ -4325,11 +3912,11 @@
             },
             {
               "item": "P2_FOOD_T5_1",
-              "qty": 2000
+              "qty": 1900
             },
             {
               "item": "P2_DRINK_T5_1",
-              "qty": 2000
+              "qty": 1900
             }
           ]
         },
@@ -4350,11 +3937,11 @@
             },
             {
               "item": "P2_FOOD_T6_1",
-              "qty": 4000
+              "qty": 2300
             },
             {
               "item": "P2_DRINK_T6_1",
-              "qty": 4000
+              "qty": 2300
             }
           ]
         },
@@ -4375,11 +3962,11 @@
             },
             {
               "item": "P2_FOOD_T7_1",
-              "qty": 8000
+              "qty": 2700
             },
             {
               "item": "P2_DRINK_T7_1",
-              "qty": 8000
+              "qty": 2700
             }
           ]
         },
@@ -4400,11 +3987,11 @@
             },
             {
               "item": "P2_FOOD_T8_1",
-              "qty": 12000
+              "qty": 3100
             },
             {
               "item": "P2_DRINK_T8_1",
-              "qty": 12000
+              "qty": 3100
             }
           ]
         },
@@ -4425,11 +4012,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 16000
+              "qty": 3600
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 16000
+              "qty": 3600
             }
           ]
         },
@@ -4450,11 +4037,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 20000
+              "qty": 4000
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 20000
+              "qty": 4000
             }
           ]
         }
@@ -4463,10 +4050,10 @@
     },
     {
       "code": "SPIRIT",
-      "name": "神魂台",
-      "name_en": "Spirit Terrace",
+      "name": "照心镜",
+      "name_en": "Spirit Mirror",
       "icon": "🔮",
-      "desc": "神魂台每升一级，神魂等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc": "照心镜每升一级，神魂等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
       "desc_en": "Each level adds 1 Spirit level; every building level also slightly boosts experience and rare drops.",
       "max_level": 10,
       "effects": [
@@ -4490,11 +4077,11 @@
             },
             {
               "item": "P2_FOOD_T1_1",
-              "qty": 125
+              "qty": 80
             },
             {
               "item": "P2_DRINK_T1_1",
-              "qty": 125
+              "qty": 80
             }
           ]
         },
@@ -4582,11 +4169,11 @@
             },
             {
               "item": "P2_FOOD_T5_1",
-              "qty": 2000
+              "qty": 1900
             },
             {
               "item": "P2_DRINK_T5_1",
-              "qty": 2000
+              "qty": 1900
             }
           ]
         },
@@ -4607,11 +4194,11 @@
             },
             {
               "item": "P2_FOOD_T6_1",
-              "qty": 4000
+              "qty": 2300
             },
             {
               "item": "P2_DRINK_T6_1",
-              "qty": 4000
+              "qty": 2300
             }
           ]
         },
@@ -4632,11 +4219,11 @@
             },
             {
               "item": "P2_FOOD_T7_1",
-              "qty": 8000
+              "qty": 2700
             },
             {
               "item": "P2_DRINK_T7_1",
-              "qty": 8000
+              "qty": 2700
             }
           ]
         },
@@ -4657,11 +4244,11 @@
             },
             {
               "item": "P2_FOOD_T8_1",
-              "qty": 12000
+              "qty": 3100
             },
             {
               "item": "P2_DRINK_T8_1",
-              "qty": 12000
+              "qty": 3100
             }
           ]
         },
@@ -4682,11 +4269,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 16000
+              "qty": 3600
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 16000
+              "qty": 3600
             }
           ]
         },
@@ -4707,11 +4294,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 20000
+              "qty": 4000
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 20000
+              "qty": 4000
             }
           ]
         }
@@ -4720,10 +4307,10 @@
     },
     {
       "code": "ATTACK",
-      "name": "演武场",
-      "name_en": "Drill Yard",
+      "name": "木人桩",
+      "name_en": "Striking Dummy",
       "icon": "⚔️",
-      "desc": "演武场每升一级，攻击等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc": "木人桩每升一级，攻击等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
       "desc_en": "Each level adds 1 Attack level; every building level also slightly boosts experience and rare drops.",
       "max_level": 10,
       "effects": [
@@ -4747,11 +4334,11 @@
             },
             {
               "item": "P2_FOOD_T1_1",
-              "qty": 125
+              "qty": 80
             },
             {
               "item": "P2_DRINK_T1_1",
-              "qty": 125
+              "qty": 80
             }
           ]
         },
@@ -4839,11 +4426,11 @@
             },
             {
               "item": "P2_FOOD_T5_1",
-              "qty": 2000
+              "qty": 1900
             },
             {
               "item": "P2_DRINK_T5_1",
-              "qty": 2000
+              "qty": 1900
             }
           ]
         },
@@ -4864,11 +4451,11 @@
             },
             {
               "item": "P2_FOOD_T6_1",
-              "qty": 4000
+              "qty": 2300
             },
             {
               "item": "P2_DRINK_T6_1",
-              "qty": 4000
+              "qty": 2300
             }
           ]
         },
@@ -4889,11 +4476,11 @@
             },
             {
               "item": "P2_FOOD_T7_1",
-              "qty": 8000
+              "qty": 2700
             },
             {
               "item": "P2_DRINK_T7_1",
-              "qty": 8000
+              "qty": 2700
             }
           ]
         },
@@ -4914,11 +4501,11 @@
             },
             {
               "item": "P2_FOOD_T8_1",
-              "qty": 12000
+              "qty": 3100
             },
             {
               "item": "P2_DRINK_T8_1",
-              "qty": 12000
+              "qty": 3100
             }
           ]
         },
@@ -4939,11 +4526,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 16000
+              "qty": 3600
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 16000
+              "qty": 3600
             }
           ]
         },
@@ -4964,11 +4551,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 20000
+              "qty": 4000
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 20000
+              "qty": 4000
             }
           ]
         }
@@ -4977,10 +4564,10 @@
     },
     {
       "code": "MELEE",
-      "name": "刀兵坊",
-      "name_en": "Blade Workshop",
+      "name": "武器架",
+      "name_en": "Weapon Rack",
       "icon": "🗡️",
-      "desc": "刀兵坊每升一级，近战等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc": "武器架每升一级，近战等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
       "desc_en": "Each level adds 1 Melee level; every building level also slightly boosts experience and rare drops.",
       "max_level": 10,
       "effects": [
@@ -5004,11 +4591,11 @@
             },
             {
               "item": "P2_FOOD_T1_1",
-              "qty": 125
+              "qty": 80
             },
             {
               "item": "P2_DRINK_T1_1",
-              "qty": 125
+              "qty": 80
             }
           ]
         },
@@ -5096,11 +4683,11 @@
             },
             {
               "item": "P2_FOOD_T5_1",
-              "qty": 2000
+              "qty": 1900
             },
             {
               "item": "P2_DRINK_T5_1",
-              "qty": 2000
+              "qty": 1900
             }
           ]
         },
@@ -5121,11 +4708,11 @@
             },
             {
               "item": "P2_FOOD_T6_1",
-              "qty": 4000
+              "qty": 2300
             },
             {
               "item": "P2_DRINK_T6_1",
-              "qty": 4000
+              "qty": 2300
             }
           ]
         },
@@ -5146,11 +4733,11 @@
             },
             {
               "item": "P2_FOOD_T7_1",
-              "qty": 8000
+              "qty": 2700
             },
             {
               "item": "P2_DRINK_T7_1",
-              "qty": 8000
+              "qty": 2700
             }
           ]
         },
@@ -5171,11 +4758,11 @@
             },
             {
               "item": "P2_FOOD_T8_1",
-              "qty": 12000
+              "qty": 3100
             },
             {
               "item": "P2_DRINK_T8_1",
-              "qty": 12000
+              "qty": 3100
             }
           ]
         },
@@ -5196,11 +4783,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 16000
+              "qty": 3600
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 16000
+              "qty": 3600
             }
           ]
         },
@@ -5221,11 +4808,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 20000
+              "qty": 4000
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 20000
+              "qty": 4000
             }
           ]
         }
@@ -5234,10 +4821,10 @@
     },
     {
       "code": "RANGED",
-      "name": "射圃",
-      "name_en": "Archery Range",
+      "name": "试箭靶",
+      "name_en": "Archery Target",
       "icon": "🏹",
-      "desc": "射圃每升一级，远程等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc": "试箭靶每升一级，远程等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
       "desc_en": "Each level adds 1 Ranged level; every building level also slightly boosts experience and rare drops.",
       "max_level": 10,
       "effects": [
@@ -5261,11 +4848,11 @@
             },
             {
               "item": "P2_FOOD_T1_1",
-              "qty": 125
+              "qty": 80
             },
             {
               "item": "P2_DRINK_T1_1",
-              "qty": 125
+              "qty": 80
             }
           ]
         },
@@ -5353,11 +4940,11 @@
             },
             {
               "item": "P2_FOOD_T5_1",
-              "qty": 2000
+              "qty": 1900
             },
             {
               "item": "P2_DRINK_T5_1",
-              "qty": 2000
+              "qty": 1900
             }
           ]
         },
@@ -5378,11 +4965,11 @@
             },
             {
               "item": "P2_FOOD_T6_1",
-              "qty": 4000
+              "qty": 2300
             },
             {
               "item": "P2_DRINK_T6_1",
-              "qty": 4000
+              "qty": 2300
             }
           ]
         },
@@ -5403,11 +4990,11 @@
             },
             {
               "item": "P2_FOOD_T7_1",
-              "qty": 8000
+              "qty": 2700
             },
             {
               "item": "P2_DRINK_T7_1",
-              "qty": 8000
+              "qty": 2700
             }
           ]
         },
@@ -5428,11 +5015,11 @@
             },
             {
               "item": "P2_FOOD_T8_1",
-              "qty": 12000
+              "qty": 3100
             },
             {
               "item": "P2_DRINK_T8_1",
-              "qty": 12000
+              "qty": 3100
             }
           ]
         },
@@ -5453,11 +5040,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 16000
+              "qty": 3600
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 16000
+              "qty": 3600
             }
           ]
         },
@@ -5478,11 +5065,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 20000
+              "qty": 4000
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 20000
+              "qty": 4000
             }
           ]
         }
@@ -5491,10 +5078,10 @@
     },
     {
       "code": "MAGIC",
-      "name": "法坛",
-      "name_en": "Ritual Altar",
+      "name": "五行阵",
+      "name_en": "Five Elements Array",
       "icon": "🪄",
-      "desc": "法坛每升一级，道法等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc": "五行阵每升一级，道法等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
       "desc_en": "Each level adds 1 Magic level; every building level also slightly boosts experience and rare drops.",
       "max_level": 10,
       "effects": [
@@ -5518,11 +5105,11 @@
             },
             {
               "item": "P2_FOOD_T1_1",
-              "qty": 125
+              "qty": 80
             },
             {
               "item": "P2_DRINK_T1_1",
-              "qty": 125
+              "qty": 80
             }
           ]
         },
@@ -5610,11 +5197,11 @@
             },
             {
               "item": "P2_FOOD_T5_1",
-              "qty": 2000
+              "qty": 1900
             },
             {
               "item": "P2_DRINK_T5_1",
-              "qty": 2000
+              "qty": 1900
             }
           ]
         },
@@ -5635,11 +5222,11 @@
             },
             {
               "item": "P2_FOOD_T6_1",
-              "qty": 4000
+              "qty": 2300
             },
             {
               "item": "P2_DRINK_T6_1",
-              "qty": 4000
+              "qty": 2300
             }
           ]
         },
@@ -5660,11 +5247,11 @@
             },
             {
               "item": "P2_FOOD_T7_1",
-              "qty": 8000
+              "qty": 2700
             },
             {
               "item": "P2_DRINK_T7_1",
-              "qty": 8000
+              "qty": 2700
             }
           ]
         },
@@ -5685,11 +5272,11 @@
             },
             {
               "item": "P2_FOOD_T8_1",
-              "qty": 12000
+              "qty": 3100
             },
             {
               "item": "P2_DRINK_T8_1",
-              "qty": 12000
+              "qty": 3100
             }
           ]
         },
@@ -5710,11 +5297,11 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 16000
+              "qty": 3600
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 16000
+              "qty": 3600
             }
           ]
         },
@@ -5735,535 +5322,16 @@
             },
             {
               "item": "P2_FOOD_T9_1",
-              "qty": 20000
+              "qty": 4000
             },
             {
               "item": "P2_DRINK_T9_1",
-              "qty": 20000
+              "qty": 4000
             }
           ]
         }
       ],
       "skill": "MAGIC"
-    },
-    {
-      "code": "MILL_HOUSE",
-      "name": "磨坊",
-      "name_en": "Mill House",
-      "icon": "🌾",
-      "desc": "磨坊加快酿造。",
-      "desc_en": "The mill speeds up brewing.",
-      "max_level": 10,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "MILL",
-          "bp": 250
-        },
-        {
-          "kind": "XP",
-          "target": "MILL",
-          "bp": 180
-        },
-        {
-          "kind": "SAVE",
-          "target": "MILL",
-          "bp": 150
-        }
-      ],
-      "steps": [
-        {
-          "coins": 134,
-          "materials": [
-            {
-              "item": "BEAN_MEAL",
-              "qty": 32
-            }
-          ]
-        },
-        {
-          "coins": 1025,
-          "materials": [
-            {
-              "item": "WHEAT_FLOUR",
-              "qty": 96
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 60
-            }
-          ]
-        },
-        {
-          "coins": 5006,
-          "materials": [
-            {
-              "item": "MILLET_FLOUR",
-              "qty": 192
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 160
-            }
-          ]
-        },
-        {
-          "coins": 24434,
-          "materials": [
-            {
-              "item": "BARLEY_GRITS",
-              "qty": 432
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 120
-            }
-          ]
-        },
-        {
-          "coins": 89369,
-          "materials": [
-            {
-              "item": "BUCKWHEAT_FLOUR",
-              "qty": 864
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 320
-            }
-          ]
-        },
-        {
-          "coins": 276473,
-          "materials": [
-            {
-              "item": "RICE_FLOUR",
-              "qty": 1728
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 720
-            }
-          ]
-        },
-        {
-          "coins": 1025232,
-          "materials": [
-            {
-              "item": "SESAME_OIL",
-              "qty": 3360
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 1280
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 1600
-            }
-          ]
-        },
-        {
-          "coins": 3256536,
-          "materials": [
-            {
-              "item": "SESAME_PASTE",
-              "qty": 7200
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 2880
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 3840
-            }
-          ]
-        },
-        {
-          "coins": 9865500,
-          "materials": [
-            {
-              "item": "FINE_RICE_FLOUR",
-              "qty": 13440
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 5120
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 7680
-            }
-          ]
-        },
-        {
-          "coins": 28526184,
-          "materials": [
-            {
-              "item": "PEACH_RICE_CAKE",
-              "qty": 24000
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 9600
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 14400
-            }
-          ]
-        }
-      ],
-      "skill": "MILL",
-      "production_effects": [
-        {
-          "kind": "SPEED",
-          "target": "BREWING",
-          "bp": 120
-        }
-      ]
-    },
-    {
-      "code": "FISHERY_SHED",
-      "name": "鱼作棚",
-      "name_en": "Fishery Shed",
-      "icon": "🐟",
-      "desc": "鱼作棚节省料理用料。",
-      "desc_en": "The fishery saves cooking ingredients.",
-      "max_level": 10,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "FISHERY",
-          "bp": 250
-        },
-        {
-          "kind": "XP",
-          "target": "FISHERY",
-          "bp": 180
-        },
-        {
-          "kind": "SAVE",
-          "target": "FISHERY",
-          "bp": 150
-        }
-      ],
-      "steps": [
-        {
-          "coins": 134,
-          "materials": [
-            {
-              "item": "SALTED_MINNOW",
-              "qty": 32
-            }
-          ]
-        },
-        {
-          "coins": 1025,
-          "materials": [
-            {
-              "item": "SHRIMP_PASTE",
-              "qty": 96
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 60
-            }
-          ]
-        },
-        {
-          "coins": 5006,
-          "materials": [
-            {
-              "item": "ROCKFISH_FILLET",
-              "qty": 192
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 160
-            }
-          ]
-        },
-        {
-          "coins": 24434,
-          "materials": [
-            {
-              "item": "SILVER_FISH_SAUCE",
-              "qty": 432
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 120
-            }
-          ]
-        },
-        {
-          "coins": 89369,
-          "materials": [
-            {
-              "item": "CURED_STURGEON",
-              "qty": 864
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 320
-            }
-          ]
-        },
-        {
-          "coins": 276473,
-          "materials": [
-            {
-              "item": "KOI_BROTH",
-              "qty": 1728
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 720
-            }
-          ]
-        },
-        {
-          "coins": 1025232,
-          "materials": [
-            {
-              "item": "BUTTERFLIED_EEL",
-              "qty": 3360
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 1280
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 1600
-            }
-          ]
-        },
-        {
-          "coins": 3256536,
-          "materials": [
-            {
-              "item": "SHARK_FLAKES",
-              "qty": 7200
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 2880
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 3840
-            }
-          ]
-        },
-        {
-          "coins": 19955832,
-          "materials": [
-            {
-              "item": "CURED_DRAGON_ROE",
-              "qty": 13440
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 5120
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 7680
-            }
-          ]
-        },
-        {
-          "coins": 28526184,
-          "materials": [
-            {
-              "item": "CURED_DRAGON_ROE",
-              "qty": 24000
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 9600
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 14400
-            }
-          ]
-        }
-      ],
-      "skill": "FISHERY",
-      "production_effects": [
-        {
-          "kind": "SAVE",
-          "target": "COOKING",
-          "bp": 80
-        }
-      ]
-    },
-    {
-      "code": "CONVERT_STAND",
-      "name": "换物台",
-      "name_en": "Swap Stand",
-      "icon": "⚖️",
-      "desc": "一杆秤、两排货的换物台，同阶之间以物易物。",
-      "desc_en": "A scale and two shelves of goods for swapping items of the same tier.",
-      "max_level": 10,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "CONVERT",
-          "bp": 250
-        },
-        {
-          "kind": "XP",
-          "target": "CONVERT",
-          "bp": 180
-        },
-        {
-          "kind": "EFFICIENCY",
-          "target": "CONVERT",
-          "bp": 150
-        }
-      ],
-      "steps": [
-        {
-          "coins": 84,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 40
-            }
-          ]
-        },
-        {
-          "coins": 168,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 120
-            }
-          ]
-        },
-        {
-          "coins": 252,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 240
-            }
-          ]
-        },
-        {
-          "coins": 4164,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 480
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 120
-            }
-          ]
-        },
-        {
-          "coins": 8076,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 800
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 320
-            }
-          ]
-        },
-        {
-          "coins": 11988,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 1440
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 720
-            }
-          ]
-        },
-        {
-          "coins": 107280,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 2240
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 1280
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 1600
-            }
-          ]
-        },
-        {
-          "coins": 169848,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 3840
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 2880
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 3840
-            }
-          ]
-        },
-        {
-          "coins": 250692,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 5760
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 5120
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 7680
-            }
-          ]
-        },
-        {
-          "coins": 375744,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 8000
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 9600
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 14400
-            }
-          ]
-        }
-      ],
-      "skill": "CONVERT"
     },
     {
       "code": "TRADE_OFFICE",
@@ -6613,7 +5681,7 @@
           "materials": [
             {
               "item": "PINE_TWIG",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
@@ -6642,7 +5710,7 @@
           "materials": [
             {
               "item": "WILD_BERRY",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
@@ -6671,7 +5739,7 @@
           "materials": [
             {
               "item": "STREAM_FISH",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
@@ -6700,7 +5768,7 @@
           "materials": [
             {
               "item": "PEBBLE",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
@@ -6729,7 +5797,7 @@
           "materials": [
             {
               "item": "MILK",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
@@ -6758,7 +5826,7 @@
           "materials": [
             {
               "item": "BEAN",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
@@ -6787,7 +5855,7 @@
           "materials": [
             {
               "item": "RICE_MEAL",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
@@ -6816,120 +5884,12 @@
           "materials": [
             {
               "item": "BERRY_WINE",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
       ],
       "skill": "BREWING"
-    },
-    {
-      "code": "DECOR_DAIRY",
-      "name": "奶桶木墩",
-      "name_en": "Milk Stool",
-      "icon": "🥛",
-      "group": "DECOR",
-      "desc": "加快料理。",
-      "desc_en": "Speeds up cooking.",
-      "max_level": 1,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "DAIRY",
-          "bp": 50
-        }
-      ],
-      "steps": [
-        {
-          "coins": 132,
-          "materials": [
-            {
-              "item": "FRESH_CHEESE",
-              "qty": 160
-            }
-          ]
-        }
-      ],
-      "skill": "DAIRY",
-      "production_effects": [
-        {
-          "kind": "SPEED",
-          "target": "COOKING",
-          "bp": 50
-        }
-      ]
-    },
-    {
-      "code": "DECOR_FISHERY",
-      "name": "鱼干晾架",
-      "name_en": "Drying Rack",
-      "icon": "🐟",
-      "group": "DECOR",
-      "desc": "加快料理。",
-      "desc_en": "Speeds up cooking.",
-      "max_level": 1,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "FISHERY",
-          "bp": 50
-        }
-      ],
-      "steps": [
-        {
-          "coins": 168,
-          "materials": [
-            {
-              "item": "SALTED_MINNOW",
-              "qty": 160
-            }
-          ]
-        }
-      ],
-      "skill": "FISHERY",
-      "production_effects": [
-        {
-          "kind": "SPEED",
-          "target": "COOKING",
-          "bp": 50
-        }
-      ]
-    },
-    {
-      "code": "DECOR_MILL",
-      "name": "石磨风铃",
-      "name_en": "Mill Chime",
-      "icon": "🌬️",
-      "group": "DECOR",
-      "desc": "加快酿造。",
-      "desc_en": "Speeds up brewing.",
-      "max_level": 1,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "MILL",
-          "bp": 50
-        }
-      ],
-      "steps": [
-        {
-          "coins": 168,
-          "materials": [
-            {
-              "item": "BEAN_MEAL",
-              "qty": 160
-            }
-          ]
-        }
-      ],
-      "skill": "MILL",
-      "production_effects": [
-        {
-          "kind": "SPEED",
-          "target": "BREWING",
-          "bp": 50
-        }
-      ]
     },
     {
       "code": "DECOR_SEWING",
@@ -6953,7 +5913,7 @@
           "materials": [
             {
               "item": "LINEN_CLOTH",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
@@ -6982,7 +5942,7 @@
           "materials": [
             {
               "item": "WOODEN_BUCKET",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
@@ -7011,7 +5971,7 @@
           "materials": [
             {
               "item": "STOP_BLEED",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
@@ -7040,70 +6000,12 @@
           "materials": [
             {
               "item": "ROUGH_GRIND",
-              "qty": 160
+              "qty": 12
             }
           ]
         }
       ],
       "skill": "SMITH"
-    },
-    {
-      "code": "DECOR_SALVAGE",
-      "name": "拆件木盘",
-      "name_en": "Salvage Tray",
-      "icon": "🧰",
-      "group": "DECOR",
-      "desc": "拆件木盘摆在院里，做本门活计时更顺手。",
-      "desc_en": "A small salvage tray in the yard, smoothing this skill’s work.",
-      "max_level": 1,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "SALVAGE",
-          "bp": 50
-        }
-      ],
-      "steps": [
-        {
-          "coins": 48,
-          "materials": [
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 160
-            }
-          ]
-        }
-      ],
-      "skill": "SALVAGE"
-    },
-    {
-      "code": "DECOR_CONVERT",
-      "name": "易物木牌",
-      "name_en": "Barter Sign",
-      "icon": "🔁",
-      "group": "DECOR",
-      "desc": "易物木牌摆在院里，做本门活计时更顺手。",
-      "desc_en": "A small barter sign in the yard, smoothing this skill’s work.",
-      "max_level": 1,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "CONVERT",
-          "bp": 50
-        }
-      ],
-      "steps": [
-        {
-          "coins": 42,
-          "materials": [
-            {
-              "item": "WOOD_PLANK",
-              "qty": 80
-            }
-          ]
-        }
-      ],
-      "skill": "CONVERT"
     },
     {
       "code": "DECOR_TRADE",
@@ -7127,7 +6029,7 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 80
+              "qty": 12
             }
           ]
         }
@@ -7156,7 +6058,7 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 80
+              "qty": 12
             }
           ]
         }
@@ -7170,17 +6072,439 @@
       "icon": "🏫",
       "desc": "教手艺的学堂，解锁学徒并在升级后开放更多学徒、加工、高阶服务与流水线。",
       "desc_en": "An academy that unlocks apprentices, more slots, processing, high-tier services and pipelines as it levels up.",
-      "max_level": 8,
+      "max_level": 10,
       "effects": [],
       "steps": [
-        { "coins": 120, "materials": [{ "item": "SMALL_TIMBER", "qty": 60 }] },
-        { "coins": 960, "materials": [{ "item": "DRY_WOOD", "qty": 600 }, { "item": "WOOD_PLANK", "qty": 60 }] },
-        { "coins": 2200, "materials": [{ "item": "DRY_WOOD", "qty": 1800 }, { "item": "WOOD_PLANK", "qty": 160 }] },
-        { "coins": 9800, "materials": [{ "item": "PINE_LOG", "qty": 1680 }, { "item": "BLUESTONE", "qty": 840 }, { "item": "TIMBER_TRUSS", "qty": 120 }] },
-        { "coins": 19000, "materials": [{ "item": "PINE_LOG", "qty": 4200 }, { "item": "BLUESTONE", "qty": 2104 }, { "item": "TIMBER_TRUSS", "qty": 320 }] },
-        { "coins": 30000, "materials": [{ "item": "PINE_LOG", "qty": 10080 }, { "item": "BLUESTONE", "qty": 5040 }, { "item": "TIMBER_TRUSS", "qty": 720 }] },
-        { "coins": 140000, "materials": [{ "item": "CAMPHOR_WOOD", "qty": 7680 }, { "item": "BLUESTONE", "qty": 11200 }, { "item": "TIMBER_TRUSS", "qty": 1280 }, { "item": "IRON_BRACKET", "qty": 1600 }] },
-        { "coins": 230000, "materials": [{ "item": "CAMPHOR_WOOD", "qty": 15120 }, { "item": "BLUESTONE", "qty": 22400 }, { "item": "TIMBER_TRUSS", "qty": 2560 }, { "item": "IRON_BRACKET", "qty": 3200 }] }
+        {
+          "coins": 120,
+          "materials": [
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 30
+            },
+            {
+              "item": "WILD_BERRY",
+              "qty": 20
+            },
+            {
+              "item": "BEAN",
+              "qty": 20
+            },
+            {
+              "item": "EGG",
+              "qty": 10
+            },
+            {
+              "item": "PEBBLE",
+              "qty": 20
+            },
+            {
+              "item": "STAR_WILD_LOG",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 960,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 180
+            },
+            {
+              "item": "STREAM_FISH",
+              "qty": 120
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 60
+            },
+            {
+              "item": "RICE_MEAL",
+              "qty": 40
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 30
+            },
+            {
+              "item": "POLISHED_LENS_T1",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 2200,
+          "materials": [
+            {
+              "item": "MINT",
+              "qty": 80
+            },
+            {
+              "item": "WHEAT",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 160
+            },
+            {
+              "item": "MINT_DEW",
+              "qty": 30
+            },
+            {
+              "item": "WOODEN_STOOL",
+              "qty": 20
+            },
+            {
+              "item": "STOP_BLEED",
+              "qty": 20
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 20
+            }
+          ]
+        },
+        {
+          "coins": 9800,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 360
+            },
+            {
+              "item": "ROCK_FISH",
+              "qty": 240
+            },
+            {
+              "item": "EWE_MILK",
+              "qty": 120
+            },
+            {
+              "item": "BARLEY",
+              "qty": 120
+            },
+            {
+              "item": "FISH_SOUP",
+              "qty": 60
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 60
+            },
+            {
+              "item": "IRON_SAND",
+              "qty": 30
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 100
+            }
+          ]
+        },
+        {
+          "coins": 19000,
+          "materials": [
+            {
+              "item": "MUSHROOM",
+              "qty": 600
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 300
+            },
+            {
+              "item": "MUSHROOM_STEW",
+              "qty": 200
+            },
+            {
+              "item": "QUENCH_OIL",
+              "qty": 120
+            },
+            {
+              "item": "STAR_CRAFT_LOG",
+              "qty": 6
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 400
+            },
+            {
+              "item": "GUILD_VOUCHER_1",
+              "qty": 1
+            },
+            {
+              "item": "QUENCH_CRYSTAL_1",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 30000,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 640
+            },
+            {
+              "item": "SILVER_FISH",
+              "qty": 360
+            },
+            {
+              "item": "BARLEY",
+              "qty": 400
+            },
+            {
+              "item": "SPRING_BREW",
+              "qty": 160
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 100
+            },
+            {
+              "item": "LIGHT_BODY",
+              "qty": 80
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 800
+            }
+          ]
+        },
+        {
+          "coins": 140000,
+          "materials": [
+            {
+              "item": "WILD_HONEY",
+              "qty": 500
+            },
+            {
+              "item": "BUFFALO_MILK",
+              "qty": 300
+            },
+            {
+              "item": "STAR_TRAVEL_LOG",
+              "qty": 6
+            },
+            {
+              "item": "POLISHED_LENS_T3",
+              "qty": 4
+            },
+            {
+              "item": "GUILD_VOUCHER_2",
+              "qty": 2
+            },
+            {
+              "item": "QUENCH_CRYSTAL_2",
+              "qty": 4
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1280
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 1600
+            }
+          ]
+        },
+        {
+          "coins": 230000,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 900
+            },
+            {
+              "item": "SILVER_FISH",
+              "qty": 600
+            },
+            {
+              "item": "HONEY_FRUIT",
+              "qty": 200
+            },
+            {
+              "item": "AGED_WINE",
+              "qty": 80
+            },
+            {
+              "item": "PADDED_COAT",
+              "qty": 60
+            },
+            {
+              "item": "STAR_TRAVEL_LOG",
+              "qty": 8
+            },
+            {
+              "item": "POLISHED_LENS_T4",
+              "qty": 4
+            },
+            {
+              "item": "GUILD_VOUCHER_4",
+              "qty": 2
+            },
+            {
+              "item": "QUENCH_CRYSTAL_4",
+              "qty": 3
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2560
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3200
+            }
+          ]
+        },
+        {
+          "coins": 480000,
+          "materials": [
+            {
+              "item": "REDWOOD",
+              "qty": 1200
+            },
+            {
+              "item": "STURGEON",
+              "qty": 800
+            },
+            {
+              "item": "QUARTZ",
+              "qty": 1000
+            },
+            {
+              "item": "YAK_MILK",
+              "qty": 600
+            },
+            {
+              "item": "BUCKWHEAT",
+              "qty": 900
+            },
+            {
+              "item": "BUDDHA_JUMP",
+              "qty": 180
+            },
+            {
+              "item": "HUA_DIAO",
+              "qty": 120
+            },
+            {
+              "item": "BROCADE",
+              "qty": 100
+            },
+            {
+              "item": "REJUVENATE_PILL",
+              "qty": 80
+            },
+            {
+              "item": "STAR_STEEL",
+              "qty": 100
+            },
+            {
+              "item": "STAR_TRAVEL_LOG",
+              "qty": 10
+            },
+            {
+              "item": "POLISHED_LENS_T5",
+              "qty": 6
+            },
+            {
+              "item": "GUILD_VOUCHER_5",
+              "qty": 3
+            },
+            {
+              "item": "QUENCH_CRYSTAL_5",
+              "qty": 4
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3840
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4800
+            }
+          ]
+        },
+        {
+          "coins": 960000,
+          "materials": [
+            {
+              "item": "AGARWOOD",
+              "qty": 1500
+            },
+            {
+              "item": "LINGZHI",
+              "qty": 800
+            },
+            {
+              "item": "EEL",
+              "qty": 900
+            },
+            {
+              "item": "METEOR_IRON",
+              "qty": 1000
+            },
+            {
+              "item": "DEER_MILK",
+              "qty": 600
+            },
+            {
+              "item": "SESAME",
+              "qty": 900
+            },
+            {
+              "item": "EIGHT_TREASURE",
+              "qty": 200
+            },
+            {
+              "item": "NU_ER_HONG",
+              "qty": 100
+            },
+            {
+              "item": "MERMAID_SILK",
+              "qty": 80
+            },
+            {
+              "item": "SANDALWOOD_SCREEN",
+              "qty": 50
+            },
+            {
+              "item": "BARRIER_PILL",
+              "qty": 80
+            },
+            {
+              "item": "COLD_IRON",
+              "qty": 80
+            },
+            {
+              "item": "STAR_TRAVEL_LOG",
+              "qty": 12
+            },
+            {
+              "item": "POLISHED_LENS_T7",
+              "qty": 6
+            },
+            {
+              "item": "GUILD_VOUCHER_7",
+              "qty": 4
+            },
+            {
+              "item": "QUENCH_CRYSTAL_7",
+              "qty": 5
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 5120
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6400
+            }
+          ]
+        }
       ]
     }
   ],

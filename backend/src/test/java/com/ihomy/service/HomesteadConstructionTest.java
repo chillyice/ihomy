@@ -183,8 +183,8 @@ class HomesteadConstructionTest {
     @Test
     void constructionValuesUseRawGatherCraftAndDropTime() {
         assertEquals(125L, content.constructionItemValueMs("PINE_TWIG"), "多来源取最快：3 秒产 8–16 枝的原始工时再减半");
-        assertEquals(1562L, content.constructionItemValueMs("BEAN_MEAL"), "加工工时计入最快原料采集工时");
-        assertEquals(2812L, content.constructionItemValueMs("RICE_MEAL"), "多级加工链逐层累加原料原始工时");
+        assertEquals(1750L, content.constructionItemValueMs("BEAN_MEAL"), "加工工时计入最快原料采集工时");
+        assertEquals(3000L, content.constructionItemValueMs("RICE_MEAL"), "多级加工链逐层累加原料原始工时");
         long resin = content.constructionItemValueMs("PINE_RESIN");
         assertTrue(resin > 3_000_000L && resin < 4_000_000L, "稀有掉落按掉率反推原始工时");
         assertTrue(content.constructionCoinRawMs() > 0);

@@ -126,7 +126,7 @@ html .game-shell.hs-shell .work-cards .hs-tile.is-muted {
   color: var(--color-text-secondary);
   background: color-mix(in srgb, var(--color-card) 52%, var(--color-bg));
 }
-html .game-shell.hs-shell .work-cards .is-muted :is(.work-mark, .gather-mark) {
+html .game-shell.hs-shell .work-cards .is-muted :is(.work-mark, .gather-mark, .bench-mark) {
   opacity: 0.67;
   filter: saturate(0.6);
 }
@@ -569,7 +569,7 @@ html .game-shell.hs-shell .work-cards .hs-tile.is-muted:is(:hover, :focus-visibl
 /* ===== 物品格:格子化背包 ===== */
 /* 物品格里有 scoped 同名规则(0,2,0,与本表打平且注入更晚),这里用 html 前缀提一级 */
 html .hs-shell .hs-tile {
-  min-height: 92px;
+  min-height: 76px;
   padding: 0;
   border: 1px solid var(--hs-line-soft);
   border-radius: 10px;
@@ -602,10 +602,10 @@ html .hs-shell .hs-tile-art > .gear-icon,
 html .hs-shell .hs-tile-art > .hs-tile-icon,
 html .hs-shell .hs-tile-art > .hs-material-icon,
 html .hs-shell .hs-tile-art > .reference-icon {
-  --hs-material-size: clamp(34px, 58cqw, 64px);
-  --reference-size: clamp(34px, 58cqw, 64px);
+  --hs-material-size: clamp(28px, 58cqw, 56px);
+  --reference-size: clamp(28px, 58cqw, 56px);
   margin-inline-end: 0;
-  font-size: clamp(34px, 58cqw, 64px);
+  font-size: clamp(28px, 58cqw, 56px);
   line-height: 1;
 }
 html.ht-mode .hs-shell .hs-tile-art > .gear-icon,
@@ -621,31 +621,31 @@ html .hs-shell .hs-tile-count {
   pointer-events: none;
 }
 html .hs-shell .hs-tile-tier {
-  top: 3px;
-  left: 4px;
-  padding: 0 3px;
+  top: 2px;
+  left: 3px;
+  padding: 0 2px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--color-card) 78%, transparent);
   color: var(--color-text);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
-  line-height: 14px;
+  line-height: 13px;
 }
 html .hs-shell .hs-tile-enhance {
-  top: 3px;
-  right: 4px;
+  top: 2px;
+  right: 3px;
   color: var(--gs-accent);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  line-height: 14px;
+  line-height: 13px;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px var(--color-card);
 }
 html .hs-shell .hs-tile-name {
-  left: 4px;
-  bottom: 3px;
-  max-width: calc(100% - 8px);
-  font-size: 10.5px;
+  left: 3px;
+  bottom: 2px;
+  max-width: calc(100% - 6px);
+  font-size: 10px;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: 0;
@@ -658,15 +658,15 @@ html .hs-shell .hs-tile-name {
   text-shadow: 0 1px 2px var(--color-card);
 }
 html .hs-shell .hs-tile-count {
-  right: 4px;
-  bottom: 3px;
-  padding: 0 4px;
+  right: 3px;
+  bottom: 2px;
+  padding: 0 3px;
   border-radius: 999px;
   background: rgba(var(--color-brand-rgb), 0.18);
   color: var(--color-text-secondary);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  line-height: 15px;
+  line-height: 13px;
   font-variant-numeric: tabular-nums;
 }
 html .hs-shell .hs-tile.is-chosen {
@@ -754,7 +754,7 @@ html .hs-shell .hs-tile.is-dashed[class*='is-tier-'] {
   gap: 6px;
 }
 .hs-shell .hs-service-tool .hs-tiles {
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   max-width: 300px;
 }
 .hs-shell .hs-service-tool .hs-sub em {

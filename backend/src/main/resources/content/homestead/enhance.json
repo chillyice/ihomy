@@ -166,7 +166,7 @@
     },
     {
       "level": 13,
-      "success_bp": 3000,
+      "success_bp": 2800,
       "bonus_bp": 13200,
       "coins": 706226,
       "materials": [
@@ -179,7 +179,7 @@
     },
     {
       "level": 14,
-      "success_bp": 3000,
+      "success_bp": 2800,
       "bonus_bp": 15060,
       "coins": 805904,
       "materials": [
@@ -192,7 +192,7 @@
     },
     {
       "level": 15,
-      "success_bp": 3000,
+      "success_bp": 2800,
       "bonus_bp": 17100,
       "coins": 907702,
       "materials": [
@@ -205,7 +205,7 @@
     },
     {
       "level": 16,
-      "success_bp": 3000,
+      "success_bp": 2500,
       "bonus_bp": 19320,
       "coins": 1007380,
       "materials": [
@@ -218,7 +218,7 @@
     },
     {
       "level": 17,
-      "success_bp": 3000,
+      "success_bp": 2500,
       "bonus_bp": 21720,
       "coins": 1109178,
       "materials": [
@@ -231,7 +231,7 @@
     },
     {
       "level": 18,
-      "success_bp": 3000,
+      "success_bp": 2500,
       "bonus_bp": 24300,
       "coins": 1208856,
       "materials": [
@@ -244,7 +244,7 @@
     },
     {
       "level": 19,
-      "success_bp": 3000,
+      "success_bp": 2200,
       "bonus_bp": 27060,
       "coins": 1310654,
       "materials": [
@@ -257,7 +257,7 @@
     },
     {
       "level": 20,
-      "success_bp": 3000,
+      "success_bp": 2200,
       "bonus_bp": 30000,
       "coins": 1410332,
       "materials": [

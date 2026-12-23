@@ -1,6 +1,9 @@
 <template>
   <div class="hs-bazaar" :class="themeClass">
-    <p class="hs-bazaar-hint">{{ t('games.homestead.bazaar.hint') }}</p>
+    <details class="hs-bazaar-hint">
+      <summary>{{ t('games.homestead.bazaar.title') }} · {{ t('games.homestead.bazaar.marketsLabel') }}</summary>
+      {{ t('games.homestead.bazaar.hint') }}
+    </details>
 
     <p v-if="!markets.length" class="hs-empty">{{ t('games.homestead.bazaar.empty') }}</p>
     <template v-else>
@@ -12,7 +15,7 @@
           class="hs-filter-chip"
           :class="{ 'is-on': activeId === market.id, 'is-closed': !market.open }"
           :aria-pressed="activeId === market.id"
-          @click="activeId = market.id"
+          @click="selectMarket(market.id)"
         >
           {{ market.name }}
           <small class="hs-bazaar-tab-state">{{
@@ -40,9 +43,23 @@
           {{ t('games.homestead.bazaar.closedHint', { name: activeMarket.name, when: nextOpenText }) }}
         </p>
         <template v-else>
+          <nav class="stall-switch">
+            <button
+              v-for="key in ['all', 'basic', 'gear', 'rare', 'sellTitle']"
+              :key="key"
+              type="button"
+              class="hs-filter-chip"
+              :disabled="!counts[key] && key !== 'all' && key !== 'sellTitle'"
+              :aria-pressed="stall === key"
+              :class="{ 'is-on': stall === key }"
+              @click="stall = key"
+            >
+              {{ t('games.homestead.bazaar.' + (key === 'all' ? 'title' : key)) }} <small>{{ counts[key] }}</small>
+            </button>
+          </nav>
           <p v-if="!activeMarket.offers.length" class="hs-empty">{{ t('games.homestead.bazaar.empty') }}</p>
           <template v-else>
-            <div class="hs-bazaar-group">
+            <div v-show="shows('basic')" class="hs-bazaar-group">
               <header class="hs-bazaar-group-head">
                 <b>{{ t('games.homestead.bazaar.basic') }}</b>
                 <span>{{ t('games.homestead.bazaar.basicHint', { n: basicOffers.length, max: basicMax }) }}</span>
@@ -75,7 +92,7 @@
               </div>
             </div>
 
-            <div v-if="gearOffers.length" class="hs-bazaar-group">
+            <div v-show="shows('gear')" v-if="gearOffers.length" class="hs-bazaar-group">
               <header class="hs-bazaar-group-head">
                 <b>{{ t('games.homestead.bazaar.gear') }}</b>
                 <span>{{ t('games.homestead.bazaar.gearHint', { n: gearOffers.length }) }}</span>
@@ -103,7 +120,7 @@
               </div>
             </div>
 
-            <div v-if="rareOffers.length" class="hs-bazaar-group">
+            <div v-show="shows('rare')" v-if="rareOffers.length" class="hs-bazaar-group">
               <header class="hs-bazaar-group-head">
                 <b>{{ t('games.homestead.bazaar.rare') }}</b>
                 <span>{{ t('games.homestead.bazaar.rareHint', { n: rareOffers.length }) }}</span>
@@ -131,7 +148,7 @@
             </div>
           </template>
 
-          <div class="hs-bazaar-sell">
+          <div v-show="shows('sellTitle')" class="hs-bazaar-sell">
             <header class="hs-bazaar-group-head">
               <b>{{ t('games.homestead.bazaar.sellTitle') }}</b>
               <span>{{ t('games.homestead.bazaar.sellHint') }}</span>
@@ -194,6 +211,7 @@ import QtyPicker from '@/components/games/QtyPicker.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
 
 const props = defineProps({
+  initialMarket: String,
   markets: { type: Array, default: () => [] },
   resetText: { type: String, default: '' },
   sellRows: { type: Array, default: () => [] },
@@ -207,7 +225,22 @@ const props = defineProps({
 defineEmits(['inspect'])
 const { t } = useI18n()
 
-const activeId = ref('')
+const stall = ref('all')
+const shows = (key) => stall.value === 'all' || stall.value === key
+const counts = computed(() => ({
+  all: offers.value.length,
+  basic: basicOffers.value.length,
+  gear: gearOffers.value.length,
+  rare: rareOffers.value.length,
+  sellTitle: sellableRows.value.length + props.gearRows.length,
+}))
+const activeId = ref(props.initialMarket || '')
+function selectMarket(id) {
+  activeId.value = id
+  stall.value = 'all'
+  buyPanel.value = ''
+  sellPanel.value = ''
+}
 const buyPanel = ref('')
 const buyQty = ref(1)
 const sellPanel = ref('')
@@ -217,7 +250,7 @@ watch(
   () => props.markets,
   (markets) => {
     if (!markets?.length) {
-      activeId.value = ''
+      activeId.value = props.initialMarket || ''
       return
     }
     if (markets.some((market) => market.id === activeId.value)) return

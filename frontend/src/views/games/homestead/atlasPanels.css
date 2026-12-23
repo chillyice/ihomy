@@ -1,0 +1,361 @@
+.hs-shell .hs-wrap.atlas-open .hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE'], [data-pane='DUNGEON']) {
+  padding: 0 clamp(5px, 1vw, 18px) 25px;
+  scroll-padding-top: 12px;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='SHOP'] .hs-page-head,
+.hs-shell .hs-wrap.atlas-open .hs-main .trip-status,
+.hs-shell .hs-wrap.atlas-open .earnings > header {
+  background:
+    linear-gradient(90deg, #0d2929ed, #17382f77 58%, #102e286e),
+    url('../../../assets/games/homestead/atlas/motion-market.webp') center 53% / cover;
+  color: #fff1cf;
+  border-radius: 17px;
+  border: 1px solid #af8752;
+  min-height: clamp(112px, 17vh, 190px);
+  padding: clamp(12px, 2vw, 28px);
+  justify-content: center;
+  text-shadow: 0 2px 6px #001c16;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .trip-status {
+  background-image: linear-gradient(90deg, #0b2828ee, #0c282369), url('../../../assets/games/homestead/atlas/ridge.webp');
+}
+.hs-shell .hs-wrap.atlas-open .earnings > header {
+  background-image: linear-gradient(90deg, #0b2828ee, #0c282369), url('../../../assets/games/homestead/atlas/hunt.webp');
+  justify-content: space-between;
+}
+.hs-shell .hs-wrap.atlas-open :is(.trip-status, .hs-page-head, .earnings > header) :is(.hs-now-title, h3) {
+  font-size: clamp(21px, 2vw, 30px);
+  letter-spacing: 0.08em;
+  color: #ffefc6;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE']) :is(.hs-now-sub, .trip-time, .hs-now-sub strong),
+.hs-shell .hs-wrap.atlas-open .earnings > header small {
+  color: #fff6e2;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE']) .hs-token {
+  background: #163b35ed;
+  border: 1px solid #c1a06b;
+  border-radius: 10px;
+  color: #ffe1a3;
+  padding: 8px 12px;
+}
+.hs-main .stall-switch,
+.hs-main .trail-switch,
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-tabs,
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-shop-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main :is(.stall-switch, .trail-switch, .hs-bazaar-tabs, .hs-shop-tabs) button {
+  padding: 8px 14px;
+  min-height: 39px;
+  border-radius: 11px;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main :is(.stall-switch, .trail-switch, .hs-bazaar-tabs, .hs-shop-tabs) button.is-on,
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-item button.is-main {
+  background: #16413b;
+  color: #ffe2ae;
+  border: 1px solid #ba985f;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-item,
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-shop-grid > article,
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-history-row,
+.hs-shell .hs-wrap.atlas-open .earnings .items button {
+  background: linear-gradient(120deg, #fffcf1, #f6e5c4);
+  color: #403326;
+  border: 1px solid #d6bb87;
+  border-radius: 13px;
+  padding: 14px;
+  box-shadow: 0 4px 10px #512e0910;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-item {
+  --color-text: #372b20;
+  --color-text-secondary: #72563c;
+  --color-text-muted: #795939;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-item.is-rare {
+  background: linear-gradient(130deg, #fff1ce, #f3d09e);
+  border-color: #b08348;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  flex-shrink: 0;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  overflow: hidden;
+  padding: 0 13px 15px;
+  border: 1px solid #bca171;
+  border-radius: 16px;
+  background: #163b35;
+  color: #fff4d7;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region .route-picture {
+  display: block;
+  aspect-ratio: 2.55;
+  margin: 0 -13px;
+  background-size: 304% 304%;
+  transition: filter 0.25s ease;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region:hover .route-picture {
+  filter: brightness(1.13) saturate(1.2);
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region .hs-region-head,
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region b {
+  color: #ffe7b0;
+  font-size: 17px;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region .hs-region-head span,
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region .region-needs {
+  color: #eee1bd;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region .region-needs .is-short {
+  color: #ffb6a1;
+}
+.hs-main .battle-slip {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.hs-shell .hs-wrap.atlas-open .arena-session.settled {
+  position: relative;
+  display: grid;
+  isolation: isolate;
+}
+.hs-shell .hs-wrap.atlas-open .settled .arena-stage-slot,
+.hs-shell .hs-wrap.atlas-open .settled .battle-slip {
+  grid-area: 2/1;
+}
+.hs-shell .hs-wrap.atlas-open .settled .battle-slip {
+  align-self: center;
+  justify-self: center;
+  position: relative;
+  width: min(410px, 94%);
+  box-sizing: border-box;
+  padding: clamp(13px, 2vw, 26px);
+  border: 4px double #b18750;
+  background: linear-gradient(135deg, #fff9e6, #f7e2b9);
+  border-radius: 16px;
+  color: #433322;
+  box-shadow: 0 12px 36px #24190955;
+  --color-text: #433322;
+  --color-text-secondary: #806143;
+}
+.hs-shell .hs-wrap.atlas-open .slip-title {
+  text-align: center;
+  display: grid;
+  gap: 10px;
+}
+.hs-shell .hs-wrap.atlas-open .slip-title strong {
+  color: #9e4124;
+  font-size: 21px;
+}
+.hs-shell .hs-wrap.atlas-open .slip-title div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 8px;
+  border-block: 1px solid #d6b77e;
+  padding: 10px 0;
+}
+.hs-shell .hs-wrap.atlas-open .settled .arena-loot button,
+.hs-shell .hs-wrap.atlas-open .settled .arena-results button {
+  color: #194239;
+  background: #fffcf0;
+  border: 1px solid #d5b883;
+  border-radius: 9px;
+  padding: 8px;
+}
+.hs-shell .hs-wrap.atlas-open .settled .arena-results button.hs-card-go {
+  background: #963e25;
+  color: #fff0d4;
+}
+.hs-shell .hs-wrap.atlas-open .earnings .items button b {
+  color: #1f634f;
+}
+.hs-shell .hs-wrap.atlas-open .earnings .items button.cost b {
+  color: #a24528;
+}
+@media (max-width: 640px) {
+  .hs-shell .hs-wrap.atlas-open .hs-main .hs-region-grid {
+    grid-template-columns: 1fr;
+  }
+  .hs-shell .hs-wrap.atlas-open .hs-main .hs-region .route-picture {
+    aspect-ratio: 3.3;
+  }
+  .hs-shell .hs-wrap.atlas-open .hs-main :is(.stall-switch, .trail-switch, .hs-bazaar-tabs, .hs-shop-tabs) button {
+    padding: 6px 10px;
+  }
+  .hs-shell .hs-wrap.atlas-open .settled .battle-slip {
+    width: 100%;
+  }
+}
+
+.hs-shell .hs-wrap.atlas-open .hs-grid:has(.hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE'], [data-pane='DUNGEON'])) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hs-shell .hs-wrap.atlas-open .hs-grid:has(.hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE'], [data-pane='DUNGEON'])) > :not(.hs-main) {
+  display: none;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE']) {
+  width: min(100%, 1250px);
+  box-sizing: border-box;
+  justify-self: center;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-item button.is-main:disabled {
+  background: #e2d4b8;
+  color: #645039;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-name {
+  color: #26443c;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-item .hs-bazaar-price {
+  color: #ffe6b7;
+}
+
+.hs-shell .atlas-open .hs-main .hs-region:before {
+  display: none;
+}
+.hs-shell .atlas-open .arena .trail-view,
+.hs-action-dialog .trail-view.result-view {
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(115px, 21vh, 215px);
+  background-image: url('../../../assets/games/homestead/atlas/set-battle.webp');
+  background-size: 303% 303%;
+  border-radius: 16px;
+  box-shadow: inset 0 -62px 52px -25px #0e292b;
+}
+.trail-view strong {
+  padding: 18px;
+  color: #ffefcf;
+  letter-spacing: 0.13em;
+  font-size: 23px;
+  text-shadow: 0 2px 6px #000;
+}
+.hs-shell .atlas-open .arena .arena-targets .hs-tile {
+  min-height: 125px;
+  gap: 6px;
+  border-radius: 14px;
+}
+.hs-shell .atlas-open .arena-targets .bestiary-portrait {
+  height: 74px;
+  width: 74px;
+}
+.hs-shell .atlas-open .arena .arena-session .battle-slip .arena-results {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.hs-shell .atlas-open .hs-main .hs-region .region-needs .is-short {
+  color: #ffb6a1;
+}
+
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region .region-needs span:not(.is-short) {
+  color: #e4eed0;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region .region-needs span.is-short {
+  color: #ffb6a1;
+}
+.hs-shell .hs-wrap.atlas-open:has(.hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE'], [data-pane='DUNGEON'])) .current-work.is-idle,
+.hs-shell .hs-wrap.atlas-open .hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE'], [data-pane='DUNGEON']) > .job-search {
+  display: none;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='DUNGEON'] {
+  width: min(100%, 1250px);
+  box-sizing: border-box;
+  justify-self: center;
+}
+.hs-shell .hs-wrap.atlas-open .earnings > header button {
+  color: #ffefcf;
+  border-color: #c3a16d;
+  background: #153b32;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region-head b {
+  color: #ffe7b0;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-region-head > span {
+  color: #fff3dc;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-item .hs-token {
+  color: #ffe8b6;
+}
+@media (max-width: 640px) {
+  .hs-shell .hs-wrap.atlas-open .hs-main .trip-status .hs-now-top {
+    flex-wrap: wrap;
+  }
+  .hs-shell .hs-wrap.atlas-open .hs-main .trip-status .hs-now-title {
+    white-space: normal;
+    font-size: 17px;
+  }
+  .hs-shell .hs-wrap.atlas-open .hs-main .trip-status .hs-exp-points {
+    padding: 7px;
+  }
+}
+
+.hs-action-dialog .trail-view.result-view {
+  min-height: 110px;
+  margin-bottom: 12px;
+}
+.hs-action-dialog:has(.result-view) {
+  background: linear-gradient(125deg, #fff9e9, #f7e6c6);
+  border: 4px double #b49561;
+  --color-text: #372b20;
+  --color-text-secondary: #72563c;
+  color: #372b20;
+}
+.hs-action-dialog:has(.result-view) .arena-detail-summary {
+  background: #173932;
+  color: #ffe7b0;
+  border-radius: 12px;
+  padding: 13px;
+  --color-text: #ffe7b0;
+  --color-text-secondary: #ffedc9;
+}
+.hs-action-dialog:has(.result-view) .arena-detail-summary :is(dt, dd) {
+  color: #fff3d4;
+}
+.hs-action-dialog:has(.result-view) .arena-detail-block h3,
+.hs-action-dialog:has(.result-view) .el-dialog__title {
+  color: #743e23;
+}
+.hs-shell .atlas-open .arena-session.settled .battle-slip {
+  animation: unfold-slip 0.4s ease both;
+}
+@keyframes unfold-slip {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs-shell .atlas-open .arena-session.settled .battle-slip {
+    animation: none;
+  }
+}
+
+.hs-shell .atlas-open ~ * .trip-summary,
+.hs-shell .el-dialog .trip-summary {
+  background:
+    linear-gradient(90deg, #102d2ae6, #10312688),
+    url('../../../assets/games/homestead/atlas/field.webp') center / cover;
+  padding: 18px 14px;
+  min-height: 84px;
+  border-radius: 12px;
+  color: #fff3d4;
+}
+.hs-shell .el-dialog .trip-summary b {
+  color: #ffdf96;
+}
+.hs-shell .el-dialog .trip-rewards li {
+  border-radius: 9px;
+  padding: 10px;
+}

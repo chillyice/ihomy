@@ -3,6 +3,7 @@
 // 产出/经验/稀有掉落/探险判定一律以服务端为准(utils/games/homestead.js 只放展示侧纯函数),
 // 本地不模拟收益 —— 否则会和 HomesteadEngine 变成两套引擎,离线回来数字对不上。
 // 内容表(蓝本/区域/商店)走独立端点并按 contentVersion 复用,60 秒轮询只带存档本身。
+import { projectEffects } from './siteGrowth'
 import { computed, h, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import {
   nextProjectFinish,
@@ -80,7 +81,7 @@ import { plannedMaterials, queueAdmission, queuePortion } from '@/utils/games/ho
 import { equipmentSources, guideTarget, itemRoutes, skillBookSources, fixedBooks } from '@/utils/games/homesteadItems.js'
 import { COMBAT_SCHOOLS } from '@/utils/games/combatSkillBar.js'
 import { statKey, topStats, GEAR_SCHOOLS } from '@/utils/games/homesteadStats.js'
-import { bestSellByCode, codexEntries, sellableGear } from '@/utils/games/homesteadCodex.js'
+import { bestSellByCode, canSellGear, codexEntries, sellableGear } from '@/utils/games/homesteadCodex.js'
 import { battleTotals, skillTable } from '@/utils/games/homesteadBattle.js'
 import { offhandIcon } from '@/utils/games/homesteadDoll.js'
 
@@ -632,7 +633,7 @@ export function useHomestead(onSettlement) {
         })
       } else if (state_ === 'MATERIALS') tagText = t('games.homestead.actionLack')
       const battle = def.battle || null
-      // 场景工作每次等权抽取一种，数量与同阶定向采集相同。
+      // 场景工作每种材料各自独立按 1/n 判定，全未命中时等权保底一种；数量与同阶定向采集相同。
       const zone = !!def.zone
       const pool = zone ? def.yields || [] : []
       const product = !zone && !def.gatherAll ? itemMap.value[def.yields?.[0]?.item] : null
@@ -2208,7 +2209,7 @@ export function useHomestead(onSettlement) {
 
   /** 大集卖出区:背包里能卖的道具 + 闲置可卖装备 */
   const bazaarSellRows = computed(() => bagGroups.value.flatMap((group) => group.rows).filter((row) => row.qty > 0 && row.price > 0))
-  const bazaarGearRows = computed(() => sellableGear(gearInstRows.value))
+  const bazaarGearRows = computed(() => gearInstRows.value.filter(canSellGear))
 
   // 升品面板:一次只开一件,垫子从同部位同品质里选两件
   const ascendPanel = ref(0)
@@ -2501,6 +2502,9 @@ export function useHomestead(onSettlement) {
         level,
         maxLevel,
         maxed,
+        currentBenefit: level ? effectsText(projectEffects(def.effects, level)) : '',
+        nextBenefit: maxed ? '' : effectsText(projectEffects(def.effects, level + 1)),
+        requiredCoins: Number(step?.coins) || 0,
         ok: !project && !maxed && gap.ok,
         alternate: alternateCost(step?.alternate, !project && !maxed),
         phase: project?.phase,
@@ -3205,7 +3209,7 @@ export function useHomestead(onSettlement) {
   const opKey = () =>
     globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`
 
-  const { workGains, workTotals, showGains, clearGains, resetTotals } = useWorkGains(
+  const { workGains, workTotals, workSkillXp, showGains, clearGains, resetTotals } = useWorkGains(
     (code) => pickName(itemMap.value[code] || gearMap.value[code] || gemMap.value[code], locale.value),
     () => t('games.homestead.coins'),
   )
@@ -4414,12 +4418,15 @@ export function useHomestead(onSettlement) {
       t('games.homestead.textMode.buildAsk', {
         name: row.name,
         level: row.level + 1,
-        cost: useFind ? row.alternate.text : row.costText,
+        cost: useFind ? row.alternate.text : [row.costText, ...row.materials.map((m) => itemName(m.item) + ' ×' + m.qty)].join(listSep.value),
       }),
       title,
       title,
     )
-    if (ok) upgradeBuilding(row.code, useFind)
+    const latest = buildingRows.value.find((one) => one.code === row.code)
+    if (ok && !busy.value && latest?.level === row.level && (useFind ? latest.alternate?.ok : latest.ok)) {
+      return upgradeBuilding(row.code, useFind)
+    }
   }
 
   /** 点文字行:动作行点一下就等于按 1–9(锁住的没动作) */
@@ -4647,6 +4654,7 @@ export function useHomestead(onSettlement) {
     bpToPercent,
     dismantleGear,
     sellGear,
+    sellItem,
     inspection,
     walletRows,
     chestRows,
@@ -4710,6 +4718,7 @@ export function useHomestead(onSettlement) {
     currentYieldText,
     workGains,
     workTotals,
+    workSkillXp,
     bonus,
     bonusProviderNames,
     currentMaterialsOut,
@@ -4859,7 +4868,7 @@ export function useHomestead(onSettlement) {
     useCarry,
     redeemFind,
     craftTool,
-    upgradeBuilding,
+    upgradeBuilding: (code, useFind) => pickBuilding({ code, useFind }),
     hireWorker,
     investBuilding,
     craftGear,

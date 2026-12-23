@@ -1,0 +1,407 @@
+.hs-shell:has(.hs-wrap > .atlas.quiet) > .gs-rail {
+  display: none;
+}
+.hs-shell:has(.hs-wrap > .atlas.quiet) > .gs-body {
+  padding: 0;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='BAG'] {
+  --chapter: 0% 0%;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='GEAR'] {
+  --chapter: 50% 0%;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='QUEST'] {
+  --chapter: 100% 0%;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='SKILLS'] {
+  --chapter: 0% 50%;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='RIVER'] {
+  --chapter: 50% 50%;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='RIVER']:has(.voyage) {
+  --chapter: 100% 100%;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='CODEX'] {
+  --chapter: 100% 50%;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='YARD'] {
+  --chapter: 0% 100%;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='HONORS'] {
+  --chapter: 50% 100%;
+}
+.hs-shell
+  .hs-wrap.atlas-open
+  .hs-grid:has(
+    .hs-main:is(
+      [data-pane='BAG'],
+      [data-pane='GEAR'],
+      [data-pane='QUEST'],
+      [data-pane='SKILLS'],
+      [data-pane='YARD'],
+      [data-pane='RIVER'],
+      [data-pane='CODEX'],
+      [data-pane='HONORS']
+    )
+  ) {
+  grid-template-columns: minmax(0, 1fr);
+  background: linear-gradient(125deg, color-mix(in srgb, var(--color-card) 92%, #dbb461), var(--color-bg));
+  border-radius: 14px;
+}
+.hs-shell
+  .hs-wrap.atlas-open
+  .hs-grid:has(
+    .hs-main:is(
+      [data-pane='BAG'],
+      [data-pane='GEAR'],
+      [data-pane='QUEST'],
+      [data-pane='SKILLS'],
+      [data-pane='YARD'],
+      [data-pane='RIVER'],
+      [data-pane='CODEX'],
+      [data-pane='HONORS']
+    )
+  )
+  > .hs-navigation {
+  display: none;
+}
+.hs-shell
+  .hs-wrap.atlas-open
+  .hs-main:is(
+    [data-pane='BAG'],
+    [data-pane='GEAR'],
+    [data-pane='QUEST'],
+    [data-pane='SKILLS'],
+    [data-pane='YARD'],
+    [data-pane='RIVER'],
+    [data-pane='CODEX'],
+    [data-pane='HONORS']
+  ) {
+  box-sizing: border-box;
+  justify-self: center;
+  width: min(100%, 1300px);
+  padding: 10px clamp(7px, 1.3vw, 20px) 25px;
+  gap: 14px;
+  > .job-search {
+    display: none;
+  }
+  > :not(.hs-gear-page, .river) {
+    flex-shrink: 0;
+  }
+  :is(.hs-page-head, .river > .hs-pane-title) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    box-sizing: border-box;
+    min-height: clamp(112px, 16vh, 160px);
+    padding: 18px clamp(15px, 2.4vw, 36px);
+    background:
+      linear-gradient(90deg, #0d292af2, #112b28ae 31%, #10382b13 79%, #15291b66),
+      url('../../../assets/games/homestead/atlas/panels.webp') var(--chapter) / 303% 303%;
+    border-radius: 18px;
+    border: 1px solid #bd9757;
+    box-shadow: inset 0 0 32px #1c211641;
+    color: #ffefcd;
+    text-shadow: 0 2px 6px #091c13;
+  }
+  .hs-page-head .hs-now-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .hs-page-head .hs-now-text {
+    flex: 1;
+    min-width: 110px;
+  }
+  .hs-page-head .hs-now-title,
+  .hs-page-head h2,
+  .river > .hs-pane-title > span {
+    font-size: clamp(20px, 2vw, 29px);
+    color: #ffe7b0;
+    letter-spacing: 0.1em;
+    margin: 0;
+  }
+  .hs-page-head .hs-now-sub,
+  .river > .hs-pane-title em {
+    color: #fff3dd;
+    white-space: normal;
+  }
+  .hs-page-head :is(.hs-page-chip, .hs-mini, .hs-token),
+  .river > .hs-pane-title .hs-token {
+    background: #193e35;
+    color: #ffe8b7;
+    border: 1px solid #b9925c;
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .hs-page-head .hs-yard-page-art {
+    display: none;
+  }
+  .practice .cs-frame {
+    min-height: 350px;
+  }
+  .practice .hs-page-head ~ .hs-page-head {
+    display: none;
+  }
+  :is(.hs-page-tabs, .pack-control, .hs-codex-tabs, .river .tabs, .atlas-nav) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    align-items: center;
+  }
+  :is(.hs-filter-chip, .hs-page-tabs button, .river .tabs button, .atlas-nav button) {
+    padding: 8px 13px;
+    border-radius: 10px;
+    min-height: 36px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  :is(.hs-filter-chip, .hs-page-tabs button, .river .tabs button, .atlas-nav button):is(.is-on, [aria-pressed='true'], .on) {
+    background: #193f36;
+    border-color: #b69458;
+    color: #ffdf9a;
+  }
+  .pack-control input,
+  .hs-codex-bar input {
+    border-radius: 11px;
+    padding: 10px 15px;
+    flex: 1 1 190px;
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    min-width: 0;
+  }
+  :is(.hs-bag-group, .hs-codex-group, .hs-gear-equipped, .cs-area, .hs-quest, .hs-upgrade-grid > article, .voyage .detail, .ledger) {
+    border: 1px solid color-mix(in srgb, #b48e53 38%, var(--color-border));
+    background: var(--color-card);
+    border-radius: 16px;
+    padding: clamp(10px, 1.3vw, 18px);
+    box-shadow: 0 4px 16px #28190509;
+    min-width: 0;
+  }
+  :is(.hs-bag-group, .hs-codex-group) .hs-sub {
+    font-size: 15px;
+    letter-spacing: 0.05em;
+    margin-bottom: 10px;
+  }
+  .hs-bag-group + .hs-bag-group {
+    margin-top: 12px;
+  }
+  .hs-tiles .hs-tile {
+    border-radius: 13px;
+    border: 1px solid var(--color-border);
+    background: linear-gradient(155deg, var(--color-card), color-mix(in srgb, var(--color-card) 85%, #d1a96c));
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .hs-tiles .hs-tile:is(:hover, :focus-visible, .is-on) {
+    border-color: #ad763a;
+    box-shadow: inset 0 0 12px #ecb6494a;
+  }
+  .hs-quest {
+    border-top: 4px solid #ac8554;
+  }
+  .hs-quest:has(.hs-mini.is-main:enabled) {
+    border-top-color: #458565;
+  }
+  .hs-quest .hs-quest-reward {
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--color-card) 82%, #c89651);
+  }
+  .hs-gear-bar,
+  .cs-area-head {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .hs-loadout-character {
+    background: radial-gradient(ellipse, #f7d89347, transparent 70%);
+  }
+  .cs-slots .cs-slot {
+    border-radius: 13px;
+  }
+  .river .routes button {
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .river .detail,
+  .ledger {
+    margin-top: 12px;
+  }
+  .ledger .growth-art {
+    border-radius: 14px;
+    background: radial-gradient(ellipse, #e8c07748, transparent);
+  }
+  .mount {
+    border-radius: 15px;
+    overflow: hidden;
+  }
+}
+.hs-guide-overlay .el-dialog,
+.hs-shell .gs-sheet {
+  border: 3px double #b79459;
+  border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-card) 87%, #d2ad71), var(--color-card));
+}
+.hs-guide-overlay .detail-head {
+  padding: 15px;
+  border-radius: 12px;
+  background: linear-gradient(125deg, #19443a, #244c43);
+  color: #ffe9bb;
+  --color-text: #ffe9bb;
+  --color-text-secondary: #ffedc8;
+}
+.hs-guide-overlay .detail-head :is(h2, h3, b, strong) {
+  color: #ffe6ad;
+}
+.hs-guide-overlay .detail-icon {
+  background: #fff1cf;
+  border-radius: 14px;
+  padding: 6px;
+}
+.hs-shell .gs-sheet .gs-block {
+  border: 1px solid var(--color-border);
+  padding: 13px;
+  border-radius: 13px;
+  background: var(--color-card);
+}
+@media (max-width: 640px) {
+  .hs-shell .hs-wrap.atlas-open .hs-main[data-pane] .hs-page-head {
+    padding: 12px;
+    min-height: 96px;
+  }
+  .hs-shell .hs-wrap.atlas-open .hs-main[data-pane] .hs-page-head .hs-now-sub {
+    font-size: 12px;
+  }
+  .hs-shell .hs-wrap.atlas-open .hs-main .pack-control input {
+    flex-basis: 100%;
+  }
+}
+
+.hs-shell
+  .hs-wrap.atlas-open:has(
+    .hs-main:is(
+      [data-pane='BAG'],
+      [data-pane='QUEST'],
+      [data-pane='SKILLS'],
+      [data-pane='GEAR'],
+      [data-pane='CODEX'],
+      [data-pane='HONORS'],
+      [data-pane='YARD'],
+      [data-pane='RIVER']
+    )
+  )
+  > .current-work.is-idle {
+  display: none;
+}
+.hs-shell
+  .hs-wrap.atlas-open
+  .hs-main:is(
+    [data-pane='BAG'],
+    [data-pane='QUEST'],
+    [data-pane='SKILLS'],
+    [data-pane='GEAR'],
+    [data-pane='CODEX'],
+    [data-pane='HONORS'],
+    [data-pane='YARD'],
+    [data-pane='RIVER']
+  )
+  :is(.hs-page-head, .river > .hs-pane-title) {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #153b32;
+}
+.hs-shell
+  .hs-wrap.atlas-open
+  .hs-main:is(
+    [data-pane='BAG'],
+    [data-pane='QUEST'],
+    [data-pane='SKILLS'],
+    [data-pane='GEAR'],
+    [data-pane='CODEX'],
+    [data-pane='HONORS'],
+    [data-pane='YARD'],
+    [data-pane='RIVER']
+  )
+  :is(.hs-page-head, .river > .hs-pane-title):before {
+  content: '';
+  position: absolute;
+  inset: auto 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/7;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #0d292af2, #112b28ae 31%, #10382b13 79%, #15291b66),
+    url('../../../assets/games/homestead/atlas/panels.webp') var(--chapter) / 303% 303%;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main[data-pane='QUEST'] .hs-quest-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-quest-head {
+  flex-wrap: wrap;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-quest-name {
+  font-size: 16px;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-quest-bar {
+  height: 12px;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-quest-body {
+  padding-block: 10px;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-gear-equipped {
+  background: linear-gradient(140deg, color-mix(in srgb, #c79a54 14%, var(--color-card)), var(--color-card));
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .hs-gear-equipped .hs-doll-board {
+  border-radius: 14px;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .voyage .routes button {
+  display: grid;
+  align-content: end;
+  min-height: 110px;
+  border: 1px solid #a68c54;
+  background:
+    linear-gradient(#1438273d, #122e2be8),
+    url('../../../assets/games/homestead/atlas/river.webp') center / cover;
+  color: #ffedc5;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .voyage .routes button:nth-child(2) {
+  background-image: linear-gradient(#1438273d, #122e2be8), url('../../../assets/games/homestead/atlas/lake.webp');
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .voyage .routes button:nth-child(3) {
+  background-image: linear-gradient(#1438273d, #122e2be8), url('../../../assets/games/homestead/atlas/cliff.webp');
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .voyage .routes button[aria-pressed='true'] {
+  outline: 2px solid #cd9446;
+  outline-offset: 2px;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .voyage .routes button :is(.label, .counts, .lock, small) {
+  color: #fff1cf;
+  text-shadow: 0 1px 5px #0f251a;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .voyage .helm {
+  border-radius: 15px;
+  overflow: hidden;
+  border: 1px solid #c09b61;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .voyage .helm > .top {
+  background: #143932;
+  color: #ffeacc;
+  padding: 12px;
+}
+@media (max-width: 600px) {
+  .hs-shell .hs-wrap.atlas-open .hs-main .voyage .routes button {
+    min-height: 88px;
+  }
+}

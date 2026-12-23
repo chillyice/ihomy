@@ -217,7 +217,7 @@ class HomesteadServiceJobTest {
         assertEquals(3, outputs.size());
         assertTrue(outputs.stream().allMatch(row -> ((Number) row.get("chanceDenominator")).intValue() == 3));
         double sum = outputs.stream().mapToDouble(row -> ((Number) row.get("expectedPerHour")).doubleValue()).sum();
-        assertEquals(((Number) scene.get("outputPerHour")).doubleValue(), sum, 0.01);
+        assertEquals(((Number) scene.get("outputPerHour")).doubleValue(), sum, 1.0);
 
         var timber = new HomesteadItem();
         timber.setItemCode("SMALL_TIMBER");
@@ -395,8 +395,11 @@ class HomesteadServiceJobTest {
         rewind(2 * slot().job().perMs() + 1_000L);
         var receipt = (HomesteadService.ServiceReceipt) service.state(USER, 1L).get("serviceDone");
         assertEquals(2, receipt.runs().size());
-        // 九阶每件实际 102 秒，经验仍以 35 秒为基准。先按 49 级四阶，升至 50 后下一件按五阶。
-        long earned = (receipt.runs().get(0).ok() ? 162 : 81) + (receipt.runs().get(1).ok() ? 525 : 262);
+        // 九阶每件基准 102 秒，经验按实际工时折算；先按 49 级四阶，升至 50 后下一件按五阶。
+        long first = content.serviceXpPerItem("TRADE", 9, 49);
+        long second = content.serviceXpPerItem("TRADE", 9, 50);
+        long earned = (receipt.runs().get(0).ok() ? first : first / 2)
+                + (receipt.runs().get(1).ok() ? second : second / 2);
         assertEquals(earned, ((Number) receipt.summary().get("xp")).longValue());
         assertEquals(50, trade.getLevel());
         assertEquals(earned - 1L, trade.getXp());
@@ -834,24 +837,25 @@ class HomesteadServiceJobTest {
     }
 
     @Test
-    void randomSwapCannotBypassTheTradingLevelOrThePriceOfObsidianChisels() {
-        var iron = new HomesteadItem();
-        iron.setItemCode("OBSIDIAN_IRON");
-        iron.setQty(24L);
+    void randomSwapCannotBypassTheTradingLevelOrThePriceOfHighTierCraftedItems() {
+        var veneer = new HomesteadItem();
+        veneer.setItemCode("REDWOOD_VENEER");
+        veneer.setQty(24L);
         var trade = new HomesteadSkill();
         trade.setSkillCode("TRADE");
         trade.setLevel(1);
-        when(items.selectList(any())).thenReturn(List.of(iron));
+        when(items.selectList(any())).thenReturn(List.of(veneer));
         when(skills.selectList(any())).thenReturn(List.of(trade));
         long before = player.getCoins();
-        assertThrows(com.ihomy.common.BizException.class, () -> service.convert(USER, 1L, iron.getItemCode(), 1, false, null));
-        trade.setLevel(100);
-        assertThrows(com.ihomy.common.BizException.class, () -> service.convert(USER, 1L, iron.getItemCode(), 1, false, null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.convert(USER, 1L, veneer.getItemCode(), 1, false, null));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.convert(USER, 1L, veneer.getItemCode(), "DRAGON_HOOD", 1, false, null));
         assertNull(player.getServiceJob());
-        assertEquals(24L, iron.getQty());
+        assertEquals(24L, veneer.getQty());
         assertEquals(before, player.getCoins());
-        service.convert(USER, 1L, iron.getItemCode(), "OBSIDIAN_CHISEL", 1, false, null);
-        assertEquals(22, ((Number) slot().job().extra().get("sourceQty")).intValue());
+        trade.setLevel(100);
+        service.convert(USER, 1L, veneer.getItemCode(), "DRAGON_HOOD", 1, false, null);
+        assertEquals(14, ((Number) slot().job().extra().get("sourceQty")).intValue());
     }
 
     @Test

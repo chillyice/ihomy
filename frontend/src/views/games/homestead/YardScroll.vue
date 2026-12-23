@@ -3,16 +3,6 @@
     <div class="atlas-nav">
       <nav :aria-label="label('journey')">
         <button
-          v-if="academy"
-          type="button"
-          class="hs-filter-chip"
-          :class="{ 'is-on': selected?.code === academy.code }"
-          :aria-pressed="selected?.code === academy.code"
-          @click="pick(academy.code, true)"
-        >
-          <ReferenceIcon code="ACADEMY" :size="22" /> {{ academy.name }}
-        </button>
-        <button
           v-for="(district, i) in districts"
           :key="district.key"
           type="button"
@@ -33,94 +23,68 @@
         </select></label
       >
     </div>
-    <div class="mount">
-      <div
-        ref="viewport"
-        class="pan"
-        tabindex="0"
-        role="region"
-        :aria-label="label('drag')"
-        @scroll.passive="updateChapter"
-        @pointerdown="startDrag"
-        @pointermove="move"
-        @pointerup="endDrag"
-        @pointercancel="endDrag"
-        @lostpointercapture="endDrag"
-        @pointerleave="leave"
-        @click.capture="cancelDragClick"
-      >
-        <div ref="sheet" class="scroll-sheet" :style="sheetStyle">
-          <div class="backdrop" :style="{ gridTemplateColumns: tracks }" aria-hidden="true">
-            <img
-              v-for="district in districts"
-              :key="district.key"
-              class="landscape"
-              :src="landscapes[district.key]"
-              alt=""
-              draggable="false"
-              decoding="async"
-            />
-          </div>
-          <div
-            v-for="site in sites"
-            :key="site.code"
-            class="plot"
-            :style="{ width: siteSize, left: (site.x / width) * 100 + '%', top: (site.y / height) * 100 + '%' }"
+    <div
+      class="district-map"
+      :class="{ mine: districts[chapter].key === 'mine', peak: districts[chapter].key === 'peaks' }"
+      :key="chapter"
+      :style="{ backgroundImage: 'url(' + landscapes[districts[chapter].key] + ')' }"
+      :aria-label="label(districts[chapter].key)"
+      role="group"
+    >
+      <div v-for="site in visibleSites" :key="site.code" class="plot" :style="plotStyle(site)">
+        <button type="button" class="site" :aria-pressed="selected?.code === site.code" :title="site.row.name" @click="pick(site.code)">
+          <MapFigure
+            class="facility"
+            :class="{ training: isTraining(site.code) }"
+            :code="site.code"
+            :level="site.row.level"
+            :phase="site.row.phase"
+          />
+
+          <span v-if="site.row.phaseText" class="flag">{{ label('working') }}</span>
+          <span class="plaque"
+            ><b>{{ site.row.name }}</b
+            ><em>{{ site.row.level }}</em></span
           >
-            <button type="button" class="site" :aria-pressed="selected?.code === site.code" :title="site.row.name" @click="pick(site.code)">
-              <YardLandmark :code="site.code" :level="site.code === selected?.code ? viewLevel : site.row.level" />
-              <YardActivity
-                v-if="site.row.phase && (site.code !== selected?.code || viewLevel === site.row.level)"
-                :phase="site.row.phase"
-              />
-              <span v-if="site.code === selected?.code && viewLevel !== site.row.level" class="flag">{{
-                label('see', { n: viewLevel })
-              }}</span
-              ><span v-else-if="site.row.phaseText" class="flag">{{ label('working') }}</span>
-              <span class="plaque"
-                ><b>{{ site.row.name }}</b
-                ><em>{{ site.row.level }}</em></span
-              >
-            </button>
-            <button
-              v-if="site.decor"
-              type="button"
-              class="ornament"
-              :aria-pressed="selected?.code === site.decor.code"
-              :class="{ built: site.decor.level }"
-              :title="site.decor.name"
-              :aria-label="site.decor.name"
-              @click="pick(site.decor.code)"
-            >
-              <YardLandmark v-if="site.decor.level" :code="site.decor.code" :level="site.decor.level" :max-level="site.decor.maxLevel" />
-              <YardActivity v-else-if="site.decor.phase === 'planning' || site.decor.phase === 'constructing'" :phase="site.decor.phase" />
-              <span v-else aria-hidden="true">{{ site.decor.phaseText ? '…' : '+' }}</span>
-            </button>
-          </div>
-        </div>
+        </button>
+        <button
+          v-if="site.decor"
+          type="button"
+          class="ornament"
+          :aria-pressed="selected?.code === site.decor.code"
+          :class="{ built: site.decor.level }"
+          :title="site.decor.name"
+          :aria-label="site.decor.name"
+          @click="pick(site.decor.code)"
+        >
+          <YardLandmark v-if="site.decor.level" :code="site.decor.code" :level="site.decor.level" :max-level="site.decor.maxLevel" />
+          <YardActivity v-else-if="site.decor.phase === 'planning' || site.decor.phase === 'constructing'" :phase="site.decor.phase" />
+          <span v-else aria-hidden="true">{{ site.decor.phaseText ? '…' : '+' }}</span>
+        </button>
       </div>
     </div>
     <div class="caption">
       <span>{{ label('built', { n: built, count: sites.length }) }}</span>
       <span>{{ label('drag') }}</span>
     </div>
-    <div v-if="selected" class="ledger">
+    <div v-if="selected" class="ledger" ref="ledger">
       <div class="growth">
-        <div class="growth-art">
-          <YardLandmark :code="selected.code" :level="viewLevel" :max-level="selected.maxLevel" />
-          <YardActivity v-if="viewLevel === selected.level" :phase="selected.phase" />
+        <div class="compare">
+          <SitePreview :row="selected" :level="selected.level" :title="label('now', { n: selected.level })" />
+          <SitePreview
+            v-if="compareLevel !== selected.level"
+            :row="selected"
+            :level="compareLevel"
+            :title="label('see', { n: compareLevel })"
+          />
         </div>
         <div>
-          <div class="preview-label">
-            <strong aria-live="polite">{{ label(viewLevel === selected.level ? 'now' : 'see', { n: viewLevel }) }}</strong>
-            <button v-if="viewLevel !== selected.level" type="button" @click="preview = null">{{ label('back') }}</button>
-          </div>
           <div class="scale" role="group" :aria-label="label('try')">
             <button
               v-for="(_, i) in selected.maxLevel + 1"
               type="button"
               :key="i"
-              :aria-pressed="i === viewLevel"
+              :aria-pressed="i === compareLevel"
               :class="{ done: i <= selected.level }"
               @click="preview = i"
             >
@@ -134,10 +98,13 @@
         <YardBuild
           class="illustrated"
           :row="selected"
-          v-bind="{ busy, itemName, upgradeBuilding, hireWorker, investBuilding, coins }"
+          v-bind="{ inventory, busy, itemName, upgradeBuilding, hireWorker, investBuilding, coins }"
           @inspect="prepare"
         />
         <div class="links">
+          <button type="button" class="enter-site" v-if="siteDestination(selected)" @click="emit('enter', siteDestination(selected))">
+            {{ label('enter', { name: selected.name }) }} ↗
+          </button>
           <button v-if="partner" type="button" @click="pick(partner.code)">
             {{ label(selected.group === 'DECOR' ? 'house' : 'detail') }} · {{ partner.name }} ↗
           </button>
@@ -151,14 +118,18 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { districts, height, width, locateSites } from './yardMap'
 import { supplyGoal } from '@/utils/games/homesteadPlan'
+import { isTraining, trainingPlots, portraitPlots } from './trainingPeak'
 import { landscapes } from './yardLandscape'
+import SitePreview from './SitePreview.vue'
+import { siteDestination } from './siteGrowth'
 import YardBuild from './YardBuild.vue'
-import ReferenceIcon from './ReferenceIcon.vue'
+
 import YardActivity from './YardActivity.vue'
+import MapFigure from './MapFigure.vue'
 import YardLandmark from './YardLandmark.vue'
 
 const props = defineProps({
@@ -173,7 +144,7 @@ const props = defineProps({
   initialCode: String,
   inventory: Object,
 })
-const emit = defineEmits(['inspect', 'supply'])
+const emit = defineEmits(['enter', 'inspect', 'supply'])
 function prepare(item) {
   const row = selected.value
   if (row.phaseText || (props.inventory[item] || 0) >= row.materials.find((m) => m.item === item)?.qty) return emit('inspect', item)
@@ -183,16 +154,18 @@ const { t: label } = useI18n({
   useScope: 'local',
   messages: {
     'zh-CN': {
-      journey: '小院长卷',
-      grove: '山林作坊',
-      fields: '田畴农舍',
-      quay: '水岸市集',
-      forge: '炉火街',
+      enter: '进入{name}',
+      journey: '场地地图',
+      grove: '柿树小院',
+      fields: '青篱村',
+      quay: '芦湾渔村',
+      mine: '金叶矿寨',
+      forge: '百工渡',
       peaks: '练武峰',
       find: '寻址',
       working: '在建',
       built: '已建成 {n} / {count} 处',
-      drag: '左右拖动长卷，点场地查看，点 ＋ 添摆件',
+      drag: '切换区域，点场地查看，点 ＋ 添摆件',
       now: '当前 · {n} 级',
       see: '预览 · {n} 级',
       try: '点等级看外观，建造按当前等级结算',
@@ -202,16 +175,18 @@ const { t: label } = useI18n({
       source: '找{name}',
     },
     en: {
-      journey: 'Homestead scroll',
-      grove: 'Woodland',
-      fields: 'Farmland',
-      quay: 'Wharf',
-      forge: 'Forge Lane',
+      enter: 'Enter {name}',
+      journey: 'Facility maps',
+      grove: 'Persimmon Yard',
+      fields: 'Hedge Village',
+      quay: 'Reed Village',
+      mine: 'Goldleaf Mine',
+      forge: 'Artisan Ferry',
       peaks: 'Summit',
       find: 'Find',
       working: 'Building',
       built: '{n} / {count} built',
-      drag: 'Drag to explore, select a site or use + for décor',
+      drag: 'Switch regions, select a site or use + for décor',
       now: 'Current · Lv. {n}',
       see: 'Preview · Lv. {n}',
       try: 'Preview any level. Costs follow your actual level.',
@@ -222,84 +197,44 @@ const { t: label } = useI18n({
     },
   },
 })
-// 以 840 宽的窗口为基准，在收短长卷的同时保持每处建筑 163 宽。
-const siteSize = (163 / width) * 100 + '%'
-const sheetStyle = {
-  aspectRatio: width + '/' + height,
-  width: `clamp(${width * 0.9}px, ${width / 8.4}cqw, ${width * 1.17}px)`,
-}
-const tracks = districts.map((district) => district.width + 'fr').join(' ')
-const viewport = ref(null),
-  sheet = ref(null)
-const academy = computed(() => props.buildingRows.find((row) => row.code === 'ACADEMY'))
 const sites = computed(() => locateSites(props.buildingRows))
 const built = computed(() => sites.value.filter((site) => site.row.level > 0).length)
+const ledger = ref(null)
 const code = ref(props.initialCode || props.buildingRows.find((row) => row.phaseText)?.code || '')
 const selected = computed(() => props.buildingRows.find((row) => row.code === code.value) || props.buildingRows[0])
 const short = computed(() => !selected.value?.phaseText && selected.value?.materials?.find((m) => (props.inventory?.[m.item] || 0) < m.qty))
 const location = computed(() => sites.value.find((site) => site.code === selected.value?.code || site.decor?.code === selected.value?.code))
 const partner = computed(() => (selected.value?.group === 'DECOR' ? location.value?.row : location.value?.decor))
 const preview = ref(null)
-const viewLevel = computed(() => preview.value ?? selected.value?.level)
+const compareLevel = computed(() => preview.value ?? Math.min(selected.value.level + 1, selected.value.maxLevel))
+watch(
+  () => props.initialCode,
+  (key) => {
+    if (key) pick(key, true)
+  },
+)
 watch([() => selected.value?.level, () => Boolean(selected.value?.phaseText)], () => {
   preview.value = null
 })
-const chapter = ref(0)
-function updateChapter() {
-  const el = viewport.value
-  const x = ((el.scrollLeft + el.clientWidth / 2) / sheet.value.clientWidth) * width
-  chapter.value = districts.findLastIndex((district) => x >= district.left)
+const chapter = computed(() => location.value?.district ?? 0)
+const visibleSites = computed(() => sites.value.filter((s) => s.district === chapter.value))
+function plotStyle(site) {
+  if (!isTraining(site.code)) return { left: (site.x / width) * 100 + '%', top: (site.y / height) * 100 + '%' }
+  const [x, y, size] = trainingPlots[site.code]
+  const [px, py, small] = portraitPlots[site.code]
+  return { '--x': x + '%', '--y': y + '%', '--size': size + '%', '--px': px + '%', '--py': py + '%', '--small': small + '%' }
 }
-function center(x, instant) {
-  const el = viewport.value
-  el.scrollTo({
-    left: (x / width) * sheet.value.clientWidth - el.clientWidth / 2,
-    behavior: instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-  })
-}
-function pick(key, scroll = false) {
+function pick(key, scroll = true) {
   code.value = key
   preview.value = null
-  if (scroll && location.value) center(location.value.x)
+  if (scroll) nextTick(() => ledger.value?.scrollIntoView({ block: 'nearest' }))
 }
 function visit(i) {
-  const first = sites.value.find((site) => site.district === i)
-  if (first) pick(first.code)
-  const district = districts[i]
-  const visible = (viewport.value.clientWidth / sheet.value.clientWidth) * width
-  center(visible < district.width && first ? first.x : district.left + district.width / 2)
+  pick(districts[i].codes[0], false)
 }
 onMounted(() => {
-  if (location.value) center(location.value.x, true)
+  if (props.initialCode) ledger.value?.scrollIntoView({ block: 'nearest' })
 })
-// 触屏原生惯性滚动，鼠标拖出阈值才捕获指针，避免误选经过的房屋。
-let drag = null,
-  moved = false
-function startDrag(e) {
-  moved = false
-  if (e.pointerType === 'mouse' && e.button === 0) drag = { id: e.pointerId, x: e.clientX, left: viewport.value.scrollLeft }
-}
-function move(e) {
-  if (!e.buttons) return endDrag()
-  if (e.pointerId !== drag?.id) return
-  const dx = e.clientX - drag.x
-  if (!moved) {
-    if (Math.abs(dx) < 5) return
-    moved = true
-    viewport.value.setPointerCapture(drag.id)
-  }
-  viewport.value.scrollLeft = drag.left - dx
-}
-function leave() {
-  if (!moved) endDrag()
-}
-function endDrag() {
-  drag = null
-}
-function cancelDragClick(e) {
-  if (moved && e.detail) e.stopPropagation()
-  moved = false
-}
 </script>
 
 <style scoped>
@@ -374,69 +309,79 @@ nav {
   font: inherit;
   max-width: 70cqw;
 }
-.mount {
+.district-map {
   position: relative;
+  aspect-ratio: 2.55;
   isolation: isolate;
-  border-block: 2px solid #9a7640;
-  box-shadow: 0 2px 6px #391f081d;
-}
-.mount::before,
-.mount::after {
-  position: absolute;
-  content: '';
-  inset: -5px auto -5px 0;
-  width: 10px;
-  z-index: var(--z-content);
-  pointer-events: none;
-  background: linear-gradient(90deg, #4a301b, #996135 21%, #d19f68 38%, #794622 66%, #533019);
-  box-shadow: 2px 0 7px #3a230b4d;
-  border-radius: 3px;
-}
-.mount::after {
-  right: 0;
-  left: auto;
-  transform: scaleX(-1);
-}
-.pan {
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: #b3935f #e9d7b1;
-  overscroll-behavior-x: contain;
-  cursor: grab;
-  user-select: none;
-  background: #e9dfbc;
-}
-.pan:active {
-  cursor: grabbing;
-}
-.scroll-sheet {
-  position: relative;
-  container-type: inline-size;
-  line-height: 1;
-}
-.backdrop {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-rows: 100%;
+  background: center / cover;
+  border-radius: 16px;
+  box-shadow: inset 0 0 28px #34261373;
   overflow: hidden;
-  pointer-events: none;
-}
-/* 画稿比每段宽 8%，两侧各借 4% 接住相邻的山脊、村路和水线。 */
-.landscape {
-  object-fit: cover;
-  width: 108%;
-  max-width: none;
-  height: 100%;
-  margin-left: -4%;
-}
-.landscape + .landscape {
-  mask-image: linear-gradient(92deg, transparent 2.5%, #000 6.5%);
 }
 .plot {
   position: absolute;
-  transform: translate(-50%, -79%);
+  width: 15%;
+  transform: translate(-50%, -78%);
+}
+.district-map.peak {
+  aspect-ratio: 16/9;
+}
+.peak .plot {
+  --px: var(--x);
+  --py: var(--y);
+  --small: var(--size);
+  left: var(--x);
+  top: var(--y);
+  width: var(--size);
+  transform: translate(-50%, -92.7%);
+}
+.peak .site .facility {
+  margin: 0;
+}
+.peak .site .plaque {
+  top: 98%;
+  font: 400 clamp(14px, 1.65cqw, 21px)/1.2 var(--hs-title-font, KaiTi, serif);
+  color: #fff1cd;
+  text-shadow: 0 1px 3px #20160a;
+  background: radial-gradient(ellipse, #30190fd4 20%, transparent 73%);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 3px 14px;
+}
+.peak .site .plaque em {
+  color: #fff2cb;
+  background: #912e1c;
+}
+.peak .site:is(:hover, [aria-pressed='true']) .plaque {
+  background: radial-gradient(ellipse, #952e19 23%, transparent 74%);
+}
+@container (max-width:680px) {
+  .peak.district-map {
+    aspect-ratio: 3/5;
+    background: url('../../../assets/games/homestead/landscape/peaks-portrait.webp') center / 100% 100% !important;
+  }
+  .peak .plot {
+    left: var(--px);
+    top: var(--py);
+    width: var(--small);
+  }
+  .district-map:not(.peak) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 4px;
+    aspect-ratio: auto;
+    padding: 16px 5px 28px;
+    align-items: center;
+  }
+  .district-map:not(.peak) .plot {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    width: min(78%, 136px);
+    justify-self: center;
+    transform: none;
+  }
 }
 .plot .yard-landmark {
   display: block;
@@ -640,9 +585,6 @@ button.ornament:hover {
   }
 }
 @container (max-width:580px) {
-  .scroll-sheet {
-    width: 3510px;
-  }
   nav {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -675,5 +617,56 @@ button.ornament:hover {
   .site .yard-landmark {
     transition: none;
   }
+}
+
+.ledger .growth {
+  align-self: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.compare > :only-child {
+  grid-column: 1/-1;
+  width: 60%;
+  justify-self: center;
+}
+.ledger {
+  scroll-margin-block: 90px 94px;
+}
+.ledger .scale button {
+  min-height: 32px;
+}
+.ledger .links .enter-site {
+  color: #fff3ce;
+  background: #204640;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.site {
+  pointer-events: none;
+}
+.site .plaque,
+.site .flag {
+  pointer-events: auto;
+}
+.site .facility {
+  width: 100%;
+  margin-top: -17%;
+  margin-bottom: -7%;
+}
+.site[aria-pressed='true']:before {
+  display: none;
+}
+.district-map.mine {
+  background-size: 304% 304%;
+  background-position: 99.5% 0.5%;
+}
+.district-map .plot:only-child {
+  grid-column: 1/-1;
 }
 </style>

@@ -34,7 +34,7 @@
           @click="pickedRegion = group.key"
         >
           <span class="hs-place-art" aria-hidden="true">
-            <PlaceArt :code="group.key" :size="32" />
+            <PlaceArt :code="'ZONE_' + group.skill + '_T' + group.tier" :size="32" />
           </span>
           <span class="hs-place-copy">
             <strong>{{ group.name }}</strong>
@@ -62,7 +62,7 @@
           >
             <template #default="{ row: job }">
               <span class="work-mark" aria-hidden="true">
-                <PlaceArt v-if="job.zone" :code="job.code" class="work-place-art" />
+                <PlaceArt v-if="job.zone || job.gatherAll" :code="'ZONE_' + job.skill + '_T' + job.zoneTier" class="work-place-art" />
                 <MaterialIcon v-else-if="itemArt(job.outputItem)" :code="job.outputItem" />
                 <img v-else-if="skillArt[job.skill]" :src="skillArt[job.skill]" alt="" width="34" height="34" />
                 <el-icon v-else><Box /></el-icon>
@@ -87,7 +87,7 @@
           :level="row.level"
           :locked="row.level > row.currentLevel"
         >
-          <PlaceArt v-if="row.zone || row.gatherAll" :code="row.zone ? row.code : 'ZONE_' + row.skill + '_T' + row.zoneTier" :size="42" />
+          <PlaceArt v-if="row.zone || row.gatherAll" :code="'ZONE_' + row.skill + '_T' + row.zoneTier" :size="42" />
           <MaterialIcon v-else-if="itemArt(row.product?.code)" :code="row.product.code" />
           <img v-else-if="skillArt[row.skill]" :src="skillArt[row.skill]" alt="" width="42" height="42" />
           <el-icon v-else><Box /></el-icon>
@@ -437,7 +437,7 @@ const props = defineProps({
   queueFull: Boolean,
   /** 加工手艺按作用分类，采集沿用场景目录。 */
   stageSplit: Boolean,
-  /** 采集技能:先挑地区,再摆这一带的单采工作,地区动作排在最后(扫一片随机出一件) */
+  /** 采集技能:先挑地区,再摆这一带的单采工作,地区动作排在最后(每种材料独立判定并保底至少一件) */
   zoneSplit: Boolean,
   /** 拆解页:先选背包里有的稀有物,再展开该物品的拆解面板 */
   picker: Boolean,

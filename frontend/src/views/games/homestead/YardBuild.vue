@@ -5,13 +5,21 @@
       <b class="hs-tool-tier">{{ $t('games.homestead.yard.level', { n: row.level, max: row.maxLevel }) }}</b>
     </div>
     <i class="hs-steps"><b v-for="step in row.maxLevel" :key="step" :class="{ 'is-on': step <= row.level }"></b></i>
-    <p v-if="row.effectText" class="hs-tool-effect">{{ row.effectText }}</p>
+    <p v-if="row.currentBenefit || row.nextBenefit" class="hs-tool-effect benefit">
+      <span>{{ $t('games.homestead.yard.level', { n: row.level, max: row.maxLevel }) }} · {{ row.currentBenefit || '—' }}</span
+      ><strong v-if="row.nextBenefit"
+        >↗ {{ $t('games.homestead.yard.level', { n: row.level + 1, max: row.maxLevel }) }} · {{ row.nextBenefit }}</strong
+      >
+    </p>
+    <p v-else-if="row.effectText" class="hs-tool-effect">{{ row.effectText }}</p>
     <p v-if="row.unlockText" class="hs-tool-desc">{{ row.unlockText }}</p>
     <p v-if="row.scheduleText" class="hs-tool-desc">{{ row.scheduleText }}</p>
     <WorkProgress v-if="row.timer" :timer="row.timer" :label="row.name" :preview-timer="previewTimer" />
-    <div v-if="row.phaseText" class="hs-tool-foot">
+    <div v-if="row.phaseText" class="hs-tool-foot site-timing">
       <strong>{{ row.phaseText }}</strong>
-      <span>{{ row.finishText }}</span>
+      <small v-if="row.phase === 'planning'">{{ book('planningLeft', { time: durationText(timeLeft - remainingMs) }) }}</small>
+      <span v-if="Number.isFinite(timeLeft)">{{ book('siteLeft', { time: durationText(timeLeft) }) }}</span
+      ><span>{{ row.finishText }}</span>
     </div>
     <div v-if="row.phaseText && row.acceleration" class="hs-accelerate">
       <div class="hs-accel-row">
@@ -63,8 +71,8 @@
         <small v-if="insufficientCoins" class="hs-accel-hint is-warn">{{ $t('games.homestead.yard.notEnoughCoins') }}</small>
         <small v-else-if="workerSaved" class="hs-accel-hint">
           {{ $t('games.homestead.yard.workerEstimate', { time: durationText(workerSaved) }) }}
-          <template v-if="workerSaved < remainingMs">
-            · {{ $t('games.homestead.yard.workerAfter', { time: durationText(remainingMs - workerSaved) }) }}
+          <template v-if="workerSaved < timeLeft">
+            · {{ $t('games.homestead.yard.workerAfter', { time: durationText(timeLeft - workerSaved) }) }}
           </template>
         </small>
       </section>
@@ -91,7 +99,9 @@
             <span class="hs-accel-pick-name" :data-hs-item="pick.item">
               <ReferenceIcon :code="pick.item" :size="22" />{{ itemName(pick.item) }}
             </span>
-            <em class="hs-accel-pick-time">−{{ durationText(pick.qty * pick.valueMs) }}</em>
+            <em class="hs-accel-pick-time"
+              >−{{ durationText(Math.min(remainingMs, (effective.find((p) => p.item === pick.item)?.qty || 0) * pick.valueMs)) }}</em
+            >
             <div class="hs-stepper">
               <button
                 type="button"
@@ -133,22 +143,36 @@
             </button>
           </div>
         </div>
+        <small v-if="trimmed && pickedCount" class="hs-accel-hint is-warn" role="status">{{
+          book('trimStock', { items: effective.map((p) => itemName(p.item) + ' ×' + p.qty).join(' · ') })
+        }}</small>
         <div class="hs-accel-row hs-accel-invest">
+          <button
+            v-if="pickedInvest.length === 1"
+            type="button"
+            class="hs-mini fill-stock"
+            :disabled="busy || !remainingMs"
+            @click="setPickQty(pickedInvest[0].item, Math.ceil(remainingMs / pickedInvest[0].valueMs))"
+          >
+            {{ book('fillStock') }}
+          </button>
           <button type="button" class="hs-mini is-main" :disabled="!canInvest" @click="invest(row.code)">
             {{ pickedCount ? $t('games.homestead.yard.investCount', { n: pickedCount }) : $t('games.homestead.yard.invest') }}
           </button>
         </div>
         <small v-if="investSaved" class="hs-accel-hint">
           {{ $t('games.homestead.yard.investEstimate', { time: durationText(investSaved) }) }}
-          <template v-if="investSaved >= remainingMs"> · {{ $t('games.homestead.yard.finishNow') }}</template>
-          <template v-else> · {{ $t('games.homestead.yard.investAfter', { time: durationText(remainingMs - investSaved) }) }}</template>
+          <template v-if="investSaved >= timeLeft"> · {{ $t('games.homestead.yard.finishNow') }}</template>
+          <template v-else> · {{ $t('games.homestead.yard.investAfter', { time: durationText(timeLeft - investSaved) }) }}</template>
         </small>
         <small class="hs-accel-hint">{{ $t('games.homestead.yard.investHint') }}</small>
       </section>
     </div>
+    <strong v-else-if="row.maxed" class="hs-tool-effect">{{ $t('games.homestead.yard.maxed') }}</strong>
     <div v-else class="hs-tool-foot">
       <span class="hs-tool-cost">
         <ReferenceIcon code="COIN" :size="17" /> {{ row.costText }}
+        <small v-if="row.requiredCoins">({{ coins }} / {{ row.requiredCoins }})</small>
         <button
           v-for="m in row.materials"
           type="button"
@@ -157,7 +181,8 @@
           :data-hs-item="m.item"
           @click="$emit('inspect', m.item)"
         >
-          <ReferenceIcon :code="m.item" :size="18" />{{ itemName(m.item) }} ×{{ m.qty }}
+          <ReferenceIcon :code="m.item" :size="18" />{{ itemName(m.item) }}
+          <b :class="{ shortage: (inventory[m.item] || 0) < m.qty }">{{ inventory[m.item] || 0 }} / {{ m.qty }}</b>
         </button>
         <em v-if="row.lackText">{{ $t('games.homestead.costLack', { list: row.lackText }) }}</em>
       </span>
@@ -181,15 +206,18 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { atlasMessages } from './atlasMessages'
+import { fitInvestment } from './siteGrowth'
+import { computed, inject, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
 import ReferenceIcon from './ReferenceIcon.vue'
 import WorkProgress from './WorkProgress.vue'
-import { workDuration } from './workProgress'
+import { workDuration, workClock } from './workProgress'
 
 const props = defineProps({
   row: Object,
+  inventory: { type: Object, default: () => ({}) },
   itemName: Function,
   busy: Boolean,
   upgradeBuilding: Function,
@@ -198,6 +226,8 @@ const props = defineProps({
   coins: Number,
 })
 defineEmits(['inspect'])
+const tick = inject(workClock, null)
+const { t: book } = useI18n({ useScope: 'local', messages: atlasMessages })
 const { t, locale } = useI18n()
 const durationText = (ms) => workDuration(ms, t)
 const itemLabel = (code) => props.itemName?.(code) || code
@@ -268,8 +298,12 @@ const otherFoodTiles = computed(() =>
 )
 
 const investItems = computed(() => props.row.acceleration?.items || [])
-const remainingMs = computed(() => Math.max(0, Number(props.row.acceleration?.remainingMs) || 0))
-const workerSaved = computed(() => Math.max(0, Number(props.row.acceleration?.workerSavedMs) || 0))
+const timeLeft = computed(() => {
+  const timer = props.row.timer
+  return timer && tick ? Math.max(0, timer.start + timer.unit - tick.value) : Infinity
+})
+const remainingMs = computed(() => Math.min(timeLeft.value, Math.max(0, Number(props.row.acceleration?.remainingMs) || 0)))
+const workerSaved = computed(() => Math.min(remainingMs.value, Math.max(0, Number(props.row.acceleration?.workerSavedMs) || 0)))
 const coinText = computed(() => Number(props.row.workerCoins || 0).toLocaleString(locale.value))
 const insufficientCoins = computed(() => Number(props.coins || 0) < Number(props.row.workerCoins || 0))
 
@@ -320,7 +354,11 @@ const pickedInvest = computed(() =>
     })
     .filter(Boolean),
 )
-const pickedCount = computed(() => pickedInvest.value.reduce((sum, pick) => sum + pick.qty, 0))
+const effective = computed(() => fitInvestment(pickedInvest.value, remainingMs.value))
+const trimmed = computed(
+  () => effective.value.some((p) => p.qty !== investPicks.value[p.item]) || effective.value.length !== pickedInvest.value.length,
+)
+const pickedCount = computed(() => effective.value.reduce((sum, pick) => sum + pick.qty, 0))
 const pickedCodes = computed(() => pickedInvest.value.map((pick) => pick.item))
 const investTiles = computed(() =>
   investItems.value.map((it) => {
@@ -345,11 +383,12 @@ const canHire = computed(
   () =>
     !props.busy &&
     !insufficientCoins.value &&
+    remainingMs.value > 0 &&
     Number(props.row.workers || 0) < Number(props.row.maxWorkers || 0) &&
     workerSaved.value > 0 &&
     !!selectedFood.value,
 )
-const canInvest = computed(() => !props.busy && remainingMs.value > 0 && pickedInvest.value.length > 0)
+const canInvest = computed(() => !props.busy && remainingMs.value > 0 && effective.value.length > 0)
 const investSaved = computed(() => {
   if (!remainingMs.value) return 0
   const raw = pickedInvest.value.reduce((sum, pick) => sum + pick.qty * pick.valueMs, 0)
@@ -409,13 +448,23 @@ function removePick(item) {
 }
 async function invest(code) {
   if (!canInvest.value) return
-  const items = pickedInvest.value.map((pick) => ({ item: pick.item, qty: pick.qty }))
+  const items = effective.value.map((pick) => ({ item: pick.item, qty: pick.qty }))
   const result = await props.investBuilding?.(code, items)
   if (result) investPicks.value = {}
 }
 </script>
 
 <style scoped>
+.benefit {
+  display: grid;
+  gap: 4px;
+}
+.benefit strong {
+  color: var(--gs-accent);
+}
+.shortage {
+  color: var(--color-danger);
+}
 .hs-tool-foot {
   flex-wrap: wrap;
 }
@@ -638,5 +687,18 @@ async function invest(code) {
 }
 .illustrated .hs-steps {
   max-width: 230px;
+}
+
+.hs-tool-foot.site-timing {
+  display: flex;
+  flex-wrap: wrap;
+  white-space: normal;
+  line-height: 1.55;
+  gap: 4px 12px;
+}
+.site-timing small {
+  flex-basis: 100%;
+  order: 1;
+  overflow-wrap: anywhere;
 }
 </style>

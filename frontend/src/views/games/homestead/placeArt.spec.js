@@ -8,7 +8,7 @@ const codes = (rows) => rows.map((row) => row.code)
 /** 已下线三场地(狩猎小屋/瞭望台/祭坛)的美术位保留,免得以后想复用还要重画 */
 const KEPT_ASSETS = ['HUNTING_LODGE', 'WATCHTOWER', 'ALTAR']
 /** 第四轮新增场地暂未绘图,场地页退到 emoji 图标;画好后从这里移除并补进 courtyards 表 */
-const NO_ART = ['MILL_HOUSE', 'FISHERY_SHED', 'CONVERT_STAND', 'TRADE_OFFICE', 'QUENCH_ROOM']
+const NO_ART = ['TRADE_OFFICE', 'QUENCH_ROOM']
 /** 1 级工坊摆件(group=DECOR)按设计只走 emoji 占位,不占图集 */
 const isDecor = (row) => row.group === 'DECOR'
 

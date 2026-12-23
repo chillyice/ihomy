@@ -1,0 +1,96 @@
+/* 瓦舍炊烟的题字字体只用于地名、短标题和导航。授权见 hs-brush-OFL.txt。 */
+@font-face {
+  font-family: 'Homestead Brush';
+  src: url('../../../assets/fonts/hs-brush.woff2') format('woff2');
+  font-display: swap;
+}
+html .page.game-shell.hs-shell:has(.hs-wrap:not(.is-text)),
+.el-dialog.hs-dialog {
+  --hs-title-font: 'Homestead Brush', KaiTi, STKaiti, serif;
+  --color-brand: #235c50;
+  --color-brand-rgb: 35, 92, 80;
+  --color-brand-hover: #174539;
+  --color-bg: #ebe5d6;
+  --color-bg-2: #f2ecdc;
+  --color-card: #fffaf0;
+  --color-card-rgb: 255, 250, 240;
+  --color-card-2: #f4eedf;
+  --color-text: #24372f;
+  --color-text-secondary: #535c50;
+  --color-text-tertiary: #68695b;
+  --color-border: #d8ceb6;
+  --color-danger: #a63622;
+  --color-danger-rgb: 166, 54, 34;
+  --hs-gold: #895223;
+  --hs-brass: #a3814f;
+  --hs-radius: 4px;
+  --hs-paper: linear-gradient(112deg, var(--color-card), var(--color-bg-2));
+  --hs-grain: repeating-linear-gradient(169deg, transparent 0 3px, rgb(130 93 38 / 2%) 3px 4px);
+}
+html.dark .page.game-shell.hs-shell:has(.hs-wrap:not(.is-text)),
+html.dark .el-dialog.hs-dialog {
+  --color-brand: #93d0b6;
+  --color-brand-rgb: 147, 208, 182;
+  --color-brand-hover: #b4ebcf;
+  --color-bg: #12231f;
+  --color-bg-2: #182f2a;
+  --color-card: #203831;
+  --color-card-rgb: 32, 56, 49;
+  --color-card-2: #263f37;
+  --color-border: #496055;
+  --color-text: #fff2d6;
+  --color-text-secondary: #d3d4bc;
+  --color-text-tertiary: #bfc3ad;
+  --color-danger: #ffa28c;
+  --color-danger-rgb: 255, 162, 140;
+  --hs-gold: #ffda90;
+  --hs-brass: #bc9a65;
+}
+.hs-shell .hs-wrap:not(.is-text) .hs-main :is(h2, h3, .hs-work-heading, .hs-page-head .hs-now-title, .book-head strong, .hs-section-title),
+.hs-shell:has(.atlas) .gs-head .gs-title,
+.hs-dialog .el-dialog__title {
+  font-family: var(--hs-title-font);
+  font-weight: 400;
+  letter-spacing: 0.065em;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main :is(.hs-page-head, .book-head, .trip-status, .earnings > header) {
+  border-radius: 3px;
+  border-inline: none;
+  border-bottom: 2px solid var(--hs-brass);
+}
+.hs-shell
+  .hs-wrap.atlas-open
+  .hs-main
+  :is(
+    .hs-shop-item,
+    .hs-region,
+    .hs-quest,
+    .hs-tool,
+    .hs-work-choices button,
+    .hs-mini,
+    .hs-filter-chip,
+    .hs-page-chip,
+    .hs-skill-card,
+    .hs-card-go,
+    .hs-tile,
+    .hs-gear-slot
+  ),
+.hs-shell .hs-wrap.atlas-open .hs-main :is(.hs-bazaar-tabs, .hs-shop-tabs, .trail-switch, .stall-switch) button,
+.hs-dialog .el-button {
+  border-radius: var(--hs-radius);
+}
+.hs-shell .hs-wrap.atlas-open .hs-main :is(.hs-filter-chip, .hs-mini, .hs-card-go).is-main:not(:disabled),
+.hs-shell .hs-wrap.atlas-open .hs-main :is(.hs-filter-chip, .hs-work-choices button)[aria-pressed='true'] {
+  color: #fff4d8;
+  background: linear-gradient(102deg, #89311f, #aa422e 70%, #902f20);
+  border-color: #873d26;
+  box-shadow: inset 0 0 0 2px #f4d2a339;
+}
+.hs-shell .hs-wrap.atlas-open .hs-main :is(.hs-filter-chip, .hs-mini, .hs-card-go):focus-visible {
+  outline: 2px solid var(--hs-gold);
+  outline-offset: 2px;
+}
+.hs-shell .hs-wrap.atlas-open .hs-grid:has(.hs-main[data-pane]) {
+  border-radius: 3px;
+  background: var(--hs-grain), var(--hs-paper);
+}

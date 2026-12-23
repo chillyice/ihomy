@@ -80,6 +80,7 @@
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { atlasMessages } from './atlasMessages'
 import { useI18n } from 'vue-i18n'
 import { Aim, ArrowDown, Compass, House } from '@element-plus/icons-vue'
 import { railGroups, yardPages, journeys } from '@/utils/games/homesteadNavigation.js'
@@ -97,7 +98,8 @@ const props = defineProps({
   badges: { type: Object, default: () => ({}) },
 })
 defineEmits(['select'])
-const { t, locale } = useI18n()
+const { t, locale } = useI18n({ useScope: 'global' })
+const { t: book } = useI18n({ useScope: 'local', messages: atlasMessages })
 const badgeOf = (code) => Number(props.badges?.[code]) || 0
 const groupBadge = (group) => group.entries.reduce((sum, entry) => sum + badgeOf(entry.code), 0)
 const selectedArt = computed(() => props.showVillage && yardPageArt[props.selected])
@@ -120,7 +122,7 @@ const groups = computed(() => {
     {
       key: 'yard',
       name: t('games.homestead.workshop.yard'),
-      entries: pages(yardPages),
+      entries: props.showVillage ? [...pages(yardPages), { code: 'HONORS', name: book('HONORS') }] : pages(yardPages),
     },
     ...railGroups(props.skillRows, props.professions, t),
     {

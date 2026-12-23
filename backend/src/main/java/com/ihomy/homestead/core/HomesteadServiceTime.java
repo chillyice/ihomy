@@ -87,7 +87,7 @@ public final class HomesteadServiceTime {
         return supports(kind) ? HomesteadPace.serviceMs(Math.toIntExact(reward / SECOND), tier) : reward;
     }
 
-    /** 单件经验依据原工时计算，延长工期不会把经验一起放大。 */
+    /** 服务门原秒数 / 制造类基准工期；服务门经验改用 baseMs 对齐延长后的实际工时。 */
     public static long rewardMs(String kind, int tier) {
         if (craft(kind)) return CRAFT_MS.get(kind).getOrDefault(tier, 0L);
         List<Integer> table = SECONDS.get(kind);

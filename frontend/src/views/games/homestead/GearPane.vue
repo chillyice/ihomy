@@ -10,7 +10,7 @@
         <div class="hs-loadout-preview" :class="{ 'is-trying': trialPiece }">
           <div class="hs-loadout-character">
             <CharacterEditor />
-            <HomesteadCharacter :tiles="previewTiles" />
+            <ActorPreview :trying="!!trialPiece"><HomesteadCharacter :tiles="previewTiles" /></ActorPreview>
           </div>
           <section v-if="trialPiece" ref="trialPanel" class="hs-trial-panel" tabindex="-1" :aria-label="$t('games.homestead.gear.tryOn')">
             <b>{{ $t('games.homestead.gear.tryOn') }} · {{ gearLabel(trialPiece) }}</b>
@@ -483,6 +483,7 @@ import GearInventoryGroup from './GearInventoryGroup.vue'
 import StatIcon from './StatIcon.vue'
 import GearStatLine from './GearStatLine.vue'
 import CharacterEditor from './CharacterEditor.vue'
+import ActorPreview from './ActorPreview.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import ActionDialog from './ActionDialog.vue'
 import { DOLL_CARRY, DOLL_SLOTS, groupGearByCategory, offhandIcon } from '@/utils/games/homesteadDoll'
@@ -1291,9 +1292,9 @@ watch([statsSkill, () => props.workAction, outfitKey], ([skill]) => {
   gap: 5px;
 }
 .hs-piece-grid .hs-doll-slot {
-  width: 72px;
+  width: 64px;
   flex: none;
-  min-height: 80px;
+  min-height: 70px;
   aspect-ratio: auto;
   padding: 0;
 }

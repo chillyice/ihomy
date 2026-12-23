@@ -96,6 +96,9 @@
           </button>
         </nav>
         <div class="hs-place-body arena-map-body">
+          <div v-if="!textMode" class="trail-view" :style="battleTerrain(region.code)">
+            <strong>{{ region.label || labelOf(region.code) }}</strong>
+          </div>
           <ItemTiles
             class="arena-targets"
             :rows="tiles"
@@ -419,7 +422,12 @@
       </article>
 
       <!-- 开打:加载几秒 → 逐轮战斗 → 每轮间隔 1 秒 → 自动下一轮 / 随时终止 -->
-      <article v-else class="hs-inspector arena-session" aria-live="polite">
+      <article
+        v-else
+        :class="{ settled: phase === 'END' && session.rounds > 0 && !textMode }"
+        class="hs-inspector arena-session"
+        aria-live="polite"
+      >
         <header class="arena-session-head">
           <b>{{ $t(runTimes ? 'games.homestead.arena.roundOf' : 'games.homestead.arena.roundN', { n: roundNumber, max: runTimes }) }}</b>
           <em v-if="session.rounds">{{ priorRounds ? $t('games.homestead.arsenal.recent') + ' · ' : '' }}{{ tally }}</em>
@@ -439,66 +447,84 @@
             @done="onStageDone"
           />
         </div>
-        <div class="arena-session-status" role="status">
-          <template v-if="phase === 'LOADING'">
-            <span>{{ $t('games.homestead.arena.loading') }}</span>
-          </template>
-          <span v-else-if="phase === 'GAP' && followed && !followed.nextAt && mode !== 'ONE' && coins < fee">{{
-            $t('games.homestead.arena.endCoins')
-          }}</span>
-          <span v-else-if="phase === 'GAP'">{{ $t('games.homestead.arena.nextIn', { s: gapLeft }) }}</span>
-          <span v-else-if="phase === 'REST'">{{ $t('games.homestead.arena.resting', { s: restLeft }) }}</span>
-          <span v-else-if="phase === 'END'">{{ endText }}</span>
-        </div>
-        <div v-if="phase === 'END' && lootRows.length" class="arena-loot">
-          <span>{{ $t('games.homestead.arena.detail.gained') }}</span>
-          <button
-            v-for="row in lootRows.slice(0, 4)"
-            :key="row.item"
-            type="button"
-            class="hs-mini"
-            :data-hs-item="row.item"
-            @click="inspectDrop(row.item)"
-          >
-            <ReferenceIcon :code="row.item" /> {{ row.name }} ×{{ row.qty }} ↗
-          </button>
-          <button v-if="lootRows.length > 4" type="button" class="hs-mini" @click="detailOpen = true">
-            {{ $t('games.homestead.arena.moreLoot', { n: lootRows.length - 4 }) }}
-          </button>
-        </div>
-        <div v-else-if="(phase === 'GAP' || phase === 'REST') && roundLoot.length" class="arena-loot">
-          <span>{{ $t('games.homestead.arena.loot') }}</span
-          ><span v-for="[item, n] in roundLoot" :key="item" :data-hs-item="item"
-            ><ReferenceIcon :code="item" /> {{ itemName(item) }} ×{{ n }}</span
-          >
-        </div>
-        <div v-if="phase === 'END' && session.rounds > 0 && (bookLoot || !roundWon || session.blueprints.length)" class="arena-ready">
-          <template v-if="bookLoot">
-            <span :data-hs-item="bookLoot.item"
-              ><ReferenceIcon :code="bookLoot.item" /> {{ explain('readyBook', { name: bookLoot.name }) }}</span
+        <section class="battle-slip">
+          <header v-if="phase === 'END' && session.rounds && !textMode" class="slip-title">
+            <small>{{ labelOf(lastBattle?.region || selected) }} · {{ $t('games.homestead.arena.details') }}</small>
+            <strong>{{ endText }}</strong>
+            <div>
+              <span>{{ $t('games.homestead.arena.detail.wins') }} {{ session.wins }} / {{ session.rounds }}</span
+              ><span>{{ $t('games.homestead.arena.detail.xp') }} +{{ session.xp }}</span
+              ><span>{{ $t('games.homestead.arena.detail.coins') }} +{{ session.coins }}</span>
+            </div>
+          </header>
+          <div v-else class="arena-session-status" role="status">
+            <template v-if="phase === 'LOADING'">
+              <span>{{ $t('games.homestead.arena.loading') }}</span>
+            </template>
+            <span v-else-if="phase === 'GAP' && followed && !followed.nextAt && mode !== 'ONE' && coins < fee">{{
+              $t('games.homestead.arena.endCoins')
+            }}</span>
+            <span v-else-if="phase === 'GAP'">{{ $t('games.homestead.arena.nextIn', { s: gapLeft }) }}</span>
+            <span v-else-if="phase === 'REST'">{{ $t('games.homestead.arena.resting', { s: restLeft }) }}</span>
+            <span v-else-if="phase === 'END'">{{ endText }}</span>
+          </div>
+          <div v-if="phase === 'END' && lootRows.length" class="arena-loot">
+            <span>{{ $t('games.homestead.arena.detail.gained') }}</span>
+            <button
+              v-for="row in lootRows.slice(0, 4)"
+              :key="row.item"
+              type="button"
+              class="hs-mini"
+              :data-hs-item="row.item"
+              @click="inspectDrop(row.item)"
             >
-            <button type="button" class="hs-mini is-main" @click="go('SKILLS')">{{ $t('games.homestead.battle.tabs.skill') }} ↗</button>
-          </template>
-          <template v-else-if="!roundWon">
-            <span>{{ explain('loss') }}</span>
-            <button type="button" class="hs-mini" @click="go('GEAR')">{{ $t('games.homestead.tabGear') }} ↗</button>
-          </template>
-          <button
-            v-for="code in session.blueprints"
-            :key="code"
-            type="button"
-            class="hs-mini is-main"
-            :data-hs-item="code.slice(3)"
-            @click="$emit('blueprint', code)"
-          >
-            <ReferenceIcon :code="code.slice(3)" /> {{ explain('blueprint') }} · {{ patternName(code) }} ↗
-          </button>
-        </div>
-        <div v-if="phase === 'END'" class="arena-results">
-          <button type="button" class="hs-mini" @click="changeTarget">{{ explain('choose') }}</button>
-          <button type="button" class="hs-mini" @click="detailOpen = true">{{ $t('games.homestead.arena.details') }}</button>
-          <button type="button" class="hs-card-go" @click="restart">{{ $t('games.homestead.arena.again') }}</button>
-        </div>
+              <ReferenceIcon :code="row.item" /> {{ row.name }} ×{{ row.qty }} ↗
+            </button>
+            <button v-if="lootRows.length > 4" type="button" class="hs-mini" @click="detailOpen = true">
+              {{ $t('games.homestead.arena.moreLoot', { n: lootRows.length - 4 }) }}
+            </button>
+          </div>
+          <div v-else-if="(phase === 'GAP' || phase === 'REST') && roundLoot.length" class="arena-loot">
+            <span>{{ $t('games.homestead.arena.loot') }}</span
+            ><button
+              type="button"
+              class="hs-mini"
+              @click="inspectDrop(item)"
+              v-for="[item, n] in roundLoot"
+              :key="item"
+              :data-hs-item="item"
+            >
+              <ReferenceIcon :code="item" /> {{ itemName(item) }} ×{{ n }}
+            </button>
+          </div>
+          <div v-if="phase === 'END' && session.rounds > 0 && (bookLoot || !roundWon || session.blueprints.length)" class="arena-ready">
+            <template v-if="bookLoot">
+              <span :data-hs-item="bookLoot.item"
+                ><ReferenceIcon :code="bookLoot.item" /> {{ explain('readyBook', { name: bookLoot.name }) }}</span
+              >
+              <button type="button" class="hs-mini is-main" @click="go('SKILLS')">{{ $t('games.homestead.battle.tabs.skill') }} ↗</button>
+            </template>
+            <template v-else-if="!roundWon">
+              <span>{{ explain('loss') }}</span>
+              <button type="button" class="hs-mini" @click="go('GEAR')">{{ $t('games.homestead.tabGear') }} ↗</button>
+            </template>
+            <button
+              v-for="code in session.blueprints"
+              :key="code"
+              type="button"
+              class="hs-mini is-main"
+              :data-hs-item="code.slice(3)"
+              @click="$emit('blueprint', code)"
+            >
+              <ReferenceIcon :code="code.slice(3)" /> {{ explain('blueprint') }} · {{ patternName(code) }} ↗
+            </button>
+          </div>
+          <div v-if="phase === 'END'" class="arena-results">
+            <button type="button" class="hs-mini" @click="changeTarget">{{ explain('choose') }}</button>
+            <button type="button" class="hs-mini" @click="detailOpen = true">{{ $t('games.homestead.arena.details') }}</button>
+            <button type="button" class="hs-card-go" @click="restart">{{ $t('games.homestead.arena.again') }}</button>
+          </div>
+        </section>
         <p v-if="appliedLoadout">{{ $t('games.homestead.preparation.changed', { n: appliedLoadout }) }}</p>
         <div class="arena-session-foot">
           <button v-if="phase !== 'END'" type="button" class="hs-mini arena-stop" :disabled="requesting" @click="stop()">
@@ -584,6 +610,9 @@
       </template>
     </ActionDialog>
     <ActionDialog v-model="detailOpen" :title="$t('games.homestead.arena.details')">
+      <div v-if="!textMode" class="trail-view result-view" :style="battleTerrain(lastBattle?.region || region.code)">
+        <strong>{{ labelOf(lastBattle?.region || region.code) }}</strong>
+      </div>
       <dl class="arena-gain-values arena-detail-summary">
         <div>
           <dt>{{ $t('games.homestead.arena.detail.rounds') }}</dt>
@@ -649,6 +678,7 @@ import { homesteadApi } from '@/api'
 import { battleBudget, battleSession, campaignRounds, projectedHp } from '@/utils/games/homesteadBattle'
 import { battleDefenses, pickName } from '@/utils/games/homestead.js'
 import { digitsOnly } from '@/utils/games/homesteadTimes'
+import { battleTerrain } from './sceneAtlas'
 import BattleStage from './BattleStage.vue'
 import BattleEarnings from './BattleEarnings.vue'
 import { battleOpponents, battleSupplies, feeOf, useBattleGuide } from './battleGuide'

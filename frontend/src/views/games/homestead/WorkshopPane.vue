@@ -83,15 +83,28 @@
   </p>
   <template v-else>
     <div :class="enhancing ? 'hs-service' : 'hs-bench is-solo'">
-      <div v-if="!enhancing && !embedded" class="hs-bench-list">
-        <section v-if="toolEntries.length" class="hs-bench-group">
-          <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
+      <div v-if="!enhancing && !embedded" class="bench-work">
+        <section v-if="toolEntries.length" class="bench-work-section">
+          <h3 class="bench-work-heading">{{ $t('games.homestead.category.TOOL') }}</h3>
           <ItemTiles
+            class="work-cards"
             :rows="toolEntries"
             :selected="craftOpen ? entry?.key : ''"
             :label="$t('games.homestead.category.TOOL')"
             @select="pickCraft($event.key)"
-          />
+          >
+            <template #default="{ row }">
+              <span class="bench-mark" aria-hidden="true">
+                <GearIcon v-if="isTieredTool(row.code) || gearArtwork(row.code)" :code="row.code" :tier="row.tier" :fallback="row.icon" />
+                <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
+                <span v-else class="bench-glyph">{{ row.icon }}</span>
+              </span>
+              <span class="bench-copy">
+                <strong>{{ row.name }}</strong>
+                <small>{{ row.badge }}</small>
+              </span>
+            </template>
+          </ItemTiles>
         </section>
         <nav v-if="gearFilters.length" class="weapon-filters" :aria-label="t('games.homestead.arsenal.filter')">
           <button
@@ -105,19 +118,50 @@
             {{ t('games.homestead.' + (['armor', 'all'].includes(key) ? 'arsenal.' : 'attackTypes.') + key) }}
           </button>
         </nav>
-        <section v-for="group in gearGroups" :key="group.key" class="hs-bench-group gear-section">
-          <h3 class="hs-sub">{{ group.label }} · {{ group.rows.length }}</h3>
-          <ItemTiles :rows="group.rows" :selected="craftOpen ? entry?.key : ''" :label="group.label" @select="pickCraft($event.key)" />
+        <section v-for="group in gearGroups" :key="group.key" class="bench-work-section">
+          <h3 class="bench-work-heading">{{ group.label }} · {{ group.rows.length }}</h3>
+          <ItemTiles
+            class="work-cards"
+            :rows="group.rows"
+            :selected="craftOpen ? entry?.key : ''"
+            :label="group.label"
+            @select="pickCraft($event.key)"
+          >
+            <template #default="{ row }">
+              <span class="bench-mark" aria-hidden="true">
+                <GearIcon v-if="isTieredTool(row.code) || gearArtwork(row.code)" :code="row.code" :tier="row.tier" :fallback="row.icon" />
+                <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
+                <span v-else class="bench-glyph">{{ row.icon }}</span>
+              </span>
+              <span class="bench-copy">
+                <strong>{{ row.name }}</strong>
+                <small>{{ row.badge }}</small>
+              </span>
+            </template>
+          </ItemTiles>
         </section>
         <!-- 宝石:产物是背包里的材料,配方吃本族精华(一阶)或同族低一阶宝石(二至四阶) -->
-        <section v-if="gemEntries.length" class="hs-bench-group">
-          <h3 class="hs-sub">{{ $t('games.homestead.category.GEM') }}</h3>
+        <section v-if="gemEntries.length" class="bench-work-section">
+          <h3 class="bench-work-heading">{{ $t('games.homestead.category.GEM') }}</h3>
           <ItemTiles
+            class="work-cards"
             :rows="gemEntries"
             :selected="gemOpen ? gemEntry?.code : ''"
             :label="$t('games.homestead.category.GEM')"
             @select="pickGemRow($event.code)"
-          />
+          >
+            <template #default="{ row }">
+              <span class="bench-mark" aria-hidden="true">
+                <GearIcon v-if="isTieredTool(row.code) || gearArtwork(row.code)" :code="row.code" :tier="row.tier" :fallback="row.icon" />
+                <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
+                <span v-else class="bench-glyph">{{ row.icon }}</span>
+              </span>
+              <span class="bench-copy">
+                <strong>{{ row.name }}</strong>
+                <small>{{ row.badge }}</small>
+              </span>
+            </template>
+          </ItemTiles>
         </section>
       </div>
       <!-- 强化 / 修复:先在选择框里挑出能动手的工具或装备,点一件后弹窗展开强化面板 -->
@@ -520,6 +564,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
 import { gearTier } from '@/utils/games/homesteadTier.js'
+import { isTieredTool } from './ToolArt'
+import { gearArtwork } from './gearArt'
+import { itemArt } from './productionArt'
 import ItemPicker from './ItemPicker.vue'
 import ActionDialog from './ActionDialog.vue'
 import WorkHeading from './WorkHeading.vue'
@@ -998,6 +1045,76 @@ async function attempt(queued = false) {
 }
 </script>
 <style scoped>
+.bench-work {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.bench-work-section {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.bench-work-section + .bench-work-section {
+  margin-top: 8px;
+}
+.bench-work-heading {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text);
+}
+.bench-work .work-cards.hs-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 164px), 1fr));
+  gap: 8px;
+}
+.bench-work .work-cards :deep(.hs-tile) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 55px;
+  padding: 8px;
+  text-align: start;
+  background: var(--color-card);
+  box-shadow: none;
+}
+.bench-mark {
+  --hs-material-size: 100%;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 8px;
+  color: var(--gs-accent);
+  background: color-mix(in srgb, var(--gs-accent) 10%, var(--color-card));
+}
+.bench-mark :deep(.gear-icon) {
+  font-size: 28px;
+  line-height: 1;
+}
+.bench-glyph {
+  font-size: 22px;
+  line-height: 1;
+}
+.bench-copy {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bench-copy strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+.bench-copy small {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
 .weapon-filters,
 .weapon-route {
   display: flex;
@@ -1242,6 +1359,11 @@ async function attempt(queued = false) {
   line-height: 15px;
 }
 
+@media (max-width: 680px) {
+  .bench-work .work-cards.hs-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .hs-protect-slots {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

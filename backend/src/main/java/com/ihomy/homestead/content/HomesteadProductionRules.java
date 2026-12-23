@@ -87,7 +87,8 @@ final class HomesteadProductionRules {
             if (gear.craft() != null) {
                 var materials = gear.craft().materials();
                 requireTier(content, gear.code(), materials, HomesteadTier.of(gear.requireLevel()));
-                if (!contains(materials, prepared)) {
+                // 附素材版的工坊部件就是首料附素材原材；中间件退役后不再额外要求成品部件。
+                if (!gear.code().endsWith("_ALT") && !contains(materials, prepared)) {
                     throw new IllegalStateException("打造配方缺少工坊部件: " + gear.code());
                 }
                 collect(used, materials);
@@ -110,6 +111,9 @@ final class HomesteadProductionRules {
             collect(crafted, pattern.materials());
         }
         for (ItemDef item : content.items()) {
+            // 只保留旧存档映射的别名物品不再暴露给现行配方,不要求有现行用途。
+            var replacement = content.production().replacementMaterial(item.code());
+            if (replacement != null && !replacement.item().equals(item.code())) continue;
             // 技能书不进任何配方,用途是「用掉一本学会一门主动技能」(见 HomesteadService.learnCombatSkill)
             if (!item.consumable() && item.serviceSkill() == null && !used.contains(item.code())
                     && !ItemDef.CAT_BOOK.equals(item.category())) {
@@ -233,16 +237,26 @@ final class HomesteadProductionRules {
         for (var entry : catalog.legacyFood()) {
             var old = content.action(entry.legacyAction());
             var chain = catalog.foodChain(entry.recipe());
-            if (old == null || !entry.legacySkill().equals(old.skill()) || chain == null
+            if (chain == null || !legacyCodes.add(entry.legacyAction())
                     || !entry.station().equals(chain.skill()) || entry.tier() != chain.tier()
-                    || !legacyCodes.add(entry.legacyAction()) || entry.step() < 1 || entry.step() > chain.actions().size()
+                    || entry.step() < 1 || entry.step() > chain.actions().size()
                     || !chain.actions().get(entry.step() - 1).equals(entry.action())) {
+                throw new IllegalStateException("旧食品工作缺少有效映射: " + entry.legacyAction());
+            }
+            if (old == null) {
+                // 附素材旧工序已退役，只保留 legacyFood 映射供旧存档清理。
+                if (!entry.legacyAction().contains("_ALT_")) {
+                    throw new IllegalStateException("旧食品工作缺少有效映射: " + entry.legacyAction());
+                }
+                continue;
+            }
+            if (!entry.legacySkill().equals(old.skill())) {
                 throw new IllegalStateException("旧食品工作缺少有效映射: " + entry.legacyAction());
             }
         }
         for (String skill : List.of("FISHERY", "DAIRY", "MILL")) {
             var old = content.actionsOf(skill);
-            if (old.size() != 37 || old.stream().anyMatch(action -> !legacyCodes.contains(action.code()))) {
+            if (old.size() != 28 || old.stream().anyMatch(action -> !legacyCodes.contains(action.code()))) {
                 throw new IllegalStateException("旧食品工坊未完整映射: " + skill);
             }
         }

@@ -188,7 +188,7 @@ class HomesteadApprenticeTest {
         assertEquals(1_000_000L - 7_200L, player.getCoins());
         var wood = rowOf(t3, "WOOD");
         assertEquals(3, ((Number) wood.get("tier")).intValue());
-        assertEffects(wood, 4, 20, 11_000, 5_200, 2_400, 2_000, 13_640);
+        assertEffects(wood, 4, 20, 10_400, 4_300, 200, 1_000, 10_608);
         @SuppressWarnings("unchecked")
         var ranks = (Map<String, Object>) wood.get("upgrades");
         for (String key : List.of("DURATION", "COOLDOWN", "QUANTITY", "SPEED", "EFFICIENCY", "INSIGHT")) {
@@ -199,7 +199,7 @@ class HomesteadApprenticeTest {
         assertEquals(1_000_000L - 7_200L - 42_000L, player.getCoins());
         var farm = rowOf(t5, "FARM");
         assertEquals(5, ((Number) farm.get("tier")).intValue());
-        assertEffects(farm, 6, 18, 12_000, 6_400, 4_800, 4_000, 17_760);
+        assertEffects(farm, 6, 18, 10_800, 4_600, 400, 2_000, 11_232);
 
         var view = viewOf(t5);
         assertEquals(600L, view.get("hireCoins"));
@@ -249,8 +249,8 @@ class HomesteadApprenticeTest {
         upgrade("WOOD", "INSIGHT");
         assertEquals(100_000L - 500L - 900L - 300L - 400L - 500L - 600L, player.getCoins());
         var after = rowOf(service.state(USER, FAMILY), "WOOD");
-        assertEffects(after, 4, 22, 10_500, 4_600, 1_200, 1_000, 11_760);
-        assertEquals(6_522L, ((Number) after.get("cycleMs")).longValue());
+        assertEffects(after, 4, 22, 10_200, 4_150, 100, 500, 10_302);
+        assertEquals(7_229L, ((Number) after.get("cycleMs")).longValue());
         assertEquals(12_345L, row.getWorkUsedMs());
 
         assertThrows(BizException.class, () -> upgrade("WOOD", "UNKNOWN"));

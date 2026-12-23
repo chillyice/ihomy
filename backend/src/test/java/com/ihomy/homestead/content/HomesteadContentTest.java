@@ -43,9 +43,9 @@ class HomesteadContentTest {
         assertEquals(Set.of("MILL", "DAIRY", "FISHERY", "SALVAGE", "CONVERT"), CONTENT.skills().stream()
                 .map(SkillDef::code).filter(code -> !CONTENT.activeSkill(code)).collect(java.util.stream.Collectors.toSet()));
         assertEquals(58, CONTENT.battleSkills().size(), "新增 12 本武器技能书");
-        assertEquals(693 + 12 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16 + RiverDiscipline.values().length,
+        assertEquals(651 + 12 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16 + RiverDiscipline.values().length,
                 CONTENT.items().size());
-        assertEquals(516 + 15 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
+        assertEquals(462 + 15 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(CONTENT.skills().size(), CONTENT.tools().size(), "每门现役和历史技能都有工具定义");
         assertEquals(932 + 9 + 19 * 4, CONTENT.equipment().size(),
@@ -54,7 +54,7 @@ class HomesteadContentTest {
         assertEquals(7, CONTENT.gearSets().size(), "三流派、两部位、两武库主题套");
         assertEquals(40, CONTENT.affixPool().size());
         assertEquals(20, CONTENT.dropGear().size(), "12 个普通装备家族各一件掉落专属 + 8 条工作线各一件");
-        assertEquals(50, CONTENT.buildings().size(), "31 座可升级场地 + 19 座 1 级工坊摆件");
+        assertEquals(40, CONTENT.buildings().size(), "26 座可升级场地 + 14 座 1 级工坊摆件");
         assertEquals(10, CONTENT.regions().size());
         assertEquals(53, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 26 增幅 + 3 保养 + 4 加急 + 9 引子");
         assertEquals(150, CONTENT.maxLevel());
@@ -320,81 +320,83 @@ class HomesteadContentTest {
             assertNotEquals(main.stats(), specialty.stats(), "两种材质属性维度应不同:" + specialty.code());
             assertNotEquals(main.name(), specialty.name(), "两种材质名称应不同:" + specialty.code());
             assertTrue(specialty.stats().size() <= 8, "属性项不能超过 8:" + specialty.code());
-            // 配方侧:特产版吃本档特产链半成品,主材版不吃
+            // 配方侧:特产版吃本档原材,主材版不吃
+            assertTrue(contains(specialty, specialty.material()), "特产版首材应是本档特产:" + specialty.code());
+            assertFalse(contains(main, specialty.material()), "主材版不应吃特产原材:" + main.code());
             int tier = HomesteadTier.LEVELS.indexOf(main.requireLevel()) + 1;
-            ActionDef altLine = CONTENT.action(main.craftSkill() + "_ALT_T" + tier);
-            assertNotNull(altLine, "缺少本档特产链加工动作:" + main.craftSkill() + " T" + tier);
-            String semi = altLine.yields().getFirst().item();
-            assertTrue(contains(specialty, semi), "特产版配方缺少本档特产半成品:" + specialty.code());
-            assertFalse(contains(main, semi), "主材版不应吃特产半成品:" + main.code());
+            assertNull(CONTENT.action(main.craftSkill() + "_ALT_T" + tier),
+                    "附素材工序应已移除:" + main.craftSkill() + " T" + tier);
         }
         assertEquals(373, paired, "木作 88 + 缝纫 179 + 锻造 106 格应各有两种材质版本");
-        // 三条线各自既有半成品与成品都有下游:半成品喂成品,成品进装备
+        assertTrue(CONTENT.actions().stream().noneMatch(action -> action.code().matches(".*_ALT_T\\d+")),
+                "不应再有附素材加工动作");
         assertNotNull(CONTENT.action("MAKE_GINKGO_CABINET"), "缺少银杏链成品动作");
-        assertEquals("GINKGO_BOARD", CONTENT.action("MAKE_GINKGO_CABINET").inputs().getFirst().item());
+        assertEquals("GINKGO_WOOD", CONTENT.action("MAKE_GINKGO_CABINET").inputs().getFirst().item());
+        int specialtyActions = 0;
         for (String line : java.util.List.of("CRAFT", "SEWING", "SMITH")) {
-            for (int tier = 2; tier <= 9; tier++) {
-                ActionDef altLine = CONTENT.action(line + "_ALT_T" + tier);
-                assertNotNull(altLine, "缺少特产链加工动作:" + line + " T" + tier);
-                String semi = altLine.yields().getFirst().item();
-                assertEquals(ItemDef.CAT_MATERIAL, CONTENT.item(semi).category(), "特产半成品应是材料:" + semi);
-                if (tier < 4) {
-                    continue; // 低两档只做半成品
-                }
+            for (int tier = 4; tier <= 9; tier++) {
                 int level = HomesteadTier.LEVELS.get(tier - 1);
-                ActionDef finAction = CONTENT.actions().stream()
-                        .filter(action -> line.equals(action.skill()) && action.level() == level
-                                && action.inputs().size() == 1 && semi.equals(action.inputs().getFirst().item())
-                                && action.yields().size() == 1)
-                        .findFirst().orElse(null);
-                assertNotNull(finAction, "缺少特产成品动作:" + line + " T" + tier + " 吃 " + semi);
-                String fin = finAction.yields().getFirst().item();
-                assertEquals(ItemDef.CAT_PRODUCT, CONTENT.item(fin).category(), "特产成品应是成品:" + fin);
-                assertTrue(CONTENT.equipment().stream()
-                                .anyMatch(gear -> gear.code().endsWith("_ALT") && contains(gear, fin)),
-                        "特产成品没有装备吃:" + fin);
+                for (EquipmentDef gear : CONTENT.equipment()) {
+                    if (!gear.code().endsWith("_ALT") || !line.equals(gear.craftSkill()) || gear.requireLevel() != level) {
+                        continue;
+                    }
+                    String raw = gear.material();
+                    ActionDef finAction = CONTENT.actions().stream()
+                            .filter(action -> line.equals(action.skill()) && action.level() == level
+                                    && action.inputs().size() == 1 && raw.equals(action.inputs().getFirst().item())
+                                    && action.yields().size() == 1)
+                            .findFirst().orElse(null);
+                    if (finAction == null) {
+                        continue;
+                    }
+                    String fin = finAction.yields().getFirst().item();
+                    assertEquals(ItemDef.CAT_PRODUCT, CONTENT.item(fin).category(), "特产成品应是成品:" + fin);
+                    assertTrue(contains(gear, fin), "特产成品没有装备吃:" + fin);
+                }
             }
         }
+        for (ActionDef action : CONTENT.actions()) {
+            if (!java.util.List.of("CRAFT", "SEWING", "SMITH").contains(action.skill())
+                    || action.inputs().size() != 1 || action.yields().size() != 1 || !action.code().startsWith("MAKE_")) {
+                continue;
+            }
+            if (CONTENT.item(action.yields().getFirst().item()) == null
+                    || !ItemDef.CAT_PRODUCT.equals(CONTENT.item(action.yields().getFirst().item()).category())) {
+                continue;
+            }
+            if (CONTENT.equipment().stream().anyMatch(gear -> gear.code().endsWith("_ALT")
+                    && contains(gear, action.yields().getFirst().item()))) {
+                specialtyActions++;
+            }
+        }
+        assertEquals(18, specialtyActions, "三条线 T4-T9 共 18 个特产成品动作");
     }
 
     /**
-     * 不出装备的三条加工线(渔业/磨坊/乳品):每档 ALT 产本档特产半成品,T2–T9 各有一条只吃它的特产成品动作,
-     * 成品带 XP 料理加成(目标为本线采集技能,乳品低档沿用主材的 ALL)。T1 与木作线一致保留通用件。
+     * 不出装备的三条加工线(渔业/磨坊/乳品):附素材中间件工序已移除,旧成品动作改吃原材并保留在 legacyFood 映射。
      */
     @Test
     void foodLineMaterialChainsAreComplete() {
         for (String line : java.util.List.of("FISHERY", "MILL", "DAIRY")) {
-            String gather = switch (line) {
-                case "FISHERY" -> "FISHING";
-                case "MILL" -> "FARM";
-                default -> "RANCH";
-            };
-            for (int tier = 2; tier <= 9; tier++) {
-                ActionDef altLine = CONTENT.action(line + "_ALT_T" + tier);
-                assertNotNull(altLine, "缺少特产链加工动作:" + line + " T" + tier);
-                String semi = altLine.yields().getFirst().item();
-                ItemDef semiItem = CONTENT.item(semi);
-                assertNotNull(semiItem, "缺少特产半成品:" + semi);
-                if ("DAIRY".equals(line)) {
-                    assertNotNull(semiItem.buff(), "乳品特产半成品应带料理加成:" + semi);
-                } else {
-                    assertEquals(ItemDef.CAT_MATERIAL, semiItem.category(), "特产半成品应是材料:" + semi);
-                }
-                int level = HomesteadTier.LEVELS.get(tier - 1);
-                ActionDef finAction = CONTENT.actions().stream()
-                        .filter(action -> line.equals(action.skill()) && action.level() == level
-                                && action.inputs().size() == 1 && semi.equals(action.inputs().getFirst().item())
-                                && action.yields().size() == 1)
-                        .findFirst().orElse(null);
-                assertNotNull(finAction, "缺少特产成品动作:" + line + " T" + tier + " 吃 " + semi);
-                ItemDef fin = CONTENT.item(finAction.yields().getFirst().item());
-                assertNotNull(fin, "缺少特产成品:" + finAction.code());
-                assertNotNull(fin.buff(), "特产成品应带料理加成:" + fin.code());
-                assertEquals("XP", fin.buff().kind(), "特产成品用经验维度:" + fin.code());
-                assertTrue(gather.equals(fin.buff().target()) || "ALL".equals(fin.buff().target()),
-                        "特产成品经验指向本线采集技能:" + fin.code());
-                assertTrue(fin.carryable(), "特产成品应可随身:" + fin.code());
+            for (int tier = 1; tier <= 9; tier++) {
+                assertNull(CONTENT.action(line + "_ALT_T" + tier), "附素材工序应已移除:" + line + " T" + tier);
             }
+        }
+        Set<String> rewritten = Set.of(
+                "MAKE_CRUCIAN_FLOSS", "MAKE_MANDARIN_STRIPS", "MAKE_BLACK_CARP_CRISPS", "MAKE_COD_FLOSS",
+                "MAKE_SEA_BASS_JELLY", "MAKE_SMOKED_TUNA", "MAKE_SAILFISH_WAFERS", "MAKE_CURED_SPIRIT_ROE",
+                "MAKE_SHEEP_MILK_TEA", "MAKE_AGED_ROE_CHEESE", "MAKE_REINDEER_CAKE", "MAKE_ALPACA_YOGURT",
+                "MAKE_CAMEL_CANDY", "MAKE_DEER_MARROW_TEA", "MAKE_MINK_MILK_ROLL", "MAKE_PHOENIX_JADE_JELLY",
+                "MAKE_OAT_CRISP", "MAKE_SORGHUM_CRACKER", "MAKE_JOB_EARS_TEA", "MAKE_GORGON_CAKE",
+                "MAKE_GLUTINOUS_BALL", "MAKE_PROSO_PASTRY", "MAKE_BLOOD_RICE_SOUP", "MAKE_SPIRIT_RICE_CAKE");
+        for (String code : rewritten) {
+            var row = CONTENT.production().legacyFood().stream()
+                    .filter(candidate -> code.equals(candidate.legacyAction())).findFirst().orElse(null);
+            assertNotNull(row, "旧成品动作缺少映射:" + code);
+            var chain = CONTENT.production().foodChain(row.recipe());
+            assertNotNull(chain, "旧食饮订单缺少对应成品链:" + code);
+            assertEquals(row.step(), chain.actions().size(), "旧动作应映射到成品末步:" + code);
+            assertEquals(row.action(), chain.actions().get(row.step() - 1), "旧动作成品步不一致:" + code);
         }
     }
 
@@ -790,8 +792,7 @@ class HomesteadContentTest {
                 assertNull(building.unlockAction(), "摆件不解锁动作:" + building.code());
             } else {
                 assertEquals(BuildingDef.GROUP_YARD, building.group(), "场地的分组只能是 YARD:" + building.code());
-                int expectedMax = HomesteadConst.APPRENTICE_ACADEMY.equals(building.code()) ? 8 : 10;
-                assertEquals(expectedMax, building.maxLevel(), "场地上限不符:" + building.code());
+                assertEquals(10, building.maxLevel(), "场地上限不符:" + building.code());
                 assertEquals(building.maxLevel(), building.steps().size(), "场地档数应等于上限:" + building.code());
                 assertNull(building.nextStep(building.maxLevel()));
             }
@@ -835,8 +836,8 @@ class HomesteadContentTest {
         assertEquals("FORAGE", CONTENT.building("HERB_SHED").effects().get(0).target());
         assertEquals("COOKING", CONTENT.building("STOVE_HOUSE").effects().get(0).target());
         assertEquals("ALCHEMY", CONTENT.building("ALCHEMY_LAB").effects().get(0).target());
-        assertEquals("MILL", CONTENT.building("MILL_HOUSE").effects().get(0).target());
-        assertEquals("CONVERT", CONTENT.building("CONVERT_STAND").effects().get(0).target());
+        assertEquals("FISHING", CONTENT.building("FISH_POND").effects().get(0).target());
+        assertEquals("BREWING", CONTENT.building("WINE_CELLAR").effects().get(0).target());
         assertEquals("TRADE", CONTENT.building("TRADE_OFFICE").effects().get(0).target());
         assertEquals("ENHANCE", CONTENT.building("QUENCH_ROOM").effects().get(0).target());
     }
@@ -846,8 +847,8 @@ class HomesteadContentTest {
         var decor = CONTENT.buildings().stream()
                 .filter(building -> BuildingDef.GROUP_DECOR.equals(building.group()))
                 .toList();
-        assertEquals(19, decor.size(), "19 门技能各一座摆件");
-        assertEquals(19, decor.stream().map(BuildingDef::skill).distinct().count(), "摆件不重复覆盖技能");
+        assertEquals(14, decor.size(), "14 门技能各一座摆件");
+        assertEquals(14, decor.stream().map(BuildingDef::skill).distinct().count(), "摆件不重复覆盖技能");
         for (BuildingDef building : decor) {
             assertEquals(building.skill(), building.effects().get(0).target(), "摆件只指本技能:" + building.code());
             assertEquals(EffectKind.SPEED, building.effects().get(0).kind(), "摆件只给速度:" + building.code());
@@ -882,53 +883,55 @@ class HomesteadContentTest {
     }
 
     @Test
-    void battleAndFoodSitesChargeProgressivelyForWorkAndMaterials() {
-        for (String code : List.of("VITALITY", "QI", "SPIRIT", "ATTACK", "MELEE", "RANGED", "MAGIC",
-                "MILL_HOUSE", "FISHERY_SHED", "DAIRY_HOUSE")) {
+    void sitesChargeProgressivelyForWorkAndMaterialsWithinReadableCaps() {
+        for (String code : List.of("VITALITY", "QI", "SPIRIT", "ATTACK", "MELEE", "RANGED", "MAGIC", "LUMBER_YARD")) {
             BuildingDef site = CONTENT.building(code);
             long previousPayment = 0;
-            long previousQty = 0;
-            int[] batches = {2, 3, 4, 6, 8, 12, 16, 24, 32, 40};
-            int level = 0;
             for (var step : site.steps()) {
-                var main = step.materials().getFirst();
-                assertTrue(step.coins() > previousPayment && main.qty() > previousQty, code);
-                long value = step.materials().stream().filter(m -> !m.item().startsWith("P2_"))
-                        .mapToLong(m -> m.qty() * CONTENT.sellPrice(m.item())).sum();
-                assertEquals(Math.round(value / batches[level++] * 0.6), step.coins(), code);
+                assertTrue(step.coins() > previousPayment, code);
+                assertFalse(step.materials().isEmpty(), code);
                 previousPayment = step.coins();
-                previousQty = main.qty();
             }
-            if (site.productionEffects().isEmpty()) {
-                assertEquals(8000L, previousQty, code);
-                assertEquals(21_646_824L, previousPayment, code);
-            } else {
-                assertEquals(24000L, previousQty, code);
-                assertTrue(previousPayment < 30_000_000L, code);
+        }
+        Set<String> semi = Set.of("WOOD_PLANK", "TIMBER_TRUSS", "IRON_BRACKET", "IRON_INGOT");
+        Set<String> gear = new HashSet<>();
+        CONTENT.equipment().forEach(item -> gear.add(item.code()));
+        CONTENT.tools().forEach(tool -> gear.add(tool.code()));
+        Set<String> raw = new HashSet<>();
+        Set<String> produced = new HashSet<>();
+        CONTENT.actions().forEach(action -> action.yields().forEach(yield -> {
+            produced.add(yield.item());
+            if (action.inputs().isEmpty()) raw.add(yield.item());
+        }));
+        for (BuildingDef site : CONTENT.buildings()) {
+            boolean decor = BuildingDef.GROUP_DECOR.equals(site.group()) || site.maxLevel() == 1;
+            for (var step : site.steps()) {
+                for (var material : step.materials()) {
+                    String item = material.item();
+                    long qty = material.qty();
+                    assertTrue(qty >= 1, site.code() + " 素材数量必须为正:" + item + "=" + qty);
+                    if (decor) {
+                        assertTrue(qty <= 99, site.code() + " 摆件素材应不足一百:" + item + "=" + qty);
+                    } else if (gear.contains(item)) {
+                        assertTrue(qty <= 99, site.code() + " 装备素材应不足一百:" + item + "=" + qty);
+                    } else if (semi.contains(item) || item.endsWith("_FIELD_ITEM")) {
+                        assertTrue(qty <= 20000, site.code() + " 半成品素材应到万级封顶:" + item + "=" + qty);
+                    } else if (raw.contains(item) || !produced.contains(item)) {
+                        assertTrue(qty <= 300000, site.code() + " 基础采集素材应到数十万封顶:" + item + "=" + qty);
+                    } else {
+                        assertTrue(qty <= 4000, site.code() + " 复杂加工素材应压到几千:" + item + "=" + qty);
+                    }
+                }
             }
         }
     }
 
     @Test
-    void formerFoodWorkshopsAndDecorationsApplyToCurrentRecipesAndKeepExistingOrders() {
-        var levels = Map.of("FISHERY_SHED", 2, "DAIRY_HOUSE", 2, "MILL_HOUSE", 2,
-                "DECOR_FISHERY", 1, "DECOR_DAIRY", 1, "DECOR_MILL", 1);
-        for (String code : levels.keySet()) {
-            var site = CONTENT.building(code);
-            String owner = code.contains("MILL") ? "BREWING" : "COOKING";
-            assertEquals(owner, site.currentSkill());
-            assertEquals(owner, site.currentEffects().getFirst().target());
+    void retiredSkillSitesAreRemoved() {
+        for (String code : List.of("MILL_HOUSE", "FISHERY_SHED", "DAIRY_HOUSE", "SALVAGE_SHED", "CONVERT_STAND",
+                "DECOR_MILL", "DECOR_FISHERY", "DECOR_DAIRY", "DECOR_SALVAGE", "DECOR_CONVERT")) {
+            assertNull(CONTENT.building(code), "退役建筑应移除:" + code);
         }
-        var meal = HomesteadBonus.resolve(CONTENT, CONTENT.action("P2_FOOD_T1_PREP"), 0, List.of(), levels);
-        var drink = HomesteadBonus.resolve(CONTENT, CONTENT.action("P2_DRINK_T1_PREP"), 0, List.of(), levels);
-        assertEquals(160, meal.saveBp());
-        assertEquals(200, meal.xpBp() - drink.xpBp());
-        assertEquals(100, meal.speedBp());
-        assertEquals(290, drink.speedBp());
-        assertEquals(0, drink.saveBp());
-        var previous = HomesteadBonus.resolve(CONTENT, CONTENT.action("MILL_BEANS"), 0, List.of(), levels);
-        assertEquals(550, previous.speedBp());
-        assertEquals(300, previous.saveBp());
     }
 
     @Test
@@ -1056,8 +1059,12 @@ class HomesteadContentTest {
             reachable.add(gem.code());
             used.add(gem.code());
             gem.craft().gems().forEach(input -> used.add(input.code()));
+            gem.craft().materials().forEach(material -> used.add(material.item()));
         });
         for (ItemDef item : CONTENT.items()) {
+            if (CONTENT.crafting().retiredItem(item.code())) {
+                continue;
+            }
             if (ItemDef.CAT_BOOK.equals(item.category())) {
                 // 技能书走副本/宝箱的独立概率掷点,不进固定掉落池;用途是学技能而不是进配方
                 assertNotNull(CONTENT.battleSkill(item.code().substring("BOOK_".length())), "技能书没有对应技能: " + item.code());
@@ -1199,7 +1206,7 @@ class HomesteadContentTest {
             for (String kind : List.of(HomesteadTrade.CONVERT, HomesteadTrade.TRADE,
                     HomesteadTrade.ENHANCE, HomesteadServiceTime.SALVAGE)) {
                 long xp = CONTENT.serviceXpPerItem(kind, tier);
-                long seconds = HomesteadServiceTime.rewardMs(kind, tier) / 1000;
+                long seconds = HomesteadServiceTime.baseMs(kind, tier) / 1000;
                 double rate = xp * 3600.0 / seconds;
                 double bound = 1800.0 / seconds + 1;
                 assertTrue(Math.abs(rate - expected[tier - 1]) <= bound,
@@ -1208,11 +1215,11 @@ class HomesteadContentTest {
             }
         }
         assertEquals(10L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 1));
-        assertEquals(7_812L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 9));
-        assertEquals(15_022L, CONTENT.serviceXpPerItem(HomesteadTrade.ENHANCE, 9), "强化一手 50s,按九档中位折算");
+        assertEquals(22_834L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 9));
+        assertEquals(43_564L, CONTENT.serviceXpPerItem(HomesteadTrade.ENHANCE, 9), "强化一手 145s,按九档中位折算");
         // 档位越界按首/末档
         assertEquals(10L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 0));
-        assertEquals(7_812L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 12));
+        assertEquals(22_834L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 12));
         assertEquals(7_200, CONTENT.timedXpPerHour(0));
         assertEquals(1_081_600, CONTENT.timedXpPerHour(99));
     }
@@ -1222,7 +1229,7 @@ class HomesteadContentTest {
         assertEquals(196L, CONTENT.action("FORGE_BRACKET").xp(), "四阶按同阶基准时薪校准");
         assertEquals(8_448L, CONTENT.action("P2_WOOD_T9_CARE").xp(), "新版经验只计算一次");
         assertEquals(406L * 32, CONTENT.action("MAKE_ROSEWOOD_BLOCK").xp());
-        assertEquals(1_270L * 32, CONTENT.action("SMITH_ALT_T9").xp());
+        assertEquals(1_270L * 32, CONTENT.action("CAST_HEAVEN_STONE").xp());
         assertEquals(915L * 32, CONTENT.action("WEDDING_DRESS").xp());
         assertEquals(2_766L * 32, CONTENT.action("NINE_TURN_RITE").xp());
         assertEquals(2_766L * 32, CONTENT.action("HUNDRED_FORGINGS").xp());
@@ -1256,14 +1263,12 @@ class HomesteadContentTest {
     }
 
     @Test
-    void eachTierOffersFasterExperienceThanRepeatingEasierWorkEvenWithMastery() {
+    void eachTierOffersFasterBaseExperienceThanRepeatingEasierWork() {
         for (String code : List.of("WOOD", "FORAGE", "STONE", "FISHING", "RANCH", "FARM",
                 "CRAFT", "SEWING", "SMITH", "ALCHEMY", "COOKING", "BREWING", "STARGAZING", "GEMCUTTING")) {
             var actions = CONTENT.production().visibleActions(CONTENT.actionsOf(code));
             for (int level : actions.stream().map(ActionDef::level).distinct().toList()) {
-                java.util.function.ToDoubleFunction<ActionDef> rate = action -> action.xp()
-                        * (10_000.0 + HomesteadEngine.totalEfficiencyBp(0, level, action.level(), false))
-                        / action.baseMs();
+                java.util.function.ToDoubleFunction<ActionDef> rate = action -> action.xp() * 10_000.0 / action.baseMs();
                 double current = actions.stream().filter(a -> a.level() == level).mapToDouble(rate).max().orElseThrow();
                 double earlier = actions.stream().filter(a -> a.level() < level).mapToDouble(rate).max().orElse(0.0);
                 assertTrue(current > earlier, code + " Lv." + level + " " + current + " <= " + earlier);
@@ -1298,13 +1303,13 @@ class HomesteadContentTest {
 
     @Test
     void lowLevelServiceUsesTheActualTimeButCannotClaimTheFullHighTierRate() {
-        assertEquals(70L, CONTENT.serviceXpPerItem(HomesteadTrade.TRADE, 9, 1));
-        assertEquals(52L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 9, 1));
-        assertEquals(100L, CONTENT.serviceXpPerItem(HomesteadTrade.ENHANCE, 9, 1));
-        assertEquals(80L, CONTENT.serviceXpPerItem(HomesteadServiceTime.SALVAGE, 9, 1));
+        assertEquals(204L, CONTENT.serviceXpPerItem(HomesteadTrade.TRADE, 9, 1));
+        assertEquals(152L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 9, 1));
+        assertEquals(290L, CONTENT.serviceXpPerItem(HomesteadTrade.ENHANCE, 9, 1));
+        assertEquals(232L, CONTENT.serviceXpPerItem(HomesteadServiceTime.SALVAGE, 9, 1));
         assertEquals(240L, CONTENT.timedXpFor(120_000L, 9, 1));
         assertEquals(16L, CONTENT.serviceXpPerItem(HomesteadTrade.TRADE, 1, 150));
-        assertEquals(10_516L, CONTENT.serviceXpPerItem(HomesteadTrade.TRADE, 9, 100));
+        assertEquals(30_645L, CONTENT.serviceXpPerItem(HomesteadTrade.TRADE, 9, 100));
     }
 
     @Test

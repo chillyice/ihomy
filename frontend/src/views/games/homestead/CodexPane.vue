@@ -45,17 +45,19 @@
       <em>{{ $t('games.homestead.codex.groupCount', { n: group.rows.length }) }}</em>
     </h3>
     <ItemTiles
-      :rows="group.rows.slice(0, limit(group)).map(toTile)"
+      :rows="shown(group).map(toTile)"
       :selected="selected"
       :label="$t('games.homestead.category.' + group.category)"
       @select="pick"
     />
     <div v-if="group.rows.length > step" class="codex-more">
-      <button v-if="limit(group) < group.rows.length" class="hs-mini" type="button" @click="limits[group.category] = limit(group) + step">
-        {{ $t('games.homestead.codex.more', { n: Math.min(group.rows.length - limit(group), step) }) }}
-      </button>
-      <button v-if="limit(group) > step" class="hs-mini" type="button" @click="limits[group.category] = step">
-        {{ $t('games.homestead.codex.less') }}
+      <button
+        class="hs-mini"
+        type="button"
+        :aria-expanded="!collapsed[group.category]"
+        @click="collapsed[group.category] = !collapsed[group.category]"
+      >
+        {{ collapsed[group.category] ? $t('common.expand') : $t('games.homestead.codex.less') }}
       </button>
     </div>
   </section>
@@ -89,10 +91,10 @@ const activeTab = ref('ALL')
 const selected = ref('')
 const materialPick = ref('ALL')
 const step = 18
-const limits = ref({})
-const limit = (group) => limits.value[group.category] || step
+const collapsed = ref({})
+const shown = (group) => (collapsed.value[group.category] ? group.rows.slice(0, step) : group.rows)
 watch([keyword, activeTab, materialPick, tier], () => {
-  limits.value = {}
+  collapsed.value = {}
 })
 const materialOptions = computed(() => codexGearMaterials(props.entries))
 const tierEntries = computed(() => (tier.value ? props.entries.filter((entry) => entry.tier === tier.value) : props.entries))

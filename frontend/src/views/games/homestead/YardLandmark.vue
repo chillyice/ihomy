@@ -85,6 +85,13 @@ const layers = computed(() => yardLayers(props.code, Math.max(0, Math.min(props.
   aspect-ratio: 1;
   bottom: 2%;
 }
+.practice {
+  transform-origin: center bottom;
+  width: 70%;
+  left: 15%;
+  aspect-ratio: 1;
+  bottom: 1%;
+}
 .planned {
   filter: grayscale(0.92);
   opacity: 0.54;

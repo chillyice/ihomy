@@ -315,3 +315,25 @@ html.ht-mode .hs-yard-page-art {
     max-height: min(48vh, 220px);
   }
 }
+
+.hs-shell:has(.atlas):not(:has(.extras-pane)) > .gs-rail {
+  display: none;
+}
+.hs-shell:has(.atlas .extras-pane) > .gs-rail {
+  position: absolute;
+  inset: 8px 10px auto auto;
+  z-index: 20;
+  max-width: calc(100% - 20px);
+  border-radius: 16px;
+}
+
+.hs-shell:has(.atlas) > .gs-rail .gs-head {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.hs-shell:has(.atlas) > .gs-rail .gs-head :is(.gs-title, .gs-title-extra) {
+  display: none;
+}
+.hs-shell:has(.atlas) .atlas .extras-pane {
+  max-height: calc(100% - 155px);
+}

@@ -35,12 +35,22 @@
     <WorkProgress v-if="tripTimer" class="trip-progress" :timer="tripTimer" :label="activeRegionName" />
   </header>
 
-  <h2 class="hs-pane-title">
-    <span>{{ $t('games.homestead.explore.regions') }}</span>
-  </h2>
-  <div class="hs-region-grid">
+  <nav class="trail-switch">
+    <button
+      v-for="key in ['regions', 'history']"
+      :key="key"
+      :aria-pressed="tab === key"
+      class="hs-filter-chip"
+      :class="{ 'is-on': tab === key }"
+      @click="tab = key"
+    >
+      {{ $t('games.homestead.explore.' + key) }} · {{ key === 'regions' ? regionRows.length : tripHistory.length }}
+    </button>
+  </nav>
+  <div v-show="tab === 'regions'" class="hs-region-grid">
     <button v-for="row in regionRows" :key="row.code" type="button" class="hs-region" aria-haspopup="dialog" @click="choose(row)">
-      <span class="hs-region-head">
+      <span aria-hidden="true" class="route-picture" :style="routeArt(row.code)"></span
+      ><span class="hs-region-head">
         <b><PlaceArt :code="row.code" :size="26" />{{ row.name }}</b>
         <span>{{ $t('games.homestead.explore.minutes', { n: row.minutes }) }}</span>
       </span>
@@ -120,19 +130,21 @@
     </template>
   </ActionDialog>
 
-  <h2 class="hs-pane-title">
-    <span>{{ $t('games.homestead.explore.history') }}</span>
-  </h2>
-  <p v-if="!tripHistory.length" class="hs-empty">{{ $t('games.homestead.explore.historyEmpty') }}</p>
-  <div v-else class="hs-history">
-    <button v-for="row in tripHistory" :key="row.id" type="button" class="hs-history-row" @click="openReport(row.report)">
-      <span class="hs-history-name">{{ row.name }}</span>
-      <span class="hs-history-meta">
-        {{ $t('games.homestead.explore.historyPassed', { p: row.passed, n: row.total }) }} ·
-        {{ $t('games.homestead.explore.reportPointGain', { n: row.points }) }}
-      </span>
-    </button>
-  </div>
+  <section v-if="tab === 'history'">
+    <h2 class="hs-pane-title">
+      <span>{{ $t('games.homestead.explore.history') }}</span>
+    </h2>
+    <p v-if="!tripHistory.length" class="hs-empty">{{ $t('games.homestead.explore.historyEmpty') }}</p>
+    <div v-else class="hs-history">
+      <button v-for="row in tripHistory" :key="row.id" type="button" class="hs-history-row" @click="openReport(row.report)">
+        <span class="hs-history-name">{{ row.name }}</span>
+        <span class="hs-history-meta">
+          {{ $t('games.homestead.explore.historyPassed', { p: row.passed, n: row.total }) }} ·
+          {{ $t('games.homestead.explore.reportPointGain', { n: row.points }) }}
+        </span>
+      </button>
+    </div>
+  </section>
 </template>
 
 <script setup>
@@ -169,6 +181,27 @@ const props = defineProps({
   regionRows: null,
   tripHistory: null,
 })
+const tab = ref('regions')
+const art = import.meta.glob('../../../assets/games/homestead/atlas/*.webp', { eager: true, import: 'default' })
+const trails = {
+  HILL_PATH: ['WOOD', 0],
+  CREEK_VALLEY: ['FISHING', 2],
+  PINE_RIDGE: ['WOOD', 2],
+  MIST_CLIFF: ['STONE', 5],
+  OLD_MINE: ['STONE', 3],
+  SNOW_RIDGE: ['FISHING', 7],
+  BAMBOO_HOLLOW: ['battle', 0],
+  SECRET_REALM: ['FORAGE', 8],
+  FROST_CAVE: ['FORAGE', 7],
+  SKY_PEAK: ['STONE', 8],
+}
+function routeArt(code) {
+  const [sheet, n] = trails[code] || ['WOOD', 0]
+  return {
+    backgroundImage: 'url(' + art['../../../assets/games/homestead/atlas/set-' + sheet + '.webp'] + ')',
+    backgroundPosition: (n % 3) * 50 + '% ' + Math.floor(n / 3) * 50 + '%',
+  }
+}
 const area = ref(props.initialRegion)
 const open = ref(Boolean(area.value))
 const kits = reactive(props.initialRegion ? { [props.initialRegion]: props.initialKit || '' } : {})

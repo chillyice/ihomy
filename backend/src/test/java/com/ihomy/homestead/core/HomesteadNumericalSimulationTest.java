@@ -81,13 +81,16 @@ class HomesteadNumericalSimulationTest {
             if (action.code().contains("_M120") || action.code().contains("_M140")) continue;
             boolean scene = CONTENT.production().gatherAll(action.code());
             int pool = scene && !action.yields().isEmpty() ? action.yields().size() : 1;
+            double share = scene && pool > 1
+                    ? (Math.pow(pool, pool) + Math.pow(pool - 1, pool)) / Math.pow(pool, pool + 1)
+                    : 1.0 / pool;
             long perMs = HomesteadEngine.msPerItem(action.baseMs(), action.level(), 0, action.level(), false);
             double reps = throughput(action.level(), action);
             int tier = HomesteadTier.of(action.level());
             int essence = CONTENT.essencePpm(action.skill(), tier, action.baseMs());
             double qtyRun = 0, copperRun = 0;
             for (ActionDef.ItemAmount yield : action.yields()) {
-                double avg = (yield.qty() + yield.maxQty()) / 2.0 / pool;
+                double avg = (yield.qty() + yield.maxQty()) / 2.0 * share;
                 qtyRun += avg;
                 copperRun += avg * CONTENT.sellPrice(yield.item());
             }
@@ -98,7 +101,10 @@ class HomesteadNumericalSimulationTest {
                 if ("RANCH".equals(action.skill())) expectedRun = main ? 6 : 9;
                 else expectedRun = main ? 9 : 12;
             }
-            if (scene) expectedRun = tier < 4 ? 10 : "RANCH".equals(action.skill()) ? 8 : 11;
+            if (scene) {
+                double baseRun = tier < 4 ? 10 : "RANCH".equals(action.skill()) ? 8 : 11;
+                expectedRun = baseRun * 35.0 / 27.0;
+            }
             assertEquals(expectedRun, qtyRun, 1e-8, action.code());
             long expectedMs = List.of(3, 5, 10, 15, 25, 38, 56, 78, 105).get(tier - 1) * 1_000L;
             int expectedXp = List.of(6, 13, 30, 51, 225, 912, 3_024, 5_760, 10_816).get(tier - 1);
@@ -159,7 +165,7 @@ class HomesteadNumericalSimulationTest {
         int[] targets = {13, 25, 37, 50, 62, 75, 88, 100, 120, 140, 150};
         StringBuilder out = new StringBuilder();
         out.append(row("targetLevel", "hours", "expectedHoursFromPlan", "deltaHours", "engineMsPerItemAtTarget"));
-        double[] expected = {1.74, 9.93, 40.62, 157.63, 304.32, 505.41, 758.04, 1103.25, 1778.93, 2533.05, 2923.97};
+        double[] expected = {1.86, 11.48, 50.97, 215.07, 438.15, 767.00, 1210.70, 1858.69, 3203.89, 4843.26, 5771.08};
         int level = 1;
         long xp = 0;
         double hours = 0;
@@ -210,7 +216,7 @@ class HomesteadNumericalSimulationTest {
         for (ActionDef action : CONTENT.actions()) {
             if (action.code().startsWith("P2_")) targets.add(action);
         }
-        for (String code : List.of("SAW_PLANK", "CRAFT_ALT_T1")) {
+        for (String code : List.of("SAW_PLANK", "GRIND_ROUGH")) {
             ActionDef action = CONTENT.action(code);
             if (action != null) targets.add(action);
         }

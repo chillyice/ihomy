@@ -1,6 +1,6 @@
 /**
  * 采集工作按地区归组(content/homestead/zones.json 每门采集技能每阶一个地区)。
- * 同阶的单采工作、特产与地区动作合成一块,地区动作排在最后(在这个地区扫一片,随机出一件)。
+ * 同阶的单采工作、特产与地区动作合成一块,地区动作排在最后(在这个地区扫一片,每种材料独立判定并保底至少一件)。
  * 阶位口径与后端 HomesteadTier 一致:地区动作的等级就是该阶起点,高过最后一区起点的精修工作仍算最后一区。
  */
 
@@ -11,7 +11,7 @@ export function buildRegions(rows) {
   const groups = zones.map((zone) => ({
     key: zone.code,
     skill: zone.skill,
-    tier: zone.tier,
+    tier: Number(zone.tier ?? zone.zoneTier) || 0,
     level: zone.level,
     name: zone.name,
     locked: zone.state === 'LOCKED',

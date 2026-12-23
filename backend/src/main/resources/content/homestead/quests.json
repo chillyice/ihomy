@@ -472,6 +472,24 @@
         "item": "BREWING_RARE_PRIMER"
       },
       {
+        "skill": "DAIRY",
+        "target": 40,
+        "xp": 420,
+        "item": "DAIRY_RARE_PRIMER"
+      },
+      {
+        "skill": "FISHERY",
+        "target": 40,
+        "xp": 420,
+        "item": "FISHERY_RARE_PRIMER"
+      },
+      {
+        "skill": "MILL",
+        "target": 40,
+        "xp": 420,
+        "item": "MILL_RARE_PRIMER"
+      },
+      {
         "skill": "SEWING",
         "target": 40,
         "xp": 420,
@@ -491,6 +509,16 @@
         "skill": "SMITH",
         "target": 25,
         "xp": 520
+      },
+      {
+        "skill": "SALVAGE",
+        "target": 30,
+        "xp": 380
+      },
+      {
+        "skill": "CONVERT",
+        "target": 30,
+        "xp": 380
       },
       {
         "skill": "TRADE",

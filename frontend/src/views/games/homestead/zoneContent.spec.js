@@ -13,7 +13,6 @@ const items = load('items.json').items
 
 const TIERS = [1, 13, 25, 37, 50, 62, 75, 88, 100]
 const GATHER = ['WOOD', 'FORAGE', 'FISHING', 'STONE', 'RANCH', 'FARM']
-const PROCESS = ['CRAFT', 'SEWING', 'FISHERY', 'SMITH', 'DAIRY', 'MILL']
 const minimumYield = ({ skill, tier, line }) => {
   const main = line === 'MAIN'
   if (tier < 4) return main ? 4 : 8
@@ -54,7 +53,7 @@ describe('homestead gathering zones', () => {
       expect(item.name_en).toBeTruthy()
       itemCodes.add(item.code)
     })
-    const extraCodes = [...zones.gather_actions, ...zones.processing].map((action) => action.code)
+    const extraCodes = zones.gather_actions.map((action) => action.code)
     expect(new Set(extraCodes).size).toBe(extraCodes.length)
     extraCodes.forEach((code) => expect(actionCodes.has(code)).toBe(false))
     for (const item of zones.items) {
@@ -78,11 +77,10 @@ describe('homestead gathering zones', () => {
       // 稀有按界段挂:1/13/25 不出,37 起一份稀有,75 起再加 EPIC(与工作动作同一张稀有表)
       const expectedRares = tier <= 3 ? 0 : tier <= 6 ? 1 : 2
       expect(making.rares ?? []).toHaveLength(expectedRares)
-      const used = zones.processing.filter((action) => (action.inputs ?? []).some((need) => need.item === item.code))
-      expect(used).toHaveLength(1)
-      expect(PROCESS).toContain(used[0].skill)
-      expect(tierOf(used[0].level)).toBe(tierOf(making.level))
-      used[0].yields.forEach((out) => expect(itemCodes.has(out.item)).toBe(true))
+      expect(material?.skill).toBe(making.skill)
+      expect(material?.tier).toBe(tier)
+      const used = production.actions.filter((action) => (action.inputs ?? []).some((need) => need.item === material.item))
+      expect(used.length).toBeGreaterThanOrEqual(1)
     }
   })
 

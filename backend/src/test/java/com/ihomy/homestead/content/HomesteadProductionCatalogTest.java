@@ -106,7 +106,7 @@ class HomesteadProductionCatalogTest {
         var settled = HomesteadEngine.settle(input, CONTENT);
         for (var out : scene.yields()) {
             double ratio = settled.zonePicks().getOrDefault(out.item(), 0L) / (double) settled.completions();
-            assertTrue(Math.abs(ratio - 1.0 / 3) < 0.025, out.item());
+            assertTrue(Math.abs(ratio - 35.0 / 81.0) < 0.025, out.item());
         }
         assertTrue(settled.gained().getOrDefault("ESSENCE_WOOD", 0L) > 0);
         assertEquals(settled.gained(), HomesteadEngine.settle(input, CONTENT).gained());
@@ -121,7 +121,7 @@ class HomesteadProductionCatalogTest {
         }
         assertTrue(several > 0, "同一次应能获得多种材料");
         assertTrue(all > 0, "应存在一次同时获得三种材料的样本");
-        assertTrue(none > 0, "独立判定也可能一种都没获得");
+        assertEquals(0, none, "保底后每次至少获得一种材料");
     }
 
     @Test
@@ -165,7 +165,7 @@ class HomesteadProductionCatalogTest {
     }
 
     @Test
-    void midgameHarvestValuesNarrowAndMasteryBeatsEarlierJobsAtTheSameSkillLevel() {
+    void midgameHarvestValuesNarrowAndEachTierBeatsEarlierJobsAtTheSameSkillLevel() {
         var singles = CATALOG.actions().stream()
                 .filter(a -> CATALOG.gatheringAction(a.code()) && !CATALOG.gatherAll(a.code())).toList();
         for (int level : List.of(37, 50, 62, 75, 88, 100, 120, 140)) {
@@ -192,9 +192,8 @@ class HomesteadProductionCatalogTest {
 
     private static double hourlyCopper(ActionDef action, int level) {
         var out = action.yields().getFirst();
-        double repetitions = 1 + HomesteadEngine.totalEfficiencyBp(0, level, action.level(), false) / 10_000.0;
         long ms = HomesteadEngine.msPerItem(action.baseMs(), level, 0, action.level(), false);
-        return (out.qty() + out.maxQty()) / 2.0 * CONTENT.sellPrice(out.item()) * repetitions * 3_600_000 / ms;
+        return (out.qty() + out.maxQty()) / 2.0 * CONTENT.sellPrice(out.item()) * 3_600_000 / ms;
     }
 
     @Test

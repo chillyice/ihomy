@@ -2307,8 +2307,8 @@
       "xp": 59,
       "inputs": [
         {
-          "item": "NANMU_BEAM",
-          "qty": 5
+          "item": "NANMU_WOOD",
+          "qty": 10
         }
       ],
       "yields": [
@@ -2392,8 +2392,8 @@
       "xp": 88,
       "inputs": [
         {
-          "item": "GINKGO_BOARD",
-          "qty": 5
+          "item": "GINKGO_WOOD",
+          "qty": 10
         }
       ],
       "yields": [
@@ -2481,8 +2481,8 @@
       "xp": 134,
       "inputs": [
         {
-          "item": "LINDEN_BOARD",
-          "qty": 6
+          "item": "BASSWOOD",
+          "qty": 12
         }
       ],
       "yields": [
@@ -2574,8 +2574,8 @@
       "xp": 196,
       "inputs": [
         {
-          "item": "SANDAL_DOWEL",
-          "qty": 7
+          "item": "SANDALWOOD",
+          "qty": 14
         }
       ],
       "yields": [
@@ -2671,8 +2671,8 @@
       "xp": 282,
       "inputs": [
         {
-          "item": "GOLDEN_NANMU_BOARD",
-          "qty": 8
+          "item": "GOLDEN_NANMU",
+          "qty": 16
         }
       ],
       "yields": [
@@ -2768,8 +2768,8 @@
       "xp": 406,
       "inputs": [
         {
-          "item": "PURPLE_SANDAL_BLANK",
-          "qty": 10
+          "item": "PURPLE_SANDAL",
+          "qty": 20
         }
       ],
       "yields": [
@@ -7781,8 +7781,8 @@
           "qty": 3
         }
       ],
-      "require_building": "SALVAGE_SHED",
-      "require_building_level": 5,
+      "require_building": null,
+      "require_building_level": 0,
       "rares": [
         {
           "item": "MITHRIL_DUST",
@@ -7963,8 +7963,12 @@
       "xp": 8,
       "inputs": [
         {
+          "item": "WILD_BERRY",
+          "qty": 1
+        },
+        {
           "item": "FLAX",
-          "qty": 2
+          "qty": 1
         }
       ],
       "yields": [
@@ -8009,8 +8013,12 @@
       "xp": 17,
       "inputs": [
         {
+          "item": "MINT",
+          "qty": 2
+        },
+        {
           "item": "COTTON",
-          "qty": 3
+          "qty": 1
         }
       ],
       "yields": [
@@ -8063,8 +8071,12 @@
       "xp": 33,
       "inputs": [
         {
+          "item": "MUSHROOM",
+          "qty": 2
+        },
+        {
           "item": "SILK_LEAF",
-          "qty": 4
+          "qty": 2
         }
       ],
       "yields": [
@@ -8109,8 +8121,12 @@
       "xp": 59,
       "inputs": [
         {
+          "item": "WILD_HONEY",
+          "qty": 2
+        },
+        {
           "item": "RAMIE",
-          "qty": 4
+          "qty": 2
         }
       ],
       "yields": [
@@ -8167,8 +8183,8 @@
       "xp": 59,
       "inputs": [
         {
-          "item": "SISAL_CLOTH",
-          "qty": 4
+          "item": "SISAL",
+          "qty": 12
         }
       ],
       "yields": [
@@ -8194,8 +8210,12 @@
       "xp": 88,
       "inputs": [
         {
+          "item": "GINSENG",
+          "qty": 3
+        },
+        {
           "item": "DRAGON_GRASS",
-          "qty": 5
+          "qty": 2
         }
       ],
       "yields": [
@@ -8252,8 +8272,8 @@
       "xp": 88,
       "inputs": [
         {
-          "item": "DRAGON_BROCADE",
-          "qty": 5
+          "item": "DRAGON_BEARD",
+          "qty": 15
         }
       ],
       "yields": [
@@ -8279,8 +8299,12 @@
       "xp": 134,
       "inputs": [
         {
+          "item": "DENDROBIUM",
+          "qty": 3
+        },
+        {
           "item": "KUDZU",
-          "qty": 6
+          "qty": 3
         }
       ],
       "yields": [
@@ -8337,8 +8361,8 @@
       "xp": 134,
       "inputs": [
         {
-          "item": "QINGMA_SILK",
-          "qty": 6
+          "item": "QINGMA",
+          "qty": 18
         }
       ],
       "yields": [
@@ -8364,8 +8388,12 @@
       "xp": 196,
       "inputs": [
         {
+          "item": "LINGZHI",
+          "qty": 4
+        },
+        {
           "item": "WILD_COCOON",
-          "qty": 7
+          "qty": 3
         }
       ],
       "yields": [
@@ -8434,8 +8462,8 @@
       "xp": 196,
       "inputs": [
         {
-          "item": "SPIDER_GAUZE",
-          "qty": 7
+          "item": "SPIDER_SILK",
+          "qty": 21
         }
       ],
       "yields": [
@@ -8465,8 +8493,12 @@
       "xp": 282,
       "inputs": [
         {
+          "item": "SNOW_LOTUS",
+          "qty": 4
+        },
+        {
           "item": "KAPOK",
-          "qty": 8
+          "qty": 4
         }
       ],
       "yields": [
@@ -8535,8 +8567,8 @@
       "xp": 282,
       "inputs": [
         {
-          "item": "ICE_SATIN",
-          "qty": 8
+          "item": "ICE_SILK",
+          "qty": 24
         }
       ],
       "yields": [
@@ -8566,8 +8598,12 @@
       "xp": 406,
       "inputs": [
         {
+          "item": "CLOUDBERRY",
+          "qty": 5
+        },
+        {
           "item": "LOTUS_FIBER",
-          "qty": 10
+          "qty": 5
         }
       ],
       "yields": [
@@ -8636,8 +8672,8 @@
       "xp": 406,
       "inputs": [
         {
-          "item": "HEAVEN_DAMASK",
-          "qty": 10
+          "item": "NINE_HEAVEN_SILK",
+          "qty": 30
         }
       ],
       "yields": [
@@ -8961,8 +8997,8 @@
       "xp": 177,
       "inputs": [
         {
-          "item": "OPAL_PASTE",
-          "qty": 4
+          "item": "OPAL",
+          "qty": 8
         }
       ],
       "yields": [
@@ -9050,8 +9086,8 @@
       "xp": 270,
       "inputs": [
         {
-          "item": "FLUORITE_STEEL",
-          "qty": 5
+          "item": "FLUORITE",
+          "qty": 10
         }
       ],
       "yields": [
@@ -9143,8 +9179,8 @@
       "xp": 421,
       "inputs": [
         {
-          "item": "TOURMALINE_IRON",
-          "qty": 6
+          "item": "TOURMALINE",
+          "qty": 12
         }
       ],
       "yields": [
@@ -9244,8 +9280,8 @@
       "xp": 624,
       "inputs": [
         {
-          "item": "OBSIDIAN_IRON",
-          "qty": 7
+          "item": "OBSIDIAN",
+          "qty": 14
         }
       ],
       "yields": [
@@ -9349,8 +9385,8 @@
       "xp": 886,
       "inputs": [
         {
-          "item": "FROST_CORE",
-          "qty": 8
+          "item": "FROST_JADE",
+          "qty": 16
         }
       ],
       "yields": [
@@ -9454,8 +9490,8 @@
       "xp": 1270,
       "inputs": [
         {
-          "item": "PRIMORDIAL_HEAVEN",
-          "qty": 10
+          "item": "PRIMORDIAL_STONE",
+          "qty": 20
         }
       ],
       "yields": [
@@ -10487,8 +10523,8 @@
       "xp": 17,
       "inputs": [
         {
-          "item": "CRUCIAN_PASTE",
-          "qty": 3
+          "item": "CRUCIAN",
+          "qty": 7
         }
       ],
       "yields": [
@@ -10508,8 +10544,8 @@
       "xp": 33,
       "inputs": [
         {
-          "item": "MANDARIN_FILLET",
-          "qty": 4
+          "item": "MANDARIN_FISH",
+          "qty": 9
         }
       ],
       "yields": [
@@ -10529,8 +10565,8 @@
       "xp": 54,
       "inputs": [
         {
-          "item": "BLACK_CARP_SAUCE",
-          "qty": 4
+          "item": "BLACK_CARP",
+          "qty": 9
         }
       ],
       "yields": [
@@ -10556,8 +10592,8 @@
       "xp": 88,
       "inputs": [
         {
-          "item": "COD_DRIED",
-          "qty": 5
+          "item": "COD",
+          "qty": 12
         }
       ],
       "yields": [
@@ -10583,8 +10619,8 @@
       "xp": 134,
       "inputs": [
         {
-          "item": "BUTTERFLIED_SEA_BASS",
-          "qty": 6
+          "item": "SEA_BASS",
+          "qty": 14
         }
       ],
       "yields": [
@@ -10610,8 +10646,8 @@
       "xp": 196,
       "inputs": [
         {
-          "item": "CURED_TUNA",
-          "qty": 7
+          "item": "TUNA",
+          "qty": 16
         }
       ],
       "yields": [
@@ -10641,8 +10677,8 @@
       "xp": 282,
       "inputs": [
         {
-          "item": "SAILFISH_FLAKES",
-          "qty": 8
+          "item": "SAILFISH",
+          "qty": 19
         }
       ],
       "yields": [
@@ -10672,8 +10708,8 @@
       "xp": 406,
       "inputs": [
         {
-          "item": "SPIRIT_EEL_ROE",
-          "qty": 10
+          "item": "SPIRIT_EEL",
+          "qty": 23
         }
       ],
       "yields": [
@@ -10703,8 +10739,8 @@
       "xp": 17,
       "inputs": [
         {
-          "item": "OAT_FLOUR",
-          "qty": 3
+          "item": "OAT",
+          "qty": 7
         }
       ],
       "yields": [
@@ -10724,8 +10760,8 @@
       "xp": 33,
       "inputs": [
         {
-          "item": "SORGHUM_FLOUR",
-          "qty": 4
+          "item": "SORGHUM",
+          "qty": 9
         }
       ],
       "yields": [
@@ -10745,8 +10781,8 @@
       "xp": 54,
       "inputs": [
         {
-          "item": "JOB_EARS_GRITS",
-          "qty": 4
+          "item": "JOB_EARS",
+          "qty": 9
         }
       ],
       "yields": [
@@ -10772,8 +10808,8 @@
       "xp": 88,
       "inputs": [
         {
-          "item": "GORGON_FLOUR",
-          "qty": 5
+          "item": "GORGON_NUT",
+          "qty": 12
         }
       ],
       "yields": [
@@ -10799,8 +10835,8 @@
       "xp": 134,
       "inputs": [
         {
-          "item": "GLUTINOUS_FLOUR",
-          "qty": 6
+          "item": "GLUTINOUS_RICE",
+          "qty": 14
         }
       ],
       "yields": [
@@ -10826,8 +10862,8 @@
       "xp": 196,
       "inputs": [
         {
-          "item": "PROSO_OIL",
-          "qty": 7
+          "item": "PROSO_MILLET",
+          "qty": 16
         }
       ],
       "yields": [
@@ -10857,8 +10893,8 @@
       "xp": 282,
       "inputs": [
         {
-          "item": "BLOOD_RICE_PASTE",
-          "qty": 8
+          "item": "BLOOD_RICE",
+          "qty": 19
         }
       ],
       "yields": [
@@ -10888,8 +10924,8 @@
       "xp": 406,
       "inputs": [
         {
-          "item": "SPIRIT_RICE_FLOUR",
-          "qty": 10
+          "item": "SPIRIT_RICE",
+          "qty": 23
         }
       ],
       "yields": [
@@ -10919,7 +10955,7 @@
       "xp": 17,
       "inputs": [
         {
-          "item": "SHEEP_FAT_GHEE",
+          "item": "SHEEP_TAIL_FAT",
           "qty": 3
         }
       ],
@@ -10940,7 +10976,7 @@
       "xp": 33,
       "inputs": [
         {
-          "item": "ROE_MILK_CURD",
+          "item": "ROE_MILK",
           "qty": 4
         }
       ],
@@ -10961,7 +10997,7 @@
       "xp": 54,
       "inputs": [
         {
-          "item": "REINDEER_CHEESE",
+          "item": "REINDEER_MILK",
           "qty": 4
         }
       ],
@@ -10988,7 +11024,7 @@
       "xp": 88,
       "inputs": [
         {
-          "item": "ALPACA_CHEESE",
+          "item": "ALPACA_MILK",
           "qty": 5
         }
       ],
@@ -11015,8 +11051,8 @@
       "xp": 134,
       "inputs": [
         {
-          "item": "CAMEL_GHEE",
-          "qty": 6
+          "item": "CAMEL_FAT",
+          "qty": 5
         }
       ],
       "yields": [
@@ -11042,8 +11078,8 @@
       "xp": 196,
       "inputs": [
         {
-          "item": "DEER_MARROW_CURD",
-          "qty": 7
+          "item": "DEER_MARROW",
+          "qty": 6
         }
       ],
       "yields": [
@@ -11073,8 +11109,8 @@
       "xp": 282,
       "inputs": [
         {
-          "item": "MINK_MILK_SKIN",
-          "qty": 8
+          "item": "MINK_MILK",
+          "qty": 7
         }
       ],
       "yields": [
@@ -11104,8 +11140,8 @@
       "xp": 406,
       "inputs": [
         {
-          "item": "PHOENIX_MARROW_MILK",
-          "qty": 10
+          "item": "PHOENIX_MARROW",
+          "qty": 9
         }
       ],
       "yields": [

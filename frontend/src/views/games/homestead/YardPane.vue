@@ -16,6 +16,7 @@
       initialCode,
       inventory,
     }"
+    @enter="$emit('enter', $event)"
     @inspect="$emit('inspect', $event)"
     @supply="(item, goal) => $emit('supply', item, goal)"
   />
@@ -28,6 +29,7 @@
           :key="row.code"
           v-bind="{
             row,
+            inventory,
             busy,
             itemName,
             upgradeBuilding,
@@ -50,7 +52,7 @@ import { yardPageArt } from './yardPageArt'
 import YardBuild from './YardBuild.vue'
 import YardScroll from './YardScroll.vue'
 
-defineEmits(['inspect', 'supply', 'apprentices'])
+defineEmits(['enter', 'inspect', 'supply', 'apprentices'])
 const props = defineProps({
   itemName: Function,
   buildingRows: null,

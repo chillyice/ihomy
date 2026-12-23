@@ -35,7 +35,7 @@
             <em>{{ group.rows.length }}</em>
           </h4>
           <ItemTiles
-            :rows="group.rows.slice(0, limit(group)).map(toTile)"
+            :rows="shown(group).map(toTile)"
             :selected="selected"
             :label="$t('games.homestead.remake.' + group.label)"
             @select="pickTile"
@@ -46,15 +46,12 @@
           </ItemTiles>
           <div v-if="group.rows.length > step" class="book-more">
             <button
-              v-if="limit(group) < group.rows.length"
               type="button"
               class="hs-mini"
-              @click="limits[group.label] = limit(group) + step"
+              :aria-expanded="!collapsed[group.label]"
+              @click="collapsed[group.label] = !collapsed[group.label]"
             >
-              {{ $t('games.homestead.codex.more', { n: Math.min(group.rows.length - limit(group), step) }) }}
-            </button>
-            <button v-if="limit(group) > step" type="button" class="hs-mini" @click="limits[group.label] = step">
-              {{ $t('games.homestead.codex.less') }}
+              {{ collapsed[group.label] ? $t('common.expand') : $t('games.homestead.codex.less') }}
             </button>
           </div>
         </section>
@@ -233,14 +230,14 @@ const keyword = ref('')
 const selected = ref('')
 const inputs = ref([null, null])
 const step = 18
-const limits = ref({})
-function limit(group) {
-  const base = limits.value[group.label] || step
+const collapsed = ref({})
+function shown(group) {
+  if (!collapsed.value[group.label]) return group.rows
   const index = group.rows.findIndex((row) => row.code === selected.value)
-  return index >= 0 ? Math.max(base, index + 1) : base
+  return group.rows.slice(0, Math.max(step, index + 1))
 }
 watch([keyword, kind, use], () => {
-  limits.value = {}
+  collapsed.value = {}
 })
 const apiGearMap = computed(() =>
   Object.fromEntries(

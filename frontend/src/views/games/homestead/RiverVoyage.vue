@@ -4,6 +4,7 @@
       <strong>{{ t('routes') }}</strong>
       <small>{{ t('remaining', { n: voyage.remaining }) }}</small>
     </div>
+    <p v-if="requestedLock" role="status">{{ requestedLock }}</p>
     <div class="routes" role="group" :aria-label="t('routes')">
       <button
         v-for="(row, i) in voyage.routes"
@@ -292,6 +293,13 @@ function lock(row, i) {
 }
 const trip = computed(() => props.voyage.trip)
 const last = computed(() => props.voyage.last)
+const requestedLock = computed(() => {
+  const i = props.voyage.routes.findIndex((row) => row.code === props.initialRoute)
+  if (i < 0) return ''
+  const row = props.voyage.routes[i],
+    reason = lock(row, i)
+  return reason ? name(row) + ' · ' + reason : ''
+})
 const selected = ref(trip.value?.route || props.initialRoute || last.value?.route || '')
 const route = computed(() => props.voyage.routes.find((r, i) => r.code === selected.value && !lock(r, i)) || props.voyage.routes[0])
 const next = computed(() => props.voyage.routes[props.voyage.routes.indexOf(route.value) + 1])

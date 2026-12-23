@@ -206,11 +206,11 @@ public final class HomesteadArsenal {
     }
 
     private static final Map<String, List<String>> PARTS = Map.of(
-            "SMITH", List.of("ROUGH_GRIND", "IRON_SAND", "QUENCH_OIL", "OPAL_PASTE", "STAR_STEEL",
+            "SMITH", List.of("ROUGH_GRIND", "IRON_SAND", "QUENCH_OIL", "BLADE_PASTE", "STAR_STEEL",
                     "DARK_IRON", "COLD_IRON", "METEOR_CORE", "HEAVEN_STONE"),
             "CRAFT", List.of("WOOD_PLANK", "WILLOW_STRIP", "BAMBOO_ROD", "CAMPHOR_BEAM", "REDWOOD_VENEER",
                     "FIR_PANEL", "BOXWOOD_DOWEL", "LACQUER_BOARD", "ROSEWOOD_BLOCK"),
-            "SEWING", List.of("LINEN_CLOTH", "COTTON_CLOTH", "SILK_BOLT", "RAMIE_CLOTH", "DRAGON_BROCADE",
+            "SEWING", List.of("LINEN_CLOTH", "COTTON_CLOTH", "SILK_BOLT", "RAMIE_CLOTH", "BROCADE",
                     "SHU_BROCADE", "MERMAID_SILK", "DRAGON_SATIN", "LOTUS_SILK"));
 
     private static EquipmentDef.EquipmentStep recipe(Route route, int tier, HomesteadProductionCatalog production) {

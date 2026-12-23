@@ -6,6 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { hasArt, yardLayers } from './yardLandmark'
 import { landscapes } from './yardLandscape'
 import { districts } from './yardMap'
+import { atlasMessages } from './atlasMessages'
+import { villagePins } from './villages'
+import { trainingPlots, portraitPlots, practiceDepth } from './trainingPeak'
 
 const file = new URL('../../../../../backend/src/main/resources/content/homestead/buildings.json', import.meta.url)
 const { buildings } = JSON.parse(readFileSync(file, 'utf8'))
@@ -31,6 +34,43 @@ describe('场地位图分层', () => {
       }
     }
     expect(seen.size).toBe(buildings.reduce((n, row) => n + row.max_level + 1, 0))
+  })
+  it('横竖两种山景都有七处落点，阵盘和坐台按地面角度显示', () => {
+    for (const code of Object.keys(trainingPlots)) {
+      for (const frame of [trainingPlots, portraitPlots]) {
+        const [x, y, width] = frame[code]
+        expect(x - width / 2).toBeGreaterThan(0)
+        expect(x + width / 2).toBeLessThan(100)
+        expect(y).toBeGreaterThan(0)
+        expect(y).toBeLessThan(83)
+      }
+      for (const level of [0, 1, 6, 7, 10]) {
+        const depth = practiceDepth(code, level)
+        expect(depth).toBeGreaterThan(0)
+        expect(depth < 1).toBe(['MAGIC', 'QI'].includes(code))
+      }
+    }
+  })
+  it('练武峰七处各有十种器具形态，升级名与中英文场地一致', () => {
+    const training = districts.find(({ key }) => key === 'peaks').codes
+    expect(training).toHaveLength(7)
+    expect(villagePins.dojo.map((row) => row[3])).toEqual(training.map((code) => 'site:' + code))
+    for (const code of training) {
+      const site = buildings.find((b) => b.code === code)
+      expect(site.max_level).toBe(10)
+      expect(atlasMessages.zh[code]).toBe(site.name)
+      expect(atlasMessages.en[code]).toBe(site.name_en)
+      for (const lang of ['zh', 'en']) expect(new Set(atlasMessages[lang].practiceStage[code]).size).toBe(10)
+      expect(yardLayers(code, 0)[0].position).toContain('planned')
+      const frames = site.steps.map((_, i) => {
+        const layers = yardLayers(code, i + 1)
+        expect(layers).toHaveLength(1)
+        expect(layers[0].position).toBe('practice')
+        expect(layers[0].style.backgroundSize).toBe('500% 200%')
+        return layers[0].style.backgroundPosition
+      })
+      expect(new Set(frames).size).toBe(10)
+    }
   })
   it('同一建筑的扩建先添置器材，再升级主体', () => {
     const base = (n) => yardLayers('LUMBER_YARD', n)[0].style.backgroundPosition

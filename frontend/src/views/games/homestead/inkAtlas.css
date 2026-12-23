@@ -1,0 +1,387 @@
+/* 地名、地图控制与底栏。地图的落点保持在原画坐标，题字不随缩放。 */
+.atlas {
+  --brush: 'Homestead Brush', KaiTi, STKaiti, serif;
+  --vermilion: #9a3020;
+  --mist: #fff4d8;
+  --ink: #14231f;
+}
+.atlas .view .land .pin.inscription {
+  --type-size: clamp(20px, 1.68cqw, 31px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 34px;
+  min-width: 36px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  transform: translate(-50%, -50%);
+  color: var(--ink);
+  text-shadow:
+    0 0 2px var(--mist),
+    0 0 5px var(--mist),
+    0 0 10px var(--mist);
+  border-radius: 0;
+  filter: none;
+  isolation: isolate;
+}
+.atlas .view .land .pin.inscription.major {
+  --type-size: clamp(23px, 2.1cqw, 39px);
+}
+.inscription:after {
+  display: none;
+}
+.inscription .place-text {
+  position: relative;
+  font: 400 var(--type-size)/1 var(--brush);
+  letter-spacing: 0.04em;
+  -webkit-text-stroke: 0.04em currentColor;
+  transition: transform 0.18s;
+}
+.han .inscription .place-text,
+.han .stamp {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+.inscription .place-text:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -15px -17px;
+  background: radial-gradient(ellipse, #fff5d994 4%, #fff5d975 46%, transparent 73%);
+}
+.atlas .land .inscription .stamp {
+  background: var(--vermilion);
+  color: #fff1ce;
+  font: 400 clamp(13px, 1.06cqw, 18px)/1 var(--brush);
+  letter-spacing: 0.08em;
+  padding: 5px 2px;
+  border-radius: 23% 12% 18% 9% / 8% 12% 8% 15%;
+  text-shadow: none;
+  box-shadow: 0 0 3px #fff1cc;
+  transform: rotate(-4deg);
+  align-self: flex-start;
+}
+.atlas .view .land .inscription :is(.gate, .region-level, .marker) {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: auto;
+  color: #fff5cb;
+  background: linear-gradient(90deg, transparent, #112b28e6 19% 81%, transparent);
+  text-shadow: 0 1px 3px #111;
+  padding: 2px 14px;
+  font:
+    600 12px/1.3 KaiTi,
+    serif;
+  letter-spacing: 0;
+  box-shadow: none;
+  border: 0;
+}
+.atlas .view .land .inscription .marker {
+  top: auto;
+  bottom: calc(100% + 5px);
+  background: linear-gradient(90deg, transparent, #8e261bea 17% 83%, transparent);
+}
+.atlas .inscription.danger .place-text {
+  color: #872512;
+}
+.atlas .inscription.danger .place-text:after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -9px;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: #a0301c;
+  box-shadow: 0 0 2px 1px #ffecbf;
+}
+.atlas[data-lettering='seal'] .inscription .place-text,
+.atlas[data-lettering='wash'] .inscription .place-text {
+  color: #fff4d5;
+  text-shadow: 0 1px 3px #251208;
+  -webkit-text-stroke: 0.018em;
+}
+.atlas[data-lettering='wash'] .inscription .place-text:before {
+  inset: -21px -23px;
+  background: radial-gradient(ellipse closest-side, #092822f7 0%, #102921db 61%, #15372e80 79%, transparent);
+  filter: blur(2px);
+}
+.atlas[data-lettering='wash'] .inscription.danger .place-text:before {
+  background: radial-gradient(ellipse closest-side, #6a1e12 0%, #65190dda 59%, #8d361880 77%, transparent);
+}
+.atlas[data-lettering='seal'] .inscription .place-text:before {
+  inset: -6px -4px;
+  background: linear-gradient(87deg, #883024f5, #b5402efa 66%, #842314f2);
+  clip-path: polygon(
+    5% 2%,
+    48% 0,
+    95% 2%,
+    99% 26%,
+    94% 28%,
+    99% 29%,
+    96% 55%,
+    100% 97%,
+    88% 100%,
+    45% 99%,
+    9% 100%,
+    1% 96%,
+    3% 77%,
+    0 60%,
+    5% 58%,
+    0 56%,
+    2% 16%
+  );
+}
+.atlas[data-lettering='seal'] .stamp {
+  background: #152e28;
+  margin-right: 4px;
+}
+.atlas .view .land .inscription:is(.lifted, :focus-visible) .place-text {
+  color: #fff6cd;
+  text-shadow: 0 1px 3px #311103;
+  transform: translateY(-3px) scale(1.09);
+}
+.atlas .view .land .inscription:is(.lifted, :focus-visible) .place-text:before {
+  background: radial-gradient(ellipse closest-side, #982f19 30%, #852213ef 61%, transparent);
+  inset: -22px -21px;
+}
+.atlas:not(.han) .inscription {
+  flex-direction: column;
+}
+.atlas:not(.han) .inscription .place-text {
+  font:
+    600 clamp(13px, 1.25cqw, 20px)/1.2 Georgia,
+    serif;
+  letter-spacing: 0;
+  -webkit-text-stroke: 0;
+}
+.atlas:not(.han) .inscription .stamp {
+  align-self: center;
+  padding: 2px 5px;
+  font:
+    600 11px Georgia,
+    serif;
+  transform: none;
+}
+.atlas .title,
+.atlas nav button,
+.atlas .tools button,
+.atlas .controls button,
+.atlas .shortcuts button {
+  font-family: var(--brush);
+  font-weight: 400;
+}
+.atlas .title {
+  font-size: clamp(21px, 2.05cqw, 30px);
+  letter-spacing: 0.08em;
+}
+.atlas nav,
+.atlas .tools button,
+.atlas .controls button,
+.atlas .choices button,
+.atlas .shortcuts button {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: radial-gradient(ellipse closest-side, #0c2926e8 55%, #0b2625c9 80%, transparent);
+  color: #fff1cd;
+  text-shadow: 0 1px 4px #111;
+}
+.atlas nav {
+  background: linear-gradient(90deg, transparent, #102724e8 13% 87%, transparent);
+  padding-inline: clamp(9px, 2.8cqw, 48px);
+}
+.atlas nav button {
+  font-size: clamp(15px, 1.35cqw, 21px);
+}
+.atlas .tools button,
+.atlas .controls button {
+  font-size: 18px;
+  padding: 8px 14px;
+}
+.atlas .controls button {
+  min-width: 62px;
+}
+.atlas :is(.tools, .controls, .choices, .shortcuts) button:is(:hover, :focus-visible),
+.atlas nav button:is(:focus-visible, :hover, .is-current) {
+  background: radial-gradient(ellipse, #982f19e8 24%, transparent 73%);
+  color: #fff3bd;
+  box-shadow: none;
+}
+.atlas .extras-pane {
+  background: linear-gradient(123deg, #142c28fa, #122421fa);
+  border: 1px solid #ba9967;
+  border-radius: 3px;
+}
+.atlas .shortcuts button {
+  background: #ffffff0b;
+  border-bottom: 1px solid #bba06a77;
+  font-size: 17px;
+}
+.sky-options label:first-child {
+  grid-column: 1/-1;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+.sky-options select {
+  border-radius: 1px;
+}
+@container (max-width:700px) {
+  .atlas .view .land .pin.inscription,
+  .atlas .view .land .pin.inscription.major {
+    --type-size: 19px;
+  }
+  .atlas .controls button {
+    min-width: 44px;
+    padding: 5px;
+    font-size: 15px;
+  }
+  .atlas .tools button {
+    padding-inline: 10px;
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inscription .place-text {
+    transition: none;
+  }
+}
+
+.atlas .regional .land .inscription:not(:focus-visible, :hover, .lifted) .gate {
+  clip-path: inset(50%);
+}
+.atlas .view .land .pin.inscription:not(.major) .place-text {
+  font-size: clamp(18px, 1.58cqw, 28px);
+}
+.atlas .view.regional:after {
+  background: linear-gradient(#14231f36, transparent 11% 80%, #10272288);
+  box-shadow: none;
+}
+.atlas .view .land .pin.inscription:focus-visible {
+  outline: 1px dashed #fff3be;
+  outline-offset: 4px;
+}
+@container (max-height:650px) {
+  .atlas .view .land .pin.inscription.major {
+    --type-size: 20px;
+  }
+  .atlas .view .land .pin.inscription:not(.major) .place-text {
+    font-size: 17px;
+  }
+}
+
+.ink-backdrop {
+  position: absolute;
+  inset: -7%;
+  width: 114%;
+  height: 114%;
+  object-fit: cover;
+  filter: blur(19px) brightness(0.53);
+  pointer-events: none;
+}
+.atlas .view.miniature .land .pin.inscription,
+.atlas .view.miniature .land .pin.inscription.major {
+  --type-size: clamp(12px, 3.8cqw, 17px);
+  min-width: 20px;
+  min-height: 20px;
+}
+.atlas .view.miniature .land .pin.inscription .place-text {
+  font-size: var(--type-size);
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
+}
+.atlas .view.miniature .land .pin.inscription :is(.gate, .region-level, .marker, .stamp) {
+  clip-path: inset(50%);
+  position: absolute;
+}
+.atlas .view.miniature .land .pin.inscription .place-text:before {
+  inset: -8px -10px;
+}
+.atlas[data-lettering='seal'] .view.miniature .land .pin.inscription .place-text:before {
+  inset: -3px;
+}
+
+.atlas .yard-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(90deg, transparent, #102724bd 23% 77%, transparent);
+  padding: 0 12px;
+}
+.atlas .yard-switch button {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 4px 12px;
+  min-height: 36px;
+  font: 400 clamp(17px, 1.42cqw, 23px)/1.2 var(--brush);
+  text-shadow: 0 1px 5px #14231f;
+}
+.atlas .yard-switch button:is([aria-pressed='true'], :hover, :focus-visible) {
+  color: #fff1cd;
+  background: radial-gradient(ellipse, #982f19 21%, #982f1999 50%, transparent 73%);
+}
+
+@container (max-height:500px) {
+  .atlas .yard-switch {
+    bottom: 59px;
+  }
+}
+
+/* 峰顶的落点在器具底部，题名横排，避开练功台和兵器的轮廓。 */
+.atlas .view .land .pin.inscription.training {
+  transform: translate(-50%, 7%);
+  gap: 8px;
+  min-height: 28px;
+}
+.atlas .view .land .pin.training .place-text {
+  writing-mode: horizontal-tb;
+  white-space: nowrap;
+}
+.atlas .training .rank-mark {
+  padding: 2px 4px;
+  font: 600 clamp(12px, 1cqw, 17px)/1.1 serif;
+  color: #fff3ca;
+  background: #9e3624;
+  text-shadow: none;
+  border-radius: 22% 10% 27% 12%;
+  transform: rotate(-4deg);
+}
+.atlas[data-lettering='seal'] .training .rank-mark {
+  background: #1b382e;
+}
+.atlas .land .place-art.training {
+  transform: translate(-50%, -92.7%);
+}
+.atlas[data-lettering='brush'] .pin.inscription.training .place-text {
+  color: #fff1cd;
+  text-shadow:
+    0 1px 2px #1f120a,
+    0 0 5px #271207;
+}
+.atlas[data-lettering='brush'] .pin.inscription.training:not(.lifted, :focus-visible) .place-text::before {
+  inset: -10px -20px;
+  background: radial-gradient(ellipse, #251b10cc 3%, #3321119e 42%, transparent 73%);
+}
+
+@container (aspect-ratio < 1) {
+  .atlas .view .land .pin.training .place-text {
+    font-size: clamp(14px, 3.75cqw, 18px);
+  }
+  .atlas:not(.han) .view .land .pin.training .place-text {
+    max-width: 22cqw;
+    font: 600 12px/1.1 system-ui;
+    white-space: normal;
+  }
+}
+
+.atlas .view.peak-ground:after {
+  background: linear-gradient(#1d251b52, transparent 16% 82%, #102722a6);
+  box-shadow: inset 0 0 4cqw #35150b38;
+}

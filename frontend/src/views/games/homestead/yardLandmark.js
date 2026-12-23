@@ -1,3 +1,4 @@
+import { isTraining, practiceDepth } from './trainingPeak'
 // 每幅场所图按顺序收纳该行当的物料和四种建筑形态。围栏、工具与货物随级别逐项添置。
 const stock = import.meta.glob('../../../assets/games/homestead/growth/*.webp', { eager: true, import: 'default', query: '?url' })
 const pictures = Object.fromEntries(Object.entries(stock).map(([path, src]) => [path.split('/').pop().replace('.webp', ''), src]))
@@ -40,8 +41,16 @@ export function yardLayers(code, level) {
     return i < 0 ? [] : [{ position: level ? 'placed' : 'planned', style: sprite('DECOR', i, 5, 5) }]
   }
   if (!hasArt(code)) return []
+  // 练武器具各有十幅独立画稿。尚未置办时，淡显第一幅作为预告。
+  if (isTraining(code))
+    return [
+      {
+        position: level ? 'practice' : 'practice planned',
+        style: { ...sprite(code, Math.max(0, level - 1), 5, 2), transform: 'scaleY(' + practiceDepth(code, level) + ')' },
+      },
+    ]
   const academy = code === 'ACADEMY'
-  const stage = academy ? Math.ceil(level / 2) : Math.ceil(level / 3)
+  const stage = academy ? Math.min(4, Math.ceil(level / 2)) : Math.ceil(level / 3)
   const supplies = academy ? sprite(code, 4, 4, 4) : sprite(code, 0)
   const layers = []
   function add(position, style) {

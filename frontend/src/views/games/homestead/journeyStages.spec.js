@@ -6,7 +6,7 @@ import { locateSites, districts, height, width } from './yardMap'
 const { buildings } = JSON.parse(
   readFileSync(new URL('../../../../../backend/src/main/resources/content/homestead/buildings.json', import.meta.url), 'utf8'),
 )
-it('每处场地只落一次，全部摆件挂到同一门手艺，寻址点留在长卷内', () => {
+it('每处场地只落一次，全部摆件挂到同一门手艺，各区使用独立地图坐标', () => {
   const sites = locateSites(buildings)
   expect(sites).toHaveLength(buildings.filter((row) => row.group !== 'DECOR').length)
   expect(sites.filter((site) => site.decor)).toHaveLength(buildings.filter((row) => row.group === 'DECOR').length)
@@ -23,12 +23,12 @@ it('每处场地只落一次，全部摆件挂到同一门手艺，寻址点留�
       .sort(),
   )
   for (const { x, y, district } of sites) {
-    const section = districts[district]
-    expect(x - section.left).toBeGreaterThanOrEqual(90)
-    expect(section.left + section.width - x).toBeGreaterThanOrEqual(90)
+    expect(districts[district]).toBeDefined()
+    expect(x).toBeGreaterThanOrEqual(90)
+    expect(width - x).toBeGreaterThanOrEqual(90)
     expect(y).toBeLessThan(height)
   }
-  expect(width).toBeLessThan(4200)
+  expect(districts.find((d) => d.key === 'forge').codes).toContain('WORKSHOP')
   for (const section of districts) {
     const rows = sites.filter((site) => districts[site.district] === section)
     const upper = rows.filter((site) => site.y < height / 2)

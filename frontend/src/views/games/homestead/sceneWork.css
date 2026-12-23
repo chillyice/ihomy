@@ -1,0 +1,400 @@
+.order-sheet,
+.order-dock {
+  position: absolute;
+}
+.order-sheet {
+  right: 3%;
+  top: 49%;
+  transform: translateY(-50%);
+  width: min(398px, 94%);
+  box-sizing: border-box;
+  max-height: calc(100% - 170px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: contain;
+  color: #382d20;
+  background: linear-gradient(125deg, #fff8df, #f3dfb9);
+  border: 2px solid #735535;
+  border-radius: 14px;
+  box-shadow:
+    0 10px 40px #19332c66,
+    inset 0 0 0 4px #fff3cc,
+    inset 0 0 0 5px #b09059;
+  padding: 16px 21px;
+  font:
+    15px/1.5 'Microsoft YaHei',
+    sans-serif;
+  scrollbar-width: thin;
+}
+.order-sheet header,
+.line,
+.filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.order-sheet header {
+  font:
+    bold 25px KaiTi,
+    sans-serif;
+  color: #173c33;
+}
+.order-sheet h2 {
+  margin: 6px 0;
+  color: #163f35;
+  font:
+    700 21px KaiTi,
+    sans-serif;
+}
+.order-sheet button {
+  border: 1px solid #b69c69;
+  border-radius: 8px;
+  background: #fffae5a0;
+  color: #53402b;
+  font:
+    bold 16px KaiTi,
+    sans-serif;
+  padding: 7px;
+  min-height: 36px;
+  min-width: 34px;
+  cursor: pointer;
+  box-shadow: none;
+}
+.order-sheet button:hover,
+.order-sheet button:focus-visible {
+  box-shadow: 0 0 0 2px #c08542;
+  filter: none;
+}
+.order-sheet button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.order-sheet .dismiss,
+.order-sheet .link,
+.order-sheet .material {
+  border: 0;
+  background: transparent;
+}
+.order-sheet .dismiss {
+  font-size: 23px;
+}
+.order-sheet .link {
+  display: block;
+  color: #73471e;
+  margin: 3px auto 0;
+  font-size: 15px;
+}
+.order-sheet .primary {
+  width: 100%;
+  margin-top: 9px;
+  background: #993e24;
+  color: #fff4d2;
+  box-shadow:
+    inset 0 0 0 3px #94331e,
+    inset 0 0 0 4px #ecbe7e;
+  min-height: 44px;
+  font-size: 19px;
+}
+.order-sheet section {
+  margin: 8px 0;
+  padding-top: 7px;
+  border-top: 1px solid #b18b4355;
+}
+.order-sheet p {
+  margin: 6px 0;
+  font-size: 14px;
+}
+.order-sheet .line {
+  margin-block: 4px;
+}
+.order-sheet .line span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.order-sheet .line b {
+  color: #175646;
+  white-space: nowrap;
+}
+.order-sheet .line .short,
+.order-sheet .short {
+  color: #a53824;
+}
+.order-sheet .fine {
+  font:
+    14px/1.4 'Microsoft YaHei',
+    sans-serif;
+  color: #70482a;
+}
+.order-sheet .material {
+  width: 100%;
+  padding: 2px;
+  text-align: left;
+  font: inherit;
+}
+.order-sheet input {
+  color: #3a3123;
+  background: #fff9e7;
+  border-radius: 6px;
+  border: 1px solid #caae7b;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 34px;
+  font: inherit;
+  padding: 5px;
+}
+.filter {
+  margin: 6px 0;
+  font-size: 14px;
+}
+.filter label {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+}
+.filter input[type='search'] {
+  flex: 1;
+}
+.filter input[type='checkbox'] {
+  accent-color: #205947;
+  margin-right: 6px;
+}
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  max-height: clamp(94px, 16cqh, 158px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 3px;
+}
+.catalog button {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 5px;
+  font-size: 15px;
+  min-height: 42px;
+}
+.catalog button span {
+  overflow-wrap: anywhere;
+}
+.catalog [aria-pressed='true'] {
+  color: #fff3ca;
+  background: #215548;
+  border-color: #163c30;
+  filter: none;
+  box-shadow: none;
+}
+.counter input {
+  width: 66px;
+  text-align: center;
+}
+.estimate {
+  background: #b18b4320;
+  padding: 6px 10px;
+  border-radius: 7px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+button.order-dock {
+  cursor: pointer;
+  border: 1px solid #e4c283;
+  border-radius: 13px;
+  background: #133633f5;
+  box-shadow:
+    0 6px 20px #21180555,
+    inset 0 0 0 3px #152d29,
+    inset 0 0 0 4px #f4d29344;
+  left: 50%;
+  bottom: 91px;
+  transform: translateX(-50%);
+  width: min(454px, 91%);
+  text-align: left;
+  color: #fff2cb;
+  padding: 11px 18px;
+  font:
+    16px KaiTi,
+    sans-serif;
+}
+.order-dock small {
+  font:
+    13px 'Microsoft YaHei',
+    sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.order-dock small:last-child {
+  flex: none;
+}
+.order-dock strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-dock .line > span {
+  color: #ffdc88;
+  white-space: nowrap;
+}
+.order-dock .work-progress,
+.order-sheet .work-progress {
+  margin: 8px 0;
+  height: 8px;
+  background: #071e2255;
+  display: block;
+}
+.order-dock :deep(.hs-progress-fill),
+.order-sheet :deep(.hs-progress-fill) {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #cf9030, #ffe698);
+}
+.order-sheet :deep(.hs-progress-fill) {
+  background: linear-gradient(90deg, #164b40, #52a673);
+}
+@container (max-width:800px) {
+  .order-sheet {
+    right: 3%;
+    top: auto;
+    bottom: 79px;
+    transform: none;
+    max-height: 62%;
+    padding: 12px 15px;
+  }
+  .counter {
+    gap: 3px;
+  }
+  .counter input {
+    width: 54px;
+  }
+  .order-dock small {
+    font-size: 12px;
+  }
+}
+@container (max-height:500px) {
+  .order-sheet {
+    top: 6px;
+    bottom: 6px;
+    max-height: none;
+    transform: none;
+  }
+  .order-sheet header {
+    position: sticky;
+    top: -16px;
+    background: #fff3d4;
+  }
+  button.order-dock {
+    bottom: 69px;
+  }
+}
+
+.order-sheet:has(.order-scroll) {
+  overflow: hidden;
+  padding: 10px 19px;
+  max-height: calc(100% - 155px);
+}
+.order-scroll {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  padding: 0 2px;
+}
+.order-sheet header,
+.submit-row {
+  flex: none;
+}
+.order-sheet .link {
+  min-height: 29px;
+  padding: 4px;
+}
+.order-sheet .catalog button {
+  min-height: 36px;
+  padding: 5px;
+}
+.catalog button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.catalog {
+  max-height: 88px;
+}
+.order-sheet .material {
+  min-height: 29px;
+  margin: 0;
+}
+.order-sheet .filter {
+  margin: 2px 0;
+}
+.order-sheet .line {
+  margin-block: 2px;
+}
+.order-sheet section {
+  margin: 5px 0;
+  padding-top: 5px;
+}
+.order-sheet h2 {
+  margin: 3px 0;
+}
+.order-sheet .primary {
+  margin-top: 5px;
+}
+.order-dock:hover,
+.order-dock:focus-visible {
+  outline: 2px solid #f6d989;
+}
+@container (max-width:800px) {
+  .order-sheet:has(.order-scroll) {
+    max-height: 73%;
+  }
+}
+@container (max-height:500px) {
+  .order-sheet:has(.order-scroll) {
+    max-height: calc(100% - 12px);
+  }
+}
+
+.order-sheet .estimate {
+  margin-top: 4px;
+  padding-block: 4px;
+}
+.order-sheet .order-scroll section:has(> b.fine) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.order-sheet .order-scroll h2 {
+  font-size: 18px;
+}
+.order-sheet .order-scroll .material {
+  min-height: 27px;
+}
+.order-dock .line > span {
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-height:500px) {
+  .order-sheet:has(.order-scroll) {
+    width: min(394px, 82%);
+    padding: 6px 12px;
+  }
+  .order-sheet .estimate {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .order-sheet .primary {
+    min-height: 35px;
+    padding: 6px;
+  }
+  .order-sheet .link {
+    min-height: 22px;
+  }
+}

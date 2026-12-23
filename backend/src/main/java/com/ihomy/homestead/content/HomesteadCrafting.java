@@ -203,9 +203,60 @@ public final class HomesteadCrafting {
         }
     }
 
-    /** 木盆并入木桶：旧存档里的 WOODEN_BASIN 库存按 1:1 折成木桶。 */
-    private static final Map<String, IngredientReplacement> RENAMED_INGREDIENTS =
-            Map.of("WOODEN_BASIN", new IngredientReplacement("WOODEN_BUCKET", 1));
+    /**
+     * 旧物品按材料等值改名：木盆并入木桶；附素材中间件退役后按原工序折算回收成对应原材。
+     * 倍率 = ceil(旧工序消耗原材 / 旧中间件产出)，与配方替换口径一致。
+     */
+    private static final Map<String, IngredientReplacement> RENAMED_INGREDIENTS = Map.ofEntries(
+            Map.entry("WOODEN_BASIN", new IngredientReplacement("WOODEN_BUCKET", 1)),
+            Map.entry("JUTE_CLOTH", new IngredientReplacement("JUTE", 4)),
+            Map.entry("KOZO_SILK", new IngredientReplacement("KOZO_BARK", 3)),
+            Map.entry("SISAL_CLOTH", new IngredientReplacement("SISAL", 3)),
+            Map.entry("DRAGON_BROCADE", new IngredientReplacement("DRAGON_BEARD", 3)),
+            Map.entry("QINGMA_SILK", new IngredientReplacement("QINGMA", 3)),
+            Map.entry("SPIDER_GAUZE", new IngredientReplacement("SPIDER_SILK", 3)),
+            Map.entry("ICE_SATIN", new IngredientReplacement("ICE_SILK", 3)),
+            Map.entry("HEAVEN_DAMASK", new IngredientReplacement("NINE_HEAVEN_SILK", 3)),
+            Map.entry("JUJUBE_STRIP", new IngredientReplacement("JUJUBE_WOOD", 2)),
+            Map.entry("CYPRESS_ROD", new IngredientReplacement("CYPRESS_WOOD", 2)),
+            Map.entry("NANMU_BEAM", new IngredientReplacement("NANMU_WOOD", 2)),
+            Map.entry("GINKGO_BOARD", new IngredientReplacement("GINKGO_WOOD", 2)),
+            Map.entry("LINDEN_BOARD", new IngredientReplacement("BASSWOOD", 2)),
+            Map.entry("SANDAL_DOWEL", new IngredientReplacement("SANDALWOOD", 2)),
+            Map.entry("GOLDEN_NANMU_BOARD", new IngredientReplacement("GOLDEN_NANMU", 2)),
+            Map.entry("PURPLE_SANDAL_BLANK", new IngredientReplacement("PURPLE_SANDAL", 2)),
+            Map.entry("GRAPHITE_SAND", new IngredientReplacement("GRAPHITE", 2)),
+            Map.entry("DOLOMITE_OIL", new IngredientReplacement("DOLOMITE", 2)),
+            Map.entry("OPAL_PASTE", new IngredientReplacement("OPAL", 2)),
+            Map.entry("FLUORITE_STEEL", new IngredientReplacement("FLUORITE", 2)),
+            Map.entry("TOURMALINE_IRON", new IngredientReplacement("TOURMALINE", 2)),
+            Map.entry("OBSIDIAN_IRON", new IngredientReplacement("OBSIDIAN", 2)),
+            Map.entry("FROST_CORE", new IngredientReplacement("FROST_JADE", 2)),
+            Map.entry("PRIMORDIAL_HEAVEN", new IngredientReplacement("PRIMORDIAL_STONE", 2)),
+            Map.entry("CRUCIAN_PASTE", new IngredientReplacement("CRUCIAN", 3)),
+            Map.entry("MANDARIN_FILLET", new IngredientReplacement("MANDARIN_FISH", 3)),
+            Map.entry("BLACK_CARP_SAUCE", new IngredientReplacement("BLACK_CARP", 3)),
+            Map.entry("COD_DRIED", new IngredientReplacement("COD", 3)),
+            Map.entry("BUTTERFLIED_SEA_BASS", new IngredientReplacement("SEA_BASS", 3)),
+            Map.entry("CURED_TUNA", new IngredientReplacement("TUNA", 3)),
+            Map.entry("SAILFISH_FLAKES", new IngredientReplacement("SAILFISH", 3)),
+            Map.entry("SPIRIT_EEL_ROE", new IngredientReplacement("SPIRIT_EEL", 3)),
+            Map.entry("SHEEP_FAT_GHEE", new IngredientReplacement("SHEEP_TAIL_FAT", 1)),
+            Map.entry("ROE_MILK_CURD", new IngredientReplacement("ROE_MILK", 1)),
+            Map.entry("REINDEER_CHEESE", new IngredientReplacement("REINDEER_MILK", 1)),
+            Map.entry("ALPACA_CHEESE", new IngredientReplacement("ALPACA_MILK", 1)),
+            Map.entry("CAMEL_GHEE", new IngredientReplacement("CAMEL_FAT", 1)),
+            Map.entry("DEER_MARROW_CURD", new IngredientReplacement("DEER_MARROW", 1)),
+            Map.entry("MINK_MILK_SKIN", new IngredientReplacement("MINK_MILK", 1)),
+            Map.entry("PHOENIX_MARROW_MILK", new IngredientReplacement("PHOENIX_MARROW", 1)),
+            Map.entry("OAT_FLOUR", new IngredientReplacement("OAT", 3)),
+            Map.entry("SORGHUM_FLOUR", new IngredientReplacement("SORGHUM", 3)),
+            Map.entry("JOB_EARS_GRITS", new IngredientReplacement("JOB_EARS", 3)),
+            Map.entry("GORGON_FLOUR", new IngredientReplacement("GORGON_NUT", 3)),
+            Map.entry("GLUTINOUS_FLOUR", new IngredientReplacement("GLUTINOUS_RICE", 3)),
+            Map.entry("PROSO_OIL", new IngredientReplacement("PROSO_MILLET", 3)),
+            Map.entry("BLOOD_RICE_PASTE", new IngredientReplacement("BLOOD_RICE", 3)),
+            Map.entry("SPIRIT_RICE_FLOUR", new IngredientReplacement("SPIRIT_RICE", 3)));
     private static final Set<String> REMOVED_ITEMS = Set.of(
             "DAIRY_MILK_INCENSE", "MILL_WIND_WHISTLE", "FISHERY_SALT_JAR",
             "DAIRY_RARE_PRIMER", "FISHERY_RARE_PRIMER", "MILL_RARE_PRIMER",
@@ -216,6 +267,12 @@ public final class HomesteadCrafting {
         var material = production.replacementMaterial(code);
         return REMOVED_ITEMS.contains(code) || RENAMED_INGREDIENTS.containsKey(code) || retiredIngredients.containsKey(code)
                 || material != null && !material.item().equals(code);
+    }
+
+    /** 旧存档里被改名/折算的物品每 1 件应换成的目标物品与数量；非折算物品返回 null。 */
+    public ActionDef.ItemAmount renamedStock(String code) {
+        IngredientReplacement renamed = RENAMED_INGREDIENTS.get(code);
+        return renamed == null ? null : ActionDef.ItemAmount.of(renamed.item(), renamed.qty());
     }
 
     public ActionDef.ItemAmount replacementIngredient(ActionDef.ItemAmount original) {

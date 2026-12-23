@@ -18,15 +18,15 @@ class HomesteadEnhanceTest {
     private static final EnhanceDef DEF = CONTENT.enhance();
 
     @Test
-    void firstLevelIsCertainWhileOthersCapAtNinety() {
-        // 0→+1 表里 100%,不被 90% 封顶压下来;+2 起封顶
+    void firstLevelIsCertainWhileOthersCapAtSeventyFive() {
+        // 0→+1 表里 100%,不被 75% 封顶压下来;+2 起封顶
         assertEquals(10_000, HomesteadEnhance.successBp(DEF, 0, 1, 0));
         assertEquals(10_000, HomesteadEnhance.successBp(DEF, 0, 9, 10));
         assertEquals(4_500, HomesteadEnhance.successBp(DEF, 1, 1, 0));
-        assertEquals(9_000, HomesteadEnhance.successBp(DEF, 1, 99, 99));
+        assertEquals(7_500, HomesteadEnhance.successBp(DEF, 1, 99, 99));
         assertEquals(4_500, HomesteadEnhance.successBp(DEF, 4, 6, 0));
         assertEquals(4_500, HomesteadEnhance.successBp(DEF, 4, 1, 10));
-        assertEquals(4_300, HomesteadEnhance.successBp(DEF, 19, 9, 10));
+        assertEquals(3_500, HomesteadEnhance.successBp(DEF, 19, 9, 10));
         // 缺表/越界返回 0(调用方按不可强化处理)
         assertEquals(0, HomesteadEnhance.successBp(null, 0, 1, 0));
         assertEquals(0, HomesteadEnhance.successBp(DEF, 20, 1, 0));

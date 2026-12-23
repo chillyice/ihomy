@@ -19,9 +19,10 @@
       <span v-if="tab.target" class="hs-shop-jump" aria-hidden="true">↗</span>
     </button>
   </nav>
-  <p class="hs-shop-tabs-hint">{{ $t('games.homestead.shop.tabsHint') }}</p>
+  <p v-if="activeTab !== 'bazaar'" class="hs-shop-tabs-hint">{{ $t('games.homestead.shop.tabsHint') }}</p>
 
   <BazaarSection
+    :initial-market="initialMarket"
     v-if="activeTab === 'bazaar'"
     :markets="bazaarMarkets"
     :reset-text="bazaarResetText"
@@ -109,6 +110,7 @@ import { yardPageArt } from './yardPageArt'
 // 集市:按商店分标签页,大集、探险券兑换、永久升级留在本页;
 // 委托令牌兑换所、百工渡商行与货船保留原页面,只在这里提供入口
 const props = defineProps({
+  initialMarket: String,
   busy: Boolean,
   compact: null,
   points: null,

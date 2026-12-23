@@ -152,6 +152,17 @@ class HomesteadCraftingTest {
     }
 
     @Test
+    void retiredAuxiliaryIntermediatesConvertBackToRawAuxiliaryMaterials() {
+        assertEquals(ActionDef.ItemAmount.of("JUTE", 4), crafting.renamedStock("JUTE_CLOTH"));
+        assertEquals(ActionDef.ItemAmount.of("KOZO_BARK", 3), crafting.renamedStock("KOZO_SILK"));
+        assertEquals(ActionDef.ItemAmount.of("GINKGO_WOOD", 2), crafting.renamedStock("GINKGO_BOARD"));
+        assertEquals(ActionDef.ItemAmount.of("OBSIDIAN", 2), crafting.renamedStock("OBSIDIAN_IRON"));
+        assertEquals(ActionDef.ItemAmount.of("SPIRIT_RICE", 3), crafting.renamedStock("SPIRIT_RICE_FLOUR"));
+        assertEquals(Map.of("JUTE", 8L), crafting.ingredientCosts(Map.of("JUTE_CLOTH", 2L),
+                List.of(ActionDef.ItemAmount.of("JUTE_CLOTH", 2)), 1));
+    }
+
+    @Test
     void retiredIngredientKeepsTheOldRecipeReachable() {
         var amount = ActionDef.ItemAmount.of("AGED_CHEESE", 2);
         var replacement = crafting.replacementIngredient(amount);

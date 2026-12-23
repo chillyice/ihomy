@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { bestSellByCode, codexCounts, codexEntries, codexGearMaterials, filterCodex, groupCodex, sellableGear } from './homesteadCodex.js'
+import {
+  canSellGear,
+  bestSellByCode,
+  codexCounts,
+  codexEntries,
+  codexGearMaterials,
+  filterCodex,
+  groupCodex,
+  sellableGear,
+} from './homesteadCodex.js'
 
 const content = {
   items: [
@@ -123,14 +132,16 @@ describe('homestead gear sell reference', () => {
   })
 
   it('only values gear that can actually be sold', () => {
-    const rows = sellableGear([
+    const gear = [
       { sellPrice: 30 },
       { sellPrice: 45 },
       { sellPrice: 60, wornSlot: 'HEAD' },
       { sellPrice: 90, locked: true },
       { sellPrice: 120, pending: '升品中' },
       { sellPrice: 0 },
-    ])
+    ]
+    const rows = sellableGear(gear)
+    expect(gear.filter(canSellGear)).toEqual(gear.slice(0, 2))
     expect(rows).toEqual({ count: 2, coins: 75 })
     expect(sellableGear([])).toEqual({ count: 0, coins: 0 })
   })

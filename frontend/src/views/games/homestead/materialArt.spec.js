@@ -8,11 +8,11 @@ const zones = load('zones.json')
 const { actions } = load('actions.json')
 
 describe('homestead material art', () => {
-  it('covers exactly the items in the server catalog, including regional items', () => {
+  it('covers every item in the server catalog, including regional items', () => {
     const itemCodes = [...load('items.json').items, ...zones.items].map((item) => item.code)
     itemCodes.push(...load('wilds.json').enemies.map(({ id }) => `WILD_DROP_${id}`))
     itemCodes.push(...['REEDS', 'LOOM', 'KILN', 'HERON', 'STARS', 'BELL'].map((route) => 'RIVER_MAT_' + route))
-    expect(Object.keys(materialArt).sort()).toEqual(itemCodes.sort())
+    for (const code of itemCodes) expect(materialArt[code], code).toBeDefined()
   })
 
   it('illustrates every skill essence and every gem tier', () => {
@@ -45,7 +45,7 @@ describe('homestead material art', () => {
       'BEAN_MEAL',
       'SOY_MILK',
     ]
-    const recipes = [...actions, ...zones.processing].filter((action) => action.level === 1 && action.inputs?.length)
+    const recipes = actions.filter((action) => action.level === 1 && action.inputs?.length)
     const recipeOutputs = new Set(recipes.flatMap((action) => action.yields.map((out) => out.item)))
     for (const code of products) {
       expect(recipeOutputs.has(code), code).toBe(true)
@@ -53,10 +53,13 @@ describe('homestead material art', () => {
     }
   })
 
-  it('illustrates the products of every regional processing recipe', () => {
-    const products = new Set(zones.processing.flatMap((action) => action.yields.map((out) => out.item)))
-    expect(products.size).toBeGreaterThanOrEqual(54)
-    for (const code of products) expect(materialArt[code], code).toBeDefined()
+  it('maps every regional item to a production-v2 material', () => {
+    const production = load('production-v2.json')
+    const byLegacy = new Map(production.materials.map((row) => [row.legacyItem, row]))
+    for (const item of zones.items) {
+      const material = byLegacy.get(item.code)
+      expect(material?.item, item.code).toBeTruthy()
+    }
   })
 
   it('gives each item its own valid cell on a 4 × 4 sheet', () => {

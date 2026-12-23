@@ -6,6 +6,19 @@
   >
     <span v-if="!serviceMode && itemKinds" class="hs-page-chip">{{ $t('games.homestead.kinds', { n: itemKinds }) }}</span>
   </PageHead>
+  <section v-if="!serviceMode" class="pack-control">
+    <input type="search" v-model.trim="search" :placeholder="book('searchBag')" :aria-label="book('searchBag')" />
+    <button
+      class="hs-filter-chip"
+      v-for="name in packs"
+      :key="name"
+      :class="{ 'is-on': pack === name }"
+      :aria-pressed="pack === name"
+      @click="pack = name"
+    >
+      {{ name === 'all' ? book('all') : $t('games.homestead.bagSection.' + name) }}
+    </button>
+  </section>
   <section v-if="!serviceMode && meals.length" class="bag-meals">
     <strong
       >{{ $t('games.homestead.bagSection.FOOD') }} · {{ $t('games.homestead.bagSection.DRINK') }} {{ meals.length }}/{{
@@ -20,25 +33,35 @@
     </div>
   </section>
   <template v-if="!serviceMode">
-    <section v-if="walletRows.length" class="hs-bag-group">
+    <section v-if="wallet.length" class="hs-bag-group">
       <h3 class="hs-sub">{{ $t('games.homestead.bagSection.CURRENCY') }}</h3>
-      <ItemTiles :rows="walletRows" selected="" :label="$t('games.homestead.bagSection.CURRENCY')" @select="$emit('inspect', $event)" />
+      <ItemTiles :rows="wallet" selected="" :label="$t('games.homestead.bagSection.CURRENCY')" @select="$emit('inspect', $event)" />
     </section>
-    <section v-if="chestRows.length" class="hs-bag-group">
+    <section v-if="chests.length" class="hs-bag-group">
       <h3 class="hs-sub">{{ $t('games.homestead.bagSection.CHEST') }}</h3>
-      <ItemTiles :rows="chestRows" selected="" :label="$t('games.homestead.bagSection.CHEST')" @select="$emit('inspect', $event)">
+      <ItemTiles :rows="chests" selected="" :label="$t('games.homestead.bagSection.CHEST')" @select="$emit('inspect', $event)">
         <template #default="{ row }">
           <span class="hs-tile-art" aria-hidden="true">
-            <ReferenceIcon :code="row.code" :size="46" />
+            <ReferenceIcon :code="row.code" :size="38" />
           </span>
           <span class="hs-tile-name">{{ row.name }}</span>
           <small v-if="row.badge" class="hs-tile-count">{{ row.badge }}</small>
         </template>
       </ItemTiles>
     </section>
-    <GearInventoryGroup :rows="ownedToolRows" :label="$t('games.homestead.bagSection.TOOL')" @inspect="$emit('inspect', $event)" />
-    <GearInventoryGroup :rows="gearRows" :label="$t('games.homestead.bagSection.GEAR')" @inspect="$emit('inspect', $event)" />
-    <p v-if="!itemSections.length && !ownedToolRows.length && !gearRows.length" class="hs-empty">
+    <GearInventoryGroup
+      v-if="tools.length"
+      :rows="tools"
+      :label="$t('games.homestead.bagSection.TOOL')"
+      @inspect="$emit('inspect', $event)"
+    />
+    <GearInventoryGroup
+      v-if="pieces.length"
+      :rows="pieces"
+      :label="$t('games.homestead.bagSection.GEAR')"
+      @inspect="$emit('inspect', $event)"
+    />
+    <p v-if="!itemSections.length && !tools.length && !pieces.length && !chests.length && !wallet.length" class="hs-empty">
       {{ $t('games.homestead.bagEmpty') }}
     </p>
   </template>
@@ -152,7 +175,7 @@ const ITEM_SECTIONS = [
   ['CONSUMABLE', ['SUPPLY', 'BOOSTER', 'REPAIR', 'BOOK']],
   ['MATERIAL', ['MATERIAL', 'PRODUCT', 'RARE']],
 ]
-const itemSections = computed(() => {
+const completeSections = computed(() => {
   if (props.serviceMode) return visibleGroups.value
   const allRows = (props.bagGroups || []).flatMap((group) => group.rows)
   return ITEM_SECTIONS.map(([category, kinds]) => ({
@@ -160,6 +183,38 @@ const itemSections = computed(() => {
     rows: allRows.filter((row) => kinds.includes(row.category || 'MATERIAL')),
   })).filter((group) => group.rows.length)
 })
+import { atlasMessages } from './atlasMessages'
+const { t: book } = useI18n({ useScope: 'local', messages: atlasMessages })
+const pack = ref('all'),
+  search = ref('')
+const ownedToolRows = computed(() => [
+  ...props.toolRows.filter((row) => row.tier > 0),
+  ...props.offhandRows.filter((row) => row.rank > 0).map((row) => ({ ...row, icon: offhandIcon(row.code) })),
+])
+const packs = computed(() => [
+  'all',
+  ...(props.walletRows?.length ? ['CURRENCY'] : []),
+  ...(props.chestRows?.length ? ['CHEST'] : []),
+  ...(ownedToolRows.value.length ? ['TOOL'] : []),
+  ...(props.gearRows.length ? ['GEAR'] : []),
+  ...completeSections.value.map((g) => g.category),
+])
+watch(packs, (keys) => {
+  if (!keys.includes(pack.value)) pack.value = 'all'
+})
+const matches = (list, category) =>
+  pack.value !== 'all' && pack.value !== category
+    ? []
+    : (list || []).filter(
+        (r) => !search.value || [r.name, r.label, r.code].some((n) => n?.toLowerCase().includes(search.value.toLowerCase())),
+      )
+const wallet = computed(() => matches(props.walletRows, 'CURRENCY'))
+const chests = computed(() => matches(props.chestRows, 'CHEST'))
+const pieces = computed(() => matches(props.gearRows, 'GEAR'))
+const tools = computed(() => matches(ownedToolRows.value, 'TOOL'))
+const itemSections = computed(() =>
+  completeSections.value.map((g) => ({ ...g, rows: matches(g.rows, g.category) })).filter((g) => g.rows.length),
+)
 const rows = computed(() => (props.serviceMode ? visibleGroups.value : itemSections.value).flatMap((group) => group.rows))
 
 const item = computed(() => rows.value.find((row) => row.code === selected.value))
@@ -195,10 +250,6 @@ function pickService(code, mode = props.serviceMode) {
   props.openQty(item.value, mode)
   emit('inspect', code)
 }
-const ownedToolRows = computed(() => [
-  ...props.toolRows.filter((row) => row.tier > 0),
-  ...props.offhandRows.filter((row) => row.rank > 0).map((row) => ({ ...row, icon: offhandIcon(row.code) })),
-])
 const modeLabel = (mode) =>
   ({
     CONVERT: 'games.homestead.services.convert',

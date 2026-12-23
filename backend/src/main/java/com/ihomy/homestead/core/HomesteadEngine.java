@@ -28,7 +28,7 @@ import java.util.Map;
  * 稀有口径(计划 §7.2):掉率用 ppm(百万分之一)表达,21 位切片掷点;带 {@code expectedHours} 的稀有
  * 另有 2 倍期望次数的硬保底(计数由调用方传入、结算后回传,引擎不读库)。
  * <p>
- * 等级效率加成:生活技能每级 +1% 效率(等级−1),超过动作门槛后再每级 +1%,
+ * 等级效率加成:生活技能只保留熟练级差效率,超过动作门槛后每级 +1%,
  * 熟练级差封顶 +100%;战斗动作不吃效率,保留等级速度。效率合计封顶 +400%(每次执行最多额外获得 4 份)。
  * <p>
  * 一次结算只推进「当前一个动作」:挂机时长先按加成上限封顶(默认 24h,仓房/鞋可放宽),
@@ -229,16 +229,14 @@ public final class HomesteadEngine {
     }
 
     /**
-     * 等级带来的效率加成(基点):生活技能每级 (等级-1)×100,超过动作门槛后再加 100×级差(封顶 +100%);
+     * 等级带来的效率加成(基点):生活技能只按熟练级差 100×级差(封顶 +100%),不再有等级基础效率;
      * 战斗动作不吃效率。该值与装备/工具/场地/buff 的效率合并后仍受 +400% 总封顶约束。
      */
     public static long levelEfficiencyBp(int level, int actionLevel, boolean combat) {
         if (combat) {
             return 0L;
         }
-        long base = (long) Math.max(0, level - 1) * HomesteadConst.LEVEL_STEP_BP;
-        long mastery = 100L * Math.min(Math.max(0, level - actionLevel), 100);
-        return base + mastery;
+        return 100L * Math.min(Math.max(0, level - actionLevel), 100);
     }
 
     /** 合并装备/工具/场地/buff 效率与等级效率,并按效率总封顶截断(10000 = 每次执行必得额外 1 份) */
@@ -429,10 +427,8 @@ public final class HomesteadEngine {
                         long base = rollQty(output, repRoll, rep);
                         addHarvest(earned, extraYield, output.item(), base, yieldBp, repRoll, rep);
                     } else if (gatherAll && !yields.isEmpty()) {
-                        // 场地一起采集：每种材料各自独立按 1/3 概率判定，同一次可能同时获得多种。
-                        for (int i = 0; i < yields.size(); i++) {
-                            long draw = derived(repRoll, SALT_ZONE, (i << 3) + rep);
-                            if (Long.remainderUnsigned(draw, yields.size()) != 0) continue;
+                        // 场地一起采集：每种材料各自独立按 1/n 概率判定，可同时获得多种；全未命中时等权保底一种。
+                        for (int i : gatherSceneHits(yields, repRoll, rep)) {
                             ActionDef.ItemAmount output = yields.get(i);
                             if (rep == 0) zonePicks.merge(output.item(), 1L, Long::sum);
                             long base = rollQty(output, repRoll, (i << 3) + rep);
@@ -592,6 +588,25 @@ public final class HomesteadEngine {
 
     public static ActionDef.ItemAmount poolOutput(List<ActionDef.ItemAmount> pool, long roll, int rep) {
         return pool.get((int) Long.remainderUnsigned(derived(roll, SALT_ZONE, rep), pool.size()));
+    }
+
+    /**
+     * 场地一起采集的命中下标：每种材料各自独立以 1/n 判定，可同时命中多种；
+     * 全部未命中时再等权补中一种，保证每次至少获得一种材料。
+     */
+    public static List<Integer> gatherSceneHits(List<ActionDef.ItemAmount> yields, long roll, int rep) {
+        List<Integer> hits = new ArrayList<>();
+        if (yields == null || yields.isEmpty()) return hits;
+        int size = yields.size();
+        for (int i = 0; i < size; i++) {
+            long draw = derived(roll, SALT_ZONE, (i << 3) + rep);
+            if (Long.remainderUnsigned(draw, size) == 0) hits.add(i);
+        }
+        if (hits.isEmpty()) {
+            long fallback = derived(roll, SALT_ZONE, (size << 3) + rep);
+            hits.add((int) Long.remainderUnsigned(fallback, size));
+        }
+        return hits;
     }
 
     /** 修具石掉落:普通 35% ×1、精英 50% ×2、首领必掉 3(档位未知按普通算) */

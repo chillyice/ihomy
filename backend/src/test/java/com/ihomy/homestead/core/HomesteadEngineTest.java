@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 结算引擎:产出与经验、升级换档、材料耗尽自停、24h 封顶、时钟回拨、
  * 确定性掷点(稀有 ppm/多收/省料)、buff 到期分段、150 级封顶、
- * 等级效率(每级 +1%,门槛以上再 +1%/级封顶 +100%/战斗不吃)、数量「整除必得 + 余数掷点」、稀有硬保底、整数确定性。
+ * 等级效率(仅保留熟练级差 +1%/级封顶 +100%/战斗不吃)、数量「整除必得 + 余数掷点」、稀有硬保底、整数确定性。
  * 全部用内容表里的真实条目,避免单测自带一套假数值。
  */
 class HomesteadEngineTest {
@@ -57,7 +57,7 @@ class HomesteadEngineTest {
             assertEquals(wear, online, "对账频率不能改变护线成本");
             var after = HomesteadEnhance.wearAfter(2000, 4, 0, wear, CONTENT.enhance().decayActions());
             boolean fast = stance.equals("REEL");
-            // 固定 150 级避免结算中升级改变效率;单次耗时只吃装备速度，银鳞鱼按采集表内区间结算，计入等级效率。
+            // 固定 150 级避免结算中升级改变效率;单次耗时只吃装备速度，银鳞鱼按采集表内区间结算，计入熟练级差效率。
             int workEffBp = HomesteadEngine.totalEfficiencyBp(bonus.efficiencyBp(), 150, action.level(), false);
             long perCast = HomesteadEngine.msPerItem(action.baseMs(), 150, bonus.speedBp(), action.level(), false);
             long casts = 8 * 3_600_000L / perCast;
@@ -132,7 +132,7 @@ class HomesteadEngineTest {
                 CONTENT, null, null, 1);
         assertEquals(1L, result.orderUnits());
         assertEquals(1L, result.completions());
-        assertTrue(result.gained().get("PINE_TWIG") >= 24L);
+        assertTrue(result.gained().get("PINE_TWIG") >= 16L);
     }
 
     @Test
@@ -171,10 +171,10 @@ class HomesteadEngineTest {
         assertEquals(2, r.levelAfter());
         assertEquals(1, r.xpAfter());
         assertEquals(0, r.progressMs());
-        // 生活技能升级不再缩短单次耗时,等级转成效率:2 级基础 100bp + 超门槛 100bp
+        // 生活技能升级不再缩短单次耗时,等级只转成熟练级差效率:2 级做 1 级动作 100bp
         assertEquals(3000, HomesteadEngine.msPerItem(3000, 2, 0));
-        assertEquals(200, HomesteadEngine.levelEfficiencyBp(2, 1, false));
-        assertEquals(200, HomesteadEngine.totalEfficiencyBp(0, 2, 1, false));
+        assertEquals(100, HomesteadEngine.levelEfficiencyBp(2, 1, false));
+        assertEquals(100, HomesteadEngine.totalEfficiencyBp(0, 2, 1, false));
     }
 
     @Test
@@ -445,15 +445,15 @@ class HomesteadEngineTest {
 
     @Test
     void levelEfficiencyKicksInAboveActionLevel() {
-        // 玩家等级 = 动作门槛:没有熟练级差,但仍拿等级基础 (等级-1)×100 的效率
+        // 玩家等级 = 动作门槛:没有熟练级差,效率为 0(不再有等级基础效率)
         assertEquals(0, HomesteadEngine.levelEfficiencyBp(1, 1, false));
-        assertEquals(400, HomesteadEngine.levelEfficiencyBp(5, 5, false));
-        // 门槛差 100 级封顶 +100%:101 级做 1 级动作 = 10000 基础 + 10000 熟练 = 20000bp 效率
-        assertEquals(20000, HomesteadEngine.levelEfficiencyBp(101, 1, false));
+        assertEquals(0, HomesteadEngine.levelEfficiencyBp(5, 5, false));
+        // 门槛差 100 级封顶 +100%:101 级做 1 级动作 = 10000bp 熟练效率
+        assertEquals(10000, HomesteadEngine.levelEfficiencyBp(101, 1, false));
         // 生活技能单次耗时不再吃等级速度,150 级做 1 级动作仍是 3000ms
         assertEquals(10000, HomesteadEngine.speedBp(150, 0, 1, false));
         assertEquals(3000, HomesteadEngine.msPerItem(3000, 150, 0, 1, false));
-        assertEquals(24900, HomesteadEngine.levelEfficiencyBp(150, 1, false));
+        assertEquals(10000, HomesteadEngine.levelEfficiencyBp(150, 1, false));
         // 战斗动作保留等级速度、不吃效率:150 级拿 14900bp 速度
         assertEquals(24900, HomesteadEngine.speedBp(150, 0, 1, true));
         assertEquals(0, HomesteadEngine.levelEfficiencyBp(150, 1, true));
@@ -462,13 +462,13 @@ class HomesteadEngineTest {
 
     @Test
     void levelEfficiencyAddsExtraSharesPerExecution() {
-        // 101 级做 1 级动作:等级效率 20000bp → 单次执行额外得 2 份,3000ms 仍是 1 次执行
+        // 101 级做 1 级动作:熟练效率 10000bp → 单次执行额外得 1 份(共 2 份),3000ms 仍是 1 次执行
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in("PICK_TWIG", 101, 0, 0, 0, 0, 3000, Map.of()), CONTENT);
         assertEquals(1, r.completions());
         assertEquals(0, r.progressMs());
-        assertEquals(18, r.xpGained(), "6 经验 × 3 份");
-        assertTrue(r.gained().getOrDefault("PINE_TWIG", 0L) >= 3, "三份额产出都应入账");
+        assertEquals(12, r.xpGained(), "6 经验 × 2 份");
+        assertTrue(r.gained().getOrDefault("PINE_TWIG", 0L) >= 2, "两份额产出都应入账");
     }
 
     @Test

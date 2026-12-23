@@ -316,8 +316,74 @@
       :style="headerStyle"
       :data-pane="pane"
       :data-skill="pane === 'WORK' ? activeSkill : undefined"
-      :class="{ 'is-text': textMode }"
+      :class="{ 'is-text': textMode, 'atlas-ready': atlasReady, 'atlas-open': atlasReady && atlasOpen }"
     >
+      <MapSiteDialog
+        v-if="mapBuilding"
+        :row="buildingRows.find((r) => r.code === mapBuilding)"
+        :rows="buildingRows"
+        v-bind="{ inventory, coins, busy, itemName, upgradeBuilding, hireWorker, investBuilding }"
+        @switch="mapBuilding = $event"
+        @close="mapBuilding = ''"
+        @enter="enterBuilding"
+        @inspect="inspectItem"
+      />
+      <SceneAtlas
+        :skill-name="skillName"
+        ref="atlasView"
+        :buildings="buildingRows"
+        :skills="skillRows"
+        :pane="pane"
+        v-if="atlasReady"
+        :open="atlasOpen"
+        :order-mode="orderMode"
+        :field-work="isFieldWork"
+        @hide-order="orderMode = ''"
+        :activity="villageActivity"
+        :player="user.userInfo?.nickname"
+        :vitals="workVitals || campaign"
+        :arena-clock="arenaClock"
+        :gains="workGains"
+        :money="compact(coins)"
+        :battle="pendingBattle"
+        :timer="currentTimer"
+        :runs="currentRunsText"
+        :buffs="buffRows"
+        :action="currentAction"
+        :jobs="content?.production?.gatheringJobs || []"
+        @visit="visitAtlas"
+        @close="atlasOpen = false"
+        @resume="resumeAtlas"
+      >
+        <template #default="{ scene, onSite }">
+          <SceneWork
+            v-if="!atlasOpen"
+            :mode="orderMode"
+            :on-site="(onSite && isFieldWork) || !!(lastReceipt && !currentAction && !serviceJob && lastReceipt === scene)"
+            :rows="sceneRows"
+            :initial="sceneInitial"
+            :title="skillName(activeSkill)"
+            :timer="currentTimer"
+            :runs="currentRunsText"
+            :activity="villageActivity"
+            :totals="workTotals"
+            :xp="workSkillXp"
+            :queue="queueRows"
+            :full="queueFull"
+            :duration="durationText"
+            :start="startAction"
+            :enqueue="enqueueAction"
+            :stop="stopAction"
+            v-bind="{ busy, planWork, skillName }"
+            :snapshot="snapshotTime"
+            @inspect="inspectWorkItem"
+            @details="completeOrder"
+            @hide="orderMode = ''"
+            @progress="showSceneProgress"
+            @pick="orderMode = 'pick'"
+          />
+        </template>
+      </SceneAtlas>
       <CurrentWork
         ref="workBar"
         v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queueRows.length || recentWork || recentBattle)"
@@ -398,7 +464,7 @@
             @choose="locateJob"
           />
         </SkillRail>
-        <section class="hs-main" :key="pane === 'WORK' ? activeSkill : pane">
+        <section :data-pane="pane" class="hs-main" :key="pane === 'WORK' ? activeSkill : pane">
           <JobSearch
             v-if="!textMode"
             :content="content"
@@ -979,15 +1045,23 @@
             v-model:filter-school="filterSchool"
             @inspect="inspectItem"
           />
-          <CombatSkillBoard
+          <HouseRegister v-else-if="pane === 'HONORS'" />
+          <SkillsJournal
             v-else-if="pane === 'SKILLS'"
-            :initial-skill="skillFocus"
-            :book-sources="bookSources"
-            @locate="locateSource"
-            :skills="combatSkills"
-            :skill-title-of="(code) => pickName(battleTable?.get(code), locale) || code"
-            v-bind="{ busy, skillName, battleTable, saveCombatSlots, learnCombatSkill }"
-          />
+            :skills="skillRows"
+            :working="workingSkill"
+            :focus="skillFocus"
+            :text-mode="textMode"
+            @select="navigate"
+            ><CombatSkillBoard
+              :initial-skill="skillFocus"
+              :book-sources="bookSources"
+              @locate="locateSource"
+              :skills="combatSkills"
+              :skill-title-of="(code) => pickName(battleTable?.get(code), locale) || code"
+              v-bind="{ busy, skillName, battleTable, saveCombatSlots, learnCombatSkill }"
+            />
+          </SkillsJournal>
           <ExplorePane
             v-else-if="pane === 'EXPLORE'"
             :initial-region="wildExplore"
@@ -1017,6 +1091,7 @@
             @goto-shop="navigate('SHOP')"
           />
           <ShopPane
+            :initial-market="marketFocus"
             v-else-if="pane === 'SHOP'"
             @inspect="inspectItem"
             @goto="gotoShop"
@@ -1153,6 +1228,7 @@
               inventory,
             }"
             :initial-code="yardFocus"
+            @enter="atlasView?.choose($event)"
             @apprentices="navigate('APPRENTICE')"
             @supply="openSupply"
             @inspect="inspectItem"
@@ -1200,6 +1276,13 @@
 // 小院慢生活(放置):页面只做外壳与页签编排,状态与展示行全部来自 useHomestead。
 import { useI18n } from 'vue-i18n'
 import { Headset, Mute, Setting, Tickets, View } from '@element-plus/icons-vue'
+import SceneWork from './homestead/SceneWork.vue'
+import { sceneChoices, stations } from './homestead/sceneWork'
+import HouseRegister from './homestead/HouseRegister.vue'
+import SkillsJournal from './homestead/SkillsJournal.vue'
+import MapSiteDialog from './homestead/MapSiteDialog.vue'
+import SceneAtlas from './homestead/SceneAtlas.vue'
+import { jobTier, trades, locate } from './homestead/sceneAtlas'
 import SoundSettings from './homestead/SoundSettings.vue'
 import { provideHomesteadAudio } from './homestead/useHomesteadAudio'
 import { useWindowMusicStore } from '@/stores/windowMusic'
@@ -1454,6 +1537,7 @@ const {
   currentIcon,
   currentCostText,
   currentXp,
+  workSkillXp,
   currentYieldText,
   workGains,
   workTotals,
@@ -1674,6 +1758,104 @@ const navBadges = computed(() =>
     contentActions: content.value?.actions,
   }),
 )
+const atlasOpen = ref(false)
+const orderMode = ref('')
+const sceneInitial = ref('')
+const sceneTier = ref(0)
+const lastReceipt = ref('')
+const isFieldWork = computed(
+  () =>
+    !!currentAction.value &&
+    !currentAction.value.battle &&
+    !queueRows.value[0]?.foodOrder &&
+    [...stations, ...trades].includes(currentAction.value.skill),
+)
+const sceneRows = computed(() =>
+  orderMode.value ? sceneChoices(actionRows.value, content.value?.production?.gatheringJobs || [], sceneTier.value) : [],
+)
+function pickScene(skill, tier = 0, mode = 'pick') {
+  selectedSkill.value = skill
+  sceneTier.value = tier
+  sceneInitial.value = currentAction.value?.skill === skill ? currentAction.value.code : ''
+  atlasOpen.value = false
+  orderMode.value = mode
+}
+function showSceneProgress() {
+  const job = currentAction.value
+  if (isFieldWork.value)
+    pickScene(job.skill, trades.includes(job.skill) ? jobTier(job, content.value?.production?.gatheringJobs || []) : 0, 'progress')
+  else if (job || serviceJob.value || pendingBattle.value) resumeAtlas()
+  else orderMode.value = 'progress'
+}
+function completeOrder(code, runs) {
+  orderMode.value = ''
+  if (code) return openWorkAction(activeSkill.value, code, runs)
+  if (currentAction.value || serviceJob.value) {
+    atlasOpen.value = true
+    nextTick(() => workBar.value?.showDetails())
+  } else navigate(activeSkill.value)
+}
+watch(currentAction, (now, old) => {
+  if (now) lastReceipt.value = ''
+  if (now && orderMode.value === 'progress' && isFieldWork.value) showSceneProgress()
+  if (!now && old && !old.battle && [...stations, ...trades].includes(old.skill))
+    lastReceipt.value = locate(old, content.value?.production?.gatheringJobs || [])
+})
+watch(textMode, () => {
+  orderMode.value = ''
+})
+
+const atlasReady = computed(() => !loading.value && !loadError.value && !textMode.value)
+function resumeAtlas() {
+  if (isFieldWork.value)
+    return pickScene(
+      currentAction.value.skill,
+      trades.includes(currentAction.value.skill) ? jobTier(currentAction.value, content.value?.production?.gatheringJobs || []) : 0,
+      'progress',
+    )
+  atlasOpen.value = true
+  nextTick(() => enterGame(currentAction.value?.battle ? 'DUNGEON' : undefined))
+}
+const mapBuilding = ref('')
+const marketFocus = ref('')
+function enterBuilding(target) {
+  mapBuilding.value = ''
+  atlasView.value?.choose('work:' + target)
+}
+function visitAtlas(target) {
+  const [kind, code, tier] = target.split(':')
+  if (kind === 'site') {
+    mapBuilding.value = code
+    return
+  }
+  if (kind === 'stall') {
+    navigate('SHOP')
+    marketFocus.value = code
+    return
+  }
+  if (kind === 'trip') {
+    navigate('EXPLORE')
+    wildExplore.value = code
+    return
+  }
+  if (kind === 'sail') {
+    navigate('RIVER')
+    riverFocus.value = { tab: 'voyage', route: code }
+    return
+  }
+  if (kind === 'w') return openWild(Number(code))
+  if (kind === 'd') {
+    navigate('DUNGEON')
+    pendingDuel.value = ''
+    dungeonTab.value = 'FIELD'
+    focusMap.value = code
+    return
+  }
+  if (kind === 'z') return pickScene(code, Number(tier))
+  if (stations.includes(target)) return pickScene(target)
+  navigate(target)
+}
+const atlasView = ref(null)
 const yardFocus = ref('')
 
 const { t } = useI18n()
@@ -2186,8 +2368,11 @@ function openAcademy() {
   yardFocus.value = 'ACADEMY'
 }
 function navigate(code, keepTrace = false) {
+  marketFocus.value = ''
   const gate = expansions.value[code]
   if (gate && !gate.open) return ElMessage.info(t('games.homestead.' + (code === 'RIVER' ? 'workGate' : 'powerGate'), gate))
+  orderMode.value = ''
+  if (!textMode.value) atlasOpen.value = true
   if (inspection.value) dismissGuide()
   battleDraft.value = null
   if (!keepTrace) workTrail.value = []
@@ -2402,6 +2587,21 @@ watch([activeSkill, pane, textMode], () => {
   height: 100%;
   min-height: 0;
   color: var(--color-text);
+}
+.hs-wrap.atlas-ready {
+  position: relative;
+  isolation: isolate;
+}
+.hs-wrap.atlas-ready:not(.atlas-open) > :not(.atlas) {
+  display: none;
+}
+.hs-wrap.atlas-open {
+  box-sizing: border-box;
+  padding-block: 72px 64px;
+}
+.hs-wrap.atlas-open > :not(.atlas) {
+  position: relative;
+  background-color: var(--color-bg);
 }
 .hs-wrap.is-text .hs-main {
   font-family: ui-monospace, monospace;
@@ -4349,3 +4549,6 @@ watch([activeSkill, pane, textMode], () => {
 <style src="./homestead/game-window.css"></style>
 <style src="./homestead/wallet.css"></style>
 <style src="./homestead/landscape.css"></style>
+<style src="./homestead/atlasPanels.css"></style>
+<style src="./homestead/journal.css"></style>
+<style src="./homestead/inkTheme.css"></style>

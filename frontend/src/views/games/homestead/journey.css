@@ -1,0 +1,339 @@
+.borders,
+.weather,
+.light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.borders path {
+  cursor: pointer;
+  pointer-events: fill;
+  fill: transparent;
+  transition:
+    fill 0.25s,
+    opacity 0.25s;
+}
+.borders path.fog {
+  fill: #cfdedc88;
+  filter: blur(11px);
+}
+
+.atlas .pin.lifted {
+  filter: brightness(1.15);
+  box-shadow:
+    0 3px 8px #160f0959,
+    inset 0 0 0 3px #18312d,
+    inset 0 0 0 4px #dcb675;
+}
+.gate,
+.marker {
+  display: block;
+  font-size: 12px;
+  color: #ffe1a3;
+}
+.marker {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 4px 10px;
+  background: #993f23;
+  border: 1px solid #ffd79a;
+  border-radius: 20px;
+  box-shadow: 0 3px 14px #2c231783;
+}
+.marker:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #ffe5a0;
+}
+.light {
+  transition:
+    background 0.8s,
+    opacity 0.22s;
+  mix-blend-mode: multiply;
+}
+.light.spring {
+  background: #ffdfdf22;
+}
+.light.autumn {
+  background: #ffb44438;
+}
+.light.winter {
+  background: #a2d0eb42;
+}
+.light.dawn {
+  background: linear-gradient(145deg, #ffbe8160, #46658b75);
+}
+.light.dusk {
+  background: linear-gradient(160deg, #ff9e43ac, #ab56637d 55%, #5f374fc4);
+}
+.light.night {
+  background: radial-gradient(ellipse at 68% 30%, #477bb795, #1d3462d1 68%, #101834de);
+}
+.light.indoor {
+  opacity: 0.35;
+}
+.weather {
+  overflow: hidden;
+}
+.weather i {
+  --rate: 1;
+  --delay: 0s;
+  --x: 0%;
+  position: absolute;
+  left: var(--x);
+  top: -12%;
+  height: 10px;
+  width: 7px;
+  border-radius: 100% 0 100% 0;
+  background: #ffd9dc;
+  opacity: 0.76;
+  animation: drift calc(13s * var(--rate)) var(--delay) linear infinite;
+}
+.weather.autumn i {
+  background: #e8a148;
+}
+.weather.rain i {
+  height: 45px;
+  width: 1px;
+  background: linear-gradient(transparent, #ebfffddd);
+  animation-name: shower;
+  animation-duration: calc(0.83s * var(--rate));
+}
+.weather.snowfall i {
+  width: 5px;
+  height: 5px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 4px white;
+}
+@keyframes shower {
+  from {
+    transform: translate(50px, 0) rotate(7deg);
+  }
+  to {
+    transform: translate(-50px, 125cqh) rotate(7deg);
+  }
+}
+@keyframes drift {
+  0% {
+    transform: translate(0, 0) rotate(0);
+  }
+  50% {
+    transform: translate(48px, 59cqh) rotate(190deg);
+  }
+  100% {
+    transform: translate(-30px, 120cqh) rotate(385deg);
+  }
+}
+.mist {
+  background:
+    radial-gradient(ellipse at 0% 40%, #efffff 12%, transparent 65%), radial-gradient(ellipse at 100% 70%, #fdf7e0 10%, transparent 63%),
+    radial-gradient(ellipse at 50% 0%, #ecebe2, transparent 71%);
+}
+.extras-pane {
+  position: absolute;
+  right: clamp(10px, 6%, 100px);
+  bottom: 86px;
+  width: min(385px, calc(100% - 20px));
+  max-height: calc(100% - 105px);
+  box-sizing: border-box;
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 3px double #d0ad6c;
+  border-radius: 18px;
+  background: linear-gradient(150deg, #143732fa, #162e2afa);
+  box-shadow: 0 16px 70px #001c1bd1;
+}
+.shortcuts,
+.sky-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.shortcuts button {
+  padding: 9px 5px;
+  font-size: 14px;
+  white-space: normal;
+}
+.sky-options label {
+  display: grid;
+  gap: 6px;
+  color: #ffe4b2;
+  font-size: 13px;
+}
+.sky-options select {
+  border: 1px solid #ad8c57;
+  color: #ffedc8;
+  background: #183c37;
+  padding: 8px 4px;
+  border-radius: 8px;
+  width: 100%;
+}
+.extras-pane small {
+  font-size: 12px;
+  color: #ebd5ad;
+}
+.extras-pane .scenic {
+  color: #402617;
+  background: linear-gradient(#ffe8b7, #e3b46d);
+}
+.atlas .restore {
+  position: absolute;
+  right: 15px;
+  top: 15px;
+  opacity: 0.2;
+  transition: opacity 0.25s;
+}
+.atlas .restore:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+@container (max-width:520px) {
+  .atlas nav {
+    max-width: 96%;
+    box-sizing: border-box;
+    gap: 0;
+    padding: 4px;
+  }
+  .atlas nav button {
+    min-width: 0;
+    flex: 1;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .atlas nav svg {
+    width: 20px;
+    height: 20px;
+  }
+  .extras-pane {
+    right: 10px;
+    bottom: 73px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weather i {
+    animation: none;
+    top: calc(var(--rate) * 60%);
+  }
+  .borders path,
+  .light {
+    transition: none;
+  }
+}
+
+.atlas.quiet .restore {
+  opacity: 0;
+  animation: hint-fade 3s ease-out;
+}
+.atlas.quiet .restore:hover,
+.atlas.quiet .restore:focus-visible {
+  opacity: 0.9;
+  animation: none;
+}
+@keyframes hint-fade {
+  0%,
+  55% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.atlas .pin:has(.marker) {
+  outline: 2px solid #ffdc80;
+  outline-offset: 3px;
+}
+.atlas .pin:has(.gate) {
+  background: #243c40e8;
+  color: #faf0ce;
+}
+.atlas .pin:has(.gate):hover {
+  background: #304d4b;
+}
+.atlas nav button.is-current {
+  color: #ffe5a7;
+  box-shadow: inset 0 -3px 0 #e7bd72;
+}
+.atlas .sites .site-status {
+  display: block;
+  color: #ffdd97;
+  font-size: 12px;
+  padding-top: 4px;
+}
+.atlas .sites button.ready {
+  border-color: #edc27a;
+  background: #31584a;
+}
+.atlas .choices button small {
+  display: block;
+  color: #ffe1a3;
+}
+@container (max-height:500px) {
+  .controls {
+    bottom: 63px;
+  }
+  .atlas .controls button {
+    padding: 4px;
+  }
+  .extras-pane {
+    bottom: 62px;
+    max-height: calc(100% - 74px);
+    gap: 6px;
+    padding: 10px;
+  }
+}
+
+.borders path.map-road {
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  stroke: #ffe8a6;
+  stroke-width: 2;
+  stroke-dasharray: 3 7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 2px #49310c);
+  fill: none;
+}
+.rank-mark {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* 全图上的地名放在地标下方，放大时仍保留固定的字号。 */
+.overland {
+  background: radial-gradient(ellipse, #08667a, #003b4b 70%, #072e3c);
+}
+.overland .land {
+  box-shadow: 0 6px 36px #001c2966;
+}
+.overland:after {
+  background: linear-gradient(#04253250, transparent 13%, transparent 80%, #04253290);
+  box-shadow: none;
+}
+.regional .borders path.fog,
+.overland .borders path.fog {
+  fill: #dce6e914;
+  filter: blur(8px);
+}
+.atlas .regional .pin {
+  font-size: clamp(14px, 1.14cqw, 18px);
+  padding: 5px 12px;
+  min-height: 34px;
+  line-height: 1.15;
+  border-radius: 5px;
+}
+.regional .pin:after {
+  width: 7px;
+  height: 7px;
+  top: calc(100% + 6px);
+  border-width: 1px;
+}

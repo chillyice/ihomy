@@ -215,13 +215,13 @@ public final class HomesteadConst {
     public static final int APPRENTICE_COOLDOWN_STEP_HOURS = 1;
     public static final int APPRENTICE_COOLDOWN_MAX_RANK = 6;
     public static final int APPRENTICE_BASE_QUANTITY_BP = 10000;
-    public static final int APPRENTICE_QUANTITY_STEP_BP = 500;
+    public static final int APPRENTICE_QUANTITY_STEP_BP = 200;
     public static final int APPRENTICE_BASE_SPEED_BP = 4000;
-    public static final int APPRENTICE_SPEED_STEP_BP = 600;
+    public static final int APPRENTICE_SPEED_STEP_BP = 150;
     public static final int APPRENTICE_BASE_EFFICIENCY_BP = 0;
-    public static final int APPRENTICE_EFFICIENCY_STEP_BP = 1200;
+    public static final int APPRENTICE_EFFICIENCY_STEP_BP = 100;
     public static final int APPRENTICE_BASE_INSIGHT_BP = 0;
-    public static final int APPRENTICE_INSIGHT_STEP_BP = 1000;
+    public static final int APPRENTICE_INSIGHT_STEP_BP = 500;
     public static final int APPRENTICE_MAX_UPGRADE_RANK = 10;
     /** 兼容旧口径:初始速度 4000bp(40%),最低档聘金 600 */
     public static final int APPRENTICE_KEEP_BP = APPRENTICE_BASE_SPEED_BP;

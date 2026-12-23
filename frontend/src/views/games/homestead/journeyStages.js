@@ -1,7 +1,7 @@
 import { feeOf } from './battleGuide'
 import { directSale } from './directSale'
 
-// 场景采集每次随机获得一种。引导按缺口逐种定向采集，次数按最低产量计算。
+// 场景采集每种材料独立判定并保底至少一种。引导按缺口逐种定向采集，次数按最低产量计算。
 function gather(actions, inventory, needs) {
   const missing = needs.find((n) => (inventory[n.item] || 0) < n.qty)
   if (!missing) return null

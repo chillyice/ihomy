@@ -150,12 +150,15 @@ export function bestSellByCode(gearRows) {
 }
 
 /** 一键估价:穿在身上的、锁着的、还有升品在做的都卖不掉,只累加能卖的那部分 */
+export function canSellGear(row) {
+  return !!row && !row.wornSlot && !row.locked && !row.pending && Number(row.sellPrice) > 0
+}
 export function sellableGear(rows) {
   let count = 0
   let coins = 0
   for (const row of rows || []) {
     const price = Number(row?.sellPrice) || 0
-    if (row?.wornSlot || row?.locked || row?.pending || price <= 0) continue
+    if (!canSellGear(row)) continue
     count += 1
     coins += price
   }

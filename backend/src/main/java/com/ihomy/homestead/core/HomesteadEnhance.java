@@ -19,8 +19,8 @@ public final class HomesteadEnhance {
     public static final String BACK_ONE = "BACK_ONE";
     public static final String RESET = "RESET";
 
-    /** 阶位/场地修正后的成功率上限(计划 §9.3:封顶 90%) */
-    public static final int MAX_SUCCESS_BP = 9_000;
+    /** 阶位/场地/整备等级/效率修正后的成功率上限(+20 过程收紧到 75%) */
+    public static final int MAX_SUCCESS_BP = 7_500;
     /** 每高一阶 +1% 成功率 */
     public static final int TIER_BP = 100;
     /** 每级本门场地 +0.5% 成功率 */
@@ -33,8 +33,8 @@ public final class HomesteadEnhance {
     private static final long GOLDEN = 0x9E3779B97F4A7C15L;
 
     /**
-     * 本手成功率(基点):{@code assist_bp + 100 × (阶位 − 1) + 50 × 本门场地等级},封顶 90%。
-     * 表里 100% 的那一级(0→1)保持必成,不被 90% 封顶压下来。
+     * 本手成功率(基点):{@code success_bp + 100 × (阶位 − 1) + 50 × 本门场地等级},封顶 75%。
+     * 表里 100% 的那一级(0→1)保持必成,不被封顶压下来。
      *
      * @param level         当前强化等级(0 起,取 enhance.json 对应行)
      * @param tier          工具阶数(1–9)或装备品质档(1–5),0 按 1 处理
