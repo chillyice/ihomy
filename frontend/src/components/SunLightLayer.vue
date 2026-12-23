@@ -141,11 +141,9 @@
       ></div>
     </div>
 
-    <!-- 雾霭层:高斯噪声雾(进页后几秒内浮现再淡出消散,不常驻;雾/阴的昏暗压光与 3 秒后台灯补光不受影响) -->
+    <!-- 雾和阴天共用短暂的贴地雾，压光与台灯独立控制。 -->
     <Transition name="fog">
-      <div v-if="fogVisible" class="fog-layer" aria-hidden="true">
-        <div v-for="b in FOG_LAYERS" :key="b.id" class="fog-noise" :style="fogLayerStyle(b)"></div>
-      </div>
+      <div v-if="fogVisible" class="fog-layer" aria-hidden="true"></div>
     </Transition>
   </div>
 </template>
@@ -207,36 +205,6 @@ const driftKind = computed(() => {
   return 'leaf'
 })
 
-// 雾层用「高斯噪声」而不是几个径向渐变雾团:内联 SVG 的 feTurbulence(fractalNoise)
-// 生成一张可无缝平铺(stitchTiles)的云絮噪声图,经 feGaussianBlur 软化(高斯模糊后的噪声 =
-// 细颗粒的雾),再用 feColorMatrix 把颜色定成雾的冷灰、透明度取噪声本身。
-// 浏览器只栅格化这一次,之后当普通背景图缓存;动画只走 transform/opacity(纯合成器),
-// 不像 filter:blur 那样随动画周期性重栅格化(与 .bg-blobs 的 ponytail 注记同因)。
-// 三层不同颗粒尺寸(260/420/680px)与漂移速度叠在一起,避免平铺接缝被看出来。
-const FOG_NOISE_SVG = `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'>
-  <filter id='fog' x='0' y='0' width='100%' height='100%'>
-    <feTurbulence type='fractalNoise' baseFrequency='0.012 0.018' numOctaves='4' seed='7' stitchTiles='stitch'/>
-    <feGaussianBlur stdDeviation='3'/>
-    <feColorMatrix type='matrix' values='0 0 0 0 0.83 0 0 0 0 0.86 0 0 0 0 0.9 0.3 0.3 0.3 0 0'/>
-  </filter>
-  <rect width='320' height='320' filter='url(#fog)'/>
-</svg>`
-const FOG_NOISE = `url("data:image/svg+xml,${encodeURIComponent(FOG_NOISE_SVG)}")`
-// 每层的颗粒尺寸 / 不透明度 / 漂移幅度与周期(负 delay 让动画起始就在中途)
-const FOG_LAYERS = [
-  { id: 1, size: 260, o: 0.28, dx: '4vw', dy: '2vh', dur: 26, delay: -4 },
-  { id: 2, size: 420, o: 0.2, dx: '-3vw', dy: '-2vh', dur: 34, delay: -11 },
-  { id: 3, size: 680, o: 0.14, dx: '2vw', dy: '-3vh', dur: 46, delay: -18 },
-]
-const fogLayerStyle = (b) => ({
-  backgroundImage: FOG_NOISE,
-  backgroundSize: b.size + 'px ' + b.size + 'px',
-  opacity: b.o,
-  animationDuration: b.dur + 's',
-  animationDelay: b.delay + 's',
-  '--dx': b.dx,
-  '--dy': b.dy,
-})
 const sourceStyle = computed(() => ({ left: sunScene.value.source.x, top: sunScene.value.source.y }))
 const rayStyles = computed(() => {
   const { rays, rotation, palette } = sunScene.value
@@ -645,32 +613,36 @@ html.dark .sky-tint {
   }
 }
 
-/* 雾霭层(背景光影最高一处):高斯噪声雾,三层不同颗粒尺寸/漂移速度叠出云絮感(减少平铺接缝感);
-   整层经 Vue Transition 淡入/淡出——雾/阴进入后只出现几秒就消散,不常驻(可见时长由 useSunLight 的 FOG_VISIBLE_MS 控制) */
+/* 底雾始终连成一片，两层低频纹理错开取景，同向缓移。下沿多留出消散上浮的距离。 */
 .fog-layer {
   position: fixed;
-  inset: 0;
+  inset: 0 0 -2vh;
   z-index: calc(var(--z-deco) + 8);
   overflow: hidden;
   pointer-events: none;
-  transform: translateZ(0);
-  /* 贴地雾:底部浓、向上渐淡 */
+  background: rgba(212, 219, 230, 0.09);
   -webkit-mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.75) 40%, rgba(0, 0, 0, 0.3) 72%, transparent 94%);
   mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.75) 40%, rgba(0, 0, 0, 0.3) 72%, transparent 94%);
 }
-.fog-noise {
+.fog-layer::before,
+.fog-layer::after {
+  content: '';
   position: absolute;
-  inset: -12% -8%;
-  background-repeat: repeat;
-  will-change: transform;
-  animation: fog-drift 24s ease-in-out infinite alternate;
+  inset: -4% -9%;
+  /* 竖屏只取横向雾带的一段，避免挤成竖条。 */
+  min-width: 120vh;
+  background: url('@/assets/materials/ground-fog.svg') center / 100% 100% no-repeat;
+  opacity: 0.21;
+  animation: fog-drift 12s linear infinite alternate;
+}
+.fog-layer::after {
+  inset: -22% -9% -9% min(-34%, -31vh);
+  opacity: 0.13;
+  animation-duration: 22s;
 }
 @keyframes fog-drift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
   to {
-    transform: translate3d(var(--dx, 4vw), var(--dy, 2vh), 0) scale(1.08);
+    transform: translate3d(8vw, -2vh, 0);
   }
 }
 /* 进入快速浮现,消散缓慢淡出并轻微上浮,像雾被风带走 */
