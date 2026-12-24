@@ -102,7 +102,7 @@ function visit(code) {
   min-width: 40px;
   min-height: 40px;
   border: none;
-  background: radial-gradient(ellipse closest-side, #0c2926e8 28%, #0b2625c9 50%, transparent 100%);
+  background: url('../../../assets/games/homestead/shortcut-ink.svg') center / 100% 100% no-repeat;
   color: #fff4d2;
   box-shadow: none;
   font-size: 17px;
