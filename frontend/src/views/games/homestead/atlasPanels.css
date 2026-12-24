@@ -6,12 +6,12 @@
 .hs-shell .hs-wrap.atlas-open .hs-main .trip-status,
 .hs-shell .hs-wrap.atlas-open .earnings > header {
   background:
-    linear-gradient(90deg, #0d2929ed, #17382f77 58%, #102e286e),
+    var(--hs-landscape),
     url('../../../assets/games/homestead/atlas/motion-market.webp') center 53% / cover;
   color: #fff1cf;
-  border-radius: 17px;
+  border-radius: var(--hs-radius);
   border: 1px solid #af8752;
-  min-height: clamp(112px, 17vh, 190px);
+  min-height: clamp(84px, 13vh, 136px);
   padding: clamp(12px, 2vw, 28px);
   justify-content: center;
   text-shadow: 0 2px 6px #001c16;
@@ -63,20 +63,18 @@
 .hs-shell .hs-wrap.atlas-open .hs-main .hs-shop-grid > article,
 .hs-shell .hs-wrap.atlas-open .hs-main .hs-history-row,
 .hs-shell .hs-wrap.atlas-open .earnings .items button {
-  background: linear-gradient(120deg, #fffcf1, #f6e5c4);
-  color: #403326;
+  background: var(--hs-panel);
+  color: var(--color-text);
   border: 1px solid #d6bb87;
   border-radius: 13px;
   padding: 14px;
   box-shadow: 0 4px 10px #512e0910;
 }
 .hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-item {
-  --color-text: #372b20;
-  --color-text-secondary: #72563c;
-  --color-text-muted: #795939;
+  --color-text-muted: var(--color-text-secondary);
 }
 .hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-item.is-rare {
-  background: linear-gradient(130deg, #fff1ce, #f3d09e);
+  background: linear-gradient(130deg, var(--color-card), color-mix(in srgb, var(--hs-brass) 22%, var(--color-card)));
   border-color: #b08348;
 }
 .hs-shell .hs-wrap.atlas-open .hs-main .hs-region-grid {
@@ -141,12 +139,10 @@
   box-sizing: border-box;
   padding: clamp(13px, 2vw, 26px);
   border: 4px double #b18750;
-  background: linear-gradient(135deg, #fff9e6, #f7e2b9);
+  background: var(--hs-grain), var(--hs-panel);
   border-radius: 16px;
-  color: #433322;
+  color: var(--color-text);
   box-shadow: 0 12px 36px #24190955;
-  --color-text: #433322;
-  --color-text-secondary: #806143;
 }
 .hs-shell .hs-wrap.atlas-open .slip-title {
   text-align: center;
@@ -154,7 +150,7 @@
   gap: 10px;
 }
 .hs-shell .hs-wrap.atlas-open .slip-title strong {
-  color: #9e4124;
+  color: var(--hs-gold);
   font-size: 21px;
 }
 .hs-shell .hs-wrap.atlas-open .slip-title div {
@@ -167,8 +163,8 @@
 }
 .hs-shell .hs-wrap.atlas-open .settled .arena-loot button,
 .hs-shell .hs-wrap.atlas-open .settled .arena-results button {
-  color: #194239;
-  background: #fffcf0;
+  color: var(--color-brand);
+  background: var(--color-card);
   border: 1px solid #d5b883;
   border-radius: 9px;
   padding: 8px;
@@ -178,10 +174,10 @@
   color: #fff0d4;
 }
 .hs-shell .hs-wrap.atlas-open .earnings .items button b {
-  color: #1f634f;
+  color: var(--color-brand);
 }
 .hs-shell .hs-wrap.atlas-open .earnings .items button.cost b {
-  color: #a24528;
+  color: var(--color-danger);
 }
 @media (max-width: 640px) {
   .hs-shell .hs-wrap.atlas-open .hs-main .hs-region-grid {
@@ -214,7 +210,7 @@
   color: #645039;
 }
 .hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-name {
-  color: #26443c;
+  color: var(--color-brand);
 }
 .hs-shell .hs-wrap.atlas-open .hs-main .hs-bazaar-item .hs-bazaar-price {
   color: #ffe6b7;
@@ -306,11 +302,9 @@
   margin-bottom: 12px;
 }
 .hs-action-dialog:has(.result-view) {
-  background: linear-gradient(125deg, #fff9e9, #f7e6c6);
+  background: var(--hs-panel);
   border: 4px double #b49561;
-  --color-text: #372b20;
-  --color-text-secondary: #72563c;
-  color: #372b20;
+  color: var(--color-text);
 }
 .hs-action-dialog:has(.result-view) .arena-detail-summary {
   background: #173932;
@@ -325,7 +319,7 @@
 }
 .hs-action-dialog:has(.result-view) .arena-detail-block h3,
 .hs-action-dialog:has(.result-view) .el-dialog__title {
-  color: #743e23;
+  color: var(--hs-gold);
 }
 .hs-shell .atlas-open .arena-session.settled .battle-slip {
   animation: unfold-slip 0.4s ease both;

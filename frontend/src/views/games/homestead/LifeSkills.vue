@@ -28,18 +28,22 @@ defineEmits(['select'])
   align-items: center;
   gap: 6px 12px;
   text-align: left;
+  font-size: 16px;
   background: var(--color-card);
   border: 1px solid var(--color-border);
   padding: 16px;
-  border-radius: 14px;
+  border-radius: var(--hs-radius);
   color: var(--color-text);
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 .practices button:is(.active, :hover) {
   border-color: #c09350;
-  background: #183c34;
-  color: #ffefcb;
+  background: var(--hs-jade);
+  color: var(--hs-on-jade);
+  & progress {
+    accent-color: #e4b96c;
+  }
 }
 img {
   grid-row: span 2;
@@ -54,7 +58,7 @@ progress {
 }
 small,
 b {
-  font-size: 12px;
+  font-size: 13px;
   text-align: right;
 }
 </style>

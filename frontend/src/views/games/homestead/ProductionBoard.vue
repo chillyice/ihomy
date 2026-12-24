@@ -275,8 +275,13 @@ watch(() => focus.value.edges.map((e) => e.from + '>' + e.to).join('|'), draw, {
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-  margin-bottom: 10px;
-  font-size: 12px;
+  margin-bottom: 12px;
+  padding: 0 6px 10px;
+  border-bottom: 1px solid var(--hs-edge);
+  font-size: 14px;
+}
+.board-controls button[aria-expanded] {
+  margin-inline-start: auto;
 }
 .board-controls select {
   max-width: 100%;
@@ -319,10 +324,10 @@ watch(() => focus.value.edges.map((e) => e.from + '>' + e.to).join('|'), draw, {
   text-align: center;
   font-size: 14px;
   padding: 7px 0;
-  color: var(--hs-gold);
-  border-radius: 6px;
-  background: var(--hs-paper);
-  border: 1px solid var(--hs-line-soft);
+  color: var(--color-brand);
+  border-block: 1px solid var(--hs-edge);
+  background: linear-gradient(90deg, transparent, var(--hs-wash) 25% 75%, transparent);
+  letter-spacing: 0.08em;
   overflow-wrap: anywhere;
 }
 .lane h3 small {
@@ -335,36 +340,38 @@ watch(() => focus.value.edges.map((e) => e.from + '>' + e.to).join('|'), draw, {
 .recipe {
   display: flex;
   align-items: center;
-  padding: 7px;
-  gap: 7px;
+  padding: 9px;
+  gap: 10px;
   min-height: 60px;
-  border: 1px solid var(--rim);
-  border-radius: 7px;
+  border: 1px solid var(--hs-edge);
+  border-inline-start: 3px solid var(--rim);
+  border-radius: var(--hs-radius);
   text-align: left;
-  background: radial-gradient(ellipse at 20% 30%, color-mix(in srgb, var(--rim) 16%, var(--color-card)), var(--color-card));
+  background: var(--hs-panel);
   color: var(--color-text);
   cursor: pointer;
   font: inherit;
   font-weight: 650;
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 1.45;
   overflow-wrap: anywhere;
   min-width: 0;
 }
 .recipe small {
   display: block;
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 .recipe[data-state='READY'] {
-  background: color-mix(in srgb, #83ad69 16%, var(--color-card));
+  background: var(--hs-wash);
 }
 .recipe[data-state='READY'] .status {
-  color: color-mix(in srgb, #24965d 65%, var(--color-text));
+  color: var(--color-brand);
   font-weight: 700;
 }
 .recipe[data-state='MATERIALS'] .status {
-  color: color-mix(in srgb, #db5334 65%, var(--color-text));
+  color: var(--color-danger);
 }
 .recipe[data-state='LOCKED'] {
   background: var(--color-bg-2);
@@ -377,7 +384,7 @@ watch(() => focus.value.edges.map((e) => e.from + '>' + e.to).join('|'), draw, {
   filter: saturate(0.6);
 }
 .dimmed .recipe:not(:hover, :focus-visible) {
-  opacity: 0.46;
+  opacity: 0.74;
 }
 .recipe.picked,
 .recipe:hover,
@@ -386,8 +393,26 @@ watch(() => focus.value.edges.map((e) => e.from + '>' + e.to).join('|'), draw, {
   outline-offset: 1px;
 }
 .recipe.picked {
-  background: color-mix(in srgb, var(--hs-brass) 20%, var(--color-card));
-  color: var(--hs-gold);
+  background: var(--hs-jade);
+  color: var(--hs-on-jade);
+}
+.recipe.picked small,
+.recipe.picked .status {
+  color: inherit;
+}
+.recipe.picked :deep(.reference-icon) {
+  background: #fff5dbd9;
+  border-radius: var(--hs-radius);
+}
+.recipe:not(.picked) .status::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .flow svg {
   position: absolute;
@@ -463,6 +488,24 @@ watch(() => focus.value.edges.map((e) => e.from + '>' + e.to).join('|'), draw, {
   }
   .lane h3 small {
     display: block;
+  }
+}
+@media (max-width: 500px) {
+  .flow,
+  .catalog {
+    gap: 9px;
+    padding-inline: 3px;
+  }
+  .recipe {
+    border-inline-start-width: 1px;
+    box-shadow: inset 0 2px var(--rim);
+    padding-top: 8px;
+  }
+  .recipe:not(.picked) .status::before {
+    display: none;
+  }
+  .board-controls button[aria-expanded] {
+    margin-inline-start: 0;
   }
 }
 </style>

@@ -766,10 +766,23 @@ watch(
 
 <style scoped>
 .work-sheet :deep(.order-sheet.order-details) {
-  background: linear-gradient(125deg, #fff8df, #f3dfb9);
-  border: 1px solid #b09059;
-  border-radius: 12px;
-  padding: 12px;
+  font-size: 14px;
+  & section {
+    margin: 10px 0;
+    padding-top: 10px;
+    border-color: var(--hs-edge);
+  }
+  & button {
+    font-size: 14px;
+  }
+  & .estimate {
+    margin-top: 12px;
+    padding: 8px 10px;
+  }
+  & .hs-loadout-select {
+    border-top: 1px solid var(--hs-edge);
+    padding-top: 12px;
+  }
 }
 .work-sheet :deep(.order-details .hs-loadout-select) {
   margin-block: 8px;

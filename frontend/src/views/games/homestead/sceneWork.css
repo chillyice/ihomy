@@ -13,14 +13,11 @@
   display: flex;
   flex-direction: column;
   overscroll-behavior: contain;
-  color: #382d20;
-  background: linear-gradient(125deg, #fff8df, #f3dfb9);
-  border: 2px solid #735535;
-  border-radius: 14px;
-  box-shadow:
-    0 10px 40px #19332c66,
-    inset 0 0 0 4px #fff3cc,
-    inset 0 0 0 5px #b09059;
+  color: var(--color-text);
+  background: var(--hs-grain), var(--hs-panel);
+  border: 1px solid var(--hs-brass);
+  border-radius: var(--hs-radius);
+  box-shadow: 0 10px 32px #0f271e55;
   padding: 16px 21px;
   font: 15px/1.5 var(--hs-font);
   scrollbar-width: thin;
@@ -35,18 +32,18 @@
 }
 .order-sheet header {
   font: bold 25px var(--hs-font);
-  color: #173c33;
+  color: var(--color-brand);
 }
 .order-sheet h2 {
   margin: 6px 0;
-  color: #163f35;
+  color: var(--color-brand);
   font: 700 21px var(--hs-font);
 }
 .order-sheet button {
-  border: 1px solid #b69c69;
-  border-radius: 8px;
-  background: #fffae5a0;
-  color: #53402b;
+  border: 1px solid var(--hs-edge);
+  border-radius: var(--hs-radius);
+  background: var(--color-card);
+  color: var(--color-text);
   font: bold 16px var(--hs-font);
   padding: 7px;
   min-height: 36px;
@@ -56,7 +53,7 @@
 }
 .order-sheet button:hover,
 .order-sheet button:focus-visible {
-  box-shadow: 0 0 0 2px #c08542;
+  box-shadow: 0 0 0 2px var(--hs-gold);
   filter: none;
 }
 .order-sheet button:disabled {
@@ -74,25 +71,23 @@
 }
 .order-sheet .link {
   display: block;
-  color: #73471e;
+  color: var(--color-text-secondary);
   margin: 3px auto 0;
   font-size: 15px;
 }
 .order-sheet .primary {
   width: 100%;
   margin-top: 9px;
-  background: #993e24;
-  color: #fff4d2;
-  box-shadow:
-    inset 0 0 0 3px #94331e,
-    inset 0 0 0 4px #ecbe7e;
+  background: var(--hs-seal);
+  color: #fff5da;
+  box-shadow: inset 0 0 0 2px #f4d2a339;
   min-height: 44px;
   font-size: 19px;
 }
 .order-sheet section {
   margin: 8px 0;
   padding-top: 7px;
-  border-top: 1px solid #b18b4355;
+  border-top: 1px solid var(--hs-edge);
 }
 .order-sheet p {
   margin: 6px 0;
@@ -107,16 +102,16 @@
   gap: 6px;
 }
 .order-sheet .line b {
-  color: #175646;
+  color: var(--color-brand);
   white-space: nowrap;
 }
 .order-sheet .line .short,
 .order-sheet .short {
-  color: #a53824;
+  color: var(--color-danger);
 }
 .order-sheet .fine {
   font: 14px/1.4 var(--hs-font);
-  color: #70482a;
+  color: var(--color-text-secondary);
 }
 .order-sheet .material {
   width: 100%;
@@ -125,10 +120,10 @@
   font: inherit;
 }
 .order-sheet input {
-  color: #3a3123;
-  background: #fff9e7;
-  border-radius: 6px;
-  border: 1px solid #caae7b;
+  color: var(--color-text);
+  background: var(--color-card);
+  border-radius: var(--hs-radius);
+  border: 1px solid var(--hs-edge);
   min-width: 0;
   box-sizing: border-box;
   height: 34px;
@@ -148,7 +143,7 @@
   flex: 1;
 }
 .filter input[type='checkbox'] {
-  accent-color: #205947;
+  accent-color: var(--color-brand);
   margin-right: 6px;
 }
 .catalog {
@@ -172,24 +167,24 @@
   display: block;
   margin-top: 3px;
   font: 13px/1.3 var(--hs-font);
-  color: #70482a;
+  color: var(--color-text-secondary);
 }
 .catalog [data-state='READY'] {
-  background: #edf2d8;
+  background: var(--hs-wash);
   border-color: #83966d;
 }
 .catalog [data-state='READY'] small {
-  color: #175646;
+  color: var(--color-brand);
 }
 .catalog [data-state='MATERIALS'] small {
-  color: #a53824;
+  color: var(--color-danger);
 }
 .catalog [data-state='LOCKED'] {
-  background: #e9e3d6;
-  border-color: #b6ad9f;
+  background: var(--color-bg-2);
+  border-color: var(--hs-edge);
 }
 .catalog [data-state='LOCKED'] small {
-  color: #59564e;
+  color: var(--color-text-secondary);
 }
 .order-sheet .back {
   flex: none;
@@ -210,9 +205,10 @@
   text-align: center;
 }
 .estimate {
-  background: #b18b4320;
+  background: var(--hs-wash);
+  border-inline-start: 3px solid var(--color-brand);
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: var(--hs-radius);
   margin-top: 8px;
   font-size: 14px;
 }
@@ -297,7 +293,7 @@ button.order-dock {
   .order-sheet header {
     position: sticky;
     top: -16px;
-    background: #fff3d4;
+    background: var(--color-card);
   }
   button.order-dock {
     bottom: 69px;

@@ -32,7 +32,14 @@ html .page.game-shell.hs-shell:has(.hs-wrap:not(.is-text)),
   --color-danger-rgb: 166, 54, 34;
   --hs-gold: #895223;
   --hs-brass: #a3814f;
-  --hs-radius: 4px;
+  --hs-radius: 6px;
+  --hs-jade: #17473d;
+  --hs-on-jade: #fff0c8;
+  --hs-seal: linear-gradient(110deg, #8a321f, #a43c29);
+  --hs-edge: color-mix(in srgb, var(--color-border) 72%, var(--hs-brass));
+  --hs-wash: color-mix(in srgb, var(--color-brand) 8%, var(--color-card));
+  --hs-landscape: linear-gradient(95deg, #0b2f2bf7, #113a32bc 38%, #12372c33 78%, #102e286b);
+  --hs-panel: linear-gradient(145deg, var(--color-card), color-mix(in srgb, var(--color-card) 58%, var(--color-bg-2)));
   --hs-paper: linear-gradient(112deg, var(--color-card), var(--color-bg-2));
   --hs-grain: repeating-linear-gradient(169deg, transparent 0 3px, rgb(130 93 38 / 2%) 3px 4px);
 }
@@ -62,11 +69,7 @@ html.dark .el-dialog.hs-dialog {
   font-weight: 400;
   letter-spacing: 0.065em;
 }
-.hs-shell .hs-wrap.atlas-open .hs-main :is(.hs-page-head, .book-head, .trip-status, .earnings > header) {
-  border-radius: 3px;
-  border-inline: none;
-  border-bottom: 2px solid var(--hs-brass);
-}
+
 .hs-shell
   .hs-wrap.atlas-open
   .hs-main
@@ -88,18 +91,194 @@ html.dark .el-dialog.hs-dialog {
 .hs-dialog .el-button {
   border-radius: var(--hs-radius);
 }
-.hs-shell .hs-wrap.atlas-open .hs-main :is(.hs-filter-chip, .hs-mini, .hs-card-go).is-main:not(:disabled),
-.hs-shell .hs-wrap.atlas-open .hs-main :is(.hs-filter-chip, .hs-work-choices button)[aria-pressed='true'] {
-  color: #fff4d8;
-  background: linear-gradient(102deg, #89311f, #aa422e 70%, #902f20);
-  border-color: #873d26;
-  box-shadow: inset 0 0 0 2px #f4d2a339;
-}
-.hs-shell .hs-wrap.atlas-open .hs-main :is(.hs-filter-chip, .hs-mini, .hs-card-go):focus-visible {
-  outline: 2px solid var(--hs-gold);
-  outline-offset: 2px;
-}
 .hs-shell .hs-wrap.atlas-open .hs-grid:has(.hs-main[data-pane]) {
   border-radius: 3px;
   background: var(--hs-grain), var(--hs-paper);
+}
+
+/* 手册各章沿用同一套纸面、选中态与落印操作。场景图片由各章提供。 */
+.hs-shell .hs-wrap.atlas-open .hs-main {
+  font-variant-numeric: tabular-nums;
+  accent-color: var(--color-brand);
+  & :is(.hs-page-head, .hs-work-heading, .book-head, .trip-status, .earnings > header, .river > .hs-pane-title) {
+    border-radius: var(--hs-radius);
+    border: 1px solid var(--hs-brass);
+    border-bottom-width: 2px;
+  }
+  & :is(.hs-work-heading, .trail > .hs-pane-title, .wild > .hs-pane-title) {
+    background:
+      var(--hs-landscape),
+      var(--hs-scene, none) center 52% / cover,
+      var(--hs-jade);
+    color: var(--hs-on-jade);
+    text-shadow: 0 1px 4px #09241f;
+  }
+  & .hs-work-heading {
+    min-height: clamp(72px, 11vh, 118px);
+    padding: 12px clamp(14px, 2vw, 30px);
+    margin: 0;
+    align-items: center;
+    box-sizing: border-box;
+    font-size: clamp(20px, 2vw, 29px);
+    & h2 {
+      color: inherit;
+    }
+    & > span,
+    & .hs-mini {
+      color: var(--hs-on-jade);
+      background: #103c33da;
+      border: 1px solid #c5a360;
+      border-radius: var(--hs-radius);
+      padding: 5px 9px;
+      font-size: 14px;
+    }
+  }
+  & .hs-bazaar-hero {
+    background:
+      linear-gradient(90deg, #10352ff5, #13382cc9),
+      var(--hs-scene, none) center/cover;
+    & :is(.hs-pane-title, .hs-pane-title span, .hs-bazaar-reset, .hs-bazaar-hint, .hs-bazaar-state, .hs-pane-title em) {
+      color: var(--hs-on-jade);
+      text-shadow: 0 1px 3px #112c28;
+    }
+    & .hs-bazaar-state.is-open {
+      background: var(--hs-jade);
+      border-color: var(--hs-brass);
+    }
+  }
+  & .hs-work-level {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  & .hs-work-level progress,
+  & .practices button:not(.active, :hover) progress {
+    accent-color: var(--color-brand);
+    height: 6px;
+  }
+  & :is(.hs-order, .practices button:not(.active, :hover), .hs-shop-grid > article, .hs-bazaar-item:not(.is-rare), .hs-history-row) {
+    border-radius: var(--hs-radius);
+    border-color: var(--hs-edge);
+    background: var(--hs-panel);
+    box-shadow: var(--hs-inset);
+  }
+  &
+    :is(
+      .hs-page-tabs,
+      .hs-work-choices,
+      .hs-codex-tabs,
+      .hs-gear-tabs,
+      .hs-bazaar-tabs,
+      .hs-shop-tabs,
+      .trail-switch,
+      .stall-switch,
+      .arena-tabs,
+      .atlas-nav,
+      .river .tabs,
+      .wild .tabs,
+      .trail .tabs,
+      .action-tabs,
+      .board-controls
+    ) {
+    gap: 6px;
+    & :is(button, select) {
+      border-radius: var(--hs-radius);
+      min-height: 34px;
+      font-size: 14px;
+    }
+    & button:is(.is-on, .on, [aria-pressed='true'], [aria-expanded='true']) {
+      background: var(--hs-jade);
+      color: var(--hs-on-jade);
+      border: 1px solid var(--hs-brass);
+      box-shadow: inset 0 -2px #c19a5e;
+    }
+  }
+  & :is(.hs-filter-chip.is-on, .hs-filter-chip[aria-pressed='true'], .practices button.active) {
+    background: var(--hs-jade);
+    color: var(--hs-on-jade);
+    border-color: var(--hs-brass);
+  }
+  &
+    :is(.pack-control, .hs-codex-bar, .board-controls, .work-fields, .order-details, .job-search)
+    :is(select, input:not([type='checkbox'], [type='radio'])) {
+    color: var(--color-text);
+    background: var(--color-card);
+    border: 1px solid var(--hs-edge);
+    border-radius: var(--hs-radius);
+  }
+  & :is(.hs-card-go, .hs-mini.is-main:not([aria-pressed]), .hs-bazaar-item button.is-main, .hearth-primary):enabled:not(.is-danger) {
+    color: #fff5da;
+    background: var(--hs-seal);
+    border: 1px solid #863721;
+    border-radius: var(--hs-radius);
+    box-shadow: inset 0 0 0 2px #f4d2a339;
+  }
+  & .inline-order > footer {
+    background: var(--color-card);
+    border-color: var(--hs-edge);
+  }
+  & .inline-order > footer button {
+    border-radius: var(--hs-radius);
+  }
+  & :is(button, select, input, summary):focus-visible {
+    outline: 2px solid var(--hs-gold);
+    outline-offset: 2px;
+  }
+}
+.hs-shell .hs-wrap.atlas-open .hs-main .inline-order > header,
+.hs-shell:has(.hs-wrap:not(.is-text)) .hs-order-sheet.el-dialog > .el-dialog__header {
+  background:
+    var(--hs-landscape),
+    var(--hs-scene, var(--hs-order-art, none)) 68% center/cover,
+    var(--hs-jade);
+  color: var(--hs-on-jade);
+  border-bottom: 2px solid var(--hs-brass);
+  & :is(.el-dialog__title, .el-dialog__close, .work-caption h2, .work-caption p, .required-level:not(.is-short)) {
+    color: inherit;
+  }
+  & .required-level.is-short {
+    color: #ffd2c6;
+    background: #702918;
+  }
+  & .required-level:not(.is-short) {
+    background: #113831cc;
+    border: 1px solid #af915f;
+  }
+  & .work-emblem {
+    background: #fff5dbde;
+    border-radius: var(--hs-radius);
+  }
+  & .dismiss {
+    background: #123a32cc;
+    color: inherit;
+    border-color: #bc9a65;
+  }
+}
+@media (max-width: 680px), (max-height: 550px) {
+  .hs-shell .hs-wrap.atlas-open .hs-main .hs-work-heading {
+    min-height: 52px;
+    padding: 6px 10px;
+    gap: 7px;
+  }
+  .hs-shell .hs-wrap.atlas-open .hs-main .hs-heading-art {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+.hs-shell:has(.hs-wrap:not(.is-text)) .el-dialog.hs-action-dialog:not(:has(.result-view)) {
+  background: var(--hs-grain), var(--hs-panel);
+  border-radius: var(--hs-radius);
+  border: 1px solid var(--hs-brass);
+  color: var(--color-text);
+}
+.hs-shell:has(.hs-wrap:not(.is-text)) .el-dialog.hs-action-dialog :is(.hs-card-go, .hs-mini.is-main):enabled:not(.is-danger) {
+  background: var(--hs-seal);
+  color: #fff5da;
+  border: 1px solid #863721;
+  border-radius: var(--hs-radius);
+}
+.hs-shell:has(.hs-wrap:not(.is-text)) .el-dialog.hs-action-dialog .action-tabs button[aria-pressed='true'] {
+  background: var(--hs-jade);
+  color: var(--hs-on-jade);
+  border-color: var(--hs-brass);
 }
