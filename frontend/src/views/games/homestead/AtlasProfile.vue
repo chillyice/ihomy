@@ -2,7 +2,7 @@
   <ActionDialog v-model="open" width="min(690px, calc(100vw - 24px))" :title="t('profile')">
     <template v-if="open">
       <div class="summary">
-        <div class="portrait"><HomesteadCharacter class="figure" portrait :tiles="[]" /></div>
+        <div class="portrait"><InkPortrait class="figure" /></div>
         <div>
           <div class="name">
             <small>{{ t('nickname') }}</small> <strong>{{ player }}</strong>
@@ -67,7 +67,7 @@ import { atlasMessages } from './atlasMessages'
 import LifeSkills from './LifeSkills.vue'
 import GearIcon from './GearIcon.vue'
 import ActionDialog from './ActionDialog.vue'
-import HomesteadCharacter from './HomesteadCharacter.vue'
+import InkPortrait from './InkPortrait.vue'
 const { t } = useI18n({ useScope: 'local', messages: atlasMessages })
 const open = defineModel({ type: Boolean, default: false })
 const emit = defineEmits(['visit'])

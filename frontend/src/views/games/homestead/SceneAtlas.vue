@@ -132,7 +132,7 @@
         <div class="identity">
           <div class="status">
             <button class="portrait" :aria-label="t('profile')" @click="profileOpen = true">
-              <HomesteadCharacter portrait :tiles="[]" />
+              <InkPortrait />
             </button>
             <button class="readout" @click="profileOpen = true">
               <strong
@@ -305,7 +305,7 @@ import { trainingPlots, portraitPlots } from './trainingPeak'
 import orchard from '../../../assets/games/homestead/landscape/grove.webp'
 import { remainingRuns } from './sceneWork'
 import TerrainArt from './TerrainArt.vue'
-import HomesteadCharacter from './HomesteadCharacter.vue'
+import InkPortrait from './InkPortrait.vue'
 import MapFigure from './MapFigure.vue'
 import { villageTiles, terrainEdge, mapIcon, mapSite } from './villages'
 import { climateAt, gateFor, routePin, workLocation } from './atlasJourney'
