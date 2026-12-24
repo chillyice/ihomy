@@ -51,10 +51,7 @@
 nav {
   cursor: pointer;
   color: inherit;
-  font:
-    600 16px/1.3 KaiTi,
-    'Microsoft YaHei',
-    sans-serif;
+  font: 600 16px/1.3 var(--hs-font);
   background: #153736f5;
   border: 1px solid #e4c283;
   border-radius: 12px;
@@ -244,9 +241,7 @@ nav {
   overflow: hidden;
   margin: 2px 0 0;
   padding: 2px 8px 2px 0;
-  font:
-    700 12px/14px system-ui,
-    sans-serif;
+  font: 700 12px/14px var(--hs-font);
   text-align: center;
   text-shadow:
     0 1px 2px #170e0a,
@@ -320,35 +315,56 @@ nav {
 .loot {
   position: absolute;
   top: 100%;
-  left: 5px;
+  left: 0;
+  width: 100%;
   pointer-events: none;
 }
-.loot div {
-  background: #12352ee6;
-  color: #ffedac;
-  border-radius: 16px;
-  padding: 4px 12px;
-  margin-top: 4px;
+.loot-item {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: baseline;
+  gap: 0.55em;
   width: fit-content;
-  animation: loot-rise 1.45s both;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 6px 24px;
+  color: #fff5d8;
+  font-size: clamp(16px, 1.4cqw, 20px);
+  line-height: 1.3;
+  text-shadow: 0 1px 3px #081d17;
 }
-@keyframes loot-rise {
-  from {
-    transform: translateY(12px);
-    opacity: 0;
-  }
-  15%,
-  70% {
-    opacity: 1;
-  }
-  to {
-    transform: translateY(-5px);
-    opacity: 0;
-  }
+.loot-item::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(95deg, #102d26e8, #213e31e0);
+  mask-image:
+    linear-gradient(to right, transparent, #000 21px, #000 calc(100% - 21px), transparent),
+    linear-gradient(transparent, #000 22%, #000 78%, transparent);
+  mask-composite: intersect;
+  filter: blur(1px);
 }
-@media (prefers-reduced-motion: reduce) {
-  .loot div {
-    animation: none;
+.loot-item span {
+  overflow-wrap: anywhere;
+  letter-spacing: 0.04em;
+}
+.loot-item b {
+  flex: none;
+  color: #ffda84;
+  font-size: 1.08em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loot-enter-active {
+    transition: opacity 240ms ease-out;
+  }
+  .loot-leave-active {
+    transition: opacity 400ms ease-in;
+  }
+  .loot-enter-from,
+  .loot-leave-to {
+    opacity: 0;
   }
 }
 @container (max-width:500px) {
@@ -365,9 +381,7 @@ nav {
     font-size: 11px;
   }
   .meter {
-    font:
-      700 10px/11px system-ui,
-      sans-serif;
+    font: 700 10px/11px var(--hs-font);
   }
   .atlas .top .tools button {
     padding-inline: 6px;
@@ -436,9 +450,7 @@ nav {
     0 1px 5px #000,
     0 1px 10px #000;
   letter-spacing: 3px;
-  font:
-    700 23px KaiTi,
-    sans-serif;
+  font: 700 23px var(--hs-font);
 }
 nav {
   display: flex;
@@ -770,7 +782,7 @@ nav :is(svg, img) {
 }
 @container (aspect-ratio < 1) {
   .atlas .pin.plotted {
-    font: 600 clamp(10px, 3cqw, 14px)/1.3 system-ui;
+    font: 600 clamp(10px, 3cqw, 14px)/1.3 var(--hs-font);
     min-height: 26px;
     padding: 4px 6px;
     max-width: 28cqw;

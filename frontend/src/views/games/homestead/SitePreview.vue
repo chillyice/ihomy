@@ -63,7 +63,7 @@ strong {
   left: 8px;
   top: 6px;
   color: #fff4d7;
-  font: 600 13px/1.3 system-ui;
+  font: 600 13px/1.3 var(--hs-font);
   text-shadow: 0 1px 5px #172813;
 }
 @media (prefers-reduced-motion: no-preference) {

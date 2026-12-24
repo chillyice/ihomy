@@ -2663,7 +2663,7 @@ watch([activeSkill, pane, textMode], () => {
   background-color: var(--color-bg);
 }
 .hs-wrap.is-text .hs-main {
-  font-family: ui-monospace, monospace;
+  font-family: var(--hs-font);
 }
 .hs-wrap.is-text .hs-tiles {
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));

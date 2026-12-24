@@ -164,9 +164,12 @@
             :skills="skills"
             :work="activity?.name || (battle ? t('battle') : t('idle'))"
           />
-          <div v-if="!open" class="loot" aria-live="polite">
-            <div v-for="g in gains" :key="g.id">{{ g.name }} +{{ g.qty }}</div>
-          </div>
+          <TransitionGroup v-if="!open" tag="div" name="loot" class="loot" aria-live="polite" aria-relevant="additions text">
+            <div v-for="g in gains" :key="g.id" class="loot-item">
+              <span>{{ g.name }}</span>
+              <b>+{{ g.qty }}</b>
+            </div>
+          </TransitionGroup>
         </div>
         <button v-if="buffs.length" class="buff" @click="showBuff = !showBuff">
           {{ buffs[0].name }} · {{ buffs[0].leftText }} {{ buffs.length > 1 ? '+' + (buffs.length - 1) : '' }}

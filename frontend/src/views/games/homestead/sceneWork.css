@@ -22,9 +22,7 @@
     inset 0 0 0 4px #fff3cc,
     inset 0 0 0 5px #b09059;
   padding: 16px 21px;
-  font:
-    15px/1.5 'Microsoft YaHei',
-    sans-serif;
+  font: 15px/1.5 var(--hs-font);
   scrollbar-width: thin;
 }
 .order-sheet header,
@@ -36,26 +34,20 @@
   gap: 8px;
 }
 .order-sheet header {
-  font:
-    bold 25px KaiTi,
-    sans-serif;
+  font: bold 25px var(--hs-font);
   color: #173c33;
 }
 .order-sheet h2 {
   margin: 6px 0;
   color: #163f35;
-  font:
-    700 21px KaiTi,
-    sans-serif;
+  font: 700 21px var(--hs-font);
 }
 .order-sheet button {
   border: 1px solid #b69c69;
   border-radius: 8px;
   background: #fffae5a0;
   color: #53402b;
-  font:
-    bold 16px KaiTi,
-    sans-serif;
+  font: bold 16px var(--hs-font);
   padding: 7px;
   min-height: 36px;
   min-width: 34px;
@@ -123,9 +115,7 @@
   color: #a53824;
 }
 .order-sheet .fine {
-  font:
-    14px/1.4 'Microsoft YaHei',
-    sans-serif;
+  font: 14px/1.4 var(--hs-font);
   color: #70482a;
 }
 .order-sheet .material {
@@ -181,9 +171,7 @@
 .catalog button small {
   display: block;
   margin-top: 3px;
-  font:
-    13px/1.3 'Microsoft YaHei',
-    sans-serif;
+  font: 13px/1.3 var(--hs-font);
   color: #70482a;
 }
 .catalog [data-state='READY'] {
@@ -214,7 +202,7 @@
   font-size: 18px;
 }
 .order-sheet header small {
-  font: 14px sans-serif;
+  font: 14px var(--hs-font);
   white-space: nowrap;
 }
 .counter input {
@@ -244,14 +232,10 @@ button.order-dock {
   text-align: left;
   color: #fff2cb;
   padding: 11px 18px;
-  font:
-    16px KaiTi,
-    sans-serif;
+  font: 16px var(--hs-font);
 }
 .order-dock small {
-  font:
-    13px 'Microsoft YaHei',
-    sans-serif;
+  font: 13px var(--hs-font);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

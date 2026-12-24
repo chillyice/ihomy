@@ -41,9 +41,7 @@ function escape() {
   border-top: 1px dashed var(--color-border);
   padding: 5px 10px;
   color: var(--gs-accent, var(--color-brand));
-  font:
-    13px/1.4 ui-monospace,
-    monospace;
+  font: 13px/1.4 var(--hs-font);
 }
 .hs-text-prompt input {
   min-width: 0;

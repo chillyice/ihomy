@@ -1,12 +1,21 @@
-/* 瓦舍炊烟的题字字体只用于地名、短标题和导航。授权见 hs-brush-OFL.txt。 */
+/* 瓦舍炊烟统一使用楷体，缺少系统楷体时回退到内置题字字体。授权见 hs-brush-OFL.txt。 */
 @font-face {
   font-family: 'Homestead Brush';
   src: url('../../../assets/fonts/hs-brush.woff2') format('woff2');
   font-display: swap;
 }
+.page.game-shell.hs-shell,
+.el-dialog.hs-dialog,
+.el-dialog.hs-action-dialog {
+  --hs-font: KaiTi, STKaiti, 'Kaiti SC', 'Homestead Brush', system-ui, sans-serif;
+  --el-font-family: var(--hs-font);
+  font-family: var(--hs-font);
+}
+:is(.hs-shell, .hs-dialog, .hs-action-dialog) :is(button, input, select, textarea) {
+  font-family: var(--hs-font);
+}
 html .page.game-shell.hs-shell:has(.hs-wrap:not(.is-text)),
 .el-dialog.hs-dialog {
-  --hs-title-font: 'Homestead Brush', KaiTi, STKaiti, serif;
   --color-brand: #235c50;
   --color-brand-rgb: 35, 92, 80;
   --color-brand-hover: #174539;
@@ -49,7 +58,7 @@ html.dark .el-dialog.hs-dialog {
 .hs-shell .hs-wrap:not(.is-text) .hs-main :is(h2, h3, .hs-work-heading, .hs-page-head .hs-now-title, .book-head strong, .hs-section-title),
 .hs-shell:has(.atlas) .gs-head .gs-title,
 .hs-dialog .el-dialog__title {
-  font-family: var(--hs-title-font);
+  font-family: var(--hs-font);
   font-weight: 400;
   letter-spacing: 0.065em;
 }

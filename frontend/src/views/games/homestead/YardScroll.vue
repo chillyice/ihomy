@@ -340,7 +340,7 @@ nav {
 }
 .peak .site .plaque {
   top: 98%;
-  font: 400 clamp(14px, 1.65cqw, 21px)/1.2 var(--hs-title-font, KaiTi, serif);
+  font: 400 clamp(14px, 1.65cqw, 21px)/1.2 var(--hs-font);
   color: #fff1cd;
   text-shadow: 0 1px 3px #20160a;
   background: radial-gradient(ellipse, #30190fd4 20%, transparent 73%);
