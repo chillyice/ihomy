@@ -221,7 +221,11 @@ nav {
 }
 .atlas .status .task {
   align-self: start;
-  padding: 4px 14% 0 6%;
+  position: relative;
+  isolation: isolate;
+  margin-top: 2px;
+  margin-right: 20px;
+  padding: 2px 7% 2px 9%;
 }
 .opened .identity {
   width: min(222px, 48%);
@@ -237,7 +241,6 @@ nav {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  mask-image: linear-gradient(to right, transparent, #000 9%);
   margin: 2px 0 0;
   padding: 2px 8px 2px 0;
   font:
@@ -248,8 +251,14 @@ nav {
     0 1px 2px #170e0a,
     0 0 3px #180c07;
 }
+.meter,
+.task .work-progress {
+  mask-image: linear-gradient(to right, transparent, #000 9%);
+}
 .meter::before,
-.meter i {
+.meter i,
+.task .work-progress::before,
+.task :deep(.hs-progress-fill) {
   content: '';
   position: absolute;
   inset: 0;
@@ -280,7 +289,8 @@ nav {
   );
   background: #1b2826cc;
 }
-.meter i {
+.meter i,
+.task :deep(.hs-progress-fill) {
   background: linear-gradient(178deg, #ffffff38, transparent 46%, #35110425 80%, #ffc97958), #b43724;
   mask-image: linear-gradient(179deg, #0009 5%, #000 9% 13%, #000a 16%, #000 19% 74%, #000b 77%, #000 81% 91%, #0007 94%);
 }
@@ -296,17 +306,15 @@ nav {
   }
 }
 .task .work-progress {
-  margin-top: 3px;
-  height: 5px;
-  background: #14251e;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  z-index: -1;
+  background: none;
   border-radius: 0;
-  box-shadow: 0 0 0 1px #e6ca82;
-  transform: skewX(-26deg);
 }
 .task :deep(.hs-progress-fill) {
-  display: block;
-  height: 100%;
-  background: linear-gradient(#b8e889, #5aab62);
+  background-color: #347952;
 }
 .loot {
   position: absolute;
