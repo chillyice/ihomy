@@ -149,7 +149,7 @@
   <template v-else-if="tab === 'exchange'">
     <h2 class="hs-pane-title">
       <span>{{ $t('games.homestead.quest.exchange') }}</span>
-      <em>{{ $t('games.homestead.quest.exchangeHint') }}</em>
+      <em>{{ $t('games.homestead.quest.exchangeHint', { time: weeklyResetText }) }}</em>
     </h2>
     <div class="hs-shop-grid">
       <article

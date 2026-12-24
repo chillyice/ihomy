@@ -5,11 +5,12 @@
 .hs-shell .hs-token[data-hs-item='EXPLORE_POINTS'] {
   --currency-position: 33.333333333333336% 0%;
 }
-.hs-shell .hs-token[data-hs-item='TASK_TOKEN'] {
-  --currency-position: 66.66666666666667% 0%;
-}
 .hs-shell .hs-token[data-hs-item='QUEST_POINTS'] {
   --currency-position: 100% 0%;
+}
+.hs-shell .hs-token[data-hs-item='TASK_TOKEN'],
+.hs-shell .hs-quest-gift-points.hs-token[data-hs-item='QUEST_POINTS'] {
+  --currency-position: 66.66666666666667% 0%;
 }
 .hs-shell .hs-token[data-hs-item='TICKETS'] {
   --currency-position: 0% 33.333333333333336%;
