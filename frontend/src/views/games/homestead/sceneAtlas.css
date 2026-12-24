@@ -380,11 +380,6 @@ nav {
     min-width: 36px;
     font-size: 12px;
   }
-  .top .buff {
-    position: absolute;
-    right: 0;
-    top: 48px;
-  }
 }
 .status {
   text-align: left;
@@ -399,10 +394,6 @@ nav {
 .status small {
   color: #ffdc94;
   font-size: 13px;
-}
-.atlas .buff {
-  max-width: 30%;
-  font-size: 14px;
 }
 .controls {
   position: absolute;
@@ -422,12 +413,6 @@ nav {
   gap: 4px;
   max-height: 65%;
   overflow: auto;
-}
-.effects {
-  right: 50%;
-  transform: translateX(50%);
-  top: 76px;
-  bottom: auto;
 }
 .title,
 nav {
@@ -476,12 +461,6 @@ nav :is(svg, img) {
   .atlas .pin {
     font-size: 14px;
     padding: 7px 10px;
-  }
-  .atlas .buff {
-    font-size: 12px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
   .atlas nav button {
     padding: 4px 8px;
@@ -695,30 +674,11 @@ nav :is(svg, img) {
   box-shadow: 0 2px 2px #35160799;
   transform: skewY(-4deg);
 }
-.atlas .site-clock {
-  position: absolute;
-  left: 2%;
-  top: 19%;
-  display: grid;
-  gap: 4px;
-  text-align: left;
-  font-size: 14px;
-  max-width: 54%;
-}
-.site-clock small {
-  font-size: 11px;
-  font-weight: 400;
-}
 @container (aspect-ratio < 1) {
   .land .scene-site {
     right: auto;
     width: min(11%, 34cqw);
     bottom: 29%;
-  }
-  .atlas .site-clock {
-    top: 14%;
-    padding: 7px 10px;
-    font-size: 12px;
   }
 }
 

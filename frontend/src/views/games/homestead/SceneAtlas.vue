@@ -163,6 +163,7 @@
             :skills="skills"
             :work="activity?.name || (battle ? t('battle') : t('idle'))"
           />
+          <StatusShortcuts :projects="siteGroups.currentProjects" :buffs="buffs" @site="choose('site:' + $event)" />
           <TransitionGroup tag="div" name="loot" class="loot" aria-live="polite" aria-relevant="additions text">
             <div v-for="g in gains" :key="g.id" class="loot-item">
               <MaterialIcon :code="g.money ? 'COIN' : g.code" />
@@ -171,9 +172,6 @@
             </div>
           </TransitionGroup>
         </div>
-        <button v-if="buffs.length" class="buff" @click="showBuff = !showBuff">
-          {{ buffs[0].name }} · {{ buffs[0].leftText }} {{ buffs.length > 1 ? '+' + (buffs.length - 1) : '' }}
-        </button>
         <div class="tools">
           <button v-if="history.length" @click="back">‹ {{ t('back') }}</button
           ><button @click="toggleMap">{{ mapMode && history.length ? t('close') : t('map') }}</button>
@@ -185,11 +183,6 @@
           <button @click="list = !list">{{ t('list') }}</button><button :aria-label="t('plus')" @click="zoom(1.25)">＋</button
           ><button @click="reset">{{ t('reset') }}</button><button :aria-label="t('minus')" @click="zoom(0.8)">－</button>
         </div>
-        <button v-if="project && !menu && !sites && !list && !orderMode" class="site-clock" @click="choose('site:' + project.code)">
-          <strong>{{ project.name }} · {{ project.phaseText }}</strong>
-          <small>{{ project.finishText }}</small>
-          <WorkProgress v-if="project.timer" :timer="project.timer" :label="project.name" />
-        </button>
         <div
           v-if="sites"
           role="dialog"
@@ -237,11 +230,6 @@
           >— {{ placeName(tile?.title || id) }} —</strong
         >
       </template>
-      <div v-if="showBuff && !open" class="choices effects">
-        <button v-for="b in buffs" :key="b.item + b.target" @click="showBuff = false">
-          {{ b.name }} · {{ b.effect }} · {{ b.timeLeft }}
-        </button>
-      </div>
       <slot v-if="!menu && !sites" :scene="id" :on-site="immersed" />
       <nav>
         <button
@@ -310,6 +298,7 @@ import { vitalBars } from './currentWorkBattle'
 import { Grid } from '@element-plus/icons-vue'
 import { gsap } from 'gsap'
 import { atlasMessages } from './atlasMessages'
+import StatusShortcuts from './StatusShortcuts.vue'
 import AtlasProfile from './AtlasProfile.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import PaintedActor from './PaintedActor.vue'
@@ -370,8 +359,7 @@ const start = () =>
       : locate(props.action, props.jobs)
 const id = ref(start()),
   history = ref([]),
-  list = ref(false),
-  showBuff = ref(false)
+  list = ref(false)
 const site = computed(() => {
   const skill = siteSkill(id.value)
   return skill && props.buildings?.find((row) => row.group === 'YARD' && row.skill === skill)
@@ -458,7 +446,7 @@ function menuAction(action) {
 function toggleMenu() {
   if (props.open) emit('close')
   if (props.orderMode) emit('hide-order')
-  sites.value = list.value = showBuff.value = false
+  sites.value = list.value = false
   menu.value = menu.value ? '' : 'more'
   if (menu.value) nextTick(() => menuClose.value?.focus({ preventScroll: true }))
 }
@@ -702,7 +690,7 @@ function load(s) {
   x.value = s.x ?? focusOffset()
   y.value = s.y ?? focusOffsetY()
   clamp()
-  list.value = showBuff.value = false
+  list.value = false
   emit('close')
 }
 function home() {
@@ -730,7 +718,7 @@ function choose(to) {
     return
   }
   if (to.startsWith('site:')) {
-    list.value = showBuff.value = false
+    list.value = false
     return emit('visit', to)
   }
   if (to === 'YARD') return openYard()
@@ -749,7 +737,7 @@ function choose(to) {
     history.value.push(save())
     load({ id: destination })
   }
-  list.value = showBuff.value = false
+  list.value = false
   if (maps.includes(to) || yardScenes.includes(to) || ['wood', 'pond', 'mulberry', 'bamboo'].includes(to)) {
     history.value.push(save())
     load({
@@ -764,8 +752,8 @@ function back() {
   }
   if (menu.value === 'settings') return switchMenu('more')
   if (menu.value || sites.value) return closeOverlay()
-  if (showBuff.value || list.value) {
-    showBuff.value = list.value = false
+  if (list.value) {
+    list.value = false
     return
   }
   if (props.orderMode) return emit('hide-order')
