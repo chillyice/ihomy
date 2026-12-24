@@ -79,7 +79,7 @@ function visit(code) {
 .shortcuts-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   padding: 2px 0 5px 5px;
   width: max-content;
   max-width: calc(100cqw - 40px);
@@ -87,7 +87,7 @@ function visit(code) {
 .boosts {
   display: flex;
   min-width: 0;
-  gap: 6px;
+  gap: 2px;
   padding: 4px;
   overflow-x: auto;
   pointer-events: auto;
@@ -98,35 +98,33 @@ function visit(code) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 4px;
+  padding: 0;
   min-width: 40px;
   min-height: 40px;
-  border-radius: 50%;
-  border: 1px solid #e3c388;
-  background: #17382fee;
+  border: none;
+  background: radial-gradient(ellipse closest-side, #0c2926e8 28%, #0b2625c9 50%, transparent 100%);
   color: #fff4d2;
-  box-shadow:
-    inset 0 0 0 2px #916d394d,
-    0 2px 4px #10271a66;
-  font-size: 23px;
+  box-shadow: none;
+  font-size: 17px;
   cursor: pointer;
   pointer-events: auto;
 }
 .shortcuts-row button.boost {
   flex: none;
-  --hs-material-size: 26px;
+  --hs-material-size: 20px;
 }
 .shortcut b {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  background: #973c28;
-  color: #fff7d9;
-  border: 1px solid #f6d692;
+  top: 0;
+  right: 0;
+  padding-inline: 2px;
+  box-sizing: border-box;
+  background: #f3cd80;
+  color: #352614;
+  box-shadow: 0 1px 3px #20180666;
   border-radius: 12px;
-  min-width: 16px;
-  font: 700 12px/16px var(--hs-font);
+  min-width: 14px;
+  font: 700 11px/14px var(--hs-font);
   text-align: center;
 }
 .shortcut:focus-visible {
