@@ -57,7 +57,7 @@
 - API 按模块由 `api/index.js` 导出，共用 `api/request.js`，拦截器已解包。独立请求用 `Promise.all`。路由懒加载；独立产品页用 `meta.standalone`，离开回到站内须补 `appStore.init()`。
 - 可见文本走 `$t`，中英对齐，en 经 `ensureLocale` 懒加载，转义 vue-i18n 特殊字符。可点击非按钮用 `v-a11y-click`，图片有 alt。富文本必须经 `utils/markdown.js` 的 `renderMarkdown()` 消毒后才进 `v-html`，`marked` 只许由该模块导入。
 - 页面根 `.page` 不覆写宽度/边距，页内标题用 `.section-label`，工具栏用 `page-toolbar card`，单槽操作包 `.tb-right`。多选用 `.pick-badge`。表格操作列用图标按钮，行底色必须实色；横向滚动条不占布局，参照 `horizontalWheel.js`。
-- EP 和全局样式集中 `styles/main.css`，浅深色分别校验；主题外壳专属规则必须限定宿主（如 `html.theme-warm :where(.gc-main) .page`），不增优先级；手机端 `.page` 留白与分页/工具栏换行见 UI §52；不声明 serif。只用 `--z-*` 层级、统一遮罩变量，新弹窗声明宽度或 `dialog-sm/md/lg/xl`。光影在弹窗之上。按钮见 UI §18a，表格见 UI §18e，层级见 UI §29。
+- EP 和全局样式集中 `styles/main.css`，浅深色分别校验；不声明 serif。只用 `--z-*` 层级、统一遮罩变量，新弹窗声明宽度或 `dialog-sm/md/lg/xl`。光影在弹窗之上。按钮见 UI §18a，表格见 UI §18e，层级见 UI §29。
 - 入场用 GSAP，持续动画优先 CSS，以 transform 为主；长开页避开毛玻璃，禁 rAF 每帧写 ref。computed 保持纯函数，不读随机数/当前时间。复用 `utils/` 与 composables，拖拽用 `useDragResize`，真拖动才捕获指针；横滑避开输入、弹窗和横滚区。
 - 位图装饰放 `src/assets/` 并 ESM 导入，宽度通常 ≤渲染 2 倍。public 子目录不得与路由同名，不得重复托管 npm 已打包的资源。Rolldown 的 `includeDependenciesRecursively:false` 配合 `strictExecutionOrder:true`，首屏外的重型库、样式或字体延迟加载。
 
@@ -72,14 +72,14 @@
 | 光影、天气、早安、屏保 | 天文由 `SolarUtil` 计算，位置用 `Ips.realIp` / `IpGeoService`，禁止另接 ip-api。页面与光影测试共用日表及时隙；手机光影限 DEV/test/staging。新桌沿物件按规范登记。早安用 `morning.js`；屏保共用本机偏好。 | 需求 §4.7、§4.11.6，[桌沿物件接入规范](docs/桌沿物件接入规范.md)，UI §38、§40、§44–45 |
 | 聊天、游戏房间 | WS 由 `stores/chat.js` 单持有；同家庭或同圈可私聊。房主裁判，访客退出走 leave、房主走 end；房间局不领单机奖励。四种牌局用 `useCardRoomPlay.js`，手牌点对点发本人，公开状态只含张数与出牌区。 | 需求 §4.4.4、§4.13.2，踩坑 §11、§13 |
 | 模拟器、小游戏、成就 | 新机种同步 `GameSystem`、`emulatorSystems.js`、`copy-emulatorjs.mjs`。存档按成员隔离，载入 ROM 前预置，退出先暂停并停止主循环再拆 DOM。舞台布局用 `GameShell.vue` / `useGameView.js`。成就用 `AchievementCatalog`，只落已解锁，成就分只换等级。 | 需求 §4.13.2、§4.5.11，踩坑 §3.48、§3.52、§14，UI §43 |
-| 瓦舍炊烟（小院慢生活） | `/games/homestead` 的存档、离线结算、掉落和战斗均由服务端裁决。客户端只插值展示并定时对账，数值以 `resources/content/homestead/` 和后端引擎为准。设计与内容事实源在同级独立仓 `homestead`（与 `home_garden_moments` 平级）；内容只改独立仓后 独立仓 `homestead` 的 `sync-content.mjs` 并 `--check`，区域采集由 production-v2 接管（`zones.processing` 有意为空）。 | 需求 §4.13.2，踩坑 §15–16，UI §49、§52 |
+| 瓦舍炊烟（小院慢生活） | `/games/homestead` 的存档、离线结算、掉落和战斗均由服务端裁决。客户端只插值展示并定时对账，数值以 `resources/content/homestead/` 和后端引擎为准。设计与内容事实源在同级独立仓 `homestead`（与 `home_garden_moments` 平级）。 | 需求 §4.13.2，踩坑 §15–16，UI §49 |
 | 家圃时光 | 后端 `com.ihomy.garden`，Mapper 显式写 `games.garden_*`，DDL 在独立仓 `home_garden_moments`。入口在自家首页，须为 DEV 或非原生回环地址；`gardenPreview=1` 仅替代其中的登录条件。 | 需求 §4.21，踩坑 §16.6，UI §50 |
 | 独立产品、工具、运维 | `/kada`、`/bit-pouch`、`/wallpaper` 自管外壳；工具元数据取注册表。产品下载经 `/public/product/download` 计数再跳转。运维分页明细复用 `OpsService` 目录。 | 需求 §4.6.4、§4.12、§4.14–§4.15 |
 
 ## 验证基线与部署
 
 - 日常在仓库根执行 `node scripts/related-tests.mjs --run`。工作区有其他任务时，显式传入本次改动的仓库相对路径。零匹配、删除或重命名时补查调用方或按用例号验证，记录实际范围。全量回归限 CI、发布前或明确要求。前端改动文件须经 Prettier 并过检查。命令和用例入口在 [测试指南](test/README.md)。
-- 参考基线按原测量版本使用：V19.0 前端 Vitest 全量 2776 例全过；V14.64 前端 Vitest 1726 例 / 162 文件，lint 零警告；V14.4 首屏初始 JS 静态 import 闭包 43 chunk / 1481.00 KiB。字节体积用文件大小，测试结论以本次运行输出为准。
+- 参考基线按原测量版本使用：V14.64 前端 Vitest 1726 例 / 162 文件，lint 零警告；V14.4 首屏初始 JS 静态 import 闭包 43 chunk / 1481.00 KiB。字节体积用文件大小，测试结论以本次运行输出为准。
 - 本机 JDK 21，Node 24 LTS（最低 22.12）。`mvnw.cmd` 必须在 backend 目录运行。OneDrive 的 target 被锁先用 `scripts/clean-build-target.ps1`，按 PID 处理目标 Java 进程，禁止 `taskkill /IM java.exe`。后端单实例，日常前端用 `npm run dev`。健康检查 `/api/public/health`，运维细节 `/api/ops/health`。
 - Linux 2 GB 的生产部署用 `scripts/deploy.ps1` 上传本机构建的 jar/dist。服务端仅留产物、外挂配置、uploads、备份、日志、VERSION 与运维脚本。后端用独立 ihomy 用户和小堆，MySQL 本机，Redis 容器仅绑回环、强密码、镜像固定 tag；改密见踩坑 §7.7，版本见 §7.17。
 - SSH 端口 19068（`ssh -p`、`scp -P`），证书用 acme.sh。重装核对 nginx 的 mjs、gzip、缓存排除 API/文件与媒体 HTTPS。网页更新后冒烟清 SW 和缓存；APK 需单独经 `scripts/release-app.ps1` 构建，`app:sync` 后重新构建 web dist；iOS 走 App Store。发布、备份、恢复细则见 [Linux 部署指导](docs/部署指导-Linux.md)。
