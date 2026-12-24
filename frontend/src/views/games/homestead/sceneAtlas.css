@@ -605,6 +605,7 @@ nav :is(svg, img) {
   inset: 15% 6% 14%;
   max-height: none;
   grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 10px;
   padding: 14px;
