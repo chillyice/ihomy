@@ -33,6 +33,9 @@ html .page.game-shell.hs-shell:has(.hs-wrap:not(.is-text)),
   --hs-gold: #895223;
   --hs-brass: #a3814f;
   --hs-radius: 6px;
+  --hs-item-radius: 12px;
+  --hs-item-face: linear-gradient(155deg, var(--color-card), color-mix(in srgb, var(--color-card) 85%, #d1a96c));
+  --hs-item-inset: inset 0 0 0 2px rgb(6 14 21 / 6%);
   --hs-jade: #17473d;
   --hs-on-jade: #fff0c8;
   --hs-seal: linear-gradient(110deg, #8a321f, #a43c29);

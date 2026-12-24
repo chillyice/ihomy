@@ -202,9 +202,10 @@
 }
 .estimate {
   background: var(--hs-wash);
-  border-inline-start: 3px solid var(--color-brand);
+  border: 1px solid var(--hs-edge);
+  box-shadow: var(--hs-item-inset);
   padding: 6px 10px;
-  border-radius: var(--hs-radius);
+  border-radius: var(--hs-item-radius);
   margin-top: 8px;
   font-size: 14px;
 }

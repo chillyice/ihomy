@@ -193,9 +193,10 @@
     margin-top: 12px;
   }
   .hs-tiles .hs-tile {
-    border-radius: var(--hs-radius, 6px);
+    border-radius: var(--hs-item-radius);
+    box-shadow: var(--hs-item-inset);
     border: 1px solid var(--color-border);
-    background: linear-gradient(155deg, var(--color-card), color-mix(in srgb, var(--color-card) 85%, #d1a96c));
+    background: var(--hs-item-face);
     transition:
       border-color 0.2s,
       box-shadow 0.2s;
