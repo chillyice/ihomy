@@ -316,7 +316,7 @@
       :style="headerStyle"
       :data-pane="pane"
       :data-skill="pane === 'WORK' ? activeSkill : undefined"
-      :class="{ 'is-text': textMode, 'atlas-ready': atlasReady, 'atlas-open': atlasReady && atlasOpen }"
+      :class="{ 'is-text': textMode, 'atlas-ready': atlasReady, 'atlas-journal': journalOpen, 'atlas-open': atlasReady && atlasOpen }"
     >
       <MapSiteDialog
         v-if="mapBuilding"
@@ -336,6 +336,7 @@
         :pane="pane"
         v-if="atlasReady"
         :open="atlasOpen"
+        :journal="journalOpen"
         :order-mode="orderMode"
         :field-work="isFieldWork"
         @hide-order="orderMode = ''"
@@ -385,7 +386,7 @@
       </SceneAtlas>
       <CurrentWork
         ref="workBar"
-        v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queueRows.length || recentWork || recentBattle)"
+        v-if="atlasReady && !journalOpen && (currentAction || serviceJob || queueRows.length || recentWork || recentBattle)"
         :recent="recentWork"
         :campaign="workVitals"
         :arena-clock="arenaClock"
@@ -442,7 +443,24 @@
         <el-button type="primary" @click="loadState">{{ $t('games.homestead.retry') }}</el-button>
       </div>
 
-      <div v-else class="hs-grid">
+      <div
+        v-else
+        class="hs-grid"
+        :role="journalOpen ? 'dialog' : undefined"
+        :aria-modal="journalOpen || undefined"
+        :aria-label="journalOpen ? journalLabels[pane] : undefined"
+        @keydown.esc="closeJournal"
+      >
+        <button
+          v-if="journalOpen"
+          ref="journalClose"
+          type="button"
+          class="journal-close"
+          :aria-label="journalLabels.close"
+          @click="atlasOpen = false"
+        >
+          ×
+        </button>
         <SkillRail
           :expansions="expansions"
           :show-village="!textMode"
@@ -1280,6 +1298,7 @@ import { sceneChoices, stations } from './homestead/sceneWork'
 import HouseRegister from './homestead/HouseRegister.vue'
 import SkillsJournal from './homestead/SkillsJournal.vue'
 import MapSiteDialog from './homestead/MapSiteDialog.vue'
+import { atlasMessages } from './homestead/atlasMessages'
 import SceneAtlas from './homestead/SceneAtlas.vue'
 import { jobTier, trades, locate } from './homestead/sceneAtlas'
 import SoundSettings from './homestead/SoundSettings.vue'
@@ -1790,7 +1809,7 @@ function completeOrder(code, runs) {
   orderMode.value = ''
   if (code) return openWorkAction(activeSkill.value, code, runs)
   if (currentAction.value || serviceJob.value) {
-    atlasOpen.value = true
+    showWorkPage()
     nextTick(() => workBar.value?.showDetails())
   } else navigate(activeSkill.value)
 }
@@ -1805,6 +1824,29 @@ watch(textMode, () => {
 })
 
 const atlasReady = computed(() => !loading.value && !loadError.value && !textMode.value)
+const journalPane = computed(() => ['BAG', 'GEAR', 'QUEST', 'SKILLS'].includes(pane.value))
+const journalOpen = computed(() => atlasReady.value && atlasOpen.value && journalPane.value)
+const journalLabels = computed(() => atlasMessages[locale.value] || atlasMessages.en)
+const journalClose = ref(null)
+let journalTrigger
+watch(journalOpen, (open) => {
+  if (open) {
+    journalTrigger = document.activeElement
+    nextTick(() => journalClose.value?.focus({ preventScroll: true }))
+  } else if (!atlasOpen.value) {
+    nextTick(() => journalTrigger?.focus({ preventScroll: true }))
+  }
+})
+function closeJournal(event) {
+  if (journalOpen.value && !event.defaultPrevented) {
+    event.stopPropagation()
+    atlasOpen.value = false
+  }
+}
+function showWorkPage() {
+  if (journalPane.value) pane.value = 'WORK'
+  atlasOpen.value = true
+}
 function resumeAtlas() {
   if (isFieldWork.value)
     return pickScene(
@@ -1812,7 +1854,7 @@ function resumeAtlas() {
       trades.includes(currentAction.value.skill) ? jobTier(currentAction.value, content.value?.production?.gatheringJobs || []) : 0,
       'progress',
     )
-  atlasOpen.value = true
+  showWorkPage()
   nextTick(() => enterGame(currentAction.value?.battle ? 'DUNGEON' : undefined))
 }
 const mapBuilding = ref('')
@@ -2596,7 +2638,31 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-wrap.atlas-open {
   box-sizing: border-box;
-  padding-block: 72px 64px;
+  padding-block: 72px 88px;
+}
+.hs-wrap.atlas-journal {
+  padding: clamp(16px, 5vh, 60px) max(13px, 3%) 88px;
+}
+.hs-wrap.atlas-journal > .hs-grid {
+  width: min(100%, 1120px);
+  align-self: center;
+  grid-template-rows: minmax(0, 1fr);
+  box-shadow: 0 12px 40px var(--overlay-scrim);
+  border: 1px solid var(--color-border);
+}
+.journal-close {
+  position: absolute;
+  top: -10px;
+  right: -9px;
+  z-index: var(--z-content);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid #dcb675;
+  background: #153b32;
+  color: #fff1cd;
+  font-size: 24px;
+  cursor: pointer;
 }
 .hs-wrap.atlas-open > :not(.atlas) {
   position: relative;

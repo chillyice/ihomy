@@ -456,14 +456,10 @@ nav :is(svg, img) {
 .opened .top {
   top: 5px;
 }
-.opened nav {
-  bottom: 4px;
-}
-.opened nav :is(svg, img) {
-  display: inline-block;
-  vertical-align: middle;
-  width: 19px;
-  margin-right: 5px;
+.journal-mask {
+  position: absolute;
+  inset: 0;
+  background: var(--overlay-scrim);
 }
 @container (max-width:740px) {
   .top {
@@ -486,9 +482,6 @@ nav :is(svg, img) {
   nav {
     padding: 3px 7px;
   }
-  .opened nav :is(svg, img) {
-    display: none;
-  }
   .title {
     font-size: 17px;
   }
@@ -500,10 +493,6 @@ nav :is(svg, img) {
   }
 }
 @container (max-height:500px) {
-  .atlas nav button {
-    padding: 2px 12px;
-  }
-  nav :is(svg, img),
   .title {
     display: none;
   }

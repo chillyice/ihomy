@@ -8,7 +8,8 @@
     @keydown.esc.stop="back"
   >
     <div
-      v-show="!open"
+      v-show="!open || journal"
+      :inert="journal"
       ref="viewport"
       class="view"
       :class="{ 'peak-ground': training, miniature: w < 720, overland: id === 'world', regional: regions.includes(id) || id === 'river' }"
@@ -128,7 +129,7 @@
     </div>
     <button v-if="quiet" class="restore" @click="quiet = false">‹ {{ t('exitScene') }}</button>
     <template v-else>
-      <div class="top">
+      <div v-if="!journal" class="top">
         <div class="identity">
           <div class="status">
             <button class="portrait" v-if="!open" :aria-label="t('profile')" @click="profileOpen = true"></button>
@@ -225,6 +226,7 @@
         </button>
       </div>
       <slot :scene="id" :on-site="immersed" />
+      <div v-if="journal" class="journal-mask" aria-hidden="true" @click="emit('close')"></div>
       <nav>
         <button
           :class="{ 'is-current': open && pane === key }"
@@ -292,6 +294,7 @@ const props = defineProps({
   skills: { type: Array, default: () => [] },
   pane: String,
   open: Boolean,
+  journal: Boolean,
   orderMode: String,
   fieldWork: Boolean,
   activity: Object,
