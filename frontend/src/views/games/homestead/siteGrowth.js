@@ -1,9 +1,24 @@
 import { workshops, trades } from './sceneAtlas'
 
-const kitchens = import.meta.glob('../../../assets/games/homestead/atlas/kitchen/*.webp', { eager: true, import: 'default' })
-export function kitchenScene(row, level) {
-  if (row?.code !== 'STOVE_HOUSE') return
-  return kitchens['../../../assets/games/homestead/atlas/kitchen/' + level + '.webp']
+const rooms = import.meta.glob('../../../assets/games/homestead/atlas/{kitchen,wine,dye,bench,alchemy,forge,trade,quench}/*.webp', {
+  eager: true,
+  import: 'default',
+})
+// Match building codes, since the paired decorations share the workshop's skill.
+const roomByCode = {
+  STOVE_HOUSE: 'kitchen',
+  WINE_CELLAR: 'wine',
+  DYE_WORKS: 'dye',
+  WORKSHOP: 'bench',
+  ALCHEMY_LAB: 'alchemy',
+  SMITHY: 'forge',
+  TRADE_OFFICE: 'trade',
+  QUENCH_ROOM: 'quench',
+}
+export function workshopScene(row, level = row?.level) {
+  const room = roomByCode[row?.code]
+  if (!room || row.group === 'DECOR') return
+  return rooms['../../../assets/games/homestead/atlas/' + room + '/' + level + '.webp']
 }
 
 export function siteSkill(id) {

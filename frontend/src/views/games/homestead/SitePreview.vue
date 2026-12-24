@@ -1,6 +1,6 @@
 <template>
   <div class="vista" :style="backdrop">
-    <div v-if="!kitchen" class="model" :class="{ indoor: tile }">
+    <div class="model" :class="{ indoor: tile, workshop }">
       <YardLandmark :key="row.code + level" :code="row.code" :level="level" :max-level="row.maxLevel" />
       <YardActivity v-if="row.level === level" :phase="row.phase" />
     </div>
@@ -13,14 +13,14 @@ import YardLandmark from './YardLandmark.vue'
 import YardActivity from './YardActivity.vue'
 import peaks from '../../../assets/games/homestead/landscape/peaks.webp'
 import { isTraining, practiceBackdrop } from './trainingPeak'
-import { kitchenScene, siteBackdrop } from './siteGrowth'
+import { workshopScene, siteBackdrop } from './siteGrowth'
 import home from '../../../assets/games/homestead/atlas/home.webp'
 const props = defineProps({ row: Object, level: Number, title: String })
 const sheets = import.meta.glob('../../../assets/games/homestead/atlas/set-*.webp', { eager: true, import: 'default' })
-const kitchen = computed(() => kitchenScene(props.row, props.level))
+const workshop = computed(() => workshopScene(props.row, props.level))
 const tile = computed(() => siteBackdrop(props.row, props.level))
 const backdrop = computed(() => {
-  if (kitchen.value) return { backgroundImage: 'url(' + kitchen.value + ')' }
+  if (workshop.value) return { backgroundImage: 'url(' + workshop.value + ')' }
   if (isTraining(props.row.code)) return { ...practiceBackdrop(props.row.code), backgroundImage: 'url(' + peaks + ')' }
   const t = tile.value
   if (!t) return { backgroundImage: 'url(' + home + ')' }
@@ -57,6 +57,11 @@ const backdrop = computed(() => {
   width: 37%;
   left: 61%;
   bottom: 1%;
+}
+.model.workshop {
+  width: 21%;
+  left: auto;
+  right: 2%;
 }
 strong {
   position: absolute;

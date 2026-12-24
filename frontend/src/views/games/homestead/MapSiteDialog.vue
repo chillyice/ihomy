@@ -1,13 +1,18 @@
 <template>
   <ActionDialog sheet :model-value="!!row" :title="row?.name || ''" @update:model-value="!$event && emit('close')">
+    <template v-if="workshopScene(row)" #header="{ titleId }">
+      <span :id="titleId" class="el-dialog__title workshop-title"
+        ><ReferenceIcon :skill="row.skill" :code="row.code" :size="24" />{{ row.name }}</span
+      >
+    </template>
     <section v-if="row" class="onsite">
-      <template v-if="row.code === 'STOVE_HOUSE'">
+      <template v-if="workshopScene(row)">
         <div class="preview-heading">
           <b>{{ t('practicePreview') }} · {{ t('stage', { n: previewLevel }) }}</b
           ><span>{{ t('practiceNow') }} · {{ t('stage', { n: row.level }) }}</span>
         </div>
         <SitePreview :row="row" :level="previewLevel" title="" />
-        <div class="practice-scale kitchen-scale" role="group" :aria-label="t('practicePreview')">
+        <div class="practice-scale workshop-scale" role="group" :aria-label="t('practicePreview')">
           <button
             v-for="(_, level) in row.maxLevel + 1"
             :key="level"
@@ -52,10 +57,12 @@
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { workshopScene } from './siteGrowth'
 import { isTraining } from './trainingPeak'
 import { useI18n } from 'vue-i18n'
 import { atlasMessages } from './atlasMessages'
 import ActionDialog from './ActionDialog.vue'
+import ReferenceIcon from './ReferenceIcon.vue'
 import SitePreview from './SitePreview.vue'
 import YardBuild from './YardBuild.vue'
 defineOptions({ inheritAttrs: false })
@@ -116,6 +123,11 @@ const partner = computed(() => props.row?.skill && props.rows.find((r) => r.grou
   min-width: 0;
 }
 
+.workshop-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .preview-heading {
   display: flex;
   justify-content: space-between;
@@ -125,11 +137,11 @@ const partner = computed(() => props.row?.skill && props.rows.find((r) => r.grou
 .preview-heading b {
   color: var(--color-brand);
 }
-.kitchen-scale {
+.workshop-scale {
   grid-template-columns: repeat(11, minmax(0, 1fr));
   font-size: 14px;
 }
-.kitchen-scale button[aria-pressed='true'] {
+.workshop-scale button[aria-pressed='true'] {
   background: var(--color-brand);
   color: var(--color-card);
   border-radius: 6px;

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import {
-  kitchenScene,
+  workshopScene,
   fitInvestment,
   siteSkill,
   siteInterior,
@@ -24,11 +24,24 @@ describe('site upgrades', () => {
     for (const row of buildings.filter((r) => r.group !== 'DECOR' && !r.code.startsWith('DECOR_') && workshops[r.skill]))
       expect(siteSkill(sceneForTarget(siteDestination(row)))).toBe(row.skill)
   })
-  it('loads one whole kitchen per level without changing the paired decoration', () => {
-    const scenes = Array.from({ length: 11 }, (_, level) => kitchenScene({ code: 'STOVE_HOUSE' }, level))
-    expect(scenes.every(Boolean)).toBe(true)
-    expect(new Set(scenes).size).toBe(11)
-    expect(kitchenScene({ code: 'DECOR_COOKING' }, 1)).toBeUndefined()
+  it('loads one full scene per workshop stage and keeps decorations separate', () => {
+    const scenes = new Set()
+    for (const row of buildings) {
+      if (!workshops[row.skill] || row.group === 'DECOR') {
+        expect(workshopScene(row, 1)).toBeUndefined()
+        continue
+      }
+      for (let level = 0; level <= row.max_level; level++) {
+        const url = workshopScene(row, level)
+        expect(url).toBeTruthy()
+        expect(workshopScene({ ...row, level })).toBe(url)
+        expect(scenes.has(url)).toBe(false)
+        scenes.add(url)
+      }
+      expect(workshopScene(row, row.max_level + 1)).toBeUndefined()
+    }
+    expect(scenes.size).toBe(88)
+    expect(workshopScene(undefined)).toBeUndefined()
   })
   it('uses the same tile at levels 1, 5 and 9 across three backgrounds', () => {
     for (const skill of Object.keys(workshops)) {
