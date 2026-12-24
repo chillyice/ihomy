@@ -2,7 +2,7 @@
   <aside v-if="mode" class="order-sheet" :aria-label="t('work')">
     <header>
       <template v-if="row">
-        <button type="button" class="back" :aria-label="t('back')" @click="selected = ''">‹</button>
+        <button type="button" class="back" :aria-label="t('back')" @click="backToList">‹</button>
         <h2><MaterialIcon :code="row.outputs[0]?.item" /> {{ row.name }}</h2>
         <small>Lv.{{ row.level }}</small>
       </template>
@@ -16,10 +16,14 @@
             ><input type="checkbox" v-model="ready" />{{ t('ready') }}</label
           >
         </div>
-        <div class="catalog order-scroll">
-          <button v-for="r in choices" :key="r.code" @click="select(r)">
-            <MaterialIcon :code="r.outputs[0]?.item" /><span :title="r.name"
-              >{{ r.name }}<small v-if="r.state === 'LOCKED'"> Lv.{{ r.level }}</small></span
+        <div ref="catalog" class="catalog order-scroll">
+          <button v-for="r in choices" :key="r.code" :data-state="r.state" @click="select(r)">
+            <MaterialIcon :code="r.outputs[0]?.item" />
+            <span
+              >{{ r.name
+              }}<small>{{
+                r.state === 'READY' ? t('ready') : r.state === 'LOCKED' ? t('requiresLevel', { n: r.level }) : r.tagText
+              }}</small></span
             >
           </button>
         </div>
@@ -132,7 +136,7 @@
   </template>
 </template>
 <script setup>
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { homesteadApi } from '@/api'
 import { batchEstimate, queueAdmission } from '@/utils/games/homesteadPlan'
@@ -197,7 +201,15 @@ function setCount(input) {
   count.value = input.value === '' ? 0 : Math.max(1, Math.min(9999, Math.trunc(Number(input.value)) || 1))
   input.value = count.value || ''
 }
+const catalog = ref(null)
+let scrollTop = 0
+async function backToList() {
+  selected.value = ''
+  await nextTick()
+  if (catalog.value) catalog.value.scrollTop = scrollTop
+}
 function select(r) {
+  scrollTop = catalog.value.scrollTop
   selected.value = r.code
   count.value = 0
 }

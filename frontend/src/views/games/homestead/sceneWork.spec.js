@@ -16,6 +16,11 @@ describe('scene orders', () => {
     expect(sceneChoices(rows, jobs, 2)).toEqual([rows[1]])
     expect(sceneChoices(rows, jobs, 0)).toEqual(rows.slice(0, 2))
   })
+  it('groups available jobs first without reordering peers or changing the source', () => {
+    const rows = ['LOCKED', 'MATERIALS', 'READY', 'BUILDING', 'READY', 'MATERIALS'].map((state, i) => ({ code: String(i), state }))
+    expect(sceneChoices(rows, [], 0).map((r) => r.code)).toEqual(['2', '4', '1', '5', '3', '0'])
+    expect(rows.map((r) => r.code)).toEqual(['0', '1', '2', '3', '4', '5'])
+  })
   it('stops finite timers at their last cycle and never invents an endless ETA', () => {
     const timer = { start: 100, unit: 5000, cycles: 3 }
     expect(timeLeft(timer, 6300)).toEqual({ cycle: 3800, total: 8800 })

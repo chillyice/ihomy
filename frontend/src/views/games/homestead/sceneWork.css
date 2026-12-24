@@ -178,6 +178,31 @@
 .catalog button span {
   overflow-wrap: anywhere;
 }
+.catalog button small {
+  display: block;
+  margin-top: 3px;
+  font:
+    13px/1.3 'Microsoft YaHei',
+    sans-serif;
+  color: #70482a;
+}
+.catalog [data-state='READY'] {
+  background: #edf2d8;
+  border-color: #83966d;
+}
+.catalog [data-state='READY'] small {
+  color: #175646;
+}
+.catalog [data-state='MATERIALS'] small {
+  color: #a53824;
+}
+.catalog [data-state='LOCKED'] {
+  background: #e9e3d6;
+  border-color: #b6ad9f;
+}
+.catalog [data-state='LOCKED'] small {
+  color: #59564e;
+}
 .order-sheet .back {
   flex: none;
   font-size: 24px;

@@ -1,7 +1,10 @@
 import { jobTier } from './sceneAtlas'
 export const stations = ['COOKING', 'BREWING', 'CRAFT', 'SEWING', 'SMITH', 'ALCHEMY']
+const stateOrder = { READY: 0, MATERIALS: 1, BUILDING: 2, LOCKED: 3 }
 export function sceneChoices(rows, jobs, tier) {
-  return rows.filter((r) => !r.battle && !r.code.startsWith('RECYCLE_') && (!tier || jobTier(r.definition, jobs) === tier))
+  return rows
+    .filter((r) => !r.battle && !r.code.startsWith('RECYCLE_') && (!tier || jobTier(r.definition, jobs) === tier))
+    .sort((a, b) => (stateOrder[a.state] ?? 4) - (stateOrder[b.state] ?? 4))
 }
 export function timeLeft(timer, now) {
   if (!timer) return null
