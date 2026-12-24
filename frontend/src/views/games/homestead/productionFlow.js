@@ -3,6 +3,13 @@ import { workCategory } from '@/utils/games/homesteadWorkList'
 import { gearPurpose } from '@/utils/games/homesteadComparison'
 
 // 一张卡对应一个可执行的工作。只索引当前技能的确定产物，不将额外掉落当作配方原料来源。
+function craftState(row) {
+  if (row.levelOk === false) return 'LOCKED'
+  if (row.gate) return 'BUILDING'
+  if (row.pending) return 'PENDING'
+  if (row.maxed) return 'MAX'
+  return row.ok || row.alternate?.ok ? 'READY' : 'MATERIALS'
+}
 export function productionNodes(actions, tools, gear, itemName) {
   const intermediate = new Set(actions.flatMap((row) => (row.inputs || []).map((x) => x.item)))
   const jobs = actions.map((row) => {
@@ -18,6 +25,8 @@ export function productionNodes(actions, tools, gear, itemName) {
       stage,
       tier: row.product?.tier,
       level: row.level,
+      state: row.state,
+      hint: row.tagText,
       muted: ['LOCKED', 'BUILDING'].includes(row.state),
       inputs: row.inputs || [],
       outputs: row.outputs || [],
@@ -33,6 +42,8 @@ export function productionNodes(actions, tools, gear, itemName) {
     stage: 3,
     tier: tool ? row.tier : gearTier(row),
     level: row.requireLevel,
+    state: craftState(row),
+    hint: row.gate || row.pending || row.lackText,
     muted: row.levelOk === false || !!row.gate,
     inputs: row.craftCost?.materials || [],
     outputs: [],

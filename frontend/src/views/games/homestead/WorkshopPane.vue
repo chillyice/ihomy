@@ -639,6 +639,7 @@ const bandName = (tier) => {
 const researchPanel = ref(null)
 const studyTier = ref(props.researchFocus)
 const studyOpen = ref(!!props.researchFocus)
+defineExpose({ studyOpen })
 watch(
   () => props.researchFocus,
   (tier) => {
@@ -822,6 +823,7 @@ function chooseMode(replace) {
   quote.value = null
 }
 function pickCraft(key) {
+  if (props.embedded) studyOpen.value = false
   trialOpen.value = false
   craftSlot.value = null
   chosen.value = key

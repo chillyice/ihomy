@@ -102,71 +102,84 @@
         <button v-if="returnWork" class="back-recipe" type="button" @click="$emit('back')">
           ← {{ $t('games.homestead.materialsPlan.back', { item: returnWork }) }}
         </button>
-        <section v-if="row.inputs.length" class="work-cost">
-          <div class="work-row-title">
-            <h3>{{ $t('games.homestead.workCard.cost') }}</h3>
-            <span v-if="plan">{{ $t('games.homestead.workCard.nowQty', { n: plan.available }) }}</span>
-            <span v-if="plan?.atTail != null && plan.atTail !== plan.available">{{
-              $t(editing ? 'games.homestead.queue.beforeCount' : 'games.homestead.workCard.afterQty', { n: plan.atTail })
-            }}</span>
-          </div>
-          <div class="work-materials">
-            <button
-              type="button"
-              v-for="need in plan?.bill || row.inputs"
-              :key="need.item"
-              :data-hs-item="need.item"
-              :class="{ 'is-short': need.have < need.qty && (need.atTail ?? need.have) < need.qty }"
-              @click="inspectMaterial(need.item)"
-            >
-              <span class="work-amount"
-                ><MaterialIcon v-if="itemArt(need.item)" :code="need.item" /><el-icon v-else><Box /></el-icon>
-                <b>×{{ fmtNumber(need.qty) }}</b>
-              </span>
-              <span class="cost-name">{{ need.name }}</span>
-              <span class="stock">
-                <template v-if="need.atTail != null && need.atTail !== need.have">
-                  {{ $t(editing ? 'games.homestead.queue.beforeStock' : 'games.homestead.workCard.tail', { n: fmtNumber(need.atTail) }) }}
-                  <small v-if="need.atTail < need.qty">{{
-                    $t('games.homestead.workCard.below', { n: fmtNumber(need.qty - need.atTail) })
-                  }}</small>
-                </template>
-                <template v-else-if="need.have < need.qty">{{
-                  $t('games.homestead.workCard.below', { n: fmtNumber(need.qty - need.have) })
-                }}</template>
-                <template v-else>{{ $t('games.homestead.workCard.current', { n: fmtNumber(need.have) }) }}</template>
-              </span>
-            </button>
-          </div>
-        </section>
-        <section class="work-yield">
-          <div class="work-row-title">
-            <h3>{{ $t('games.homestead.workCard.gain') }}</h3>
-            <span v-if="row.product?.kitchenPrice">{{
-              row.kitchenRemaining
-                ? $t('games.homestead.market.kitchen', { n: fmtNumber(row.product.kitchenPrice) })
-                : $t('games.homestead.market.innFull')
-            }}</span>
-            <span v-if="row.zone || row.gatherAll">{{ $t('games.homestead.workCard.oneOf') }}</span>
-            <span v-else-if="runTimesValue > 1">{{ $t('games.homestead.workCard.total', { n: fmtNumber(runTimesValue) }) }}</span>
-            <span v-else-if="row.maxed || preview?.maxed">{{ $t('games.homestead.workCard.per') }}</span>
-            <span v-if="!row.maxed && !preview?.maxed">{{ $t('games.homestead.workCard.perXp', { n: preview?.xp ?? row.xp }) }}</span>
-          </div>
-          <div class="work-yields">
-            <button
-              v-for="gain in gainRows"
-              :key="gain.key"
-              type="button"
-              :data-hs-item="gain.item"
-              :class="{ chance: gain.rare }"
-              @click="inspectMaterial(gain.item)"
-            >
-              <MaterialIcon v-if="itemArt(gain.item)" :code="gain.item" /><el-icon v-else><Box /></el-icon>
-              <span>{{ gain.name }}</span>
-              <b>{{ gain.value }}</b>
-            </button>
-          </div>
-        </section>
+        <OrderDetails
+          v-if="compactOrder"
+          v-model="orderCount"
+          :row="row"
+          :preview="preview"
+          :plan="plan"
+          :duration="etaText"
+          @inspect="inspectMaterial"
+        >
+          <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
+        </OrderDetails>
+        <template v-else>
+          <section v-if="row.inputs.length" class="work-cost">
+            <div class="work-row-title">
+              <h3>{{ $t('games.homestead.workCard.cost') }}</h3>
+              <span v-if="plan">{{ $t('games.homestead.workCard.nowQty', { n: plan.available }) }}</span>
+              <span v-if="plan?.atTail != null && plan.atTail !== plan.available">{{
+                $t(editing ? 'games.homestead.queue.beforeCount' : 'games.homestead.workCard.afterQty', { n: plan.atTail })
+              }}</span>
+            </div>
+            <div class="work-materials">
+              <button
+                type="button"
+                v-for="need in plan?.bill || row.inputs"
+                :key="need.item"
+                :data-hs-item="need.item"
+                :class="{ 'is-short': need.have < need.qty && (need.atTail ?? need.have) < need.qty }"
+                @click="inspectMaterial(need.item)"
+              >
+                <span class="work-amount"
+                  ><MaterialIcon v-if="itemArt(need.item)" :code="need.item" /><el-icon v-else><Box /></el-icon>
+                  <b>×{{ fmtNumber(need.qty) }}</b>
+                </span>
+                <span class="cost-name">{{ need.name }}</span>
+                <span class="stock">
+                  <template v-if="need.atTail != null && need.atTail !== need.have">
+                    {{ $t(editing ? 'games.homestead.queue.beforeStock' : 'games.homestead.workCard.tail', { n: fmtNumber(need.atTail) }) }}
+                    <small v-if="need.atTail < need.qty">{{
+                      $t('games.homestead.workCard.below', { n: fmtNumber(need.qty - need.atTail) })
+                    }}</small>
+                  </template>
+                  <template v-else-if="need.have < need.qty">{{
+                    $t('games.homestead.workCard.below', { n: fmtNumber(need.qty - need.have) })
+                  }}</template>
+                  <template v-else>{{ $t('games.homestead.workCard.current', { n: fmtNumber(need.have) }) }}</template>
+                </span>
+              </button>
+            </div>
+          </section>
+          <section class="work-yield">
+            <div class="work-row-title">
+              <h3>{{ $t('games.homestead.workCard.gain') }}</h3>
+              <span v-if="row.product?.kitchenPrice">{{
+                row.kitchenRemaining
+                  ? $t('games.homestead.market.kitchen', { n: fmtNumber(row.product.kitchenPrice) })
+                  : $t('games.homestead.market.innFull')
+              }}</span>
+              <span v-if="row.zone || row.gatherAll">{{ $t('games.homestead.workCard.oneOf') }}</span>
+              <span v-else-if="runTimesValue > 1">{{ $t('games.homestead.workCard.total', { n: fmtNumber(runTimesValue) }) }}</span>
+              <span v-else-if="row.maxed || preview?.maxed">{{ $t('games.homestead.workCard.per') }}</span>
+              <span v-if="!row.maxed && !preview?.maxed">{{ $t('games.homestead.workCard.perXp', { n: preview?.xp ?? row.xp }) }}</span>
+            </div>
+            <div class="work-yields">
+              <button
+                v-for="gain in gainRows"
+                :key="gain.key"
+                type="button"
+                :data-hs-item="gain.item"
+                :class="{ chance: gain.rare }"
+                @click="inspectMaterial(gain.item)"
+              >
+                <MaterialIcon v-if="itemArt(gain.item)" :code="gain.item" /><el-icon v-else><Box /></el-icon>
+                <span>{{ gain.name }}</span>
+                <b>{{ gain.value }}</b>
+              </button>
+            </div>
+          </section>
+        </template>
         <div v-if="existing" class="work-order">
           <span>
             {{ existing.current ? $t('games.homestead.queue.active') : $t('games.homestead.queue.waiting', { n: existing.index }) }}
@@ -182,7 +195,7 @@
             {{ $t(editing ? 'games.homestead.queue.another' : 'games.homestead.queue.editExisting') }}
           </button>
         </div>
-        <div v-if="!picker" class="work-fields" :class="{ 'is-existing': editing }">
+        <div v-if="!picker && !compactOrder" class="work-fields" :class="{ 'is-existing': editing }">
           <LoadoutSelect v-if="!editing" v-model="loadoutIndex" :loadouts="loadouts" />
           <label class="work-runs">
             <span>{{
@@ -201,7 +214,7 @@
           <small v-if="editing">{{ $t('games.homestead.queue.retain') }}</small>
         </div>
 
-        <div v-if="!picker" class="work-timing">
+        <div v-if="!picker && !compactOrder" class="work-timing">
           <span
             ><el-icon aria-hidden="true"><Timer /></el-icon>
             {{ timeText || cycleText }}
@@ -235,9 +248,11 @@
         <p v-if="editing?.supply && runTimesValue > editing.supply.available" class="order-notice is-short">
           {{ $t('games.homestead.queue.beforeShort', { n: editing.supply.available }) }}
         </p>
-        <p v-else-if="row.state === 'BUILDING'" class="order-notice is-short">{{ row.tagText }}</p>
+        <p v-else-if="!compactOrder && row.state === 'BUILDING'" class="order-notice is-short">{{ row.tagText }}</p>
         <p
-          v-else-if="plan && !editing && !sequence && !reliesOnQueue && plan.available > 0 && plan.available < runTimesValue"
+          v-else-if="
+            !compactOrder && plan && !editing && !sequence && !reliesOnQueue && plan.available > 0 && plan.available < runTimesValue
+          "
           class="order-notice is-short"
         >
           {{ $t('games.homestead.materialsPlan.partial', { n: plan.available }) }}
@@ -367,7 +382,7 @@
             type="button"
             class="hs-card-go"
             :class="{ 'is-stop': row.current }"
-            :disabled="busy || (!row.current && row.state !== 'READY')"
+            :disabled="busy || (!row.current && (row.state !== 'READY' || (compactOrder && plan && runTimesValue > plan.available)))"
             @click="perform(row.current ? 'STOP' : 'START')"
           >
             {{ row.current ? $t('games.homestead.stop') : $t('games.homestead.start') }}
@@ -379,6 +394,7 @@
 </template>
 
 <script setup>
+import OrderDetails from './OrderDetails.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { homesteadApi } from '@/api'
 import { filterWorkSections, workSections } from '@/utils/games/homesteadWorkList'
@@ -463,6 +479,13 @@ const {
   snapshot,
   reset,
 } = useWorkDraft(chosen, () => (props.picker ? [] : props.queueRows))
+const compactOrder = computed(() => props.embedded && !editing.value && !!props.etaText)
+const orderCount = computed({
+  get: () => runTimesValue.value,
+  set: (n) => {
+    runTimes.value = n ? String(n) : ''
+  },
+})
 const existingProgress = computed(() => ({ done: existing.value?.done, n: existing.value?.times }))
 function readRuns(event) {
   runTimes.value = event.target.value
@@ -742,6 +765,21 @@ watch(
 </script>
 
 <style scoped>
+.work-sheet :deep(.order-sheet.order-details) {
+  background: linear-gradient(125deg, #fff8df, #f3dfb9);
+  border: 1px solid #b09059;
+  border-radius: 12px;
+  padding: 12px;
+}
+.work-sheet :deep(.order-details .hs-loadout-select) {
+  margin-block: 8px;
+  font-size: 14px;
+}
+.work-sheet :deep(.order-details select) {
+  min-width: 0;
+  flex: 1;
+}
+
 .work-directory {
   display: grid;
   align-content: start;

@@ -402,7 +402,7 @@
             @details="completeOrder"
             @hide="orderMode = ''"
             @progress="showSceneProgress"
-            @pick="orderMode = 'pick'"
+            @pick="stations.includes(activeSkill) ? navigate(activeSkill) : (orderMode = 'pick')"
           />
         </template>
       </SceneAtlas>
@@ -567,10 +567,6 @@
                       xp: Math.max(0, activeTrade.need - activeTrade.xp).toLocaleString(),
                     })
               }}</span>
-              <button v-if="activeWeekly" type="button" class="hs-mini" @click="openWeekly">
-                {{ $t('games.homestead.growth.totalWeekly', { n: activeWeekly.progress, total: activeWeekly.target }) }}
-                {{ activeWeekly.claimed ? '✓' : '↗' }}
-              </button>
             </div>
             <DiscoveryPanel
               v-if="activeTrade?.kind === 'GATHER' && section === 'work' && !textMode"
@@ -626,11 +622,13 @@
                 :research="!!research && !!(tradeTools.length || tradeGear.length)"
                 @pick="pickProduction"
                 @clear="clearProduction"
-                @study="openResearch(activeSkill, research.next?.tier || research.tier)"
+                :studying="!!craftPane?.studyOpen"
+                @study="toggleResearch"
               />
               <div :class="productionBoard ? 'hs-order' : 'hs-work-host'">
                 <WorkshopPane
                   :embedded="productionBoard"
+                  ref="craftPane"
                   @selection="selectCraft"
                   :item-name="itemName"
                   @inspect="inspectWorkItem"
@@ -1838,7 +1836,6 @@ function visitAtlas(target) {
     return
   }
   if (kind === 'z') return pickScene(code, Number(tier))
-  if (stations.includes(target)) return pickScene(target)
   navigate(target)
 }
 const atlasView = ref(null)
@@ -1959,7 +1956,6 @@ const sections = computed(() => {
   return parts
 })
 const activeTrade = computed(() => skillRows.value.find((s) => s.code === activeSkill.value))
-const activeWeekly = computed(() => weekly.value.rows?.find((w) => w.skill === activeSkill.value))
 function openDiscoveryJob(job, runs = 0) {
   openWorkAction(job.skill, job.code, runs, null, true)
 }
@@ -2040,6 +2036,15 @@ const productionBoard = computed(
   () => stageSplit.value && !textMode.value && !gatheringJobs.value.length && activeSkill.value !== 'GEMCUTTING',
 )
 const boardPick = ref('')
+const craftPane = ref(null)
+function toggleResearch() {
+  if (craftPane.value?.studyOpen) {
+    if (boardPick.value) craftPane.value.studyOpen = false
+    else clearProduction()
+    return
+  }
+  openResearch(activeSkill.value, research.value.next?.tier || research.value.tier)
+}
 function clearProduction() {
   boardPick.value = ''
   craftFocus.value = ''

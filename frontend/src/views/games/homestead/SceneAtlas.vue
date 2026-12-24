@@ -281,6 +281,7 @@
   </div>
 </template>
 <script setup>
+import { stations } from './sceneWork'
 import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import portraitPeak from '../../../assets/games/homestead/landscape/peaks-portrait.webp'
@@ -723,6 +724,8 @@ function choose(to) {
   }
   if (to === 'YARD') return openYard()
   list.value = false
+  const skill = to === 'wood' ? 'CRAFT' : to
+  if (stations.includes(skill)) return emit('visit', skill)
   const building = figures.value && mapSite(to, props.buildings)
   if (building) {
     return emit('visit', 'site:' + building.code)

@@ -31,53 +31,7 @@
       </template>
       <template v-else>
         <div class="order-scroll">
-          <div class="line fine">
-            <span>{{ t('cycle') }} · {{ duration(preview?.perMs || row.perMs) }}</span
-            ><span>{{ t('xp') }} +{{ row.xp }}</span>
-          </div>
-          <section v-if="row.inputs.length">
-            <div class="line fine">
-              <b>{{ t('materials') }}</b
-              ><span>{{ t(count ? 'stock' : 'unitStock') }}</span>
-            </div>
-            <button v-for="need in row.inputs" :key="need.item" class="line material" @click="emit('inspect', need.item)">
-              <span><MaterialIcon :code="need.item" /> {{ need.name || need.item }} × {{ need.qty }}</span>
-              <b :class="{ short: need.have < need.qty * estimateCount }">{{ need.have }} / {{ need.qty * estimateCount }} ›</b>
-            </button>
-          </section>
-          <section>
-            <b class="fine">{{ row.zone || row.gatherAll ? t('possible') : t('output') }}</b>
-            <div class="line" v-for="out in row.outputs" :key="out.item">
-              <span><MaterialIcon :code="out.item" /> {{ out.name }}</span
-              ><b>× {{ quantity(out) }}</b>
-            </div>
-          </section>
-          <div class="line counter">
-            <span>{{ t('runs') }}</span
-            ><button :disabled="!count" @click="count = count > 1 ? count - 1 : 0">−</button>
-            <input
-              type="number"
-              min="1"
-              max="9999"
-              step="1"
-              :aria-label="t('runs')"
-              placeholder="∞"
-              :title="t('endless')"
-              :value="count || ''"
-              @input="setCount($event.target)"
-            />
-            <button :disabled="count >= 9999" @click="count++">＋</button>
-            <button :disabled="!cap" @click="count = plan ? cap : 10">{{ plan ? t('max', { n: cap }) : t('ten') }}</button>
-          </div>
-          <p v-if="(row.tagText || count > cap) && !admission.check" class="short">{{ row.tagText || t('notEnough') }}</p>
-          <p v-if="!count" class="fine">{{ t('endless') }}</p>
-          <div class="estimate">
-            <div class="line">
-              <span>{{ t(count ? 'estimate' : 'cycle') }} · {{ duration(estimate.estimatedMs) }}</span
-              ><b>{{ t('xp') }} +{{ row.xp * estimateCount }}</b>
-            </div>
-            <div v-for="o in estimate.outputs" :key="o.item">{{ o.name }} × {{ quantity(o) }}</div>
-          </div>
+          <OrderDetails v-model="count" v-bind="{ row, preview, plan, duration }" @inspect="emit('inspect', $event)" />
         </div>
         <div class="order-actions">
           <button class="primary" :disabled="busy || row.state !== 'READY' || estimateCount > cap" @click="submit(start)">
@@ -139,9 +93,10 @@
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { homesteadApi } from '@/api'
-import { batchEstimate, queueAdmission } from '@/utils/games/homesteadPlan'
+import OrderDetails from './OrderDetails.vue'
+import { queueAdmission } from '@/utils/games/homesteadPlan'
 import { workClock } from './workProgress'
-import { timeLeft, quantity, capFor, remainingRuns } from './sceneWork'
+import { timeLeft, capFor, remainingRuns } from './sceneWork'
 import WorkProgress from './WorkProgress.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import { orderMessages } from './orderMessages'
@@ -196,11 +151,6 @@ const estimateCount = computed(() => count.value || 1)
 const plan = computed(() => (row.value?.inputs.length ? props.planWork(row.value.code, estimateCount.value) : null))
 const cap = computed(() => capFor(plan.value))
 const admission = computed(() => queueAdmission(row.value?.state, count.value, plan.value?.atTail))
-const estimate = computed(() => batchEstimate(row.value, estimateCount.value, preview.value))
-function setCount(input) {
-  count.value = input.value === '' ? 0 : Math.max(1, Math.min(9999, Math.trunc(Number(input.value)) || 1))
-  input.value = count.value || ''
-}
 const catalog = ref(null)
 let scrollTop = 0
 async function backToList() {

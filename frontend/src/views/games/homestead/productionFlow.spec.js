@@ -31,6 +31,25 @@ const makeNodes = () =>
     (x) => x,
   )
 describe('当前手艺的工序图', () => {
+  it('材料不足仍可查看，等级与场地门槛优先于缺料', () => {
+    const nodes = productionNodes(
+      [{ ...job('木板'), state: 'MATERIALS' }],
+      [{ ...gear('木锤'), ok: true }],
+      [
+        { ...gear('护腕'), levelOk: false, gate: '研习' },
+        { ...gear('挂坠'), gate: '研习' },
+        { ...gear('木戒'), ok: false },
+      ],
+      (x) => x,
+    )
+    expect(nodes.map((n) => [n.state, n.muted])).toEqual([
+      ['MATERIALS', false],
+      ['READY', false],
+      ['LOCKED', true],
+      ['BUILDING', true],
+      ['MATERIALS', false],
+    ])
+  })
   it('点挂坠只沿上游走，保留板到柜、板到挂坠、柜到挂坠三条线', () => {
     const graph = productionGraph(makeNodes())
     const { related, edges } = productionFocus(graph, 'craft:秋杏挂坠')

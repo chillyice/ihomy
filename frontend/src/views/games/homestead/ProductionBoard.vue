@@ -13,7 +13,9 @@
         </option>
       </select>
       <label><input v-model="unlocked" type="checkbox" />{{ $t('games.homestead.workCard.unlocked') }}</label>
-      <button v-if="research" class="hs-mini" type="button" @click="$emit('study')">{{ label('study') }} ↗</button>
+      <button v-if="research" class="hs-mini" type="button" :aria-expanded="studying" @click="$emit('study')">
+        {{ label('study') }} {{ studying ? '▴' : '▾' }}
+      </button>
     </div>
     <div class="focus-viewport">
       <div v-if="selected" class="legend">
@@ -35,13 +37,15 @@
               :class="{ picked: node.id === selected }"
               :data-node="node.id"
               :style="tone(node)"
-              :title="node.title"
+              :title="[node.title, node.hint].filter(Boolean).join(' · ')"
+              :data-state="node.state"
               :aria-pressed="node.id === selected"
               @click="pick(node)"
             >
               <ReferenceIcon :code="node.art" :size="40" />
               <span
-                >{{ node.name }}<small>{{ meta(node) }}</small></span
+                >{{ node.name }}<small>{{ meta(node) }}</small
+                ><small class="status">{{ status(node) }}</small></span
               >
             </button>
           </template>
@@ -64,12 +68,14 @@
           :class="{ locked: node.muted }"
           :data-recipe="node.id"
           :style="tone(node)"
-          :title="node.title"
+          :title="[node.title, node.hint].filter(Boolean).join(' · ')"
+          :data-state="node.state"
           @click="pick(node)"
         >
           <ReferenceIcon :code="node.art" :size="34" />
           <span
-            >{{ node.name }}<small>{{ meta(node) }}</small></span
+            >{{ node.name }}<small>{{ meta(node) }}</small
+            ><small class="status">{{ status(node) }}</small></span
           >
         </button>
       </div>
@@ -84,7 +90,15 @@ import { useI18n } from 'vue-i18n'
 import ReferenceIcon from './ReferenceIcon.vue'
 import { tierLabel } from '@/utils/games/homesteadTier'
 import { productionFocus, productionGraph, productionNodes } from './productionFlow'
-const props = defineProps({ actions: Array, tools: Array, gear: Array, itemName: Function, selected: String, research: Boolean })
+const props = defineProps({
+  actions: Array,
+  tools: Array,
+  gear: Array,
+  itemName: Function,
+  selected: String,
+  research: Boolean,
+  studying: Boolean,
+})
 const emit = defineEmits(['pick', 'clear', 'study'])
 const { t, locale } = useI18n()
 const { t: label } = useI18n({
@@ -101,6 +115,10 @@ const { t: label } = useI18n({
       reset: '查看全部',
       uses: '全部用途',
       study: '工艺研习',
+      READY: '可做',
+      MATERIALS: '无材料',
+      LOCKED: '需{n}级',
+      MAX: '已满阶',
     },
     en: {
       before: 'Materials',
@@ -113,6 +131,10 @@ const { t: label } = useI18n({
       reset: 'Show all',
       uses: 'All uses',
       study: 'Research',
+      READY: 'Ready',
+      MATERIALS: 'Missing materials',
+      LOCKED: 'Requires Lv.{n}',
+      MAX: 'Max tier',
     },
   },
 })
@@ -153,8 +175,13 @@ const stagesShown = computed(() =>
 )
 const focused = computed(() => columns.value.map((rows) => rows.filter((n) => focus.value.related.has(n.id))))
 const tone = (n) => ({ '--rim': n.tier >= 1 && n.tier <= 9 ? `var(--tier-${n.tier})` : 'var(--hs-line-soft)' })
+function status(n) {
+  return ['READY', 'MATERIALS', 'LOCKED', 'MAX'].includes(n.state) ? label(n.state, { n: n.level }) : n.hint
+}
 const meta = (n) =>
-  [tierLabel(n.tier, locale.value), n.level ? t('games.homestead.workCard.level', { n: n.level }) : ''].filter(Boolean).join(' · ')
+  [tierLabel(n.tier, locale.value), n.level && n.state !== 'LOCKED' ? t('games.homestead.workCard.level', { n: n.level }) : '']
+    .filter(Boolean)
+    .join(' · ')
 function pick(n) {
   if (n.id !== props.selected) emit('pick', n)
 }
@@ -328,6 +355,20 @@ watch(() => focus.value.edges.map((e) => e.from + '>' + e.to).join('|'), draw, {
   color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 400;
+}
+.recipe[data-state='READY'] {
+  background: color-mix(in srgb, #83ad69 16%, var(--color-card));
+}
+.recipe[data-state='READY'] .status {
+  color: color-mix(in srgb, #24965d 65%, var(--color-text));
+  font-weight: 700;
+}
+.recipe[data-state='MATERIALS'] .status {
+  color: color-mix(in srgb, #db5334 65%, var(--color-text));
+}
+.recipe[data-state='LOCKED'] {
+  background: var(--color-bg-2);
+  border-color: var(--hs-line-soft);
 }
 .recipe.locked {
   color: var(--color-text-secondary);
