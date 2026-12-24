@@ -22,8 +22,8 @@
       <img v-if="z < 1 || (training && (h < height || w < width))" class="ink-backdrop" alt="" :src="art" />
       <div ref="canvas" class="canvas" :class="{ 'yard-portrait': width < height && yardScenes.includes(id) && z < 1 }">
         <div class="land" :style="geometry">
-          <TerrainArt v-if="hasTerrain" :art="art" :crop="crop" :world="id === 'world'" :edge="raisedEdge" />
-          <img v-else :src="art" :style="crop" alt="" draggable="false" />
+          <img :key="id" :src="art" :style="crop" alt="" draggable="false" />
+          <TerrainArt v-if="raisedEdge" :art="art" :crop="crop" :world="id === 'world'" :edge="raisedEdge" />
           <div
             :style="{ left: portraitSite }"
             class="scene-site"
@@ -130,23 +130,37 @@
     <template v-else>
       <div class="top">
         <div class="identity">
-          <button class="status" @click="resume">
-            <span class="portrait" v-if="!open" aria-hidden="true"></span>
-            <span class="readout">
+          <div class="status">
+            <button class="portrait" v-if="!open" :aria-label="t('profile')" @click="profileOpen = true"></button>
+            <button class="readout" @click="profileOpen = true">
               <strong
-                >{{ player }} <small>{{ $t('games.homestead.coins') }} {{ money }}</small></strong
+                >{{ player }}
+                <small :aria-label="$t('games.homestead.coins') + money"
+                  ><MaterialIcon code="COIN" class="coin" /> {{ money }}</small
+                ></strong
               >
               <template v-if="!open"
                 ><span v-for="bar in bars" :key="bar.code" class="meter" :class="bar.code">
-                  <i :style="{ width: (100 * bar.value) / bar.max + '%' }"></i>{{ bar.code }} {{ bar.value }} / {{ bar.max }}</span
+                  <i :style="{ transform: `translateX(${100 * (bar.value / bar.max - 1)}%)` }"></i>{{ t(bar.code) }} {{ bar.value }} /
+                  {{ bar.max }}</span
                 ></template
               >
-            </span>
-            <span class="task"
-              ><small>{{ activity?.name || (battle ? t('battle') : t('idle')) }} {{ activity?.paused ? t('paused') : runs }}</small>
-              <WorkProgress v-if="timer && activity" :timer="timer" :label="activity.name"
-            /></span>
-          </button>
+            </button>
+            <button class="task" @click="resume">
+              <small
+                ><span>{{ activity?.name || (battle ? t('battle') : t('idle')) }}</span>
+                <b v-if="activity?.paused">{{ t('paused') }}</b>
+                <b v-if="activity || battle">{{ remainingRuns(head, t) }}</b></small
+              >
+              <WorkProgress v-if="timer && activity" :timer="timer" :label="activity.name" />
+            </button>
+          </div>
+          <AtlasProfile
+            v-model="profileOpen"
+            :player="player"
+            :skills="skills"
+            :work="activity?.name || (battle ? t('battle') : t('idle'))"
+          />
           <div v-if="!open" class="loot" aria-live="polite">
             <div v-for="g in gains" :key="g.id">{{ g.name }} +{{ g.qty }}</div>
           </div>
@@ -254,6 +268,7 @@ import portraitPeak from '../../../assets/games/homestead/landscape/peaks-portra
 import peaks from '../../../assets/games/homestead/landscape/peaks.webp'
 import { trainingPlots, portraitPlots } from './trainingPeak'
 import orchard from '../../../assets/games/homestead/landscape/grove.webp'
+import { remainingRuns } from './sceneWork'
 import TerrainArt from './TerrainArt.vue'
 import MapFigure from './MapFigure.vue'
 import { villageTiles, terrainEdge, mapIcon, mapSite } from './villages'
@@ -263,6 +278,8 @@ import { vitalBars } from './currentWorkBattle'
 import { Grid } from '@element-plus/icons-vue'
 import { gsap } from 'gsap'
 import { atlasMessages } from './atlasMessages'
+import AtlasProfile from './AtlasProfile.vue'
+import MaterialIcon from './MaterialIcon.vue'
 import PaintedActor from './PaintedActor.vue'
 import { ElMessage } from '@/utils/overlayFeedback'
 import { siteSkill, siteInterior, projectUpdates } from './siteGrowth'
@@ -281,7 +298,7 @@ const props = defineProps({
   player: String,
   battle: Object,
   timer: Object,
-  runs: String,
+  head: Object,
   buffs: Array,
   action: Object,
   vitals: Object,
@@ -295,6 +312,7 @@ const props = defineProps({
 const emit = defineEmits(['visit', 'close', 'resume', 'hide-order'])
 const { t, locale } = useI18n({ useScope: 'local', messages: atlasMessages })
 const dock = ['yard', 'BAG', 'GEAR', 'QUEST', 'SKILLS']
+const profileOpen = ref(false)
 const bars = computed(() => (props.vitals?.maxHp ? vitalBars(props.vitals, props.arenaClock) : []))
 const levels = computed(() =>
   id.value === 'world' ? Object.fromEntries(regions.map((key) => [key, gateFor(key, props.jobs)])) : locks.value,
@@ -707,7 +725,7 @@ function toggleMap() {
   else choose('world')
 }
 function escape(e) {
-  if (e.key === 'Escape' && !e.defaultPrevented && document.activeElement === document.body) back()
+  if (!profileOpen.value && e.key === 'Escape' && !e.defaultPrevented && document.activeElement === document.body) back()
 }
 let observer
 onMounted(() => {

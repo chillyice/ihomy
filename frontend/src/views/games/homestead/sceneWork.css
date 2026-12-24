@@ -398,3 +398,13 @@ button.order-dock {
     min-height: 22px;
   }
 }
+
+.order-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.order-sheet .order-actions .primary {
+  margin: 0;
+}

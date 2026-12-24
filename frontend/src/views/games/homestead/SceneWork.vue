@@ -31,11 +31,11 @@
           <section v-if="row.inputs.length">
             <div class="line fine">
               <b>{{ t('materials') }}</b
-              ><span>{{ t('stock') }}</span>
+              ><span>{{ t(count ? 'stock' : 'unitStock') }}</span>
             </div>
             <button v-for="need in row.inputs" :key="need.item" class="line material" @click="emit('inspect', need.item)">
               <span><MaterialIcon :code="need.item" /> {{ need.name || need.item }} × {{ need.qty }}</span>
-              <b :class="{ short: need.have < need.qty * count }">{{ need.have }} / {{ need.qty * count }} ›</b>
+              <b :class="{ short: need.have < need.qty * estimateCount }">{{ need.have }} / {{ need.qty * estimateCount }} ›</b>
             </button>
           </section>
           <section>
@@ -47,31 +47,39 @@
           </section>
           <div class="line counter">
             <span>{{ t('runs') }}</span
-            ><button :disabled="count <= 1" @click="count--">−</button>
-            <input type="number" min="1" max="9999" step="1" :aria-label="t('runs')" :value="count" @change="setCount($event.target)" />
+            ><button :disabled="!count" @click="count = count > 1 ? count - 1 : 0">−</button>
+            <input
+              type="number"
+              min="1"
+              max="9999"
+              step="1"
+              :aria-label="t('runs')"
+              placeholder="∞"
+              :title="t('endless')"
+              :value="count || ''"
+              @input="setCount($event.target)"
+            />
             <button :disabled="count >= 9999" @click="count++">＋</button>
             <button :disabled="!cap" @click="count = plan ? cap : 10">{{ plan ? t('max', { n: cap }) : t('ten') }}</button>
           </div>
-          <p v-if="(row.tagText || count > cap) && !(queued && admission.check)" class="short">{{ row.tagText || t('notEnough') }}</p>
-          <p v-if="queued" class="fine">{{ t('next', { name: head?.name || activity?.name }) }}</p>
+          <p v-if="(row.tagText || count > cap) && !admission.check" class="short">{{ row.tagText || t('notEnough') }}</p>
+          <p v-if="!count" class="fine">{{ t('endless') }}</p>
         </template>
       </div>
       <div class="submit-row">
         <div v-if="row" class="estimate">
           <div class="line">
-            <span>{{ t('estimate') }} · {{ duration(estimate.estimatedMs) }}</span
-            ><b>{{ t('xp') }} +{{ row.xp * count }}</b>
+            <span>{{ t(count ? 'estimate' : 'cycle') }} · {{ duration(estimate.estimatedMs) }}</span
+            ><b>{{ t('xp') }} +{{ row.xp * estimateCount }}</b>
           </div>
           <div v-for="o in estimate.outputs" :key="o.item">{{ o.name }} × {{ quantity(o) }}</div>
         </div>
-        <button
-          v-if="row"
-          class="primary"
-          :disabled="busy || (queued ? full || !admission.allowed : row.state !== 'READY' || count > cap)"
-          @click="submit"
-        >
-          {{ queued ? (full ? t('full') : t('add')) : t(row.inputs.length ? 'make' : 'start', { name: row.name }) }}
-        </button>
+        <div v-if="row" class="order-actions">
+          <button class="primary" :disabled="busy || row.state !== 'READY' || estimateCount > cap" @click="submit(start)">
+            {{ t('start') }}
+          </button>
+          <button :disabled="busy || full || !admission.allowed" @click="submit(enqueue)">{{ full ? t('full') : t('add') }}</button>
+        </div>
         <button class="link" @click="emit('details', row?.code, count)">{{ t('advanced') }} ›</button>
       </div>
     </template>
@@ -129,7 +137,7 @@ import { useI18n } from 'vue-i18n'
 import { homesteadApi } from '@/api'
 import { batchEstimate, queueAdmission } from '@/utils/games/homesteadPlan'
 import { workClock } from './workProgress'
-import { timeLeft, quantity, capFor } from './sceneWork'
+import { timeLeft, quantity, capFor, remainingRuns } from './sceneWork'
 import WorkProgress from './WorkProgress.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import { orderMessages } from './orderMessages'
@@ -142,7 +150,7 @@ const props = defineProps({
   initial: String,
   activity: Object,
   timer: Object,
-  runs: String,
+
   totals: Array,
   xp: Object,
   queue: Array,
@@ -166,11 +174,12 @@ const summary = computed(() =>
   ].join('　'),
 )
 const head = computed(() => props.queue[0])
-const queued = computed(() => !!head.value || !!props.activity)
+const runs = computed(() => (props.activity ? remainingRuns(head.value, t) : ''))
+
 const query = ref(''),
   ready = ref(false),
   selected = ref(''),
-  count = ref(5),
+  count = ref(0),
   preview = ref(null)
 const choices = computed(() =>
   props.rows.filter(
@@ -180,17 +189,18 @@ const choices = computed(() =>
   ),
 )
 const row = computed(() => choices.value.find((r) => r.code === selected.value) || choices.value[0])
-const plan = computed(() => (row.value?.inputs.length ? props.planWork(row.value.code, count.value) : null))
+const estimateCount = computed(() => count.value || 1)
+const plan = computed(() => (row.value?.inputs.length ? props.planWork(row.value.code, estimateCount.value) : null))
 const cap = computed(() => capFor(plan.value))
 const admission = computed(() => queueAdmission(row.value?.state, count.value, plan.value?.atTail))
-const estimate = computed(() => batchEstimate(row.value, count.value, preview.value))
+const estimate = computed(() => batchEstimate(row.value, estimateCount.value, preview.value))
 function setCount(input) {
-  count.value = Math.max(1, Math.min(9999, Math.trunc(Number(input.value)) || 1))
-  input.value = count.value
+  count.value = input.value === '' ? 0 : Math.max(1, Math.min(9999, Math.trunc(Number(input.value)) || 1))
+  input.value = count.value || ''
 }
 function select(r) {
   selected.value = r?.code || ''
-  count.value = Math.max(1, Math.min(5, cap.value))
+  count.value = 0
 }
 watch(
   [() => props.mode, () => props.initial],
@@ -220,10 +230,10 @@ watch(
   },
   { immediate: true },
 )
-async function submit() {
+async function submit(send) {
   if (props.busy || !row.value) return
   const code = row.value.code
-  const result = await (queued.value ? props.enqueue : props.start)(code, count.value, null)
+  const result = await send(code, count.value, null)
   if (result && props.mode === 'pick' && row.value?.code === code) emit('progress')
 }
 </script>

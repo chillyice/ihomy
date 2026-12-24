@@ -11,3 +11,7 @@ export function timeLeft(timer, now) {
 }
 export const quantity = (o) => (o.qtyMax > o.qty ? o.qty + '–' + o.qtyMax : o.qty)
 export const capFor = (plan) => (plan ? Math.min(9999, Math.max(0, plan.available)) : 9999)
+
+export function remainingRuns(head, t) {
+  return head?.times ? t('times', { n: Math.max(0, head.times - (head.done || 0)) }) : '∞'
+}

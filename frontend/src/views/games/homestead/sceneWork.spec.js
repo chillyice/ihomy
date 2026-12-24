@@ -1,8 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { effectScope } from 'vue'
 import { useWorkGains } from './useWorkGains'
-import { sceneChoices, timeLeft, capFor, quantity } from './sceneWork'
+import { sceneChoices, timeLeft, capFor, quantity, remainingRuns } from './sceneWork'
 describe('scene orders', () => {
+  it('shows remaining runs or infinity independently of material estimates', () => {
+    const t = (_, { n }) => n + '次'
+    expect(remainingRuns({ times: 7, done: 2 }, t)).toBe('5次')
+    expect(remainingRuns({ times: 0, done: 2 }, t)).toBe('∞')
+    expect(remainingRuns({ times: 1, done: 1 }, t)).toBe('0次')
+  })
   it('isolates tier and hides combat and recycling', () => {
     const rows = ['A', 'B', 'C', 'RECYCLE_D'].map((code, i) => ({ code, battle: i === 2, definition: { code, skill: 'WOOD' } }))
     const jobs = [{ tier: 2, targets: [{ action: 'B' }] }]

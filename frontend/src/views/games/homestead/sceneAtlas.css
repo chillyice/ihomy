@@ -160,16 +160,30 @@ nav {
 .atlas .identity .status:hover {
   filter: brightness(1.1) drop-shadow(0 2px 4px #110c07be);
 }
-.atlas .identity .status:focus-visible {
+.atlas .identity .status button:focus-visible {
   outline: 2px solid #ffe6aa;
   outline-offset: 3px;
 }
-.status .portrait {
+.atlas .status button {
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  text-shadow: inherit;
+  box-shadow: none;
+  background: none;
+  text-align: inherit;
+}
+.status .coin {
+  --hs-material-size: 1.45em;
+}
+.atlas .status .portrait {
   grid-area: 1/1/3/2;
   position: relative;
   z-index: 1;
   width: 108%;
-  pointer-events: none;
   aspect-ratio: 1;
   background: url('../../../assets/games/homestead/atlas/motion-idle.webp') 21.1% 0 / 653% auto no-repeat;
   mask-image: linear-gradient(#000 0 66%, #000c 77%, transparent 99%);
@@ -192,7 +206,20 @@ nav {
   float: right;
   line-height: 1.65;
 }
-.task {
+.status .task small {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+.task small span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task small b {
+  flex: none;
+}
+.atlas .status .task {
   align-self: start;
   padding: 4px 14% 0 6%;
 }
@@ -209,10 +236,8 @@ nav {
   display: block;
   position: relative;
   isolation: isolate;
-  --cut: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
-  mask-image: linear-gradient(to right, transparent, #000 7%);
-  clip-path: var(--cut);
-  background: linear-gradient(#ffedb9, #a57038 46%, #754623 60%, #ffdc80);
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 9%);
   margin: 2px 0 0;
   padding: 2px 8px 2px 0;
   font:
@@ -227,22 +252,48 @@ nav {
 .meter i {
   content: '';
   position: absolute;
-  inset: 1px 2px 1px 0;
-  clip-path: var(--cut);
-  background: #222824;
+  inset: 0;
   z-index: -1;
+  clip-path: polygon(
+    0 11%,
+    19% 5%,
+    16% 10%,
+    55% 0,
+    85% 6%,
+    97% 4%,
+    91% 13%,
+    99% 19%,
+    95% 24%,
+    100% 34%,
+    97% 41%,
+    99% 59%,
+    94% 60%,
+    98% 75%,
+    87% 72%,
+    96% 86%,
+    75% 91%,
+    81% 96%,
+    41% 92%,
+    19% 100%,
+    24% 93%,
+    0 96%
+  );
+  background: #1b2826cc;
 }
 .meter i {
-  inset: 2px 4px 2px 0;
-  max-width: calc(100% - 4px);
-  background: linear-gradient(#eb7759, #c6402c 48%, #95241d 55%, #ce4430);
-  transition: width 0.25s;
+  background: linear-gradient(178deg, #ffffff38, transparent 46%, #35110425 80%, #ffc97958), #b43724;
+  mask-image: linear-gradient(179deg, #0009 5%, #000 9% 13%, #000a 16%, #000 19% 74%, #000b 77%, #000 81% 91%, #0007 94%);
 }
 .meter.MP {
   margin-right: 11px;
 }
 .meter.MP i {
-  background: linear-gradient(#68d1f6, #268cc6 48%, #145989 55%, #2b91ba);
+  background-color: #197699;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meter i {
+    transition: transform 0.28s ease-out;
+  }
 }
 .task .work-progress {
   margin-top: 3px;
