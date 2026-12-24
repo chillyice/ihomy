@@ -316,24 +316,45 @@ html.ht-mode .hs-yard-page-art {
   }
 }
 
-.hs-shell:has(.atlas):not(:has(.extras-pane)) > .gs-rail {
+/* 浮层挂在信息栏里，地图模式只隐藏留在原位的顶栏。 */
+.hs-shell:has(.atlas) > .gs-rail {
+  display: contents;
+}
+.hs-shell:has(.atlas) > .gs-rail > .gs-head {
   display: none;
 }
-.hs-shell:has(.atlas .extras-pane) > .gs-rail {
-  position: absolute;
-  inset: 8px 10px auto auto;
-  z-index: 20;
-  max-width: calc(100% - 20px);
-  border-radius: 16px;
+.hs-shell.game-shell .settings-actions .gs-head {
+  --gs-radius: 3px;
+  --gs-control-h: 42px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+  gap: 7px;
+  border: none;
+  background: none;
 }
-
-.hs-shell:has(.atlas) > .gs-rail .gs-head {
-  min-height: 44px;
-  padding: 6px 10px;
-}
-.hs-shell:has(.atlas) > .gs-rail .gs-head :is(.gs-title, .gs-title-extra) {
+.hs-shell .settings-actions .gs-head :is(.gs-title, .gs-title-extra) {
   display: none;
 }
-.hs-shell:has(.atlas) .atlas .extras-pane {
-  max-height: calc(100% - 155px);
+.hs-shell .settings-actions .gs-head .gs-end {
+  display: contents;
+}
+.hs-shell.game-shell .settings-actions .gs-head .el-button:not(.is-link) {
+  order: 0;
+  background: #ffffff0b;
+  border: 1px solid #bba06a77;
+  color: #fff1cd;
+  box-shadow: none;
+  margin: 0;
+  width: 100%;
+  height: auto;
+  min-height: var(--gs-control-h);
+  white-space: normal;
+}
+.hs-shell.game-shell .settings-actions .gs-head .el-button:is(:hover, :focus-visible) {
+  border-color: #e3b46d;
+  background: #ffffff1a;
+}
+.hs-shell .settings-actions .gs-head :is(.hs-utility-label, .gs-back-label, .gs-rules-label) {
+  display: inline;
 }

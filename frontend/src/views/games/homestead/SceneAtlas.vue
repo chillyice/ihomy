@@ -236,29 +236,39 @@
         >
           <img :src="yardPageArt[key.toUpperCase()]" alt="" />{{ t(key) }}
         </button>
-        <button type="button" class="extras" :aria-expanded="menu" @click="toggleMenu"><Grid />{{ t('more') }}</button>
+        <button type="button" class="extras" :aria-expanded="!!menu" @click="toggleMenu"><Grid />{{ t('more') }}</button>
       </nav>
       <aside v-if="menu" class="extras-pane">
-        <div class="shortcuts">
-          <button
-            v-for="key in ['CODEX', 'HONORS', 'YARD', 'siteList', 'RIVER', 'SHOP', 'EXPLORE', 'DUNGEON']"
-            :key="key"
-            @click="choose(key)"
-          >
-            {{ t(key) }}
-          </button>
-        </div>
-        <button v-if="activity" @click="resume">{{ t('returnJob') }} · {{ activity.name }}</button>
-        <div class="sky-options">
-          <label v-for="(values, key) in options" :key="key"
-            >{{ t(key)
-            }}<select v-model="settings[key]">
-              <option v-for="val in values" :key="val" :value="val">{{ t(val) }}</option>
-            </select></label
-          >
-        </div>
-        <small>{{ t('seasonHint') }}</small>
-        <button class="scenic" @click="scenery">{{ t('fullScene') }}</button>
+        <template v-if="menu === 'more'">
+          <div class="shortcuts">
+            <button
+              v-for="key in ['CODEX', 'HONORS', 'YARD', 'siteList', 'RIVER', 'SHOP', 'EXPLORE', 'DUNGEON']"
+              :key="key"
+              @click="choose(key)"
+            >
+              {{ t(key) }}
+            </button>
+            <button ref="settingsButton" @click="switchMenu('settings')">{{ t('settings') }}</button>
+          </div>
+          <button v-if="activity" @click="resume">{{ t('returnJob') }} · {{ activity.name }}</button>
+        </template>
+        <template v-else>
+          <div class="settings-heading">
+            <button ref="backButton" @click="back">‹ {{ t('more') }}</button>
+            <strong>{{ t('settings') }}</strong>
+          </div>
+          <div ref="settingsHost" class="settings-actions"></div>
+          <div class="sky-options">
+            <label v-for="(values, key) in options" :key="key"
+              >{{ t(key)
+              }}<select v-model="settings[key]">
+                <option v-for="val in values" :key="val" :value="val">{{ t(val) }}</option>
+              </select></label
+            >
+          </div>
+          <small>{{ t('seasonHint') }}</small>
+          <button class="scenic" @click="scenery">{{ t('fullScene') }}</button>
+        </template>
       </aside>
     </template>
   </div>
@@ -353,7 +363,10 @@ watch(
     if (done.length) ElMessage.success(t('siteDone', { name: done.map((r) => r.name + ' · ' + r.level).join('、') }))
   },
 )
-const menu = ref(false),
+const settingsHost = ref(null)
+const settingsButton = ref(null)
+const backButton = ref(null)
+const menu = ref(''),
   quiet = ref(false),
   hover = ref(''),
   now = ref(new Date())
@@ -413,10 +426,14 @@ function toggleMenu() {
   if (props.open) emit('close')
   if (props.orderMode) emit('hide-order')
   sites.value = list.value = showBuff.value = false
-  menu.value = !menu.value
+  menu.value = menu.value ? '' : 'more'
+}
+function switchMenu(page) {
+  menu.value = page
+  nextTick(() => (page === 'settings' ? backButton : settingsButton).value?.focus())
 }
 function scenery() {
-  menu.value = false
+  menu.value = ''
   quiet.value = true
   nextTick(() => root.value.focus({ preventScroll: true }))
 }
@@ -636,7 +653,7 @@ function save() {
   return { id: id.value, x: x.value, y: y.value, z: z.value }
 }
 function load(s) {
-  menu.value = false
+  menu.value = ''
   hover.value = ''
   sites.value = false
   emit('hide-order')
@@ -662,9 +679,9 @@ function openYard() {
   sites.value = false
   emit('visit', 'YARD')
 }
-defineExpose({ choose })
+defineExpose({ choose, settingsHost })
 function choose(to) {
-  menu.value = false
+  menu.value = ''
   sites.value = to === 'siteList' && !!props.buildings?.length
   if (sites.value) {
     siteFilter.value = 'allSites'
@@ -701,8 +718,9 @@ function back() {
     quiet.value = false
     return
   }
+  if (menu.value === 'settings') return switchMenu('more')
   if (menu.value) {
-    menu.value = false
+    menu.value = ''
     return
   }
   if (sites.value) {
@@ -718,7 +736,7 @@ function back() {
   if (history.value.length) load(history.value.pop())
 }
 function toggleMap() {
-  menu.value = false
+  menu.value = ''
   if (mapMode.value && !props.open && history.value.length) {
     while (history.value.length && mapMode.value) {
       load(history.value.pop())

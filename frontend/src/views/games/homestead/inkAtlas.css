@@ -62,7 +62,6 @@
   border-radius: 23% 12% 18% 9% / 8% 12% 8% 15%;
   text-shadow: none;
   box-shadow: 0 0 3px #fff1cc;
-  transform: rotate(-4deg);
   align-self: flex-start;
 }
 .atlas .view .land .inscription :is(.gate, .region-level, .marker) {
@@ -201,6 +200,10 @@
   font-size: clamp(15px, 1.35cqw, 21px);
 }
 .atlas .tools button,
+.atlas .controls button:where(:first-child) {
+  background: radial-gradient(ellipse, #0c2926e8 24%, #0b2625c9 36%, transparent 73%);
+}
+.atlas .tools button,
 .atlas .controls button {
   font-size: 18px;
   padding: 8px 14px;
@@ -223,6 +226,19 @@
   background: #ffffff0b;
   border-bottom: 1px solid #bba06a77;
   font-size: 17px;
+}
+.settings-heading {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  color: #ffe4b2;
+}
+.settings-heading button {
+  justify-self: start;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  box-shadow: none;
 }
 .sky-options label:first-child {
   grid-column: 1/-1;
@@ -351,7 +367,6 @@
   background: #9e3624;
   text-shadow: none;
   border-radius: 22% 10% 27% 12%;
-  transform: rotate(-4deg);
 }
 .atlas[data-lettering='seal'] .training .rank-mark {
   background: #1b382e;

@@ -12,6 +12,7 @@
     ]"
     :fit="false"
     :view-controls="false"
+    :head-target="atlasView?.settingsHost"
     body-align="stretch"
   >
     <template #titleExtra>

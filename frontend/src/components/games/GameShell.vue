@@ -8,107 +8,109 @@
     <!-- 头/规则/控件/房间条打包成「信息栏」:竖屏是页面顶部的一块,
          手机横屏时整块挪到左侧(游戏区独占右侧),见 main.css 的横屏档 -->
     <div class="gs-rail">
-      <header class="gs-head">
-        <el-button
-          v-if="showBack"
-          class="gs-back"
-          size="small"
-          round
-          :title="backLabel || $t('games.back')"
-          :aria-label="backLabel || $t('games.back')"
-          @click="navigateBack(router)"
-        >
-          <el-icon><ArrowLeft /></el-icon>
-          <span class="gs-back-label">{{ backLabel || $t('games.back') }}</span>
-        </el-button>
-        <span class="gs-title">{{ title }}</span>
-        <!-- 标题后缀(数独的模式/难度等):跟在游戏名后面,手机档自动收窄 -->
-        <div v-if="$slots.titleExtra" class="gs-title-extra"><slot name="titleExtra" /></div>
-        <div class="gs-end">
-          <slot name="head" />
-          <el-tag v-if="gamepadConnected" size="small" type="success" effect="plain" class="gamepad-tag">
-            {{ $t('games.gamepadReady') }}
-          </el-tag>
-          <!-- 声音总开关:只给有声音的游戏出键(页面传 sound)。一份状态压住音效、iframe 游戏与悬浮 BGM,
+      <Teleport :to="headTarget" :disabled="!headTarget">
+        <header class="gs-head">
+          <el-button
+            v-if="showBack"
+            class="gs-back"
+            size="small"
+            round
+            :title="backLabel || $t('games.back')"
+            :aria-label="backLabel || $t('games.back')"
+            @click="navigateBack(router)"
+          >
+            <el-icon><ArrowLeft /></el-icon>
+            <span class="gs-back-label">{{ backLabel || $t('games.back') }}</span>
+          </el-button>
+          <span class="gs-title">{{ title }}</span>
+          <!-- 标题后缀(数独的模式/难度等):跟在游戏名后面,手机档自动收窄 -->
+          <div v-if="$slots.titleExtra" class="gs-title-extra"><slot name="titleExtra" /></div>
+          <div class="gs-end">
+            <slot name="head" />
+            <el-tag v-if="gamepadConnected" size="small" type="success" effect="plain" class="gamepad-tag">
+              {{ $t('games.gamepadReady') }}
+            </el-tag>
+            <!-- 声音总开关:只给有声音的游戏出键(页面传 sound)。一份状态压住音效、iframe 游戏与悬浮 BGM,
                见 utils/games/gameSound.js;静音态用主色键表示「已开启」 -->
-          <el-button
-            v-if="sound"
-            class="gs-icon-btn gs-mute"
-            size="small"
-            round
-            :type="muted ? 'primary' : 'default'"
-            :title="muted ? $t('games.unmute') : $t('games.mute')"
-            :aria-label="muted ? $t('games.unmute') : $t('games.mute')"
-            :aria-pressed="muted"
-            @click="toggleGameMuted"
-          >
-            <el-icon>
-              <svg
-                viewBox="0 0 24 24"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 9.5h3l4.5-3.5v12L7 14.5H4z" />
-                <template v-if="muted">
-                  <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
-                </template>
-                <template v-else>
-                  <path d="M15.5 8.6a5 5 0 0 1 0 6.8" />
-                  <path d="M18.4 6.2a8.6 8.6 0 0 1 0 11.6" />
-                </template>
-              </svg>
-            </el-icon>
-          </el-button>
-          <!-- 新游戏:主按钮配色(每局的主操作,和全屏/宽屏/规则那排玻璃键区分开),固定在规则键左侧 -->
-          <el-button v-if="newGame" class="gs-new-game" type="primary" size="small" round :disabled="newGameDisabled" @click="onNewGame">
-            {{ $t('games.newGame') }}
-          </el-button>
-          <el-button
-            v-if="viewControls && !roomMode"
-            class="gs-icon-btn gs-fullscreen"
-            size="small"
-            round
-            :type="isFullscreen ? 'primary' : 'default'"
-            :title="isFullscreen ? $t('games.exitFullscreen') : $t('games.fullscreen')"
-            :aria-label="isFullscreen ? $t('games.exitFullscreen') : $t('games.fullscreen')"
-            @click="toggleFullscreen"
-          >
-            <el-icon><FullScreen /></el-icon>
-          </el-button>
-          <el-button
-            v-if="viewControls"
-            class="gs-icon-btn gs-wide"
-            size="small"
-            round
-            :type="isWide ? 'primary' : 'default'"
-            :title="isWide ? $t('games.exitWide') : $t('games.wide')"
-            :aria-label="isWide ? $t('games.exitWide') : $t('games.wide')"
-            @click="toggleWide"
-          >
-            <el-icon><Monitor /></el-icon>
-          </el-button>
-          <el-button
-            class="gs-rules"
-            size="small"
-            round
-            :type="rulesOpen ? 'primary' : 'default'"
-            :title="$t('games.rulesLabel')"
-            :aria-label="$t('games.rulesLabel')"
-            aria-haspopup="dialog"
-            :aria-expanded="rulesOpen"
-            @click="openRules"
-          >
-            <el-icon><Reading /></el-icon>
-            <span class="gs-rules-label">{{ $t('games.rulesLabel') }}</span>
-          </el-button>
-        </div>
-      </header>
+            <el-button
+              v-if="sound"
+              class="gs-icon-btn gs-mute"
+              size="small"
+              round
+              :type="muted ? 'primary' : 'default'"
+              :title="muted ? $t('games.unmute') : $t('games.mute')"
+              :aria-label="muted ? $t('games.unmute') : $t('games.mute')"
+              :aria-pressed="muted"
+              @click="toggleGameMuted"
+            >
+              <el-icon>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 9.5h3l4.5-3.5v12L7 14.5H4z" />
+                  <template v-if="muted">
+                    <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
+                  </template>
+                  <template v-else>
+                    <path d="M15.5 8.6a5 5 0 0 1 0 6.8" />
+                    <path d="M18.4 6.2a8.6 8.6 0 0 1 0 11.6" />
+                  </template>
+                </svg>
+              </el-icon>
+            </el-button>
+            <!-- 新游戏:主按钮配色(每局的主操作,和全屏/宽屏/规则那排玻璃键区分开),固定在规则键左侧 -->
+            <el-button v-if="newGame" class="gs-new-game" type="primary" size="small" round :disabled="newGameDisabled" @click="onNewGame">
+              {{ $t('games.newGame') }}
+            </el-button>
+            <el-button
+              v-if="viewControls && !roomMode"
+              class="gs-icon-btn gs-fullscreen"
+              size="small"
+              round
+              :type="isFullscreen ? 'primary' : 'default'"
+              :title="isFullscreen ? $t('games.exitFullscreen') : $t('games.fullscreen')"
+              :aria-label="isFullscreen ? $t('games.exitFullscreen') : $t('games.fullscreen')"
+              @click="toggleFullscreen"
+            >
+              <el-icon><FullScreen /></el-icon>
+            </el-button>
+            <el-button
+              v-if="viewControls"
+              class="gs-icon-btn gs-wide"
+              size="small"
+              round
+              :type="isWide ? 'primary' : 'default'"
+              :title="isWide ? $t('games.exitWide') : $t('games.wide')"
+              :aria-label="isWide ? $t('games.exitWide') : $t('games.wide')"
+              @click="toggleWide"
+            >
+              <el-icon><Monitor /></el-icon>
+            </el-button>
+            <el-button
+              class="gs-rules"
+              size="small"
+              round
+              :type="rulesOpen ? 'primary' : 'default'"
+              :title="$t('games.rulesLabel')"
+              :aria-label="$t('games.rulesLabel')"
+              aria-haspopup="dialog"
+              :aria-expanded="rulesOpen"
+              @click="openRules"
+            >
+              <el-icon><Reading /></el-icon>
+              <span class="gs-rules-label">{{ $t('games.rulesLabel') }}</span>
+            </el-button>
+          </div>
+        </header>
+      </Teleport>
 
       <div v-if="$slots.settings || $slots.actions" class="gs-controls">
         <!-- 空插槽不渲染:否则空 div 也参与 flex gap,按钮会莫名偏离右边 -->
@@ -186,6 +188,7 @@ const props = defineProps({
   backLabel: { type: String, default: '' },
   /** 房间局可先处理退场确认、结束或托管，再回到房间。 */
   onBack: { type: Function, default: null },
+  headTarget: Object,
   showBack: { type: Boolean, default: true },
   viewControls: { type: Boolean, default: true },
   /** 是否把页面锁成一屏高(牌桌类自己算高度的页面传 false) */
