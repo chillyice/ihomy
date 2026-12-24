@@ -160,6 +160,8 @@
           </div>
           <AtlasProfile
             v-model="profileOpen"
+            :working="activity?.skill"
+            @visit="emit('visit', $event)"
             :player="player"
             :skills="skills"
             :work="activity?.name || (battle ? t('battle') : t('idle'))"

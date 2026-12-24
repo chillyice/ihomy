@@ -21,7 +21,7 @@
     :title="title"
     class="hs-action-dialog"
     :class="{ 'hs-order-sheet': sheet }"
-    :width="sheet ? 'min(490px, calc(100vw - 20px))' : 'min(420px, calc(100vw - 24px))'"
+    :width="width || (sheet ? 'min(490px, calc(100vw - 20px))' : 'min(420px, calc(100vw - 24px))')"
     append-to="#homestead-action-layer"
     align-center
     destroy-on-close
@@ -36,7 +36,7 @@
 <script setup>
 import { useId } from 'vue'
 const titleId = useId()
-defineProps({ embedded: Boolean, sheet: Boolean, title: { type: String, required: true } })
+defineProps({ width: String, embedded: Boolean, sheet: Boolean, title: { type: String, required: true } })
 const open = defineModel({ type: Boolean, default: false })
 </script>
 
