@@ -166,7 +166,8 @@
           />
           <TransitionGroup v-if="!open" tag="div" name="loot" class="loot" aria-live="polite" aria-relevant="additions text">
             <div v-for="g in gains" :key="g.id" class="loot-item">
-              <span>{{ g.name }}</span>
+              <MaterialIcon :code="g.money ? 'COIN' : g.code" />
+              <span class="loot-name">{{ g.name }}</span>
               <b>+{{ g.qty }}</b>
             </div>
           </TransitionGroup>

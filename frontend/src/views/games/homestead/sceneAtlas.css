@@ -320,11 +320,12 @@ nav {
   pointer-events: none;
 }
 .loot-item {
+  --hs-material-size: 1.35em;
   position: relative;
   isolation: isolate;
   display: flex;
-  align-items: baseline;
-  gap: 0.55em;
+  align-items: center;
+  gap: 0.35em;
   width: fit-content;
   max-width: 100%;
   box-sizing: border-box;
@@ -346,7 +347,7 @@ nav {
   mask-composite: intersect;
   filter: blur(1px);
 }
-.loot-item span {
+.loot-name {
   overflow-wrap: anywhere;
   letter-spacing: 0.04em;
 }
