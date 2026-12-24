@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 48" preserveAspectRatio="none">
+  <defs>
+    <filter id="bleed" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".045 .12" numOctaves="3" seed="9" result="paper"/>
+      <feDisplacementMap in="SourceGraphic" in2="paper" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation="3.8 2" result="wash"/>
+      <feColorMatrix in="paper" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .5 0 0 0 .71" result="grain"/>
+      <feComposite in="wash" in2="grain" operator="in"/>
+    </filter>
+    <linearGradient id="ink">
+      <stop stop-color="#284e43" stop-opacity="0"/>
+      <stop stop-color="#12332d" stop-opacity=".88" offset=".13"/>
+      <stop stop-color="#092722" offset=".44"/>
+      <stop stop-color="#102e29" stop-opacity=".87" offset=".86"/>
+      <stop stop-color="#284e43" stop-opacity="0" offset="1"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#bleed)">
+    <path fill="url(#ink)" opacity=".32" d="M6 22Q9 2 41 5T107 3Q137 1 173 4T221 4Q240 8 232 28T193 44Q155 42 110 45T28 43Q4 44 6 22Z"/>
+    <path fill="url(#ink)" d="M3 22Q4 9 42 8T110 5Q139 8 177 6T220 10Q240 15 236 25T201 39Q180 42 130 40T73 42Q42 39 22 40T3 22Z"/>
+    <path fill="url(#ink)" opacity=".6" d="M12 20Q20 9 84 11T188 8Q217 13 228 25T186 36Q147 34 80 37T12 20Z"/>
+  </g>
+</svg>

@@ -50,7 +50,8 @@
   position: absolute;
   z-index: -1;
   inset: -15px -17px;
-  background: radial-gradient(ellipse, #fff5d994 4%, #fff5d975 46%, transparent 73%);
+  background: #fff5d993;
+  mask: var(--hs-ink-spot);
 }
 .atlas .land .inscription .stamp {
   background: var(--vermilion);
@@ -70,7 +71,7 @@
   transform: translateX(-50%);
   bottom: auto;
   color: #fff5cb;
-  background: linear-gradient(90deg, transparent, #112b28e6 19% 81%, transparent);
+  background: var(--hs-ink-ribbon);
   text-shadow: 0 1px 3px #111;
   padding: 2px 14px;
   font: 600 12px/1.3 var(--hs-font);
@@ -81,7 +82,15 @@
 .atlas .view .land .inscription .marker {
   top: auto;
   bottom: calc(100% + 5px);
-  background: linear-gradient(90deg, transparent, #8e261bea 17% 83%, transparent);
+  background: none;
+}
+.atlas .inscription .marker::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -2px 0;
+  background: #8e3126;
+  mask: var(--hs-ink-ribbon);
 }
 .atlas .inscription.danger .place-text {
   color: #872512;
@@ -105,14 +114,14 @@
 }
 .atlas[data-lettering='wash'] .inscription .place-text:before {
   inset: -21px -23px;
-  background: radial-gradient(ellipse closest-side, #092822f7 0%, #102921db 61%, #15372e80 79%, transparent);
-  filter: blur(2px);
+  background: #102e29;
 }
 .atlas[data-lettering='wash'] .inscription.danger .place-text:before {
-  background: radial-gradient(ellipse closest-side, #6a1e12 0%, #65190dda 59%, #8d361880 77%, transparent);
+  background: #74271c;
 }
 .atlas[data-lettering='seal'] .inscription .place-text:before {
   inset: -6px -4px;
+  mask: none;
   background: linear-gradient(87deg, #883024f5, #b5402efa 66%, #842314f2);
   clip-path: polygon(
     5% 2%,
@@ -144,7 +153,8 @@
   transform: translateY(-3px) scale(1.09);
 }
 .atlas .view .land .inscription:is(.lifted, :focus-visible) .place-text:before {
-  background: radial-gradient(ellipse closest-side, #982f19 30%, #852213ef 61%, transparent);
+  background: #91311f;
+  mask: var(--hs-ink-spot);
   inset: -22px -21px;
 }
 .atlas:not(.han) .inscription {
@@ -181,12 +191,12 @@
   border: none;
   border-radius: 0;
   box-shadow: none;
-  background: radial-gradient(ellipse, #0c2926e8 24%, #0b2625c9 36%, transparent 73%);
+  background: var(--hs-ink-spot);
   color: #fff1cd;
   text-shadow: 0 1px 4px #111;
 }
 .atlas nav {
-  background: linear-gradient(90deg, transparent, #102724e8 13% 87%, transparent);
+  background: var(--hs-ink-ribbon);
   padding-inline: clamp(9px, 2.8cqw, 48px);
 }
 .atlas nav button {
@@ -200,11 +210,25 @@
 .atlas .controls button {
   min-width: 62px;
 }
+.atlas :is(.tools, .controls, .choices, .shortcuts, .yard-switch, nav) button {
+  position: relative;
+  isolation: isolate;
+}
 .atlas :is(.tools, .controls, .choices, .shortcuts) button:is(:hover, :focus-visible),
-.atlas nav button:is(:focus-visible, :hover, .is-current) {
-  background: radial-gradient(ellipse, #982f19e8 24%, transparent 73%);
+.atlas nav button:is(:focus-visible, :hover, .is-current),
+.atlas .yard-switch button:is([aria-pressed='true'], :hover, :focus-visible) {
+  background: none;
   color: #fff3bd;
   box-shadow: none;
+}
+.atlas :is(.tools, .controls, .choices, .shortcuts, .yard-switch, nav) button:is(:hover, :focus-visible, .is-current)::before,
+.atlas .yard-switch button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #993722;
+  mask: var(--hs-ink-spot);
 }
 .atlas .extras-pane {
   inset: 10px 0 88px;
@@ -328,7 +352,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  background: linear-gradient(90deg, transparent, #102724bd 23% 77%, transparent);
+  background: var(--hs-ink-ribbon);
   padding: 0 12px;
 }
 .atlas .yard-switch button {
@@ -339,10 +363,6 @@
   min-height: 36px;
   font: 400 clamp(17px, 1.42cqw, 23px)/1.2 var(--hs-font);
   text-shadow: 0 1px 5px #14231f;
-}
-.atlas .yard-switch button:is([aria-pressed='true'], :hover, :focus-visible) {
-  color: #fff1cd;
-  background: radial-gradient(ellipse, #982f19 21%, #982f1999 50%, transparent 73%);
 }
 
 @container (max-height:500px) {
@@ -383,7 +403,8 @@
 }
 .atlas[data-lettering='brush'] .pin.inscription.training:not(.lifted, :focus-visible) .place-text::before {
   inset: -10px -20px;
-  background: radial-gradient(ellipse, #251b10cc 3%, #3321119e 42%, transparent 73%);
+  background: #302316d9;
+  mask: var(--hs-ink-ribbon);
 }
 
 @container (aspect-ratio < 1) {

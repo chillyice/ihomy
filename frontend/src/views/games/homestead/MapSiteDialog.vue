@@ -113,7 +113,16 @@ const partner = computed(() => props.row?.skill && props.rows.find((r) => r.grou
 }
 .practice-scale button[aria-pressed='true'] {
   color: #fff6d8;
-  background: radial-gradient(ellipse closest-side, #922f1e 74%, transparent);
+  position: relative;
+  isolation: isolate;
+}
+.practice-scale button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  background: #922f1e;
+  mask: var(--hs-ink-spot);
 }
 .comparison > :only-child {
   grid-column: span 2;

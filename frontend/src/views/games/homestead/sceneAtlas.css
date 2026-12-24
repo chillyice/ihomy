@@ -250,36 +250,12 @@ nav {
   position: absolute;
   inset: 0;
   z-index: -1;
-  clip-path: polygon(
-    0 11%,
-    19% 5%,
-    16% 10%,
-    55% 0,
-    85% 6%,
-    97% 4%,
-    91% 13%,
-    99% 19%,
-    95% 24%,
-    100% 34%,
-    97% 41%,
-    99% 59%,
-    94% 60%,
-    98% 75%,
-    87% 72%,
-    96% 86%,
-    75% 91%,
-    81% 96%,
-    41% 92%,
-    19% 100%,
-    24% 93%,
-    0 96%
-  );
+  mask: var(--hs-ink-ribbon);
   background: #1b2826cc;
 }
 .meter i,
 .task :deep(.hs-progress-fill) {
-  background: linear-gradient(178deg, #ffffff38, transparent 46%, #35110425 80%, #ffc97958), #b43724;
-  mask-image: linear-gradient(179deg, #0009 5%, #000 9% 13%, #000a 16%, #000 19% 74%, #000b 77%, #000 81% 91%, #0007 94%);
+  background: linear-gradient(175deg, #fff4d629, transparent 44%, #35110420 75%, #ffcf962b), #b43724;
 }
 .meter.MP {
   margin-right: 11px;
@@ -298,6 +274,10 @@ nav {
   height: 100%;
   z-index: -1;
   background: none;
+}
+.task .work-progress,
+.task :deep(.hs-progress-fill) {
+  box-shadow: none;
   border-radius: 0;
 }
 .task :deep(.hs-progress-fill) {
@@ -330,13 +310,11 @@ nav {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 0;
-  background: linear-gradient(95deg, #102d26e8, #213e31e0);
-  mask-image:
-    linear-gradient(to right, transparent, #000 21px, #000 calc(100% - 21px), transparent),
-    linear-gradient(transparent, #000 22%, #000 78%, transparent);
-  mask-composite: intersect;
-  filter: blur(1px);
+  inset: -2px 0;
+  background: var(--hs-ink-ribbon);
+}
+.loot-item:nth-child(even)::before {
+  transform: scaleX(-1);
 }
 .loot-name {
   overflow-wrap: anywhere;

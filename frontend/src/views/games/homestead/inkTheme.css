@@ -9,6 +9,9 @@
 .el-dialog.hs-action-dialog {
   --hs-font: KaiTi, STKaiti, 'Kaiti SC', 'Homestead Brush', system-ui, sans-serif;
   --el-font-family: var(--hs-font);
+  /* 图标用团墨，长文字用横墨。染色时仅遮罩底纹，避免影响文字和图标。 */
+  --hs-ink-spot: url('../../../assets/games/homestead/shortcut-ink.svg') center / 100% 100% no-repeat;
+  --hs-ink-ribbon: url('../../../assets/games/homestead/ink-ribbon.svg') center / 100% 100% no-repeat;
   font-family: var(--hs-font);
 }
 :is(.hs-shell, .hs-dialog, .hs-action-dialog) :is(button, input, select, textarea) {

@@ -102,12 +102,23 @@ function visit(code) {
   min-width: 40px;
   min-height: 40px;
   border: none;
-  background: url('../../../assets/games/homestead/shortcut-ink.svg') center / 100% 100% no-repeat;
+  isolation: isolate;
+  background: none;
   color: #fff4d2;
   box-shadow: none;
   font-size: 17px;
   cursor: pointer;
   pointer-events: auto;
+}
+.shortcut::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--hs-ink-spot);
+}
+.boost:nth-child(odd)::before {
+  transform: scaleX(-1);
 }
 .shortcuts-row button.boost {
   flex: none;

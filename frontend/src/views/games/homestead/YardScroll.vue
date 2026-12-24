@@ -338,23 +338,31 @@ nav {
 .peak .site .facility {
   margin: 0;
 }
-.peak .site .plaque {
+.district-map.peak .site .plaque {
   top: 98%;
   font: 400 clamp(14px, 1.65cqw, 21px)/1.2 var(--hs-font);
   color: #fff1cd;
   text-shadow: 0 1px 3px #20160a;
-  background: radial-gradient(ellipse, #30190fd4 20%, transparent 73%);
+  background: none;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   padding: 3px 14px;
 }
+.peak .site .plaque::before {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+  z-index: -1;
+  background: #302316e6;
+  mask: var(--hs-ink-ribbon);
+}
 .peak .site .plaque em {
   color: #fff2cb;
   background: #912e1c;
 }
-.peak .site:is(:hover, [aria-pressed='true']) .plaque {
-  background: radial-gradient(ellipse, #952e19 23%, transparent 74%);
+.peak .site:is(:hover, [aria-pressed='true']) .plaque::before {
+  background: #993722;
 }
 @container (max-width:680px) {
   .peak.district-map {
