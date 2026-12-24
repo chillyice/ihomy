@@ -10,19 +10,21 @@
       <GearIcon code="AR_HAMMER_1" />
       <b>{{ projects.length }}</b>
     </button>
-    <button
-      v-if="buffs.length"
-      class="shortcut boost"
-      :title="first.name + ' · ' + first.effect"
-      :aria-label="t('buff') + ' ' + buffs.length + ' ' + first.name + ' ' + first.leftText"
-      @click="panel = 'buff'"
-    >
-      <MaterialIcon :code="first.item" />
-      <span>{{ first.leftText }}</span>
-      <b v-if="buffs.length > 1">{{ buffs.length }}</b>
-    </button>
+    <div v-if="buffs.length" class="boosts">
+      <button
+        v-for="buff in buffs"
+        :key="buff.item"
+        type="button"
+        class="shortcut boost"
+        :title="buff.name + ' · ' + buff.effect + ' · ' + buff.leftText"
+        :aria-label="buff.name + ' · ' + buff.leftText"
+        @click="panel = buff.item"
+      >
+        <MaterialIcon :code="buff.item" />
+      </button>
+    </div>
   </div>
-  <ActionDialog v-model="visible" :title="t(panel || 'construction')">
+  <ActionDialog v-model="visible" :title="t(selected ? 'buff' : 'construction')">
     <div v-if="panel === 'construction'" class="rows">
       <button class="project" v-for="row in projects" :key="row.code" @click="visit(row.code)">
         <strong>{{ row.name }} · {{ row.phaseText }} ›</strong>
@@ -31,13 +33,13 @@
         <small>{{ row.finishText }}</small>
       </button>
     </div>
-    <div class="rows" v-else-if="panel === 'buff'">
-      <div class="effect" v-for="b in buffs" :key="b.item + ':' + b.target">
-        <MaterialIcon :code="b.item" />
+    <div v-else-if="selected" class="rows">
+      <div class="effect">
+        <MaterialIcon :code="selected.item" />
         <div>
-          <strong>{{ b.name }}</strong>
-          <div>{{ b.effect }}</div>
-          <small>{{ b.timeLeft }}</small>
+          <strong>{{ selected.name }}</strong>
+          <div>{{ selected.effect }}</div>
+          <small>{{ selected.timeLeft }}</small>
         </div>
       </div>
     </div>
@@ -55,7 +57,7 @@ const props = defineProps({ projects: Array, buffs: Array })
 const emit = defineEmits(['site'])
 const { t } = useI18n({ useScope: 'local', messages: atlasMessages })
 const panel = ref('')
-const first = computed(() => props.buffs.reduce((soon, b) => (!soon || b.remainingMs < soon.remainingMs ? b : soon), null))
+const selected = computed(() => props.buffs.find((buff) => buff.item === panel.value))
 const visible = computed({
   get: () => !!panel.value,
   set: (shown) => {
@@ -63,9 +65,9 @@ const visible = computed({
   },
 })
 watch(
-  () => (panel.value === 'buff' ? props.buffs.length : props.projects.length),
-  (n) => {
-    if (!n) panel.value = ''
+  () => (panel.value === 'construction' ? props.projects.length > 0 : !!selected.value),
+  (available) => {
+    if (!available) panel.value = ''
   },
 )
 function visit(code) {
@@ -79,7 +81,17 @@ function visit(code) {
   align-items: center;
   gap: 6px;
   padding: 2px 0 5px 5px;
-  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100cqw - 40px);
+}
+.boosts {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  padding: 4px;
+  overflow-x: auto;
+  pointer-events: auto;
+  scrollbar-width: thin;
 }
 .shortcuts-row button.shortcut {
   position: relative;
@@ -102,9 +114,7 @@ function visit(code) {
   pointer-events: auto;
 }
 .shortcuts-row button.boost {
-  border-radius: 24px;
-  padding: 4px 11px 4px 6px;
-  font-size: 14px;
+  flex: none;
   --hs-material-size: 26px;
 }
 .shortcut b {
