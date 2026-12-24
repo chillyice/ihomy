@@ -1,5 +1,6 @@
 <template>
   <ActionDialog v-model="open" :title="$t('games.homestead.queue.workTitle', { n: rows.length + '/' + slots })">
+    <slot />
     <div class="job-list">
       <p v-if="blocker" class="wait-hint" role="status">{{ $t('games.homestead.queue.blocked', { name: blocker.name }) }}</p>
       <section v-for="(row, i) of rows" :key="row.entryId" class="job" :class="{ active: row.current }" :aria-label="row.name">

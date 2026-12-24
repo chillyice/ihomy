@@ -201,7 +201,7 @@
 .hs-shell .hs-wrap.atlas-open .hs-grid:has(.hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE'], [data-pane='DUNGEON'])) {
   grid-template-columns: minmax(0, 1fr);
 }
-.hs-shell .hs-wrap.atlas-open .hs-grid:has(.hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE'], [data-pane='DUNGEON'])) > :not(.hs-main) {
+.hs-shell .hs-wrap.atlas-open .hs-grid:has(.hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE'], [data-pane='DUNGEON'])) > .hs-navigation {
   display: none;
 }
 .hs-shell .hs-wrap.atlas-open .hs-main:is([data-pane='SHOP'], [data-pane='EXPLORE']) {

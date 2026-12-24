@@ -4,12 +4,11 @@
     tabindex="-1"
     class="atlas"
     :data-lettering="settings.lettering"
-    :class="{ opened: open, quiet, han: locale.startsWith('zh') }"
+    :class="{ quiet, han: locale.startsWith('zh') }"
     @keydown.esc.stop="back"
   >
     <div
-      v-show="!open || journal"
-      :inert="journal"
+      :inert="open || !!menu || sites"
       ref="viewport"
       class="view"
       :class="{ 'peak-ground': training, miniature: w < 720, overland: id === 'world', regional: regions.includes(id) || id === 'river' }"
@@ -129,10 +128,10 @@
     </div>
     <button v-if="quiet" class="restore" @click="quiet = false">‹ {{ t('exitScene') }}</button>
     <template v-else>
-      <div v-if="!journal" class="top">
+      <div v-if="!open && !sites && !menu" class="top">
         <div class="identity">
           <div class="status">
-            <button class="portrait" v-if="!open" :aria-label="t('profile')" @click="profileOpen = true">
+            <button class="portrait" :aria-label="t('profile')" @click="profileOpen = true">
               <HomesteadCharacter portrait :tiles="[]" />
             </button>
             <button class="readout" @click="profileOpen = true">
@@ -142,11 +141,9 @@
                   ><MaterialIcon code="COIN" class="coin" /> {{ money }}</small
                 ></strong
               >
-              <template v-if="!open"
-                ><span v-for="bar in bars" :key="bar.code" class="meter" :class="bar.code">
-                  <i :style="{ transform: `translateX(${100 * (bar.value / bar.max - 1)}%)` }"></i>{{ t(bar.code) }} {{ bar.value }} /
-                  {{ bar.max }}</span
-                ></template
+              <span v-for="bar in bars" :key="bar.code" class="meter" :class="bar.code">
+                <i :style="{ transform: `translateX(${100 * (bar.value / bar.max - 1)}%)` }"></i>{{ t(bar.code) }} {{ bar.value }} /
+                {{ bar.max }}</span
               >
             </button>
             <button class="task" @click="resume">
@@ -166,7 +163,7 @@
             :skills="skills"
             :work="activity?.name || (battle ? t('battle') : t('idle'))"
           />
-          <TransitionGroup v-if="!open" tag="div" name="loot" class="loot" aria-live="polite" aria-relevant="additions text">
+          <TransitionGroup tag="div" name="loot" class="loot" aria-live="polite" aria-relevant="additions text">
             <div v-for="g in gains" :key="g.id" class="loot-item">
               <MaterialIcon :code="g.money ? 'COIN' : g.code" />
               <span class="loot-name">{{ g.name }}</span>
@@ -178,10 +175,11 @@
           {{ buffs[0].name }} · {{ buffs[0].leftText }} {{ buffs.length > 1 ? '+' + (buffs.length - 1) : '' }}
         </button>
         <div class="tools">
-          <button v-if="open || sites || history.length" @click="back">‹ {{ open ? t('close') : t('back') }}</button
-          ><button @click="toggleMap">{{ mapMode && !open && history.length ? t('close') : t('map') }}</button>
+          <button v-if="history.length" @click="back">‹ {{ t('back') }}</button
+          ><button @click="toggleMap">{{ mapMode && history.length ? t('close') : t('map') }}</button>
         </div>
       </div>
+      <div v-if="open || sites || menu" class="journal-mask" aria-hidden="true" @click="closeOverlay"></div>
       <template v-if="!open">
         <div v-if="!orderMode" class="controls" v-show="!sites && !menu">
           <button @click="list = !list">{{ t('list') }}</button><button :aria-label="t('plus')" @click="zoom(1.25)">＋</button
@@ -192,7 +190,18 @@
           <small>{{ project.finishText }}</small>
           <WorkProgress v-if="project.timer" :timer="project.timer" :label="project.name" />
         </button>
-        <div v-if="sites" :class="{ compact: siteGroups[siteFilter].length < 4 }" class="choices sites">
+        <div
+          v-if="sites"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="t('siteList')"
+          :class="{ compact: siteGroups[siteFilter].length < 4 }"
+          class="choices sites"
+        >
+          <div class="panel-heading">
+            <strong>{{ t('siteList') }}</strong
+            ><button ref="siteClose" :aria-label="t('close')" @click="closeOverlay">×</button>
+          </div>
           <div class="site-filters">
             <button v-for="(rows, key) in siteGroups" :key="key" :aria-pressed="siteFilter === key" @click="siteFilter = key">
               {{ t(key) }} · {{ rows.length }}
@@ -232,13 +241,12 @@
           >— {{ placeName(tile?.title || id) }} —</strong
         >
       </template>
-      <div v-if="showBuff" class="choices effects">
+      <div v-if="showBuff && !open" class="choices effects">
         <button v-for="b in buffs" :key="b.item + b.target" @click="showBuff = false">
           {{ b.name }} · {{ b.effect }} · {{ b.timeLeft }}
         </button>
       </div>
-      <slot :scene="id" :on-site="immersed" />
-      <div v-if="journal" class="journal-mask" aria-hidden="true" @click="emit('close')"></div>
+      <slot v-if="!menu && !sites" :scene="id" :on-site="immersed" />
       <nav>
         <button
           :class="{ 'is-current': open && pane === key }"
@@ -250,7 +258,12 @@
         </button>
         <button type="button" class="extras" :aria-expanded="!!menu" @click="toggleMenu"><Grid />{{ t('more') }}</button>
       </nav>
-      <aside v-if="menu" class="extras-pane">
+      <aside v-if="menu" class="extras-pane" role="dialog" aria-modal="true" :aria-label="t(menu)">
+        <div class="panel-heading">
+          <button v-if="menu === 'settings'" ref="backButton" @click="back">‹ {{ t('more') }}</button>
+          <strong>{{ t(menu) }}</strong>
+          <button ref="menuClose" :aria-label="t('close')" @click="closeOverlay">×</button>
+        </div>
         <template v-if="menu === 'more'">
           <div class="shortcuts">
             <button v-for="key in ['CODEX', 'HONORS', 'siteList', 'RIVER', 'SHOP', 'EXPLORE', 'DUNGEON']" :key="key" @click="choose(key)">
@@ -258,13 +271,15 @@
             </button>
             <button ref="settingsButton" @click="switchMenu('settings')">{{ t('settings') }}</button>
           </div>
+          <button v-if="queueCount" @click="menuAction('queue')">
+            {{ $t('games.homestead.queue.short', { n: queueCount, max: queueSlots }) }}
+          </button>
+          <button v-if="repeatable" @click="menuAction('repeat')">
+            {{ $t('games.homestead.queue.repeat') }}
+          </button>
           <button v-if="activity" @click="resume">{{ t('returnJob') }} · {{ activity.name }}</button>
         </template>
         <template v-else>
-          <div class="settings-heading">
-            <button ref="backButton" @click="back">‹ {{ t('more') }}</button>
-            <strong>{{ t('settings') }}</strong>
-          </div>
           <div ref="settingsHost" class="settings-actions"></div>
           <div class="sky-options">
             <label v-for="(values, key) in options" :key="key"
@@ -313,7 +328,9 @@ const props = defineProps({
   skills: { type: Array, default: () => [] },
   pane: String,
   open: Boolean,
-  journal: Boolean,
+  queueCount: Number,
+  queueSlots: Number,
+  repeatable: Boolean,
   orderMode: String,
   fieldWork: Boolean,
   activity: Object,
@@ -329,9 +346,9 @@ const props = defineProps({
   money: [String, Number],
   jobs: Array,
 
-  buildings: Array,
+  buildings: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['visit', 'close', 'resume', 'hide-order'])
+const emit = defineEmits(['visit', 'close', 'resume', 'hide-order', 'queue', 'repeat'])
 const { t, locale } = useI18n({ useScope: 'local', messages: atlasMessages })
 const dock = ['yard', 'BAG', 'GEAR', 'QUEST', 'SKILLS']
 const profileOpen = ref(false)
@@ -431,11 +448,23 @@ function marker(destination) {
   if (routePin(id.value, origin.value) === destination) return t('journey')
   return ''
 }
+const siteClose = ref(null)
+const menuClose = ref(null)
+function closeOverlay() {
+  menu.value = ''
+  sites.value = false
+  if (props.open) emit('close')
+}
+function menuAction(action) {
+  menu.value = ''
+  emit(action)
+}
 function toggleMenu() {
   if (props.open) emit('close')
   if (props.orderMode) emit('hide-order')
   sites.value = list.value = showBuff.value = false
   menu.value = menu.value ? '' : 'more'
+  if (menu.value) nextTick(() => menuClose.value?.focus({ preventScroll: true }))
 }
 function switchMenu(page) {
   menu.value = page
@@ -695,9 +724,10 @@ function openYard() {
 defineExpose({ choose, settingsHost })
 function choose(to) {
   menu.value = ''
-  sites.value = to === 'siteList' && !!props.buildings?.length
+  sites.value = to === 'siteList'
   if (sites.value) {
     siteFilter.value = 'allSites'
+    nextTick(() => siteClose.value?.focus({ preventScroll: true }))
     list.value = false
     return
   }
@@ -735,14 +765,7 @@ function back() {
     return
   }
   if (menu.value === 'settings') return switchMenu('more')
-  if (menu.value) {
-    menu.value = ''
-    return
-  }
-  if (sites.value) {
-    sites.value = false
-    return
-  }
+  if (menu.value || sites.value) return closeOverlay()
   if (showBuff.value || list.value) {
     showBuff.value = list.value = false
     return

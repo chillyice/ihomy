@@ -225,15 +225,6 @@ nav {
   margin-right: 20px;
   padding: 2px 7% 2px 9%;
 }
-.opened .identity {
-  width: min(222px, 48%);
-}
-.opened .readout,
-.opened .task {
-  grid-column: 1/-1;
-  margin: 0;
-  padding: 0;
-}
 .meter {
   display: block;
   position: relative;
@@ -472,12 +463,6 @@ nav :is(svg, img) {
   margin: auto;
   color: #ffdc94;
 }
-.opened {
-  background: var(--color-bg);
-}
-.opened .top {
-  top: 5px;
-}
 .journal-mask {
   position: absolute;
   inset: 0;
@@ -624,7 +609,10 @@ nav :is(svg, img) {
   filter: drop-shadow(0 10px 5px #27190066);
 }
 .atlas .sites {
-  inset: 15% 6% 14%;
+  inset: clamp(12px, 5cqh, 60px) max(13px, 3%) 88px;
+  width: min(1120px, 94%);
+  box-sizing: border-box;
+  margin-inline: auto;
   max-height: none;
   grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
   grid-auto-rows: max-content;
@@ -752,8 +740,9 @@ nav :is(svg, img) {
 }
 
 .atlas .sites.compact {
-  bottom: auto;
-  max-height: 70%;
+  height: fit-content;
+  max-height: calc(100% - 88px - clamp(12px, 5cqh, 60px));
+  margin-block: auto;
   grid-template-columns: repeat(auto-fill, minmax(min(185px, 100%), 1fr));
 }
 

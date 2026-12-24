@@ -207,6 +207,10 @@
   box-shadow: none;
 }
 .atlas .extras-pane {
+  inset: 10px 0 88px;
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100% - 98px);
   background: linear-gradient(123deg, #142c28fa, #122421fa);
   border: 1px solid #ba9967;
   border-radius: 3px;
@@ -216,13 +220,21 @@
   border-bottom: 1px solid #bba06a77;
   font-size: 17px;
 }
-.settings-heading {
+.panel-heading {
+  grid-column: 1/-1;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   color: #ffe4b2;
 }
-.settings-heading button {
+.panel-heading strong {
+  grid-column: 2;
+}
+.panel-heading button:last-child {
+  justify-self: end;
+  font-size: 23px;
+}
+.panel-heading button {
   justify-self: start;
   padding: 0 6px;
   border: none;

@@ -103,6 +103,24 @@
 
     <template #overlay>
       <div id="homestead-action-layer" ref="actionLayer"></div>
+      <QueueDialog
+        v-if="actionLayer && queueOpen"
+        v-model="queueOpen"
+        :rows="queueRows"
+        :slots="queueSlots"
+        :cost="queueExpandCost"
+        :coins="coins"
+        :busy="busy"
+        :move="moveQueueRow"
+        :remove="removeQueueRow"
+        :change-times="changeQueueTimes"
+        :clear="clearQueue"
+        :expand="expandQueue"
+      >
+        <el-button v-if="serviceJob && rushTicket?.qty" :disabled="busy" @click="rushService()">
+          {{ $t('games.homestead.serviceJob.rush', { name: rushTicket.name, n: rushTicket.qty }) }}
+        </el-button>
+      </QueueDialog>
       <MapSiteDialog
         v-if="actionLayer && mapBuilding"
         :row="buildingRows.find((r) => r.code === mapBuilding)"
@@ -326,7 +344,7 @@
       :style="headerStyle"
       :data-pane="pane"
       :data-skill="pane === 'WORK' ? activeSkill : undefined"
-      :class="{ 'is-text': textMode, 'atlas-ready': atlasReady, 'atlas-journal': journalOpen, 'atlas-open': atlasReady && atlasOpen }"
+      :class="{ 'is-text': textMode, 'atlas-ready': atlasReady, 'atlas-open': journalOpen }"
     >
       <SceneAtlas
         :skill-name="skillName"
@@ -336,7 +354,11 @@
         :pane="pane"
         v-if="atlasReady"
         :open="atlasOpen"
-        :journal="journalOpen"
+        :queue-count="queueRows.length"
+        :queue-slots="queueSlots"
+        :repeatable="!!recentWork?.action && !queueRows.length"
+        @queue="queueOpen = true"
+        @repeat="repeatWork"
         :order-mode="orderMode"
         :field-work="isFieldWork"
         @hide-order="orderMode = ''"
@@ -384,59 +406,6 @@
           />
         </template>
       </SceneAtlas>
-      <CurrentWork
-        ref="workBar"
-        v-if="atlasReady && !journalOpen && (currentAction || serviceJob || queueRows.length || recentWork || recentBattle)"
-        :recent="recentWork"
-        :campaign="workVitals"
-        :arena-clock="arenaClock"
-        :gather-bonus-name="currentAction?.gatherBonus?.item ? itemName(currentAction.gatherBonus.item) : ''"
-        @dismiss="dismissSummary"
-        @repeat="repeatWork"
-        :loadout-name="villageActivity?.loadoutName"
-        @enter="enterGame"
-        @battle="enterGame('DUNGEON')"
-        v-bind="{
-          busy,
-          combat,
-          attackStyle,
-          currentAction,
-          currentSkillKind,
-          currentIcon,
-          currentMaterialsOut,
-          currentCostText,
-          currentRunsText,
-          currentXp,
-          currentYieldText,
-          compact,
-          workGains,
-          workTotals,
-          bonus,
-          bonusProviderNames,
-          buffs: buffRows,
-          locale,
-          pickName,
-          pendingBattle,
-          currentTimer,
-          queueRows,
-          queueSlots,
-          queueExpandCost,
-          coins,
-          changeQueueTimes,
-          clearQueue,
-          expandQueue,
-          moveQueueRow,
-          removeQueueRow,
-          rushTicket,
-          rushService,
-          serviceJob,
-          serviceKindText,
-          serviceRunRows,
-          serviceRunText,
-          serviceTargetName,
-          stopAction,
-        }"
-      />
       <div v-if="loading" class="hs-state"><el-skeleton :rows="6" animated /></div>
       <div v-else-if="loadError" class="hs-state">
         <p>{{ $t('games.homestead.loadFailed') }}</p>
@@ -448,7 +417,7 @@
         class="hs-grid"
         :role="journalOpen ? 'dialog' : undefined"
         :aria-modal="journalOpen || undefined"
-        :aria-label="journalOpen ? journalLabels[pane] : undefined"
+        :aria-label="journalOpen ? journalLabels[pane] || $t('games.homestead.title') : undefined"
         @keydown.esc="closeJournal"
       >
         <button
@@ -1333,7 +1302,7 @@ import PageHead from './homestead/PageHead.vue'
 import { yardPageArt } from './homestead/yardPageArt'
 import { codexCounts } from '@/utils/games/homesteadCodex.js'
 import FieldKit from './homestead/FieldKit.vue'
-import CurrentWork from './homestead/CurrentWork.vue'
+import QueueDialog from './homestead/QueueDialog.vue'
 import { useRecentBattle } from './homestead/currentWorkBattle'
 import { provideCharacter } from './homestead/characterProfile'
 import GearPane from './homestead/GearPane.vue'
@@ -1535,7 +1504,6 @@ const {
   coins,
   points,
   power,
-  combat,
   attackStyle,
   index,
   compact,
@@ -1549,28 +1517,19 @@ const {
   attrsTextOf,
   skillRows,
   currentAction,
-  currentSkillKind,
   workingSkill,
   activeSkill,
-  currentIcon,
-  currentCostText,
-  currentXp,
   workSkillXp,
-  currentYieldText,
   workGains,
   workTotals,
-  bonus,
   bonusProviderNames,
   idleChoices,
   currentMaterialsOut,
-  currentRunsText,
   currentTimer,
   rushTicket,
   rushService,
   serviceJob,
   serviceKindText,
-  serviceRunRows,
-  serviceRunText,
   serviceTargetName,
   serviceEtaText,
   etaText,
@@ -1807,10 +1766,7 @@ function showSceneProgress() {
 }
 function completeOrder() {
   orderMode.value = ''
-  if (currentAction.value || serviceJob.value) {
-    showWorkPage()
-    nextTick(() => workBar.value?.showDetails())
-  } else navigate(activeSkill.value)
+  queueOpen.value = true
 }
 watch(currentAction, (now, old) => {
   if (now) lastReceipt.value = ''
@@ -1823,8 +1779,7 @@ watch(textMode, () => {
 })
 
 const atlasReady = computed(() => !loading.value && !loadError.value && !textMode.value)
-const journalPane = computed(() => ['BAG', 'GEAR', 'QUEST', 'SKILLS'].includes(pane.value))
-const journalOpen = computed(() => atlasReady.value && atlasOpen.value && journalPane.value)
+const journalOpen = computed(() => atlasReady.value && atlasOpen.value)
 const journalLabels = computed(() => atlasMessages[locale.value] || atlasMessages.en)
 const journalClose = ref(null)
 let journalTrigger
@@ -1842,10 +1797,6 @@ function closeJournal(event) {
     atlasOpen.value = false
   }
 }
-function showWorkPage() {
-  if (journalPane.value) pane.value = 'WORK'
-  atlasOpen.value = true
-}
 function resumeAtlas() {
   if (isFieldWork.value)
     return pickScene(
@@ -1853,8 +1804,7 @@ function resumeAtlas() {
       trades.includes(currentAction.value.skill) ? jobTier(currentAction.value, content.value?.production?.gatheringJobs || []) : 0,
       'progress',
     )
-  showWorkPage()
-  nextTick(() => enterGame(currentAction.value?.battle ? 'DUNGEON' : undefined))
+  enterGame(currentAction.value?.battle ? 'DUNGEON' : undefined)
 }
 const mapBuilding = ref('')
 const marketFocus = ref('')
@@ -2013,18 +1963,13 @@ const activeWeekly = computed(() => weekly.value.rows?.find((w) => w.skill === a
 function openDiscoveryJob(job, runs = 0) {
   openWorkAction(job.skill, job.code, runs, null, true)
 }
-const workBar = ref(null)
-// 最后一件入库时不卸载整条工作栏。只在主动收起或切换页面后让出空间。
+const queueOpen = ref(false)
 const recentWork = ref(null)
-const { recentBattle, dismissBattle } = useRecentBattle(campaign, pendingBattle)
+const { recentBattle } = useRecentBattle(campaign, pendingBattle)
 const combatFrame = ref(null)
 const workVitals = computed(() =>
   recentBattle.value && combatFrame.value && combatFrame.value.id === battle.value?.id ? combatFrame.value : recentBattle.value,
 )
-function dismissSummary() {
-  recentWork.value = null
-  dismissBattle()
-}
 watch(
   [villageActivity, () => queueRows.value[0]],
   ([active, head]) => {
@@ -2054,7 +1999,7 @@ function repeatWork() {
 function viewScheduled() {
   if (inspection.value) dismissGuide()
   ElMessage.info(t('games.homestead.prepStatus.scheduled'))
-  workBar.value?.showDetails()
+  queueOpen.value = true
 }
 function openWeekly() {
   navigate('QUEST')
@@ -2465,7 +2410,7 @@ function enterGame(target) {
     return
   }
   if (['TRADE', 'CONVERT', 'GEAR', 'TOOL'].includes(kind)) {
-    workBar.value?.showDetails()
+    queueOpen.value = true
     return
   }
   if (kind === 'SALVAGE') {
@@ -2632,12 +2577,9 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-wrap.atlas-open {
   box-sizing: border-box;
-  padding-block: 72px 88px;
-}
-.hs-wrap.atlas-journal {
   padding: clamp(16px, 5vh, 60px) max(13px, 3%) 88px;
 }
-.hs-wrap.atlas-journal > .hs-grid {
+.hs-wrap.atlas-open > .hs-grid {
   width: min(100%, 1120px);
   align-self: center;
   grid-template-rows: minmax(0, 1fr);
