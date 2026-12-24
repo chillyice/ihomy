@@ -28,10 +28,10 @@
           <div
             :style="{ left: portraitSite }"
             class="scene-site"
-            v-if="site && (site.level || site.phase || decor?.level || decor?.phase)"
+            v-if="site && ((!kitchen && site.level) || site.phase || decor?.level || decor?.phase)"
             :key="site.code + site.level"
           >
-            <YardLandmark v-if="site.level || site.phase" :code="site.code" :level="site.level" :max-level="site.maxLevel" />
+            <YardLandmark v-if="!kitchen && (site.level || site.phase)" :code="site.code" :level="site.level" :max-level="site.maxLevel" />
             <YardLandmark v-if="decor?.level" class="site-decor" :code="decor.code" :level="decor.level" :max-level="1" />
             <span v-if="site.phase || decor?.phase" class="scaffolding" aria-hidden="true"></span>
             <YardActivity :phase="site.phase || decor?.phase" />
@@ -104,7 +104,7 @@
             <small v-if="marker(to || key)" class="marker">{{ marker(to || key) }}</small>
             <span v-if="id === 'world'" class="stamp">{{ regionStamp(key) }}</span>
             <span class="place-text">{{
-              to?.startsWith('site:') && site ? site.name + ' · ' + site.level + '/' + site.maxLevel : t(key)
+              to?.startsWith('site:') && site ? t('upgrade') + ' · ' + site.level + '/' + site.maxLevel : t(key)
             }}</span
             ><span v-if="figures && mapSite(to || key, buildings)" class="rank-mark">
               <template v-if="!training">· </template>{{ mapSite(to || key, buildings).level
@@ -197,7 +197,11 @@
             :key="row.code"
             @click="choose('site:' + row.code)"
           >
-            <span class="preview"
+            <span v-if="kitchenScene(row, row.level)" class="preview"
+              ><img :src="kitchenScene(row, row.level)" alt="" /><template v-if="!row.maxed"
+                >→<img :src="kitchenScene(row, row.level + 1)" alt="" /></template
+            ></span>
+            <span v-else class="preview"
               ><YardLandmark :code="row.code" :level="row.level" :max-level="row.maxLevel" /><template v-if="!row.maxed"
                 >→<YardLandmark :code="row.code" :level="row.level + 1" :max-level="row.maxLevel" /></template
             ></span>
@@ -294,7 +298,7 @@ import AtlasProfile from './AtlasProfile.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import PaintedActor from './PaintedActor.vue'
 import { ElMessage } from '@/utils/overlayFeedback'
-import { siteSkill, siteInterior, projectUpdates } from './siteGrowth'
+import { kitchenScene, siteSkill, siteInterior, projectUpdates } from './siteGrowth'
 import YardActivity from './YardActivity.vue'
 import YardLandmark from './YardLandmark.vue'
 import { sceneForTarget, sceneTile, points, regions, maps, yardScenes, locate, jobTier, encounterTier, areaOf } from './sceneAtlas'
@@ -470,8 +474,9 @@ const entries = computed(() => {
       ]
     })
   if (!site.value) return group
-  const rest = group.filter((p) => !p[3]?.startsWith('site:'))
+  let rest = group.filter((p) => !p[3]?.startsWith('site:'))
   if (width.value < height.value) {
+    if (kitchen.value) rest = rest.map(([, y, key, to]) => [focusPoint() * 100, y, key, to])
     if (project.value?.code === site.value.code) return rest
     return [...rest, [focusPoint() * 100, 40, 'upgrade', 'site:' + site.value.code]]
   }
@@ -514,8 +519,9 @@ const tile = computed(() => {
   }
   return sceneTile(id.value)
 })
+const kitchen = computed(() => kitchenScene(site.value, site.value?.level))
 const crop = computed(() => {
-  if (training.value) return {}
+  if (training.value || kitchen.value) return {}
   if (!tile.value) return {}
   const n = tile.value.index
   const ratio = portraitTown.value ? (height.value * 16) / (9 * width.value) : 1
@@ -528,6 +534,7 @@ const crop = computed(() => {
   }
 })
 const art = computed(() => {
+  if (kitchen.value) return kitchen.value
   if (training.value) return portraitTown.value ? portraitPeak : peaks
   if (id.value === 'estate') return orchard
   let key = id.value === 'bamboo' ? 'hunt' : id.value
@@ -573,6 +580,7 @@ function clamp() {
   y.value = limit(y.value, (h.value - height.value) / 2)
 }
 function focusPoint() {
+  if (kitchen.value) return 0.25
   if (workingScene.value) return 0.5
   const focus = { home: 0.45, chamber: 0.75, outskirts: 0.24, bamboo: 0.3, mulberry: 0.33, pond: 0.38, wood: 0.46, town: 0.3 }
   return focus[id.value] ?? 0.5
@@ -688,11 +696,14 @@ function choose(to) {
     list.value = false
     return
   }
+  if (to.startsWith('site:')) {
+    list.value = showBuff.value = false
+    return emit('visit', to)
+  }
   if (to === 'YARD') return openYard()
   list.value = false
   const building = figures.value && mapSite(to, props.buildings)
-  if (building && !to.startsWith('site:')) {
-    list.value = false
+  if (building) {
     return emit('visit', 'site:' + building.code)
   }
   if (yardScenes.includes(to) && yardScenes.includes(id.value)) {

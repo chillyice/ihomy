@@ -1,5 +1,11 @@
 import { workshops, trades } from './sceneAtlas'
 
+const kitchens = import.meta.glob('../../../assets/games/homestead/atlas/kitchen/*.webp', { eager: true, import: 'default' })
+export function kitchenScene(row, level) {
+  if (row?.code !== 'STOVE_HOUSE') return
+  return kitchens['../../../assets/games/homestead/atlas/kitchen/' + level + '.webp']
+}
+
 export function siteSkill(id) {
   if (id === 'wood' || id === 'mulberry') return id === 'wood' ? 'CRAFT' : 'WOOD'
   if (id === 'pond') return 'FISHING'

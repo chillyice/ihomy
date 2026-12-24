@@ -1,12 +1,13 @@
 <template>
-  <article class="hs-tool hs-building" :class="{ 'is-maxed': row.maxed }">
-    <div class="hs-tool-head">
+  <article class="hs-tool hs-building" :data-onsite="onsite || undefined" :class="{ 'is-maxed': row.maxed }">
+    <div v-if="!onsite" class="hs-tool-head">
       <span class="hs-tool-name"><ReferenceIcon :code="row.code" :size="24" />{{ row.name }}</span>
       <b class="hs-tool-tier">{{ $t('games.homestead.yard.level', { n: row.level, max: row.maxLevel }) }}</b>
     </div>
-    <i class="hs-steps"><b v-for="step in row.maxLevel" :key="step" :class="{ 'is-on': step <= row.level }"></b></i>
+    <i v-if="!onsite" class="hs-steps"><b v-for="step in row.maxLevel" :key="step" :class="{ 'is-on': step <= row.level }"></b></i>
     <p v-if="row.currentBenefit || row.nextBenefit" class="hs-tool-effect benefit">
-      <span>{{ $t('games.homestead.yard.level', { n: row.level, max: row.maxLevel }) }} · {{ row.currentBenefit || '—' }}</span
+      <span v-if="!onsite || row.currentBenefit"
+        >{{ $t('games.homestead.yard.level', { n: row.level, max: row.maxLevel }) }} · {{ row.currentBenefit || '—' }}</span
       ><strong v-if="row.nextBenefit"
         >↗ {{ $t('games.homestead.yard.level', { n: row.level + 1, max: row.maxLevel }) }} · {{ row.nextBenefit }}</strong
       >
@@ -171,8 +172,14 @@
     <strong v-else-if="row.maxed" class="hs-tool-effect">{{ $t('games.homestead.yard.maxed') }}</strong>
     <div v-else class="hs-tool-foot">
       <span class="hs-tool-cost">
-        <ReferenceIcon code="COIN" :size="17" /> {{ row.costText }}
-        <small v-if="row.requiredCoins">({{ coins }} / {{ row.requiredCoins }})</small>
+        <span v-if="onsite" class="coin-line"
+          ><ReferenceIcon code="COIN" :size="18" />{{ $t('games.homestead.coins') }}<small>{{ book('stockNeed') }}</small
+          ><b :class="{ shortage: coins < row.requiredCoins }">{{ coins }} / {{ row.requiredCoins }}</b></span
+        >
+        <template v-else
+          ><ReferenceIcon code="COIN" :size="17" /> {{ row.costText }}
+          <small v-if="row.requiredCoins">({{ coins }} / {{ row.requiredCoins }})</small></template
+        >
         <button
           v-for="m in row.materials"
           type="button"
@@ -216,6 +223,7 @@ import WorkProgress from './WorkProgress.vue'
 import { workDuration, workClock } from './workProgress'
 
 const props = defineProps({
+  onsite: Boolean,
   row: Object,
   inventory: { type: Object, default: () => ({}) },
   itemName: Function,
@@ -700,5 +708,85 @@ async function invest(code) {
   flex-basis: 100%;
   order: 1;
   overflow-wrap: anywhere;
+}
+
+.hs-tool.hs-building[data-onsite] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  gap: 7px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+[data-onsite] :is(.hs-tool-effect, .hs-tool-desc, .hs-tool-cost, .hs-tool-foot) {
+  font-size: 14px;
+  line-height: 1.55;
+}
+[data-onsite] .hs-tool-desc {
+  color: var(--color-text-secondary);
+}
+[data-onsite] .benefit strong {
+  color: var(--color-brand);
+}
+[data-onsite] .hs-tool-foot:not(.site-timing),
+[data-onsite] .hs-tool-cost {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  gap: 6px;
+}
+[data-onsite] .hs-tool-cost {
+  border-top: 1px solid var(--color-border);
+  padding-top: 8px;
+}
+.coin-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+[data-onsite] .coin-line {
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 13px;
+}
+.coin-line small {
+  text-align: right;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+[data-onsite] .hs-tool-cost :is(button, em) {
+  grid-column: 1/-1;
+  font-size: 13px;
+}
+[data-onsite] .hs-tool-cost button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-start;
+  background: var(--color-bg-2);
+  min-height: 36px;
+  border: none;
+  padding: 6px 10px;
+}
+[data-onsite] .hs-tool-cost b:last-child {
+  margin-left: auto;
+}
+[data-onsite] .hs-tool-foot > .hs-mini.is-main {
+  width: 100%;
+  min-height: 42px;
+  font-size: 16px;
+  background: #993e24;
+  color: #fff4d7;
+  border: 1px solid #78320d;
+  box-shadow: inset 0 0 0 2px #e6bb78;
+}
+[data-onsite] .hs-tool-foot > .hs-mini.is-main:disabled {
+  background: var(--color-bg-2);
+  color: var(--color-text-tertiary);
+  border-color: var(--color-border);
+  box-shadow: none;
+  opacity: 1;
 }
 </style>

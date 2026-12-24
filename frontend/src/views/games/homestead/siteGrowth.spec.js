@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
-import { fitInvestment, siteSkill, siteInterior, siteDestination, siteBackdrop, projectEffects, projectUpdates } from './siteGrowth'
+import {
+  kitchenScene,
+  fitInvestment,
+  siteSkill,
+  siteInterior,
+  siteDestination,
+  siteBackdrop,
+  projectEffects,
+  projectUpdates,
+} from './siteGrowth'
 import { sceneForTarget, workshops } from './sceneAtlas'
 const { buildings } = JSON.parse(
   readFileSync(new URL('../../../../../backend/src/main/resources/content/homestead/buildings.json', import.meta.url), 'utf8'),
@@ -14,6 +23,12 @@ describe('site upgrades', () => {
     expect(siteSkill('town')).toBe('')
     for (const row of buildings.filter((r) => r.group !== 'DECOR' && !r.code.startsWith('DECOR_') && workshops[r.skill]))
       expect(siteSkill(sceneForTarget(siteDestination(row)))).toBe(row.skill)
+  })
+  it('loads one whole kitchen per level without changing the paired decoration', () => {
+    const scenes = Array.from({ length: 11 }, (_, level) => kitchenScene({ code: 'STOVE_HOUSE' }, level))
+    expect(scenes.every(Boolean)).toBe(true)
+    expect(new Set(scenes).size).toBe(11)
+    expect(kitchenScene({ code: 'DECOR_COOKING' }, 1)).toBeUndefined()
   })
   it('uses the same tile at levels 1, 5 and 9 across three backgrounds', () => {
     for (const skill of Object.keys(workshops)) {

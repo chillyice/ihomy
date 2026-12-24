@@ -1,7 +1,26 @@
 <template>
-  <ActionDialog :model-value="!!row" :title="row?.name || ''" @update:model-value="!$event && emit('close')">
+  <ActionDialog sheet :model-value="!!row" :title="row?.name || ''" @update:model-value="!$event && emit('close')">
     <section v-if="row" class="onsite">
-      <template v-if="isTraining(row.code)">
+      <template v-if="row.code === 'STOVE_HOUSE'">
+        <div class="preview-heading">
+          <b>{{ t('practicePreview') }} · {{ t('stage', { n: previewLevel }) }}</b
+          ><span>{{ t('practiceNow') }} · {{ t('stage', { n: row.level }) }}</span>
+        </div>
+        <SitePreview :row="row" :level="previewLevel" title="" />
+        <div class="practice-scale kitchen-scale" role="group" :aria-label="t('practicePreview')">
+          <button
+            v-for="(_, level) in row.maxLevel + 1"
+            :key="level"
+            type="button"
+            :aria-label="t('stage', { n: level })"
+            :aria-pressed="level === previewLevel"
+            @click="picked = level"
+          >
+            {{ level }}
+          </button>
+        </div>
+      </template>
+      <template v-else-if="isTraining(row.code)">
         <div class="comparison" aria-live="polite">
           <SitePreview :row="row" :level="row.level" :title="stageName(row.level, true)" />
           <SitePreview v-if="previewLevel !== row.level" :row="row" :level="previewLevel" :title="stageName(previewLevel)" />
@@ -24,11 +43,8 @@
         <SitePreview :row="row" :level="row.level" :title="row.name + ' · ' + row.level" />
         <SitePreview v-if="!row.maxed" :row="row" :level="row.level + 1" :title="'→ ' + (row.level + 1)" />
       </div>
-      <button v-if="siteDestination(row)" type="button" class="hs-mini is-main" @click="emit('enter', siteDestination(row))">
-        {{ t('enterSite') }} · {{ row.name }} ↗
-      </button>
-      <YardBuild :key="row.code" :row="row" v-bind="$attrs" @inspect="emit('inspect', $event)" />
-      <button v-if="partner" type="button" class="hs-mini" @click="emit('switch', partner.code)">
+      <YardBuild onsite :key="row.code" :row="row" v-bind="$attrs" @inspect="emit('inspect', $event)" />
+      <button v-if="partner" type="button" class="partner" @click="emit('switch', partner.code)">
         {{ partner.name }} · {{ partner.level }} / {{ partner.maxLevel }} ↗
       </button>
     </section>
@@ -42,10 +58,9 @@ import { atlasMessages } from './atlasMessages'
 import ActionDialog from './ActionDialog.vue'
 import SitePreview from './SitePreview.vue'
 import YardBuild from './YardBuild.vue'
-import { siteDestination } from './siteGrowth'
 defineOptions({ inheritAttrs: false })
 const props = defineProps({ row: Object, rows: Array })
-const emit = defineEmits(['switch', 'close', 'enter', 'inspect'])
+const emit = defineEmits(['switch', 'close', 'inspect'])
 const { t } = useI18n({ useScope: 'local', messages: atlasMessages })
 const picked = ref()
 watch([() => props.row?.code, () => props.row?.level], () => {
@@ -83,7 +98,8 @@ const partner = computed(() => props.row?.skill && props.rows.find((r) => r.grou
   border: 0;
   background: transparent;
   color: inherit;
-  font: 600 16px/1 serif;
+  font: inherit;
+  font-weight: 600;
 }
 .practice-scale button:is(:hover, :focus-visible) {
   box-shadow: inset 0 -2px #ac4528;
@@ -98,5 +114,32 @@ const partner = computed(() => props.row?.skill && props.rows.find((r) => r.grou
 .onsite :deep(.hs-tool) {
   width: 100%;
   min-width: 0;
+}
+
+.preview-heading {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+.preview-heading b {
+  color: var(--color-brand);
+}
+.kitchen-scale {
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  font-size: 14px;
+}
+.kitchen-scale button[aria-pressed='true'] {
+  background: var(--color-brand);
+  color: var(--color-card);
+  border-radius: 6px;
+}
+.partner {
+  background: none;
+  border: 0;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  min-height: 32px;
+  font-size: 14px;
 }
 </style>

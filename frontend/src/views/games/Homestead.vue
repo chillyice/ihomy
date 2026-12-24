@@ -103,6 +103,15 @@
 
     <template #overlay>
       <div id="homestead-action-layer" ref="actionLayer"></div>
+      <MapSiteDialog
+        v-if="actionLayer && mapBuilding"
+        :row="buildingRows.find((r) => r.code === mapBuilding)"
+        :rows="buildingRows"
+        v-bind="{ inventory, coins, busy, itemName, upgradeBuilding, hireWorker, investBuilding }"
+        @switch="mapBuilding = $event"
+        @close="mapBuilding = ''"
+        @inspect="inspectItem"
+      />
       <SoundSettings v-if="actionLayer" v-model="soundOpen" />
       <HomesteadDialogs
         v-if="actionLayer"
@@ -319,16 +328,6 @@
       :data-skill="pane === 'WORK' ? activeSkill : undefined"
       :class="{ 'is-text': textMode, 'atlas-ready': atlasReady, 'atlas-journal': journalOpen, 'atlas-open': atlasReady && atlasOpen }"
     >
-      <MapSiteDialog
-        v-if="mapBuilding"
-        :row="buildingRows.find((r) => r.code === mapBuilding)"
-        :rows="buildingRows"
-        v-bind="{ inventory, coins, busy, itemName, upgradeBuilding, hireWorker, investBuilding }"
-        @switch="mapBuilding = $event"
-        @close="mapBuilding = ''"
-        @enter="enterBuilding"
-        @inspect="inspectItem"
-      />
       <SceneAtlas
         :skill-name="skillName"
         ref="atlasView"
@@ -1859,14 +1858,10 @@ function resumeAtlas() {
 }
 const mapBuilding = ref('')
 const marketFocus = ref('')
-function enterBuilding(target) {
-  mapBuilding.value = ''
-  atlasView.value?.choose('work:' + target)
-}
 function visitAtlas(target) {
   const [kind, code, tier] = target.split(':')
   if (kind === 'site') {
-    mapBuilding.value = code
+    openSite(code)
     return
   }
   if (kind === 'stall') {
@@ -2401,8 +2396,7 @@ function pickText(action) {
   onTextPick(action)
 }
 function openSite(code) {
-  navigate('YARD')
-  yardFocus.value = code
+  mapBuilding.value = code
 }
 function openAcademy() {
   navigate('YARD')
