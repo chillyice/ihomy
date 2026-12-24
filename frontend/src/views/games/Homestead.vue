@@ -341,6 +341,11 @@
 
     <div
       class="hs-wrap"
+      ref="panelRoot"
+      :role="panelKey ? 'dialog' : undefined"
+      :aria-modal="panelKey ? 'true' : undefined"
+      :aria-label="panelLabel"
+      @keydown.tab="cyclePanelFocus"
       :style="headerStyle"
       :data-pane="pane"
       :data-skill="pane === 'WORK' ? activeSkill : undefined"
@@ -412,17 +417,10 @@
         <el-button type="primary" @click="loadState">{{ $t('games.homestead.retry') }}</el-button>
       </div>
 
-      <div
-        v-else
-        class="hs-grid"
-        :role="journalOpen ? 'dialog' : undefined"
-        :aria-modal="journalOpen || undefined"
-        :aria-label="journalOpen ? journalLabels[pane] || $t('games.homestead.title') : undefined"
-        @keydown.esc="closeJournal"
-      >
+      <div v-else class="hs-grid" @keydown.esc="closeJournal">
         <button
           v-if="journalOpen"
-          ref="journalClose"
+          data-panel-close
           type="button"
           class="journal-close"
           :aria-label="journalLabels.close"
@@ -1266,6 +1264,7 @@ import HouseRegister from './homestead/HouseRegister.vue'
 import SkillsJournal from './homestead/SkillsJournal.vue'
 import MapSiteDialog from './homestead/MapSiteDialog.vue'
 import { atlasMessages } from './homestead/atlasMessages'
+import { usePanelFocus } from './homestead/usePanelFocus'
 import SceneAtlas from './homestead/SceneAtlas.vue'
 import { jobTier, trades, locate } from './homestead/sceneAtlas'
 import SoundSettings from './homestead/SoundSettings.vue'
@@ -1779,18 +1778,21 @@ watch(textMode, () => {
 const atlasReady = computed(() => !loading.value && !loadError.value && !textMode.value)
 const journalOpen = computed(() => atlasReady.value && atlasOpen.value)
 const journalLabels = computed(() => atlasMessages[locale.value] || atlasMessages.en)
-const journalClose = ref(null)
-let journalTrigger
-watch(journalOpen, (open) => {
-  if (open) {
-    journalTrigger = document.activeElement
-    nextTick(() => journalClose.value?.focus({ preventScroll: true }))
-  } else if (!atlasOpen.value) {
-    nextTick(() => journalTrigger?.focus({ preventScroll: true }))
-  }
+const atlasView = ref(null)
+const panelKey = computed(() =>
+  journalOpen.value ? (pane.value === 'WORK' ? 'WORK:' + activeSkill.value : pane.value) : atlasView.value?.panelName || '',
+)
+const panelLabel = computed(() => {
+  if (!panelKey.value) return undefined
+  if (journalOpen.value && pane.value === 'WORK') return skillName(activeSkill.value)
+  if (panelKey.value === 'pick') return skillName(activeSkill.value)
+  if (panelKey.value === 'progress') return journalLabels.value.work
+  return journalLabels.value[panelKey.value] || t('games.homestead.title')
 })
+const { panelRoot, cyclePanelFocus } = usePanelFocus(panelKey)
 function closeJournal(event) {
   if (journalOpen.value && !event.defaultPrevented) {
+    event.preventDefault()
     event.stopPropagation()
     atlasOpen.value = false
   }
@@ -1838,7 +1840,6 @@ function visitAtlas(target) {
   if (kind === 'z') return pickScene(code, Number(tier))
   navigate(target)
 }
-const atlasView = ref(null)
 const yardFocus = ref('')
 
 const { t } = useI18n()
@@ -2576,38 +2577,83 @@ watch([activeSkill, pane, textMode], () => {
 .hs-wrap.atlas-ready {
   position: relative;
   isolation: isolate;
+  --hs-dock-space: 88px;
+  --hs-dialog-gap: clamp(16px, 4vh, 48px);
 }
 .hs-wrap.atlas-ready:not(.atlas-open) > :not(.atlas) {
   display: none;
 }
+/* 弹窗与快捷栏共用地图遮罩，内部保留各页原有滚动容器。 */
 .hs-wrap.atlas-open {
   box-sizing: border-box;
-  padding: clamp(16px, 5vh, 60px) max(13px, 3%) 88px;
+  padding: var(--hs-dialog-gap) clamp(14px, 4vw, 70px) var(--hs-dock-space);
+  justify-content: center;
+  align-items: center;
 }
 .hs-wrap.atlas-open > .hs-grid {
+  position: relative;
+  box-sizing: border-box;
   width: min(100%, 1120px);
-  align-self: center;
+  flex: 0 1 800px;
   grid-template-rows: minmax(0, 1fr);
-  box-shadow: 0 12px 40px var(--overlay-scrim);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--hs-brass);
+  box-shadow:
+    0 18px 56px var(--overlay-scrim),
+    0 0 0 4px #163c34,
+    0 0 0 5px #b79b66;
+}
+.hs-wrap.atlas-open > .hs-grid:has(.hs-main:is([data-pane='WORK'], [data-pane='DUNGEON'], [data-pane='GEAR'], [data-pane='RIVER'])) {
+  width: min(100%, 1340px);
+  flex-basis: 920px;
+}
+.hs-wrap.atlas-open[data-pane='SKILLS'] > .hs-grid {
+  flex-basis: auto;
+  max-height: 100%;
 }
 .journal-close {
   position: absolute;
-  top: -10px;
-  right: -9px;
-  z-index: var(--z-content);
+  top: -13px;
+  right: -12px;
+  z-index: var(--z-sticky);
   width: 40px;
   height: 40px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
   border: 1px solid #dcb675;
-  background: #153b32;
-  color: #fff1cd;
+  background: var(--hs-jade);
+  color: var(--hs-on-jade);
   font-size: 24px;
+  line-height: 1;
   cursor: pointer;
+  box-shadow: 0 2px 6px var(--overlay-scrim);
 }
-.hs-wrap.atlas-open > :not(.atlas) {
-  position: relative;
-  background-color: var(--color-bg);
+.journal-close:is(:hover, :focus-visible) {
+  background: var(--hs-seal);
+  outline: 2px solid #ffe4ab;
+}
+@media (max-height: 550px) {
+  .hs-wrap.atlas-ready {
+    --hs-dock-space: 53px;
+    --hs-dialog-gap: 12px;
+  }
+  .journal-close {
+    width: 34px;
+    height: 34px;
+    top: -10px;
+    right: -10px;
+  }
+}
+@media (max-width: 680px) {
+  .hs-wrap.atlas-open {
+    padding-inline: 12px;
+  }
+  .journal-close {
+    width: 34px;
+    height: 34px;
+    top: -12px;
+    right: -10px;
+  }
 }
 .hs-wrap.is-text .hs-main {
   font-family: var(--hs-font);

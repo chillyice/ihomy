@@ -3,12 +3,8 @@
   position: absolute;
 }
 .order-sheet {
-  right: 3%;
-  top: 49%;
-  transform: translateY(-50%);
   width: min(398px, 94%);
   box-sizing: border-box;
-  max-height: calc(100% - 170px);
   overflow: auto;
   display: flex;
   flex-direction: column;
@@ -265,14 +261,6 @@ button.order-dock {
   background: linear-gradient(90deg, #164b40, #52a673);
 }
 @container (max-width:800px) {
-  .order-sheet {
-    right: 3%;
-    top: auto;
-    bottom: 79px;
-    transform: none;
-    max-height: 62%;
-    padding: 12px 15px;
-  }
   .counter {
     gap: 3px;
   }
@@ -284,17 +272,6 @@ button.order-dock {
   }
 }
 @container (max-height:500px) {
-  .order-sheet {
-    top: 6px;
-    bottom: 6px;
-    max-height: none;
-    transform: none;
-  }
-  .order-sheet header {
-    position: sticky;
-    top: -16px;
-    background: var(--color-card);
-  }
   button.order-dock {
     bottom: 69px;
   }
@@ -303,7 +280,6 @@ button.order-dock {
 .order-sheet:has(.order-scroll) {
   overflow: hidden;
   padding: 10px 19px;
-  max-height: calc(100% - 155px);
 }
 .order-scroll {
   overflow: auto;
@@ -344,17 +320,6 @@ button.order-dock {
 .order-dock:focus-visible {
   outline: 2px solid #f6d989;
 }
-@container (max-width:800px) {
-  .order-sheet:has(.order-scroll) {
-    max-height: 73%;
-  }
-}
-@container (max-height:500px) {
-  .order-sheet:has(.order-scroll) {
-    max-height: calc(100% - 12px);
-  }
-}
-
 .order-sheet .estimate {
   margin-top: 4px;
   padding-block: 4px;
@@ -380,10 +345,6 @@ button.order-dock {
     width: min(394px, 82%);
     padding: 6px 12px;
   }
-  .order-sheet:has(.order-scroll) header {
-    position: static;
-    background: transparent;
-  }
   .order-sheet .estimate {
     display: flex;
     justify-content: space-between;
@@ -407,4 +368,23 @@ button.order-dock {
 }
 .order-sheet .order-actions .primary {
   margin: 0;
+}
+
+aside.order-sheet {
+  inset: var(--hs-dialog-gap) 0 var(--hs-dock-space);
+  margin: auto;
+  width: min(460px, calc(100% - 28px));
+  height: fit-content;
+  max-height: calc(100% - var(--hs-dialog-gap) - var(--hs-dock-space));
+  box-shadow:
+    0 12px 40px var(--overlay-scrim),
+    0 0 0 3px #153b32,
+    0 0 0 4px var(--hs-brass);
+}
+aside.order-sheet header {
+  position: sticky;
+  top: 0;
+  background: var(--color-card);
+  border-bottom: 1px solid var(--hs-edge);
+  padding-block: 5px;
 }

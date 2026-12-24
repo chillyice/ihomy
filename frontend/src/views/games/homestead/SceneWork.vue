@@ -7,7 +7,7 @@
         <small>Lv.{{ row.level }}</small>
       </template>
       <span v-else>{{ mode === 'pick' ? title : t('ledger') }}</span
-      ><button type="button" class="dismiss" :aria-label="t('hide')" @click="emit('hide')">×</button>
+      ><button type="button" class="dismiss" data-panel-close :aria-label="t('hide')" @click="emit('hide')">×</button>
     </header>
     <template v-if="mode === 'pick'">
       <template v-if="!row">

@@ -5,10 +5,10 @@
     class="atlas"
     :data-lettering="settings.lettering"
     :class="{ quiet, han: locale.startsWith('zh') }"
-    @keydown.esc.stop="back"
+    @keydown.esc.stop="!$event.defaultPrevented && back()"
   >
     <div
-      :inert="open || !!menu || sites"
+      :inert="open || !!panelName"
       ref="viewport"
       class="view"
       :class="{ 'peak-ground': training, miniature: w < 720, overland: id === 'world', regional: regions.includes(id) || id === 'river' }"
@@ -128,7 +128,7 @@
     </div>
     <button v-if="quiet" class="restore" @click="quiet = false">‹ {{ t('exitScene') }}</button>
     <template v-else>
-      <div v-if="!open && !sites && !menu" class="top">
+      <div v-if="!open && !sites && !menu" class="top" :inert="!!panelName">
         <div class="identity">
           <div class="status">
             <button class="portrait" :aria-label="t('profile')" @click="profileOpen = true">
@@ -177,23 +177,16 @@
           ><button @click="toggleMap">{{ mapMode && history.length ? t('close') : t('map') }}</button>
         </div>
       </div>
-      <div v-if="open || sites || menu" class="journal-mask" aria-hidden="true" @click="closeOverlay"></div>
+      <div v-if="open || panelName" class="journal-mask" aria-hidden="true" @click="closeOverlay"></div>
       <template v-if="!open">
-        <div v-if="!orderMode" class="controls" v-show="!sites && !menu">
+        <div v-if="!orderMode" class="controls" v-show="!sites && !menu && !list">
           <button @click="list = !list">{{ t('list') }}</button><button :aria-label="t('plus')" @click="zoom(1.25)">＋</button
           ><button @click="reset">{{ t('reset') }}</button><button :aria-label="t('minus')" @click="zoom(0.8)">－</button>
         </div>
-        <div
-          v-if="sites"
-          role="dialog"
-          aria-modal="true"
-          :aria-label="t('siteList')"
-          :class="{ compact: siteGroups[siteFilter].length < 4 }"
-          class="choices sites"
-        >
+        <div v-if="sites" :class="{ compact: siteGroups[siteFilter].length < 4 }" class="choices sites">
           <div class="panel-heading">
             <strong>{{ t('siteList') }}</strong
-            ><button ref="siteClose" :aria-label="t('close')" @click="closeOverlay">×</button>
+            ><button data-panel-close :aria-label="t('close')" @click="closeOverlay">×</button>
           </div>
           <div class="site-filters">
             <button v-for="(rows, key) in siteGroups" :key="key" :aria-pressed="siteFilter === key" @click="siteFilter = key">
@@ -215,7 +208,11 @@
             }}<small class="site-status" v-if="row.phaseText || row.ok || row.alternate?.ok">{{ row.phaseText || t('available') }}</small>
           </button>
         </div>
-        <div v-else-if="list" class="choices">
+        <div v-else-if="list" class="choices place-list">
+          <div class="panel-heading">
+            <strong>{{ t('list') }}</strong
+            ><button type="button" data-panel-close :aria-label="t('close')" @click="closeOverlay">×</button>
+          </div>
           <button v-for="[, , key, to] in entries" :key="key" @click="choose(to || key)">
             {{ placeName(key) }}<small v-if="levels[key]">{{ levelLabel(key) }}</small
             ><small v-if="marker(to || key)">{{ marker(to || key) }}</small>
@@ -226,11 +223,11 @@
             {{ t(room === 'home' ? 'courtyard' : room) }}
           </button>
         </div>
-        <strong v-else-if="!sites && !orderMode && !immersed && !yardScenes.includes(id)" class="title"
+        <strong v-else-if="!sites && !menu && !list && !orderMode && !immersed && !yardScenes.includes(id)" class="title"
           >— {{ placeName(tile?.title || id) }} —</strong
         >
       </template>
-      <slot v-if="!menu && !sites" :scene="id" :on-site="immersed" />
+      <slot v-if="!menu && !sites && !list" :scene="id" :on-site="immersed" />
       <nav>
         <button
           :class="{ 'is-current': open && pane === key }"
@@ -242,11 +239,11 @@
         </button>
         <button type="button" class="extras" :aria-expanded="!!menu" @click="toggleMenu"><Grid />{{ t('more') }}</button>
       </nav>
-      <aside v-if="menu" class="extras-pane" role="dialog" aria-modal="true" :aria-label="t(menu)">
+      <aside v-if="menu" class="extras-pane">
         <div class="panel-heading">
           <button v-if="menu === 'settings'" ref="backButton" @click="back">‹ {{ t('more') }}</button>
           <strong>{{ t(menu) }}</strong>
-          <button ref="menuClose" :aria-label="t('close')" @click="closeOverlay">×</button>
+          <button data-panel-close :aria-label="t('close')" @click="closeOverlay">×</button>
         </div>
         <template v-if="menu === 'more'">
           <div class="shortcuts">
@@ -433,9 +430,9 @@ function marker(destination) {
   if (routePin(id.value, origin.value) === destination) return t('journey')
   return ''
 }
-const siteClose = ref(null)
-const menuClose = ref(null)
 function closeOverlay() {
+  list.value = false
+  if (props.orderMode) emit('hide-order')
   menu.value = ''
   sites.value = false
   if (props.open) emit('close')
@@ -449,7 +446,6 @@ function toggleMenu() {
   if (props.orderMode) emit('hide-order')
   sites.value = list.value = false
   menu.value = menu.value ? '' : 'more'
-  if (menu.value) nextTick(() => menuClose.value?.focus({ preventScroll: true }))
 }
 function switchMenu(page) {
   menu.value = page
@@ -708,13 +704,19 @@ function openYard() {
   sites.value = false
   emit('visit', 'YARD')
 }
-defineExpose({ choose, settingsHost })
+const panelName = computed(() => {
+  if (props.open || quiet.value) return ''
+  if (menu.value) return menu.value
+  if (sites.value) return 'siteList'
+  if (list.value) return 'list'
+  return props.orderMode || ''
+})
+defineExpose({ choose, settingsHost, panelName })
 function choose(to) {
   menu.value = ''
   sites.value = to === 'siteList'
   if (sites.value) {
     siteFilter.value = 'allSites'
-    nextTick(() => siteClose.value?.focus({ preventScroll: true }))
     list.value = false
     return
   }
@@ -722,8 +724,8 @@ function choose(to) {
     list.value = false
     return emit('visit', to)
   }
-  if (to === 'YARD') return openYard()
   list.value = false
+  if (to === 'YARD') return openYard()
   const skill = to === 'wood' ? 'CRAFT' : to
   if (stations.includes(skill)) return emit('visit', skill)
   const building = figures.value && mapSite(to, props.buildings)
@@ -754,11 +756,7 @@ function back() {
     return
   }
   if (menu.value === 'settings') return switchMenu('more')
-  if (menu.value || sites.value) return closeOverlay()
-  if (list.value) {
-    list.value = false
-    return
-  }
+  if (menu.value || sites.value || list.value) return closeOverlay()
   if (props.orderMode) return emit('hide-order')
   if (props.open) return emit('close')
   if (history.value.length) load(history.value.pop())

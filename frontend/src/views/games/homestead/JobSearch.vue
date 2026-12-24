@@ -1,5 +1,5 @@
 <template>
-  <div class="job-search" @keydown.esc="query = ''">
+  <div class="job-search" @keydown.esc="clearSearch">
     <input
       v-model="query"
       type="search"
@@ -27,6 +27,13 @@ import { pickName } from '@/utils/games/homestead'
 const props = defineProps({ content: Object, tools: Array, gear: Array, skills: Array, itemName: Function })
 const emit = defineEmits(['choose'])
 const query = ref('')
+function clearSearch(event) {
+  if (!query.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  query.value = ''
+  event.currentTarget.querySelector('input')?.focus()
+}
 const { locale, t: label } = useI18n({
   useScope: 'local',
   messages: { 'zh-CN': { find: '搜索物品或工作' }, en: { find: 'Find item or job' } },
