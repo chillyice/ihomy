@@ -253,12 +253,8 @@
       <aside v-if="menu" class="extras-pane">
         <template v-if="menu === 'more'">
           <div class="shortcuts">
-            <button
-              v-for="key in ['CODEX', 'HONORS', 'YARD', 'siteList', 'RIVER', 'SHOP', 'EXPLORE', 'DUNGEON']"
-              :key="key"
-              @click="choose(key)"
-            >
-              {{ t(key) }}
+            <button v-for="key in ['CODEX', 'HONORS', 'siteList', 'RIVER', 'SHOP', 'EXPLORE', 'DUNGEON']" :key="key" @click="choose(key)">
+              {{ t(key === 'siteList' ? 'YARD' : key) }}
             </button>
             <button ref="settingsButton" @click="switchMenu('settings')">{{ t('settings') }}</button>
           </div>
