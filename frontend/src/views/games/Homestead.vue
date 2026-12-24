@@ -2606,8 +2606,10 @@ watch([activeSkill, pane, textMode], () => {
   width: min(100%, 1340px);
   flex-basis: 920px;
 }
+/* 技能页按内容收缩；min-height:0 让 flex 收缩把高度定死，内部 .hs-main 才能稳定滚动 */
 .hs-wrap.atlas-open[data-pane='SKILLS'] > .hs-grid {
   flex-basis: auto;
+  min-height: 0;
   max-height: 100%;
 }
 .journal-close {
