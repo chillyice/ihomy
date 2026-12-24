@@ -1,16 +1,14 @@
 <template>
-  <PageHead :art="yardPageArt.GEAR" :title="$t('games.homestead.tabGear')" :desc="$t('games.homestead.pageDesc.GEAR')" />
+  <PageHead :art="yardPageArt.GEAR" :title="$t('games.homestead.tabGear')" :desc="$t('games.homestead.pageDesc.GEAR')">
+    <button type="button" class="hs-mini" @click="openSheet">{{ $t('games.homestead.gear.statsOpen') }}</button>
+  </PageHead>
   <div class="hs-gear-page">
     <div class="hs-gear-layout">
       <section class="hs-gear-equipped">
-        <header class="hs-gear-bar">
-          <h2 class="hs-doll-title">{{ $t('games.homestead.hands.title') }}</h2>
-          <button type="button" class="hs-mini" @click="openSheet">{{ $t('games.homestead.gear.statsOpen') }}</button>
-        </header>
         <div class="hs-loadout-preview" :class="{ 'is-trying': trialPiece }">
           <div class="hs-loadout-character">
-            <CharacterEditor />
-            <ActorPreview :trying="!!trialPiece"><HomesteadCharacter :tiles="previewTiles" /></ActorPreview>
+            <HomesteadCharacter v-if="trialPiece" :tiles="previewTiles" />
+            <PaintedActor v-else skill="greeting" />
           </div>
           <section v-if="trialPiece" ref="trialPanel" class="hs-trial-panel" tabindex="-1" :aria-label="$t('games.homestead.gear.tryOn')">
             <b>{{ $t('games.homestead.gear.tryOn') }} · {{ gearLabel(trialPiece) }}</b>
@@ -482,8 +480,7 @@ import GearIcon from './GearIcon.vue'
 import GearInventoryGroup from './GearInventoryGroup.vue'
 import StatIcon from './StatIcon.vue'
 import GearStatLine from './GearStatLine.vue'
-import CharacterEditor from './CharacterEditor.vue'
-import ActorPreview from './ActorPreview.vue'
+import PaintedActor from './PaintedActor.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import ActionDialog from './ActionDialog.vue'
 import { DOLL_CARRY, DOLL_SLOTS, groupGearByCategory, offhandIcon } from '@/utils/games/homesteadDoll'
@@ -1114,6 +1111,10 @@ watch([statsSkill, () => props.workAction, outfitKey], ([skill]) => {
 </script>
 
 <style scoped>
+.hs-loadout-character .painted-actor {
+  width: min(100%, clamp(128px, 20vh, 188px));
+  justify-self: center;
+}
 .stock-filters.hs-gear-bar {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr);
