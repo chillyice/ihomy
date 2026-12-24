@@ -41,7 +41,6 @@
           $t('games.homestead.quest.boardHint', {
             count: questInfo.count,
             max: questInfo.maxTasks,
-            h: questInfo.spawnHours,
           })
         }}
       </em>
@@ -69,11 +68,6 @@
           </span>
           <div class="hs-quest-info">
             <p class="hs-quest-target">{{ row.targetText }}</p>
-            <details v-if="row.acceptedItems" class="hs-inspector">
-              <summary>{{ $t('games.homestead.remake.deliveryOptions') }}</summary>
-              <p>{{ row.acceptedItems }}</p>
-              <p v-if="row.spendText">{{ $t('games.homestead.remake.deliverySpend', { items: row.spendText }) }}</p>
-            </details>
             <div v-if="row.rewards?.length" class="hs-quest-rewards">
               <span v-for="reward in row.rewards" :key="reward.key" class="hs-quest-reward" :data-hs-item="reward.code">
                 <ReferenceIcon v-if="reward.code" :code="reward.code" :size="17" />{{ reward.text }}

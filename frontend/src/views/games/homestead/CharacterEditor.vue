@@ -20,7 +20,7 @@
       <div class="features">
         <label v-for="(options, field) in features" :key="field">
           {{ $t('games.homestead.appearance.' + field) }}
-          <select :value="draft[field]" @change="changeFeature(field, $event.target.value)" :disabled="profile.busy.value">
+          <select :value="draft[field]" @change="changeFeature(draft, field, $event.target.value)" :disabled="profile.busy.value">
             <option v-for="choice in options" :key="choice" :value="choice">{{ $t('games.homestead.appearance.' + choice) }}</option>
           </select>
         </label>
@@ -61,7 +61,7 @@ import { computed, inject, ref, watch } from 'vue'
 import ActionDialog from './ActionDialog.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import { combatActions, workActions } from './characterActions'
-import { characterKey, features } from './characterProfile'
+import { characterKey, features, changeFeature } from './characterProfile'
 
 const profile = inject(characterKey, null)
 const open = ref(false)
@@ -85,15 +85,6 @@ const previewTiles = computed(() =>
     ? [{ code: 'WEAPON', item: true, artCode: sampleWeapons[movement.value] || 'APPRENTICE_' + movement.value }]
     : [],
 )
-const presets = { male: { hair: 'bun', shape: 'classic' }, female: { hair: 'braid', shape: 'oval' } }
-function changeFeature(field, value) {
-  if (field === 'gender') {
-    for (const key of Object.keys(presets[value])) {
-      if (draft.value[key] === presets[draft.value.gender][key]) draft.value[key] = presets[value][key]
-    }
-  }
-  draft.value[field] = value
-}
 watch(
   () => profile?.account.value,
   () => {

@@ -2618,12 +2618,6 @@ export function useHomestead(onSettlement) {
   })
   function questTargetText(quest) {
     if (quest.type === 'DELIVER') {
-      if (quest.purpose)
-        return t('games.homestead.remake.purposeOrder', {
-          tier: quest.deliveryTier,
-          purpose: t('games.homestead.remake.purposes.' + quest.purpose),
-          n: quest.target,
-        })
       return t('games.homestead.quest.targetDeliver', { name: itemName(quest.item), n: quest.target })
     }
     if (quest.type === 'HUNT') {
@@ -2717,7 +2711,7 @@ export function useHomestead(onSettlement) {
       ]
         .filter(Boolean)
         .join(' · ')
-      row.artCode = quest.map?.code || (quest.purpose ? null : quest.item || actionArtCode(actionMap.value[quest.action]))
+      row.artCode = quest.map?.code || quest.item || actionArtCode(actionMap.value[quest.action])
       row.materials = quest.materials
       const rewards = []
       const coins = Number(quest.coins) || 0
@@ -2729,12 +2723,6 @@ export function useHomestead(onSettlement) {
         rewards.push({ key: 'item-' + one.item, code: one.item, text: itemName(one.item) + ' ×' + one.qty })
       }
       row.rewards = rewards
-      if (quest.deliveryItems?.length) {
-        row.acceptedItems = quest.deliveryItems.map(itemName).join(listSep.value)
-        row.spendText = Object.entries(quest.deliverySpend || {})
-          .map(([item, qty]) => itemName(item) + ' ×' + qty)
-          .join(listSep.value)
-      }
       row.rewardText = t('games.homestead.quest.rewardLine', {
         coins: compact(quest.coins),
         tokens: quest.tokens,
@@ -2911,7 +2899,8 @@ export function useHomestead(onSettlement) {
     const serverNow = Number(state.value?.serverNow) || 0
     if (!resetAt || !serverNow) return '—'
     const left = Math.max(0, resetAt - serverNow - elapsedMs.value)
-    return durationText(left)
+    const time = durationText(left)
+    return locale.value.startsWith('zh') ? time.replaceAll(' ', '') : time
   })
   const claimWeekly = async (row) => {
     const res = await runOp((key) => homesteadApi.weeklyClaim(row.skill, key))
@@ -4418,7 +4407,9 @@ export function useHomestead(onSettlement) {
       t('games.homestead.textMode.buildAsk', {
         name: row.name,
         level: row.level + 1,
-        cost: useFind ? row.alternate.text : [row.costText, ...row.materials.map((m) => itemName(m.item) + ' ×' + m.qty)].join(listSep.value),
+        cost: useFind
+          ? row.alternate.text
+          : [row.costText, ...row.materials.map((m) => itemName(m.item) + ' ×' + m.qty)].join(listSep.value),
       }),
       title,
       title,

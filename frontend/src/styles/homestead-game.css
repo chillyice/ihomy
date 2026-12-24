@@ -491,20 +491,6 @@ html .game-shell.hs-shell .work-cards .hs-tile.is-muted:is(:hover, :focus-visibl
   line-height: 17px;
 }
 
-/* 任务笺:左侧骑缝 + 品质火漆印 + 厚进度条 */
-.hs-shell .hs-quest {
-  position: relative;
-  padding-left: 18px;
-}
-.hs-shell .hs-quest::before {
-  content: '';
-  position: absolute;
-  inset-block: 9px;
-  left: 7px;
-  width: 4px;
-  border-radius: 3px;
-  background: repeating-linear-gradient(180deg, var(--hs-line) 0 4px, transparent 4px 8px);
-}
 .hs-shell .hs-quest.is-claim {
   border-color: color-mix(in srgb, var(--gs-accent) 55%, var(--color-border));
   box-shadow:

@@ -5142,11 +5142,6 @@ public class HomesteadService {
 
     private List<String> questDeliveryItems(String item) {
         if (item == null) return List.of();
-        var catalog = content.production();
-        if (catalog != null) {
-            var group = catalog.deliveryGroup(item);
-            if (group != null) return group.items();
-        }
         return List.of(item);
     }
 
@@ -5207,18 +5202,6 @@ public class HomesteadService {
         view.put("map", mapBrief(quest.targetCode()));
         view.put("action", quest.action());
         view.put("item", quest.item());
-        if (QuestDef.TYPE_DELIVER.equals(quest.type())) {
-            List<String> items = questDeliveryItems(quest.item());
-            if (items.size() > 1) {
-                var group = content.production().deliveryGroup(quest.item());
-                view.put("deliveryItems", items);
-                view.put("deliverySpend", QuestBoard.deliverySpend(items, quest.target(), item -> itemQty(profile, item)));
-                if (group != null) {
-                    view.put("purpose", group.purpose());
-                    view.put("deliveryTier", group.tier());
-                }
-            }
-        }
         view.put("target", quest.target());
         view.put("hits", quest.hits());
         view.put("boss", QuestBoard.isDungeonBoss(quest.action()));

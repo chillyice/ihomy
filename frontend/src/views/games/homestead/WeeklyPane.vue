@@ -2,7 +2,7 @@
   <section id="hs-weekly" ref="root" class="weekly-section">
     <h2 class="hs-pane-title">
       <span>{{ $t('games.homestead.tabWeekly') }}</span>
-      <em>{{ $t('games.homestead.growth.reset', { week: weekly.weekKey, time: resetText }) }}</em>
+      <em>{{ $t('games.homestead.growth.reset', { time: resetText }) }}</em>
     </h2>
     <div class="weekly-summary">
       <span>{{ $t('games.homestead.growth.summary', { done, ready, total: rows.length }) }}</span>

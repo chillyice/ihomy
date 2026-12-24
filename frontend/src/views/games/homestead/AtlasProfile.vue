@@ -2,15 +2,27 @@
   <ActionDialog v-model="open" :title="t('profile')">
     <template v-if="open">
       <div class="summary">
-        <HomesteadCharacter class="figure" />
+        <HomesteadCharacter class="figure" portrait :tiles="[]" />
         <div>
           <div>
-            {{ t('nickname') }}　<strong>{{ player }}</strong>
+            {{ t('nickname') }} <strong>{{ player }}</strong>
           </div>
           <div>
-            {{ $t('games.homestead.appearance.gender') }}　{{ $t('games.homestead.appearance.' + profile.appearance.value.gender) }}
+            {{ $t('games.homestead.appearance.gender') }}
+            <button
+              v-for="gender in features.gender"
+              :key="gender"
+              type="button"
+              class="hs-mini"
+              :aria-pressed="profile.appearance.value.gender === gender"
+              :disabled="profile.busy.value"
+              @click="selectGender(gender)"
+            >
+              {{ $t('games.homestead.appearance.' + gender) }}
+            </button>
+            <p v-if="failed" role="alert">{{ $t('games.homestead.appearance.failed') }}</p>
           </div>
-          <div>{{ t('workLabel') }}　{{ work }}</div>
+          <div>{{ t('workLabel') }} {{ work }}</div>
         </div>
       </div>
       <h3>{{ t('jobSkills') }}</h3>
@@ -31,9 +43,9 @@
   </ActionDialog>
 </template>
 <script setup>
-import { inject } from 'vue'
+import { inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { characterKey } from './characterProfile'
+import { characterKey, features, changeFeature } from './characterProfile'
 import { atlasMessages } from './atlasMessages'
 import ActionDialog from './ActionDialog.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
@@ -41,8 +53,27 @@ const { t } = useI18n({ useScope: 'local', messages: atlasMessages })
 const open = defineModel({ type: Boolean, default: false })
 defineProps({ player: String, work: String, skills: Array })
 const profile = inject(characterKey)
+const failed = ref(false)
+async function selectGender(gender) {
+  failed.value = false
+  if (profile.appearance.value.gender === gender) return
+  const draft = { ...profile.appearance.value }
+  changeFeature(draft, 'gender', gender)
+  try {
+    failed.value = !(await profile.save(draft))
+  } catch {
+    failed.value = true
+  }
+}
 </script>
 <style scoped>
+.summary button[aria-pressed='true'] {
+  background: var(--gs-accent);
+  color: white;
+}
+.summary button + button {
+  margin-left: 4px;
+}
 .summary,
 .gear,
 .skills div {

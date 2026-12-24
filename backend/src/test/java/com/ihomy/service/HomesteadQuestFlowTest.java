@@ -362,7 +362,7 @@ class HomesteadQuestFlowTest {
     }
 
     @Test
-    void purposeOrderShowsAndSpendsOnlyMatchingItemsOnce() {
+    void deliveryRequiresOnlyTheNamedItem() {
         long epoch = currentEpoch();
         metaRow(epoch);
         var quest = idleRow(0, epoch, 0);
@@ -375,7 +375,7 @@ class HomesteadQuestFlowTest {
         quest.setItemCode("P2_WOOD_T1_FIELD_ITEM");
         quest.setTarget(3);
         var group = content.production().deliveryGroup(quest.getItemCode());
-        var codes = List.of(group.items().get(0), group.items().get(1), "P2_WOOD_T1_WORK_ITEM", "P2_WOOD_T2_FIELD_ITEM");
+        var codes = List.of(quest.getItemCode(), group.items().stream().filter(c -> !c.equals(quest.getItemCode())).findFirst().orElseThrow(), "P2_WOOD_T1_WORK_ITEM", "P2_WOOD_T2_FIELD_ITEM");
         for (String code : codes) {
             var item = new HomesteadItem();
             item.setUserId(USER);
@@ -386,11 +386,12 @@ class HomesteadQuestFlowTest {
         var board = (Map<?, ?>) service.state(USER, 1L).get("quest");
         var slot = (Map<?, ?>) ((List<?>) board.get("slots")).getFirst();
         var offer = (Map<?, ?>) slot.get("quest");
-        assertEquals(true, offer.get("claimable"));
-        assertEquals("FIELD_SUPPLY", offer.get("purpose"));
-        assertEquals(Map.of(codes.get(0), 2L, codes.get(1), 1L), offer.get("deliverySpend"));
+        assertEquals(false, offer.get("claimable"));
+        assertEquals(quest.getItemCode(), offer.get("item"));
+        assertEquals(false, offer.containsKey("purpose"));
+        items.stream().filter(it -> quest.getItemCode().equals(it.getItemCode())).findFirst().orElseThrow().setQty(3L);
         service.claimQuest(USER, 1L, 0, null);
-        assertEquals(List.of(0L, 1L, 2L, 2L), items.stream().filter(it -> codes.contains(it.getItemCode())).map(HomesteadItem::getQty).toList());
+        assertEquals(List.of(0L, 2L, 2L, 2L), items.stream().filter(it -> codes.contains(it.getItemCode())).map(HomesteadItem::getQty).toList());
         verify(questStates).delete(any());
     }
 

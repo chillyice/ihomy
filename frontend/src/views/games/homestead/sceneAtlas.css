@@ -185,7 +185,8 @@ nav {
   z-index: 1;
   width: 108%;
   aspect-ratio: 1;
-  background: url('../../../assets/games/homestead/atlas/motion-idle.webp') 21.1% 0 / 653% auto no-repeat;
+  overflow: hidden;
+  background: transparent;
   mask-image: linear-gradient(#000 0 66%, #000c 77%, transparent 99%);
 }
 .readout,

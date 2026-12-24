@@ -89,3 +89,13 @@ export function provideCharacter(user, slotRows, skillName) {
   )
   provide(characterKey, { appearance, account, tiles, busy, save, skillName })
 }
+
+const presets = { male: { hair: 'bun', shape: 'classic' }, female: { hair: 'braid', shape: 'oval' } }
+export function changeFeature(draft, field, value) {
+  if (field === 'gender') {
+    for (const key of Object.keys(presets[value])) {
+      if (draft[key] === presets[draft.gender][key]) draft[key] = presets[value][key]
+    }
+  }
+  draft[field] = value
+}
