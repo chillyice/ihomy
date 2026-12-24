@@ -181,7 +181,7 @@
   border: none;
   border-radius: 0;
   box-shadow: none;
-  background: radial-gradient(ellipse closest-side, #0c2926e8 55%, #0b2625c9 80%, transparent);
+  background: radial-gradient(ellipse, #0c2926e8 24%, #0b2625c9 36%, transparent 73%);
   color: #fff1cd;
   text-shadow: 0 1px 4px #111;
 }
@@ -191,10 +191,6 @@
 }
 .atlas nav button {
   font-size: clamp(15px, 1.35cqw, 21px);
-}
-.atlas .tools button,
-.atlas .controls button:where(:first-child) {
-  background: radial-gradient(ellipse, #0c2926e8 24%, #0b2625c9 36%, transparent 73%);
 }
 .atlas .tools button,
 .atlas .controls button {
