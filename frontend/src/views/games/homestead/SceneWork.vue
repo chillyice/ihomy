@@ -1,29 +1,32 @@
 <template>
-  <aside :key="mode" v-if="mode" class="order-sheet" :aria-label="t('work')">
+  <aside v-if="mode" class="order-sheet" :aria-label="t('work')">
     <header>
-      <span>{{ mode === 'pick' ? title : t('ledger') }}</span
+      <template v-if="row">
+        <button type="button" class="back" :aria-label="t('back')" @click="selected = ''">‹</button>
+        <h2><MaterialIcon :code="row.outputs[0]?.item" /> {{ row.name }}</h2>
+        <small>Lv.{{ row.level }}</small>
+      </template>
+      <span v-else>{{ mode === 'pick' ? title : t('ledger') }}</span
       ><button type="button" class="dismiss" :aria-label="t('hide')" @click="emit('hide')">×</button>
     </header>
-    <template v-if="mode === 'pick'"
-      ><div class="order-scroll">
+    <template v-if="mode === 'pick'">
+      <template v-if="!row">
         <div v-if="rows.length > 6" class="filter">
           <input type="search" v-model.trim="query" :placeholder="t('find')" :aria-label="t('find')" /><label
             ><input type="checkbox" v-model="ready" />{{ t('ready') }}</label
           >
         </div>
-        <div class="catalog">
-          <button v-for="r in choices" :key="r.code" :aria-pressed="r.code === row?.code" @click="select(r)">
+        <div class="catalog order-scroll">
+          <button v-for="r in choices" :key="r.code" @click="select(r)">
             <MaterialIcon :code="r.outputs[0]?.item" /><span :title="r.name"
               >{{ r.name }}<small v-if="r.state === 'LOCKED'"> Lv.{{ r.level }}</small></span
             >
           </button>
         </div>
         <p v-if="!choices.length">{{ t('empty') }}</p>
-        <template v-if="row && choices.length">
-          <div class="line">
-            <h2>{{ row.name }}</h2>
-            <span>Lv.{{ row.level }}</span>
-          </div>
+      </template>
+      <template v-else>
+        <div class="order-scroll">
           <div class="line fine">
             <span>{{ t('cycle') }} · {{ duration(preview?.perMs || row.perMs) }}</span
             ><span>{{ t('xp') }} +{{ row.xp }}</span>
@@ -64,24 +67,21 @@
           </div>
           <p v-if="(row.tagText || count > cap) && !admission.check" class="short">{{ row.tagText || t('notEnough') }}</p>
           <p v-if="!count" class="fine">{{ t('endless') }}</p>
-        </template>
-      </div>
-      <div class="submit-row">
-        <div v-if="row" class="estimate">
-          <div class="line">
-            <span>{{ t(count ? 'estimate' : 'cycle') }} · {{ duration(estimate.estimatedMs) }}</span
-            ><b>{{ t('xp') }} +{{ row.xp * estimateCount }}</b>
+          <div class="estimate">
+            <div class="line">
+              <span>{{ t(count ? 'estimate' : 'cycle') }} · {{ duration(estimate.estimatedMs) }}</span
+              ><b>{{ t('xp') }} +{{ row.xp * estimateCount }}</b>
+            </div>
+            <div v-for="o in estimate.outputs" :key="o.item">{{ o.name }} × {{ quantity(o) }}</div>
           </div>
-          <div v-for="o in estimate.outputs" :key="o.item">{{ o.name }} × {{ quantity(o) }}</div>
         </div>
-        <div v-if="row" class="order-actions">
+        <div class="order-actions">
           <button class="primary" :disabled="busy || row.state !== 'READY' || estimateCount > cap" @click="submit(start)">
             {{ t('start') }}
           </button>
           <button :disabled="busy || full || !admission.allowed" @click="submit(enqueue)">{{ full ? t('full') : t('add') }}</button>
         </div>
-        <button class="link" @click="emit('details', row?.code, count)">{{ t('advanced') }} ›</button>
-      </div>
+      </template>
     </template>
     <template v-else>
       <h2>{{ activity?.name || t('settled') }}</h2>
@@ -147,7 +147,6 @@ const props = defineProps({
   onSite: Boolean,
   rows: Array,
   title: String,
-  initial: String,
   activity: Object,
   timer: Object,
 
@@ -188,7 +187,7 @@ const choices = computed(() =>
       [r.name, ...r.outputs.map((o) => o.name)].some((v) => v?.toLowerCase().includes(query.value.toLowerCase())),
   ),
 )
-const row = computed(() => choices.value.find((r) => r.code === selected.value) || choices.value[0])
+const row = computed(() => selected.value && props.rows.find((r) => r.code === selected.value))
 const estimateCount = computed(() => count.value || 1)
 const plan = computed(() => (row.value?.inputs.length ? props.planWork(row.value.code, estimateCount.value) : null))
 const cap = computed(() => capFor(plan.value))
@@ -199,19 +198,9 @@ function setCount(input) {
   input.value = count.value || ''
 }
 function select(r) {
-  selected.value = r?.code || ''
+  selected.value = r.code
   count.value = 0
 }
-watch(
-  [() => props.mode, () => props.initial],
-  () => {
-    if (props.mode !== 'pick') return
-    query.value = ''
-    ready.value = false
-    select(props.rows.find((r) => r.code === props.initial) || props.rows.find((r) => r.state === 'READY') || props.rows[0])
-  },
-  { immediate: true },
-)
 watch(
   [() => props.mode === 'pick' && row.value?.code, () => props.snapshot],
   async ([code], old, cleanup) => {

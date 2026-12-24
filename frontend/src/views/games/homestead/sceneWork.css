@@ -165,9 +165,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
-  max-height: clamp(94px, 16cqh, 158px);
-  overflow: auto;
-  scrollbar-width: thin;
   padding: 3px;
 }
 .catalog button {
@@ -181,12 +178,19 @@
 .catalog button span {
   overflow-wrap: anywhere;
 }
-.catalog [aria-pressed='true'] {
-  color: #fff3ca;
-  background: #215548;
-  border-color: #163c30;
-  filter: none;
-  box-shadow: none;
+.order-sheet .back {
+  flex: none;
+  font-size: 24px;
+  padding: 2px 8px;
+}
+.order-sheet header h2 {
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+.order-sheet header small {
+  font: 14px sans-serif;
+  white-space: nowrap;
 }
 .counter input {
   width: 66px;
@@ -303,24 +307,13 @@ button.order-dock {
   padding: 0 2px;
 }
 .order-sheet header,
-.submit-row {
+.order-actions,
+.order-sheet .filter {
   flex: none;
 }
 .order-sheet .link {
   min-height: 29px;
   padding: 4px;
-}
-.order-sheet .catalog button {
-  min-height: 36px;
-  padding: 5px;
-}
-.catalog button span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.catalog {
-  max-height: 88px;
 }
 .order-sheet .material {
   min-height: 29px;
@@ -368,9 +361,7 @@ button.order-dock {
   align-items: center;
   gap: 6px;
 }
-.order-sheet .order-scroll h2 {
-  font-size: 18px;
-}
+
 .order-sheet .order-scroll .material {
   min-height: 27px;
 }
@@ -383,6 +374,10 @@ button.order-dock {
   .order-sheet:has(.order-scroll) {
     width: min(394px, 82%);
     padding: 6px 12px;
+  }
+  .order-sheet:has(.order-scroll) header {
+    position: static;
+    background: transparent;
   }
   .order-sheet .estimate {
     display: flex;

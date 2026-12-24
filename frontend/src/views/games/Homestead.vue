@@ -363,7 +363,7 @@
             :mode="orderMode"
             :on-site="(onSite && isFieldWork) || !!(lastReceipt && !currentAction && !serviceJob && lastReceipt === scene)"
             :rows="sceneRows"
-            :initial="sceneInitial"
+            :key="orderMode === 'pick' ? pickSession : orderMode"
             :title="skillName(activeSkill)"
             :timer="currentTimer"
             :activity="villageActivity"
@@ -1779,7 +1779,7 @@ const navBadges = computed(() =>
 )
 const atlasOpen = ref(false)
 const orderMode = ref('')
-const sceneInitial = ref('')
+const pickSession = ref(0)
 const sceneTier = ref(0)
 const lastReceipt = ref('')
 const isFieldWork = computed(
@@ -1795,7 +1795,7 @@ const sceneRows = computed(() =>
 function pickScene(skill, tier = 0, mode = 'pick') {
   selectedSkill.value = skill
   sceneTier.value = tier
-  sceneInitial.value = currentAction.value?.skill === skill ? currentAction.value.code : ''
+  if (mode === 'pick') pickSession.value++
   atlasOpen.value = false
   orderMode.value = mode
 }
@@ -1806,9 +1806,8 @@ function showSceneProgress() {
   else if (job || serviceJob.value || pendingBattle.value) resumeAtlas()
   else orderMode.value = 'progress'
 }
-function completeOrder(code, runs) {
+function completeOrder() {
   orderMode.value = ''
-  if (code) return openWorkAction(activeSkill.value, code, runs)
   if (currentAction.value || serviceJob.value) {
     showWorkPage()
     nextTick(() => workBar.value?.showDetails())
