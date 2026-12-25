@@ -18,8 +18,10 @@ enum MobileTab: String, CaseIterable, Hashable {
 final class RoutingStore {
     // 旧版五 Tab 外壳(光尘 / 流动玻璃桌面)使用。
     var tab: MainTabView.Tab = .home
-    /// 暖居手机壳当前槽位(默认 home / album / capture / plan / me 五个)。
+    /// 旧版手机槽位(保留供旧路由字段兼容;新手机壳统一使用 `mobilePath`)。
     var mobileTab: MobileTab = .home
+    /// 暖居手机壳子页栈:根为 home / more / me 任一外壳页,压栈后显示 Web 风格页头。
+    var mobilePath: [NativeRoute] = []
     /// 暖居桌面壳主区路径:根为暖居首页,侧栏或深链压入子页。
     var desktopPath: [NativeRoute] = []
 
@@ -42,6 +44,7 @@ final class RoutingStore {
         mePath = []
         tab = .home
         mobileTab = .home
+        mobilePath = []
         desktopPath = []
         pendingScheduleDate = nil
     }
@@ -51,35 +54,38 @@ final class RoutingStore {
         tab = .home
         homePath = []
         mobileTab = .home
+        mobilePath = []
         desktopPath = []
     }
 
-    /// 手机壳当前槽位对应的导航栈路径(切换槽位保留各自子页)。
-    var mobileCurrentPath: [NativeRoute] {
-        switch mobileTab {
-        case .home: return homePath
-        case .album: return albumPath
-        case .plan: return schedulePath
-        case .me, .more: return mePath
-        case .capture: return []
+    /// 手机壳当前导航栈路径(统一栈,不再按旧槽位拆多套)。
+    var mobileCurrentPath: [NativeRoute] { mobilePath }
+
+    /// 手机壳路由修正:Web `/plan` 对应日程页(`.schedule`),而非独立家庭计划页。
+    private static func mobileRoute(_ route: NativeRoute) -> NativeRoute {
+        switch route {
+        case .plan: return .schedule
+        default: return route
         }
     }
 
-    /// 从当前手机槽位压入子页;首页 / 相册 / 计划 / 我的各自保留栈。
+    /// 压入手机子页(对应 Web `router.push(path)`)。
     func pushMobile(_ route: NativeRoute) {
-        switch mobileTab {
-        case .home, .capture:
-            homePath.append(route)
-        case .album:
-            albumPath.append(route)
-        case .plan:
-            schedulePath.append(route)
-        case .me, .more:
-            mePath.append(route)
-        }
+        mobilePath.append(Self.mobileRoute(route))
     }
 
-    /// 手机底部栏切换槽位。
+    /// 替换手机子页栈;传 nil 回外壳根页。
+    func openMobile(_ route: NativeRoute?) {
+        mobilePath = route.map { [Self.mobileRoute($0)] } ?? []
+    }
+
+    /// 手机页头返回:只退一级。
+    func popMobile() {
+        guard !mobilePath.isEmpty else { return }
+        mobilePath.removeLast()
+    }
+
+    /// 旧版手机底部栏切换槽位(保留兼容;新手机壳由 `MobileTabBarView` 直接操作根页与 `mobilePath`)。
     func selectMobileTab(_ next: MobileTab) {
         switch next {
         case .capture:
@@ -111,6 +117,7 @@ final class RoutingStore {
     /// 由当前渲染的外壳消费对应字段。
     func open(_ route: NativeRoute) {
         desktopPath = [route]
+        mobilePath = [Self.mobileRoute(route)]
 
         switch route {
         case .album, .albumDetail:

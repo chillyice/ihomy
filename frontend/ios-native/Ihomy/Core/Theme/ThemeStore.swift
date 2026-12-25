@@ -232,6 +232,18 @@ final class ThemeStore {
     var palette: ThemePalette { ThemePalettes.palette(for: theme, mode: mode) }
     var preferredColorScheme: ColorScheme { mode == .dusk ? .dark : .light }
 
+    /// Web `--color-primary`:与 `--color-brand` 不同(暖居晨更亮、暖居暮偏白,流动玻璃另有蓝白)。
+    var primaryColor: Color {
+        switch (theme, mode) {
+        case (.warm, .dawn): return Color(hex: 0x8A6A4E)
+        case (.warm, .dusk): return Color(hex: 0xEFE0C8)
+        case (.guangchen, .dawn): return Color(hex: 0x3A2E22)
+        case (.guangchen, .dusk): return Color(hex: 0xE8DCC8)
+        case (.liquid, .dawn): return Color(hex: 0x16304F)
+        case (.liquid, .dusk): return Color(hex: 0xE9F1FF)
+        }
+    }
+
     func setTheme(_ newTheme: IhomyThemeID) {
         theme = newTheme
         defaults.set(newTheme.rawValue, forKey: Keys.theme)

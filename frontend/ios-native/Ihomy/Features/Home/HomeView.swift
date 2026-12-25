@@ -10,7 +10,9 @@ struct FeedItem: Decodable, Identifiable {
     let summary: String?
     let content: String?
     let coverImage: String?
+    let images: String?
     let urls: [String]?
+    let descriptions: [String]?
     let count: Int?
     let mood: String?
     let status: String?
@@ -21,7 +23,7 @@ struct FeedItem: Decodable, Identifiable {
     let commentCount: Int?
 
     enum CodingKeys: String, CodingKey {
-        case type, authorName, authorAvatar, createdAt, title, summary, content, coverImage, urls, count
+        case type, authorName, authorAvatar, createdAt, title, summary, content, coverImage, images, urls, descriptions, count
         case mood, status, rewardType, rewardPoints, viewCount, likeCount, commentCount
         case rawId = "id"
     }
@@ -33,7 +35,7 @@ struct FeedItem: Decodable, Identifiable {
         case "blog": return "博客"
         case "diary": return "日记"
         case "photo": return "照片"
-        case "video": return "视频"
+        case "video": return "放映厅"
         case "wish": return "愿望"
         case "task": return "任务"
         case "recipe": return "菜谱"

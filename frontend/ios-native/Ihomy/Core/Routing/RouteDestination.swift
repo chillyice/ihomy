@@ -1,10 +1,13 @@
 import SwiftUI
 
 /// 把 `NativeRoute` 映射到具体页面;整站所有 `NavigationStack` 共用同一个目的地表。
+/// 手机壳下统一接管导航栏:隐藏系统返回键,补 Web `MobileHeader` 的「返回 + 首页 + 标题」,
+/// 同时保留各页面自己挂在右上角的 `.toolbar` 操作项(新建、刷新、前进后退等)。
 struct RouteDestination: View {
     let route: NativeRoute
 
-    var body: some View {
+    @ViewBuilder
+    private var destination: some View {
         switch route {
         // 阶段 1 · 家庭核心
         case .album:
@@ -91,6 +94,98 @@ struct RouteDestination: View {
             WebModuleView(path: "/ops", title: "运维")
         case .web(let path, let title):
             WebModuleView(path: path, title: title)
+        }
+    }
+
+    var body: some View {
+        destination
+            .modifier(MobileDestinationChrome(route: route))
+    }
+}
+
+/// 手机壳子页导航栏样式:对应 Web `MobileHeader.vue`。
+/// 游戏沉浸路由收起导航栏(由外壳提供左上角浮动返回按钮)。
+private struct MobileDestinationChrome: ViewModifier {
+    @Environment(AppEnvironment.self) private var env
+    let route: NativeRoute
+
+    func body(content: Content) -> some View {
+        if env.layout.isMobileLayout {
+            let palette = env.theme.palette
+            let isDark = env.theme.mode == .dusk
+            if MobileNavigation.isMobileGamePath(route.mobileWebPath) {
+                content.toolbar(.hidden, for: .navigationBar)
+            } else {
+                let headerTint = isDark ? Color(hex: 0xE8DCC8) : palette.text
+                let barBackground: Color = {
+                    if palette.isWarm { return palette.cardSecondary }
+                    return isDark ? palette.card.opacity(0.92) : Color.white.opacity(0.92)
+                }()
+                let title = MobileNavigation.mobileHeaderTitle(for: route)
+                let path = route.mobileWebPath
+                let showTabBar = !MobileNavigation.isMobileGamePath(path)
+                    && path != "/login"
+                    && path != "/reset-password"
+                    && path != "/tools/light-lab"
+                let hasActiveTab = env.mobileTabs.tabs(env: env).contains {
+                    MobileNavigation.isMobileTabActive($0, path: path)
+                }
+                // Web `.mobile-layout.has-tabbar:not(:has(> .mobile-tabbar .tab-item.active))
+                // > .mobile-header > .header-title:not(:empty)::before`:当前模块未固定到底栏时,
+                // 页头标题前补 7×7 叶绿定位点(border-radius: 2px 6px → TL2/TR6/BR2/BL6)。
+                let showLeafMarker = showTabBar && !hasActiveTab && !title.isEmpty
+                content
+                    .toolbar(.visible, for: .navigationBar)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarBackButtonHidden(true)
+                    .toolbar {
+                        ToolbarItemGroup(placement: .topBarLeading) {
+                            Button {
+                                env.router.popMobile()
+                            } label: {
+                                Image(systemName: "arrow.left")
+                                    .font(.system(size: 18, weight: .medium))
+                                    .frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel("返回")
+                            Button {
+                                env.router.openMobile(nil)
+                            } label: {
+                                Image(systemName: "house.fill")
+                                    .font(.system(size: 18, weight: .medium))
+                                    .frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel("首页")
+                        }
+                        ToolbarItem(placement: .principal) {
+                            HStack(spacing: 7) {
+                                if showLeafMarker {
+                                    UnevenRoundedRectangle(
+                                        topLeadingRadius: 2,
+                                        bottomLeadingRadius: 6,
+                                        bottomTrailingRadius: 2,
+                                        topTrailingRadius: 6,
+                                        style: .continuous
+                                    )
+                                    .fill(palette.leaf)
+                                    .frame(width: 7, height: 7)
+                                }
+                                Text(title)
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(headerTint)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .tint(headerTint)
+                    .toolbarBackground(barBackground, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
+                    .toolbarColorScheme(isDark ? .dark : .light, for: .navigationBar)
+            }
+        } else {
+            content
         }
     }
 }

@@ -13,8 +13,28 @@ final class AppEnvironment {
     let theme: ThemeStore
     let layout = DeviceLayoutStore()
     let router = RoutingStore()
+    let mobileTabs: MobileTabsStore
 
     @ObservationIgnored private var didWireLinks = false
+
+    // MARK: - 手机壳全局轻提示(对应 Web ElMessage)
+
+    /// 挂在手机壳最顶层:切换家庭后外壳回到首页仍能看到成功/失败提示。
+    var mobileToastText: String?
+    var mobileToastStyle: MobileToastStyle = .normal
+    @ObservationIgnored private var mobileToastTask: Task<Void, Never>?
+
+    func showMobileToast(_ text: String, style: MobileToastStyle = .normal) {
+        mobileToastTask?.cancel()
+        mobileToastStyle = style
+        withAnimation(.easeOut(duration: 0.18)) { mobileToastText = text }
+        mobileToastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_400_000_000)
+            guard !Task.isCancelled else { return }
+            guard let self, self.mobileToastText == text else { return }
+            withAnimation(.easeIn(duration: 0.2)) { self.mobileToastText = nil }
+        }
+    }
 
     init(http: HTTPClient = HTTPClient(), storage: SessionStoring = KeychainStore.shared, theme: ThemeStore? = nil) {
         self.http = http
@@ -22,6 +42,7 @@ final class AppEnvironment {
         self.session = session
         self.api = APIClient(http: http, session: session)
         self.theme = theme ?? ThemeStore()
+        self.mobileTabs = MobileTabsStore()
         self.router.tab = .home
     }
 
@@ -66,7 +87,14 @@ final class AppEnvironment {
         }
     }
 
+    /// 退出登录 / 切换账号或家庭时清空手机端会话级缓存(底栏偏好、随手拍相册 id 与模块)。
+    func resetMobileSessionCaches() {
+        mobileTabs.resetAll()
+        MobileQuickCapture.resetCache()
+    }
+
     func signOut() async {
+        resetMobileSessionCaches()
         router.reset()
         await session.logout()
     }
@@ -98,4 +126,12 @@ final class AppEnvironment {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
     }
+}
+
+/// 手机壳轻提示样式(成功 → 叶绿、警告 → 提示色、失败 → 危险色)。
+enum MobileToastStyle {
+    case normal
+    case success
+    case warning
+    case error
 }
