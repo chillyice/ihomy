@@ -879,6 +879,7 @@ private fun ProfilePanel(
         SectionLabel("更多设置")
         IhomyCard(padding = PaddingValues(4.dp)) {
             SettingsNavRow("完整设置", "消息通知、隐私与家庭设置") { onOpenWeb("/settings", "设置") }
+            SettingsNavRow("分享给我的", "亲友圈里别的家庭分享的内容") { onOpenWeb("/shared", "分享给我的") }
             SettingsNavRow("帮助与反馈", "使用说明与常见问题") { onOpenWeb("/help", "帮助") }
             SettingsNavRow("公告", "查看系统公告") { onOpenWeb("/announcement", "公告") }
         }

@@ -39,4 +39,27 @@ class NativeRoutesTest {
         assertEquals(NativeRoute.Wish, route("/wish"))
         assertEquals(NativeRoute.Web("/weather", "天气"), route("/weather", "天气"))
     }
+
+    @Test
+    fun iotVaultSharedHelpPathsMapToNativeRoutes() {
+        assertEquals(NativeRoute.Iot, route("/iot"))
+        assertEquals(NativeRoute.Shared, route("/shared"))
+        assertEquals(NativeRoute.Vault(), route("/vault"))
+        assertEquals(
+            NativeRoute.Vault(
+                initialCreate = true,
+                initialName = "家/宽带",
+                initialUrl = "https://a.b/login?a=1",
+                initialCategory = "SITE",
+            ),
+            route("/vault?create=1&name=%E5%AE%B6%2F%E5%AE%BD%E5%B8%A6&url=https%3A%2F%2Fa.b%2Flogin%3Fa%3D1&category=SITE"),
+        )
+        // 帮助页 #health 锚点(可能带 query)
+        assertEquals(NativeRoute.Help("health"), route("/help#health"))
+        assertEquals(NativeRoute.Help("health"), route("/help?from=settings#health"))
+        assertEquals(NativeRoute.Help(null), route("/help"))
+        // 非精确路径仍回落 WebView
+        assertEquals(NativeRoute.Web("/iot/extra", "智能家居"), route("/iot/extra", "智能家居"))
+        assertEquals(NativeRoute.Web("/shared/extra", "分享"), route("/shared/extra", "分享"))
+    }
 }

@@ -93,7 +93,9 @@ import top.ihomy.app.nativeclient.features.blog.BlogListScreen
 import top.ihomy.app.nativeclient.features.diary.DiaryBookScreen
 import top.ihomy.app.nativeclient.features.diary.DiaryEditScreen
 import top.ihomy.app.nativeclient.features.diary.DiaryListScreen
+import top.ihomy.app.nativeclient.features.help.HelpScreen
 import top.ihomy.app.nativeclient.features.home.HomeScreen
+import top.ihomy.app.nativeclient.features.iot.IotScreen
 import top.ihomy.app.nativeclient.features.me.MeScreen
 import top.ihomy.app.nativeclient.features.members.MembersScreen
 import top.ihomy.app.nativeclient.features.messages.MessagesScreen
@@ -102,7 +104,9 @@ import top.ihomy.app.nativeclient.features.points.PointsScreen
 import top.ihomy.app.nativeclient.features.recycle.RecycleScreen
 import top.ihomy.app.nativeclient.features.schedule.ScheduleScreen
 import top.ihomy.app.nativeclient.features.settings.SettingsScreen
+import top.ihomy.app.nativeclient.features.shared.SharedScreen
 import top.ihomy.app.nativeclient.features.tasks.TasksScreen
+import top.ihomy.app.nativeclient.features.vault.VaultScreen
 import top.ihomy.app.nativeclient.features.web.WebContainerScreen
 import top.ihomy.app.nativeclient.features.wish.WishScreen
 
@@ -381,6 +385,21 @@ private fun RouteScreen(
             onOpenWeb = openWeb,
             onSaved = onBack,
         )
+        NativeRoute.Iot -> IotScreen(onBack = onBack, onOpenWeb = openWeb)
+        is NativeRoute.Vault -> VaultScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            initialCreate = route.initialCreate,
+            initialName = route.initialName,
+            initialUrl = route.initialUrl,
+            initialCategory = route.initialCategory,
+        )
+        NativeRoute.Shared -> SharedScreen(onBack = onBack, onOpenWeb = openWeb)
+        is NativeRoute.Help -> HelpScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            anchor = route.anchor,
+        )
     }
 }
 
@@ -400,6 +419,7 @@ private fun phoneActiveTab(stack: List<NativeRoute>, tab: Int): Int {
         NativeRoute.Wish, NativeRoute.BlogList, NativeRoute.DiaryList -> -1
         is NativeRoute.BlogDetail, is NativeRoute.BlogEdit,
         is NativeRoute.DiaryBook, is NativeRoute.DiaryEdit -> -1
+        NativeRoute.Iot, NativeRoute.Shared, is NativeRoute.Vault, is NativeRoute.Help -> -1
         is NativeRoute.Web -> when {
             top.path == "/home" || top.path == "/" -> TAB_HOME
             top.path == "/album" || top.path.startsWith("/album/") -> TAB_ALBUM
@@ -988,6 +1008,10 @@ private fun activeNavCode(route: NativeRoute?): String? = when (route) {
     NativeRoute.Wish -> "wish"
     NativeRoute.BlogList, is NativeRoute.BlogDetail, is NativeRoute.BlogEdit -> "blog"
     NativeRoute.DiaryList, is NativeRoute.DiaryBook, is NativeRoute.DiaryEdit -> "diary"
+    NativeRoute.Iot -> "iot"
+    is NativeRoute.Vault -> "vault"
+    NativeRoute.Shared -> "shared"
+    is NativeRoute.Help -> "help"
     is NativeRoute.Web -> NavCatalog.NAV_PATHS.entries.firstOrNull { (_, path) ->
         route.path == path || route.path.startsWith("$path/")
     }?.key

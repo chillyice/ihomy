@@ -44,9 +44,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -780,10 +783,15 @@ fun EpInput(
     minHeight: Dp = 38.dp,
     maxLength: Int? = null,
     clearable: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = if (singleLine) ImeAction.Done else ImeAction.Default,
     onSubmit: (() -> Unit)? = null,
+    onBlur: (() -> Unit)? = null,
     isError: Boolean = false,
+    password: Boolean = false,
+    maxLines: Int? = null,
+    monospace: Boolean = false,
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
@@ -812,10 +820,20 @@ fun EpInput(
             .clip(shape)
             .background(inputBg, shape)
             .border(borderWidth, borderColor, shape)
-            .onFocusChanged { focused = it.isFocused },
+            .onFocusChanged { state ->
+                val wasFocused = focused
+                focused = state.isFocused
+                if (wasFocused && !state.isFocused) onBlur?.invoke()
+            },
         singleLine = singleLine,
-        maxLines = if (singleLine) 1 else 5,
-        textStyle = TextStyle(color = palette.text, fontSize = 14.sp, lineHeight = 22.sp),
+        maxLines = if (singleLine) 1 else (maxLines ?: 5),
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        textStyle = TextStyle(
+            color = palette.text,
+            fontSize = 14.sp,
+            lineHeight = 22.sp,
+            fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
+        ),
         cursorBrush = SolidColor(palette.brand),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = KeyboardActions(
@@ -830,6 +848,10 @@ fun EpInput(
                     .padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 8.dp),
                 verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
             ) {
+                if (leading != null) {
+                    leading()
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
                 Box(modifier = Modifier.weight(1f)) {
                     if (value.isEmpty()) {
                         Text(
@@ -934,6 +956,7 @@ fun EpRadio(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     val palette = LocalPalette.current
     val radioColor = if (palette.isDark) {
@@ -945,7 +968,7 @@ fun EpRadio(
         modifier = Modifier
             .padding(end = 30.dp)
             .height(32.dp)
-            .epClickable(onClick = onClick),
+            .epClickable(enabled = enabled, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -953,8 +976,8 @@ fun EpRadio(
             modifier = Modifier
                 .size(14.dp)
                 .clip(CircleShape)
-                .background(if (selected) palette.brand else Color.Transparent, CircleShape)
-                .border(1.dp, if (selected) palette.brand else radioColor, CircleShape),
+                .background(if (selected) palette.brand.copy(alpha = if (enabled) 1f else 0.55f) else Color.Transparent, CircleShape)
+                .border(1.dp, if (selected) palette.brand.copy(alpha = if (enabled) 1f else 0.55f) else radioColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -968,7 +991,7 @@ fun EpRadio(
         }
         Text(
             text = label,
-            color = palette.text,
+            color = if (enabled) palette.text else palette.text3,
             fontSize = 14.sp,
             maxLines = 1,
         )
