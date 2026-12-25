@@ -83,17 +83,28 @@ import top.ihomy.app.nativeclient.core.models.HomeDashboard
 import top.ihomy.app.nativeclient.core.models.HomeModule
 import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
+import top.ihomy.app.nativeclient.features.achievements.AchievementsScreen
 import top.ihomy.app.nativeclient.features.album.AlbumDetailScreen
 import top.ihomy.app.nativeclient.features.album.AlbumListScreen
+import top.ihomy.app.nativeclient.features.announcement.AnnouncementScreen
+import top.ihomy.app.nativeclient.features.blog.BlogDetailScreen
+import top.ihomy.app.nativeclient.features.blog.BlogEditScreen
+import top.ihomy.app.nativeclient.features.blog.BlogListScreen
+import top.ihomy.app.nativeclient.features.diary.DiaryBookScreen
+import top.ihomy.app.nativeclient.features.diary.DiaryEditScreen
+import top.ihomy.app.nativeclient.features.diary.DiaryListScreen
 import top.ihomy.app.nativeclient.features.home.HomeScreen
 import top.ihomy.app.nativeclient.features.me.MeScreen
 import top.ihomy.app.nativeclient.features.members.MembersScreen
 import top.ihomy.app.nativeclient.features.messages.MessagesScreen
 import top.ihomy.app.nativeclient.features.messages.NotificationsScreen
+import top.ihomy.app.nativeclient.features.points.PointsScreen
+import top.ihomy.app.nativeclient.features.recycle.RecycleScreen
 import top.ihomy.app.nativeclient.features.schedule.ScheduleScreen
 import top.ihomy.app.nativeclient.features.settings.SettingsScreen
 import top.ihomy.app.nativeclient.features.tasks.TasksScreen
 import top.ihomy.app.nativeclient.features.web.WebContainerScreen
+import top.ihomy.app.nativeclient.features.wish.WishScreen
 
 // 与 PHONE_TABS 槽位一致(槽位 2 为中心拍摄圆钮,不是页面页签)
 const val TAB_HOME = 0
@@ -149,7 +160,7 @@ fun MainShell(user: AuthUser?) {
         }
     }
 
-    val openWeb: (String, String) -> Unit = { path, title -> stack.add(NativeRoute.Web(path, title)) }
+    val openWeb: (String, String) -> Unit = { path, title -> stack.add(NativeRoutes.routeFor(path, title)) }
     fun pop() {
         if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
     }
@@ -329,6 +340,47 @@ private fun RouteScreen(
             onOpenMessages = { onPush(NativeRoute.Messages) },
             onOpenWeb = openWeb,
         )
+        NativeRoute.Announcement -> AnnouncementScreen(onBack = onBack, onOpenWeb = openWeb)
+        NativeRoute.Points -> PointsScreen(onBack = onBack, onOpenWeb = openWeb)
+        NativeRoute.Achievements -> AchievementsScreen(onBack = onBack, onOpenWeb = openWeb)
+        NativeRoute.Recycle -> RecycleScreen(onBack = onBack, onOpenWeb = openWeb)
+        NativeRoute.Wish -> WishScreen(onBack = onBack, onOpenWeb = openWeb)
+        NativeRoute.BlogList -> BlogListScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onOpenBlog = { id -> onPush(NativeRoute.BlogDetail(id)) },
+            onEditBlog = { id -> onPush(NativeRoute.BlogEdit(id)) },
+        )
+        is NativeRoute.BlogDetail -> BlogDetailScreen(
+            blogId = route.blogId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+        )
+        is NativeRoute.BlogEdit -> BlogEditScreen(
+            blogId = route.blogId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onSaved = onBack,
+        )
+        NativeRoute.DiaryList -> DiaryListScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onOpenBook = { authorId -> onPush(NativeRoute.DiaryBook(authorId)) },
+            onNewDiary = { onPush(NativeRoute.DiaryEdit(null)) },
+        )
+        is NativeRoute.DiaryBook -> DiaryBookScreen(
+            authorId = route.authorId,
+            entryId = route.entryId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onEdit = { entryId, _ -> onPush(NativeRoute.DiaryEdit(entryId)) },
+        )
+        is NativeRoute.DiaryEdit -> DiaryEditScreen(
+            diaryId = route.diaryId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onSaved = onBack,
+        )
     }
 }
 
@@ -343,7 +395,11 @@ private fun phoneActiveTab(stack: List<NativeRoute>, tab: Int): Int {
         is NativeRoute.SchedulePage -> if (NavCatalog.NAV_PATHS[top.code] == "/plan") TAB_SCHEDULE else -1
         NativeRoute.MePage -> TAB_ME
         NativeRoute.Settings, NativeRoute.Messages, NativeRoute.Notifications,
-        NativeRoute.Tasks, NativeRoute.Members -> -1
+        NativeRoute.Tasks, NativeRoute.Members, NativeRoute.Announcement,
+        NativeRoute.Points, NativeRoute.Achievements, NativeRoute.Recycle,
+        NativeRoute.Wish, NativeRoute.BlogList, NativeRoute.DiaryList -> -1
+        is NativeRoute.BlogDetail, is NativeRoute.BlogEdit,
+        is NativeRoute.DiaryBook, is NativeRoute.DiaryEdit -> -1
         is NativeRoute.Web -> when {
             top.path == "/home" || top.path == "/" -> TAB_HOME
             top.path == "/album" || top.path.startsWith("/album/") -> TAB_ALBUM
@@ -628,7 +684,7 @@ private fun TabletShell(
                                 NativeTabTarget.MEMBERS -> onPush(NativeRoute.Members)
                                 NativeTabTarget.SETTINGS -> onPush(NativeRoute.Settings)
                             }
-                            is ModuleDestination.WebTarget -> onPush(NativeRoute.Web(dest.path, dest.title))
+                            is ModuleDestination.WebTarget -> onPush(NativeRoutes.routeFor(dest.path, dest.title))
                         }
                     },
                 )
@@ -925,6 +981,13 @@ private fun activeNavCode(route: NativeRoute?): String? = when (route) {
     NativeRoute.MePage -> "__me__"
     NativeRoute.Messages -> "messages"
     NativeRoute.Notifications -> "notifications"
+    NativeRoute.Announcement -> "announcement"
+    NativeRoute.Points -> "points"
+    NativeRoute.Achievements -> "achievement"
+    NativeRoute.Recycle -> "recycle"
+    NativeRoute.Wish -> "wish"
+    NativeRoute.BlogList, is NativeRoute.BlogDetail, is NativeRoute.BlogEdit -> "blog"
+    NativeRoute.DiaryList, is NativeRoute.DiaryBook, is NativeRoute.DiaryEdit -> "diary"
     is NativeRoute.Web -> NavCatalog.NAV_PATHS.entries.firstOrNull { (_, path) ->
         route.path == path || route.path.startsWith("$path/")
     }?.key

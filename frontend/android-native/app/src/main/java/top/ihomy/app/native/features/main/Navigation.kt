@@ -15,4 +15,56 @@ sealed interface NativeRoute {
     data object Settings : NativeRoute
     data object Tasks : NativeRoute
     data object MePage : NativeRoute
+    data object Announcement : NativeRoute
+    data object Points : NativeRoute
+    data object Achievements : NativeRoute
+    data object Recycle : NativeRoute
+    data object Wish : NativeRoute
+    data object BlogList : NativeRoute
+    data class BlogDetail(val blogId: Long, val title: String = "博客详情") : NativeRoute
+    data class BlogEdit(val blogId: Long? = null) : NativeRoute
+    data object DiaryList : NativeRoute
+    data class DiaryBook(val authorId: Long, val entryId: Long? = null) : NativeRoute
+    data class DiaryEdit(val diaryId: Long? = null) : NativeRoute
+}
+
+/** 站内路径 → 原生页面;未覆盖的路径保留 WebView 兜底。 */
+object NativeRoutes {
+    fun routeFor(path: String, title: String): NativeRoute {
+        val clean = path.substringBefore('?').trimEnd('/').ifEmpty { "/" }
+        val query = path.substringAfter('?', "")
+        fun queryParam(name: String): String? =
+            query.split('&').firstOrNull { it.startsWith("$name=") }?.substringAfter("=", "")
+
+        // 博客:/blog、/blog/edit/{id?}、/blog/{id}
+        if (clean == "/blog") return NativeRoute.BlogList
+        if (clean == "/blog/edit") return NativeRoute.BlogEdit(null)
+        if (clean.startsWith("/blog/edit/")) {
+            clean.removePrefix("/blog/edit/").toLongOrNull()?.let { return NativeRoute.BlogEdit(it) }
+        }
+        if (clean.startsWith("/blog/")) {
+            clean.removePrefix("/blog/").toLongOrNull()?.let {
+                return NativeRoute.BlogDetail(it, title.ifBlank { "博客详情" })
+            }
+        }
+        // 日记:/diary、/diary/book/{authorId}?entry=、/diary/edit/{id?}
+        if (clean == "/diary") return NativeRoute.DiaryList
+        if (clean == "/diary/edit") return NativeRoute.DiaryEdit(null)
+        if (clean.startsWith("/diary/edit/")) {
+            clean.removePrefix("/diary/edit/").toLongOrNull()?.let { return NativeRoute.DiaryEdit(it) }
+        }
+        if (clean.startsWith("/diary/book/")) {
+            clean.removePrefix("/diary/book/").toLongOrNull()?.let {
+                return NativeRoute.DiaryBook(it, queryParam("entry")?.toLongOrNull())
+            }
+        }
+        return when (clean) {
+            "/announcement" -> NativeRoute.Announcement
+            "/points" -> NativeRoute.Points
+            "/achievements" -> NativeRoute.Achievements
+            "/recycle" -> NativeRoute.Recycle
+            "/wish" -> NativeRoute.Wish
+            else -> NativeRoute.Web(path, title)
+        }
+    }
 }
