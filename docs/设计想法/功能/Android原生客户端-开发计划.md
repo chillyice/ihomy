@@ -1,0 +1,159 @@
+# ihomy Android 原生客户端开发计划
+
+2026-12-25 决策：Android 端采用「原生为主、Web 容器兜长尾」的混合方案（方案 B），新建独立 Kotlin + Jetpack Compose 工程 `frontend/android-native/`。核心五 Tab 与家庭日常模块原生实现；游戏、模拟器、放映厅、图书、工具、AI 等本身依赖 Web 运行时的长尾页面由内置 WebView 容器承载，不再把整站 Web 当 App 主体。本计划是该任务的跨会话唯一排期与验收源，状态与差异回写本文件。
+
+## 0. 已拍板的边界
+
+| 决定 | 口径 |
+| --- | --- |
+| 产品范围 | 完整家庭版：核心五 Tab（首页 / 相册 / 日程 / 消息 / 我的）与家庭日常原生；长尾模块进入 WebView 容器（复用站内 Web 页面） |
+| 工程位置 | 新建独立工程 `frontend/android-native/`（Gradle Kotlin DSL），与现有 `frontend/android/` Capacitor 壳并行 |
+| 旧通道 | 现有 Capacitor 壳、APK 站内下载、Web 热更包继续维护，不因原生版删除；原生版验收通过后再决定是否退役 |
+| 回退备份 | 开工前已建本地分支 `backup/android-capacitor-v19.28`（指向 V19.28 提交 `ba52377`），并把上一份可安装 APK 备份到 `../ihomy-backups/android-capacitor-20261225/`；新工程不修改旧壳，效果不满意可直接回退 |
+| 系统基线 | 最低 Android 10（API 29），compileSdk / targetSdk 36；Kotlin 2.2.20 + Jetpack Compose（Material 3） |
+| 构建入口 | 本机 Windows 可直接 `gradlew assembleDebug` / `assembleRelease` 与 `testDebugUnitTest`，不依赖 macOS CI |
+| 后端 | 完全复用现有 REST / WS 接口与 `{code,message,data}` 响应（成功码 0）；不改服务端业务语义 |
+| 账号 | 与 Web / Capacitor 壳共用同一业务账号与家庭；access 2h、refresh 7d 使用即轮换，登录 / 续期 / 切换家庭 / 强制改密口径与 `api/request.js`、`stores/user.js` 一致 |
+| 应用标识 | 默认 `top.ihomy.app`（可原地升级旧壳，沿用同一发布签名）；开发期需要同机共存时用 `local.properties` 的 `ihomy.applicationId=top.ihomy.app.native` 覆盖 |
+
+## 1. 设计原则（Android 模式）
+
+- **原生优先**：Jetpack Compose + Material 3，系统返回手势、`BackHandler`、Photo Picker、动态取色之外的 ihomy 三主题、下拉刷新、搜索等原生交互替代 Element Plus。只有游戏 / 模拟器 / 长尾工具等依赖 Web 运行时的内容才使用 `WebView` 容器，那是内容边界而不是 App 壳。
+- **混合容器**：WebView 容器加载站内页面，文档开始前注入会话令牌（localStorage `token` / `refreshToken` / `userInfo` 与 `ihomy_at` cookie），页面内续期后的令牌回写原生会话，避免双令牌轮换冲突。
+- **视觉**：沿用暖居 / 光尘 / 流动玻璃三主题与晨暮两档，token 对齐 `frontend/src/styles/main.css`；原生页在系统材质上叠 ihomy 语义色板；流动玻璃用半透卡片 + 描边 + 高光近似，不对长列表逐卡模糊。
+- **安全与会话**：令牌只进 Android Keystore 加密存储（EncryptedSharedPreferences / Keystore），不落明文 `SharedPreferences` 与日志；同一时刻只允许一次续期（单飞），401 只续期重放一次；必须改密令牌只放行改密与登出；家庭 / 内容可见性继续由服务端裁决。
+- **可访问性**：48dp 触控热区、48dp 返回键、系统字体缩放、深浅色分别校验、系统「减弱动态效果」降低动画。
+- **版本与资源**：根目录 `VERSION` 仍是唯一来源；Gradle 直接读取 `VERSION` 生成 `versionName`（`V<主>.<次>`）与 `versionCode`（主*1000+次），与旧壳一致。
+
+## 2. 技术架构
+
+### 2.1 目录与分层
+
+```
+frontend/android-native/
+  settings.gradle.kts / build.gradle.kts / gradle.properties
+  gradle/libs.versions.toml    # 版本目录（唯一依赖版本源）
+  app/
+    build.gradle.kts           # applicationId、版本号读取根 VERSION、签名
+    src/main/java/top/ihomy/app/native/
+      IhomyApplication.kt
+      MainActivity.kt          # 单 Activity；Edge-to-Edge；返回键交给 Compose
+      App.kt                   # AppEnvironment 组合根
+      core/
+        config/AppConfig.kt    # API 基址、版本号
+        net/                   # HttpClient、ApiClient、ApiEnvelope、ApiError
+        auth/                  # SessionStore、KeystoreSessionStorage、Jwt、AuthModels
+        theme/                 # ThemeStore、ThemePalette（三主题 × 晨暮）
+        design/                # GlassSurface、按钮、输入框、加载/错误态
+        models/                # 按模块的 @Serializable DTO
+      features/
+        auth/                  # 登录 + 图形验证码、强制改密
+        main/                  # 五 Tab 主壳
+        home/                  # 首页（今日日程 + 模块宫格 + 家人动态）
+        album/                 # 相册列表 / 详情 / 看图 / 上传 / 新建
+        schedule/              # 日程（近期 / 月历 / 当日详情 / 完成提醒）
+        messages/              # 通知中心 + 聊天入口
+        me/                    # 我的、主题切换、家庭切换、成员、设置
+        shared/                # 占位 / 错误 / 下拉刷新 / WebView 容器
+        web/                   # WebContainerScreen（令牌注入 + 回写）
+      ui/                      # 主题包装、通用组件
+    src/main/res/              # strings（中文）、themes、图标、网络安全配置
+    src/test/java/...          # JWT / 响应包 / 会话与 401 重放 / 主题单测
+```
+
+- `AppEnvironment` 是应用级组合根，持有 `HttpClient`、`SessionStore`、`ApiClient`、`ThemeStore`；通过 Compose `CompositionLocal` 注入。
+- `features/*` 只依赖 `core/*`，跨模块跳转走统一 `NativeRoute` + 简单返回栈（不引额外导航框架依赖）。
+- `core/models` 用 kotlinx.serialization，统一 `ignoreUnknownKeys = true`，服务端新增字段不破坏旧客户端。
+
+### 2.2 网络与会话
+
+| 组件 | 职责 |
+| --- | --- |
+| `HttpClient` | OkHttp 传输层：拼接基址、JSON 编解码、解析 `{code,message,data}`，非 0 抛 `ApiError.business`，HTTP 错误抛 `ApiError.http`，业务失败透传服务端 `message` |
+| `SessionStore` | 启动恢复、`login` / `fetchCaptcha` / `refreshAccessToken` / `changePassword` / `logout` / `switchFamily`；单飞续期；只对业务码 401 或 HTTP 401 清会话，断网保留会话 |
+| `ApiClient` | 业务请求：发前经 `SessionStore.validAccessToken()` 预检续期；收到 401 时续期后重放一次；`/auth/*` 会话端点不走该流程 |
+| `Jwt` | 只读载荷解 `exp`，提前 30 秒判断过期；不能解析时交给 401 流程 |
+| `KeystoreSessionStorage` | 令牌写 Android Keystore 加密存储（EncryptedSharedPreferences，单条 JSON 覆盖；Keystore 不可用回落内存并给出降级）；单测用内存桩 |
+
+- 基址从 `BuildConfig` / `local.properties` 的 `ihomy.apiBase` 读取，默认 `https://ihomy.top/api`。
+- 登录响应字段：`accessToken`、`refreshToken`（强制改密时后端不签发，归一为空串）、`expiresIn`、`user{ id, username, nickname, avatar, role, familyId, presenceStatus, mustChangePassword, isOps, permissions, bookLevel }`、可选 `shareToken`。
+- 图片 / 文件：与 Web 一致，登录后把 access token 同时写入 `ihomy_at` cookie，原生图片加载（Coil/自定义）带 `Authorization` 或复用 cookie。
+
+### 2.3 主题与设计系统
+
+- `ThemeStore` 持久化 `theme`（warm / guangchen / liquid）、`mode`（dawn / dusk）、`autoMode`，键 `ihomy.theme` / `ihomy.mode` / `ihomy.autoMode`；`autoMode` 按本地时间 06:00–18:00 为 dawn，后续接 `/public/sun-info` 对齐 Web 日出日落。
+- `ThemePalette` 从 `main.css` 的 `--color-*` / `--leaf-*` 移植，六套色板与 iOS 原生工程同值。
+- `GlassSurface`：流动玻璃主题用半透卡片 + 描边 + 顶部高光；其余主题用系统表面色；系统「减弱动态效果 / 关闭动画」时退化为实色。
+
+## 3. 信息架构与模块映射
+
+原生底部五个 Tab：**首页 / 相册 / 日程 / 消息 / 我的**。首页与「我的」提供全部模块入口，入口 code 沿用 `navModules.js`；原生已实现模块进原生页，其余进 WebView 容器。
+
+| 模块 | 现有 Web 路由 | 原生阶段 | 实现方式 |
+| --- | --- | --- | --- |
+| 登录 / 验证码 / 强制改密 | `/login` | 0 | 原生 |
+| 我的（资料 / 三主题 / 家庭切换 / 退出 / 设置） | `/settings` | 0（主题 / 退出） / 1（家庭切换、成员、设置） | 原生 |
+| 首页（今日日程 + 模块宫格 + 动态流） | `/home` | 0（宫格与问候） / 1（日程与动态） | 原生 |
+| 相册 / 照片 / 上传 / 回收站入口 | `/album` | 1 | 原生（回收站走容器） |
+| 日程 / 提醒 / 计划 / 纪念日 / 任务 | `/plan` `/task` | 1（日程聚合与完成提醒、任务列表） | 原生（复杂编辑走容器） |
+| 成员 / 家庭 / 邀请 | `/member` | 1 | 原生（列表 / 家庭切换） / 容器（改角色、邀请） |
+| 消息 / 通知中心 / 聊天 | `/notification` `/chat` | 1（通知中心） / 2（聊天） | 通知原生 / 聊天先容器 |
+| 博客 / 日记 / 记账 / 物品 / 健康 / 智能家居 / 保险箱 / 亲友圈 / 愿望 / 厨房 | 各对应路由 | 2–3 | 先容器，逐模块替换原生 |
+| 音乐 / 放映厅 / 图书 / 工具 / AI | 各对应路由 | 3–4 | 原生容器（Web 运行时）；高频页再原生 |
+| 游戏 / 模拟器 / 瓦舍炊烟 / 家圃时光 | `/games/*` | 4 | WebView 容器（本身即 Web 运行时） |
+| 运维 / 独立产品下载 | `/ops` | — | 原生版不做运维入口 |
+
+## 4. 分阶段排期与验收
+
+| 阶段 | 内容 | 完成标志 | 状态 |
+| --- | --- | --- | --- |
+| 0 · 工程与基础 | Gradle + Compose 工程、配置 / 网络 / 会话（Keystore + 单飞续期 + 401 重放）、三主题、登录 + 图形验证码 + 强制改密、五 Tab 主壳、首页与「我的」、WebView 容器骨架、单元测试 | 本机 `gradlew testDebugUnitTest` 与 `assembleDebug` 通过；安装后完成 登录 → 首页 → 切主题 → 退出 闭环 | 已完成（登录与验证码已在模拟器冒烟，登录后闭环待真机账号验证） |
+| 1 · 家庭核心 | 首页聚合与动态流、日程（近期 / 月历 / 当日 / 完成提醒 / 任务列表）、相册（列表 / 详情 / 看图 / 上传）、成员与家庭切换、设置、通知中心 | 核心家庭日常（看今天、看日程、看/传照片、切家庭、收通知）全部原生完成，与 Web 同账号数据一致 | 已完成（代码、单测与构建通过；登录后各页待真机账号验证） |
+| 2 · 系统入口与消息 | 聊天原生（WS 复用鉴权与重连）、Widgets / 磁贴 / 分享收件 / 通知渠道等原生能力从旧壳迁移、深链 | 通知、桌面卡片、分享收图在真机验收 | 未开工 |
+| 3 · 生活模块 | 记账 / 贷款 / 愿望、物品 / 房屋 / 智能家居、健康（Health Connect / 华为 Health 读取器迁移）、博客 / 日记 / 亲友圈 | 逐模块口径与需求 §4 一致 | 未开工 |
+| 4 · 娱乐与工具 | 音乐 / 放映厅 / 图书 / 厨房、游戏与模拟器容器、工具、AI 助手 | 容器内游戏与控制台正常 | 未开工 |
+| 5 · 上架与切换 | 包体 / 权限 / 隐私合规、旧壳升级替换验证、签名与发布脚本接入 | 真机升级旧版 APK 数据兼容；发布脚本可出原生包 | 未开工 |
+
+### 阶段 0 具体任务（本会话）
+
+- [x] 备份：本地分支 `backup/android-capacitor-v19.28` + APK 备份副本。
+- [x] 计划文档与 §9.1 登记。
+- [x] `frontend/android-native/` Gradle Kotlin + Compose 工程、版本目录、签名沿用旧发布 keystore、根 `VERSION` 版本号。
+- [x] Core：`AppConfig`、`HttpClient`、`ApiClient`、`ApiError`、`ApiEnvelope`、`Jwt`、`KeystoreSessionStorage`、`SessionStore`、`AuthModels`、`ThemeStore`、`ThemePalette`、设计系统组件。
+- [x] Features：登录（账号 / 密码 / 图形验证码）、强制改密、五 Tab 主壳、首页、我的（资料 / 三主题 / 退出）。
+- [x] WebView 容器：文档开始注入令牌、cookie 与令牌回写。
+- [x] 单测：JWT 过期判断、响应包解包与错误码、登录 / 续期 / 401 重放的会话行为、主题自动晨暮。
+- [x] 本机单测 + APK 构建通过。
+
+### 阶段 1 具体任务（本会话）
+
+- [x] 首页聚合（今日日程 + 动态流）与模块宫格按 `navModules.js` 映射。
+- [x] 日程聚合（近期 / 月历 / 当日详情 / 提醒完成）、任务列表。
+- [x] 相册（列表 / 详情 / 看图 / 上传 / 新建）。
+- [x] 成员列表、家庭切换、通知中心、设置页。
+- [x] 以上模块单测与构建验收。
+
+### 实施差异与验证记录（阶段 0–1，2026-12-25）
+
+- **包名差异**：`top.ihomy.app.native` 中 `native` 是 Java 关键字，Kotlin/AGP 拒绝作包名，实际 package 与 namespace 统一为 `top.ihomy.app.nativeclient`；源码目录仍是 `app/src/main/java/top/ihomy/app/native/`（Windows 目录改名受限，Kotlin 不要求包与目录一致），`applicationId` 仍为 `top.ihomy.app`。
+- **存储类名**：计划的 `SecureSessionStorage` 实际实现为 `KeystoreSessionStorage`（`core/auth/SessionStorage.kt`，`EncryptedSharedPreferences` + Android Keystore，Keystore 不可用回落进程内存）。
+- **401 语义**：`SessionStore.refreshAfterUnauthorized(sentToken)` 在收到 401 时强制续期（即便本地看未过期），单飞排队期间若别的请求已换新则复用；续期失败或重放仍 401 才清会话，非 401 失败保留登录态。
+- **WebView 容器**：`WebContainerScreen` 文档开始前注入 `localStorage` 的 `token` / `refreshToken` / `userInfo` 与 `ihomy_at` cookie，通过 `window.__ihomyNative` 桥轮询回写页面内续期后的令牌；`/auth` 路径不在容器内打开。
+- **阶段 1 复用的后端接口**：`/home/dashboard`、`/home/feed`、`/schedule/upcoming`、`/schedule/events`、`/schedule/category-events`、`/reminder/{id}/toggle-done`、`/album/list`、`/album/{id}`、`/album/{id}/photos`（multipart 上传）、`/task/list`、`/task/{id}/{action}`、`/notification/list`、`/notification/unread-count`、`/notification/{id}/read`、`/notification/read-all`、`/member/list`、`/member/presence`、`/auth/families`、`/auth/family/switch`；均未新增或改动后端。
+- **页面范围**：首页=问候 + 今日/近期日程 + 动态流 + 模块宫格（按 `NavCatalog` 排序过滤，天气/帮助为虚拟入口，原生已实现模块走原生页，其余进 WebView 容器）；日程=近期（7 天）/ 月历 / 纪念日三档 + 提醒任务完成切换；相册=列表 / 新建 / 详情 / 看图 / 上传；消息=通知中心与聊天入口（聊天先容器）；我的=资料 / 在线状态切换 / 家庭列表与切换 / 主题与晨暮 / 成员 / 设置 / 退出；任务=列表 / 完成 / 新建；设置=主题晨暮 / 账号与安全入口（容器）/ 关于 / 退出。复杂编辑（日程新建、相册管理、改角色邀请等）按计划走容器。
+- **单测与构建**：`./gradlew testDebugUnitTest` 51 例通过（`JwtTest` 7、`ApiEnvelopeTest` 13、`ThemeStoreTest` 8、`SessionStoreTest` 17、`NavCatalogTest` 6）；`assembleDebug`（36,476,728 字节）与 `assembleRelease`（27,458,389 字节，复用 `../android/keystore.properties` + `ihomy-release.jks` 签名，`validateSigningRelease` 通过）均成功，APK 位于 `frontend/android-native/app/build/outputs/apk/{debug,release}/`，均为构建产物不入库。
+- **模拟器冒烟（`ihomy34`，Android 14）**：安装并启动 debug APK，登录页渲染正常（版本号读根 `VERSION`，显示 V19.28），图形验证码从生产 `https://ihomy.top/api/auth/captcha` 加载成功；空提交提示「请输入邮箱」、缺验证码提示「请输入图形验证码」、非法邮箱提交命中生产后端并回显「email: 邮箱格式不正确」且验证码自动刷新。
+- **尚未验证**：登录后的完整闭环（首页 / 相册 / 日程 / 消息 / 我的 / 切家庭 / WebView 容器 / 退出）未在模拟器实测——本会话没有使用真实账号登录；需维护者用测试账号在模拟器或真机按 §5 走一遍。阶段 2–5 仍未开工。
+
+## 5. 验证与测试
+
+- 单测：`cd frontend/android-native && ./gradlew testDebugUnitTest`（JVM 单测，不依赖模拟器）。
+- 构建：`./gradlew assembleDebug`；发布包 `./gradlew assembleRelease`（签名沿用 `../android/ihomy-release.jks` 与 `keystore.properties`，不入库）。
+- 真机冒烟：登录 → 首页 → 相册 → 日程 → 消息 → 我的 → 切主题 → 切家庭 → WebView 容器 → 退出。
+- 验收口径：业务码 0 为成功；业务失败保持 HTTP 200 + 非 0 码；仅 401 清会话；断网保留登录态并给可重试提示；强制改密用户未改密前不能进入主壳。
+
+## 6. 回退说明
+
+- 旧 Capacitor 壳源码未改动，仍可用 `frontend/android` 按原脚本出包。
+- 需要整体回退时以 `backup/android-capacitor-v19.28` 分支（`ba52377`，V19.28）为准；本机安装过的旧 APK 备份在 `../ihomy-backups/android-capacitor-20261225/ihomy-android-capacitor-backup.apk`。
+- 原生版若与旧壳同机共存，使用 `top.ihomy.app.native` 包名；正式替换前同一签名、同一 `applicationId` 才能原地升级。
