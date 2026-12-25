@@ -2,12 +2,14 @@ package top.ihomy.app.nativeclient.features.auth
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,10 +22,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,9 +40,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,8 +59,11 @@ import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.IhomyCard
 import top.ihomy.app.nativeclient.core.design.IhomyTextField
+import top.ihomy.app.nativeclient.core.design.IhomyWordmark
+import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PrimaryButton
+import top.ihomy.app.nativeclient.core.design.WebField
 import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.net.ApiError
 
@@ -66,10 +78,49 @@ private fun decodeCaptchaImage(image: String): ImageBitmap? {
     }
 }
 
+private data class LoginBlob(val color: Color, val topPct: Float, val leftPct: Float, val sizeDp: Int)
+
+private val LOGIN_BLOBS = listOf(
+    LoginBlob(Color(0xFF9CD0B5), 0.08f, 0.06f, 340),
+    LoginBlob(Color(0xFFEDDB8C), 0.55f, 0.62f, 300),
+    LoginBlob(Color(0xFFECC0AC), 0.70f, 0.12f, 260),
+    LoginBlob(Color(0xFFA8C9DE), 0.15f, 0.70f, 280),
+)
+
+@Composable
+private fun LoginBlobs(palette: top.ihomy.app.nativeclient.core.theme.Palette) {
+    val opacity = if (palette.isDark) 0.1f else 0.4f
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        LOGIN_BLOBS.forEach { blob ->
+            val diameter = blob.sizeDp.dp.toPx()
+            val center = Offset(w * blob.leftPct + diameter / 2f, h * blob.topPct + diameter / 2f)
+            val radius = diameter / 2f + 60.dp.toPx()
+            val c = blob.color.copy(alpha = opacity)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0f to c,
+                        0.58f to c,
+                        1f to Color.Transparent,
+                    ),
+                    center = center,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = center,
+            )
+        }
+    }
+}
+
 @Composable
 fun LoginScreen() {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
+    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
 
     var email by remember { mutableStateOf("") }
@@ -131,113 +182,223 @@ fun LoginScreen() {
         }
     }
 
-    Box(
+    val openWeb: (String) -> Unit = { route ->
+        runCatching { uriHandler.openUri(AppConfig.webUrl(route)) }
+    }
+
+    // .login-page 背景:浅色固定暖米渐变(135deg 三段),深色 bg→bg2→card,流动玻璃贴近极光底
+    val pageBrush = when {
+        palette.isLiquid -> Brush.linearGradient(listOf(palette.bg, palette.bg2, palette.card))
+        palette.isDark -> Brush.linearGradient(listOf(palette.bg, palette.bg2, palette.card))
+        else -> Brush.linearGradient(
+            listOf(Color(0xFFEDE4D3), Color(0xFFE2D8C4), Color(0xFFD6CBB4)),
+        )
+    }
+    val cardShape = RoundedCornerShape(if (palette.isLiquid) 30.dp else 16.dp)
+    val cardBg = when {
+        palette.isWarm -> palette.card
+        palette.isDark -> palette.card.copy(alpha = 0.55f)
+        palette.isLiquid -> palette.card.copy(alpha = 0.72f)
+        else -> Color.White.copy(alpha = 0.7f)
+    }
+    val cardBorder = when {
+        palette.isWarm -> palette.border
+        palette.isDark -> Color.White.copy(alpha = 0.12f)
+        else -> Color.White.copy(alpha = 0.5f)
+    }
+    val cardShadow = if (palette.isDark) Color(0x66000000) else Color(0x263A2E22)
+    val cardPadH = if (device.isPhone) 20.dp else 28.dp
+    val cardPadV = if (device.isPhone) 24.dp else 32.dp
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .paperGround(palette)
+            .background(pageBrush)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding(),
-        contentAlignment = Alignment.TopCenter,
     ) {
+        // html.theme-warm .bg-blobs { display: none }
+        if (!palette.isWarm && !palette.isLiquid) {
+            LoginBlobs(palette)
+        }
+        val cardWidth = if (device.isPhone) {
+            minOf(maxWidth * 0.92f, 400.dp)
+        } else {
+            minOf(maxWidth - 32.dp, 400.dp)
+        }
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 420.dp)
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+                .padding(vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-        Spacer(Modifier.height(52.dp))
-        Text("ihomy", color = palette.primary, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text("家庭内容共享空间", color = palette.text2, fontSize = 14.sp)
-        Spacer(Modifier.height(24.dp))
-
-        IhomyCard(padding = PaddingValues(20.dp)) {
-            SectionLabelSmall("登录账号")
-            Spacer(Modifier.height(10.dp))
-            IhomyTextField(
-                value = email,
-                onValueChange = { email = it },
-                label = "邮箱",
-                placeholder = "name@example.com",
-                keyboardType = KeyboardType.Email,
-            )
-            Spacer(Modifier.height(12.dp))
-            IhomyTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = "密码",
-                password = true,
-                imeAction = ImeAction.Next,
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Column(
+                modifier = Modifier
+                    .width(cardWidth)
+                    .shadow(18.dp, cardShape, ambientColor = cardShadow, spotColor = cardShadow)
+                    .clip(cardShape)
+                    .background(cardBg, cardShape)
+                    .border(1.dp, cardBorder, cardShape)
+                    .padding(horizontal = cardPadH, vertical = cardPadV),
             ) {
-                IhomyTextField(
-                    value = captchaCode,
-                    onValueChange = { captchaCode = it },
-                    label = "图形验证码",
-                    modifier = Modifier.weight(1f),
-                    imeAction = ImeAction.Done,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    IhomyWordmark(fontSize = if (device.isPhone) 22 else 26)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "欢迎回家",
+                    color = palette.text2,
+                    fontSize = 14.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
-                val shape = RoundedCornerShape(12.dp)
+                Spacer(Modifier.height(24.dp))
+
+                WebField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = "邮箱",
+                    placeholder = "邮箱即登录账号",
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next,
+                )
+                Spacer(Modifier.height(18.dp))
+                WebField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = "密码",
+                    placeholder = "请输入密码",
+                    password = true,
+                    imeAction = ImeAction.Next,
+                )
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = "验证码",
+                    color = if (palette.isWarm) palette.text else palette.text2,
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp,
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    WebField(
+                        value = captchaCode,
+                        onValueChange = { captchaCode = it },
+                        label = "",
+                        modifier = Modifier.weight(1f),
+                        placeholder = "输入右侧验证码（测试环境固定 qwer）",
+                        imeAction = ImeAction.Done,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    val captchaShape = RoundedCornerShape(4.dp)
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .widthIn(min = 96.dp)
+                            .clip(captchaShape)
+                            .border(1.dp, palette.border, captchaShape)
+                            .clickable { refreshCaptcha() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val bitmap = captchaBitmap
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = "图形验证码",
+                                contentScale = ContentScale.FillHeight,
+                                modifier = Modifier.height(32.dp).widthIn(min = 96.dp),
+                            )
+                        } else {
+                            Text(
+                                text = if (captchaLoading) "加载中…" else "点击刷新",
+                                color = palette.text2,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
+                    }
+                }
+                if (error != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(error.orEmpty(), color = palette.danger, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(18.dp))
+                val submitShape = RoundedCornerShape(12.dp)
                 Box(
                     modifier = Modifier
-                        .size(width = 108.dp, height = 56.dp)
-                        .clip(shape)
-                        .background(palette.card2)
-                        .border(1.dp, palette.border, shape)
-                        .clickable { refreshCaptcha() },
+                        .fillMaxWidth()
+                        .height(if (device.isPhone) 44.dp else 32.dp)
+                        .clip(submitShape)
+                        .background(palette.brand, submitShape)
+                        .clickable(enabled = !loading) { submit() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    val bitmap = captchaBitmap
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap,
-                            contentDescription = "图形验证码",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize().padding(4.dp),
-                        )
-                    } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        if (loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                color = palette.brandText,
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
                         Text(
-                            text = if (captchaLoading) "加载中…" else "点击刷新",
-                            color = palette.text2,
-                            fontSize = 12.sp,
+                            text = "登录",
+                            color = palette.brandText,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
-            }
-            if (error != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(error.orEmpty(), color = palette.danger, fontSize = 13.sp)
-            }
-            Spacer(Modifier.height(18.dp))
-            PrimaryButton(text = "登录", onClick = { submit() }, loading = loading)
-        }
 
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = "轻触验证码可刷新 · ${AppConfig.appVersion}",
-            color = palette.text3,
-            fontSize = 12.sp,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-        Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LoginLink("忘记密码？") { openWeb("/reset-password") }
+                    Box(Modifier.width(1.dp).height(14.dp).background(palette.border))
+                    LoginLink("隐私政策") { openWeb("/privacy") }
+                    Box(Modifier.width(1.dp).height(14.dp).background(palette.border))
+                    LoginLink("安卓客户端下载") { openWeb("/app") }
+                }
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = "没有账号？立即注册",
+                    color = palette.leafInk,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .clickable { openWeb("/login?register=1") },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SectionLabelSmall(text: String) {
+private fun LoginLink(text: String, onClick: () -> Unit) {
+    val palette = LocalPalette.current
     Text(
         text = text,
-        color = LocalPalette.current.text2,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
+        color = palette.text2,
+        fontSize = 12.sp,
+        lineHeight = 16.2.sp,
+        maxLines = 1,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
     )
 }
 
@@ -302,52 +463,52 @@ fun ForcePasswordChangeScreen(user: AuthUser?) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {
-        Spacer(Modifier.height(48.dp))
-        Text("修改初始密码", color = palette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "${user?.displayName?.let { "$it，" }.orEmpty()}为了账号安全，首次登录需要先修改初始密码。",
-            color = palette.text2,
-            fontSize = 14.sp,
-        )
-        Spacer(Modifier.height(24.dp))
-        IhomyCard(padding = PaddingValues(20.dp)) {
-            IhomyTextField(
-                value = oldPassword,
-                onValueChange = { oldPassword = it },
-                label = "原密码",
-                password = true,
+            Spacer(Modifier.height(48.dp))
+            Text("修改初始密码", color = palette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "${user?.displayName?.let { "$it，" }.orEmpty()}为了账号安全，首次登录需要先修改初始密码。",
+                color = palette.text2,
+                fontSize = 14.sp,
             )
-            Spacer(Modifier.height(12.dp))
-            IhomyTextField(
-                value = newPassword,
-                onValueChange = { newPassword = it },
-                label = "新密码（6-30 位）",
-                password = true,
-            )
-            Spacer(Modifier.height(12.dp))
-            IhomyTextField(
-                value = confirmPassword,
-                onValueChange = { confirmPassword = it },
-                label = "确认新密码",
-                password = true,
-                imeAction = ImeAction.Done,
-            )
-            if (error != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(error.orEmpty(), color = palette.danger, fontSize = 13.sp)
+            Spacer(Modifier.height(24.dp))
+            IhomyCard(padding = PaddingValues(20.dp)) {
+                IhomyTextField(
+                    value = oldPassword,
+                    onValueChange = { oldPassword = it },
+                    label = "原密码",
+                    password = true,
+                )
+                Spacer(Modifier.height(12.dp))
+                IhomyTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it },
+                    label = "新密码（6-30 位）",
+                    password = true,
+                )
+                Spacer(Modifier.height(12.dp))
+                IhomyTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = "确认新密码",
+                    password = true,
+                    imeAction = ImeAction.Done,
+                )
+                if (error != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(error.orEmpty(), color = palette.danger, fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(18.dp))
+                PrimaryButton(text = "确认修改", onClick = { submit() }, loading = loading)
             }
-            Spacer(Modifier.height(18.dp))
-            PrimaryButton(text = "确认修改", onClick = { submit() }, loading = loading)
-        }
-        Spacer(Modifier.height(12.dp))
-        TextButton(
-            onClick = { scope.launch { env.session.logout() } },
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) {
-            Text("退出登录", color = palette.text2, fontSize = 14.sp)
-        }
-        Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
+            TextButton(
+                onClick = { scope.launch { env.session.logout() } },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+                Text("退出登录", color = palette.text2, fontSize = 14.sp)
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

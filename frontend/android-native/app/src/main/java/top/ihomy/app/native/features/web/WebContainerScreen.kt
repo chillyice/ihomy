@@ -16,12 +16,12 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -48,8 +48,10 @@ import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.ErrorState
+import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PageHeader
+import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.net.ApiEnvelopeParser
 
 /**
@@ -63,6 +65,7 @@ import top.ihomy.app.nativeclient.core.net.ApiEnvelopeParser
 fun WebContainerScreen(path: String, title: String, onBack: () -> Unit) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
     val url = remember(path) { AppConfig.webUrl(path) }
     val origin = remember { AppConfig.webOrigin }
 
@@ -136,9 +139,18 @@ fun WebContainerScreen(path: String, title: String, onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.bg),
+            .paperGround(palette),
     ) {
-        PageHeader(title = title, onBack = { handleBack() })
+        // 手机页头已对齐 web MobileHeader;平板页头与其它子页一致保留主区左右 24dp 内边距
+        PageHeader(
+            title = title,
+            modifier = if (device.isTablet) {
+                Modifier.padding(start = 24.dp, end = 24.dp)
+            } else {
+                Modifier
+            },
+            onBack = { handleBack() },
+        )
         if (loading && progress in 1..99) {
             LinearProgressIndicator(
                 progress = { progress / 100f },
@@ -267,7 +279,7 @@ fun WebContainerScreen(path: String, title: String, onBack: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(palette.bg),
+                        .paperGround(palette),
                 ) {
                     ErrorState(
                         message = message,

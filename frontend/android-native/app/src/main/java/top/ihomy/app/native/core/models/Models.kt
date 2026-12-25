@@ -1,6 +1,7 @@
 package top.ihomy.app.nativeclient.core.models
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 // ---------- 首页 ----------
 
@@ -36,9 +37,11 @@ data class FeedItem(
     val summary: String? = null,
     val content: String? = null,
     val coverImage: String? = null,
-    val images: List<String> = emptyList(),
+    val images: JsonElement? = null,
     val urls: List<String> = emptyList(),
+    val descriptions: List<String?> = emptyList(),
     val count: Int = 0,
+    val status: String? = null,
     val likeCount: Int? = null,
     val commentCount: Int? = null,
     val mood: String? = null,

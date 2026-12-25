@@ -369,32 +369,33 @@ fun IhomyTextField(
     }
 }
 
+/**
+ * web `.section-label`:16sp/600,左侧 3px 叶绿竖条 + padding-left 10px。
+ * 默认不带外边距(放进工具栏时 web 也是 margin 0),需要间距由调用方或 GcCardHeading 处理。
+ */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(16.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(palette.leaf),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = text,
-            color = palette.text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
+    Text(
+        text = text,
+        color = palette.text,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier
+            .drawBehind {
+                val barWidth = 3.dp.toPx()
+                drawRect(
+                    color = palette.leaf,
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
+                    size = androidx.compose.ui.geometry.Size(barWidth, size.height),
+                )
+            }
+            .padding(start = 13.dp),
+    )
 }
 
 @Composable
-private fun HeaderIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun HeaderGlyphButton(glyph: EpGlyph, label: String, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
     Box(
@@ -404,11 +405,10 @@ private fun HeaderIconButton(icon: ImageVector, label: String, onClick: () -> Un
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = palette.text,
-            modifier = Modifier.size(20.dp),
+        EpGlyphIcon(
+            glyph = glyph,
+            tint = if (palette.isDark && palette.isWarm) Color(0xFFE8DCC8) else palette.text,
+            size = 18.dp,
         )
     }
 }
@@ -431,8 +431,9 @@ fun PageHeader(
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (onBack != null) {
                 val shape = RoundedCornerShape(10.dp)
@@ -445,14 +446,12 @@ fun PageHeader(
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "返回",
+                    EpGlyphIcon(
+                        glyph = EpGlyph.ArrowLeft,
                         tint = palette.text2,
-                        modifier = Modifier.size(18.dp),
+                        size = 16.dp,
                     )
                 }
-                Spacer(Modifier.width(10.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -480,6 +479,7 @@ fun PageHeader(
     }
 
     val goHome = LocalGoHome.current
+    val headerOnDark = palette.isDark && palette.isWarm
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -492,29 +492,46 @@ fun PageHeader(
                 .height(48.dp)
                 .padding(start = 8.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (onBack != null) {
-                HeaderIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
+                HeaderGlyphButton(EpGlyph.ArrowLeft, "返回", onBack)
             }
             if (onBack != null && goHome != null) {
-                HeaderIconButton(Icons.Filled.Home, "首页", goHome)
+                HeaderGlyphButton(EpGlyph.HomeFilled, "首页", goHome)
             }
-            Text(
-                text = title,
-                color = palette.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp),
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!LocalMobileTabHasActive.current) {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 7.dp)
+                            .size(7.dp)
+                            .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 2.dp))
+                            .background(palette.leaf),
+                    )
+                }
+                Text(
+                    text = title,
+                    color = if (headerOnDark) Color(0xFFE8DCC8) else palette.text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                content = actions,
             )
-            actions()
         }
         HorizontalDivider(
             thickness = 1.dp,
-            color = if (palette.isWarm) palette.border else palette.line,
+            color = if (palette.isWarm) palette.border else if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f),
         )
     }
 }

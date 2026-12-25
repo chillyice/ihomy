@@ -153,6 +153,13 @@ frontend/android-native/
 - **平板壳**：顶栏（家庭名 / 描述 / 通知 / 设置）+ 230dp 可折叠侧栏（用户行 / 首页 / 分组导航）+ 主区（WebView 容器在侧栏旁打开并带返回与标题）；窗口变化实时切换外壳。
 - **验证**：`./gradlew testDebugUnitTest` 56 例通过（新增 `DeviceLayoutTest` 5），`assembleDebug` 与 `assembleRelease`（27,689,523 字节，沿用旧发布 keystore 签名）成功；`ihomy34` 手机 AVD 实测首页 / 相册 / 日程 / 我的 / 消息 / 通知 / 拍摄入口，`wm size 2560x1600` + `wm density 320` 实测平板顶栏、侧栏、6 列宫格、侧栏打开博客容器、折叠与我的（测后已 reset 回 1080x2340@440）。临时 cleartext debug 清单与截图已删除，clean APK 合入清单为 `usesCleartextTraffic=false` 且默认生产 API。
 
+### Web 源码 1:1 移植校准（2026-12-25 晚）
+
+- **范围**：对阶段 0–1 的全部原生页面按 Web Vue 模板 + CSS 源码逐页重写，放弃截图近似；新增 `core/design/WebLayout.kt`、`core/design/WebGlyphs.kt`、`features/home/HomeFeed.kt`，重写 `MainShell.kt`、`AuthScreens.kt`、`MeScreen.kt`、`HomeScreen.kt`（分派 `PhoneHomeScreen.kt` / `TabletHomeScreen.kt`）、`AlbumScreens.kt`（含 `PhotoViewer` 沉浸查看器）、`ScheduleScreen.kt`、`MembersScreen.kt`、`TasksScreen.kt`、`MessagesScreens.kt`、`SettingsScreen.kt`、`WebContainerScreen.kt`，并补 `drawable-nodpi/ihomy_icon.png`。
+- **设备口径**：手机（≤768dp 或短边 <600dp）走半透页头 + 底部五槽（首页/相册/居中拍摄/计划/我的）；平板（>768dp 且短边 ≥600dp）走顶栏 + 230dp 侧栏 + 最大 1180dp 主区；相册列表/照片墙 2/4 列、日程 ≥900dp 双栏（62/38）、设置平板 190dp 侧栏等与 Web 媒体查询一致。
+- **已知边界**：长尾模块（媒体/游戏/工具、部分管理弹窗）继续使用 WebView 容器；消息页已按 `Chat.vue` 校准但当前主壳未暴露独立聊天入口；平板未做逐子页面截图级目检；生产账号登录后全链路仍待真机终验。
+- **验证**：`./gradlew testDebugUnitTest` 56 例通过；`assembleDebug`（40,001,532 字节）与 `assembleRelease`（29,183,486 字节，旧发布 keystore）成功；`ihomy34` 手机 AVD 实测生产 clean 包首页、相册列表/详情/看图/返回；本地 API 临时 debug 包（已删 `app/src/debug/`）登录后实测手机首页/我的/设置/成员/相册/日程/任务/通知；`wm size 1600x2560` + `wm density 320` 实测平板首页/侧栏/相册/通知与提醒入口（测后已 reset）。
+
 ## 5. 验证与测试
 
 - 单测：`cd frontend/android-native && ./gradlew testDebugUnitTest`（JVM 单测，不依赖模拟器）。

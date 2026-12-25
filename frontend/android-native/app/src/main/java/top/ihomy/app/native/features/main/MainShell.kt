@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,21 +29,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -57,37 +47,42 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.R
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.auth.FamilySummary
-import top.ihomy.app.nativeclient.core.design.Avatar
+import top.ihomy.app.nativeclient.core.config.AppConfig
+import top.ihomy.app.nativeclient.core.design.EpGlyph
+import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalGoHome
+import top.ihomy.app.nativeclient.core.design.LocalMobileTabHasActive
 import top.ihomy.app.nativeclient.core.design.LocalPalette
+import top.ihomy.app.nativeclient.core.design.WarmBlobColor
+import top.ihomy.app.nativeclient.core.design.WarmModeToggle
 import top.ihomy.app.nativeclient.core.design.clothBackground
 import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.models.HomeDashboard
 import top.ihomy.app.nativeclient.core.models.HomeModule
 import top.ihomy.app.nativeclient.core.net.ApiError
+import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 import top.ihomy.app.nativeclient.features.album.AlbumDetailScreen
 import top.ihomy.app.nativeclient.features.album.AlbumListScreen
 import top.ihomy.app.nativeclient.features.home.HomeScreen
@@ -107,22 +102,23 @@ const val CAPTURE_SLOT = 2
 const val TAB_SCHEDULE = 3
 const val TAB_ME = 4
 
-/** 手机底栏五格:首页 / 相册 / 拍摄(中心圆钮)/ 日程 / 我的,对齐 web utils/mobileTabs.js 默认槽位 */
-private data class PhoneTab(val label: String, val icon: ImageVector? = null, val capture: Boolean = false)
+/** 手机底栏五格:首页 / 相册 / 拍摄(中心圆钮)/ 计划 / 我的,对齐 web utils/mobileTabs.js 默认槽位 */
+private data class PhoneTab(val label: String, val glyph: EpGlyph? = null, val capture: Boolean = false)
 
 private val PHONE_TABS = listOf(
-    PhoneTab("首页", Icons.Filled.Home),
-    PhoneTab("相册", Icons.Filled.Favorite),
+    PhoneTab("首页", EpGlyph.HomeFilled),
+    PhoneTab("相册", EpGlyph.Picture),
     PhoneTab("拍摄", capture = true),
-    PhoneTab("日程", Icons.Filled.DateRange),
-    PhoneTab("我的", Icons.Filled.Person),
+    PhoneTab("计划", EpGlyph.List),
+    PhoneTab("我的", EpGlyph.User),
 )
 
 /**
  * 登录后的主壳,按设备拆两套外壳(判据见 [LocalDeviceLayout],对齐 web utils/platform.js):
- * - 手机:仿 web MobileLayout —— 无顶栏页头走页面自绘 48dp 书布/半透条,底部五格常驻 + 中心拍摄圆钮;
- * - 平板:仿 web 暖居桌面外壳 —— 顶栏(家庭名)+ 230dp 侧栏(用户块 + 可折叠分组导航)+ 纸纹主区。
- * 两套外壳共用同一个返回栈与同一批原生页面,二级页与 WebView 长尾容器压栈。
+ * - 手机:仿 web MobileLayout —— 根页无固定页头,二级页走 48dp 书布/半透条 PageHeader,
+ *   底部五格常驻 + 中心拍摄圆钮;仅命中页签路径时高亮(MobileLayout.activeCode)。
+ * - 平板:仿 web WarmLayout —— 顶栏(品牌 + 返回 + 晨暮开关)+ 230dp 侧栏(用户块 + 可折叠分组导航)
+ *   + 暖居折纸外框 studio 与纸纹主区。
  */
 @Composable
 fun MainShell(user: AuthUser?) {
@@ -136,10 +132,11 @@ fun MainShell(user: AuthUser?) {
     var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
     var capturing by remember { mutableStateOf(false) }
 
-    // 平板顶栏/侧栏需要家庭名与模块列表;手机跟导航一致,无需额外拉取
+    // 平板顶栏/侧栏需要家庭名/封面/简介与模块列表;手机跟导航一致,无需额外拉取
     var modules by remember { mutableStateOf<List<HomeModule>>(emptyList()) }
     var familyName by remember { mutableStateOf("ihomy") }
     var familyDescription by remember { mutableStateOf("") }
+    var familyCover by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(device.isTablet) {
         if (!device.isTablet) return@LaunchedEffect
@@ -147,6 +144,7 @@ fun MainShell(user: AuthUser?) {
         runCatching { env.api.get<List<FamilySummary>>("/auth/families") }.onSuccess { list ->
             list.firstOrNull { it.isCurrent }?.let { current ->
                 familyName = current.name.ifBlank { "ihomy" }
+                familyCover = current.coverImage
             }
         }
     }
@@ -183,13 +181,22 @@ fun MainShell(user: AuthUser?) {
         }
     }
     val runCapture: () -> Unit = {
-        if (!capturing) capturePicker.launch("image/*")
+        if (user == null) {
+            Toast.makeText(context, "登录后才能拍照上传", Toast.LENGTH_SHORT).show()
+        } else if (!capturing) {
+            capturePicker.launch("image/*")
+        }
     }
 
     BackHandler(enabled = stack.isNotEmpty()) { pop() }
     BackHandler(enabled = stack.isEmpty() && device.isPhone && tab != TAB_HOME) { tab = TAB_HOME }
 
-    CompositionLocalProvider(LocalGoHome provides goHome) {
+    val activeTab = phoneActiveTab(stack, tab)
+
+    CompositionLocalProvider(
+        LocalGoHome provides goHome,
+        LocalMobileTabHasActive provides (activeTab >= 0),
+    ) {
         if (device.isPhone) {
             Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -204,7 +211,7 @@ fun MainShell(user: AuthUser?) {
                     )
                 }
                 PhoneTabBar(
-                    selected = phoneActiveTab(stack, tab),
+                    selected = activeTab,
                     capturing = capturing,
                     onSelect = { index ->
                         if (index == CAPTURE_SLOT || PHONE_TABS[index].capture) {
@@ -220,6 +227,7 @@ fun MainShell(user: AuthUser?) {
                 user = user,
                 familyName = familyName,
                 familyDescription = familyDescription,
+                familyCover = familyCover,
                 modules = modules,
                 stack = stack,
                 onPush = { stack.add(it) },
@@ -324,27 +332,33 @@ private fun RouteScreen(
     }
 }
 
+/**
+ * 当前高亮槽位,对齐 web MobileLayout.activeCode + isMobileTabActive:
+ * 只有路由命中某个页签路径(或前缀,详情页也算)才点亮;设置/消息/成员/任务等模块页保持全不亮。
+ */
 private fun phoneActiveTab(stack: List<NativeRoute>, tab: Int): Int {
     val top = stack.lastOrNull() ?: return tab
     return when (top) {
         is NativeRoute.AlbumDetail, NativeRoute.AlbumList -> TAB_ALBUM
-        is NativeRoute.SchedulePage -> TAB_SCHEDULE
-        NativeRoute.MePage, NativeRoute.Settings, NativeRoute.Messages, NativeRoute.Notifications -> TAB_ME
+        is NativeRoute.SchedulePage -> if (NavCatalog.NAV_PATHS[top.code] == "/plan") TAB_SCHEDULE else -1
+        NativeRoute.MePage -> TAB_ME
+        NativeRoute.Settings, NativeRoute.Messages, NativeRoute.Notifications,
+        NativeRoute.Tasks, NativeRoute.Members -> -1
         is NativeRoute.Web -> when {
-            top.path.startsWith("/album") -> TAB_ALBUM
-            top.path.startsWith("/schedule") || top.path.startsWith("/plan") ||
-                top.path.startsWith("/reminder") || top.path.startsWith("/anniversary") -> TAB_SCHEDULE
-            top.path.startsWith("/home") -> TAB_HOME
-            top.path.startsWith("/me") || top.path.startsWith("/settings") -> TAB_ME
+            top.path == "/home" || top.path == "/" -> TAB_HOME
+            top.path == "/album" || top.path.startsWith("/album/") -> TAB_ALBUM
+            top.path == "/plan" || top.path.startsWith("/plan/") -> TAB_SCHEDULE
+            top.path == "/me" -> TAB_ME
             else -> -1
         }
-        else -> -1
     }
 }
 
 /**
- * 手机底栏,对齐 web MobileTabBar:高 56dp + 底部安全区,暖居书布/浅深色半透底,
- * 顶部 3dp 指示条居中 28dp 叶绿条跟随当前格,中心拍摄圆钮上浮 50dp 渐变圆 + 3dp 栏体色描边。
+ * 手机底栏,逐条对齐 web MobileTabBar.vue:
+ * 高 56dp + 底部安全区;浅色半透白 / 深色 card 92% / 暖居 card-2 + 书布;
+ * top 3dp 条居中 28dp 叶绿圆角条跟随当前格;中心拍摄 50dp 圆钮上移(margin-top:-34px → 顶部 -14dp)
+ * 160deg 径向渐变、26dp 相机图标、栏体色 3dp 描边;图标激活 -2dp 上移 + 1.1 放大。
  */
 @Composable
 private fun PhoneTabBar(
@@ -354,8 +368,9 @@ private fun PhoneTabBar(
 ) {
     val palette = LocalPalette.current
     val captureBorder = if (palette.isDark) palette.card.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)
+    val borderTop = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
     Column(modifier = Modifier.fillMaxWidth().clothBackground(palette)) {
-        HorizontalDivider(thickness = 1.dp, color = if (palette.isDark) Color.White.copy(alpha = 0.08f) else palette.line)
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(borderTop))
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -368,6 +383,7 @@ private fun PhoneTabBar(
                     modifier = Modifier
                         .offset(x = slotWidth * selected.toFloat())
                         .width(slotWidth)
+                        .height(3.dp)
                         .align(Alignment.TopStart),
                     contentAlignment = Alignment.TopCenter,
                 ) {
@@ -401,58 +417,71 @@ private fun PhoneTabBar(
                     ) {
                         if (spec.capture) {
                             Box(
-                                modifier = Modifier
-                                    .offset(y = (-12).dp)
-                                    .size(50.dp)
-                                    .shadow(
-                                        elevation = 10.dp,
-                                        shape = CircleShape,
-                                        ambientColor = palette.brand.copy(alpha = 0.5f),
-                                        spotColor = palette.brand.copy(alpha = 0.45f),
-                                    )
-                                    .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(palette.brand, palette.primary)))
-                                    .border(3.dp, captureBorder, CircleShape),
-                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.fillMaxHeight(),
+                                contentAlignment = Alignment.TopCenter,
                             ) {
-                                if (capturing) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        color = Color.White,
-                                        strokeWidth = 2.dp,
-                                    )
-                                } else {
-                                    CameraGlyph(color = Color.White, size = 24.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .offset(y = (-14).dp)
+                                        .size(50.dp)
+                                        .shadow(
+                                            elevation = 8.dp,
+                                            shape = CircleShape,
+                                            ambientColor = palette.brand.copy(alpha = 0.42f),
+                                            spotColor = palette.brand.copy(alpha = 0.42f),
+                                        )
+                                        .clip(CircleShape)
+                                        .background(Brush.linearGradient(listOf(palette.brand, palette.primary)))
+                                        .border(3.dp, captureBorder, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (capturing) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            color = Color.White,
+                                            strokeWidth = 2.dp,
+                                        )
+                                    } else {
+                                        EpGlyphIcon(
+                                            glyph = EpGlyph.Camera,
+                                            tint = Color.White,
+                                            size = 26.dp,
+                                        )
+                                    }
                                 }
                             }
                         } else {
                             Column(
+                                modifier = Modifier.fillMaxSize(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
-                                if (spec.icon != null) {
-                                    Icon(
-                                        imageVector = spec.icon,
-                                        contentDescription = spec.label,
-                                        tint = tint,
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .graphicsLayer {
-                                                if (active) {
-                                                    translationY = -2.dp.toPx()
-                                                    scaleX = 1.1f
-                                                    scaleY = 1.1f
-                                                }
-                                            },
-                                    )
+                                if (spec.glyph != null) {
+                                    Box(
+                                        modifier = Modifier.graphicsLayer {
+                                            if (active) {
+                                                translationY = -2.dp.toPx()
+                                                scaleX = 1.1f
+                                                scaleY = 1.1f
+                                            }
+                                        },
+                                    ) {
+                                        EpGlyphIcon(
+                                            glyph = spec.glyph,
+                                            tint = tint,
+                                            size = 22.dp,
+                                        )
+                                    }
                                 }
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = spec.label,
                                     color = tint,
                                     fontSize = 11.sp,
-                                    lineHeight = 12.sp,
+                                    lineHeight = 12.1.sp,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 2.dp),
                                 )
                             }
                         }
@@ -463,48 +492,17 @@ private fun PhoneTabBar(
     }
 }
 
-@Composable
-private fun CameraGlyph(color: Color, size: Dp) {
-    Canvas(modifier = Modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val stroke = w * 0.085f
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(w * 0.06f, h * 0.28f),
-            size = Size(w * 0.88f, h * 0.60f),
-            cornerRadius = CornerRadius(w * 0.14f, w * 0.14f),
-            style = Stroke(width = stroke),
-        )
-        val bump = Path().apply {
-            moveTo(w * 0.30f, h * 0.28f)
-            lineTo(w * 0.38f, h * 0.16f)
-            lineTo(w * 0.62f, h * 0.16f)
-            lineTo(w * 0.70f, h * 0.28f)
-        }
-        drawPath(
-            path = bump,
-            color = color,
-            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-        drawCircle(
-            color = color,
-            radius = w * 0.13f,
-            center = Offset(w * 0.5f, h * 0.58f),
-            style = Stroke(width = stroke),
-        )
-    }
-}
-
 /**
- * 平板外壳,对齐 web WarmLayout:顶栏(家庭名/简介 + 返回/通知/设置)→ 22dp 圆角 studio 外框
- * (230dp 侧栏:用户块 + 可折叠分组导航;右侧纸纹主区 24dp 内边距)。
+ * 平板外壳,对齐 web WarmLayout.vue:
+ * 顶栏(家庭封面 + 名称/简介、34dp 返回、晨暮三态开关)→ studio 外框:
+ * 暖居折纸圆角(12 19 16 10)与纸面底,230dp 侧栏(书布 + 右侧折痕),主区 24dp 内边距 + 左侧折痕渐变。
  */
 @Composable
 private fun TabletShell(
     user: AuthUser?,
     familyName: String,
     familyDescription: String,
+    familyCover: String?,
     modules: List<HomeModule>,
     stack: SnapshotStateList<NativeRoute>,
     onPush: (NativeRoute) -> Unit,
@@ -513,9 +511,22 @@ private fun TabletShell(
     openWeb: (String, String) -> Unit,
     onRootTab: (Int) -> Unit,
 ) {
+    val env = LocalEnvironment.current
     val palette = LocalPalette.current
-    val studioShape = RoundedCornerShape(22.dp)
-    val studioShadow = if (palette.isWarm && !palette.isDark) Color(0x247A5A3C) else Color(0x33000000)
+    val autoMode by env.themeStore.autoMode.collectAsState()
+    val mode by env.themeStore.mode.collectAsState()
+    val isDusk = mode == ThemePalettes.DUSK
+    val studioShape = if (palette.isWarm) {
+        RoundedCornerShape(topStart = 12.dp, topEnd = 19.dp, bottomEnd = 16.dp, bottomStart = 10.dp)
+    } else {
+        RoundedCornerShape(22.dp)
+    }
+    val studioShadow = when {
+        palette.isWarm && !palette.isDark -> Color(0x2E7A5A3C)
+        palette.isDark -> Color(0x66000000)
+        else -> Color(0x241A120A)
+    }
+    val foldColor = palette.text.copy(alpha = 0.14f)
 
     Box(
         modifier = Modifier
@@ -530,48 +541,60 @@ private fun TabletShell(
                 .widthIn(max = 1180.dp)
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
         ) {
-            // 顶栏
+            // 顶栏:品牌 / 返回 / 晨暮开关,高 44dp,bottom 18dp
             Row(
-                modifier = Modifier.fillMaxWidth().height(44.dp).padding(bottom = 0.dp),
+                modifier = Modifier.fillMaxWidth().height(44.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val brandInteraction = remember { MutableInteractionSource() }
-                Row(
-                    modifier = Modifier
-                        .clickable(interactionSource = brandInteraction, indication = null) { onHome() },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FamilyLogo(name = familyName, size = 44.dp)
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = familyName.ifBlank { "ihomy" },
-                            color = palette.text,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = familyDescription.ifBlank { "家庭内容共享空间" },
-                            color = palette.text2,
-                            fontSize = 12.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = 520.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onHome,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FamilyLogo(name = familyName, cover = familyCover, size = 44.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.widthIn(max = 460.dp)) {
+                            Text(
+                                text = familyName.ifBlank { "ihomy" },
+                                color = palette.text,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight(650),
+                                letterSpacing = 0.3.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = familyDescription.ifBlank { "一扇会呼吸的窗" },
+                                color = palette.text2,
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (stack.isNotEmpty()) {
+                        Spacer(Modifier.width(16.dp))
+                        BackButton(onPop)
                     }
                 }
-                Spacer(Modifier.weight(1f))
-                if (stack.isNotEmpty()) {
-                    TopBarButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onPop)
-                    Spacer(Modifier.width(10.dp))
-                }
-                TopBarButton(Icons.Filled.Notifications, "通知") { onPush(NativeRoute.Notifications) }
-                Spacer(Modifier.width(10.dp))
-                TopBarButton(Icons.Filled.Settings, "设置") { onPush(NativeRoute.Settings) }
+                Spacer(Modifier.width(16.dp))
+                WarmModeToggle(
+                    autoMode = autoMode,
+                    isDusk = isDusk,
+                    onSetDawn = { env.themeStore.setMode(ThemePalettes.DAWN) },
+                    onSetDusk = { env.themeStore.setMode(ThemePalettes.DUSK) },
+                    onSetAuto = { env.themeStore.setAutoMode(true) },
+                )
             }
             Spacer(Modifier.height(18.dp))
 
@@ -582,7 +605,7 @@ private fun TabletShell(
                     .weight(1f)
                     .shadow(12.dp, studioShape, ambientColor = studioShadow, spotColor = studioShadow)
                     .clip(studioShape)
-                    .background(palette.bg)
+                    .studioSurface(palette)
                     .border(1.dp, palette.border, studioShape),
             ) {
                 TabletSidebar(
@@ -591,8 +614,11 @@ private fun TabletShell(
                     familyName = familyName,
                     modules = modules,
                     activeRoute = stack.lastOrNull(),
-                    onHome = onHome,
-                    onOpenMe = { if (stack.lastOrNull() != NativeRoute.MePage) onPush(NativeRoute.MePage) },
+                    onUserClick = {
+                        if (user != null && stack.lastOrNull() != NativeRoute.Settings) {
+                            onPush(NativeRoute.Settings)
+                        }
+                    },
                     onPickEntry = { entry ->
                         when (val dest = NavCatalog.destinationFor(entry)) {
                             is ModuleDestination.NativeTarget -> when (dest.target) {
@@ -606,8 +632,27 @@ private fun TabletShell(
                         }
                     },
                 )
-                Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(palette.line))
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .then(
+                            if (palette.isWarm) {
+                                Modifier.drawBehind {
+                                    drawRect(
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(foldColor, Color.Transparent),
+                                            startX = 0f,
+                                            endX = 17.dp.toPx(),
+                                        ),
+                                        size = Size(size.width, size.height),
+                                    )
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
                     val top = stack.lastOrNull()
                     if (top != null) {
                         RouteScreen(
@@ -626,11 +671,70 @@ private fun TabletShell(
                             onOpenMembers = { onPush(NativeRoute.Members) },
                             onOpenSettings = { onPush(NativeRoute.Settings) },
                             onOpenNotifications = { onPush(NativeRoute.Notifications) },
+                            onOpenAlbum = { onPush(NativeRoute.AlbumList) },
                         )
                     }
                 }
             }
         }
+    }
+}
+
+/** studio 背景:暖居纸面(album-paper + 薄纱 + 颗粒);其余主题 bg + 右上/左下两团 12% 极淡色晕 */
+@Composable
+private fun Modifier.studioSurface(palette: top.ihomy.app.nativeclient.core.theme.Palette): Modifier {
+    if (palette.isWarm) return paperGround(palette, wash = 0.88f)
+    val blob1 = WarmBlobColor(1, palette)
+    val blob3 = WarmBlobColor(3, palette)
+    return drawBehind {
+        drawRect(palette.bg)
+        val w = size.width
+        val h = size.height
+        drawRect(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to blob1.copy(alpha = 0.12f),
+                    0.64f to Color.Transparent,
+                    1f to Color.Transparent,
+                ),
+                center = Offset(w * 0.82f, h * 0.04f),
+                radius = 480.dp.toPx(),
+            ),
+        )
+        drawRect(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to blob3.copy(alpha = 0.12f),
+                    0.62f to Color.Transparent,
+                    1f to Color.Transparent,
+                ),
+                center = Offset(w * 0.06f, h * 0.96f),
+                radius = 440.dp.toPx(),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun BackButton(onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(10.dp)
+    val shadowColor = if (palette.isDark) Color(0x66000000) else Color(0x1F3A2E22)
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .shadow(4.dp, shape, ambientColor = shadowColor, spotColor = shadowColor)
+            .clip(shape)
+            .background(palette.card)
+            .border(1.dp, palette.border, shape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        EpGlyphIcon(glyph = EpGlyph.ArrowLeft, tint = palette.text2, size = 16.dp)
     }
 }
 
@@ -641,8 +745,7 @@ private fun TabletSidebar(
     familyName: String,
     modules: List<HomeModule>,
     activeRoute: NativeRoute?,
-    onHome: () -> Unit,
-    onOpenMe: () -> Unit,
+    onUserClick: () -> Unit,
     onPickEntry: (ModuleEntry) -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -650,21 +753,41 @@ private fun TabletSidebar(
     val groups = remember(entries) { NavCatalog.groups(entries) }
     var expanded by remember { mutableStateOf(setOf(NavCatalog.GROUP_CONTENT)) }
     val activeCode = activeNavCode(activeRoute)
+    val foldColor = if (palette.isWarm) palette.text.copy(alpha = 0.22f) else palette.line
+    val sideBase = modifier
+        .clothBackground(palette)
+        .drawBehind {
+            // 右侧 1px 折痕 + inset -7px 0 9px -8px 的贴边内阴影近似
+            val w = size.width
+            val h = size.height
+            if (palette.isWarm) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, foldColor.copy(alpha = 0.28f)),
+                        startX = w - 9.dp.toPx(),
+                        endX = w,
+                    ),
+                    topLeft = Offset(w - 9.dp.toPx(), 0f),
+                    size = Size(9.dp.toPx(), h),
+                )
+            }
+            drawLine(foldColor, Offset(w - 0.5f, 0f), Offset(w - 0.5f, h), strokeWidth = 1.dp.toPx())
+        }
 
-    Column(modifier = modifier.clothBackground(palette)) {
+    Column(modifier = sideBase) {
         val userInteraction = remember { MutableInteractionSource() }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(interactionSource = userInteraction, indication = null) { onOpenMe() }
+                .clickable(interactionSource = userInteraction, indication = null, onClick = onUserClick)
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(name = user?.displayName ?: "我", avatarUrl = user?.avatar, size = 38.dp)
+            SidebarAvatar(user)
             Spacer(Modifier.width(11.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = user?.displayName ?: "我",
+                    text = if (user != null) user.displayName.ifBlank { "我的" } else "登录 / 注册",
                     color = palette.text,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -680,7 +803,7 @@ private fun TabletSidebar(
                 )
             }
         }
-        HorizontalDivider(thickness = 1.dp, color = palette.line)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -688,48 +811,104 @@ private fun TabletSidebar(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp),
         ) {
-            SidebarItem(
-                title = "首页",
-                active = activeCode == HOME_NAV_CODE,
-                onClick = onHome,
-            )
             groups.forEach { (category, items) ->
                 val open = category in expanded
+                val groupHasActive = !open && items.any { it.code == activeCode }
                 val headInteraction = remember(category) { MutableInteractionSource() }
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(interactionSource = headInteraction, indication = null) {
-                            expanded = if (open) expanded - category else expanded + category
-                        }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(bottom = 4.dp)
+                        .drawBehind {
+                            if (groupHasActive) {
+                                drawRect(
+                                    color = palette.leaf,
+                                    topLeft = Offset.Zero,
+                                    size = Size(3.dp.toPx(), size.height),
+                                )
+                            }
+                        },
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(
-                        text = if (open) "⌄" else "›",
-                        color = palette.text3,
-                        fontSize = 12.sp,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = NavCatalog.GROUP_LABELS[category] ?: category,
-                        color = palette.text3,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.5.sp,
-                    )
-                }
-                if (open) {
-                    items.forEach { entry ->
-                        SidebarItem(
-                            title = entry.title,
-                            active = activeCode == entry.code,
-                            indent = true,
-                            onClick = { onPickEntry(entry) },
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(interactionSource = headInteraction, indication = null) {
+                                expanded = if (open) expanded - category else expanded + category
+                            }
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier.graphicsLayer {
+                                rotationZ = if (open) 90f else 0f
+                            },
+                        ) {
+                            EpGlyphIcon(
+                                glyph = EpGlyph.ArrowRight,
+                                tint = if (groupHasActive) palette.leafInk else text3ForWarm(palette),
+                                size = 12.dp,
+                            )
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = NavCatalog.GROUP_LABELS[category] ?: category,
+                            color = if (groupHasActive) palette.leafInk else text3ForWarm(palette),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight(650),
+                            letterSpacing = 0.5.sp,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
+                if (open) {
+                    Column {
+                        items.forEach { entry ->
+                            SidebarItem(
+                                title = entry.title,
+                                active = activeCode == entry.code,
+                                indent = true,
+                                onClick = { onPickEntry(entry) },
+                            )
+                        }
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun text3ForWarm(palette: top.ihomy.app.nativeclient.core.theme.Palette) =
+    if (palette.isWarm) palette.text2 else palette.text3
+
+@Composable
+private fun SidebarAvatar(user: AuthUser?) {
+    val palette = LocalPalette.current
+    val url = AppConfig.fileUrl(user?.avatar)
+    if (url != null) {
+        AsyncImage(
+            model = url,
+            contentDescription = user?.displayName,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(38.dp).clip(CircleShape),
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(palette.green),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = user?.displayName?.take(1)?.uppercase()?.ifBlank { "I" } ?: "I",
+                color = palette.card,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }
@@ -760,26 +939,14 @@ private fun SidebarItem(
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(11.dp)
-    val fg = if (active) palette.card else palette.text2
+    val fg = if (active) palette.leafInk else palette.text2
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 2.dp)
-            .then(
-                if (active && palette.isWarm) {
-                    Modifier.shadow(
-                        elevation = 4.dp,
-                        shape = shape,
-                        ambientColor = Color(0x337A5A3C),
-                        spotColor = Color(0x337A5A3C),
-                    )
-                } else {
-                    Modifier
-                },
-            )
             .clip(shape)
-            .background(if (active) palette.brand else Color.Transparent)
+            .background(if (active) palette.leafWash else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(
                 start = if (indent) 28.dp else 12.dp,
@@ -792,8 +959,17 @@ private fun SidebarItem(
         Box(
             modifier = Modifier
                 .size(7.dp)
-                .clip(CircleShape)
-                .background(fg.copy(alpha = 0.7f)),
+                .then(
+                    if (active) {
+                        Modifier
+                            .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 2.dp))
+                            .background(palette.leaf)
+                    } else {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(palette.text2.copy(alpha = 0.7f))
+                    },
+                ),
         )
         Spacer(Modifier.width(10.dp))
         Text(
@@ -807,43 +983,32 @@ private fun SidebarItem(
 }
 
 @Composable
-private fun FamilyLogo(name: String, size: Dp) {
+private fun FamilyLogo(name: String, cover: String?, size: Dp) {
     val palette = LocalPalette.current
+    val shape = RoundedCornerShape(14.dp)
+    val shadowColor = if (palette.isDark) Color(0x66000000) else Color(0x263A2E22)
+    val url = AppConfig.fileUrl(cover)
     Box(
         modifier = Modifier
             .size(size)
-            .shadow(6.dp, RoundedCornerShape(14.dp), ambientColor = Color(0x337A5A3C), spotColor = Color(0x337A5A3C))
-            .clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(listOf(palette.brand, palette.primary))),
+            .shadow(6.dp, shape, ambientColor = shadowColor, spotColor = shadowColor)
+            .clip(shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = name.take(1).ifBlank { "i" },
-            color = palette.brandText,
-            fontSize = (size.value * 0.42f).sp,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
-@Composable
-private fun TopBarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(shape)
-            .background(palette.card)
-            .border(1.dp, palette.border, shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = palette.text2,
-            modifier = Modifier.size(18.dp),
-        )
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            AsyncImage(
+                model = R.drawable.ihomy_icon,
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }

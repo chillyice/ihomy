@@ -1,0 +1,549 @@
+package top.ihomy.app.nativeclient.features.home
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.R
+import top.ihomy.app.nativeclient.core.auth.AuthUser
+import top.ihomy.app.nativeclient.core.config.AppConfig
+import top.ihomy.app.nativeclient.core.design.LocalPalette
+import top.ihomy.app.nativeclient.core.design.clothBackground
+import top.ihomy.app.nativeclient.core.design.paintedPaper
+import top.ihomy.app.nativeclient.core.models.FeedItem
+import top.ihomy.app.nativeclient.core.theme.Palette
+import top.ihomy.app.nativeclient.features.main.TAB_ALBUM
+
+private data class PhoneFeedFilter(val key: String, val label: String)
+
+/** 与 web MobileHomeFeed.vue FILTER_KEYS / i18n feed.all + feed.type.* 完全一致 */
+private val PHONE_FEED_FILTERS = listOf(
+    PhoneFeedFilter("all", "全部"),
+    PhoneFeedFilter("blog", "博客"),
+    PhoneFeedFilter("diary", "日记"),
+    PhoneFeedFilter("photo", "照片"),
+    PhoneFeedFilter("video", "放映厅"),
+    PhoneFeedFilter("wish", "愿望"),
+    PhoneFeedFilter("task", "任务"),
+    PhoneFeedFilter("recipe", "菜谱"),
+    PhoneFeedFilter("book", "书架"),
+)
+
+/**
+ * 手机首页:1:1 移植 web components/MobileHomeFeed.vue。
+ * 暖居主题:17sp「家人动态」标题 + 书布筛选条 + 卡纸动态卡;其余主题:半透筛选条 + 白底卡。
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun PhoneHomeScreen(
+    user: AuthUser?,
+    onOpenWeb: (String, String) -> Unit,
+    onOpenTab: (Int) -> Unit,
+) {
+    val env = LocalEnvironment.current
+    val palette = LocalPalette.current
+    val warm = palette.isWarm
+
+    var feeds by remember { mutableStateOf<List<FeedItem>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var activeFilter by remember { mutableStateOf("all") }
+
+    LaunchedEffect(refreshKey) {
+        loading = true
+        try {
+            val data = env.api.get<List<FeedItem>>("/home/feed", mapOf("limit" to "20"))
+            feeds = data
+            loadError = false
+        } catch (_: Exception) {
+            loadError = true
+        } finally {
+            loading = false
+        }
+    }
+
+    val filteredFeeds = remember(feeds, activeFilter) {
+        if (activeFilter == "all") feeds else feeds.filter { it.type == activeFilter }
+    }
+
+    // 筛选切换:整组先淡出再淡入并轻微上移(对应 web feed-swap 过渡)
+    val swapAlpha = remember { Animatable(1f) }
+    var firstFilterPass by remember { mutableStateOf(true) }
+    LaunchedEffect(activeFilter) {
+        if (firstFilterPass) {
+            firstFilterPass = false
+            return@LaunchedEffect
+        }
+        swapAlpha.snapTo(0f)
+        swapAlpha.animateTo(1f, tween(220))
+    }
+
+    val listState = rememberLazyListState()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().statusBarsPadding(),
+            contentPadding = PaddingValues(bottom = if (warm) 12.dp else 80.dp),
+        ) {
+            if (warm) {
+                item(key = "feed-heading") {
+                    Text(
+                        text = "家人动态",
+                        color = palette.text,
+                        fontSize = 17.sp,
+                        lineHeight = 23.8.sp,
+                        fontWeight = FontWeight(600),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp),
+                    )
+                }
+            }
+            stickyHeader(key = "feed-filters") {
+                PhoneFilterBar(active = activeFilter, warm = warm) { activeFilter = it }
+            }
+            if (loading && feeds.isEmpty()) {
+                item(key = "feed-loading") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = palette.brand, strokeWidth = 2.5.dp)
+                    }
+                }
+            }
+            if (loadError) {
+                item(key = "feed-retry") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("加载失败", color = palette.text2, fontSize = 14.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = "重试",
+                            color = if (loading) palette.text3 else palette.brand,
+                            fontSize = 14.sp,
+                            modifier = Modifier
+                                .clickable(
+                                    enabled = !loading,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) { refreshKey++ }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+            if (filteredFeeds.isNotEmpty()) {
+                itemsIndexed(
+                    items = filteredFeeds,
+                    key = { index, item -> "${item.type}-${if (item.id != 0L) item.id else index}" },
+                ) { index, item ->
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                            .graphicsLayer {
+                                alpha = swapAlpha.value
+                                translationY = (1f - swapAlpha.value) * 6.dp.toPx()
+                            },
+                    ) {
+                        PhoneFeedCard(
+                            item = item,
+                            index = index,
+                            onClick = {
+                                if (item.type == "photo") {
+                                    onOpenTab(TAB_ALBUM)
+                                } else {
+                                    val path = feedPath(item)
+                                    if (path != null) onOpenWeb(path, feedRouteTitle(path))
+                                }
+                            },
+                        )
+                    }
+                }
+            } else if (!loading && !loadError) {
+                item(key = "feed-empty") {
+                    Text(
+                        text = "暂无数据",
+                        color = palette.text2,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 60.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneFilterBar(
+    active: String,
+    warm: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    val palette = LocalPalette.current
+    val dark = palette.isDark
+    val underlineColor = if (dark) palette.brand else palette.primary
+
+    val backgroundModifier = if (warm) {
+        Modifier.fillMaxWidth().clothBackground(palette)
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .background(if (dark) palette.card.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f))
+    }
+
+    Box(modifier = backgroundModifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(
+                    horizontal = if (warm) 16.dp else 20.dp,
+                    vertical = if (warm) 0.dp else 12.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(if (warm) 8.dp else 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PHONE_FEED_FILTERS.forEach { filter ->
+                val selected = filter.key == active
+                val textColor = when {
+                    selected -> if (dark) Color(0xFFE8DCC8) else palette.text
+                    dark -> Color(0xFF9AA0A8)
+                    else -> palette.text2
+                }
+                val density = LocalDensity.current
+                val chipModifier = if (warm) {
+                    Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                } else {
+                    Modifier.padding(vertical = 4.dp)
+                }
+                Box(
+                    modifier = chipModifier
+                        .drawBehind {
+                            if (selected) {
+                                val w = size.width * 0.6f
+                                val h = 2.5.dp.toPx()
+                                val bottomGap = if (warm) 4.dp.toPx() else 0f
+                                val top = size.height - bottomGap - h
+                                drawRoundRect(
+                                    color = underlineColor,
+                                    topLeft = Offset((size.width - w) / 2f, top),
+                                    size = Size(w, h),
+                                    cornerRadius = CornerRadius(2.dp.toPx()),
+                                )
+                            }
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { onSelect(filter.key) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = filter.label,
+                        color = textColor,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = if (selected) FontWeight(600) else FontWeight(400),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = if (warm) 0.dp else 0.dp),
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    if (dark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f),
+                ),
+        )
+    }
+}
+
+@Composable
+private fun PhoneFeedCard(
+    item: FeedItem,
+    index: Int,
+    onClick: () -> Unit,
+) {
+    val palette = LocalPalette.current
+    val warm = palette.isWarm
+    val dark = palette.isDark
+    val paperKey = if (item.id != 0L) "${item.type}-${item.id}" else "${item.type}-${item.createdAt}"
+    val shape = RoundedCornerShape(if (palette.isLiquid) 20.dp else 14.dp)
+
+    val surfaceModifier = when {
+        warm -> Modifier.paintedPaper(paperFor(paperKey), palette)
+        palette.isLiquid -> Modifier
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (dark) 0.12f else 0.62f),
+                        palette.card.copy(alpha = if (dark) 0.34f else 0.56f),
+                    ),
+                ),
+                shape,
+            )
+            .border(1.dp, palette.border, shape)
+        else -> Modifier
+            .clip(shape)
+            .background(if (dark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.6f))
+            .border(
+                1.dp,
+                if (dark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f),
+                shape,
+            )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(surfaceModifier)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(14.dp),
+    ) {
+        PhoneFeedHead(item = item, palette = palette)
+        val cover = phoneFeedCover(item)
+        if (item.type == "photo") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (warm && item.urls.size > 1) {
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 10f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .horizontalScroll(rememberScrollState()),
+                    ) {
+                        val imageWidth = maxWidth * 0.94f
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            item.urls.forEachIndexed { idx, url ->
+                                AsyncImage(
+                                    model = AppConfig.fileUrl(url),
+                                    contentDescription = item.descriptions.getOrNull(idx)
+                                        ?: feedSummary(item, 60)
+                                        .ifBlank { "照片" },
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.width(imageWidth).fillMaxHeight(),
+                                )
+                            }
+                        }
+                    }
+                } else if (cover != null) {
+                    AsyncImage(
+                        model = AppConfig.fileUrl(cover),
+                        contentDescription = feedSummary(item, 60),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 10f)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                }
+                PhoneFeedText(item = item, palette = palette)
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (cover != null) {
+                    AsyncImage(
+                        model = AppConfig.fileUrl(cover),
+                        contentDescription = feedSummary(item, 60),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(80.dp).clip(RoundedCornerShape(10.dp)),
+                    )
+                }
+                PhoneFeedText(item = item, palette = palette, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneFeedHead(item: FeedItem, palette: Palette) {
+    val dark = palette.isDark
+    val authorName = item.authorName?.takeIf { it.isNotBlank() }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // el-avatar:品牌色圆底 + brandText 首字母;有头像 URL 时铺图
+        val avatarUrl = AppConfig.fileUrl(item.authorAvatar)
+        Box(
+            modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.brand),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (avatarUrl != null) {
+                AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = authorName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(
+                    text = (authorName ?: "U").take(1),
+                    color = palette.brandText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight(500),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = authorName ?: "家人",
+                color = if (dark) Color(0xFFE8DCC8) else palette.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight(500),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            val tagShape = RoundedCornerShape(6.dp)
+            Text(
+                text = feedTypeLabel(item.type),
+                color = if (dark) palette.brand else palette.primary,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                maxLines = 1,
+                modifier = Modifier
+                    .background(
+                        if (dark) palette.brand.copy(alpha = 0.15f) else Color(184, 140, 110).copy(alpha = 0.10f),
+                        tagShape,
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+        Text(
+            text = formatRelativeTime(item.createdAt),
+            color = palette.text2,
+            fontSize = 12.sp,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+private fun PhoneFeedText(
+    item: FeedItem,
+    palette: Palette,
+    modifier: Modifier = Modifier,
+) {
+    val dark = palette.isDark
+    Column(modifier = modifier) {
+        if (item.type == "blog") {
+            Text(
+                text = item.title.orEmpty(),
+                color = if (dark) Color(0xFFE8DCC8) else palette.text,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight(600),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            val summary = item.summary
+            if (!summary.isNullOrBlank() && summary != item.title) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = summary,
+                    color = if (dark) Color(0xFFAAAAAA) else palette.text2,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            Text(
+                text = feedSummary(item, 60),
+                color = if (dark) Color(0xFFAAAAAA) else palette.text2,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
