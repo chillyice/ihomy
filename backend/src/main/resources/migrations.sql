@@ -5134,3 +5134,24 @@ CREATE TABLE IF NOT EXISTS `family_schedule_record` (
   KEY `idx_sched_rec_user_time` (`user_id`, `recorded_at`),
   KEY `idx_sched_rec_user_item_time` (`user_id`, `item_key`, `recorded_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='日程记一笔记录表(个人私有)';
+
+-- 2026-12-25 V19.26 日程农历录入:家庭计划目标日支持农历(存换算后的公历日 + 农历字段)。
+-- 提醒表 calendar/lunar_month/lunar_day/is_leap 列已存在,仅放开任意周期可录入;纪念日 recurring 放开 MONTHLY 每月。
+INSERT IGNORE INTO `sys_dict_item` (`dict_group`, `dict_value`, `meaning`) VALUES
+('ann_recurring', 'MONTHLY', '每月');
+SET @plan_calendar_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_plan' AND COLUMN_NAME = 'calendar') = 0,
+  'ALTER TABLE `family_plan` ADD COLUMN `calendar` VARCHAR(20) NOT NULL DEFAULT ''solar'' COMMENT ''历法: solar阳历/lunar农历(target_date 非空时有意义)'' AFTER `target_date`', 'DO 0');
+PREPARE plan_calendar_col_stmt FROM @plan_calendar_col; EXECUTE plan_calendar_col_stmt; DEALLOCATE PREPARE plan_calendar_col_stmt;
+SET @plan_lunar_month_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_plan' AND COLUMN_NAME = 'lunar_month') = 0,
+  'ALTER TABLE `family_plan` ADD COLUMN `lunar_month` TINYINT DEFAULT NULL COMMENT ''农历月(1-12,农历目标日时必填)'' AFTER `calendar`', 'DO 0');
+PREPARE plan_lunar_month_col_stmt FROM @plan_lunar_month_col; EXECUTE plan_lunar_month_col_stmt; DEALLOCATE PREPARE plan_lunar_month_col_stmt;
+SET @plan_lunar_day_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_plan' AND COLUMN_NAME = 'lunar_day') = 0,
+  'ALTER TABLE `family_plan` ADD COLUMN `lunar_day` TINYINT DEFAULT NULL COMMENT ''农历日(1-30,农历目标日时必填)'' AFTER `lunar_month`', 'DO 0');
+PREPARE plan_lunar_day_col_stmt FROM @plan_lunar_day_col; EXECUTE plan_lunar_day_col_stmt; DEALLOCATE PREPARE plan_lunar_day_col_stmt;
+SET @plan_is_leap_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_plan' AND COLUMN_NAME = 'is_leap') = 0,
+  'ALTER TABLE `family_plan` ADD COLUMN `is_leap` TINYINT NOT NULL DEFAULT 0 COMMENT ''农历是否闰月: 0否/1是'' AFTER `lunar_day`', 'DO 0');
+PREPARE plan_is_leap_col_stmt FROM @plan_is_leap_col; EXECUTE plan_is_leap_col_stmt; DEALLOCATE PREPARE plan_is_leap_col_stmt;

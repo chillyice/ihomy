@@ -4,6 +4,7 @@ import cn.hutool.core.date.ChineseDate;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.CalendarDay;
+import com.ihomy.common.LunarDate;
 import com.ihomy.common.ResultCode;
 import com.ihomy.entity.SysHoliday;
 import com.ihomy.mapper.SysHolidayMapper;
@@ -116,6 +117,43 @@ public class CalendarService {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("month", ym.toString());
         data.put("days", buildMonth(ym, holidays));
+        return data;
+    }
+
+    /**
+     * 农历/公历互转(日程统一弹窗用):传 date 返回该公历日对应的农历;
+     * 否则按 year/month/day/leap 把农历换算成公历。非法或不存在的日期抛 BAD_REQUEST,不静默顺延。
+     *
+     * @return { date, lunarYear, lunarMonth, lunarDay, isLeap }
+     */
+    public Map<String, Object> convert(String date, Integer year, Integer month, Integer day, Integer leap) {
+        if (date != null && !date.isBlank()) {
+            LocalDate solar;
+            try {
+                solar = LocalDate.parse(date.trim());
+            } catch (Exception ex) {
+                throw new BizException(ResultCode.BAD_REQUEST, "日期格式不正确,请使用 YYYY-MM-DD");
+            }
+            return convertResult(solar, LunarDate.fromSolar(solar));
+        }
+        if (year == null || month == null || day == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请提供公历日期或农历年月日");
+        }
+        boolean isLeap = leap != null && leap == 1;
+        LocalDate solar = LunarDate.toSolar(year, month, day, isLeap);
+        if (solar == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "农历日期不存在,请重新选择");
+        }
+        return convertResult(solar, new LunarDate.Lunar(year, month, day, isLeap));
+    }
+
+    private static Map<String, Object> convertResult(LocalDate solar, LunarDate.Lunar lunar) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("date", solar.toString());
+        data.put("lunarYear", lunar.year());
+        data.put("lunarMonth", lunar.month());
+        data.put("lunarDay", lunar.day());
+        data.put("isLeap", lunar.leap() ? 1 : 0);
         return data;
     }
 

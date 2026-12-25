@@ -280,7 +280,7 @@ CREATE TABLE `family_anniversary` (
   `day`         TINYINT      NOT NULL COMMENT '日期（阳历日期或农历日期）',
   `is_leap`     TINYINT      NOT NULL DEFAULT 0 COMMENT '农历是否闰月: 0非闰 1闰',
   `family_id`   BIGINT       NOT NULL COMMENT '所属家庭ID',
-  `recurring`   VARCHAR(20)  NOT NULL DEFAULT 'YEARLY' COMMENT 'ONCE一次性/YEARLY每年',
+  `recurring`   VARCHAR(20)  NOT NULL DEFAULT 'YEARLY' COMMENT 'ONCE一次性/YEARLY每年/MONTHLY每月(农历每月遇闰月不触发)',
   `remind_days_before` SMALLINT DEFAULT NULL COMMENT '提前几天提醒（0或NULL=不提醒,1-30）',
   `remind_time` TIME         DEFAULT NULL COMMENT '提醒时刻（空=默认08:00）',
   `created_by`  BIGINT       DEFAULT NULL COMMENT '创建人ID',
@@ -1109,9 +1109,10 @@ CREATE TABLE `family_task` (
 
 -- ------------------------------------------------------------
 -- 33. 提醒事项表（V3.4 今日提醒:站内通知触发,repeat_type 支持一次性/每日/每周/每月/每年）
---     remind_date 语义:一次性=触发当天;每周=基准星期;每月=基准日号;每年=锚定公历日(展示/排序用)
+--     remind_date 语义:一次性=触发当天;每周=基准星期;每月=日号基准;每年=锚定公历日(展示/排序用)
 --     plan_id 非空 = 由家庭计划托管(单向:计划→提醒,提醒侧不改计划状态)
 --     V10.95 循环提醒扩展:YEARLY + 阳历/农历 + 闰月,日历口径只在 common/RepeatSchedule 一处
+--     V19.26 全类型可农历录入(农历每月按农历日号判定,遇闰月不触发)
 --     V13.86 提醒方式:notify_channels 逗号分隔 EMAIL/APP(NULL 或空=仅应用内);
 --           last_notified_date = 到点通知原子抢占日期(邮件/应用内共用,防 5 分钟重复推送)
 -- ------------------------------------------------------------
@@ -1124,10 +1125,10 @@ CREATE TABLE `family_reminder` (
   `remind_date` DATE          NOT NULL COMMENT '基准日期(一次性=当天/每周=星期基准/每月=日号基准/每年=锚定公历日)',
   `remind_time` TIME          NOT NULL COMMENT '触发时刻（每日重复的时刻）',
   `repeat_type` VARCHAR(20)   NOT NULL DEFAULT 'ONCE' COMMENT 'ONCE一次性/DAILY每日/WEEKLY每周/MONTHLY每月/YEARLY每年',
-  `calendar`    VARCHAR(20)   NOT NULL DEFAULT 'solar' COMMENT '历法: solar阳历/lunar农历（仅每年重复时有意义）',
-  `lunar_month` TINYINT       DEFAULT NULL COMMENT '农历月(1-12,农历每年时必填)',
-  `lunar_day`   TINYINT       DEFAULT NULL COMMENT '农历日(1-30,农历每年时必填)',
-  `is_leap`     TINYINT       NOT NULL DEFAULT 0 COMMENT '农历是否闰月: 0否/1是（当年无该闰月则不触发）',
+  `calendar`    VARCHAR(20)   NOT NULL DEFAULT 'solar' COMMENT '历法: solar阳历/lunar农历（任意周期均可农历录入）',
+  `lunar_month` TINYINT       DEFAULT NULL COMMENT '农历月(1-12,农历完整日期/每年必填;农历每月置空)',
+  `lunar_day`   TINYINT       DEFAULT NULL COMMENT '农历日(1-30,农历录入时必填)',
+  `is_leap`     TINYINT       NOT NULL DEFAULT 0 COMMENT '农历是否闰月: 0否/1是（农历每月遇闰月不触发）',
   `done`        TINYINT       NOT NULL DEFAULT 0 COMMENT '0未完成 1已完成(每年/每日等循环提醒恒为0,按日完成记录见 family_reminder_check)',
   `notify_channels`   VARCHAR(50) DEFAULT NULL COMMENT '提醒方式(逗号分隔):EMAIL邮件/APP应用内;NULL或空=仅应用内',
   `last_notified_date` DATE       DEFAULT NULL COMMENT '最近一次到点通知日期(邮件/应用内共用,防 5 分钟重复推送)',
@@ -1184,6 +1185,7 @@ CREATE TABLE `game_info` (
 
 -- ------------------------------------------------------------
 -- 34. 家庭计划表（V3.4 中长期目标:全家计划含子任务清单）
+--     V19.26 目标日支持农历录入:target_date 存换算后的公历日,另记 calendar/lunar_month/lunar_day/is_leap
 -- ------------------------------------------------------------
 DROP TABLE IF EXISTS `family_plan`;
 CREATE TABLE `family_plan` (
@@ -1191,7 +1193,11 @@ CREATE TABLE `family_plan` (
   `family_id`    BIGINT        NOT NULL COMMENT '所属家庭ID',
   `title`        VARCHAR(100)  NOT NULL COMMENT '计划标题',
   `description`  VARCHAR(500)  DEFAULT NULL COMMENT '计划描述',
-  `target_date`  DATE          DEFAULT NULL COMMENT '目标完成日期',
+  `target_date`  DATE          DEFAULT NULL COMMENT '目标完成日期(公历)',
+  `calendar`     VARCHAR(20)   NOT NULL DEFAULT 'solar' COMMENT '历法: solar阳历/lunar农历(target_date 非空时有意义)',
+  `lunar_month`  TINYINT       DEFAULT NULL COMMENT '农历月(1-12,农历目标日时必填)',
+  `lunar_day`    TINYINT       DEFAULT NULL COMMENT '农历日(1-30,农历目标日时必填)',
+  `is_leap`      TINYINT       NOT NULL DEFAULT 0 COMMENT '农历是否闰月: 0否/1是',
   `status`       VARCHAR(20)   NOT NULL DEFAULT 'ACTIVE' COMMENT '状态: ACTIVE进行中/DONE已完成/CANCELLED已取消',
   `created_by`   BIGINT        NOT NULL COMMENT '创建人ID',
   `created_at`   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -1394,6 +1400,7 @@ INSERT INTO `sys_dict_item` (`dict_group`, `dict_value`, `meaning`) VALUES
 ('reminder_repeat', 'YEARLY', '每年'),
 ('ann_recurring', 'ONCE',   '一次性'),
 ('ann_recurring', 'YEARLY', '每年'),
+('ann_recurring', 'MONTHLY','每月'),
 ('book_type', 'EXPENSE',  '支出'),
 ('book_type', 'INCOME',   '收入'),
 ('book_type', 'TRANSFER', '转账'),

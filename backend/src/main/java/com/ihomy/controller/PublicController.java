@@ -108,6 +108,17 @@ public class PublicController {
         return Result.success(calendarService.month(month));
     }
 
+    @Operation(summary = "农历/公历互转(免登录;传 date 查该日农历,或传 year/month/day/leap 查公历)")
+    @GetMapping("/calendar/convert")
+    public Result<Map<String, Object>> calendarConvert(
+            @RequestParam(value = "date", required = false) String date,
+            @RequestParam(value = "year", required = false) Integer year,
+            @RequestParam(value = "month", required = false) Integer month,
+            @RequestParam(value = "day", required = false) Integer day,
+            @RequestParam(value = "leap", required = false) Integer leap) {
+        return Result.success(calendarService.convert(date, year, month, day, leap));
+    }
+
     @Operation(summary = "天气(IP 定位或家庭偏好位置,和风天气 API,Key 未配返回 null)")
     @GetMapping("/weather")
     public Result<Map<String, Object>> weather(HttpServletRequest request) {

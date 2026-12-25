@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
+import com.ihomy.common.LunarDate;
 import com.ihomy.common.NotifyChannels;
 import com.ihomy.common.RepeatSchedule;
 import com.ihomy.common.ResultCode;
@@ -38,8 +39,9 @@ import java.util.stream.Collectors;
 
 /**
  * 提醒事项业务:增删改查 + 定时触发(每 5 分钟检查一次,到点给全家庭发站内通知)。
- * 重复规则:每日=每天;每周=remind_date 的星期;每月=remind_date 的日号;
+ * 重复规则:每日=每天;每周=remind_date 的星期;每月=remind_date 的日号或农历日号(农历遇闰月不触发);
  * 每年=阳历月日或农历月日(闰月严格匹配),判定唯一来源是 {@link RepeatSchedule}。
+ * 任意周期都可选农历录入,农历字段只在 calendar=lunar 时有值。
  * 完成态:一次性用 done 列;循环提醒按 (提醒, 日期) 记在 family_reminder_check,系列不终止。
  * 同一天同一提醒只通知一次(以当日已存在该提醒的通知为准,另有 last_notified_date 原子抢占兜底)。
  * 提醒方式(V13.86):notify_channels 空=仅应用内(历史默认);勾了 EMAIL 额外给创建人账号邮箱发高重要性邮件。
@@ -113,7 +115,7 @@ public class ReminderService {
         return m;
     }
 
-    /** 新建提醒(校验标题、日期与时刻;每年重复校验历法与农历字段) */
+    /** 新建提醒(校验标题、日期与时刻;农历录入校验历法与农历字段) */
     public Reminder create(Long userId, Long familyId, ReminderDTO dto) {
         if (dto.getTitle() == null || dto.getTitle().isBlank()) {
             throw new BizException(ResultCode.BAD_REQUEST, "请填写提醒标题");
@@ -310,17 +312,14 @@ public class ReminderService {
         return r.getRepeatType() != null && !DictConst.REPEAT_ONCE.equals(r.getRepeatType());
     }
 
-    /** 重复周期整块落库:非每年重复一律按阳历且清空农历字段 */
+    /**
+     * 重复周期整块落库:任意周期都允许 calendar=lunar,阳历时清空农历字段。
+     * 农历每月只按农历日号判定(月列置空,闰月不触发);每年只记农历月日(锚点日期仅作展示/排序)。
+     * 其余周期(一次性/每日/每周)的基准公历日必须与农历月日一致。
+     */
     private void applyRepeat(Reminder r, ReminderDTO dto) {
         String type = DictConst.repeatType(dto.getRepeatType());
         r.setRepeatType(type);
-        if (!DictConst.REPEAT_YEARLY.equals(type)) {
-            r.setCalendar(DictConst.CALENDAR_SOLAR);
-            r.setLunarMonth(null);
-            r.setLunarDay(null);
-            r.setIsLeap(0);
-            return;
-        }
         String calendar = DictConst.calendar(dto.getCalendar());
         r.setCalendar(calendar);
         if (!DictConst.CALENDAR_LUNAR.equals(calendar)) {
@@ -331,12 +330,29 @@ public class ReminderService {
         }
         Integer month = dto.getLunarMonth();
         Integer day = dto.getLunarDay();
-        if (month == null || day == null || month < 1 || month > 12 || day < 1 || day > 30) {
-            throw new BizException(ResultCode.BAD_REQUEST, "请选择农历月份与日期");
+        boolean monthly = DictConst.REPEAT_MONTHLY.equals(type);
+        boolean yearly = DictConst.REPEAT_YEARLY.equals(type);
+        if (day == null || day < 1 || day > 30) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请选择农历日期");
         }
+        if (monthly) {
+            month = null;
+        } else {
+            if (month == null || month < 1 || month > 12) {
+                throw new BizException(ResultCode.BAD_REQUEST, "请选择农历月份与日期");
+            }
+            if (!yearly && r.getRemindDate() != null) {
+                boolean leap = dto.getIsLeap() != null && dto.getIsLeap() == 1;
+                LunarDate.Lunar actual = LunarDate.fromSolar(r.getRemindDate());
+                if (actual == null || actual.month() != month || actual.day() != day || actual.leap() != leap) {
+                    throw new BizException(ResultCode.BAD_REQUEST, "农历日期与公历日期不一致，请重新选择");
+                }
+            }
+        }
+        boolean leap = !monthly && dto.getIsLeap() != null && dto.getIsLeap() == 1;
         r.setLunarMonth(month);
         r.setLunarDay(day);
-        r.setIsLeap(dto.getIsLeap() != null && dto.getIsLeap() == 1 ? 1 : 0);
+        r.setIsLeap(leap ? 1 : 0);
     }
 
     private Reminder require(Long id, Long familyId) {

@@ -100,14 +100,15 @@ public final class DictConst {
     public static final String REPEAT_YEARLY = "YEARLY";
     private static final String REPEAT_FALLBACK = REPEAT_ONCE;
 
-    /** 提醒历法 calendar(V10.95):仅每年重复时有意义 */
+    /** 提醒/计划/纪念日历法 calendar:全部周期都可选阳历或农历录入 */
     public static final String CALENDAR_SOLAR = "solar";
     public static final String CALENDAR_LUNAR = "lunar";
     private static final String CALENDAR_FALLBACK = CALENDAR_SOLAR;
 
-    /** 纪念日周期 ann_recurring */
+    /** 纪念日周期 ann_recurring:ONCE一次性/YEARLY每年/MONTHLY每月 */
     public static final String RECUR_ONCE = "ONCE";
     public static final String RECUR_YEARLY = "YEARLY";
+    public static final String RECUR_MONTHLY = "MONTHLY";
     private static final String RECUR_FALLBACK = RECUR_YEARLY;
 
     /** 记账类型 book_type */
@@ -306,6 +307,18 @@ public final class DictConst {
 
     public static String annRecurring(Integer v) {
         return v != null && v == 1 ? RECUR_YEARLY : RECUR_FALLBACK;
+    }
+
+    /** 纪念日周期:优先认 repeatType(MONTHLY/YEARLY/ONCE),未传时回退旧的 recurring 整数 */
+    public static String annRecurring(Integer v, String repeatType) {
+        if (repeatType != null && !repeatType.isBlank()) {
+            return switch (repeatType.trim().toUpperCase()) {
+                case RECUR_MONTHLY, "3" -> RECUR_MONTHLY;
+                case RECUR_ONCE -> RECUR_ONCE;
+                default -> RECUR_YEARLY;
+            };
+        }
+        return annRecurring(v);
     }
 
     public static String bookType(Integer v) {

@@ -138,9 +138,15 @@ public class HomeStatsService {
         event.put("sharedFrom", source);
     }
 
-    /** 判断纪念日日期是否落在指定公历日(阳历比月日,农历做转换) */
+    /** 判断纪念日是否落在指定公历日:每年/每月与首页倒计时、日程展开共用 AnniversaryDate 口径 */
     private boolean isOn(Anniversary a, LocalDate date) {
         if (a.getMonth() == null || a.getDay() == null) return false;
+        String recurring = a.getRecurring();
+        if (DictConst.RECUR_YEARLY.equals(recurring) || DictConst.RECUR_MONTHLY.equals(recurring)) {
+            return date.equals(AnniversaryDate.nextOccurrence(a.getCalendar(), recurring, a.getMonth(), a.getDay(),
+                    a.getIsLeap(), date));
+        }
+        // 旧一次性纪念日:保留按月日匹配的历史口径
         if ("lunar".equalsIgnoreCase(a.getCalendar())) {
             boolean leap = a.getIsLeap() != null && a.getIsLeap() == 1;
             try {
@@ -181,9 +187,10 @@ public class HomeStatsService {
         if (anniversaries == null || anniversaries.isEmpty()) return events;
         LocalDate today = LocalDate.now();
         for (Anniversary a : anniversaries) {
-            if (!DictConst.RECUR_YEARLY.equals(a.getRecurring())) continue;
-            LocalDate next = AnniversaryDate.nextOccurrence(a.getCalendar(), a.getMonth(), a.getDay(),
-                    a.getIsLeap(), today);
+            if (!DictConst.RECUR_YEARLY.equals(a.getRecurring()) && !DictConst.RECUR_MONTHLY.equals(a.getRecurring()))
+                continue;
+            LocalDate next = AnniversaryDate.nextOccurrence(a.getCalendar(), a.getRecurring(), a.getMonth(),
+                    a.getDay(), a.getIsLeap(), today);
             if (next == null) continue;
             Map<String, Object> e = new HashMap<>();
             e.put("id", a.getId());

@@ -30,7 +30,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 家庭纪念日业务:支持阳历/农历(+闰月),每年重复,可关联多位家庭成员(V10.11)。
+ * 家庭纪念日业务:支持阳历/农历(+闰月),每年/每月重复,可关联多位家庭成员(V10.11)。
  * 全员可增删改本家庭纪念日;列表对同家庭访客也可读。
  * 亲友圈分享(V12.21):接收家庭在列表里看到别人家分享来的纪念日,只读 + 带来源家庭;
  * 写侧永远只在所属家庭(跨家庭改删一律 404)。
@@ -167,12 +167,26 @@ public class AnniversaryService {
 
     /** DTO 字段落库,isLeap/recurring 缺省补默认值;提醒天数为 0/空表示关闭,两列一并置空 */
     private void apply(Anniversary a, AnniversaryDTO dto) {
+        String calendar = DictConst.calendar(dto.getCalendar());
+        String recurring = DictConst.annRecurring(dto.getRecurring(), dto.getRepeatType());
+        Integer month = dto.getMonth();
+        Integer day = dto.getDay();
+        if (month == null || month < 1 || month > 12 || day == null || day < 1) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请选择纪念日日期");
+        }
+        boolean lunar = DictConst.CALENDAR_LUNAR.equals(calendar);
+        if (lunar ? day > 30 : day > 31) {
+            throw new BizException(ResultCode.BAD_REQUEST, "纪念日日期不存在");
+        }
         a.setName(dto.getName());
-        a.setCalendar(dto.getCalendar());
-        a.setMonth(dto.getMonth());
-        a.setDay(dto.getDay());
-        a.setIsLeap(dto.getIsLeap() == null ? 0 : dto.getIsLeap());
-        a.setRecurring(DictConst.annRecurring(dto.getRecurring()));
+        a.setCalendar(calendar);
+        a.setMonth(month);
+        a.setDay(day);
+        // 闰月只对农历每年有意义:农历每月闰月不触发,阳历一律清零
+        boolean leap = lunar && !DictConst.RECUR_MONTHLY.equals(recurring)
+                && dto.getIsLeap() != null && dto.getIsLeap() == 1;
+        a.setIsLeap(leap ? 1 : 0);
+        a.setRecurring(recurring);
         Integer remindDays = dto.getRemindDaysBefore();
         if (remindDays != null && (remindDays < 0 || remindDays > 30)) {
             throw new BizException(ResultCode.BAD_REQUEST, "提前提醒天数请填 1-30 天");

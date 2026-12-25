@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
+import com.ihomy.common.LunarDate;
 import com.ihomy.common.RepeatSchedule;
 import com.ihomy.common.ResultCode;
 import com.ihomy.dto.PlanDTO;
@@ -75,6 +76,10 @@ public class FamilyPlanService {
             map.put("title", p.getTitle());
             map.put("description", p.getDescription());
             map.put("targetDate", p.getTargetDate());
+            map.put("calendar", p.getCalendar());
+            map.put("lunarMonth", p.getLunarMonth());
+            map.put("lunarDay", p.getLunarDay());
+            map.put("isLeap", p.getIsLeap());
             map.put("status", p.getStatus());
             map.put("createdBy", p.getCreatedBy());
             map.put("remindTime", remindTimes.get(p.getId()));
@@ -224,6 +229,7 @@ public class FamilyPlanService {
         plan.setTitle(dto.getTitle());
         plan.setDescription(dto.getDescription());
         plan.setTargetDate(dto.getTargetDate());
+        applyLunar(plan, dto);
         plan.setStatus(DictConst.PLAN_ACTIVE);
         plan.setCreatedBy(userId);
         planMapper.insert(plan);
@@ -241,7 +247,10 @@ public class FamilyPlanService {
                 && !dto.getTargetDate().equals(plan.getTargetDate());
         if (dto.getTitle() != null) plan.setTitle(dto.getTitle());
         if (dto.getDescription() != null) plan.setDescription(dto.getDescription());
-        if (dto.getTargetDate() != null) plan.setTargetDate(dto.getTargetDate());
+        if (dto.getTargetDate() != null) {
+            plan.setTargetDate(dto.getTargetDate());
+            applyLunar(plan, dto);
+        }
         if (dto.getStatus() != null) plan.setStatus(DictConst.planStatus(dto.getStatus()));
         planMapper.updateById(plan);
 
@@ -339,6 +348,35 @@ public class FamilyPlanService {
         if (DictConst.PLAN_DONE.equals(plan.getStatus())) {
             markPlanRemindersDone(planId);
         }
+    }
+
+    /**
+     * 目标日历法落库:无目标日或阳历一律归 solar 并清空农历字段;
+     * 农历须给合法月日且换算出的公历日必须等于 target_date(防前端换算/传参错位)。
+     */
+    private void applyLunar(FamilyPlan plan, PlanDTO dto) {
+        String calendar = DictConst.calendar(dto.getCalendar());
+        if (plan.getTargetDate() == null || !DictConst.CALENDAR_LUNAR.equals(calendar)) {
+            plan.setCalendar(DictConst.CALENDAR_SOLAR);
+            plan.setLunarMonth(null);
+            plan.setLunarDay(null);
+            plan.setIsLeap(0);
+            return;
+        }
+        Integer month = dto.getLunarMonth();
+        Integer day = dto.getLunarDay();
+        if (month == null || day == null || month < 1 || month > 12 || day < 1 || day > 30) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请选择农历月份与日期");
+        }
+        boolean leap = dto.getIsLeap() != null && dto.getIsLeap() == 1;
+        LunarDate.Lunar actual = LunarDate.fromSolar(plan.getTargetDate());
+        if (actual == null || actual.month() != month || actual.day() != day || actual.leap() != leap) {
+            throw new BizException(ResultCode.BAD_REQUEST, "农历日期与公历日期不一致，请重新选择");
+        }
+        plan.setCalendar(DictConst.CALENDAR_LUNAR);
+        plan.setLunarMonth(month);
+        plan.setLunarDay(day);
+        plan.setIsLeap(leap ? 1 : 0);
     }
 
     /** 计划侧建托管提醒:内容取计划标题/描述,日期=目标日,一次性 */

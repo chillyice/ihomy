@@ -316,14 +316,15 @@ public class ScheduleService {
                                      boolean includeShared) {
         LocalDate today = LocalDate.now();
         for (Map<String, Object> a : anniversaryService.list(familyId, includeShared)) {
-            if (!DictConst.RECUR_YEARLY.equals(a.get("recurring"))) continue;
+            String recurring = (String) a.get("recurring");
+            if (!DictConst.RECUR_YEARLY.equals(recurring) && !DictConst.RECUR_MONTHLY.equals(recurring)) continue;
             String calendar = (String) a.get("calendar");
             Integer month = intValue(a.get("month"));
             Integer day = intValue(a.get("day"));
             Integer isLeap = intValue(a.get("isLeap"));
             LocalDate cursor = from;
             while (!cursor.isAfter(to)) {
-                LocalDate occurrence = AnniversaryDate.nextOccurrence(calendar, month, day, isLeap, cursor);
+                LocalDate occurrence = AnniversaryDate.nextOccurrence(calendar, recurring, month, day, isLeap, cursor);
                 if (occurrence == null || occurrence.isAfter(to)) break;
                 items.add(anniversaryItem(a, occurrence, today));
                 cursor = occurrence.plusDays(1);
@@ -335,9 +336,10 @@ public class ScheduleService {
     private void appendAllAnniversaries(Long familyId, LocalDate today, List<Map<String, Object>> items,
                                         boolean includeShared) {
         for (Map<String, Object> a : anniversaryService.list(familyId, includeShared)) {
-            if (!DictConst.RECUR_YEARLY.equals(a.get("recurring"))) continue;
-            LocalDate occurrence = AnniversaryDate.nextOccurrence((String) a.get("calendar"), intValue(a.get("month")),
-                    intValue(a.get("day")), intValue(a.get("isLeap")), today);
+            String recurring = (String) a.get("recurring");
+            if (!DictConst.RECUR_YEARLY.equals(recurring) && !DictConst.RECUR_MONTHLY.equals(recurring)) continue;
+            LocalDate occurrence = AnniversaryDate.nextOccurrence((String) a.get("calendar"), recurring,
+                    intValue(a.get("month")), intValue(a.get("day")), intValue(a.get("isLeap")), today);
             if (occurrence == null) continue;
             items.add(anniversaryItem(a, occurrence, today));
         }
@@ -421,6 +423,9 @@ public class ScheduleService {
         item.put("time", formatTime(r.getRemindTime()));
         item.put("repeat", r.getRepeatType());
         item.put("calendar", r.getCalendar());
+        item.put("lunarMonth", r.getLunarMonth());
+        item.put("lunarDay", r.getLunarDay());
+        item.put("isLeap", r.getIsLeap());
         item.put("done", done);
         item.put("doneToday", done && date.equals(today));
         // 应用内提醒开关:原生闹钟注册端据此跳过「只勾了邮箱」的提醒
@@ -484,7 +489,7 @@ public class ScheduleService {
             Integer day = lunar ? r.getLunarDay() : r.getRemindDate().getDayOfMonth();
             return AnniversaryDate.nextOccurrence(r.getCalendar(), month, day, r.getIsLeap(), today);
         }
-        int maxOffset = DictConst.REPEAT_MONTHLY.equals(repeat) ? 62
+        int maxOffset = DictConst.REPEAT_MONTHLY.equals(repeat) ? 100
                 : DictConst.REPEAT_WEEKLY.equals(repeat) ? 7 : 0;
         for (int i = 0; i <= maxOffset; i++) {
             LocalDate d = today.plusDays(i);
@@ -528,6 +533,10 @@ public class ScheduleService {
         item.put("date", p.getTargetDate().toString());
         item.put("time", remindTime);
         item.put("status", p.getStatus());
+        item.put("calendar", p.getCalendar() == null ? DictConst.CALENDAR_SOLAR : p.getCalendar());
+        item.put("lunarMonth", p.getLunarMonth());
+        item.put("lunarDay", p.getLunarDay());
+        item.put("isLeap", p.getIsLeap());
         return item;
     }
 

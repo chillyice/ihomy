@@ -79,8 +79,17 @@ const hint = computed(() => {
   if (readOnly.value && props.item.kind === 'LOAN' && props.item.period) {
     return t('schedule.source.loanPeriod', { n: props.item.period })
   }
-  const key = REPEAT_KEY[props.item.repeat]
-  return key ? t('schedule.dialog.' + key) : ''
+  const calendar = props.item.calendar || props.record?.calendar
+  if (props.item.repeat) {
+    if (calendar === 'lunar' && props.item.repeat === 'MONTHLY') return t('schedule.dialog.repeatLunarMonthly')
+    if (calendar === 'lunar' && props.item.repeat === 'YEARLY') return t('schedule.dialog.repeatLunarYearly')
+    const key = REPEAT_KEY[props.item.repeat]
+    return key ? t('schedule.dialog.' + key) : ''
+  }
+  if (props.record?.recurring === 'MONTHLY') {
+    return calendar === 'lunar' ? t('schedule.dialog.repeatLunarMonthly') : t('schedule.dialog.repeatMonthly')
+  }
+  return ''
 })
 
 const done = computed(() => {

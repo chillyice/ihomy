@@ -48,8 +48,8 @@ public class AnniversaryReminderService {
         for (Anniversary a : list) {
             try {
                 if (a.getFamilyId() == null) continue;
-                LocalDate next = AnniversaryDate.nextOccurrence(a.getCalendar(), a.getMonth(), a.getDay(),
-                        a.getIsLeap(), today);
+                LocalDate next = AnniversaryDate.nextOccurrence(a.getCalendar(), a.getRecurring(), a.getMonth(),
+                        a.getDay(), a.getIsLeap(), today);
                 if (next == null) continue;
                 long days = ChronoUnit.DAYS.between(today, next);
                 if (days != a.getRemindDaysBefore()) continue;

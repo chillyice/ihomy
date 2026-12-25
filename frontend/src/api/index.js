@@ -23,6 +23,8 @@ export const publicApi = {
   searchWeatherLocations: (keyword) => request.get('/public/weather/locations', { params: { keyword } }),
   // 月历基础数据(农历/节气/传统节日/法定节假日与调休):month=YYYY-MM,缺省当月;免登录
   calendar: (month) => request.get('/public/calendar', { params: month ? { month } : {} }),
+  // 公历/农历互转:传 date 查该日农历,或传 { year, month, day, leap } 查对应公历;免登录
+  calendarConvert: (params) => request.get('/public/calendar/convert', { params }),
   // 健康报表分享快照:免登录,凭令牌只看那一份冻结报告(失效即 404)
   healthShared: (token) => request.get(`/public/health/share/${encodeURIComponent(token)}`),
 }

@@ -115,7 +115,8 @@ class AssistantReadTools {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map<String, Object> v : anniversaries.list(user.getFamilyId(), true)) {
             LocalDate next = AnniversaryDate.nextOccurrence((String) v.get("calendar"),
-                    number(v.get("month")), number(v.get("day")), number(v.get("isLeap")), today);
+                    (String) v.get("recurring"), number(v.get("month")), number(v.get("day")),
+                    number(v.get("isLeap")), today);
             if (next == null) continue;
             long until = ChronoUnit.DAYS.between(today, next);
             if (until > days) continue;

@@ -54,6 +54,10 @@
           <span class="k">{{ $t('schedule.detail.dateLabel') }}</span>
           <span class="v">{{ detailDate || $t('schedule.undated') }}</span>
         </div>
+        <div v-if="lunarDetailText" class="detail-line">
+          <span class="k">{{ $t('schedule.detail.lunarDateLabel') }}</span>
+          <span class="v">{{ lunarDetailText }}</span>
+        </div>
         <div v-if="kind === 'REMINDER' && record.remindTime" class="detail-line">
           <span class="k">{{ $t('schedule.detail.timeLabel') }}</span>
           <span class="v">{{ String(record.remindTime).slice(0, 5) }}</span>
@@ -168,12 +172,27 @@ const anniversaryDate = computed(() => {
   const a = props.record
   if (!a) return ''
   const calendarText = a.calendar === 'lunar' ? t('anniversary.lunar') : t('anniversary.solar')
-  const date = t('anniversary.dateFormat', {
-    leap: a.isLeap && a.calendar === 'lunar' ? t('anniversary.leap') : '',
-    month: a.month,
-    day: a.day,
-  })
+  const date =
+    a.recurring === 'MONTHLY'
+      ? t('anniversary.monthlyFormat', { day: a.day })
+      : t('anniversary.dateFormat', {
+          leap: a.isLeap && a.calendar === 'lunar' ? t('anniversary.leap') : '',
+          month: a.month,
+          day: a.day,
+        })
   return `${calendarText} · ${date}`
+})
+// 提醒/计划录入的农历日期:每月显示农历日号,其余显示农历月日(闰月带「闰」)
+const lunarDetailText = computed(() => {
+  const r = props.record
+  if (!r || r.calendar !== 'lunar') return ''
+  const day = r.lunarDay || r.day
+  if (!day) return ''
+  if (r.repeatType === 'MONTHLY') return t('anniversary.monthlyFormat', { day })
+  const month = r.lunarMonth || r.month
+  if (!month) return ''
+  const leap = r.isLeap ? t('anniversary.leap') : ''
+  return t('anniversary.dateFormat', { leap, month, day })
 })
 const memberText = computed(() => {
   const names = props.record?.memberNames
