@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 日历基础数据:农历、节气、传统节日、法定节假日与调休。
+ * 日历基础数据:农历、节气、节日(农历传统节日 + 公历主要节日)、法定节假日与调休。
  * <p>
  * 农历/节气/传统节日由 Hutool ChineseDate 现算(不引前端农历库、不落库);
  * 法定节假日与调休来自 sys_holiday(按年维护,缺年份时只少「休/班」角标,不报错)。
@@ -73,6 +73,26 @@ public class CalendarService {
         FESTIVAL_ALIASES.put("小年", "小年");
         FESTIVAL_ALIASES.put("除夕", "除夕");
     }
+
+    /**
+     * 公历固定节日(月-日 → 名称)。Hutool 只给农历传统节日,公历主要节日在这里补。
+     * 浮动节日(母亲节/父亲节/感恩节)按「当月第几个周几」在 {@link #festivalsOf} 里现算。
+     */
+    private static final Map<String, String> SOLAR_FESTIVALS = Map.ofEntries(
+            Map.entry("1-1", "元旦"),
+            Map.entry("2-14", "情人节"),
+            Map.entry("3-8", "妇女节"),
+            Map.entry("3-12", "植树节"),
+            Map.entry("4-1", "愚人节"),
+            Map.entry("5-1", "劳动节"),
+            Map.entry("5-4", "青年节"),
+            Map.entry("6-1", "儿童节"),
+            Map.entry("7-1", "建党节"),
+            Map.entry("8-1", "建军节"),
+            Map.entry("9-10", "教师节"),
+            Map.entry("10-1", "国庆节"),
+            Map.entry("12-24", "平安夜"),
+            Map.entry("12-25", "圣诞节"));
 
     private final SysHolidayMapper holidayMapper;
 
@@ -127,9 +147,33 @@ public class CalendarService {
                 lunarMonthText(lunarMonth, leapMonth),
                 leapMonth,
                 chinese.getTerm() == null ? "" : chinese.getTerm(),
-                normalizeFestivals(chinese.getFestivals()),
+                festivalsOf(date, chinese.getFestivals()),
                 info,
                 isWeekend(date));
+    }
+
+    /**
+     * 当日节日:农历传统节日(白名单归一)在前,公历主要节日在后,合并去重。
+     * 公历浮动节日按「当月第几个周几」判定:5 月第 2 个周日母亲节、6 月第 3 个周日父亲节、
+     * 11 月第 4 个周四感恩节(`DayOfWeek.getValue()` 周一=1 … 周日=7)。
+     */
+    private static List<String> festivalsOf(LocalDate date, String lunarRaw) {
+        List<String> names = new ArrayList<>(normalizeFestivals(lunarRaw));
+        int month = date.getMonthValue();
+        int day = date.getDayOfMonth();
+        addIfAbsent(names, SOLAR_FESTIVALS.get(month + "-" + day));
+        int dow = date.getDayOfWeek().getValue();
+        int nth = (day - 1) / 7 + 1;
+        if (month == 5 && dow == 7 && nth == 2) addIfAbsent(names, "母亲节");
+        if (month == 6 && dow == 7 && nth == 3) addIfAbsent(names, "父亲节");
+        if (month == 11 && dow == 4 && nth == 4) addIfAbsent(names, "感恩节");
+        return names;
+    }
+
+    private static void addIfAbsent(List<String> names, String name) {
+        if (name != null && !names.contains(name)) {
+            names.add(name);
+        }
     }
 
     /**

@@ -101,7 +101,7 @@ public class PublicController {
         return Result.success(sunService.getSunInfo(ip, ld, resolveFamilyLocation()));
     }
 
-    @Operation(summary = "日历基础数据(某月农历/节气/传统节日/法定节假日与调休,免登录;month 缺省为当月)")
+    @Operation(summary = "日历基础数据(某月农历/节气/节日/法定节假日与调休,免登录;month 缺省为当月)")
     @GetMapping("/calendar")
     public Result<Map<String, Object>> calendar(
             @RequestParam(value = "month", required = false) String month) {

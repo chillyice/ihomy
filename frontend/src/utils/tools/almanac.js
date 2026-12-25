@@ -176,6 +176,31 @@ const LUNAR_FESTIVALS = {
   '12-23': '小年',
 }
 
+// 公历固定节日(与后端 CalendarService 的 SOLAR_FESTIVALS 同口径)
+const SOLAR_FESTIVALS = {
+  '1-1': '元旦',
+  '2-14': '情人节',
+  '3-8': '妇女节',
+  '3-12': '植树节',
+  '4-1': '愚人节',
+  '5-1': '劳动节',
+  '5-4': '青年节',
+  '6-1': '儿童节',
+  '7-1': '建党节',
+  '8-1': '建军节',
+  '9-10': '教师节',
+  '10-1': '国庆节',
+  '12-24': '平安夜',
+  '12-25': '圣诞节',
+}
+
+// 公历浮动节日:weekday 按 0=周日,nth 为当月第几个
+const WEEKDAY_FESTIVALS = [
+  { month: 5, weekday: 0, nth: 2, name: '母亲节' },
+  { month: 6, weekday: 0, nth: 3, name: '父亲节' },
+  { month: 11, weekday: 4, nth: 4, name: '感恩节' },
+]
+
 const lunarFormatter = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
   timeZone: 'Asia/Shanghai',
   year: 'numeric',
@@ -378,6 +403,12 @@ export function buildAlmanac(dateStr) {
   const nextLunar = lunarOf(parseYmd(shiftDate(date, 1)))
   if (nextLunar.month === 1 && nextLunar.day === 1 && !nextLunar.leap) festivals.push('除夕')
   if (!lunar.leap && LUNAR_FESTIVALS[`${lunar.month}-${lunar.day}`]) festivals.push(LUNAR_FESTIVALS[`${lunar.month}-${lunar.day}`])
+  if (SOLAR_FESTIVALS[`${m}-${d}`]) festivals.push(SOLAR_FESTIVALS[`${m}-${d}`])
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  const nthWeekday = Math.floor((d - 1) / 7) + 1
+  for (const item of WEEKDAY_FESTIVALS) {
+    if (item.month === m && item.weekday === weekday && item.nth === nthWeekday) festivals.push(item.name)
+  }
 
   return {
     date,

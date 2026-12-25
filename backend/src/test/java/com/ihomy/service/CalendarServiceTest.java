@@ -126,6 +126,26 @@ class CalendarServiceTest {
     }
 
     @Test
+    void solarFestivalsAreMergedIncludingChristmasAndNewYear() {
+        assertThat(day("2026-12-25").festivals()).containsExactly("圣诞节");
+        assertThat(day("2026-12-24").festivals()).containsExactly("平安夜");
+        assertThat(day("2026-01-01").festivals()).containsExactly("元旦");
+        assertThat(day("2026-10-01").festivals()).containsExactly("国庆节");
+        assertThat(day("2026-05-01").festivals()).containsExactly("劳动节");
+    }
+
+    @Test
+    void weekdayBasedSolarFestivals() {
+        // 2026 母亲节=5/10(5 月第 2 个周日),父亲节=6/21(6 月第 3 个周日),感恩节=11/26(11 月第 4 个周四)
+        assertThat(day("2026-05-10").festivals()).containsExactly("母亲节");
+        assertThat(day("2026-05-03").festivals()).isEmpty();
+        assertThat(day("2026-06-21").festivals()).containsExactly("父亲节");
+        assertThat(day("2026-06-14").festivals()).isEmpty();
+        assertThat(day("2026-11-26").festivals()).containsExactly("感恩节");
+        assertThat(day("2026-11-19").festivals()).isEmpty();
+    }
+
+    @Test
     void holidayAndWorkdayAreAttachedByDate() {
         CalendarDay off = CalendarService.buildDay(LocalDate.parse("2026-10-01"),
                 holiday("2026-10-01", "国庆节", "HOLIDAY"));

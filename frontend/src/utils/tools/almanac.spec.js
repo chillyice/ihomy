@@ -40,6 +40,18 @@ describe('农历', () => {
     expect(buildAlmanac('2025-07-25').festivals).not.toContain('春节')
     expect(buildAlmanac('2026-02-10').festivals).toContain('小年')
   })
+
+  it('公历固定与浮动节日', () => {
+    expect(buildAlmanac('2026-12-25').festivals).toEqual(['圣诞节'])
+    expect(buildAlmanac('2026-12-24').festivals).toEqual(['平安夜'])
+    expect(buildAlmanac('2026-01-01').festivals).toEqual(['元旦'])
+    expect(buildAlmanac('2026-10-01').festivals).toEqual(['国庆节'])
+    // 2026 母亲节=5/10、父亲节=6/21、感恩节=11/26
+    expect(buildAlmanac('2026-05-10').festivals).toEqual(['母亲节'])
+    expect(buildAlmanac('2026-05-03').festivals).toEqual([])
+    expect(buildAlmanac('2026-06-21').festivals).toEqual(['父亲节'])
+    expect(buildAlmanac('2026-11-26').festivals).toEqual(['感恩节'])
+  })
 })
 
 describe('干支与节气', () => {

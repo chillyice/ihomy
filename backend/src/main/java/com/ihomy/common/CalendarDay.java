@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 日历单日信息(纯值对象):公历日期 + 农历 + 节气 + 传统节日 + 法定节假日/调休。
+ * 日历单日信息(纯值对象):公历日期 + 农历 + 节气 + 节日(农历传统 + 公历主要) + 法定节假日/调休。
  * 由 CalendarService 按月计算后随 /public/calendar 下发,前端不做任何农历换算。
  *
  * @param date           公历日期
@@ -14,7 +14,7 @@ import java.util.List;
  * @param lunarMonthText 农历月文案(正月…腊月,闰月带「闰」前缀)
  * @param leapMonth      是否闰月
  * @param term           节气名(非节气日为空串)
- * @param festivals      传统节日(规范化后的名称,已去重)
+ * @param festivals      节日(农历传统节日与公历主要节日,规范化后的名称,已去重)
  * @param holiday        法定节假日/调休信息(无数据为 null)
  * @param weekend        是否周六/周日(补班日仍为 true,由 holiday.type 表达「班」)
  */
