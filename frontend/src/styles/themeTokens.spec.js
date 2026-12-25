@@ -167,7 +167,7 @@ describe('主题配色守门', () => {
       { file: 'components/MusicPlayer.vue', selector: '.vinyl-label', reason: '唱片中心纸标,实物隐喻' },
       { file: 'components/MusicPlayer.vue', selector: '.progress-played', reason: '品牌色进度渐变(强调色)' },
       { file: 'components/MusicPlayer.vue', selector: '.ctrl-main', reason: '主播放键品牌色渐变(强调色)' },
-      { file: 'views/blog/BlogDetail.vue', selector: '.markdown-body pre', reason: '代码块固定深底亮字,与主题无关' },
+      { file: 'styles/markdown.css', selector: '.markdown-body pre', reason: '代码块固定深底亮字,与主题无关' },
       { file: 'views/Kada.vue', reason: '独立产品页,自带 data-crt 配色' },
       { file: 'styles/bit-pouch.css', reason: '独立产品页配色层(.bp 令牌)' },
       { file: 'views/bitpouch/', reason: '比特口袋独立页', prefix: true },

@@ -1,0 +1,215 @@
+/* Markdown 正文排版:GitHub 排版基线 + ihomy 主题 token 映射 + 代码高亮主题。
+   解析与消毒在 utils/markdown.js,渲染结果挂在 .markdown-body 容器上。
+   github-markdown-css 自动版用 CSS 变量 + prefers-color-scheme 媒体查询,这里把颜色变量
+   全部改绑 ihomy 的 --color-* token,让正文跟随站点主题(暖居/光尘 × 晨暮),不跟系统明暗。 */
+@import 'github-markdown-css/github-markdown.css';
+
+.markdown-body {
+  --fgColor-default: var(--color-text);
+  --fgColor-muted: var(--color-text-secondary);
+  --fgColor-accent: var(--color-accent);
+  --fgColor-success: var(--color-income);
+  --fgColor-attention: var(--color-warning);
+  --fgColor-danger: var(--color-danger);
+  --fgColor-done: var(--color-brand);
+  --bgColor-default: transparent;
+  --bgColor-muted: var(--color-bg-2);
+  --bgColor-neutral-muted: color-mix(in srgb, var(--color-text) 8%, transparent);
+  --bgColor-attention-muted: color-mix(in srgb, var(--color-warning) 16%, transparent);
+  --bgColor-danger-muted: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  --borderColor-default: var(--color-border);
+  --borderColor-muted: var(--color-border);
+  --borderColor-neutral-muted: var(--color-border);
+  --borderColor-accent-emphasis: var(--color-accent);
+  --borderColor-success-emphasis: var(--color-income);
+  --borderColor-attention-emphasis: var(--color-warning);
+  --borderColor-danger-emphasis: var(--color-danger);
+  --borderColor-done-emphasis: var(--color-brand);
+  --focus-outlineColor: var(--color-brand);
+  --fontStack-sansSerif: inherit;
+  color-scheme: inherit;
+  font-size: 15px;
+  line-height: 1.8;
+  background-color: transparent;
+}
+
+.markdown-body p {
+  margin: 14px 0;
+  line-height: 1.8;
+}
+
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  color: var(--color-primary);
+  line-height: 1.5;
+}
+
+.markdown-body h2 {
+  margin: 28px 0 14px;
+  font-size: 20px;
+}
+
+.markdown-body h3 {
+  margin: 24px 0 12px;
+  font-size: 17px;
+}
+
+.markdown-body h4 {
+  margin: 20px 0 10px;
+  font-size: 15px;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  margin: 14px 0;
+  padding-left: 2em;
+}
+
+.markdown-body li + li {
+  margin-top: 6px;
+}
+
+.markdown-body blockquote {
+  margin: 16px 0;
+  padding: 10px 16px;
+  border-left: 4px solid var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+  border-radius: 0 8px 8px 0;
+}
+
+.markdown-body blockquote p {
+  margin: 6px 0;
+}
+
+.markdown-body table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 16px 0;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 8px 13px;
+  line-height: 1.7;
+}
+
+.markdown-body img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.markdown-body hr {
+  margin: 28px 0;
+  height: 0;
+  background: transparent;
+  border-top: 1px solid var(--color-border);
+}
+
+/* 代码块:深色面板在浅深两套主题下都保持可读;行内代码走主题浅底 */
+.markdown-body pre {
+  margin: 16px 0;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: #1e2a3a;
+  color: #e8dcc8;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-x: auto;
+}
+
+.markdown-body pre code {
+  display: block;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.markdown-body pre code.hljs {
+  background: transparent;
+  padding: 0;
+}
+
+/* highlight.js token 配色(深色面板,取 GitHub Dark 语法色) */
+.markdown-body .hljs-comment,
+.markdown-body .hljs-quote {
+  color: #8b9bb0;
+  font-style: italic;
+}
+.markdown-body .hljs-keyword,
+.markdown-body .hljs-selector-tag,
+.markdown-body .hljs-literal,
+.markdown-body .hljs-doctag {
+  color: #ff7b72;
+}
+.markdown-body .hljs-string,
+.markdown-body .hljs-regexp,
+.markdown-body .hljs-meta .hljs-string {
+  color: #a5d6ff;
+}
+.markdown-body .hljs-number,
+.markdown-body .hljs-symbol,
+.markdown-body .hljs-bullet,
+.markdown-body .hljs-variable,
+.markdown-body .hljs-template-variable,
+.markdown-body .hljs-link,
+.markdown-body .hljs-selector-attr,
+.markdown-body .hljs-selector-pseudo {
+  color: #79c0ff;
+}
+.markdown-body .hljs-title,
+.markdown-body .hljs-title.function_,
+.markdown-body .hljs-title.class_,
+.markdown-body .hljs-section {
+  color: #d2a8ff;
+}
+.markdown-body .hljs-type,
+.markdown-body .hljs-built_in,
+.markdown-body .hljs-params {
+  color: #ffa657;
+}
+.markdown-body .hljs-attr,
+.markdown-body .hljs-property,
+.markdown-body .hljs-selector-class,
+.markdown-body .hljs-selector-id {
+  color: #79c0ff;
+}
+.markdown-body .hljs-tag {
+  color: #7ee787;
+}
+.markdown-body .hljs-tag .hljs-name {
+  color: #7ee787;
+}
+.markdown-body .hljs-tag .hljs-attr {
+  color: #79c0ff;
+}
+.markdown-body .hljs-meta {
+  color: #8b9bb0;
+}
+.markdown-body .hljs-addition {
+  color: #aff5b4;
+  background: rgba(63, 185, 80, 0.16);
+}
+.markdown-body .hljs-deletion {
+  color: #ffdcd7;
+  background: rgba(248, 81, 73, 0.16);
+}
+.markdown-body .hljs-emphasis {
+  font-style: italic;
+}
+.markdown-body .hljs-strong {
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .markdown-body {
+    font-size: 14px;
+  }
+}

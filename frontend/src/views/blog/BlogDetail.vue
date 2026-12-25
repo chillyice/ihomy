@@ -102,7 +102,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Star, Delete, Share } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
-import { renderMarkdown } from '@/utils/markdown'
+import { renderMarkdown, highlightMarkdown } from '@/utils/markdown'
 import { formatDateTime as formatTime, formatDate } from '@/utils/datetime'
 import { shareUrl, absoluteUrl } from '@/native/shareOut'
 
@@ -149,10 +149,13 @@ const scrollTo = (id) => {
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-// 博客内容变化后提取目录 + 初始化 scroll spy
+// 博客内容变化后提取目录 + 初始化 scroll spy + 按需高亮代码块
 watch(renderedContent, () => {
   extractToc()
-  nextTick(() => initScrollSpy())
+  nextTick(() => {
+    initScrollSpy()
+    highlightMarkdown(contentRef.value)
+  })
 })
 
 // Scroll spy:监听滚动高亮当前章节
@@ -376,137 +379,6 @@ onMounted(loadAll)
   object-fit: cover;
   border-radius: 8px;
   margin-bottom: 16px;
-}
-
-/* Markdown 正文:行间距 2.0,字号 15px;层级:段落间距 > 小节间距 > 正文行间距 */
-.content {
-  font-size: 15px;
-  line-height: 2;
-}
-.markdown-body {
-  white-space: normal;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-}
-.markdown-body h2,
-.markdown-body h3,
-.markdown-body h4 {
-  color: var(--color-primary);
-  line-height: 1.5;
-}
-/* 小节标题:小节间距 */
-.markdown-body h2 {
-  font-size: 20px;
-  margin: 28px 0 16px;
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: 6px;
-}
-.markdown-body h3 {
-  font-size: 17px;
-  margin: 24px 0 12px;
-}
-.markdown-body h4 {
-  font-size: 15px;
-  margin: 20px 0 10px;
-}
-/* 段落:段落间距(最大),拉大阅读呼吸感 */
-.markdown-body p {
-  margin: 20px 0;
-  line-height: 2;
-}
-/* ul/ol 加大缩进,凸显列表子内容的层级 */
-.markdown-body ul,
-.markdown-body ol {
-  margin: 20px 0;
-  padding-left: 44px;
-}
-.markdown-body li {
-  margin: 8px 0;
-  line-height: 2;
-}
-/* 粗体列表项(- **xx**)额外缩进 */
-.markdown-body li > strong:first-child {
-  display: inline-block;
-  margin-left: 8px;
-}
-.markdown-body blockquote {
-  margin: 20px 0;
-  padding: 12px 18px;
-  border-left: 4px solid var(--color-accent);
-  background: rgba(168, 72, 58, 0.05);
-  color: var(--color-text-secondary);
-  border-radius: 0 8px 8px 0;
-  line-height: 2;
-}
-.markdown-body blockquote p {
-  margin: 6px 0;
-}
-/* 行内代码 */
-.markdown-body code {
-  background: rgba(58, 46, 34, 0.08);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 13px;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  word-break: break-all;
-}
-/* 代码块:深色背景+滚动+自动换行防溢出 */
-.markdown-body pre {
-  background: #1e2a3a;
-  color: #e8dcc8;
-  padding: 16px 20px;
-  border-radius: 10px;
-  overflow-x: auto;
-  margin: 20px 0;
-  line-height: 1.6;
-}
-.markdown-body pre code {
-  background: none;
-  padding: 0;
-  color: inherit;
-  font-size: 13px;
-  white-space: pre-wrap;
-  word-break: break-all;
-  word-wrap: break-word;
-}
-/* 表格:边框+斑马纹+滚动容器 */
-.markdown-body table {
-  border-collapse: collapse;
-  margin: 20px 0;
-  width: 100%;
-  display: block;
-  overflow-x: auto;
-}
-.markdown-body thead {
-  background: rgba(58, 46, 34, 0.06);
-}
-.markdown-body th,
-.markdown-body td {
-  border: 1px solid var(--color-border);
-  padding: 10px 14px;
-  text-align: left;
-  line-height: 1.8;
-}
-.markdown-body th {
-  font-weight: 600;
-  white-space: nowrap;
-}
-.markdown-body tbody tr:nth-child(even) {
-  background: rgba(58, 46, 34, 0.02);
-}
-.markdown-body img {
-  max-width: 100%;
-  border-radius: 8px;
-  margin: 20px 0;
-}
-.markdown-body a {
-  color: var(--color-accent);
-  text-decoration: underline;
-}
-.markdown-body hr {
-  border: none;
-  border-top: 1px solid var(--color-border);
-  margin: 40px 0;
 }
 
 .like-bar {

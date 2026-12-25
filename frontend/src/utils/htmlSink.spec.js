@@ -42,13 +42,13 @@ describe('HTML 注入面守门', () => {
     expect(offenders, `未消毒的 v-html(请改用 utils/markdown.js 的 renderMarkdown):\n${offenders.join('\n')}`).toEqual([])
   })
 
-  it('marked 只能由 utils/markdown.js 导入(消毒入口唯一)', () => {
+  it('markdown-it 只能由 utils/markdown.js 导入(消毒入口唯一)', () => {
     const offenders = []
     for (const [path, src] of FILES) {
       if (path === 'utils/markdown.js' || path.endsWith('.spec.js')) continue
-      if (/from\s+['"]marked['"]/.test(src)) offenders.push(path)
+      if (/from\s+['"]markdown-it['"]/.test(src)) offenders.push(path)
     }
-    expect(offenders, `marked 应只在 utils/markdown.js 里使用:\n${offenders.join('\n')}`).toEqual([])
+    expect(offenders, `markdown-it 应只在 utils/markdown.js 里使用:\n${offenders.join('\n')}`).toEqual([])
   })
 
   it('.vue/.js 不得把 html 写进非空 innerHTML/outerHTML', () => {

@@ -5155,3 +5155,13 @@ SET @plan_is_leap_col := IF((SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_plan' AND COLUMN_NAME = 'is_leap') = 0,
   'ALTER TABLE `family_plan` ADD COLUMN `is_leap` TINYINT NOT NULL DEFAULT 0 COMMENT ''农历是否闰月: 0否/1是'' AFTER `lunar_day`', 'DO 0');
 PREPARE plan_is_leap_col_stmt FROM @plan_is_leap_col; EXECUTE plan_is_leap_col_stmt; DEALLOCATE PREPARE plan_is_leap_col_stmt;
+
+-- 2026-12-25 Markdown 渲染栈切换:marked → markdown-it + github-markdown-css + highlight.js(按需高亮)。
+--   旧坐标先删再插新坐标(与历史种子重放兼容);NPM 行统一置 RENOVATE。
+DELETE FROM `sys_oss_component` WHERE `component_type` = 'NPM' AND `package_ref` = 'marked';
+INSERT IGNORE INTO `sys_oss_component` (`name`, `component_type`, `package_ref`, `current_version`, `license`, `repo_url`, `purpose`, `integration_status`) VALUES
+('Markdown-it', 'NPM', 'markdown-it', '15.2.1', 'MIT', 'https://github.com/markdown-it/markdown-it', 'Markdown 解析(全站富文本渲染)', 'FULL'),
+('GitHub Markdown CSS', 'NPM', 'github-markdown-css', '5.9.0', 'MIT', 'https://github.com/sindresorhus/github-markdown-css', 'Markdown 正文排版基线', 'FULL'),
+('highlight.js', 'NPM', 'highlight.js', '11.13.0', 'BSD-3-Clause', 'https://github.com/highlightjs/highlight.js', 'Markdown 代码块语法高亮(按需加载)', 'FULL');
+UPDATE `sys_oss_component` SET `managed_by` = 'RENOVATE'
+ WHERE `component_type` = 'NPM' AND `package_ref` IN ('markdown-it', 'github-markdown-css', 'highlight.js');

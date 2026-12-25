@@ -26,7 +26,7 @@
 
     <div v-if="htmlContent" class="markdown-container">
       <div class="markdown-pane">
-        <div class="markdown-content" v-html="htmlContent"></div>
+        <div ref="contentRef" class="markdown-body" v-html="htmlContent"></div>
       </div>
     </div>
 
@@ -43,21 +43,27 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import { Document } from '@element-plus/icons-vue'
-import { renderMarkdown } from '@/utils/markdown'
+import { renderMarkdown, highlightMarkdown } from '@/utils/markdown'
 import { readFile } from '@/utils/tools/markdownTool'
 
 const { t } = useI18n()
 
 const fileInput = ref(null)
+const contentRef = ref(null)
 const fileName = ref('')
 const rawMarkdown = ref('')
 const htmlContent = computed(() => (rawMarkdown.value ? renderMarkdown(rawMarkdown.value) : ''))
+
+// 正文更新后按需高亮代码块(高亮库与语言模块都是动态加载)
+watch(htmlContent, () => {
+  nextTick(() => highlightMarkdown(contentRef.value))
+})
 
 const triggerFileSelect = () => {
   fileInput.value?.click()
@@ -114,96 +120,6 @@ const copyHtml = async () => {
   border: 1px solid var(--color-border);
 }
 
-.markdown-content {
-  font-size: 15px;
-  line-height: 1.8;
-  color: var(--color-text-primary);
-}
-
-.markdown-content :deep(h1) {
-  font-size: 2em;
-  margin: 0.67em 0;
-  padding-bottom: 0.5em;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.markdown-content :deep(h2) {
-  font-size: 1.5em;
-  margin: 0.83em 0;
-  padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.markdown-content :deep(h3) {
-  font-size: 1.17em;
-  margin: 1em 0;
-}
-
-.markdown-content :deep(p) {
-  margin: 0.5em 0;
-}
-
-.markdown-content :deep(ul),
-.markdown-content :deep(ol) {
-  margin: 0.5em 0;
-  padding-left: 2em;
-}
-
-.markdown-content :deep(li) {
-  margin: 0.3em 0;
-}
-
-.markdown-content :deep(blockquote) {
-  margin: 0.5em 0;
-  padding-left: 1em;
-  border-left: 3px solid var(--color-accent);
-  color: var(--color-text-secondary);
-}
-
-.markdown-content :deep(code.inline-code) {
-  display: inline-block;
-  padding: 2px 6px;
-  margin: 0 2px;
-  font-family: 'Cascadia Code', Consolas, monospace;
-  font-size: 0.9em;
-  background: var(--color-bg-2);
-  border-radius: 4px;
-  color: var(--color-accent);
-}
-
-.markdown-content :deep(pre) {
-  margin: 0.5em 0;
-  padding: 12px;
-  overflow-x: auto;
-  background: var(--color-bg-2);
-  border-radius: 8px;
-  border: 1px solid var(--color-border);
-}
-
-.markdown-content :deep(pre code) {
-  display: block;
-  font-family: 'Cascadia Code', Consolas, monospace;
-  font-size: 0.9em;
-  line-height: 1.6;
-  color: var(--color-text-primary);
-  white-space: pre-wrap;
-}
-
-.markdown-content :deep(a) {
-  color: var(--color-accent);
-  text-decoration: none;
-}
-
-.markdown-content :deep(a:hover) {
-  text-decoration: underline;
-}
-
-.markdown-content :deep(hr) {
-  margin: 1em 0;
-  border: none;
-  border-top: 1px solid var(--color-border);
-}
-
 .markdown-empty {
   padding: 60px 0;
   text-align: center;
@@ -231,10 +147,6 @@ const copyHtml = async () => {
 @media (max-width: 768px) {
   .markdown-pane {
     padding: 12px;
-  }
-
-  .markdown-content {
-    font-size: 14px;
   }
 }
 </style>
