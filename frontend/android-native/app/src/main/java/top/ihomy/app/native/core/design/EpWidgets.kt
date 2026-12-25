@@ -39,10 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -458,10 +461,12 @@ fun EpCard(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(20.dp),
     radius: Dp? = null,
+    dashed: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(radius ?: if (palette.isWarm) 16.dp else 10.dp)
+    val corner = radius ?: if (palette.isWarm) 16.dp else 10.dp
+    val shape = RoundedCornerShape(corner)
     val shadowColor = when {
         palette.isWarm -> Color(0x247A5A3C)
         palette.isDark -> Color(0x66000000)
@@ -479,7 +484,30 @@ fun EpCard(
             )
             .clip(shape)
             .background(palette.card, shape)
-            .border(1.dp, palette.border, shape)
+            .then(
+                if (dashed) {
+                    Modifier.drawBehind {
+                        val stroke = 1.dp.toPx()
+                        drawRoundRect(
+                            color = palette.border,
+                            topLeft = androidx.compose.ui.geometry.Offset(stroke / 2f, stroke / 2f),
+                            size = androidx.compose.ui.geometry.Size(
+                                size.width - stroke,
+                                size.height - stroke,
+                            ),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx(), corner.toPx()),
+                            style = Stroke(
+                                width = stroke,
+                                pathEffect = PathEffect.dashPathEffect(
+                                    floatArrayOf(4.dp.toPx(), 4.dp.toPx()),
+                                ),
+                            ),
+                        )
+                    }
+                } else {
+                    Modifier.border(1.dp, palette.border, shape)
+                },
+            )
             .padding(padding),
         content = content,
     )
@@ -578,6 +606,7 @@ fun EpDialog(
     onDismiss: () -> Unit,
     width: Dp,
     footer: (@Composable RowScope.() -> Unit)? = null,
+    showClose: Boolean = true,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -625,14 +654,18 @@ fun EpDialog(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .epClickable(onClick = onDismiss),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(text = "✕", color = palette.text3, fontSize = 14.sp)
+                        if (showClose) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .epClickable(onClick = onDismiss),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(text = "✕", color = palette.text3, fontSize = 14.sp)
+                            }
+                        } else {
+                            Spacer(Modifier.size(10.dp))
                         }
                     }
                     Column(
@@ -664,6 +697,8 @@ fun EpConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
     busy: Boolean = false,
+    confirmText: String = "确定",
+    cancelText: String = "取消",
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(14.dp)
@@ -737,14 +772,14 @@ fun EpConfirmDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         EpButton(
-                            text = "取消",
+                            text = cancelText,
                             onClick = onDismiss,
                             kind = EpButtonKind.Default,
                             enabled = !busy,
                             dialog = true,
                         )
                         EpButton(
-                            text = "确定",
+                            text = confirmText,
                             onClick = onConfirm,
                             kind = EpButtonKind.Primary,
                             enabled = !busy,
@@ -792,6 +827,7 @@ fun EpInput(
     password: Boolean = false,
     maxLines: Int? = null,
     monospace: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
@@ -814,6 +850,7 @@ fun EpInput(
         onValueChange = { next ->
             onValueChange(if (maxLength != null) next.take(maxLength) else next)
         },
+        enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)

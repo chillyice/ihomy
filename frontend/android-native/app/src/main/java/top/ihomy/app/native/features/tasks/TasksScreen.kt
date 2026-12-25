@@ -241,7 +241,6 @@ fun TasksScreen(
                 subtitle = if (tasks.isNotEmpty()) "共 ${tasks.size} 个任务" else null,
                 onBack = onBack,
                 actions = {
-                    HeaderTextAction("网页版", palette.text2) { onOpenWeb("/task", "任务管理") }
                     HeaderIconAction { refreshKey++ }
                 },
             )
@@ -278,8 +277,6 @@ fun TasksScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (isTablet) {
-                                HeaderTextAction("网页版", palette.text2) { onOpenWeb("/task", "任务管理") }
-                                Spacer(Modifier.width(4.dp))
                                 HeaderIconAction { refreshKey++ }
                             }
                             Spacer(Modifier.weight(1f))

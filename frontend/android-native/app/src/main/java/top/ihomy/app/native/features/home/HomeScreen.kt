@@ -19,6 +19,13 @@ fun HomeScreen(
     onOpenNotifications: () -> Unit,
     onOpenAlbum: (() -> Unit)? = null,
 ) {
+    // web:老人模式优先于手机/平板与窗口首页,所有设备都展示 ElderHome
+    val displayMode = rememberHomeDisplayMode(user?.id)
+    if (displayMode == "elder") {
+        ElderHomeScreen(user = user, onOpenWeb = onOpenWeb)
+        return
+    }
+
     if (LocalDeviceLayout.current.isPhone) {
         PhoneHomeScreen(
             user = user,

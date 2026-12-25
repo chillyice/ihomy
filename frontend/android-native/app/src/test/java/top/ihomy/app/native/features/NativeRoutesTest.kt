@@ -31,13 +31,29 @@ class NativeRoutesTest {
     }
 
     @Test
+    fun toolPagesMapToNativeRoutes() {
+        assertEquals(NativeRoute.Tool("mindmap"), route("/tools/mindmap"))
+        assertEquals(NativeRoute.Tool("mindmap", 12L), route("/tools/mindmap/12"))
+        assertEquals(NativeRoute.Tool("pdf"), route("/tools/pdf"))
+        assertEquals(NativeRoute.Tool("image"), route("/tools/image"))
+        assertEquals(NativeRoute.Tool("file"), route("/tools/file"))
+        assertEquals(NativeRoute.Tool("color"), route("/tools/color"))
+        assertEquals(NativeRoute.Tool("unit"), route("/tools/unit"))
+        assertEquals(NativeRoute.Tool("world-time"), route("/tools/world-time"))
+        assertEquals(NativeRoute.Tool("almanac"), route("/tools/almanac"))
+        assertEquals(NativeRoute.Tool("markdown"), route("/tools/markdown"))
+        assertEquals(NativeRoute.Tool("loan"), route("/tools/loan"))
+        assertEquals(NativeRoute.Web("/tools/mindmap/abc", "脑图"), route("/tools/mindmap/abc", "脑图"))
+        assertEquals(NativeRoute.Web("/tools/light-lab", "光影实验台"), route("/tools/light-lab", "光影实验台"))
+    }
+
+    @Test
     fun existingNativePagesStayMapped() {
         assertEquals(NativeRoute.Announcement, route("/announcement"))
         assertEquals(NativeRoute.Points, route("/points"))
         assertEquals(NativeRoute.Achievements, route("/achievements"))
         assertEquals(NativeRoute.Recycle, route("/recycle"))
         assertEquals(NativeRoute.Wish, route("/wish"))
-        assertEquals(NativeRoute.Web("/weather", "天气"), route("/weather", "天气"))
     }
 
     @Test
@@ -61,5 +77,61 @@ class NativeRoutesTest {
         // 非精确路径仍回落 WebView
         assertEquals(NativeRoute.Web("/iot/extra", "智能家居"), route("/iot/extra", "智能家居"))
         assertEquals(NativeRoute.Web("/shared/extra", "分享"), route("/shared/extra", "分享"))
+    }
+
+    @Test
+    fun remainingModulePathsMapToNativeRoutes() {
+        assertEquals(NativeRoute.Tree, route("/tree"))
+        assertEquals(NativeRoute.Chat(null), route("/chat"))
+        assertEquals(NativeRoute.Chat(42L), route("/chat?peerId=42"))
+        assertEquals(NativeRoute.Kitchen, route("/kitchen"))
+        assertEquals(NativeRoute.KitchenIngredients, route("/kitchen/ingredients"))
+        assertEquals(NativeRoute.RecipeDetail(7L), route("/kitchen/recipe/7"))
+        assertEquals(NativeRoute.RecipeEdit(null), route("/kitchen/recipe/new"))
+        assertEquals(NativeRoute.RecipeEdit(7L), route("/kitchen/recipe/7/edit"))
+        assertEquals(NativeRoute.StorageFiles, route("/storage/files"))
+        assertEquals(NativeRoute.Health(), route("/health"))
+        assertEquals(NativeRoute.Health("sleep", "HEART_RATE"), route("/health?tab=sleep&metric=HEART_RATE"))
+        assertEquals(NativeRoute.HealthShared("tok_123"), route("/health/shared/tok_123"))
+        assertEquals(NativeRoute.Web("/health/shared/a/b", "健康报表"), route("/health/shared/a/b", "健康报表"))
+        assertEquals(NativeRoute.Item, route("/item"))
+        assertEquals(NativeRoute.LibraryList(null), route("/library"))
+        assertEquals(NativeRoute.LibraryList(12L), route("/library?book=12"))
+        assertEquals(NativeRoute.LibraryEdit(null), route("/library/edit"))
+        assertEquals(NativeRoute.LibraryEdit(5L), route("/library/edit/5"))
+        assertEquals(NativeRoute.Book(null), route("/book"))
+        assertEquals(NativeRoute.Book("loan"), route("/book?tab=loan"))
+        assertEquals(NativeRoute.Settings(null), route("/settings"))
+        assertEquals(NativeRoute.Settings("health"), route("/settings?tab=health"))
+        assertEquals(NativeRoute.AlbumList(), route("/album"))
+        assertEquals(NativeRoute.AlbumList(openCascade = true), route("/album?cascade=1"))
+        assertEquals(NativeRoute.AlbumList(openCascade = true), route("/cascade"))
+        assertEquals(NativeRoute.AlbumShared("share_tok"), route("/album/shared/share_tok"))
+        assertEquals(NativeRoute.Web("/album/shared/a/b", "相册分享"), route("/album/shared/a/b", "相册分享"))
+        assertEquals(NativeRoute.AlbumDetail(5L, "相册"), route("/album/5"))
+        assertEquals(NativeRoute.Tasks, route("/task"))
+        assertEquals(NativeRoute.Members, route("/member"))
+        assertEquals(NativeRoute.Tree, route("/member?tab=tree"))
+        assertEquals(NativeRoute.Notifications, route("/notification"))
+        assertEquals(
+            NativeRoute.SchedulePage("plan", tab = "anniversary", date = "2026-12-26", focus = 3L, isNew = true, kind = "ANNIVERSARY", kindId = 9L),
+            route("/plan?tab=anniversary&date=2026-12-26&focus=3&new=1&kind=ANNIVERSARY&id=9"),
+        )
+        assertEquals(NativeRoute.SchedulePage("anniversary", tab = "anniversary"), route("/anniversary"))
+        assertEquals(NativeRoute.SchedulePage("reminder", tab = "today"), route("/reminder"))
+        assertEquals(NativeRoute.Weather, route("/weather"))
+        assertEquals(NativeRoute.Tools, route("/tools"))
+        assertEquals(NativeRoute.AiPlayground(null), route("/tools/ai-playground"))
+        assertEquals(
+            NativeRoute.AiPlayground("weather-background"),
+            route("/tools/ai-playground#weather-background"),
+        )
+        assertEquals(NativeRoute.Music, route("/music"))
+        assertEquals(NativeRoute.Cinema, route("/cinema"))
+        assertEquals(NativeRoute.CinemaDetail(9L), route("/cinema/9"))
+        // 长尾子路径仍回落 WebView
+        assertEquals(NativeRoute.Web("/kitchen/recipe/abc", "厨房"), route("/kitchen/recipe/abc", "厨房"))
+        assertEquals(NativeRoute.Web("/tools/flash", "Flash"), route("/tools/flash", "Flash"))
+        assertEquals(NativeRoute.Web("/games/mahjong", "麻将"), route("/games/mahjong", "麻将"))
     }
 }

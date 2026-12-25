@@ -63,6 +63,7 @@ import top.ihomy.app.nativeclient.core.design.paperSurface
 import top.ihomy.app.nativeclient.core.design.webPageInset
 import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
+import top.ihomy.app.nativeclient.features.settings.settingsPrefs
 
 /**
  * 我的页:逐条对齐 web MobileMePage.vue
@@ -79,6 +80,7 @@ fun MeScreen(
     onOpenSettings: () -> Unit,
     onOpenMessages: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
+    onOpenTabEditor: (() -> Unit)? = null,
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -95,6 +97,7 @@ fun MeScreen(
     var showFamilySwitch by remember { mutableStateOf(false) }
     var switchingFamilyId by remember { mutableStateOf<Long?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    var locale by remember { mutableStateOf(settingsPrefs(context).getString("locale", "zh-CN") ?: "zh-CN") }
 
     LaunchedEffect(Unit) {
         env.themeStore.refreshAutoMode()
@@ -196,6 +199,18 @@ fun MeScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (user == null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.brand)
+                        .clickable { onOpenWeb("/login", "登录") }
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = "登录", color = palette.brandText, fontSize = 13.sp, fontWeight = FontWeight(600))
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -305,7 +320,9 @@ fun MeScreen(
             MeRow(
                 text = "语言",
                 onClick = {
-                    Toast.makeText(context, "当前版本仅支持中文", Toast.LENGTH_SHORT).show()
+                    val next = if (locale == "en") "zh-CN" else "en"
+                    locale = next
+                    settingsPrefs(context).edit().putString("locale", next).apply()
                 },
                 divider = true,
                 dividerColor = dividerColor,
@@ -318,14 +335,12 @@ fun MeScreen(
                     }
                 },
                 trailing = {
-                    Text(text = "中", color = palette.text2, fontSize = 14.sp)
+                    Text(text = if (locale == "en") "EN" else "中", color = palette.text2, fontSize = 14.sp)
                 },
             )
             MeRow(
                 text = "底部导航",
-                onClick = {
-                    Toast.makeText(context, "当前版本暂不支持自定义底部导航", Toast.LENGTH_SHORT).show()
-                },
+                onClick = { onOpenTabEditor?.invoke() },
                 divider = false,
                 dividerColor = dividerColor,
                 textColor = rowTextColor,

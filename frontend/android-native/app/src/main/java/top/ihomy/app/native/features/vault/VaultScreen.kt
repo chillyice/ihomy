@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -98,6 +99,10 @@ import top.ihomy.app.nativeclient.core.models.VaultPayload
 import top.ihomy.app.nativeclient.core.models.VaultRevealPayload
 import top.ihomy.app.nativeclient.core.models.VaultSecretResponse
 import top.ihomy.app.nativeclient.core.net.ApiError
+import top.ihomy.app.nativeclient.findActivity
+import top.ihomy.app.nativeclient.platform.BiometricPromptManager
+import top.ihomy.app.nativeclient.platform.LocalPrefs
+import top.ihomy.app.nativeclient.platform.ScreenFlags
 
 private val CATEGORIES = listOf("SITE", "APP", "BANK", "SOCIAL", "DEVICE", "WIFI", "OTHER")
 private val TAG_SUGGEST = listOf("家庭共用", "常用", "重要", "会员", "工作")
@@ -174,6 +179,11 @@ fun VaultScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isTablet = device.isTablet
+
+    var locked by remember {
+        mutableStateOf(LocalPrefs.vaultLockEnabled(context) && !LocalPrefs.vaultLockFresh(context))
+    }
+    var verifying by remember { mutableStateOf(false) }
 
     val authUser = env.session.currentUserSnapshot()
     val canManage = env.session.isOwner || authUser?.permissions.orEmpty().contains("vault:manage")
@@ -383,6 +393,32 @@ fun VaultScreen(
         }
     }
 
+    /** 指纹通过后才真正加载内容;失败留在锁屏,可重试 */
+    fun unlockVaultNow() {
+        if (verifying) return
+        val activity = context.findActivity()
+        if (activity == null) {
+            LocalPrefs.setVaultLockEnabled(context, false)
+            locked = false
+            load()
+            return
+        }
+        verifying = true
+        BiometricPromptManager.verify(
+            activity = activity,
+            title = "解锁保险箱",
+            subtitle = "确认是你本人在使用这台设备",
+            cancelText = "取消",
+        ) { result ->
+            verifying = false
+            if (result.isSuccess) {
+                LocalPrefs.markVaultUnlocked(context)
+                locked = false
+                load()
+            }
+        }
+    }
+
     fun resetGenerator() {
         genOpen = false
         genPreview = ""
@@ -501,10 +537,11 @@ fun VaultScreen(
     var queryHandled by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        load()
+        context.findActivity()?.let { ScreenFlags.setSecure(it, true) }
+        if (!locked) load()
         if (!queryHandled) {
             queryHandled = true
-            if (initialCreate && canManage) {
+            if (!locked && initialCreate && canManage) {
                 openEditor(
                     item = null,
                     prefillName = initialName,
@@ -524,6 +561,8 @@ fun VaultScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            context.findActivity()?.let { ScreenFlags.setSecure(it, false) }
+            if (locked) BiometricPromptManager.cancel()
             revealTimers.values.forEach { it.cancel() }
             revealTimers.clear()
             clipboardTimers.values.forEach { entry ->
@@ -552,6 +591,55 @@ fun VaultScreen(
     val strengthHintText = strength.hints.joinToString("；") { strengthHint(it) }
 
     val categoryOptions = remember { listOf("" to "全部") + CATEGORIES.map { it to vaultCategoryLabel(it) } }
+
+    if (locked) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(palette.bg).padding(20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(palette.card)
+                    .border(1.dp, palette.border, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(palette.leafWash),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EpGlyphIcon(EpGlyph.Lock, palette.leafInk, size = 26.dp)
+                }
+                Text("解锁保险箱", color = palette.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("确认是你本人在使用这台设备", color = palette.text2, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                EpButton(
+                    text = if (verifying) "正在验证…" else "验证指纹 / 人脸",
+                    onClick = { unlockVaultNow() },
+                    kind = EpButtonKind.Primary,
+                    enabled = !verifying,
+                    loading = verifying,
+                )
+                Text(
+                    text = "先离开",
+                    color = palette.text2,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .epClickable { onBack() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
+        return
+    }
 
     EpScaffold(
         title = "家庭保险箱",

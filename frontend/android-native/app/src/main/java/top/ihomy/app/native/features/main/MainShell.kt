@@ -1,12 +1,28 @@
 package top.ihomy.app.nativeclient.features.main
 
+import top.ihomy.app.nativeclient.features.health.HealthSharedScreen
+import top.ihomy.app.nativeclient.features.tools.WorldTimeScreen
+import top.ihomy.app.nativeclient.features.tools.UnitToolScreen
+import top.ihomy.app.nativeclient.features.tools.PdfConverterScreen
+import top.ihomy.app.nativeclient.features.tools.MindMapListScreen
+import top.ihomy.app.nativeclient.features.tools.MindMapEditorScreen
+import top.ihomy.app.nativeclient.features.tools.MarkdownReaderScreen
+import top.ihomy.app.nativeclient.features.tools.LoanCalculatorScreen
+import top.ihomy.app.nativeclient.features.tools.ImageToolScreen
+import top.ihomy.app.nativeclient.features.tools.FileToolScreen
+import top.ihomy.app.nativeclient.features.tools.ColorToolScreen
+import top.ihomy.app.nativeclient.features.tools.AlmanacScreen
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +70,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -64,11 +82,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.R
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.auth.FamilySummary
 import top.ihomy.app.nativeclient.core.config.AppConfig
+import top.ihomy.app.nativeclient.core.parsePublicShareLink
 import top.ihomy.app.nativeclient.core.design.EpGlyph
 import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
@@ -84,59 +104,72 @@ import top.ihomy.app.nativeclient.core.models.HomeModule
 import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 import top.ihomy.app.nativeclient.features.achievements.AchievementsScreen
+import top.ihomy.app.nativeclient.features.ai.AiPlaygroundScreen
 import top.ihomy.app.nativeclient.features.album.AlbumDetailScreen
 import top.ihomy.app.nativeclient.features.album.AlbumListScreen
+import top.ihomy.app.nativeclient.features.album.AlbumSharedScreen
 import top.ihomy.app.nativeclient.features.announcement.AnnouncementScreen
 import top.ihomy.app.nativeclient.features.blog.BlogDetailScreen
 import top.ihomy.app.nativeclient.features.blog.BlogEditScreen
 import top.ihomy.app.nativeclient.features.blog.BlogListScreen
+import top.ihomy.app.nativeclient.features.book.BookScreen
+import top.ihomy.app.nativeclient.features.chat.ChatGlobalHost
+import top.ihomy.app.nativeclient.features.chat.ChatScreen
+import top.ihomy.app.nativeclient.features.cinema.CinemaDetailScreen
+import top.ihomy.app.nativeclient.features.cinema.CinemaScreen
 import top.ihomy.app.nativeclient.features.diary.DiaryBookScreen
 import top.ihomy.app.nativeclient.features.diary.DiaryEditScreen
 import top.ihomy.app.nativeclient.features.diary.DiaryListScreen
+import top.ihomy.app.nativeclient.features.health.HealthScreen
 import top.ihomy.app.nativeclient.features.help.HelpScreen
 import top.ihomy.app.nativeclient.features.home.HomeScreen
 import top.ihomy.app.nativeclient.features.iot.IotScreen
+import top.ihomy.app.nativeclient.features.item.ItemScreen
+import top.ihomy.app.nativeclient.features.kitchen.KitchenIngredientsScreen
+import top.ihomy.app.nativeclient.features.kitchen.KitchenScreen
+import top.ihomy.app.nativeclient.features.kitchen.RecipeDetailScreen
+import top.ihomy.app.nativeclient.features.kitchen.RecipeEditScreen
+import top.ihomy.app.nativeclient.features.library.LibraryDetailScreen
+import top.ihomy.app.nativeclient.features.library.LibraryEditScreen
+import top.ihomy.app.nativeclient.features.library.LibraryListScreen
+import top.ihomy.app.nativeclient.features.library.LibraryReaderScreen
 import top.ihomy.app.nativeclient.features.me.MeScreen
 import top.ihomy.app.nativeclient.features.members.MembersScreen
 import top.ihomy.app.nativeclient.features.messages.MessagesScreen
 import top.ihomy.app.nativeclient.features.messages.NotificationsScreen
+import top.ihomy.app.nativeclient.features.music.MusicGlobalMiniPlayer
+import top.ihomy.app.nativeclient.features.music.MusicScreen
 import top.ihomy.app.nativeclient.features.points.PointsScreen
 import top.ihomy.app.nativeclient.features.recycle.RecycleScreen
 import top.ihomy.app.nativeclient.features.schedule.ScheduleScreen
 import top.ihomy.app.nativeclient.features.settings.SettingsScreen
 import top.ihomy.app.nativeclient.features.shared.SharedScreen
+import top.ihomy.app.nativeclient.features.storage.FileBrowseScreen
+import top.ihomy.app.nativeclient.features.storage.StorageScreen
 import top.ihomy.app.nativeclient.features.tasks.TasksScreen
+import top.ihomy.app.nativeclient.features.tools.ToolsScreen
+import top.ihomy.app.nativeclient.features.tree.TreeScreen
+import top.ihomy.app.nativeclient.features.share.ShareInboxScreen
+import top.ihomy.app.nativeclient.platform.ShareInboxManager
 import top.ihomy.app.nativeclient.features.vault.VaultScreen
 import top.ihomy.app.nativeclient.features.web.WebContainerScreen
+import top.ihomy.app.nativeclient.features.weather.WeatherScreen
 import top.ihomy.app.nativeclient.features.wish.WishScreen
-
-// 与 PHONE_TABS 槽位一致(槽位 2 为中心拍摄圆钮,不是页面页签)
-const val TAB_HOME = 0
-const val TAB_ALBUM = 1
-const val CAPTURE_SLOT = 2
-const val TAB_SCHEDULE = 3
-const val TAB_ME = 4
-
-/** 手机底栏五格:首页 / 相册 / 拍摄(中心圆钮)/ 计划 / 我的,对齐 web utils/mobileTabs.js 默认槽位 */
-private data class PhoneTab(val label: String, val glyph: EpGlyph? = null, val capture: Boolean = false)
-
-private val PHONE_TABS = listOf(
-    PhoneTab("首页", EpGlyph.HomeFilled),
-    PhoneTab("相册", EpGlyph.Picture),
-    PhoneTab("拍摄", capture = true),
-    PhoneTab("计划", EpGlyph.List),
-    PhoneTab("我的", EpGlyph.User),
-)
 
 /**
  * 登录后的主壳,按设备拆两套外壳(判据见 [LocalDeviceLayout],对齐 web utils/platform.js):
- * - 手机:仿 web MobileLayout —— 根页无固定页头,二级页走 48dp 书布/半透条 PageHeader,
- *   底部五格常驻 + 中心拍摄圆钮;仅命中页签路径时高亮(MobileLayout.activeCode)。
+ * - 手机:仿 web MobileLayout —— 首页/更多/我的三 Tab 外壳 + 可自定义五格底栏(长按编辑、账号同步),
+ *   其余底栏功能直接压入原生页面栈;仅命中入口路径时高亮。
  * - 平板:仿 web WarmLayout —— 顶栏(品牌 + 返回 + 晨暮开关)+ 230dp 侧栏(用户块 + 可折叠分组导航)
  *   + 暖居折纸外框 studio 与纸纹主区。
  */
 @Composable
-fun MainShell(user: AuthUser?) {
+fun MainShell(
+    user: AuthUser?,
+    deepLinkRaw: String? = null,
+    deepLinkTick: Int = 0,
+    shareTick: Int = 0,
+) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
@@ -144,17 +177,17 @@ fun MainShell(user: AuthUser?) {
     val scope = rememberCoroutineScope()
 
     val stack = remember { mutableStateListOf<NativeRoute>() }
-    var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
+    var shellTab by rememberSaveable { mutableStateOf("home") }
     var capturing by remember { mutableStateOf(false) }
+    val mobileTabsState = rememberMobileTabsState(env, user != null)
+    val hasOps = user?.role == "OWNER" || user?.isOps == true
 
-    // 平板顶栏/侧栏需要家庭名/封面/简介与模块列表;手机跟导航一致,无需额外拉取
     var modules by remember { mutableStateOf<List<HomeModule>>(emptyList()) }
     var familyName by remember { mutableStateOf("ihomy") }
     var familyDescription by remember { mutableStateOf("") }
     var familyCover by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(device.isTablet) {
-        if (!device.isTablet) return@LaunchedEffect
+    LaunchedEffect(Unit) {
         runCatching { env.api.get<HomeDashboard>("/home/dashboard") }.onSuccess { modules = it.modules }
         runCatching { env.api.get<List<FamilySummary>>("/auth/families") }.onSuccess { list ->
             list.firstOrNull { it.isCurrent }?.let { current ->
@@ -164,17 +197,59 @@ fun MainShell(user: AuthUser?) {
         }
     }
 
-    val openWeb: (String, String) -> Unit = { path, title -> stack.add(NativeRoutes.routeFor(path, title)) }
+    val tabCandidates = remember(modules, hasOps) { buildMobileTabCandidates(modules, hasOps) }
+    val mobileTabs = mobileTabsState.tabs(tabCandidates)
+
     fun pop() {
         if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
     }
     val goHome: () -> Unit = {
         stack.clear()
-        tab = TAB_HOME
+        shellTab = "home"
+    }
+    val openWeb: (String, String) -> Unit = { path, title ->
+        shellTab = "home"
+        stack.add(NativeRoutes.routeFor(path, title))
+    }
+    fun pushRoute(route: NativeRoute) {
+        shellTab = "home"
+        if (stack.lastOrNull() != route) stack.add(route)
+    }
+    // 系统分享进来的内容:登录后压入 /share 收件页;已在收件页时按新 receivedAt 刷新
+    LaunchedEffect(shareTick, user?.id) {
+        if (user == null) return@LaunchedEffect
+        val pending = runCatching { ShareInboxManager.pending(context) }.getOrNull() ?: return@LaunchedEffect
+        if (!pending.has) return@LaunchedEffect
+        val route = NativeRoute.Share(pending.receivedAt)
+        if (stack.lastOrNull() is NativeRoute.Share) stack[stack.lastIndex] = route else stack.add(route)
+    }
+    // 外部深链(通知/卡片/快捷方式):跳过公开分享与 content/file 地址,其余落到站内页面
+    LaunchedEffect(deepLinkTick, user?.id) {
+        if (user == null) return@LaunchedEffect
+        val raw = deepLinkRaw ?: return@LaunchedEffect
+        if (parsePublicShareLink(raw) != null) return@LaunchedEffect
+        val path = parseDeepLinkPath(raw) ?: return@LaunchedEffect
+        val cleanPath = path.substringBefore('?').substringBefore('#').trimEnd('/').ifEmpty { "/" }
+        if (cleanPath == "/" || cleanPath == "/home") {
+            goHome()
+            return@LaunchedEffect
+        }
+        if (cleanPath == "/login" || cleanPath == "/reset-password" || cleanPath == "/privacy") return@LaunchedEffect
+        if (cleanPath == "/share") return@LaunchedEffect
+        pushRoute(NativeRoutes.routeFor(path, ""))
     }
     fun openRootTab(index: Int) {
-        stack.clear()
-        tab = index
+        if (index == TAB_HOME) {
+            goHome()
+            return
+        }
+        val target = when (index) {
+            TAB_ALBUM -> NativeRoute.AlbumList()
+            TAB_SCHEDULE -> NativeRoute.SchedulePage("plan")
+            TAB_ME -> NativeRoute.MePage
+            else -> null
+        }
+        if (target == null) goHome() else pushRoute(target)
     }
 
     val capturePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
@@ -202,55 +277,111 @@ fun MainShell(user: AuthUser?) {
             capturePicker.launch("image/*")
         }
     }
+    val pickMobileTab: (MobileTabItem) -> Unit = { item ->
+        when {
+            item.capture -> runCapture()
+            item.shellTab != null -> {
+                stack.clear()
+                shellTab = item.shellTab
+            }
+            item.path.isNotBlank() -> pushRoute(NativeRoutes.routeFor(item.path, item.title))
+        }
+    }
 
     BackHandler(enabled = stack.isNotEmpty()) { pop() }
-    BackHandler(enabled = stack.isEmpty() && device.isPhone && tab != TAB_HOME) { tab = TAB_HOME }
+    BackHandler(enabled = stack.isEmpty() && device.isPhone && shellTab != "home") { shellTab = "home" }
 
-    val activeTab = phoneActiveTab(stack, tab)
+    val activeCode = if (device.isPhone) {
+        if (stack.isEmpty()) shellTab else phoneActiveCode(stack.lastOrNull(), mobileTabs)
+    } else {
+        ""
+    }
+    val routePath = when (val top = stack.lastOrNull()) {
+        null -> if (device.isPhone) "/home" else "/home"
+        else -> routePathOf(top)
+    }
+    val routeName = stack.lastOrNull()?.let { routeTitleOf(it) } ?: "Home"
+    val immersive = routePath.startsWith("/games") || routePath.startsWith("/tools/emulator")
+    // 对齐 MobileLayout:登录/重置密码不挂底栏
+    val hideTabBar = routePath == "/login" || routePath == "/reset-password"
 
     CompositionLocalProvider(
         LocalGoHome provides goHome,
-        LocalMobileTabHasActive provides (activeTab >= 0),
+        LocalMobileTabHasActive provides (activeCode.isNotEmpty()),
     ) {
-        if (device.isPhone) {
-            Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    PhoneContent(
-                        user = user,
-                        tab = tab,
-                        stack = stack,
-                        onTab = { openRootTab(it) },
-                        onPush = { stack.add(it) },
-                        onPop = { pop() },
-                        openWeb = openWeb,
+        ChatGlobalHost(
+            onOpenWeb = openWeb,
+            modifier = Modifier.fillMaxSize(),
+            immersive = immersive,
+            routePath = routePath,
+            routeName = routeName,
+        ) {
+            if (device.isPhone) {
+                Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        PhoneContent(
+                            user = user,
+                            shellTab = shellTab,
+                            modules = modules,
+                            hasOps = hasOps,
+                            stack = stack,
+                            onPush = { stack.add(it) },
+                            onPop = { pop() },
+                            onHome = goHome,
+                            openWeb = openWeb,
+                            onOpenTabEditor = { mobileTabsState.editorOpen = true },
+                        )
+                        MusicGlobalMiniPlayer(
+                            onOpenMusic = {
+                                if (stack.lastOrNull() != NativeRoute.Music) stack.add(NativeRoute.Music)
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (!hideTabBar) {
+                        PhoneTabBar(
+                            tabs = mobileTabs,
+                            activeCode = activeCode,
+                            capturing = capturing,
+                            onPick = pickMobileTab,
+                            onEdit = { mobileTabsState.editorOpen = true },
+                        )
+                    }
+                }
+                if (mobileTabsState.editorOpen) {
+                    MobileTabEditorSheet(
+                        candidates = tabCandidates,
+                        codes = mobileTabsState.normalized(tabCandidates),
+                        tabs = mobileTabs,
+                        onAssign = { index, code -> mobileTabsState.assign(index, code, tabCandidates) },
+                        onReset = { mobileTabsState.reset(tabCandidates) },
+                        onDismiss = { mobileTabsState.editorOpen = false },
                     )
                 }
-                PhoneTabBar(
-                    selected = activeTab,
-                    capturing = capturing,
-                    onSelect = { index ->
-                        if (index == CAPTURE_SLOT || PHONE_TABS[index].capture) {
-                            runCapture()
-                        } else {
-                            openRootTab(index)
-                        }
-                    },
-                )
+            } else {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    TabletShell(
+                        user = user,
+                        familyName = familyName,
+                        familyDescription = familyDescription,
+                        familyCover = familyCover,
+                        modules = modules,
+                        hasOps = hasOps,
+                        stack = stack,
+                        onPush = { stack.add(it) },
+                        onPop = { pop() },
+                        onHome = goHome,
+                        openWeb = openWeb,
+                        onRootTab = { openRootTab(it) },
+                    )
+                    MusicGlobalMiniPlayer(
+                        onOpenMusic = {
+                            if (stack.lastOrNull() != NativeRoute.Music) stack.add(NativeRoute.Music)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
-        } else {
-            TabletShell(
-                user = user,
-                familyName = familyName,
-                familyDescription = familyDescription,
-                familyCover = familyCover,
-                modules = modules,
-                stack = stack,
-                onPush = { stack.add(it) },
-                onPop = { pop() },
-                onHome = goHome,
-                openWeb = openWeb,
-                onRootTab = { openRootTab(it) },
-            )
         }
     }
 }
@@ -258,12 +389,15 @@ fun MainShell(user: AuthUser?) {
 @Composable
 private fun PhoneContent(
     user: AuthUser?,
-    tab: Int,
+    shellTab: String,
+    modules: List<HomeModule>,
+    hasOps: Boolean,
     stack: SnapshotStateList<NativeRoute>,
-    onTab: (Int) -> Unit,
     onPush: (NativeRoute) -> Unit,
     onPop: () -> Unit,
+    onHome: () -> Unit,
     openWeb: (String, String) -> Unit,
+    onOpenTabEditor: () -> Unit,
 ) {
     val top = stack.lastOrNull()
     if (top != null) {
@@ -272,33 +406,32 @@ private fun PhoneContent(
             user = user,
             onBack = onPop,
             onPush = onPush,
+            onHome = onHome,
             openWeb = openWeb,
         )
         return
     }
-    when (tab) {
-        TAB_ALBUM -> AlbumListScreen(
-            onOpenAlbum = { album -> onPush(NativeRoute.AlbumDetail(album.id, album.name)) },
-            onOpenWeb = openWeb,
+    when (shellTab) {
+        "more" -> MobileMoreScreen(
+            modules = modules,
+            hasOps = hasOps,
+            onPickPath = { path, title -> openWeb(path, title) },
         )
-        TAB_SCHEDULE -> ScheduleScreen(
-            onOpenWeb = openWeb,
-            onOpenTasks = { onPush(NativeRoute.Tasks) },
-        )
-        TAB_ME -> MeScreen(
+        "me" -> MeScreen(
             user = user,
             onOpenMembers = { onPush(NativeRoute.Members) },
-            onOpenSettings = { onPush(NativeRoute.Settings) },
+            onOpenSettings = { onPush(NativeRoute.Settings()) },
             onOpenMessages = { onPush(NativeRoute.Messages) },
             onOpenWeb = openWeb,
+            onOpenTabEditor = onOpenTabEditor,
         )
         else -> HomeScreen(
             user = user,
             onOpenWeb = openWeb,
-            onOpenTab = onTab,
+            onOpenTab = {},
             onOpenTasks = { onPush(NativeRoute.Tasks) },
             onOpenMembers = { onPush(NativeRoute.Members) },
-            onOpenSettings = { onPush(NativeRoute.Settings) },
+            onOpenSettings = { onPush(NativeRoute.Settings()) },
             onOpenNotifications = { onPush(NativeRoute.Notifications) },
         )
     }
@@ -310,28 +443,66 @@ private fun RouteScreen(
     user: AuthUser?,
     onBack: () -> Unit,
     onPush: (NativeRoute) -> Unit,
+    onHome: () -> Unit,
     openWeb: (String, String) -> Unit,
 ) {
     when (route) {
         is NativeRoute.Web -> WebContainerScreen(path = route.path, title = route.title, onBack = onBack)
+        is NativeRoute.Share -> ShareInboxScreen(
+            refreshKey = route.receivedAt,
+            onBack = onBack,
+            onDone = { path ->
+                onBack()
+                if (path == "/" || path == "/home" || path.isBlank()) {
+                    onHome()
+                } else {
+                    val title = when {
+                        path.startsWith("/album/") -> "相册"
+                        path == "/wish" -> "愿望"
+                        path == "/diary" -> "日记"
+                        path == "/cinema" -> "放映厅"
+                        path == "/library" -> "图书"
+                        else -> ""
+                    }
+                    onPush(NativeRoutes.routeFor(path, title))
+                }
+            },
+        )
         is NativeRoute.AlbumDetail -> AlbumDetailScreen(
             albumId = route.albumId,
             initialName = route.name,
             onBack = onBack,
             onOpenWeb = openWeb,
         )
-        NativeRoute.AlbumList -> AlbumListScreen(
+        is NativeRoute.AlbumList -> AlbumListScreen(
             onOpenAlbum = { album -> onPush(NativeRoute.AlbumDetail(album.id, album.name)) },
+            onOpenWeb = openWeb,
+            initialCascade = route.openCascade,
+        )
+        is NativeRoute.AlbumShared -> AlbumSharedScreen(
+            token = route.token,
+            onBack = onBack,
             onOpenWeb = openWeb,
         )
         is NativeRoute.SchedulePage -> ScheduleScreen(
             onOpenWeb = openWeb,
             onOpenTasks = { onPush(NativeRoute.Tasks) },
+            initialTab = route.tab,
+            initialDate = route.date,
+            initialFocus = route.focus,
+            initialNew = route.isNew,
+            initialKind = route.kind,
+            initialKindId = route.kindId,
         )
         NativeRoute.Tasks -> TasksScreen(onBack = onBack, onOpenWeb = openWeb)
-        NativeRoute.Members -> MembersScreen(onBack = onBack, onOpenWeb = openWeb)
+        NativeRoute.Members -> MembersScreen(onBack = onBack, onOpenWeb = openWeb, onOpenTree = { onPush(NativeRoute.Tree) })
         NativeRoute.Notifications -> NotificationsScreen(onBack = onBack, onOpenWeb = openWeb)
-        NativeRoute.Settings -> SettingsScreen(onBack = onBack, onOpenWeb = openWeb)
+        is NativeRoute.Settings -> SettingsScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            initialTab = route.tab,
+            onOpenFiles = { onPush(NativeRoute.StorageFiles) },
+        )
         NativeRoute.Messages -> MessagesScreen(
             onOpenWeb = openWeb,
             onOpenNotifications = { onPush(NativeRoute.Notifications) },
@@ -340,7 +511,7 @@ private fun RouteScreen(
         NativeRoute.MePage -> MeScreen(
             user = user,
             onOpenMembers = { onPush(NativeRoute.Members) },
-            onOpenSettings = { onPush(NativeRoute.Settings) },
+            onOpenSettings = { onPush(NativeRoute.Settings()) },
             onOpenMessages = { onPush(NativeRoute.Messages) },
             onOpenWeb = openWeb,
         )
@@ -400,6 +571,125 @@ private fun RouteScreen(
             onOpenWeb = openWeb,
             anchor = route.anchor,
         )
+        is NativeRoute.AiPlayground -> AiPlaygroundScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            initialAnchor = route.anchor,
+        )
+        NativeRoute.Tools -> ToolsScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onOpenAi = { onPush(NativeRoute.AiPlayground()) },
+            onOpenTool = { code, id -> onPush(NativeRoute.Tool(code, id)) },
+        )
+        is NativeRoute.Tool -> when (route.code) {
+            "mindmap" -> if (route.id == null) {
+                MindMapListScreen(
+                    onBack = onBack,
+                    onOpenEditor = { id -> onPush(NativeRoute.Tool("mindmap", id)) },
+                    onOpenWeb = openWeb,
+                )
+            } else {
+                MindMapEditorScreen(
+                    id = route.id,
+                    onBack = onBack,
+                    onOpenWeb = openWeb,
+                )
+            }
+            "pdf" -> PdfConverterScreen(onBack = onBack, onOpenWeb = openWeb)
+            "image" -> ImageToolScreen(onBack = onBack, onOpenWeb = openWeb)
+            "file" -> FileToolScreen(onBack = onBack, onOpenWeb = openWeb)
+            "color" -> ColorToolScreen(onBack = onBack, onOpenWeb = openWeb)
+            "unit" -> UnitToolScreen(onBack = onBack, onOpenWeb = openWeb)
+            "world-time" -> WorldTimeScreen(onBack = onBack, onOpenWeb = openWeb)
+            "almanac" -> AlmanacScreen(onBack = onBack, onOpenWeb = openWeb)
+            "markdown" -> MarkdownReaderScreen(onBack = onBack, onOpenWeb = openWeb)
+            "loan" -> LoanCalculatorScreen(
+                onBack = onBack,
+                onOpenWeb = openWeb,
+                onGoLogin = { openWeb("/login", "登录") },
+            )
+            else -> WebContainerScreen(path = "/tools/${route.code}", title = route.code, onBack = onBack)
+        }
+        NativeRoute.Tree -> TreeScreen(onBack = onBack, onOpenWeb = openWeb)
+        NativeRoute.Kitchen -> KitchenScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onOpenRecipe = { id -> onPush(NativeRoute.RecipeDetail(id)) },
+            onOpenIngredients = { onPush(NativeRoute.KitchenIngredients) },
+            onOpenEdit = { id -> onPush(NativeRoute.RecipeEdit(id)) },
+        )
+        NativeRoute.KitchenIngredients -> KitchenIngredientsScreen(onBack = onBack, onOpenWeb = openWeb)
+        is NativeRoute.RecipeDetail -> RecipeDetailScreen(
+            recipeId = route.recipeId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onEdit = { onPush(NativeRoute.RecipeEdit(route.recipeId)) },
+        )
+        is NativeRoute.RecipeEdit -> RecipeEditScreen(
+            recipeId = route.recipeId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+        )
+        is NativeRoute.Health -> HealthScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            initialTab = route.tab,
+            initialMetric = route.metric,
+        )
+        is NativeRoute.HealthShared -> HealthSharedScreen(
+            token = route.token,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+        )
+        is NativeRoute.LibraryList -> LibraryListScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onOpenBook = { id -> onPush(NativeRoute.LibraryDetail(id)) },
+            onOpenEdit = { id -> onPush(NativeRoute.LibraryEdit(id)) },
+            initialBookId = route.initialBookId,
+        )
+        is NativeRoute.LibraryDetail -> LibraryDetailScreen(
+            bookId = route.bookId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onRead = { onPush(NativeRoute.LibraryReader(route.bookId)) },
+            onEdit = { onPush(NativeRoute.LibraryEdit(route.bookId)) },
+        )
+        is NativeRoute.LibraryEdit -> LibraryEditScreen(
+            bookId = route.bookId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+        )
+        is NativeRoute.LibraryReader -> LibraryReaderScreen(
+            bookId = route.bookId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+        )
+        NativeRoute.Item -> ItemScreen(onBack = onBack, onOpenWeb = openWeb)
+        is NativeRoute.Book -> BookScreen(onBack = onBack, onOpenWeb = openWeb, initialTab = route.tab)
+        is NativeRoute.Chat -> ChatScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            initialPeerId = route.peerId,
+        )
+        NativeRoute.Music -> MusicScreen(onBack = onBack, onOpenWeb = openWeb)
+        NativeRoute.Weather -> WeatherScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onOpenAiPlayground = { anchor -> onPush(NativeRoute.AiPlayground(anchor)) },
+        )
+        NativeRoute.StorageFiles -> FileBrowseScreen(onBack = onBack, onOpenWeb = openWeb)
+        NativeRoute.Cinema -> CinemaScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            onOpenVideo = { id -> onPush(NativeRoute.CinemaDetail(id)) },
+        )
+        is NativeRoute.CinemaDetail -> CinemaDetailScreen(
+            itemId = route.itemId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
+        )
     }
 }
 
@@ -407,44 +697,168 @@ private fun RouteScreen(
  * 当前高亮槽位,对齐 web MobileLayout.activeCode + isMobileTabActive:
  * 只有路由命中某个页签路径(或前缀,详情页也算)才点亮;设置/消息/成员/任务等模块页保持全不亮。
  */
-private fun phoneActiveTab(stack: List<NativeRoute>, tab: Int): Int {
-    val top = stack.lastOrNull() ?: return tab
-    return when (top) {
-        is NativeRoute.AlbumDetail, NativeRoute.AlbumList -> TAB_ALBUM
-        is NativeRoute.SchedulePage -> if (NavCatalog.NAV_PATHS[top.code] == "/plan") TAB_SCHEDULE else -1
-        NativeRoute.MePage -> TAB_ME
-        NativeRoute.Settings, NativeRoute.Messages, NativeRoute.Notifications,
-        NativeRoute.Tasks, NativeRoute.Members, NativeRoute.Announcement,
-        NativeRoute.Points, NativeRoute.Achievements, NativeRoute.Recycle,
-        NativeRoute.Wish, NativeRoute.BlogList, NativeRoute.DiaryList -> -1
-        is NativeRoute.BlogDetail, is NativeRoute.BlogEdit,
-        is NativeRoute.DiaryBook, is NativeRoute.DiaryEdit -> -1
-        NativeRoute.Iot, NativeRoute.Shared, is NativeRoute.Vault, is NativeRoute.Help -> -1
-        is NativeRoute.Web -> when {
-            top.path == "/home" || top.path == "/" -> TAB_HOME
-            top.path == "/album" || top.path.startsWith("/album/") -> TAB_ALBUM
-            top.path == "/plan" || top.path.startsWith("/plan/") -> TAB_SCHEDULE
-            top.path == "/me" -> TAB_ME
-            else -> -1
-        }
+private const val TAB_HOME = 0
+private const val TAB_ALBUM = 1
+private const val TAB_SCHEDULE = 2
+private const val TAB_ME = 4
+
+/** 当前路由对应的站内路径,用于底栏高亮、沉浸判定与登录/重置页隐藏底栏。 */
+private fun routePathOf(route: NativeRoute): String = when (route) {
+    is NativeRoute.AlbumDetail -> "/album/${route.albumId}"
+    is NativeRoute.Web -> route.path.substringBefore('?').substringBefore('#').ifBlank { "/" }
+    is NativeRoute.SchedulePage -> when (route.code) {
+        "anniversary" -> "/anniversary"
+        "reminder" -> "/reminder"
+        else -> "/plan"
     }
+    is NativeRoute.AlbumList -> if (route.openCascade) "/album?cascade=1" else "/album"
+    is NativeRoute.AlbumShared -> "/album/shared/${route.token}"
+    is NativeRoute.Share -> "/share"
+    NativeRoute.Messages -> "/messages"
+    NativeRoute.Members -> "/member"
+    NativeRoute.Notifications -> "/notification"
+    is NativeRoute.Settings -> "/settings"
+    NativeRoute.Tasks -> "/task"
+    NativeRoute.MePage -> "/me"
+    NativeRoute.Announcement -> "/announcement"
+    NativeRoute.Points -> "/points"
+    NativeRoute.Achievements -> "/achievements"
+    NativeRoute.Recycle -> "/recycle"
+    NativeRoute.Wish -> "/wish"
+    NativeRoute.BlogList -> "/blog"
+    is NativeRoute.BlogDetail -> "/blog/${route.blogId}"
+    is NativeRoute.BlogEdit -> if (route.blogId != null) "/blog/edit/${route.blogId}" else "/blog/edit"
+    NativeRoute.DiaryList -> "/diary"
+    is NativeRoute.DiaryBook -> "/diary/book/${route.authorId}"
+    is NativeRoute.DiaryEdit -> if (route.diaryId != null) "/diary/edit/${route.diaryId}" else "/diary/edit"
+    NativeRoute.Iot -> "/iot"
+    is NativeRoute.Vault -> "/vault"
+    NativeRoute.Shared -> "/shared"
+    is NativeRoute.Help -> "/help"
+    NativeRoute.Tree -> "/tree"
+    is NativeRoute.Chat -> "/chat"
+    NativeRoute.Kitchen -> "/kitchen"
+    NativeRoute.KitchenIngredients -> "/kitchen/ingredients"
+    is NativeRoute.RecipeDetail -> "/kitchen/recipe/${route.recipeId}"
+    is NativeRoute.RecipeEdit -> if (route.recipeId != null) "/kitchen/recipe/${route.recipeId}/edit" else "/kitchen/recipe/new"
+    NativeRoute.StorageFiles -> "/storage/files"
+    is NativeRoute.Health -> "/health"
+    is NativeRoute.HealthShared -> "/health/shared/${route.token}"
+    NativeRoute.Item -> "/item"
+    is NativeRoute.LibraryList -> "/library"
+    is NativeRoute.LibraryEdit -> if (route.bookId != null) "/library/edit/${route.bookId}" else "/library/edit"
+    is NativeRoute.LibraryDetail -> "/library/${route.bookId}"
+    is NativeRoute.LibraryReader -> "/library/${route.bookId}/read"
+    is NativeRoute.Book -> "/book"
+    NativeRoute.Weather -> "/weather"
+    NativeRoute.Tools -> "/tools"
+    is NativeRoute.Tool -> if (route.id != null) "/tools/${route.code}/${route.id}" else "/tools/${route.code}"
+    is NativeRoute.AiPlayground -> "/tools/ai-playground"
+    NativeRoute.Music -> "/music"
+    NativeRoute.Cinema -> "/cinema"
+    is NativeRoute.CinemaDetail -> "/cinema/${route.itemId}"
+}
+
+private fun routeTitleOf(route: NativeRoute): String = when (route) {
+    is NativeRoute.Web -> route.title
+    is NativeRoute.AlbumDetail -> route.name.ifBlank { "相册" }
+    is NativeRoute.SchedulePage -> when (route.code) {
+        "anniversary" -> "纪念日"
+        "reminder" -> "提醒"
+        else -> "计划"
+    }
+    is NativeRoute.AlbumList -> "相册"
+    is NativeRoute.AlbumShared -> "相册分享"
+    is NativeRoute.Share -> "分享到家庭"
+    NativeRoute.Messages -> "消息"
+    NativeRoute.Members -> "成员管理"
+    NativeRoute.Notifications -> "通知"
+    is NativeRoute.Settings -> "设置"
+    NativeRoute.Tasks -> "任务"
+    NativeRoute.MePage -> "我的"
+    NativeRoute.Announcement -> "公告"
+    NativeRoute.Points -> "积分"
+    NativeRoute.Achievements -> "成就"
+    NativeRoute.Recycle -> "回收站"
+    NativeRoute.Wish -> "愿望"
+    NativeRoute.BlogList -> "博客"
+    is NativeRoute.BlogDetail -> route.title
+    is NativeRoute.BlogEdit -> "写博客"
+    NativeRoute.DiaryList -> "日记"
+    is NativeRoute.DiaryBook -> "日记"
+    is NativeRoute.DiaryEdit -> "写日记"
+    NativeRoute.Iot -> "智能家居"
+    is NativeRoute.Vault -> "保险箱"
+    NativeRoute.Shared -> "共享"
+    is NativeRoute.Help -> "帮助"
+    NativeRoute.Tree -> "家谱"
+    is NativeRoute.Chat -> "聊天室"
+    NativeRoute.Kitchen -> "厨房"
+    NativeRoute.KitchenIngredients -> "食材库"
+    is NativeRoute.RecipeDetail -> "菜谱详情"
+    is NativeRoute.RecipeEdit -> "编辑菜谱"
+    NativeRoute.StorageFiles -> "文件"
+    is NativeRoute.Health -> "健康"
+    is NativeRoute.HealthShared -> "健康报表"
+    NativeRoute.Item -> "物品"
+    is NativeRoute.LibraryList -> "图书"
+    is NativeRoute.LibraryEdit -> "编辑图书"
+    is NativeRoute.LibraryDetail -> "图书详情"
+    is NativeRoute.LibraryReader -> "阅读"
+    is NativeRoute.Book -> "记账"
+    NativeRoute.Weather -> "天气"
+    NativeRoute.Tools -> "工具箱"
+    is NativeRoute.Tool -> when (route.code) {
+        "mindmap" -> if (route.id != null) "脑图编辑" else "脑图"
+        "pdf" -> "PDF 转换"
+        "image" -> "图片工具"
+        "file" -> "文件工具"
+        "color" -> "颜色工具"
+        "unit" -> "单位换算"
+        "world-time" -> "世界时间"
+        "almanac" -> "老黄历"
+        "markdown" -> "Markdown 阅读"
+        "loan" -> "贷款计算"
+        else -> route.code
+    }
+    is NativeRoute.AiPlayground -> "AI 助手"
+    NativeRoute.Music -> "音乐"
+    NativeRoute.Cinema -> "放映厅"
+    is NativeRoute.CinemaDetail -> "放映厅详情"
 }
 
 /**
- * 手机底栏,逐条对齐 web MobileTabBar.vue:
- * 高 56dp + 底部安全区;浅色半透白 / 深色 card 92% / 暖居 card-2 + 书布;
- * top 3dp 条居中 28dp 叶绿圆角条跟随当前格;中心拍摄 50dp 圆钮上移(margin-top:-34px → 顶部 -14dp)
- * 160deg 径向渐变、26dp 相机图标、栏体色 3dp 描边;图标激活 -2dp 上移 + 1.1 放大。
+ * 当前高亮槽位,对齐 web MobileLayout.activeCode + isMobileTabActive:
+ * 只有路由命中某个页签路径(或前缀,详情页也算)才点亮;设置/消息/成员/任务等模块页保持全不亮。
  */
+private fun phoneActiveCode(top: NativeRoute?, tabs: List<MobileTabItem>): String {
+    if (top == null) return "home"
+    val path = routePathOf(top)
+    val hit = tabs.firstOrNull { tab ->
+        if (tab.shellTab != null || tab.capture || tab.path.isBlank()) return@firstOrNull false
+        val base = tab.path.substringBefore('?').trimEnd('/')
+        path == base || path.startsWith("$base/")
+    }
+    if (hit != null) return hit.code
+    return when (path) {
+        "/me" -> tabs.firstOrNull { it.shellTab == "me" }?.code.orEmpty()
+        "/plan" -> tabs.firstOrNull { it.path == "/plan" }?.code.orEmpty()
+        else -> ""
+    }
+}
+
 @Composable
 private fun PhoneTabBar(
-    selected: Int,
+    tabs: List<MobileTabItem>,
+    activeCode: String,
     capturing: Boolean,
-    onSelect: (Int) -> Unit,
+    onPick: (MobileTabItem) -> Unit,
+    onEdit: () -> Unit,
 ) {
     val palette = LocalPalette.current
     val captureBorder = if (palette.isDark) palette.card.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)
     val borderTop = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val activeIndex = tabs.indexOfFirst { it.code == activeCode }
     Column(modifier = Modifier.fillMaxWidth().clothBackground(palette)) {
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(borderTop))
         BoxWithConstraints(
@@ -453,11 +867,15 @@ private fun PhoneTabBar(
                 .navigationBarsPadding()
                 .height(56.dp),
         ) {
-            val slotWidth = maxWidth / PHONE_TABS.size
-            if (selected in PHONE_TABS.indices && !PHONE_TABS[selected].capture) {
+            val slotWidth = maxWidth / tabs.size.coerceAtLeast(1)
+            val indicatorX by animateDpAsState(
+                targetValue = slotWidth * activeIndex.coerceAtLeast(0).toFloat(),
+                label = "mobileTabIndicatorX",
+            )
+            if (activeIndex in tabs.indices && !tabs[activeIndex].capture) {
                 Box(
                     modifier = Modifier
-                        .offset(x = slotWidth * selected.toFloat())
+                        .offset(x = indicatorX)
                         .width(slotWidth)
                         .height(3.dp)
                         .align(Alignment.TopStart),
@@ -476,19 +894,32 @@ private fun PhoneTabBar(
                 modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PHONE_TABS.forEachIndexed { index, spec ->
-                    val active = index == selected
+                tabs.forEach { spec ->
+                    val active = spec.code == activeCode
                     val tint = if (active) palette.leafInk else palette.text2
-                    val interaction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                onClick = { onSelect(index) },
-                            ),
+                            .pointerInput(spec.code, spec.capture) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    var finished = false
+                                    var up: PointerInputChange? = null
+                                    up = withTimeoutOrNull(550L) {
+                                        val result = waitForUpOrCancellation()
+                                        finished = true
+                                        result
+                                    }
+                                    if (!finished) {
+                                        // 长按 550ms 进入编辑,抬手不再触发一次跳转(对齐 MobileTabBar.vue)
+                                        onEdit()
+                                        waitForUpOrCancellation()
+                                    } else if (up != null) {
+                                        onPick(spec)
+                                    }
+                                }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (spec.capture) {
@@ -532,26 +963,24 @@ private fun PhoneTabBar(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
-                                if (spec.glyph != null) {
-                                    Box(
-                                        modifier = Modifier.graphicsLayer {
-                                            if (active) {
-                                                translationY = -2.dp.toPx()
-                                                scaleX = 1.1f
-                                                scaleY = 1.1f
-                                            }
-                                        },
-                                    ) {
-                                        EpGlyphIcon(
-                                            glyph = spec.glyph,
-                                            tint = tint,
-                                            size = 22.dp,
-                                        )
-                                    }
+                                Box(
+                                    modifier = Modifier.graphicsLayer {
+                                        if (active) {
+                                            translationY = -2.dp.toPx()
+                                            scaleX = 1.1f
+                                            scaleY = 1.1f
+                                        }
+                                    },
+                                ) {
+                                    EpGlyphIcon(
+                                        glyph = mobileTabGlyph(spec.code),
+                                        tint = tint,
+                                        size = 22.dp,
+                                    )
                                 }
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = spec.label,
+                                    text = spec.title,
                                     color = tint,
                                     fontSize = 11.sp,
                                     lineHeight = 12.1.sp,
@@ -580,6 +1009,7 @@ private fun TabletShell(
     familyDescription: String,
     familyCover: String?,
     modules: List<HomeModule>,
+    hasOps: Boolean,
     stack: SnapshotStateList<NativeRoute>,
     onPush: (NativeRoute) -> Unit,
     onPop: () -> Unit,
@@ -689,20 +1119,21 @@ private fun TabletShell(
                     user = user,
                     familyName = familyName,
                     modules = modules,
+                    hasOps = hasOps,
                     activeRoute = stack.lastOrNull(),
                     onUserClick = {
-                        if (user != null && stack.lastOrNull() != NativeRoute.Settings) {
-                            onPush(NativeRoute.Settings)
+                        if (user != null && stack.lastOrNull() !is NativeRoute.Settings) {
+                            onPush(NativeRoute.Settings())
                         }
                     },
                     onPickEntry = { entry ->
                         when (val dest = NavCatalog.destinationFor(entry)) {
                             is ModuleDestination.NativeTarget -> when (dest.target) {
-                                NativeTabTarget.ALBUM -> onPush(NativeRoute.AlbumList)
+                                NativeTabTarget.ALBUM -> onPush(NativeRoute.AlbumList())
                                 NativeTabTarget.SCHEDULE -> onPush(NativeRoute.SchedulePage(entry.code))
                                 NativeTabTarget.TASKS -> onPush(NativeRoute.Tasks)
                                 NativeTabTarget.MEMBERS -> onPush(NativeRoute.Members)
-                                NativeTabTarget.SETTINGS -> onPush(NativeRoute.Settings)
+                                NativeTabTarget.SETTINGS -> onPush(NativeRoute.Settings())
                             }
                             is ModuleDestination.WebTarget -> onPush(NativeRoutes.routeFor(dest.path, dest.title))
                         }
@@ -736,6 +1167,7 @@ private fun TabletShell(
                             user = user,
                             onBack = onPop,
                             onPush = onPush,
+                            onHome = onHome,
                             openWeb = openWeb,
                         )
                     } else {
@@ -745,9 +1177,9 @@ private fun TabletShell(
                             onOpenTab = onRootTab,
                             onOpenTasks = { onPush(NativeRoute.Tasks) },
                             onOpenMembers = { onPush(NativeRoute.Members) },
-                            onOpenSettings = { onPush(NativeRoute.Settings) },
+                            onOpenSettings = { onPush(NativeRoute.Settings()) },
                             onOpenNotifications = { onPush(NativeRoute.Notifications) },
-                            onOpenAlbum = { onPush(NativeRoute.AlbumList) },
+                            onOpenAlbum = { onPush(NativeRoute.AlbumList()) },
                         )
                     }
                 }
@@ -820,12 +1252,13 @@ private fun TabletSidebar(
     user: AuthUser?,
     familyName: String,
     modules: List<HomeModule>,
+    hasOps: Boolean,
     activeRoute: NativeRoute?,
     onUserClick: () -> Unit,
     onPickEntry: (ModuleEntry) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val entries = remember(modules) { NavCatalog.entries(modules) }
+    val entries = remember(modules, hasOps) { NavCatalog.entries(modules, hasOps) }
     val groups = remember(entries) { NavCatalog.groups(entries) }
     var expanded by remember { mutableStateOf(setOf(NavCatalog.GROUP_CONTENT)) }
     val activeCode = activeNavCode(activeRoute)
@@ -993,11 +1426,12 @@ private const val HOME_NAV_CODE = "__home__"
 
 private fun activeNavCode(route: NativeRoute?): String? = when (route) {
     null -> HOME_NAV_CODE
-    is NativeRoute.AlbumDetail, NativeRoute.AlbumList -> "album"
+    is NativeRoute.AlbumDetail, is NativeRoute.AlbumList, is NativeRoute.AlbumShared -> "album"
+    is NativeRoute.Share -> "__share__"
     is NativeRoute.SchedulePage -> route.code
     NativeRoute.Tasks -> "task"
     NativeRoute.Members -> "member"
-    NativeRoute.Settings -> "settings"
+    is NativeRoute.Settings -> "settings"
     NativeRoute.MePage -> "__me__"
     NativeRoute.Messages -> "messages"
     NativeRoute.Notifications -> "notifications"
@@ -1012,6 +1446,19 @@ private fun activeNavCode(route: NativeRoute?): String? = when (route) {
     is NativeRoute.Vault -> "vault"
     NativeRoute.Shared -> "shared"
     is NativeRoute.Help -> "help"
+    is NativeRoute.AiPlayground, NativeRoute.Tools, is NativeRoute.Tool -> "tools"
+    NativeRoute.Tree -> "tree"
+    NativeRoute.Kitchen, NativeRoute.KitchenIngredients, is NativeRoute.RecipeDetail, is NativeRoute.RecipeEdit -> "kitchen"
+    is NativeRoute.Health, is NativeRoute.HealthShared -> "health"
+    is NativeRoute.LibraryList, is NativeRoute.LibraryDetail, is NativeRoute.LibraryEdit,
+    is NativeRoute.LibraryReader -> "library"
+    NativeRoute.Item -> "item"
+    is NativeRoute.Book -> "book"
+    NativeRoute.Cinema, is NativeRoute.CinemaDetail -> "cinema"
+    is NativeRoute.Chat -> "chat"
+    NativeRoute.Music -> "music"
+    NativeRoute.Weather -> "weather"
+    NativeRoute.StorageFiles -> "storage"
     is NativeRoute.Web -> NavCatalog.NAV_PATHS.entries.firstOrNull { (_, path) ->
         route.path == path || route.path.startsWith("$path/")
     }?.key

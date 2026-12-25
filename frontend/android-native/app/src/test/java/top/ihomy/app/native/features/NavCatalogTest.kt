@@ -34,7 +34,7 @@ class NavCatalogTest {
         val entries = NavCatalog.entries(modules)
         val codes = entries.map { it.code }
 
-        assertEquals(listOf("blog", "weather", "album", "reminder", "games", "help"), codes)
+        assertEquals(listOf("blog", "weather", "album", "reminder", "games", "settings", "help"), codes)
         assertFalse(codes.contains("ops"))
         assertFalse(codes.contains("unknown"))
         assertFalse(codes.contains("chat"))
@@ -56,7 +56,7 @@ class NavCatalogTest {
             HomeModule(id = 2, code = "help", title = "帮助", category = "system", sortOrder = 6, enabled = 1),
         )
         val entries = NavCatalog.entries(modules)
-        assertEquals(listOf("weather", "help"), entries.map { it.code })
+        assertEquals(listOf("weather", "help", "settings"), entries.map { it.code })
     }
 
     @Test

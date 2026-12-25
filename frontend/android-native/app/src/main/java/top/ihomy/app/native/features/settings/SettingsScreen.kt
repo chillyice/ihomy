@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,9 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,24 +47,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
-import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.auth.FamilySummary
-import top.ihomy.app.nativeclient.core.config.AppConfig
-import top.ihomy.app.nativeclient.core.design.ChoiceChip
+import top.ihomy.app.nativeclient.core.design.EpConfirmDialog
 import top.ihomy.app.nativeclient.core.design.EpGlyph
 import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
-import top.ihomy.app.nativeclient.core.design.GcButton
-import top.ihomy.app.nativeclient.core.design.IhomyCard
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PageHeader
-import top.ihomy.app.nativeclient.core.design.SectionLabel
-import top.ihomy.app.nativeclient.core.design.SettingsIcon
-import top.ihomy.app.nativeclient.core.design.TagChip
 import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.design.paperSurface
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
-import top.ihomy.app.nativeclient.features.me.roleLabel
+import top.ihomy.app.nativeclient.features.storage.StorageScreen
 
 /** 设置大类:移动端列表与桌面侧栏共用(对齐 web Settings.vue PANELS) */
 private data class SettingsPanel(
@@ -83,10 +73,24 @@ private data class SettingsGroup(
     val ids: List<String>,
 )
 
+/** 旧 ?tab= 别名:合并后落地到新大类,旧链接（放映厅/相册/日程等页面跳转）不失效 */
+private val TAB_ALIAS = mapOf(
+    "daily" to "content",
+    "weather" to "content",
+    "theme" to "appearance",
+    "light" to "appearance",
+    "display" to "appearance",
+)
+
+/** 合并后旧链接仍指向某一小块:进页直接滚到那张卡（面板内按语义 key 定位） */
+private val TAB_ANCHOR_KEYS = setOf("daily", "weather", "theme", "light", "display")
+
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
+    initialTab: String? = null,
+    onOpenFiles: () -> Unit = {},
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -94,13 +98,16 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
 
     val theme by env.themeStore.theme.collectAsState()
-    val mode by env.themeStore.mode.collectAsState()
-    val autoMode by env.themeStore.autoMode.collectAsState()
     val user = env.session.currentUserSnapshot()
 
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var loggingOut by remember { mutableStateOf(false) }
     var familyName by remember { mutableStateOf("") }
-    var activeId by remember { mutableStateOf(if (device.isTablet) "profile" else "") }
+    // rawTab 保留旧别名（daily/weather/theme/light/display），用于决定锚点
+    var rawTab by remember { mutableStateOf(initialTab.orEmpty()) }
+    LaunchedEffect(initialTab) {
+        if (initialTab != null) rawTab = initialTab
+    }
     val phoneScroll = rememberScrollState()
     val tabletScroll = rememberScrollState()
 
@@ -152,26 +159,42 @@ fun SettingsScreen(
     // 移动端目录把「家庭」组提到最前(web SettingsDirectory.orderedGroups)
     val directoryGroups = groups.filter { it.first.key == "family" } + groups.filter { it.first.key != "family" }
 
+    val aliasId = TAB_ALIAS[rawTab] ?: rawTab
     val resolvedActiveId = when {
-        activeId.isNotBlank() && panelById.containsKey(activeId) -> activeId
+        aliasId.isNotBlank() && panelById.containsKey(aliasId) -> aliasId
         device.isTablet -> if (panelById.containsKey("profile")) "profile" else visiblePanels.firstOrNull()?.id.orEmpty()
         else -> ""
     }
     val activePanel = panelById[resolvedActiveId]
+    val anchor = rawTab.takeIf { it in TAB_ANCHOR_KEYS && resolvedActiveId.isNotBlank() }
 
     LaunchedEffect(resolvedActiveId) {
         tabletScroll.scrollTo(0)
         phoneScroll.scrollTo(0)
     }
     BackHandler(enabled = device.isPhone && resolvedActiveId.isNotBlank()) {
-        activeId = ""
+        rawTab = ""
+    }
+
+    fun logout() {
+        if (loggingOut) return
+        loggingOut = true
+        scope.launch {
+            try {
+                env.session.logout()
+                showLogoutConfirm = false
+                rawTab = ""
+            } finally {
+                loggingOut = false
+            }
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
         PageHeader(
             title = "设置",
             onBack = {
-                if (device.isPhone && resolvedActiveId.isNotBlank()) activeId = "" else onBack()
+                if (device.isPhone && resolvedActiveId.isNotBlank()) rawTab = "" else onBack()
             },
         )
 
@@ -188,70 +211,111 @@ fun SettingsScreen(
                 SettingsSidebar(
                     groups = groups,
                     activeId = resolvedActiveId,
-                    onSelect = { activeId = it },
+                    onSelect = { rawTab = it },
                     modifier = Modifier.width(190.dp).fillMaxHeight(),
                 )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(tabletScroll),
-                ) {
-                    if (activePanel != null) {
-                        SettingsPanelBody(
-                            panel = activePanel,
-                            user = user,
-                            theme = theme,
-                            mode = mode,
-                            autoMode = autoMode,
-                            onSetTheme = { env.themeStore.setTheme(it) },
-                            onSetAutoMode = { env.themeStore.setAutoMode(true) },
-                            onSetMode = { env.themeStore.setMode(it) },
+                if (activePanel?.id == "storage") {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    ) {
+                        StorageScreen(
+                            onBack = {},
                             onOpenWeb = onOpenWeb,
-                            onLogoutRequest = { showLogoutConfirm = true },
+                            onOpenFiles = onOpenFiles,
                         )
-                        Spacer(Modifier.height(16.dp))
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(tabletScroll),
+                    ) {
+                        if (activePanel != null) {
+                            SettingsPanelBody(
+                                panel = activePanel,
+                                anchor = anchor,
+                                onOpenPrivacy = { rawTab = "privacy" },
+                                onLogoutRequest = { showLogoutConfirm = true },
+                                onLogout = onBack,
+                                onOpenHealth = { rawTab = "health" },
+                                onOpenWeb = onOpenWeb,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                        }
                     }
                 }
             }
         } else {
-            // 移动端:`.page` 左右 12 + `.settings-mobile` 14/clamp/20 的内边距叠加
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(phoneScroll)
-                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
-            ) {
+            if (activePanel?.id == "storage") {
+                // 存储管理复用 features/storage/StorageScreen（整页 Scaffold,自带标题栏）
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 20.dp),
+                        .weight(1f)
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp),
                 ) {
-                    if (activePanel == null) {
-                        SettingsDirectoryContent(
-                            groups = directoryGroups,
-                            familyName = familyName,
-                            onOpen = { activeId = it },
-                        )
-                    } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, top = 14.dp),
+                    ) {
                         SettingsPanelBar(
                             panel = activePanel,
-                            onBack = { activeId = "" },
+                            onBack = { rawTab = "" },
                         )
-                        Spacer(Modifier.height(12.dp))
-                        SettingsPanelBody(
-                            panel = activePanel,
-                            user = user,
-                            theme = theme,
-                            mode = mode,
-                            autoMode = autoMode,
-                            onSetTheme = { env.themeStore.setTheme(it) },
-                            onSetAutoMode = { env.themeStore.setAutoMode(true) },
-                            onSetMode = { env.themeStore.setMode(it) },
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    ) {
+                        StorageScreen(
+                            onBack = {},
                             onOpenWeb = onOpenWeb,
-                            onLogoutRequest = { showLogoutConfirm = true },
+                            onOpenFiles = onOpenFiles,
                         )
+                    }
+                }
+            } else {
+                // 移动端:`.page` 左右 12 + `.settings-mobile` 14/clamp/20 的内边距叠加
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(phoneScroll)
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 20.dp),
+                    ) {
+                        if (activePanel == null) {
+                            SettingsDirectoryContent(
+                                groups = directoryGroups,
+                                familyName = familyName,
+                                onOpen = { rawTab = it },
+                            )
+                        } else {
+                            SettingsPanelBar(
+                                panel = activePanel,
+                                onBack = { rawTab = "" },
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            SettingsPanelBody(
+                                panel = activePanel,
+                                anchor = anchor,
+                                onOpenPrivacy = { rawTab = "privacy" },
+                                onLogoutRequest = { showLogoutConfirm = true },
+                                onLogout = onBack,
+                                onOpenHealth = { rawTab = "health" },
+                                onOpenWeb = onOpenWeb,
+                            )
+                        }
                     }
                 }
             }
@@ -259,27 +323,12 @@ fun SettingsScreen(
     }
 
     if (showLogoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showLogoutConfirm = false },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = palette.card,
-            titleContentColor = palette.text,
-            textContentColor = palette.text2,
-            title = { Text("退出登录") },
-            text = { Text("退出后需要重新输入账号密码登录，确定退出吗？") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showLogoutConfirm = false
-                    scope.launch { env.session.logout() }
-                }) {
-                    Text("退出", color = palette.danger, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) {
-                    Text("取消", color = palette.text2)
-                }
-            },
+        EpConfirmDialog(
+            title = "退出登录",
+            message = "确定退出登录吗?",
+            onDismiss = { if (!loggingOut) showLogoutConfirm = false },
+            onConfirm = { logout() },
+            busy = loggingOut,
         )
     }
 }
@@ -478,7 +527,7 @@ private fun FamilyCoverEntry(
                     .background(Brush.radialGradient(listOf(palette.card, Color.Transparent))),
                 contentAlignment = Alignment.Center,
             ) {
-                SettingsIcon("family", size = 60.dp)
+                SettingsIconBadge("family", size = 60.dp)
             }
         }
     }
@@ -498,7 +547,7 @@ private fun FamilySmallEntry(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        SettingsIcon(panel.id, size = 28.dp)
+        SettingsIconBadge(panel.id, size = 28.dp)
         Text(
             text = panel.label,
             color = palette.text,
@@ -563,7 +612,7 @@ private fun AccountGridEntry(
             modifier = Modifier.padding(end = 18.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            SettingsIcon(panel.id, size = 36.dp)
+            SettingsIconBadge(panel.id, size = 36.dp)
             Text(
                 text = panel.label,
                 color = palette.text,
@@ -607,7 +656,7 @@ private fun AccountPrivacyRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SettingsIcon(panel.id, size = 36.dp)
+        SettingsIconBadge(panel.id, size = 36.dp)
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -649,7 +698,7 @@ private fun PlainGroupEntries(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SettingsIcon(panel.id, size = 36.dp)
+                SettingsIconBadge(panel.id, size = 36.dp)
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -729,7 +778,7 @@ private fun SettingsSidebar(
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SettingsIcon(panel.id, size = 26.dp)
+                    SettingsIconBadge(panel.id, size = 26.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = panel.label,
@@ -762,7 +811,7 @@ private fun SettingsPanelBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SettingsIcon(panel.id, size = 32.dp)
+        SettingsIconBadge(panel.id, size = 32.dp)
         Text(
             text = panel.label,
             color = palette.text,
@@ -797,227 +846,36 @@ private fun SettingsPanelBar(
 @Composable
 private fun SettingsPanelBody(
     panel: SettingsPanel,
-    user: AuthUser?,
-    theme: String,
-    mode: String,
-    autoMode: Boolean,
-    onSetTheme: (String) -> Unit,
-    onSetAutoMode: () -> Unit,
-    onSetMode: (String) -> Unit,
-    onOpenWeb: (String, String) -> Unit,
+    anchor: String?,
+    onOpenPrivacy: () -> Unit,
     onLogoutRequest: () -> Unit,
+    onLogout: () -> Unit,
+    onOpenHealth: () -> Unit,
+    onOpenWeb: (String, String) -> Unit,
 ) {
     when (panel.id) {
-        "profile" -> ProfilePanel(
-            user = user,
-            onOpenWeb = onOpenWeb,
+        "profile" -> SettingsProfilePanel(
+            onOpenPrivacy = onOpenPrivacy,
             onLogoutRequest = onLogoutRequest,
         )
-        "appearance" -> AppearancePanel(
-            theme = theme,
-            mode = mode,
-            autoMode = autoMode,
-            onSetTheme = onSetTheme,
-            onSetAutoMode = onSetAutoMode,
-            onSetMode = onSetMode,
-            onOpenWeb = onOpenWeb,
-        )
-        else -> WebSettingsEntry(
-            panel = panel,
-            onOpenWeb = onOpenWeb,
-        )
-    }
-}
-
-@Composable
-private fun ProfilePanel(
-    user: AuthUser?,
-    onOpenWeb: (String, String) -> Unit,
-    onLogoutRequest: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionLabel("账号")
-        IhomyCard(padding = PaddingValues(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = user?.displayName ?: "家人",
-                        color = palette.text,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = user?.username ?: "未获取到账号信息",
-                        color = palette.text3,
-                        fontSize = 12.sp,
-                    )
-                }
-                TagChip(roleLabel(user?.role))
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenWeb("/settings", "账号与安全") }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "账号与安全设置",
-                    color = palette.brand,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f),
-                )
-                EpGlyphIcon(EpGlyph.ArrowRight, palette.text3, size = 14.dp)
-            }
-        }
-
-        Spacer(Modifier.height(4.dp))
-        SectionLabel("更多设置")
-        IhomyCard(padding = PaddingValues(4.dp)) {
-            SettingsNavRow("完整设置", "消息通知、隐私与家庭设置") { onOpenWeb("/settings", "设置") }
-            SettingsNavRow("分享给我的", "亲友圈里别的家庭分享的内容") { onOpenWeb("/shared", "分享给我的") }
-            SettingsNavRow("帮助与反馈", "使用说明与常见问题") { onOpenWeb("/help", "帮助") }
-            SettingsNavRow("公告", "查看系统公告") { onOpenWeb("/announcement", "公告") }
-        }
-
-        Spacer(Modifier.height(4.dp))
-        SectionLabel("关于")
-        IhomyCard(padding = PaddingValues(16.dp)) {
-            InfoRow("版本", AppConfig.appVersion)
-            Spacer(Modifier.height(8.dp))
-            InfoRow("接口地址", AppConfig.apiBase)
-        }
-
-        IhomyCard(
-            padding = PaddingValues(14.dp),
-            onClick = onLogoutRequest,
+        "privacy" -> SettingsPrivacyPanel(onLogout = onLogout)
+        "health" -> SettingsHealthPanel()
+        "family" -> SettingsFamilyPanel(onOpenWeb = onOpenWeb)
+        "pointsRule" -> SettingsPointsPanel()
+        "ai" -> SettingsAiPanel()
+        "backup" -> SettingsBackupPanel()
+        "content" -> ContentSettingsPanel(initialAnchor = anchor)
+        "media" -> SettingsMediaPanel()
+        "appearance" -> AppearanceSettingsPanel(initialAnchor = anchor)
+        "features" -> SettingsFeaturePanel()
+        "capabilities" -> SettingsDevicePanel(onOpenHealth = onOpenHealth)
+        "client" -> SettingsClientPanel()
+        // storage 由 SettingsScreen 单独整页承载
+        else -> Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "退出登录",
-                color = palette.danger,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
+            Text("暂无内容", color = LocalPalette.current.text3, fontSize = 13.sp)
         }
-    }
-}
-
-@Composable
-private fun AppearancePanel(
-    theme: String,
-    mode: String,
-    autoMode: Boolean,
-    onSetTheme: (String) -> Unit,
-    onSetAutoMode: () -> Unit,
-    onSetMode: (String) -> Unit,
-    onOpenWeb: (String, String) -> Unit,
-) {
-    val palette = LocalPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionLabel("外观")
-        IhomyCard(padding = PaddingValues(16.dp)) {
-            Text("主题", color = palette.text2, fontSize = 12.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemePalettes.themes.forEach { option ->
-                    ChoiceChip(option.label, theme == option.id) { onSetTheme(option.id) }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Text("晨暮", color = palette.text2, fontSize = 12.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceChip("自动", autoMode) { onSetAutoMode() }
-                ChoiceChip("晨", !autoMode && mode == ThemePalettes.DAWN) {
-                    onSetMode(ThemePalettes.DAWN)
-                }
-                ChoiceChip("暮", !autoMode && mode == ThemePalettes.DUSK) {
-                    onSetMode(ThemePalettes.DUSK)
-                }
-            }
-        }
-        GcButton(
-            text = "打开完整外观设置",
-            onClick = { onOpenWeb("/settings?tab=appearance", "外观与显示") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun WebSettingsEntry(
-    panel: SettingsPanel,
-    onOpenWeb: (String, String) -> Unit,
-) {
-    val palette = LocalPalette.current
-    IhomyCard(padding = PaddingValues(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SettingsIcon(panel.id, size = 36.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = panel.label,
-                    color = palette.text,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (!panel.summary.isNullOrBlank()) {
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = panel.summary,
-                        color = palette.text2,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = "该分类的完整配置在站内设置页中维护。",
-            color = palette.text2,
-            fontSize = 13.sp,
-            lineHeight = 20.sp,
-        )
-        Spacer(Modifier.height(14.dp))
-        GcButton(
-            text = "打开完整设置",
-            primary = true,
-            onClick = { onOpenWeb("/settings?tab=${panel.id}", panel.label) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun SettingsNavRow(title: String, subtitle: String, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(2.dp))
-            Text(subtitle, color = palette.text3, fontSize = 11.sp)
-        }
-        EpGlyphIcon(EpGlyph.ArrowRight, palette.text3, size = 14.dp)
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    val palette = LocalPalette.current
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = palette.text2, fontSize = 13.sp)
-        Spacer(Modifier.weight(1f))
-        Text(value, color = palette.text, fontSize = 13.sp)
     }
 }

@@ -36,8 +36,17 @@ class ApiClient(
     suspend inline fun <reified T> delete(path: String, query: Map<String, String?> = emptyMap()): T =
         authorized { token -> http.delete(path, query, token = token) }
 
+    suspend inline fun <reified T, reified B> deleteJson(path: String, body: B): T =
+        authorized { token -> http.deleteJson(path, json.encodeToString(body), token = token) }
+
+    suspend inline fun <reified T> deleteJson(path: String, query: Map<String, String?>): T =
+        authorized { token -> http.deleteJson(path, "{}", query, token = token) }
+
     suspend inline fun <reified T> postMultipart(path: String, parts: List<MultipartBody.Part>): T =
         authorized { token -> http.postMultipart(path, parts, token = token) }
+
+    suspend inline fun <reified T> postMultipartLong(path: String, parts: List<MultipartBody.Part>): T =
+        authorized { token -> http.postMultipartLong(path, parts, token = token) }
 
     @PublishedApi
     internal suspend inline fun <reified T> authorized(

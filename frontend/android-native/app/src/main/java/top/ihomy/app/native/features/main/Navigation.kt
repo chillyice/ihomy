@@ -9,12 +9,22 @@ import java.net.URLDecoder
 sealed interface NativeRoute {
     data class AlbumDetail(val albumId: Long, val name: String) : NativeRoute
     data class Web(val path: String, val title: String) : NativeRoute
-    data class SchedulePage(val code: String = "reminder") : NativeRoute
-    data object AlbumList : NativeRoute
+    data class SchedulePage(
+        val code: String = "reminder",
+        val tab: String? = null,
+        val date: String? = null,
+        val focus: Long? = null,
+        val isNew: Boolean = false,
+        val kind: String? = null,
+        val kindId: Long? = null,
+    ) : NativeRoute
+    data class AlbumList(val openCascade: Boolean = false) : NativeRoute
+    data class AlbumShared(val token: String) : NativeRoute
+    data class Share(val receivedAt: Long = 0L) : NativeRoute
     data object Messages : NativeRoute
     data object Members : NativeRoute
     data object Notifications : NativeRoute
-    data object Settings : NativeRoute
+    data class Settings(val tab: String? = null) : NativeRoute
     data object Tasks : NativeRoute
     data object MePage : NativeRoute
     data object Announcement : NativeRoute
@@ -37,6 +47,28 @@ sealed interface NativeRoute {
     ) : NativeRoute
     data object Shared : NativeRoute
     data class Help(val anchor: String? = null) : NativeRoute
+    data object Tree : NativeRoute
+    data class Chat(val peerId: Long? = null) : NativeRoute
+    data object Kitchen : NativeRoute
+    data object KitchenIngredients : NativeRoute
+    data class RecipeDetail(val recipeId: Long) : NativeRoute
+    data class RecipeEdit(val recipeId: Long? = null) : NativeRoute
+    data object StorageFiles : NativeRoute
+    data class Health(val tab: String? = null, val metric: String? = null) : NativeRoute
+    data class HealthShared(val token: String) : NativeRoute
+    data object Item : NativeRoute
+    data class LibraryList(val initialBookId: Long? = null) : NativeRoute
+    data class LibraryEdit(val bookId: Long? = null) : NativeRoute
+    data class LibraryDetail(val bookId: Long) : NativeRoute
+    data class LibraryReader(val bookId: Long) : NativeRoute
+    data class Book(val tab: String? = null) : NativeRoute
+    data object Weather : NativeRoute
+    data object Tools : NativeRoute
+    data class Tool(val code: String, val id: Long? = null) : NativeRoute
+    data class AiPlayground(val anchor: String? = null) : NativeRoute
+    data object Music : NativeRoute
+    data object Cinema : NativeRoute
+    data class CinemaDetail(val itemId: Long) : NativeRoute
 }
 
 /** 站内路径 → 原生页面;未覆盖的路径保留 WebView 兜底。 */
@@ -76,8 +108,84 @@ object NativeRoutes {
                 return NativeRoute.DiaryBook(it, queryParam("entry")?.toLongOrNull())
             }
         }
+        // 厨房:/kitchen、/kitchen/ingredients、/kitchen/recipe/new、/kitchen/recipe/{id}[/edit]
+        if (clean == "/kitchen/recipe/new") return NativeRoute.RecipeEdit(null)
+        if (clean.startsWith("/kitchen/recipe/")) {
+            val rest = clean.removePrefix("/kitchen/recipe/")
+            if (rest.endsWith("/edit")) {
+                rest.removeSuffix("/edit").toLongOrNull()?.let { return NativeRoute.RecipeEdit(it) }
+            } else {
+                rest.toLongOrNull()?.let { return NativeRoute.RecipeDetail(it) }
+            }
+        }
+        // 图书:/library/edit/{id?};其余图书路径由页面内处理或回落 WebView
+        if (clean == "/library/edit") return NativeRoute.LibraryEdit(null)
+        if (clean.startsWith("/library/edit/")) {
+            clean.removePrefix("/library/edit/").toLongOrNull()?.let { return NativeRoute.LibraryEdit(it) }
+        }
+        // 放映厅详情:/cinema/{itemId}
+        if (clean.startsWith("/cinema/")) {
+            clean.removePrefix("/cinema/").toLongOrNull()?.let { return NativeRoute.CinemaDetail(it) }
+        }
+        // 工具箱原生子页:/tools/{code}、/tools/mindmap/{id}
+        if (clean == "/tools/mindmap") return NativeRoute.Tool("mindmap")
+        if (clean.startsWith("/tools/mindmap/")) {
+            clean.removePrefix("/tools/mindmap/").toLongOrNull()?.let { return NativeRoute.Tool("mindmap", it) }
+        }
+        when (clean) {
+            "/tools/pdf" -> return NativeRoute.Tool("pdf")
+            "/tools/image" -> return NativeRoute.Tool("image")
+            "/tools/file" -> return NativeRoute.Tool("file")
+            "/tools/color" -> return NativeRoute.Tool("color")
+            "/tools/unit" -> return NativeRoute.Tool("unit")
+            "/tools/world-time" -> return NativeRoute.Tool("world-time")
+            "/tools/almanac" -> return NativeRoute.Tool("almanac")
+            "/tools/markdown" -> return NativeRoute.Tool("markdown")
+            "/tools/loan" -> return NativeRoute.Tool("loan")
+        }
+        // 健康报表公开快照:/health/shared/{token}
+        if (clean.startsWith("/health/shared/")) {
+            val token = clean.removePrefix("/health/shared/").trim('/')
+            if (token.isNotEmpty() && !token.contains('/')) return NativeRoute.HealthShared(token)
+        }
+        // 相册:/cascade、/album?cascade=1、/album/shared/{token}、/album/{id}
+        if (clean == "/cascade") return NativeRoute.AlbumList(openCascade = true)
+        if (clean == "/album") return NativeRoute.AlbumList(openCascade = queryParam("cascade") == "1")
+        if (clean.startsWith("/album/shared/")) {
+            val token = clean.removePrefix("/album/shared/").trim('/')
+            if (token.isNotEmpty() && !token.contains('/')) return NativeRoute.AlbumShared(token)
+        }
+        if (clean.startsWith("/album/")) {
+            clean.removePrefix("/album/").toLongOrNull()?.let {
+                return NativeRoute.AlbumDetail(it, title.ifBlank { "相册" })
+            }
+        }
+        // 计划与提醒:/plan(?date=&tab=&focus=&new=&kind=&id=)、/anniversary、/reminder
+        if (clean == "/plan" || clean == "/anniversary" || clean == "/reminder") {
+            val code = when (clean) {
+                "/anniversary" -> "anniversary"
+                "/reminder" -> "reminder"
+                else -> "plan"
+            }
+            val tab = queryParam("tab")?.takeIf { it.isNotBlank() }
+                ?: when (clean) {
+                    "/anniversary" -> "anniversary"
+                    "/reminder" -> "today"
+                    else -> null
+                }
+            return NativeRoute.SchedulePage(
+                code = code,
+                tab = tab,
+                date = queryParam("date")?.takeIf { it.isNotBlank() },
+                focus = queryParam("focus")?.toLongOrNull(),
+                isNew = queryParam("new") == "1",
+                kind = queryParam("kind")?.takeIf { it.isNotBlank() },
+                kindId = queryParam("id")?.toLongOrNull(),
+            )
+        }
         return when (clean) {
             "/announcement" -> NativeRoute.Announcement
+            "/share" -> NativeRoute.Share()
             "/points" -> NativeRoute.Points
             "/achievements" -> NativeRoute.Achievements
             "/recycle" -> NativeRoute.Recycle
@@ -91,6 +199,29 @@ object NativeRoutes {
             )
             "/shared" -> NativeRoute.Shared
             "/help" -> NativeRoute.Help(anchor = hash)
+            "/tree" -> NativeRoute.Tree
+            "/chat" -> NativeRoute.Chat(
+                peerId = (queryParam("peerId") ?: queryParam("userId") ?: queryParam("peer"))?.toLongOrNull(),
+            )
+            "/kitchen" -> NativeRoute.Kitchen
+            "/kitchen/ingredients" -> NativeRoute.KitchenIngredients
+            "/storage/files" -> NativeRoute.StorageFiles
+            "/health" -> NativeRoute.Health(
+                tab = queryParam("tab")?.takeIf { it.isNotBlank() },
+                metric = queryParam("metric")?.takeIf { it.isNotBlank() },
+            )
+            "/item" -> NativeRoute.Item
+            "/library" -> NativeRoute.LibraryList(queryParam("book")?.toLongOrNull())
+            "/book" -> NativeRoute.Book(queryParam("tab")?.takeIf { it.isNotBlank() })
+            "/settings" -> NativeRoute.Settings(queryParam("tab")?.takeIf { it.isNotBlank() })
+            "/member" -> if (queryParam("tab") == "tree") NativeRoute.Tree else NativeRoute.Members
+            "/task" -> NativeRoute.Tasks
+            "/notification" -> NativeRoute.Notifications
+            "/weather" -> NativeRoute.Weather
+            "/tools" -> NativeRoute.Tools
+            "/tools/ai-playground" -> NativeRoute.AiPlayground(hash)
+            "/music" -> NativeRoute.Music
+            "/cinema" -> NativeRoute.Cinema
             else -> NativeRoute.Web(path, title)
         }
     }

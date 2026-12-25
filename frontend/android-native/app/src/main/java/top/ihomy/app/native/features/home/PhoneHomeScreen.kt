@@ -33,7 +33,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,7 +70,6 @@ import top.ihomy.app.nativeclient.core.design.clothBackground
 import top.ihomy.app.nativeclient.core.design.paintedPaper
 import top.ihomy.app.nativeclient.core.models.FeedItem
 import top.ihomy.app.nativeclient.core.theme.Palette
-import top.ihomy.app.nativeclient.features.main.TAB_ALBUM
 
 private data class PhoneFeedFilter(val key: String, val label: String)
 
@@ -89,7 +90,7 @@ private val PHONE_FEED_FILTERS = listOf(
  * 手机首页:1:1 移植 web components/MobileHomeFeed.vue。
  * 暖居主题:17sp「家人动态」标题 + 书布筛选条 + 卡纸动态卡;其余主题:半透筛选条 + 白底卡。
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun PhoneHomeScreen(
     user: AuthUser?,
@@ -105,11 +106,26 @@ internal fun PhoneHomeScreen(
     var loadError by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var activeFilter by remember { mutableStateOf("all") }
+    var family by remember { mutableStateOf<PublicHomeFamily?>(null) }
+    var lastUserKey by remember { mutableStateOf<Pair<Long?, Boolean>>(null to false) }
 
-    LaunchedEffect(refreshKey) {
+    // 家庭门脸数据:与 web appStore.family 同源,均为 GET /public/home 的 family
+    LaunchedEffect(user?.id) {
+        family = runCatching { env.api.get<PublicHome>("/public/home").family }.getOrNull()
+    }
+
+    LaunchedEffect(user?.id, refreshKey) {
+        val userKey = user?.id to (user != null)
+        if (lastUserKey != userKey) {
+            lastUserKey = userKey
+            feeds = emptyList()
+            loadError = false
+        }
         loading = true
         try {
-            val data = env.api.get<List<FeedItem>>("/home/feed", mapOf("limit" to "20"))
+            // web useHomeFeed:登录且无分享参数走 /home/feed,游客/分享落地走 /public/feed
+            val path = if (user != null) "/home/feed" else "/public/feed"
+            val data = env.api.get<List<FeedItem>>(path, mapOf("limit" to "20"))
             feeds = data
             loadError = false
         } catch (_: Exception) {
@@ -137,12 +153,27 @@ internal fun PhoneHomeScreen(
 
     val listState = rememberLazyListState()
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // web usePullRefresh:手机首页作为首页 Tab,下拉重拉动态流
+    PullToRefreshBox(
+        isRefreshing = loading,
+        onRefresh = { refreshKey++ },
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+    ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().statusBarsPadding(),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = if (warm) 12.dp else 80.dp),
         ) {
+            val doorFamily = family
+            val showDoorSign = doorFamily != null && !doorFamily.coverImage.isNullOrBlank() &&
+                (user == null || doorFamily.id == null || doorFamily.id != user.familyId)
+            if (showDoorSign && doorFamily != null) {
+                item(key = "feed-door-sign") {
+                    Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                        HomeCoverBanner(family = doorFamily)
+                    }
+                }
+            }
             if (warm) {
                 item(key = "feed-heading") {
                     Text(
@@ -209,12 +240,9 @@ internal fun PhoneHomeScreen(
                             item = item,
                             index = index,
                             onClick = {
-                                if (item.type == "photo") {
-                                    onOpenTab(TAB_ALBUM)
-                                } else {
-                                    val path = feedPath(item)
-                                    if (path != null) onOpenWeb(path, feedRouteTitle(path))
-                                }
+                                // web MobileHomeFeed:goFeed 统一走 feedPath(f),photo 也进 /album
+                                val path = feedPath(item)
+                                if (path != null) onOpenWeb(path, feedRouteTitle(path))
                             },
                         )
                     }
@@ -392,8 +420,7 @@ private fun PhoneFeedCard(
                                 AsyncImage(
                                     model = AppConfig.fileUrl(url),
                                     contentDescription = item.descriptions.getOrNull(idx)
-                                        ?: feedSummary(item, 60)
-                                        .ifBlank { "照片" },
+                                        ?.takeIf { it.isNotBlank() } ?: "照片",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.width(imageWidth).fillMaxHeight(),
                                 )

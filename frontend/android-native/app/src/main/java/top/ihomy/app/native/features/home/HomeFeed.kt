@@ -186,8 +186,10 @@ internal fun paperFor(key: String): PaintedPaper = when (Math.floorMod(key.hashC
 
 @Serializable
 data class PublicHomeFamily(
+    val id: Long? = null,
     val name: String = "",
     val coverImage: String? = null,
+    val description: String? = null,
 )
 
 @Serializable

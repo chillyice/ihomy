@@ -1,0 +1,98 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Widget strings in English (device locale en); app name stays "ihomy" -->
+    <string name="widget_sign_in">Open ihomy to sign in</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_no_reminders">No reminders today</string>
+    <string name="widget_no_anniversary">No anniversary yet</string>
+    <string name="widget_today_desc">Today and recent schedule</string>
+    <string name="widget_reminder_desc">Today\'s reminder times</string>
+    <string name="widget_countdown_desc">Next anniversary countdown</string>
+    <string name="widget_book_desc">This month\'s income and spending</string>
+    <string name="widget_book_title">This month</string>
+    <string name="widget_book_expense">Spent</string>
+    <string name="widget_book_income">Income</string>
+    <string name="widget_book_balance">Balance</string>
+    <string name="widget_book_empty">Nothing recorded yet</string>
+    <string name="widget_book_count">%1$d entries</string>
+    <string name="widget_book_month">%1$d</string>
+    <string name="widget_toggle_done">Mark done</string>
+
+    <!-- Health Connect rationale (English) -->
+    <string name="health_rationale_title">Why ihomy reads health data</string>
+    <string name="health_rationale_body">ihomy reads only the health groups you approve (sleep, activity, vitals, body measurements) to show your own trends and, if you allow it, to family members. Data goes only to your family\'s ihomy server, never to third parties. You can revoke access in Health Connect or delete uploaded data in ihomy settings at any time.</string>
+    <string name="health_rationale_ok">Got it</string>
+
+    <!-- Launcher shortcuts (English) -->
+    <string name="shortcut_schedule">Schedule</string>
+    <string name="shortcut_schedule_long">Today\'s reminders and plans</string>
+    <string name="shortcut_book">Ledger</string>
+    <string name="shortcut_book_long">Add a household record</string>
+    <string name="shortcut_chat">Chat</string>
+    <string name="shortcut_chat_long">Open the family chat room</string>
+    <string name="shortcut_album">Album</string>
+    <string name="shortcut_album_long">Browse family albums</string>
+    <string name="shortcut_book_new">Add record</string>
+    <string name="shortcut_book_new_long">Open a new record right away</string>
+    <string name="shortcut_reminder_new">New reminder</string>
+    <string name="shortcut_reminder_new_long">Open the new reminder form</string>
+    <string name="shortcut_book_voice">Voice record</string>
+    <string name="shortcut_book_voice_long">Say it and record it</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_search_long">Search family content</string>
+
+    <!-- Quick settings tiles -->
+    <string name="tile_book_label">Ledger</string>
+    <string name="tile_plan_label">Schedule</string>
+
+    <!-- Background alerts (A1 schedule calibration / A2 unread) -->
+    <string name="notify_channel_reminders">Schedule reminders</string>
+    <string name="notify_channel_reminders_desc">On-time schedule alerts with sound</string>
+    <string name="notify_stale_title">Your schedule needs a check</string>
+    <string name="notify_stale_body">%1$d upcoming item(s). Tap to open ihomy and recalibrate reminders.</string>
+    <string name="notify_channel_updates">Family updates</string>
+    <string name="notify_channel_updates_desc">Checks chat and notice unread counts about every 30 minutes</string>
+    <string name="notify_unread_title">New messages at home</string>
+    <string name="notify_unread_body">Chat %1$d · Notices %2$d</string>
+    <string name="notify_action_chat">Open chat</string>
+    <string name="notify_action_notice">Open notices</string>
+
+    <!-- Daily weather (one quiet note a day, notification center + lock screen only) -->
+    <string name="notify_channel_weather">Daily weather</string>
+    <string name="notify_channel_weather_desc">One daily note with today\'s weather and a short tip, shown quietly without sound</string>
+    <string name="notify_weather_title">%1$s · %2$d°~%3$d°</string>
+    <string name="notify_weather_title_now">%1$s · %2$d°</string>
+    <string name="notify_weather_title_fallback">Today\'s weather</string>
+    <string name="notify_weather_now">Now %1$d°, feels like %2$d°</string>
+    <string name="notify_weather_now_only">Now %1$d°</string>
+    <string name="notify_weather_wind">Wind %1$s %2$s</string>
+    <string name="notify_weather_air">Air %1$s</string>
+    <string name="notify_weather_sep"> · </string>
+    <string name="notify_weather_pop">Rain %1$d%%</string>
+    <string name="notify_weather_advice_warning">%1$s %2$s alert, take care outside</string>
+    <string name="notify_weather_advice_warning_plain">%1$s alert, take care outside</string>
+    <string name="notify_weather_advice_thunder">Thunderstorms possible, stay indoors when you can</string>
+    <string name="notify_weather_advice_snow">Snow today, take it slow and watch your step</string>
+    <string name="notify_weather_advice_rain">Rain possible, take an umbrella</string>
+    <string name="notify_weather_advice_fog">Low visibility, mind the roads</string>
+    <string name="notify_weather_advice_air">Air quality is poor, wear a mask outside</string>
+    <string name="notify_weather_advice_hot">Hot day, keep drinking water</string>
+    <string name="notify_weather_advice_cold">Chilly, dress warm</string>
+    <string name="notify_weather_advice_big_diff">Big day-night swing, bring a jacket</string>
+    <string name="notify_weather_advice_uv">Strong UV, remember sunscreen</string>
+    <string name="notify_weather_advice_windy">Quite windy, hold on to your hat</string>
+    <string name="notify_weather_advice_nice">Nice weather, good day for a walk</string>
+
+    <!-- Idle auto-update: download on idle + Wi-Fi; silent only as device owner -->
+    <string name="update_channel_name">App updates</string>
+    <string name="update_channel_desc">Tells you when a new version is ready to install. No sound.</string>
+    <string name="update_ready_title">New version downloaded</string>
+    <string name="update_ready_text">%1$s is ready in the background — tap to install</string>
+    <string name="device_admin_label">ihomy update helper</string>
+    <string name="device_admin_desc">Lets ihomy install its own updates silently in the background</string>
+    <string name="widget_glance">Today at a glance</string>
+    <string name="widget_upcoming">Next · %1$s</string>
+    <string name="widget_pending">To do · %1$d</string>
+    <string name="widget_anniv">Anniversary · %1$s d</string>
+    <string name="shortcut_shopping">Add shopping item</string>
+</resources>

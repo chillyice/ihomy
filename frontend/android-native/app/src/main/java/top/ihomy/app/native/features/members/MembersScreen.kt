@@ -105,6 +105,7 @@ import java.net.URLEncoder
 fun MembersScreen(
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
+    onOpenTree: () -> Unit = {},
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -317,7 +318,6 @@ fun MembersScreen(
                 subtitle = if (members.isNotEmpty()) "共 ${members.size} 位成员" else null,
                 onBack = onBack,
                 actions = {
-                    HeaderTextAction("管理", palette.text2) { onOpenWeb("/member", "成员管理") }
                     HeaderIconAction { refreshKey++ }
                 },
             )
@@ -355,8 +355,6 @@ fun MembersScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (isTablet) {
-                                    HeaderTextAction("管理", palette.text2) { onOpenWeb("/member", "成员管理") }
-                                    Spacer(Modifier.width(4.dp))
                                     HeaderIconAction { refreshKey++ }
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -374,34 +372,13 @@ fun MembersScreen(
                     WebTabs(
                         tabs = listOf("members" to "成员列表", "tree" to "家谱"),
                         selected = activeTab,
-                        onSelect = { activeTab = it },
+                        onSelect = { tab ->
+                            if (tab == "tree") onOpenTree() else activeTab = tab
+                        },
                     )
 
-                    if (activeTab == "tree") {
-                        WebCard {
-                            Text(
-                                text = "家谱",
-                                color = palette.text,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = "家谱图谱请在网页版中查看与编辑。",
-                                color = palette.text2,
-                                fontSize = 14.sp,
-                                lineHeight = 22.sp,
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            WebButton(
-                                text = "在网页版打开家谱",
-                                onClick = { onOpenWeb("/member?tab=tree", "家谱") },
-                                kind = WebButtonKind.Primary,
-                            )
-                        }
-                    } else {
-                        if (isOwner) {
-                            InviteCard(
+                    if (isOwner) {
+                        InviteCard(
                                 codes = inviteCodes,
                                 role = inviteRole,
                                 generating = inviteGenerating,
@@ -442,7 +419,6 @@ fun MembersScreen(
                                 }
                             }
                         }
-                    }
                 }
             }
         }
