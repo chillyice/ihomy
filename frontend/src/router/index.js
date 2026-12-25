@@ -202,6 +202,13 @@ const routes = [
     component: () => import('@/views/tools/WorldTime.vue'),
     meta: { public: true },
   },
+  // 老黄历:农历、干支、宜忌、冲煞与时辰吉凶(纯前端离线推算)
+  {
+    path: '/tools/almanac',
+    name: 'Almanac',
+    component: () => import('@/views/tools/Almanac.vue'),
+    meta: { public: true },
+  },
   // Markdown 阅读器:本地阅读 .md 文件，支持标题 / 代码块 / 列表 / 链接等语法
   { path: '/tools/markdown', name: 'MarkdownReader', component: () => import('@/views/tools/MarkdownReader.vue'), meta: { public: true } },
   // 旧的比特口袋在线工具页:工具已搬进 bit_pouch 自己的页面(/bit-pouch/tools),旧链接保持可用

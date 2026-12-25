@@ -23,6 +23,7 @@ import {
   VideoPlay,
   Coin,
   Clock,
+  Calendar,
 } from '@element-plus/icons-vue'
 
 export const TOOL_ICONS = {
@@ -49,6 +50,7 @@ export const TOOL_ICONS = {
   VideoPlay,
   Coin,
   Clock,
+  Calendar,
 }
 
 /** 把 registry 里的图标名解析成组件,未知名字回落到通用图标。 */
