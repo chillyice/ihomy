@@ -1,0 +1,235 @@
+import Foundation
+import SwiftUI
+import Observation
+
+enum IhomyThemeID: String, CaseIterable, Identifiable, Sendable {
+    case warm
+    case guangchen
+    case liquid
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .warm: return "暖居"
+        case .guangchen: return "光尘"
+        case .liquid: return "流动玻璃"
+        }
+    }
+}
+
+enum IhomyMode: String, CaseIterable, Sendable {
+    case dawn
+    case dusk
+}
+
+/// 与 Web 端 main.css 对齐的语义色板(三主题 × 晨/暮 六套)。
+struct ThemePalette: Sendable {
+    let background: Color
+    let backgroundSecondary: Color
+    let card: Color
+    let cardSecondary: Color
+    let text: Color
+    let textSecondary: Color
+    let textTertiary: Color
+    let brand: Color
+    let brandText: Color
+    let danger: Color
+    let warning: Color
+    let green: Color
+    let border: Color
+    let leaf: Color
+    let leafInk: Color
+    let leafWash: Color
+}
+
+extension Color {
+    init(hex: UInt32, opacity: Double = 1) {
+        let red = Double((hex >> 16) & 0xFF) / 255
+        let green = Double((hex >> 8) & 0xFF) / 255
+        let blue = Double(hex & 0xFF) / 255
+        self.init(.sRGB, red: red, green: green, blue: blue, opacity: opacity)
+    }
+}
+
+enum ThemePalettes {
+    static let warmDawn = ThemePalette(
+        background: Color(hex: 0xF1E7D6),
+        backgroundSecondary: Color(hex: 0xE4D5BF),
+        card: Color(hex: 0xFBF3E4),
+        cardSecondary: Color(hex: 0xEBDCC6),
+        text: Color(hex: 0x4A3A2B),
+        textSecondary: Color(hex: 0x867660),
+        textTertiary: Color(hex: 0x8A7A64),
+        brand: Color(hex: 0x866448),
+        brandText: Color(hex: 0xFBF3E4),
+        danger: Color(hex: 0xB4544C),
+        warning: Color(hex: 0x96681A),
+        green: Color(hex: 0x7C8B6C),
+        border: Color(hex: 0x8A6A4E, opacity: 0.14),
+        leaf: Color(hex: 0x6D7F40),
+        leafInk: Color(hex: 0x50622F),
+        leafWash: Color(hex: 0x6D7F40, opacity: 0.12)
+    )
+
+    static let warmDusk = ThemePalette(
+        background: Color(hex: 0x241A12),
+        backgroundSecondary: Color(hex: 0x2E2217),
+        card: Color(hex: 0x33241A),
+        cardSecondary: Color(hex: 0x3D2C20),
+        text: Color(hex: 0xEFE0C8),
+        textSecondary: Color(hex: 0xC0A98C),
+        textTertiary: Color(hex: 0x9A8767),
+        brand: Color(hex: 0xC9A16E),
+        brandText: Color(hex: 0x33241A),
+        danger: Color(hex: 0xE8908A),
+        warning: Color(hex: 0xE0B476),
+        green: Color(hex: 0x8FA080),
+        border: Color(hex: 0xC9A16E, opacity: 0.16),
+        leaf: Color(hex: 0xA6B784),
+        leafInk: Color(hex: 0xC1D19E),
+        leafWash: Color(hex: 0xA6B784, opacity: 0.12)
+    )
+
+    static let guangchenDawn = ThemePalette(
+        background: Color(hex: 0xEDE4D3),
+        backgroundSecondary: Color(hex: 0xE2D5BC),
+        card: Color(hex: 0xFAF6EC),
+        cardSecondary: Color(hex: 0xE8DEC8),
+        text: Color(hex: 0x3A2E22),
+        textSecondary: Color(hex: 0x7A6B5A),
+        textTertiary: Color(hex: 0x8A7A64),
+        brand: Color(hex: 0x906244),
+        brandText: Color(hex: 0xFFFFFF),
+        danger: Color(hex: 0xC45656),
+        warning: Color(hex: 0x9C6F1A),
+        green: Color(hex: 0x6F8060),
+        border: Color(hex: 0x3A2E22, opacity: 0.12),
+        leaf: Color(hex: 0x6D7F40),
+        leafInk: Color(hex: 0x50622F),
+        leafWash: Color(hex: 0x6D7F40, opacity: 0.12)
+    )
+
+    static let guangchenDusk = ThemePalette(
+        background: Color(hex: 0x0F1A2E),
+        backgroundSecondary: Color(hex: 0x162238),
+        card: Color(hex: 0x1E2A48),
+        cardSecondary: Color(hex: 0x213152),
+        text: Color(hex: 0xE8DCC8),
+        textSecondary: Color(hex: 0xB0A898),
+        textTertiary: Color(hex: 0x9A8767),
+        brand: Color(hex: 0xD4B298),
+        brandText: Color(hex: 0x2A2018),
+        danger: Color(hex: 0xF78989),
+        warning: Color(hex: 0xE8C07A),
+        green: Color(hex: 0x8FA080),
+        border: Color(hex: 0xE8DCC8, opacity: 0.10),
+        leaf: Color(hex: 0xA6B784),
+        leafInk: Color(hex: 0xC1D19E),
+        leafWash: Color(hex: 0xA6B784, opacity: 0.12)
+    )
+
+    static let liquidDawn = ThemePalette(
+        background: Color(hex: 0xDCE8FA),
+        backgroundSecondary: Color(hex: 0xCADBF2),
+        card: Color(hex: 0xF4F8FF),
+        cardSecondary: Color(hex: 0xE6EFFC),
+        text: Color(hex: 0x16263C),
+        textSecondary: Color(hex: 0x4F6280),
+        textTertiary: Color(hex: 0x6A7C96),
+        brand: Color(hex: 0x2F6FED),
+        brandText: Color(hex: 0xFFFFFF),
+        danger: Color(hex: 0xD1495B),
+        warning: Color(hex: 0xA86A12),
+        green: Color(hex: 0x2F8F72),
+        border: Color(hex: 0x16263C, opacity: 0.12),
+        leaf: Color(hex: 0x1F8A78),
+        leafInk: Color(hex: 0x1B6F61),
+        leafWash: Color(hex: 0x1F8A78, opacity: 0.14)
+    )
+
+    static let liquidDusk = ThemePalette(
+        background: Color(hex: 0x0B1424),
+        backgroundSecondary: Color(hex: 0x111D33),
+        card: Color(hex: 0x16233A),
+        cardSecondary: Color(hex: 0x1C2C48),
+        text: Color(hex: 0xE6EFFF),
+        textSecondary: Color(hex: 0xA8BCD9),
+        textTertiary: Color(hex: 0x8296B3),
+        brand: Color(hex: 0x6EA2FF),
+        brandText: Color(hex: 0x081426),
+        danger: Color(hex: 0xFF8A95),
+        warning: Color(hex: 0xF0C07A),
+        green: Color(hex: 0x7FD1B0),
+        border: Color(hex: 0xAAC8FF, opacity: 0.14),
+        leaf: Color(hex: 0x8AD3BF),
+        leafInk: Color(hex: 0x8AD3BF),
+        leafWash: Color(hex: 0x8AD3BF, opacity: 0.16)
+    )
+
+    static func palette(for theme: IhomyThemeID, mode: IhomyMode) -> ThemePalette {
+        switch (theme, mode) {
+        case (.warm, .dawn): return warmDawn
+        case (.warm, .dusk): return warmDusk
+        case (.guangchen, .dawn): return guangchenDawn
+        case (.guangchen, .dusk): return guangchenDusk
+        case (.liquid, .dawn): return liquidDawn
+        case (.liquid, .dusk): return liquidDusk
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class ThemeStore {
+    var theme: IhomyThemeID
+    var mode: IhomyMode
+    var autoMode: Bool
+
+    private let defaults: UserDefaults
+
+    private enum Keys {
+        static let theme = "ihomy.theme"
+        static let mode = "ihomy.mode"
+        static let autoMode = "ihomy.autoMode"
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.theme = defaults.string(forKey: Keys.theme).flatMap(IhomyThemeID.init(rawValue:)) ?? .warm
+        self.mode = defaults.string(forKey: Keys.mode).flatMap(IhomyMode.init(rawValue:)) ?? .dawn
+        self.autoMode = (defaults.object(forKey: Keys.autoMode) as? Bool) ?? true
+    }
+
+    var palette: ThemePalette { ThemePalettes.palette(for: theme, mode: mode) }
+    var preferredColorScheme: ColorScheme { mode == .dusk ? .dark : .light }
+
+    func setTheme(_ newTheme: IhomyThemeID) {
+        theme = newTheme
+        defaults.set(newTheme.rawValue, forKey: Keys.theme)
+    }
+
+    func setMode(_ newMode: IhomyMode) {
+        autoMode = false
+        defaults.set(false, forKey: Keys.autoMode)
+        mode = newMode
+        defaults.set(newMode.rawValue, forKey: Keys.mode)
+    }
+
+    func setAutoMode(_ enabled: Bool) {
+        autoMode = enabled
+        defaults.set(enabled, forKey: Keys.autoMode)
+        if enabled { refreshAutoMode() }
+    }
+
+    /// 自动模式:06:00–18:00 晨,其余暮(后续接入 /public/sun-info 按经纬度计算)。
+    func refreshAutoMode(now: Date = Date()) {
+        guard autoMode else { return }
+        let hour = Calendar.current.component(.hour, from: now)
+        let target: IhomyMode = (hour >= 6 && hour < 18) ? .dawn : .dusk
+        if mode != target {
+            mode = target
+            defaults.set(target.rawValue, forKey: Keys.mode)
+        }
+    }
+}

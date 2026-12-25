@@ -1,0 +1,14 @@
+// ihomy 原生 iOS 客户端构建配置。
+// MARKETING_VERSION 必须与仓库根 VERSION 一致(ios-native-check.yml 会校验)。
+MARKETING_VERSION = 19.28
+CURRENT_PROJECT_VERSION = 1
+
+// 最终上架使用 top.ihomy.app;需要与 Capacitor 个人试装同机共存时,
+// 在 Config/Local.xcconfig(不入库)里覆盖为如 top.ihomy.app.native。
+PRODUCT_BUNDLE_IDENTIFIER = top.ihomy.app
+
+// xcconfig 里 // 会被当成注释,https:// 要靠 $() 拆开。
+IHOMY_API_BASE = https:/$()/ihomy.top/api
+IHOMY_APP_GROUP = group.top.ihomy.app
+
+#include? "Local.xcconfig"

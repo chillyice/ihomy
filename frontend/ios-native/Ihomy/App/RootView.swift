@@ -1,0 +1,40 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppEnvironment.self) private var env
+
+    var body: some View {
+        ZStack {
+            env.theme.palette.background.ignoresSafeArea()
+            switch env.session.state {
+            case .booting:
+                SplashView()
+            case .loggedOut:
+                LoginView()
+            case .mustChangePassword:
+                ForcePasswordChangeView()
+            case .authenticated:
+                MainTabView()
+            }
+        }
+        .tint(env.theme.palette.brand)
+        .animation(.easeInOut(duration: 0.2), value: env.session.state)
+    }
+}
+
+private struct SplashView: View {
+    @Environment(AppEnvironment.self) private var env
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "house.fill")
+                .font(.system(size: 44, weight: .semibold))
+                .foregroundStyle(env.theme.palette.brand)
+            Text("ihomy")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(env.theme.palette.text)
+            ProgressView()
+                .tint(env.theme.palette.brand)
+        }
+    }
+}

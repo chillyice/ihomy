@@ -1,0 +1,8 @@
+# XcodeGen 生成物与本地构建产物
+IhomyNative.xcodeproj/
+build/
+DerivedData/
+Config/Local.xcconfig
+xcuserdata/
+*.xcuserstate
+.DS_Store

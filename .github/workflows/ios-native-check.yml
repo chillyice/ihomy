@@ -1,0 +1,50 @@
+name: iOS Native compile check
+
+# macOS minutes are reserved for explicit checks. The native SwiftUI project
+# needs Xcode 26 (iOS 26 SDK) and is generated from XcodeGen on the runner.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-native-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep -i "iphone 17" || true
+      - name: Verify marketing version matches VERSION
+        run: |
+          expected="$(tr -d '\r\n' < VERSION)"
+          expected="${expected#V}"
+          actual="$(sed -n 's/^MARKETING_VERSION = //p' frontend/ios-native/Config/App.xcconfig | tr -d '\r\n')"
+          echo "VERSION=$expected xcconfig=$actual"
+          test "$expected" = "$actual"
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: frontend/ios-native
+        run: xcodegen generate
+      - name: Run simulator unit tests
+        working-directory: frontend/ios-native
+        run: |
+          xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            test CODE_SIGNING_ALLOWED=NO
+      - name: Build unsigned Release for device
+        working-directory: frontend/ios-native
+        run: |
+          xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
+            -configuration Release -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO build
