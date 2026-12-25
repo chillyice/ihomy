@@ -20,6 +20,11 @@
             <span class="ts-ray"></span>
             <span v-for="n in 5" :key="n" class="ts-dust" :class="`d${n}`"></span>
           </template>
+          <!-- 流动玻璃:极光底上浮一块玻璃片,悬停时高光扫过 -->
+          <template v-else-if="s.id === 'liquid'">
+            <span class="ts-liquid-chip"></span>
+            <span class="ts-liquid-sheen"></span>
+          </template>
           <!-- 暖居:呼吸暖光 + 会呼吸的窗 + 金色尘粒(窗边主题已下线,不再出第三块色块) -->
           <template v-else>
             <span class="ts-glow"></span>
@@ -412,6 +417,63 @@ const swatches = computed(() =>
   }
   100% {
     transform: translate(2px, -14px);
+    opacity: 0;
+  }
+}
+
+/* ===== 流动玻璃:极光圆底 + 悬浮玻璃片 + 高光扫过 ===== */
+.ts-liquid-chip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 60%;
+  height: 44%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.18));
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 4px 10px rgba(20, 45, 90, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  opacity: 0.85;
+  transition:
+    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.25s;
+}
+.ts-item:hover .ts-liquid-chip {
+  transform: translate(-50%, -50%) rotate(-3deg) scale(1.12);
+  opacity: 1;
+}
+.ts-liquid-sheen {
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: -50%;
+  width: 38%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.9), transparent);
+  transform: skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.ts-item:hover .ts-liquid-sheen {
+  animation: ts-liquid-sweep 1.8s ease-in-out infinite;
+}
+@keyframes ts-liquid-sweep {
+  0% {
+    left: -50%;
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  75% {
+    left: 120%;
+    opacity: 0.9;
+  }
+  100% {
+    left: 120%;
     opacity: 0;
   }
 }

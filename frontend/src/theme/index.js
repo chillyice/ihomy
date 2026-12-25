@@ -23,6 +23,11 @@ export const THEMES = {
     label: { zh: '光尘', en: 'Light & Dust' },
     meta: { dawn: '#EDE4D3', dusk: '#0F1A2E' },
   },
+  liquid: {
+    id: 'liquid',
+    label: { zh: '流动玻璃', en: 'Liquid Glass' },
+    meta: { dawn: '#DCE8FA', dusk: '#0B1424' },
+  },
   // 窗边主题已下线:只留条目给遗留样式(html.theme-window)与旧偏好识别,不再出现在主题选择里
   window: {
     id: 'window',
@@ -34,7 +39,7 @@ export const THEMES = {
 export const THEME_IDS = Object.keys(THEMES)
 
 // 可选主题(主题卡与壁纸页主题栏都只列这份);窗边已下线,旧偏好加载时回落到暖居
-export const SELECTABLE_THEME_IDS = ['warm', 'guangchen']
+export const SELECTABLE_THEME_IDS = ['warm', 'guangchen', 'liquid']
 
 export const DEFAULT_THEME = { theme: 'warm', mode: 'dawn', autoMode: true }
 

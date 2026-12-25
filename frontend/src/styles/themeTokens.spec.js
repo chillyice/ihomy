@@ -114,6 +114,8 @@ describe('主题配色守门', () => {
       'html.theme-warm.dark',
       'html.theme-window',
       'html.theme-window.dark',
+      'html.theme-liquid',
+      'html.theme-liquid.dark',
     ]) {
       const body = blocks
         .filter((b) => b.selectors.includes(selector))

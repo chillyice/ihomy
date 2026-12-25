@@ -66,6 +66,8 @@ describe('visibleCommands(守卫)', () => {
     expect(ids(visibleCommands({ theme: 'warm' }))).not.toContain('action-theme-warm')
     expect(ids(visibleCommands({ theme: 'warm' }))).toContain('action-theme-guangchen')
     expect(ids(visibleCommands({ theme: 'guangchen' }))).not.toContain('action-theme-guangchen')
+    expect(ids(visibleCommands({ theme: 'liquid' }))).not.toContain('action-theme-liquid')
+    expect(ids(visibleCommands({ theme: 'warm' }))).toContain('action-theme-liquid')
   })
 
   it('功能开关关掉的页面,命令面板里也不再给跳转', () => {

@@ -3,7 +3,7 @@ import { createPinia } from 'pinia'
 import { useThemeStore } from '@/stores/theme'
 import { loadTheme, SELECTABLE_THEME_IDS, THEMES, THEME_STORAGE_KEY } from './index'
 
-// 窗边主题已下线:可选集只剩暖居/光尘,旧偏好加载时要回落暖居(不能留着不可选的 theme-id)
+// 窗边主题已下线:可选集只列暖居/光尘/流动玻璃,旧偏好加载时要回落暖居(不能留着不可选的 theme-id)
 function stubStorage(raw) {
   const map = new Map()
   if (raw != null) map.set(THEME_STORAGE_KEY, raw)
@@ -30,8 +30,8 @@ it('光影预览跨越日落和日出时直接切换主题', () => {
 })
 
 describe('主题可选集', () => {
-  it('只列暖居与光尘,窗边条目仍留给遗留样式', () => {
-    expect(SELECTABLE_THEME_IDS).toEqual(['warm', 'guangchen'])
+  it('只列暖居/光尘/流动玻璃,窗边条目仍留给遗留样式', () => {
+    expect(SELECTABLE_THEME_IDS).toEqual(['warm', 'guangchen', 'liquid'])
     expect(THEMES.window).toBeTruthy()
   })
 
@@ -43,5 +43,7 @@ describe('主题可选集', () => {
   it('可选主题照常读回', () => {
     stubStorage(JSON.stringify({ theme: 'guangchen', mode: 'dawn', autoMode: true }))
     expect(loadTheme().theme).toBe('guangchen')
+    stubStorage(JSON.stringify({ theme: 'liquid', mode: 'dusk', autoMode: true }))
+    expect(loadTheme()).toMatchObject({ theme: 'liquid', mode: 'dusk' })
   })
 })

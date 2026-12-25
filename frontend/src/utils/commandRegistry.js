@@ -42,6 +42,13 @@ export const COMMANDS = [
     hidden: (ctx) => ctx?.theme === 'guangchen',
   },
   {
+    id: 'action-theme-liquid',
+    group: 'action',
+    labelKey: 'command.action.themeLiquid',
+    run: (ctx) => ctx?.setTheme?.('liquid'),
+    hidden: (ctx) => ctx?.theme === 'liquid',
+  },
+  {
     id: 'action-focus-search',
     group: 'action',
     labelKey: 'command.action.focusSearch',

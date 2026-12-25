@@ -163,6 +163,7 @@ const STAGE_COLOR = { day: '#c9a227', civil: '#e0862f', nautical: '#4a90d9', ast
 const BANDS = {
   warm: { civil: '124,108,88', nautical: '86,98,126', astronomical: '56,66,96', night: '28,32,48' },
   guangchen: { civil: '96,116,154', nautical: '64,88,134', astronomical: '40,60,104', night: '16,26,52' },
+  liquid: { civil: '96,140,210', nautical: '64,104,176', astronomical: '36,62,118', night: '12,22,42' },
 }
 const ALPHA = { civil: 0.12, nautical: 0.3, astronomical: 0.48, night: 0.66 }
 const ALPHA_DARK = { civil: 0.18, nautical: 0.38, astronomical: 0.56, night: 0.74 }

@@ -565,6 +565,7 @@ export default {
   theme: {
     warm: '暖居',
     guangchen: '光尘',
+    liquid: '流动玻璃',
     window: '窗边',
     dawn: '晨',
     dusk: '暮',
@@ -11311,6 +11312,7 @@ export default {
     action: {
       themeWarm: '切换到暖居主题',
       themeGuangchen: '切换到光尘主题',
+      themeLiquid: '切换到流动玻璃主题',
       themeWindow: '切换到窗边主题',
       focusSearch: '聚焦本页搜索',
     },
