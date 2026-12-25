@@ -235,7 +235,7 @@ struct WarmResolvedWidget: Identifiable, Equatable {
     var tileRoute: NativeRoute? {
         if case .link(let code) = kind { return WarmLinkMeta.meta(for: code)?.route }
         switch base {
-        case "weather": return .web(path: "/weather", title: "天气")
+        case "weather": return .weather
         case "feed": return .blog
         case "photos": return .album
         case "anni": return .anniversary
@@ -251,7 +251,7 @@ struct WarmResolvedWidget: Identifiable, Equatable {
     /// 整卡可跳转(对应 Web `LINK_IDS = ['weather', 'anni', 'finance']` + `dest` 映射)。
     var cardRoute: NativeRoute? {
         switch base {
-        case "weather": return .web(path: "/weather", title: "天气")
+        case "weather": return .weather
         case "anni": return .anniversary
         case "finance": return .book
         default: return nil
@@ -796,8 +796,8 @@ struct WarmLinkMeta {
         case "item": return WarmLinkMeta(label: "物品定位", icon: "📦", route: .item)
         case "kitchen": return WarmLinkMeta(label: "厨房", icon: "🍳", route: .kitchen)
         case "anniversary": return WarmLinkMeta(label: "纪念日", icon: "🎂", route: .anniversary)
-        case "points": return WarmLinkMeta(label: "积分商城", icon: "🏆", route: .web(path: "/points", title: "积分商城"))
-        case "achievement": return WarmLinkMeta(label: "成就墙", icon: "🥇", route: .web(path: "/achievements", title: "成就墙"))
+        case "points": return WarmLinkMeta(label: "积分商城", icon: "🏆", route: .points)
+        case "achievement": return WarmLinkMeta(label: "成就墙", icon: "🥇", route: .achievements)
         case "task": return WarmLinkMeta(label: "任务悬赏", icon: "🎯", route: .task)
         case "reminder": return WarmLinkMeta(label: "今日", icon: "🔔", route: .plan)
         case "plan": return WarmLinkMeta(label: "家庭计划", icon: "📋", route: .plan)
@@ -806,12 +806,12 @@ struct WarmLinkMeta {
         case "tree": return WarmLinkMeta(label: "家谱", icon: "🌳", route: .tree)
         case "tools": return WarmLinkMeta(label: "工具箱", icon: "🧰", route: .tools)
         case "member": return WarmLinkMeta(label: "家庭成员", icon: "👨‍👩‍👧", route: .member)
-        case "storage": return WarmLinkMeta(label: "文件浏览", icon: "🗂", route: .web(path: "/storage/files", title: "文件浏览"))
+        case "storage": return WarmLinkMeta(label: "文件浏览", icon: "🗂", route: .storageFiles)
         case "chat": return WarmLinkMeta(label: "聊天室", icon: "💬", route: .chat)
         case "games": return WarmLinkMeta(label: "小游戏", icon: "🎮", route: .games)
-        case "vault": return WarmLinkMeta(label: "保险箱", icon: "🔐", route: .web(path: "/vault", title: "保险箱"))
+        case "vault": return WarmLinkMeta(label: "保险箱", icon: "🔐", route: .vault)
         case "iot": return WarmLinkMeta(label: "智能家居", icon: "🏠", route: .iot)
-        case "help": return WarmLinkMeta(label: "帮助", icon: "❓", route: .web(path: "/help", title: "帮助"))
+        case "help": return WarmLinkMeta(label: "帮助", icon: "❓", route: .help)
         case "announcement": return WarmLinkMeta(label: "家庭公告", icon: "📢", route: .announcements)
         case "recycle": return WarmLinkMeta(label: "回收站", icon: "🗑", route: .recycle)
         default:
@@ -910,10 +910,10 @@ enum WarmFeed {
     static func route(_ item: FeedItem) -> NativeRoute? {
         switch item.type {
         case "blog":
-            if let id = item.rawId { return .web(path: "/blog/\(id)", title: "小窝") }
+            if let id = item.rawId { return .blogDetail(blogId: String(id)) }
             return .blog
         case "recipe":
-            if let id = item.rawId { return .web(path: "/kitchen/recipe/\(id)", title: "厨房") }
+            if let id = item.rawId { return .kitchenRecipeDetail(recipeId: String(id)) }
             return .kitchen
         case "diary": return .diary
         case "photo": return .album

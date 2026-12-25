@@ -5,6 +5,7 @@ import UIKit
 /// 五格均分(指示条同轨道按百分比平移),中间拍摄键 50×50 上浮 34pt,长按任意格 550ms 进入配置。
 struct MobileTabBarView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.locale) private var locale
     let items: [ResolvedMobileTab]
     let activeCode: String
     let capturing: Bool
@@ -48,6 +49,7 @@ struct MobileTabBarView: View {
                         isActive: item.code == activeCode,
                         capturing: capturing,
                         isDark: env.theme.mode == .dusk,
+                        locale: locale,
                         palette: palette,
                         primary: primary,
                         onPick: { onPick(item) },
@@ -83,6 +85,7 @@ private struct MobileTabSlotView: View {
     let isActive: Bool
     let capturing: Bool
     let isDark: Bool
+    let locale: Locale
     let palette: ThemePalette
     let primary: Color
     let onPick: () -> Void
@@ -101,7 +104,14 @@ private struct MobileTabSlotView: View {
     }
 
     private var label: String {
-        item.displayTitle
+        switch item.shellTab ?? "" {
+        case "home": return MobileLocale.t("首页", "Home", locale: locale)
+        case "more": return MobileLocale.t("更多", "More", locale: locale)
+        case "me": return MobileLocale.t("我的", "Me", locale: locale)
+        default:
+            if item.capture { return MobileLocale.t("拍摄", "Capture", locale: locale) }
+            return item.displayTitle
+        }
     }
 
     private var tint: Color {

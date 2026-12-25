@@ -6,6 +6,7 @@ import SwiftUI
 /// - 四列宫格,图标 52×52、圆角 14、品牌色 8%/12% 底,标题 12pt 单行。
 struct MobileMoreGridView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(MobileScrollCoordinator.self) private var scrollCoordinator
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4)
 
@@ -24,27 +25,49 @@ struct MobileMoreGridView: View {
     var body: some View {
         let palette = env.theme.palette
         let isDark = env.theme.mode == .dusk
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(groups) { group in
-                    section(group, palette: palette, isDark: isDark)
-                        .padding(.bottom, 24)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Color.clear
+                        .frame(height: 0)
+                        .id(MobileScrollCoordinator.anchor("more"))
+                    ForEach(groups) { group in
+                        section(group, palette: palette, isDark: isDark)
+                            .padding(.bottom, 24)
+                    }
                 }
+                .padding(.top, 16)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 80)
+                .background(MobileRootScrollOffsetReader(tab: "more"))
             }
-            .padding(.top, 16)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 80)
+            .background(Color.clear)
+            .mobileRootScrollTracking(tab: "more", coordinator: scrollCoordinator)
+            .onChange(of: scrollCoordinator.topRequestToken) { _, _ in
+                guard scrollCoordinator.shouldScrollToTop(tab: "more") else { return }
+                scrollRootToTop(proxy, tab: "more")
+            }
         }
-        .background(Color.clear)
         .task {
             await env.mobileTabs.loadModules(env: env)
+        }
+    }
+
+    private func scrollRootToTop(_ proxy: ScrollViewProxy, tab: String) {
+        let anchor = MobileScrollCoordinator.anchor(tab)
+        if scrollCoordinator.topRequestAnimated {
+            withAnimation(.easeInOut(duration: 0.28)) {
+                proxy.scrollTo(anchor, anchor: .top)
+            }
+        } else {
+            proxy.scrollTo(anchor, anchor: .top)
         }
     }
 
     private func section(_ group: MobileNavGroup, palette: ThemePalette, isDark: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(group.label)
-                .font(.system(size: 14, weight: .600))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(isDark ? Color(hex: 0xE8DCC8).opacity(0.5) : palette.textSecondary)
                 .padding(.leading, 4)
                 .padding(.bottom, 12)

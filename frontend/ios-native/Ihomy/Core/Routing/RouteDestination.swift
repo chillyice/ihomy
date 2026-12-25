@@ -4,6 +4,7 @@ import SwiftUI
 /// 手机壳下统一接管导航栏:隐藏系统返回键,补 Web `MobileHeader` 的「返回 + 首页 + 标题」,
 /// 同时保留各页面自己挂在右上角的 `.toolbar` 操作项(新建、刷新、前进后退等)。
 struct RouteDestination: View {
+    @Environment(AppEnvironment.self) private var env
     let route: NativeRoute
 
     @ViewBuilder
@@ -14,6 +15,8 @@ struct RouteDestination: View {
             AlbumListView()
         case .albumDetail(let id):
             AlbumDetailView(albumId: id)
+        case .albumShared(let token):
+            AlbumSharedView(token: token)
         case .schedule:
             ScheduleHubView()
         case .task:
@@ -48,6 +51,12 @@ struct RouteDestination: View {
             AnnouncementListView()
         case .shareInbox:
             ShareInboxView()
+        case .points:
+            PointsView()
+        case .achievements:
+            AchievementsView()
+        case .sharedThings:
+            SharedThingsView()
 
         // 阶段 3 · 生活模块
         case .book:
@@ -62,38 +71,98 @@ struct RouteDestination: View {
             IoTListView()
         case .health:
             HealthView()
+        case .healthShared(let token):
+            HealthSharedView(token: token)
+        case .weather:
+            WeatherView()
+        case .vault:
+            VaultView()
+        case .storageFiles:
+            StorageFilesView()
+        case .baiduCallback:
+            BaiduCallbackView(url: env.router.pendingBaiduCallbackURL)
         case .blog:
             BlogListView()
+        case .blogDetail(let id):
+            BlogDetailView(blogId: id)
+        case .blogEdit(let id):
+            BlogEditView(blogId: id)
         case .diary:
             DiaryListView()
+        case .diaryBook(let authorId):
+            DiaryBookView(authorId: authorId)
+        case .diaryEdit(let id):
+            DiaryEditView(diaryId: id)
         case .tree:
             TreeView()
         case .circle:
             CircleListView()
 
-        // 阶段 4 · 娱乐与工具(Web 运行时模块走带登录态的内嵌容器)
+        // 阶段 4 · 娱乐、工具与独立页
         case .music:
-            WebModuleView(path: "/music", title: "音乐")
+            MusicHomeView()
         case .cinema:
-            WebModuleView(path: "/cinema", title: "放映厅")
+            CinemaHomeView()
+        case .cinemaDetail(let itemId):
+            CinemaDetailView(itemId: itemId)
         case .library:
-            WebModuleView(path: "/library", title: "图书")
+            LibraryHomeView()
+        case .libraryEdit(let id):
+            LibraryEditView(bookId: id)
         case .kitchen:
-            WebModuleView(path: "/kitchen", title: "厨房")
+            KitchenHomeView()
+        case .kitchenIngredients:
+            KitchenIngredientView()
+        case .kitchenRecipeDetail(let id):
+            KitchenRecipeDetailView(recipeId: id)
+        case .kitchenRecipeEdit(let id):
+            KitchenRecipeEditView(recipeId: id)
         case .games:
             WebModuleView(path: "/games", title: "游戏")
         case .homestead:
+            // 瓦舍炊烟是服务端裁决的 Web 游戏运行时,保留 WKWebView 边界。
             WebModuleView(path: "/games/homestead", title: "瓦舍炊烟")
         case .garden:
+            // 家圃时光为独立 Web 游戏工程,保留 WKWebView 边界。
             WebModuleView(path: "/games/garden", title: "家圃时光")
         case .tools:
-            WebModuleView(path: "/tools", title: "工具箱")
-        case .assistant:
-            WebModuleView(path: "/ai", title: "AI 助手")
+            ToolsHomeView()
+        case .tool(let id):
+            toolDestination(id)
         case .ops:
-            WebModuleView(path: "/ops", title: "运维")
+            OpsHomeView()
+        case .kada:
+            KadaView()
+        case .bitPouch:
+            BitPouchView()
+        case .wallpaper:
+            WallpaperView()
+        case .help:
+            HelpView()
+        case .appDownload:
+            AppDownloadView()
+        case .resetPassword:
+            ResetPasswordView()
+        case .privacy:
+            PrivacyView()
         case .web(let path, let title):
             WebModuleView(path: path, title: title)
+        }
+    }
+
+    @ViewBuilder
+    private func toolDestination(_ id: String) -> some View {
+        switch id {
+        case "image": ImageToolView()
+        case "file": FileToolView()
+        case "color": ColorToolView()
+        case "unit": UnitToolView()
+        case "world-time": WorldTimeToolView()
+        case "almanac": AlmanacToolView()
+        case "markdown": MarkdownReaderToolView()
+        case "loan": LoanCalculatorToolView()
+        default:
+            WebModuleView(path: "/tools/\(id)", title: ToolsToolCatalog.title(for: id))
         }
     }
 
@@ -113,7 +182,7 @@ private struct MobileDestinationChrome: ViewModifier {
         if env.layout.isMobileLayout {
             let palette = env.theme.palette
             let isDark = env.theme.mode == .dusk
-            if MobileNavigation.isMobileGamePath(route.mobileWebPath) {
+            if MobileNavigation.isMobileGamePath(route.mobileWebPath) || route == .wallpaper {
                 content.toolbar(.hidden, for: .navigationBar)
             } else {
                 let headerTint = isDark ? Color(hex: 0xE8DCC8) : palette.text

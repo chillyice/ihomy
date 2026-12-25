@@ -7,6 +7,8 @@ import SwiftUI
 /// - 类型标签、摘要(60 字截断)、相对时间与 `utils/feed.js` / `utils/datetime.js` 同口径。
 struct MobileHomeFeedView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(MobileScrollCoordinator.self) private var scrollCoordinator
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var items: [FeedItem] = []
     @State private var family: FamilyInfo?
@@ -14,6 +16,8 @@ struct MobileHomeFeedView: View {
     @State private var loadError = false
     @State private var filter = "all"
     @State private var requestToken = UUID()
+    @State private var doingEntries: [MobileDoingEntry] = []
+    @State private var doingNow = Date()
 
     private struct FeedFilter: Identifiable {
         let code: String
@@ -47,46 +51,90 @@ struct MobileHomeFeedView: View {
 
     var body: some View {
         let palette = env.theme.palette
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                if showDoorSign, let family {
-                    MobileFamilyCoverBanner(
-                        name: family.name ?? "",
-                        coverImage: family.coverImage ?? "",
-                        description: family.description ?? ""
-                    )
-                    .padding(.top, 12)
-                    .padding(.horizontal, 16)
-                }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    Color.clear
+                        .frame(height: 0)
+                        .id(MobileScrollCoordinator.anchor("home"))
 
-                if palette.isWarm {
-                    Text("家人动态")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(palette.text)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 18)
+                    // Web `LastDoingCard v-if="showRecent && displayedTab === 'home'" variant="mobile"`:
+                    // 只在首页显示最近 1 条;本机缓存 `ihomy:last-doing:v1` 24 小时内有效。
+                    if let doing = doingEntries.first {
+                        MobileLastDoingCard(entry: doing, now: doingNow) {
+                            goDoing(doing)
+                        }
+                        .padding(.top, 10)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 2)
+                    }
+
+                    if showDoorSign, let family {
+                        MobileFamilyCoverBanner(
+                            name: family.name ?? "",
+                            coverImage: family.coverImage ?? "",
+                            description: family.description ?? ""
+                        )
+                        .padding(.top, 12)
                         .padding(.horizontal, 16)
-                        .padding(.bottom, 8)
-                }
+                    }
 
-                Section {
-                    feedBody(palette)
-                } header: {
-                    filterBar(palette)
+                    if palette.isWarm {
+                        Text("家人动态")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(palette.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 18)
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 8)
+                    }
+
+                    Section {
+                        feedBody(palette)
+                    } header: {
+                        filterBar(palette)
+                    }
+                }
+                .background(MobileRootScrollOffsetReader(tab: "home"))
+            }
+            .background(Color.clear)
+            .mobileRootScrollTracking(tab: "home", coordinator: scrollCoordinator)
+            .onChange(of: scrollCoordinator.topRequestToken) { _, _ in
+                guard scrollCoordinator.shouldScrollToTop(tab: "home") else { return }
+                let anchor = MobileScrollCoordinator.anchor("home")
+                if scrollCoordinator.topRequestAnimated {
+                    withAnimation(.easeInOut(duration: 0.28)) {
+                        proxy.scrollTo(anchor, anchor: .top)
+                    }
+                } else {
+                    proxy.scrollTo(anchor, anchor: .top)
                 }
             }
+            .refreshable {
+                await load()
+            }
         }
-        .background(Color.clear)
         .task(id: env.session.familyScopeKey) {
             items = []
             loadError = false
             family = nil
+            doingEntries = []
             async let feedLoad: Void = load()
             async let familyLoad: Void = loadFamily()
+            await refreshDoing(reloadModules: true)
             _ = await (feedLoad, familyLoad)
         }
-        .refreshable {
-            await load()
+        .task {
+            // Web `useRecentActivities`:now 每 60 秒刷新一次,过期条目自动隐藏。
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                guard !Task.isCancelled else { return }
+                await refreshDoing()
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await refreshDoing() }
         }
     }
 
@@ -405,6 +453,30 @@ struct MobileHomeFeedView: View {
     private func goFeed(_ item: FeedItem) {
         guard let path = Self.feedPath(item) else { return }
         env.router.pushMobile(MobileNavigation.route(forPath: path))
+    }
+
+    @MainActor
+    private func refreshDoing(reloadModules: Bool = false) async {
+        if reloadModules {
+            await env.mobileTabs.loadModules(env: env)
+        }
+        let now = Date()
+        doingNow = now
+        doingEntries = MobileLastDoingStore.visibleForHome(env: env, now: now)
+    }
+
+    private func goDoing(_ entry: MobileDoingEntry) {
+        switch entry.kind {
+        case "BOOK":
+            env.router.pendingLibraryBookId = entry.targetId
+        case "CINEMA":
+            if let ep = entry.episodeId, !ep.isEmpty {
+                env.router.pendingCinemaEpisodeId = ep
+            }
+        default:
+            break
+        }
+        env.router.pushMobile(MobileLastDoingStore.route(for: entry))
     }
 
     static func feedPath(_ item: FeedItem) -> String? {

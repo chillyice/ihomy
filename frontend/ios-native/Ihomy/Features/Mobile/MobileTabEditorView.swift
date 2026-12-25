@@ -6,6 +6,7 @@ import SwiftUI
 /// - 恢复默认重置为 `home / album / capture / plan / me` 且选中中间格。
 struct MobileTabEditorView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.locale) private var locale
     @State private var selected = 2
 
     private let slotColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 5)
@@ -36,11 +37,11 @@ struct MobileTabEditorView: View {
 
             VStack(spacing: 0) {
                 HStack {
-                    Text("底部导航")
+                    Text(MobileLocale.t("底部导航", "Bottom bar", locale: locale))
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(palette.text)
                     Spacer()
-                    Button("完成") {
+                    Button(MobileLocale.t("完成", "Done", locale: locale)) {
                         env.mobileTabs.editorOpen = false
                     }
                     .font(.system(size: 14, weight: .medium))
@@ -63,7 +64,7 @@ struct MobileTabEditorView: View {
                 }
                 .padding(.top, 22)
 
-                Text("点一格选中，再选功能放进去；长按底栏也能打开这里")
+                Text(MobileLocale.t("点一格选中，再选功能放进去；长按底栏也能打开这里", "Tap a slot, then pick a feature. Long-press the bar to reopen this.", locale: locale))
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,7 +73,7 @@ struct MobileTabEditorView: View {
                 slotRow(palette: palette)
                     .padding(.top, 14)
 
-                Text("选择第 \(selected + 1) 格的功能")
+                Text(MobileLocale.t("选择第 \(selected + 1) 格的功能", "Pick a feature for slot \(selected + 1)", locale: locale))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -87,7 +88,7 @@ struct MobileTabEditorView: View {
                     .padding(.vertical, 12)
                 }
 
-                Button("恢复默认") {
+                Button(MobileLocale.t("恢复默认", "Reset", locale: locale)) {
                     env.mobileTabs.reset(env: env)
                     selected = 2
                 }
@@ -144,7 +145,7 @@ struct MobileTabEditorView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("第 \(index + 1) 格")
+                .accessibilityLabel(MobileLocale.t("第 \(index + 1) 格", "Slot \(index + 1)", locale: locale))
             }
         }
         .padding(.vertical, 10)

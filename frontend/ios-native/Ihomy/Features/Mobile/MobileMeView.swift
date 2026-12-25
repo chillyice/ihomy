@@ -7,46 +7,76 @@ import SwiftUI
 struct MobileMeView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.meRowPressed) private var rowPressed
+    @Environment(\.locale) private var locale
+    @Environment(MobileScrollCoordinator.self) private var scrollCoordinator
+    @AppStorage(MobileLocale.storageKey) private var storedLocale = ""
 
     @State private var family: FamilyInfo?
     @State private var families: [FamilyMembership] = []
     @State private var showFamilySwitch = false
     @State private var switchingFamilyId: Int64?
+    @State private var lightEffectsOn = MobileLightEffects.isEnabled
+
+    private var activeLocale: String {
+        MobileLocale.resolve(storedLocale)
+    }
 
     var body: some View {
         let palette = env.theme.palette
         let isDark = env.theme.mode == .dusk
-        ScrollView {
-            VStack(spacing: 0) {
-                if let cover = family?.coverImage, !cover.isEmpty {
-                    familyCover(cover)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Color.clear
+                        .frame(height: 0)
+                        .id(MobileScrollCoordinator.anchor("me"))
+
+                    if let cover = family?.coverImage, !cover.isEmpty {
+                        familyCover(cover)
+                            .padding(.bottom, 12)
+                    }
+
+                    headerCard(palette: palette, isDark: isDark)
+                        .padding(.bottom, 16)
+
+                    if env.session.isLoggedIn && families.count > 1 {
+                        familySwitchSection(palette: palette, isDark: isDark)
+                            .padding(.bottom, 12)
+                    }
+
+                    settingsSection(palette: palette, isDark: isDark)
                         .padding(.bottom, 12)
+
+                    if env.session.isLoggedIn {
+                        featureSection(palette: palette, isDark: isDark)
+                            .padding(.bottom, 12)
+
+                        logoutSection(palette: palette, isDark: isDark)
+                            .padding(.bottom, 12)
+                    }
                 }
-
-                headerCard(palette: palette, isDark: isDark)
-                    .padding(.bottom, 16)
-
-                if env.session.isLoggedIn && families.count > 1 {
-                    familySwitchSection(palette: palette, isDark: isDark)
-                        .padding(.bottom, 12)
-                }
-
-                settingsSection(palette: palette, isDark: isDark)
-                    .padding(.bottom, 12)
-
-                if env.session.isLoggedIn {
-                    featureSection(palette: palette, isDark: isDark)
-                        .padding(.bottom, 12)
-
-                    logoutSection(palette: palette, isDark: isDark)
-                        .padding(.bottom, 12)
+                .padding(.top, 16)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 80)
+                .background(MobileRootScrollOffsetReader(tab: "me"))
+            }
+            .background(Color.clear)
+            .mobileRootScrollTracking(tab: "me", coordinator: scrollCoordinator)
+            .onChange(of: scrollCoordinator.topRequestToken) { _, _ in
+                guard scrollCoordinator.shouldScrollToTop(tab: "me") else { return }
+                let anchor = MobileScrollCoordinator.anchor("me")
+                if scrollCoordinator.topRequestAnimated {
+                    withAnimation(.easeInOut(duration: 0.28)) {
+                        proxy.scrollTo(anchor, anchor: .top)
+                    }
+                } else {
+                    proxy.scrollTo(anchor, anchor: .top)
                 }
             }
-            .padding(.top, 16)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 80)
         }
-        .background(Color.clear)
+        .onAppear {
+            lightEffectsOn = MobileLightEffects.isEnabled
+        }
         .task(id: env.session.familyScopeKey) {
             await load()
         }
@@ -68,8 +98,9 @@ struct MobileMeView: View {
     // MARK: - 资料卡
 
     private func headerCard(palette: ThemePalette, isDark: Bool) -> some View {
+        let loginMore = MobileLocale.t("登录查看更多", "Sign in to see more", locale: locale)
         let user = env.session.user
-        let nickname = (user?.nickname?.isEmpty == false) ? (user!.nickname ?? "") : "登录查看更多"
+        let nickname = (user?.nickname?.isEmpty == false) ? (user!.nickname ?? "") : loginMore
         let initial = String(((user?.nickname?.isEmpty == false) ? (user!.nickname ?? "U") : "U").prefix(1))
         let familyName = (family?.name?.isEmpty == false) ? (family!.name ?? "ihomy") : "ihomy"
         return HStack(spacing: 14) {
@@ -106,7 +137,7 @@ struct MobileMeView: View {
                 Button {
                     env.router.pushMobile(.web(path: "/login", title: "登录"))
                 } label: {
-                    Text("登录查看更多")
+                    Text(loginMore)
                         .font(.system(size: 13))
                         .foregroundStyle(isDark ? Color(hex: 0x1A1A1A) : Color.white)
                         .padding(.horizontal, 16)
@@ -118,7 +149,7 @@ struct MobileMeView: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("登录查看更多")
+                .accessibilityLabel(loginMore)
             }
         }
         .padding(.vertical, 20)
@@ -143,7 +174,7 @@ struct MobileMeView: View {
             } label: {
                 rowContent(
                     icon: .family,
-                    title: "切换家庭",
+                    title: MobileLocale.t("切换家庭", "Switch family", locale: locale),
                     palette: palette,
                     showsDivider: true
                 ) {
@@ -247,35 +278,64 @@ struct MobileMeView: View {
             Button {
                 env.theme.setMode(env.theme.mode == .dusk ? .dawn : .dusk)
             } label: {
+                let isDusk = env.theme.mode == .dusk
                 rowContent(
-                    icon: env.theme.mode == .dusk ? .dusk : .dawn,
-                    title: env.theme.mode == .dusk ? "暮" : "晨",
+                    icon: isDusk ? .dusk : .dawn,
+                    title: MobileLocale.t(isDusk ? "暮" : "晨", isDusk ? "Dusk" : "Dawn", locale: locale),
                     palette: palette,
                     showsDivider: true
                 ) {
-                    MeSwitch(isOn: env.theme.mode == .dusk, palette: palette)
+                    MeSwitch(isOn: isDusk, palette: palette)
                 }
             }
             .buttonStyle(MeRowButtonStyle(isDark: isDark))
 
-            // 语言切换:原生端界面仅中文,按 Web 行结构展示当前值(中/EN)。
-            rowContent(
-                icon: .language,
-                title: "语言",
-                palette: palette,
-                showsDivider: true
-            ) {
-                Text("中")
-                    .font(.system(size: 14))
-                    .foregroundStyle(palette.textSecondary)
+            // Web `lightAvailable && sunLight`:移动端生产包隐藏,仅在开发/测试构建显示光影总开关。
+            if MobileLightEffects.isAvailable {
+                Button {
+                    let next = !lightEffectsOn
+                    lightEffectsOn = next
+                    MobileLightEffects.setEnabled(next)
+                } label: {
+                    rowContent(
+                        icon: .light,
+                        title: MobileLocale.t("光影特效", "Light effects", locale: locale),
+                        palette: palette,
+                        showsDivider: true
+                    ) {
+                        MeSwitch(isOn: lightEffectsOn, palette: palette)
+                    }
+                }
+                .buttonStyle(MeRowButtonStyle(isDark: isDark))
+                .accessibilityAddTraits(.isButton)
             }
+
+            // Web `toggleLang`:在 zh-CN / en 间切换,写入 ihomy-lang;当前值显示 中 / EN。
+            Button {
+                let next = activeLocale == "en" ? "zh-CN" : "en"
+                storedLocale = next
+            } label: {
+                rowContent(
+                    icon: .language,
+                    title: MobileLocale.t("语言", "Language", locale: locale),
+                    palette: palette,
+                    showsDivider: true
+                ) {
+                    Text(activeLocale == "en" ? "EN" : "中")
+                        .font(.system(size: 14))
+                        .foregroundStyle(palette.textSecondary)
+                }
+            }
+            .buttonStyle(MeRowButtonStyle(isDark: isDark))
+            .accessibilityLabel(MobileLocale.t("语言", "Language", locale: locale))
+            .accessibilityValue(activeLocale == "en" ? "EN" : "中")
 
             Button {
                 env.mobileTabs.openEditor()
             } label: {
                 rowContent(
                     icon: .client,
-                    title: "底部导航",
+                    title: MobileLocale.t("底部导航", "Bottom bar", locale: locale),
                     palette: palette,
                     showsDivider: false
                 ) {
@@ -303,7 +363,7 @@ struct MobileMeView: View {
             } label: {
                 rowContent(
                     icon: .settings,
-                    title: "设置",
+                    title: MobileLocale.t("设置", "Settings", locale: locale),
                     palette: palette,
                     showsDivider: true
                 ) {
@@ -317,7 +377,7 @@ struct MobileMeView: View {
             } label: {
                 rowContent(
                     icon: .members,
-                    title: "成员管理",
+                    title: MobileLocale.t("成员管理", "Members", locale: locale),
                     palette: palette,
                     showsDivider: true
                 ) {
@@ -331,7 +391,7 @@ struct MobileMeView: View {
             } label: {
                 rowContent(
                     icon: .profile,
-                    title: "个人资料",
+                    title: MobileLocale.t("个人资料", "Profile", locale: locale),
                     palette: palette,
                     showsDivider: false
                 ) {
@@ -355,7 +415,7 @@ struct MobileMeView: View {
             Task { await env.signOut() }
         } label: {
             HStack(spacing: 0) {
-                Text("退出登录")
+                Text(MobileLocale.t("退出登录", "Log out", locale: locale))
                     .font(.system(size: 15))
                     .foregroundStyle(isDark ? palette.danger : Color(hex: 0xB04A3A))
                     .frame(maxWidth: .infinity)
@@ -379,6 +439,7 @@ struct MobileMeView: View {
         case family
         case dawn
         case dusk
+        case light
         case language
         case client
         case settings
@@ -390,6 +451,7 @@ struct MobileMeView: View {
             case .family: return "house.fill"
             case .dawn: return "sun.max.fill"
             case .dusk: return "moon.stars.fill"
+            case .light: return "paintpalette.fill"
             case .language: return "globe"
             case .client: return "iphone"
             case .settings: return "gearshape"
@@ -403,6 +465,7 @@ struct MobileMeView: View {
             case .family: return "🔄"
             case .dawn: return "☀️"
             case .dusk: return "🌙"
+            case .light: return "✨"
             case .language: return "🌐"
             case .client: return "📱"
             case .settings: return "⚙️"

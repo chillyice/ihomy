@@ -173,7 +173,7 @@ struct WarmHomeView: View {
                 .fixedSize()
             if let weather = model.snapshot.weather, let temp = weather.temp {
                 Button {
-                    env.router.open(.web(path: "/weather", title: "天气"))
+                    env.router.open(.weather)
                 } label: {
                     Text("\(jsNumber(temp))° · \(weather.text ?? "")")
                         .font(.system(size: 12.5))

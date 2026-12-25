@@ -94,6 +94,7 @@ struct WarmLastDoingItem: Decodable, Identifiable {
     let title: String
     let at: Double
     let progress: Double?
+    let episodeId: String?
     let episodeCode: String?
 
     var identity: String { "\(kind):\(id)" }
@@ -129,7 +130,7 @@ struct WarmLastDoingItem: Decodable, Identifiable {
     var route: NativeRoute {
         switch kind {
         case "BOOK": return .library
-        case "CINEMA": return .cinema
+        case "CINEMA": return .cinemaDetail(id)
         case "GAME": return .games
         case "BLOG_READ", "BLOG": return .blog
         case "DIARY": return .diary
@@ -380,7 +381,7 @@ struct WarmDesktopShellView: View {
 
                 if let weather, weather.temp != nil {
                     Button {
-                        router.desktopPath = [.web(path: "/weather", title: "天气")]
+                        router.desktopPath = [.weather]
                     } label: {
                         HStack(spacing: 3) {
                             Image(systemName: weather.symbol)
@@ -426,11 +427,12 @@ struct WarmDesktopShellView: View {
 
             if env.session.isLoggedIn, !lastDoing.isEmpty {
                 WarmLastDoingDockView(items: Array(lastDoing.prefix(2)), palette: palette) { item in
-                    if item.kind == "GAME" || item.kind == "BOOK" {
-                        router.desktopPath = [item.route]
-                    } else {
-                        router.desktopPath = [item.route]
+                    if item.kind == "BOOK" {
+                        env.router.pendingLibraryBookId = item.id
+                    } else if item.kind == "CINEMA", let ep = item.episodeId, !ep.isEmpty {
+                        env.router.pendingCinemaEpisodeId = ep
                     }
+                    router.desktopPath = [item.route]
                 }
             }
 
@@ -505,7 +507,12 @@ struct WarmDesktopShellView: View {
 
     @ViewBuilder
     private func navItem(_ module: HomeModule, activeRoute: NativeRoute?, palette: ThemePalette) -> some View {
-        let active = activeRoute == module.route
+        let active: Bool = {
+            guard let activeRoute else { return false }
+            let current = activeRoute.mobileWebPath
+            let base = module.route.mobileWebPath
+            return current == base || current.hasPrefix(base + "/")
+        }()
         let editing = warmStore.editMode && env.router.desktopPath.isEmpty
         let draggable = module.id != "settings" && module.id != "ops"
         let added = draggable && warmStore.addedCodes.contains(module.id)

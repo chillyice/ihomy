@@ -9,10 +9,12 @@ import UIKit
 struct MobileShellView: View {
     @Environment(AppEnvironment.self) private var env
 
+    @AppStorage(MobileLocale.storageKey) private var storedLocale = ""
     @State private var activeRoot = "home"
     @State private var visitedRoots: Set<String> = ["home"]
     @State private var capturingQuick = false
     @State private var cameraPresented = false
+    @State private var scrollCoordinator = MobileScrollCoordinator()
 
     private var currentRoute: NativeRoute? {
         env.router.mobilePath.last
@@ -31,6 +33,45 @@ struct MobileShellView: View {
         if isGameRoute { return false }
         if currentWebPath == "/tools/light-lab" { return false }
         return currentWebPath != "/login" && currentWebPath != "/reset-password"
+    }
+
+    /// Web `.mobile-layout.is-chat-route`:外壳锁成一屏;原生聊天页读取 `mobileChatRouteLocked` 后自行改为整屏 flex。
+    private var isChatRoute: Bool {
+        guard !env.router.mobilePath.isEmpty else { return false }
+        if let currentRoute, currentRoute == .chat { return true }
+        return MobileNavigation.cleanPath(currentWebPath) == "/chat"
+    }
+
+    /// Web `.island-strip`:iPhone、手机布局、竖屏、顶部安全区 ≥54、且还在根 Tab(非子页)。
+    private var showIslandBrand: Bool {
+        guard env.router.mobilePath.isEmpty else { return false }
+        return env.layout.isPhone
+            && env.layout.isMobileLayout
+            && !env.layout.isLandscape
+            && MobileChromeMetrics.topSafeInset >= MobileChromeMetrics.islandMinTopInset
+    }
+
+    private var activeLocaleIdentifier: String {
+        MobileLocale.resolve(storedLocale)
+    }
+
+    /// Web `tabOrder`:仅允许滑到仍在底栏上的外壳 Tab。
+    private var swipeTabOrder: [String] {
+        let shellTabs = Set(tabs.compactMap { $0.shellTab })
+        return ["home", "more", "me"].filter { $0 == activeRoot || shellTabs.contains($0) }
+    }
+
+    private var canSwipeRootTabs: Bool {
+        env.router.mobilePath.isEmpty
+            && !env.mobileTabs.editorOpen
+            && !cameraPresented
+            && !isGameRoute
+    }
+
+    private var showBackToTop: Bool {
+        env.router.mobilePath.isEmpty
+            && !isGameRoute
+            && scrollCoordinator.offset(for: activeRoot) > MobileChromeMetrics.backToTopThreshold
     }
 
     private var tabs: [ResolvedMobileTab] {
@@ -65,6 +106,24 @@ struct MobileShellView: View {
                 rootTabs(palette: palette)
                     .ihomyRouteDestinations()
                     .toolbar(.hidden, for: .navigationBar)
+            }
+            .environment(scrollCoordinator)
+            .environment(\.mobileChatRouteLocked, isChatRoute)
+            .background {
+                MobileRootSwipeView(
+                    isEnabled: canSwipeRootTabs,
+                    activeRoot: activeRoot,
+                    tabOrder: swipeTabOrder,
+                    tabBarVisible: showTabBar && env.router.mobilePath.isEmpty,
+                    onSwitch: { code in switchRoot(code) }
+                )
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if showIslandBrand {
+                    MobileIslandBrandStrip {
+                        scrollActiveRootToTop()
+                    }
+                }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if showTabBar {
@@ -107,7 +166,32 @@ struct MobileShellView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
                     .zIndex(20)
             }
+
+            Group {
+                if showBackToTop {
+                    MobileBackToTopButton {
+                        scrollActiveRootToTop()
+                    }
+                    .padding(.trailing, 24)
+                    .padding(.bottom, MobileChromeMetrics.tabBarHeight + MobileChromeMetrics.backToTopBottomGap)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .transition(
+                        .asymmetric(
+                            insertion: .opacity.combined(with: .offset(y: 8)),
+                            removal: .opacity.combined(with: .offset(y: 8))
+                        )
+                    )
+                    .zIndex(12)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: showBackToTop)
+
+            // Web InstallPrompt:固定在底部、z-action,高于回顶按钮/提示条。
+            MobileInstallPrompt()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .zIndex(30)
         }
+        .environment(\.locale, Locale(identifier: activeLocaleIdentifier))
         .sheet(isPresented: $mobileTabs.editorOpen) {
             MobileTabEditorView()
                 .presentationDetents([.fraction(0.72)])
@@ -125,6 +209,12 @@ struct MobileShellView: View {
                 Task { await uploadCaptured(image) }
             }
             .ignoresSafeArea()
+        }
+        .onAppear {
+            scrollCoordinator.activeRoot = activeRoot
+        }
+        .onChange(of: activeRoot) { _, next in
+            scrollCoordinator.activeRoot = next
         }
         .task {
             await loadMobileTabs()
@@ -191,11 +281,19 @@ struct MobileShellView: View {
             env.router.openMobile(nil)
         }
         visitedRoots.insert(code)
+        scrollCoordinator.activeRoot = code
         if activeRoot != code {
             withAnimation(.easeOut(duration: 0.18)) {
                 activeRoot = code
             }
         }
+    }
+
+    private func scrollActiveRootToTop() {
+        scrollCoordinator.requestScrollToTop(
+            tab: activeRoot,
+            animated: !UIAccessibility.isReduceMotionEnabled
+        )
     }
 
     // MARK: - 底栏动作

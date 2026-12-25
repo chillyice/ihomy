@@ -49,11 +49,57 @@ final class AppEnvironment {
     // MARK: - 深链与通知跳转
 
     /// 登录后的统一深链入口;未登录时暂存,登录成功后由主壳消费。
+    /// `/privacy`、`/login?...`、`/reset-password?...` 在未登录态直接交给登录页处理(对应 Web 公共路由)。
     func handle(url: URL) {
         if session.state == .authenticated {
+            let clean = MobileNavigation.cleanPath(url.path)
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            if clean == "/storage/baidu/callback" {
+                router.pendingBaiduCallbackURL = url
+            }
+            if clean == "/library", let book = query.first(where: { $0.name == "book" })?.value, !book.isEmpty {
+                router.pendingLibraryBookId = book
+            }
+            if clean.hasPrefix("/cinema/"), let ep = query.first(where: { $0.name == "ep" })?.value, !ep.isEmpty {
+                router.pendingCinemaEpisodeId = ep
+            }
+            if clean == "/plan" || clean == "/schedule" || clean == "/calendar" {
+                if let date = query.first(where: { $0.name == "date" })?.value, !date.isEmpty {
+                    router.pendingScheduleDate = date
+                }
+                if let kind = query.first(where: { $0.name == "kind" })?.value, !kind.isEmpty,
+                   let id = query.first(where: { $0.name == "id" })?.value, !id.isEmpty {
+                    router.pendingScheduleDetailKind = kind.uppercased()
+                    router.pendingScheduleDetailId = id
+                }
+            }
             router.handle(url: url)
-        } else {
+        } else if !handleLoggedOut(url: url) {
             router.pendingURL = url
+        }
+    }
+
+    private func handleLoggedOut(url: URL) -> Bool {
+        guard url.scheme?.lowercased() != "ihomy" else { return false }
+        let path = MobileNavigation.cleanPath(url.path)
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        var query: [String: String] = [:]
+        for item in items {
+            if let value = item.value { query[item.name] = value }
+        }
+        switch path {
+        case "/privacy":
+            router.pendingLoginQuery["privacy"] = "1"
+            return true
+        case "/login":
+            router.pendingLoginQuery.merge(query) { _, new in new }
+            return true
+        case "/reset-password":
+            router.pendingResetToken = query["token"]
+            router.pendingResetPassword = true
+            return true
+        default:
+            return false
         }
     }
 

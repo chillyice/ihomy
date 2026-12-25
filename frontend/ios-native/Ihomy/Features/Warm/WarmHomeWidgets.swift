@@ -1199,7 +1199,7 @@ struct WarmFinanceWidgetView: View {
             }
             if holding.count > 0 {
                 Button {
-                    onOpen(.web(path: "/book?tab=finance", title: "记账本"))
+                    onOpen(.book)
                 } label: {
                     HStack(alignment: .lastTextBaseline, spacing: 8) {
                         Text("理财 \(holding.count) 笔")

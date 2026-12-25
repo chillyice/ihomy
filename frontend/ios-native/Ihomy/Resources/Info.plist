@@ -59,6 +59,7 @@
 	<string>在局域网内发现并控制你授权接入的智能家居设备。</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>fetch</string>
 		<string>remote-notification</string>
 	</array>

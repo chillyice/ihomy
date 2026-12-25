@@ -33,8 +33,24 @@ final class RoutingStore {
 
     /// 登录前收到的深链,登录成功后由主壳消费。
     var pendingURL: URL?
+    /// 未登录深链 `/privacy`、`/login?register=1&invite=...` 带给登录页的查询参数(登录页消费后清空)。
+    var pendingLoginQuery: [String: String] = [:]
+    /// 未登录深链 `/reset-password?token=...` 的打开请求(登录页消费后清空)。
+    var pendingResetPassword = false
+    var pendingResetToken: String?
     /// 小组件 `ihomy://plan?date=` 带来的目标日期。
     var pendingScheduleDate: String?
+    /// `/plan?kind=ANNIVERSARY&id=` 等带来的待打开日程详情。
+    var pendingScheduleDetailKind: String?
+    var pendingScheduleDetailId: String?
+    /// 百度网盘 OAuth 回调 URL(保留 code/state 查询参数)。
+    var pendingBaiduCallbackURL: URL?
+    /// 图书 ?book= 深链待打开书籍 id。
+    var pendingLibraryBookId: String?
+    /// 放映厅 ?ep= 深链待定位的剧集 id。
+    var pendingCinemaEpisodeId: String?
+    /// `/chat?target=assistant` 深链待打开的会话目标。
+    var pendingChatTarget: String?
     /// 清空全部路径(退出登录 / 切换家庭时避免残留上一账号的页面)。
     func reset() {
         homePath = []
@@ -46,7 +62,16 @@ final class RoutingStore {
         mobileTab = .home
         mobilePath = []
         desktopPath = []
+        pendingLoginQuery = [:]
+        pendingResetPassword = false
+        pendingResetToken = nil
         pendingScheduleDate = nil
+        pendingScheduleDetailKind = nil
+        pendingScheduleDetailId = nil
+        pendingBaiduCallbackURL = nil
+        pendingLibraryBookId = nil
+        pendingCinemaEpisodeId = nil
+        pendingChatTarget = nil
     }
 
     /// 回到首页(手机壳回首页槽位;桌面壳清空主区栈)。
@@ -120,7 +145,7 @@ final class RoutingStore {
         mobilePath = [Self.mobileRoute(route)]
 
         switch route {
-        case .album, .albumDetail:
+        case .album, .albumDetail, .albumShared:
             tab = .album
             albumPath = route == .album ? [] : [route]
             mobileTab = .album
@@ -156,6 +181,10 @@ final class RoutingStore {
             return
         }
         // 站内路径(通知 link、Universal Link)按 path 路由
+        if url.path == "/chat" {
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            pendingChatTarget = items.first(where: { $0.name == "target" })?.value
+        }
         if let route = Self.route(forWebPath: url.path, query: url) {
             open(route)
         }
@@ -171,6 +200,11 @@ final class RoutingStore {
             open(.shareInbox)
         case "plan":
             pendingScheduleDate = query.first(where: { $0.name == "date" })?.value
+            if let kind = query.first(where: { $0.name == "kind" })?.value, !kind.isEmpty,
+               let id = query.first(where: { $0.name == "id" })?.value, !id.isEmpty {
+                pendingScheduleDetailKind = kind.uppercased()
+                pendingScheduleDetailId = id
+            }
             open(.plan)
         case "anniversary":
             open(.anniversary)
@@ -189,6 +223,7 @@ final class RoutingStore {
         case "reminder":
             open(.reminder)
         case "chat":
+            pendingChatTarget = query.first(where: { $0.name == "target" })?.value
             open(.chat)
         case "health":
             open(.health)
@@ -207,94 +242,12 @@ final class RoutingStore {
         }
     }
 
-    /// 站内路径 → 原生页面(与 Web 路由表保持一致;非原生模块走 Web 容器)。
+    /// 站内路径 → 原生页面:静态页、参数页与旧路径重定向统一由 `WebRouteResolver` 解析;
+    /// 只有游戏等 Web 运行时页面保留 `.web` 容器。
     static func route(forWebPath path: String, query: URL? = nil) -> NativeRoute? {
-        let clean = path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
-        switch clean {
-        case "/home", "/":
-            return nil
-        case "/album":
-            return .album
-        case "/recycle":
-            return .recycle
-        case "/reminder":
-            return .reminder
-        case "/plan":
-            return .plan
-        case "/anniversary":
-            return .anniversary
-        case "/task":
-            return .task
-        case "/schedule", "/calendar":
-            return .schedule
-        case "/chat":
-            return .chat
-        case "/notification", "/notifications":
-            return .notifications
-        case "/announcement", "/announcements":
-            return .announcements
-        case "/share":
-            return .shareInbox
-        case "/member", "/members":
-            return .member
-        case "/family":
-            return .family
-        case "/family/switch":
-            return .familySwitch
-        case "/settings":
-            return .settings
-        case "/profile":
-            return .profile
-        case "/store", "/store-account":
-            return .storeAccount
-        case "/ops":
-            return .ops
-        case "/book", "/ledger":
-            return .book
-        case "/wish":
-            return .wish
-        case "/loan":
-            return .loan
-        case "/item", "/items":
-            return .item
-        case "/iot":
-            return .iot
-        case "/health":
-            return .health
-        case "/blog":
-            return .blog
-        case "/diary":
-            return .diary
-        case "/tree":
-            return .tree
-        case "/circle":
-            return .circle
-        case "/music":
-            return .music
-        case "/cinema":
-            return .cinema
-        case "/library":
-            return .library
-        case "/kitchen":
-            return .kitchen
-        case "/games":
-            return .games
-        case "/games/homestead":
-            return .homestead
-        case "/games/garden", "/garden":
-            return .garden
-        case "/tools":
-            return .tools
-        case "/ai":
-            return .assistant
-        case "/weather":
-            return .web(path: "/weather", title: "天气")
-        default:
-            // 其余 Web 路由:站内已知页面(如 /games/xxx、/blog/xxx)统一交给容器
-            if clean.hasPrefix("/") && clean.count > 1 {
-                return .web(path: clean, title: "ihomy")
-            }
-            return nil
+        if let route = WebRouteResolver.route(for: path, query: query) {
+            return route
         }
+        return nil
     }
 }

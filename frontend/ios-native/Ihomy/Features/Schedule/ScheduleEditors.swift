@@ -1,349 +1,106 @@
 import SwiftUI
 
-// MARK: - 提醒编辑
+// MARK: - 统一日程弹窗的兼容入口
 
+/// 旧版「新建/编辑提醒」入口。Web 重构后提醒/事项/计划/纪念日共用同一个日程弹窗,
+/// 这里保持原公开签名,实际转入 `ScheduleDialogView`,新建时预置为当天提醒。
 struct ReminderEditorView: View {
     @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
     let existing: ReminderItem?
     let onSaved: () -> Void
-
-    @State private var title: String
-    @State private var content: String
-    @State private var date: Date
-    @State private var time: Date
-    @State private var repeatType: String
-    @State private var emailEnabled: Bool
-    @State private var appEnabled: Bool
-    @State private var saving = false
-    @State private var errorText: String?
 
     init(existing: ReminderItem? = nil, onSaved: @escaping () -> Void) {
         self.existing = existing
         self.onSaved = onSaved
-        _title = State(initialValue: existing?.title ?? "")
-        _content = State(initialValue: existing?.content ?? "")
-        _date = State(initialValue: existing.flatMap { IhomyDate.date($0.remindDate) } ?? Date())
-        _time = State(initialValue: Date.fromClock(existing?.remindTime ?? "09:00"))
-        _repeatType = State(initialValue: existing?.repeatType ?? "ONCE")
-        let channels = existing?.notifyChannels ?? []
-        _emailEnabled = State(initialValue: existing != nil && channels.contains("EMAIL"))
-        _appEnabled = State(initialValue: existing == nil ? true : channels.contains("APP"))
+    }
+
+    private var target: ScheduleEditorTarget {
+        if let existing {
+            return ScheduleEditorTarget(kind: "REMINDER", itemId: existing.id, date: existing.remindDate, lockedType: true)
+        }
+        return ScheduleEditorTarget(kind: "REMINDER", itemId: nil, date: nil, lockedType: false)
     }
 
     var body: some View {
-        let palette = env.theme.palette
-        NavigationStack {
-            Form {
-                Section("内容") {
-                    TextField("提醒标题", text: $title)
-                    TextField("备注(可选)", text: $content, axis: .vertical)
-                }
-                .listRowBackground(palette.card)
-
-                Section("时间") {
-                    DatePicker("日期", selection: $date, displayedComponents: .date)
-                    DatePicker("时间", selection: $time, displayedComponents: .hourAndMinute)
-                    Picker("重复", selection: $repeatType) {
-                        ForEach(RepeatType.createOrder, id: \.self) { type in
-                            Text(RepeatType.label(type)).tag(type)
-                        }
-                    }
-                }
-                .listRowBackground(palette.card)
-
-                Section("提醒方式") {
-                    Toggle("应用内提醒", isOn: $appEnabled)
-                        .tint(palette.brand)
-                    Toggle("邮件提醒", isOn: $emailEnabled)
-                        .tint(palette.brand)
-                }
-                .listRowBackground(palette.card)
-            }
-            .scrollContentBackground(.hidden)
-            .background(palette.background.ignoresSafeArea())
-            .navigationTitle(existing == nil ? "新建提醒" : "编辑提醒")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .alert("保存失败", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
-                Button("好", role: .cancel) {}
-            } message: {
-                Text(errorText ?? "")
-            }
-        }
-    }
-
-    private func save() async {
-        saving = true
-        defer { saving = false }
-        var channels: [String] = []
-        if emailEnabled { channels.append("EMAIL") }
-        if appEnabled { channels.append("APP") }
-        let request = ReminderRequest(
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-            content: content,
-            remindDate: date.isoDay,
-            remindTime: time.clockText,
-            repeatType: repeatType,
-            calendar: "solar",
-            lunarMonth: nil,
-            lunarDay: nil,
-            isLeap: nil,
-            notifyChannels: channels
-        )
-        do {
-            if let existing {
-                try await env.api.putVoid("/reminder/\(existing.id)", body: request)
-            } else {
-                try await env.api.postVoid("/reminder", body: request)
-            }
+        ScheduleDialogView(
+            target: target,
+            bundle: ScheduleRecordBundle(reminder: existing),
+            members: [],
+            preset: existing == nil ? "REMINDER" : nil
+        ) {
             onSaved()
-            dismiss()
-        } catch {
-            errorText = apiMessage(error)
         }
     }
 }
 
-// MARK: - 计划编辑
-
+/// 旧版「新建/编辑计划」入口,转入统一日程弹窗;新建默认无日期即计划。
 struct PlanEditorView: View {
-    @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
     let existing: PlanItem?
     let onSaved: () -> Void
-
-    @State private var title: String
-    @State private var detail: String
-    @State private var hasTargetDate: Bool
-    @State private var targetDate: Date
-    @State private var hasReminder: Bool
-    @State private var remindTime: Date
-    @State private var saving = false
-    @State private var errorText: String?
 
     init(existing: PlanItem? = nil, onSaved: @escaping () -> Void) {
         self.existing = existing
         self.onSaved = onSaved
-        _title = State(initialValue: existing?.title ?? "")
-        _detail = State(initialValue: existing?.description ?? "")
-        let target = existing?.targetDate.flatMap { IhomyDate.date($0) }
-        _hasTargetDate = State(initialValue: target != nil)
-        _targetDate = State(initialValue: target ?? Date())
-        _hasReminder = State(initialValue: existing?.remindTime != nil)
-        _remindTime = State(initialValue: Date.fromClock(existing?.remindTime ?? "09:00"))
+    }
+
+    private var target: ScheduleEditorTarget {
+        if let existing {
+            return ScheduleEditorTarget(kind: "PLAN", itemId: existing.id, date: existing.targetDate, lockedType: true)
+        }
+        return ScheduleEditorTarget(kind: "PLAN", itemId: nil, date: nil, lockedType: false)
     }
 
     var body: some View {
-        let palette = env.theme.palette
-        NavigationStack {
-            Form {
-                Section("计划") {
-                    TextField("计划标题", text: $title)
-                    TextField("描述(可选)", text: $detail, axis: .vertical)
-                }
-                .listRowBackground(palette.card)
-
-                Section("目标日期") {
-                    Toggle("设置目标日期", isOn: $hasTargetDate)
-                        .tint(palette.brand)
-                    if hasTargetDate {
-                        DatePicker("目标日期", selection: $targetDate, displayedComponents: .date)
-                        Toggle("当天提醒", isOn: $hasReminder)
-                            .tint(palette.brand)
-                        if hasReminder {
-                            DatePicker("提醒时间", selection: $remindTime, displayedComponents: .hourAndMinute)
-                        }
-                    }
-                }
-                .listRowBackground(palette.card)
-            }
-            .scrollContentBackground(.hidden)
-            .background(palette.background.ignoresSafeArea())
-            .navigationTitle(existing == nil ? "新建计划" : "编辑计划")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .alert("保存失败", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
-                Button("好", role: .cancel) {}
-            } message: {
-                Text(errorText ?? "")
-            }
-        }
-    }
-
-    private func save() async {
-        saving = true
-        defer { saving = false }
-        let request = PlanRequest(
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-            description: detail,
-            targetDate: hasTargetDate ? targetDate.isoDay : nil,
-            calendar: "solar",
-            status: nil,
-            remindTime: (hasTargetDate && hasReminder) ? remindTime.clockText : nil
-        )
-        do {
-            if let existing {
-                try await env.api.putVoid("/plan/\(existing.id)", body: request)
-            } else {
-                try await env.api.postVoid("/plan", body: request)
-            }
+        ScheduleDialogView(
+            target: target,
+            bundle: ScheduleRecordBundle(plan: existing),
+            members: []
+        ) {
             onSaved()
-            dismiss()
-        } catch {
-            errorText = apiMessage(error)
         }
     }
 }
 
-// MARK: - 纪念日编辑
-
+/// 旧版「新建/编辑纪念日」入口,转入统一日程弹窗;新建预置每年循环,可再选农历与提前提醒。
 struct AnniversaryEditorView: View {
     @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
     let existing: AnniversaryItem?
     let onSaved: () -> Void
 
-    @State private var name: String
-    @State private var isLunar: Bool
-    @State private var month: Int
-    @State private var day: Int
-    @State private var isLeap: Bool
-    @State private var repeatType: String
-    @State private var remindEnabled: Bool
-    @State private var remindDays: Int
-    @State private var remindTime: Date
-    @State private var saving = false
-    @State private var errorText: String?
+    @State private var members: [MemberItem] = []
 
     init(existing: AnniversaryItem? = nil, onSaved: @escaping () -> Void) {
         self.existing = existing
         self.onSaved = onSaved
-        _name = State(initialValue: existing?.name ?? "")
-        _isLunar = State(initialValue: existing?.calendar == "lunar")
-        _month = State(initialValue: existing?.month ?? Calendar.current.component(.month, from: Date()))
-        _day = State(initialValue: existing?.day ?? 1)
-        _isLeap = State(initialValue: existing?.isLeap == 1)
-        _repeatType = State(initialValue: existing?.recurring ?? "YEARLY")
-        _remindEnabled = State(initialValue: (existing?.remindDaysBefore ?? 0) > 0)
-        _remindDays = State(initialValue: max(1, existing?.remindDaysBefore ?? 1))
-        _remindTime = State(initialValue: Date.fromClock(existing?.remindTime ?? "08:00"))
     }
 
-    private var dayRange: ClosedRange<Int> {
-        isLunar ? 1...30 : 1...31
+    private var target: ScheduleEditorTarget {
+        if let existing {
+            return ScheduleEditorTarget(kind: "ANNIVERSARY", itemId: existing.id, date: nil, lockedType: true)
+        }
+        return ScheduleEditorTarget(kind: "ANNIVERSARY", itemId: nil, date: nil, lockedType: false)
     }
 
     var body: some View {
-        let palette = env.theme.palette
-        NavigationStack {
-            Form {
-                Section("纪念日") {
-                    TextField("名称", text: $name)
-                    Picker("历法", selection: $isLunar) {
-                        Text("公历").tag(false)
-                        Text("农历").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    Picker("月份", selection: $month) {
-                        ForEach(1...12, id: \.self) { value in
-                            Text("\(value)月").tag(value)
-                        }
-                    }
-                    Picker("日期", selection: $day) {
-                        ForEach(dayRange, id: \.self) { value in
-                            Text("\(value)日").tag(value)
-                        }
-                    }
-                    if isLunar && repeatType != "MONTHLY" {
-                        Toggle("闰月", isOn: $isLeap)
-                            .tint(palette.brand)
-                    }
-                }
-                .listRowBackground(palette.card)
-
-                Section("重复与提醒") {
-                    Picker("重复", selection: $repeatType) {
-                        Text("每年").tag("YEARLY")
-                        Text("每月").tag("MONTHLY")
-                        Text("仅一次").tag("ONCE")
-                    }
-                    Toggle("提前提醒", isOn: $remindEnabled)
-                        .tint(palette.brand)
-                    if remindEnabled {
-                        Stepper("提前 \(remindDays) 天", value: $remindDays, in: 1...30)
-                        DatePicker("提醒时间", selection: $remindTime, displayedComponents: .hourAndMinute)
-                    }
-                }
-                .listRowBackground(palette.card)
-            }
-            .scrollContentBackground(.hidden)
-            .background(palette.background.ignoresSafeArea())
-            .navigationTitle(existing == nil ? "新建纪念日" : "编辑纪念日")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .alert("保存失败", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
-                Button("好", role: .cancel) {}
-            } message: {
-                Text(errorText ?? "")
-            }
-        }
-    }
-
-    private func save() async {
-        saving = true
-        defer { saving = false }
-        let request = AnniversaryRequest(
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-            calendar: isLunar ? "lunar" : "solar",
-            month: month,
-            day: min(day, dayRange.upperBound),
-            isLeap: (isLunar && repeatType != "MONTHLY" && isLeap) ? 1 : 0,
-            memberIds: nil,
-            repeatType: repeatType,
-            remindDaysBefore: remindEnabled ? remindDays : 0,
-            remindTime: remindEnabled ? remindTime.clockText : nil
-        )
-        do {
-            if let existing {
-                try await env.api.putVoid("/anniversary/\(existing.id)", body: request)
-            } else {
-                try await env.api.postVoid("/anniversary", body: request)
-            }
+        ScheduleDialogView(
+            target: target,
+            bundle: ScheduleRecordBundle(anniversary: existing),
+            members: members,
+            preset: existing == nil ? "ANNIVERSARY" : nil
+        ) {
             onSaved()
-            dismiss()
-        } catch {
-            errorText = apiMessage(error)
+        }
+        .task {
+            if let list: [MemberItem] = try? await env.api.get("/member/list") {
+                members = list
+            }
         }
     }
 }
 
-// MARK: - 家庭任务编辑
+// MARK: - 家庭任务发布
 
+/// 对应 Web `Task.vue` 的发布任务弹窗(宽 460):标题、描述、奖励方式(无奖励 / 积分 / 物品)。
 struct TaskEditorView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
@@ -352,10 +109,16 @@ struct TaskEditorView: View {
     @State private var title = ""
     @State private var detail = ""
     @State private var rewardType = "NONE"
-    @State private var rewardPoints = ""
+    @State private var rewardPoints = "10"
     @State private var rewardItem = ""
     @State private var saving = false
-    @State private var errorText: String?
+    @State private var noticeText: String?
+
+    private let rewardOptions: [(key: String, label: String)] = [
+        ("NONE", "无奖励"),
+        ("POINTS", "积分"),
+        ("ITEM", "物品描述")
+    ]
 
     init(onSaved: @escaping () -> Void) {
         self.onSaved = onSaved
@@ -364,149 +127,260 @@ struct TaskEditorView: View {
     var body: some View {
         let palette = env.theme.palette
         NavigationStack {
-            Form {
-                Section("任务") {
-                    TextField("任务标题", text: $title)
-                    TextField("说明(可选)", text: $detail, axis: .vertical)
-                }
-                .listRowBackground(palette.card)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let noticeText, !noticeText.isEmpty {
+                        HStack(alignment: .center, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(palette.warning)
+                            Text(noticeText)
+                                .font(.system(size: 13))
+                                .foregroundStyle(palette.text)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 9)
+                        .background(palette.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
 
-                Section("奖励") {
-                    Picker("奖励类型", selection: $rewardType) {
-                        Text("无奖励").tag("NONE")
-                        Text("积分").tag("POINTS")
-                        Text("物品").tag("ITEM")
+                    VStack(alignment: .leading, spacing: 5) {
+                        fieldLabel("任务标题", palette: palette)
+                        TextField("如：今晚洗碗、帮忙拿快递", text: $title)
+                            .font(.system(size: 14))
+                            .foregroundStyle(palette.text)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(palette.backgroundSecondary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
                     }
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        fieldLabel("任务描述", palette: palette)
+                        ZStack(alignment: .topLeading) {
+                            if detail.isEmpty {
+                                Text("补充说明（可选）")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(palette.textTertiary)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 11)
+                                    .allowsHitTesting(false)
+                            }
+                            TextEditor(text: $detail)
+                                .font(.system(size: 14))
+                                .foregroundStyle(palette.text)
+                                .scrollContentBackground(.hidden)
+                                .frame(minHeight: 86, maxHeight: 130)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                        }
+                        .background(palette.backgroundSecondary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+                    }
+
+                    VStack(alignment: .leading, spacing: 7) {
+                        fieldLabel("奖励", palette: palette)
+                        AlbumFlowLayout(spacing: 8) {
+                            ForEach(rewardOptions, id: \.key) { option in
+                                rewardChoice(option.key, label: option.label, palette: palette)
+                            }
+                        }
+                    }
+
                     if rewardType == "POINTS" {
-                        TextField("积分数量", text: $rewardPoints)
-                            .keyboardType(.numberPad)
-                    } else if rewardType == "ITEM" {
-                        TextField("奖励物品", text: $rewardItem)
+                        VStack(alignment: .leading, spacing: 5) {
+                            fieldLabel("积分数量", palette: palette)
+                            HStack(spacing: 8) {
+                                stepButton("minus", disabled: (Int(rewardPoints) ?? 0) <= 1, palette: palette) {
+                                    adjustPoints(-1)
+                                }
+                                TextField("1", text: $rewardPoints)
+                                    .font(.system(size: 14).monospacedDigit())
+                                    .foregroundStyle(palette.text)
+                                    .keyboardType(.numberPad)
+                                    .multilineTextAlignment(.center)
+                                    .padding(.vertical, 9)
+                                    .frame(maxWidth: .infinity)
+                                    .background(palette.backgroundSecondary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+                                stepButton("plus", disabled: false, palette: palette) {
+                                    adjustPoints(1)
+                                }
+                            }
+                        }
+                    }
+
+                    if rewardType == "ITEM" {
+                        VStack(alignment: .leading, spacing: 5) {
+                            fieldLabel("物品描述", palette: palette)
+                            TextField("如：一杯奶茶、周末免做家务一天", text: $rewardItem)
+                                .font(.system(size: 14))
+                                .foregroundStyle(palette.text)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 10)
+                                .background(palette.backgroundSecondary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+                        }
                     }
                 }
-                .listRowBackground(palette.card)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .frame(maxWidth: 460)
+                .frame(maxWidth: .infinity)
             }
-            .scrollContentBackground(.hidden)
             .background(palette.background.ignoresSafeArea())
-            .navigationTitle("新建家庭任务")
+            .safeAreaInset(edge: .bottom) {
+                footer(palette: palette)
+            }
+            .navigationTitle("发布任务")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+        }
+        .interactiveDismissDisabled(saving)
+    }
+
+    private func fieldLabel(_ text: String, palette: ThemePalette) -> some View {
+        Text(text)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(palette.text)
+    }
+
+    private func rewardChoice(_ key: String, label: String, palette: ThemePalette) -> some View {
+        let selected = rewardType == key
+        return Button {
+            rewardType = key
+        } label: {
+            HStack(spacing: 6) {
+                ZStack {
+                    Circle()
+                        .strokeBorder(selected ? palette.brand : palette.textSecondary.opacity(0.5), lineWidth: 1.5)
+                        .frame(width: 15, height: 15)
+                    if selected {
+                        Circle()
+                            .fill(palette.brand)
+                            .frame(width: 7, height: 7)
+                    }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Text(label)
+                    .font(.system(size: 13))
+                    .foregroundStyle(selected ? palette.text : palette.textSecondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(selected ? palette.brand.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(selected ? palette.brand.opacity(0.55) : palette.border, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func stepButton(_ icon: String, disabled: Bool, palette: ThemePalette, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(palette.textSecondary)
+                .frame(width: 34, height: 34)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
+    }
+
+    private func adjustPoints(_ delta: Int) {
+        let current = Int(rewardPoints.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        let next = max(1, current + delta)
+        rewardPoints = String(next)
+    }
+
+    private func footer(palette: ThemePalette) -> some View {
+        HStack(spacing: 10) {
+            Spacer(minLength: 0)
+            Button("取消") {
+                dismiss()
+            }
+            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+            .disabled(saving)
+            Button {
+                Task { await save() }
+            } label: {
+                HStack(spacing: 6) {
+                    if saving {
+                        ProgressView().controlSize(.small)
+                    }
+                    Text("保存")
                 }
             }
-            .alert("保存失败", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
-                Button("好", role: .cancel) {}
-            } message: {
-                Text(errorText ?? "")
-            }
+            .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+            .disabled(saving)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(palette.background)
+        .overlay(alignment: .top) {
+            Rectangle().fill(palette.border).frame(height: 1)
         }
     }
 
     private func save() async {
+        guard !saving else { return }
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty else {
+            noticeText = "请填写任务标题"
+            return
+        }
+        let points = Int(rewardPoints.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        if rewardType == "POINTS" && points < 1 {
+            noticeText = "请填写积分数量"
+            return
+        }
+        noticeText = nil
         saving = true
         defer { saving = false }
         let request = TaskRequest(
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-            description: detail,
+            title: trimmedTitle,
+            description: detail.trimmingCharacters(in: .whitespacesAndNewlines),
             rewardType: rewardType,
-            rewardPoints: rewardType == "POINTS" ? (Int(rewardPoints) ?? 0) : 0,
-            rewardItem: rewardType == "ITEM" ? rewardItem : nil
+            rewardPoints: rewardType == "POINTS" ? points : 0,
+            rewardItem: rewardType == "ITEM" ? rewardItem.trimmingCharacters(in: .whitespacesAndNewlines) : nil
         )
         do {
             try await env.api.postVoid("/task", body: request)
             onSaved()
             dismiss()
         } catch {
-            errorText = apiMessage(error)
+            noticeText = apiMessage(error)
         }
     }
 }
 
-// MARK: - 记一笔
+// MARK: - 记一笔(独立路由兼容入口)
 
+/// 旧版独立「记一笔」入口,保持公开签名;实际展示完整的 `QuickRecordView`(预设、今日记录、报表与预设管理)。
 struct RecordEditorView: View {
     @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
     let onSaved: () -> Void
 
-    @State private var itemName = ""
-    @State private var itemKey = ""
-    @State private var saving = false
-    @State private var errorText: String?
-
-    private let presets = ["喂奶", "换尿布", "喝水", "吃药", "运动", "阅读", "冥想"]
+    @State private var model = ScheduleHubModel()
 
     init(onSaved: @escaping () -> Void) {
         self.onSaved = onSaved
     }
 
     var body: some View {
-        let palette = env.theme.palette
-        NavigationStack {
-            Form {
-                Section("快速选择") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 8) {
-                        ForEach(presets, id: \.self) { preset in
-                            Button(preset) {
-                                itemName = preset
-                                itemKey = preset
-                            }
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(palette.brand)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .frame(maxWidth: .infinity)
-                            .background(palette.brand.opacity(0.12), in: Capsule())
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-                .listRowBackground(palette.card)
-
-                Section("记录内容") {
-                    TextField("名称(如: 喂奶)", text: $itemName)
-                    TextField("标识(可选,默认同名称)", text: $itemKey)
-                }
-                .listRowBackground(palette.card)
+        QuickRecordView(model: model, target: .record())
+            .onAppear {
+                model.attach(env)
             }
-            .scrollContentBackground(.hidden)
-            .background(palette.background.ignoresSafeArea())
-            .navigationTitle("记一笔")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving || itemName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
+            .onDisappear {
+                onSaved()
             }
-            .alert("保存失败", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
-                Button("好", role: .cancel) {}
-            } message: {
-                Text(errorText ?? "")
-            }
-        }
-    }
-
-    private func save() async {
-        saving = true
-        defer { saving = false }
-        let name = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let key = itemKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let body = ScheduleRecordRequest(itemKey: key.isEmpty ? name : key, itemName: name)
-        do {
-            let _: EmptyData = try await env.api.post("/schedule/record", body: body)
-            onSaved()
-            dismiss()
-        } catch {
-            errorText = apiMessage(error)
-        }
     }
 }

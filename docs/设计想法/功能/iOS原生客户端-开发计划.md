@@ -139,6 +139,18 @@ frontend/ios-native/
 - **未做 / 已知差异**：①手机壳页头仍由系统导航栏承担（44pt、纯 `cardSecondary` 底），Web 页头为 48pt 高自绘组件 + 书布贴图 + 按压反馈，图标仍用 SF Symbols 近似 Element Plus 线性图标；②手机壳尚未复刻灵动岛品牌条、`LastDoingCard`「上次在…」、回顶按钮、PWA 安装提示、左右滑动切换根 Tab、语言切换行（原生日前固定中文）与日光效果行；快速拍摄直接调系统相机 / 相册而非 Web 取景弹层；聊天室未锁整屏高度，沿用原生滚动页；③暖居首页天气活窗使用 `Morning*` 位图近似 Web `WeatherWindow` 的日月光影动效，部分图形与页面切换过渡动画未逐条复刻；④除暖居首页、手机壳根页与列表外，下钻业务页（相册、日程、记账、成员等）只统一了暖居 studio 纸底、手机壳页头 / 底栏与基础卡片表面，页面内部仍按既有原生控件而非逐页对照 Web SFC 重写；⑤游客隐藏组件口径已补 `GuestHidden` / `canReadBook`；原生播放 / 阅读器不写 `recent.doing`，暖居桌面侧栏 `LastDoing` 仅能读取 Web 同款本机缓存；⑥流动玻璃主题暂缓。
 - **验证（2026-12-25 续作）**：Windows 无 Xcode / Swift 工具链，未编译、未运行、未截图；本轮静态校验：`frontend/ios-native` 全部 87 个 Swift 文件去字符串 / 注释后括号配对 0 错误、顶层类型重名扫描仅命中嵌套 `CodingKeys` 等误报、UTF-8 无 BOM 且 LF、`git diff --check -- frontend/ios-native` 无空白错误、`project.yml` YAML 解析通过、已删除的 `QuickCaptureSheet` / 旧页头视图无残留引用、新增符号引用可解析。需在 macOS 上用 Xcode / CI 编译并通过模拟器 / 真机按 iPhone 与 iPad 视口逐屏对照 Web 暖居截图验收。
 
+### 全量页面原生翻译补完、AI 助手与壁纸页（2026-12-26，未升版，待 macOS 编译验证）
+
+- **当前口径与真实范围**：继续按 Web 暖居（warm）主题 1:1 翻译剩余业务页面，不新增占位页或 WebView 冒充原生。`Core/Routing/WebRouteResolver.swift` 统一解析 Web 路径与旧路径重定向，`RouteDestination.swift` 68 个原生目的地全部有对应视图（`Features/Shared/ModulePlaceholderView.swift` 已删除）；工程现为 246 个 Swift 文件（Ihomy + Shared）。游戏 / 模拟器入口、瓦舍炊烟（`/games/homestead`）、家圃时光（`/games/garden`）、工具长尾页与 BitPouch 在线工具等仍按既定 Web 运行时边界走 `WebModuleView`（带 Authorization 的 WKWebView），并非原生重写。
+- **AI 助手**：新增 `Features/Chat/AssistantModels.swift`、`AssistantSupport.swift`、`AssistantStore.swift`、`AssistantConversationView.swift`，并在 `ChatRootView.swift` 接线：联系人栏顶部「AI 助手」入口（资格判定与待确认角标）、选中态、会话标题 / 状态、`/chat?target=assistant` 深链消费、离开时清理助手会话；接口接 `/ai/assistant/status`、`/conversation`、`/actions/pending`、`/confirm`、`/cancel`、`/chat`、`/transcribe`（multipart `file` 上传 `voice.wav`，独立 150s 超时与 401 续期重放），动作确认卡、Markdown 复用 `BlogMarkdownParser/Inline`，语音用原生 AVAudioRecorder 录 16kHz / 16bit / 单声道 WAV（上限 60 秒）。
+- **壁纸页 `/wallpaper`**：新增 `Features/Standalone/WallpaperView.swift`，按 Web `Wallpaper.vue` 翻译独立沉浸页：独立主题偏好 `ihomy:wallpaper:theme:v1`（默认暖居）、时钟 + 日期 + 家庭成员 / 天气环境层、天气 AI 生图底图（`WeatherBackgroundStore`）、照片 6 秒轮播（左右导航、圆点 / 计数、说明、暖居纸册页书脊造型）、10 个可启停并拖拽的小组件（照片轮播、纪念日、待办、家庭动态流、家庭计划、提醒事项、本月收支、积分签到、今日菜谱、健康）、组件面板与 `/user-pref` 的 `wallpaper.widgets` 同步、位置键 `ihomy:wallpaper:widget-pos:v1`、角落控件 2.2 秒自动淡出 / 面板打开 15 秒、未登录一次性登录卡（图形验证码刷新）与登录后 10 分钟刷新；在 `RouteDestination.swift` 中手机壳隐藏系统导航栏，由角落控件提供返回。
+- **已知差异（务必如实）**：
+  - Windows 无 Xcode / Swift 工具链，本轮未编译、未运行、未截图；仅做静态校验（见下），不能宣称 1:1 已验收成功。
+  - 壁纸页自动晨暮暂按本地 06:00–18:00 近似，未接 `/public/sun-info` 日出日落；界面固定中文，无 Wallpaper Engine 查询 / 属性桥 / 令牌 hash 交换；未接 Web `SunLightLayer` 日光光影层；照片 / 头像等由 SwiftUI 重绘近似，未逐像素比对；小组件窄屏与矮视口采用固定像素定位并仅做边界 Clamp，真机上可能重叠，待调；登录卡用原生 SecureField 与验证码图，非 Web 弹层样式。
+  - AI 助手：语音为按住录音、松手结束的混合交互，长按自动发送、键盘 Return 拦截、Markdown 细节、长列表滚动锚点、按钮开关粒度与浮球右侧内边距与 Web 存在差异；AVAudioRecorder 权限与后端语音兼容性未真机验证；除转写外其他接口沿用默认 20 秒超时。
+  - 2026-12-25 已记录的差异（手机壳页头权限系统导航栏、灵动岛品牌条 / 上次在做 / 回顶 / 左右滑动切 Tab、下钻页内部细节、流动玻璃主题暂缓等）仍成立。
+- **未完成 / 待办**：需在 macOS 上 `xcodegen generate` + `xcodebuild` 修复编译错误，模拟器 / 真机按 iPhone 与 iPad 逐页对照 Web 暖居验收并截图，之后再按版本规则升版、打 tag 与打包；APNs/HealthKit 原生写入、ChatFloat 浮球、通话等既有待办未完成。
+
 ## 5. 验证与测试
 
 - 日常改动用例：`cd frontend/ios-native && xcodegen generate && xcodebuild -scheme Ihomy -destination 'platform=iOS Simulator,name=iPhone 17' test CODE_SIGNING_ALLOWED=NO`。
