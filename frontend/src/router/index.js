@@ -195,6 +195,13 @@ const routes = [
     component: () => import('@/views/tools/UnitTool.vue'),
     meta: { public: true },
   },
+  // 世界时间:全球主要城市与地区的当前时间、日期与 UTC 偏移(纯前端 Intl)
+  {
+    path: '/tools/world-time',
+    name: 'WorldTime',
+    component: () => import('@/views/tools/WorldTime.vue'),
+    meta: { public: true },
+  },
   // Markdown 阅读器:本地阅读 .md 文件，支持标题 / 代码块 / 列表 / 链接等语法
   { path: '/tools/markdown', name: 'MarkdownReader', component: () => import('@/views/tools/MarkdownReader.vue'), meta: { public: true } },
   // 旧的比特口袋在线工具页:工具已搬进 bit_pouch 自己的页面(/bit-pouch/tools),旧链接保持可用

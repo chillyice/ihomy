@@ -1,6 +1,6 @@
 {
   "source": "ihomy",
-  "version": "V10.66",
+  "version": "V19.20",
   "registry": "frontend/src/tools/registry.js",
   "tools": [
     {
@@ -271,12 +271,12 @@
       "bitPouchId": null,
       "path": "/tools/packet",
       "name": {
-        "zh": "报文解析",
-        "en": "Packet Parser"
+        "zh": "网络报文解析",
+        "en": "Packet Decoder"
       },
       "description": {
-        "zh": "十六进制报文拆字段 / 逐字节查看 / 校验值参考",
-        "en": "Split hex messages into fields, bytes and checksum references"
+        "zh": "自动识别以太网 / IP / TCP / UDP 等协议，逐字段解释报文含义",
+        "en": "Auto-detect Ethernet / IP / TCP / UDP and explain every field"
       },
       "category": "dev",
       "bitPouchCategory": null,
@@ -803,6 +803,47 @@
       }
     },
     {
+      "id": "world-time",
+      "bitPouchId": null,
+      "path": "/tools/world-time",
+      "name": {
+        "zh": "世界时间",
+        "en": "World Time"
+      },
+      "description": {
+        "zh": "全球主要城市与地区的当前时间、日期与 UTC 偏移",
+        "en": "Current time, date and UTC offset for major cities and regions worldwide"
+      },
+      "category": "life",
+      "bitPouchCategory": null,
+      "bitPouchIcon": null,
+      "keywords": [
+        "world clock",
+        "timezone",
+        "time",
+        "city",
+        "utc",
+        "世界时间",
+        "时区",
+        "时间",
+        "城市"
+      ],
+      "version": "1.0.0",
+      "runtime": "main",
+      "platforms": [
+        "web",
+        "desktop",
+        "mobile"
+      ],
+      "offline": true,
+      "order": 135,
+      "kernel": null,
+      "bitPouch": {
+        "status": "new",
+        "note": "bit_pouch 暂无世界时间工具"
+      }
+    },
+    {
       "id": "markdown",
       "bitPouchId": null,
       "path": "/tools/markdown",
@@ -918,21 +959,29 @@
       "bitPouchId": null,
       "path": "/tools/gba",
       "name": {
-        "zh": "GBA 播放器",
-        "en": "GBA Player"
+        "zh": "模拟器",
+        "en": "Emulator"
       },
       "description": {
-        "zh": "本地加载 .gba / .gbc / .gb 复古游戏（EmulatorJS）",
-        "en": "Play local .gba / .gbc / .gb retro games (EmulatorJS)"
+        "zh": "本地打开 GBA / GB / NES / SNES / MD / 街机 / NDS 的 ROM（EmulatorJS）",
+        "en": "Play local GBA / GB / NES / SNES / MD / arcade / NDS ROMs (EmulatorJS)"
       },
       "category": "fun",
       "bitPouchCategory": null,
       "bitPouchIcon": null,
       "keywords": [
         "gba",
+        "gb",
         "gbc",
+        "nes",
+        "snes",
+        "sega",
+        "md",
+        "arcade",
+        "nds",
         "emu",
         "emulator",
+        "模拟器",
         "小游戏"
       ],
       "version": "1.0.0",
