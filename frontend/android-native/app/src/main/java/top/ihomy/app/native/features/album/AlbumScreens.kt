@@ -71,12 +71,14 @@ import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.IhomyCard
 import top.ihomy.app.nativeclient.core.design.IhomyTextField
 import top.ihomy.app.nativeclient.core.design.LoadingState
+import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PageHeader
 import top.ihomy.app.nativeclient.core.design.PrimaryButton
 import top.ihomy.app.nativeclient.core.design.SecondaryButton
 import top.ihomy.app.nativeclient.core.design.SectionLabel
 import top.ihomy.app.nativeclient.core.design.TagChip
+import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.models.AlbumDetail
 import top.ihomy.app.nativeclient.core.models.AlbumItem
 import top.ihomy.app.nativeclient.core.models.CreateAlbumRequest
@@ -92,6 +94,7 @@ fun AlbumListScreen(
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
     val scope = rememberCoroutineScope()
 
     var albums by remember { mutableStateOf<List<AlbumItem>>(emptyList()) }
@@ -147,7 +150,7 @@ fun AlbumListScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+    Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
         PageHeader(
             title = "相册",
             subtitle = "记录家庭时光",
@@ -171,18 +174,20 @@ fun AlbumListScreen(
             error != null && albums.isEmpty() -> ErrorState(message = error.orEmpty(), onRetry = { refreshKey++ })
             albums.isEmpty() -> EmptyState("还没有相册，点右上角 + 新建一个吧")
             else -> LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = GridCells.Fixed(device.albumColumns),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(
+                    start = device.pagePadding,
+                    end = device.pagePadding,
+                    top = 4.dp,
+                    bottom = 24.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(if (device.isPhone) 12.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (device.isPhone) 12.dp else 16.dp),
             ) {
                 items(albums.size, key = { albums[it].id }) { index ->
                     val album = albums[index]
                     AlbumCard(album = album, onClick = { onOpenAlbum(album) })
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Spacer(Modifier.height(8.dp).navigationBarsPadding())
                 }
             }
         }
@@ -191,6 +196,7 @@ fun AlbumListScreen(
     if (showCreate) {
         AlertDialog(
             onDismissRequest = { if (!creating) showCreate = false },
+            shape = RoundedCornerShape(16.dp),
             containerColor = palette.card,
             titleContentColor = palette.text,
             textContentColor = palette.text2,
@@ -302,6 +308,7 @@ fun AlbumDetailScreen(
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -407,7 +414,7 @@ fun AlbumDetailScreen(
     val readOnly = loaded?.readOnly == true || loaded?.album?.readOnly == true
     val photos = loaded?.photos.orEmpty()
 
-    Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+    Box(modifier = Modifier.fillMaxSize().paperGround(palette)) {
         Column(modifier = Modifier.fillMaxSize()) {
             PageHeader(
                 title = activeName.ifBlank { "相册" },
@@ -434,7 +441,7 @@ fun AlbumDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(horizontal = device.pagePadding, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -454,7 +461,7 @@ fun AlbumDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(horizontal = device.pagePadding, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("正在上传照片…", color = palette.brand, fontSize = 13.sp)
@@ -465,7 +472,7 @@ fun AlbumDetailScreen(
                     text = uploadMessage.orEmpty(),
                     color = palette.danger,
                     fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = device.pagePadding, vertical = 4.dp),
                 )
             }
 
@@ -490,11 +497,16 @@ fun AlbumDetailScreen(
                         }
                     } else {
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(3),
+                            columns = GridCells.Fixed(if (device.isPhone) 3 else 6),
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp, top = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            contentPadding = PaddingValues(
+                                start = if (device.isPhone) 12.dp else device.pagePadding,
+                                end = if (device.isPhone) 12.dp else device.pagePadding,
+                                bottom = 24.dp,
+                                top = 4.dp,
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(if (device.isPhone) 6.dp else 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (device.isPhone) 6.dp else 10.dp),
                         ) {
                             if (children.isNotEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -564,9 +576,6 @@ fun AlbumDetailScreen(
                             }
                             itemsIndexed(photos, key = { index, photo -> photo.id.takeIf { it != 0L } ?: index.toLong() }) { index, photo ->
                                 PhotoThumb(photo = photo, onClick = { viewerIndex = index })
-                            }
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                Spacer(Modifier.height(8.dp).navigationBarsPadding())
                             }
                         }
                     }

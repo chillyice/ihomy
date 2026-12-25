@@ -1,8 +1,13 @@
 package top.ihomy.app.nativeclient.core.design
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,27 +18,26 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,9 +46,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,27 +71,108 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import top.ihomy.app.nativeclient.R
 import top.ihomy.app.nativeclient.core.config.AppConfig
+import top.ihomy.app.nativeclient.core.theme.Palette
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
+
+/** 把 128dp 见方的纹理图铺成可平铺的 ShaderBrush(对齐 web 的 128px 纹理块) */
+@Composable
+private fun rememberTiledBrush(@DrawableRes resId: Int): Brush? {
+    val context = LocalContext.current
+    val density = LocalDensity.current.density
+    return remember(resId, density) {
+        runCatching {
+            val raw = BitmapFactory.decodeResource(context.resources, resId)
+            if (raw == null) {
+                null
+            } else {
+                val target = (128 * density).toInt().coerceAtLeast(64)
+                val scaled = if (raw.width == target && raw.height == target) {
+                    raw
+                } else {
+                    Bitmap.createScaledBitmap(raw, target, target, true)
+                }
+                ShaderBrush(ImageShader(scaled.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+            }
+        }.getOrNull()
+    }
+}
+
+/**
+ * 页面大底,对应 web 暖居的纸纹承托面(`--home-paper-ground`):
+ * 底色上叠 128dp 纤维纸纹,再盖一层卡片色薄纱(默认 76%)。
+ * 光尘用纯色 bg;流动玻璃用柔和渐变近似极光底。
+ */
+@Composable
+fun Modifier.paperGround(
+    palette: Palette = LocalPalette.current,
+    wash: Float = 0.76f,
+): Modifier {
+    val grain = rememberTiledBrush(R.drawable.paper_grain)
+    return when {
+        palette.isWarm && grain != null -> drawBehind {
+            drawRect(palette.bg)
+            drawRect(brush = grain)
+            drawRect(palette.card.copy(alpha = wash))
+        }
+        palette.isLiquid -> background(
+            Brush.linearGradient(
+                listOf(palette.bg, palette.bg2, palette.card.copy(alpha = 0.9f)),
+            ),
+        )
+        else -> background(palette.bg)
+    }
+}
+
+/**
+ * 导航/页头/底栏的暖居书布面,对应 web `html.warm-paper-page` 下 mobile-header、mobile-tabbar、
+ * gc-side 的 `card-2 + album-bookcloth`;其余主题用半透卡片色近似毛玻璃条。
+ */
+@Composable
+fun Modifier.clothBackground(palette: Palette = LocalPalette.current): Modifier {
+    val cloth = rememberTiledBrush(R.drawable.album_bookcloth)
+    return when {
+        palette.isWarm && cloth != null -> drawBehind {
+            drawRect(palette.card2)
+            drawRect(brush = cloth, alpha = 0.34f)
+        }
+        palette.isWarm -> background(palette.card2)
+        palette.isLiquid -> background(palette.card.copy(alpha = 0.72f))
+        palette.isDark -> background(palette.card.copy(alpha = 0.94f))
+        else -> background(Color.White.copy(alpha = 0.92f))
+    }
+}
 
 @Composable
 fun IhomyCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    padding: PaddingValues = PaddingValues(16.dp),
+    padding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(20.dp)
-    val liquid = palette.id == ThemePalettes.LIQUID
-    val background = if (liquid) {
+    val shape = RoundedCornerShape(
+        when {
+            palette.isWarm -> 16.dp
+            palette.isLiquid -> 18.dp
+            else -> 10.dp
+        },
+    )
+    val shadowColor = when {
+        palette.isWarm && !palette.isDark -> Color(0x247A5A3C)
+        palette.isDark -> Color(0x66000000)
+        palette.isLiquid -> Color(0x24183460)
+        else -> Color(0x143A2E22)
+    }
+    val background = if (palette.isLiquid) {
         Brush.verticalGradient(
             listOf(palette.card.copy(alpha = 0.94f), palette.card2.copy(alpha = 0.88f)),
         )
     } else {
         Brush.verticalGradient(listOf(palette.card, palette.card))
     }
-    val borderBrush = if (liquid) {
+    val borderBrush = if (palette.isLiquid) {
         Brush.verticalGradient(
             listOf(
                 Color.White.copy(alpha = if (palette.isDark) 0.20f else 0.75f),
@@ -85,12 +182,30 @@ fun IhomyCard(
     } else {
         Brush.verticalGradient(listOf(palette.border, palette.border))
     }
+    val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
+            .shadow(
+                elevation = if (palette.isWarm) 6.dp else 3.dp,
+                shape = shape,
+                ambientColor = shadowColor,
+                spotColor = shadowColor,
+                clip = false,
+            )
             .clip(shape)
             .background(background, shape)
             .border(1.dp, borderBrush, shape)
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .padding(padding),
         content = content,
     )
@@ -110,8 +225,8 @@ fun PrimaryButton(
         enabled = enabled && !loading,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
-        shape = RoundedCornerShape(14.dp),
+            .height(46.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = palette.brand,
             contentColor = palette.brandText,
@@ -119,6 +234,7 @@ fun PrimaryButton(
             disabledContentColor = palette.text3,
         ),
         contentPadding = PaddingValues(horizontal = 16.dp),
+        elevation = null,
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -128,7 +244,7 @@ fun PrimaryButton(
             )
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -140,22 +256,38 @@ fun SecondaryButton(
     enabled: Boolean = true,
 ) {
     val palette = LocalPalette.current
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
+    val shape = RoundedCornerShape(12.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val bg = when {
+        palette.isWarm && !palette.isDark -> Color(0xFFF3EEE6)
+        palette.isDark -> Color.White.copy(alpha = 0.12f)
+        else -> palette.card2
+    }
+    val fg = when {
+        palette.isDark -> Color(0xFFE8DCC8)
+        palette.isWarm -> Color(0xFF5C4C3D)
+        else -> palette.text
+    }
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp),
-        shape = RoundedCornerShape(14.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, palette.border),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.Transparent,
-            contentColor = palette.brand,
-            disabledContentColor = palette.text3,
-        ),
-        contentPadding = PaddingValues(horizontal = 16.dp),
+            .height(44.dp)
+            .clip(shape)
+            .background(if (enabled) bg else palette.card2)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text(
+            text = text,
+            color = if (enabled) fg else palette.text3,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
@@ -174,56 +306,117 @@ fun IhomyTextField(
 ) {
     val palette = LocalPalette.current
     var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
-        enabled = enabled,
-        singleLine = singleLine,
-        label = { Text(label) },
-        placeholder = placeholder?.let { { Text(it) } },
-        visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
-        shape = RoundedCornerShape(14.dp),
-        trailingIcon = if (password) {
-            {
-                TextButton(onClick = { visible = !visible }) {
-                    Text(if (visible) "隐藏" else "显示", color = palette.brand, fontSize = 13.sp)
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (label.isNotBlank()) {
+            Text(
+                text = label,
+                color = palette.text2,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            singleLine = singleLine,
+            textStyle = TextStyle(color = palette.text, fontSize = 15.sp),
+            cursorBrush = SolidColor(palette.brand),
+            visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused },
+            decorationBox = { innerTextField ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 46.dp)
+                        .clip(shape)
+                        .background(if (enabled) palette.card else palette.card2)
+                        .border(1.dp, if (focused) palette.brand else palette.border, shape)
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (value.isEmpty() && placeholder != null) {
+                            Text(
+                                text = placeholder,
+                                color = palette.text3,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        innerTextField()
+                    }
+                    if (password) {
+                        Text(
+                            text = if (visible) "隐藏" else "显示",
+                            color = palette.brand,
+                            fontSize = 13.sp,
+                            modifier = Modifier
+                                .clickable { visible = !visible }
+                                .padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+                        )
+                    }
                 }
-            }
-        } else null,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = palette.text,
-            unfocusedTextColor = palette.text,
-            disabledTextColor = palette.text3,
-            focusedContainerColor = palette.card,
-            unfocusedContainerColor = palette.card,
-            disabledContainerColor = palette.card2,
-            cursorColor = palette.brand,
-            focusedBorderColor = palette.brand,
-            unfocusedBorderColor = palette.border,
-            disabledBorderColor = palette.border,
-            focusedLabelColor = palette.brand,
-            unfocusedLabelColor = palette.text2,
-            focusedPlaceholderColor = palette.text3,
-            unfocusedPlaceholderColor = palette.text3,
-        ),
-    )
+            },
+        )
+    }
 }
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
-    Text(
-        text = text,
+    Row(
         modifier = modifier,
-        color = palette.text2,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.5.sp,
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(16.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(palette.leaf),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            color = palette.text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
 }
 
+@Composable
+private fun HeaderIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = palette.text,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/**
+ * 页头:手机沿用 web MobileHeader(48dp + 安全区、书布/半透底、44dp 返回与首页键、16sp 标题);
+ * 平板沿用 web 桌面页头(主区内的 22sp 页码式标题,不带固定条)。
+ */
 @Composable
 fun PageHeader(
     title: String,
@@ -233,42 +426,96 @@ fun PageHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val palette = LocalPalette.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .height(56.dp)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = palette.text)
+    val device = LocalDeviceLayout.current
+    if (device.isTablet) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                val shape = RoundedCornerShape(10.dp)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(shape)
+                        .background(palette.card)
+                        .border(1.dp, palette.border, shape)
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "返回",
+                        tint = palette.text2,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
             }
-        } else {
-            Spacer(Modifier.width(8.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = palette.text,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    color = palette.text2,
-                    fontSize = 12.sp,
+                    text = title,
+                    color = palette.text,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (subtitle != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        color = palette.text2,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            actions()
         }
-        actions()
-        Spacer(Modifier.width(4.dp))
+        return
+    }
+
+    val goHome = LocalGoHome.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clothBackground(palette)
+            .statusBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(start = 8.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                HeaderIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
+            }
+            if (onBack != null && goHome != null) {
+                HeaderIconButton(Icons.Filled.Home, "首页", goHome)
+            }
+            Text(
+                text = title,
+                color = palette.text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp),
+            )
+            actions()
+        }
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = if (palette.isWarm) palette.border else palette.line,
+        )
     }
 }
 
@@ -331,20 +578,20 @@ fun Avatar(name: String, avatarUrl: String?, size: Dp = 40.dp, modifier: Modifie
 }
 
 @Composable
-fun TagChip(text: String, color: Color = LocalPalette.current.brand, modifier: Modifier = Modifier) {
+fun TagChip(text: String, color: Color = LocalPalette.current.primary, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        color = color.copy(alpha = 0.14f),
-        contentColor = color,
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (palette.isDark) color.copy(alpha = 0.18f) else color.copy(alpha = 0.10f))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
-            color = if (palette.isDark) color else color,
+            color = color,
         )
     }
 }
@@ -369,12 +616,13 @@ fun SmallPrimaryButton(
             disabledContentColor = palette.text3,
         ),
         contentPadding = PaddingValues(horizontal = 14.dp),
+        elevation = null,
     ) {
         Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
-/** 单选/筛选用的胶囊按钮(相册可见范围、日程筛选、主题选择等) */
+/** 单选/筛选用的胶囊按钮,选中态对齐 web el-radio-button 的叶绿高亮 */
 @Composable
 fun ChoiceChip(
     text: String,
@@ -388,8 +636,8 @@ fun ChoiceChip(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (selected) palette.brand else palette.card2)
-            .border(1.dp, if (selected) palette.brand else palette.border, shape)
+            .background(if (selected) palette.leafWash else palette.card2)
+            .border(1.dp, if (selected) palette.leaf else palette.border, shape)
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
@@ -398,13 +646,39 @@ fun ChoiceChip(
             text = text,
             color = when {
                 !enabled -> palette.text3
-                selected -> palette.brandText
+                selected -> palette.leafInk
                 else -> palette.text2
             },
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
+}
+
+@Composable
+fun IhomySwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val palette = LocalPalette.current
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        modifier = modifier,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = palette.brandText,
+            checkedTrackColor = palette.brand,
+            checkedBorderColor = palette.brand,
+            uncheckedThumbColor = palette.text3,
+            uncheckedTrackColor = palette.card2,
+            uncheckedBorderColor = palette.border,
+            disabledCheckedTrackColor = palette.card2,
+            disabledUncheckedTrackColor = palette.card2,
+        ),
+    )
 }
 
 @Composable

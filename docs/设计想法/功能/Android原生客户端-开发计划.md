@@ -145,6 +145,14 @@ frontend/android-native/
 - **模拟器冒烟（`ihomy34`，Android 14）**：安装并启动 debug APK，登录页渲染正常（版本号读根 `VERSION`，显示 V19.28），图形验证码从生产 `https://ihomy.top/api/auth/captcha` 加载成功；空提交提示「请输入邮箱」、缺验证码提示「请输入图形验证码」、非法邮箱提交命中生产后端并回显「email: 邮箱格式不正确」且验证码自动刷新。
 - **尚未验证**：登录后的完整闭环（首页 / 相册 / 日程 / 消息 / 我的 / 切家庭 / WebView 容器 / 退出）未在模拟器实测——本会话没有使用真实账号登录；需维护者用测试账号在模拟器或真机按 §5 走一遍。阶段 2–5 仍未开工。
 
+### 设备适配与 Web 样式还原（2026-12-25 下午）
+
+- **设备口径**：`core/design/DeviceLayout.kt` 的纯函数 `classifyDeviceLayout` 对齐 Web `utils/platform.js`：屏幕短边 ≥600dp 且当前窗口宽 >768dp 走平板桌面外壳，其余（手机、平板分屏 / 窄窗 ≤768dp）走手机外壳；`pagePadding` 24/16dp、`moduleColumns` 6/4、`feedColumns` 2/1、`albumColumns` 4/2。新增 `DeviceLayoutTest` 5 例覆盖手机竖横屏、平板横屏与分屏回落。
+- **样式与素材**：`ThemePalette` 补 Web token、阴影与叶子强调色；`Components.kt` 以 `ShaderBrush(ImageShader(TileMode.Repeated))` 叠 `paper_grain.webp` 纸纹与 `album_bookcloth.webp` 布纹；卡片、按钮、输入框、分区标题、页头、空态/错误态按 Web 口径重做并适配暖居 / 光尘 / 流动玻璃与晨暮两档；登录、首页、相册、日程、消息、成员、我的、设置、任务页同步改版。
+- **手机壳**：半透页头 + 底部五槽（首页 / 相册 / 居中拍摄圆钮 / 日程 / 我的）与 3dp 指示条；槽位 2 拍摄圆钮走 `QuickCapture`（系统多选相册选择器上传到「随手拍」相册）。修掉 `TAB_*` 常量与槽位错位、`MeRow` 尾随 lambda 误绑 `trailing` 导致进入「我的」立即跳 WebView、`MeScreen` `100000.dp` 约束崩溃，以及 `/auth/families` 的 `isDemo` tinyint 解析失败（`JsonElement` + `isDemoFamily`）。
+- **平板壳**：顶栏（家庭名 / 描述 / 通知 / 设置）+ 230dp 可折叠侧栏（用户行 / 首页 / 分组导航）+ 主区（WebView 容器在侧栏旁打开并带返回与标题）；窗口变化实时切换外壳。
+- **验证**：`./gradlew testDebugUnitTest` 56 例通过（新增 `DeviceLayoutTest` 5），`assembleDebug` 与 `assembleRelease`（27,689,523 字节，沿用旧发布 keystore 签名）成功；`ihomy34` 手机 AVD 实测首页 / 相册 / 日程 / 我的 / 消息 / 通知 / 拍摄入口，`wm size 2560x1600` + `wm density 320` 实测平板顶栏、侧栏、6 列宫格、侧栏打开博客容器、折叠与我的（测后已 reset 回 1080x2340@440）。临时 cleartext debug 清单与截图已删除，clean APK 合入清单为 `usesCleartextTraffic=false` 且默认生产 API。
+
 ## 5. 验证与测试
 
 - 单测：`cd frontend/android-native && ./gradlew testDebugUnitTest`（JVM 单测，不依赖模拟器）。

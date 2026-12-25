@@ -46,8 +46,10 @@ import top.ihomy.app.nativeclient.core.design.EmptyState
 import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.IhomyCard
 import top.ihomy.app.nativeclient.core.design.LoadingState
+import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PageHeader
+import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.design.SectionLabel
 import top.ihomy.app.nativeclient.core.design.SmallPrimaryButton
 import top.ihomy.app.nativeclient.core.design.TagChip
@@ -59,9 +61,11 @@ import top.ihomy.app.nativeclient.features.home.formatDateTime
 fun MessagesScreen(
     onOpenWeb: (String, String) -> Unit,
     onOpenNotifications: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
     val scope = rememberCoroutineScope()
 
     var notifications by remember { mutableStateOf<List<NotificationItem>>(emptyList()) }
@@ -121,9 +125,10 @@ fun MessagesScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+    Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
         PageHeader(
             title = "消息",
+            onBack = onBack,
             subtitle = if (unreadCount > 0) "$unreadCount 条未读通知" else "暂无未读通知",
             actions = {
                 IconButton(onClick = { refreshKey++ }) {
@@ -136,10 +141,10 @@ fun MessagesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = device.pagePadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IhomyCard(
                     modifier = Modifier.weight(1f),
@@ -217,6 +222,7 @@ fun NotificationsScreen(
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
     val scope = rememberCoroutineScope()
 
     var notifications by remember { mutableStateOf<List<NotificationItem>>(emptyList()) }
@@ -286,7 +292,7 @@ fun NotificationsScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+    Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
         PageHeader(
             title = "通知中心",
             onBack = onBack,
@@ -300,7 +306,7 @@ fun NotificationsScreen(
         val unread = notifications.count { !it.read }
         if (unread > 0) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = device.pagePadding, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -317,8 +323,7 @@ fun NotificationsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = device.pagePadding, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 notifications.forEach { item ->

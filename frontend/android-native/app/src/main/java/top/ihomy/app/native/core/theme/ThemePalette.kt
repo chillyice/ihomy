@@ -6,6 +6,7 @@ data class ThemeOption(val id: String, val label: String)
 
 /**
  * ihomy 三主题 × 晨暮两档色板,移植自 main.css 的 --color-* / --leaf-* 与 iOS 原生工程。
+ * primary/accent/line 与 web 的 --color-primary / --color-accent / --color-line 同值。
  */
 data class Palette(
     val id: String,
@@ -17,16 +18,23 @@ data class Palette(
     val text: Color,
     val text2: Color,
     val text3: Color,
+    val primary: Color,
+    val accent: Color,
     val brand: Color,
     val brandText: Color,
     val danger: Color,
     val warning: Color,
     val green: Color,
+    val line: Color,
     val border: Color,
     val leaf: Color,
     val leafInk: Color,
     val leafWash: Color,
-)
+) {
+    /** 暖居主题有专门的纸纹 / 书布装帧 */
+    val isWarm: Boolean get() = id == ThemePalettes.WARM
+    val isLiquid: Boolean get() = id == ThemePalettes.LIQUID
+}
 
 object ThemePalettes {
     const val WARM = "warm"
@@ -62,11 +70,14 @@ object ThemePalettes {
         text = Color(0xFF4A3A2B),
         text2 = Color(0xFF867660),
         text3 = Color(0xFF8A7A64),
+        primary = Color(0xFF8A6A4E),
+        accent = Color(0xFFA3564E),
         brand = Color(0xFF866448),
         brandText = Color(0xFFFBF3E4),
         danger = Color(0xFFB4544C),
         warning = Color(0xFF96681A),
         green = Color(0xFF7C8B6C),
+        line = Color(0x1A8A6A4E),
         border = Color(0x248A6A4E),
         leaf = Color(0xFF6D7F40),
         leafInk = Color(0xFF50622F),
@@ -83,15 +94,18 @@ object ThemePalettes {
         text = Color(0xFFEFE0C8),
         text2 = Color(0xFFC0A98C),
         text3 = Color(0xFF9A8767),
+        primary = Color(0xFFEFE0C8),
+        accent = Color(0xFFE19A8C),
         brand = Color(0xFFC9A16E),
         brandText = Color(0xFF33241A),
         danger = Color(0xFFE8908A),
         warning = Color(0xFFE0B476),
         green = Color(0xFF8FA080),
+        line = Color(0x1FC9A16E),
         border = Color(0x29C9A16E),
         leaf = Color(0xFFA6B784),
         leafInk = Color(0xFFC1D19E),
-        leafWash = Color(0x1FA6B784),
+        leafWash = Color(0x26A6B784),
     )
 
     val guangchenDawn = Palette(
@@ -104,11 +118,14 @@ object ThemePalettes {
         text = Color(0xFF3A2E22),
         text2 = Color(0xFF7A6B5A),
         text3 = Color(0xFF8A7A64),
+        primary = Color(0xFF3A2E22),
+        accent = Color(0xFFA8483A),
         brand = Color(0xFF906244),
         brandText = Color(0xFFFFFFFF),
         danger = Color(0xFFC45656),
         warning = Color(0xFF9C6F1A),
         green = Color(0xFF6F8060),
+        line = Color(0x1A3A2E22),
         border = Color(0x1F3A2E22),
         leaf = Color(0xFF6D7F40),
         leafInk = Color(0xFF50622F),
@@ -125,15 +142,18 @@ object ThemePalettes {
         text = Color(0xFFE8DCC8),
         text2 = Color(0xFFB0A898),
         text3 = Color(0xFF9A8767),
+        primary = Color(0xFFE8DCC8),
+        accent = Color(0xFFE0958A),
         brand = Color(0xFFD4B298),
         brandText = Color(0xFF2A2018),
         danger = Color(0xFFF78989),
         warning = Color(0xFFE8C07A),
         green = Color(0xFF8FA080),
+        line = Color(0x1FE8DCC8),
         border = Color(0x1AE8DCC8),
         leaf = Color(0xFFA6B784),
         leafInk = Color(0xFFC1D19E),
-        leafWash = Color(0x1FA6B784),
+        leafWash = Color(0x26A6B784),
     )
 
     val liquidDawn = Palette(
@@ -146,11 +166,14 @@ object ThemePalettes {
         text = Color(0xFF16263C),
         text2 = Color(0xFF4F6280),
         text3 = Color(0xFF6A7C96),
+        primary = Color(0xFF16304F),
+        accent = Color(0xFF2F6FED),
         brand = Color(0xFF2F6FED),
         brandText = Color(0xFFFFFFFF),
         danger = Color(0xFFD1495B),
         warning = Color(0xFFA86A12),
         green = Color(0xFF2F8F72),
+        line = Color(0x1A16263C),
         border = Color(0x1F16263C),
         leaf = Color(0xFF1F8A78),
         leafInk = Color(0xFF1B6F61),
@@ -167,11 +190,14 @@ object ThemePalettes {
         text = Color(0xFFE6EFFF),
         text2 = Color(0xFFA8BCD9),
         text3 = Color(0xFF8296B3),
+        primary = Color(0xFFE9F1FF),
+        accent = Color(0xFF8AB4FF),
         brand = Color(0xFF6EA2FF),
         brandText = Color(0xFF081426),
         danger = Color(0xFFFF8A95),
         warning = Color(0xFFF0C07A),
         green = Color(0xFF7FD1B0),
+        line = Color(0x1AAAC8FF),
         border = Color(0x24AAC8FF),
         leaf = Color(0xFF8AD3BF),
         leafInk = Color(0xFF8AD3BF),

@@ -39,10 +39,12 @@ import top.ihomy.app.nativeclient.core.design.EmptyState
 import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.IhomyCard
 import top.ihomy.app.nativeclient.core.design.LoadingState
+import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.OnlineDot
 import top.ihomy.app.nativeclient.core.design.PageHeader
 import top.ihomy.app.nativeclient.core.design.TagChip
+import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.models.MemberItem
 import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.features.me.roleLabel
@@ -54,6 +56,7 @@ fun MembersScreen(
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
     var members by remember { mutableStateOf<List<MemberItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -71,7 +74,7 @@ fun MembersScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+    Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
         PageHeader(
             title = "家庭成员",
             subtitle = if (members.isNotEmpty()) "共 ${members.size} 位成员" else null,
@@ -93,8 +96,7 @@ fun MembersScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = device.pagePadding, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 members.forEach { member ->

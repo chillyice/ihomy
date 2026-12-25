@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,11 +43,13 @@ import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.IhomyCard
 import top.ihomy.app.nativeclient.core.design.IhomyTextField
 import top.ihomy.app.nativeclient.core.design.LoadingState
+import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PageHeader
 import top.ihomy.app.nativeclient.core.design.SectionLabel
 import top.ihomy.app.nativeclient.core.design.SmallPrimaryButton
 import top.ihomy.app.nativeclient.core.design.TagChip
+import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.models.CreateTaskRequest
 import top.ihomy.app.nativeclient.core.models.TaskItem
 import top.ihomy.app.nativeclient.core.net.ApiError
@@ -62,6 +65,7 @@ fun TasksScreen(
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
     val scope = rememberCoroutineScope()
 
     val me = env.session.currentUserSnapshot()?.id
@@ -154,7 +158,7 @@ fun TasksScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+    Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
         PageHeader(
             title = "悬赏任务",
             subtitle = if (tasks.isNotEmpty()) "共 ${tasks.size} 个任务" else null,
@@ -180,7 +184,7 @@ fun TasksScreen(
                 text = actionError.orEmpty(),
                 color = palette.danger,
                 fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                modifier = Modifier.padding(horizontal = device.pagePadding, vertical = 2.dp),
             )
         }
 
@@ -192,8 +196,7 @@ fun TasksScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = device.pagePadding, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 tasks.forEach { task ->
@@ -212,6 +215,7 @@ fun TasksScreen(
     if (showCreate) {
         AlertDialog(
             onDismissRequest = { if (!creating) showCreate = false },
+            shape = RoundedCornerShape(16.dp),
             containerColor = palette.card,
             titleContentColor = palette.text,
             textContentColor = palette.text2,

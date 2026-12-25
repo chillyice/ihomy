@@ -49,10 +49,12 @@ import top.ihomy.app.nativeclient.core.design.EmptyState
 import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.IhomyCard
 import top.ihomy.app.nativeclient.core.design.LoadingState
+import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PageHeader
 import top.ihomy.app.nativeclient.core.design.SectionLabel
 import top.ihomy.app.nativeclient.core.design.TagChip
+import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.models.ScheduleEventsResponse
 import top.ihomy.app.nativeclient.core.models.ScheduleItem
 import top.ihomy.app.nativeclient.core.net.ApiError
@@ -78,6 +80,7 @@ fun ScheduleScreen(
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
     val scope = rememberCoroutineScope()
 
     val today = remember { LocalDate.now() }
@@ -163,7 +166,7 @@ fun ScheduleScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.bg),
+            .paperGround(palette),
     ) {
         PageHeader(
             title = "日程",
@@ -181,7 +184,7 @@ fun ScheduleScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = device.pagePadding, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -199,7 +202,7 @@ fun ScheduleScreen(
                 text = actionError.orEmpty(),
                 color = palette.danger,
                 fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                modifier = Modifier.padding(horizontal = device.pagePadding, vertical = 2.dp),
             )
         }
 
@@ -245,6 +248,7 @@ private fun UpcomingList(
         EmptyState("未来 7 天没有日程安排")
         return
     }
+    val device = LocalDeviceLayout.current
     val grouped = remember(items) {
         val map = LinkedHashMap<String, MutableList<ScheduleItem>>()
         items.sortedWith(compareBy({ it.date.orEmpty() }, { it.time.orEmpty() })).forEach { item ->
@@ -256,10 +260,10 @@ private fun UpcomingList(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = device.pagePadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Spacer(Modifier.height(8.dp))
         grouped.forEach { (date, dayItems) ->
             SectionLabel(dateLabel(date, todayText))
             IhomyCard(padding = PaddingValues(vertical = 4.dp)) {
@@ -299,6 +303,7 @@ private fun MonthView(
     onOpenItem: (ScheduleItem) -> Unit,
 ) {
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
     val offset = today.withDayOfMonth(1).dayOfWeek.value - 1
     val dayCount = today.lengthOfMonth()
     val cells: List<LocalDate?> = remember(today) {
@@ -311,10 +316,10 @@ private fun MonthView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = device.pagePadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Spacer(Modifier.height(8.dp))
         Text(
             text = "${today.year} 年 ${today.monthValue} 月",
             color = palette.text,
@@ -421,6 +426,7 @@ private fun AnniversaryList(
     events: ScheduleEventsResponse,
     onOpenItem: (ScheduleItem) -> Unit,
 ) {
+    val device = LocalDeviceLayout.current
     val items = remember(events) { events.days.values.flatten().sortedBy { it.days ?: Int.MAX_VALUE } }
     if (items.isEmpty()) {
         EmptyState("还没有纪念日")
@@ -430,10 +436,10 @@ private fun AnniversaryList(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = device.pagePadding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Spacer(Modifier.height(8.dp))
         items.forEach { item ->
             IhomyCard(
                 onClick = { onOpenItem(item) },

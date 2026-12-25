@@ -1,6 +1,10 @@
 package top.ihomy.app.nativeclient.core.auth
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 
 /** 登录 / 续期 / 改密返回的用户信息(字段与后端 buildTokens 的 user 一致) */
 @Serializable
@@ -71,9 +75,16 @@ data class FamilySummary(
     val familyId: Long = 0,
     val name: String = "",
     val coverImage: String? = null,
-    val isDemo: Boolean? = null,
+    // 后端 family.isDemo 是 tinyint,Jackson 原样输出 1/0,也兼容布尔值
+    val isDemo: JsonElement? = null,
     val role: String? = null,
     val isPrimary: Boolean = false,
     val isDefault: Boolean = false,
     val isCurrent: Boolean = false,
-)
+) {
+    val isDemoFamily: Boolean
+        get() = when (val v = isDemo) {
+            is JsonPrimitive -> v.booleanOrNull ?: (v.contentOrNull == "1")
+            else -> false
+        }
+}

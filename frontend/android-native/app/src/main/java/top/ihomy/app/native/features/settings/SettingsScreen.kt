@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -34,10 +35,12 @@ import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.ChoiceChip
 import top.ihomy.app.nativeclient.core.design.IhomyCard
+import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PageHeader
 import top.ihomy.app.nativeclient.core.design.SectionLabel
 import top.ihomy.app.nativeclient.core.design.TagChip
+import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 import top.ihomy.app.nativeclient.features.me.roleLabel
 
@@ -48,6 +51,7 @@ fun SettingsScreen(
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val device = LocalDeviceLayout.current
     val scope = rememberCoroutineScope()
 
     val theme by env.themeStore.theme.collectAsState()
@@ -57,7 +61,7 @@ fun SettingsScreen(
 
     var showLogoutConfirm by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+    Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
         PageHeader(
             title = "设置",
             subtitle = "外观、账号与关于",
@@ -67,8 +71,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = device.pagePadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SectionLabel("账号")
@@ -159,6 +162,7 @@ fun SettingsScreen(
     if (showLogoutConfirm) {
         AlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
+            shape = RoundedCornerShape(16.dp),
             containerColor = palette.card,
             titleContentColor = palette.text,
             textContentColor = palette.text2,

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -51,6 +52,7 @@ import top.ihomy.app.nativeclient.core.design.IhomyCard
 import top.ihomy.app.nativeclient.core.design.IhomyTextField
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PrimaryButton
+import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.net.ApiError
 
 private fun decodeCaptchaImage(image: String): ImageBitmap? {
@@ -129,21 +131,27 @@ fun LoginScreen() {
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.bg)
+            .paperGround(palette)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp),
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Spacer(Modifier.height(56.dp))
-        Text("ihomy", color = palette.brand, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+        ) {
+        Spacer(Modifier.height(52.dp))
+        Text("ihomy", color = palette.primary, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text("家庭内容共享空间", color = palette.text2, fontSize = 14.sp)
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(24.dp))
 
         IhomyCard(padding = PaddingValues(20.dp)) {
             SectionLabelSmall("登录账号")
@@ -219,6 +227,7 @@ fun LoginScreen() {
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
         Spacer(Modifier.height(24.dp))
+        }
     }
 }
 
@@ -277,16 +286,22 @@ fun ForcePasswordChangeScreen(user: AuthUser?) {
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.bg)
+            .paperGround(palette)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp),
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter,
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 440.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+        ) {
         Spacer(Modifier.height(48.dp))
         Text("修改初始密码", color = palette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
@@ -331,6 +346,8 @@ fun ForcePasswordChangeScreen(user: AuthUser?) {
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) {
             Text("退出登录", color = palette.text2, fontSize = 14.sp)
+        }
+        Spacer(Modifier.height(24.dp))
         }
     }
 }
