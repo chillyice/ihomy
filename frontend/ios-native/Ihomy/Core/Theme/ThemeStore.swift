@@ -41,6 +41,16 @@ struct ThemePalette: Sendable {
     let leaf: Color
     let leafInk: Color
     let leafWash: Color
+    // 暖居专属 token(main.css 暖居主题);其他主题保持默认值。
+    var line: Color = .clear
+    var accent: Color = .clear
+    var blob1: Color = .clear
+    var blob2: Color = .clear
+    var blob3: Color = .clear
+    var blob4: Color = .clear
+    var blob5: Color = .clear
+    var isWarm: Bool = false
+    var isWarmDusk: Bool = false
 }
 
 extension Color {
@@ -69,7 +79,16 @@ enum ThemePalettes {
         border: Color(hex: 0x8A6A4E, opacity: 0.14),
         leaf: Color(hex: 0x6D7F40),
         leafInk: Color(hex: 0x50622F),
-        leafWash: Color(hex: 0x6D7F40, opacity: 0.12)
+        leafWash: Color(hex: 0x6D7F40, opacity: 0.12),
+        line: Color(hex: 0x8A6A4E, opacity: 0.10),
+        accent: Color(hex: 0xA3564E),
+        blob1: Color(hex: 0xC9807A),
+        blob2: Color(hex: 0xC9A16E),
+        blob3: Color(hex: 0x7C8B6C),
+        blob4: Color(hex: 0xE4D5BF),
+        blob5: Color(hex: 0xB08C6E),
+        isWarm: true,
+        isWarmDusk: false
     )
 
     static let warmDusk = ThemePalette(
@@ -88,7 +107,16 @@ enum ThemePalettes {
         border: Color(hex: 0xC9A16E, opacity: 0.16),
         leaf: Color(hex: 0xA6B784),
         leafInk: Color(hex: 0xC1D19E),
-        leafWash: Color(hex: 0xA6B784, opacity: 0.12)
+        leafWash: Color(hex: 0xA6B784, opacity: 0.12),
+        line: Color(hex: 0xC9A16E, opacity: 0.12),
+        accent: Color(hex: 0xE19A8C),
+        blob1: Color(hex: 0xE19A8C),
+        blob2: Color(hex: 0xC9A16E),
+        blob3: Color(hex: 0x8FA080),
+        blob4: Color(hex: 0x9A7A5C),
+        blob5: Color(hex: 0xB08C6E),
+        isWarm: true,
+        isWarmDusk: true
     )
 
     static let guangchenDawn = ThemePalette(

@@ -3,10 +3,26 @@ import Observation
 
 /// 跨 Tab 的统一路由:深链、小组件跳转、通知点击与 Web 容器内 `ihomy://` 链接都走这里。
 /// 每个 Tab 根视图各自持有 `NavigationStack(path:)`,共享本对象里的路径数组。
+/// 手机底部栏槽位:对齐 Web `DEFAULT_MOBILE_TABS = ['home','album','capture','plan','me']`。
+enum MobileTab: String, CaseIterable, Hashable {
+    case home
+    case album
+    case capture
+    case plan
+    case me
+    case more
+}
+
 @MainActor
 @Observable
 final class RoutingStore {
+    // 旧版五 Tab 外壳(光尘 / 流动玻璃桌面)使用。
     var tab: MainTabView.Tab = .home
+    /// 暖居手机壳当前槽位(默认 home / album / capture / plan / me 五个)。
+    var mobileTab: MobileTab = .home
+    /// 暖居桌面壳主区路径:根为暖居首页,侧栏或深链压入子页。
+    var desktopPath: [NativeRoute] = []
+
     var homePath: [NativeRoute] = []
     var albumPath: [NativeRoute] = []
     var schedulePath: [NativeRoute] = []
@@ -25,24 +41,100 @@ final class RoutingStore {
         chatPath = []
         mePath = []
         tab = .home
+        mobileTab = .home
+        desktopPath = []
         pendingScheduleDate = nil
     }
 
-    /// 打开模块级目的地:切到对应 Tab 并压入需要展示的子页。
+    /// 回到首页(手机壳回首页槽位;桌面壳清空主区栈)。
+    func goHome() {
+        tab = .home
+        homePath = []
+        mobileTab = .home
+        desktopPath = []
+    }
+
+    /// 手机壳当前槽位对应的导航栈路径(切换槽位保留各自子页)。
+    var mobileCurrentPath: [NativeRoute] {
+        switch mobileTab {
+        case .home: return homePath
+        case .album: return albumPath
+        case .plan: return schedulePath
+        case .me, .more: return mePath
+        case .capture: return []
+        }
+    }
+
+    /// 从当前手机槽位压入子页;首页 / 相册 / 计划 / 我的各自保留栈。
+    func pushMobile(_ route: NativeRoute) {
+        switch mobileTab {
+        case .home, .capture:
+            homePath.append(route)
+        case .album:
+            albumPath.append(route)
+        case .plan:
+            schedulePath.append(route)
+        case .me, .more:
+            mePath.append(route)
+        }
+    }
+
+    /// 手机底部栏切换槽位。
+    func selectMobileTab(_ next: MobileTab) {
+        switch next {
+        case .capture:
+            break
+        case .home:
+            mobileTab = .home
+        case .album:
+            mobileTab = .album
+        case .plan:
+            mobileTab = .plan
+        case .me:
+            mobileTab = .me
+        case .more:
+            mobileTab = .more
+        }
+        tab = legacyTab(for: next)
+    }
+
+    private func legacyTab(for mobile: MobileTab) -> MainTabView.Tab {
+        switch mobile {
+        case .home, .capture, .more: return .home
+        case .album: return .album
+        case .plan: return .schedule
+        case .me: return .me
+        }
+    }
+
+    /// 打开模块级目的地:同步更新旧五 Tab、暖居手机壳与桌面壳三套状态,
+    /// 由当前渲染的外壳消费对应字段。
     func open(_ route: NativeRoute) {
+        desktopPath = [route]
+
         switch route {
-        case .album, .albumDetail, .recycle:
+        case .album, .albumDetail:
             tab = .album
             albumPath = route == .album ? [] : [route]
+            mobileTab = .album
         case .schedule, .task, .reminder, .plan, .anniversary:
             tab = .schedule
-            schedulePath = route == .schedule ? [] : [route]
+            mobileTab = .plan
+            schedulePath = (route == .plan || route == .schedule) ? [] : [route]
         case .chat, .notifications, .announcements, .shareInbox:
             tab = .chat
             chatPath = route == .chat ? [] : [route]
+            mobileTab = .home
+            homePath = [route]
+        case .settings, .profile, .storeAccount, .family, .familySwitch, .recycle, .ops:
+            tab = .me
+            mePath = [route]
+            mobileTab = .me
         default:
             tab = .me
             mePath = [route]
+            mobileTab = .home
+            homePath = [route]
         }
     }
 
@@ -53,8 +145,7 @@ final class RoutingStore {
             return
         }
         if url.path == "/" || url.path == "/home" {
-            tab = .home
-            homePath = []
+            goHome()
             return
         }
         // 站内路径(通知 link、Universal Link)按 path 路由
@@ -68,8 +159,7 @@ final class RoutingStore {
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         switch host {
         case "home":
-            tab = .home
-            homePath = []
+            goHome()
         case "share":
             open(.shareInbox)
         case "plan":

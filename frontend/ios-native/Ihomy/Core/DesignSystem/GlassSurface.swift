@@ -32,18 +32,16 @@ extension View {
     }
 
     func ihomyField(palette: ThemePalette) -> some View {
-        self
+        let radius: CGFloat = palette.isWarm ? 11 : 14
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return self
             .textFieldStyle(.plain)
             .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.vertical, palette.isWarm ? 11 : 12)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(palette.backgroundSecondary.opacity(0.6))
+                shape.fill(palette.isWarm ? palette.card : palette.backgroundSecondary.opacity(0.6))
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(palette.border, lineWidth: 1)
-            )
+            .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
     }
 }
 
@@ -53,13 +51,13 @@ struct PrimaryActionButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(palette.isWarm ? .system(size: 15, weight: .semibold) : .headline)
             .foregroundStyle(palette.brandText)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
+            .padding(.vertical, palette.isWarm ? 11 : 13)
             .background(
                 palette.brand.opacity(configuration.isPressed ? 0.82 : 1),
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                in: RoundedRectangle(cornerRadius: palette.isWarm ? 11 : 14, style: .continuous)
             )
     }
 }

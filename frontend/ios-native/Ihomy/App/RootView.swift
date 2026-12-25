@@ -4,8 +4,13 @@ struct RootView: View {
     @Environment(AppEnvironment.self) private var env
 
     var body: some View {
+        let palette = env.theme.palette
         ZStack {
-            env.theme.palette.background.ignoresSafeArea()
+            if palette.isWarm {
+                WarmPaperBackground(palette: palette)
+            } else {
+                palette.background.ignoresSafeArea()
+            }
             switch env.session.state {
             case .booting:
                 SplashView()
@@ -16,6 +21,16 @@ struct RootView: View {
             case .authenticated:
                 MainTabView()
             }
+        }
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { env.layout.update(size: proxy.size) }
+                    .onChange(of: proxy.size) { _, size in
+                        env.layout.update(size: size)
+                    }
+            }
+            .ignoresSafeArea()
         }
         .tint(env.theme.palette.brand)
         .animation(.easeInOut(duration: 0.2), value: env.session.state)

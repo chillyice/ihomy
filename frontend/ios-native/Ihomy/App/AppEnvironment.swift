@@ -11,6 +11,7 @@ final class AppEnvironment {
     let session: SessionStore
     let api: APIClient
     let theme: ThemeStore
+    let layout = DeviceLayoutStore()
     let router = RoutingStore()
 
     @ObservationIgnored private var didWireLinks = false

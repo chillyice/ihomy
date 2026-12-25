@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 五 Tab 主壳:每个 Tab 各持一个 `NavigationStack`,路径数组放在 `RoutingStore` 以便深链跨 Tab 跳转。
+/// 登录后主壳选择:手机 / 窗口 ≤768 一律暖居手机壳;平板与 PC 且暖居主题走暖居桌面壳;其余走旧五 Tab。
+/// 与 Web `App.vue` 的 `mobile && !pureOps → MobileLayout`、`warm && !mobile && !pureOps → WarmLayout` 对齐。
 struct MainTabView: View {
     @Environment(AppEnvironment.self) private var env
 
@@ -9,8 +10,18 @@ struct MainTabView: View {
     }
 
     var body: some View {
+        if env.layout.isMobileLayout {
+            MobileShellView()
+        } else if env.theme.theme == .warm {
+            WarmDesktopShellView()
+        } else {
+            legacyTabView
+        }
+    }
+
+    private var legacyTabView: some View {
         @Bindable var router = env.router
-        TabView(selection: $router.tab) {
+        return TabView(selection: $router.tab) {
             NavigationStack(path: $router.homePath) {
                 HomeView()
                     .ihomyRouteDestinations()

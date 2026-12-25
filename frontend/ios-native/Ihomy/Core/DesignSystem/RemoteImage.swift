@@ -66,7 +66,14 @@ struct RemoteImage: View {
             }
         }
         do {
-            let data = try await env.api.rawFileData(url: target)
+            // 外部图片(如每日一图 Bing)不带站内 Bearer,避免令牌外泄
+            let isExternal = target.host != AppConfig.serverOrigin.host
+            let data: Data
+            if isExternal {
+                data = try await env.http.rawData(target)
+            } else {
+                data = try await env.api.rawFileData(url: target)
+            }
             if let decoded = UIImage(data: data) {
                 Self.cache.setObject(decoded, forKey: cacheKey as NSString)
                 image = decoded

@@ -18,7 +18,7 @@
 
 - **原生优先**：SwiftUI + `NavigationStack` / `TabView`，系统导航手势、转场、上下文菜单、`PhotosPicker`、`ShareLink`、`Form`、`.searchable`、`.refreshable` 等原生交互替代 Element Plus 组件。只有游戏 / 模拟器等本身就是 Web 运行时的内容才使用 `WKWebView` 容器，那是内容边界而不是 App 壳。
 - **系统入口是一等公民**：WidgetKit（今日 / 提醒 / 纪念日）、App Intents / 快捷指令、Live Activities（通话、厨房计时）、APNs 推送、Share Extension 收图、Universal Links、Keychain、Face ID / 系统密码填充、HealthKit（仅本人）按阶段接入。
-- **视觉**：沿用三主题（暖居 / 光尘 / 流动玻璃）与晨暮两档，token 对齐 `frontend/src/styles/main.css`；原生壳层优先系统材质，流动玻璃在 iOS 26 直接调用 `glassEffect`，内容卡片用乳白半透 + 描边 + 高光，不对长列表逐卡模糊。
+- **视觉**：沿用三主题（暖居 / 光尘 / 流动玻璃）与晨暮两档，token 对齐 `frontend/src/styles/main.css`；原生壳层优先系统材质，流动玻璃在 iOS 26 直接调用 `glassEffect`，内容卡片用乳白半透 + 描边 + 高光，不对长列表逐卡模糊。**2026-12-25 调整**：先按 Web 暖居主题 1:1 复刻并保留手机 / 平板 / PC 的设备布局限制，流动玻璃主题暂缓，见 §4「暖居主题 1:1 复刻与设备布局」。
 - **安全与会话**：access 2h、refresh 7d 使用即轮换；令牌只进 Keychain（`AfterFirstUnlockThisDeviceOnly`），轮换结果先落盘再继续；同一时刻只允许一次续期（单飞），401 只续期重放一次；必须改密令牌只放行改密与登出；家庭 / 内容可见性继续由服务端裁决，客户端不自行放宽。
 - **可访问性**：动态字体、VoiceOver 标签、48pt 触控热区、减弱动效、降低透明度、深浅色分别校验。
 - **版本与资源**：根目录 `VERSION` 仍是唯一来源；`Config/App.xcconfig` 的 `MARKETING_VERSION` 跟它同步并由 CI 校验；图片走 Assets 资源目录，不引入未登记依赖。
@@ -127,6 +127,18 @@ frontend/ios-native/
 - **阶段 5（上架）**：未开工，按《iOS 上架与原生体验-开发计划》§5 与商店实例收窄要求执行。
 - **通用差异**：当前工作机为 Windows，所有 Swift 代码尚未经 Xcode / Swift 工具链编译，只做了括号配对、类型 / 调色板成员核对、后端接口字段对照、`project.yml` 解析等静态校验；`MARKETING_VERSION` 保持 `19.28` 与根 `VERSION` 一致，待首次 macOS 编译通过后再按版本规则升版。媒体播放、聊天与 WebSocket 的外网 / 真机行为、系统分享、Widget 与 Live Activity 刷新、健康与相册权限弹窗均需真机矩阵验收。
 
+### 暖居主题 1:1 复刻与设备布局（2026-12-25，未升版，待 macOS 编译验证）
+
+- **当前口径**：原生壳先对照 Web 暖居（warm）主题做 1:1 复刻，流动玻璃（liquid）主题暂缓；复刻时保留 Web 按设备与视口宽度分流的布局限制，不把桌面栅格直接塞进手机壳。
+- **设备与视口限制**：
+  - 手机（`idiom == .phone`）或窗口宽度 `≤768`：对应 Web `MobileLayout`，原生走 `MobileShellView`（半透页头 + 底部五槽：首页 / 相册 / 居中拍摄圆钮 / 日程 / 我的 + 3pt 指示条；相册、计划等栈挂 `.ihomyWarmNavigationChrome()`）。
+  - 平板 / PC（`idiom != .phone` 且宽度 `>768`）且主题为暖居：对应 Web `WarmLayout` + `WarmHome`，原生走 `WarmDesktopShellView`（顶栏 + 230pt 侧栏 + 最大 1180pt 主区）与 `WarmHomeView`；其他主题仍走原五 Tab `legacyTabView`。
+  - 暖居首页内部再按宽度分流：视口 `≤880` 对应 Web `@media (max-width: 880px)` 的堆叠态（单列全宽卡片、自然高度、小卡 `min-height 72`）；`>880` 为 12 列稀疏网格（`grid-auto-rows: 80`、`gap: 16`，默认布局 photos 8×6 / reminder 4×3 / feed 4×3 / anni 4×3 / finance 8×3 共 9 行）。
+- **已落地**：新增 `Core/DesignSystem/WarmTheme.swift`（暖居晨暮 token、`warmShadow`、纸纹背景与原生按钮样式）、`Core/System/DeviceLayout.swift`（`DeviceLayoutStore`）、`Features/Mobile/`（`MobileShellView`、`MobileHomeFeedView`、`MobileMeView`、`MobileMoreGridView`、`QuickCaptureSheet`）、`Features/Warm/`（`WarmHomeModels`、`WarmHomeView`、`WarmHomeWidgets`、`WarmDesktopShellView`）及 `Assets.xcassets` 中的 `PaperGrain` / `AlbumBookcloth` / `PaintedCard*` 位图；`RootView` 注入几何以驱动设备布局，`MainTabView` 分流手机壳 / 暖居桌面壳 / 旧 Tab 壳。暖居首页复刻 Web 的页头问候与天气 / 提醒入口、编辑提示与组件托盘、加载 / 失败 / 重试态、卡片内列表行 / 标签 / 链接行、紧凑小卡整卡路由与联动卡（天气 / 纪念日 / 记账）点击路由，以及本地 `ihomy:guangchen:home:v3` + 服务端 `/user-pref` 的 `home.warm.v3` 同步。
+- **后端口径核对与修复**：对照源码核对了 `/public/home`、`/book/summary`、`/book/ledger`、`/public/daily-image`、`/public/daily-knowledge`、`/notification/unread-count`、`/user-pref`、`/plan/today` 的响应结构；修复 `WarmHomeStats.todayEvent` 误按 `Int?` 解码（后端为空或今日纪念日对象，会导致整包 `/public/home` 解码失败），改为可空 `WarmTodayEvent`。`RemoteImage` 对外部域名图片（如 Bing 每日一图）改用不带站内 Bearer 的 `env.http.rawData`，避免令牌外泄。
+- **未做 / 已知差异**：①暖居首页编辑模式支持移除 / 添加 / 恢复默认 / 完成，但未实现 Web 的拖拽排序、右下角调整大小与点击组件切换同基样式菜单；②物品组件省略搜索框、语音 AI 搜索与户型图预览，以房间 / 房屋标签的列表行近似；③天气组件为简化版，未复刻 Web `WeatherWindow` 的日月光影场景；④记账组件未展示理财持仓行；⑤每日一图布局为近似（堆叠固定高度、非堆叠最小高度）；⑥游客隐藏组件口径（Web `GUEST_HIDDEN_WIDGETS`）未在已登录壳内套用，仅记账按 `canReadBook` 过滤；⑦除首页与手机壳相册 / 计划导航栏外，其余下钻路由仍沿用既有原生页面样式，尚未逐页完成暖居 1:1 对齐。
+- **验证**：Windows 无 Xcode / Swift 工具链，未编译、未运行、未截图；本轮只做静态校验（全量 Swift 花括号 / 圆括号配对、顶层类型重名扫描、新增 / 修改文件 LF 且 UTF-8 无 BOM、引用的色板与路由符号存在性、后端 JSON 字段逐项对照、Web i18n 文案核对）。需在 macOS 上用 Xcode / CI 编译并通过模拟器 / 真机按 iPhone 与 iPad 视口逐屏对照 Web 暖居截图验收。
+
 ## 5. 验证与测试
 
 - 日常改动用例：`cd frontend/ios-native && xcodegen generate && xcodebuild -scheme Ihomy -destination 'platform=iOS Simulator,name=iPhone 17' test CODE_SIGNING_ALLOWED=NO`。
@@ -146,7 +158,7 @@ frontend/ios-native/
 - **工作量**：全量原生是多期工程，阶段 1–4 每个模块都要独立验收；游戏 / 模拟器等 Web 运行时内容按内容边界保留 WKWebView。
 - **系统差异**：iOS 26 的 Liquid Glass API 仅在 Xcode 26 SDK 可用，旧的 Xcode 打不开该工程；低版本系统走材质降级分支，需要在真机分别验收。
 - **推送 / 实时活动 / 小组件**：需要付费团队的 capability、描述文件和 App Group，配置在 Apple Developer 后台完成后再进入阶段 2。
-- **设计还原**：原生控件与 Web 组件并非像素级一致，以 Apple HIG 与现有三主题 token 为准，逐页对照验收。
+- **设计还原**：当前优先级为 Web 暖居主题 1:1 复刻（含各设备布局限制），流动玻璃暂缓；其余主题与页面的原生控件仍按 Apple HIG 与现有三主题 token 逐页对照验收。
 
 ## 8. 收尾约定
 

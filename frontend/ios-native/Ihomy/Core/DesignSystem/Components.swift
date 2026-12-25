@@ -12,16 +12,20 @@ struct CardBox<Content: View>: View {
 
     var body: some View {
         let palette = env.theme.palette
-        VStack(alignment: .leading, spacing: 0) {
+        let radius = palette.isWarm ? 16 : cornerRadius
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let base = VStack(alignment: .leading, spacing: 0) {
             content()
         }
         .padding(padding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(palette.border, lineWidth: 1)
-        )
+        .background(palette.card, in: shape)
+        .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
+        if palette.isWarm {
+            base.warmShadow(palette)
+        } else {
+            base
+        }
     }
 }
 
@@ -52,13 +56,17 @@ struct TagChip: View {
     var wash: Color?
 
     var body: some View {
-        let color = tint ?? env.theme.palette.brand
+        let palette = env.theme.palette
+        let color = tint ?? palette.brand
+        let shape: AnyShape = palette.isWarm
+            ? AnyShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            : AnyShape(Capsule())
         Text(text)
             .font(.caption.weight(.medium))
             .foregroundStyle(color)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background((wash ?? color.opacity(0.12)), in: Capsule())
+            .padding(.horizontal, palette.isWarm ? 8 : 9)
+            .padding(.vertical, palette.isWarm ? 2 : 4)
+            .background((wash ?? color.opacity(0.12)), in: shape)
     }
 }
 
@@ -239,7 +247,13 @@ extension View {
     /// 页面统一背景与内容边距。
     func ihomyPageBackground(_ palette: ThemePalette) -> some View {
         self
-            .background(palette.background.ignoresSafeArea())
+            .background {
+                if palette.isWarm {
+                    WarmPaperBackground(palette: palette)
+                } else {
+                    palette.background.ignoresSafeArea()
+                }
+            }
     }
 
     func ihomyCardList(padding: CGFloat = 16) -> some View {

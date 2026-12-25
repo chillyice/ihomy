@@ -30,6 +30,30 @@ xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
 
 Windows 开发机不能编译 Swift，推分支后在 GitHub Actions 手动触发 **iOS Native compile check**（`.github/workflows/ios-native-check.yml`）。
 
+## TestFlight 签名与上传
+
+[`iOS Native TestFlight`](../../.github/workflows/ios-native-testflight.yml) 仅手动触发：用 App Store Connect API Key 自动管理描述文件，固定使用导入的 Apple Distribution 证书归档并上传 TestFlight。前置条件：
+
+1. App Store Connect 已有 App 记录，Bundle ID 为 `top.ihomy.app`。
+2. Developer 后台已有三个 App ID：`top.ihomy.app`、`top.ihomy.app.widgets`、`top.ihomy.app.share`，均已开启 App Groups 并关联 `group.top.ihomy.app`。
+3. 仓库 Secrets（Settings → Secrets and variables → Actions）：
+   - `APPLE_TEAM_ID`：`798YN4DY7Y`
+   - `ASC_KEY_ID`、`ASC_ISSUER_ID`：App Store Connect → 用户和访问 → 集成 → App Store Connect API 的 Team Key
+   - `ASC_KEY_P8`：下载的 `.p8` 文件的 Base64（`base64 -w0 AuthKey_XXXX.p8`）
+   - `IOS_DIST_CERT_P12`：备案对应的 Apple Distribution 证书 + 私钥导出的 `.p12` 的 Base64
+   - `IOS_DIST_CERT_PASSWORD`：`.p12` 的导出密码
+
+`distribution.cer` + `ihomy_dist_key.pem` 导出 `.p12`（OpenSSL 3 加 `-legacy`，macOS `security import` 才认）：
+
+```bash
+cd /d/WorkSpace/ihomy/ICP
+openssl pkcs12 -export -legacy -inkey ihomy_dist_key.pem -in distribution.cer \
+  -out ihomy_dist.p12 -name "Apple Distribution: shang gao (798YN4DY7Y)"
+base64 -w0 ihomy_dist.p12
+```
+
+`distribution.cer` 是备案登记的那张证书，必须一直用它签名；不要让 Xcode 自动另建证书。工作流默认用 `github.run_number` 作为 `CFBundleVersion`，可填 `build_number` 覆盖；把 `upload` 设为 `false` 时只导出 IPA 产物（7 天），不上传。上传完成后在 App Store Connect → TestFlight 等待处理，把账号加入内部测试，iPhone 用 TestFlight App 安装。
+
 ## 目录
 
 ```
