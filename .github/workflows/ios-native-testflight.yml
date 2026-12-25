@@ -1,0 +1,182 @@
+name: iOS Native TestFlight
+
+# Manual-only: builds the SwiftUI client, signs with the Apple Distribution
+# certificate + App Store Connect API key (automatic provisioning), and uploads
+# to TestFlight. macOS minutes are reserved for explicit release checks.
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload to App Store Connect / TestFlight (false exports an IPA artifact only)"
+        required: false
+        default: true
+        type: boolean
+      build_number:
+        description: "CFBundleVersion override (digits only); defaults to github.run_number"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-native-testflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check signing secrets
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 IOS_DIST_CERT_P12 IOS_DIST_CERT_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing repository secret: $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Verify marketing version matches VERSION
+        run: |
+          set -euo pipefail
+          expected="$(tr -d '\r\n' < VERSION)"
+          expected="${expected#V}"
+          actual="$(sed -n 's/^MARKETING_VERSION = //p' frontend/ios-native/Config/App.xcconfig | tr -d '\r\n')"
+          echo "VERSION=$expected xcconfig=$actual"
+          test "$expected" = "$actual"
+      - name: Resolve build number
+        env:
+          BUILD_NUMBER_INPUT: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          build_number="${BUILD_NUMBER_INPUT:-${{ github.run_number }}}"
+          case "$build_number" in
+            ''|*[!0-9]*) echo "::error::build_number must contain digits only"; exit 1 ;;
+          esac
+          echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
+          echo "Build number: $build_number"
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: frontend/ios-native
+        run: xcodegen generate
+      - name: Import distribution certificate and App Store Connect key
+        env:
+          IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          signing_dir="$RUNNER_TEMP/ihomy-signing"
+          mkdir -p "$signing_dir"
+          chmod 700 "$signing_dir"
+          python3 - "$signing_dir/ihomy_dist.p12" <<'PY'
+          import base64, os, pathlib, sys
+          pathlib.Path(sys.argv[1]).write_bytes(base64.b64decode(os.environ["IOS_DIST_CERT_P12"].strip()))
+          PY
+          python3 - "$signing_dir/AuthKey.p8" <<'PY'
+          import base64, os, pathlib, sys
+          pathlib.Path(sys.argv[1]).write_bytes(base64.b64decode(os.environ["ASC_KEY_P8"].strip()))
+          PY
+          chmod 600 "$signing_dir/AuthKey.p8" "$signing_dir/ihomy_dist.p12"
+
+          keychain="$RUNNER_TEMP/ihomy-signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$signing_dir/ihomy_dist.p12" -P "$IOS_DIST_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -s "$keychain"
+          if ! security find-identity -v -p codesigning "$keychain" | grep -q "Apple Distribution"; then
+            echo "::error::No Apple Distribution signing identity found in the imported p12"
+            security find-identity -v -p codesigning "$keychain"
+            exit 1
+          fi
+          echo "Signing identity imported."
+      - name: Archive, export and upload
+        working-directory: frontend/ios-native
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          UPLOAD_TO_TESTFLIGHT: ${{ inputs.upload }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/Ihomy.xcarchive"
+          export_dir="$RUNNER_TEMP/export"
+          rm -rf "$archive" "$export_dir"
+          auth_key="$RUNNER_TEMP/ihomy-signing/AuthKey.p8"
+
+          xcodebuild -version
+          xcodebuild -allowProvisioningUpdates \
+            -authenticationKeyPath "$auth_key" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            -project IhomyNative.xcodeproj -scheme Ihomy -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$archive" \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            archive
+
+          destination="upload"
+          if [ "$UPLOAD_TO_TESTFLIGHT" = "false" ]; then destination="export"; fi
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>${destination}</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>teamID</key>
+            <string>${APPLE_TEAM_ID}</string>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>stripSwiftSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          PLIST
+
+          xcodebuild -allowProvisioningUpdates \
+            -authenticationKeyPath "$auth_key" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            -exportArchive -archivePath "$archive" -exportPath "$export_dir" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+      - name: Upload exported IPA
+        if: ${{ inputs.upload == false }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ihomy-native-ios-${{ inputs.build_number || github.run_number }}
+          path: ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove temporary keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/ihomy-signing.keychain-db" >/dev/null 2>&1 || true
+          rm -rf "$RUNNER_TEMP/ihomy-signing"

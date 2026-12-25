@@ -143,6 +143,7 @@ frontend/ios-native/
 
 - 日常改动用例：`cd frontend/ios-native && xcodegen generate && xcodebuild -scheme Ihomy -destination 'platform=iOS Simulator,name=iPhone 17' test CODE_SIGNING_ALLOWED=NO`。
 - CI（`ios-native-check.yml`）：校验 `MARKETING_VERSION` 与根 `VERSION` 一致 → 安装 / 生成 XcodeGen 工程 → 模拟器单测 → `generic/platform=iOS` 无签名 Release 编译。
+- TestFlight（`ios-native-testflight.yml`）：手动触发，App Store Connect API Key 自动签名 + 固定 Distribution 证书归档上传；配置 Secrets 并推送分支后首跑。
 - 真机人工矩阵：iPhone 带岛 / 无岛、iPad、iOS 17 / 18 / 26、深浅色、动态字体、VoiceOver、弱网与断网、令牌过期与 401、强制改密、切家庭、后台与冷启动。
 - Web / Android 原有测试与构建不受影响；`frontend/ios` 的 `ios-ipa`、`ios-store-check` 工作流保持原样。
 
