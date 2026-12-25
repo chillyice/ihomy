@@ -274,9 +274,12 @@ public class WeatherService {
     // ---------- 预警主动推送(30 分钟一轮,家庭级开关) ----------
 
     /**
-     * 预警主动推送:每 30 分钟扫描所有家庭,新出现的预警发给全部成员站内通知(铃铛)。
+     * 预警主动推送:每 30 分钟扫描所有家庭,新出现的预警发给成员站内通知(铃铛)。
      * 家庭级开关存 sys_parameter(weather:alert-push:{familyId}="false" 关闭,缺省=开);
-     * 未设置天气地区的家庭用服务器默认位置(济南);预警 ID 用 Redis Set 去重(TTL 3 天)。
+     * 未设置天气地区的家庭用服务器默认位置(济南)。
+     * 去重按「用户」而不是家庭(键 ihomy:weather:alertpush:{userId},TTL 3 天):
+     * 多家庭用户在多个家庭都会扫到同一份预警,同一人只收到一条;同类型同级别预警
+     * (气象台「继续发布」会换新 alert id)在 TTL 内也只提醒一次。
      * 告警取数走 provider.alerts(非和风返回空,跳过)。
      */
     @Scheduled(fixedDelay = 1800_000, initialDelay = 120_000)
@@ -301,24 +304,36 @@ public class WeatherService {
                                         .eq(SysUserRole::getFamilyId, f.getId())
                                         .select(SysUserRole::getUserId))
                         .stream().map(SysUserRole::getUserId).distinct().toList();
-                String dedupeKey = "ihomy:weather:alertpush:" + f.getId();
                 for (Map<String, Object> a : alerts) {
                     String alertId = String.valueOf(a.get("id"));
-                    Long added = redis.opsForSet().add(dedupeKey, alertId);
-                    if (added == null || added == 0) continue;
-                    redis.expire(dedupeKey, Duration.ofDays(3));
+                    String signature = alertSignature(a);
                     String headline = String.valueOf(a.get("title"));
                     if (headline.length() > 120) headline = headline.substring(0, 120) + "…";
                     String content = "【气象预警】" + a.get("typeName") + " " + a.get("level") + "预警:" + headline;
+                    int pushed = 0;
                     for (Long uid : memberIds) {
+                        String dedupeKey = "ihomy:weather:alertpush:" + uid;
+                        Long added = redis.opsForSet().add(dedupeKey, signature);
+                        if (added == null || added == 0) continue;
+                        redis.expire(dedupeKey, Duration.ofDays(3));
                         notificationService.create(uid, "system", content, null, "weather_alert", null);
+                        pushed++;
                     }
-                    log.info("[pushWeatherAlerts] family={} alert={} 已推送给 {} 名成员", f.getId(), alertId, memberIds.size());
+                    if (pushed > 0) {
+                        log.info("[pushWeatherAlerts] family={} alert={} 已推送给 {} 名成员", f.getId(), alertId, pushed);
+                    }
                 }
             } catch (Exception e) {
                 log.warn("[pushWeatherAlerts] family={} failed: {}", f.getId(), e.getMessage());
             }
         }
+    }
+
+    /** 预警去重签名:同类型同级别视为同一条(气象台继续发布会换 id),缺类型时退回 id */
+    private String alertSignature(Map<String, Object> a) {
+        String code = String.valueOf(a.get("code"));
+        if (code.isBlank() || "null".equals(code)) code = String.valueOf(a.get("id"));
+        return code + ":" + a.get("level");
     }
 
     /**
