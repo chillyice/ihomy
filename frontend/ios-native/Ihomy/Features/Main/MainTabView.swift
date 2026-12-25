@@ -1,42 +1,50 @@
 import SwiftUI
 
+/// 五 Tab 主壳:每个 Tab 各持一个 `NavigationStack`,路径数组放在 `RoutingStore` 以便深链跨 Tab 跳转。
 struct MainTabView: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var selection: Tab = .home
 
     enum Tab: Hashable {
         case home, album, schedule, chat, me
     }
 
     var body: some View {
-        TabView(selection: $selection) {
-            HomeView()
-                .tabItem { Label("首页", systemImage: "house") }
-                .tag(Tab.home)
-            PlaceholderModuleView(
-                title: "相册",
-                icon: "photo.on.rectangle",
-                note: "相册与照片将在阶段 1 原生实现。"
-            )
+        @Bindable var router = env.router
+        TabView(selection: $router.tab) {
+            NavigationStack(path: $router.homePath) {
+                HomeView()
+                    .ihomyRouteDestinations()
+            }
+            .tabItem { Label("首页", systemImage: "house") }
+            .tag(Tab.home)
+
+            NavigationStack(path: $router.albumPath) {
+                AlbumListView()
+                    .ihomyRouteDestinations()
+            }
             .tabItem { Label("相册", systemImage: "photo.on.rectangle") }
             .tag(Tab.album)
-            PlaceholderModuleView(
-                title: "日程",
-                icon: "calendar",
-                note: "日程、提醒与任务将在阶段 1 原生实现。"
-            )
+
+            NavigationStack(path: $router.schedulePath) {
+                ScheduleHubView()
+                    .ihomyRouteDestinations()
+            }
             .tabItem { Label("日程", systemImage: "calendar") }
             .tag(Tab.schedule)
-            PlaceholderModuleView(
-                title: "消息",
-                icon: "bubble.left.and.bubble.right",
-                note: "聊天与通知将在阶段 2 原生实现。"
-            )
+
+            NavigationStack(path: $router.chatPath) {
+                ChatRootView()
+                    .ihomyRouteDestinations()
+            }
             .tabItem { Label("消息", systemImage: "bubble.left.and.bubble.right") }
             .tag(Tab.chat)
-            MeView()
-                .tabItem { Label("我的", systemImage: "person.crop.circle") }
-                .tag(Tab.me)
+
+            NavigationStack(path: $router.mePath) {
+                MeView()
+                    .ihomyRouteDestinations()
+            }
+            .tabItem { Label("我的", systemImage: "person.crop.circle") }
+            .tag(Tab.me)
         }
         .tint(env.theme.palette.brand)
     }

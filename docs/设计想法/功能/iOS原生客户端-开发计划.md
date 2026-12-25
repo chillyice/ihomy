@@ -101,11 +101,11 @@ frontend/ios-native/
 
 | 阶段 | 内容 | 完成标志 | 状态 |
 | --- | --- | --- | --- |
-| 0 · 工程与基础 | XcodeGen 工程、App 入口与组合根、主题 / 设计系统、HTTPClient / APIClient / SessionStore / Keychain、登录 + 图形验证码 + 强制改密、主 Tab 壳、首页与「我的」最小可用、单元测试、macOS CI 编译检查 | macOS CI 无签名模拟器编译 + 单测通过；真机 / 模拟器完成 登录 → 首页 → 切主题 → 退出 闭环 | 进行中：骨架、登录链路、主壳与单测已写入并通过静态校验与独立复核；待 macOS 编译验证 |
-| 1 · 家庭核心 | 首页聚合、日程 / 提醒 / 计划 / 纪念日 / 任务、相册（列表 / 查看 / 上传 / 回收站）、成员与家庭切换、设置 | 核心家庭日常（看今天、加日程、传照片、切家庭）全部原生完成；与 Web 端同账号数据一致 | 未开工 |
-| 2 · 系统入口 | APNs 与通知中心、WidgetKit 四张卡、App Intents / 快捷指令、Share Extension 收图、Live Activities（通话 / 计时）、Deep Link | 真实设备验收通知、桌面卡片、分享收图、锁屏活动；扩展共用 App Group 与最小必要快照 | 未开工 |
-| 3 · 生活模块 | 记账 / 贷款 / 愿望、物品 / 房屋 / 智能家居、健康（HealthKit 本人）、博客 / 日记 / 亲友圈 | 逐模块验收口径与需求 §4 一致，健康数据只读本人 | 未开工 |
-| 4 · 娱乐与工具 | 音乐 / 放映厅 / 图书 / 厨房、游戏与模拟器（Web 容器）、工具、AI 助手 | 原生容器内游戏正常；其余高频页原生 | 未开工 |
+| 0 · 工程与基础 | XcodeGen 工程、App 入口与组合根、主题 / 设计系统、HTTPClient / APIClient / SessionStore / Keychain、登录 + 图形验证码 + 强制改密、主 Tab 壳、首页与「我的」最小可用、单元测试、macOS CI 编译检查 | macOS CI 无签名模拟器编译 + 单测通过；真机 / 模拟器完成 登录 → 首页 → 切主题 → 退出 闭环 | 代码完成，待 macOS 编译验证：骨架、登录链路、主壳与单测已写入并通过静态校验与独立复核 |
+| 1 · 家庭核心 | 首页聚合、日程 / 提醒 / 计划 / 纪念日 / 任务、相册（列表 / 查看 / 上传 / 回收站）、成员与家庭切换、设置 | 核心家庭日常（看今天、加日程、传照片、切家庭）全部原生完成；与 Web 端同账号数据一致 | 原生页面已写入，待 macOS 编译与真机对照：首页聚合、相册 / 照片 / 上传 / 回收站、日程 / 提醒 / 计划 / 纪念日 / 任务、成员 / 家庭 / 家庭切换、设置 / 资料 / 账号与数据 |
+| 2 · 系统入口 | APNs 与通知中心、WidgetKit 四张卡、App Intents / 快捷指令、Share Extension 收图、Live Activities（通话 / 计时）、Deep Link | 真实设备验收通知、桌面卡片、分享收图、锁屏活动；扩展共用 App Group 与最小必要快照 | 客户端基础能力已写入，待真机与服务端补齐：WidgetKit 四张卡、Share Extension 收图、App Intents / 快捷指令、Live Activities（通话 / 厨房计时）、Deep Link 与通知路由、后台刷新、本地通知与每日天气；APNs 设备绑定接口与真实推送验收未做 |
+| 3 · 生活模块 | 记账 / 贷款 / 愿望、物品 / 房屋 / 智能家居、健康（HealthKit 本人）、博客 / 日记 / 亲友圈 | 逐模块验收口径与需求 §4 一致，健康数据只读本人 | 原生页面已写入，待编译与逐模块验收：记账 / 贷款 / 愿望、物品 / 智能家居、健康（本人概览 / 睡眠 / 报告分享 / 敏感授权 / 导入令牌）、博客 / 日记 / 家族树 / 亲友圈；房屋与 HealthKit 原生写入未做 |
+| 4 · 娱乐与工具 | 音乐 / 放映厅 / 图书 / 厨房、游戏与模拟器（Web 容器）、工具、AI 助手 | 原生容器内游戏正常；其余高频页原生 | 已接入鉴权 Web 容器：音乐 / 放映厅 / 图书 / 厨房 / 游戏 / 瓦舍炊烟 / 家圃时光 / 工具 / AI 助手 / 运维经 `WebModuleView` 承载并支持文件选择器；这些模块未逐个原生重写 |
 | 5 · 上架 | 商店实例收窄、账号注销与家庭移交、隐私清单、TestFlight、提审材料 | 按 [iOS 上架与原生体验](iOS上架与原生体验-开发计划.md) §5 检查表通过 | 未开工 |
 
 ### 阶段 0 具体任务（本会话）
@@ -117,6 +117,15 @@ frontend/ios-native/
 - [x] 单测：JWT 过期判断、响应包解包与错误码、登录 / 续期 / 401 重放的 `SessionStore` 行为（用 URLProtocol 桩）。
 - [x] `.github/workflows/ios-native-check.yml`：macOS 26 + XcodeGen 生成 + 模拟器单测 + 真机架构无签名编译，仅 `workflow_dispatch`。
 - [ ] 首次 macOS 编译通过并修完编译问题（需用户推送分支后在 Actions 手动触发，或到 Mac 上执行 `cd frontend/ios-native && xcodegen generate && xcodebuild ...`）。
+
+### 阶段 1–4 实施记录与差异（2026-12-25，未升版，待 macOS 编译验证）
+
+- **阶段 1**：`Features/Home` 首页聚合；`Features/Album` 相册列表 / 详情 / 上传 / 回收站；`Features/Schedule` 日程聚合、提醒、计划、纪念日、任务与编辑器；`Features/Member` 成员、家庭、邀请与家庭切换；`Features/Settings` 设置、资料、家庭成员标签、修改密码、账号与数据（注销 / 导出 / 协议）。支持端由 `Core/Routing`（`NativeRoute` 34 个目的地 + 深链）与 `MainTabView` 五 Tab 装入。
+- **阶段 2**：`Shared/IhomyShared.swift` 提供 App Group、共享快照与 Widget / Live Activity 模型；`IhomyWidgets` 四张 WidgetKit 卡片；`IhomyShare` 分享扩展收图并写入 App Group 收件箱；`Core/System` 提供 `BackgroundRefresh`、`NotificationRouter`、`LiveActivityController`、本地通知与每日天气、快捷指令（App Intents）。`Info.plist` 已声明 URL Scheme、后台刷新、Live Activity、麦克风 / 本地网络用途。**差异**：APNs 服务端设备绑定与真实推送、HealthKit 原生采集与写入、App Intents 真机快捷指令验收未完成；Widget 数据依赖 App Group 快照，首次冷启动后才有内容。
+- **阶段 3**：`Features/Book` 记账；`Features/Loan` 贷款；`Features/Wish` 愿望；`Features/Item` 物品；`Features/IoT` 智能家居；`Features/Health` 健康概览 / 睡眠 / 报告分享 / 敏感数据授权 / 导入设备令牌；`Features/Blog` 博客列表 / 详情 / 编辑 / 分类；`Features/Diary` 日记；`Features/Tree` 家族树；`Features/Circle` 亲友圈。**差异**：房屋（`house`）模块未单独成页；健康仅展示与分享服务端已导入数据，HealthKit 原生采集留待后续。
+- **阶段 4**：`Core/Web/WebModuleView` 以带 Authorization 的 `WKWebView` 承载音乐、放映厅、图书、厨房、游戏 / 模拟器、瓦舍炊烟、家圃时光、工具、AI 助手与运维等 Web 运行时模块，注入主题与令牌，支持 Cookie 同步、下拉刷新、返回手势与系统文件选择器（`runOpenPanelWith`）。游戏、工具等高频页仍为 Web 运行时，未逐个原生重写。
+- **阶段 5（上架）**：未开工，按《iOS 上架与原生体验-开发计划》§5 与商店实例收窄要求执行。
+- **通用差异**：当前工作机为 Windows，所有 Swift 代码尚未经 Xcode / Swift 工具链编译，只做了括号配对、类型 / 调色板成员核对、后端接口字段对照、`project.yml` 解析等静态校验；`MARKETING_VERSION` 保持 `19.28` 与根 `VERSION` 一致，待首次 macOS 编译通过后再按版本规则升版。媒体播放、聊天与 WebSocket 的外网 / 真机行为、系统分享、Widget 与 Live Activity 刷新、健康与相册权限弹窗均需真机矩阵验收。
 
 ## 5. 验证与测试
 
@@ -133,7 +142,7 @@ frontend/ios-native/
 
 ## 7. 风险与待确认
 
-- **编译验证受限于环境**：当前工作机是 Windows，没有 Xcode / Swift 工具链，阶段 0 的 Swift 代码尚未经过编译器验证；需要一次 macOS 构建（CI 或本机 Mac）后再进入阶段 1。
+- **编译验证受限于环境**：当前工作机是 Windows，没有 Xcode / Swift 工具链，阶段 0–4 的 Swift 代码尚未经过编译器验证；需要一次 macOS 构建（CI 或本机 Mac）并修完编译问题后再进入真机验收与阶段 5。
 - **工作量**：全量原生是多期工程，阶段 1–4 每个模块都要独立验收；游戏 / 模拟器等 Web 运行时内容按内容边界保留 WKWebView。
 - **系统差异**：iOS 26 的 Liquid Glass API 仅在 Xcode 26 SDK 可用，旧的 Xcode 打不开该工程；低版本系统走材质降级分支，需要在真机分别验收。
 - **推送 / 实时活动 / 小组件**：需要付费团队的 capability、描述文件和 App Group，配置在 Apple Developer 后台完成后再进入阶段 2。

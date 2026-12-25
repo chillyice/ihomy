@@ -19,6 +19,16 @@ struct RootView: View {
         }
         .tint(env.theme.palette.brand)
         .animation(.easeInOut(duration: 0.2), value: env.session.state)
+        .task(id: env.session.state) {
+            if env.session.state == .authenticated {
+                env.activateAuthenticatedSession()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .ihomyInternalDeepLink)) { note in
+            if let url = note.object as? URL {
+                env.handle(url: url)
+            }
+        }
     }
 }
 

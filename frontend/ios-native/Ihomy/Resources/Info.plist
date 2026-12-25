@@ -18,8 +18,29 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>top.ihomy.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>ihomy</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>top.ihomy.app.refresh</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>IHOMY_API_BASE</key>
 	<string>$(IHOMY_API_BASE)</string>
 	<key>IHOMY_APP_GROUP</key>
@@ -32,6 +53,15 @@
 	<string>使用面容 ID 验证身份后填充登录密码。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>选择照片并在确认后添加到你的家庭或私人相册。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>语音消息和通话需要使用麦克风。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>在局域网内发现并控制你授权接入的智能家居设备。</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

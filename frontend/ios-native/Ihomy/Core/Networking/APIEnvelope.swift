@@ -7,5 +7,11 @@ struct APIEnvelope<T: Decodable>: Decodable {
     let data: T?
 }
 
-/// 无 data 的接口占位类型(对应后端 Result<Void>)。
-struct EmptyData: Decodable {}
+/// 无 data(或返回实体但调用方不关心)的接口占位类型,容忍任意 JSON 数据。
+struct EmptyData: Decodable {
+    init() {}
+    init(from decoder: Decoder) throws {}
+}
+
+/// 空请求体(POST /claim 这类无 body 的接口)。
+struct EmptyBody: Encodable {}

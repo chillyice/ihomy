@@ -33,6 +33,8 @@ final class SessionStore {
     var isOwner: Bool { user?.role == "OWNER" }
     var isOps: Bool { user?.isOps == true }
     var mustChangePassword: Bool { user?.mustChangePassword == true }
+    /// 当前账号 + 家庭标识,Web 容器按它决定是否重新注入令牌 / 重载页面。
+    var familyScopeKey: String { "\(user?.familyId ?? 0):\(user?.id ?? 0)" }
 
     // MARK: - 启动恢复
 
@@ -198,6 +200,7 @@ final class SessionStore {
         if let data = try? JSONEncoder().encode(stored) {
             storage.save(data)
         }
+        syncWidgetCredentials()
     }
 
     func clearLocalSession() {
@@ -206,5 +209,45 @@ final class SessionStore {
         user = nil
         storage.delete()
         state = .loggedOut
+        syncWidgetCredentials()
+    }
+
+    // MARK: - 扩展与 Web 容器凭证同步
+
+    /// 卡片 / 锁屏 / 实时活动靠 App Group 里的 `widget_token` 调接口,随会话令牌一起维护。
+    private func syncWidgetCredentials() {
+        if accessToken.isEmpty {
+            IhomyPrefs.clearToken()
+        } else {
+            IhomyPrefs.token = accessToken
+            IhomyPrefs.scope = "\(user?.familyId ?? 0):\(user?.id ?? 0)"
+        }
+        IhomyWidgetStore.reloadWidgets()
+    }
+
+    /// 切换家庭 / 资料更新后整体替换服务端重签的会话。
+    func applySessionResponse(_ response: TokenResponse) {
+        apply(response)
+    }
+
+    /// 个人资料修改后刷新 userInfo(保留令牌)。
+    func updateUser(_ newUser: AuthUser) {
+        user = newUser
+        persistSession()
+    }
+
+    /// Web 容器内刷新 / 轮换令牌后回写原生会话,避免两边 refresh token 不一致互相踢下线。
+    func adoptWebTokens(accessToken newAccess: String, refreshToken newRefresh: String, userInfoJSON: String?) {
+        guard state == .authenticated else { return }
+        let access = newAccess.trimmingCharacters(in: .whitespacesAndNewlines)
+        let refresh = newRefresh.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !access.isEmpty, access != accessToken else { return }
+        accessToken = access
+        if !refresh.isEmpty { refreshToken = refresh }
+        if let userInfoJSON, let data = userInfoJSON.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(AuthUser.self, from: data) {
+            user = decoded
+        }
+        persistSession()
     }
 }

@@ -36,6 +36,12 @@ targets:
           - "**/.DS_Store"
       - path: Ihomy/Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
+      - path: Shared
+    dependencies:
+      - target: IhomyWidgets
+        embed: true
+      - target: IhomyShare
+        embed: true
     configFiles:
       Debug: Config/App.xcconfig
       Release: Config/App.xcconfig
@@ -46,6 +52,55 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
+  IhomyWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: IhomyWidgets
+        excludes:
+          - "Info.plist"
+          - "IhomyWidgets.entitlements"
+          - "Resources/icon-96.png"
+          - "Resources/PrivacyInfo.xcprivacy"
+          - "**/.DS_Store"
+      - path: IhomyWidgets/Resources/icon-96.png
+        buildPhase: resources
+      - path: IhomyWidgets/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Shared
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    settings:
+      base:
+        INFOPLIST_FILE: IhomyWidgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: IhomyWidgets/IhomyWidgets.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: top.ihomy.app.widgets
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+  IhomyShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: IhomyShare
+        excludes:
+          - "Info.plist"
+          - "IhomyShare.entitlements"
+          - "Resources/PrivacyInfo.xcprivacy"
+          - "**/.DS_Store"
+      - path: IhomyShare/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Shared
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    settings:
+      base:
+        INFOPLIST_FILE: IhomyShare/Info.plist
+        CODE_SIGN_ENTITLEMENTS: IhomyShare/IhomyShare.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: top.ihomy.app.share
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
   IhomyTests:
     type: bundle.unit-test
     platform: iOS

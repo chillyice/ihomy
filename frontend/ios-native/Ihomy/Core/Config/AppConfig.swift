@@ -25,6 +25,36 @@ enum AppConfig {
         return raw.isEmpty ? "group.top.ihomy.app" : raw
     }()
 
+    /// API 同源站点根地址(去掉 `/api`),Web 容器与 `/files/...` 都挂在它下面。
+    static let serverOrigin: URL = {
+        guard var components = URLComponents(url: apiBaseURL, resolvingAgainstBaseURL: false) else {
+            return URL(string: "https://ihomy.top")!
+        }
+        components.path = ""
+        components.query = nil
+        return components.url ?? URL(string: "https://ihomy.top")!
+    }()
+
+    /// 站内 Web 页面地址:用于游戏 / 模拟器等 Web 运行时内容容器。
+    static func webURL(_ path: String, query: [URLQueryItem] = []) -> URL? {
+        var raw = path
+        if !raw.hasPrefix("/") { raw = "/" + raw }
+        guard var components = URLComponents(url: serverOrigin.appendingPathComponent(String(raw.dropFirst())), resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        if !query.isEmpty { components.queryItems = query }
+        return components.url
+    }
+
+    /// 数据库里存的是 `/files/...` 相对路径,补全为服务端绝对地址;http(s) 原样返回。
+    static func fileURL(_ path: String) -> URL? {
+        if path.hasPrefix("http://") || path.hasPrefix("https://") {
+            return URL(string: path)
+        }
+        guard path.hasPrefix("/") else { return nil }
+        return URL(string: path, relativeTo: serverOrigin)?.absoluteURL
+    }
+
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
     }

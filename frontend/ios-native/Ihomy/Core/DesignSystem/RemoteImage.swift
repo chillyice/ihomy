@@ -1,0 +1,83 @@
+import SwiftUI
+import UIKit
+
+/// 带登录令牌的站内图片(数据库存 `/files/...`,后端认 Bearer 或 Cookie)。
+/// 缩略图在图片路径后追加 `thumb=1`(相册列表统一走该口径),结果进内存缓存。
+struct RemoteImage: View {
+    @Environment(AppEnvironment.self) private var env
+    let path: String
+    var contentMode: ContentMode = .fill
+    var thumbnail: Bool = true
+
+    @State private var image: UIImage?
+    @State private var failed = false
+
+    private static let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 240
+        return cache
+    }()
+
+    private var cacheKey: String { thumbnail ? "\(path)|thumb" : path }
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: contentMode)
+            } else if failed {
+                ZStack {
+                    env.theme.palette.backgroundSecondary
+                    Image(systemName: "photo")
+                        .font(.title3)
+                        .foregroundStyle(env.theme.palette.textTertiary)
+                }
+            } else {
+                ZStack {
+                    env.theme.palette.backgroundSecondary
+                    ProgressView()
+                        .tint(env.theme.palette.brand)
+                }
+            }
+        }
+        .task(id: cacheKey) { await load() }
+    }
+
+    @MainActor
+    private func load() async {
+        if let cached = Self.cache.object(forKey: cacheKey as NSString) {
+            image = cached
+            failed = false
+            return
+        }
+        guard let base = AppConfig.fileURL(path) else {
+            failed = true
+            return
+        }
+        var target = base
+        if thumbnail,
+           var components = URLComponents(url: base, resolvingAgainstBaseURL: false) {
+            var items = components.queryItems ?? []
+            if !items.contains(where: { $0.name == "thumb" }) {
+                items.append(URLQueryItem(name: "thumb", value: "1"))
+                components.queryItems = items
+                if let updated = components.url { target = updated }
+            }
+        }
+        do {
+            let data = try await env.api.rawFileData(url: target)
+            if let decoded = UIImage(data: data) {
+                Self.cache.setObject(decoded, forKey: cacheKey as NSString)
+                image = decoded
+                failed = false
+            } else {
+                failed = true
+            }
+        } catch is CancellationError {
+            // 视图离开取消加载,保留占位态
+        } catch {
+            failed = true
+        }
+    }
+}
