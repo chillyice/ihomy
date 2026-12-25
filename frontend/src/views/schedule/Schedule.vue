@@ -36,6 +36,9 @@
             </el-checkbox>
           </div>
         </el-popover>
+        <el-button v-if="userStore.isLoggedIn" @click="openQuickRecord('record')">
+          {{ $t('schedule.quickRecord.entry') }}
+        </el-button>
         <el-button v-if="userStore.isLoggedIn" type="primary" @click="openCreate(selectedDate)">
           {{ $t('schedule.dialog.create') }}
         </el-button>
@@ -129,6 +132,13 @@
       @saved="onSaved"
       @content-saved="reloadAll"
     />
+    <QuickRecordDialog
+      v-model="quickVisible"
+      :initial-tab="quickTab"
+      :initial-item-key="quickItemKey"
+      :initial-item-name="quickItemName"
+      @changed="onQuickChanged"
+    />
   </div>
 </template>
 
@@ -140,7 +150,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Filter } from '@element-plus/icons-vue'
-import { anniversaryApi, memberApi, planApi, publicApi, reminderApi, scheduleApi } from '@/api'
+import { anniversaryApi, memberApi, planApi, publicApi, reminderApi, scheduleApi, scheduleRecordApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useDevice } from '@/composables/useDevice'
 import { useWideCols } from '@/composables/useWideCols'
@@ -166,6 +176,7 @@ import ScheduleUndated from './ScheduleUndated.vue'
 import { takeDraft } from '@/native/shortcutDraft'
 import ScheduleDialog from './dialogs/ScheduleDialog.vue'
 import ScheduleDetail from './dialogs/ScheduleDetail.vue'
+import QuickRecordDialog from './dialogs/QuickRecordDialog.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -200,6 +211,11 @@ const editing = ref(null)
 const defaultDate = ref('')
 const detailVisible = ref(false)
 const detailRef = ref(null)
+// 记一笔面板:默认「记一笔」页;从日程里的记录行点进来时定位到报表页并预选该事件
+const quickVisible = ref(false)
+const quickTab = ref('record')
+const quickItemKey = ref('')
+const quickItemName = ref('')
 
 const grid = computed(() => buildMonthGrid(cursor.year, cursor.month))
 // 来源开关只影响前端展示:后端仍返回全量,关掉某来源后当月圆点、当日列表、清单与近期条一起消失
@@ -518,7 +534,23 @@ const openPlanEditor = (p) => {
   editorVisible.value = true
 }
 
+// 记一笔面板入口:记录行点开直接进报表并筛到该事件;连续记/撤回后聚合刷新合并成一次
+const openQuickRecord = (tab = 'record', itemKey = '', itemName = '') => {
+  if (!userStore.isLoggedIn) return
+  quickTab.value = tab
+  quickItemKey.value = itemKey
+  quickItemName.value = itemName
+  quickVisible.value = true
+}
+let quickReloadTimer = null
+const onQuickChanged = () => {
+  clearTimeout(quickReloadTimer)
+  quickReloadTimer = setTimeout(() => reloadAll().catch(() => {}), 250)
+}
+
 const openDetail = (it) => {
+  // 记一笔记录个人私有:不在通用详情弹窗展开,直接打开记一笔面板的报表并筛到该事件
+  if (it.kind === 'RECORD') return openQuickRecord('report', it.itemKey || '', it.title || '')
   // 只读来源(贷款/理财/食材)不在日程页展开详情,直接跳原页面修改
   if (isReadOnlySource(it)) {
     if (it.link) router.push(it.link)
@@ -564,6 +596,20 @@ const onToggleTask = async (it) => {
 
 // 删除有两条入口:日程行给的是 events 项({kind,id}),详情弹窗给的是 {kind,record},两种都要吃
 const onDelete = async (payload) => {
+  // 记一笔记录:没有完整记录池,直接用行上的 id/标题;本人独占接口(个人私有)
+  if (payload.kind === 'RECORD') {
+    const id = payload.id
+    if (!id) return
+    await ElMessageBox.confirm(t('schedule.dialog.deleteMessage', { title: payload.title || '' }), t('common.deleteConfirm'), {
+      type: 'warning',
+      closeOnClickModal: true,
+    })
+    await scheduleRecordApi.remove(id)
+    ElMessage.success(t('common.deleted'))
+    detailVisible.value = false
+    await reloadAll()
+    return
+  }
   const record = payload.record || recordOf(payload)
   const id = record?.id ?? payload.id
   if (!id) return
@@ -755,6 +801,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   stopFocusScroll()
+  clearTimeout(quickReloadTimer)
 })
 </script>
 

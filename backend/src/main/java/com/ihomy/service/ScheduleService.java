@@ -11,10 +11,12 @@ import com.ihomy.entity.FamilyPlan;
 import com.ihomy.entity.PlanTask;
 import com.ihomy.entity.Reminder;
 import com.ihomy.entity.ReminderCheck;
+import com.ihomy.entity.ScheduleRecord;
 import com.ihomy.mapper.FamilyPlanMapper;
 import com.ihomy.mapper.FamilyPlanTaskMapper;
 import com.ihomy.mapper.ReminderCheckMapper;
 import com.ihomy.mapper.ReminderMapper;
+import com.ihomy.mapper.ScheduleRecordMapper;
 import com.ihomy.service.access.ContentKind;
 import com.ihomy.service.schedule.ScheduleSourceProvider;
 import lombok.RequiredArgsConstructor;
@@ -62,7 +64,7 @@ public class ScheduleService {
     /** 近期提醒最多返回条数 */
     private static final int UPCOMING_LIMIT = 20;
     /** 清单分类筛选支持的分类(与前端 TYPE_FILTERS 去掉 RECENT 后一致) */
-    private static final Set<String> CATEGORY_TYPES = Set.of("ANNIVERSARY", "REMINDER", "TASK", "ITEM", "PLAN");
+    private static final Set<String> CATEGORY_TYPES = Set.of("ANNIVERSARY", "REMINDER", "TASK", "ITEM", "PLAN", "RECORD");
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -70,6 +72,7 @@ public class ScheduleService {
     private final ReminderCheckMapper reminderCheckMapper;
     private final FamilyPlanMapper planMapper;
     private final FamilyPlanTaskMapper planTaskMapper;
+    private final ScheduleRecordMapper recordMapper;
     private final AnniversaryService anniversaryService;
     /** 无日期计划/子任务的唯一口径(与 /plan/today 的 undated 段共用) */
     private final FamilyPlanService familyPlanService;
@@ -88,8 +91,16 @@ public class ScheduleService {
      * @return { days: { 日期: [事项...] }, undated: [无日期计划...] }
      */
     public Map<String, Object> events(Long familyId, LocalDate from, LocalDate to, boolean anniversaryOnly) {
+        return events(familyId, null, from, to, anniversaryOnly);
+    }
+
+    /**
+     * 区间日程聚合(带当前登录人):登录用户额外并入本人的「记一笔」记录(kind=RECORD);
+     * 游客/无 userId 不并入记录。
+     */
+    public Map<String, Object> events(Long familyId, Long userId, LocalDate from, LocalDate to, boolean anniversaryOnly) {
         validateRange(from, to);
-        List<Map<String, Object>> items = collectOccurrences(familyId, from, to, anniversaryOnly);
+        List<Map<String, Object>> items = collectOccurrences(familyId, userId, from, to, anniversaryOnly);
         Map<String, List<Map<String, Object>>> days = new LinkedHashMap<>();
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
             days.put(d.toString(), new ArrayList<>());
@@ -116,25 +127,38 @@ public class ScheduleService {
      * 游客口径(anniversaryOnly=true)只允许 ANNIVERSARY,且不并入亲友圈分享,也不返回待安排。
      */
     public Map<String, Object> categoryEvents(Long familyId, String rawType, boolean anniversaryOnly) {
+        return categoryEvents(familyId, null, rawType, anniversaryOnly);
+    }
+
+    /**
+     * 清单分类全部日程(带当前登录人):RECORD 只返回本人的记一笔记录(不受月份限制);
+     * 游客口径下 RECORD 为空,也不返回待安排。
+     */
+    public Map<String, Object> categoryEvents(Long familyId, Long userId, String rawType, boolean anniversaryOnly) {
         String type = rawType == null ? "" : rawType.trim().toUpperCase(Locale.ROOT);
         if (!CATEGORY_TYPES.contains(type)) {
             throw new BizException(ResultCode.BAD_REQUEST, "不支持的日程分类");
         }
         List<Map<String, Object>> items = new ArrayList<>();
-        boolean visible = familyId != null && (!anniversaryOnly || "ANNIVERSARY".equals(type));
-        if (visible) {
-            boolean includeShared = !anniversaryOnly;
-            LocalDate today = LocalDate.now();
-            switch (type) {
-                case "ANNIVERSARY" -> appendAllAnniversaries(familyId, today, items, includeShared);
-                case "REMINDER" -> appendAllOneOffReminders(familyId, items, includeShared);
-                case "TASK" -> appendAllRecurringReminders(familyId, today, items, includeShared);
-                case "ITEM" -> appendAllDatedPlans(familyId, items);
-                case "PLAN" -> appendAllDatedPlanTasks(familyId, items);
-                default -> throw new BizException(ResultCode.BAD_REQUEST, "不支持的日程分类");
+        if ("RECORD".equals(type)) {
+            // 记一笔是个人私有数据:只看本人 userId,与家庭归属无关
+            if (userId != null && !anniversaryOnly) appendAllRecords(userId, items);
+        } else {
+            boolean visible = familyId != null && (!anniversaryOnly || "ANNIVERSARY".equals(type));
+            if (visible) {
+                boolean includeShared = !anniversaryOnly;
+                LocalDate today = LocalDate.now();
+                switch (type) {
+                    case "ANNIVERSARY" -> appendAllAnniversaries(familyId, today, items, includeShared);
+                    case "REMINDER" -> appendAllOneOffReminders(familyId, items, includeShared);
+                    case "TASK" -> appendAllRecurringReminders(familyId, today, items, includeShared);
+                    case "ITEM" -> appendAllDatedPlans(familyId, items);
+                    case "PLAN" -> appendAllDatedPlanTasks(familyId, items);
+                    default -> throw new BizException(ResultCode.BAD_REQUEST, "不支持的日程分类");
+                }
             }
         }
-        List<Map<String, Object>> undated = anniversaryOnly || familyId == null
+        List<Map<String, Object>> undated = anniversaryOnly || familyId == null || "RECORD".equals(type)
                 ? List.of()
                 : familyPlanService.undated(familyId);
         Map<String, List<Map<String, Object>>> days = new TreeMap<>();
@@ -157,7 +181,8 @@ public class ScheduleService {
         LocalDate today = LocalDate.now();
         LocalDate to = today.plusDays(span - 1L);
         List<Map<String, Object>> items = new ArrayList<>();
-        for (Map<String, Object> item : collectOccurrences(familyId, today, to, false)) {
+        // 近期提醒不并入记一笔记录(无 userId,记录只出现在月历/清单/详情)
+        for (Map<String, Object> item : collectOccurrences(familyId, null, today, to, false)) {
             if ("PLAN_TASK".equals(item.get("kind"))) continue; // 子任务只在当日详情里出现
             if (Boolean.TRUE.equals(item.get("done"))) continue; // 已完成的不提醒
             items.add(item);
@@ -194,7 +219,8 @@ public class ScheduleService {
     public Map<String, Object> occurrences(Long familyId, LocalDate from, LocalDate to) {
         validateRange(from, to, MAX_OCCURRENCE_DAYS);
         List<Map<String, Object>> items = new ArrayList<>();
-        for (Map<String, Object> raw : collectOccurrences(familyId, from, to, false)) {
+        // 闹钟/卡片不纳入记一笔记录(无 userId)
+        for (Map<String, Object> raw : collectOccurrences(familyId, null, from, to, false)) {
             String kind = (String) raw.get("kind");
             if ("PLAN_TASK".equals(kind)) continue;
             if (Boolean.TRUE.equals(raw.get("done"))) continue;
@@ -221,11 +247,15 @@ public class ScheduleService {
         return data;
     }
 
-    /** 摊平区间内的全部事项(每项带 date),游客口径只摊纪念日 */
-    private List<Map<String, Object>> collectOccurrences(Long familyId, LocalDate from, LocalDate to,
+    /** 摊平区间内的全部事项(每项带 date),游客口径只摊纪念日;userId 非空时并入本人记一笔记录 */
+    private List<Map<String, Object>> collectOccurrences(Long familyId, Long userId, LocalDate from, LocalDate to,
                                                         boolean anniversaryOnly) {
         List<Map<String, Object>> items = new ArrayList<>();
-        if (familyId == null) return items;
+        if (familyId == null) {
+            // 个人记录不受家庭归属限制:已登录但暂无家庭时仍能看到自己的记一笔
+            if (userId != null && !anniversaryOnly) appendRecords(userId, from, to, items);
+            return items;
+        }
         // 游客口径(anniversaryOnly)不并入亲友圈分享给本家庭的条目
         boolean includeShared = !anniversaryOnly;
         appendAnniversaries(familyId, from, to, items, includeShared);
@@ -233,7 +263,38 @@ public class ScheduleService {
         appendReminders(familyId, from, to, items, includeShared);
         appendPlans(familyId, from, to, items);
         appendReadOnlySources(familyId, from, to, items);
+        if (userId != null) appendRecords(userId, from, to, items);
         return items;
+    }
+
+    /** 本人「记一笔」记录:按区间并入聚合,kind=RECORD,时间取记录的时分 */
+    private void appendRecords(Long userId, LocalDate from, LocalDate to, List<Map<String, Object>> items) {
+        for (ScheduleRecord r : recordMapper.selectRange(userId, from.atStartOfDay(), to.plusDays(1).atStartOfDay(), null)) {
+            items.add(recordItem(r));
+        }
+    }
+
+    /** 清单「记一笔」分类:本人全部记录(按时间倒序),不受月份限制 */
+    private void appendAllRecords(Long userId, List<Map<String, Object>> items) {
+        for (ScheduleRecord r : recordMapper.selectAllByUser(userId)) {
+            items.add(recordItem(r));
+        }
+    }
+
+    private Map<String, Object> recordItem(ScheduleRecord r) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("kind", "RECORD");
+        item.put("id", r.getId());
+        item.put("title", r.getItemName());
+        item.put("date", r.getRecordedAt().toLocalDate().toString());
+        item.put("time", formatTime(r.getRecordedAt().toLocalTime()));
+        item.put("repeat", DictConst.REPEAT_ONCE);
+        item.put("calendar", DictConst.CALENDAR_SOLAR);
+        item.put("done", false);
+        item.put("doneToday", false);
+        item.put("readOnly", false);
+        item.put("itemKey", r.getItemKey());
+        return item;
     }
 
     /**
@@ -550,7 +611,8 @@ public class ScheduleService {
             case "LOAN" -> 3;
             case "FINANCE" -> 4;
             case "ITEM_EXPIRY" -> 5;
-            default -> 6;
+            case "RECORD" -> 6;
+            default -> 7;
         };
     }
 

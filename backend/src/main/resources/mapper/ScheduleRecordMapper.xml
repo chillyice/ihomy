@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.mapper.ScheduleRecordMapper">
+
+    <!--
+      日程「记一笔」记录:个人私有,所有查询/写操作都带 user_id。
+      表无逻辑删列,撤回即物理删;区间查询用半开区间 [from, to) 对齐 DATETIME 精度。
+    -->
+    <select id="findByClientKey" resultType="com.ihomy.entity.ScheduleRecord">
+        SELECT * FROM `family_schedule_record`
+        WHERE `user_id` = #{userId} AND `client_key` = #{clientKey}
+        LIMIT 1
+    </select>
+
+    <select id="findLatestByItemBetween" resultType="com.ihomy.entity.ScheduleRecord">
+        SELECT * FROM `family_schedule_record`
+        WHERE `user_id` = #{userId} AND `item_key` = #{itemKey}
+          AND `recorded_at` &gt;= #{start} AND `recorded_at` &lt;= #{end}
+        ORDER BY `recorded_at` DESC, `id` DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectRange" resultType="com.ihomy.entity.ScheduleRecord">
+        SELECT * FROM `family_schedule_record`
+        WHERE `user_id` = #{userId}
+          AND `recorded_at` &gt;= #{from} AND `recorded_at` &lt; #{to}
+        <if test="itemKey != null and itemKey != ''">
+            AND `item_key` = #{itemKey}
+        </if>
+        ORDER BY `recorded_at` DESC, `id` DESC
+    </select>
+
+    <select id="selectAllByUser" resultType="com.ihomy.entity.ScheduleRecord">
+        SELECT * FROM `family_schedule_record`
+        WHERE `user_id` = #{userId}
+        ORDER BY `recorded_at` DESC, `id` DESC
+    </select>
+
+    <select id="selectOwned" resultType="com.ihomy.entity.ScheduleRecord">
+        SELECT * FROM `family_schedule_record`
+        WHERE `id` = #{id} AND `user_id` = #{userId}
+        LIMIT 1
+    </select>
+
+    <update id="updateRecordedAt">
+        UPDATE `family_schedule_record`
+        SET `recorded_at` = #{recordedAt}
+        WHERE `id` = #{id} AND `user_id` = #{userId}
+    </update>
+
+    <delete id="deleteOwned">
+        DELETE FROM `family_schedule_record`
+        WHERE `id` = #{id} AND `user_id` = #{userId}
+    </delete>
+
+</mapper>

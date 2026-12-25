@@ -47,7 +47,7 @@ public class ScheduleController {
             Long familyId = publicController.resolveVisibleFamilyId(null, null);
             return Result.success(visibility.calendar(scheduleService.events(familyId, start, end, true)));
         }
-        return Result.success(visibility.calendar(scheduleService.events(user.getFamilyId(), start, end, false)));
+        return Result.success(visibility.calendar(scheduleService.events(user.getFamilyId(), user.getId(), start, end, false)));
     }
 
     @Operation(summary = "清单分类全部日程(游客仅纪念日)")
@@ -61,7 +61,7 @@ public class ScheduleController {
                     : null;
             return Result.success(visibility.calendar(scheduleService.categoryEvents(familyId, type, true)));
         }
-        return Result.success(visibility.calendar(scheduleService.categoryEvents(user.getFamilyId(), type, false)));
+        return Result.success(visibility.calendar(scheduleService.categoryEvents(user.getFamilyId(), user.getId(), type, false)));
     }
 
     @Operation(summary = "近期日程提醒(未来 N 天,默认 7,上限 30)")

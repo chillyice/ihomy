@@ -37,7 +37,7 @@ public enum BackupModule {
     /** 日程与计划:计划、提醒、纪念日 */
     SCHEDULE(Set.of(
             "family_plan", "family_plan_task", "family_reminder", "family_reminder_check",
-            "family_anniversary", "family_anniversary_member"
+            "family_anniversary", "family_anniversary_member", "family_schedule_record"
     )),
 
     /** 记账与贷款 */

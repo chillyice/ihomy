@@ -10,10 +10,12 @@ import com.ihomy.entity.FamilyPlan;
 import com.ihomy.entity.PlanTask;
 import com.ihomy.entity.Reminder;
 import com.ihomy.entity.ReminderCheck;
+import com.ihomy.entity.ScheduleRecord;
 import com.ihomy.mapper.FamilyPlanMapper;
 import com.ihomy.mapper.FamilyPlanTaskMapper;
 import com.ihomy.mapper.ReminderCheckMapper;
 import com.ihomy.mapper.ReminderMapper;
+import com.ihomy.mapper.ScheduleRecordMapper;
 import com.ihomy.service.access.ContentKind;
 import com.ihomy.service.schedule.ScheduleSourceProvider;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -35,6 +37,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -51,13 +54,14 @@ class ScheduleServiceTest {
     private final ReminderCheckMapper checkMapper = mock(ReminderCheckMapper.class);
     private final FamilyPlanMapper planMapper = mock(FamilyPlanMapper.class);
     private final FamilyPlanTaskMapper planTaskMapper = mock(FamilyPlanTaskMapper.class);
+    private final ScheduleRecordMapper recordMapper = mock(ScheduleRecordMapper.class);
     private final AnniversaryService anniversaryService = mock(AnniversaryService.class);
     private final AudienceService audienceService = mock(AudienceService.class);
     private final FamilyPlanService familyPlanService = mock(FamilyPlanService.class);
     private final ScheduleSourceProvider sourceProvider = mock(ScheduleSourceProvider.class);
     private final ScheduleService service = new ScheduleService(
-            reminderMapper, checkMapper, planMapper, planTaskMapper, anniversaryService, familyPlanService, audienceService,
-            List.of(sourceProvider));
+            reminderMapper, checkMapper, planMapper, planTaskMapper, recordMapper, anniversaryService, familyPlanService,
+            audienceService, List.of(sourceProvider));
 
     /** 单测没有 MyBatis-Plus 启动扫描,手动注册实体信息,否则 LambdaWrapper 的列名解析会报错 */
     @BeforeAll
@@ -720,5 +724,79 @@ class ScheduleServiceTest {
 
         assertThat(occurrenceItems(result)).hasSize(500);
         assertThat(result).containsEntry("truncated", true);
+    }
+
+    // ---------------------------------------------------------------- 记一笔记录(RECORD)
+
+    private ScheduleRecord record(long id, String itemKey, String itemName, LocalDateTime at) {
+        ScheduleRecord r = new ScheduleRecord();
+        r.setId(id);
+        r.setUserId(7L);
+        r.setFamilyId(FAMILY);
+        r.setItemKey(itemKey);
+        r.setItemName(itemName);
+        r.setRecordedAt(at);
+        return r;
+    }
+
+    @Test
+    void recordsMergedForLoggedInUserOnly() {
+        LocalDate day = LocalDate.of(2026, 10, 30);
+        when(anniversaryService.list(FAMILY, true)).thenReturn(List.of());
+        when(planMapper.selectList(any())).thenReturn(List.of(), List.of());
+        when(reminderMapper.selectList(any())).thenReturn(List.of());
+        when(sourceProvider.available(FAMILY)).thenReturn(false);
+        when(recordMapper.selectRange(eq(7L), any(), any(), any()))
+                .thenReturn(List.of(record(101L, "water", "喝水", LocalDateTime.of(2026, 10, 30, 14, 32))));
+
+        Map<String, Object> loggedIn = service.events(FAMILY, 7L, day, day, false);
+        List<Map<String, Object>> items = day(loggedIn, "2026-10-30");
+        assertThat(items).hasSize(1);
+        assertThat(items.get(0)).containsEntry("kind", "RECORD")
+                .containsEntry("id", 101L)
+                .containsEntry("title", "喝水")
+                .containsEntry("time", "14:32")
+                .containsEntry("itemKey", "water")
+                .containsEntry("readOnly", false);
+
+        // 不带 userId(游客/无登录)不并入记录,也不再查记录表
+        Map<String, Object> anonymous = service.events(FAMILY, day, day, false);
+        assertThat(day(anonymous, "2026-10-30")).isEmpty();
+        // 只有登录态那一次区间查询
+        verify(recordMapper, times(1)).selectRange(any(), any(), any(), any());
+    }
+
+    @Test
+    void occurrencesAndUpcomingNeverIncludeRecords() {
+        LocalDate today = LocalDate.now();
+        when(anniversaryService.list(FAMILY, true)).thenReturn(List.of());
+        when(planMapper.selectList(any())).thenReturn(List.of(), List.of());
+        when(reminderMapper.selectList(any())).thenReturn(List.of());
+        when(sourceProvider.available(FAMILY)).thenReturn(false);
+
+        service.occurrences(FAMILY, today, today);
+        service.upcoming(FAMILY, 7);
+
+        verifyNoInteractions(recordMapper);
+    }
+
+    @Test
+    void categoryRecordReturnsAllOwnRecordsAndHidesFromGuest() {
+        when(recordMapper.selectAllByUser(7L)).thenReturn(List.of(
+                record(101L, "water", "喝水", LocalDateTime.of(2026, 10, 30, 14, 32)),
+                record(102L, "water", "喝水", LocalDateTime.of(2026, 10, 29, 9, 5))));
+
+        Map<String, Object> result = service.categoryEvents(FAMILY, 7L, "RECORD", false);
+        assertThat(day(result, "2026-10-30")).hasSize(1);
+        assertThat(day(result, "2026-10-30").get(0)).containsEntry("kind", "RECORD")
+                .containsEntry("title", "喝水").containsEntry("time", "14:32");
+        assertThat(day(result, "2026-10-29")).hasSize(1);
+        assertThat(undated(result)).isEmpty();
+
+        // 游客口径只允许纪念日:RECORD 为空且不得再查记录表
+        Map<String, Object> guest = service.categoryEvents(FAMILY, "RECORD", true);
+        assertThat((Map<?, ?>) guest.get("days")).isEmpty();
+        // 只有前面登录态那一次查询
+        verify(recordMapper, times(1)).selectAllByUser(any());
     }
 }

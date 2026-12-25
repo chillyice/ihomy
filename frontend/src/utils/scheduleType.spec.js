@@ -52,7 +52,9 @@ describe('后端 kind → 用户类型', () => {
     expect(matchFilter('TASK', 'REMINDER')).toBe(false)
   })
 
-  it('筛选顺序覆盖五种类型 + 近期', () => {
-    expect(TYPE_FILTERS).toEqual(['RECENT', 'ANNIVERSARY', 'REMINDER', 'TASK', 'ITEM', 'PLAN'])
+  it('筛选顺序覆盖六种类型 + 近期', () => {
+    expect(TYPE_FILTERS).toEqual(['RECENT', 'ANNIVERSARY', 'REMINDER', 'TASK', 'ITEM', 'PLAN', 'RECORD'])
+    expect(matchFilter('RECORD', 'RECORD')).toBe(true)
+    expect(matchFilter('RECORD', 'RECENT')).toBe(true)
   })
 })

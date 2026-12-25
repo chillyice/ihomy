@@ -26,8 +26,8 @@ export const REMIND = {
 /** 用户可选的循环周期(弹窗顺序) */
 export const REPEAT_OPTIONS = [REPEAT.NONE, REPEAT.DAILY, REPEAT.WEEKLY, REPEAT.MONTHLY, REPEAT.YEARLY]
 
-/** 清单筛选顺序:近期(本月+下月) → 纪念日 → 提醒 → 每日任务 → 事项 → 计划 */
-export const TYPE_FILTERS = ['RECENT', 'ANNIVERSARY', 'REMINDER', 'TASK', 'ITEM', 'PLAN']
+/** 清单筛选顺序:近期(本月+下月) → 纪念日 → 提醒 → 每日任务 → 事项 → 计划 → 记一笔 */
+export const TYPE_FILTERS = ['RECENT', 'ANNIVERSARY', 'REMINDER', 'TASK', 'ITEM', 'PLAN', 'RECORD']
 
 /**
  * 按三个开关推导分类。
@@ -44,7 +44,8 @@ export function classify({ hasDate = false, repeat = REPEAT.NONE, remind = REMIN
 /**
  * 后端聚合接口的 kind → 用户叫法。
  * PLAN(有目标日)按「事项」展示;PLAN_TASK 是计划子任务,归到「计划」;
- * TASK 是循环提醒(每日任务),REMINDER 是一次性提醒。
+ * TASK 是循环提醒(每日任务),REMINDER 是一次性提醒;
+ * RECORD 是「记一笔」记录(个人私有,并入月历/当日/清单)。
  */
 export const KIND_TYPE = {
   ANNIVERSARY: 'ANNIVERSARY',
@@ -52,6 +53,7 @@ export const KIND_TYPE = {
   TASK: 'TASK',
   PLAN: 'ITEM',
   PLAN_TASK: 'PLAN',
+  RECORD: 'RECORD',
 }
 
 /** kind 未知时按「事项」兜底,避免徽标空白 */

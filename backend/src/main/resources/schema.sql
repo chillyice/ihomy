@@ -1217,6 +1217,28 @@ CREATE TABLE `family_plan_task` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='计划子任务表';
 
 -- ------------------------------------------------------------
+-- 35.1 family_schedule_record 日程「记一笔」记录表（V19.25）
+--      个人私有:只按 user_id 归属与查询,family_id 仅用于备份模块按家庭归档与还原。
+--      item_key/item_name 为记录时对预设事件的快照;client_key 为前端幂等键(可空,唯一约束允许多 NULL)。
+--      撤回/删除为物理删除,无 updated_at/deleted 列。
+-- ------------------------------------------------------------
+DROP TABLE IF EXISTS `family_schedule_record`;
+CREATE TABLE `family_schedule_record` (
+  `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`     BIGINT       NOT NULL COMMENT '归属用户ID(个人私有,只按此列过滤)',
+  `family_id`   BIGINT       NOT NULL COMMENT '所属家庭ID(备份归档用)',
+  `item_key`    VARCHAR(64)  NOT NULL COMMENT '预设事件稳定key(记录时快照)',
+  `item_name`   VARCHAR(50)  NOT NULL COMMENT '预设事件名称(记录时快照)',
+  `recorded_at` DATETIME     NOT NULL COMMENT '记录时间(服务端时间)',
+  `client_key`  VARCHAR(64)  DEFAULT NULL COMMENT '客户端幂等键(可选;唯一约束允许多个NULL)',
+  `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_sched_rec_client` (`user_id`, `client_key`),
+  KEY `idx_sched_rec_user_time` (`user_id`, `recorded_at`),
+  KEY `idx_sched_rec_user_item_time` (`user_id`, `item_key`, `recorded_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='日程记一笔记录表(个人私有)';
+
+-- ------------------------------------------------------------
 -- 36. 愿望单表（V3.4 家庭共享愿望:提出/标记达成/放弃,全员可见）
 --     V10.92 起带来源三列:放映厅/纪念日/小游戏/家庭计划一键许愿,来源标题存快照
 --     source_id 为字符串(媒体引擎条目ID是 GUID,不能存 BIGINT)

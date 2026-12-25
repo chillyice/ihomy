@@ -3,7 +3,7 @@
 
 import { matchFilter, typeOfKind } from './scheduleType'
 
-/** 同一时刻的顺序:纪念日 → 提醒 → 每日任务 → 事项 → 计划子任务 → 贷款 → 理财 → 食材(与后端口径一致) */
+/** 同一时刻的顺序:纪念日 → 提醒 → 每日任务 → 事项 → 计划子任务 → 贷款 → 理财 → 食材 → 记一笔(与后端口径一致) */
 export const KIND_RANK = {
   ANNIVERSARY: 0,
   REMINDER: 1,
@@ -13,6 +13,7 @@ export const KIND_RANK = {
   LOAN: 5,
   FINANCE: 6,
   ITEM_EXPIRY: 7,
+  RECORD: 8,
 }
 
 const rankOf = (kind) => KIND_RANK[kind] ?? 9

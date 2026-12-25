@@ -184,6 +184,10 @@ const onAction = (item) => {
   background: rgba(122, 138, 40, 0.16);
   color: #6d7c1f;
 }
+.sched-badge.record {
+  background: rgba(64, 120, 160, 0.14);
+  color: #3d7ea6;
+}
 /* 暮色:半透明底不变,只把固定深色文字提亮一档,保证深色卡片上可读 */
 html.dark .sched-badge.anniversary {
   color: #e8c06a;
@@ -193,6 +197,9 @@ html.dark .sched-badge.loan {
 }
 html.dark .sched-badge.finance {
   color: #b79ae0;
+}
+html.dark .sched-badge.record {
+  color: #8cc0e0;
 }
 html.dark .sched-badge.item_expiry {
   color: #b3c45c;

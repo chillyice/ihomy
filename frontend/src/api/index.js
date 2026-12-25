@@ -450,6 +450,23 @@ export const scheduleApi = {
   occurrences: (from, to) => request.get('/schedule/occurrences', { params: { from, to } }),
 }
 
+// 日程「记一笔」(个人私有,全部需登录):新增带 Idempotency-Key 幂等与 2 秒服务端防抖;
+// 删除即撤回(物理删);report 返回次数/活跃天数/补零每日趋势/事件汇总/明细。
+export const scheduleRecordApi = {
+  create: (data, idempotencyKey) =>
+    request.post('/schedule/record', data, idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined),
+  update: (id, data) => request.put(`/schedule/record/${id}`, data),
+  remove: (id) => request.delete(`/schedule/record/${id}`),
+  list: ({ from, to, itemKey } = {}) =>
+    request.get('/schedule/record/list', {
+      params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(itemKey ? { itemKey } : {}) },
+    }),
+  report: ({ from, to, itemKey } = {}) =>
+    request.get('/schedule/record/report', {
+      params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(itemKey ? { itemKey } : {}) },
+    }),
+}
+
 // 小游戏(家庭游戏库:导入 .swf/.gba、添加网页游戏 LINK,列表/详情/改名/改描述/删除;H5 通关奖励;GBA 存档)
 // 网页游戏的站点登录信息统一存家庭保险箱,vaultApi 里维护
 export const gameApi = {
