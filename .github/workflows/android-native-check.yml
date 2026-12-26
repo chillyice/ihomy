@@ -218,7 +218,7 @@ jobs:
         with:
           name: ihomy-android-loopback-${{ github.run_number }}
           path: ${{ runner.temp }}/apk
-      - name: Boot a fresh API 34 AVD and wait for a responsive desktop
+      - name: Boot a fresh AVD and wait for a responsive desktop
         if: startsWith(matrix.target, 'android-')
         run: |
           test -c /dev/kvm
@@ -226,7 +226,11 @@ jobs:
           sudo chmod g+rw /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          image='system-images;android-34;google_apis;x86_64'
+          # Exercise the native screens on Android 14 and the embedded browser on Android 15.
+          api=34
+          if [[ "$TARGET" == android-*-dawn || "$TARGET" == android-*-dusk ]]; then api=35; fi
+          image="system-images;android-$api;google_apis;x86_64"
+          echo "System image $image"
           sdkmanager --install 'emulator' 'platform-tools' "$image" > "$RUNNER_TEMP/sdk.log"
           # Recent command-line tools and emulator versions can use different Linux home directories.
           export ANDROID_USER_HOME="$HOME/.android"
@@ -257,6 +261,7 @@ jobs:
           timeout 10 adb -s emulator-5554 get-state || true
           timeout 15 adb -s emulator-5554 shell 'dumpsys window displays | grep mCurrentFocus; logcat -b events -d -s am_anr am_crash | tail -n 8' || true
           if [[ -f "$RUNNER_TEMP/avd.pid" ]]; then
+            grep -E '^QEMU exit [0-9]+$' "$RUNNER_TEMP/avd.log" || true
             ps -p "$(cat "$RUNNER_TEMP/avd.pid")" -o pid,etimes,stat,pcpu,rss,comm || true
             sudo journalctl -k -q --no-pager | grep -Ei 'qemu|killed process|oom-kill' | tail -10 || true
             grep -Ei 'PANIC|FATAL|ERROR|emulator: WARNING|out of memory|segmentation fault|Vulkan|SwiftShader|OpenGL|renderer|gfxstream|crash report' "$RUNNER_TEMP/avd.log" | tail -35 || true

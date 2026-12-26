@@ -14,6 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import top.ihomy.app.nativeclient.features.chat.ChatIcon
+import top.ihomy.app.nativeclient.features.chat.ChatIconView
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -50,6 +55,7 @@ fun DiarySheet(
     no: Int,
     side: String,
     canEdit: Boolean,
+    canDelete: Boolean,
     shareable: Boolean,
     loggedIn: Boolean,
     onAction: (String) -> Unit,
@@ -75,7 +81,7 @@ fun DiarySheet(
                 drawRect(palette.card)
                 // 页边印线
                 if (palette.isWarm) {
-                    val m = Color(0xFFB96058).copy(alpha = 0.30f)
+                    val m = palette.danger.copy(alpha = 0.30f)
                     drawRect(m, topLeft = Offset(13.dp.toPx(), 0f), size = Size(1.dp.toPx(), h))
                     drawRect(m, topLeft = Offset(17.dp.toPx(), 0f), size = Size(1.dp.toPx(), h))
                 } else {
@@ -141,17 +147,29 @@ fun DiarySheet(
                         MoodWeatherLine(icon = entry.weather ?: "☀️", label = diaryWeatherLabel(entry.weather), palette = palette)
                     }
                 }
-                if (canEdit || shareable) {
+                if (canEdit || canDelete || shareable) {
                     Row(
                         modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (canEdit) {
                             SheetIcon(Icons.Filled.Edit, "编辑", palette.text2) { onAction("edit") }
+                        }
+                        if (canDelete) {
                             SheetIcon(Icons.Filled.Delete, "删除", palette.danger) { onAction("delete") }
                         }
                         if (shareable && loggedIn) {
                             SheetIcon(Icons.Filled.Share, "分享", palette.text2) { onAction("share") }
+                            if (entry.visibility != "PRIVATE" && entry.authorId != null) {
+                                Box(
+                                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp))
+                                        .semantics { contentDescription = "分享到聊天" }
+                                        .epClickable { onAction("chat-share") },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    ChatIconView(ChatIcon.ChatDot, tint = palette.text2, size = 15.dp)
+                                }
+                            }
                         }
                     }
                 }
@@ -175,7 +193,8 @@ fun DiarySheet(
         ) {
             if (entry != null) {
                 val offsetY = -(pageIndex * DIARY_PAGE_H).dp
-                Box(modifier = Modifier.offset(y = offsetY)) {
+                // 只裁外层的 18 行窗口；正文必须先完成全高布局，再按页偏移。
+                Box(modifier = Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset(y = offsetY)) {
                     Text(
                         text = entry.content,
                         color = palette.text,
@@ -190,6 +209,7 @@ fun DiarySheet(
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .wrapContentHeight(Alignment.Top, unbounded = true)
                             .height(h)
                             .offset(y = offsetY),
                     ) {

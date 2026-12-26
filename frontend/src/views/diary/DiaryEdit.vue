@@ -3,7 +3,11 @@
   <div class="page diary-editor">
     <Breadcrumb :items="[{ label: $t('diary.title'), to: '/diary' }, { label: isEdit ? $t('diary.editDiary') : $t('diary.newDiary') }]" />
 
-    <div ref="layoutRef" class="diary-layout" :class="{ compact: compactTray }">
+    <div v-if="loadError" class="diary-retry card" role="alert">
+      <span>{{ $t('common.loadFailed') }}</span>
+      <el-button @click="loadEditor">{{ $t('common.retry') }}</el-button>
+    </div>
+    <div v-else ref="layoutRef" v-loading="fetching" class="diary-layout" :class="{ compact: compactTray }" :inert="fetching || loading">
       <DoodleTray
         v-model:brush="activeBrush"
         v-model:size="brushSize"
@@ -93,7 +97,9 @@
           <div class="vis-row">
             <VisibilityPicker v-model="form.visibility" :options="visibilityOptions" button size="small" />
             <el-button v-if="form.visibility === 'CIRCLE'" size="small" @click="openShare">{{ $t('audience.label') }}</el-button>
-            <el-button type="primary" :loading="loading" @click="onSave">{{ $t('common.save') }}</el-button>
+            <el-button type="primary" :loading="loading" :disabled="fetching || shareLoading" @click="onSave">{{
+              $t('common.save')
+            }}</el-button>
           </div>
         </div>
       </div>
@@ -132,7 +138,7 @@
       </div>
       <template #footer>
         <el-button @click="shareDialog = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" :disabled="!audience.canShare" @click="confirmShare">{{ t('common.confirm') }}</el-button>
+        <el-button type="primary" :disabled="!audience.canShare || shareLoading" @click="confirmShare">{{ t('common.confirm') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -152,9 +158,20 @@ import { visibilityOptions as buildVisibilityOptions, needsAudience } from '@/ut
 import DoodleTray from './DoodleTray.vue'
 import { useDiaryWidth } from './useDiaryWidth'
 import './diaryPaper.css'
-import { INK_COLORS, parseDoodle, renderStroke, renderStrokes, erasePixel, eraseObject, setupCanvas, clearCanvas } from '@/utils/doodle'
-import { PAGE_H, PAPER_W, MOODS, WEATHERS, moodLabel as moodLabelOf, weatherLabel as weatherLabelOf } from '@/utils/diary'
+import {
+  INK_COLORS,
+  parseDoodle,
+  doodleExtentY,
+  renderStroke,
+  renderStrokes,
+  erasePixel,
+  eraseObject,
+  setupCanvas,
+  clearCanvas,
+} from '@/utils/doodle'
+import { PAGE_H, PAPER_W, MOODS, canEditDiary, WEATHERS, moodLabel as moodLabelOf, weatherLabel as weatherLabelOf } from '@/utils/diary'
 import { recordDoing } from '@/utils/lastDoing'
+import { todayStr } from '@/utils/date'
 import { useDevice } from '@/composables/useDevice'
 import { useUserStore } from '@/stores/user'
 import { useThemeStore } from '@/stores/theme'
@@ -166,12 +183,18 @@ const userStore = useUserStore()
 const { isMobile } = useDevice()
 const isEdit = computed(() => !!route.params.id)
 const loading = ref(false)
+const fetching = ref(isEdit.value)
+const loadError = ref(false)
+const editingId = route.params.id
+const editingUser = userStore.userInfo?.id
+let disposed = false
+const sameEditor = () => !disposed && userStore.userInfo?.id === editingUser && route.params.id === editingId
 const authorId = ref(null)
 
 const form = reactive({
   mood: '',
   weather: '',
-  date: new Date().toISOString().slice(0, 10),
+  date: todayStr(),
   time: new Date().toTimeString().slice(0, 5),
   visibility: 'PRIVATE',
 })
@@ -180,6 +203,7 @@ const shareDialog = ref(false)
 const shareLoading = ref(false)
 const { state: audience, load: loadAudience } = useAudience('diary')
 const openShare = async () => {
+  if (loading.value || fetching.value || shareLoading.value || !sameEditor()) return
   shareDialog.value = true
   shareLoading.value = true
   try {
@@ -189,14 +213,18 @@ const openShare = async () => {
   }
 }
 const confirmShare = async () => {
+  if (shareLoading.value || !audience.canShare || !sameEditor()) return
   shareDialog.value = false
   if (!isEdit.value || !route.params.id) return
+  shareLoading.value = true
   try {
     const res = await audienceApi.save('diary', route.params.id, [...audience.selected])
     if (audience.selected.length && res?.targetCount === 0) ElMessage.info(t('audience.noTarget'))
     else ElMessage.success(t('common.saved'))
   } catch {
     /* 请求层已提示 */
+  } finally {
+    shareLoading.value = false
   }
 }
 // 可见范围四档(共用选择器与文案,顺序:公开 > 亲友圈 > 家庭 > 私密)
@@ -233,14 +261,14 @@ const wordCount = computed(() => content.value.length)
 const pageCount = computed(() => Math.max(1, Math.ceil(bodyHeight.value / PAGE_H)))
 
 /* ---------- 草稿持久化(sessionStorage):iPad 旋转会切换移动/桌面布局导致本组件重挂载、iOS PWA 旋转会整页 reload,未保存内容全丢;同会话内恢复 ---------- */
-const draftKey = computed(() => `ihomy:diary-draft:${route.params.id || 'new'}:${userStore.userInfo?.id ?? 0}`)
+const draftKey = `ihomy:diary-draft:${editingId || 'new'}:${editingUser ?? 0}`
 let draftReady = false // 初始装载(服务端数据/草稿回填)完成前不写草稿,避免只打开不编辑也生成草稿
 let draftDirty = false
 let draftTimer = null
 const saveDraft = () => {
   try {
     sessionStorage.setItem(
-      draftKey.value,
+      draftKey,
       JSON.stringify({ c: content.value, m: form.mood, w: form.weather, d: form.date, t: form.time, v: form.visibility, s: strokes.value }),
     )
   } catch (e) {} // 隐私模式/存储满:静默降级,不阻断书写
@@ -253,12 +281,12 @@ const clearDraft = () => {
   clearTimeout(draftTimer)
   draftDirty = false
   try {
-    sessionStorage.removeItem(draftKey.value)
+    sessionStorage.removeItem(draftKey)
   } catch (e) {}
 }
 const readDraft = () => {
   try {
-    const raw = sessionStorage.getItem(draftKey.value)
+    const raw = sessionStorage.getItem(draftKey)
     if (!raw) return null
     const o = JSON.parse(raw)
     return o && typeof o === 'object' ? o : null
@@ -267,7 +295,7 @@ const readDraft = () => {
   }
 }
 const applyDraft = (o) => {
-  if (typeof o.c === 'string' && o.c) content.value = o.c
+  if (typeof o.c === 'string') content.value = o.c
   if (typeof o.m === 'string') form.mood = o.m
   if (typeof o.w === 'string') form.weather = o.w
   if (typeof o.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.d)) form.date = o.d
@@ -285,7 +313,7 @@ const autoResize = () => {
     if (!ta) return
     ta.style.height = 'auto'
     const scrollH = ta.scrollHeight
-    const pages = Math.ceil(scrollH / PAGE_H)
+    const pages = Math.ceil(Math.max(scrollH, doodleExtentY(strokes.value)) / PAGE_H)
     const newH = Math.max(1, pages) * PAGE_H
     bodyHeight.value = newH
     ta.style.height = newH + 'px'
@@ -462,6 +490,7 @@ const onPointerUp = (e) => {
 }
 
 const onKeydown = (e) => {
+  if (loading.value || fetching.value || loadError.value || !sameEditor()) return
   if (e.key === 'Escape' && activeBrush.value) {
     activeBrush.value = null
     return
@@ -518,7 +547,7 @@ const clearPick = () => {
 const loadCurrentWeather = async () => {
   try {
     const data = await publicApi.getWeather()
-    if (data?.text) {
+    if (sameEditor() && !form.weather && data?.text) {
       const match = WEATHERS.find((w) => data.text.includes(w.label) || w.label.includes(data.text))
       form.weather = match ? match.icon : ''
     }
@@ -526,6 +555,7 @@ const loadCurrentWeather = async () => {
 }
 
 const onSave = async () => {
+  if (!sameEditor() || !draftReady || loadError.value || fetching.value || loading.value || shareLoading.value) return
   if (!content.value.trim()) return ElMessage.warning(t('diary.inputContent'))
   loading.value = true
   try {
@@ -535,7 +565,8 @@ const onSave = async () => {
       weather: form.weather,
       date: form.date + ' ' + form.time,
       visibility: form.visibility,
-      doodle: strokes.value.length ? JSON.stringify({ v: 1, strokes: strokes.value }) : null,
+      // 显式发送空笔迹，避免擦完最后一笔后更新被当作未传字段。
+      doodle: JSON.stringify({ v: 1, strokes: strokes.value }),
     }
     const picked = audience.loaded && audience.canShare ? (needsAudience(form.visibility) ? [...audience.selected] : []) : null
     let diaryId = isEdit.value ? route.params.id : null
@@ -544,6 +575,7 @@ const onSave = async () => {
       const created = await diaryApi.create(payload)
       diaryId = created?.id
     }
+    if (!sameEditor()) return
     if (diaryId && picked !== null) {
       try {
         const res = await audienceApi.save('diary', diaryId, picked)
@@ -552,6 +584,7 @@ const onSave = async () => {
         ElMessage.warning(t('audience.saveFailed'))
       }
     }
+    if (!sameEditor()) return
     clearDraft() // 保存成功,草稿使命完成
     ElMessage.success(t('common.saveSuccess'))
     // 「上次在做」:日记没有标题,用正文首行/前 24 字做卡片标题
@@ -566,14 +599,27 @@ const onSave = async () => {
   }
 }
 
-onMounted(async () => {
+const loadEditor = async () => {
+  if (!sameEditor()) return
   const draft = readDraft()
   if (isEdit.value) {
-    const editingPath = route.path
-    const d = await diaryApi.detail(route.params.id)
-    if (route.path !== editingPath) return
+    fetching.value = true
+    loadError.value = false
+    let d
+    try {
+      d = await diaryApi.detail(editingId)
+      if (!sameEditor()) return
+      if (String(d?.id) !== String(editingId) || !canEditDiary(d, editingUser)) {
+        throw new Error('Uneditable diary')
+      }
+    } catch {
+      if (sameEditor()) loadError.value = true
+      return
+    } finally {
+      fetching.value = false
+    }
     if (d.authorId != null && route.query.author !== String(d.authorId)) {
-      router.replace({ path: editingPath, query: { ...route.query, author: String(d.authorId) }, hash: route.hash })
+      router.replace({ path: route.path, query: { ...route.query, author: String(d.authorId) }, hash: route.hash })
     }
     content.value = d.content || ''
     authorId.value = d.authorId
@@ -587,13 +633,23 @@ onMounted(async () => {
       visibility: d.visibility || 'FAMILY',
     })
     if (draft) applyDraft(draft) // 旋转/刷新丢内容后回来:草稿是本设备最近一次编辑,覆盖服务端数据
-    if (form.visibility === 'CIRCLE') loadAudience(route.params.id)
+    if (form.visibility === 'CIRCLE') {
+      shareLoading.value = true
+      try {
+        await loadAudience(editingId)
+      } finally {
+        shareLoading.value = false
+      }
+      if (!sameEditor()) return
+    }
   } else {
     if (draft) applyDraft(draft)
     else loadCurrentWeather()
   }
   history.value = [strokes.value]
   hIndex.value = 0
+  await nextTick()
+  if (!sameEditor()) return
   nextTick(() => {
     autoResize()
     redrawBase()
@@ -608,16 +664,21 @@ onMounted(async () => {
     scaleObserver.observe(paperRef.value)
   }
   draftReady = true
-})
+}
+
+onMounted(loadEditor)
 
 onBeforeUnmount(() => {
+  flushDraftIfDirty()
+  clearTimeout(draftTimer)
+  disposed = true
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', flushDraftIfDirty)
   document.removeEventListener('visibilitychange', flushDraftIfDirty)
   scaleObserver?.disconnect()
 })
 
-watch(content, () => autoResize())
+watch([content, strokes], () => autoResize())
 watch(paperScale, () => syncHeight())
 // 草稿自动保存:任何内容/心情天气/涂鸦变更(初始装载完成后)防抖落盘
 watch([content, () => form.mood, () => form.weather, () => form.date, () => form.time, () => form.visibility, strokes], () => {
@@ -628,6 +689,14 @@ watch([content, () => form.mood, () => form.weather, () => form.date, () => form
 </script>
 
 <style scoped>
+.diary-retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 120px;
+  color: var(--color-text-secondary);
+}
 .page.diary-editor {
   overflow-x: clip;
 }

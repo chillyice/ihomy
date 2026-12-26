@@ -19,6 +19,7 @@
                 :no="pos * 2 + 1"
                 side="left"
                 :can-edit="canEdit(pages[pos * 2])"
+                :can-delete="canDelete(pages[pos * 2])"
                 shareable
                 @action="(a) => onAction(a, pages[pos * 2])"
               />
@@ -27,6 +28,7 @@
                 :no="pos * 2 + 2"
                 side="right"
                 :can-edit="canEdit(pages[pos * 2 + 1])"
+                :can-delete="canDelete(pages[pos * 2 + 1])"
                 shareable
                 @action="(a) => onAction(a, pages[pos * 2 + 1])"
               />
@@ -37,6 +39,7 @@
               :no="pos + 1"
               side="single"
               :can-edit="canEdit(pages[pos])"
+              :can-delete="canDelete(pages[pos])"
               shareable
               @action="(a) => onAction(a, pages[pos])"
             />
@@ -122,7 +125,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { diaryApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useDevice } from '@/composables/useDevice'
-import { LINES_PER_PAGE, PAGE_H, PAPER_W, measureDiaryLines } from '@/utils/diary'
+import { LINES_PER_PAGE, PAGE_H, PAPER_W, measureDiaryLines, canEditDiary, canDeleteDiary } from '@/utils/diary'
 import { clipText } from '@/utils/chatMsg'
 import { shareToChat } from '@/utils/chatShare'
 import { shareText, absoluteUrl } from '@/native/shareOut'
@@ -183,7 +186,8 @@ const indicator = computed(() => {
   return b > a ? t('diary.pageOf', { a, b, n }) : t('diary.singlePageOf', { a, n })
 })
 
-const canEdit = (page) => !!page && !page.blank && !page.e.readOnly && (userStore.isOwner || page.e.authorId === userStore.userInfo?.id)
+const canEdit = (page) => canEditDiary(page?.e, userStore.userInfo?.id)
+const canDelete = (page) => canDeleteDiary(page?.e, userStore.userInfo?.id, userStore.isOwner)
 const shortDate = (s) => String(s || '').slice(0, 10)
 
 const buildPages = () => {
@@ -251,20 +255,20 @@ const jumpToEntry = (i) => {
 // 分享当前日记页:正文 + 回作者日记本的链接(单篇无独立路由);游客/无读权限不显示入口
 const shareDiary = (page) => {
   if (!page?.e) return
-  const url = absoluteUrl(`/diary/book/${route.params.authorId}`)
+  const url = absoluteUrl(`/diary/book/${route.params.authorId}?entry=${page.e.id}`)
   const text = [page.e.createdAt ? String(page.e.createdAt).slice(0, 10) : '', page.e.content || '', url].filter(Boolean).join('\n')
   shareText(text, clipText(page.e.content, 40) || t('diary.title'))
 }
 
 // 分享当前日记页到聊天室:卡片段落快照,链接回作者日记本(单篇无独立路由)
 const shareDiaryToChat = (page) => {
-  if (!page?.e) return
+  if (!page?.e || page.e.visibility === 'PRIVATE') return
   shareToChat({
     objType: 'DIARY',
     objId: page.e.id,
     title: clipText(page.e.content, 40) || t('chat.share.diaryTitle'),
     sub: authorName.value,
-    url: `/diary/book/${route.params.authorId}`,
+    url: `/diary/book/${route.params.authorId}?entry=${page.e.id}`,
     cover: '',
   })
 }
@@ -279,9 +283,9 @@ const onAction = async (action, page) => {
     shareDiaryToChat(page)
     return
   }
-  if (action === 'edit') {
+  if (action === 'edit' && canEdit(page)) {
     router.push({ name: 'DiaryEdit', params: { id: page.e.id }, query: { author: route.params.authorId } })
-  } else if (action === 'delete') {
+  } else if (action === 'delete' && canDelete(page)) {
     try {
       await ElMessageBox.confirm(t('diary.deleteConfirm'), {
         type: 'warning',

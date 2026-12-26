@@ -70,11 +70,18 @@ function jitterPts(pts, rnd, amp) {
   return pts.map((p) => [p[0] + (rnd() - 0.5) * amp, p[1] + (rnd() - 0.5) * amp])
 }
 
+// 老版 iOS 使用百分数，统一输出 Web/Android 使用的 0…1 比例。
+export function strokeOpacity(value) {
+  if (value == null || !Number.isFinite(Number(value))) return 1
+  const n = Number(value)
+  return clamp(n > 1 ? n / 100 : n, 0.02, 1)
+}
+
 /** 渲染单笔。ctx 需预先按 dpr 缩放(setupCanvas);marker 传专用荧光画布 ctx;s.a 为用户透明度(0-1,缺省 1) */
 export function renderStroke(ctx, s) {
   const pts = s.pts
   if (!pts || !pts.length) return
-  const sa = s.a == null ? 1 : Math.min(1, Math.max(0.02, s.a))
+  const sa = strokeOpacity(s.a)
   ctx.save()
   ctx.lineJoin = 'round'
   ctx.strokeStyle = s.c
@@ -173,7 +180,9 @@ export function parseDoodle(str) {
   try {
     const o = JSON.parse(str)
     if (!Array.isArray(o?.strokes)) return []
-    return o.strokes.filter((s) => s && typeof s.t === 'string' && Array.isArray(s.pts) && s.pts.length)
+    return o.strokes
+      .filter((s) => s && typeof s.t === 'string' && Array.isArray(s.pts) && s.pts.length)
+      .map((s) => (s.a > 1 ? { ...s, a: strokeOpacity(s.a) } : s))
   } catch {
     return []
   }

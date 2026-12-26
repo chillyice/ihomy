@@ -29,7 +29,6 @@ const val DIARY_PAGE_H = DIARY_LINE_H * DIARY_LINES_PER_PAGE // 504
 const val DIARY_CONTENT_W = 448
 const val DIARY_PAPER_W = DIARY_CONTENT_W + 48 // 496
 const val DIARY_DESKTOP_SPREAD_W = DIARY_PAPER_W * 2 + 10 // 1002
-const val DIARY_CHARS_PER_LINE = 46 // 448 / (16 * 0.6)
 
 val DIARY_MOODS = listOf(
     "😊" to "开心", "😌" to "平静", "😢" to "难过", "😡" to "生气",
@@ -77,36 +76,55 @@ fun diaryJournalArt(authorId: Long?, seed: Int = warmMaterialSeed): String {
 
 fun diaryShortDate(value: String?): String = value.orEmpty().take(10)
 
-/** 对齐 Web utils/diary.js measureDiaryLines(按 448dp 宽等宽 16sp 折行估算,分页与翻书共用)。 */
-fun measureDiaryLines(text: String?): Int {
-    val raw = text.orEmpty()
-    if (raw.isEmpty()) return 1
-    var lines = 0
-    raw.split('\n').forEach { seg ->
-        lines += max(1, ceil(seg.length / DIARY_CHARS_PER_LINE.toDouble()).toInt())
-    }
-    return max(1, lines)
+/** 用与正文相同的等宽字体实测换行；按字符数估算会把中文错当作半角字符。 */
+internal fun diaryPaperCount(lines: Int, extent: Float, fontScale: Float = 1f): Int {
+    val textPages = ceil(lines * fontScale.toDouble() / DIARY_LINES_PER_PAGE).toInt()
+    val doodlePages = ceil(extent / DIARY_PAGE_H.toDouble()).toInt()
+    return max(1, max(textPages, doodlePages))
 }
 
-fun diaryEntryPages(entry: DiaryItem): Int {
-    val ext = diaryDoodleExtentY(parseDiaryDoodle(entry.doodle))
-    val textPages = ceil(measureDiaryLines(entry.content) / DIARY_LINES_PER_PAGE.toDouble()).toInt()
-    val doodlePages = ceil(ext / DIARY_PAGE_H.toDouble()).toInt()
-    return max(1, max(textPages, doodlePages))
+internal fun diaryTextLines(text: String, fontScale: Float): Int {
+    if (text.isEmpty()) return 1
+    val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = android.graphics.Typeface.MONOSPACE
+        textSize = 16f * fontScale * 2f
+    }
+    return android.text.StaticLayout.Builder.obtain(text, 0, text.length, paint, DIARY_CONTENT_W * 2)
+        .setIncludePad(false)
+        .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE)
+        .build().lineCount
+}
+
+internal fun diaryEntryPages(entry: DiaryItem, fontScale: Float): Int =
+    diaryPaperCount(diaryTextLines(entry.content, fontScale), diaryDoodleExtentY(parseDiaryDoodle(entry.doodle)), fontScale)
+
+internal fun canEditDiary(item: DiaryItem, userId: Long?): Boolean =
+    userId != null && item.authorId == userId && !item.readOnly
+
+internal fun canDeleteDiary(item: DiaryItem, userId: Long?, owner: Boolean): Boolean =
+    userId != null && !item.readOnly && (owner || canEditDiary(item, userId))
+
+internal fun diaryStrokeOpacity(value: Float): Float = when {
+    !value.isFinite() -> 1f
+    value > 1f -> (value / 100f).coerceIn(0.02f, 1f)
+    else -> value.coerceIn(0.02f, 1f)
 }
 
 fun parseDiaryDoodle(str: String?): List<DoodleStroke> {
     if (str.isNullOrBlank()) return emptyList()
     return try {
         val doc = ApiEnvelopeParser.json.decodeFromString<DoodleDoc>(str)
-        doc.strokes.filter { it.pts.isNotEmpty() }
+        doc.strokes.filter { it.pts.isNotEmpty() }.map { stroke ->
+            if (stroke.a > 1f) stroke.copy(a = diaryStrokeOpacity(stroke.a)) else stroke
+        }
     } catch (_: Exception) {
         emptyList()
     }
 }
 
 fun encodeDiaryDoodle(strokes: List<DoodleStroke>): String? {
-    if (strokes.isEmpty()) return null
+    // 空数组表示主动擦除，不能让客户端序列化或服务端的非空更新策略跳过该字段。
+    if (strokes.isEmpty()) return """{"v":1,"strokes":[]}"""
     return try {
         ApiEnvelopeParser.json.encodeToString(DoodleDoc(v = 1, strokes = strokes))
     } catch (_: Exception) {
@@ -199,7 +217,7 @@ fun DrawScope.drawDiaryStroke(s: DoodleStroke) {
     val pts = s.pts.filter { it.size >= 2 }
     if (pts.isEmpty()) return
     val color = diaryHexColor(s.c)
-    val sa = s.a.let { if (it.isNaN()) 1f else it.coerceIn(0.02f, 1f) }
+    val sa = diaryStrokeOpacity(s.a)
     val k = density
     when (s.t) {
         "marker" -> drawPolyline(pts, color, max(8f, s.w * 4f), sa, StrokeCap.Butt)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Only the disposable API 34 AVD created by android-native-check.yml. Never clear userdata.
+# Only the disposable CI AVD created by android-native-check.yml. Never clear userdata.
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]
 [[ "$#" == 1 && ( "$1" == start || "$1" == restart || "$1" == recover ) ]]
@@ -15,7 +15,7 @@ incident="$RUNNER_TEMP/ihomy-app-incident"
 [[ ! -e "$incident" ]] || { echo "A crash or ANR was recorded for the application."; exit 1; }
 driver=swiftshader
 if [[ "$TARGET" == android-*-dawn || "$TARGET" == android-*-dusk ]]; then
-  driver=lavapipe
+  driver=software
 fi
 if [[ "$1" == recover ]]; then
   # Only an exited QEMU can be recovered. An offline ADB connection, hung guest or app
@@ -35,6 +35,7 @@ if [[ "$1" == recover ]]; then
     3) driver=lavapipe ;;
     *) exit 1 ;;
   esac
+  grep -E '^QEMU exit [0-9]+$' "$RUNNER_TEMP/avd.log" || true
   cp "$RUNNER_TEMP/avd.log" "$RUNNER_TEMP/avd-before-$RECOVERY.log"
   echo "::warning::Hosted emulator process $pid exited. Recovery $RECOVERY with $driver, same user data and page records."
 elif [[ "$1" == restart ]]; then
@@ -60,11 +61,29 @@ elif [[ "$1" == restart ]]; then
     exit 1
   fi
 fi
-nohup emulator -avd ihomy_ci -port 5554 -accel on -gpu "$driver" -feature -Vulkan -no-window -no-snapshot \
+# Keep the real emulator PID for the liveness checks. A parent survives long enough to
+# report signals from the host renderer, even if the Android guest is already unreachable.
+pid_file="$RUNNER_TEMP/avd.pid"
+: > "$pid_file"
+nohup bash -c '
+  file=$1
+  shift
+  emulator "$@" &
+  child=$!
+  echo "$child" > "$file"
+  wait "$child"
+  rc=$?
+  echo "QEMU exit $rc"
+  exit "$rc"
+' _ "$pid_file" -avd ihomy_ci -port 5554 -accel on -gpu "$driver" -feature -Vulkan -no-window -no-snapshot \
   -no-boot-anim -no-audio -no-metrics -camera-back none -camera-front none -timezone Asia/Shanghai \
   -cores 2 -memory 3072 -netdelay none -netspeed full > "$RUNNER_TEMP/avd.log" 2>&1 </dev/null &
-emulator_pid=$!
-echo "$emulator_pid" > "$RUNNER_TEMP/avd.pid"
+for _ in {1..50}; do
+  if [[ -s "$pid_file" ]]; then break; fi
+  sleep 0.1
+done
+emulator_pid="$(cat "$pid_file")"
+[[ "$emulator_pid" =~ ^[1-9][0-9]+$ ]]
 for _ in {1..75}; do
   kill -0 "$emulator_pid" 2>/dev/null || { tail -35 "$RUNNER_TEMP/avd.log"; exit 1; }
   if "${avd[@]}" get-state 2>/dev/null | grep -qx device; then break; fi

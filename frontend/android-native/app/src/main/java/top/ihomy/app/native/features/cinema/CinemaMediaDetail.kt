@@ -10,16 +10,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -371,15 +370,10 @@ private fun CinemaDetailHead(
         else -> "播放"
     }
     val actorsText = work.actors.map { it.displayText }.filter { it.isNotBlank() }.joinToString(" / ")
-    EpCard(padding = if (isTablet) androidx.compose.foundation.layout.PaddingValues(20.dp) else androidx.compose.foundation.layout.PaddingValues(14.dp)) {
+    EpCard(padding = androidx.compose.foundation.layout.PaddingValues(20.dp)) {
         if (isTablet) {
-            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                MediaPoster(
-                    imageUrl = work.imageUrl,
-                    contentDescription = work.displayName,
-                    modifier = Modifier.width(220.dp).height(330.dp),
-                    placeholderSize = 44,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                CinemaPoster(work.imageUrl, work.displayName, wide = true)
                 Column(modifier = Modifier.weight(1f)) {
                     DetailMetaContent(
                         work = work,
@@ -396,16 +390,8 @@ private fun CinemaDetailHead(
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                MediaPoster(
-                    imageUrl = work.imageUrl,
-                    contentDescription = work.displayName,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .aspectRatio(2f / 3f),
-                    placeholderSize = 44,
-                )
-                Spacer(Modifier.height(14.dp))
+                CinemaPoster(work.imageUrl, work.displayName, wide = false)
+                Spacer(Modifier.height(24.dp))
                 Column(modifier = Modifier.fillMaxWidth()) {
                     DetailMetaContent(
                         work = work,
@@ -478,7 +464,10 @@ private fun DetailMetaContent(
         }
         if (loggedIn) {
             CinemaShareMenu(
-                work = work,
+                itemId = work.id,
+                title = work.displayName.ifBlank { work.name.orEmpty() },
+                year = work.year,
+                cover = work.imageUrl,
                 onToast = onToast,
             )
         }
@@ -568,15 +557,17 @@ private fun DetailMetaContent(
 }
 
 @Composable
-private fun CinemaShareMenu(
-    work: CinemaMediaWork,
+internal fun CinemaShareMenu(
+    itemId: String,
+    title: String,
+    year: Int?,
+    cover: String?,
     onToast: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    val itemId = work.id
+    var open by remember(itemId) { mutableStateOf(false) }
     val link = remember(itemId) { AppConfig.webUrl("/cinema/${itemId}") }
-    val shareTitle = work.displayName.ifBlank { work.name.orEmpty().ifBlank { "放映厅" } }
+    val shareTitle = title.ifBlank { "放映厅" }
     Box {
         EpButton(
             text = "分享",
@@ -594,9 +585,9 @@ private fun CinemaShareMenu(
                             objType = "VIDEO",
                             objId = itemId,
                             title = shareTitle,
-                            sub = work.year?.takeIf { it > 0 }?.toString().orEmpty(),
+                            sub = year?.takeIf { it > 0 }?.toString().orEmpty(),
                             url = "/cinema/$itemId",
-                            cover = work.imageUrl.orEmpty(),
+                            cover = cover.orEmpty(),
                         ),
                     )
                     onToast(if (ok) "已放入聊天草稿" else "分享失败")
@@ -641,11 +632,23 @@ private fun systemShareCinema(context: Context, title: String, link: String): Bo
 }.isSuccess
 
 @Composable
+internal fun CinemaPoster(imageUrl: String?, title: String, wide: Boolean) {
+    if (wide) {
+        MediaPoster(imageUrl, title, Modifier.width(220.dp).height(330.dp))
+    } else {
+        // fillMaxWidth + aspectRatio 会在同时受最大高度限制时越界，压到下一行标题。
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val height = minOf(maxWidth * 1.5f, 420.dp)
+            MediaPoster(imageUrl, title, Modifier.fillMaxWidth().height(height))
+        }
+    }
+}
+
+@Composable
 private fun MediaPoster(
     imageUrl: String?,
     contentDescription: String,
-    modifier: Modifier = Modifier,
-    placeholderSize: Int = 34,
+    modifier: Modifier,
 ) {
     Box(
         modifier = modifier
@@ -662,7 +665,7 @@ private fun MediaPoster(
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            Text(text = "🎬", fontSize = placeholderSize.sp)
+            Text(text = "🎬", color = Color.White.copy(alpha = 0.25f), fontSize = 54.sp)
         }
     }
 }

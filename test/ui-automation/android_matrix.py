@@ -540,6 +540,9 @@ def run(device, pages, modes, theme, output, resume):
                 elif not hosted_batch and not auth and index and index % 7 == 0:
                     device.shell(device.intent("/home"))
                     time.sleep(2)
+                if hosted_batch:
+                    # Output registered page labels only, never URL parameters or contents.
+                    print(mode, name, "opening", flush=True)
                 for attempt in range(2):
                     try:
                         last, needs_review = device.review(mode, name, path, last, directory)

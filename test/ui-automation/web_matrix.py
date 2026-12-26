@@ -73,6 +73,19 @@ def open_browser_context(browser, base, mode, theme, session):
     return ctx
 
 
+def error_group(error):
+    # 异常名、消息和堆栈都可能带用户文本，报告只允许固定分类。
+    category = getattr(error, "name", None)
+    if category not in ("ReferenceError", "TypeError", "SyntaxError", "RangeError", "SecurityError",
+                        "NotAllowedError", "NotSupportedError", "AbortError", "QuotaExceededError", "Unhandled Promise Rejection"):
+        category = "Error"
+    message = str(getattr(error, "message", ""))
+    for feature in ("MediaRecorder", "wakeLock", "WebGL", "WebAssembly", "AudioContext", "currentCtx", "indexedDB"):
+        if feature in message:
+            return category + "/" + feature
+    return category
+
+
 # 不写出正文、用户输入、网址参数、控制台文本、响应内容或任何凭证。
 METRICS = """() => {
     const doc = document.documentElement, root = document.getElementById("app")
@@ -109,7 +122,7 @@ def review(context, base, mode, label, path, output):
     page.set_default_timeout(20000)
     started = time.monotonic()
     status, errors, flags = Counter(), [], []
-    page.on("pageerror", lambda _: errors.append(True))
+    page.on("pageerror", lambda e: errors.append(error_group(e)))
     page.on("response", lambda r: status.update([r.status]) if r.status >= 400 and r.url.startswith(base + "/") else None)
     try:
         page.goto(base + path, wait_until="domcontentloaded", timeout=35000)
@@ -123,6 +136,15 @@ def review(context, base, mode, label, path, output):
             pass
         page.wait_for_timeout(650)
         page.evaluate("document.fonts.ready")
+        if label == "games-play":
+            try:
+                page.wait_for_function("""() => {
+                    const el = document.querySelector('#gba-stage-inner canvas');
+                    return window.EJS_emulator?.started === true && el?.width > 0 && el.height > 0
+                        && el.offsetWidth > 40 && el.offsetHeight > 40;
+                }""", timeout=45000)
+            except PlaywrightTimeout:
+                flags.append("missing-viewport")
         info = page.evaluate(METRICS)
         for _ in range(3):
             if not info["busy"]:
@@ -148,9 +170,9 @@ def review(context, base, mode, label, path, output):
         if path != "/vault" and page.url.startswith(base + "/"):
             page.screenshot(path=str(output / (label + ".png")), animations="disabled")
         info.update(page=label, mode=mode, flags=flags, protected=path == "/vault", http=status,
-                    errors=len(errors), seconds=round(time.monotonic() - started, 1))
+                    errors=len(errors), errorGroups=Counter(errors), seconds=round(time.monotonic() - started, 1))
         (output / (label + ".json")).write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
-        print(mode, label, flags or "captured", info["seconds"], flush=True)
+        print(mode, label, flags or "captured", *sorted(set(errors)), info["seconds"], flush=True)
         return bool(flags)
     finally:
         page.close()

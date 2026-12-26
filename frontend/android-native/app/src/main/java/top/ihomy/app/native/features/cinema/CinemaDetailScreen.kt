@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
@@ -44,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,7 +50,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -87,15 +83,16 @@ fun CinemaDetailScreen(
     val isTablet = LocalDeviceLayout.current.isTablet
     val loggedIn = env.session.isLoggedIn
 
-    var loading by remember { mutableStateOf(false) }
-    var loadError by remember { mutableStateOf(false) }
-    var item by remember { mutableStateOf<VideoItem?>(null) }
+    val generation = env.session.sessionGeneration
+    var loading by remember(itemId, generation) { mutableStateOf(loggedIn) }
+    var loadError by remember(itemId, generation) { mutableStateOf(false) }
+    var item by remember(itemId, generation) { mutableStateOf<VideoItem?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
 
-    var playLoading by remember { mutableStateOf(false) }
-    var playUrl by remember { mutableStateOf<String?>(null) }
+    var playLoading by remember(itemId, generation) { mutableStateOf(false) }
+    var playUrl by remember(itemId, generation) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(itemId, refreshKey, loggedIn) {
+    LaunchedEffect(itemId, refreshKey, loggedIn, generation) {
         if (!loggedIn) {
             item = null
             loading = false
@@ -129,8 +126,10 @@ fun CinemaDetailScreen(
                 if (resolved.isNullOrBlank()) {
                     Toast.makeText(context, "获取播放地址失败", Toast.LENGTH_SHORT).show()
                 } else {
-                    playUrl = resolved
+                    if (env.session.sessionGeneration == generation) playUrl = resolved
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 Toast.makeText(context, "获取播放地址失败", Toast.LENGTH_SHORT).show()
             } finally {
@@ -170,7 +169,6 @@ fun CinemaDetailScreen(
             item == null -> EmptyState("作品不存在或已下架")
             else -> {
                 val v = item!!
-                val poster = AppConfig.fileUrl(v.poster)
                 val genres = splitGenres(v.genres)
                 val facts = buildList {
                     v.rating?.let { add("⭐ ${formatCinemaRating(it)}") }
@@ -197,11 +195,7 @@ fun CinemaDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(24.dp),
                         ) {
-                            PosterBox(
-                                poster = poster,
-                                title = v.title,
-                                modifier = Modifier.width(220.dp).height(330.dp),
-                            )
+                            CinemaPoster(v.poster, v.title, wide = true)
                             DetailMeta(
                                 video = v,
                                 genres = genres,
@@ -214,11 +208,7 @@ fun CinemaDetailScreen(
                         }
                     } else {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            PosterBox(
-                                poster = poster,
-                                title = v.title,
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).aspectRatio(2f / 3f),
-                            )
+                            CinemaPoster(v.poster, v.title, wide = false)
                             Spacer(Modifier.height(24.dp))
                             DetailMeta(
                                 video = v,
@@ -246,36 +236,6 @@ fun CinemaDetailScreen(
     }
 }
 
-@Composable
-private fun PosterBox(
-    poster: String?,
-    title: String,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(Color(0xFF1C2B3A)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (poster != null) {
-            AsyncImage(
-                model = poster,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Text(
-                text = "🎬",
-                color = Color.White.copy(alpha = 0.25f),
-                fontSize = 54.sp,
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailMeta(
@@ -288,6 +248,7 @@ private fun DetailMeta(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
+    val context = LocalContext.current
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -308,6 +269,9 @@ private fun DetailMeta(
                     color = palette.text2,
                     fontSize = 15.sp,
                 )
+            }
+            CinemaShareMenu(video.id.toString(), video.title, video.year, video.poster) { message ->
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
             sharedFromLabel(video.sharedFrom)?.let { label ->
                 Text(

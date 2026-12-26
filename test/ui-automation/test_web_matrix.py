@@ -2,11 +2,19 @@
 import unittest
 
 from android_matrix import PAGES, select
-from web_matrix import destination, viewport, open_browser_context
+from web_matrix import destination, error_group, viewport, open_browser_context
 from matrix_fixture import health_link, instance_origin
 
 
 class WebMatrixTests(unittest.TestCase):
+    def test_error_groups_use_only_fixed_labels(self):
+        from types import SimpleNamespace
+        script = SimpleNamespace(name="ReferenceError", message="MediaRecorder missing at /url?q=sample")
+        self.assertEqual(error_group(script), "ReferenceError/MediaRecorder")
+        script.name, script.message = "Private error label", "custom data"
+        self.assertEqual(error_group(script), "Error")
+        self.assertEqual(error_group(Exception("custom error")), "Error")
+
     def test_only_local_fixture(self):
         def origin(value, email="qa-owner@automation.invalid"):
             return instance_origin({"baseUrl": value, "accounts": [{"email": email, "role": "OWNER"}]})
