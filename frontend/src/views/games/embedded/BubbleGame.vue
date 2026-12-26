@@ -1,6 +1,8 @@
 <!-- 潮汐岛：原泡泡龙入口（原版基于 litegame-hub, MIT © 2026 DongGuoTao），独立的棋盘、绘制及房间逻辑。 -->
 <template>
+  <BubbleClassic v-if="screen === 'classic'" @menu="home" />
   <GameShell
+    v-else
     class="bb-shell gs-on-dark"
     :title="$t('games.embedded.bubble.title')"
     :sound="true"
@@ -186,7 +188,7 @@
   </GameShell>
 </template>
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ArrowRightBold } from '@element-plus/icons-vue'
@@ -224,6 +226,7 @@ const hit = shallowRef(null)
 const scoreNumber = ref(null)
 const previousBest = ref(0)
 const boards = shallowRef([])
+const BubbleClassic = defineAsyncComponent(() => import('@/components/games/bubble/BubbleClassic.vue'))
 const screen = ref(useRoute().query.room ? 'game' : 'menu')
 const player = ref(0)
 const animating = ref(false)
