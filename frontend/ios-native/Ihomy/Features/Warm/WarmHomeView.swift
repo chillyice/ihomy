@@ -39,7 +39,8 @@ struct WarmHomeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .foregroundStyle(palette.text)
             }
-            .background(Color.clear)
+            // NavigationStack 的根控制器有系统底色，主页需要在栈内铺纸。
+            .ihomyPageBackground(palette)
         }
         .modifier(WarmHomeTasksModifier(model: model))
         .onDisappear {

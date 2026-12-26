@@ -5,7 +5,6 @@ import SwiftUI
 /// 日历视图:近期提醒条 + 月历 + 当日详情 + 待安排(宽屏 62/38 双栏,窄屏纵向);
 /// 清单视图:近期(本月+下月)或分类全部,按日期分组;所有弹窗复用统一日程弹窗/详情/记一笔。
 struct ScheduleHubView: View {
-    @Environment(\.chatDockInset) private var chatDockInset
     @Environment(AppEnvironment.self) private var env
     @State private var model = ScheduleHubModel()
     @State private var pendingDelete: ScheduleHubDeleteTarget?
@@ -65,7 +64,7 @@ struct ScheduleHubView: View {
             }
             .padding(.horizontal, mobile ? 12 : 16)
             .padding(.top, 10)
-            .padding(.bottom, max(28, chatDockInset))
+            .padding(.bottom, 28)
             .frame(maxWidth: wide ? 1100 : 760)
             .frame(maxWidth: .infinity)
         }

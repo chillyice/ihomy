@@ -282,7 +282,7 @@ struct LoginView: View {
             regModeButton("创建新家庭", value: .create, palette: palette)
             regModeButton("用邀请码加入", value: .join, palette: palette)
         }
-        .frame(minHeight: 34)
+        .fixedSize(horizontal: false, vertical: true)
         .disabled(isSubmitting)
         .clipShape(shape)
         .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
@@ -300,7 +300,9 @@ struct LoginView: View {
             Text(title)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(selected ? palette.brandText : palette.textSecondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .multilineTextAlignment(.center)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: horizontalSizeClass == .compact ? 44 : 34)
                 .background(selected ? palette.brand : palette.card)
                 .contentShape(Rectangle())
         }
