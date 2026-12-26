@@ -98,11 +98,13 @@ struct NativeLighting: View {
 
     private func fetchSun(if enabled: Bool) async -> WeatherSunInfo? {
         guard enabled else { return nil }
+        if !env.session.isLoggedIn { return try? await env.http.get("/public/sun-info") }
         return try? await env.api.get("/public/sun-info")
     }
 
     private func fetchWeather(if enabled: Bool) async -> WarmWeather? {
         guard enabled else { return nil }
+        if !env.session.isLoggedIn { return try? await env.http.get("/public/weather") }
         return try? await env.api.get("/public/weather")
     }
 }

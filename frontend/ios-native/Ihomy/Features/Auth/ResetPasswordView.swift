@@ -49,17 +49,19 @@ struct ResetPasswordView: View {
 
     var body: some View {
         let palette = env.theme.palette
-        ZStack {
-            AuthLoginBackground()
-            GeometryReader { proxy in
-                ScrollView {
-                    card(palette: palette)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 16)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: proxy.size.height, alignment: .center)
+        AuthVisitorFrame(title: "设置新密码", returnToLogin: { if !loading { dismiss() } }) {
+            ZStack {
+                AuthLoginBackground()
+                GeometryReader { proxy in
+                    ScrollView {
+                        card(palette: palette)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 16)
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: proxy.size.height, alignment: .center)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
                 }
-                .scrollDismissesKeyboard(.interactively)
             }
         }
         .task(id: hasToken) {

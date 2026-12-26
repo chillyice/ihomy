@@ -233,7 +233,7 @@ struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
-    private func panelScroll<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    private func panelScroll<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
         ScrollViewReader { reader in
             ScrollView { content() }
                 .id(activePanel)

@@ -42,17 +42,21 @@ struct LoginView: View {
 
     var body: some View {
         let palette = env.theme.palette
-        ZStack {
-            AuthLoginBackground()
-            GeometryReader { proxy in
-                ScrollView {
-                    loginCard(palette: palette)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 16)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: proxy.size.height, alignment: .center)
+        AuthVisitorFrame(title: "登录", returnToLogin: isRegister ? {
+            if !isSubmitting { toggleMode() }
+        } : nil) {
+            ZStack {
+                AuthLoginBackground()
+                GeometryReader { proxy in
+                    ScrollView {
+                        loginCard(palette: palette)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 16)
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: proxy.size.height, alignment: .center)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
                 }
-                .scrollDismissesKeyboard(.interactively)
             }
         }
         .task { await loadCaptcha() }
