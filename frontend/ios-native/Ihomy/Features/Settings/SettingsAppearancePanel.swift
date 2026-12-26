@@ -911,7 +911,7 @@ struct SettingsWindowDeskSettings: View {
             }
 
             if state.enabled {
-                SettingsTipText(text: "轻点页面会留下短暂的爪印。点击下方物品或暖居平板侧栏物品，打开绑定的功能。")
+                SettingsTipText(text: "轻点页面会留下短暂的爪印。点击物品打开对应功能，拖动平板桌沿的物品可临时调整位置。")
                 NativeWindowShelf()
                 SettingsFormLabel(text: "点击物品时打开")
 
@@ -960,7 +960,7 @@ struct SettingsWindowDeskSettings: View {
                 }
 
                 if desk.items(env).count > 1 {
-                    Button("换一批") { desk.rearrange(env) }
+                    Button("换一批") { desk.rearrange() }
                         .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                 }
             }

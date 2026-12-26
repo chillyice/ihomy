@@ -25,11 +25,38 @@ final class NativeLayoutTests: XCTestCase {
         var samples = fixtures
         samples["/store/agreement"] = ["userId": 73001, "accepted": false,
                                         "policy": try XCTUnwrap(fixtures["/public/store/policy"])]
+        var visitor = try XCTUnwrap(samples["/public/home"] as? [String: Any])
+        visitor["modules"] = fixtures["/home/modules"]
+        var household = visitor
+        household["family"] = fixtures["/family"]
+        household["isMember"] = true
+        household["isDemo"] = false
+        samples["/visitor-home"] = visitor
+        samples["/member-home"] = household
+
+        // 与 test/automation/fixtures/media.py 的测试小图一致，专属 URL 不会访问真实站点。
+        let swatches: [(String, Int, Int, Int)] = [
+            ("public", 42, 132, 84), ("circle", 149, 77, 146),
+            ("family", 49, 103, 169), ("private", 147, 91, 52)
+        ]
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64))
+        var images = [String: Data]()
+        for (name, red, green, blue) in swatches {
+            images["/files/automation/\(name).png"] = renderer.pngData { context in
+                UIColor(red: CGFloat(red) / 255, green: CGFloat(green) / 255,
+                        blue: CGFloat(blue) / 255, alpha: 1).setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            }
+        }
+        let photoSamples = images
         let replies = try samples.mapValues { object in
             let bytes = try JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed])
             return String(decoding: bytes, as: UTF8.self)
         }
         StubURLProtocol.handler = { request in
+            if let url = request.url, let image = photoSamples[url.path] {
+                return .init(status: 200, body: image)
+            }
             guard let url = request.url, url.host == "stub.invalid", url.path.hasPrefix("/api/") else {
                 throw URLError(.unsupportedURL)
             }
@@ -40,7 +67,11 @@ final class NativeLayoutTests: XCTestCase {
                  "user":{"id":73001,"username":"owner","nickname":"QA owner","role":"OWNER","familyId":73001,"bookLevel":"MANAGE"}}
                 """
             } else {
-                data = replies[String(url.path.dropFirst(4))] ?? "[]"
+                var key = String(url.path.dropFirst(4))
+                if key == "/public/home" {
+                    key = request.value(forHTTPHeaderField: "Authorization") == nil ? "/visitor-home" : "/member-home"
+                }
+                data = replies[key] ?? "[]"
             }
             return stubJSON("{\"code\":0,\"message\":\"ok\",\"data\":\(data)}")
         }
@@ -95,6 +126,7 @@ final class NativeLayoutTests: XCTestCase {
             ("tools-file", "/tools/file"),
             ("tools-color", "/tools/color"),
             ("tools-image", "/tools/image"),
+            ("chat", "/chat"),
             ("settings", "/settings"),
             ("help", "/help"),
             ("agenda", "/plan?tab=plan"),
@@ -155,14 +187,18 @@ final class NativeLayoutTests: XCTestCase {
             await env.session.accountGate.reload(in: env)
             XCTAssertEqual(env.session.accountGate.phase, .review)
             try await render(AccountBoundaryView(), env: env, in: window, to: directory, name: prefix + "-agreement")
-            // 其余页面直接挂载外壳，测试不代表任何真实用户确认协议。
-            try await render(MainTabView(), env: env, in: window, to: directory, name: prefix + "-home")
+            // 只在 stub.invalid 这份内存响应上验证确认后的已登录外壳。
+        let version = try XCTUnwrap(env.session.accountGate.policy?.agreement?.version)
+        await env.session.accountGate.accept(in: env, checked: true, version: version)
+        XCTAssertEqual(env.session.accountGate.phase, .ready)
+        XCTAssertFalse(env.api.usesSiteOrigin)
+            try await render(NativeMemberShell(), env: env, in: window, to: directory, name: prefix + "-home")
             // 通过真实路由解析和手机/平板外壳验证导航、底栏、安全区，避免单独渲染子视图漏掉这些差异。
             for (name, path) in pages {
                 let route = try XCTUnwrap(WebRouteResolver.route(for: path), path)
                 if case .web = route { XCTFail("原生入口退回网页 " + path); continue }
                 if tablet { env.router.desktopPath = [route] } else { env.router.mobilePath = [route] }
-                try await render(MainTabView(), env: env, in: window, to: directory, name: "\(prefix)-\(name)")
+                try await render(NativeMemberShell(), env: env, in: window, to: directory, name: "\(prefix)-\(name)")
                 XCTAssertEqual(tablet ? env.router.desktopPath : env.router.mobilePath, [route], path)
             }
         }

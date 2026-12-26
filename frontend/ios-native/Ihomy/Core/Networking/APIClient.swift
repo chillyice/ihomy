@@ -6,6 +6,9 @@ final class APIClient {
     private let http: HTTPClient
     private let session: SessionStore
 
+    // 注入的隔离 HTTP 环境不能把演示令牌带到线上 WebSocket。
+    var usesSiteOrigin: Bool { AppConfig.isSameOrigin(http.baseURL) }
+
     init(http: HTTPClient, session: SessionStore) {
         self.http = http
         self.session = session

@@ -130,6 +130,7 @@ struct AlbumParent: Decodable, Identifiable {
 
 struct PhotoItem: Decodable, Identifiable, Hashable {
     let id: Int64
+    var familyId: Int64? = nil
     let albumId: Int64?
     let url: String
     let title: String?

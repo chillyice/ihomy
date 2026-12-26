@@ -1012,6 +1012,7 @@ private struct WarmDragClipModifier: ViewModifier {
 // MARK: - 数据加载 / 生命周期(对应 WarmHome.vue setup 中的 watcher 与 onMounted)
 
 private struct WarmHomeTasksModifier: ViewModifier {
+    @Environment(NativeDeskFeed.self) private var desk
     @Environment(AppEnvironment.self) private var env
     @Environment(WarmHomeStore.self) private var warmStore
     @Environment(\.scenePhase) private var scenePhase
@@ -1026,12 +1027,16 @@ private struct WarmHomeTasksModifier: ViewModifier {
             }
             .task(id: "home|\(scope)") {
                 await model.loadHome(env: env, scope: scope)
+                if !Task.isCancelled, model.scope(env) == scope {
+                    desk.photos = model.snapshot.family?.id == env.session.user?.familyId ? model.snapshot.photos : []
+                }
             }
             .task(id: "weather|\(scope)") {
                 await model.loadWeather(env: env)
             }
             .task(id: "notify|\(scope)") {
                 await model.loadNotifyUnread(env: env)
+                if !Task.isCancelled, model.scope(env) == scope { desk.notices = model.notifyUnread }
             }
             .task {
                 await clockLoop()
@@ -1041,6 +1046,7 @@ private struct WarmHomeTasksModifier: ViewModifier {
             }
             .task(id: "reminder|\(model.trigger(for: "reminder", env: env))") {
                 await model.runReminder(env: env, scope: scope)
+                if !Task.isCancelled, model.scope(env) == scope { desk.agenda = model.snapshot.today }
             }
             .task(id: "finance|\(model.trigger(for: "finance", env: env))") {
                 await model.runFinance(env: env, scope: scope)

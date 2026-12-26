@@ -37,7 +37,7 @@ struct RootView: View {
                 } else if gate.phase == .checking {
                     SplashView()
                 } else if gate.phase == .ready || gate.phase == .offline {
-                    MainTabView()
+                    NativeMemberShell()
                         .modifier(AutomaticDisplayModifier())
                         .id("\(env.session.familyScopeKey):\(env.session.sessionGeneration)")
                 } else {

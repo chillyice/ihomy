@@ -149,6 +149,10 @@ struct WarmDesktopShellView: View {
             .padding(.bottom, 24)
             .frame(maxWidth: 1180, maxHeight: .infinity, alignment: .top)
 
+            if !warmStore.editMode {
+                NativeWindowDeskOverlay(maxContentWidth: 1180)
+            }
+
             if let toastText = warmStore.toastText {
                 Text(toastText)
                     .font(.system(size: 12.5, weight: .medium))
@@ -425,7 +429,6 @@ struct WarmDesktopShellView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    if !warmStore.editMode { NativeWindowShelf() }
                     ForEach(ModuleCatalog.groups) { group in
                         navGroup(group, activeRoute: activeRoute, palette: palette)
                     }
