@@ -7,6 +7,7 @@ struct TreeImportSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let members: [TreeMemberRow]
+    let initialAccounts: [TreeAccount]?
     let onImported: (Int) -> Void
 
     @State private var accounts: [TreeAccount] = []
@@ -17,8 +18,7 @@ struct TreeImportSheet: View {
     @State private var actionError: String?
 
     private var palette: ThemePalette { env.theme.palette }
-    private var linkedUserIds: Set<Int64> { Set(members.compactMap { $0.userId }) }
-    private var available: [TreeAccount] { accounts.filter { !linkedUserIds.contains($0.id) } }
+    private var available: [TreeAccount] { TreeSupport.unlinkedAccounts(accounts, in: members) }
 
     var body: some View {
         ScrollView {
@@ -128,16 +128,26 @@ struct TreeImportSheet: View {
                 .disabled(selected.isEmpty || importing || available.isEmpty)
             }
         }
-        .task { await load() }
+        .task {
+            if let initialAccounts {
+                accounts = initialAccounts
+                loading = false
+            } else {
+                await load()
+            }
+        }
     }
 
     private func load() async {
+        let generation = env.session.sessionGeneration
         loading = true
         errorText = nil
         do {
             let list: [TreeAccount] = try await env.api.get("/member/list")
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             accounts = list
         } catch {
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             errorText = apiMessage(error)
         }
         loading = false

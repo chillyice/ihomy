@@ -214,9 +214,8 @@ struct WeatherView: View {
                                 .foregroundStyle(palette.textSecondary)
                             HStack(alignment: .center, spacing: 10) {
                                 HStack(spacing: 10) {
-                                    Image(systemName: WeatherIcon.symbol(detail?.now?.iconCode ?? "100"))
-                                        .symbolRenderingMode(.multicolor)
-                                        .font(.system(size: isMobile ? 44 : 56, weight: .regular))
+                                    WeatherGlyph(code: detail?.now?.iconCode ?? "100", size: isMobile ? 44 : 56)
+                                        .foregroundStyle(palette.text)
                                     HStack(alignment: .top, spacing: 0) {
                                         Text(detail?.now?.temp.map { String($0) } ?? "—")
                                             .font(.system(size: isMobile ? 44 : 56, weight: .semibold))
@@ -398,14 +397,23 @@ struct WeatherView: View {
                 Button {
                     onPick(key)
                 } label: {
-                    Text(title)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(selected == key ? palette.brand : palette.textSecondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(selected == key ? palette.card : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    Group {
+                        switch key {
+                        case "chart": Image(systemName: "chart.xyaxis.line")
+                        case "cards": Image(systemName: "square.grid.2x2")
+                        default: Text(title)
+                        }
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(selected == key ? palette.brand : palette.textSecondary)
+                    .frame(minWidth: 16, minHeight: 18)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(selected == key ? palette.card : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(title))
+                .accessibilityAddTraits(selected == key ? .isSelected : [])
             }
         }
         .padding(2)
@@ -427,9 +435,8 @@ struct WeatherView: View {
                         Text(WeatherFormat.hour(h.fxTime))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(palette.textSecondary)
-                        Image(systemName: WeatherIcon.symbol(h.icon))
-                            .symbolRenderingMode(.multicolor)
-                            .font(.system(size: 20))
+                        WeatherGlyph(code: h.icon, size: 20)
+                            .foregroundStyle(palette.text)
                         Text("\(h.temp ?? 0)°")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(palette.text)
@@ -485,17 +492,15 @@ struct WeatherView: View {
                                 .frame(width: isMobile ? 42 : 52, alignment: .leading)
 
                                 HStack(spacing: 6) {
-                                    Image(systemName: WeatherIcon.symbol(row.iconDay))
-                                        .symbolRenderingMode(.multicolor)
-                                        .font(.system(size: 18))
+                                    WeatherGlyph(code: row.iconDay, size: 18)
+                                        .foregroundStyle(palette.text)
                                     Text(row.textDay ?? "")
                                         .font(.system(size: 12))
                                         .foregroundStyle(palette.text)
                                         .lineLimit(1)
                                     if !isMobile {
-                                        Image(systemName: WeatherIcon.symbol(row.iconNight))
-                                            .symbolRenderingMode(.multicolor)
-                                            .font(.system(size: 15))
+                                        WeatherGlyph(code: row.iconNight, size: 15)
+                                            .foregroundStyle(palette.textSecondary)
                                             .padding(.leading, 4)
                                         Text(row.textNight ?? "")
                                             .font(.system(size: 11))

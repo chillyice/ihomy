@@ -99,6 +99,11 @@ struct TreeRelationLink: Identifiable, Hashable {
 }
 
 enum TreeSupport {
+    static func unlinkedAccounts(_ accounts: [TreeAccount], in members: [TreeMemberRow]) -> [TreeAccount] {
+        let linked = Set(members.compactMap(\.userId))
+        return accounts.filter { !linked.contains($0.id) }
+    }
+
     static func member(_ id: Int64?, in members: [TreeMemberRow]) -> TreeMemberRow? {
         guard let id else { return nil }
         return members.first(where: { $0.id == id })
