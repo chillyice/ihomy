@@ -49,6 +49,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -431,32 +433,18 @@ fun BlogListScreen(
                         }
                     }
                 } else if (palette.isWarm) {
-                    // 暖居:杂志式两列瀑布流(竖版卡片,封面置顶)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        // CSS column-count 先纵向阅读左列，再续到右列。
-                        val splitAt = (filteredList.size + 1) / 2
-                        val columns = listOf(filteredList.take(splitAt), filteredList.drop(splitAt))
-                        columns.forEach { colItems ->
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                colItems.forEach { blog ->
-                                    BlogCard(
-                                        blog = blog,
-                                        warm = true,
-                                        isTablet = isTablet,
-                                        canEdit = loggedIn && blogCanEdit(blog, isOwner, authUser?.id),
-                                        onClick = { onOpenBlog(blog.id) },
-                                        onEdit = { onEditBlog(blog.id) },
-                                        onDelete = { deleteBlogTarget = blog },
-                                        onTagClick = { tg -> activeTag = if (activeTag == tg) "" else tg },
-                                    )
-                                }
-                            }
+                    BlogColumns {
+                        filteredList.forEach { blog ->
+                            BlogCard(
+                                blog = blog,
+                                warm = true,
+                                isTablet = isTablet,
+                                canEdit = loggedIn && blogCanEdit(blog, isOwner, authUser?.id),
+                                onClick = { onOpenBlog(blog.id) },
+                                onEdit = { onEditBlog(blog.id) },
+                                onDelete = { deleteBlogTarget = blog },
+                                onTagClick = { tg -> activeTag = if (activeTag == tg) "" else tg },
+                            )
                         }
                     }
                 } else {
@@ -760,6 +748,47 @@ private fun BlogSingleInput(
             }
         },
     )
+}
+
+/** 对齐 Web column-count: 2 和 break-inside: avoid。保持顺序，以两列实际高度决定断点。 */
+internal fun blogColumnSplit(heights: List<Int>, gap: Int): Int {
+    if (heights.size < 2) return heights.size
+    val total = heights.sum() + gap * (heights.size - 2)
+    var left = 0
+    var best = Int.MAX_VALUE
+    var split = 1
+    for (index in 0 until heights.lastIndex) {
+        left += heights[index] + if (index == 0) 0 else gap
+        val taller = maxOf(left, total - left)
+        if (taller <= best) {
+            best = taller
+            split = index + 1
+        }
+    }
+    return split
+}
+
+@Composable
+private fun BlogColumns(content: @Composable () -> Unit) {
+    Layout(content = content, modifier = Modifier.fillMaxWidth()) { children, constraints ->
+        val gap = 16.dp.roundToPx()
+        val width = constraints.maxWidth
+        val column = ((width - gap) / 2).coerceAtLeast(0)
+        val cells = children.map { it.measure(Constraints.fixedWidth(column)) }
+        val split = blogColumnSplit(cells.map { it.height }, gap)
+        val offsets = IntArray(cells.size)
+        val heights = IntArray(2)
+        cells.forEachIndexed { index, cell ->
+            val side = if (index < split) 0 else 1
+            offsets[index] = heights[side] + if (index == 0 || index == split) 0 else gap
+            heights[side] = offsets[index] + cell.height
+        }
+        layout(width, maxOf(heights[0], heights[1]).coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            cells.forEachIndexed { index, cell ->
+                cell.placeRelative(if (index < split) 0 else width - column, offsets[index])
+            }
+        }
+    }
 }
 
 @Composable

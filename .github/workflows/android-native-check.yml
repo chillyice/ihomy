@@ -27,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-native-check-${{ github.ref }}-${{ inputs.layouts || contains(github.event.head_commit.message, '[layouts]') }}
+  group: android-native-check-${{ github.ref }}-${{ inputs.layouts || contains(github.event.head_commit.message, '[layouts]') }}-${{ contains(github.event.head_commit.message, '[hosted]') }}
   cancel-in-progress: true
 
 jobs:
@@ -121,7 +121,7 @@ jobs:
       fail-fast: false
       matrix:
         # 原生页按设备串行切换明暗。连续绘制的网页另开 AVD，避免共享渲染资源。
-        target: ${{ fromJSON(contains(github.event.head_commit.message, '[avds]') && '["android-phone","android-tablet","android-phone-dawn","android-phone-dusk","android-tablet-dawn","android-tablet-dusk"]' || '["web","android-phone","android-tablet","android-phone-dawn","android-phone-dusk","android-tablet-dawn","android-tablet-dusk"]') }}
+        target: ${{ fromJSON(contains(github.event.head_commit.message, '[hosted]') && '["android-phone-dawn","android-phone-dusk","android-tablet-dawn","android-tablet-dusk"]' || contains(github.event.head_commit.message, '[avds]') && '["android-phone","android-tablet","android-phone-dawn","android-phone-dusk","android-tablet-dawn","android-tablet-dusk"]' || '["web","android-phone","android-tablet","android-phone-dawn","android-phone-dusk","android-tablet-dawn","android-tablet-dusk"]') }}
     env:
       MODES: ${{ matrix.target == 'web' && 'phone-dawn,phone-dusk,tablet-dawn,tablet-dusk' || matrix.target == 'android-phone' && 'phone-dawn,phone-dusk' || matrix.target == 'android-tablet' && 'tablet-dawn,tablet-dusk' || '' }}
       TARGET: ${{ matrix.target }}
@@ -210,10 +210,13 @@ jobs:
           fi
           emulator -list-avds | grep -Fx ihomy_ci
           adb start-server
-          nohup emulator -avd ihomy_ci -port 5554 -accel on -gpu software -no-window -no-snapshot \
+          # KVM hosts have no hardware graphics. Keep WebView on GLES, without the Vulkan swapchain.
+          emulator -version | head -n 2
+          nohup emulator -avd ihomy_ci -port 5554 -accel on -gpu swiftshader -feature -Vulkan -no-window -no-snapshot \
             -no-boot-anim -no-audio -no-metrics -camera-back none -camera-front none -timezone Asia/Shanghai \
             -cores 2 -memory 3072 -netdelay none -netspeed full > "$RUNNER_TEMP/avd.log" 2>&1 </dev/null &
           emulator_pid=$!
+          echo "$emulator_pid" > "$RUNNER_TEMP/avd.pid"
           for attempt in {1..75}; do
             kill -0 "$emulator_pid" 2>/dev/null || { tail -35 "$RUNNER_TEMP/avd.log"; exit 1; }
             if adb -s emulator-5554 get-state 2>/dev/null | grep -qx device; then break; fi
@@ -234,7 +237,11 @@ jobs:
           df -h /
           timeout 10 adb -s emulator-5554 get-state || true
           timeout 15 adb -s emulator-5554 shell 'dumpsys window displays | grep mCurrentFocus; logcat -b events -d -s am_anr am_crash | tail -n 8' || true
-          grep -Ei 'PANIC|FATAL|emulator: ERROR|out of memory|VK_ERROR|segmentation fault' "$RUNNER_TEMP/avd.log" | tail -20 || true
+          if [[ -f "$RUNNER_TEMP/avd.pid" ]]; then
+            ps -p "$(cat "$RUNNER_TEMP/avd.pid")" -o pid,etimes,stat,pcpu,rss,comm || true
+            sudo journalctl -k -q --no-pager | grep -Ei 'qemu|killed process|oom-kill' | tail -10 || true
+            grep -Ei 'PANIC|FATAL|ERROR|emulator: WARNING|out of memory|segmentation fault|Vulkan|SwiftShader|OpenGL|renderer|gfxstream|crash report' "$RUNNER_TEMP/avd.log" | tail -35 || true
+          fi
       - name: Upload only synthetic screenshots and page metrics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

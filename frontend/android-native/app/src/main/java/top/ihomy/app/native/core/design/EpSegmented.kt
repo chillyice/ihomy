@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -72,7 +73,8 @@ internal fun EpSegmented(
                             role = if (toolbar) Role.Tab else Role.RadioButton,
                             onClick = { if (!active) onSelect(id) },
                         )
-                        .heightIn(min = 26.dp)
+                        .heightIn(min = if (toolbar || LocalWebToolbar.current) 44.dp else 26.dp)
+                    .then(if (toolbar && !equalWidth) Modifier.widthIn(min = 44.dp) else Modifier)
                         .padding(horizontal = if (equalWidth) 6.dp else 9.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
