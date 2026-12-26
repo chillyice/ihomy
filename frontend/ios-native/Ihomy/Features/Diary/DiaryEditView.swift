@@ -90,16 +90,47 @@ struct DiaryEditView: View {
         CGFloat(pageCount) * DiaryConstants.pageHeight
     }
 
-    private var compact: Bool {
-        mobile || env.layout.size.width < 784
-    }
-
     private var canUndo: Bool { historyIndex > 0 }
     private var canRedo: Bool { historyIndex < history.count - 1 }
 
     var body: some View {
+        editorWithPickers
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { saveDraftNow() }
+            }
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                Task { await handlePhoto(item) }
+            }
+            .alert("请输入内容", isPresented: $contentAlert) {
+                Button("好", role: .cancel) {}
+            }
+    }
+
+    private func drawingTools(compact: Bool) -> some View {
+        DiaryDoodleTray(
+            expanded: $trayExpanded,
+            activeBrush: $activeBrush,
+            brushSize: $brushSize,
+            brushAlpha: $brushAlpha,
+            brushColor: $brushColor,
+            brushColors: DiaryCatalog.inkColors,
+            canUndo: canUndo,
+            canRedo: canRedo,
+            compact: compact,
+            onUndo: undo,
+            onRedo: redo,
+            onBrushSelected: {
+                trayTouched = true
+                if compact { trayExpanded = false }
+            }
+        )
+    }
+
+    private var editorPage: some View {
         GeometryReader { geo in
-            let compactLayout = mobile || geo.size.width < 784
+            // 横排要同时容纳纸张、工具盘、间距和两侧留白。分屏时按实际可用宽度切换。
+            let compactLayout = mobile || geo.size.width < DiaryConstants.paperWidth + 272 + 16 + 48
             let sheetScale = min(1, max(0.4, (geo.size.width - (compactLayout ? 24 : 48)) / DiaryConstants.paperWidth))
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -122,41 +153,11 @@ struct DiaryEditView: View {
                                 .background(palette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
                         }
                         if compactLayout {
-                            DiaryDoodleTray(
-                                expanded: $trayExpanded,
-                                activeBrush: $activeBrush,
-                                brushSize: $brushSize,
-                                brushAlpha: $brushAlpha,
-                                brushColor: $brushColor,
-                                brushColors: DiaryCatalog.inkColors,
-                                canUndo: canUndo,
-                                canRedo: canRedo,
-                                compact: true,
-                                onUndo: undo,
-                                onRedo: redo,
-                                onBrushSelected: {
-                                    trayTouched = true
-                                    if compactLayout { trayExpanded = false }
-                                }
-                            )
+                            drawingTools(compact: true)
                         }
                         HStack(alignment: .top, spacing: 16) {
                             if !compactLayout {
-                                DiaryDoodleTray(
-                                    expanded: $trayExpanded,
-                                    activeBrush: $activeBrush,
-                                    brushSize: $brushSize,
-                                    brushAlpha: $brushAlpha,
-                                    brushColor: $brushColor,
-                                    brushColors: DiaryCatalog.inkColors,
-                                    canUndo: canUndo,
-                                    canRedo: canRedo,
-                                    compact: false,
-                                    onUndo: undo,
-                                    onRedo: redo,
-                                    onBrushSelected: { trayTouched = true }
-                                )
-                                .frame(width: 272)
+                                drawingTools(compact: false).frame(width: 272)
                             }
                             VStack(alignment: .leading, spacing: 10) {
                                 paperSheet(scale: compactLayout ? sheetScale : 1)
@@ -180,29 +181,28 @@ struct DiaryEditView: View {
         .navigationTitle(diaryId == nil ? "写日记" : "编辑日记")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: refreshToken) { await initialLoad() }
-        .onChange(of: content) { _, _ in markDirty() }
-        .onChange(of: mood) { _, _ in markDirty() }
-        .onChange(of: weather) { _, _ in markDirty() }
-        .onChange(of: date) { _, _ in markDirty() }
-        .onChange(of: time) { _, _ in markDirty() }
-        .onChange(of: visibility) { _, _ in markDirty() }
-        .onChange(of: strokes) { _, _ in markDirty() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .inactive || phase == .background {
-                saveDraftNow()
-            }
-        }
-        .onChange(of: photoItem) { _, item in
-            guard let item else { return }
-            Task { await handlePhoto(item) }
-        }
+    }
+
+    private var draftEditor: some View {
+        editorPage
+            .onChange(of: content) { _, _ in markDirty() }
+            .onChange(of: mood) { _, _ in markDirty() }
+            .onChange(of: weather) { _, _ in markDirty() }
+            .onChange(of: date) { _, _ in markDirty() }
+            .onChange(of: time) { _, _ in markDirty() }
+            .onChange(of: visibility) { _, _ in markDirty() }
+            .onChange(of: strokes) { _, _ in markDirty() }
+    }
+
+    private var editorWithPickers: some View {
+        draftEditor
         .sheet(item: $pickerKind) { kind in
             DiaryPickSheet(kind: kind, current: kind == .mood ? $mood : $weather)
                 .presentationDetents([.height(kind == .mood ? 430 : 350)])
                 .presentationBackground(palette.card)
         }
         .sheet(isPresented: $showDatePicker) {
-            DiaryDateTimeSheet(title: "选择日期", selection: $pickerDate, mode: .dateOnly) {
+            DiaryDateTimeSheet(title: "选择日期", selection: $pickerDate, mode: .date) {
                 date = pickerDate.isoDay
                 showDatePicker = false
             }
@@ -210,7 +210,7 @@ struct DiaryEditView: View {
             .presentationBackground(palette.card)
         }
         .sheet(isPresented: $showTimePicker) {
-            DiaryDateTimeSheet(title: "选择时间", selection: $pickerTime, mode: .timeOnly) {
+            DiaryDateTimeSheet(title: "选择时间", selection: $pickerTime, mode: .hourAndMinute) {
                 time = pickerTime.clockText
                 showTimePicker = false
             }
@@ -240,9 +240,6 @@ struct DiaryEditView: View {
             .background(palette.card)
             .presentationDetents([.medium, .large])
             .presentationBackground(palette.card)
-        }
-        .alert("请输入内容", isPresented: $contentAlert) {
-            Button("好", role: .cancel) {}
         }
     }
 
