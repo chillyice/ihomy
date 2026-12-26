@@ -116,10 +116,11 @@ object NavCatalog {
     /**
      * 把 /home/dashboard 的模块列表整理成入口:过滤无路由映射/停用/运维入口,
      * 追加虚拟入口「天气」「帮助」(不在 sys_home_module 中,与 Web 导航一致)。
+     * 原生版不提供运维入口,因此无论 hasOps 如何都不追加 /ops。
      */
-    fun entries(modules: List<HomeModule>): List<ModuleEntry> {
+    fun entries(modules: List<HomeModule>, hasOps: Boolean = false): List<ModuleEntry> {
         val list = modules
-            .filter { it.enabled != 0 && NAV_PATHS.containsKey(it.code) && it.code != "ops" }
+            .filter { it.enabled != 0 && NAV_PATHS.containsKey(it.code) && it.code != "ops" && it.code != "settings" }
             .map { module ->
                 ModuleEntry(
                     code = module.code,
@@ -130,12 +131,15 @@ object NavCatalog {
                 )
             }
             .toMutableList()
+        // 对齐 navModules.js rawNavItems:设置/帮助/天气/运维为不入 sys_home_module 的虚拟入口
+        list.add(ModuleEntry("settings", "设置", "/settings", GROUP_SYSTEM, 90))
         if (list.none { it.code == "weather" }) {
             list.add(ModuleEntry("weather", "天气", "/weather", GROUP_LIFE, 15))
         }
         if (list.none { it.code == "help" }) {
             list.add(ModuleEntry("help", "帮助", "/help", GROUP_SYSTEM, 92))
         }
+        // 原生版不做运维入口(计划 §3):hasOps 仅为签名兼容保留
         return list.sortedBy { it.sortOrder }
     }
 

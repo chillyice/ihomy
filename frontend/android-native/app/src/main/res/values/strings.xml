@@ -1,4 +1,110 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ihomy</string>
+    <!-- HMS Health Kit 的 AGC 应用 id(格式 appid=数字);AGC 配好后改这里 -->
+    <string name="hms_health_appid" translatable="false">appid=</string>
+    <!-- 健康数据(Health Connect 授权弹窗里的「为什么需要」说明页) -->
+    <string name="health_rationale_title">为什么要读取健康数据</string>
+    <string name="health_rationale_body">ihomy 只读取你授权的那几组健康数据(睡眠、活动、体征、身体成分),用来看自己的趋势,并在你允许时给家人看。数据只传到你家的 ihomy 服务器,不提供给任何第三方。你可以随时在「健康连接」里撤销授权,或在 ihomy 设置里清除已上传的数据。</string>
+    <string name="health_rationale_ok">知道了</string>
+    <!-- HMS Health Kit 的 AGC 应用 id(格式 appid=数字);AGC 配好后改这里 -->
+
+    <!-- 桌面卡片(默认中文;英文覆盖见 values-en) -->
+    <string name="widget_sign_in">打开 ihomy 登录后查看</string>
+    <string name="widget_loading">正在加载…</string>
+    <string name="widget_no_reminders">今天没有提醒</string>
+    <string name="widget_no_anniversary">暂无纪念日</string>
+    <string name="widget_today_desc">今天日期与最近日程</string>
+    <string name="widget_reminder_desc">今日提醒时刻清单</string>
+    <string name="widget_countdown_desc">下一个纪念日倒计时</string>
+    <string name="widget_book_desc">本月收支与结余</string>
+    <string name="widget_book_title">本月收支</string>
+    <string name="widget_book_expense">支出</string>
+    <string name="widget_book_income">收入</string>
+    <string name="widget_book_balance">结余</string>
+    <string name="widget_book_empty">本月还没有记录</string>
+    <string name="widget_book_count">共 %1$d 笔</string>
+    <string name="widget_book_month">%1$d月</string>
+    <string name="widget_toggle_done">标记完成</string>
+
+    <!-- 健康数据(Health Connect 授权弹窗里的「为什么需要」说明页) -->
+
+    <!-- 长按图标快捷方式(默认中文;英文覆盖见 values-en) -->
+    <string name="shortcut_schedule">今日日程</string>
+    <string name="shortcut_schedule_long">查看今天的提醒与计划</string>
+    <string name="shortcut_book">记账本</string>
+    <string name="shortcut_book_long">记录一笔家庭收支</string>
+    <string name="shortcut_chat">家庭聊天</string>
+    <string name="shortcut_chat_long">打开家庭聊天室</string>
+    <string name="shortcut_album">相册回忆</string>
+    <string name="shortcut_album_long">浏览家庭相册</string>
+    <string name="shortcut_book_new">记一笔</string>
+    <string name="shortcut_book_new_long">直接打开记一笔</string>
+    <string name="shortcut_reminder_new">新建提醒</string>
+    <string name="shortcut_reminder_new_long">打开新建提醒</string>
+    <string name="shortcut_book_voice">语音记账</string>
+    <string name="shortcut_book_voice_long">说一句就记账</string>
+    <string name="shortcut_search">搜索</string>
+    <string name="shortcut_search_long">搜索家庭内容</string>
+
+    <!-- 下拉栏磁贴 -->
+    <string name="tile_book_label">记账本</string>
+    <string name="tile_plan_label">今日日程</string>
+
+    <!-- 后台提示(A1 日程校准 / A2 未读) -->
+    <string name="notify_channel_reminders">日程提醒</string>
+    <string name="notify_channel_reminders_desc">日程到点提醒，带提示音</string>
+    <string name="notify_stale_title">最近的日程等你确认</string>
+    <string name="notify_stale_body">有 %1$d 条日程，点一下打开 ihomy 校准提醒</string>
+    <string name="notify_channel_updates">家庭动态</string>
+    <string name="notify_channel_updates_desc">约每 30 分钟检查一次聊天与通知未读</string>
+    <string name="notify_unread_title">家里有新消息</string>
+    <string name="notify_unread_body">聊天 %1$d 条 · 通知 %2$d 条</string>
+    <string name="notify_action_chat">打开聊天</string>
+    <string name="notify_action_notice">打开通知</string>
+
+    <!-- 后台消息提醒的前台服务常驻通知(低优先级、静音) -->
+    <string name="notify_channel_live">后台运行</string>
+    <string name="notify_channel_live_desc">保持 App 在后台运行，有新消息时提醒；常驻通知，不响铃</string>
+    <string name="notify_live_title">ihomy 正在后台运行</string>
+    <string name="notify_live_body">有新消息会在通知栏提醒；可在 App 设置里关闭</string>
+
+    <!-- 每日天气(每天一条,只进通知中心与锁屏) -->
+    <string name="notify_channel_weather">每日天气</string>
+    <string name="notify_channel_weather_desc">每天一条当天天气与出行建议，安静显示，不响铃</string>
+    <string name="notify_weather_title">%1$s · %2$d°~%3$d°</string>
+    <string name="notify_weather_title_now">%1$s · %2$d°</string>
+    <string name="notify_weather_title_fallback">今日天气</string>
+    <string name="notify_weather_now">现在%1$d°/体感%2$d°</string>
+    <string name="notify_weather_now_only">现在%1$d°</string>
+    <string name="notify_weather_wind">%1$s%2$s级</string>
+    <string name="notify_weather_air">空气%1$s</string>
+    <string name="notify_weather_sep">·</string>
+    <string name="notify_weather_pop">降水%1$d%%</string>
+    <string name="notify_weather_advice_warning">有%1$s%2$s预警，出门多留意</string>
+    <string name="notify_weather_advice_warning_plain">有%1$s预警，出门多留意</string>
+    <string name="notify_weather_advice_thunder">可能有雷雨，尽量别在户外久留</string>
+    <string name="notify_weather_advice_snow">有雪，出门慢一点，注意路滑</string>
+    <string name="notify_weather_advice_rain">可能有雨，出门带把伞</string>
+    <string name="notify_weather_advice_fog">能见度不高，出门留意路况</string>
+    <string name="notify_weather_advice_air">空气不太好，外出戴口罩</string>
+    <string name="notify_weather_advice_hot">天气偏热，记得多喝水</string>
+    <string name="notify_weather_advice_cold">气温偏低，注意保暖</string>
+    <string name="notify_weather_advice_big_diff">早晚温差大，出门带件外套</string>
+    <string name="notify_weather_advice_uv">紫外线偏强，记得防晒</string>
+    <string name="notify_weather_advice_windy">风有点大，注意防风</string>
+    <string name="notify_weather_advice_nice">天气不错，适合出门走走</string>
+
+    <!-- 闲时自动更新(设备空闲 + Wi-Fi 时下包;设备所有者才真静默,否则一条通知) -->
+    <string name="update_channel_name">版本更新</string>
+    <string name="update_channel_desc">新版本在后台下好后提示安装，不响铃</string>
+    <string name="update_ready_title">新版本已下载好</string>
+    <string name="update_ready_text">%1$s 已在后台准备好，点一下完成安装</string>
+    <string name="device_admin_label">ihomy 更新助手</string>
+    <string name="device_admin_desc">允许 ihomy 在后台静默安装自己的新版本（仅用于应用更新）</string>
+    <string name="widget_glance">今日速览</string>
+    <string name="widget_upcoming">下一项 · %1$s</string>
+    <string name="widget_pending">待办 · %1$d</string>
+    <string name="widget_anniv">纪念日 · %1$s 天</string>
+    <string name="shortcut_shopping">添加购物项</string>
 </resources>

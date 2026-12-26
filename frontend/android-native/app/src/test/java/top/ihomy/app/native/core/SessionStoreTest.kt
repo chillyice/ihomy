@@ -7,6 +7,7 @@ import kotlinx.serialization.encodeToString
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,6 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import top.ihomy.app.nativeclient.features.auth.AccountGate
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.auth.InMemorySessionStorage
 import top.ihomy.app.nativeclient.core.auth.SessionState
@@ -73,6 +75,140 @@ class SessionStoreTest {
     private fun seed(access: String, refresh: String, user: AuthUser? = AuthUser(1, "u", "昵称", role = "OWNER")) {
         val stored = StoredSession(accessToken = access, refreshToken = refresh, user = user)
         storage.write(ApiEnvelopeParser.json.encodeToString(stored))
+    }
+
+    private fun agreement(version: String, accepted: Boolean, id: Long = 1): MockResponse {
+        val sections = """[{"title":"测试","paragraphs":["正文"]}]"""
+        val document = """{"version":"$version","edition":"1","sections":{"zh-CN":$sections,"en":$sections}}"""
+        return json("""{"code":0,"data":{"userId":$id,"accepted":$accepted,"policy":{"agreement":$document}}}""")
+    }
+
+    @Test
+    fun interruptedRefreshKeepsSessionAndRecoversToAgreement() = runTest {
+        seed(validToken(), jwt(now / 1000 + 86_400))
+        val session = newSession()
+        session.bootstrap()
+        val gate = AccountGate(ApiClient(http, session), session)
+        now += 3_700_000
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        gate.reload(allowOffline = true)
+        assertTrue(session.isLoggedIn)
+        assertEquals(AccountGate.Phase.Offline, gate.phase)
+        server.enqueue(json("""{"code":0,"data":{"accessToken":"${validToken()}"}}"""))
+        server.enqueue(agreement("updated", accepted = false))
+        gate.reload(allowOffline = true)
+        assertEquals(AccountGate.Phase.Review, gate.phase)
+        assertFalse(gate.showPages)
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        gate.reload(allowOffline = true)
+        assertFalse(gate.showPages)
+        assertEquals(AccountGate.Phase.Failed, gate.phase)
+    }
+
+    @Test
+    fun networkLossDuring401RecoveryDoesNotBecomeLogout() = runTest {
+        seed(validToken(), jwt(now / 1000 + 86_400))
+        val session = newSession()
+        session.bootstrap()
+        server.enqueue(json("""{"code":401,"message":"登录已过期"}"""))
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        val error = runCatching { ApiClient(http, session).get<String>("/test") }.exceptionOrNull()
+        assertTrue("expected a transport failure, got ${error?.javaClass?.simpleName}", error is ApiError.Transport)
+        assertTrue(session.isLoggedIn)
+        assertEquals(2, server.requestCount)
+        // 401 和续期会复用同一条连接。服务端收到续期请求后断开才能稳定复现此分支。
+        assertEquals("/api/test", server.takeRequest().path)
+        assertEquals("/api/auth/refresh", server.takeRequest().path)
+    }
+
+    @Test
+    fun rejectsAnotherAccountOrIncompleteAgreement() = runTest {
+        seed(validToken(), "refresh")
+        val session = newSession()
+        session.bootstrap()
+        val gate = AccountGate(ApiClient(http, session), session)
+        server.enqueue(agreement("a", accepted = true, id = 2))
+        server.enqueue(agreement("", accepted = true))
+        repeat(2) {
+            gate.reload()
+            assertEquals(AccountGate.Phase.Failed, gate.phase)
+            assertFalse(gate.showPages)
+        }
+    }
+
+    @Test
+    fun confirmsOnlyAfterCheckingAndReloadsChangedVersions() = runTest {
+        seed(validToken(), "refresh")
+        val session = newSession()
+        session.bootstrap()
+        val gate = AccountGate(ApiClient(http, session), session)
+        server.enqueue(agreement("a", false))
+        server.enqueue(json("""{"code":409,"message":"已换版"}"""))
+        server.enqueue(agreement("b", false))
+        server.enqueue(json("""{"code":0}"""))
+        gate.reload()
+        assertEquals(AccountGate.Phase.Review, gate.phase)
+        gate.accept(false, "a")
+        gate.accept(true, "b")
+        assertEquals(1, server.requestCount)
+        gate.accept(true, "a")
+        assertEquals("b", gate.policy?.agreement?.version)
+        assertFalse(gate.showPages)
+        gate.accept(true, "a")
+        assertEquals(3, server.requestCount)
+        gate.accept(true, "b")
+        assertEquals(AccountGate.Phase.Ready, gate.phase)
+        assertEquals("GET", server.takeRequest().method)
+        assertEquals("""{"accepted":true,"version":"a"}""", server.takeRequest().body.readUtf8())
+        assertEquals("GET", server.takeRequest().method)
+        assertEquals("""{"accepted":true,"version":"b"}""", server.takeRequest().body.readUtf8())
+    }
+
+    @Test
+    fun accountBoundaryAfterReauthenticationAndRestrictedRecheck() = runTest {
+        seed(validToken(), "refresh")
+        val session = newSession()
+        session.bootstrap()
+        val api = ApiClient(http, session)
+        val gate = AccountGate(api, session)
+        server.enqueue(json("""{"code":401}""", 401))
+        server.enqueue(json("""{"code":0,"data":{"accessToken":"${validToken()}"}}"""))
+        server.enqueue(json("""{"code":40322}""", 403))
+        assertTrue(runCatching { api.get<Unit>("/blocked") }.isFailure)
+        assertEquals(session.sessionGeneration to 40322, api.accountBoundary.value)
+        server.enqueue(agreement("c", true))
+        gate.reload()
+        assertNull(api.accountBoundary.value)
+        gate.restrict()
+        server.enqueue(agreement("c", true))
+        server.enqueue(json("""{"code":40321}""", 403))
+        gate.reload()
+        assertEquals(AccountGate.Phase.Restricted, gate.phase)
+        assertEquals(session.sessionGeneration to 40321, api.accountBoundary.value)
+        server.enqueue(agreement("c", true))
+        server.enqueue(json("""{"code":0}"""))
+        gate.reload()
+        assertEquals(AccountGate.Phase.Ready, gate.phase)
+        assertNull(api.accountBoundary.value)
+    }
+
+    @Test
+    fun dropsLateSuccessOrBoundaryAfterLogout() = runTest {
+        for (blocked in listOf(false, true)) {
+            seed(validToken(), "refresh")
+            val session = newSession()
+            session.bootstrap()
+            val api = ApiClient(http, session)
+            val error = runCatching {
+                api.sessionRequest {
+                    session.clearLocalSession()
+                    if (blocked) throw ApiError.Business(40322, "已换版")
+                    null
+                }
+            }.exceptionOrNull()
+            assertTrue(error is ApiError.Business)
+            assertNull(api.accountBoundary.value)
+        }
     }
 
     @Test
@@ -192,6 +328,25 @@ class SessionStoreTest {
     }
 
     @Test
+    fun refreshSelectingFallbackFamilyNeverReplaysTheOldWrite() = runTest {
+        seed(validToken(), jwt(now / 1000 + 86_400), AuthUser(1, "u", role = "MEMBER", familyId = 3))
+        val session = newSession()
+        session.bootstrap()
+        val previous = session.sessionGeneration
+        server.enqueue(json("""{"code":401}""", 401))
+        server.enqueue(json(
+            """{"code":0,"data":{"accessToken":"${validToken()}","user":{"id":1,"username":"u","familyId":4}}}""",
+        ))
+        val error = runCatching { ApiClient(http, session).post<Unit>("/old-family/operation") }.exceptionOrNull()
+        assertTrue(error is ApiError.Business)
+        assertTrue(session.sessionGeneration > previous)
+        assertEquals(4L, session.currentUserSnapshot()?.familyId)
+        assertEquals(2, server.requestCount)
+        assertEquals("/api/old-family/operation", server.takeRequest().path)
+        assertEquals("/api/auth/refresh", server.takeRequest().path)
+    }
+
+    @Test
     fun apiClientReplaysOnceAfterBusiness401WithRefreshedToken() = runTest {
         val oldAccess = validToken()
         val newAccess = validToken()
@@ -300,31 +455,56 @@ class SessionStoreTest {
     }
 
     @Test
-    fun applyFromWebUpdatesTokensUserAndPersists() = runTest {
-        seed(validToken(), "r1")
+    fun profileChangesPersistOnlyForTheActiveFamily() = runTest {
+        val expected = AuthUser(8, "member", "旧昵称", role = "MEMBER", familyId = 12, avatar = "/files/old")
+        seed(validToken(), jwt(now / 1000 + 86_400), expected)
         val session = newSession()
         session.bootstrap()
-        val newAccess = validToken()
+        session.updateProfile(expected, "新昵称", null, "AWAY")
+        session.updateProfile(expected.copy(familyId = 13), "其他家庭", "/files/stale")
+        session.updateProfile(expected.copy(id = 9), "其他成员", "/files/another")
+        val changed = expected.copy(nickname = "新昵称", avatar = null, presenceStatus = "AWAY")
+        assertEquals(SessionState.Authenticated(changed), session.state.value)
+        val restored = newSession()
+        restored.bootstrap()
+        assertEquals(changed, restored.currentUserSnapshot())
+        restored.clearLocalSession()
+        restored.updateProfile(expected, "已登出", null)
+        assertNull(storage.read())
+        assertEquals(SessionState.LoggedOut, restored.state.value)
+    }
 
-        val changed = session.applyFromWeb(
-            accessToken = newAccess,
-            refreshToken = "r-web",
-            userInfoJson = """{"id":9,"username":"webuser","nickname":"网页登录","role":"MEMBER"}""",
+    @Test
+    fun staleUnauthorizedCannotClearANewerToken() = runTest {
+        val token = validToken()
+        seed(token, jwt(now / 1000 + 86_400))
+        val session = newSession()
+        session.bootstrap()
+        session.clearLocalSession(session.sessionGeneration, "old")
+        session.clearLocalSession(session.sessionGeneration - 1, token)
+        assertEquals(token, session.accessTokenSnapshot())
+        assertNotNull(storage.read())
+    }
+
+    @Test
+    fun lateRefreshCannotRestoreLoggedOutSession() = runTest {
+        val token = validToken()
+        seed(token, jwt(now / 1000 + 86_400))
+        val session = newSession()
+        session.bootstrap()
+        server.enqueue(
+            json("""{"code":0,"data":{"accessToken":"late","refreshToken":"r-late"}}""")
+                .setBodyDelay(200, TimeUnit.MILLISECONDS),
         )
-        assertTrue(changed)
-        assertEquals(newAccess, session.accessTokenSnapshot())
-        assertEquals("r-web", session.refreshTokenSnapshot())
-        assertEquals("网页登录", session.currentUserSnapshot()?.nickname)
-        assertEquals("MEMBER", session.currentUserSnapshot()?.role)
-        assertTrue(storage.read()!!.contains("r-web"))
-
-        // 相同令牌不再重复覆盖
-        assertFalse(session.applyFromWeb(newAccess, "r-web", null))
-        // 空白 access 直接忽略
-        assertFalse(session.applyFromWeb("", "r-x", null))
-        // 不识别的 userInfo 不影响令牌同步
-        assertTrue(session.applyFromWeb(validToken(), "r2", "not-json"))
-        assertEquals("r2", session.refreshTokenSnapshot())
+        val pending = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            session.refreshAfterUnauthorized(token)
+        }
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS))
+        session.clearLocalSession()
+        assertNull(pending.await())
+        assertNull(storage.read())
+        assertEquals("", session.accessTokenSnapshot())
+        assertEquals(SessionState.LoggedOut, session.state.value)
     }
 
     @Test

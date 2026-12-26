@@ -1,26 +1,17 @@
 package top.ihomy.app.nativeclient.features.tasks
 
-import androidx.compose.foundation.background
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,36 +19,45 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
-import top.ihomy.app.nativeclient.core.design.ChoiceChip
 import top.ihomy.app.nativeclient.core.design.EmptyState
+import top.ihomy.app.nativeclient.core.design.EpButton
+import top.ihomy.app.nativeclient.core.design.EpButtonKind
+import top.ihomy.app.nativeclient.core.design.EpCard
+import top.ihomy.app.nativeclient.core.design.EpConfirmDialog
+import top.ihomy.app.nativeclient.core.design.EpDialog
+import top.ihomy.app.nativeclient.core.design.EpField
+import top.ihomy.app.nativeclient.core.design.EpInput
+import top.ihomy.app.nativeclient.core.design.EpNumberInput
+import top.ihomy.app.nativeclient.core.design.EpRadio
+import top.ihomy.app.nativeclient.core.design.EpScaffold
+import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
+import top.ihomy.app.nativeclient.core.design.EpTabs
+import top.ihomy.app.nativeclient.core.design.EpTag
+import top.ihomy.app.nativeclient.core.design.EpTagKind
 import top.ihomy.app.nativeclient.core.design.ErrorState
-import top.ihomy.app.nativeclient.core.design.IhomyCard
-import top.ihomy.app.nativeclient.core.design.IhomyTextField
 import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
-import top.ihomy.app.nativeclient.core.design.PageHeader
-import top.ihomy.app.nativeclient.core.design.SectionLabel
-import top.ihomy.app.nativeclient.core.design.SmallPrimaryButton
-import top.ihomy.app.nativeclient.core.design.TagChip
-import top.ihomy.app.nativeclient.core.design.paperGround
+import top.ihomy.app.nativeclient.core.design.WebToolbar
 import top.ihomy.app.nativeclient.core.models.CreateTaskRequest
 import top.ihomy.app.nativeclient.core.models.TaskItem
 import top.ihomy.app.nativeclient.core.net.ApiError
 
 /**
- * 悬赏任务原生页:列表 + 领取/放弃/申报完成/确认结算/取消 + 发布任务。
- * 状态机与后端 TaskService 一致:OPEN → IN_PROGRESS → REVIEW → DONE / CANCELLED。
+ * 悬赏任务原生页:1:1 移植 task/Task.vue。
+ * 状态机 OPEN → IN_PROGRESS → REVIEW → DONE / CANCELLED;按身份与状态渲染领取/放弃/完成/确认/取消与发布弹窗。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TasksScreen(
     onBack: () -> Unit,
@@ -65,27 +65,42 @@ fun TasksScreen(
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
-    val device = LocalDeviceLayout.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val loggedIn = env.session.isLoggedIn
+    val myId = env.session.currentUserSnapshot()?.id?.takeIf { it > 0 }
 
-    val me = env.session.currentUserSnapshot()?.id
     var tasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var actingId by remember { mutableStateOf<Long?>(null) }
+    var filter by rememberSaveable { mutableStateOf("all") }
 
     var showCreate by remember { mutableStateOf(false) }
     var createTitle by remember { mutableStateOf("") }
     var createDesc by remember { mutableStateOf("") }
     var createRewardType by remember { mutableStateOf("NONE") }
-    var createPoints by remember { mutableStateOf("") }
+    var createPoints by remember { mutableStateOf("10") }
     var createItem by remember { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
     var createError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(refreshKey) {
+    var confirmAction by remember { mutableStateOf<String?>(null) }
+    var confirmTask by remember { mutableStateOf<TaskItem?>(null) }
+
+    fun toast(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    LaunchedEffect(refreshKey, loggedIn) {
+        if (!loggedIn) {
+            tasks = emptyList()
+            error = null
+            loading = false
+            return@LaunchedEffect
+        }
         loading = true
         error = null
         try {
@@ -98,12 +113,13 @@ fun TasksScreen(
     }
 
     fun runAction(task: TaskItem, action: String) {
-        if (actingId != null) return
+        if (actingId != null || taskActions(task, myId).none { it.key == action }) return
         actingId = task.id
         actionError = null
         scope.launch {
             try {
                 env.api.post<Unit>("/task/${task.id}/$action")
+                toast("操作成功")
                 refreshKey++
             } catch (e: Exception) {
                 actionError = (e as? ApiError)?.userMessage ?: "操作失败，请稍后重试"
@@ -113,20 +129,39 @@ fun TasksScreen(
         }
     }
 
+    fun doAction(task: TaskItem, key: String) {
+        if (confirmMessage(key) != null) {
+            confirmAction = key
+            confirmTask = task
+        } else {
+            runAction(task, key)
+        }
+    }
+
+    fun openEditor() {
+        createTitle = ""
+        createDesc = ""
+        createRewardType = "NONE"
+        createPoints = "10"
+        createItem = ""
+        createError = null
+        showCreate = true
+    }
+
     fun submitCreate() {
         if (creating) return
         val title = createTitle.trim()
         if (title.isEmpty()) {
-            createError = "请填写任务标题"
+            val message = "请填写任务标题"
+            createError = message
+            toast(message)
             return
         }
         val points = createPoints.trim().toIntOrNull()
         if (createRewardType == "POINTS" && (points == null || points <= 0)) {
-            createError = "请填写正整数积分"
-            return
-        }
-        if (createRewardType == "ITEM" && createItem.trim().isEmpty()) {
-            createError = "请填写奖励物品"
+            val message = "请填写积分数量"
+            createError = message
+            toast(message)
             return
         }
         creating = true
@@ -143,11 +178,12 @@ fun TasksScreen(
                         rewardItem = if (createRewardType == "ITEM") createItem.trim() else null,
                     ),
                 )
+                toast("任务已发布")
                 showCreate = false
                 createTitle = ""
                 createDesc = ""
                 createRewardType = "NONE"
-                createPoints = ""
+                createPoints = "10"
                 createItem = ""
                 refreshKey++
             } catch (e: Exception) {
@@ -158,122 +194,217 @@ fun TasksScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
-        PageHeader(
-            title = "悬赏任务",
-            subtitle = if (tasks.isNotEmpty()) "共 ${tasks.size} 个任务" else null,
-            onBack = onBack,
-            actions = {
-                TextButton(onClick = { onOpenWeb("/task", "任务管理") }) {
-                    Text("网页版", color = palette.text2, fontSize = 13.sp)
-                }
-                IconButton(onClick = { refreshKey++ }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "刷新", tint = palette.text2)
-                }
-                TextButton(onClick = {
-                    createError = null
-                    showCreate = true
-                }) {
-                    Text("发布", color = palette.brand, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
-            },
-        )
+    val filtered = when (filter) {
+        "mine" -> if (myId == null) emptyList() else tasks.filter { it.createdBy == myId }
+        "claim" -> if (myId == null) emptyList() else tasks.filter { it.assigneeId == myId }
+        else -> tasks
+    }
 
+    EpScaffold(
+        title = "任务悬赏",
+        subtitle = if (tasks.isNotEmpty()) "共 ${tasks.size} 个任务" else null,
+        onBack = onBack,
+        onRefresh = { refreshKey++ },
+    ) {
+        WebToolbar {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                EpTabletToolbarActions(
+                    title = "任务悬赏",
+                    webPath = null,
+                    onOpenWeb = null,
+                    onRefresh = { refreshKey++ },
+                )
+                Spacer(Modifier.weight(1f))
+                if (loggedIn) {
+                    EpButton(text = "发布任务", onClick = { openEditor() }, kind = EpButtonKind.Primary)
+                }
+            }
+        }
+        EpTabs(
+            tabs = listOf("all" to "全部", "mine" to "我发布的", "claim" to "我领取的"),
+            selected = filter,
+            onSelect = { filter = it },
+        )
         if (actionError != null) {
             Text(
                 text = actionError.orEmpty(),
                 color = palette.danger,
                 fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = device.pagePadding, vertical = 2.dp),
+                modifier = Modifier.padding(bottom = 10.dp),
             )
         }
-
         when {
+            !loggedIn -> EmptyState("登录后即可发布与领取家庭任务")
             loading && tasks.isEmpty() -> LoadingState()
-            error != null && tasks.isEmpty() -> ErrorState(message = error.orEmpty(), onRetry = { refreshKey++ })
-            tasks.isEmpty() -> EmptyState("还没有悬赏任务，点右上角「发布」创建一个吧")
+            error != null -> ErrorState(message = error.orEmpty(), onRetry = { refreshKey++ })
+            filtered.isEmpty() -> EmptyState(
+                when (filter) {
+                    "mine" -> "还没有发布过任务"
+                    "claim" -> "还没有领取过任务"
+                    else -> "还没有任务，发布第一个悬赏吧"
+                },
+            )
             else -> Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = device.pagePadding, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                tasks.forEach { task ->
+                filtered.forEach { task ->
                     TaskCard(
                         task = task,
-                        me = me,
-                        busy = actingId == task.id,
-                        onAction = { action -> runAction(task, action) },
+                        me = myId,
+                        busy = actingId != null || loading,
+                        onAction = { key -> doAction(task, key) },
                     )
                 }
-                Spacer(Modifier.height(16.dp))
             }
         }
     }
 
+    val taskToConfirm = confirmTask
+    val actionKey = confirmAction
+    if (taskToConfirm != null && actionKey != null) {
+        val message = confirmMessage(actionKey)
+        if (message != null) {
+            EpConfirmDialog(
+                title = "提示",
+                message = message,
+                onDismiss = {
+                    confirmAction = null
+                    confirmTask = null
+                },
+                onConfirm = {
+                    confirmAction = null
+                    confirmTask = null
+                    runAction(taskToConfirm, actionKey)
+                },
+                busy = actingId != null,
+            )
+        }
+    }
+
     if (showCreate) {
-        AlertDialog(
-            onDismissRequest = { if (!creating) showCreate = false },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = palette.card,
-            titleContentColor = palette.text,
-            textContentColor = palette.text2,
-            title = { Text("发布悬赏任务") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    IhomyTextField(
-                        value = createTitle,
-                        onValueChange = { createTitle = it },
-                        label = "任务标题",
-                        placeholder = "例如：帮忙浇一周的花",
+        EpDialog(
+            title = "发布任务",
+            onDismiss = { if (!creating) showCreate = false },
+            width = 460.dp,
+            footer = {
+                EpButton(
+                    text = "取消",
+                    onClick = { if (!creating) showCreate = false },
+                    kind = EpButtonKind.Default,
+                    enabled = !creating,
+                    dialog = true,
+                )
+                EpButton(
+                    text = "保存",
+                    onClick = { submitCreate() },
+                    kind = EpButtonKind.Primary,
+                    enabled = !creating,
+                    loading = creating,
+                    dialog = true,
+                )
+            },
+        ) {
+            EpField(label = "任务标题") {
+                EpInput(
+                    value = createTitle,
+                    maxLength = 100,
+                    onValueChange = { createTitle = it },
+                    placeholder = "如：今晚洗碗、帮忙拿快递",
+                )
+            }
+            EpField(label = "任务描述") {
+                EpInput(
+                    value = createDesc,
+                    maxLength = 500,
+                    onValueChange = { createDesc = it },
+                    placeholder = "补充说明（可选）",
+                    singleLine = false,
+                    minHeight = 74.dp,
+                )
+            }
+            EpField(label = "奖励") {
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    EpRadio(
+                        label = "无奖励",
+                        selected = createRewardType == "NONE",
+                        onClick = { createRewardType = "NONE" },
                     )
-                    IhomyTextField(
-                        value = createDesc,
-                        onValueChange = { createDesc = it },
-                        label = "任务说明（选填）",
-                        singleLine = false,
+                    EpRadio(
+                        label = "积分",
+                        selected = createRewardType == "POINTS",
+                        onClick = { createRewardType = "POINTS" },
                     )
-                    SectionLabel("奖励类型")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ChoiceChip("无奖励", createRewardType == "NONE") { createRewardType = "NONE" }
-                        ChoiceChip("积分", createRewardType == "POINTS") { createRewardType = "POINTS" }
-                        ChoiceChip("物品", createRewardType == "ITEM") { createRewardType = "ITEM" }
-                    }
-                    if (createRewardType == "POINTS") {
-                        IhomyTextField(
-                            value = createPoints,
-                            onValueChange = { createPoints = it.filter { ch -> ch.isDigit() } },
-                            label = "奖励积分",
-                            keyboardType = KeyboardType.Number,
-                        )
-                    } else if (createRewardType == "ITEM") {
-                        IhomyTextField(
-                            value = createItem,
-                            onValueChange = { createItem = it },
-                            label = "奖励物品",
-                            placeholder = "例如：一支冰淇淋",
-                        )
-                    }
-                    if (createError != null) {
-                        Text(createError.orEmpty(), color = palette.danger, fontSize = 13.sp)
-                    }
+                    EpRadio(
+                        label = "物品描述",
+                        selected = createRewardType == "ITEM",
+                        onClick = { createRewardType = "ITEM" },
+                    )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { submitCreate() }, enabled = !creating) {
-                    Text(if (creating) "发布中…" else "发布", color = palette.brand, fontWeight = FontWeight.SemiBold)
+            }
+            if (createRewardType == "POINTS") {
+                EpField(label = "积分数量") {
+                    EpNumberInput(
+                        value = createPoints,
+                        onValueChange = { createPoints = it.filter { ch -> ch.isDigit() }.take(6) },
+                        min = 1,
+                    )
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { if (!creating) showCreate = false }) {
-                    Text("取消", color = palette.text2)
+            }
+            if (createRewardType == "ITEM") {
+                EpField(label = "物品奖励") {
+                    EpInput(
+                        value = createItem,
+                        maxLength = 100,
+                        onValueChange = { createItem = it },
+                        placeholder = "如：一杯奶茶、周末免做家务一天",
+                    )
                 }
-            },
-        )
+            }
+            if (createError != null) {
+                Text(
+                    text = createError.orEmpty(),
+                    color = palette.danger,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+        }
     }
 }
 
+// ---------- 卡片 ----------
+
+internal data class TaskAction(
+    val key: String,
+    val label: String,
+    val kind: EpButtonKind,
+)
+
+internal fun taskActions(task: TaskItem, me: Long?): List<TaskAction> {
+    if (me == null) return emptyList()
+    val status = task.status?.uppercase()
+    val isCreator = task.createdBy == me
+    val isAssignee = task.assigneeId == me
+
+    return buildList {
+        if (status == "OPEN" && !isCreator) {
+            add(TaskAction("claim", "领取", EpButtonKind.Primary))
+        }
+        if (status == "IN_PROGRESS" && isAssignee) {
+            add(TaskAction("finish", "完成任务", EpButtonKind.Primary))
+            add(TaskAction("abandon", "放弃", EpButtonKind.Default))
+        }
+        if (status == "REVIEW" && isCreator) {
+            add(TaskAction("confirm", "确认完成并结算", EpButtonKind.Success))
+        }
+        if ((status == "OPEN" || status == "IN_PROGRESS") && isCreator) {
+            add(TaskAction("cancel", "取消任务", EpButtonKind.Danger))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskCard(
     task: TaskItem,
@@ -282,77 +413,103 @@ private fun TaskCard(
     onAction: (String) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val status = task.status?.uppercase() ?: "OPEN"
-    val isCreator = me != null && task.createdBy == me
-    val isAssignee = me != null && task.assigneeId == me
+    val status = task.status?.uppercase().orEmpty()
+    val actions = taskActions(task, me)
 
-    IhomyCard(padding = PaddingValues(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    EpCard(padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(
                 text = task.title.ifBlank { "未命名任务" },
                 color = palette.text,
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.height(0.dp))
-            TagChip(statusLabel(status), color = statusColor(status))
-        }
-        val description = task.description?.takeIf { it.isNotBlank() }
-        if (description != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(description, color = palette.text2, fontSize = 13.sp)
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val reward = rewardText(task)
-            if (reward != null) {
-                TagChip(reward, color = palette.warning)
-            }
-            Text(
-                text = buildString {
-                    append("发布：${task.creatorName ?: "成员"}")
-                    val assignee = task.assigneeName
-                    if (!assignee.isNullOrBlank()) append(" · 领取：$assignee")
-                },
-                color = palette.text3,
-                fontSize = 11.sp,
+            EpTag(
+                text = statusLabel(status),
+                kind = statusTagKind(status),
             )
         }
-        val actions = buildList {
-            when {
-                status == "OPEN" && !isCreator -> add("claim" to "领取")
-                status == "IN_PROGRESS" && isAssignee -> {
-                    add("finish" to "申报完成")
-                    add("abandon" to "放弃")
-                }
-                status == "REVIEW" && isCreator -> add("confirm" to "确认结算")
-            }
-            if (isCreator && status in listOf("OPEN", "IN_PROGRESS", "REVIEW")) add("cancel" to "取消")
+
+        val description = task.description?.takeIf { it.isNotBlank() }
+        if (description != null) {
+            Text(
+                text = description,
+                color = palette.text2,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
         }
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = "发布者 ${task.creatorName ?: "成员"}",
+                color = palette.text2,
+                fontSize = 12.sp,
+            )
+            val assignee = task.assigneeName
+            if (!assignee.isNullOrBlank()) {
+                Text(
+                    text = "领取人 $assignee",
+                    color = palette.text2,
+                    fontSize = 12.sp,
+                )
+            }
+            Text(
+                text = rewardText(task),
+                color = palette.warning,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            val time = formatDateTimeSlash(task.createdAt).take(16)
+            if (time.isNotEmpty()) {
+                Text(
+                    text = time,
+                    color = palette.text2,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+
         if (actions.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
+            val phone = LocalDeviceLayout.current.isPhone
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                actions.forEach { (action, label) ->
-                    if (action == "finish" || action == "claim" || action == "confirm") {
-                        SmallPrimaryButton(
-                            text = if (busy) "处理中…" else label,
-                            onClick = { if (!busy) onAction(action) },
-                            enabled = !busy,
-                        )
-                    } else {
-                        TextButton(onClick = { if (!busy) onAction(action) }, enabled = !busy) {
-                            Text(label, color = palette.text2, fontSize = 13.sp)
-                        }
-                    }
+                actions.forEach { action ->
+                    EpButton(
+                        text = action.label,
+                        modifier = if (phone) Modifier.weight(1f) else Modifier,
+                        onClick = { onAction(action.key) },
+                        kind = action.kind,
+                        small = true,
+                        plain = true,
+                        enabled = !busy,
+                    )
                 }
             }
         }
     }
+}
+
+// ---------- 文本与辅助 ----------
+
+private fun confirmMessage(key: String): String? = when (key) {
+    "finish" -> "确认已完成该任务并提交给发布者验收吗？"
+    "confirm" -> "确认任务完成吗？积分奖励将发放给领取人。"
+    "cancel" -> "确定取消该任务吗？"
+    else -> null
 }
 
 private fun statusLabel(status: String): String = when (status) {
@@ -361,23 +518,24 @@ private fun statusLabel(status: String): String = when (status) {
     "REVIEW" -> "待确认"
     "DONE" -> "已完成"
     "CANCELLED" -> "已取消"
-    else -> status
+    else -> status.ifBlank { "状态未知" }
 }
 
-@Composable
-private fun statusColor(status: String): androidx.compose.ui.graphics.Color {
-    val palette = LocalPalette.current
-    return when (status) {
-        "OPEN" -> palette.brand
-        "IN_PROGRESS" -> palette.warning
-        "REVIEW" -> palette.leaf
-        "DONE" -> palette.green
-        else -> palette.text3
-    }
+private fun statusTagKind(status: String): EpTagKind = when (status) {
+    "OPEN" -> EpTagKind.Danger
+    "IN_PROGRESS" -> EpTagKind.Warning
+    "REVIEW" -> EpTagKind.Info
+    "DONE" -> EpTagKind.Success
+    else -> EpTagKind.Info
 }
 
-private fun rewardText(task: TaskItem): String? = when (task.rewardType?.uppercase()) {
-    "POINTS" -> (task.rewardPoints?.takeIf { it > 0 })?.let { "$it 积分" }
-    "ITEM" -> task.rewardItem?.takeIf { it.isNotBlank() }
-    else -> null
+private fun rewardText(task: TaskItem): String = when (task.rewardType?.uppercase()) {
+    "POINTS" -> "奖励 ${task.rewardPoints} 积分"
+    "ITEM" -> "奖励 ${task.rewardItem.orEmpty()}"
+    else -> "无奖励"
+}
+
+private fun formatDateTimeSlash(value: String?): String {
+    if (value.isNullOrBlank()) return ""
+    return value.replace("T", " ").replace('-', '/').take(19)
 }

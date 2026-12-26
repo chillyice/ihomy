@@ -18,10 +18,9 @@ const val QUICK_ALBUM_NAME = "随手拍"
 
 /**
  * 对齐 web `utils/quickCapture.js`:找到可写的同名「随手拍」相册(共享来源/只读的不算),
- * 找不到就新建一个,再把选中的图片以 multipart 上传进去。返回上传成功数量。
+ * 找不到就新建一个。拍摄原片和没有系统相机时的选图共用相册。
  */
-suspend fun quickCaptureUpload(context: Context, env: AppEnvironment, uris: List<Uri>): Int {
-    if (uris.isEmpty()) return 0
+internal suspend fun quickAlbumId(env: AppEnvironment): Long {
     val albums = env.api.get<List<AlbumItem>>("/album/list")
     val existing = albums.firstOrNull {
         it.name == QUICK_ALBUM_NAME && !it.readOnly && it.sharedFrom.isNullOrBlank()
@@ -30,6 +29,12 @@ suspend fun quickCaptureUpload(context: Context, env: AppEnvironment, uris: List
         "/album",
         CreateAlbumRequest(name = QUICK_ALBUM_NAME, type = "public", visibility = "FAMILY"),
     )
+    return album.id
+}
+
+suspend fun quickCaptureUpload(context: Context, env: AppEnvironment, uris: List<Uri>): Int {
+    if (uris.isEmpty()) return 0
+    val albumId = quickAlbumId(env)
     val tempFiles = mutableListOf<File>()
     try {
         val parts = withContext(Dispatchers.IO) {
@@ -63,7 +68,7 @@ suspend fun quickCaptureUpload(context: Context, env: AppEnvironment, uris: List
             }
         }
         if (parts.isEmpty()) throw ApiError.Business(0, "没有读取到可上传的图片")
-        env.api.postMultipart<Unit>("/album/${album.id}/photos", parts)
+        env.api.postMultipart<Unit>("/album/$albumId/photos", parts)
         return parts.size
     } finally {
         withContext(Dispatchers.IO) { tempFiles.forEach { runCatching { it.delete() } } }

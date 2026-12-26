@@ -35,8 +35,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +52,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageShader
@@ -56,6 +61,8 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -76,18 +83,18 @@ import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.theme.Palette
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 
-/** 把 128dp 见方的纹理图铺成可平铺的 ShaderBrush(对齐 web 的 128px 纹理块) */
+/** 对齐 Web background-size，默认纸纹为 128dp，日记本布纹为 96/110dp。 */
 @Composable
-private fun rememberTiledBrush(@DrawableRes resId: Int): Brush? {
+internal fun rememberTiledBrush(@DrawableRes resId: Int, tileDp: Int = 128): Brush? {
     val context = LocalContext.current
     val density = LocalDensity.current.density
-    return remember(resId, density) {
+    return remember(resId, density, tileDp) {
         runCatching {
             val raw = BitmapFactory.decodeResource(context.resources, resId)
             if (raw == null) {
                 null
             } else {
-                val target = (128 * density).toInt().coerceAtLeast(64)
+                val target = (tileDp * density).toInt().coerceAtLeast(64)
                 val scaled = if (raw.width == target && raw.height == target) {
                     raw
                 } else {
@@ -101,20 +108,39 @@ private fun rememberTiledBrush(@DrawableRes resId: Int): Brush? {
 
 /**
  * 页面大底,对应 web 暖居的纸纹承托面(`--home-paper-ground`):
- * 底色上叠 128dp 纤维纸纹,再盖一层卡片色薄纱(默认 76%)。
+ * 首页在 128dp 纤维上铺背景色薄纱。业务页使用书页色洗和右上角椭圆提亮。
  * 光尘用纯色 bg;流动玻璃用柔和渐变近似极光底。
  */
 @Composable
 fun Modifier.paperGround(
     palette: Palette = LocalPalette.current,
-    wash: Float = 0.76f,
+    home: Boolean = false,
 ): Modifier {
     val grain = rememberTiledBrush(R.drawable.paper_grain)
     return when {
         palette.isWarm && grain != null -> drawBehind {
             drawRect(palette.bg)
             drawRect(brush = grain)
-            drawRect(palette.card.copy(alpha = wash))
+            if (home) {
+                drawRect(palette.bg.copy(alpha = 0.76f))
+            } else {
+                val wash = palette.card.copy(alpha = if (palette.isDark) 0.91f else 0.78f)
+                drawRect(wash)
+                if (!size.isEmpty()) {
+                    // CSS radial-gradient(ellipse at 68% 12%, wash, transparent 80%)
+                    val center = Offset(size.width * 0.68f, size.height * 0.12f)
+                    val radius = center.x * kotlin.math.sqrt(2f) * 0.8f
+                    clipRect {
+                        scale(scaleX = 1f, scaleY = (size.height - center.y) / center.x, pivot = center) {
+                            drawCircle(
+                                brush = Brush.radialGradient(listOf(wash, wash.copy(alpha = 0f)), center, radius),
+                                radius = radius,
+                                center = center,
+                            )
+                        }
+                    }
+                }
+            }
         }
         palette.isLiquid -> background(
             Brush.linearGradient(
@@ -135,7 +161,7 @@ fun Modifier.clothBackground(palette: Palette = LocalPalette.current): Modifier 
     return when {
         palette.isWarm && cloth != null -> drawBehind {
             drawRect(palette.card2)
-            drawRect(brush = cloth, alpha = 0.34f)
+            drawRect(brush = cloth, blendMode = BlendMode.Softlight)
         }
         palette.isWarm -> background(palette.card2)
         palette.isLiquid -> background(palette.card.copy(alpha = 0.72f))
@@ -259,13 +285,13 @@ fun SecondaryButton(
     val shape = RoundedCornerShape(12.dp)
     val interaction = remember { MutableInteractionSource() }
     val bg = when {
-        palette.isWarm && !palette.isDark -> Color(0xFFF3EEE6)
+        palette.isWarm -> palette.line
         palette.isDark -> Color.White.copy(alpha = 0.12f)
         else -> palette.card2
     }
     val fg = when {
+        palette.isWarm -> palette.text
         palette.isDark -> Color(0xFFE8DCC8)
-        palette.isWarm -> Color(0xFF5C4C3D)
         else -> palette.text
     }
     Box(
@@ -274,6 +300,7 @@ fun SecondaryButton(
             .height(44.dp)
             .clip(shape)
             .background(if (enabled) bg else palette.card2)
+            .then(if (palette.isWarm) Modifier.border(1.dp, palette.line, shape) else Modifier)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -369,32 +396,33 @@ fun IhomyTextField(
     }
 }
 
+/**
+ * web `.section-label`:16sp/600,左侧 3px 叶绿竖条 + padding-left 10px。
+ * 默认不带外边距(放进工具栏时 web 也是 margin 0),需要间距由调用方或 GcCardHeading 处理。
+ */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(16.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(palette.leaf),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = text,
-            color = palette.text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
+    Text(
+        text = text,
+        color = palette.text,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier
+            .drawBehind {
+                val barWidth = 3.dp.toPx()
+                drawRect(
+                    color = palette.leaf,
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
+                    size = androidx.compose.ui.geometry.Size(barWidth, size.height),
+                )
+            }
+            .padding(start = 13.dp),
+    )
 }
 
 @Composable
-private fun HeaderIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun HeaderGlyphButton(glyph: EpGlyph, label: String, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
     Box(
@@ -404,11 +432,10 @@ private fun HeaderIconButton(icon: ImageVector, label: String, onClick: () -> Un
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = palette.text,
-            modifier = Modifier.size(20.dp),
+        EpGlyphIcon(
+            glyph = glyph,
+            tint = if (palette.isDark && palette.isWarm) Color(0xFFE8DCC8) else palette.text,
+            size = 18.dp,
         )
     }
 }
@@ -431,8 +458,9 @@ fun PageHeader(
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (onBack != null) {
                 val shape = RoundedCornerShape(10.dp)
@@ -445,14 +473,12 @@ fun PageHeader(
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "返回",
+                    EpGlyphIcon(
+                        glyph = EpGlyph.ArrowLeft,
                         tint = palette.text2,
-                        modifier = Modifier.size(18.dp),
+                        size = 16.dp,
                     )
                 }
-                Spacer(Modifier.width(10.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -480,6 +506,7 @@ fun PageHeader(
     }
 
     val goHome = LocalGoHome.current
+    val headerOnDark = palette.isDark && palette.isWarm
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -492,29 +519,46 @@ fun PageHeader(
                 .height(48.dp)
                 .padding(start = 8.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (onBack != null) {
-                HeaderIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
+                HeaderGlyphButton(EpGlyph.ArrowLeft, "返回", onBack)
             }
             if (onBack != null && goHome != null) {
-                HeaderIconButton(Icons.Filled.Home, "首页", goHome)
+                HeaderGlyphButton(EpGlyph.HomeFilled, "首页", goHome)
             }
-            Text(
-                text = title,
-                color = palette.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp),
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!LocalMobileTabHasActive.current) {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 7.dp)
+                            .size(7.dp)
+                            .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 2.dp))
+                            .background(palette.leaf),
+                    )
+                }
+                Text(
+                    text = title,
+                    color = if (headerOnDark) Color(0xFFE8DCC8) else palette.text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                content = actions,
             )
-            actions()
         }
         HorizontalDivider(
             thickness = 1.dp,
-            color = if (palette.isWarm) palette.border else palette.line,
+            color = if (palette.isWarm) palette.border else if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f),
         )
     }
 }
@@ -663,22 +707,26 @@ fun IhomySwitch(
     enabled: Boolean = true,
 ) {
     val palette = LocalPalette.current
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-        modifier = modifier,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = palette.brandText,
-            checkedTrackColor = palette.brand,
-            checkedBorderColor = palette.brand,
-            uncheckedThumbColor = palette.text3,
-            uncheckedTrackColor = palette.card2,
-            uncheckedBorderColor = palette.border,
-            disabledCheckedTrackColor = palette.card2,
-            disabledUncheckedTrackColor = palette.card2,
-        ),
-    )
+    val position by animateDpAsState(if (checked) 20.dp else 0.dp, label = "switch")
+    // Web 的轨道 40×20、圆钮 16，点击区域保留 48dp，支持读屏与键盘切换。
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .alpha(if (enabled) 1f else 0.6f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 40.dp, height = 20.dp)
+                .background(if (checked) palette.brand else palette.border, CircleShape)
+                .padding(2.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.offset(x = position).size(16.dp).background(Color.White, CircleShape))
+        }
+    }
 }
 
 @Composable

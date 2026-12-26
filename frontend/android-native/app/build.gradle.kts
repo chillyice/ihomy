@@ -33,6 +33,11 @@ android {
     namespace = "top.ihomy.app.nativeclient"
     compileSdk = 36
 
+    // 与 Web 早安和天气窗共用相同的场景原图。
+    sourceSets.getByName("main").assets.srcDir("../../src/assets/morning")
+    sourceSets.getByName("main").assets.srcDir("../../src/assets/lighting")
+    sourceSets.getByName("main").assets.srcDir("../../src/assets/windowdesk")
+
     defaultConfig {
         applicationId = ihomyApplicationId
         minSdk = 29
@@ -116,6 +121,13 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
+    implementation(libs.coil.svg)
+    implementation(libs.pdfbox.android)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.health.connect)
+    implementation(libs.huawei.health)
+    implementation(libs.guava)
+    implementation(libs.stream.webrtc)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

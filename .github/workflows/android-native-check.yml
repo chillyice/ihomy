@@ -1,0 +1,96 @@
+name: Android Native build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Build an additional unsigned device APK for offline signing
+        type: boolean
+        default: false
+  push:
+    branches: ['verify/android-native-*']
+    paths:
+      - '.github/workflows/android-native-check.yml'
+      - 'frontend/android-native/**'
+      - 'frontend/src/assets/lighting/**'
+      - 'frontend/src/assets/morning/**'
+      - 'frontend/src/assets/windowdesk/**'
+      - 'VERSION'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-native-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: frontend/android-native
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            frontend/android-native/**/*.gradle.kts
+            frontend/android-native/gradle/libs.versions.toml
+            frontend/android-native/gradle/wrapper/gradle-wrapper.properties
+      - name: Validate wrapper and use the original Gradle distribution on GitHub
+        run: |
+          set -euo pipefail
+          test ! -f ../android/keystore.properties
+          # https://gradle.org/release-checksums/
+          echo '7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+          wrapper=gradle/wrapper/gradle-wrapper.properties
+          grep -q '/gradle-8.14.3-bin.zip$' "$wrapper"
+          sed -i -e 's|^distributionUrl=.*|distributionUrl=https://services.gradle.org/distributions/gradle-8.14.3-bin.zip|' \
+            -e '/^distributionSha256Sum=/d' "$wrapper"
+          printf '\ndistributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531\n' >> "$wrapper"
+      - name: Unit tests and isolated debug APK
+        run: |
+          bash gradlew --no-daemon --no-parallel --max-workers=2 --console=plain \
+            '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' '-Pkotlin.compiler.execution.strategy=in-process' \
+            '-Pihomy.apiBase=http://127.0.0.1:19482/api' '-Pihomy.applicationId=top.ihomy.app.reviews26' \
+            :app:testDebugUnitTest :app:assembleDebug
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET, zipfile
+          root = pathlib.Path('app/build')
+          suites = [ET.parse(p).getroot() for p in (root / 'test-results/testDebugUnitTest').glob('TEST-*.xml')]
+          tests = sum(int(s.get('tests')) for s in suites)
+          print(f'{len(suites)} suites, {tests} tests')
+          assert tests > 0 and not any(int(s.get('failures')) + int(s.get('errors')) for s in suites)
+          with zipfile.ZipFile(root / 'outputs/apk/debug/app-debug.apk') as apk:
+              for resource in ['assets/hd/coffee.webp', 'assets/hd/journal.webp', 'assets/window-aperture.png']:
+                  assert apk.getinfo(resource).file_size > 0, resource
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ihomy-android-loopback-${{ github.run_number }}
+          path: frontend/android-native/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Build unsigned device APK without test overrides
+        if: ${{ inputs.release == true }}
+        run: |
+          bash gradlew --no-daemon --no-parallel --max-workers=2 --console=plain \
+            '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' '-Pkotlin.compiler.execution.strategy=in-process' \
+            :app:assembleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ inputs.release == true }}
+        with:
+          name: ihomy-android-unsigned-${{ github.run_number }}
+          path: frontend/android-native/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

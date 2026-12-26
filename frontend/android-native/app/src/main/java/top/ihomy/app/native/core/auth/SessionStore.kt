@@ -1,5 +1,9 @@
 package top.ihomy.app.nativeclient.core.auth
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +47,9 @@ class SessionStore(
     private var user: AuthUser? = null
     private var shareToken: String? = null
     private val refreshMutex = Mutex()
+    private data class RefreshOutage(val generation: Long, val error: ApiError.Transport)
+    @Volatile private var lastOutage: RefreshOutage? = null
+    private val mutationMutex = Mutex()
 
     val isLoggedIn: Boolean
         get() = _state.value is SessionState.Authenticated
@@ -62,31 +69,35 @@ class SessionStore(
 
     fun currentUserSnapshot(): AuthUser? = user
 
+    @Volatile
+    var sessionGeneration = 0L
+        private set
+
     // MARK: - 启动恢复
 
     suspend fun bootstrap() {
         if (_state.value != SessionState.Booting) return
-        val stored = readStored()
-        if (stored == null) {
-            clearLocalSession()
-            return
+        // 首次读取、写入和清除都可能阻塞在 Keystore 或磁盘，不能占用主线程。
+        val accessExpired = mutate {
+            if (_state.value != SessionState.Booting) return@mutate false
+            val stored = readStored()
+            if (stored == null) {
+                _state.value = SessionState.LoggedOut
+                return@mutate false
+            }
+            val now = clock()
+            val expired = stored.accessToken.isEmpty() || Jwt.isExpired(stored.accessToken, now)
+            if (expired && (stored.refreshToken.isEmpty() || Jwt.isExpired(stored.refreshToken, now, 0L))) {
+                clearLocked()
+                return@mutate false
+            }
+            accessToken = stored.accessToken
+            refreshToken = stored.refreshToken
+            user = stored.user
+            shareToken = stored.shareToken
+            publishState()
+            expired && user?.mustChangePassword != true
         }
-        val now = clock()
-        val accessExpired = stored.accessToken.isEmpty() || Jwt.isExpired(stored.accessToken, now)
-        val refreshExpired = stored.refreshToken.isEmpty() || Jwt.isExpired(stored.refreshToken, now, 0L)
-        if (accessExpired && refreshExpired) {
-            clearLocalSession()
-            return
-        }
-        accessToken = stored.accessToken
-        refreshToken = stored.refreshToken
-        user = stored.user
-        shareToken = stored.shareToken
-        if (user?.mustChangePassword == true) {
-            _state.value = SessionState.MustChangePassword(user)
-            return
-        }
-        _state.value = SessionState.Authenticated(user)
         if (accessExpired) {
             // 启动静默续期:有效 refresh 才能续,失败时 401 已清会话、网络错误保留登录态
             try {
@@ -110,6 +121,7 @@ class SessionStore(
         captchaId: String,
         captchaCode: String,
     ): AuthUser? {
+        val started = sessionGeneration
         val request = LoginRequest(
             email = email.trim(),
             password = password,
@@ -118,13 +130,13 @@ class SessionStore(
         )
         val element = http.postJson("/auth/login", json.encodeToString(request))
         val response = decodeEnvelopeData<TokenResponse>(element)
-        applyTokenResponse(response)
-        return user
+        return applyTokenResponse(response, started, newLogin = true)
     }
 
     // MARK: - 改密(含首登强制改密)
 
     suspend fun changePassword(oldPassword: String, newPassword: String): AuthUser? {
+        val started = sessionGeneration
         val request = ChangePasswordRequest(oldPassword, newPassword)
         val element = http.putJson(
             "/profile/password",
@@ -132,19 +144,33 @@ class SessionStore(
             token = accessToken.takeIf { it.isNotEmpty() },
         )
         val response = decodeEnvelopeData<TokenResponse>(element)
-        if (response.user == null && user != null) {
-            user = user?.copy(mustChangePassword = false)
+        return applyTokenResponse(response, started, passwordChanged = true)
+    }
+
+    /** 资料保存后同步头部、我的与下次启动的缓存，迟到的旧家庭响应不得跨会话写入。 */
+    suspend fun updateProfile(
+        expected: AuthUser,
+        nickname: String?,
+        avatar: String?,
+        presenceStatus: String? = expected.presenceStatus,
+    ) = refreshMutex.withLock {
+        mutate {
+            val current = user ?: return@mutate
+            if (!isLoggedIn || current.id != expected.id || current.familyId != expected.familyId) return@mutate
+            user = current.copy(nickname = nickname, avatar = avatar, presenceStatus = presenceStatus)
+            persist()
+            publishState()
         }
-        applyTokenResponse(response)
-        return user
     }
 
     // MARK: - 登出
 
     suspend fun logout() {
-        val token = accessToken
-        val refresh = refreshToken
-        clearLocalSession()
+        val (token, refresh) = mutate {
+            val credentials = accessToken to refreshToken
+            clearLocked()
+            credentials
+        }
         if (token.isEmpty() && refresh.isEmpty()) return
         try {
             http.postJson(
@@ -160,20 +186,28 @@ class SessionStore(
     // MARK: - 令牌
 
     /** 发请求前调用:有效 access 直接用,过期则先续期 */
-    suspend fun validAccessToken(): String? {
+    suspend fun validAccessToken(): String? = optionalToken { accessTokenForRequest() }
+
+    // 图片和通知可以暂时拿不到令牌。业务请求必须区分网络失败与身份真正失效。
+    private suspend fun optionalToken(read: suspend () -> String?): String? = try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    internal suspend fun accessTokenForRequest(): String? {
+        val generation = sessionGeneration
         val token = accessToken
         if (token.isNotEmpty() && !Jwt.isExpired(token, clock())) {
             return token
         }
         if (refreshToken.isNotEmpty() && !Jwt.isExpired(refreshToken, clock(), 0L)) {
-            return try {
-                refreshAccessToken()
-            } catch (_: Exception) {
-                null
-            }
+            return refreshAccessToken()
         }
-        if (_state.value != SessionState.Booting) {
-            clearLocalSession()
+        if (_state.value !is SessionState.Booting && _state.value !is SessionState.LoggedOut) {
+            clearLocalSession(generation, token)
         }
         return null
     }
@@ -182,34 +216,57 @@ class SessionStore(
      * 业务 401 后调用:服务端已拒绝 sentToken,即便本地看未过期也必须换新令牌;
      * 单飞排队期间别的请求已换新则直接复用。refresh 不可用或失败返回 null。
      */
-    suspend fun refreshAfterUnauthorized(sentToken: String): String? = refreshMutex.withLock {
-        val current = accessToken
-        if (current.isNotEmpty() && current != sentToken && !Jwt.isExpired(current, clock())) {
-            return@withLock current
-        }
-        if (refreshToken.isEmpty() || Jwt.isExpired(refreshToken, clock(), 0L)) {
-            return@withLock null
-        }
-        return@withLock try {
-            performRefresh()
-        } catch (_: Exception) {
-            null
+    suspend fun refreshAfterUnauthorized(sentToken: String): String? =
+        optionalToken { refreshForRequest(sentToken) }
+
+    internal suspend fun refreshForRequest(sentToken: String): String? {
+        val generation = sessionGeneration
+        val before = lastOutage
+        return refreshMutex.withLock {
+            checkGeneration(generation)
+            val current = accessToken
+            if (current.isNotEmpty() && current != sentToken && !Jwt.isExpired(current, clock())) {
+                return@withLock current
+            }
+            if (refreshToken.isEmpty() || Jwt.isExpired(refreshToken, clock(), 0L)) {
+                if (current == sentToken) clearLocalSession(generation, sentToken)
+                return@withLock null
+            }
+            refreshOnce(before)
         }
     }
 
-    /** 单飞续期:并发调用在互斥锁上排队,锁内发现已换新有效令牌直接复用 */
-    suspend fun refreshAccessToken(): String = refreshMutex.withLock {
-        val current = accessToken
-        if (current.isNotEmpty() && !Jwt.isExpired(current, clock())) {
-            return@withLock current
+    /** 同时等待的请求共享成功或传输错误。网络恢复后的下一次调用可立即重试。 */
+    suspend fun refreshAccessToken(): String {
+        val generation = sessionGeneration
+        val before = lastOutage
+        return refreshMutex.withLock {
+            checkGeneration(generation)
+            val current = accessToken
+            if (current.isNotEmpty() && !Jwt.isExpired(current, clock())) {
+                return@withLock current
+            }
+            refreshOnce(before)
         }
-        performRefresh()
+    }
+
+    private suspend fun refreshOnce(before: RefreshOutage?): String {
+        val latest = lastOutage
+        if (latest != null && latest !== before && latest.generation == sessionGeneration) throw latest.error
+        val generation = sessionGeneration
+        return try {
+            performRefresh().also { lastOutage = null }
+        } catch (e: ApiError.Transport) {
+            if (generation == sessionGeneration) lastOutage = RefreshOutage(generation, e)
+            throw e
+        }
     }
 
     private suspend fun performRefresh(): String {
+        val started = sessionGeneration
         val currentRefresh = refreshToken
         if (currentRefresh.isEmpty()) {
-            clearLocalSession()
+            clearLocalSession(started)
             throw ApiError.Business(401, "登录状态已失效，请重新登录")
         }
         try {
@@ -218,23 +275,26 @@ class SessionStore(
                 json.encodeToString(RefreshRequest(currentRefresh)),
             )
             val response = decodeEnvelopeData<TokenResponse>(element)
-            accessToken = response.accessToken
-            if (!response.refreshToken.isNullOrEmpty()) {
-                refreshToken = response.refreshToken
+            return mutate {
+                checkGeneration(started)
+                accessToken = response.accessToken
+                if (!response.refreshToken.isNullOrEmpty()) refreshToken = response.refreshToken
+                val nextUser = response.user
+                if (nextUser != null) {
+                    if (nextUser.id != user?.id || nextUser.familyId != user?.familyId || nextUser.mustChangePassword) {
+                        // 原家庭成员被移除时，续期响应可能直接切入备用家庭。
+                        sessionGeneration++
+                        shareToken = null
+                    }
+                    user = nextUser
+                }
+                if (response.shareToken != null) shareToken = response.shareToken
+                persist()
+                publishState()
+                accessToken
             }
-            if (response.user != null) {
-                user = response.user
-            }
-            if (response.shareToken != null) {
-                shareToken = response.shareToken
-            }
-            persist()
-            if (user?.mustChangePassword == true) {
-                _state.value = SessionState.MustChangePassword(user)
-            }
-            return accessToken
         } catch (e: ApiError) {
-            if (e.isUnauthorized) clearLocalSession()
+            if (e.isUnauthorized) clearLocalSession(started)
             throw e
         }
     }
@@ -242,50 +302,34 @@ class SessionStore(
     // MARK: - 家庭切换(返回新令牌)
 
     suspend fun switchFamily(familyId: Long, setDefault: Boolean): AuthUser? {
-        val token = validAccessToken() ?: throw ApiError.Business(401, "登录状态已失效，请重新登录")
+        val started = sessionGeneration
+        val token = accessTokenForRequest() ?: throw ApiError.Business(401, "登录状态已失效，请重新登录")
         val element = http.postJson(
             "/auth/family/switch",
             json.encodeToString(SwitchFamilyRequest(familyId, setDefault)),
             token = token,
         )
         val response = decodeEnvelopeData<TokenResponse>(element)
-        applyTokenResponse(response)
-        return user
-    }
-
-    // MARK: - WebView 容器令牌回写
-
-    /**
-     * Web 页面内续期/切家庭后把 localStorage 里的新令牌同步回原生会话。
-     * 仅在令牌确实变化时覆盖,返回是否发生了同步。
-     */
-    fun applyFromWeb(accessToken: String, refreshToken: String, userInfoJson: String?): Boolean {
-        if (accessToken.isEmpty()) return false
-        val sameTokens = accessToken == this.accessToken &&
-            (refreshToken.isEmpty() || refreshToken == this.refreshToken)
-        if (sameTokens) return false
-        this.accessToken = accessToken
-        if (refreshToken.isNotEmpty()) this.refreshToken = refreshToken
-        if (!userInfoJson.isNullOrBlank()) {
-            try {
-                val parsed = json.decodeFromString<AuthUser>(userInfoJson)
-                if (parsed.id != 0L || parsed.username.isNotEmpty()) {
-                    user = parsed
-                }
-            } catch (_: Exception) {
-                // userInfo 结构不认识时保留原用户,令牌已是最新
-            }
-        }
-        persist()
-        if (_state.value is SessionState.Authenticated) {
-            _state.value = SessionState.Authenticated(user)
-        }
-        return true
+        return applyTokenResponse(response, started)
     }
 
     // MARK: - 本地会话
 
-    fun clearLocalSession() {
+    // 仅本地原子修改放在不可取消区。网络等待在锁外，登出不必等待续期请求。
+    private suspend fun <T> mutate(block: () -> T): T = withContext(Dispatchers.IO + NonCancellable) {
+        mutationMutex.withLock { block() }
+    }
+
+    suspend fun clearLocalSession(generation: Long = sessionGeneration, rejectedToken: String? = null) {
+        mutate {
+            if (generation == sessionGeneration && (rejectedToken == null || accessToken == rejectedToken)) {
+                clearLocked()
+            }
+        }
+    }
+
+    private fun clearLocked() {
+        sessionGeneration++
         accessToken = ""
         refreshToken = ""
         user = null
@@ -294,16 +338,32 @@ class SessionStore(
         _state.value = SessionState.LoggedOut
     }
 
-    private fun applyTokenResponse(response: TokenResponse) {
+    private fun checkGeneration(started: Long) {
+        if (started != sessionGeneration) throw ApiError.Business(409, "登录状态已变化")
+    }
+
+    private suspend fun applyTokenResponse(
+        response: TokenResponse,
+        started: Long,
+        newLogin: Boolean = false,
+        passwordChanged: Boolean = false,
+    ): AuthUser? = mutate {
+        checkGeneration(started)
+        sessionGeneration++
         accessToken = response.accessToken
         refreshToken = response.refreshToken.orEmpty()
-        if (response.user != null) {
-            user = response.user
+        user = response.user ?: when {
+            newLogin -> null
+            passwordChanged -> user?.copy(mustChangePassword = false)
+            else -> user
         }
-        if (response.shareToken != null) {
-            shareToken = response.shareToken
-        }
+        shareToken = response.shareToken ?: if (passwordChanged) shareToken else null
         persist()
+        publishState()
+        user
+    }
+
+    private fun publishState() {
         _state.value = if (user?.mustChangePassword == true) {
             SessionState.MustChangePassword(user)
         } else {

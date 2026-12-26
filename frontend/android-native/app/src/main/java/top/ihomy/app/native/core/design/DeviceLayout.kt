@@ -26,6 +26,12 @@ val LocalDeviceLayout = staticCompositionLocalOf { DeviceLayout(isTablet = false
 /** 子页面页头的「回首页」动作,由主壳注入;独立页面(登录)为 null */
 val LocalGoHome = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/** 显式「网页版」入口须直达站内 WebView，普通页内链接仍优先匹配原生路由。 */
+val LocalOpenWebVersion = staticCompositionLocalOf<((String, String) -> Unit)?> { null }
+
+/** 底栏当前是否有高亮格;没有时手机页头标题前补叶绿小点(web MobileLayout 标题位置提示) */
+val LocalMobileTabHasActive = staticCompositionLocalOf { true }
+
 /** 纯函数判定(便于单测):短边 ≥600dp 且当前窗口宽 >768dp 才走平板桌面外壳 */
 fun classifyDeviceLayout(widthDp: Int, heightDp: Int, smallestWidthDp: Int = 0): DeviceLayout {
     val shortest = if (smallestWidthDp > 0) smallestWidthDp else minOf(widthDp, heightDp)

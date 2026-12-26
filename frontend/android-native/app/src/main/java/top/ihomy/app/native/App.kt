@@ -21,36 +21,123 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import top.ihomy.app.nativeclient.core.PublicShareTarget
 import top.ihomy.app.nativeclient.core.auth.SessionState
+import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.IhomyTheme
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.paperGround
+import top.ihomy.app.nativeclient.core.parsePublicShareLink
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
+import top.ihomy.app.nativeclient.features.album.AlbumSharedScreen
+import top.ihomy.app.nativeclient.features.auth.AccountBoundaryScreen
+import top.ihomy.app.nativeclient.features.auth.AccountGate
+import top.ihomy.app.nativeclient.features.auth.rememberAccountGate
 import top.ihomy.app.nativeclient.features.auth.ForcePasswordChangeScreen
 import top.ihomy.app.nativeclient.features.auth.LoginScreen
+import top.ihomy.app.nativeclient.features.health.HealthDataManager
+import top.ihomy.app.nativeclient.features.health.HealthPrefs
+import top.ihomy.app.nativeclient.features.health.HealthSharedScreen
 import top.ihomy.app.nativeclient.features.main.MainShell
+import top.ihomy.app.nativeclient.features.weather.SunInfo
+import top.ihomy.app.nativeclient.features.weather.isNightAt
+import top.ihomy.app.nativeclient.core.net.decodeEnvelopeData
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import top.ihomy.app.nativeclient.features.settings.AppUpdateDialogHost
+import top.ihomy.app.nativeclient.platform.LiveController
+import top.ihomy.app.nativeclient.platform.LocalPrefs
+import top.ihomy.app.nativeclient.platform.PhotoBackupManager
+import top.ihomy.app.nativeclient.platform.WidgetBridge
 
 val LocalEnvironment = staticCompositionLocalOf<AppEnvironment> { error("AppEnvironment 未提供") }
 
 @Composable
-fun IhomyApp(env: AppEnvironment) {
+fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = null, shareTick: Int = 0) {
     val theme by env.themeStore.theme.collectAsState()
     val mode by env.themeStore.mode.collectAsState()
     val palette = remember(theme, mode) { ThemePalettes.palette(theme, mode) }
     val sessionState by env.session.state.collectAsState()
+    val autoMode by env.themeStore.autoMode.collectAsState()
+    val user = (sessionState as? SessionState.Authenticated)?.user
+    val gate = rememberAccountGate(env, sessionState)
+    val authorized = gate?.phase == AccountGate.Phase.Ready
+    val focused = LocalWindowInfo.current.isWindowFocused
+    var sunInfo by remember(user?.id, user?.familyId) { mutableStateOf<SunInfo?>(null) }
+    LaunchedEffect(autoMode, focused, user?.id, user?.familyId, authorized) {
+        if (!autoMode || !focused || (user != null && !authorized)) return@LaunchedEffect
+        var retryAfter = 0L
+        while (isActive) {
+            val now = System.currentTimeMillis()
+            if (sunInfo?.isNightAt(now) == null && now >= retryAfter) {
+                retryAfter = now + 5 * 60_000
+                try {
+                    sunInfo = if (user != null) {
+                        env.api.get<SunInfo>("/public/sun-info")
+                    } else {
+                        decodeEnvelopeData<SunInfo>(env.http.get("/public/sun-info"))
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // 无日表时用本地时钟，弱网下避免持续请求。
+                }
+            }
+            env.themeStore.refreshAutoMode(sunInfo?.isNightAt(System.currentTimeMillis()))
+            delay(60_000)
+        }
+    }
 
+    val appContext = LocalContext.current.applicationContext
+    val readingVersion by LocalPrefs.readingVersion.collectAsState()
+    val largerText = remember(readingVersion) { LocalPrefs.largerPref(appContext) }
+    val baseDensity = LocalDensity.current
+    val readingDensity = remember(baseDensity, largerText) {
+        if (largerText) Density(baseDensity.density, baseDensity.fontScale * 1.2f) else baseDensity
+    }
     LaunchedEffect(Unit) {
         env.session.bootstrap()
+        // MainActivity.onResume 已按前台节流规则安排更新检查。
+    }
+
+    // 登录态变化:同步桌面卡片令牌/后台提醒服务;登出清理健康自动同步与卡片口令
+    LaunchedEffect(sessionState::class, user?.id, user?.familyId, gate?.generation, gate?.phase) {
+        val state = sessionState
+        // 启动读取尚未结束时不清除桌面卡片，否则会丢失缓存并重复触发任务。
+        if (state == SessionState.Booting || gate?.phase == AccountGate.Phase.Checking ||
+            gate?.phase == AccountGate.Phase.Offline) return@LaunchedEffect
+        if (state is SessionState.Authenticated && authorized) {
+            LiveController.sync(appContext, true)
+            launch { WidgetBridge.syncToken(appContext, env) }
+            runCatching { PhotoBackupManager.bind(env, appContext) }
+        } else {
+            LiveController.sync(appContext, false)
+            WidgetBridge.clearToken(appContext)
+        }
+        if (state == SessionState.LoggedOut) {
+            runCatching { HealthDataManager.clearAutoSync(appContext) }
+            HealthPrefs.setAutoTokenId(appContext, null)
+        }
     }
 
     // 状态栏 / 导航栏图标深浅跟随 ihomy 主题,而不是系统深浅色
@@ -64,18 +151,75 @@ fun IhomyApp(env: AppEnvironment) {
         }
     }
 
-    CompositionLocalProvider(LocalEnvironment provides env, LocalPalette provides palette) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    // 公开分享页(健康报表 / 相册)免登录可看,作为全屏层盖在登录页或主壳之上;按返回关闭后回到原页面
+    var closedShareKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(authLinkKey) { closedShareKey = null }
+    val shareTarget = remember(authLinkKey, deepLinkRaw) {
+        val raw = deepLinkRaw ?: runCatching { context.findActivity()?.intent?.data?.toString() }.getOrNull()
+        parsePublicShareLink(raw)
+    }
+    val activeShare = shareTarget?.takeIf { it.key != closedShareKey }
+
+    CompositionLocalProvider(
+        LocalEnvironment provides env,
+        LocalPalette provides palette,
+        LocalDensity provides readingDensity,
+    ) {
         IhomyTheme(palette) {
             Surface(modifier = Modifier.fillMaxSize(), color = palette.bg) {
-                when (val state = sessionState) {
-                    SessionState.Booting -> SplashScreen()
-                    SessionState.LoggedOut -> LoginScreen()
-                    is SessionState.MustChangePassword -> ForcePasswordChangeScreen(user = state.user)
-                    is SessionState.Authenticated -> MainShell(user = state.user)
+                if (activeShare != null) {
+                    val close = { closedShareKey = activeShare.key }
+                    val openWeb: (String, String) -> Unit = { path, _ ->
+                        runCatching { uriHandler.openUri(AppConfig.webUrl(path)) }
+                    }
+                    when (activeShare) {
+                        is PublicShareTarget.Health -> HealthSharedScreen(
+                            token = activeShare.token,
+                            onBack = close,
+                            onOpenWeb = openWeb,
+                        )
+                        is PublicShareTarget.Album -> AlbumSharedScreen(
+                            token = activeShare.token,
+                            photoKey = activeShare.photoKey,
+                            onBack = close,
+                            onOpenWeb = openWeb,
+                        )
+                    }
+                } else {
+                    when (val state = sessionState) {
+                        SessionState.Booting -> SplashScreen()
+                        SessionState.LoggedOut -> key(authLinkKey) { LoginScreen() }
+                        is SessionState.MustChangePassword -> ForcePasswordChangeScreen(user = state.user)
+                        is SessionState.Authenticated -> key(state.user?.id, state.user?.familyId, gate?.generation) {
+                            if (gate == null || gate.phase == AccountGate.Phase.Checking) {
+                                SplashScreen()
+                            } else if (!gate.showPages) {
+                                AccountBoundaryScreen(gate)
+                            } else {
+                                // 切换家庭时清空返回栈、动态与旧家庭页面的异步任务。
+                                MainShell(
+                                    user = state.user,
+                                    deepLinkRaw = deepLinkRaw,
+                                    deepLinkTick = authLinkKey,
+                                    shareTick = shareTick,
+                                )
+                            }
+                        }
+                    }
                 }
+                AppUpdateDialogHost()
             }
         }
     }
+}
+
+@Composable
+internal fun StartupSplash() {
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val initial = if (dark) ThemePalettes.warmDusk else ThemePalettes.warmDawn
+    CompositionLocalProvider(LocalPalette provides initial) { SplashScreen() }
 }
 
 @Composable

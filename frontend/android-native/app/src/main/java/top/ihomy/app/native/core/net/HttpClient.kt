@@ -24,11 +24,28 @@ class HttpClient(
     private val okHttp: OkHttpClient = defaultOkHttp(),
     @PublishedApi internal val json: Json = ApiEnvelopeParser.json,
 ) {
+    /** 上传接口不限时(对齐 Web photoApi/videoApi/libraryApi timeout:0) */
+    private val longOkHttp: OkHttpClient by lazy {
+        okHttp.newBuilder()
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .writeTimeout(0, TimeUnit.MILLISECONDS)
+            .callTimeout(0, TimeUnit.MILLISECONDS)
+            .build()
+    }
     suspend fun get(path: String, query: Map<String, String?> = emptyMap(), token: String? = null): JsonElement? =
         execute(requestBuilder("GET", path, query, token).get().build())
 
     suspend fun delete(path: String, query: Map<String, String?> = emptyMap(), token: String? = null): JsonElement? =
         execute(requestBuilder("DELETE", path, query, token).delete().build())
+
+    /** DELETE 带 JSON 请求体(批量删除等端点),后端与 Web 均按此发送。 */
+    suspend fun deleteJson(
+        path: String,
+        bodyJson: String = "{}",
+        query: Map<String, String?> = emptyMap(),
+        token: String? = null,
+    ): JsonElement? =
+        execute(requestBuilder("DELETE", path, query, token).delete(bodyJson.toRequestBody(JSON_MEDIA)).build())
 
     suspend fun postJson(
         path: String,
@@ -59,11 +76,26 @@ class HttpClient(
         return execute(requestBuilder("POST", path, query, token).post(body).build())
     }
 
-    suspend fun execute(request: Request): JsonElement? = withContext(Dispatchers.IO) {
+    suspend fun postMultipartLong(
+        path: String,
+        parts: List<MultipartBody.Part>,
+        query: Map<String, String?> = emptyMap(),
+        token: String? = null,
+    ): JsonElement? {
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .apply { parts.forEach { addPart(it) } }
+            .build()
+        return executeWith(longOkHttp, requestBuilder("POST", path, query, token).post(body).build())
+    }
+
+    suspend fun execute(request: Request): JsonElement? = executeWith(okHttp, request)
+
+    private suspend fun executeWith(client: OkHttpClient, request: Request): JsonElement? = withContext(Dispatchers.IO) {
         val status: Int
         val bodyText: String
         try {
-            okHttp.newCall(request).execute().use { response ->
+            client.newCall(request).execute().use { response ->
                 status = response.code
                 bodyText = response.body?.string().orEmpty()
             }

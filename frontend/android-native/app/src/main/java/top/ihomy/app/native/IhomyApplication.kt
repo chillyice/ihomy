@@ -3,25 +3,32 @@ package top.ihomy.app.nativeclient
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import coil.decode.SvgDecoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import top.ihomy.app.nativeclient.platform.PlatformBootstrap
+import top.ihomy.app.nativeclient.platform.diagnostics.CrashStore
 
 class IhomyApplication : Application(), ImageLoaderFactory {
-    lateinit var environment: AppEnvironment
-        private set
+    // 系统可以只为 WorkManager、磁贴或开机广播唤起进程。绑定后台服务不需要创建前台网络、主题和会话。
+    private val foreground = lazy {
+        AppEnvironment(this).also { PlatformBootstrap.restoreSchedules(this, it.scope) }
+    }
+    val readyEnvironment: AppEnvironment?
+        get() = if (foreground.isInitialized()) foreground.value else null
+
+    suspend fun openForeground(): AppEnvironment = withContext(Dispatchers.IO) { foreground.value }
 
     override fun onCreate() {
         super.onCreate()
-        environment = AppEnvironment(this)
+        runCatching { CrashStore.install(this) }
     }
 
     override fun newImageLoader(): ImageLoader {
-        val client: OkHttpClient = if (::environment.isInitialized) {
-            environment.imageOkHttpClient
-        } else {
-            OkHttpClient()
-        }
         return ImageLoader.Builder(this)
-            .okHttpClient { client }
+            .okHttpClient { readyEnvironment?.imageOkHttpClient ?: OkHttpClient() }
+            .components { add(SvgDecoder.Factory()) }
             .crossfade(true)
             .build()
     }

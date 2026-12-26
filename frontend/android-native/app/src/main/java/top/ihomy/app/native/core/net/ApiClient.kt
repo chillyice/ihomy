@@ -1,5 +1,7 @@
 package top.ihomy.app.nativeclient.core.net
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -36,27 +38,61 @@ class ApiClient(
     suspend inline fun <reified T> delete(path: String, query: Map<String, String?> = emptyMap()): T =
         authorized { token -> http.delete(path, query, token = token) }
 
+    suspend inline fun <reified T, reified B> deleteJson(path: String, body: B): T =
+        authorized { token -> http.deleteJson(path, json.encodeToString(body), token = token) }
+
+    suspend inline fun <reified T> deleteJson(path: String, query: Map<String, String?>): T =
+        authorized { token -> http.deleteJson(path, "{}", query, token = token) }
+
     suspend inline fun <reified T> postMultipart(path: String, parts: List<MultipartBody.Part>): T =
         authorized { token -> http.postMultipart(path, parts, token = token) }
+
+    suspend inline fun <reified T> postMultipartLong(path: String, parts: List<MultipartBody.Part>): T =
+        authorized { token -> http.postMultipartLong(path, parts, token = token) }
+
+    // 按会话合并并发的协议/受限提示。旧家庭的迟到响应不能影响新会话。
+    private val pendingBoundary = MutableStateFlow<Pair<Long, Int>?>(null)
+    internal val accountBoundary = pendingBoundary.asStateFlow()
+
+    internal fun resolveBoundary(generation: Long, code: Int) {
+        pendingBoundary.compareAndSet(generation to code, null)
+    }
 
     @PublishedApi
     internal suspend inline fun <reified T> authorized(
         crossinline operation: suspend (String) -> JsonElement?,
-    ): T {
-        val sent = session.validAccessToken()
+    ): T = decodeEnvelopeData<T>(sessionRequest { token -> operation(token) })
+
+    @PublishedApi
+    internal suspend fun sessionRequest(operation: suspend (String) -> JsonElement?): JsonElement? {
+        val generation = session.sessionGeneration
+        fun checkSession() {
+            if (session.sessionGeneration != generation) throw ApiError.Business(409, "登录状态已变化")
+        }
+        val sent = session.accessTokenForRequest()
             ?: throw ApiError.Business(401, "登录状态已失效，请重新登录")
-        return try {
-            decodeEnvelopeData<T>(operation(sent))
-        } catch (e: ApiError) {
-            if (!e.isUnauthorized) throw e
-            val renewed = session.refreshAfterUnauthorized(sent) ?: throw e
-            val data = try {
-                operation(renewed)
-            } catch (e2: ApiError) {
-                if (e2.isUnauthorized) session.clearLocalSession()
-                throw e2
+        checkSession()
+        try {
+            val result = try {
+                operation(sent)
+            } catch (e: ApiError) {
+                if (!e.isUnauthorized || session.sessionGeneration != generation) throw e
+                val renewed = session.refreshForRequest(sent) ?: throw e
+                checkSession()
+                try {
+                    operation(renewed)
+                } catch (e2: ApiError) {
+                    if (e2.isUnauthorized) session.clearLocalSession(generation, renewed)
+                    throw e2
+                }
             }
-            decodeEnvelopeData<T>(data)
+            checkSession()
+            return result
+        } catch (e: ApiError.Business) {
+            if ((e.code == 40322 || e.code == 40321) && session.sessionGeneration == generation) {
+                pendingBoundary.value = generation to e.code
+            }
+            throw e
         }
     }
 }
