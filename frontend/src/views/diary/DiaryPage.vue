@@ -20,13 +20,15 @@
             </div>
           </div>
         </div>
-        <div v-if="canEdit || shareable" class="head-actions">
+        <div v-if="canEdit || canDelete || shareable" class="head-actions">
           <template v-if="canEdit">
             <el-tooltip :content="$t('common.edit')" placement="top" :show-after="300">
               <el-button size="small" text @click.stop="$emit('action', 'edit')"
                 ><el-icon><Edit /></el-icon
               ></el-button>
             </el-tooltip>
+          </template>
+          <template v-if="canDelete">
             <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
               <el-button size="small" text type="danger" @click.stop="$emit('action', 'delete')"
                 ><el-icon><Delete /></el-icon
@@ -38,7 +40,12 @@
               ><el-icon><Share /></el-icon
             ></el-button>
           </el-tooltip>
-          <el-tooltip v-if="shareable && loggedIn" :content="$t('chat.share.toChat')" placement="top" :show-after="300">
+          <el-tooltip
+            v-if="shareable && loggedIn && page.e.visibility !== 'PRIVATE'"
+            :content="$t('chat.share.toChat')"
+            placement="top"
+            :show-after="300"
+          >
             <el-button size="small" text @click.stop="$emit('action', 'chat-share')"
               ><el-icon><ChatDotRound /></el-icon
             ></el-button>
@@ -85,6 +92,7 @@ const props = defineProps({
   no: { type: Number, default: 0 },
   side: { type: String, default: 'single' }, // left | right | single
   canEdit: { type: Boolean, default: false },
+  canDelete: { type: Boolean, default: false },
   shareable: { type: Boolean, default: false }, // 是否显示「分享到聊天室」(日记本页 true,编辑预览 false)
 })
 defineEmits(['action'])

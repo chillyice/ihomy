@@ -1019,7 +1019,7 @@ private struct BookRecordEditorSheet: View {
         self.voice = voice
         self.onSaved = onSaved
         _type = State(initialValue: record?.type ?? "EXPENSE")
-        _amountText = State(initialValue: record.map { bookNumText($0.amount) } ?? "0")
+        _amountText = State(initialValue: record.map { bookNumText($0.amount) } ?? "")
         _recordDate = State(initialValue: (record?.recordDate?.isEmpty == false) ? String(record!.recordDate!.prefix(10)) : IhomyFormat.todayISO())
         _accountId = State(initialValue: record?.accountId)
         _fromAccountId = State(initialValue: record?.fromAccountId)
@@ -1053,6 +1053,9 @@ private struct BookRecordEditorSheet: View {
 
     var body: some View {
         let palette = env.theme.palette
+        let compact = env.layout.isMobileLayout
+        let fields = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -1076,12 +1079,11 @@ private struct BookRecordEditorSheet: View {
                         }
                         .pickerStyle(.segmented)
                     }
-                    HStack(alignment: .top, spacing: 12) {
+                    fields {
                         BookNumberField(
                             label: "金额",
                             placeholder: "0.00",
-                            step: 10,
-                            minimum: 0.01,
+                            entryStep: 10,
                             text: $amountText
                         )
                         BookFormField(label: "日期") {
@@ -1095,7 +1097,7 @@ private struct BookRecordEditorSheet: View {
                         }
                     }
                     if type == "TRANSFER" {
-                        HStack(alignment: .top, spacing: 12) {
+                        fields {
                             BookFormField(label: "转出账户") {
                                 BookChoiceMenu(selection: $fromAccountId, items: fromItems, placeholder: "账户外")
                                     .bookEditorInput(palette)
@@ -1124,12 +1126,13 @@ private struct BookRecordEditorSheet: View {
                 }
                 .padding(16)
             }
+            .disabled(saving)
             .ihomyPageBackground(palette)
             .navigationTitle(record == nil ? "记一笔" : "编辑账目")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button("取消") { dismiss() }.disabled(saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
@@ -1145,12 +1148,15 @@ private struct BookRecordEditorSheet: View {
                 }
             }
         }
+        .interactiveDismissDisabled(saving)
     }
 
     private func save() async {
-        guard let amount = bookParseNumber(amountText), amount > 0 else {
-            formError = "请填写金额"
-            env.showMobileToast("请填写金额", style: .warning)
+        guard !saving else { return }
+        let generation = env.session.sessionGeneration
+        guard let amount = BookEntryMoney.parse(amountText) else {
+            formError = "请填写正确金额，整数最多 8 位，小数最多 2 位"
+            env.showMobileToast("请填写正确金额，整数最多 8 位，小数最多 2 位", style: .warning)
             return
         }
         let isTransfer = type == "TRANSFER"
@@ -1159,17 +1165,30 @@ private struct BookRecordEditorSheet: View {
             env.showMobileToast("转账请至少选择转出或转入账户", style: .warning)
             return
         }
+        if isTransfer && fromAccountId != nil && fromAccountId == toAccountId {
+            formError = "转出与转入账户不能是同一个"
+            env.showMobileToast("转出与转入账户不能是同一个", style: .warning)
+            return
+        }
+        let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedRemark = remark.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let message = BookEntryMoney.fieldError(category: trimmedCategory, remark: trimmedRemark) {
+            formError = message
+            env.showMobileToast(message, style: .warning)
+            return
+        }
         let payload = BookRequest(
             type: type,
-            amount: BookLedgerUtil.round2(amount),
-            category: category,
-            remark: remark,
+            amount: amount,
+            category: trimmedCategory.isEmpty ? "其他" : trimmedCategory,
+            remark: trimmedRemark,
             recordDate: recordDate,
             accountId: isTransfer ? nil : accountId,
             fromAccountId: isTransfer ? fromAccountId : nil,
             toAccountId: isTransfer ? toAccountId : nil
         )
         saving = true
+        defer { saving = false }
         formError = nil
         do {
             if let record {
@@ -1177,15 +1196,16 @@ private struct BookRecordEditorSheet: View {
             } else {
                 try await env.api.postVoid("/book", body: payload)
             }
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             env.showMobileToast("保存成功", style: .success)
             dismiss()
             onSaved()
         } catch {
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             let message = apiMessage(error)
             formError = message
             env.showMobileToast(message, style: .error)
         }
-        saving = false
     }
 }
 

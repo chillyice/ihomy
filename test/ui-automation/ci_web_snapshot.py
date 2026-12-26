@@ -4,6 +4,7 @@ Docker only runs on the Linux build host. No account file, DB dump, login respon
 cookie or authorization header is transferred to a simulator.
 """
 import argparse
+import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -80,6 +81,17 @@ def build_server(target):
         raise ValueError("Missing production Web bundle")
     manifest = pages()
 
+    # Build each immutable API reply once. The scene catalog is several MiB and the
+    # simulator fetches it alongside the JS bundle and the first screen of images.
+    def encode(data):
+        return json.dumps({"code": 0, "data": data, "message": "ok"},
+                          ensure_ascii=False, separators=(",", ":")).encode()
+
+    replies = {path: encode(data) for path, data in samples.items()}
+    compressed = {path: gzip.compress(body, compresslevel=5, mtime=0)
+                  for path, body in replies.items() if len(body) >= 32768}
+    empty = encode([])
+
     # WKWebView concurrently fetches many modulepreloads. The default socket backlog of five
     # drops connections under load and leaves the first navigation waiting on a missing script.
     class LocalServer(ThreadingHTTPServer):
@@ -95,13 +107,16 @@ def build_server(target):
         def log_message(self, *args):
             pass  # Never persist query strings, credentials or form contents.
 
-        def reply(self, data, mime, status=200):
+        def reply(self, data, mime, status=200, *, gzipped=False):
             self.send_response(status)
             self.send_header("Content-Type", mime)
             if self.command not in ("GET", "HEAD") or self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length"):
                 # Never consume or persist a simulated write. Discard its body with the connection.
                 self.send_header("Connection", "close")
                 self.close_connection = True
+            if gzipped:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -129,8 +144,11 @@ def build_server(target):
                 return self.reply(b"", "text/plain", 404)
             if route.startswith("/api/"):
                 # The native account handshake is separate. Background writes stay in this disposable process.
-                data = samples.get(route[4:], [])
-                return self.json_body({"code": 0, "data": data, "message": "ok"})
+                key = route[4:]
+                accepted = {entry.strip().lower() for entry in self.headers.get("Accept-Encoding", "").split(",")}
+                if key in compressed and "gzip" in accepted:
+                    return self.reply(compressed[key], "application/json; charset=utf-8", gzipped=True)
+                return self.reply(replies.get(key, empty), "application/json; charset=utf-8")
             if route.startswith("/files/"):
                 if route[7:] not in MEDIA:
                     return self.reply(b"", "text/plain", 404)

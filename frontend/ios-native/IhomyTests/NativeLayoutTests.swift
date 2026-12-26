@@ -55,8 +55,6 @@ final class NativeLayoutTests: XCTestCase {
             defaults.removePersistentDomain(forName: suite)
             StubURLProtocol.handler = nil
         }
-        let access = makeTestToken(expOffset: 3600)
-        let refresh = makeTestToken(expOffset: 7200)
         let resource = try XCTUnwrap(Bundle(for: NativeLayoutTests.self)
             .url(forResource: "NativeLayoutFixtures", withExtension: "json"))
         let today = ScheduleLogic.todayString()
@@ -70,8 +68,16 @@ final class NativeLayoutTests: XCTestCase {
         let fixtures = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any])
         // 在主线程预先生成不可变的响应，URLProtocol 可以在不同线程处理并发请求。
         var samples = fixtures
-        // 模拟服务端已展开的本月重复提醒。保留今天的计划和非周期数据。
-        for key in ["/schedule/events", "/schedule/category-events?type=TASK"] {
+        // 日历接口按日期展开周期，分类清单只列一次，二者的返回口径不同。
+        let taskList = try XCTUnwrap(samples["/schedule/category-events?type=TASK"] as? [String: Any])
+        XCTAssertEqual((taskList["days"] as? [String: Any])?.count, 1)
+        let loanData = try JSONSerialization.data(withJSONObject: XCTUnwrap(samples["/loan/list"]))
+        let loan = try XCTUnwrap(JSONDecoder().decode([LoanView].self, from: loanData).first)
+        XCTAssertEqual(loan.ledger?.rows.count, loan.months)
+        XCTAssertEqual(loan.ledger?.rows.first?.accountId, 73001)
+        XCTAssertEqual(loan.ledger?.summary.totalPrincipal, loan.amount)
+        do {
+            let key = "/schedule/events"
             var month = try XCTUnwrap(samples[key] as? [String: Any])
             var days = try XCTUnwrap(month["days"] as? [String: [[String: Any]]])
             let reading = try XCTUnwrap(days[today]?.first { $0["repeat"] as? String == "DAILY" })
@@ -98,7 +104,9 @@ final class NativeLayoutTests: XCTestCase {
         household["family"] = fixtures["/family"]
         household["isMember"] = true
         household["isDemo"] = false
-        samples["/album/shared/d3m0seasons2026v"] = fixtures["/album/73001"]
+        samples["/ops/ai/timeline"] = (0..<24).map {
+            ["time_bucket": String(format: "%02d:00", $0), "total": 0, "failed": 0] as [String: Any]
+        }
         samples["/visitor-home"] = visitor
         samples["/member-home"] = household
 
@@ -159,6 +167,16 @@ final class NativeLayoutTests: XCTestCase {
         XCTAssertFalse(try decode("/ai/models", [SettingsAiModel].self).isEmpty)
         XCTAssertFalse(try decode("/ai/features", [SettingsAiFeature].self).isEmpty)
         XCTAssertTrue(try decode("/weather/credentials", [SettingsWeatherCredential].self).contains { $0.status == 1 })
+        let sharedAlbum = try decode("/album/shared/d3m0seasons2026v", AlbumDetailResponse.self)
+        XCTAssertEqual(sharedAlbum.photos.count, 4)
+        for photo in sharedAlbum.photos {
+            let url = try XCTUnwrap(AlbumImageResolver.originalURL(photo.url))
+            let artwork = try XCTUnwrap(DemoArtwork.image(url), photo.url)
+            XCTAssertGreaterThan(artwork.size.width, 0)
+            XCTAssertGreaterThan(artwork.size.height, 0)
+            let other = try XCTUnwrap(URL(string: "https://external.invalid" + photo.url))
+            XCTAssertNil(DemoArtwork.image(other))
+        }
         let consent = LayoutAgreementState()
         StubURLProtocol.handler = { request in
             if request.url?.path == "/files/automation/reading.txt" {
@@ -173,8 +191,11 @@ final class NativeLayoutTests: XCTestCase {
             let data: String
             if url.path == "/api/auth/login" {
                 consent.setAccepted(false)
+                // 每次登录签发一组新测试令牌。慢速模拟器的两轮布局可跨越一小时。
+                let access = makeTestToken(expOffset: 7200)
+                let refresh = makeTestToken(expOffset: 7 * 86400)
                 data = """
-                {"accessToken":"\(access)","refreshToken":"\(refresh)","expiresIn":3600,
+                {"accessToken":"\(access)","refreshToken":"\(refresh)","expiresIn":7200,
                  "user":{"id":73001,"username":"owner","nickname":"QA owner","role":"OWNER","familyId":73001,"bookLevel":"MANAGE"}}
                 """
             } else {
@@ -196,7 +217,10 @@ final class NativeLayoutTests: XCTestCase {
             return stubJSON("{\"code\":0,\"message\":\"ok\",\"data\":\(data)}")
         }
 
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let sharedHealth = try await HealthSharedResponse.fetch(token: "qa_layout_share", http: makeStubHTTPClient())
+        XCTAssertEqual(sharedHealth.report?.cards?.first?.total, 8200)
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = try XCTUnwrap(scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first)
         let savedWindow = scene.windows.first { $0.isKeyWindow }
         let window = UIWindow(windowScene: scene)
         let tablet = UIDevice.current.userInterfaceIdiom == .pad
@@ -204,12 +228,23 @@ final class NativeLayoutTests: XCTestCase {
         let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("ihomy-layout-check", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let previousIdle = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
         defer {
+            UIApplication.shared.isIdleTimerDisabled = previousIdle
             window.isHidden = true
             window.rootViewController = nil
             savedWindow?.makeKeyAndVisible()
         }
 
+        // 先完成测试窗的激活，避免第一张深链与系统启动时恢复主窗的导航并发。
+        window.rootViewController = UIViewController()
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        CATransaction.flush()
+        for _ in 0..<30 where scene.activationState != .foregroundActive || !window.isKeyWindow {
+            try await Task.sleep(for: .milliseconds(100))
+        }
         let pages = [
             ("weather", "/weather"),
             ("book", "/book"),

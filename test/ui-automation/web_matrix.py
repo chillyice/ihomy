@@ -27,7 +27,16 @@ def destination(path):
     return route
 
 
+# 与 CI 的 SwiftUI 窗口使用同一逻辑宽高，桌面为无触控的常见笔电尺寸。
+APPLE_PROFILES = {"iphone": (402, 874), "ipad": (1032, 1376), "mac": (1440, 900)}
+APPLE_MODES = tuple(key + "-" + shade for key in APPLE_PROFILES for shade in ("dawn", "dusk"))
+DESKTOP_MODES = ("desktop-dawn", "desktop-dusk")
+
+
 def viewport(form):
+    if form in APPLE_PROFILES or form == "desktop":
+        width, height = APPLE_PROFILES["mac" if form == "desktop" else form]
+        return {"width": width, "height": height}
     width, height, dpi = PROFILES[form]
     return {"width": round(width * 160 / dpi), "height": round(height * 160 / dpi)}
 
@@ -38,26 +47,87 @@ def open_browser_context(browser, base, mode, theme, session):
     user_agent = ("Mozilla/5.0 (Linux; Android 14; " + ("Pixel 5" if form == "phone" else "Pixel Tablet")
                   + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 "
                   + ("Mobile " if form == "phone" else "") + "Safari/537.36")
+    if form in APPLE_PROFILES:
+        device = ("iPhone; CPU iPhone OS 26_0 like Mac OS X" if form == "iphone"
+                  else "Macintosh; Intel Mac OS X 10_15_7")
+        user_agent = (f"Mozilla/5.0 ({device}) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 "
+                      + ("Mobile/15E148 " if form == "iphone" else "") + "Safari/605.1.15")
+    if form == "desktop":
+        user_agent = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36")
+    touch = form not in ("desktop", "mac")
     prefs = {
         "ihomy:morning:v1": json.dumps({"enabled": False}),
+        # test 模式额外开放手机光影。这里与正式 Web、安卓采集保持一致，单独在光影实验室验效果。
+        "ihomy:effects": json.dumps({"effectsEnabled": form not in ("phone", "iphone")}),
         "ihomy-theme": json.dumps({"mode": shade, "theme": theme, "autoMode": False}), **session,
     }
     origin = {"origin": base, "localStorage": [{"name": k, "value": v} for k, v in prefs.items()]}
-    ctx = browser.new_context(viewport=view, screen=view, user_agent=user_agent, is_mobile=True, has_touch=True,
+    ctx = browser.new_context(viewport=view, screen=view, user_agent=user_agent,
+                              is_mobile=touch, has_touch=touch,
                               locale="zh-CN", timezone_id="Asia/Shanghai", device_scale_factor=1,
                               color_scheme="dark" if shade == "dusk" else "light", storage_state={"cookies": [], "origins": [origin]},
                               service_workers="block", accept_downloads=False)
+    # 登录由 urllib 完成，浏览器要拿到与 AuthCookie.attach 一致的文件访问凭据。
+    # 只允许当前回环实例，匿名批次不写。图片请求本身没有 Bearer 头。
+    if session.get("token"):
+        if urlsplit(base).hostname != "127.0.0.1":
+            raise ValueError("仅允许本地测试实例")
+        ctx.add_cookies([{"name": "ihomy_at", "url": base + "/", "value": session["token"],
+                          "httpOnly": True, "secure": False, "sameSite": "Lax"}])
     ctx.route("**/*", lambda route: route.continue_()
               if route.request.url.startswith((base + "/", "data:", "blob:")) else route.abort())
+    # 外观设置的多个锚点都可能露出壁纸卡片。截图不需要创建长期令牌。
+    ctx.route(base + "/api/auth/wallpaper-token", lambda route: route.fulfill(
+        json={"code": 0, "data": {"refreshToken": "layout-example"}}))
     ctx.route_web_socket("**/*", lambda ws: ws.connect_to_server()
                          if ws.url.startswith("ws" + base[4:] + "/") else ws.close())
     return ctx
+
+
+def response_kind(response):
+    # 记录固定类别，禁止写入真实地址、签名参数、文件名、房间号或响应正文。
+    path = urlsplit(response.url).path
+    group = path.split("/", 3)[2] if path.startswith("/api/") else ""
+    if group in {"photo", "album", "recycle", "store", "auth", "storage", "home", "health", "schedule",
+                 "family", "member", "item", "chat", "game", "notice", "notification", "public", "weather"}:
+        return "api/" + group
+    if path.startswith("/api/"):
+        return "api/other"
+    if path.startswith("/files/"):
+        return "files"
+    return "assets" if path.startswith("/assets/") else "page"
+
+
+def error_group(error):
+    # 异常名、消息和堆栈都可能带用户文本，报告只允许固定分类。
+    category = getattr(error, "name", None)
+    if category not in ("ReferenceError", "TypeError", "SyntaxError", "RangeError", "SecurityError",
+                        "NotAllowedError", "NotSupportedError", "AbortError", "QuotaExceededError", "Unhandled Promise Rejection"):
+        category = "Error"
+    message = str(getattr(error, "message", ""))
+    for feature in ("ResizeObserver", "MediaRecorder", "wakeLock", "WebGL", "WebAssembly", "AudioContext", "currentCtx", "indexedDB"):
+        if feature in message:
+            return category + "/" + feature
+    return category
 
 
 # 不写出正文、用户输入、网址参数、控制台文本、响应内容或任何凭证。
 METRICS = """() => {
     const doc = document.documentElement, root = document.getElementById("app")
     const style = getComputedStyle(doc)
+  const dialogReady = (() => {
+    if (location.pathname === '/games/sudoku') {
+      const dialog = document.querySelector('.el-dialog.gs-setup');
+      const body = dialog?.querySelector('.el-dialog__body');
+      if (!body || body.offsetHeight < 60 || !dialog.querySelector('button.el-button--primary')?.offsetWidth) return false;
+      for (let el = dialog; el; el = el.parentElement) {
+        const style = getComputedStyle(el);
+        if (style.visibility !== 'visible' || Number(style.opacity) < 0.99) return false;
+      }
+    }
+    return true
+  })()
     const variables = ['--color-bg', '--color-bg-2', '--color-card', '--color-card-2',
         '--color-text', '--color-text-secondary', '--color-text-tertiary', '--color-border', '--color-line',
         '--color-brand', '--color-brand-text', '--color-danger', '--color-warning', '--color-green',
@@ -67,9 +137,55 @@ METRICS = """() => {
         dark: doc.classList.contains('dark'), painted: !!root?.innerText.trim() || !!root?.querySelector('canvas, video'),
         palette: Object.fromEntries(variables.map(k => [k, style.getPropertyValue(k).trim()])),
         blocked: !!document.querySelector('.agreement-dialog[open] .actions'),
-        busy: Array.from(document.querySelectorAll('.el-loading-mask, [aria-busy="true"]')).some(el => el.offsetHeight > 0),
+        busy: !dialogReady || Array.from(document.querySelectorAll('.el-loading-mask, [aria-busy="true"]')).some(el => el.offsetHeight > 0),
     }
 }"""
+
+
+# 不能将启动壳、场景骨架或嵌入窗口的登录提示视为已加载。
+CONTENT_PROBES = {
+    "tools-light-lab": """() => {
+        const canvas = document.querySelector('.light-lab-canvas canvas');
+        return canvas?.width >= 120 && canvas.height >= 120 && canvas.clientHeight >= 120 &&
+            document.querySelector('.light-lab .hud-title')?.offsetWidth > 0;
+    }""",
+    "games-ludo": """() => {
+        const doc = document.querySelector('.runway-table')?.contentDocument;
+        return doc?.location.pathname === '/runway-52.html' && doc.getElementById('chart')?.offsetWidth > 100 &&
+            doc.getElementById('roll')?.offsetWidth > 0 && doc.querySelectorAll('#chart svg > *').length > 0;
+    }""",
+    "games-embed-space-cadet": """() => {
+        const doc = document.querySelector('.wg-frame')?.contentDocument;
+        return doc?.defaultView?.Module?.calledRun === true && doc.getElementById('status')?.hidden === true &&
+            doc.getElementById('canvas')?.width > 0 && doc.getElementById('canvas')?.offsetWidth > 40;
+    }""",
+    "games-embed-bubble": """() => {
+        return document.querySelector('.bb-home .bb-main')?.offsetWidth > 40;
+    }""",
+    "games-petlink": """() => {
+        return document.querySelector('.pl-layout .start-btn')?.offsetWidth > 40;
+    }""",
+    "games-spider": """() => {
+        return document.querySelectorAll('.sol-card:not(.sol-no-anim) .sol-tableau .sol-pile').length === 10;
+    }""",
+    "games-play": """() => {
+        const el = document.querySelector('#gba-stage-inner canvas');
+        return window.EJS_emulator?.started === true && el?.width > 0 && el.height > 0
+            && el.offsetWidth > 40 && el.offsetHeight > 40;
+    }""",
+    "games-homestead": """() => {
+        const scene = document.querySelector('.hs-wrap.atlas-ready .atlas .land > img');
+        return scene?.complete && scene.naturalWidth > 0 && scene.offsetWidth > 40 &&
+            scene.offsetHeight > 40 && !document.querySelector('.hs-state .el-skeleton');
+    }""",
+    "games-web": """() => {
+        const frame = document.querySelector('.wg-frame')?.contentDocument;
+        return frame?.location.pathname === '/bit-pouch/tools/format' &&
+            frame.querySelector('#app textarea')?.offsetWidth > 0 && !document.querySelector('.wg-cover');
+    }""",
+    "games-flash": """() => !!document.querySelector('.flash-stage-inner > *')?.offsetWidth &&
+        !document.querySelector('.flash-status')""",
+}
 
 
 def review(context, base, mode, label, path, output):
@@ -78,8 +194,15 @@ def review(context, base, mode, label, path, output):
     page.set_default_timeout(20000)
     started = time.monotonic()
     status, errors, flags = Counter(), [], []
-    page.on("pageerror", lambda _: errors.append(True))
-    page.on("response", lambda r: status.update([r.status]) if r.status >= 400 and r.url.startswith(base + "/") else None)
+    page.on("pageerror", lambda e: errors.append(error_group(e)))
+    response_kinds = Counter()
+
+    def track_response(response):
+        if response.status >= 400 and response.url.startswith(base + "/"):
+            status[response.status] += 1
+            response_kinds[str(response.status) + " " + response_kind(response)] += 1
+
+    page.on("response", track_response)
     try:
         page.goto(base + path, wait_until="domcontentloaded", timeout=35000)
         page.wait_for_function("""() => {
@@ -92,6 +215,11 @@ def review(context, base, mode, label, path, output):
             pass
         page.wait_for_timeout(650)
         page.evaluate("document.fonts.ready")
+        if label in CONTENT_PROBES:
+            try:
+                page.wait_for_function(CONTENT_PROBES[label], timeout=45000)
+            except PlaywrightTimeout:
+                flags.append("missing-viewport")
         info = page.evaluate(METRICS)
         for _ in range(3):
             if not info["busy"]:
@@ -108,16 +236,18 @@ def review(context, base, mode, label, path, output):
             flags.append("loading")
         if info["blocked"]:
             flags.append("consent")
+        if label == "cinema-item" and page.get_by_role("heading", name="QA Film", exact=True).count() != 1:
+            flags.append("unexpected-page")
         if status:
             flags.append("http")
         if errors:
             flags.append("javascript")
         if path != "/vault" and page.url.startswith(base + "/"):
             page.screenshot(path=str(output / (label + ".png")), animations="disabled")
-        info.update(page=label, mode=mode, flags=flags, protected=path == "/vault", http=status,
-                    errors=len(errors), seconds=round(time.monotonic() - started, 1))
+        info.update(page=label, mode=mode, flags=flags, protected=path == "/vault", http=status, responseKinds=response_kinds,
+                    errors=len(errors), errorGroups=Counter(errors), seconds=round(time.monotonic() - started, 1))
         (output / (label + ".json")).write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
-        print(mode, label, flags or "captured", info["seconds"], flush=True)
+        print(mode, label, flags or "captured", *sorted(set(errors)), info["seconds"], flush=True)
         return bool(flags)
     finally:
         page.close()
@@ -129,14 +259,15 @@ def run(args, sync_playwright):
     if auth and auth != set(pages):
         raise ValueError("登录前后的页面必须分批运行")
     modes = args.modes.split(",")
-    if not set(modes) <= set(MODES):
+    allowed = APPLE_MODES if args.engine == "webkit" else (*MODES, *DESKTOP_MODES)
+    if not set(modes) <= set(allowed):
         raise ValueError("未知屏幕配置")
     credentials = json.loads((args.instance / "accounts.json").read_text(encoding="utf-8"))
     base = instance_origin(credentials)
     pending, count = [], 0
     session = {} if auth else owner_session(base, credentials, pages)
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True, args=[
+        browser = playwright.webkit.launch(headless=True) if args.engine == "webkit" else playwright.chromium.launch(headless=True, args=[
             "--disable-background-networking", "--mute-audio", "--no-first-run",
             "--disable-sync", "--disable-component-update", "--disable-features=Translate",
         ])
@@ -167,11 +298,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--instance", type=Path, default=DEFAULT_INSTANCE)
     parser.add_argument("--pages", required=True, help="分组或页面代号，逗号分隔")
-    parser.add_argument("--modes", default=",".join(MODES))
+    parser.add_argument("--engine", choices=["chromium", "webkit"], default="chromium")
+    parser.add_argument("--modes", help="屏幕与明暗组合，默认运行该引擎全部规格")
     parser.add_argument("--theme", choices=["warm", "guangchen", "liquid"], default="warm")
     parser.add_argument("--output", type=Path, required=True, help="脱敏截图输出目录")
     parser.add_argument("--resume", action="store_true", help="仅补采缺失的页面")
     args = parser.parse_args()
+    if args.modes is None:
+        args.modes = ",".join(APPLE_MODES if args.engine == "webkit" else MODES)
     from playwright.sync_api import sync_playwright
     return run(args, sync_playwright)
 

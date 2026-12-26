@@ -37,13 +37,8 @@ struct DaylightProjection {
         case "rain", "snow", "thunder": direct = 0
         default: direct = 1
         }
-        let sky: Double
-        switch altitude {
-        case ...0: return 0
-        case ..<8: sky = 0.28 + 0.26 * altitude / 8
-        case ..<30: sky = 0.54 + 0.28 * (altitude - 8) / 22
-        default: sky = min(1, 0.82 + 0.18 * (altitude - 30) / 50)
-        }
+        guard altitude > 0 else { return 0 }
+        let sky = LampLighting.skyLevel(altitude)
         let alpha = min(1, max(0, depth / 70 * (0.7 - 0.4 * sky)))
         let extra = max(0, min(1, (depth - 130) / 70))
         return alpha * min(0.82, sky) * direct * (0.43 + 0.1 * extra)

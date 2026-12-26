@@ -1,5 +1,6 @@
 # XcodeGen 生成物与本地构建产物
 IhomyNative.xcodeproj/
+Ihomy/Resources/Examples.xcassets/
 build/
 DerivedData/
 Config/Local.xcconfig

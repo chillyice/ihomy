@@ -31,11 +31,7 @@ struct HostedLayoutPage: Decodable {
     // WKWebView 的 DOM 可以早于 WindowServer 画面就绪。忽略顶栏、底边和返回按钮，
     // 对有棋盘、插画或控件的场景额外判断成图是否仍是纯色。只计算差值，不上传像素统计。
     @MainActor func hasPaintedBody(_ image: UIImage) -> Bool {
-        let inspect: Set<String> = [
-            "games-ludo", "games-petlink", "games-spider", "games-embed-space-cadet", "games-embed-bubble",
-            "games-web", "games-homestead", "games-sudoku", "games-play", "games-embed-reversi"
-        ]
-        guard inspect.contains(name) else { return true }
+        guard name == "games" || name.hasPrefix("games-") else { return true }
         guard let source = image.cgImage else { return false }
         let width = CGFloat(source.width)
         let height = CGFloat(source.height)
@@ -87,6 +83,21 @@ struct HostedLayoutPage: Decodable {
             return 'busy';
           if (!location.pathname.startsWith('/bit-pouch/') && doc.classList.contains('dark') !== \(dark)) return 'theme';
           if (location.pathname === '/bit-pouch/tools/format' && !app.querySelector('textarea')) return 'editor';
+          if (app.querySelector(':scope > button')) return 'boot-retry';
+          if (location.pathname === '/tools/mindmap') {
+            const title = app.querySelector('.mm-card .mm-card-title');
+            if (!title?.offsetWidth || !title.textContent.trim()) return 'mindmap-list';
+          }
+          if (location.pathname === '/tools/mindmap/73001') {
+            const canvas = app.querySelector('.mm-canvas svg');
+            if (!app.querySelector('.mm-title-text')?.offsetWidth ||
+                !canvas || canvas.getBoundingClientRect().height < 80) return 'mindmap-editor';
+          }
+          if (location.pathname === '/tools/light-lab') {
+              const canvas = app.querySelector('.light-lab-canvas canvas');
+              if (!canvas || canvas.width < 120 || canvas.height < 120 || canvas.clientHeight < 120 ||
+                  !app.querySelector('.light-lab .hud-title')?.offsetWidth) return 'light-lab';
+          }
           if (location.pathname === '/games/ludo' && !(() => {
               const doc = document.querySelector('.runway-table')?.contentDocument;
               return doc?.location.pathname === '/runway-52.html' && doc.getElementById('chart')?.offsetWidth > 100 &&
@@ -107,6 +118,7 @@ struct HostedLayoutPage: Decodable {
               return document.querySelectorAll('.sol-card:not(.sol-no-anim) .sol-tableau .sol-pile').length === 10;
           })()) return 'games-spider';
           if (location.pathname === '/games/homestead') {
+            if (app.querySelector('.hs-state .el-button')) return 'scene-error';
             const scene = app.querySelector('.hs-wrap.atlas-ready .atlas .land > img');
             if (!scene?.complete || !scene.naturalWidth || scene.offsetWidth < 40 || scene.offsetHeight < 40 ||
                 app.querySelector('.hs-state .el-skeleton')) return 'scene';
@@ -156,11 +168,16 @@ struct HostedLayoutPage: Decodable {
             }
             consecutive = reason == "ready" ? consecutive + 1 : 0
             if consecutive == 3 {
-                // WebContent 和 GPU 进程的提交异步完成。等两个实际绘制帧，再由 UIWindow 截取整页。
-                let committed = try await view.callAsyncJavaScript(
-                    "return await new Promise(resolve => { const timer = setTimeout(() => resolve(null), 1500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(location.pathname) })) })",
-                    arguments: [:], in: nil, in: .page)
-                if committed as? String == finalPath { return }
+                // 模拟器的 WKWebView 在后台会暂停 rAF。等待 WebKit 实际绘制，并再次核对当前地址。
+                let configuration = WKSnapshotConfiguration()
+                configuration.afterScreenUpdates = true
+                configuration.snapshotWidth = NSNumber(value: min(320, Int(view.bounds.width)))
+                if let frame = try? await view.takeSnapshot(configuration: configuration),
+                   view.window === window, view.url == url, frame.size.width >= 200, frame.size.height > 60,
+                   hasPaintedBody(frame) {
+                    return
+                }
+                reason = "paint"
                 consecutive = 0
             }
         }

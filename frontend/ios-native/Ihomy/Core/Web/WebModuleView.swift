@@ -126,7 +126,8 @@ struct WebModuleView: View {
                 .ihomyToolbarBackground(hidden: palette.isWarm)
             }
         }
-        .task(id: "\(AppConfig.webURL(path, query: query)?.absoluteString ?? path)|\(env.session.familyScopeKey)|\(env.theme.theme.rawValue)|\(env.theme.mode.rawValue)|\(env.theme.autoMode)|\(storedLocale)") {
+        .onDisappear { model.cancelPreparation() }
+        .task(id: "\(AppConfig.webURL(path, query: query)?.absoluteString ?? path)|\(env.session.familyScopeKey)|\(env.session.sessionGeneration)|\(env.theme.theme.rawValue)|\(env.theme.mode.rawValue)|\(env.theme.autoMode)|\(storedLocale)") {
             guard let url = AppConfig.webURL(path, query: query) else {
                 model.errorMessage = "页面地址无效"
                 return
@@ -229,6 +230,16 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
 
     private var initialURL: URL?
     private var currentScope: String?
+    private var currentGeneration: Int?
+    private var preparation: Task<Void, Never>?
+    private var watchdog: Task<Void, Never>?
+
+    func cancelPreparation() {
+        preparation?.cancel()
+        preparation = nil
+        watchdog?.cancel()
+        watchdog = nil
+    }
     private var pickerDelegate: DocumentPickerDelegate?
 
     func start(url: URL, session: SessionStore, theme: ThemeStore) async {
@@ -236,7 +247,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             errorMessage = "页面地址无效"
             return
         }
-        if currentScope == session.familyScopeKey, url == initialURL, let webView,
+        if currentScope == session.familyScopeKey, currentGeneration == session.sessionGeneration, url == initialURL, let webView,
            webView.url != nil || webView.isLoading {
             if let current = webView.url, HostSessionHandler.trusted(current) {
                 webView.overrideUserInterfaceStyle = theme.mode == .dusk ? .dark : .light
@@ -248,6 +259,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             }
             return
         }
+        cancelPreparation()
         webView?.navigationDelegate = nil
         webView?.uiDelegate = nil
         webView?.stopLoading()
@@ -257,6 +269,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         canGoBack = false
         canGoForward = false
         currentScope = session.familyScopeKey
+        currentGeneration = session.sessionGeneration
         initialURL = url
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -274,26 +287,43 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         view.allowsLinkPreview = true
         view.backgroundColor = .clear
         view.isOpaque = false
-        // SwiftUI 可能在写 Cookie 期间重启 task。不要把一个尚未 load 的实例当成可复用网页。
-        await Self.setAuthCookie(token: session.accessToken, webView: view)
-        guard !Task.isCancelled, currentScope == session.familyScopeKey, initialURL == url, webView == nil else { return }
+        // 先把 WKWebView 挂到窗口。SwiftUI 重排可能取消外层 task，导航由本实例持有并在离场时取消。
         webView = view
-        view.load(URLRequest(url: url))
+        load(view, session: session, reload: false)
+    }
+
+    private func load(_ view: WKWebView, session: SessionStore, reload: Bool) {
+        cancelPreparation()
+        errorMessage = nil
+        isLoading = true
+        watchdog = Task { [weak self, weak view] in
+            do { try await Task.sleep(for: .seconds(25)) } catch { return }
+            guard let self, let view, self.webView === view, self.preparation != nil else { return }
+            self.cancelPreparation()
+            self.isLoading = false
+            self.errorMessage = "页面加载失败，请检查网络后重试。"
+        }
+        preparation = Task { [weak self, weak view] in
+            guard let view else { return }
+            let token = session.isLoggedIn ? await session.validAccessToken() : nil
+            if let token, !Task.isCancelled { await Self.setAuthCookie(token: token, webView: view) }
+            guard !Task.isCancelled, let self, self.webView === view else { return }
+            self.watchdog?.cancel()
+            self.watchdog = nil
+            self.preparation = nil
+            guard self.currentScope == session.familyScopeKey, self.currentGeneration == session.sessionGeneration,
+                  !session.isLoggedIn || (token != nil && token == session.accessToken), let url = self.initialURL else {
+                self.isLoading = false
+                self.errorMessage = "页面加载失败，请检查网络后重试。"
+                return
+            }
+            if reload && view.url != nil { view.reload() } else { view.load(URLRequest(url: url)) }
+        }
     }
 
     func reload(session: SessionStore) {
-        errorMessage = nil
         guard let webView else { return }
-        Task {
-            guard let token = await session.validAccessToken(), currentScope == session.familyScopeKey else { return }
-            await Self.setAuthCookie(token: token, webView: webView)
-            guard self.webView === webView, currentScope == session.familyScopeKey else { return }
-            if webView.url != nil {
-                webView.reload()
-            } else if let initialURL {
-                webView.load(URLRequest(url: initialURL))
-            }
-        }
+        load(webView, session: session, reload: true)
     }
 
     func goBack() {
@@ -312,7 +342,8 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             .value: token,
             .domain: host,
             .path: "/",
-            .secure: "TRUE"
+            .secure: "TRUE",
+            HTTPCookiePropertyKey(rawValue: "HttpOnly"): "TRUE"
         ]
         guard let cookie = HTTPCookie(properties: properties) else { return }
         await withCheckedContinuation { continuation in

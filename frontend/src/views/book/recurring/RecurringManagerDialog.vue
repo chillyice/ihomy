@@ -10,7 +10,27 @@
     </div>
 
     <div v-loading="loading">
-      <el-table v-if="rows.length" :data="rows" size="small" max-height="420">
+      <ul v-if="isMobile && rows.length" class="rc-list">
+        <li v-for="row in rows" :key="row.id" class="rc-item">
+          <div class="rc-summary">
+            <strong>{{ row.category }}</strong>
+            <span :class="row.type === 'INCOME' ? 'is-income' : 'is-expense'"
+              >{{ row.type === 'INCOME' ? '+' : '-' }}{{ money(row.amount) }}</span
+            >
+          </div>
+          <div class="rc-dates">{{ periodLabel(row.period) }} · {{ rangeText(row) }}</div>
+          <div class="rc-next">
+            <span v-if="row.enabled && row.nextDate">{{ $t('book.recurring.nextDate') }} {{ row.nextDate }}</span>
+            <span v-else class="rc-muted">{{ row.enabled ? $t('book.recurring.finished') : $t('book.recurring.paused') }}</span>
+          </div>
+          <div class="rc-commands">
+            <el-button text @click="openEditor(row)">{{ $t('common.edit') }}</el-button>
+            <el-button text @click="onToggle(row)">{{ row.enabled ? $t('book.recurring.pause') : $t('book.recurring.resume') }}</el-button>
+            <el-button text type="danger" @click="onDel(row)">{{ $t('common.delete') }}</el-button>
+          </div>
+        </li>
+      </ul>
+      <el-table v-else-if="rows.length" :data="rows" size="small" max-height="420">
         <el-table-column :label="$t('book.recurring.category')" min-width="100" show-overflow-tooltip>
           <template #default="{ row }">{{ row.category }}</template>
         </el-table-column>
@@ -38,17 +58,21 @@
         <el-table-column :label="$t('common.actions')" width="120" fixed="right">
           <template #default="{ row }">
             <el-tooltip :content="$t('common.edit')" placement="top" :show-after="300">
-              <el-button size="small" text @click="openEditor(row)"
+              <el-button size="small" text :aria-label="$t('common.edit')" @click="openEditor(row)"
                 ><el-icon><Edit /></el-icon
               ></el-button>
             </el-tooltip>
             <el-tooltip :content="row.enabled ? $t('book.recurring.pause') : $t('book.recurring.resume')" placement="top" :show-after="300">
-              <el-button size="small" text @click="onToggle(row)"
+              <el-button
+                size="small"
+                text
+                :aria-label="row.enabled ? $t('book.recurring.pause') : $t('book.recurring.resume')"
+                @click="onToggle(row)"
                 ><el-icon><VideoPause v-if="row.enabled" /><VideoPlay v-else /></el-icon
               ></el-button>
             </el-tooltip>
             <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
-              <el-button size="small" text type="danger" @click="onDel(row)"
+              <el-button size="small" text type="danger" :aria-label="$t('common.delete')" @click="onDel(row)"
                 ><el-icon><Delete /></el-icon
               ></el-button>
             </el-tooltip>
@@ -70,11 +94,14 @@
     <!-- 新增/编辑模板 -->
     <el-dialog
       v-model="editor.visible"
+      :close-on-click-modal="!saving"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
       append-to-body
       width="min(460px, 94vw)"
       :title="editor.form.id ? $t('book.recurring.edit') : $t('book.recurring.add')"
     >
-      <el-form :model="editor.form" label-position="top">
+      <el-form :model="editor.form" label-position="top" :disabled="saving">
         <el-form-item :label="$t('book.typeLabel')">
           <el-radio-group v-model="editor.form.type">
             <el-radio value="EXPENSE">{{ $t('book.type.EXPENSE') }}</el-radio>
@@ -83,7 +110,7 @@
         </el-form-item>
         <div class="form-row">
           <el-form-item :label="$t('book.amount')" style="flex: 1">
-            <el-input-number v-model="editor.form.amount" :min="0.01" :precision="2" :step="100" style="width: 100%" />
+            <el-input-number v-model="editor.form.amount" :min="0.01" :precision="2" :step="100" placeholder="0.00" style="width: 100%" />
           </el-form-item>
           <el-form-item :label="$t('book.recurring.periodLabel')" style="flex: 1">
             <el-select v-model="editor.form.period" style="width: 100%">
@@ -121,7 +148,7 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
+        <el-button :disabled="saving" @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
         <el-button type="primary" :loading="saving" @click="onSave">{{ $t('common.save') }}</el-button>
       </template>
     </el-dialog>
@@ -136,8 +163,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Edit, Delete, VideoPlay, VideoPause } from '@element-plus/icons-vue'
 
 import { bookApi } from '@/api'
+import { useDevice } from '@/composables/useDevice'
 import { formatYuan } from '@/utils/money'
 import { BOOK_CATEGORIES } from '@/utils/bookLedger'
+import { todayString } from '@/utils/scheduleCalendar'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -145,6 +174,7 @@ const props = defineProps({
 const emit = defineEmits(['update:visible', 'saved'])
 
 const { t } = useI18n()
+const { isMobile } = useDevice()
 const PERIODS = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']
 const CATEGORIES = BOOK_CATEGORIES
 
@@ -193,20 +223,21 @@ const openEditor = (row) => {
     : {
         id: null,
         type: 'EXPENSE',
-        amount: 0,
+        amount: undefined,
         category: '其他',
         accountId: null,
         remark: '',
         period: 'MONTHLY',
-        startDate: new Date().toISOString().slice(0, 10),
+        startDate: todayString(),
         endDate: null,
         enabled: 1,
       }
 }
 
 const onSave = async () => {
+  if (saving.value) return
   const f = editor.form
-  if (!f.amount || f.amount <= 0) return ElMessage.warning(t('book.fillAmount'))
+  if (!Number.isFinite(f.amount) || f.amount <= 0) return ElMessage.warning(t('book.fillAmount'))
   if (!f.startDate) return ElMessage.warning(t('book.recurring.fillStart'))
   if (f.endDate && f.endDate < f.startDate) return ElMessage.warning(t('book.recurring.endBeforeStart'))
   const data = {
@@ -292,9 +323,50 @@ watch(
   font-size: 12px;
   color: var(--color-text-secondary, #999);
 }
+.rc-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.rc-item {
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+.rc-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.rc-dates,
+.rc-next {
+  margin-top: 4px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rc-commands {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.rc-commands .el-button {
+  min-height: 44px;
+  min-width: 44px;
+  margin-left: 0;
+}
 .rc-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.rc-actions .el-button + .el-button {
+  margin-left: 0;
 }
 .rc-muted {
   color: var(--color-text-tertiary, #b5a98c);

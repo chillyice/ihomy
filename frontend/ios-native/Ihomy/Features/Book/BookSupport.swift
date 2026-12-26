@@ -236,7 +236,7 @@ struct BookChoiceMenu<T: Hashable>: View {
     }
 }
 
-/// 分类输入：可直接自由输入，也可点下方候选 chip（对应 Web el-select filterable allow-create）。
+/// 分类允许手工输入，也可以直接从菜单选择。
 struct BookCategoryInput: View {
     @Environment(AppEnvironment.self) private var env
     @Binding var text: String
@@ -244,37 +244,39 @@ struct BookCategoryInput: View {
 
     var body: some View {
         let palette = env.theme.palette
-        VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 4) {
             TextField(placeholder, text: $text)
+                .textFieldStyle(.plain)
                 .font(.system(size: 14))
                 .foregroundStyle(palette.text)
-                .bookEditorInput(palette)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(BookLedgerUtil.categories, id: \.self) { category in
-                        let active = text == category
-                        Button {
-                            text = category
-                        } label: {
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(palette.textTertiary)
+                        .frame(width: 30, height: 28)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("清除分类")
+            }
+            Menu {
+                ForEach(BookLedgerUtil.categories, id: \.self) { category in
+                    Button { text = category } label: {
+                        if text == category {
+                            Label(category, systemImage: "checkmark")
+                        } else {
                             Text(category)
-                                .font(.system(size: 12, weight: active ? .semibold : .regular))
-                                .foregroundStyle(active ? palette.brand : palette.textSecondary)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4)
-                                .background(
-                                    active ? palette.brand.opacity(0.12) : palette.cardSecondary,
-                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .strokeBorder(active ? palette.brand : palette.border, lineWidth: 1)
-                                )
                         }
-                        .buttonStyle(.plain)
                     }
                 }
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 32, height: 28)
             }
+            .accessibilityLabel("选择分类")
         }
+        .bookEditorInput(palette)
     }
 }
 
@@ -287,7 +289,25 @@ struct BookNumberField: View {
     var hint: String?
     var step: Double?
     var minimum: Double?
+    var entryStep: Int?
     @Binding var text: String
+
+    private func stepButton(_ delta: Int) -> some View {
+        let palette = env.theme.palette
+        let next = BookEntryMoney.step(text, delta: delta)
+        return Button {
+            if let next { text = next }
+        } label: {
+            Image(systemName: delta < 0 ? "minus" : "plus")
+                .font(.system(size: 15))
+                .foregroundStyle(next != nil ? palette.text : palette.textTertiary)
+                .frame(width: 44, height: 44)
+                .background(palette.cardSecondary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(next == nil)
+        .accessibilityLabel((delta < 0 ? "减少" : "增加") + String(abs(delta)) + " 元")
+    }
 
     private var stepperValue: Binding<Double> {
         Binding(
@@ -302,13 +322,15 @@ struct BookNumberField: View {
     var body: some View {
         let palette = env.theme.palette
         BookFormField(label: label, required: required, hint: hint) {
-            HStack(spacing: 8) {
+            HStack(spacing: entryStep == nil ? 8 : 4) {
+                if let entryStep { stepButton(-entryStep) }
                 TextField(placeholder, text: $text)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .foregroundStyle(palette.text)
                     .bookEditorInput(palette)
+                if let entryStep { stepButton(entryStep) }
                 if let step, let minimum {
                     Stepper("", value: stepperValue, in: minimum...1_000_000_000, step: step)
                         .labelsHidden()
@@ -355,8 +377,44 @@ func bookParseNumber(_ text: String) -> Double? {
         .replacingOccurrences(of: "−", with: "-")
         .replacingOccurrences(of: "－", with: "-")
     if raw.hasPrefix("¥") || raw.hasPrefix("￥") { raw.removeFirst() }
-    guard !raw.isEmpty else { return nil }
-    return Double(raw)
+    guard !raw.isEmpty, let value = Double(raw), value.isFinite else { return nil }
+    return value
+}
+
+/// 单笔和周期账目的金额对应 DECIMAL(10,2)，按分步进，禁止静默舍入用户输入。
+enum BookEntryMoney {
+    private static let maximum = 9_999_999_999
+
+    private static func cents(_ text: String) -> Int? {
+        let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "。", with: ".")
+            .replacingOccurrences(of: "．", with: ".")
+        guard raw.count <= 11, raw.range(of: #"^(?:[0-9]{1,8}(?:\.[0-9]{0,2})?|\.[0-9]{1,2})$"#, options: .regularExpression) != nil else { return nil }
+        let parts = raw.split(separator: ".", omittingEmptySubsequences: false)
+        let whole = Int(parts[0]) ?? 0
+        let fraction = parts.count == 2 ? Int((String(parts[1]) + "00").prefix(2)) ?? 0 : 0
+        return whole * 100 + fraction
+    }
+
+    static func parse(_ text: String) -> Double? {
+        guard let value = cents(text), value > 0 else { return nil }
+        return Double(value) / 100
+    }
+
+    static func step(_ text: String, delta: Int) -> String? {
+        let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard let current = cents(empty ? "0" : text), (-99_999_999...99_999_999).contains(delta) else { return nil }
+        let next = current + delta * 100
+        guard next <= maximum, next > 0 || current > 1 else { return nil }
+        let value = max(1, next)
+        return "\(value / 100)." + String(format: "%02d", value % 100)
+    }
+
+    static func fieldError(category: String, remark: String) -> String? {
+        if category.utf16.count > 30 { return "分类不能超过 30 个字符" }
+        if remark.utf16.count > 200 { return "备注不能超过 200 个字符" }
+        return nil
+    }
 }
 
 func bookNumText(_ value: Double?, maxFraction: Int = 2) -> String {

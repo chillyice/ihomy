@@ -86,7 +86,7 @@ jobs:
       fail-fast: false
       matrix:
         device: [phone, tablet]
-    timeout-minutes: 175
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -247,6 +247,7 @@ jobs:
         if: matrix.device == 'phone' && !inputs.hosted
         working-directory: frontend/ios-native
         run: |
+          xcrun simctl shutdown "$PHONE_ID" || true
           xcodebuild -quiet -project IhomyNative.xcodeproj -scheme Ihomy \
             -configuration Release -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO build

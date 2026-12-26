@@ -33,6 +33,11 @@
             </div>
             <div v-if="detail.originalTitle" class="original">{{ detail.originalTitle }}</div>
             <div class="facts">
+              <template v-if="detail.isFamilyVideo">
+                <span>{{ $t('cinema.' + detail.mediaType) }}</span>
+                <span v-if="detail.language">{{ detail.language }}</span>
+                <span v-if="detail.episodeCount">{{ detail.episodeCount }}{{ $t('cinema.episodeSuffix') }}</span>
+              </template>
               <span v-if="detail.rating">⭐ {{ detail.rating }}</span>
               <span v-if="detail.officialRating">{{ detail.officialRating }}</span>
               <span v-if="detail.premiereDate">{{ detail.premiereDate }}</span>
@@ -53,13 +58,13 @@
             </div>
             <p v-if="detail.overview" class="overview">{{ detail.overview }}</p>
             <div class="actions">
-              <el-button type="primary" @click="openPlayer(primaryTarget())">
+              <el-button type="primary" :loading="opening" @click="openPlayer(primaryTarget())">
                 <el-icon><VideoPlay /></el-icon>{{ resumeLabel }}
               </el-button>
-              <el-button :loading="marking" @click="togglePlayed(primaryTarget(), !detail.played)">
+              <el-button v-if="!detail.isFamilyVideo" :loading="marking" @click="togglePlayed(primaryTarget(), !detail.played)">
                 {{ detail.played ? $t('cinema.markUnwatched') : $t('cinema.markWatched') }}
               </el-button>
-              <el-button v-if="userStore.isLoggedIn" @click="wishOpen = true">
+              <el-button v-if="userStore.isLoggedIn && !detail.isFamilyVideo" @click="wishOpen = true">
                 <el-icon><Star /></el-icon>{{ $t('wish.wantToWatch') }}
               </el-button>
             </div>
@@ -111,7 +116,19 @@
       </template>
     </div>
 
-    <MediaPlayer v-model="player.visible" :item="player.item" :work-id="itemId" @played="reload" />
+    <el-dialog
+      v-if="detail?.isFamilyVideo"
+      v-model="player.visible"
+      append-to-body
+      :title="detail.name"
+      width="800px"
+      top="5vh"
+      destroy-on-close
+      @closed="videoUrl = ''"
+    >
+      <video v-if="videoUrl" :src="videoUrl" controls autoplay playsinline class="player-video" />
+    </el-dialog>
+    <MediaPlayer v-else v-model="player.visible" :item="player.item" :work-id="itemId" @played="reload" />
 
     <!-- 加入愿望单:来源带媒体引擎条目ID(字符串)与片名快照 -->
     <AddToWishDialog
@@ -128,7 +145,8 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { VideoPlay, Star, ChatDotRound } from '@element-plus/icons-vue'
-import { mediaApi } from '@/api'
+import { mediaApi, videoApi } from '@/api'
+import { cinemaSource, familyVideoDetail } from '@/utils/cinemaDetail'
 import { useUserStore } from '@/stores/user'
 import { ElMessage } from 'element-plus'
 import Breadcrumb from '@/components/Breadcrumb.vue'
@@ -145,6 +163,8 @@ const userStore = useUserStore()
 const detail = ref(null)
 const loading = ref(false)
 const marking = ref(false)
+const opening = ref(false)
+const videoUrl = ref('')
 const season = ref(null)
 const player = ref({ visible: false, item: null })
 const wishOpen = ref(false)
@@ -190,7 +210,16 @@ const load = async () => {
   if (!userStore.isLoggedIn) return
   loading.value = true
   try {
-    detail.value = await mediaApi.work(itemId.value)
+    const id = itemId.value
+    const source = cinemaSource(id)
+    if (source !== 'media') {
+      const match = source === 'video' ? familyVideoDetail(await videoApi.list({}), id) : null
+      if (itemId.value === id) detail.value = match
+      return
+    }
+    const work = await mediaApi.work(id)
+    if (itemId.value !== id) return
+    detail.value = work
     // 带 ?ep= 进来(继续观看):定位到该集所在季度
     const ep = String(route.query.ep || '')
     const hit = ep ? (detail.value.episodes || []).find((e) => e.id === ep) : null
@@ -218,8 +247,23 @@ const primaryTarget = () => {
   return target ? { ...target, seriesName: d.name } : d
 }
 
-const openPlayer = (item) => {
-  if (!item?.id) return
+const openPlayer = async (item) => {
+  if (!item?.id || opening.value) return
+  if (item.isFamilyVideo) {
+    opening.value = true
+    try {
+      const { url } = await videoApi.playUrl(item.id)
+      if (String(item.id) !== itemId.value) return
+      if (!url) return ElMessage.error(t('cinema.playFailed'))
+      videoUrl.value = url
+      player.value.visible = true
+    } catch {
+      // 请求拦截器已展示错误，不回退到列表里的过期地址。
+    } finally {
+      opening.value = false
+    }
+    return
+  }
   player.value.item = item
   player.value.visible = true
 }
@@ -237,6 +281,9 @@ const togglePlayed = async (item, played) => {
 }
 
 watch(itemId, () => {
+  player.value = { visible: false, item: null }
+  videoUrl.value = ''
+  detail.value = null
   season.value = null
   load()
 })
@@ -254,6 +301,13 @@ onMounted(load)
   display: flex;
   gap: 24px;
   padding: 20px;
+}
+.player-video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  background: #000;
+  border-radius: 8px;
 }
 .poster-box {
   flex: 0 0 220px;
@@ -437,6 +491,9 @@ onMounted(load)
     width: 100%;
     height: auto;
     max-height: 420px;
+  }
+  .poster-placeholder {
+    aspect-ratio: 2 / 3;
   }
   .poster-box {
     flex: none;

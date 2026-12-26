@@ -26,6 +26,7 @@ struct NativeLighting: View {
     let prefs: SettingsLightPrefs
     @Binding var idle: Bool
     let lastActivity: () -> ContinuousClock.Instant
+    var routePath = "/"
     @State private var sun: WeatherSunInfo?
     @State private var sky: WarmWeather?
     @State private var sampledAt = Date()
@@ -51,7 +52,8 @@ struct NativeLighting: View {
         LightingCanvas(
             prefs: prefs, slot: sun?.lightingSlot(at: sampledAt),
             noon: sun?.allSlots.compactMap(\.altitude).max() ?? DaylightProjection.equinox,
-            weather: prefs.weatherEffectEnabled ? sky?.condition : nil, idle: idle
+            weather: prefs.weatherEffectEnabled ? sky?.condition : nil, idle: idle,
+            sceneStrength: LampLighting.scene(routePath)
         )
         .onReceive(NotificationCenter.default.publisher(for: .ihomyWeatherLocationChanged)) { event in
             guard event.object as? String == env.session.familyScopeKey else { return }
@@ -117,8 +119,15 @@ private struct LightingCanvas: View {
     let noon: Double
     let weather: String?
     let idle: Bool
+    var sceneStrength = 1.0
+    var preview = false
+    @State private var previous: Bool?
 
     var body: some View {
+        GeometryReader { proxy in lighting(in: proxy.size) }
+    }
+
+    private func lighting(in viewport: CGSize) -> some View {
         let warm = env.theme.theme == .warm
         let dark = env.theme.mode == .dusk
         let condition = weather?.lowercased() ?? ""
@@ -126,9 +135,18 @@ private struct LightingCanvas: View {
         let azimuth = (slot?.azimuth ?? 180) * Double.pi / 180
         let side = CGFloat(sin(azimuth) * (prefs.projectionStandard == "real" ? 1 : 0.72))
         let dim = Self.daylight(condition)
-        let power = Self.lampPower(prefs, idle: idle, altitude: altitude, dim: dim)
+        let shade = prefs.shadowEnabled && warm && slot != nil
+            ? DaylightProjection.shade(altitude: altitude, depth: prefs.shadowDepth, condition: condition) : 0
+        let projection = shade > 0 ? DaylightProjection(width: viewport.width, height: viewport.height, altitude: altitude,
+                                                       azimuth: slot?.azimuth ?? 180, noon: noon,
+                                                       real: prefs.projectionStandard == "real") : nil
+        let lit = Self.litFraction(projection, in: viewport)
+        let meter = LampLighting.meter(altitude: altitude, azimuth: slot?.azimuth ?? 180, weather: condition, shade: shade, lit: lit)
+        let automatic = meter.automatic(previous: previous)
+        let power = meter.power(mode: prefs.lampMode, idle: idle, weather: condition, automatic: preview || automatic)
 
-        Canvas { context, size in
+        return Canvas { context, size in
+            context.opacity = sceneStrength
             let width = size.width, height = size.height
             let radius = max(1, width, height)
             let full = Path(CGRect(origin: .zero, size: size))
@@ -143,30 +161,22 @@ private struct LightingCanvas: View {
             }
             if prefs.shadowEnabled, slot != nil {
                 let daylight = min(1, max(0, altitude / 12))
-                let depth = prefs.shadowDepth
                 let tint = altitude < 0 ? Color(hex: 0x425584) : Color(hex: 0xFFCF84)
                 context.fill(full, with: glow(tint, dark ? 0.05 : 0.08, 0.5, 0, 0.84))
                 if daylight > 0 {
                     context.fill(full, with: glow(.yellow, 0.10 * daylight * dim, 0.5 + side * 0.5, 0, 0.62))
                 }
-                if warm && daylight > 0 && depth > 0,
-                   let projection = DaylightProjection(width: width, height: height, altitude: altitude,
-                                                        azimuth: slot?.azimuth ?? 180, noon: noon,
-                                                        real: prefs.projectionStandard == "real") {
-                    let shade = DaylightProjection.shade(altitude: altitude, depth: depth, condition: condition)
-                    if shade > 0 {
-                        // 只在隔离图层内挖出透光区域，不影响下面的页面和交互。
-                        var shadow = context
-                        shadow.opacity = shade
-                        shadow.drawLayer { layer in
-                            layer.fill(full, with: .color(.black))
-                            layer.blendMode = .destinationOut
-                            layer.addFilter(.blur(radius: projection.featherRadius(strength: prefs.featherStrength, condition: condition)))
-                            layer.concatenate(CGAffineTransform(a: projection.paneWidth, b: 0, c: projection.shear,
-                                                                d: projection.depth, tx: projection.left, ty: projection.top))
-                            layer.draw(Image("window-aperture").renderingMode(.original),
-                                       in: CGRect(x: 0, y: DaylightProjection.sill, width: 1, height: DaylightProjection.frameHeight))
-                        }
+                if let projection, shade > 0 {
+                    var shadow = context
+                    shadow.opacity = shade * sceneStrength
+                    shadow.drawLayer { layer in
+                        layer.fill(full, with: .color(.black))
+                        layer.blendMode = .destinationOut
+                        layer.addFilter(.blur(radius: projection.featherRadius(strength: prefs.featherStrength, condition: condition)))
+                        layer.concatenate(CGAffineTransform(a: projection.paneWidth, b: 0, c: projection.shear,
+                                                            d: projection.depth, tx: projection.left, ty: projection.top))
+                        layer.draw(Image("window-aperture").renderingMode(.original),
+                                   in: CGRect(x: 0, y: DaylightProjection.sill, width: 1, height: DaylightProjection.frameHeight))
                     }
                 }
             }
@@ -185,11 +195,11 @@ private struct LightingCanvas: View {
                 context.stroke(drops, with: .color(.white.opacity(snow ? 0.26 : 0.16)),
                                style: StrokeStyle(lineWidth: snow ? 3 : 1, lineCap: .round))
             }
-            if power > 0 {
-                let tint = prefs.lampTemp / 100
-                let color = Color(red: 1 - tint * 0.14, green: 0.71 + tint * 0.19, blue: 0.39 + tint * 0.61)
-                context.fill(full, with: glow(color, 0.19 * power, 0.382, 0, 0.72))
-            }
+            drawLamp(in: &context, size: size, power: power, lift: prefs.shadowEnabled && slot != nil)
+        }
+        .compositingGroup()
+        .onChange(of: meter.level, initial: true) { _, _ in
+            if !preview && prefs.lampMode == "auto" && slot != nil { previous = automatic }
         }
     }
 
@@ -201,11 +211,50 @@ private struct LightingCanvas: View {
         }
     }
 
-    nonisolated private static func lampPower(_ prefs: SettingsLightPrefs, idle: Bool, altitude: Double, dim: Double) -> Double {
-        let power = prefs.lampBrightness / 100
-        if prefs.lampMode == "on" { return power }
-        guard prefs.lampMode == "auto", !idle else { return 0 }
-        return power * (dim < 0.7 ? 1 : min(1, max(0, (15 - altitude) / 21)))
+    // 与 Web 一样先在 24 × 24 的无色小图上计光。只对当前窗格作一次采样。
+    private static func litFraction(_ projection: DaylightProjection?, in size: CGSize) -> Double {
+        guard let projection, size.width > 0, size.height > 0,
+              let aperture = UIImage(named: "window-aperture")?.cgImage,
+              let bitmap = CGContext(data: nil, width: 24, height: 24, bitsPerComponent: 8, bytesPerRow: 24,
+                                     space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue),
+              let data = bitmap.data else { return 0 }
+        bitmap.setFillColor(gray: 0, alpha: 1)
+        bitmap.fill(CGRect(x: 0, y: 0, width: 24, height: 24))
+        bitmap.scaleBy(x: 24 / size.width, y: 24 / size.height)
+        bitmap.concatenate(CGAffineTransform(a: projection.paneWidth, b: 0, c: projection.shear,
+                                              d: projection.depth, tx: projection.left, ty: projection.top))
+        bitmap.translateBy(x: 0, y: DaylightProjection.sill + DaylightProjection.frameHeight)
+        bitmap.scaleBy(x: 1, y: -1)
+        bitmap.interpolationQuality = .medium
+        bitmap.draw(aperture, in: CGRect(x: 0, y: 0, width: 1, height: DaylightProjection.frameHeight))
+        let pixels = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: 24 * 24)
+        return Double(pixels.reduce(0) { $0 + Int($1) }) / (255 * 24 * 24)
+    }
+
+    private func drawLamp(in context: inout GraphicsContext, size: CGSize, power: Double, lift: Bool) {
+        let center = CGPoint(x: size.width * 0.382, y: size.height * 0.382)
+        let radius = max(1, size.width, size.height)
+        let full = Path(CGRect(origin: .zero, size: size))
+        if lift && power > 0.01 {
+            let inner = LampLighting.maskRadius(brightness: prefs.lampBrightness, power: power) / 0.95
+            func hole(_ distance: Double, _ fill: Double) -> Gradient.Stop {
+                .init(color: Color.black.opacity(power * fill), location: inner + (1 - inner) * distance)
+            }
+            var mask = context
+            mask.opacity = 1
+            mask.blendMode = .destinationOut
+            let holes = Gradient(stops: [hole(0, 1), hole(0.3, 0.85), hole(0.55, 0.6), hole(0.8, 0.3), hole(1, 0)])
+            mask.fill(full, with: .radialGradient(holes, center: center, startRadius: 0, endRadius: 0.95 * radius))
+        }
+        guard 0.3 * power > 0.01 else { return }
+        let rgb = LampLighting.color(prefs.lampTemp)
+        let color = Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
+        func stop(_ location: CGFloat, _ opacity: Double) -> Gradient.Stop {
+            .init(color: color.opacity(0.3 * power * opacity), location: location)
+        }
+        let lamp = Gradient(stops: [stop(0, 0.6), stop(0.15, 0.45), stop(0.35, 0.3),
+                                    stop(0.55, 0.18), stop(0.75, 0.08), stop(0.95, 0)])
+        context.fill(full, with: .radialGradient(lamp, center: center, startRadius: 0, endRadius: radius * 0.65 * sqrt(2)))
     }
 }
 
@@ -233,7 +282,7 @@ struct NativeLightingPreview: View {
                             .font(.system(size: 66))
                             .foregroundStyle(palette.leafInk.opacity(0.45))
                         LightingCanvas(prefs: prefs, slot: slot, noon: slots.compactMap(\.altitude).max() ?? DaylightProjection.equinox,
-                                       weather: condition, idle: false)
+                                       weather: prefs.weatherEffectEnabled ? condition : nil, idle: false, preview: true)
                     }
                     .frame(height: 228)
                     .clipShape(RoundedRectangle(cornerRadius: 18))

@@ -228,8 +228,13 @@ enum WebRouteResolver {
         "generator", "time", "regex", "text", "ops", "jwt"
     ]
 
-    private static func validShareToken(_ value: String) -> Bool {
-        value.range(of: "^[A-Za-z0-9_-]{1,256}$", options: .regularExpression) != nil
+    static func validShareToken(_ value: String) -> Bool {
+        (1...256).contains(value.utf8.count) && value.utf8.allSatisfy {
+            switch $0 {
+            case 45, 48...57, 65...90, 95, 97...122: return true
+            default: return false
+            }
+        }
     }
 
     /// 与 router/index.js 的 meta.standalone 一致。这些页面自带顶栏或返回按钮。

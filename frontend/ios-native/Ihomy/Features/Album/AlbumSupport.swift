@@ -133,10 +133,11 @@ enum AlbumImageLoader {
     }
 
     static func cached(_ url: URL, publicAccess: Bool, env: AppEnvironment) -> UIImage? {
-        cache.object(forKey: key(url, publicAccess: publicAccess, env: env))
+        DemoArtwork.image(url) ?? cache.object(forKey: key(url, publicAccess: publicAccess, env: env))
     }
 
     static func load(url: URL, publicAccess: Bool, env: AppEnvironment) async throws -> UIImage {
+        if let example = DemoArtwork.image(url) { return example }
         let cacheKey = key(url, publicAccess: publicAccess, env: env)
         if let hit = cache.object(forKey: cacheKey) { return hit }
         let data: Data

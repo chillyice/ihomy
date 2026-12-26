@@ -7,6 +7,7 @@ options:
   deploymentTarget:
     iOS: "17.0"
   xcodeVersion: "26.0"
+  preGenCommand: "python3 prepare-demo-assets.py"
   createIntermediateGroups: true
   groupSortPosition: top
 configs:

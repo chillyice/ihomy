@@ -11,7 +11,12 @@
   <div class="light-lab">
     <div ref="canvasRef" class="light-lab-canvas"></div>
 
-    <div class="hud">
+    <div v-if="!ready" class="hud">
+      <button class="hud-back" @click="navigateBack(router)" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
+      <span role="status">{{ failed ? $t('common.loadFailed') : $t('common.loading') }}</span>
+      <button v-if="failed" class="hud-btn" @click="start">{{ $t('common.retry') }}</button>
+    </div>
+    <div v-else class="hud">
       <button class="hud-back" @click="navigateBack(router)" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
       <div class="hud-title">{{ $t('lightLab.title') }}</div>
 
@@ -119,6 +124,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { navigateBack } from '@/utils/appBack'
+import { useDevice } from '@/composables/useDevice'
 import { useI18n } from 'vue-i18n'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -304,6 +310,19 @@ const lightCoords = ref('')
 const windowOpen = ref(50) // 开窗角度(0° 关闭 ~ 90° 全开)
 const lampOn = ref(true) // 台灯开关(默认开)
 const reducedMotion = ref(false)
+const { isMobile, isTablet } = useDevice()
+const ready = ref(false)
+const failed = ref(false)
+let compactRenderer = false
+let shadowSize = 2048
+
+// 保留同一套场景和 PCSS 算法，限制高密度屏幕的离屏缓冲区。旋转或分屏时重新计算。
+function resizeRenderer(w, h) {
+  const scale = compactRenderer ? Math.min(1.5, Math.sqrt(1050000 / Math.max(1, w * h))) : 2
+  renderer.setDrawingBufferSize(w, h, Math.min(scale, window.devicePixelRatio || 1))
+  renderer.domElement.style.width = w + 'px'
+  renderer.domElement.style.height = h + 'px'
+}
 
 const locationLabel = computed(() =>
   Math.abs(lat.value - JINAN_LAT) < 0.5 && Math.abs(lng.value - JINAN_LNG) < 0.5 ? t('lightLab.cityJinan') : t('lightLab.cityCustom'),
@@ -398,9 +417,10 @@ function init() {
   const w = container.clientWidth || window.innerWidth
   const h = container.clientHeight || window.innerHeight
 
-  renderer = new THREE.WebGLRenderer({ antialias: true })
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
-  renderer.setSize(w, h)
+  compactRenderer = isMobile.value || isTablet.value
+  shadowSize = compactRenderer ? 1024 : 2048
+  renderer = new THREE.WebGLRenderer({ antialias: !compactRenderer })
+  resizeRenderer(w, h)
   renderer.shadowMap.enabled = shadowOn.value
   renderer.shadowMap.type = shadowMode.value === 'pcss' ? THREE.BasicShadowMap : THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -436,7 +456,7 @@ function init() {
   // 太阳光(平行光,太阳模拟专用)
   sunLight = new THREE.DirectionalLight(0xfff2da, SUN_BASE_INTENSITY)
   sunLight.castShadow = shadowOn.value
-  sunLight.shadow.mapSize.set(2048, 2048)
+  sunLight.shadow.mapSize.set(shadowSize, shadowSize)
   sunLight.shadow.camera.near = 1
   sunLight.shadow.camera.far = 30
   sunLight.shadow.camera.left = -5
@@ -745,7 +765,7 @@ function buildLamp() {
   // 台灯光源:聚光灯朝下打向桌面
   lampLight = new THREE.SpotLight(0xffe0b0, LAMP_INTENSITY, 8, 0.7, 0.55, 2)
   lampLight.castShadow = shadowOn.value
-  lampLight.shadow.mapSize.set(1024, 1024)
+  lampLight.shadow.mapSize.set(shadowSize / 2, shadowSize / 2)
   lampLight.shadow.bias = -0.0004
   lampLight.shadow.camera.near = 0.1
   lampLight.shadow.camera.far = 10
@@ -966,7 +986,7 @@ function applyLightType() {
   if (type === 'directional') {
     const l = new THREE.DirectionalLight(0xfff1d6, 3)
     l.castShadow = shadowOn.value
-    l.shadow.mapSize.set(2048, 2048)
+    l.shadow.mapSize.set(shadowSize, shadowSize)
     l.shadow.camera.near = 0.5
     l.shadow.camera.far = 40
     l.shadow.camera.left = -10
@@ -984,7 +1004,7 @@ function applyLightType() {
   } else if (type === 'spot') {
     const l = new THREE.SpotLight(0xfff1d6, 120, 60, Math.PI / 5, 0.35, 1.6)
     l.castShadow = shadowOn.value
-    l.shadow.mapSize.set(2048, 2048)
+    l.shadow.mapSize.set(shadowSize, shadowSize)
     l.shadow.bias = -0.0002
     l.position.copy(pos)
     manualLightTarget = new THREE.Object3D()
@@ -996,7 +1016,7 @@ function applyLightType() {
   } else {
     const l = new THREE.PointLight(0xfff1d6, 60, 60, 1.8)
     l.castShadow = shadowOn.value
-    l.shadow.mapSize.set(1024, 1024)
+    l.shadow.mapSize.set(shadowSize / 2, shadowSize / 2)
     l.shadow.bias = -0.0003
     l.position.copy(pos)
     scene.add(l)
@@ -1182,7 +1202,7 @@ function onResize() {
   const h = container.clientHeight || window.innerHeight
   camera.aspect = w / h
   camera.updateProjectionMatrix()
-  renderer.setSize(w, h)
+  resizeRenderer(w, h)
 }
 
 function onVisibility() {
@@ -1236,23 +1256,31 @@ function dispose() {
     cancelAnimationFrame(rafId)
     rafId = null
   }
-  controls.dispose()
+  controls?.dispose()
   disposeManualLight()
-  scene.traverse((obj) => {
+  wallBumpTex?.dispose()
+  wallBumpTex = null
+  scene?.traverse((obj) => {
+    if (obj.isLight) obj.dispose?.()
     if (obj.geometry) obj.geometry.dispose()
     if (obj.material) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
       mats.forEach((m) => m.dispose())
     }
   })
-  renderer.dispose()
-  renderer.domElement.removeEventListener('pointerdown', onPointerDown)
-  renderer.domElement.removeEventListener('pointermove', onPointerMove)
+  renderer?.dispose()
+  renderer?.domElement.removeEventListener('pointerdown', onPointerDown)
+  renderer?.domElement.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('resize', onResize)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('pointermove', onDragMove)
   window.removeEventListener('pointerup', onDragEnd)
-  if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement)
+  renderer?.domElement.remove()
+  renderer = null
+  controls = null
+  sunLight = null
+  scene = null
+  lastFrameMs = lastTickMs = lastHudFlushMs = null
 }
 
 watch(shadowOn, (on) => {
@@ -1281,15 +1309,32 @@ watch(lampOn, (on) => {
 })
 
 watch([lat, lng, dateStr], () => {
-  if (mode.value === 'sun') {
+  if (sunLight && mode.value === 'sun') {
     applySunPosition()
     flushHud()
   }
 })
 
+function start() {
+  failed.value = false
+  // 首帧先交给宿主和返回按钮，避免大着色器初始化阻塞整个页面。
+  rafId = requestAnimationFrame(() => {
+    rafId = requestAnimationFrame(() => {
+      try {
+        init()
+        ready.value = true
+      } catch (error) {
+        dispose()
+        failed.value = true
+        console.warn('[light-lab] renderer unavailable', error?.name)
+      }
+    })
+  })
+}
+
 onMounted(() => {
   reducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  init()
+  start()
 })
 
 onBeforeUnmount(dispose)
@@ -1314,8 +1359,13 @@ onBeforeUnmount(dispose)
   position: absolute;
   top: 18px;
   left: 18px;
-  z-index: 5;
-  min-width: 268px;
+  z-index: var(--z-sticky);
+  min-width: min(268px, calc(100% - 36px));
+  max-width: calc(100% - 36px);
+  max-height: calc(100% - 36px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -1355,6 +1405,14 @@ onBeforeUnmount(dispose)
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .hud {
+    background: rgba(20, 28, 45, 0.94);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 .hud-label {
   font-size: 12px;

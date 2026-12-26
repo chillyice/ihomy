@@ -1,0 +1,254 @@
+"""验证易丢数据的交互。只读本机虚构账号的真实数据，截获页面的所有写请求。"""
+import argparse
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import time
+from urllib.parse import urlsplit
+
+from android_matrix import MODES, select
+from matrix_fixture import DEFAULT_INSTANCE, instance_origin, owner_session
+from web_matrix import APPLE_MODES, DESKTOP_MODES, error_group, open_browser_context
+
+IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
+COVER = "/files/automation/editor-sample.png"
+ROUTES = select("blog-edit,diary-edit,book-new,cinema-item")
+DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004"}
+
+
+def reply(route, data=None):
+    route.fulfill(json={"code": 0, "data": data, "message": "ok"})
+
+
+class Sandbox:
+    def __init__(self, base, label):
+        self.base = base
+        self.fail_once = DETAILS.get(label)
+        self.pending = {}
+        self.actions = []
+        self.errors = []
+
+    def handle(self, route):
+        request = route.request
+        if not request.url.startswith(self.base + "/"):
+            return route.fallback()
+        path = urlsplit(request.url).path
+        if request.method in ("GET", "HEAD"):
+            if path == self.fail_once:
+                self.fail_once = None
+                # 验证加载失败后必须重试，不能把空表单保存到原记录。
+                return route.fulfill(json={"code": 500, "message": "QA unavailable", "data": None})
+            if path == COVER:
+                return route.fulfill(path=IMAGE, content_type="image/png")
+            return route.fallback()
+        action = (request.method, path)
+        self.actions.append(action)
+        if path in (*DETAILS.values(), "/api/book", "/api/book/recurring", "/api/file/upload"):
+            if path in self.pending:
+                self.errors.append("duplicate write")
+                return reply(route)
+            self.pending[path] = route
+            return
+        return reply(route)
+
+    def held(self, page, method, path):
+        until = time.monotonic() + 16
+        while path not in self.pending and time.monotonic() < until:
+            page.wait_for_timeout(50)
+        assert self.actions.count((method, path)) == 1 and path in self.pending, "missing or duplicate write"
+        return self.pending.pop(path)
+
+
+def retry_editor(page, label):
+    retry, submit = ((".editor-retry", ".form-footer") if label == "blog-edit"
+                     else (".diary-retry", ".paper-footer"))
+    page.locator(retry).wait_for()
+    button = page.locator(submit + " .el-button--primary")
+    assert not button.is_visible(), "empty editor exposed"
+    with page.expect_response(lambda r: urlsplit(r.url).path == DETAILS[label] and r.request.method == "GET") as result:
+        page.locator(retry + " button").click()
+    original = result.value.json()["data"]
+    button.wait_for()
+    assert original["id"] == 73004
+    return button, original
+
+
+def blog(page, sandbox, expect):
+    save, original = retry_editor(page, "blog-edit")
+    expect(save).to_be_enabled()
+    page.locator('.cover-uploader input[type=file]').set_input_files(IMAGE)
+    upload = sandbox.held(page, "POST", "/api/file/upload")
+    assert save.is_disabled(), "save during image upload"
+    reply(upload, {"url": COVER})
+    expect(page.locator("img.cover-preview")).to_have_attribute("src", COVER)
+    page.locator(".cover-uploader .el-button--danger").click()
+    expect(page.locator("img.cover-preview")).to_have_count(0)
+    save.click()
+    write = sandbox.held(page, "PUT", DETAILS["blog-edit"])
+    data = write.request.post_data_json
+    assert data["coverImage"] == "" and data["title"] == original["title"].strip()
+    assert data["content"] == original["content"] and data["visibility"] == original["visibility"]
+    assert save.is_disabled()
+    reply(write)
+
+
+def diary(page, sandbox, expect):
+    save, original = retry_editor(page, "diary-edit")
+    editor = page.locator(".paper-textarea")
+    expect(editor).to_have_value(original["content"])
+    editor.fill(original["content"] + " · QA")
+    toggle = page.locator(".tray-toggle")
+    if toggle.is_visible() and not page.locator(".pen-item").first.is_visible():
+        toggle.click()
+    page.locator(".pen-item").first.click()
+    canvas = page.locator(".doodle-live")
+    canvas.scroll_into_view_if_needed()
+    box = canvas.bounding_box()
+    x, y = box["x"] + box["width"] * .33, box["y"] + box["height"] * .40
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 24, y + 15, steps=4)
+    page.mouse.up()
+    undo, redo = (page.locator(".doodle-area .ghost-btn").nth(i) for i in range(2))
+    if toggle.is_visible() and not undo.is_visible():
+        toggle.click()
+    expect(undo).to_be_enabled()
+    undo.click()
+    expect(redo).to_be_enabled()
+    redo.click()
+    undo.click()
+    if toggle.is_visible() and undo.is_visible():
+        toggle.click()
+    save.click()
+    write = sandbox.held(page, "PUT", DETAILS["diary-edit"])
+    data = write.request.post_data_json
+    assert data["content"] == original["content"] + " · QA" and data["visibility"] == original["visibility"]
+    before = json.loads(original.get("doodle") or "{}").get("strokes") or []
+    assert json.loads(data["doodle"])["strokes"] == before, "undo failed to restore original strokes"
+    reply(write)
+
+
+def entry(page, sandbox, expect, today, recurring):
+    if recurring:
+        page.locator(".bc-right").get_by_text("周期账目", exact=True).click()
+        row = page.locator(".rc-item, .rc-bar + div .el-table__row").first
+        expect(row).to_be_visible()
+        expect(row).to_contain_text("通信")
+        if page.viewport_size["width"] < 600:
+            expect(page.locator(".rc-list")).to_be_visible()
+            assert row.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+            assert row.locator(".rc-commands button").evaluate_all(
+                "buttons => buttons.length === 3 && buttons.every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44)")
+        page.locator(".rc-actions .el-button--primary").click()
+    dialog = page.locator(".el-dialog:visible").filter(has=page.locator(".el-input-number")).last
+    money = dialog.locator(".el-input-number input").first
+    expect(money).to_have_value("")
+    date = dialog.locator(".el-date-editor input").first
+    expect(date).to_have_value(today)
+    save = dialog.locator(".el-dialog__footer .el-button--primary")
+    path = "/api/book/recurring" if recurring else "/api/book"
+    save.click()
+    expect(page.locator(".el-message--warning").last).to_be_visible()
+    assert ("POST", path) not in sandbox.actions, "empty amount was saved"
+    dialog.locator(".el-input-number__increase").first.click()
+    assert float(money.input_value()) == (100 if recurring else 10)
+    money.fill("19.08")
+    money.blur()
+    save.dblclick()
+    write = sandbox.held(page, "POST", path)
+    data = write.request.post_data_json
+    assert data["amount"] == 19.08 and data["startDate" if recurring else "recordDate"] == today
+    assert save.is_disabled()
+    reply(write, {"generated": 0} if recurring else None)
+    expect(money).not_to_be_visible()
+    assert sandbox.actions.count(("POST", path)) == 1
+    if recurring:
+        # 隔离库预先有一条 68 元的通信模板。写请求在 Sandbox.handle 内截获，页面读回的仍为原数据。
+        controls = row.locator(".rc-commands button, td:last-child button")
+        expect(controls).to_have_count(3)
+        controls.first.click()
+        expect(money).to_be_visible()
+        assert float(money.input_value()) == 68
+        page.keyboard.press("Escape")
+        expect(money).not_to_be_visible()
+        controls.nth(1).click()
+        page.wait_for_function("() => !!document.querySelector('.el-message--success')")
+        controls.last.click()
+        page.locator(".el-message-box__btns .el-button--primary").click()
+        until = time.monotonic() + 10
+        template = "/api/book/recurring/73001"
+        while ("DELETE", template) not in sandbox.actions and time.monotonic() < until:
+            page.wait_for_timeout(50)
+        assert sandbox.actions.count(("PUT", template + "/enabled")) == 1
+        assert sandbox.actions.count(("DELETE", template)) == 1
+
+
+def cinema(page, sandbox, expect):
+    play = page.locator(".actions .el-button--primary").first
+    with page.expect_response(lambda r: urlsplit(r.url).path == "/api/video/73001/play-url") as response:
+        play.click()
+    assert response.value.json()["code"] == 0
+    player = page.locator("video.player-video")
+    expect(player).to_be_visible()
+    assert player.evaluate("v => v.controls && v.playsInline && !!v.getAttribute('src')")
+    page.keyboard.press("Escape")
+    expect(player).not_to_be_visible()
+
+
+def run(args):
+    from playwright.sync_api import expect, sync_playwright
+    credentials = json.loads((args.instance / "accounts.json").read_text(encoding="utf-8"))
+    base = instance_origin(credentials)
+    session = owner_session(base, credentials, ROUTES)
+    allowed = APPLE_MODES if args.engine == "webkit" else (*MODES, *DESKTOP_MODES)
+    modes = args.modes.split(",")
+    if not set(modes) <= set(allowed):
+        raise ValueError("未知设备")
+    checks = {"blog-edit": blog, "diary-edit": diary, "book-new": entry, "cinema-item": cinema}
+    labels = args.pages.split(",") if args.pages else list(checks)
+    if not set(labels) <= set(checks):
+        raise ValueError("未定义的交互用例")
+    failures = 0
+    with sync_playwright() as pw:
+        browser = (pw.webkit.launch() if args.engine == "webkit" else
+                   pw.chromium.launch(args=["--mute-audio", "--disable-background-networking", "--disable-sync"]))
+        expect.set_options(timeout=30000)
+        for mode in modes:
+            for label in labels:
+                ctx = open_browser_context(browser, base, mode, "warm", session)
+                page = ctx.new_page()
+                page.set_default_timeout(60000)
+                sandbox = Sandbox(base, label)
+                page.route("**/*", sandbox.handle)
+                page.on("pageerror", lambda e: sandbox.errors.append(error_group(e)))
+                try:
+                    if label == "book-new":
+                        # 服务器端令牌仍以真实时间计算，浏览器固定到上海本地凌晨以覆盖 UTC 跨日。
+                        now = datetime.now(timezone(timedelta(hours=8))).replace(hour=0, minute=5)
+                        page.clock.set_fixed_time(now)
+                    page.goto(base + ROUTES[label], wait_until="domcontentloaded")
+                    if label == "book-new":
+                        for recurring in (False, True):
+                            entry(page, sandbox, expect, now.date().isoformat(), recurring)
+                    else:
+                        checks[label](page, sandbox, expect)
+                    assert not sandbox.errors
+                    print(mode, label, "ok", flush=True)
+                except Exception as error:
+                    import traceback
+                    failures += 1
+                    frames = [f.lineno for f in traceback.extract_tb(error.__traceback__) if f.filename == __file__]
+                    print(mode, label, "failed", type(error).__name__, frames, sandbox.errors[:2], flush=True)
+                finally:
+                    ctx.close()
+        browser.close()
+    return int(bool(failures))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--instance", type=Path, default=DEFAULT_INSTANCE)
+    parser.add_argument("--engine", choices=("chromium", "webkit"), default="chromium")
+    parser.add_argument("--modes", required=True)
+    parser.add_argument("--pages")
+    raise SystemExit(run(parser.parse_args()))

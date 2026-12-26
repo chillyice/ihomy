@@ -90,13 +90,13 @@ const onOpen = async () => {
           cover: b.coverUrl || '',
         })),
       diary: ((diaries && diaries.records) || [])
-        .filter((d) => d.visibility !== 'PRIVATE')
+        .filter((d) => d.visibility !== 'PRIVATE' && d.authorId != null)
         .map((d) => ({
           objType: 'DIARY',
           objId: d.id,
           title: clipText(d.content, 40),
           sub: '',
-          url: `/diary/book/${d.authorId}`,
+          url: `/diary/book/${d.authorId}?entry=${d.id}`,
           cover: '',
         })),
       wish: (wishes || [])

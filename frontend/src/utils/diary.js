@@ -11,6 +11,15 @@ export const CONTENT_W = 28 * 16
 export const PAPER_W = 28 * 16 + 24 * 2 // 信纸总宽 496px(= 448 内容 + 24*2 边距)
 export const PAPER_TEXT_FONT = "'Cascadia Mono', 'Consolas', 'Courier New', monospace"
 
+// 与 DiaryService.update/delete 的作者与家庭归属判断一致，最终准入仍由后端裁决。
+export function canEditDiary(entry, userId) {
+  return !!entry && !entry.readOnly && entry.authorId != null && userId != null && String(entry.authorId) === String(userId)
+}
+
+export function canDeleteDiary(entry, userId, owner) {
+  return !!entry && !entry.readOnly && userId != null && (!!owner || canEditDiary(entry, userId))
+}
+
 export const MOODS = [
   { icon: '😊', label: '开心' },
   { icon: '😌', label: '平静' },
