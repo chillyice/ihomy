@@ -58,7 +58,8 @@ jobs:
               print(f'{key}_ID={selected["udid"]}')
               print(f'{key}: {selected["name"]}', file=sys.stderr)
           PY
-      - name: Run simulator unit tests
+      - name: Build simulator tests and validate app and extension executables
+        id: sim
         working-directory: frontend/ios-native
         run: |
           # Collect independent Swift errors in one build when supported by the selected Xcode.
@@ -69,23 +70,43 @@ jobs:
           fi
           xcodebuild -quiet "${options[@]}" -project IhomyNative.xcodeproj -scheme Ihomy \
             -destination "platform=iOS Simulator,id=$PHONE_ID" \
-            -parallel-testing-enabled NO test CODE_SIGNING_ALLOWED=NO
-      - name: Exercise iPad layouts with the same build
+            -derivedDataPath "$RUNNER_TEMP/ihomy-sim" build-for-testing CODE_SIGNING_ALLOWED=NO
+          product="$RUNNER_TEMP/ihomy-sim/Build/Products/Debug-iphonesimulator/Ihomy.app"
+          for bundle in "$product" "$product"/PlugIns/{IhomyShare,IhomyWidgets}.appex; do
+            executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Info.plist")
+            test -n "$executable" && test -x "$bundle/$executable" || exit 1
+          done
+      - name: Run simulator unit tests
         working-directory: frontend/ios-native
         run: |
           xcodebuild -quiet -project IhomyNative.xcodeproj -scheme Ihomy \
-            -destination "platform=iOS Simulator,id=$PAD_ID" \
+            -destination "platform=iOS Simulator,id=$PHONE_ID" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
+            -parallel-testing-enabled NO test-without-building CODE_SIGNING_ALLOWED=NO
+      - name: Exercise iPad layouts with the same build
+        if: ${{ !cancelled() && steps.sim.outcome == 'success' }}
+        working-directory: frontend/ios-native
+        run: |
+          xcodebuild -quiet -project IhomyNative.xcodeproj -scheme Ihomy \
+            -destination "platform=iOS Simulator,id=$PAD_ID" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
             -parallel-testing-enabled NO -only-testing:IhomyTests/NativeLayoutTests \
             test-without-building CODE_SIGNING_ALLOWED=NO
       - name: Collect only synthetic layout screenshots
+        id: layouts
+        if: ${{ !cancelled() && steps.sim.outcome == 'success' }}
         run: |
           set -euo pipefail
           target="$RUNNER_TEMP/ihomy-layout"
           mkdir -p "$target"
+          shopt -s nullglob
           for id in "$PHONE_ID" "$PAD_ID"; do
-            container="$(xcrun simctl get_app_container "$id" top.ihomy.app data)"
-            cp "$container"/Library/Caches/ihomy-layout-check/*.png "$target/"
+            container="$(xcrun simctl get_app_container "$id" top.ihomy.app data)" || continue
+            for png in "$container"/Library/Caches/ihomy-layout-check/*.png; do
+              [[ "$(basename "$png")" =~ ^(phone|tablet)-(dawn|dusk)-[a-zA-Z0-9-]+\.png$ ]] || exit 1
+              cp "$png" "$target/"
+            done
           done
+          images=("$target"/*.png)
+          if [[ ${#images[@]} -gt 0 ]]; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
           for device in phone tablet; do
             for mode in dawn dusk; do
               screenshots=("$target/$device-$mode-"*.png)
@@ -96,6 +117,7 @@ jobs:
             done
           done
       - name: Upload simulated page comparisons
+        if: ${{ !cancelled() && steps.layouts.outputs.found == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ihomy-layout-${{ github.run_number }}
