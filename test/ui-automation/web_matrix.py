@@ -27,7 +27,15 @@ def destination(path):
     return route
 
 
+# 与 CI 的 SwiftUI 窗口使用同一逻辑宽高，桌面为无触控的常见笔电尺寸。
+APPLE_PROFILES = {"iphone": (402, 874), "ipad": (1032, 1376), "mac": (1440, 900)}
+APPLE_MODES = tuple(key + "-" + shade for key in APPLE_PROFILES for shade in ("dawn", "dusk"))
+
+
 def viewport(form):
+    if form in APPLE_PROFILES:
+        width, height = APPLE_PROFILES[form]
+        return {"width": width, "height": height}
     width, height, dpi = PROFILES[form]
     return {"width": round(width * 160 / dpi), "height": round(height * 160 / dpi)}
 
@@ -38,12 +46,18 @@ def open_browser_context(browser, base, mode, theme, session):
     user_agent = ("Mozilla/5.0 (Linux; Android 14; " + ("Pixel 5" if form == "phone" else "Pixel Tablet")
                   + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 "
                   + ("Mobile " if form == "phone" else "") + "Safari/537.36")
+    if form in APPLE_PROFILES:
+        device = ("iPhone; CPU iPhone OS 26_0 like Mac OS X" if form == "iphone"
+                  else "Macintosh; Intel Mac OS X 10_15_7")
+        user_agent = (f"Mozilla/5.0 ({device}) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 "
+                      + ("Mobile/15E148 " if form == "iphone" else "") + "Safari/605.1.15")
     prefs = {
         "ihomy:morning:v1": json.dumps({"enabled": False}),
         "ihomy-theme": json.dumps({"mode": shade, "theme": theme, "autoMode": False}), **session,
     }
     origin = {"origin": base, "localStorage": [{"name": k, "value": v} for k, v in prefs.items()]}
-    ctx = browser.new_context(viewport=view, screen=view, user_agent=user_agent, is_mobile=True, has_touch=True,
+    ctx = browser.new_context(viewport=view, screen=view, user_agent=user_agent,
+                              is_mobile=form != "mac", has_touch=form != "mac",
                               locale="zh-CN", timezone_id="Asia/Shanghai", device_scale_factor=1,
                               color_scheme="dark" if shade == "dusk" else "light", storage_state={"cookies": [], "origins": [origin]},
                               service_workers="block", accept_downloads=False)
@@ -129,14 +143,15 @@ def run(args, sync_playwright):
     if auth and auth != set(pages):
         raise ValueError("登录前后的页面必须分批运行")
     modes = args.modes.split(",")
-    if not set(modes) <= set(MODES):
+    allowed = APPLE_MODES if args.engine == "webkit" else MODES
+    if not set(modes) <= set(allowed):
         raise ValueError("未知屏幕配置")
     credentials = json.loads((args.instance / "accounts.json").read_text(encoding="utf-8"))
     base = instance_origin(credentials)
     pending, count = [], 0
     session = {} if auth else owner_session(base, credentials, pages)
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True, args=[
+        browser = playwright.webkit.launch(headless=True) if args.engine == "webkit" else playwright.chromium.launch(headless=True, args=[
             "--disable-background-networking", "--mute-audio", "--no-first-run",
             "--disable-sync", "--disable-component-update", "--disable-features=Translate",
         ])
@@ -167,11 +182,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--instance", type=Path, default=DEFAULT_INSTANCE)
     parser.add_argument("--pages", required=True, help="分组或页面代号，逗号分隔")
-    parser.add_argument("--modes", default=",".join(MODES))
+    parser.add_argument("--engine", choices=["chromium", "webkit"], default="chromium")
+    parser.add_argument("--modes", help="屏幕与明暗组合，默认运行该引擎全部规格")
     parser.add_argument("--theme", choices=["warm", "guangchen", "liquid"], default="warm")
     parser.add_argument("--output", type=Path, required=True, help="脱敏截图输出目录")
     parser.add_argument("--resume", action="store_true", help="仅补采缺失的页面")
     args = parser.parse_args()
+    if args.modes is None:
+        args.modes = ",".join(APPLE_MODES if args.engine == "webkit" else MODES)
     from playwright.sync_api import sync_playwright
     return run(args, sync_playwright)
 

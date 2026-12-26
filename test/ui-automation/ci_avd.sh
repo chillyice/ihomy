@@ -34,7 +34,7 @@ if [[ "$1" == restart ]]; then
     exit 1
   fi
 fi
-nohup emulator -avd ihomy_ci -port 5554 -accel on -gpu swiftshader -feature -Vulkan -no-window -no-snapshot \
+nohup emulator -avd ihomy_ci -port 5554 -accel on -gpu swangle -feature -Vulkan -no-window -no-snapshot \
   -no-boot-anim -no-audio -no-metrics -camera-back none -camera-front none -timezone Asia/Shanghai \
   -cores 2 -memory 3072 -netdelay none -netspeed full > "$RUNNER_TEMP/avd.log" 2>&1 </dev/null &
 emulator_pid=$!

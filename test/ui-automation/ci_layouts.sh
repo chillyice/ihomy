@@ -12,6 +12,10 @@ hosted="standalone,embedded,game-pages,matches,players,links"
 android=(python android_matrix.py --package top.ihomy.app.reviews26)
 case "$TARGET" in
   web) runner=(python web_matrix.py); export GROUPS_TO_CHECK="auth,$native,$hosted" ;;
+  web-iphone|web-ipad|web-mac)
+    runner=(python web_matrix.py --engine webkit)
+    profile="${TARGET#web-}"
+    export GROUPS_TO_CHECK="auth,$native,$hosted" MODES="$profile-dawn,$profile-dusk" ;;
   android-phone|android-tablet)
     runner=("${android[@]}")
     export GROUPS_TO_CHECK="auth,$native" ;;
@@ -24,7 +28,7 @@ esac
 collect() {
   "${runner[@]}" --modes "$MODES" --output "$out" --resume --pages "$@"
 }
-if [[ "$TARGET" == web ]]; then
+if [[ "$TARGET" == web* ]]; then
   collect auth || status=1
 elif [[ "$GROUPS_TO_CHECK" != "$hosted" ]]; then
   collect auth --password-probe || {
@@ -33,11 +37,11 @@ elif [[ "$GROUPS_TO_CHECK" != "$hosted" ]]; then
     collect auth || status=1
   }
 fi
-if [[ "$TARGET" != web ]]; then python ci_android_login.py; fi
+if [[ "$TARGET" != web* ]]; then python ci_android_login.py; fi
 
 # Persist all findings. A missing page or a flagged route must never count as a successful run.
 if [[ "$GROUPS_TO_CHECK" != "$hosted" ]]; then collect "$native" || status=1; fi
-if [[ "$TARGET" == web || "$GROUPS_TO_CHECK" == "$hosted" ]]; then
+if [[ "$TARGET" == web* || "$GROUPS_TO_CHECK" == "$hosted" ]]; then
   collect standalone,embedded || status=1
   if [[ "$TARGET" == android-tablet-* ]]; then bash ci_avd.sh restart; fi
   collect game-pages || status=1
@@ -51,7 +55,7 @@ from android_matrix import PAGES, select
 
 output = Path(sys.argv[1])
 expected = set(select(os.environ["GROUPS_TO_CHECK"]))
-if os.environ["TARGET"] == "web":
+if os.environ["TARGET"].startswith("web"):
     assert expected == {name for group in PAGES.values() for name in group}
     assert len(expected) >= 165
 elif os.environ["TARGET"] in ("android-phone", "android-tablet"):
@@ -73,7 +77,7 @@ for mode in os.environ["MODES"].split(","):
             assert not image.exists() and row["protected"]
         if row["flags"]:
             flagged.append(mode + "/" + name)
-        if os.environ["TARGET"] != "web" and name in {"login", "register"} and not row["passwordProbe"]:
+        if os.environ["TARGET"].startswith("android-") and name in {"login", "register"} and not row["passwordProbe"]:
             flagged.append(mode + "/" + name + " (password)")
 print("Missing", len(missing), missing[:10], "review", len(flagged), flagged[:10])
 if missing or flagged:

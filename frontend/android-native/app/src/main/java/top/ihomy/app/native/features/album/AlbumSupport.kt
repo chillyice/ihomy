@@ -306,12 +306,13 @@ internal fun preferredAlbumId(albums: List<AlbumRow>, roots: List<AlbumRow>, sav
     if (savedId != null) {
         val byId = albums.associateBy { it.id }
         var current = byId[savedId]
-        var guard = 0
-        while (current != null && current.parentId != null && guard++ < 32) {
+        val seen = mutableSetOf<Long>()
+        while (current != null && current.parentId != null && seen.add(current.id)) {
             current = byId[current.parentId]
         }
-        val rootId = current?.id
-        if (rootId != null && roots.any { it.id == rootId }) return rootId
+        // 根相册只用于判断筛选可见性。与 Web 一样，记忆的是用户打开的那一级。
+        val rootId = current?.takeIf { it.parentId == null }?.id
+        if (rootId != null && roots.any { it.id == rootId }) return savedId
     }
     val withPhotos = roots.firstOrNull { (it.totalPhotoCount ?: it.photoCount ?: 0) > 0 }
     return (withPhotos ?: roots.first()).id
