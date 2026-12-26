@@ -175,19 +175,12 @@ jobs:
           id="$PHONE_ID"
           if [[ "$DEVICE" == tablet ]]; then id="$PAD_ID"; fi
           cd frontend/ios-native
-          xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
-            -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
-            -resultBundlePath "$RUNNER_TEMP/layout-test.xcresult" \
-            -parallel-testing-enabled NO -only-testing:IhomyTests/NativeLayoutTests/testHostedPagesInBothModes \
-            test-without-building CODE_SIGNING_ALLOWED=NO IHOMY_API_BASE=http://127.0.0.1:19492/api
+          bash ci-simulator-tests.sh hosted "$id"
       - name: Run simulator unit tests
         if: matrix.device == 'phone' && !inputs.hosted
         working-directory: frontend/ios-native
         run: |
-          xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
-            -resultBundlePath "$RUNNER_TEMP/layout-test.xcresult" \
-            -destination "platform=iOS Simulator,id=$PHONE_ID" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
-            -parallel-testing-enabled NO -only-testing:IhomyTests test-without-building CODE_SIGNING_ALLOWED=NO
+          bash ci-simulator-tests.sh phone "$PHONE_ID"
       - name: Collect synthetic phone layout screenshots
         id: phone_layouts
         if: ${{ !cancelled() && matrix.device == 'phone' && steps.sim.outcome == 'success' }}
@@ -207,11 +200,7 @@ jobs:
         if: ${{ !cancelled() && !inputs.hosted && matrix.device == 'tablet' && steps.sim.outcome == 'success' }}
         working-directory: frontend/ios-native
         run: |
-          xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
-            -resultBundlePath "$RUNNER_TEMP/layout-test.xcresult" \
-            -destination "platform=iOS Simulator,id=$PAD_ID" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
-            -parallel-testing-enabled NO -only-testing:IhomyTests/NativeLayoutTests \
-            test-without-building CODE_SIGNING_ALLOWED=NO
+          bash ci-simulator-tests.sh tablet "$PAD_ID"
       - name: Collect synthetic tablet layout screenshots
         id: tablet_layouts
         if: ${{ !cancelled() && matrix.device == 'tablet' && steps.sim.outcome == 'success' }}
@@ -234,26 +223,7 @@ jobs:
           set -euo pipefail
           id="$PHONE_ID"
           if [[ "${{ matrix.device }}" == tablet ]]; then id="$PAD_ID"; fi
-          run_settings_tests() {
-            xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
-              -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
-              -parallel-testing-enabled NO -only-testing:IhomyUITests \
-              -resultBundlePath "$RUNNER_TEMP/settings-$1.xcresult" \
-              test-without-building CODE_SIGNING_ALLOWED=NO
-          }
-          # Only one retry when the Simulator accessibility service timed out
-          # before XCTest could start. Never hide a failing tap or assertion.
-          log="$RUNNER_TEMP/settings-first.log"
-          if ! run_settings_tests first 2>&1 | tee "$log"; then
-            if ! grep -Fq 'Timed out waiting for AX loaded notification' "$log" ||
-              grep -Eq 'Test Case .* (started|passed|failed)|error: .*XCTAssert' "$log"; then
-              exit 1
-            fi
-            echo "::warning::Simulator accessibility server did not start. Rebooting the same device once."
-            xcrun simctl shutdown "$id"
-            xcrun simctl bootstatus "$id" -b
-            run_settings_tests retry
-          fi
+          bash ci-simulator-tests.sh settings "$id"
       - name: Show failing page and assertion
         if: ${{ failure() && !cancelled() }}
         run: |
