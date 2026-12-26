@@ -438,6 +438,11 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 88
                 }
                 const stage = root.querySelector('.mobile-sub-content.is-game-stage');
                 if (stage && (!stage.firstElementChild || stage.clientHeight < innerHeight * 0.9)) return null;
+                if (location.pathname === '/tools/light-lab') {
+                    const canvas = root.querySelector('.light-lab-canvas canvas');
+                    if (!canvas || canvas.width < 120 || canvas.height < 120 || canvas.clientHeight < 120 ||
+                        !root.querySelector('.light-lab .hud-title')?.offsetWidth) return null;
+                }
                 if (location.pathname === '/games/ludo' && !(() => {
                     const doc = document.querySelector('.runway-table')?.contentDocument;
                     return doc?.location.pathname === '/runway-52.html' && doc.getElementById('chart')?.offsetWidth > 100 &&

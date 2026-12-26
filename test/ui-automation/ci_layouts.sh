@@ -60,6 +60,12 @@ if [[ "$TARGET" == web* || "$GROUPS_TO_CHECK" == "$hosted" ]]; then
   if [[ "$TARGET" == android-tablet-* ]]; then bash ci_avd.sh restart; fi
   collect matches,players,links || status=1
 fi
+if [[ "$TARGET" == web ]]; then python check_pwa.py || status=1; fi
+if [[ "$TARGET" == web* ]]; then
+  engine=chromium
+  if [[ "$TARGET" == web-iphone || "$TARGET" == web-ipad || "$TARGET" == web-mac ]]; then engine=webkit; fi
+  python editor_flows.py --modes "$MODES" --engine "$engine" || status=1
+fi
 [[ ! -e "$RUNNER_TEMP/ihomy-app-incident" ]] || { echo "An app incident was detected"; exit 1; }
 python - "$out" <<'PY'
 import json, os, sys

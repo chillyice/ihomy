@@ -58,6 +58,8 @@ def open_browser_context(browser, base, mode, theme, session):
     touch = form not in ("desktop", "mac")
     prefs = {
         "ihomy:morning:v1": json.dumps({"enabled": False}),
+        # test 模式额外开放手机光影。这里与正式 Web、安卓采集保持一致，单独在光影实验室验效果。
+        "ihomy:effects": json.dumps({"effectsEnabled": form not in ("phone", "iphone")}),
         "ihomy-theme": json.dumps({"mode": shade, "theme": theme, "autoMode": False}), **session,
     }
     origin = {"origin": base, "localStorage": [{"name": k, "value": v} for k, v in prefs.items()]}
@@ -104,7 +106,7 @@ def error_group(error):
                         "NotAllowedError", "NotSupportedError", "AbortError", "QuotaExceededError", "Unhandled Promise Rejection"):
         category = "Error"
     message = str(getattr(error, "message", ""))
-    for feature in ("MediaRecorder", "wakeLock", "WebGL", "WebAssembly", "AudioContext", "currentCtx", "indexedDB"):
+    for feature in ("ResizeObserver", "MediaRecorder", "wakeLock", "WebGL", "WebAssembly", "AudioContext", "currentCtx", "indexedDB"):
         if feature in message:
             return category + "/" + feature
     return category
@@ -142,6 +144,11 @@ METRICS = """() => {
 
 # 不能将启动壳、场景骨架或嵌入窗口的登录提示视为已加载。
 CONTENT_PROBES = {
+    "tools-light-lab": """() => {
+        const canvas = document.querySelector('.light-lab-canvas canvas');
+        return canvas?.width >= 120 && canvas.height >= 120 && canvas.clientHeight >= 120 &&
+            document.querySelector('.light-lab .hud-title')?.offsetWidth > 0;
+    }""",
     "games-ludo": """() => {
         const doc = document.querySelector('.runway-table')?.contentDocument;
         return doc?.location.pathname === '/runway-52.html' && doc.getElementById('chart')?.offsetWidth > 100 &&

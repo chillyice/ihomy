@@ -2576,6 +2576,7 @@ internal data class LightPrefs(
     val lampMode: String = "auto",
     val lampTemp: Int = 30,
     val lampBrightness: Int = 50,
+    val lampIdleMinutes: Int = 5,
     val shadowEnabled: Boolean = true,
     val projectionStandard: String = "corrected",
     val shadowDepth: Int = 130,
@@ -2588,7 +2589,7 @@ internal data class LightPrefs(
 internal fun parseLightPrefs(raw: String?): LightPrefs {
     val obj = parseJsonObject(raw) ?: return LightPrefs()
     val base = LightPrefs()
-    val lampMode = obj.string("lampMode") ?: base.lampMode
+    val lampMode = obj.string("lampMode")?.takeIf { it == "on" || it == "off" || it == "auto" } ?: base.lampMode
     val featherRaw = obj.doubleOrNull("featherStrength")
     val feather = if (featherRaw != null && featherRaw.isFinite()) {
         featherRaw.coerceIn(0.0, 100.0).roundToInt()
@@ -2598,8 +2599,9 @@ internal fun parseLightPrefs(raw: String?): LightPrefs {
     return LightPrefs(
         masterEnabled = obj.boolOrNullStrict("effectsEnabled") ?: base.masterEnabled,
         lampMode = lampMode,
-        lampTemp = obj.intOrNullRounded("lampTemp") ?: base.lampTemp,
-        lampBrightness = obj.intOrNullRounded("lampBrightness") ?: base.lampBrightness,
+        lampTemp = obj.intOrNullRounded("lampTemp")?.coerceIn(0, 100) ?: base.lampTemp,
+        lampBrightness = obj.intOrNullRounded("lampBrightness")?.coerceIn(0, 100) ?: base.lampBrightness,
+        lampIdleMinutes = obj.intOrNullRounded("lampIdleMinutes")?.coerceIn(1, 120) ?: base.lampIdleMinutes,
         shadowEnabled = obj.boolOrNullStrict("shadowEnabled") ?: base.shadowEnabled,
         projectionStandard = if (obj.string("projectionStandard") == "real") "real" else "corrected",
         shadowDepth = obj.intOrNullRounded("shadowDepth") ?: base.shadowDepth,
@@ -2615,6 +2617,7 @@ internal fun lightPrefsToJson(prefs: LightPrefs): JsonObject = buildJsonObject {
     put("lampMode", prefs.lampMode)
     put("lampTemp", prefs.lampTemp)
     put("lampBrightness", prefs.lampBrightness)
+    put("lampIdleMinutes", prefs.lampIdleMinutes.coerceIn(1, 120))
     put("shadowEnabled", prefs.shadowEnabled)
     put("projectionStandard", prefs.projectionStandard)
     put("shadowDepth", prefs.shadowDepth)
@@ -2655,7 +2658,7 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
     val sp = remember(context) { settingsPrefs(context) }
     val theme by env.themeStore.theme.collectAsState()
     val prefs = rememberLightPreferences()
-    var idleText by remember { mutableStateOf("5") }
+    var idleText by remember(prefs.lampIdleMinutes) { mutableStateOf(prefs.lampIdleMinutes.toString()) }
     var testOpen by remember { mutableStateOf(false) }
     var labOpen by remember { mutableStateOf(false) }
 
@@ -2733,6 +2736,7 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
                                     ""
                                 } else {
                                     val number = digits.toIntOrNull()?.coerceIn(1, 120) ?: 5
+                                    update(prefs.copy(lampIdleMinutes = number))
                                     number.toString()
                                 }
                             },
@@ -3176,9 +3180,11 @@ private fun LightTestScene(
         "thunder" -> 0.38f
         else -> 1f
     }
-    val lampOn = fx && (prefs.lampMode == "on" || (prefs.lampMode == "auto" && (altitude < 8.0 || weather != "clear")))
-    val lampStrength = (prefs.lampBrightness / 100f) * (0.35f + 0.65f * (1f - sky.level))
-    val tempColor = mixColor(Color(0xFFFFB56B), Color(0xFFBFD8FF), prefs.lampTemp / 100f)
+    val lampWeather = weather.takeIf { prefs.weatherEffectEnabled }
+    val lampStrength = LampLighting.meter(altitude, azimuth, lampWeather, 0f, 1f)
+        .power(prefs.lampMode, false, lampWeather)
+    val lampOn = fx && lampStrength > 0.01f
+    val tempColor = LampLighting.color(prefs.lampTemp)
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -3365,15 +3371,16 @@ private fun LightTestScene(
         }
 
         // 台灯
-        if (lampOn && lampStrength > 0.01f) {
+        if (lampOn) {
             val lampCenter = Offset(w * 0.86f, h * 0.6f)
+            val litRadius = w * (0.25f + LampLighting.maskRadius(prefs.lampBrightness, lampStrength))
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(tempColor.copy(alpha = (0.55f * lampStrength).coerceIn(0f, 0.7f)), Color.Transparent),
                     center = lampCenter,
-                    radius = w * 0.6f,
+                    radius = litRadius,
                 ),
-                radius = w * 0.6f,
+                radius = litRadius,
                 center = lampCenter,
             )
             val shadePath = Path().apply {
@@ -3421,7 +3428,7 @@ private fun LightTestOverlay(
     var winterSummerRatio by remember { mutableStateOf(1.4f) }
     var equinoxDepth by remember { mutableStateOf(90) }
     var windowWidth by remember { mutableStateOf(95) }
-    var idleText by remember { mutableStateOf("5") }
+    var idleText by remember(prefs.lampIdleMinutes) { mutableStateOf(prefs.lampIdleMinutes.toString()) }
 
     val solar = remember(dateStr, slot) { solarPosition(JINAN_LAT, JINAN_LNG, dateStr, slot * 5.0) }
     val sunTimes = remember(dateStr) { sunTimesForDate(dateStr, JINAN_LAT, JINAN_LNG) }
@@ -3761,8 +3768,9 @@ private fun LightTestOverlay(
                     EpInput(
                         value = idleText,
                         onValueChange = { raw ->
-                            val digits = raw.filter { it in '0'..'9' }.take(3)
-                            idleText = digits.ifEmpty { "" }
+                            val minutes = raw.filter { it in '0'..'9' }.take(3).toIntOrNull()?.coerceIn(1, 120)
+                            idleText = minutes?.toString().orEmpty()
+                            if (minutes != null) onPrefsChange(prefs.copy(lampIdleMinutes = minutes))
                         },
                         keyboardType = KeyboardType.Number,
                         modifier = Modifier.width(84.dp),

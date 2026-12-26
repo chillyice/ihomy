@@ -477,7 +477,7 @@ class ReviewDevice:
                 status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
                 if "morning" not in flags and label in {
-                    "games-homestead", "games-play", "games-web", "games-flash", "games-ludo",
+                    "tools-light-lab", "games-homestead", "games-play", "games-web", "games-flash", "games-ludo",
                     "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
                 }:
                     # 图片解码、WASM 和子窗口可能晚于 WebView 外壳。只观察当前 PID，不重复启动。
@@ -487,6 +487,9 @@ class ReviewDevice:
                         status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
                                             'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
                 if confirmed_render(status, path, mode, launch_ms):
+                    if flags == ["progress"]:
+                        # 首次采集可能早于页面就绪信号，再读取一次真实 UI 确认宿主遮罩已消失。
+                        words, _, flags = self.capture(label, path, False, 0.6, True)
                     if format_link:
                         # 两个旧书签都转至同一格式化页。确认新导航和编辑器后，才允许内容与上一页相同。
                         words = "format " + path + " " + words

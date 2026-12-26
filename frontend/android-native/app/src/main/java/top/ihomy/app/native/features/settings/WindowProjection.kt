@@ -81,6 +81,8 @@ internal fun windowShade(level: Float, shadowDepth: Int, condition: String?): Fl
     return alpha * min(0.82f, sky) * direct * (0.43f + 0.1f * extra)
 }
 
+internal data class WindowShade(val image: ImageBitmap, val lit: Float)
+
 private fun renderShade(
     aperture: Bitmap,
     size: IntSize,
@@ -89,7 +91,7 @@ private fun renderShade(
     real: Boolean,
     feather: Int,
     condition: String?,
-): ImageBitmap {
+): WindowShade {
     // 与 Web 一样分散光源采样。在后台每个日表时隙只画一次，缓存上限 640×640。
     val scale = 640.0 / maxOf(640, size.width, size.height)
     val w = maxOf(1, (size.width * scale).roundToInt())
@@ -135,8 +137,13 @@ private fun renderShade(
             canvas.drawBitmap(aperture, matrix, paint)
         }
     }
+    // 在原有的后台绘制任务里完成 24 × 24 采样，保留窗格和枝叶的实际遮挡率。
+    val meter = Bitmap.createScaledBitmap(output, 24, 24, true)
+    val pixels = IntArray(24 * 24)
+    meter.getPixels(pixels, 0, 24, 0, 0, 24, 24)
+    val lit = pixels.sumOf { it ushr 24 } / (255f * pixels.size)
     canvas.drawColor(android.graphics.Color.BLACK, PorterDuff.Mode.SRC_OUT)
-    return output.asImageBitmap()
+    return WindowShade(output.asImageBitmap(), lit)
 }
 
 @Composable
@@ -146,7 +153,7 @@ internal fun rememberWindowShade(
     noon: Double,
     prefs: LightPrefs,
     condition: String?,
-): ImageBitmap? {
+): WindowShade? {
     if (position == null || size.width == 0 || size.height == 0 ||
         !(position.altitude > 0 && position.altitude < 90 && position.azimuth > 90 && position.azimuth < 270)
     ) return null
@@ -159,7 +166,7 @@ internal fun rememberWindowShade(
     val aperture = mask ?: return null
     val real = prefs.projectionStandard == "real"
     val feather = prefs.featherStrength
-    val result by produceState<ImageBitmap?>(null, aperture, size, position, noon, real, feather, condition) {
+    val result by produceState<WindowShade?>(null, aperture, size, position, noon, real, feather, condition) {
         value = withContext(Dispatchers.Default) { renderShade(aperture, size, position, noon, real, feather, condition) }
     }
     return result

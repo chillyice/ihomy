@@ -143,6 +143,33 @@ it('preserves feather strength independently of shadow depth, including a zero s
   expect(light.shadowDepth.value).toBe(63)
 })
 
+it('persists lamp idle minutes, reschedules an active timer and wakes only automatic lighting', async () => {
+  const preferences = { lampIdleMinutes: 999, lampBrightness: 75 }
+  localStorage.getItem = (key) => (key === 'ihomy:effects' ? JSON.stringify(preferences) : null)
+  localStorage.setItem.mockImplementation((key, value) => {
+    if (key === 'ihomy:effects') Object.assign(preferences, JSON.parse(value))
+  })
+  const day = sunDay('2026-11-25')
+  await mountLight(day)
+  expect(light.idleMinutes.value).toBe(120)
+  light.startLightTest()
+  light.setSlot(225)
+  light.idleMinutes.value = 1
+  await nextTick()
+  expect(light.lampStrength.value).toBe(1)
+  await vi.advanceTimersByTimeAsync(60_001)
+  expect(light.lampStrength.value).toBe(0)
+  window.dispatchEvent(new Event('mousedown'))
+  expect(light.lampStrength.value).toBe(1)
+  light.lampMode.value = 'on'
+  await vi.advanceTimersByTimeAsync(60_001)
+  expect(light.lampStrength.value).toBe(1)
+  app.unmount()
+  await mountLight(day)
+  expect(light.idleMinutes.value).toBe(1)
+  expect(light.lampBrightness.value).toBe(75)
+})
+
 it('applies the current daylight immediately when auto mode is selected again', async () => {
   themeStore.autoMode = false
   await mountLight(sunDay('2026-11-25'))

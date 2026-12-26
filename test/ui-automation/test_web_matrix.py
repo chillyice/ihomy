@@ -74,6 +74,16 @@ class WebMatrixTests(unittest.TestCase):
         self.assertNotEqual(options["desktop"]["user_agent"], options["mac"]["user_agent"])
         self.assertFalse(options["desktop"]["has_touch"] or options["desktop"]["is_mobile"])
 
+    def test_lighting_matches_device_profile_even_for_web_test_builds(self):
+        import json
+        from unittest.mock import Mock
+        browser = Mock()
+        for profile in ("phone", "iphone", "tablet", "ipad", "desktop", "mac"):
+            open_browser_context(browser, "http://127.0.0.1:19482", profile + "-dusk", "warm", {})
+            origin = browser.new_context.call_args.kwargs["storage_state"]["origins"][0]
+            settings = {row["name"]: row["value"] for row in origin["localStorage"]}
+            self.assertEqual(profile not in ("phone", "iphone"), json.loads(settings["ihomy:effects"])["effectsEnabled"])
+
     def test_appearance_screens_do_not_issue_wallpaper_tokens(self):
         from unittest.mock import Mock
         browser, request = Mock(), Mock()

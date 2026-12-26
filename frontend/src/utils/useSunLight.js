@@ -87,6 +87,14 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
   const _lampMode = ref(_saved.lampMode ?? 'auto')
   const lampTemp = ref(_saved.lampTemp ?? 30)
   const lampBrightness = ref(_saved.lampBrightness ?? 50)
+  const clampIdleMinutes = (value) => (Number.isFinite(value) ? Math.min(120, Math.max(1, Math.round(value))) : 5)
+  const savedIdleMinutes = ref(clampIdleMinutes(_saved.lampIdleMinutes))
+  const idleMinutes = computed({
+    get: () => savedIdleMinutes.value,
+    set: (minutes) => {
+      savedIdleMinutes.value = clampIdleMinutes(minutes)
+    },
+  })
   const _shadowEnabled = ref(_saved.shadowEnabled ?? true)
   // 阴影深度 0~200，默认 70。70 即满深度（再乘当日直射强度），向右留出压深正午弱直射的余量。
   const projectionStandard = ref(_saved.projectionStandard === 'real' ? 'real' : 'corrected')
@@ -144,6 +152,7 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
       _lampMode,
       lampTemp,
       lampBrightness,
+      idleMinutes,
       _shadowEnabled,
       shadowDepth,
       featherStrength,
@@ -160,6 +169,7 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
           lampMode: _lampMode.value,
           lampTemp: lampTemp.value,
           lampBrightness: lampBrightness.value,
+          lampIdleMinutes: idleMinutes.value,
           shadowEnabled: _shadowEnabled.value,
           projectionStandard: projectionStandard.value,
           shadowDepth: shadowDepth.value,
@@ -296,7 +306,6 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
 
   // 夜间超时关灯:X 分钟无操作自动关灯,有操作时立即开灯(仅 auto 模式 + 夜间生效)
   // mousemove 节流:避免高频触发(每 2 秒最多一次 resetIdle)
-  const idleMinutes = ref(5)
   const isIdle = ref(false)
   const seatLighting = ref(false)
   const saverPhase = ref(null)
@@ -327,7 +336,7 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
     const i = modes.indexOf(lampMode.value)
     lampMode.value = modes[(i + 1) % 3]
   }
-  watch(seatLighting, (enabled) => {
+  watch([seatLighting, idleMinutes], ([enabled]) => {
     clearTimeout(idleTimer)
     isIdle.value = false
     lastIdleReset = 0

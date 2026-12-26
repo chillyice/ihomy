@@ -33,19 +33,39 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
 /** 由 Activity 的 onUserInteraction 通知。只更新时间戳，避免滑动过程中频繁重组。 */
 internal object ScreensaverActivity {
-    @Volatile
-    private var lastInput = 0L
+    private val lastInput = MutableStateFlow(0L)
 
     fun touch() {
-        lastInput = SystemClock.elapsedRealtime()
+        lastInput.value = SystemClock.elapsedRealtime()
     }
 
     fun remaining(start: Long, minutes: Int): Long =
-        screensaverDelay(start, lastInput, SystemClock.elapsedRealtime(), minutes)
+        screensaverDelay(start, lastInput.value, SystemClock.elapsedRealtime(), minutes)
+
+    /** 亮灯时只在到期点重算一次，熄灯后才订阅下一次操作。 */
+    suspend fun watchLampIdle(minutes: Int, onIdle: (Boolean) -> Unit) {
+        val start = SystemClock.elapsedRealtime()
+        while (true) {
+            val stamp = lastInput.value
+            val remaining = lampIdleDelay(start, stamp, SystemClock.elapsedRealtime(), minutes)
+            if (remaining > 0) {
+                delay(remaining)
+                continue
+            }
+            onIdle(true)
+            lastInput.first { it > stamp }
+            onIdle(false)
+        }
+    }
 }
+
+internal fun lampIdleDelay(start: Long, lastInput: Long, now: Long, minutes: Int): Long =
+    (minutes.coerceIn(1, 120) * 60_000L - (now - maxOf(start, lastInput)).coerceAtLeast(0L)).coerceAtLeast(0L)
 
 internal fun screensaverDelay(start: Long, lastInput: Long, now: Long, minutes: Int): Long =
     (minutes.coerceIn(1, 30) * 60_000L - (now - maxOf(start, lastInput)).coerceAtLeast(0L)).coerceAtLeast(0L)

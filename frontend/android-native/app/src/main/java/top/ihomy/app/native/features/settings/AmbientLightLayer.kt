@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import top.ihomy.app.nativeclient.features.home.homeGet
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +18,9 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.IntSize
@@ -133,11 +136,12 @@ internal fun AmbientLightLayer(routePath: String, suppressed: Boolean, guest: Bo
         else -> 1f
     }
     val altitude = position?.altitude ?: if (dark) -12.0 else 35.0
-    val lampPower = when (prefs.lampMode) {
-        "on" -> 1f
-        "auto" -> if (dim < 0.7f) 1f else ((15.0 - altitude) / 21.0).toFloat().coerceIn(0f, 1f)
-        else -> 0f
-    } * (prefs.lampBrightness / 100f).coerceIn(0f, 1f)
+    var lampIdle by remember(prefs.lampMode, prefs.lampIdleMinutes) { mutableStateOf(false) }
+    if (prefs.lampMode == "auto") {
+        LaunchedEffect(prefs.lampIdleMinutes) {
+            ScreensaverActivity.watchLampIdle(prefs.lampIdleMinutes) { lampIdle = it }
+        }
+    }
     val warm = theme == ThemePalettes.WARM
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     val noon = remember(sun) {
@@ -145,49 +149,81 @@ internal fun AmbientLightLayer(routePath: String, suppressed: Boolean, guest: Bo
     }
     val shade = if (prefs.shadowEnabled && warm) windowShade(skyForAltitude(altitude).level, prefs.shadowDepth, cloud) else 0f
     val projected = if (shade > 0f) rememberWindowShade(viewport, position, noon, prefs, cloud) else null
+    val meter = LampLighting.meter(altitude, position?.azimuth ?: 180.0, cloud, shade, projected?.lit ?: 1f)
+    var previous by remember(user?.id, user?.familyId) { mutableStateOf<Boolean?>(null) }
+    val automatic = meter.automatic(previous)
+    if (prefs.lampMode == "auto" && position != null && previous != automatic) {
+        SideEffect { previous = automatic }
+    }
+    val lampPower = meter.power(prefs.lampMode, lampIdle, cloud, automatic)
+    val scene = LampLighting.scene(routePath)
+    val lift = lampPower > 0.01f && prefs.shadowEnabled && position != null
     Box(
-        Modifier.fillMaxSize().onSizeChanged { viewport = it }.drawWithCache {
-            val width = size.width
-            val height = size.height
-            val radius = size.maxDimension.coerceAtLeast(1f)
-            val sky = skyForAltitude(altitude)
-            val x = sin(Math.toRadians(position?.azimuth ?: 180.0)).toFloat()
-            val side = if (prefs.projectionStandard == "real") x else x * 0.72f
-            val depth = (prefs.shadowDepth / 130f).coerceIn(0f, 1.6f)
-            val feather = (prefs.featherStrength / 100f).coerceIn(0f, 1f)
-            val gradients = mutableListOf<Brush>()
-            fun glow(color: Color, strength: Float, cx: Float, cy: Float, scale: Float) {
-                if (strength <= 0f) return
-                gradients += Brush.radialGradient(
-                    0f to color.copy(alpha = strength),
-                    0.48f to color.copy(alpha = strength * 0.45f),
-                    1f to color.copy(alpha = 0f),
-                    center = Offset(width * cx, height * cy), radius = radius * scale,
-                )
-            }
-            if (!warm && prefs.blobsEnabled) {
-                glow(Color(0xFF96C5AF), 0.08f, 0f, 0f, 0.48f)
-                glow(Color(0xFFFFB184), 0.06f, 1f, 0.7f, 0.5f)
-            }
-            if (!warm && prefs.glassEnabled) {
-                glow(Color.White, if (dark) 0.018f else 0.045f, 0.52f, 0f, 0.68f)
-            }
-            if (prefs.shadowEnabled && position != null) {
-                glow(sky.color, if (dark) 0.05f else 0.08f, 0.5f, 0f, 0.84f)
-                if (altitude > 0) {
-                    glow(beamColorForAltitude(altitude), 0.11f * sky.level * dim, 0.5f + side * 0.5f, 0f, 0.62f)
+        Modifier.fillMaxSize().onSizeChanged { viewport = it }
+            .then(if (lift) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier)
+            .drawWithCache {
+                val width = size.width
+                val height = size.height
+                val radius = size.maxDimension.coerceAtLeast(1f)
+                val sky = skyForAltitude(altitude)
+                val x = sin(Math.toRadians(position?.azimuth ?: 180.0)).toFloat()
+                val side = if (prefs.projectionStandard == "real") x else x * 0.72f
+                val depth = (prefs.shadowDepth / 130f).coerceIn(0f, 1.6f)
+                val feather = (prefs.featherStrength / 100f).coerceIn(0f, 1f)
+                val gradients = mutableListOf<Brush>()
+                fun glow(color: Color, strength: Float, cx: Float, cy: Float, scale: Float) {
+                    if (strength <= 0f) return
+                    gradients += Brush.radialGradient(
+                        0f to color.copy(alpha = strength * scene),
+                        0.48f to color.copy(alpha = strength * scene * 0.45f),
+                        1f to color.copy(alpha = 0f),
+                        center = Offset(width * cx, height * cy), radius = radius * scale,
+                    )
                 }
-                glow(Color(0xFF190F07), 0.07f * depth, 0.5f - side, 1.12f, 0.42f + feather * 0.46f)
-            }
-            if (dim < 1f) {
-                glow(Color(0xFF526477), (1f - dim) * 0.19f, 0.5f, 0f, 0.97f)
-            }
-            val lamp = lerp(Color(0xFFFFB464), Color(0xFFDCE6FF), (prefs.lampTemp / 100f).coerceIn(0f, 1f))
-            glow(lamp, 0.19f * lampPower, 0.382f, 0f, 0.72f)
-            onDrawBehind {
-                for (gradient in gradients) drawRect(brush = gradient)
-                if (projected != null) drawImage(projected, dstSize = viewport, alpha = shade)
-            }
-        },
+                if (!warm && prefs.blobsEnabled) {
+                    glow(Color(0xFF96C5AF), 0.08f, 0f, 0f, 0.48f)
+                    glow(Color(0xFFFFB184), 0.06f, 1f, 0.7f, 0.5f)
+                }
+                if (!warm && prefs.glassEnabled) {
+                    glow(Color.White, if (dark) 0.018f else 0.045f, 0.52f, 0f, 0.68f)
+                }
+                if (prefs.shadowEnabled && position != null) {
+                    glow(sky.color, if (dark) 0.05f else 0.08f, 0.5f, 0f, 0.84f)
+                    if (altitude > 0) {
+                        glow(beamColorForAltitude(altitude), 0.11f * sky.level * dim, 0.5f + side * 0.5f, 0f, 0.62f)
+                    }
+                    glow(Color(0xFF190F07), 0.07f * depth, 0.5f - side, 1.12f, 0.42f + feather * 0.46f)
+                }
+                if (dim < 1f) {
+                    glow(Color(0xFF526477), (1f - dim) * 0.19f, 0.5f, 0f, 0.97f)
+                }
+                val origin = Offset(width * 0.382f, height * 0.382f)
+                val mask = if (lift) {
+                    val inner = LampLighting.maskRadius(prefs.lampBrightness, lampPower) / 0.95f
+                    fun hole(distance: Float, fill: Float) = (inner + (1f - inner) * distance) to
+                        Color.Black.copy(alpha = lampPower * fill)
+                    Brush.radialGradient(
+                        hole(0f, 1f), hole(0.3f, 0.85f), hole(0.55f, 0.6f), hole(0.8f, 0.3f), hole(1f, 0f),
+                        center = origin, radius = radius * 0.95f,
+                    )
+                } else null
+                val lamp = if (lampPower * 0.3f > 0.01f) {
+                    val color = LampLighting.color(prefs.lampTemp)
+                    fun stop(distance: Float, alpha: Float) = distance to
+                        color.copy(alpha = 0.3f * scene * lampPower * alpha)
+                    // CSS circle farthest-corner 在边长 130vmax 的正方形中半径为 65√2 vmax。
+                    Brush.radialGradient(
+                        stop(0f, 0.6f), stop(0.15f, 0.45f), stop(0.35f, 0.3f),
+                        stop(0.55f, 0.18f), stop(0.75f, 0.08f), stop(0.95f, 0f),
+                        center = origin, radius = radius * 0.65f * kotlin.math.sqrt(2f),
+                    )
+                } else null
+                onDrawBehind {
+                    for (gradient in gradients) drawRect(brush = gradient)
+                    if (projected != null) drawImage(projected.image, dstSize = viewport, alpha = shade * scene)
+                    if (mask != null) drawRect(brush = mask, blendMode = BlendMode.DstOut)
+                    if (lamp != null) drawRect(brush = lamp)
+                }
+            },
     )
 }
