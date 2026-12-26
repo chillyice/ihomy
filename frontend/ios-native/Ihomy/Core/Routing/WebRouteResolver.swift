@@ -131,7 +131,10 @@ enum WebRouteResolver {
             if parts.count == 3, parts[1] == "shared", validShareToken(parts[2]) {
                 return .healthShared(parts[2])
             }
-            return .health
+            guard parts.count == 1, let pane = HealthTab(rawValue: value("tab") ?? ""), pane != .report else {
+                return .health
+            }
+            return .healthPane(pane, metric: pane.validMetric(value("metric")))
         case "tree":
             return .tree
         case "weather":
@@ -178,7 +181,7 @@ enum WebRouteResolver {
         case "tools":
             if parts.count == 1 { return .tools }
             let id = parts[1]
-            if id == "bit-pouch" { return .bitPouch }
+            if id == "bit-pouch" { return .bitPouchTools }
             if id == "light-lab" { return web(path) }
             // Web 旧地址重定向到比特口袋在线工具;这些工具页当前仍走 Web 运行时容器。
             if Self.bitPouchLegacyToolIds.contains(id) {
@@ -202,7 +205,7 @@ enum WebRouteResolver {
             return .kada
         case "bit-pouch":
             if parts.count >= 2, parts[1] == "tools" {
-                if parts.count == 2 { return .bitPouch }
+                if parts.count == 2 || (parts.count == 3 && parts[2] == "markdown") { return .bitPouchTools }
                 return web(path)
             }
             return .bitPouch
@@ -227,6 +230,17 @@ enum WebRouteResolver {
 
     private static func validShareToken(_ value: String) -> Bool {
         value.range(of: "^[A-Za-z0-9_-]{1,256}$", options: .regularExpression) != nil
+    }
+
+    /// 与 router/index.js 的 meta.standalone 一致。这些页面自带顶栏或返回按钮。
+    static func isStandalone(_ raw: String) -> Bool {
+        let path = cleanPath(raw)
+        switch path {
+        case "/kada", "/bit-pouch", "/bit-pouch/tools", "/wallpaper", "/games/homestead":
+            return true
+        default:
+            return path.hasPrefix("/bit-pouch/tools/")
+        }
     }
 
     static func cleanPath(_ raw: String) -> String {

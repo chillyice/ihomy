@@ -39,6 +39,7 @@ enum NativeRoute: Hashable {
     case itemAction(search: Bool, map: Bool)
     case iot
     case health
+    case healthPane(HealthTab, metric: String?)
     case healthShared(String)
     case weather
     case vault
@@ -71,6 +72,7 @@ enum NativeRoute: Hashable {
     case ops
     case kada
     case bitPouch
+    case bitPouchTools
     case wallpaper
     case help
     case appDownload
@@ -112,7 +114,7 @@ extension NativeRoute {
         case .loan: return "贷款"
         case .item, .itemAction: return "物品"
         case .iot: return "智能家居"
-        case .health: return "健康"
+        case .health, .healthPane: return "健康"
         case .healthShared: return "健康分享"
         case .weather: return "天气"
         case .vault: return "家庭保险箱"
@@ -142,7 +144,7 @@ extension NativeRoute {
         case .tool(let id): return ToolsToolCatalog.title(for: id)
         case .ops: return "运维管理"
         case .kada: return "咔哒"
-        case .bitPouch: return "比特口袋"
+        case .bitPouch, .bitPouchTools: return "比特口袋"
         case .wallpaper: return "壁纸"
         case .help: return "帮助"
         case .appDownload: return "下载 App"

@@ -38,6 +38,9 @@ targets:
         buildPhase: resources
       - path: ../src/assets/lighting/window-aperture.png
         buildPhase: resources
+      - path: ../public/kada-media
+        type: folder
+        buildPhase: resources
       - path: ../src/assets/windowdesk
         type: folder
         buildPhase: resources

@@ -9,7 +9,10 @@ final class NativeLayoutTests: XCTestCase {
     func testNativePagesInBothModes() async throws {
         let suite = "ihomy.layout.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let oldLocale = UserDefaults.standard.object(forKey: MobileLocale.storageKey)
+        UserDefaults.standard.set("zh-CN", forKey: MobileLocale.storageKey)
         defer {
+            UserDefaults.standard.set(oldLocale, forKey: MobileLocale.storageKey)
             defaults.removePersistentDomain(forName: suite)
             StubURLProtocol.handler = nil
         }
@@ -18,8 +21,13 @@ final class NativeLayoutTests: XCTestCase {
         let resource = try XCTUnwrap(Bundle(for: NativeLayoutTests.self)
             .url(forResource: "NativeLayoutFixtures", withExtension: "json"))
         let today = ScheduleLogic.todayString()
-        let input = try String(contentsOf: resource, encoding: .utf8)
+        var input = try String(contentsOf: resource, encoding: .utf8)
             .replacingOccurrences(of: "__QA_TODAY__", with: today)
+            .replacingOccurrences(of: "__QA_MONTH__", with: String(today.prefix(7)))
+        for delta in -7...7 {
+            input = input.replacingOccurrences(of: "__QA_DAY_\(delta)__", with: ScheduleLogic.addDays(today, delta))
+        }
+        XCTAssertFalse(input.contains("__QA_"))
         let fixtures = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any])
         // 在主线程预先生成不可变的响应，URLProtocol 可以在不同线程处理并发请求。
         var samples = fixtures
@@ -31,6 +39,7 @@ final class NativeLayoutTests: XCTestCase {
         household["family"] = fixtures["/family"]
         household["isMember"] = true
         household["isDemo"] = false
+        samples["/album/shared/d3m0seasons2026v"] = fixtures["/album/73001"]
         samples["/visitor-home"] = visitor
         samples["/member-home"] = household
 
@@ -56,12 +65,23 @@ final class NativeLayoutTests: XCTestCase {
                 }
             }
         }
+        let captcha = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 32), format: photoFormat).pngData { drawing in
+            UIColor(white: 0.96, alpha: 1).setFill()
+            drawing.fill(CGRect(x: 0, y: 0, width: 100, height: 32))
+            ("Q W E R" as NSString).draw(at: CGPoint(x: 9, y: 4), withAttributes: [
+                .font: UIFont.monospacedSystemFont(ofSize: 19, weight: .bold), .foregroundColor: UIColor.systemBlue
+            ])
+        }
+        samples["/auth/captcha"] = ["captchaId": "layout", "image": "data:image/png;base64," + captcha.base64EncodedString()]
         let photoSamples = images
         let replies = try samples.mapValues { object in
             let bytes = try JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed])
             return String(decoding: bytes, as: UTF8.self)
         }
         StubURLProtocol.handler = { request in
+            if request.url?.path == "/files/automation/reading.txt" {
+                return .init(status: 200, body: Data("第一章 早餐\n牛奶与燕麦。\n第二章 散步\n公园见。".utf8))
+            }
             if let url = request.url, let image = photoSamples[url.path] {
                 return .init(status: 200, body: image)
             }
@@ -78,6 +98,11 @@ final class NativeLayoutTests: XCTestCase {
                 var key = String(url.path.dropFirst(4))
                 if key == "/public/home" {
                     key = request.value(forHTTPHeaderField: "Authorization") == nil ? "/visitor-home" : "/member-home"
+                }
+                if key == "/schedule/category-events",
+                   let kind = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "type" })?.value,
+                   replies[key + "?type=" + kind] != nil {
+                    key += "?type=" + kind
                 }
                 data = replies[key] ?? "[]"
             }
@@ -170,8 +195,37 @@ final class NativeLayoutTests: XCTestCase {
             ("settings-weather", "/settings?tab=weather"),
             ("settings-theme", "/settings?tab=theme"),
             ("settings-light", "/settings?tab=light"),
-            ("settings-display", "/settings?tab=display")
+            ("settings-display", "/settings?tab=display"),
+            ("wish-shopping", "/wish?shopping=1"),
+            ("item-map", "/item?view=map"),
+            ("health-detail", "/health?tab=activity&metric=STEPS"),
+            ("schedule-task", "/plan?tab=plan&type=TASK"),
+            ("schedule-new", "/plan?new=1"),
+            ("schedule-record", "/plan?tab=plan&type=RECORD"),
+            ("book-new", "/book?new=1"),
+            ("book-loan", "/book?tab=loan"),
+            ("share", "/share"),
+            ("library-reader", "/library?book=73001"),
+            ("cinema-item", "/cinema/73001"),
+            ("member-tree", "/member?tab=tree"),
+            ("schedule-date", "/plan?date=\(today)"),
+            ("ops", "/ops"),
+            ("album-shared", "/album/shared/d3m0seasons2026v"),
+            ("health-shared", "/health/shared/qa_layout_share"),
+            ("storage-callback", "/storage/baidu/callback?error=access_denied"),
+            ("app", "/app"),
+            ("kada", "/kada"),
+            ("wallpaper", "/wallpaper"),
+            ("bit-pouch", "/bit-pouch"),
+            ("bit-pouch-tools", "/bit-pouch/tools"),
+            ("bit-pouch-tools-markdown", "/bit-pouch/tools/markdown"),
+            ("tools-bit-pouch", "/tools/bit-pouch")
         ]
+        XCTAssertEqual(Set(pages.map { $0.0 }).count, pages.count)
+        for asset in ["kada-list", "kada-flow", "kada-settings"] {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: asset, withExtension: "webp", subdirectory: "kada-media"))
+            XCTAssertNotNil(UIImage(contentsOfFile: url.path), asset)
+        }
         for mode in [IhomyMode.dawn, .dusk] {
             let theme = ThemeStore(defaults: defaults)
             theme.setTheme(.warm)
@@ -182,11 +236,16 @@ final class NativeLayoutTests: XCTestCase {
             XCTAssertEqual(env.layout.isMobileLayout, !tablet)
             window.overrideUserInterfaceStyle = mode == .dusk ? .dark : .light
             let prefix = "\(device)-\(mode == .dawn ? "dawn" : "dusk")"
-            for (name, query) in [("login", [String: String]()), ("register", ["register": "1"]), ("join", ["invite": "ABC234"])] {
-                env.router.pendingLoginQuery = query
-                try await render(LoginView(), env: env, in: window, to: directory, name: "\(prefix)-\(name)")
+            // 登录页会消费并清空查询参数。每个未登录深链独立开一个会话，防止前一张图的控制器抢先消费。
+            for (name, query) in [("login", [String: String]()), ("register", ["register": "1"]),
+                                  ("join", ["invite": "ABC234"]), ("privacy", ["privacy": "1"])] {
+                let visitorEnv = AppEnvironment(http: makeStubHTTPClient(), storage: MemorySessionStorage(), theme: theme)
+                visitorEnv.session.bootstrap()
+                visitorEnv.layout.update(size: window.bounds.size, idiom: tablet ? .pad : .phone)
+                visitorEnv.router.pendingLoginQuery = query
+                try await render(LoginView(), env: visitorEnv, in: window, to: directory, name: "\(prefix)-\(name)")
+                XCTAssertTrue(visitorEnv.router.pendingLoginQuery.isEmpty, name)
             }
-            try await render(LoginPrivacyView(), env: env, in: window, to: directory, name: prefix + "-privacy")
             try await render(ResetPasswordView(), env: env, in: window, to: directory, name: prefix + "-forgot")
             try await render(ResetPasswordView(token: "qa-ui-test"), env: env, in: window, to: directory, name: prefix + "-reset")
             _ = try await env.session.login(email: "owner@example.invalid", password: "fixture",
@@ -196,15 +255,16 @@ final class NativeLayoutTests: XCTestCase {
             XCTAssertEqual(env.session.accountGate.phase, .review)
             try await render(AccountBoundaryView(), env: env, in: window, to: directory, name: prefix + "-agreement")
             // 只在 stub.invalid 这份内存响应上验证确认后的已登录外壳。
-        let version = try XCTUnwrap(env.session.accountGate.policy?.agreement?.version)
-        await env.session.accountGate.accept(in: env, checked: true, version: version)
-        XCTAssertEqual(env.session.accountGate.phase, .ready)
-        XCTAssertFalse(env.api.usesSiteOrigin)
+            let version = try XCTUnwrap(env.session.accountGate.policy?.agreement?.version)
+            await env.session.accountGate.accept(in: env, checked: true, version: version)
+            XCTAssertEqual(env.session.accountGate.phase, .ready)
+            XCTAssertFalse(env.api.usesSiteOrigin)
             try await render(NativeMemberShell(), env: env, in: window, to: directory, name: prefix + "-home")
             // 通过真实路由解析和手机/平板外壳验证导航、底栏、安全区，避免单独渲染子视图漏掉这些差异。
             for (name, path) in pages {
                 let route = try XCTUnwrap(WebRouteResolver.route(for: path), path)
                 if case .web = route { XCTFail("原生入口退回网页 " + path); continue }
+                env.router.pendingBaiduCallbackURL = route == .baiduCallback ? URL(string: "https://stub.invalid" + path) : nil
                 if tablet { env.router.desktopPath = [route] } else { env.router.mobilePath = [route] }
                 try await render(NativeMemberShell(), env: env, in: window, to: directory, name: "\(prefix)-\(name)")
                 XCTAssertEqual(tablet ? env.router.desktopPath : env.router.mobilePath, [route], path)
@@ -213,15 +273,43 @@ final class NativeLayoutTests: XCTestCase {
     }
 
     @MainActor
+    private func hasVisibleLoader(_ view: UIView, in window: UIWindow) -> Bool {
+        guard !view.isHidden, view.alpha > 0.01 else { return false }
+        if let spinner = view as? UIActivityIndicatorView, spinner.isAnimating,
+           window.bounds.intersects(spinner.convert(spinner.bounds, to: window)) { return true }
+        return view.subviews.contains { hasVisibleLoader($0, in: window) }
+    }
+
+    @MainActor
     private func render<Content: View>(_ content: Content, env: AppEnvironment, in window: UIWindow,
                                        to folder: URL, name: String) async throws {
+        var appeared = false
         let host = UIHostingController(rootView: content.environment(env).tint(env.theme.palette.brand)
-            .preferredColorScheme(env.theme.preferredColorScheme))
+            .environment(\.locale, Locale(identifier: "zh_CN"))
+            .preferredColorScheme(env.theme.preferredColorScheme)
+            .onAppear { appeared = true })
         window.rootViewController = host
         window.makeKeyAndVisible()
-        // 让已拦截的 URLProtocol 请求、SwiftUI 布局和入场动画完成。
-        try await Task.sleep(for: .milliseconds(700))
+        // 模拟器的第一次布局有时比固定延时更久。先触发视图生命周期，再等待数据和动画。
+        host.loadViewIfNeeded()
+        window.layoutIfNeeded()
         host.view.layoutIfNeeded()
+        CATransaction.flush()
+        for _ in 0..<24 where !appeared {
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        XCTAssertTrue(appeared, name)
+        try await Task.sleep(for: .milliseconds(900))
+        var settled = 0
+        for _ in 0..<26 {
+            try await Task.sleep(for: .milliseconds(220))
+            host.view.layoutIfNeeded()
+            window.layoutIfNeeded()
+            CATransaction.flush()
+            settled = hasVisibleLoader(window, in: window) ? 0 : settled + 1
+            if settled >= 3 { break }
+        }
+        XCTAssertGreaterThanOrEqual(settled, 3, "仍在加载 " + name)
         XCTAssertGreaterThan(host.view.bounds.width, 300, name)
         XCTAssertGreaterThan(host.view.bounds.height, 500, name)
         XCTAssertEqual(window.overrideUserInterfaceStyle, env.theme.mode == .dusk ? .dark : .light)
@@ -235,5 +323,6 @@ final class NativeLayoutTests: XCTestCase {
         try bytes.write(to: folder.appendingPathComponent(name + ".png"), options: .atomic)
         host.dismiss(animated: false)
         window.rootViewController = nil
+        await Task.yield()
     }
 }

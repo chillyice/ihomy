@@ -33,7 +33,7 @@ struct ScheduleItem: Decodable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case kind, title, date, time, days, calendar, done, doneToday, status, planId, itemKey, key, link
-        case memberNames, readOnly, shared, sharedFrom, source, period, content, lunarMonth, lunarDay, isLeap, appNotify
+        case memberNames, members, readOnly, shared, sharedFrom, source, period, content, lunarMonth, lunarDay, isLeap, appNotify
         case rawId = "id"
         case repeatType = "repeat"
     }
@@ -55,7 +55,8 @@ struct ScheduleItem: Decodable, Hashable, Identifiable {
         itemKey = (try? container.decode(String.self, forKey: .itemKey))
             ?? (try? container.decode(String.self, forKey: .key))
         link = try? container.decode(String.self, forKey: .link)
-        memberNames = try? container.decode([String].self, forKey: .memberNames)
+        memberNames = (try? container.decode([String].self, forKey: .memberNames))
+            ?? (try? container.decode([String].self, forKey: .members))
         readOnly = try? container.decode(Bool.self, forKey: .readOnly)
         shared = try? container.decode(Bool.self, forKey: .shared)
         sharedFrom = try? container.decode(SharedFromInfo.self, forKey: .sharedFrom)

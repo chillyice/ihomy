@@ -62,22 +62,6 @@ enum HealthCatalog {
         return Dictionary(uniqueKeysWithValues: rows)
     }()
 
-    static let activityMetrics: [String] = [
-        "STEPS", "DISTANCE", "ACTIVE_ENERGY", "TOTAL_ENERGY", "EXERCISE_MIN", "STAND_TIME_MIN",
-        "STAND_HOUR", "MINDFUL_MIN", "FLIGHTS", "WALKING_SPEED", "WALKING_STEP_LENGTH",
-        "WALKING_DOUBLE_SUPPORT", "WALKING_ASYMMETRY", "WALKING_STEADINESS", "RUNNING_SPEED",
-        "RUNNING_POWER", "RUNNING_STRIDE_LENGTH", "RUNNING_CADENCE",
-        "RUNNING_GROUND_CONTACT_TIME", "RUNNING_VERTICAL_OSCILLATION"
-    ]
-
-    static let vitalMetrics: [String] = [
-        "HEART_RATE", "RESTING_HR", "HEART_RATE_RECOVERY", "HRV", "SPO2", "BODY_TEMP",
-        "BASAL_TEMP", "BLOOD_GLUCOSE", "BP_SYSTOLIC", "BP_DIASTOLIC", "RESP_RATE", "VO2MAX",
-        "HEADPHONE_AUDIO", "AMBIENT_AUDIO"
-    ]
-
-    static let bodyMetrics: [String] = ["WEIGHT", "BODY_FAT", "BMI", "HEIGHT", "WAIST"]
-
     static func metricDef(_ code: String?) -> HealthMetricDef? {
         guard let code else { return nil }
         return metrics[code.uppercased()]

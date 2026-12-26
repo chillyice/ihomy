@@ -24,11 +24,32 @@ struct NativeMemberShell: View {
         return env.router.tab == .chat
     }
 
+    private var allowsDock: Bool {
+        guard env.hostedPath == nil, !onChat, !env.mobileTabs.editorOpen else { return false }
+        let router = env.router
+        let route: NativeRoute?
+        if env.layout.isMobileLayout { route = router.mobilePath.last }
+        else if env.theme.theme == .warm { route = router.desktopPath.last }
+        else {
+            switch router.tab {
+            case .home: route = router.homePath.last
+            case .album: route = router.albumPath.last
+            case .schedule: route = router.schedulePath.last
+            case .chat: route = router.chatPath.last
+            case .me: route = router.mePath.last
+            }
+        }
+        guard let path = route?.mobileWebPath else { return true }
+        return !WebRouteResolver.isStandalone(path)
+            && !MobileNavigation.isMobileGamePath(path)
+            && path != "/tools/light-lab"
+    }
+
     var body: some View {
         let enabled = canChat
         MainTabView()
             .overlay {
-                if enabled, !onChat, !env.mobileTabs.editorOpen, env.hostedPath == nil {
+                if enabled && allowsDock {
                     NativeChatDock()
                 }
             }

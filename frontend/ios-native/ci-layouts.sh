@@ -25,8 +25,9 @@ if [[ ${#images[@]} -gt 0 ]]; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
 for mode in dawn dusk; do
   screenshots=("$target/$device-$mode-"*.png)
   echo "$device $mode: ${#screenshots[@]} screenshots"
-  test "${#screenshots[@]}" -eq 80
-  for page in login register join forgot reset privacy agreement home diary blog chat tools loan tools-color tools-unit settings plan book; do
+  test "${#screenshots[@]}" -eq 104
+  for page in login register join forgot reset privacy agreement home diary blog chat tools loan tools-color tools-unit settings plan book \
+      health-detail book-loan library-reader cinema-item album-shared health-shared storage-callback app kada wallpaper bit-pouch-tools; do
     test -s "$target/$device-$mode-$page.png"
   done
 done

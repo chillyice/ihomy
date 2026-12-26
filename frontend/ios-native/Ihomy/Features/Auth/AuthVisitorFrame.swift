@@ -51,6 +51,10 @@ struct AuthVisitorFrame<Content: View>: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
             }
+            .background(alignment: .bottom) {
+                // 手机的登录渐变延伸到 Home 指示条，输入区和滚动范围仍遵守键盘安全区。
+                AuthLoginBackground().ignoresSafeArea(.container, edges: .bottom)
+            }
             .background(WarmClothBackground(palette: palette).ignoresSafeArea())
         } else {
             ZStack {

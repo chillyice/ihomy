@@ -12,7 +12,9 @@ struct FeedItem: Decodable, Identifiable {
     let coverImage: String?
     let images: String?
     let urls: [String]?
-    let descriptions: [String]?
+    // 后端为每张照片预留位置，未写说明时返回 null。按原下标保留空项，避免整页解码失败。
+    private let photoDescriptions: [String?]?
+    var descriptions: [String]? { photoDescriptions?.map { $0 ?? "" } }
     let count: Int?
     let mood: String?
     let status: String?
@@ -23,7 +25,8 @@ struct FeedItem: Decodable, Identifiable {
     let commentCount: Int?
 
     enum CodingKeys: String, CodingKey {
-        case type, authorName, authorAvatar, createdAt, title, summary, content, coverImage, images, urls, descriptions, count
+        case type, authorName, authorAvatar, createdAt, title, summary, content, coverImage, images, urls, count
+        case photoDescriptions = "descriptions"
         case mood, status, rewardType, rewardPoints, viewCount, likeCount, commentCount
         case rawId = "id"
     }

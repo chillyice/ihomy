@@ -85,27 +85,47 @@ struct WebModuleView: View {
                     }
                 }
             }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button {
-                    model.goBack()
-                } label: {
-                    Image(systemName: "chevron.left")
+            if env.layout.isMobileLayout {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        if onCloseCall != nil || !env.session.isLoggedIn {
+                            Button("后退", systemImage: "chevron.left") { model.goBack() }
+                                .disabled(!model.canGoBack)
+                        }
+                        Button("前进", systemImage: "chevron.right") { model.goForward() }
+                            .disabled(!model.canGoForward)
+                        Button("刷新", systemImage: "arrow.clockwise") { model.reload(session: env.session) }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("网页操作")
                 }
-                .disabled(!model.canGoBack)
-                .accessibilityLabel("后退")
-                Button {
-                    model.goForward()
-                } label: {
-                    Image(systemName: "chevron.right")
+                .ihomyToolbarBackground(hidden: palette.isWarm)
+            } else {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        model.goBack()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .disabled(!model.canGoBack)
+                    .accessibilityLabel("后退")
+                    Button {
+                        model.goForward()
+                    } label: {
+                        Image(systemName: "chevron.right")
+                    }
+                    .disabled(!model.canGoForward)
+                    .accessibilityLabel("前进")
+                    Button {
+                        model.reload(session: env.session)
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .accessibilityLabel("刷新")
                 }
-                .disabled(!model.canGoForward)
-                .accessibilityLabel("前进")
-                Button {
-                    model.reload(session: env.session)
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .accessibilityLabel("刷新")
+                .ihomyToolbarBackground(hidden: palette.isWarm)
             }
         }
         .task(id: "\(path)|\(env.session.familyScopeKey)|\(env.theme.theme.rawValue)|\(env.theme.mode.rawValue)") {

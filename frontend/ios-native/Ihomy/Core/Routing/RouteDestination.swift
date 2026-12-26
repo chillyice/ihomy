@@ -84,6 +84,8 @@ struct RouteDestination: View {
             IoTListView()
         case .health:
             HealthView()
+        case .healthPane(let tab, let metric):
+            HealthView(initialTab: tab, initialMetric: metric)
         case .healthShared(let token):
             HealthSharedView(token: token)
         case .weather:
@@ -151,6 +153,8 @@ struct RouteDestination: View {
             KadaView()
         case .bitPouch:
             BitPouchView()
+        case .bitPouchTools:
+            BitPouchToolsView()
         case .wallpaper:
             WallpaperView()
         case .help:
@@ -195,10 +199,13 @@ private struct MobileDestinationChrome: ViewModifier {
     let route: NativeRoute
 
     func body(content: Content) -> some View {
-        if env.layout.isMobileLayout && env.session.isLoggedIn {
+        let path = env.hostedPath ?? route.mobileWebPath
+        if WebRouteResolver.isStandalone(path) {
+            content.toolbar(.hidden, for: .navigationBar, .tabBar)
+        } else if env.layout.isMobileLayout && env.session.isLoggedIn {
             let palette = env.theme.palette
             let isDark = env.theme.mode == .dusk
-            if MobileNavigation.isMobileGamePath(env.hostedPath ?? route.mobileWebPath) || route == .wallpaper {
+            if MobileNavigation.isMobileGamePath(path) {
                 content.toolbar(.hidden, for: .navigationBar)
             } else {
                 let headerTint = isDark ? Color(hex: 0xE8DCC8) : palette.text
@@ -206,8 +213,8 @@ private struct MobileDestinationChrome: ViewModifier {
                     if palette.isWarm { return palette.cardSecondary }
                     return isDark ? palette.card.opacity(0.92) : Color.white.opacity(0.92)
                 }()
-                let title = MobileNavigation.mobileHeaderTitle(for: route)
-                let path = env.hostedPath ?? route.mobileWebPath
+                let hostedTitle = env.hostedPath.map { MobileNavigation.mobileHeaderTitle(forPath: $0) } ?? ""
+                let title = hostedTitle.isEmpty ? MobileNavigation.mobileHeaderTitle(for: route) : hostedTitle
                 let showTabBar = !MobileNavigation.isMobileGamePath(path)
                     && path != "/login"
                     && path != "/reset-password"
@@ -226,7 +233,7 @@ private struct MobileDestinationChrome: ViewModifier {
                     .toolbar {
                         ToolbarItemGroup(placement: .topBarLeading) {
                             Button {
-                                env.router.popMobile()
+                                if env.hostedBack?() != true { env.router.popMobile() }
                             } label: {
                                 Image(systemName: "arrow.left")
                                     .font(.system(size: 18, weight: .medium))
@@ -242,6 +249,7 @@ private struct MobileDestinationChrome: ViewModifier {
                             }
                             .accessibilityLabel("首页")
                         }
+                        .ihomyToolbarBackground(hidden: palette.isWarm)
                         ToolbarItem(placement: .principal) {
                             HStack(spacing: 7) {
                                 if showLeafMarker {
@@ -263,6 +271,7 @@ private struct MobileDestinationChrome: ViewModifier {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        .ihomyToolbarBackground(hidden: palette.isWarm)
                     }
                     .tint(headerTint)
                     .toolbarBackground(barBackground, for: .navigationBar)
@@ -271,6 +280,18 @@ private struct MobileDestinationChrome: ViewModifier {
             }
         } else {
             content
+        }
+    }
+}
+
+extension ToolbarContent {
+    /// 暖色页头复用整条背景，避免 iOS 26 在导航箭头和首页按钮下额外绘制亮色玻璃。
+    @ToolbarContentBuilder
+    func ihomyToolbarBackground(hidden: Bool) -> some ToolbarContent {
+        if #available(iOS 26.0, *), hidden {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
         }
     }
 }

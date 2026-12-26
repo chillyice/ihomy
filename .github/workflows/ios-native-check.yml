@@ -9,15 +9,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-native-check-${{ github.ref }}
+  group: ios-native-layouts-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
     # Standard Intel runner avoids the arm64 capacity queue. The device build still targets arm64.
     runs-on: macos-26-intel
-    # 两个设备顺序采集画面，留出冷启动和独立 Release 构建时间。
-    timeout-minutes: 110
+    # 独立模拟器和结果包。平板采集失败时仍保留手机结果，反之亦然。
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [phone, tablet]
+    timeout-minutes: 145
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -78,6 +82,7 @@ jobs:
             test -n "$executable" && test -x "$bundle/$executable" || exit 1
           done
       - name: Run simulator unit tests
+        if: matrix.device == 'phone'
         working-directory: frontend/ios-native
         run: |
           xcodebuild -quiet -project IhomyNative.xcodeproj -scheme Ihomy \
@@ -85,7 +90,7 @@ jobs:
             -parallel-testing-enabled NO test-without-building CODE_SIGNING_ALLOWED=NO
       - name: Collect synthetic phone layout screenshots
         id: phone_layouts
-        if: ${{ !cancelled() && steps.sim.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.device == 'phone' && steps.sim.outcome == 'success' }}
         run: bash frontend/ios-native/ci-layouts.sh phone
       - name: Upload phone comparisons
         if: ${{ !cancelled() && steps.phone_layouts.outputs.found == 'true' }}
@@ -95,8 +100,8 @@ jobs:
           path: ${{ runner.temp }}/ihomy-layout-phone/*.png
           retention-days: 7
           if-no-files-found: error
-      - name: Exercise iPad layouts with the same build
-        if: ${{ !cancelled() && steps.sim.outcome == 'success' }}
+      - name: Exercise iPad layouts
+        if: ${{ !cancelled() && matrix.device == 'tablet' && steps.sim.outcome == 'success' }}
         working-directory: frontend/ios-native
         run: |
           xcodebuild -quiet -project IhomyNative.xcodeproj -scheme Ihomy \
@@ -105,7 +110,7 @@ jobs:
             test-without-building CODE_SIGNING_ALLOWED=NO
       - name: Collect synthetic tablet layout screenshots
         id: tablet_layouts
-        if: ${{ !cancelled() && steps.sim.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.device == 'tablet' && steps.sim.outcome == 'success' }}
         run: bash frontend/ios-native/ci-layouts.sh tablet
       - name: Upload tablet comparisons
         if: ${{ !cancelled() && steps.tablet_layouts.outputs.found == 'true' }}
@@ -116,6 +121,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Build unsigned Release for device
+        if: matrix.device == 'phone'
         working-directory: frontend/ios-native
         run: |
           xcodebuild -quiet -project IhomyNative.xcodeproj -scheme Ihomy \

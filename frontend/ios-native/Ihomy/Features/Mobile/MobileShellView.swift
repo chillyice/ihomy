@@ -30,8 +30,8 @@ struct MobileShellView: View {
 
     private var showTabBar: Bool {
         // Web MobileLayout:route.meta.immersive(当前仅 /tools/light-lab)、游戏与登录类不挂底栏。
-        if isGameRoute { return false }
-        if currentWebPath == "/tools/light-lab" { return false }
+        if isGameRoute || WebRouteResolver.isStandalone(currentWebPath) { return false }
+        if MobileNavigation.cleanPath(currentWebPath) == "/tools/light-lab" { return false }
         return currentWebPath != "/login" && currentWebPath != "/reset-password"
     }
 

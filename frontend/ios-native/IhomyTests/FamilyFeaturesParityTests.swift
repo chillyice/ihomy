@@ -60,6 +60,26 @@ final class FamilyFeaturesParityTests: XCTestCase {
         XCTAssertEqual(HealthReportCatalog.shareableCards(["steps_7d", "steps_7d", "unknown"], allowSensitive: false), ["steps_7d"])
     }
 
+    func testPhotosWithMissingCaptionsKeepTheirIndexesAndTheRestOfTheFeed() throws {
+        let response = """
+        [{"type":"photo","id":9,"descriptions":[null,"公园",null]},
+         {"type":"blog","id":42,"title":"早餐计划"}]
+        """
+        let entries = try JSONDecoder().decode([FeedItem].self, from: Data(response.utf8))
+        XCTAssertEqual(entries.count, 2)
+        XCTAssertEqual(entries.first?.descriptions, ["", "公园", ""])
+        XCTAssertEqual(entries.last?.rawId, 42)
+        XCTAssertNil(entries.last?.descriptions)
+    }
+
+    func testScheduleMemberNamesFromAggregateAndDetail() throws {
+        for key in ["members", "memberNames"] {
+            let input = #"{"kind":"ANNIVERSARY","\#(key)":["小禾"]}"#
+            let item = try JSONDecoder().decode(ScheduleItem.self, from: Data(input.utf8))
+            XCTAssertEqual(item.memberNames, ["小禾"])
+        }
+    }
+
     func testScheduleSharedContentIsReadOnly() throws {
         let shared = try JSONDecoder().decode(ScheduleItem.self, from: Data(#"{"id":2,"kind":"REMINDER","shared":true}"#.utf8))
         XCTAssertTrue(shared.blocksWrite)

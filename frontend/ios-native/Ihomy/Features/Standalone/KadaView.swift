@@ -494,29 +494,27 @@ struct KadaView: View {
             sectionHint("软件本体的像素 CRT 深色界面，截图取自当前开发版。", p)
 
             VStack(spacing: 18) {
-                shotCard("/kada-media/kada-list.webp", no: "01", title: "快捷键列表", desc: "合并列表、目录与层标记、冲突提示一处看全。", p)
-                shotCard("/kada-media/kada-flow.webp", no: "02", title: "动作流程图", desc: "条件分支、并行与变量在一条链上展开。", p)
-                shotCard("/kada-media/kada-settings.webp", no: "03", title: "设置", desc: "主题、执行边界、实验功能与输入层诊断集中管理。", p)
+                shotCard("kada-list", no: "01", title: "快捷键列表", desc: "合并列表、目录与层标记、冲突提示一处看全。", p)
+                shotCard("kada-flow", no: "02", title: "动作流程图", desc: "条件分支、并行与变量在一条链上展开。", p)
+                shotCard("kada-settings", no: "03", title: "设置", desc: "主题、执行边界、实验功能与输入层诊断集中管理。", p)
             }
         }
         .padding(.horizontal, env.layout.isMobileLayout ? 16 : 24)
         .padding(.top, 28)
     }
 
-    private func shotCard(_ path: String, no: String, title: String, desc: String, _ p: ToolsKadaPalette) -> some View {
+    private func shotCard(_ asset: String, no: String, title: String, desc: String, _ p: ToolsKadaPalette) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack {
                 Color(hex: 0x1a1e26)
-                AsyncImage(url: AppConfig.fileURL(path)) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFit()
-                    } else if phase.error != nil {
-                        VStack(spacing: 8) {
-                            Image(systemName: "photo").font(.system(size: 28)).foregroundStyle(Color(hex: 0x8b93a3))
-                            Text("截图暂时无法加载").font(.system(size: 12)).foregroundStyle(Color(hex: 0x8b93a3))
-                        }
-                    } else {
-                        ProgressView().tint(Color(hex: 0xe06040))
+                // 与 Web 共用三张静态截图，离线查看时也能展示完整产品界面。
+                if let url = Bundle.main.url(forResource: asset, withExtension: "webp", subdirectory: "kada-media"),
+                   let image = UIImage(contentsOfFile: url.path) {
+                    Image(uiImage: image).resizable().scaledToFit()
+                } else {
+                    VStack(spacing: 8) {
+                        Image(systemName: "photo").font(.system(size: 28)).foregroundStyle(Color(hex: 0x8b93a3))
+                        Text("截图暂时无法加载").font(.system(size: 12)).foregroundStyle(Color(hex: 0x8b93a3))
                     }
                 }
             }
