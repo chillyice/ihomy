@@ -511,7 +511,7 @@ struct SettingsContentPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let weatherError {
-                        ErrorBanner(message: weatherError) { weatherError = nil }
+                        ErrorBanner(message: weatherError) { self.weatherError = nil }
                     }
                     SettingsFormLabel(text: "凭证名称")
                     TextField("如:Windows 测试 / Linux 生产", text: $credForm.name)
@@ -641,7 +641,7 @@ private struct SettingsWeatherLocationPicker: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if let errorText {
-                        ErrorBanner(message: errorText) { errorText = nil }
+                        ErrorBanner(message: errorText) { self.errorText = nil }
                     }
                     HStack(spacing: 8) {
                         TextField("搜索城市名(如:济南)", text: $keyword)

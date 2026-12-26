@@ -276,7 +276,7 @@ enum MobileLastDoingStore {
 
     @MainActor
     static func visibleForHome(env: AppEnvironment, now: Date = Date()) -> [MobileDoingEntry] {
-        guard shouldShow(env), let uid = env.session.user?.id else { return [] }
+        guard shouldShow(env: env), let uid = env.session.user?.id else { return [] }
         let entries = visible(load(uid: uid), now: now)
         let modules = env.mobileTabs.modules
         let isChild = WarmFeatureGateVisibility.displayMode(userId: uid) == "child"

@@ -57,7 +57,7 @@ struct BlogEditView: View {
                     ErrorBanner(message: errorText) { Task { await load() } }
                 }
                 if let actionError {
-                    ErrorBanner(message: actionError) { actionError = nil }
+                    ErrorBanner(message: actionError) { self.actionError = nil }
                 }
                 if !loading {
                     basicCard(palette: palette)

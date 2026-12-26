@@ -54,7 +54,7 @@ struct TreeView: View {
                         ErrorBanner(message: errorText) { refreshToken += 1 }
                     }
                     if let actionError {
-                        ErrorBanner(message: actionError) { actionError = nil }
+                        ErrorBanner(message: actionError) { self.actionError = nil }
                     }
                     if !loggedIn {
                         EmptyStateView(icon: "person.3.fill", title: "登录后即可查看家庭家谱")

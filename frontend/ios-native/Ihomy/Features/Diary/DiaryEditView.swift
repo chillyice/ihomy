@@ -104,7 +104,7 @@ struct DiaryEditView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let actionError {
-                        ErrorBanner(message: actionError) { actionError = nil }
+                        ErrorBanner(message: actionError) { self.actionError = nil }
                     }
                     if loading && !loaded {
                         LoadingBlock().padding(.top, 60)

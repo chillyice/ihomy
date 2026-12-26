@@ -556,7 +556,7 @@ struct SettingsAiPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let errorText {
-                        ErrorBanner(message: errorText) { errorText = nil }
+                        ErrorBanner(message: errorText) { self.errorText = nil }
                     }
                     SettingsFormLabel(text: "模型名称")
                     TextField("如 GLM 快模型", text: $modelForm.name)

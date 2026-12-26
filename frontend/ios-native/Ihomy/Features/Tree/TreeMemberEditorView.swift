@@ -79,7 +79,7 @@ struct TreeMemberEditorView: View {
                     ErrorBanner(message: errorText) { Task { await loadAccounts() } }
                 }
                 if let actionError {
-                    ErrorBanner(message: actionError) { actionError = nil }
+                    ErrorBanner(message: actionError) { self.actionError = nil }
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     fieldLabel("姓名")

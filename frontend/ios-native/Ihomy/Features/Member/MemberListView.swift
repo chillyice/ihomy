@@ -49,7 +49,7 @@ struct MemberListView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         if let errorText {
-                            ErrorBanner(message: errorText) { errorText = nil }
+                            ErrorBanner(message: errorText) { self.errorText = nil }
                         }
                         if let infoMessage, !infoMessage.isEmpty {
                             SettingsInfoBanner(text: infoMessage)
@@ -546,7 +546,7 @@ private struct MemberFamilySearchSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if let errorText {
-                        ErrorBanner(message: errorText) { errorText = nil }
+                        ErrorBanner(message: errorText) { self.errorText = nil }
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("邀请码加入")

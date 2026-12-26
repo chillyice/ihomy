@@ -106,7 +106,7 @@ struct CircleListView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if let actionError {
-                    ErrorBanner(message: actionError) { actionError = nil }
+                    ErrorBanner(message: actionError) { self.actionError = nil }
                 }
                 if !loggedIn {
                     CardBox(padding: 16) {

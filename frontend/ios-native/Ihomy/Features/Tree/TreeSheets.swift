@@ -31,7 +31,7 @@ struct TreeImportSheet: View {
                     ErrorBanner(message: errorText) { Task { await load() } }
                 }
                 if let actionError {
-                    ErrorBanner(message: actionError) { actionError = nil }
+                    ErrorBanner(message: actionError) { self.actionError = nil }
                 }
                 if loading {
                     LoadingBlock()
@@ -186,7 +186,7 @@ struct TreeUnlinkSheet: View {
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textSecondary)
                 if let actionError {
-                    ErrorBanner(message: actionError) { actionError = nil }
+                    ErrorBanner(message: actionError) { self.actionError = nil }
                 }
                 if links.isEmpty {
                     EmptyStateView(icon: "link.badge.minus", title: "没有可解除的关系")
@@ -324,7 +324,7 @@ struct TreeRelationSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if let actionError {
-                    ErrorBanner(message: actionError) { actionError = nil }
+                    ErrorBanner(message: actionError) { self.actionError = nil }
                 }
                 Text("\(a.displayName) 与 \(b.displayName) 的关系")
                     .font(.system(size: 13))

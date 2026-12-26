@@ -53,7 +53,7 @@ struct BlogDetailView: View {
                             ErrorBanner(message: errorText) { refreshToken += 1 }
                         }
                         if let actionError {
-                            ErrorBanner(message: actionError) { actionError = nil }
+                            ErrorBanner(message: actionError) { self.actionError = nil }
                         }
                         articleCard(post, palette: palette, proxy: proxy)
                         likeBar(post, palette: palette)
