@@ -156,6 +156,7 @@ data class DiaryPayload(
     val date: String = "",
     val visibility: String = "PRIVATE",
     val doodle: String? = null,
+    val images: String? = null,
 )
 
 // ---------- 日记涂鸦 ----------

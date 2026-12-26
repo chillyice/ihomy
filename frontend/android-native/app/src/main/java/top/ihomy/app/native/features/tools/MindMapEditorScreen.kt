@@ -168,6 +168,7 @@ fun MindMapEditorScreen(
     var viewH by remember { mutableIntStateOf(0) }
     var pendingCenterUid by remember { mutableStateOf<String?>(null) }
     var centerTick by remember { mutableIntStateOf(0) }
+    var fitOnOpen by remember { mutableStateOf(false) }
     var autoSnapAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var saveJob by remember { mutableStateOf<Job?>(null) }
     val undoStack = remember { ArrayDeque<String>() }
@@ -278,6 +279,7 @@ fun MindMapEditorScreen(
     fun centerOn(uid: String?, resetZoom: Boolean = false) {
         if (uid == null) return
         if (resetZoom) zoom = 1f
+        fitOnOpen = false
         pendingCenterUid = uid
         centerTick += 1
     }
@@ -1287,6 +1289,7 @@ fun MindMapEditorScreen(
             activeUid = newRoot.uid
             refresh()
             zoom = 1f
+            fitOnOpen = true
             pendingCenterUid = newRoot.uid
             centerTick += 1
             inited = true
@@ -1315,8 +1318,12 @@ fun MindMapEditorScreen(
         if (viewW <= 0 || viewH <= 0) return@LaunchedEffect
         val n = l.byUid[uid] ?: l.byUid[l.rootUid] ?: return@LaunchedEffect
         val d = density.density
-        panX = viewW / 2f - n.centerX * d * zoom
-        panY = viewH / 2f - n.centerY * d * zoom
+        val frame = if (fitOnOpen) l.initialViewport(viewW / d, viewH / d, n.centerX, n.centerY)
+            else MmViewport(n.centerX, n.centerY, zoom)
+        zoom = frame.zoom
+        panX = viewW / 2f - frame.centerX * d * zoom
+        panY = viewH / 2f - frame.centerY * d * zoom
+        fitOnOpen = false
         pendingCenterUid = null
     }
 
@@ -1689,7 +1696,12 @@ fun MindMapEditorScreen(
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
-                        .semantics { if (description != null) contentDescription = description }
+                        .semantics {
+                            if (description != null && pendingCenterUid == null && laid != null) {
+                                val allVisible = laid.allNodesVisible(viewW, viewH, density.density * zoom, panX, panY)
+                                contentDescription = if (allVisible) "$description，全部节点可见" else description
+                            }
+                        }
                         .pointerInput(laid, effectiveTheme, demoActive, inited) {
                             detectTransformGestures { centroid, pan, gestureZoom, _ ->
                                 if (demoActive) return@detectTransformGestures

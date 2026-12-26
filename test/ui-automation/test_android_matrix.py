@@ -262,8 +262,9 @@ class MatrixTests(unittest.TestCase):
         toolbar = "早餐脑图 保存 导入 导出"
         self.assertTrue(flags("mindmap-edit", toolbar))
         self.assertTrue(flags("mindmap-edit", toolbar, "思维导图，根节点 早餐，节点 1"))
-        self.assertFalse(flags("mindmap-edit", toolbar, "思维导图，根节点 早餐，节点 2"))
-        self.assertTrue(flags("mindmap-edit", "早餐脑图 保存", "思维导图，根节点 早餐，节点 2"))
+        self.assertTrue(flags("mindmap-edit", toolbar, "思维导图，根节点 早餐，节点 2"))
+        self.assertFalse(flags("mindmap-edit", toolbar, "思维导图，根节点 早餐，节点 2，全部节点可见"))
+        self.assertTrue(flags("mindmap-edit", "早餐脑图 保存", "思维导图，根节点 早餐，节点 2，全部节点可见"))
 
     def test_tablet_can_identify_panels_without_phone_header(self):
         for page, marker in (("settings-capabilities", "系统权限"), ("iot", "搜索设备或房间"), ("vault", "新增保密文本")):

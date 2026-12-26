@@ -171,6 +171,9 @@ fun DiaryEditScreen(
     var time by remember { mutableStateOf(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))) }
     var visibility by remember { mutableStateOf("PRIVATE") }
     var saving by remember { mutableStateOf(false) }
+    var originalPhotos by remember(diaryId) { mutableStateOf(emptyList<String>()) }
+    var photos by remember(diaryId) { mutableStateOf(emptyList<String>()) }
+    var uploadingPhoto by remember(diaryId) { mutableStateOf(false) }
     var ready by remember(diaryId) { mutableStateOf(!isEdit) }
     var retry by remember(diaryId) { mutableIntStateOf(0) }
     var loadError by remember(diaryId) { mutableStateOf<String?>(null) }
@@ -233,6 +236,8 @@ fun DiaryEditScreen(
                 authorId = d.authorId
                 content = d.content.orEmpty()
                 controller.reset(parseDiaryDoodle(d.doodle))
+                originalPhotos = DiaryPhotos.decode(d.images)
+                photos = originalPhotos
                 mood = d.mood.orEmpty()
                 weather = d.weather.orEmpty()
                 val raw = d.createdAt.orEmpty()
@@ -301,7 +306,7 @@ fun DiaryEditScreen(
     }
 
     fun save() {
-        if (!ready || loadError != null || saving || shareLoading) return
+        if (!ready || loadError != null || saving || uploadingPhoto || shareLoading) return
         if (content.trim().isEmpty()) {
             toast("请输入内容")
             return
@@ -317,6 +322,7 @@ fun DiaryEditScreen(
                     date = "$date $time",
                     visibility = visibility,
                     doodle = encodeDiaryDoodle(controller.strokes.value),
+                    images = DiaryPhotos.changes(photos, originalPhotos),
                 )
                 val picked: List<Long>? = if (audienceLoaded && audienceCanShare) {
                     if (needsAudience(visibility)) audienceSelected else emptyList()
@@ -446,6 +452,10 @@ fun DiaryEditScreen(
                     onOpenShare = { openShare() },
                     onSave = { save() },
                     saving = saving,
+                    photos = photos,
+                    uploading = uploadingPhoto,
+                    onUploading = { uploadingPhoto = it },
+                    onPhotos = { photos = it },
                 )
             }
 
@@ -693,6 +703,10 @@ private fun DiaryPaperColumn(
     onOpenShare: () -> Unit,
     onSave: () -> Unit,
     saving: Boolean,
+    photos: List<String>,
+    uploading: Boolean,
+    onUploading: (Boolean) -> Unit,
+    onPhotos: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(14.dp)
@@ -953,7 +967,7 @@ private fun DiaryPaperColumn(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             val compact = maxWidth < 430.dp
-            val stat = "$pages 页 · $wordCount 字"
+            val stat = "${pages + DiaryPhotos.pageCount(photos)} 页 · $wordCount 字"
             val sameLine = maxWidth >= ((stat.length * 9 + 132) * baseDensity.fontScale +
                 (if (compact) 105 else 155) + (if (visibility == "CIRCLE") 130 else 0)).dp
             FlowRow(
@@ -983,10 +997,12 @@ private fun DiaryPaperColumn(
                         onClick = onSave,
                         kind = EpButtonKind.Primary,
                         loading = saving,
+                        enabled = !uploading,
                     )
                 }
             }
         }
+        DiaryPhotoEditor(photos, saving, uploading, onUploading, onPhotos)
     }
 }
 

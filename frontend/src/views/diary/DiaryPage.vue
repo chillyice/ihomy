@@ -56,7 +56,15 @@
 
     <div class="sheet-body">
       <div class="ruling-bg"></div>
-      <div v-if="!page.blank" class="page-text" :style="{ transform: `translateY(${-(page.p || 0) * PAGE_H}px)` }">
+      <div v-if="page.photos?.length" class="diary-photo-grid">
+        <img
+          v-for="(photo, index) in page.photos"
+          :key="index"
+          :src="photo"
+          :alt="$t('device.photoNumber', { number: (page.p - page.e._paperPages) * 4 + index + 1 })"
+        />
+      </div>
+      <div v-else-if="!page.blank" class="page-text" :style="{ transform: `translateY(${-(page.p || 0) * PAGE_H}px)` }">
         {{ page.e.content }}
       </div>
       <template v-if="!page.blank && strokes.length">
@@ -107,7 +115,7 @@ const dateStr = computed(() => raw.value.slice(0, 10))
 const timeStr = computed(() => raw.value.slice(11, 16))
 
 /* 涂鸦渲染:与正文同坐标(画布 top:0 + translateY 翻页偏移),由 sheet-body 裁剪窗口裁切 */
-const strokes = computed(() => (props.page.blank ? [] : parseDoodle(props.page.e.doodle)))
+const strokes = computed(() => (props.page.blank || props.page.photos?.length ? [] : parseDoodle(props.page.e.doodle)))
 const doodleH = computed(() => doodleExtentY(strokes.value))
 const inkRef = ref(null)
 const markRef = ref(null)
@@ -259,6 +267,21 @@ html.dark .sheet-right::before {
   background-image: repeating-linear-gradient(to bottom, transparent, transparent 27px, var(--ruling-color) 27px, var(--ruling-color) 28px);
   pointer-events: none;
   z-index: 0;
+}
+.diary-photo-grid {
+  position: absolute;
+  inset: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 220px;
+  align-content: center;
+  gap: 12px;
+}
+.diary-photo-grid img {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  object-fit: cover;
 }
 .page-text {
   position: absolute;

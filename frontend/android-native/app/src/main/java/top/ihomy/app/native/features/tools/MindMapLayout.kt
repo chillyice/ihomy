@@ -51,7 +51,25 @@ internal data class MmLayoutResult(
 ) {
     val width: Float get() = max(1f, maxX - minX)
     val height: Float get() = max(1f, maxY - minY)
+
+    // 以 dp 计算，首屏优先保留原始字号。只在根节点居中会截断分支时移动或略微缩小。
+    fun initialViewport(viewWidth: Float, viewHeight: Float, rootX: Float, rootY: Float): MmViewport {
+        val pad = 16f
+        val availableX = viewWidth - 2 * pad
+        val availableY = viewHeight - 2 * pad
+        val zoom = minOf(1f, availableX / width, availableY / height)
+        val fitsRoot = minX >= rootX - availableX / 2 && maxX <= rootX + availableX / 2 &&
+            minY >= rootY - availableY / 2 && maxY <= rootY + availableY / 2
+        if (fitsRoot || zoom < 0.8f) return MmViewport(rootX, rootY, 1f)
+        return MmViewport((minX + maxX) / 2, (minY + maxY) / 2, zoom)
+    }
+
+    fun allNodesVisible(viewWidth: Int, viewHeight: Int, scale: Float, offsetX: Float, offsetY: Float) =
+        nodes.isNotEmpty() && scale > 0f && minX * scale + offsetX >= -1f && minY * scale + offsetY >= -1f &&
+            maxX * scale + offsetX <= viewWidth + 1f && maxY * scale + offsetY <= viewHeight + 1f
 }
+
+internal data class MmViewport(val centerX: Float, val centerY: Float, val zoom: Float)
 
 internal class MmLayoutHolder {
     var value: MmLayoutResult? = null

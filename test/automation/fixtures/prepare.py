@@ -69,8 +69,9 @@ insert("family_circle", "id,name,owner_family_id,created_by", "73001,'QA Circle'
 for family in (73001, 73002):
     insert("family_circle_member", "id,circle_id,family_id", f"{family},73001,{family}")
 for i, visibility in enumerate(["PUBLIC", "CIRCLE", "FAMILY", "PRIVATE"], 73001):
-    insert("content_diary", "id,content,author_id,family_id,visibility",
-           f"{i},'QA {visibility}',73001,73001,'{visibility}'")
+    images = """'["/files/automation/private.png","/files/automation/circle.png","/files/automation/family.png","/files/automation/public.png"]'""" if visibility == "PRIVATE" else "NULL"
+    insert("content_diary", "id,content,author_id,family_id,visibility,images",
+           f"{i},'QA {visibility}',73001,73001,'{visibility}',{images}")
 insert("content_audience", "id,content_type,content_id,owner_family_id,target_id,source_circle_id",
        "73001,'diary',73002,73001,73002,73001")
 insert("content_video", "id,title,video_url,uploader_id,family_id,visibility",

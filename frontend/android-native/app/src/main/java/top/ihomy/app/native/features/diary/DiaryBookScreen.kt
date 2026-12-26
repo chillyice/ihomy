@@ -54,14 +54,18 @@ import top.ihomy.app.nativeclient.core.util.shareText
 
 private data class BookEntry(
     val item: DiaryItem,
-    val pages: Int,
+    val writingPages: Int,
     val firstPage: Int = 0,
-)
+    val photos: List<String> = DiaryPhotos.decode(item.images),
+) {
+    val pages = writingPages + DiaryPhotos.pageCount(photos)
+}
 
 private data class SheetPage(
     val entry: DiaryItem?,
     val index: Int,
     val first: Boolean,
+    val photos: List<String>,
 )
 
 private fun clipText(text: String, max: Int): String {
@@ -113,7 +117,7 @@ fun DiaryBookScreen(
                 var first = 0
                 records.map { item ->
                     val count = diaryEntryPages(item, fontScale)
-                    BookEntry(item, count, first).also { first += count }
+                    BookEntry(item, count, first).also { first += it.pages }
                 }
             }
             entries = built
@@ -139,7 +143,10 @@ fun DiaryBookScreen(
     val pages = remember(entries) {
         val arr = mutableListOf<SheetPage>()
         entries.forEach { be ->
-            for (p in 0 until be.pages) arr.add(SheetPage(be.item, p, p == 0))
+            for (p in 0 until be.writingPages) arr.add(SheetPage(be.item, p, p == 0, emptyList()))
+            be.photos.chunked(4).forEachIndexed { index, photos ->
+                arr.add(SheetPage(be.item, be.writingPages + index, false, photos))
+            }
         }
         arr
     }
@@ -237,6 +244,7 @@ fun DiaryBookScreen(
                                 val page = pages.getOrNull(safePos)
                                 DiarySheet(
                                     entry = page?.entry,
+                                    photos = page?.photos.orEmpty(),
                                     pageIndex = page?.index ?: 0,
                                     first = page?.first ?: false,
                                     no = safePos + 1,
@@ -253,6 +261,7 @@ fun DiaryBookScreen(
                                     val rightPage = pages.getOrNull(safePos * 2 + 1)
                                     DiarySheet(
                                         entry = leftPage?.entry,
+                                        photos = leftPage?.photos.orEmpty(),
                                         pageIndex = leftPage?.index ?: 0,
                                         first = leftPage?.first ?: false,
                                         no = safePos * 2 + 1,
@@ -265,6 +274,7 @@ fun DiaryBookScreen(
                                     )
                                     DiarySheet(
                                         entry = rightPage?.entry,
+                                        photos = rightPage?.photos.orEmpty(),
                                         pageIndex = rightPage?.index ?: 0,
                                         first = rightPage?.first ?: false,
                                         no = safePos * 2 + 2,

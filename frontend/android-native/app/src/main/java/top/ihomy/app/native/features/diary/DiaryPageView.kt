@@ -60,6 +60,7 @@ fun DiarySheet(
     loggedIn: Boolean,
     onAction: (String) -> Unit,
     modifier: Modifier = Modifier,
+    photos: List<String> = emptyList(),
 ) {
     val palette = LocalPalette.current
     val shape = when (side) {
@@ -191,7 +192,9 @@ fun DiarySheet(
                     }
                 },
         ) {
-            if (entry != null) {
+            if (photos.isNotEmpty()) {
+                DiaryImagePage(photos)
+            } else if (entry != null) {
                 val offsetY = -(pageIndex * DIARY_PAGE_H).dp
                 // 只裁外层的 18 行窗口；正文必须先完成全高布局，再按页偏移。
                 Box(modifier = Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset(y = offsetY)) {

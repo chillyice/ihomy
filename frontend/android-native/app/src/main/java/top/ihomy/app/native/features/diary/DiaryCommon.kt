@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import top.ihomy.app.nativeclient.core.models.DiaryItem
 import top.ihomy.app.nativeclient.core.models.DoodleDoc
 import top.ihomy.app.nativeclient.core.models.DoodleStroke
@@ -98,6 +100,29 @@ internal fun diaryTextLines(text: String, fontScale: Float): Int {
 
 internal fun diaryEntryPages(entry: DiaryItem, fontScale: Float): Int =
     diaryPaperCount(diaryTextLines(entry.content, fontScale), diaryDoodleExtentY(parseDiaryDoodle(entry.doodle)), fontScale)
+
+internal object DiaryPhotos {
+    private val extensions = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
+
+    fun valid(path: String): Boolean =
+        path.startsWith("/files/") && path.none { it.isISOControl() || it in "\\?#%" } &&
+            path.drop(1).split('/').all { it.isNotEmpty() && it != "." && it != ".." } &&
+            path.substringAfterLast('.', "").lowercase() in extensions
+
+    fun decode(raw: String?): List<String> {
+        val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        val paths = if (text.startsWith('[')) {
+            val array = runCatching { ApiEnvelopeParser.json.parseToJsonElement(text) as? JsonArray }.getOrNull()
+            array?.mapNotNull { (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.content }.orEmpty()
+        } else text.split(',')
+        return paths.map { it.trim() }.filter(::valid)
+    }
+
+    fun changes(paths: List<String>, original: List<String>): String? =
+        if (paths == original) null else ApiEnvelopeParser.json.encodeToString(paths)
+
+    fun pageCount(paths: List<String>): Int = (paths.size + 3) / 4
+}
 
 internal fun canEditDiary(item: DiaryItem, userId: Long?): Boolean =
     userId != null && item.authorId == userId && !item.readOnly

@@ -40,13 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.asRequestBody
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.features.home.RecentActivityStore
 import top.ihomy.app.nativeclient.core.config.AppConfig
@@ -77,10 +71,8 @@ import top.ihomy.app.nativeclient.core.models.CategoryPayload
 import top.ihomy.app.nativeclient.core.models.CreatedId
 import top.ihomy.app.nativeclient.core.models.ShareDefaultsResponse
 import top.ihomy.app.nativeclient.core.models.ShareFamily
-import top.ihomy.app.nativeclient.core.models.UploadResult
 import top.ihomy.app.nativeclient.core.net.ApiError
-import java.io.File
-import java.util.UUID
+import top.ihomy.app.nativeclient.core.net.uploadPickedImage
 
 /** 博客编辑页:1:1 移植 BlogEdit.vue(标题/封面/正文/分类/状态/可见范围/分享家庭)。 */
 @Composable
@@ -253,38 +245,17 @@ fun BlogEditScreen(
         }
     }
 
+    val pickerGeneration = remember(blogId) { env.session.sessionGeneration }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null || uploading || aiCoverLoading || loading) return@rememberLauncherForActivityResult
         uploading = true
         scope.launch {
-            var temp: File? = null
             try {
-                val mime = withContext(Dispatchers.IO) { context.contentResolver.getType(uri) } ?: "image/jpeg"
-                val ext = when {
-                    mime.contains("png") -> "png"
-                    mime.contains("webp") -> "webp"
-                    mime.contains("gif") -> "gif"
-                    else -> "jpg"
-                }
-                val part = withContext(Dispatchers.IO) {
-                    val file = File(context.cacheDir, "blog_cover_${UUID.randomUUID()}.$ext")
-                    temp = file
-                    checkNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-                        file.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    MultipartBody.Part.createFormData(
-                        "file",
-                        "cover.$ext",
-                        file.asRequestBody(mime.toMediaTypeOrNull()),
-                    )
-                }
-                val uploaded = env.api.postMultipart<UploadResult>("/file/upload", listOf(part))
-                coverImage = uploaded.url
+                coverImage = env.api.uploadPickedImage(context, uri) { pickerGeneration == env.session.sessionGeneration }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 toast((e as? ApiError)?.userMessage ?: "上传失败")
             } finally {
-                withContext(NonCancellable + Dispatchers.IO) { runCatching { temp?.delete() } }
                 uploading = false
             }
         }

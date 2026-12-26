@@ -11,6 +11,35 @@ export const CONTENT_W = 28 * 16
 export const PAPER_W = 28 * 16 + 24 * 2 // 信纸总宽 496px(= 448 内容 + 24*2 边距)
 export const PAPER_TEXT_FONT = "'Cascadia Mono', 'Consolas', 'Courier New', monospace"
 
+// 新客户端存 JSON，兼容早期逗号分隔的站内照片。日记内容不能控制对外站的请求。
+export function diaryPhotos(value) {
+  let paths = value
+  if (typeof value === 'string') {
+    const raw = value.trim()
+    try {
+      paths = raw.startsWith('[') ? JSON.parse(raw) : raw.split(',')
+    } catch {
+      return []
+    }
+  }
+  if (!Array.isArray(paths)) return []
+  return paths
+    .filter((path) => typeof path === 'string')
+    .map((path) => path.trim())
+    .filter(
+      (path) =>
+        path.startsWith('/files/') &&
+        !/[\\?#%\p{Cc}]/u.test(path) &&
+        path
+          .slice(1)
+          .split('/')
+          .every((part) => part && part !== '.' && part !== '..') &&
+        /\.(?:jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(path),
+    )
+}
+
+export const photoPageCount = (paths) => Math.ceil(paths.length / 4)
+
 // 与 DiaryService.update/delete 的作者与家庭归属判断一致，最终准入仍由后端裁决。
 export function canEditDiary(entry, userId) {
   return !!entry && !entry.readOnly && entry.authorId != null && userId != null && String(entry.authorId) === String(userId)
