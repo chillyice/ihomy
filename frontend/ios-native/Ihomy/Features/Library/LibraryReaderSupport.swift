@@ -10,6 +10,37 @@ struct LibraryTextPage: Identifiable {
     let text: String
 }
 
+/// 标题和段首缩进仅用于排版，书签和跨端位置仍由原始文本的 UTF-16 偏移计算。
+struct LibraryReadingPage {
+    let heading: String?
+    let body: String
+
+    init(text: String, chapterTitle: String?) {
+        guard let title = chapterTitle, !title.isEmpty,
+              text == title || text.hasPrefix(title + "\n") else {
+            heading = nil
+            body = text
+            return
+        }
+        heading = title
+        let paragraphs = text.dropFirst(title.count).drop(while: { $0 == "\n" })
+        body = paragraphs.split(separator: "\n", omittingEmptySubsequences: false).map { part in
+            guard let first = part.unicodeScalars.first, (0x3400...0x9fff).contains(first.value) else {
+                return String(part)
+            }
+            return "\u{3000}\u{3000}" + part
+        }.joined(separator: "\n")
+    }
+
+    /// 与 LibraryReader.vue 的 EPUB/TXT 点击区相同。中间区域保留给文字操作。
+    static func turn(x: CGFloat, width: CGFloat) -> Int {
+        guard width > 0, x >= 0, x <= width else { return 0 }
+        if x < width * 0.3 { return -1 }
+        if x > width * 0.7 { return 1 }
+        return 0
+    }
+}
+
 struct LibraryEpubTOCItem: Identifiable, Equatable {
     let id: Int
     let label: String

@@ -1,0 +1,306 @@
+"""对页面检查工具进行离线测试，无需安装 Android SDK。"""
+import json
+import struct
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+import android_matrix as matrix
+
+
+class MatrixTests(unittest.TestCase):
+    def setUp(self):
+        self.pkg = "top.ihomy.app.qa"
+        self.device = matrix.ReviewDevice("adb", "emulator-5554", self.pkg)
+
+    def test_wait_for_launcher_after_restoring_resolution(self):
+        launcher = "mCurrentFocus=Window{80a u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}"
+        with patch.object(self.device, "shell", return_value="1"), \
+                patch.object(self.device, "focus", side_effect=["mCurrentFocus=null", "", launcher]), \
+                patch.object(matrix.time, "sleep") as pause:
+            self.device.check(capture=True)
+        self.assertEqual(pause.call_count, 2)
+
+    def test_do_not_resume_over_an_unrelated_window_or_lookalike(self):
+        for focus in ["mCurrentFocus=Window{80a u0 other.launcher/.Main}", "mCurrentFocus=null",
+                      "mCurrentFocus=Window{80a u0 Application Not Responding: com.android.systemui}"]:
+            with patch.object(self.device, "shell", return_value="1"), \
+                    patch.object(self.device, "focus", return_value=focus), \
+                    patch.object(matrix.time, "sleep"), self.assertRaisesRegex(RuntimeError, "先回到模拟器桌面"):
+                self.device.check(capture=True)
+
+    def test_masked_input_regression_is_detected_without_password_access(self):
+        def dump(toggle=False, focus=False, visible=False):
+            action = "隐藏" if visible else "显示"
+            label = f'<node package="{self.pkg}" text="{action}" bounds="[195,4][220,69]"/>' if toggle else ""
+            mask, value = ("false", "Probe83") if visible else ("true", "")
+            return (f'<hierarchy><node package="{self.pkg}" class="android.widget.EditText" password="{mask}" '
+                    f'enabled="true" focused="{str(focus).lower()}" text="{value}" bounds="[11,5][210,69]"/>'
+                    f'{label}<node package="other" text="显示"/></hierarchy>').encode()
+
+        with patch.object(self.device, "call", side_effect=[
+            dump(), dump(focus=True), dump(True), dump(True, True, True), dump(True, True), dump(),
+        ]), \
+                patch.object(self.device, "shell") as shell:
+            self.device.probe_password()
+            self.assertIn("input text Probe83", shell.call_args_list[1].args[0])
+            self.assertTrue(all(self.device.guard in call.args[0] for call in shell.call_args_list))
+            self.assertEqual(2, sum("input tap 207 36" in c.args[0] for c in shell.call_args_list))
+        with patch.object(self.device, "call", side_effect=[dump(), dump(focus=True), dump(True), dump(True)]), \
+                patch.object(self.device, "shell"):
+            with self.assertRaisesRegex(RuntimeError, "未正确显示"):
+                self.device.probe_password()
+        with patch.object(self.device, "call", side_effect=[dump(), dump(focus=True), dump(focus=True)]), \
+                patch.object(self.device, "shell"):
+            with self.assertRaisesRegex(RuntimeError, "输入后仍为空"):
+                self.device.probe_password()
+
+    def test_adb_failure_stays_retryable_without_recording_arguments(self):
+        failure = subprocess.CalledProcessError(1, ["adb", "shell", "temporary-fixture-link"])
+        with patch("android_matrix.subprocess.check_output", side_effect=failure):
+            with self.assertRaises(subprocess.SubprocessError) as caught:
+                self.device.call("shell", "temporary-fixture-link")
+        self.assertNotIn("temporary-fixture-link", str(caught.exception))
+
+    def test_late_cold_start_requires_a_live_focused_application(self):
+        launcher = "mCurrentFocus=Window{1 u0 com.android.launcher/com.android.launcher.Main}"
+        with patch.object(matrix.time, "sleep"), patch.object(self.device, "shell", return_value="107") as shell, \
+                patch.object(self.device, "focus", side_effect=[launcher, self.pkg + "/.MainActivity"]):
+            self.device.confirm_startup("Status: timeout")
+            shell.assert_called_once_with(f"pidof {self.pkg} || true")
+        with patch.object(self.device, "focus", return_value=launcher), patch.object(self.device, "shell", return_value=""):
+            with self.assertRaises(RuntimeError):
+                self.device.confirm_startup("Status: timeout")
+        with self.assertRaises(RuntimeError):
+            self.device.confirm_startup("Error: not found")
+
+    def test_do_not_cold_start_during_severe_memory_pressure(self):
+        with patch.object(matrix, "windows_available_mib", side_effect=[340, 1070, 1700]), \
+                patch.object(matrix.time, "sleep") as pause:
+            matrix.wait_for_cold_start()
+            self.assertEqual(pause.call_count, 2)
+
+    def test_desktop_load_requires_actual_home_and_idle_rendering(self):
+        idle = "4\n0.33 1.10 2.60 1/100 123\nmCurrentFocus=Window{1 u0 com.google.android.apps.nexuslauncher/.Main}"
+        self.assertTrue(matrix.desktop_load(idle))
+        for bad in (idle.replace("0.33", "7.89"), idle.replace("1/100", "8/100"),
+                    idle.replace("nexuslauncher", "settings"), idle.replace("4\n", ""), ""):
+            self.assertFalse(matrix.desktop_load(bad))
+
+    def test_desktop_load_requires_three_consecutive_probes(self):
+        idle = b"4\n0.33 1.10 2.60 1/100 123\nmCurrentFocus=Window{1 u0 com.android.launcher3/.Main}"
+        with patch.object(matrix.sys, "platform", "win32"), patch.object(matrix.time, "sleep"), \
+                patch.object(matrix, "windows_available_mib", side_effect=[3120, 1700, 2250, 2220, 2410]), \
+                patch.object(self.device, "call", return_value=idle) as probe:
+            matrix.wait_for_desktop(self.device, resized=True)
+            self.assertEqual(probe.call_count, 5)
+
+    def test_desktop_wait_does_not_press_system_dialog(self):
+        with patch.object(matrix.sys, "platform", "win32"), patch.object(matrix.time, "sleep"), \
+                patch.object(self.device, "call", return_value=b"Application Not Responding: android"), \
+                patch.object(self.device, "shell") as shell:
+            with self.assertRaisesRegex(RuntimeError, "出现系统"):
+                matrix.wait_for_desktop(self.device, resized=False)
+            shell.assert_not_called()
+
+    def test_isolated_app_only(self):
+        for serial, app in [("emulator-5554", "top.ihomy.app"), ("ABCD", self.pkg), ("emulator-5554", "top.ihomy.app.qa;id")]:
+            with self.assertRaises(ValueError):
+                matrix.ReviewDevice("adb", serial, app)
+
+    def test_known_paths_are_local_and_labels_unique(self):
+        names = [name for group in matrix.PAGES.values() for name in group]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertFalse(set(names) & set(matrix.PAGES))
+        for name, path in matrix.select(",".join(matrix.PAGES)).items():
+            self.assertRegex(name, r"^[A-Za-z0-9-]+$")
+            self.assertRegex(path, r"^/[^/]")
+        with self.assertRaises(ValueError):
+            matrix.select("../../home")
+        with self.assertRaises(ValueError):
+            self.device.intent("//example.org")
+
+    def test_display_state(self):
+        self.assertEqual(matrix.display_override("Physical size: 1080x2340", "size"), "reset")
+        custom = "Physical size: 1080x2340\nOverride size: 800x600\nOverride density: 230"
+        self.assertEqual(matrix.display_override(custom, "size"), "800x600")
+        self.assertEqual(matrix.display_override(custom, "density"), "230")
+
+    def test_protected_and_password_content_is_not_persisted(self):
+        xml = f"""<hierarchy rotation="0">
+          <node package="{self.pkg}" text="解锁" />
+          <node package="{self.pkg}" password="true" text="example-private" />
+          <node package="example" text="external" />
+        </hierarchy>""".encode()
+        with patch.object(self.device, "call", return_value=xml) as adb, tempfile.TemporaryDirectory() as folder:
+            target = Path(folder)
+            words, flagged = self.device.review("phone-dawn", "vault", "/vault", None, target)
+            self.assertNotIn("screencap", adb.call_args.args[-1])
+            self.assertEqual(words, "解锁")
+            self.assertFalse(flagged)
+            self.assertEqual([x.name for x in target.iterdir()], ["vault.json"])
+            record = (target / "vault.json").read_text("utf-8")
+            self.assertTrue(json.loads(record)["protected"])
+            self.assertNotIn("解锁", record)
+            self.assertNotIn("private", record)
+
+    def test_animated_frame_requires_current_process_route_time_and_appearance(self):
+        proof = "73218 dawn /games/mahjong3d visible"
+        self.assertFalse(matrix.confirmed_render("73218 dawn /games/mahjong3d", "/games/mahjong3d", "tablet-dawn", 73108))
+        self.assertTrue(matrix.confirmed_render("24 dawn /tools/gba visible", "/tools/gba", "phone-dawn", 20))
+        self.assertTrue(matrix.confirmed_render(proof, "/games/mahjong3d", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render(proof, "/games/mahjong3d", "phone-dusk", 73108))
+        self.assertFalse(matrix.confirmed_render(proof, "/games/mahjong3d", "tablet-dawn", 73512))
+        self.assertFalse(matrix.confirmed_render(proof, "/games/mahjong", "phone-dawn", 70121))
+        self.assertFalse(matrix.confirmed_render(proof + "\n73225 dawn /games/cards visible", "/games/mahjong3d", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render("24 dawn /vault", "/vault", "phone-dawn", 20))
+        self.assertTrue(matrix.confirmed_render("24 dusk /tools/light-lab visible", "/tools/light-lab", "tablet-dusk", 20))
+
+    def test_matching_entry_buttons_also_need_correct_lobby_and_action(self):
+        for path in matrix.CARD_LOBBIES:
+            good = "1200 dawn " + path + " visible card"
+            self.assertTrue(matrix.confirmed_render(good, path, "phone-dawn", 1000))
+            self.assertFalse(matrix.confirmed_render(good[:-5], path, "phone-dawn", 1000))
+            self.assertFalse(matrix.confirmed_render(good, path, "phone-dusk", 1000))
+            self.assertFalse(matrix.confirmed_render(good, path, "phone-dawn", 1201))
+            for other in matrix.CARD_LOBBIES - {path}:
+                self.assertFalse(matrix.confirmed_render(good, other, "phone-dawn", 1000))
+        device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
+        with patch.object(device, "call", return_value=self.sample_phone_frame()), \
+             patch.object(device, "capture", return_value=("开始牌局", None, [])), \
+             patch.object(device, "shell", side_effect=["1", "1200 dawn /games/gouji visible card"]), \
+             tempfile.TemporaryDirectory() as folder:
+            _, flagged = device.review("phone-dawn", "games-gouji", "/games/gouji", "开始牌局", Path(folder))
+            self.assertFalse(flagged)
+
+    def test_nested_web_and_flash_require_actual_child_content(self):
+        for path, kind in [("/games/web/73004", "frame"), ("/games/play/73002", "movie")]:
+            row = f"1210 dusk {path} visible"
+            self.assertFalse(matrix.confirmed_render(row, path, "phone-dusk", 1180))
+            self.assertFalse(matrix.confirmed_render(row + " card", path, "phone-dusk", 1180))
+            self.assertFalse(matrix.confirmed_render(row + " " + kind, path, "phone-dawn", 1180))
+            self.assertFalse(matrix.confirmed_render(row + " " + kind, path, "phone-dusk", 1220))
+            self.assertTrue(matrix.confirmed_render(row + " " + kind, path, "phone-dusk", 1180))
+
+    def test_phone_epub_requires_a_visible_text_layer(self):
+        path = matrix.PAGES["more"]["library-reader"]
+        self.assertTrue(matrix.confirmed_render("731 dawn /library/reader visible", path, "phone-dawn", 650))
+        self.assertFalse(matrix.confirmed_render("731 dawn /library visible", path, "phone-dawn", 650))
+        self.assertFalse(matrix.confirmed_render("731 dawn /library/reader visible", path, "tablet-dawn", 650))
+        self.assertFalse(matrix.confirmed_render("731 dawn /library/reader visible", path, "phone-dusk", 650))
+
+    def test_format_bookmarks_require_a_new_canonical_render(self):
+        for path in ("/bit-pouch/tools/json", "/bit-pouch/tools/markup", "/bit-pouch/tools/format"):
+            proof = "931 dawn /bit-pouch/tools/format visible"
+            self.assertTrue(matrix.confirmed_render(proof, path, "phone-dawn", 930))
+            self.assertFalse(matrix.confirmed_render(proof, path, "phone-dusk", 930))
+            self.assertFalse(matrix.confirmed_render(proof, path, "phone-dawn", 932))
+            self.assertFalse(matrix.confirmed_render("931 dawn /bit-pouch/tools/json visible", path, "phone-dawn", 930))
+
+    def sample_phone_frame(self):
+        size = struct.pack(">II", *matrix.PROFILES["phone"][:2])
+        return matrix.PNG + b"\0" * 8 + size + b"\0" * 10 + b"IEND\xaeB\x60\x82"
+
+    def test_game_screenshot_follows_layout_confirmation(self):
+        device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
+        steps = []
+
+        def observe(*args, **kwargs):
+            if "screencap" in args[-1]:
+                steps.append("screenshot")
+                return self.sample_phone_frame()
+            if "logcat" in args[-1]:
+                steps.append("layout")
+                return b"1200 dawn /games/sudoku visible"
+            if "uptime" in args[-1]:
+                return b"1"
+            steps.append("tree")
+            return b"<hierarchy></hierarchy>"
+
+        with patch.object(device, "call", side_effect=observe), tempfile.TemporaryDirectory() as folder:
+            _, flagged = device.review("phone-dawn", "games-sudoku", "/games/sudoku", None, Path(folder))
+            self.assertFalse(flagged)
+            self.assertEqual(steps, ["tree", "layout", "screenshot"])
+            self.assertEqual((Path(folder) / "games-sudoku.png").read_bytes(), self.sample_phone_frame())
+
+    def test_duplicate_accessibility_chrome_still_needs_two_distinct_rendered_pages(self):
+        device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
+        with patch.object(device, "call", return_value=self.sample_phone_frame()), \
+             patch.object(device, "capture", return_value=("聊天", None, [])), \
+             patch.object(device, "shell", side_effect=["1", "1200 dawn /games/ludo visible",
+                                                       "2", "2400 dawn /games/sudoku visible"]), \
+             tempfile.TemporaryDirectory() as folder:
+            text, flagged = device.review("phone-dawn", "games-ludo", "/games/ludo", "聊天", Path(folder))
+            self.assertFalse(flagged)
+            later, flagged = device.review("phone-dawn", "games-sudoku", "/games/sudoku", text, Path(folder))
+            self.assertNotEqual(text, later)
+            self.assertFalse(flagged)
+
+    def test_text_or_route_alone_cannot_pass_hidden_game(self):
+        self.device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
+        with patch.object(self.device, "call", return_value=self.sample_phone_frame()), \
+             patch.object(self.device, "capture", side_effect=lambda *args: ("设置", None, [])), \
+             patch.object(self.device, "shell", side_effect=["1"] + ["1200 dawn /games/sudoku"] * 3), \
+             tempfile.TemporaryDirectory() as folder:
+            target = Path(folder)
+            _, flagged = self.device.review("phone-dawn", "games-sudoku", "/games/sudoku", None, target)
+            self.assertTrue(flagged)
+            record = json.loads((target / "games-sudoku.json").read_text("utf-8"))
+            self.assertEqual(record["flags"], ["missing-viewport"])
+
+    def test_native_mindmap_needs_a_populated_canvas_and_visible_controls(self):
+        def flags(label, header, canvas=""):
+            tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{header}"/>'
+                                 f'<node package="{self.pkg}" content-desc="{canvas}"/></hierarchy>')
+            return matrix.inspect_tree(tree, label, self.pkg)[1]
+
+        self.assertFalse(flags("tools-mindmap", "回收站 新建脑图 早餐脑图"))
+        self.assertTrue(flags("tools-mindmap", "回收站 新建脑图"))
+        toolbar = "早餐脑图 保存 导入 导出"
+        self.assertTrue(flags("mindmap-edit", toolbar))
+        self.assertTrue(flags("mindmap-edit", toolbar, "思维导图，根节点 早餐，节点 1"))
+        self.assertFalse(flags("mindmap-edit", toolbar, "思维导图，根节点 早餐，节点 2"))
+        self.assertTrue(flags("mindmap-edit", "早餐脑图 保存", "思维导图，根节点 早餐，节点 2"))
+
+    def test_tablet_can_identify_panels_without_phone_header(self):
+        for page, marker in (("settings-capabilities", "系统权限"), ("iot", "搜索设备或房间"), ("vault", "新增保密文本")):
+            tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{marker}"/></hierarchy>')
+            self.assertEqual(matrix.inspect_tree(tree, page, self.pkg)[1], [])
+            self.assertIn("unexpected-page", matrix.inspect_tree(tree, "weather", self.pkg)[1])
+
+    def test_loading_stale_and_truncated_frames(self):
+        tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="加载中…" class="android.widget.ProgressBar"/></hierarchy>')
+        _, flags = matrix.inspect_tree(tree, "anniversary", self.pkg)
+        self.assertEqual(flags, ["loading", "progress", "unexpected-page"])
+        with self.assertRaises(RuntimeError):
+            matrix.split_dump(b"<hierarchy/>" + matrix.PNG + b"incomplete", False)
+
+    def test_detect_blocked_access_before_writing_credentials_or_screenshots(self):
+        for label in ["暂时无法确认协议版本，请检查网络后重试。", "不同意，退出登录", "欢迎回家 注册"]:
+            tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{label}"/></hierarchy>')
+            with self.assertRaises(matrix.AccountNotReady):
+                matrix.inspect_tree(tree, "home", self.pkg)
+
+    def test_restore_even_when_capture_fails(self):
+        screen = "Physical size: 1080x2340\nPhysical density: 440\nOverride density: 384"
+        with patch.object(self.device, "shell", return_value=screen) as shell, \
+                patch.object(self.device, "check", return_value={}), \
+                patch.object(self.device, "prepare", side_effect=RuntimeError("test")), \
+                tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(RuntimeError, "test"):
+                matrix.run(self.device, {"home": "/home"}, ["phone-dawn"], "warm", Path(folder), False)
+            self.assertIn("wm density 384; wm size reset", shell.call_args_list[-2].args[0])
+
+    def test_incident_delta_excludes_history(self):
+        old = f"01:20 am_anr: [3,0,{self.pkg}]"
+        new = f"02:10 am_crash: [4,0,{self.pkg}]"
+        with patch.object(self.device, "shell", side_effect=[old, old + "\n" + new + "\n02:20 am_anr: [5,0,other]"]):
+            before = self.device.incidents()
+            self.assertEqual(list(self.device.incidents() - before), [new])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -36,24 +36,111 @@ struct SettingsAppearancePanel: View {
 
 // MARK: - 主题与应用图标
 
+private struct ThemeSample: View {
+    let item: IhomyThemeID
+    let selected: Bool
+    let action: () -> Void
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
+    @State private var previewDusk = false
+
+    @ViewBuilder private var detail: some View {
+        switch item {
+        case .warm:
+            if hovering {
+                RadialGradient(colors: [Color(hex: 0xF5B971, opacity: 0.9), .clear],
+                               center: UnitPoint(x: 0.5, y: 0.82), startRadius: 0, endRadius: 32)
+                let wood = Color(hex: 0x785436)
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(LinearGradient(colors: [Color(hex: 0xFFECC8, opacity: 0.35), Color(hex: 0xFFC88C, opacity: 0.1)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(wood.opacity(0.5), lineWidth: 1.5))
+                    .overlay(Rectangle().fill(wood.opacity(0.4)).frame(width: 1.5))
+                    .overlay(Rectangle().fill(wood.opacity(0.4)).frame(height: 1.5))
+                    .frame(width: 26.68, height: 21.16)
+                    .rotationEffect(.degrees(-5))
+            }
+        case .guangchen:
+            if hovering {
+                RadialGradient(colors: [Color(hex: 0xFFD696, opacity: 0.95), .clear],
+                               center: UnitPoint(x: 0.72, y: 0.08), startRadius: 0, endRadius: 13)
+                LinearGradient(colors: [Color(hex: 0xFFDA9E, opacity: 0.95),
+                                        Color(hex: 0xFFBC6C, opacity: 0.5), .clear],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(width: 14, height: 59)
+                    .rotationEffect(.degrees(31))
+                    .blur(radius: 2.5)
+            }
+        case .liquid:
+            RoundedRectangle(cornerRadius: 10)
+                .fill(LinearGradient(colors: [.white.opacity(0.72), .white.opacity(0.18)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.75), lineWidth: 1))
+                .frame(width: 27.6, height: 20.24)
+                .shadow(color: Color(hex: 0x142D5A, opacity: 0.22), radius: 5, y: 4)
+                .opacity(hovering ? 1 : 0.85)
+                .rotationEffect(.degrees(hovering ? -3 : -8))
+                .scaleEffect(hovering && !reduceMotion ? 1.12 : 1)
+        }
+    }
+
+    var body: some View {
+        let palette = env.theme.palette
+        Button(action: action) {
+            VStack(spacing: 7) {
+                ZStack(alignment: .bottomTrailing) {
+                    Circle()
+                        .fill(ThemePalettes.palette(for: item, mode: .dawn).background)
+                        .overlay(Circle().fill(ThemePalettes.palette(for: item, mode: .dusk).background)
+                            .opacity(previewDusk ? 1 : 0))
+                        .overlay { ZStack { detail } }
+                        .clipShape(Circle())
+                        .overlay(Circle().strokeBorder(Color(hex: 0x7F6E5A, opacity: 0.18), lineWidth: 1))
+                        .frame(width: 46, height: 46)
+                        .padding(2)
+                        .overlay(Circle().strokeBorder(palette.brand, lineWidth: selected ? 2 : 0))
+                        .shadow(color: .black.opacity(hovering ? 0.22 : 0), radius: 10, y: 8)
+                        .scaleEffect(hovering && !reduceMotion ? 1.5 : 1)
+                    if selected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(palette.card)
+                            .frame(width: 16, height: 16)
+                            .background(palette.brand, in: Circle())
+                    }
+                }
+                Text(item.title)
+                    .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                    .foregroundStyle(selected ? palette.brand : palette.text)
+            }
+        }
+        .buttonStyle(.plain)
+        .onHover { value in
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { hovering = value }
+        }
+        .accessibilityLabel(item.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .task(id: reduceMotion) {
+            // 对齐 ThemeSwatch.vue 的 6 秒循环。停留时不需要每帧重绘设置页。
+            previewDusk = false
+            guard !reduceMotion else { return }
+            do {
+                try await Task.sleep(for: .seconds(2))
+                while !Task.isCancelled {
+                    withAnimation(.easeInOut(duration: 1)) { previewDusk.toggle() }
+                    try await Task.sleep(for: .seconds(3))
+                }
+            } catch { return }
+        }
+    }
+}
+
 private struct SettingsThemeCard: View {
     @Environment(AppEnvironment.self) private var env
     @State private var appIcon = "window-dark"
     @State private var iconError: String?
     @State private var iconBusyId: String?
-
-    private struct ThemeSwatchOption: Identifiable {
-        let id: IhomyThemeID
-        let label: String
-        let dawn: Color
-        let dusk: Color
-    }
-
-    private let swatches: [ThemeSwatchOption] = [
-        ThemeSwatchOption(id: .warm, label: "暖居", dawn: Color(hex: 0xF1E7D6), dusk: Color(hex: 0x241A12)),
-        ThemeSwatchOption(id: .guangchen, label: "光尘", dawn: Color(hex: 0xEDE4D3), dusk: Color(hex: 0x0F1A2E)),
-        ThemeSwatchOption(id: .liquid, label: "流动玻璃", dawn: Color(hex: 0xDCE8FA), dusk: Color(hex: 0x0B1424))
-    ]
 
     private struct AppIconOption: Identifiable {
         let id: String
@@ -72,47 +159,10 @@ private struct SettingsThemeCard: View {
         SettingsSectionCard(title: "主题") {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center, spacing: 22) {
-                    ForEach(swatches) { item in
-                        Button {
-                            env.theme.setTheme(item.id)
-                        } label: {
-                            VStack(spacing: 8) {
-                                ZStack(alignment: .bottomTrailing) {
-                                    Circle()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [item.dawn, item.dusk],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                        .frame(width: 46, height: 46)
-                                        .overlay(Circle().strokeBorder(Color(hex: 0x7F6E5A, opacity: 0.18), lineWidth: 1))
-                                        .overlay(
-                                            Circle()
-                                                .strokeBorder(palette.brand, lineWidth: env.theme.theme == item.id ? 2 : 0)
-                                                .padding(-4)
-                                        )
-                                    if env.theme.theme == item.id {
-                                        ZStack {
-                                            Circle().fill(palette.brand)
-                                            Image(systemName: "checkmark")
-                                                .font(.system(size: 8, weight: .bold))
-                                                .foregroundStyle(palette.card)
-                                        }
-                                        .frame(width: 16, height: 16)
-                                        .offset(x: 2, y: 2)
-                                    }
-                                }
-                                .frame(width: 50, height: 50)
-                                Text(item.label)
-                                    .font(.system(size: 13, weight: env.theme.theme == item.id ? .semibold : .medium))
-                                    .foregroundStyle(env.theme.theme == item.id ? palette.brand : palette.text)
-                            }
+                    ForEach(IhomyThemeID.allCases) { item in
+                        ThemeSample(item: item, selected: env.theme.theme == item) {
+                            env.theme.setTheme(item)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(item.label)
-                        .accessibilityAddTraits(env.theme.theme == item.id ? .isSelected : [])
                     }
                     Spacer(minLength: 0)
                 }

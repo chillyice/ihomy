@@ -24,6 +24,8 @@ PNG = b"\x89PNG\r\n\x1a\n"
 # 标题和内容至少有一处能识别目标页。不能仅靠底部导航的「相册」「日程提醒」判断。
 TARGET = {
     "login": "欢迎回家|登录到",
+    "cinema-item": "QA Film",
+    "library-reader": "QA Guide",
     "register": "家庭名称|创建家庭",
     "join": "邀请码",
     "forgot": "找回密码|发送重置",
@@ -75,7 +77,9 @@ TARGET = {
     "music": "音乐|歌曲|歌单",
     "cinema": "放映厅|影视|视频",
     "tools": "工具箱|脑图设计|单位换算",
-    "tools-mindmap": "早餐脑图|新建脑图",
+    # Android 的脑图是 Compose 列表与原生 Canvas，iOS 和 Web 另验 DOM 和 SVG。
+    "tools-mindmap": r"(?=.*早餐脑图)(?=.*新建脑图)(?=.*回收站)",
+    "mindmap-edit": r"(?=.*早餐脑图)(?=.*思维导图，根节点 早餐，节点 (?:[2-9]|[1-9]\d+))(?=.*导入)(?=.*导出)(?=.*保存)",
     "tools-ai-playground": "AI 测试台|系统提示词",
     "tools-pdf": "PDF 转换|选择 PDF|PDF 文件",
     "tools-image": "选择图片|压缩|最大宽度",
@@ -243,20 +247,34 @@ FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/
 
 
 VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash"}
+CARD_LOBBIES = {"/games/guandan", "/games/baohuang", "/games/gouji"}
+CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES},
+                 "/games/web/73004": " frame", "/games/play/73002": " movie"}
+# 仅列入 WebView 中检查了具体内容的页面。普通页面仍以无障碍文字检测误跳转。
+CONTENT_VERIFIED = {
+    "tools-light-lab", "games-homestead",
+    "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku",
+    "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
+    "games-guandan", "games-baohuang", "games-gouji",
+}
 
 
 def confirmed_render(log, path, mode, started):
     """只接受同进程、打开页面之后、最终路由和明暗都匹配的绘制记录。"""
-    if path not in FORMAT_LINKS and path not in VIEWPORT_TOOLS and not re.fullmatch(r"/games/[a-z0-9/-]+", path):
+    if path == PAGES["more"]["library-reader"] and mode.startswith("phone-"):
+        path = "/library/reader"
+    elif path not in FORMAT_LINKS and path not in VIEWPORT_TOOLS and not re.fullmatch(r"/games/[a-z0-9/-]+", path):
         return False
     expected = {"/games/pool": "/games/eight-ball", "/games/solitaire": "/games/cards/klondike",
                 "/games/spider": "/games/cards/spider"}.get(path, path)
     if path in FORMAT_LINKS:
         expected = "/bit-pouch/tools/format"
-    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible\s*$", log)
+    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie)?\s*$", log)
     if not rows:
         return False
-    timestamp, appearance, current = rows[-1]
+    timestamp, appearance, current, proof = rows[-1]
+    if proof != CONTENT_PROOF.get(expected, ""):
+        return False
     return int(timestamp) >= started and current == expected and mode.endswith("-" + appearance)
 
 
@@ -325,12 +343,20 @@ class ReviewDevice:
             raise RuntimeError("模拟器尚未完成启动")
         before = self.incidents()
         focus = self.focus()
+        if capture:
+            # 平板恢复分辨率会短暂清空焦点。只读等待，不能向其他应用发送 Home 或点击。
+            for _ in range(24):
+                if focus.strip() not in ("", "mCurrentFocus=null"):
+                    break
+                time.sleep(0.5)
+                focus = self.focus()
         match = re.search(r"([a-zA-Z0-9._]+)/", focus)
         print("当前窗口", match[1] if match else "未就绪", "测试包历史事件数", sum(before.values()))
         if capture:
             if not self.shell("run-as " + self.pkg + " id -u").isdigit():
                 raise RuntimeError("测试包尚未安装或不可调试")
-            if self.pkg + "/" not in focus and "launcher" not in focus:
+            if not match or (match[1] != self.pkg and match[1] not in (
+                    "com.android.launcher", "com.android.launcher3", "com.google.android.apps.nexuslauncher")):
                 raise RuntimeError("先回到模拟器桌面或指定测试包，避免打断其他操作")
         return before
 
@@ -389,14 +415,14 @@ class ReviewDevice:
         if self.pkg + "/" not in self.focus():
             raise RuntimeError("冷启动后未停留在测试包")
 
-    def capture(self, label, path, launch, wait):
-        protected = path == "/vault"
+    def capture(self, label, path, launch, wait, defer_capture=False):
+        skip_image = path == "/vault" or defer_capture
         commands = [self.intent(path) + " >/dev/null 2>&1"] if launch else []
         commands.extend([f"sleep {wait}", self.guard, "uiautomator dump --compressed /dev/tty 2>/dev/null", self.guard])
-        if not protected:
+        if not skip_image:
             commands.append("screencap -p")
         data = self.call("exec-out", "sh", "-c", ";".join(commands), timeout=125)
-        tree, png = split_dump(data, protected)
+        tree, png = split_dump(data, skip_image)
         words, flags = inspect_tree(tree, label, self.pkg)
         # 早安页会盖住深链，必须由可访问控件确认后再检查。
         if tree is not None and "开始今天" in words and "早" in words:
@@ -453,20 +479,36 @@ class ReviewDevice:
         hosted = any(label in PAGES[key] for key in ("game-pages", "standalone", "embedded", "players", "matches"))
         launch = True
         animated = self.pkg == "top.ihomy.app.reviews26" and (
-            path in VIEWPORT_TOOLS or path.startswith("/games/"))
+            path in VIEWPORT_TOOLS or path.startswith("/games/") or
+            (label == "library-reader" and mode.startswith("phone-")))
         format_link = self.pkg == "top.ihomy.app.reviews26" and path in FORMAT_LINKS
         if animated or format_link:
             launch_ms = int(float(self.shell("cat /proc/uptime").split()[0]) * 1000)
         for attempt in range(1, 4):
             wait = (3.4 if hosted else 2) if attempt == 1 else attempt + 0.6
-            words, png, flags = self.capture(label, path, launch, wait)
+            words, png, flags = self.capture(label, path, launch, wait, animated or format_link)
             if format_link or animated:
                 status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
+                if "morning" not in flags and label in CONTENT_VERIFIED and label != "games-sudoku":
+                    # 图片解码、WASM 和子窗口可能晚于 WebView 外壳。只观察当前 PID，不重复启动。
+                    deadline = started + (90 if label in ("tools-light-lab", "games-play", "games-flash", "games-web") else 48)
+                    while not confirmed_render(status, path, mode, launch_ms) and time.monotonic() < deadline:
+                        time.sleep(1)
+                        status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
+                                            'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
                 if confirmed_render(status, path, mode, launch_ms):
+                    if flags == ["progress"]:
+                        # 首次采集可能早于页面就绪信号，再读取一次真实 UI 确认宿主遮罩已消失。
+                        words, _, flags = self.capture(label, path, False, 0.6, True)
                     if format_link:
                         # 两个旧书签都转至同一格式化页。确认新导航和编辑器后，才允许内容与上一页相同。
                         words = "format " + path + " " + words
+                    elif label in CONTENT_VERIFIED:
+                        # 多页可能只向无障碍树暴露同一组聊天入口。此时由当前进程的路由、主题与页面主体共同区分。
+                        words = "rendered " + path + " " + words
+                        if flags in (["no-xml"], ["empty"]):
+                            flags = []
                     elif flags in (["no-xml"], ["empty"]):
                         words, flags = "rendered " + path, []
                 else:
@@ -478,6 +520,14 @@ class ReviewDevice:
                 break
         if launch:
             raise RuntimeError("目标路由仍被早安页遮挡")
+        if "missing-viewport" in flags:
+            states = [state for tick, state in re.findall(r"(?m)^(\d+) waiting (frame|editor|theme|viewport)\s*$", status)
+                      if int(tick) >= launch_ms]
+            print(mode, label, "waiting", states[-1] if states else "no-current-marker", flush=True)
+        if animated or format_link:
+            # 先核对当前渲染状态再保存画面，避免将仍处于淡入过程的画面记为已通过。
+            data = self.call("exec-out", "sh", "-c", f"sleep .3; {self.guard}; screencap -p", timeout=60)
+            _, png = split_dump(data, False)
         probed = label in ("login", "register") and not flags and self.password_probe
         if probed:
             self.probe_password()
@@ -531,6 +581,9 @@ def run(device, pages, modes, theme, output, resume):
                 elif not hosted_batch and not auth and index and index % 7 == 0:
                     device.shell(device.intent("/home"))
                     time.sleep(2)
+                if hosted_batch:
+                    # Output registered page labels only, never URL parameters or contents.
+                    print(mode, name, "opening", flush=True)
                 for attempt in range(2):
                     try:
                         last, needs_review = device.review(mode, name, path, last, directory)
@@ -591,7 +644,14 @@ def main():
     if "health-shared" in pages:
         credentials = json.loads((args.instance / "accounts.json").read_text(encoding="utf-8"))
         owner_session(instance_origin(credentials), credentials, pages)
-    return run(device, pages, modes, args.theme, args.output, args.resume)
+    try:
+        return run(device, pages, modes, args.theme, args.output, args.resume)
+    except subprocess.SubprocessError:
+        if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+            # 只向受控的 CI 外层脚本报告 ADB 异常。外层还须确认 QEMU 确实已退出。
+            print("ADB 失去响应，检查模拟器进程", file=sys.stderr)
+            return 86
+        raise
 
 
 if __name__ == "__main__":

@@ -227,12 +227,29 @@ jobs:
         if: ${{ !cancelled() && !inputs.hosted && steps.sim.outcome == 'success' }}
         working-directory: frontend/ios-native
         run: |
+          set -euo pipefail
           id="$PHONE_ID"
           if [[ "${{ matrix.device }}" == tablet ]]; then id="$PAD_ID"; fi
-          xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
-            -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
-            -parallel-testing-enabled NO -only-testing:IhomyUITests \
-            test-without-building CODE_SIGNING_ALLOWED=NO
+          run_settings_tests() {
+            xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
+              -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
+              -parallel-testing-enabled NO -only-testing:IhomyUITests \
+              -resultBundlePath "$RUNNER_TEMP/settings-$1.xcresult" \
+              test-without-building CODE_SIGNING_ALLOWED=NO
+          }
+          # Only one retry when the Simulator accessibility service timed out
+          # before XCTest could start. Never hide a failing tap or assertion.
+          log="$RUNNER_TEMP/settings-first.log"
+          if ! run_settings_tests first 2>&1 | tee "$log"; then
+            if ! grep -Fq 'Timed out waiting for AX loaded notification' "$log" ||
+              grep -Eq 'Test Case .* (started|passed|failed)|error: .*XCTAssert' "$log"; then
+              exit 1
+            fi
+            echo "::warning::Simulator accessibility server did not start. Rebooting the same device once."
+            xcrun simctl shutdown "$id"
+            xcrun simctl bootstatus "$id" -b
+            run_settings_tests retry
+          fi
       - name: Show failing page and assertion
         if: ${{ failure() && !cancelled() }}
         run: |

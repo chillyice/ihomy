@@ -45,6 +45,23 @@ struct WebModuleView: View {
                     .padding(.top, 2)
             }
 
+            if model.isPreparingSlowly {
+                VStack(spacing: 12) {
+                    ProgressView().tint(palette.brand)
+                    Text("正在启动网页…")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary)
+                    Button("重新加载") {
+                        model.reload(session: env.session)
+                    }
+                    .buttonStyle(PrimaryActionButtonStyle(palette: palette))
+                    .frame(width: 160)
+                }
+                .padding(24)
+                .glassSurface(cornerRadius: 22, fill: palette.card)
+                .frame(maxHeight: .infinity)
+            }
+
             if let errorMessage = model.errorMessage {
                 VStack(spacing: 14) {
                     Image(systemName: "wifi.exclamationmark")
@@ -223,6 +240,7 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
 @MainActor
 final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     @Published var isLoading = false
+    @Published private(set) var isPreparingSlowly = false
     @Published var canGoBack = false
     @Published var canGoForward = false
     @Published var errorMessage: String?
@@ -235,6 +253,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     private var watchdog: Task<Void, Never>?
 
     func cancelPreparation() {
+        isPreparingSlowly = false
         preparation?.cancel()
         preparation = nil
         watchdog?.cancel()
@@ -297,8 +316,13 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         errorMessage = nil
         isLoading = true
         watchdog = Task { [weak self, weak view] in
-            do { try await Task.sleep(for: .seconds(25)) } catch { return }
-            guard let self, let view, self.webView === view, self.preparation != nil else { return }
+            // 首个 WebKit 网络进程可能在 30 秒之后才回调 setCookie。提示用户后仍等待同一次准备，
+            // 不能跳过会话校验，也不能让迟到的回调覆盖重试后的页面。
+            do { try await Task.sleep(for: .seconds(12)) } catch { return }
+            guard let view, self?.webView === view, self?.preparation != nil, !Task.isCancelled else { return }
+            self?.isPreparingSlowly = true
+            do { try await Task.sleep(for: .seconds(63)) } catch { return }
+            guard let self, self.webView === view, self.preparation != nil, !Task.isCancelled else { return }
             self.cancelPreparation()
             self.isLoading = false
             self.errorMessage = "页面加载失败，请检查网络后重试。"
@@ -310,6 +334,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             guard !Task.isCancelled, let self, self.webView === view else { return }
             self.watchdog?.cancel()
             self.watchdog = nil
+            self.isPreparingSlowly = false
             self.preparation = nil
             guard self.currentScope == session.familyScopeKey, self.currentGeneration == session.sessionGeneration,
                   !session.isLoggedIn || (token != nil && token == session.accessToken), let url = self.initialURL else {

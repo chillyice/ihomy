@@ -35,8 +35,13 @@ struct HostedLayoutPage: Decodable {
         guard let source = image.cgImage else { return false }
         let width = CGFloat(source.width)
         let height = CGFloat(source.height)
-        let area = CGRect(x: width * 0.05, y: height * 0.17, width: width * 0.90, height: height * 0.70)
+        // 跑道页的有效内容在最左侧，顶部按钮和底部提示都不能作为成图证据。
+        let area = name == "games-embed-trex"
+            ? CGRect(x: 0, y: height * 0.23, width: width * 0.20, height: height * 0.54)
+            : CGRect(x: width * 0.05, y: height * 0.17, width: width * 0.90, height: height * 0.70)
         guard let region = source.cropping(to: area.integral) else { return false }
+        // media._swf 是 128×72 的单色样片，主体填满画面时不能使用灰度对比度判定。
+        if name == "games-flash" { return hasSampleFrame(region) }
         let side = 64
         var pixels = [UInt8](repeating: 0, count: side * side)
         let drew = pixels.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
@@ -48,6 +53,27 @@ struct HostedLayoutPage: Decodable {
         }
         let sorted = pixels.sorted()
         return drew && Int(sorted[sorted.count - 9]) - Int(sorted[8]) >= 24
+    }
+
+    private func hasSampleFrame(_ image: CGImage) -> Bool {
+        let side = 32
+        var bytes = [UInt8](repeating: 0, count: side * side * 4)
+        let drew = bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let rgb = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                                          bytesPerRow: side * 4, space: rgb,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue |
+                                              CGBitmapInfo.byteOrder32Big.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: CGFloat(side), height: CGFloat(side)))
+            return true
+        }
+        guard drew else { return false }
+        var matched = 0
+        for offset in stride(from: 0, to: bytes.count, by: 4) {
+            if abs(Int(bytes[offset]) - 32) <= 12, abs(Int(bytes[offset + 1]) - 132) <= 12,
+               abs(Int(bytes[offset + 2]) - 160) <= 12 { matched += 1 }
+        }
+        return matched >= side * side / 10
     }
 
     @MainActor private func visibleWebView(in view: UIView) -> WKWebView? {
@@ -84,6 +110,17 @@ struct HostedLayoutPage: Decodable {
           if (!location.pathname.startsWith('/bit-pouch/') && doc.classList.contains('dark') !== \(dark)) return 'theme';
           if (location.pathname === '/bit-pouch/tools/format' && !app.querySelector('textarea')) return 'editor';
           if (app.querySelector(':scope > button')) return 'boot-retry';
+          const table = {
+            '/games/guandan': ['gu-shell', '掼蛋', 'Guandan'],
+            '/games/baohuang': ['bh-shell', '保皇', 'Bao Huang'],
+            '/games/gouji': ['gj-shell', '够级', 'Gou Ji']
+          }[location.pathname];
+          if (table) {
+            const title = document.querySelector('.gs-head .gs-title');
+            const start = document.querySelector('.' + table[0] + ' .fight-overlay-actions button.el-button--primary');
+            if (!title?.offsetWidth || !table.slice(1).includes(title.textContent.trim()) ||
+                !start?.offsetWidth || start.disabled) return 'card-start';
+          }
           if (location.pathname === '/tools/mindmap') {
             const title = app.querySelector('.mm-card .mm-card-title');
             if (!title?.offsetWidth || !title.textContent.trim()) return 'mindmap-list';
@@ -108,6 +145,11 @@ struct HostedLayoutPage: Decodable {
               return doc?.defaultView?.Module?.calledRun === true && doc.getElementById('status')?.hidden === true &&
                   doc.getElementById('canvas')?.width > 0 && doc.getElementById('canvas')?.offsetWidth > 40;
           })()) return 'games-embed-space-cadet';
+          if (location.pathname === '/games/embed/trex' && !(() => {
+              const canvas = document.querySelector('.tx-stage .runner-canvas');
+              return canvas?.width > 0 && canvas.height > 0 && canvas.getBoundingClientRect().width > 120 &&
+                  document.querySelector('.tx-hint')?.offsetWidth > 0;
+          })()) return 'games-embed-trex';
           if (location.pathname === '/games/embed/bubble' && !(() => {
               return document.querySelector('.bb-home .bb-main')?.offsetWidth > 40;
           })()) return 'games-embed-bubble';
@@ -128,8 +170,15 @@ struct HostedLayoutPage: Decodable {
             if (!window.EJS_emulator?.started || !canvas || canvas.width < 1 || canvas.height < 1 ||
                 canvas.offsetWidth < 40 || canvas.offsetHeight < 40) return 'emulator';
           }
-          if (location.pathname === '/games/play/73002' &&
-              (!app.querySelector('.flash-stage-inner > *')?.offsetWidth || app.querySelector('.flash-status'))) return 'flash';
+          if (location.pathname === '/games/play/73002') {
+              const player = app.querySelector('.flash-stage-inner > *');
+              const bar = app.querySelector('.flash-name')?.getBoundingClientRect();
+              const back = document.querySelector('.mobile-game-chrome')?.getBoundingClientRect();
+              if (!player?.offsetWidth || player.readyState !== 2 ||
+                  player.metadata?.width !== 128 || player.metadata?.height !== 72 ||
+                  app.querySelector('.flash-status') || !bar?.width ||
+                  (back?.width && bar.left < back.right && bar.top < back.bottom)) return 'flash';
+          }
           if (location.pathname === '/games/web/73004') {
             const frame = app.querySelector('.wg-frame');
             const inner = frame?.contentDocument;
@@ -145,8 +194,8 @@ struct HostedLayoutPage: Decodable {
         var consecutive = 0
         var observed = Set<ObjectIdentifier>()
         var attempts: [String: Int] = [:]
-        let deadline = ContinuousClock.now.advanced(by: .seconds(60))
-        for _ in 0..<146 {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(95))
+        for _ in 0..<265 {
             if ContinuousClock.now >= deadline { break }
             attempts[reason, default: 0] += 1
             try await Task.sleep(for: .milliseconds(350))

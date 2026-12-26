@@ -44,6 +44,7 @@ const pairs = {
   input: ['计时时长（分钟）', 'Duration (minutes)'],
   shopping: ['购物清单', 'Shopping list'],
   drop: ['选择照片，或拖放照片到这里', 'Choose photos or drop them here'],
+  imagesOnly: ['请先选择图片文件。', 'Choose an image file.'],
   strip: ['移除定位等元数据（静态照片将重新编码）', 'Remove location and other metadata (re-encodes still images)'],
   format: [
     '去定位支持 48 MB、1600 万像素以内的静态 JPEG、PNG、WebP。请转换或缩小照片后重试。',

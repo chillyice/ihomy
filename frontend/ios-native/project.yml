@@ -116,6 +116,8 @@ targets:
     platform: iOS
     sources:
       - path: IhomyTests
+      - path: ../public/demo/books/home-kitchen.epub
+        buildPhase: resources
     dependencies:
       - target: Ihomy
     settings:

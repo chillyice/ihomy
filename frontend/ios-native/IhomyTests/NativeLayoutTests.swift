@@ -32,6 +32,38 @@ final class NativeLayoutTests: XCTestCase {
     }
 
     @MainActor
+    func testFlashRequiresTheMovieFrameInsteadOfTheLoader() {
+        let sample = HostedLayoutPage(name: "games-flash", path: "/games/play/73002", finalPath: "/games/play/73002")
+        let bounds = CGRect(x: 0, y: 0, width: 200, height: 360)
+        func frame(_ color: UIColor) -> UIImage {
+            UIGraphicsImageRenderer(bounds: bounds).image { renderer in
+                color.setFill()
+                renderer.fill(bounds)
+            }
+        }
+        XCTAssertFalse(sample.hasPaintedBody(frame(.black)))
+        XCTAssertFalse(sample.hasPaintedBody(frame(UIColor(red: 56/255, green: 81/255, blue: 135/255, alpha: 1))))
+        XCTAssertTrue(sample.hasPaintedBody(frame(UIColor(red: 32/255, green: 132/255, blue: 160/255, alpha: 1))))
+    }
+
+    @MainActor
+    func testLeftEdgeCanvasNeedsBodyPixels() {
+        let sample = HostedLayoutPage(name: "games-embed-trex", path: "/games/embed/trex", finalPath: "/games/embed/trex")
+        let bounds = CGRect(x: 0, y: 0, width: 400, height: 600)
+        func frame(leftEdge: Bool) -> UIImage {
+            UIGraphicsImageRenderer(bounds: bounds).image { renderer in
+                UIColor.white.setFill()
+                renderer.fill(bounds)
+                UIColor.black.setFill()
+                renderer.fill(CGRect(x: 5, y: 8, width: 50, height: 30))
+                if leftEdge { renderer.fill(CGRect(x: 5, y: 305, width: 14, height: 22)) }
+            }
+        }
+        XCTAssertFalse(sample.hasPaintedBody(frame(leftEdge: false)))
+        XCTAssertTrue(sample.hasPaintedBody(frame(leftEdge: true)))
+    }
+
+    @MainActor
     func testNativePagesInBothModes() async throws {
         try await comparePages(hosted: [])
     }
@@ -49,9 +81,15 @@ final class NativeLayoutTests: XCTestCase {
         let suite = "ihomy.layout.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let oldLocale = UserDefaults.standard.object(forKey: MobileLocale.storageKey)
+        let oldLight = UserDefaults.standard.object(forKey: SettingsLightPrefs.storageKey)
+        // 回环测试与 Android、Web 采用相同状态，手机不叠加光照，平板开启。
+        var lighting = SettingsLightPrefs()
+        lighting.effectsEnabled = UIDevice.current.userInterfaceIdiom == .pad
+        lighting.save()
         UserDefaults.standard.set("zh-CN", forKey: MobileLocale.storageKey)
         defer {
             UserDefaults.standard.set(oldLocale, forKey: MobileLocale.storageKey)
+            UserDefaults.standard.set(oldLight, forKey: SettingsLightPrefs.storageKey)
             defaults.removePersistentDomain(forName: suite)
             StubURLProtocol.handler = nil
         }
@@ -167,6 +205,16 @@ final class NativeLayoutTests: XCTestCase {
         XCTAssertFalse(try decode("/ai/models", [SettingsAiModel].self).isEmpty)
         XCTAssertFalse(try decode("/ai/features", [SettingsAiFeature].self).isEmpty)
         XCTAssertTrue(try decode("/weather/credentials", [SettingsWeatherCredential].self).contains { $0.status == 1 })
+        let library = try decode("/library/list", LibraryPage.self)
+        XCTAssertEqual(library.records?.map(\.formatUpper), ["EPUB", "PDF", "TXT", "MOBI"])
+        let guide = try decode("/library/73001", LibraryBook.self)
+        XCTAssertEqual(guide.fileUrl, "/files/automation/guide.epub")
+        let epubURL = try XCTUnwrap(Bundle(for: NativeLayoutTests.self)
+            .url(forResource: "home-kitchen", withExtension: "epub"))
+        let epub = try Data(contentsOf: epubURL)
+        let parsed = try LibraryEpubParser.parse(data: epub)
+        XCTAssertEqual(parsed.chapters.count, 3)
+        XCTAssertTrue(parsed.chapters.allSatisfy { $0.text.hasPrefix($0.title) && $0.text.count > $0.title.count })
         let sharedAlbum = try decode("/album/shared/d3m0seasons2026v", AlbumDetailResponse.self)
         XCTAssertEqual(sharedAlbum.photos.count, 4)
         for photo in sharedAlbum.photos {
@@ -179,6 +227,9 @@ final class NativeLayoutTests: XCTestCase {
         }
         let consent = LayoutAgreementState()
         StubURLProtocol.handler = { request in
+            if request.url?.path == "/files/automation/guide.epub" {
+                return .init(status: 200, body: epub)
+            }
             if request.url?.path == "/files/automation/reading.txt" {
                 return .init(status: 200, body: Data("第一章 早餐\n牛奶与燕麦。\n第二章 散步\n公园见。".utf8))
             }
