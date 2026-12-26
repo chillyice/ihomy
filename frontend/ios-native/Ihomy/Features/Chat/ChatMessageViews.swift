@@ -977,12 +977,11 @@ private struct ChatCallCardView: View {
         let result = chatString(payload["result"]).uppercased()
         let seconds = chatDouble(payload["duration"]) ?? 0
         let isMissed = result == "MISSED" || result == "REJECTED"
-        let title: String
-        switch result {
-        case "ANSWERED": title = "通话已接通"
-        case "REJECTED": title = "对方拒绝了通话"
-        case "CANCELLED": title = "已取消"
-        default: title = "未接听"
+        let title: String = switch result {
+        case "ANSWERED": "通话已接通"
+        case "REJECTED": "对方拒绝了通话"
+        case "CANCELLED": "已取消"
+        default: "未接听"
         }
         let mediaText = media == "VIDEO" ? "视频通话" : "语音通话"
         let durationText = formatDuration(seconds)
