@@ -72,13 +72,7 @@ enum StandaloneBpBrand {
     static let releases = "https://github.com/chillyice/bit_pouch/releases"
 
     static func downloadURL(_ asset: String) -> URL? {
-        var components = URLComponents(url: AppConfig.apiBaseURL, resolvingAgainstBaseURL: false)
-        components?.path = (components?.path ?? "") + "/public/product/download"
-        components?.queryItems = [
-            URLQueryItem(name: "page", value: "bit_pouch"),
-            URLQueryItem(name: "file", value: asset)
-        ]
-        return components?.url
+        return AppConfig.productDownloadURL(page: "bit_pouch", file: asset)
     }
 }
 

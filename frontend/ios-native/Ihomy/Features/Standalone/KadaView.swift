@@ -697,13 +697,7 @@ struct KadaView: View {
     // MARK: - URL
 
     private func downloadURL(file: String) -> URL? {
-        var components = URLComponents(url: AppConfig.apiBaseURL, resolvingAgainstBaseURL: false)
-        components?.path = (components?.path ?? "") + "/public/product/download"
-        components?.queryItems = [
-            URLQueryItem(name: "page", value: "kada"),
-            URLQueryItem(name: "file", value: file)
-        ]
-        return components?.url
+        return AppConfig.productDownloadURL(page: "kada", file: file)
     }
 }
 

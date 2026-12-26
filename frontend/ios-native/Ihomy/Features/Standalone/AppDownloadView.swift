@@ -17,13 +17,7 @@ struct AppDownloadView: View {
     }
     private var downloadURL: URL? {
         guard !apkName.isEmpty else { return nil }
-        var components = URLComponents(url: AppConfig.apiBaseURL, resolvingAgainstBaseURL: false)
-        components?.path = (components?.path ?? "") + "/public/product/download"
-        components?.queryItems = [
-            URLQueryItem(name: "page", value: "app"),
-            URLQueryItem(name: "file", value: apkName)
-        ]
-        return components?.url
+        return AppConfig.productDownloadURL(page: "app", file: apkName)
     }
     private var sizeText: String {
         guard sizeBytes > 0 else { return "" }

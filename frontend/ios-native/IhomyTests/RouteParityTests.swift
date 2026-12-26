@@ -3,6 +3,19 @@ import XCTest
 @testable import Ihomy
 
 final class RouteParityTests: XCTestCase {
+    func testDownloadsUseCountedRouteAndEncodeFileName() throws {
+        for page in ["app", "bit_pouch", "kada"] {
+            let file = "发布包 1.0+2&x.apk"
+            let url = try XCTUnwrap(AppConfig.productDownloadURL(page: page, file: file))
+            XCTAssertTrue(AppConfig.isSameOrigin(url))
+            XCTAssertTrue(url.path.hasSuffix("/public/product/download"))
+            XCTAssertFalse(url.absoluteString.contains("+"))
+            let parts = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            XCTAssertEqual(parts.queryItems, [URLQueryItem(name: "page", value: page), URLQueryItem(name: "file", value: file)])
+        }
+        XCTAssertNil(AppConfig.productDownloadURL(page: "app", file: ""))
+    }
+
     func testMediaUsesTheSelectedResource() {
         XCTAssertEqual(WebRouteResolver.route(for: "/album/3?p=3R"), .albumDetail(3, photo: "3r"))
         XCTAssertEqual(WebRouteResolver.route(for: "/album/shared/share_1?p=abc"), .albumShared("share_1", photo: "abc"))
