@@ -323,9 +323,9 @@ struct StoreAccountContent: View {
                 if doc != nil {
                     SettingsInlineButton(title: "查看协议", icon: "doc.text") { showAgreement = true }
                 }
-                if !accepted, let version = doc?.version {
-                    SettingsInlineButton(title: "同意当前协议", icon: "checkmark.seal") {
-                        Task { await acceptAgreement(version) }
+                if !accepted, doc?.version != nil {
+                    SettingsInlineButton(title: "阅读并确认协议", icon: "checkmark.seal") {
+                        env.session.accountGate.report(.business(code: 40322, message: "请先确认最新隐私协议"))
                     }
                 }
             }
@@ -856,18 +856,6 @@ struct StoreAccountContent: View {
             let plan: StorePreview = try await env.api.get("/store/preview")
             guard generation == env.session.sessionGeneration else { return }
             preview = plan
-        } catch {
-            errorText = apiMessage(error)
-        }
-    }
-
-    private func acceptAgreement(_ version: String) async {
-        busy = true
-        defer { busy = false }
-        do {
-            try await env.api.postVoid("/store/agreement", body: AgreementAcceptRequest(accepted: true, version: version))
-            infoMessage = "已同意当前版本的隐私协议"
-            await load()
         } catch {
             errorText = apiMessage(error)
         }

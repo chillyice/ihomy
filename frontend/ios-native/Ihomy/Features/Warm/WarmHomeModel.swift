@@ -372,7 +372,7 @@ final class WarmHomeModel {
                 id: "__preview__",
                 label: dp.label,
                 icon: dp.icon,
-                hint: dp.hint.isEmpty ? "松手放置" : dp.hint,
+                hint: "松手放置",
                 span: WarmWidgetCatalog.defaultSpan(id),
                 row: WarmWidgetCatalog.defaultRow(id)
             )
@@ -821,8 +821,8 @@ final class WarmHomeModel {
     func runDaily(env: AppEnvironment, scope: String) async {
         guard hasCard("daily", env: env), !dailyLoaded else { return }
         dailyLoaded = true
-        async let image = fetchDailyImage(env)
-        async let knowledge = fetchDailyKnowledge(env)
+        async let image = fetchDailyImage(env: env)
+        async let knowledge = fetchDailyKnowledge(env: env)
         let (imageValue, knowledgeValue) = await (image, knowledge)
         if let imageValue { snapshot.dailyImage = imageValue }
         if case .success(let content) = knowledgeValue {

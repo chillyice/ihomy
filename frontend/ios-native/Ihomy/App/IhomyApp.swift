@@ -25,6 +25,11 @@ struct IhomyApp: App {
         }
     }
 
+    private var mayStart: Bool {
+        env.session.isLoggedIn && env.session.accountGate.phase == .ready &&
+        !env.appLock.requiresLock(for: env.session.user?.id)
+    }
+
     private var appContent: some View {
         RootView()
             .environment(env)
@@ -41,14 +46,16 @@ struct IhomyApp: App {
                 env.session.bootstrap()
                 env.theme.refreshAutoMode()
             }
-            .task(id: "\(env.session.familyScopeKey):\(scenePhase == .active)") {
-                guard scenePhase == .active else { return }
+            .task(id: "\(env.session.familyScopeKey):\(scenePhase == .active):\(mayStart)") {
+                guard scenePhase == .active, !env.session.isLoggedIn || mayStart else { return }
                 await env.theme.followSun(http: env.http, session: env.session)
             }
-            .task(id: "\(env.session.familyScopeKey):\(scenePhase == .active):\(env.session.isLoggedIn):\(env.session.sessionGeneration)") {
-                guard scenePhase == .active, env.session.isLoggedIn else { return }
+            .task(id: "\(env.session.familyScopeKey):\(scenePhase == .active):\(mayStart):\(env.session.sessionGeneration)") {
+                guard scenePhase == .active, mayStart else { return }
+                env.activateAuthenticatedSession()
+                env.session.synchronizeWidgets()
                 await LocalSchedules.shared.activate(session: env.session)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, mayStart else { return }
                 await PhotoBackupManager.shared.activate(session: env.session)
             }
             .onChange(of: scenePhase) { _, phase in
@@ -56,12 +63,9 @@ struct IhomyApp: App {
                 case .active:
                     env.appLock.resume()
                     env.theme.refreshAutoMode()
-                    if env.session.state == .authenticated {
-                        env.activateAuthenticatedSession()
-                    }
                 case .background:
                     env.appLock.leave()
-                    BackgroundRefresh.schedule()
+                    if mayStart { BackgroundRefresh.schedule() }
                 default:
                     break
                 }

@@ -995,7 +995,7 @@ struct StorageFilesView: View {
             familyUploading = false
         }
         let fileName = url.lastPathComponent
-        let mime = StorageFormat.mimeType(for: url.pathExtension)
+        let mime = StorageFormat.mimeType(forExtension: url.pathExtension)
         do {
             let data = try await Task.detached(priority: .userInitiated) {
                 try Data(contentsOf: url)

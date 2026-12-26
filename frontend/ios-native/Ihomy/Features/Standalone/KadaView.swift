@@ -446,7 +446,7 @@ struct KadaView: View {
             }
             .padding(.top, 8)
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: env.layout.isMobileLayout ? 280 : 300), spacing: 14, alignment: .top)], spacing: 14, alignment: .leading) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: env.layout.isMobileLayout ? 280 : 300), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .top) {
@@ -645,7 +645,7 @@ struct KadaView: View {
         VStack(alignment: .leading, spacing: 14) {
             sectionLabel("04", "首次运行与权限", p)
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: env.layout.isMobileLayout ? 280 : 320), spacing: 14, alignment: .top)], spacing: 14, alignment: .leading) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: env.layout.isMobileLayout ? 280 : 320), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
                 noteCard("Windows 首次运行", "未做代码签名，可能弹出「Windows 已保护你的电脑」——点「更多信息」→「仍要运行」；绿色版解压即用。", p)
                 noteCard("Linux 权限", "全局监听需要键盘与鼠标设备权限：把当前用户加入 input 组后重新登录；AppImage 先给可执行权限。", p)
                 noteCard("macOS 首次打开", "安装包未签名也未公证：首次右键选「打开」，并在「系统设置 → 隐私与安全性 → 辅助功能」里授权。", p)

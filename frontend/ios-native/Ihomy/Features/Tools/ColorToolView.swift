@@ -120,7 +120,7 @@ struct ColorToolView: View {
         let columns = twoColumns
             ? [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)]
             : [GridItem(.flexible(), spacing: 16, alignment: .top)]
-        LazyVGrid(columns: columns, spacing: 16, alignment: .leading) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
             leftPane(color)
             rightPane(color)
         }

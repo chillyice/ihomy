@@ -100,9 +100,12 @@ final class APIClient {
     }
 
     private func authorized<T>(_ operation: (String) async throws -> T) async throws -> T {
+        let generation = session.sessionGeneration
         do {
             return try await performAuthorized(operation)
         } catch let error as APIError {
+            guard generation == session.sessionGeneration else { throw CancellationError() }
+            if !Task.isCancelled { session.accountGate.report(error) }
             if !Task.isCancelled { ClientDiagnostics.shared.recordAPI(error) }
             throw error
         }

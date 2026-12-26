@@ -22,7 +22,10 @@ final class NativeLayoutTests: XCTestCase {
             .replacingOccurrences(of: "__QA_TODAY__", with: today)
         let fixtures = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any])
         // 在主线程预先生成不可变的响应，URLProtocol 可以在不同线程处理并发请求。
-        let replies = try fixtures.mapValues { object in
+        var samples = fixtures
+        samples["/store/agreement"] = ["userId": 73001, "accepted": false,
+                                        "policy": try XCTUnwrap(fixtures["/public/store/policy"])]
+        let replies = try samples.mapValues { object in
             let bytes = try JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed])
             return String(decoding: bytes, as: UTF8.self)
         }
@@ -149,6 +152,10 @@ final class NativeLayoutTests: XCTestCase {
             _ = try await env.session.login(email: "owner@example.invalid", password: "fixture",
                                             captchaId: "layout", captchaCode: "1234")
             XCTAssertTrue(env.session.isLoggedIn)
+            await env.session.accountGate.reload(in: env)
+            XCTAssertEqual(env.session.accountGate.phase, .review)
+            try await render(AccountBoundaryView(), env: env, in: window, to: directory, name: prefix + "-agreement")
+            // 其余页面直接挂载外壳，测试不代表任何真实用户确认协议。
             try await render(MainTabView(), env: env, in: window, to: directory, name: prefix + "-home")
             // 通过真实路由解析和手机/平板外壳验证导航、底栏、安全区，避免单独渲染子视图漏掉这些差异。
             for (name, path) in pages {
