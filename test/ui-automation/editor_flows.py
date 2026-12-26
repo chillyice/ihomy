@@ -12,7 +12,9 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
-ROUTES = select("blog-edit,diary-edit,book-new,cinema-item,share,games-flash,mindmap-edit")
+DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,cinema-item,share,games-flash,mindmap-edit")
+ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
 DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004"}
 
@@ -101,8 +103,37 @@ def blog(page, sandbox, expect):
     reply(write)
 
 
+def diary_book(page, sandbox, expect):
+    expect(page.locator(".sheet-body .page-text").filter(has_text="QA PRIVATE")).to_be_visible()
+    images = page.locator(".diary-photo-grid img")
+    if images.count() == 0:
+        page.locator(".book-toolbar > button.ghost-btn").last.click()
+    expect(images).to_have_count(4)
+    assert images.evaluate_all("imgs => imgs.map(i => i.getAttribute('src'))") == DIARY_PHOTOS
+    page.wait_for_function("""() => [...document.querySelectorAll('.diary-photo-grid img')]
+        .every(img => img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width > 65)""")
+
+
 def diary(page, sandbox, expect):
     save, original = retry_editor(page, "diary-edit")
+    assert json.loads(original["images"]) == DIARY_PHOTOS
+    previews = page.locator(".diary-thumbnail img")
+    expect(previews).to_have_count(4)
+    expect(page.locator(".page-num")).to_contain_text("2 页")
+    photo = page.locator(".diary-photos input[type=file]")
+    photo.set_input_files(IMAGE)
+    upload = sandbox.held(page, "POST", "/api/file/upload")
+    assert save.is_disabled(), "save during diary image upload"
+    reply(upload, {"url": COVER})
+    expect(previews).to_have_count(5)
+    expect(page.locator(".page-num")).to_contain_text("3 页")
+    page.locator(".diary-thumbnail button").nth(1).click()
+    expect(previews).to_have_count(4)
+    expect(page.locator(".page-num")).to_contain_text("2 页")
+    retained = [DIARY_PHOTOS[0], *DIARY_PHOTOS[2:], COVER]
+    assert previews.evaluate_all("imgs => imgs.map(i => i.getAttribute('src'))") == retained
+    page.wait_for_function("""() => [...document.querySelectorAll('.diary-thumbnail img')]
+        .every(img => img.complete && img.naturalWidth > 0)""")
     editor = page.locator(".paper-textarea")
     expect(editor).to_have_value(original["content"])
     editor.fill(original["content"] + " · QA")
@@ -132,6 +163,7 @@ def diary(page, sandbox, expect):
     write = sandbox.held(page, "PUT", DETAILS["diary-edit"])
     data = write.request.post_data_json
     assert data["content"] == original["content"] + " · QA" and data["visibility"] == original["visibility"]
+    assert json.loads(data["images"]) == retained
     before = json.loads(original.get("doodle") or "{}").get("strokes") or []
     assert json.loads(data["doodle"])["strokes"] == before, "undo failed to restore original strokes"
     reply(write)
@@ -302,7 +334,7 @@ def run(args):
     modes = args.modes.split(",")
     if not set(modes) <= set(allowed):
         raise ValueError("未知设备")
-    checks = {"blog-edit": blog, "diary-edit": diary, "book-new": entry, "cinema-item": cinema,
+    checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):

@@ -30,6 +30,7 @@ struct DiaryEditView: View {
     @State private var time = Date().clockText
     @State private var visibility = "PRIVATE"
     @State private var images: [String] = []
+    @State private var originalImages: [String] = []
     @State private var strokes: [DiaryDoodleStroke] = []
     @State private var authorId: Int64?
     @State private var readOnly = false
@@ -168,7 +169,7 @@ struct DiaryEditView: View {
                 }
                 .padding(.horizontal, compactLayout ? 12 : 24)
                 .padding(.top, 12)
-                .padding(.bottom, 32)
+                .padding(.bottom, mobile ? 96 : 32)
                 .frame(maxWidth: 1100)
                 .frame(maxWidth: .infinity)
             }
@@ -419,20 +420,32 @@ struct DiaryEditView: View {
             }
             HStack(spacing: 10) {
                 if visibility == "CIRCLE" {
-                    Button("选择家庭") { showAudience = true }
+                    Button { showAudience = true } label: {
+                        Text("选择家庭").frame(minHeight: 44).contentShape(Rectangle())
+                    }
                         .disabled(!audience.canShare)
                         .foregroundStyle(palette.brand)
                 }
-                Spacer(minLength: 0)
+                if !mobile { Spacer(minLength: 0) }
                 PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
-                    if uploadingImage {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label("照片", systemImage: "photo.badge.plus")
+                    Group {
+                        if uploadingImage {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Label("添加照片", systemImage: "photo.badge.plus")
+                        }
                     }
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .disabled(uploadingImage || readOnly)
-                Button("取消") { dismiss() }
+                .accessibilityIdentifier("diary.attach")
+                Button { dismiss() } label: {
+                    Text("取消").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("diary.cancel")
+                // 手机的右下角留给全局聊天浮钮。照片及取消始终从左侧排起。
+                if mobile { Spacer(minLength: 40) }
             }
             .font(.system(size: 12))
             .foregroundStyle(palette.textSecondary)
@@ -444,7 +457,7 @@ struct DiaryEditView: View {
     }
 
     private var pageInfo: some View {
-        Text("\(pageCount) 页 · \(content.utf16.count) 字")
+        Text("\(pageCount + (images.count + 3) / 4) 页 · \(content.utf16.count) 字")
             .monospacedDigit()
             .font(.system(size: 12))
             .foregroundStyle(palette.textSecondary)
@@ -494,16 +507,19 @@ struct DiaryEditView: View {
                             .frame(width: 72, height: 72)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                         Button {
-                            guard !readOnly else { return }
+                            guard !readOnly, !uploadingImage, images.indices.contains(index), images[index] == path else { return }
                             images.remove(at: index)
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 16))
                                 .foregroundStyle(.white, .black.opacity(0.5))
-                                .padding(3)
+                                .padding(5)
+                                .frame(width: 44, height: 44, alignment: .topTrailing)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .disabled(readOnly)
+                        .disabled(readOnly || uploadingImage)
+                        .accessibilityLabel("移除第 \(index + 1) 张照片")
                     }
                 }
             }
@@ -630,7 +646,7 @@ struct DiaryEditView: View {
 
     private func saveDraftNow() {
         guard draftReady, draftDirty, !readOnly, let editingUser, env.session.user?.id == editingUser else { return }
-        let draft = DiaryDraft(c: content, m: mood, w: weather, d: date, t: time, v: visibility, s: strokes, images: images)
+        let draft = DiaryDraft(c: content, m: mood, w: weather, d: date, t: time, v: visibility, s: strokes, images: images == originalImages ? nil : images)
         DiaryDraftStore.save(draft, id: diaryId, userId: editingUser)
         draftDirty = false
     }
@@ -643,7 +659,7 @@ struct DiaryEditView: View {
         if !draft.t.isEmpty { time = draft.t }
         if !draft.v.isEmpty { visibility = draft.v }
         strokes = (draft.s ?? []).map(\.normalized)
-        if let attachments = draft.images { images = attachments }
+        if let attachments = draft.images { images = DiaryPhotos.normalized(attachments) }
     }
 
     // MARK: - 加载 / 保存
@@ -668,6 +684,7 @@ struct DiaryEditView: View {
                 weather = item.weather ?? ""
                 strokes = DiaryDoodleData.parse(item.doodle).strokes
                 images = item.imagePaths
+                originalImages = images
                 authorId = item.authorId
                 readOnly = item.readOnly == true
                 visibility = item.visibility ?? "FAMILY"
@@ -727,7 +744,7 @@ struct DiaryEditView: View {
                 fields: [:],
                 files: [MultipartFile(field: "file", filename: "diary-\(Int(Date().timeIntervalSince1970)).jpg", mimeType: "image/jpeg", data: jpeg)]
             )
-            guard let url = result.url, !url.isEmpty else {
+            guard let raw = result.url, let url = DiaryPhotos.normalized([raw]).first else {
                 throw DiaryEditLocalError.message("照片上传失败")
             }
             guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
@@ -736,14 +753,6 @@ struct DiaryEditView: View {
             guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             actionError = apiMessage(error)
         }
-    }
-
-    private func encodeImages() -> String? {
-        guard !images.isEmpty else { return diaryId == nil ? nil : "[]" }
-        if let data = try? JSONEncoder().encode(images), let text = String(data: data, encoding: .utf8) {
-            return text
-        }
-        return images.joined(separator: ",")
     }
 
     private func save() async {
@@ -762,7 +771,7 @@ struct DiaryEditView: View {
             mood: mood,
             weather: weather,
             visibility: visibility,
-            images: encodeImages(),
+            images: DiaryPhotos.changes(images, from: originalImages),
             doodle: DiaryDoodleData.serialize(strokes),
             date: "\(date) \(time)"
         )

@@ -19,6 +19,17 @@ final class DiaryPageParityTests: XCTestCase {
         XCTAssertTrue(try JSONDecoder().decode(DiaryDoodleData.self, from: Data(clear.utf8)).strokes.isEmpty)
     }
 
+    func testSharedPhotoFormatAndExplicitRemoval() throws {
+        let paths = ["/files/files/202612/a.jpg", "/files/files/202612/b.PNG"]
+        XCTAssertEqual(DiaryPhotos.decode(#"["\/files\/files\/202612\/a.jpg","\/files\/files\/202612\/b.PNG"]"#), paths)
+        XCTAssertEqual(DiaryPhotos.decode(paths.joined(separator: ", ")), paths)
+        XCTAssertEqual(DiaryPhotos.normalized(["https://outside.invalid/a.png", "/files/../a.jpg",
+            "/files/a.svg", "/files/%2e%2e/a.jpg"]), [])
+        XCTAssertNil(DiaryPhotos.changes(paths, from: paths))
+        XCTAssertEqual(DiaryPhotos.changes([], from: paths), "[]")
+        XCTAssertEqual(DiaryPhotos.decode(DiaryPhotos.changes(paths, from: [])), paths)
+    }
+
     @MainActor
     func testPhotoPagesFollowWritingWithoutExtraBlankPages() throws {
         let photo = #"["/files/example.jpg"]"#

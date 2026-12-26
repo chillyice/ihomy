@@ -97,9 +97,28 @@
           <div class="vis-row">
             <VisibilityPicker v-model="form.visibility" :options="visibilityOptions" button size="small" />
             <el-button v-if="form.visibility === 'CIRCLE'" size="small" @click="openShare">{{ $t('audience.label') }}</el-button>
-            <el-button type="primary" :loading="loading" :disabled="fetching || shareLoading" @click="onSave">{{
+            <el-button type="primary" :loading="loading" :disabled="fetching || shareLoading || uploadingPhoto" @click="onSave">{{
               $t('common.save')
             }}</el-button>
+          </div>
+        </div>
+        <div class="diary-photos">
+          <el-button :icon="Picture" :disabled="loading || fetching" :loading="uploadingPhoto" @click="fileInput?.click()">
+            {{ $t('device.addPhoto') }}
+          </el-button>
+          <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden @change="pickPhoto" />
+          <div v-if="photos.length" class="diary-photo-strip">
+            <div v-for="(path, index) in photos" :key="index" class="diary-thumbnail">
+              <img :src="path" :alt="$t('device.photoNumber', { number: index + 1 })" />
+              <button
+                type="button"
+                :disabled="loading || uploadingPhoto"
+                :aria-label="$t('device.removePhoto', { number: index + 1 })"
+                @click="photos.splice(index, 1)"
+              >
+                <el-icon><CircleCloseFilled /></el-icon>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -147,7 +166,8 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { diaryApi, audienceApi, publicApi } from '@/api'
+import { diaryApi, audienceApi, publicApi, fileApi } from '@/api'
+import { CircleCloseFilled, Picture } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import Breadcrumb from '@/components/Breadcrumb.vue'
@@ -169,11 +189,22 @@ import {
   setupCanvas,
   clearCanvas,
 } from '@/utils/doodle'
-import { PAGE_H, PAPER_W, MOODS, canEditDiary, WEATHERS, moodLabel as moodLabelOf, weatherLabel as weatherLabelOf } from '@/utils/diary'
+import {
+  PAGE_H,
+  PAPER_W,
+  MOODS,
+  canEditDiary,
+  diaryPhotos,
+  photoPageCount,
+  WEATHERS,
+  moodLabel as moodLabelOf,
+  weatherLabel as weatherLabelOf,
+} from '@/utils/diary'
 import { recordDoing } from '@/utils/lastDoing'
 import { todayStr } from '@/utils/date'
 import { useDevice } from '@/composables/useDevice'
 import { useUserStore } from '@/stores/user'
+import { useAppStore } from '@/stores/app'
 import { useThemeStore } from '@/stores/theme'
 
 const { t } = useI18n()
@@ -187,9 +218,36 @@ const fetching = ref(isEdit.value)
 const loadError = ref(false)
 const editingId = route.params.id
 const editingUser = userStore.userInfo?.id
+const appStore = useAppStore()
+const generation = appStore.generation
 let disposed = false
-const sameEditor = () => !disposed && userStore.userInfo?.id === editingUser && route.params.id === editingId
+const sameEditor = () =>
+  !disposed && appStore.generation === generation && userStore.userInfo?.id === editingUser && route.params.id === editingId
 const authorId = ref(null)
+const photos = ref([])
+let serverPhotos = '[]'
+const changedPhotos = () => JSON.stringify(photos.value) !== serverPhotos
+const fileInput = ref(null)
+const uploadingPhoto = ref(false)
+const pickPhoto = async (event) => {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file || !sameEditor() || !draftReady || uploadingPhoto.value || loading.value || fetching.value || loadError.value) return
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type.toLowerCase()))
+    return ElMessage.warning(t('device.photoFormat'))
+  uploadingPhoto.value = true
+  try {
+    const result = await fileApi.upload(file)
+    if (!sameEditor()) return
+    const [path] = diaryPhotos([result?.url])
+    if (!path) return ElMessage.error(t('device.photoUploadFailed'))
+    photos.value.push(path)
+  } catch {
+    // 上传错误由统一拦截器提示，保留已经选择的照片。
+  } finally {
+    uploadingPhoto.value = false
+  }
+}
 
 const form = reactive({
   mood: '',
@@ -258,7 +316,7 @@ let scaleObserver = null
 const moodLabel = computed(() => moodLabelOf(form.mood))
 const weatherLabel = computed(() => weatherLabelOf(form.weather))
 const wordCount = computed(() => content.value.length)
-const pageCount = computed(() => Math.max(1, Math.ceil(bodyHeight.value / PAGE_H)))
+const pageCount = computed(() => Math.max(1, Math.ceil(bodyHeight.value / PAGE_H)) + photoPageCount(photos.value))
 
 /* ---------- 草稿持久化(sessionStorage):iPad 旋转会切换移动/桌面布局导致本组件重挂载、iOS PWA 旋转会整页 reload,未保存内容全丢;同会话内恢复 ---------- */
 const draftKey = `ihomy:diary-draft:${editingId || 'new'}:${editingUser ?? 0}`
@@ -269,7 +327,16 @@ const saveDraft = () => {
   try {
     sessionStorage.setItem(
       draftKey,
-      JSON.stringify({ c: content.value, m: form.mood, w: form.weather, d: form.date, t: form.time, v: form.visibility, s: strokes.value }),
+      JSON.stringify({
+        c: content.value,
+        m: form.mood,
+        w: form.weather,
+        d: form.date,
+        t: form.time,
+        v: form.visibility,
+        s: strokes.value,
+        images: changedPhotos() ? photos.value : undefined,
+      }),
     )
   } catch (e) {} // 隐私模式/存储满:静默降级,不阻断书写
 }
@@ -301,6 +368,7 @@ const applyDraft = (o) => {
   if (typeof o.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.d)) form.date = o.d
   if (typeof o.t === 'string' && /^\d{2}:\d{2}$/.test(o.t)) form.time = o.t
   if (['PRIVATE', 'FAMILY', 'CIRCLE', 'PUBLIC'].includes(o.v)) form.visibility = o.v
+  if (Array.isArray(o.images)) photos.value = diaryPhotos(o.images)
   if (Array.isArray(o.s)) strokes.value = o.s.filter((s) => s && typeof s.t === 'string' && Array.isArray(s.pts) && s.pts.length)
 }
 const flushDraftIfDirty = () => {
@@ -555,7 +623,8 @@ const loadCurrentWeather = async () => {
 }
 
 const onSave = async () => {
-  if (!sameEditor() || !draftReady || loadError.value || fetching.value || loading.value || shareLoading.value) return
+  if (!sameEditor() || !draftReady || loadError.value || fetching.value || loading.value || shareLoading.value || uploadingPhoto.value)
+    return
   if (!content.value.trim()) return ElMessage.warning(t('diary.inputContent'))
   loading.value = true
   try {
@@ -565,6 +634,7 @@ const onSave = async () => {
       weather: form.weather,
       date: form.date + ' ' + form.time,
       visibility: form.visibility,
+      ...(changedPhotos() ? { images: JSON.stringify(photos.value) } : {}),
       // 显式发送空笔迹，避免擦完最后一笔后更新被当作未传字段。
       doodle: JSON.stringify({ v: 1, strokes: strokes.value }),
     }
@@ -624,6 +694,8 @@ const loadEditor = async () => {
     content.value = d.content || ''
     authorId.value = d.authorId
     strokes.value = parseDoodle(d.doodle)
+    photos.value = diaryPhotos(d.images)
+    serverPhotos = JSON.stringify(photos.value)
     const raw = String(d.createdAt || '')
     Object.assign(form, {
       mood: d.mood || '',
@@ -681,11 +753,23 @@ onBeforeUnmount(() => {
 watch([content, strokes], () => autoResize())
 watch(paperScale, () => syncHeight())
 // 草稿自动保存:任何内容/心情天气/涂鸦变更(初始装载完成后)防抖落盘
-watch([content, () => form.mood, () => form.weather, () => form.date, () => form.time, () => form.visibility, strokes], () => {
-  if (!draftReady) return
-  draftDirty = true
-  queueSaveDraft()
-})
+watch(
+  [
+    content,
+    () => form.mood,
+    () => form.weather,
+    () => form.date,
+    () => form.time,
+    () => form.visibility,
+    strokes,
+    () => photos.value.slice(),
+  ],
+  () => {
+    if (!draftReady) return
+    draftDirty = true
+    queueSaveDraft()
+  },
+)
 </script>
 
 <style scoped>
@@ -868,6 +952,52 @@ watch([content, () => form.mood, () => form.weather, () => form.date, () => form
   opacity: 0.4;
 }
 
+.diary-photos {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+.diary-photos > .el-button {
+  min-height: 44px;
+}
+.diary-photo-strip {
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.diary-thumbnail {
+  position: relative;
+  flex: 0 0 72px;
+}
+.diary-thumbnail img {
+  display: block;
+  object-fit: cover;
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+}
+.diary-thumbnail button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 5px;
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  font-size: 20px;
+  cursor: pointer;
+}
+.diary-thumbnail button .el-icon {
+  border-radius: 50%;
+  background: var(--color-card);
+}
 .paper-footer {
   display: flex;
   flex-wrap: wrap;

@@ -1112,6 +1112,28 @@ const load = async () => {
   if (!activeSession() || !elRef.value) return
   init(root, theme)
   inited.value = await acceptRenderedTree()
+  if (inited.value) revealInitialBranches()
+}
+
+// 只在文档首次完成布局后调整。空 SVG 的位置没有意义，远端更新也不能抢走浏览位置。
+const revealInitialBranches = () => {
+  const box = elRef.value?.getBoundingClientRect()
+  const content = mm?.draw?.node?.getBoundingClientRect()
+  if (!box || !content?.width || !content.height) return
+  const pad = 16
+  const scale = Math.min(1, (box.width - pad * 2) / content.width, (box.height - pad * 2) / content.height)
+  // 过大的脑图保留根节点的可读字号，仍可使用缩放与平移探索分支。
+  if (scale < 0.8) return
+  if (
+    content.left >= box.left + pad &&
+    content.top >= box.top + pad &&
+    content.right <= box.right - pad &&
+    content.bottom <= box.bottom - pad
+  )
+    return
+  if (scale < 1) mm.view.setScale(scale)
+  const bounds = mm.draw.node.getBoundingClientRect()
+  mm.view.translateXY(box.left + (box.width - bounds.width) / 2 - bounds.left, box.top + (box.height - bounds.height) / 2 - bounds.top)
 }
 
 const init = (root, theme) => {
@@ -1137,8 +1159,6 @@ const init = (root, theme) => {
   }
   // 深色编辑覆盖最后应用(材质化于脑图自身主题之上)
   applyCanvasTheme()
-  // 不调用 view.fit():库的渲染是 setTimeout 异步的,fit 在空画布上会把视图平移半个画布,
-  // 导致内容双重偏移被裁出视口(画布空白);布局本身以画布中心为原点渲染,无需初始平移
 }
 
 const exec = (cmd) => {

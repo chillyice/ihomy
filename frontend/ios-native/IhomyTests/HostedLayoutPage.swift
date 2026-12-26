@@ -126,9 +126,15 @@ struct HostedLayoutPage: Decodable {
             if (!title?.offsetWidth || !title.textContent.trim()) return 'mindmap-list';
           }
           if (location.pathname === '/tools/mindmap/73001') {
-            const canvas = app.querySelector('.mm-canvas svg');
-            if (!app.querySelector('.mm-title-text')?.offsetWidth ||
-                !canvas || canvas.getBoundingClientRect().height < 80) return 'mindmap-editor';
+            const canvas = app.querySelector('.mm-canvas:not([inert]) svg');
+            const box = canvas?.getBoundingClientRect();
+            const nodes = [...(canvas?.querySelectorAll('.smm-node') ?? [])];
+            if (!app.querySelector('.mm-title-text')?.offsetWidth || !box || box.height < 80 ||
+                nodes.length < 2 || !nodes.every(n => {
+                    const b = n.getBoundingClientRect();
+                    return b.width > 0 && b.height > 0 && b.left >= box.left - 1 && b.right <= box.right + 1 &&
+                        b.top >= box.top - 1 && b.bottom <= box.bottom + 1;
+                })) return 'mindmap-editor';
           }
           if (location.pathname === '/tools/light-lab') {
               const canvas = app.querySelector('.light-lab-canvas canvas');

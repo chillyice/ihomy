@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { canDeleteDiary, canEditDiary } from './diary'
+import { canDeleteDiary, canEditDiary, diaryPhotos, photoPageCount } from './diary'
 import { parseDoodle, strokeOpacity } from './doodle'
 
 describe('日记跨端互通', () => {
+  it('读取 iOS 附件和旧版列表，照片每四张分一页', () => {
+    const photos = ['/files/files/202612/a.jpg', '/files/files/202612/b.PNG']
+    expect(diaryPhotos(String.raw`["\/files\/files\/202612\/a.jpg","\/files\/files\/202612\/b.PNG"]`)).toEqual(photos)
+    expect(diaryPhotos(photos.join(', '))).toEqual(photos)
+    expect(
+      diaryPhotos(['https://outside.invalid/a.png', '/files/../a.jpg', '/files/a.svg', '/files/%2e%2e/a.jpg', null, ...photos]),
+    ).toEqual(photos)
+    expect(diaryPhotos('["/files/b.png"')).toEqual([])
+    expect([0, 1, 4, 5, 8, 9].map((n) => photoPageCount(Array(n)))).toEqual([0, 1, 1, 2, 2, 3])
+  })
   it('作者可修改，家长可删除，普通成员和跨家庭分享对象没有写入口', () => {
     const entry = { authorId: '23' }
     expect(canEditDiary(entry, 23)).toBe(true)

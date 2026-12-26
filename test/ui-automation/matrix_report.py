@@ -61,6 +61,12 @@ def cell(folder, report_dir, mode, name, ios=False):
     sidecar, image = directory / (name + ".json"), directory / (name + ".png")
     protected = name == "vault"
     flags = []
+    if ios and protected:
+        if image.exists() or not sidecar.is_file() or sidecar.is_symlink():
+            return None
+        if sidecar.read_bytes() != b'{"protected":true,"checked":true}':
+            return None
+        return {"flags": [], "protected": True}
     if not ios:
         if not sidecar.is_file():
             return None
@@ -89,8 +95,9 @@ def comparison_grid(web, android, ios, webkit, parent, key):
         if webkit:
             row.append(cell(webkit, parent, apple, key))
         if ios:
-            # 保险箱不进 iOS 截图库，不能把这个例外标为检查通过。
-            row.append({"excluded": True, "flags": []} if key == "vault" else cell(ios, parent, mode, key, True))
+            proof = cell(ios, parent, mode, key, True)
+            # 兼容早期不检查保险箱的归档，仅收到有效状态时标为已检查。
+            row.append({"excluded": True, "flags": []} if key == "vault" and not proof else proof)
         groups.append(row)
     if webkit:
         for shade in ("dawn", "dusk"):

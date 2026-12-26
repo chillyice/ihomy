@@ -27,6 +27,20 @@ class MatrixReportTests(unittest.TestCase):
                 self.assertNotIn(word, html)
             self.assertIsNone(cell(folder, folder, "phone-dawn", "vault", ios=True))
 
+    def test_apple_vault_accepts_only_the_fixed_marker_and_never_a_screenshot(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            first = folder / "phone-dawn"
+            first.mkdir()
+            marker = first / "vault.json"
+            marker.write_bytes(b'{"protected":true,"checked":true}')
+            self.assertEqual(cell(folder, folder, "phone-dawn", "vault", ios=True), {"flags": [], "protected": True})
+            (first / "vault.png").touch()
+            self.assertIsNone(cell(folder, folder, "phone-dawn", "vault", ios=True))
+            (first / "vault.png").unlink()
+            marker.write_bytes(b'{"protected":true,"checked":true,"value":"extra"}')
+            self.assertIsNone(cell(folder, folder, "phone-dawn", "vault", ios=True))
+
     def test_desktop_and_mobile_keep_their_own_reference_and_vault_policy(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

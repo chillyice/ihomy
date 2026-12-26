@@ -197,7 +197,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ihomy-layout-phone-${{ github.run_number }}
-          path: ${{ runner.temp }}/ihomy-layout-phone/*.png
+          path: |
+            ${{ runner.temp }}/ihomy-layout-phone/*.png
+            ${{ runner.temp }}/ihomy-layout-phone/*-vault.json
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
@@ -219,7 +221,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ihomy-layout-tablet-${{ github.run_number }}
-          path: ${{ runner.temp }}/ihomy-layout-tablet/*.png
+          path: |
+            ${{ runner.temp }}/ihomy-layout-tablet/*.png
+            ${{ runner.temp }}/ihomy-layout-tablet/*-vault.json
           compression-level: 0
           retention-days: 7
           if-no-files-found: error

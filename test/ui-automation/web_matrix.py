@@ -161,8 +161,15 @@ CONTENT_PROBES = {
         return title?.offsetWidth > 0 && !!title.textContent.trim();
     }""",
     "mindmap-edit": """() => {
-        const svg = document.querySelector('.mm-canvas svg');
-        return document.querySelector('.mm-title-text')?.offsetWidth > 0 && svg?.getBoundingClientRect().height >= 80;
+        const svg = document.querySelector('.mm-canvas:not([inert]) svg');
+        const box = svg?.getBoundingClientRect();
+        const nodes = [...(svg?.querySelectorAll('.smm-node') ?? [])];
+        return document.querySelector('.mm-title-text')?.offsetWidth > 0 && box?.height >= 80 &&
+            nodes.length >= 2 && nodes.every(n => {
+                const b = n.getBoundingClientRect();
+                return b.width > 0 && b.height > 0 && b.left >= box.left - 1 && b.right <= box.right + 1 &&
+                    b.top >= box.top - 1 && b.bottom <= box.bottom + 1;
+            });
     }""",
     "tools-light-lab": """() => {
         const canvas = document.querySelector('.light-lab-canvas canvas');

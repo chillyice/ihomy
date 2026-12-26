@@ -18,6 +18,7 @@ shopt -s nullglob
 for png in "$container"/Library/Caches/ihomy-layout-check/"$device"-*.png; do
   name="$(basename "$png")"
   [[ "$name" =~ ^(phone|tablet)-(dawn|dusk)-[a-zA-Z0-9-]+\.png$ ]] || exit 1
+  [[ "$name" != *-vault.png ]] || exit 1
   cp "$png" "$target/"
 done
 images=("$target"/*.png)
@@ -33,6 +34,10 @@ for mode in dawn dusk; do
     continue
   fi
   test "${#screenshots[@]}" -eq 104
+  marker="$container/Library/Caches/ihomy-layout-check/$device-$mode-vault.json"
+  # 只输出固定状态，不允许附带任何列表、条目名称、URL 或用户数据。
+  [[ "$(cat "$marker")" == '{"protected":true,"checked":true}' ]]
+  printf '%s' '{"protected":true,"checked":true}' > "$target/$device-$mode-vault.json"
   for page in login register join forgot reset privacy agreement home diary blog chat tools loan tools-color tools-unit settings plan book \
       health-detail book-loan library-reader cinema-item album-shared health-shared storage-callback app kada wallpaper bit-pouch-tools; do
     test -s "$target/$device-$mode-$page.png"

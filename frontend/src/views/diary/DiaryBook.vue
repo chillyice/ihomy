@@ -125,7 +125,16 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { diaryApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useDevice } from '@/composables/useDevice'
-import { LINES_PER_PAGE, PAGE_H, PAPER_W, measureDiaryLines, canEditDiary, canDeleteDiary } from '@/utils/diary'
+import {
+  LINES_PER_PAGE,
+  PAGE_H,
+  PAPER_W,
+  measureDiaryLines,
+  canEditDiary,
+  canDeleteDiary,
+  diaryPhotos,
+  photoPageCount,
+} from '@/utils/diary'
 import { clipText } from '@/utils/chatMsg'
 import { shareToChat } from '@/utils/chatShare'
 import { shareText, absoluteUrl } from '@/native/shareOut'
@@ -195,7 +204,10 @@ const buildPages = () => {
   for (const e of entries.value) {
     // 紧凑连续排页:上一篇写完下一篇紧接其后,不补空白页(仅总页数为奇数时最后一页右侧留白)
     e._firstPage = arr.length
-    for (let p = 0; p < e._pages; p++) arr.push({ e, p, first: p === 0 })
+    for (let p = 0; p < e._pages; p++) {
+      const start = (p - e._paperPages) * 4
+      arr.push({ e, p, first: p === 0, photos: start < 0 ? null : e._photos.slice(start, start + 4) })
+    }
   }
   if (!arr.length) arr.push(blankPage)
   pages.value = arr
@@ -221,7 +233,9 @@ const load = async () => {
     entries.value.forEach((e) => {
       // 页数 = max(正文行数, 涂鸦高度) 折算的页数,防止涂鸦超出文本被裁掉
       const extent = doodleExtentY(parseDoodle(e.doodle))
-      e._pages = Math.max(1, Math.ceil(measureDiaryLines(e.content) / LINES_PER_PAGE), Math.ceil(extent / PAGE_H))
+      e._paperPages = Math.max(1, Math.ceil(measureDiaryLines(e.content) / LINES_PER_PAGE), Math.ceil(extent / PAGE_H))
+      e._photos = diaryPhotos(e.images)
+      e._pages = e._paperPages + photoPageCount(e._photos)
     })
     buildPages()
     pos.value = 0

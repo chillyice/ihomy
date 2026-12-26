@@ -7,6 +7,10 @@ import XCTest
 private final class LayoutAgreementState: @unchecked Sendable {
     private let lock = NSLock()
     private var accepted = false
+    private var listRequests = 0
+
+    func recordList() { lock.withLock { listRequests += 1 } }
+    var vaultReads: Int { lock.withLock { listRequests } }
 
     func setAccepted(_ value: Bool) {
         lock.withLock { accepted = value }
@@ -178,6 +182,9 @@ final class NativeLayoutTests: XCTestCase {
             ])
         }
         samples["/auth/captcha"] = ["captchaId": "layout", "image": "data:image/png;base64," + captcha.base64EncodedString()]
+        // 仅提供固定掩码，禁止测试请求任何条目的明文。
+        samples["/vault/list"] = [["id": 73001, "kind": "CREDENTIAL", "name": "QA",
+                                    "passwordMasked": "********", "visibility": "PRIVATE", "ownerId": 73001]]
         let photoSamples = images
         let replies = try samples.mapValues { object in
             let bytes = try JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed])
@@ -189,6 +196,8 @@ final class NativeLayoutTests: XCTestCase {
             let value = try XCTUnwrap(replies[path], path)
             return try decoder.decode(type, from: Data(value.utf8))
         }
+        XCTAssertEqual(try decode("/vault/list", [VaultItem].self).first?.passwordMasked, "********")
+        XCTAssertEqual(try decode("/diary/73004", DiaryItem.self).imagePaths.count, 4)
         XCTAssertFalse(try decode("/member/invite", [InviteCodeItem].self).isEmpty)
         XCTAssertFalse(try decode("/family/apply/list", [FamilyApplyItem].self).isEmpty)
         XCTAssertEqual(try decode("/tree/list", [TreeMemberRow].self).count, 2)
@@ -251,6 +260,13 @@ final class NativeLayoutTests: XCTestCase {
                 """
             } else {
                 var key = String(url.path.dropFirst(4))
+                if key.hasPrefix("/vault/") {
+                    guard key == "/vault/list", request.httpMethod == "GET" else {
+                        XCTFail("保险箱入口只能读取脱敏列表")
+                        throw URLError(.unsupportedURL)
+                    }
+                    consent.recordList()
+                }
                 if key == "/store/agreement" {
                     if request.httpMethod == "POST" { consent.setAccepted(true) }
                     if consent.isAccepted { key = "/accepted-agreement" }
@@ -311,6 +327,7 @@ final class NativeLayoutTests: XCTestCase {
             ("notification", "/notification"),
             ("recycle", "/recycle"),
             ("health", "/health"),
+            ("vault", "/vault"),
             ("iot", "/iot"),
             ("item", "/item"),
             ("storage-files", "/storage/files"),
@@ -454,12 +471,26 @@ final class NativeLayoutTests: XCTestCase {
             try await render(NativeMemberShell(), env: env, in: window, to: directory, name: prefix + "-home")
             // 通过真实路由解析和手机/平板外壳验证导航、底栏、安全区，避免单独渲染子视图漏掉这些差异。
             for (name, path) in pages {
+                let before = consent.vaultReads
+                if name == "vault" && VaultBiometric.isLockEnabled {
+                    XCTFail("保险箱布局仅在空白模拟器上验证，保留已有的生物识别设置")
+                    continue
+                }
                 let route = try XCTUnwrap(WebRouteResolver.route(for: path), path)
                 if case .web = route { XCTFail("原生入口退回网页 " + path); continue }
                 env.router.pendingBaiduCallbackURL = route == .baiduCallback ? URL(string: "https://stub.invalid" + path) : nil
                 if tablet { env.router.desktopPath = [route] } else { env.router.mobilePath = [route] }
                 try await render(NativeMemberShell(), env: env, in: window, to: directory, name: "\(prefix)-\(name)")
-                XCTAssertEqual(tablet ? env.router.desktopPath : env.router.mobilePath, [route], "\(prefix)-\(name) \(path)")
+                let actual = tablet ? env.router.desktopPath : env.router.mobilePath
+                XCTAssertEqual(actual, [route], "\(prefix)-\(name) \(path)")
+                if name == "vault" {
+                    guard actual == [.vault], consent.vaultReads > before else {
+                        XCTFail("保险箱未进入或未请求脱敏列表")
+                        continue
+                    }
+                    let file = directory.appendingPathComponent(prefix + "-vault.json")
+                    try Data(#"{"protected":true,"checked":true}"#.utf8).write(to: file, options: .atomic)
+                }
             }
         }
     }
@@ -509,6 +540,16 @@ final class NativeLayoutTests: XCTestCase {
         XCTAssertGreaterThan(host.view.bounds.width, 300, name)
         XCTAssertGreaterThan(host.view.bounds.height, 500, name)
         XCTAssertEqual(window.overrideUserInterfaceStyle, env.theme.mode == .dusk ? .dark : .light, name)
+        // 受保护页面在创建截图器前结束，连内存中的截图都不生成。
+        if name.hasSuffix("-vault") {
+            let ready = appeared && settled >= 3 && host.view.bounds.width > 300 && host.view.bounds.height > 500 &&
+                window.overrideUserInterfaceStyle == (env.theme.mode == .dusk ? .dark : .light)
+            host.dismiss(animated: false)
+            window.rootViewController = nil
+            await Task.yield()
+            _ = try XCTUnwrap(ready ? true : nil, "保险箱布局未就绪")
+            return
+        }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true

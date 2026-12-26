@@ -35,17 +35,34 @@ struct DiaryItem: Decodable, Identifiable {
         return String(normalized.dropFirst(11).prefix(5))
     }
 
-    var imagePaths: [String] {
-        guard let images, !images.isEmpty else { return [] }
-        let trimmed = images.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.hasPrefix("["), let data = trimmed.data(using: .utf8),
-           let list = try? JSONDecoder().decode([String].self, from: data) {
-            return list.filter { !$0.isEmpty }
+    var imagePaths: [String] { DiaryPhotos.decode(images) }
+}
+
+enum DiaryPhotos {
+    static func decode(_ value: String?) -> [String] {
+        guard let raw = value?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return [] }
+        if raw.hasPrefix("[") {
+            guard let array = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [Any] else { return [] }
+            return normalized(array.compactMap { $0 as? String })
         }
-        return images
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        return normalized(raw.components(separatedBy: ","))
+    }
+
+    static func normalized(_ paths: [String]) -> [String] {
+        let formats: Set<String> = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif"]
+        return paths.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { path in
+            guard path.hasPrefix("/files/"), path.rangeOfCharacter(from: .controlCharacters) == nil,
+                  path.rangeOfCharacter(from: CharacterSet(charactersIn: "\\?#%")) == nil,
+                  path.dropFirst().split(separator: "/", omittingEmptySubsequences: false)
+                    .allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return false }
+            return formats.contains((path as NSString).pathExtension.lowercased())
+        }
+    }
+
+    static func changes(_ paths: [String], from original: [String]) -> String? {
+        guard paths != original else { return nil }
+        guard let data = try? JSONEncoder().encode(paths) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
 
