@@ -497,7 +497,29 @@ private fun confirmHostedLayout(
                 const root = document.getElementById('app');
                 const busy = document.querySelectorAll('.el-loading-mask, [aria-busy="true"]');
                 if (!root || document.readyState !== 'complete' || [...busy].some(el => el.offsetHeight)) return null;
+                if (root.querySelector('.route-unavailable, :scope > button:only-child')) return null;
                 if (!root.innerText.trim() && !root.querySelector('canvas, video, iframe')) return null;
+                if (location.pathname === '/games/eight-ball' && !(() => {
+                  const canvas = document.querySelector('.pool-table canvas.pool-surface');
+                  return canvas?.width >= 120 && canvas.height >= 120 && canvas.offsetWidth >= 120 && canvas.offsetHeight >= 120 &&
+                    document.querySelector('.pool-table canvas.pool-cloth')?.width >= 120;
+                })()) return null;
+                if (location.pathname === '/games/chinese-checkers' && !(() => {
+                  const board = document.querySelector('.cc-board');
+                  return board?.offsetWidth >= 120 && board.offsetHeight >= 120 && board.querySelector('svg.cc-drawing') &&
+                    board.querySelectorAll('button.cc-cell').length === 121 && board.querySelector('.cc-cell')?.offsetWidth > 0;
+                })()) return null;
+                if (location.pathname === '/games/gomoku' && !(() => {
+                  const board = document.querySelector('.gm-board');
+                  return board?.offsetWidth >= 120 && board.offsetHeight >= 120 &&
+                    board.querySelectorAll('button.gm-point').length === 225 && board.querySelector('.gm-point')?.offsetWidth > 0;
+                })()) return null;
+                if (location.pathname === '/games/mahjong' && !(() => {
+                  const cover = document.querySelector('.mj-shell .cover');
+                  const start = cover?.querySelector('button.start-btn');
+                  return start?.offsetWidth > 0 && !start.disabled &&
+                    cover.querySelector('button.rules-option[aria-checked="true"]')?.offsetWidth > 0;
+                })()) return null;
                 if (innerHeight < 120 || innerWidth < 200) return null;
                 const meter = document.createElement('div');
                 meter.style.cssText = 'position:fixed;inset:0 auto auto 0;width:1px;visibility:hidden;pointer-events:none';
@@ -622,6 +644,7 @@ private fun confirmHostedLayout(
                 val proof = when (route) {
                     "/games/guandan", "/games/baohuang", "/games/gouji" -> " card"
                     "/wallpaper" -> " clock"
+                    "/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong" -> " board"
                     "/games/mahjong3d" -> " rules"
                     "/games/embed/bubble" -> " menu"
                     "/games/web/73004" -> " frame"

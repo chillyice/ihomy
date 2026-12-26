@@ -52,12 +52,20 @@ elif [[ "$1" == restart ]]; then
   fi
   "${avd[@]}" shell sync
   "${avd[@]}" emu kill
-  for _ in {1..45}; do
-    if ! kill -0 "$pid" 2>/dev/null || [[ "$(ps -p "$pid" -o stat=)" == Z* ]]; then break; fi
+  # Under host I/O pressure QEMU can take more than 45s to flush graphics buffers.
+  # Wait for both the original process and its supervisor's exit status.
+  for _ in {1..150}; do
+    if ! kill -0 "$pid" 2>/dev/null || [[ "$(ps -p "$pid" -o stat=)" == Z* ]]; then
+      if grep -Eq '^QEMU exit [0-9]+$' "$RUNNER_TEMP/avd.log"; then break; fi
+    fi
     sleep 1
   done
   if kill -0 "$pid" 2>/dev/null && [[ "$(ps -p "$pid" -o stat=)" != Z* ]]; then
     echo 'AVD did not shut down cleanly.'
+    exit 1
+  fi
+  if ! grep -Fxq 'QEMU exit 0' "$RUNNER_TEMP/avd.log" || [[ -e "$incident" ]]; then
+    echo 'Missing normal QEMU exit or detected an application incident during shutdown.'
     exit 1
   fi
 fi

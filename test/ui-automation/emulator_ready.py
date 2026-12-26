@@ -7,7 +7,7 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
-from android_matrix import ReviewDevice, windows_available_mib
+from android_matrix import ReviewDevice, guest_load_ready, windows_available_mib
 
 
 def system_dialog(focus):
@@ -65,7 +65,7 @@ def snapshot(device):
     return lines[2], lines[3] if len(lines) > 3 else ""
 
 
-def wait_ready(device, timeout, stable, recover, min_host_mib=0, avd_name=None):
+def wait_ready(device, timeout, stable, recover, min_host_mib=0, avd_name=None, check_guest_load=False):
     started = time.monotonic()
     healthy_since = None
     previous_event = None
@@ -73,8 +73,11 @@ def wait_ready(device, timeout, stable, recover, min_host_mib=0, avd_name=None):
     seen = False
     disconnected_since = None
     waiting_for_memory = False
+    quiet_samples = 0
     while time.monotonic() - started < timeout:
         before = time.monotonic()
+        if healthy_since is None:
+            quiet_samples = 0
         try:
             if min_host_mib:
                 free = windows_available_mib()
@@ -112,7 +115,15 @@ def wait_ready(device, timeout, stable, recover, min_host_mib=0, avd_name=None):
             if ok:
                 if healthy_since is None:
                     healthy_since = time.monotonic()
-                if time.monotonic() - healthy_since >= stable:
+                if check_guest_load:
+                    load = device.call("shell", "nproc; cat /proc/loadavg", timeout=8).decode("ascii", "replace")
+                    lines = [line.strip() for line in load.splitlines() if line.strip()]
+                    quiet = (len(lines) == 2 and guest_load_ready(*lines)
+                             and time.monotonic() - before <= 6)
+                    quiet_samples = quiet_samples + 1 if quiet else 0
+                    if not quiet and time.monotonic() - healthy_since >= stable and len(lines) == 2:
+                        print("Waiting for guest CPU, load", lines[1].split()[0], flush=True)
+                if time.monotonic() - healthy_since >= stable and (not check_guest_load or quiet_samples >= 3):
                     print("Emulator ready. Stable for", stable, "s. Elapsed", round(time.monotonic() - started), "s")
                     return
             else:
@@ -136,6 +147,7 @@ def main():
     parser.add_argument("--stable", type=int, default=65)
     parser.add_argument("--avd-name", help="Reject a different device reusing this port")
     parser.add_argument("--min-host-mib", type=int, default=0, help="Available Windows RAM required during startup")
+    parser.add_argument("--check-guest-load", action="store_true", help="Wait for three idle probes on cold boot")
     parser.add_argument("--recover-system", action="store_true", help="Only select Wait in a verified Android system ANR")
     args = parser.parse_args()
     if args.stable < 0 or args.timeout <= args.stable:
@@ -143,7 +155,8 @@ def main():
     device = ReviewDevice(str(args.adb), args.serial, "top.ihomy.app.qa")
     if args.min_host_mib < 0:
         parser.error("--min-host-mib cannot be negative")
-    wait_ready(device, args.timeout, args.stable, args.recover_system, args.min_host_mib, args.avd_name)
+    wait_ready(device, args.timeout, args.stable, args.recover_system, args.min_host_mib,
+               args.avd_name, args.check_guest_load)
 
 
 if __name__ == "__main__":

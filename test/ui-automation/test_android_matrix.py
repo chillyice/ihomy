@@ -147,6 +147,15 @@ class MatrixTests(unittest.TestCase):
             self.assertNotIn("解锁", record)
             self.assertNotIn("private", record)
 
+    def test_rejects_loader_or_error_page_for_board_routes(self):
+        for path in [*matrix.BOARDS, "/games/pool"]:
+            with self.subTest(path=path):
+                final = "/games/eight-ball" if path == "/games/pool" else path
+                record = f"73218 dawn {final} visible"
+                self.assertFalse(matrix.confirmed_render(record, path, "tablet-dawn", 73100))
+                self.assertTrue(matrix.confirmed_render(record + " board", path, "tablet-dawn", 73100))
+                self.assertFalse(matrix.confirmed_render(record + " board", path, "tablet-dawn", 74000))
+
     def test_animated_frame_requires_current_process_route_time_and_appearance(self):
         proof = "73218 dawn /games/mahjong3d visible rules"
         self.assertFalse(matrix.confirmed_render("73218 dawn /games/mahjong3d", "/games/mahjong3d", "tablet-dawn", 73108))

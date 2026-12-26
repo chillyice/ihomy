@@ -1406,7 +1406,8 @@ onBeforeUnmount(() => {
 /* 照片轮播:一次一张(左右键 / 圆点 / 6s 自动);舞台只负责尺寸,暖居主题再把舞台当册页 */
 .wp-stage {
   position: relative;
-  width: min(46vw, 640px);
+  /* 桌面 WebKit 的数字字宽随字体变化。矮屏按高度收窄，避免照片压到时钟末位。 */
+  width: min(46vw, 60vh, 640px);
   aspect-ratio: 4 / 3;
   border-radius: 14px;
   overflow: hidden;

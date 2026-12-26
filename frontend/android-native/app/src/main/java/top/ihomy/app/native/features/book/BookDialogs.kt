@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,6 +52,7 @@ import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.EpField
 import top.ihomy.app.nativeclient.core.design.EpGlyph
 import top.ihomy.app.nativeclient.core.design.EpInput
+import top.ihomy.app.nativeclient.core.design.EpRadio
 import top.ihomy.app.nativeclient.core.design.EpTag
 import top.ihomy.app.nativeclient.core.design.EpTagKind
 import top.ihomy.app.nativeclient.core.design.ErrorState
@@ -58,6 +60,24 @@ import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 
 // ==================== 记账弹窗(新增/编辑) ====================
+
+/** 与 BookDaily.vue 的 form-row 对齐。窄屏或大字号下独占一行，以免日期和金额被截断。 */
+@Composable
+private fun BookFieldPair(
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit,
+) {
+    val config = LocalConfiguration.current
+    if (config.screenWidthDp > 768 && config.fontScale <= 1.05f) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1.1f)) { first() }
+            Column(Modifier.weight(0.9f)) { second() }
+        }
+    } else {
+        first()
+        second()
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -150,29 +170,25 @@ internal fun BookRecordEditorDialog(
         },
     ) {
         EpField("类型") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow {
                 listOf("EXPENSE" to "支出", "INCOME" to "收入", "TRANSFER" to "转账").forEach { (value, label) ->
-                    ChoiceChip(text = label, selected = type == value, onClick = { type = value })
+                    EpRadio(label, type == value, onClick = { type = value }, enabled = !saving, minHeight = 44.dp)
                 }
             }
         }
-        EpField("金额") {
-            BookAmountInput(amount, step = 10) { amount = it }
-        }
-        EpField("日期") {
-            BookDateField(value = recordDate, onChange = { recordDate = it })
-        }
+        BookFieldPair(
+            first = { EpField("金额") { BookAmountInput(amount, step = 10) { amount = it } } },
+            second = { EpField("日期") { BookDateField(value = recordDate, onChange = { recordDate = it }) } },
+        )
         if (type != "TRANSFER") {
             EpField("账户") {
                 BookAccountChoice(accounts, accountId, "不挂账户") { accountId = it }
             }
         } else {
-            EpField("转出账户") {
-                BookAccountChoice(accounts, fromAccountId, "账户外") { fromAccountId = it }
-            }
-            EpField("转入账户") {
-                BookAccountChoice(accounts, toAccountId, "账户外") { toAccountId = it }
-            }
+            BookFieldPair(
+                first = { EpField("转出账户") { BookAccountChoice(accounts, fromAccountId, "账户外") { fromAccountId = it } } },
+                second = { EpField("转入账户") { BookAccountChoice(accounts, toAccountId, "账户外") { toAccountId = it } } },
+            )
         }
         EpField("分类") {
             BookCategoryChoice(category) { category = it }

@@ -70,12 +70,15 @@ export function frontendConfig({ mode }, iosStore = false) {
               },
             },
             VitePWA({
+              // main.js 只在浏览器顶层注册。原生内嵌页和同源子窗口不能再接管离线入口。
+              injectRegister: false,
               registerType: 'autoUpdate',
               manifest: JSON.parse(readFileSync(new URL('./public/app-icons/window-dark/manifest.webmanifest', import.meta.url), 'utf8')),
               workbox: {
+                skipWaiting: true,
+                clientsClaim: true,
                 globPatterns: [
                   'index.html',
-                  'registerSW.js',
                   'app-icons/**/*.{png,webmanifest}',
                   'assets/*.{js,css}',
                   'assets/qweather-icons-*.woff2',

@@ -62,7 +62,7 @@ TARGET = {
     "recipe-view": "食材|用料|步骤|做法|菜谱",
     "album": "新建相册|上传照片|QA PUBLIC|所有相册",
     "album-view": "公开|照片|上传|QA PUBLIC",
-    "cascade": "瀑布流|飘落|照片|暂停",
+    "cascade": "查看照片",
     "blog": "写博客|分类|发布|早餐计划",
     "blog-view": "早餐计划|评论|阅读",
     "blog-new": "封面图片|正文|Markdown",
@@ -149,15 +149,21 @@ def wait_for_cold_start(timeout=600):
         time.sleep(10)
 
 
+def guest_load_ready(cores, stats):
+    """Android 开机和屏幕重绘共用负载要求，避免正在启动系统服务时再拉起测试包。"""
+    if not cores.isdigit():
+        return False
+    load = re.match(r"^(\d+(?:\.\d+)?)\s+\S+\s+\S+\s+(\d+)/\d+\s", stats)
+    count = int(cores)
+    return bool(count and load and float(load[1]) < count * 0.75 and int(load[2]) <= count)
+
+
 def desktop_load(snapshot):
     """换尺寸时 SystemUI 和桌面要重绘。检查本分钟负载、当前可运行线程与实际窗口。"""
     lines = [row.strip() for row in snapshot.splitlines() if row.strip()]
-    if len(lines) != 3 or not lines[0].isdigit():
+    if len(lines) != 3 or not guest_load_ready(*lines[:2]):
         return False
-    load = re.match(r"^(\d+(?:\.\d+)?)\s+\S+\s+\S+\s+(\d+)/\d+\s", lines[1])
-    cores = int(lines[0])
-    home = re.search(r"mCurrentFocus=Window\{[^}]*\s[\w.]*launcher[\w.]*/", lines[2], re.I)
-    return bool(cores and home and load and float(load[1]) < cores * 0.75 and int(load[2]) <= cores)
+    return bool(re.search(r"mCurrentFocus=Window\{[^}]*\s[\w.]*launcher[\w.]*/", lines[2], re.I))
 
 
 def wait_for_desktop(device, resized, timeout=600):
@@ -248,12 +254,14 @@ FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/
 
 VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash", "/wallpaper"}
 CARD_LOBBIES = {"/games/guandan", "/games/baohuang", "/games/gouji"}
-CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES},
+BOARDS = {"/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong"}
+CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES}, **{path: " board" for path in BOARDS},
                  "/games/web/73004": " frame", "/games/play/73002": " movie",
                  "/games/mahjong3d": " rules", "/games/embed/bubble": " menu", "/wallpaper": " clock"}
 # 仅列入 WebView 中检查了具体内容的页面。普通页面仍以无障碍文字检测误跳转。
 CONTENT_VERIFIED = {
     "tools-light-lab", "games-homestead", "wallpaper",
+    "games-pool", "games-eight-ball", "games-chinese-checkers", "games-gomoku", "games-mahjong",
     "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku", "games-mahjong3d",
     "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
     "games-guandan", "games-baohuang", "games-gouji",
@@ -279,7 +287,7 @@ def confirmed_render(log, path, mode, started):
                 "/games/spider": "/games/cards/spider"}.get(path, path)
     if path in FORMAT_LINKS:
         expected = "/bit-pouch/tools/format"
-    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie| rules| menu| clock)?\s*$", log)
+    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie| rules| menu| clock| board)?\s*$", log)
     if not rows:
         return False
     timestamp, appearance, current, proof = rows[-1]

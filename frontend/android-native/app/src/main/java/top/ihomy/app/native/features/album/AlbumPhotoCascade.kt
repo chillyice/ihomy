@@ -78,21 +78,23 @@ internal fun AlbumPhotoCascade(
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
 
-    var photos by remember { mutableStateOf<List<PhotoRow>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var viewerIndex by remember { mutableStateOf<Int?>(null) }
-    val cards = remember { mutableStateListOf<CascadeCard>() }
+    val session = env.session.sessionGeneration
+    var photos by remember(session, loggedIn) { mutableStateOf<List<PhotoRow>>(emptyList()) }
+    var loading by remember(session, loggedIn) { mutableStateOf(true) }
+    var viewerIndex by remember(session, loggedIn) { mutableStateOf<Int?>(null) }
+    val cards = remember(session, loggedIn) { mutableStateListOf<CascadeCard>() }
     var cardSeq by remember { mutableIntStateOf(0) }
     var retry by remember { mutableIntStateOf(0) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember(session, loggedIn) { mutableStateOf(false) }
 
-    LaunchedEffect(retry) {
+    LaunchedEffect(retry, session, loggedIn) {
         loading = true
         failed = false
         try {
             val query = mapOf("limit" to "60")
-            photos = if (loggedIn) env.api.get<List<PhotoRow>>("/photo/cascade", query)
+            val result = if (loggedIn) env.api.get<List<PhotoRow>>("/photo/cascade", query)
             else decodeEnvelopeData<List<PhotoRow>>(env.http.get("/photo/cascade", query))
+            if (session == env.session.sessionGeneration) photos = result
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -123,9 +125,16 @@ internal fun AlbumPhotoCascade(
 
             fun swingDistance(limit: Float): Float = limit * (0.4f + Random.nextFloat() * 0.4f)
 
-            fun spawnCard() {
+            fun spawnCard(index: Int = -1) {
                 if (photos.isEmpty() || stageW <= 0f) return
-                val photo = photos[Random.nextInt(photos.size)]
+                val photo = photos.getOrNull(index) ?: photos[Random.nextInt(photos.size)]
+                val lane = when {
+                    index < 0 -> Random.nextFloat()
+                    photos.size == 1 -> 0.5f
+                    index == 0 -> 0.2f
+                    index == 1 -> 0.8f
+                    else -> 0.45f
+                }
                 val minSize = if (narrow) 90f else 130f
                 val maxSize = if (narrow) 150f else 220f
                 val sizeDp: Dp = (minSize + Random.nextFloat() * (maxSize - minSize)).dp
@@ -137,7 +146,7 @@ internal fun AlbumPhotoCascade(
                 val card = CascadeCard(
                     key = cardSeq,
                     photo = photo,
-                    xPx = reach + Random.nextFloat() * maxOf(0f, room - 2 * reach),
+                    xPx = reach + lane * maxOf(0f, room - 2 * reach),
                     sizeDp = sizeDp,
                     durationSec = 20f + Random.nextFloat() * 12f,
                     rot = (Random.nextFloat() - 0.5f) * 14f,
@@ -149,6 +158,10 @@ internal fun AlbumPhotoCascade(
                     flutterSec = 6f + Random.nextFloat() * 4f,
                     flutterPhaseSec = -Random.nextFloat() * 6f,
                 )
+                if (index >= 0) {
+                    val progress = if (photos.size == 1) 0.53f else 0.36f + index * 0.17f
+                    card.timeMs.floatValue = card.durationSec * progress * 1000f
+                }
                 cards.add(card)
                 if (cards.size > 20) {
                     val old = cards.firstOrNull { !it.fading }
@@ -160,10 +173,11 @@ internal fun AlbumPhotoCascade(
             LaunchedEffect(photos, stageW, stageH) { cards.clear() }
             LaunchedEffect(active, photos, stageW, stageH) {
                 if (!active || stageW <= 0f || stageH <= 0f) return@LaunchedEffect
-                // 初始 5 张,每 1s 生成一张(首张立即)
+                // 与 Web 一致，首批直接出现在屏幕内，返回大图后从原位置继续。
+                if (cards.isEmpty()) repeat(minOf(photos.size, 3)) { spawnCard(it) }
                 for (i in cards.size until 5) {
+                    delay(1000)
                     spawnCard()
-                    if (i < 4) delay(1000)
                 }
                 // 之后每 3s 一张
                 while (true) {
@@ -331,6 +345,9 @@ private fun CascadeLeafCard(
     modifier: Modifier = Modifier,
 ) {
     var ratio by remember(card.photo.url) { mutableFloatStateOf(1f) }
+    var original by remember(card.photo.url) { mutableStateOf(false) }
+    var ready by remember(card.photo.url) { mutableStateOf(false) }
+    var unavailable by remember(card.photo.url) { mutableStateOf(false) }
     val shape = RoundedCornerShape(if (narrow) 6.dp else 8.dp)
     val hovered = card.hovered.value
     val photo = card.photo
@@ -392,11 +409,21 @@ private fun CascadeLeafCard(
                 .background(Color.Black.copy(alpha = 0.18f)),
         ) {
             AsyncImage(
-                model = albumThumbnailUrl(photo.url),
-                contentDescription = photo.description?.takeIf { it.isNotBlank() } ?: photo.title ?: "照片",
+                model = if (original) originalPhotoUrl(photo.url) else albumThumbnailUrl(photo.url),
+                contentDescription = when {
+                    ready -> photo.description?.takeIf { it.isNotBlank() }
+                        ?: photo.title?.takeIf { it.isNotBlank() } ?: "查看照片"
+                    unavailable -> "照片加载失败"
+                    else -> "正在加载照片"
+                },
+                onError = {
+                    if (!original && albumThumbnailUrl(photo.url) != originalPhotoUrl(photo.url)) original = true
+                    else unavailable = true
+                },
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
                 onSuccess = { state ->
+                    ready = true
                     val sz = state.painter.intrinsicSize
                     if (sz.width > 0f && sz.height > 0f) {
                         ratio = sz.width / sz.height

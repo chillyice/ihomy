@@ -2,8 +2,9 @@
 import argparse
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from matrix_fixture import DEFAULT_INSTANCE, instance_origin
+from matrix_fixture import DEFAULT_INSTANCE, instance_origin, owner_session
 from web_matrix import CONTENT_PROBES
 
 
@@ -81,9 +82,12 @@ def run(instance):
             assert recovery.evaluate("() => !navigator.onLine")
             recovery.evaluate("window.beforeCachedHome = true")
             notice.locator("a[href='/']").click()
-            recovery.wait_for_function("""() => location.pathname === '/home' &&
-                !document.querySelector('.route-unavailable') &&
-                !!document.querySelector('#app main, #app .mobile-layout, #app .window-shell')?.offsetWidth""", polling=100)
+            # 暖居桌面有两种容器标签。必须出现首页内容，不能只靠 main 或导航栏判通过。
+            recovery.wait_for_function("""() => {
+                const home = document.querySelector('#app .gc-home .gc-h2, #app .home-page, #app .wh .wh-head');
+                return location.pathname === '/home' && !document.querySelector('.route-unavailable') &&
+                    home?.offsetWidth > 0 && home.offsetHeight > 0;
+            }""", polling=100)
             assert recovery.evaluate("() => window.beforeCachedHome && !navigator.onLine")
             recovery.goto(target, wait_until="domcontentloaded")
             confirm_offline()
@@ -104,7 +108,64 @@ def run(instance):
             browser.close()
 
 
+def hosted_updates(instance):
+    """原生容器从旧 SW 迁移，以及换版期间懒加载脚本一次返回 HTML 后的恢复。"""
+    from playwright.sync_api import sync_playwright
+    credentials = json.loads((instance / "accounts.json").read_text(encoding="utf-8"))
+    base = instance_origin(credentials)
+    profile = owner_session(base, credentials, {})
+    identity = {"accessToken": profile["token"], "user": json.loads(profile["userInfo"])}
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(args=[
+            "--mute-audio", "--disable-background-networking", "--disable-sync",
+            "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+        ])
+        try:
+            for case in ("upgrade", "fresh", "stale"):
+                context = browser.new_context(accept_downloads=False, locale="zh-CN")
+                scripts = []
+
+                def serve(route):
+                    if not route.request.url.startswith(base + "/"):
+                        return route.abort()
+                    path = urlsplit(route.request.url).path
+                    if path.startswith("/assets/EightBall-") and path.endswith(".js"):
+                        scripts.append(path)
+                        if case == "stale" and len(scripts) == 1:
+                            return route.fulfill(status=200, content_type="text/html", body="<!doctype html>")
+                    return route.continue_()
+
+                context.route("**/*", serve)
+                page = context.new_page()
+                page.set_default_timeout(60000)
+                if case == "upgrade":
+                    # 普通浏览器仍应自动注册，之后让同一个标签切换成旧版内嵌访问。
+                    page.goto(base + "/home", wait_until="domcontentloaded")
+                    page.wait_for_function("() => !!navigator.serviceWorker.controller")
+                page.add_init_script("""(() => {
+                    if (window.top !== window || location.origin !== """ + json.dumps(base) + """) return;
+                    const snapshot = """ + json.dumps(identity) + """;
+                    window.ihomyHost = {postMessage: s => queueMicrotask(() => window.ihomyHost.onmessage({
+                        data: JSON.stringify({...snapshot, id: JSON.parse(s).id})
+                    }))};
+                })()""")
+                page.goto(base + "/games/pool?via=qa", wait_until="commit")
+                page.wait_for_function(CONTENT_PROBES["games-pool"])
+                page.wait_for_function("""async () => !navigator.serviceWorker.controller &&
+                    (await navigator.serviceWorker.getRegistrations()).length === 0""", polling=150)
+                assert page.evaluate("""() => !!window.ihomyHost && location.pathname === '/games/eight-ball' &&
+                    location.search === '?via=qa' && !document.querySelector('.route-unavailable')""")
+                if case == "stale":
+                    assert len(scripts) == 2, "旧脚本应仅自动重试一次"
+                print("Hosted page", case, "ok", flush=True)
+                context.close()
+        finally:
+            browser.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--instance", type=Path, default=DEFAULT_INSTANCE)
-    run(parser.parse_args().instance)
+    location = parser.parse_args().instance
+    run(location)
+    hosted_updates(location)

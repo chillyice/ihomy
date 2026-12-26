@@ -30,6 +30,7 @@ data class Palette(
     val leaf: Color,
     val leafInk: Color,
     val leafWash: Color,
+    val dialogScrim: Color,
 ) {
     /** 暖居主题有专门的纸纹 / 书布装帧 */
     val isWarm: Boolean get() = id == ThemePalettes.WARM
@@ -61,6 +62,7 @@ object ThemePalettes {
     }
 
     val warmDawn = Palette(
+        dialogScrim = Color(0x573A2E22),
         id = WARM,
         isDark = false,
         bg = Color(0xFFF1E7D6),
@@ -85,6 +87,7 @@ object ThemePalettes {
     )
 
     val warmDusk = Palette(
+        dialogScrim = Color(0x9E0C0805),
         id = WARM,
         isDark = true,
         bg = Color(0xFF241A12),
@@ -109,6 +112,7 @@ object ThemePalettes {
     )
 
     val guangchenDawn = Palette(
+        dialogScrim = Color(0x6B261D15),
         id = GUANGCHEN,
         isDark = false,
         bg = Color(0xFFEDE4D3),
@@ -133,6 +137,7 @@ object ThemePalettes {
     )
 
     val guangchenDusk = Palette(
+        dialogScrim = Color(0x94040810),
         id = GUANGCHEN,
         isDark = true,
         bg = Color(0xFF0F1A2E),
@@ -157,6 +162,7 @@ object ThemePalettes {
     )
 
     val liquidDawn = Palette(
+        dialogScrim = Color(0x520E1C32),
         id = LIQUID,
         isDark = false,
         bg = Color(0xFFDCE8FA),
@@ -181,6 +187,7 @@ object ThemePalettes {
     )
 
     val liquidDusk = Palette(
+        dialogScrim = Color(0x94040A14),
         id = LIQUID,
         isDark = true,
         bg = Color(0xFF0B1424),

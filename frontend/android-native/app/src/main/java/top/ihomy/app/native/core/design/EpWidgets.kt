@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.onFocusChanged
@@ -71,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import kotlin.math.floor
 
 // ---------- 页面脚手架(手机页头 + 平板居中主区 + 可选面包屑) ----------
@@ -662,6 +667,16 @@ fun EpBreadcrumb(label: String, onHome: () -> Unit) {
     }
 }
 
+// 与 Web 的 --overlay-scrim 共用六档色值。替换系统黑色遮罩，避免再次叠加一层。
+@Composable
+private fun dialogBackdrop(): Color {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return Color.Transparent
+    SideEffect {
+        if (window.attributes.dimAmount != 0f) window.setDimAmount(0f)
+    }
+    return LocalPalette.current.dialogScrim
+}
+
 @Composable
 fun EpDialog(
     title: String,
@@ -678,7 +693,7 @@ fun EpDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(dialogBackdrop()).padding(horizontal = 16.dp)) {
             val top = maxHeight * 0.14f
             // 常规表单只滚动内容，保存和取消保持可见。极矮的键盘视口允许整窗滚动。
             val pinFooter = footer != null && maxHeight - top >= 240.dp
@@ -776,7 +791,7 @@ fun EpConfirmDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(dialogBackdrop()).padding(horizontal = 16.dp)) {
             val top = maxHeight * 0.18f
             Box(
                 modifier = Modifier.fillMaxSize().padding(top = top),
@@ -1083,6 +1098,7 @@ fun EpRadio(
     selected: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    minHeight: Dp = 32.dp,
 ) {
     val palette = LocalPalette.current
     val radioColor = if (palette.isDark) {
@@ -1093,7 +1109,11 @@ fun EpRadio(
     Row(
         modifier = Modifier
             .padding(end = 30.dp)
-            .height(32.dp)
+            .heightIn(min = minHeight)
+            .semantics {
+                role = Role.RadioButton
+                this.selected = selected
+            }
             .epClickable(enabled = enabled, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

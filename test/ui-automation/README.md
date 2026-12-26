@@ -1,16 +1,107 @@
 # UI 自动化(ui-automation)
 
-本目录存放 **UI 黑盒自验证**的方法说明与**截图证据**。当前 UI 自动化以「内置浏览器(IAB)黑盒 GUI + 截图管线」方式执行,用于脑图等前端交互模块的验收;证据以截图形式落盘归档。
+这里保存 Web 与原生端的页面对照方法、采集脚本和脑图交互用例的历史截图。多端检查使用[本机隔离实例](../automation/README.md)的虚构账号。本机批量结果放在 Git 忽略的目录或临时目录。GitHub Actions 只为合成数据生成短期对照产物。不得上传账号文件、真实照片、认证信息或无障碍树。
 
 ## 目录
 
 ```
 ui-automation/
 ├── README.md                 # 本文件:方法 + 证据规范
+├── native_pages.json         # 各端共用的页面、参数和别名
+├── matrix_fixture.py         # 仅允许回环地址的虚构实例及步数分享样本
+├── android_matrix.py         # ADB 前台校验、无障碍树、屏幕恢复和新增 ANR 检查
+├── check_android_live.py     # 反复切换前后台，检查进程、启动编号与应用异常
+├── emulator_ready.py         # 模拟器开机后的连续响应检查
+├── matrix_report.py          # 生成本机逐页对照索引
+├── web_matrix.py             # 以 Chromium 和 WebKit 采集 Web 基准
+├── editor_flows.py           # 交互、失败恢复、冲突和写请求检查
+├── check_pwa.py              # 断开网络后复查前端缓存
+├── ci_*.py、ci_*.sh          # GitHub 临时实例、模拟器与跨端响应回放
+├── test_*.py                 # 离线回归
 └── gui-test-screenshots/     # 脑图 GUI 自验证截图证据(23 张,MM-101~133)
 ```
 
-## 截图证据规范
+## 手机和平板的浅色、深色对照
+
+在仓库根执行。准备 Python 3、Playwright 的 Chromium、JDK 21、Android SDK 和 `ihomy34` AVD。默认本机实例的账号文件位于 Git 忽略的 `data/automation`。其他隔离实例用 `--instance` 指向相应目录，同时把命令中的端口替换为该实例的端口。测试脚本只允许 `127.0.0.1`、独立调试包和官方模拟器。
+
+先完成本机实例初始化和检查，再编译调试包。编译和浏览器采集都结束后启动模拟器，避免在宿主内存不足时并发执行 Gradle、Vite 和冷启动。
+
+```powershell
+python -X utf8 -B -m unittest discover -s test/ui-automation -p 'test_*.py'
+node scripts/check-native-colors.mjs
+node scripts/check-native-tools.mjs
+node frontend/ios-native/settings-icons.mjs --check
+$pages = 'primary,family,content,toolkit,panels,more,standalone,embedded,game-pages,matches,players,links'
+$qa = Join-Path $env:TEMP 'ihomy-ui'
+python -X utf8 test/ui-automation/web_matrix.py --pages auth --output "$qa/w"
+python -X utf8 test/ui-automation/web_matrix.py --pages $pages --output "$qa/w"
+
+Push-Location frontend/android-native
+.\gradlew.bat --max-workers=1 --no-parallel '-Pihomy.apiBase=http://127.0.0.1:15173/api' '-Pihomy.applicationId=top.ihomy.app.qa' :app:assembleDebug :app:testDebugUnitTest
+Pop-Location
+.\scripts\start-android.ps1 -RecoverSystemDialog
+adb -s emulator-5554 reverse tcp:15173 tcp:15173
+adb -s emulator-5554 install -r -t frontend/android-native/app/build/outputs/apk/debug/app-debug.apk
+python -X utf8 test/ui-automation/android_matrix.py --pages auth --password-probe --output "$qa/a"
+```
+
+- 启动器在冷启动 AVD 前检查前台构建、CPU、分页和可用内存，连续三次满足条件才继续。本机 `ihomy34` 即便请求 2048 MiB，实测虚拟机仍使用 2560 MiB，渲染和虚拟化另占约 768 MiB，因此启动前至少预留 5376 MiB 可用内存。新开设备还要连续三次满足模拟器 CPU 负载要求。已经运行的设备直接检查实际响应，避免电脑繁忙时把可操作的模拟器误报为超时。不载入快照，也不清除 AVD 数据。Windows 采集脚本在切换尺寸前等待至少 1536 MiB 可用内存。冷启动应用前，确认桌面实际获得焦点、系统负载低于虚拟核数的 75%、ADB 在 2.5 秒内响应，且宿主可用内存连续三次至少 2048 MiB。只在已确认宿主容量足够时使用 `-SkipLoadCheck`。连续 65 秒满足开机完成、焦点有效、ADB 响应正常且没有新 ANR 或崩溃，才进入应用验证。可选的 `-RecoverSystemDialog` 仅对当前聚焦、来源核实的系统进程无响应框点「等待」。历史 `LAST ANR` 不代表当前卡死。
+- 脚本默认打开交互式模拟器。只需要后台采集时再加 `-Headless`。登录前的测试从空白调试包开始，`--password-probe` 只输入临时样例，检查登录和注册的掩码、显示、隐藏及清空，不提交。使用本机清单中的虚构家长登录，首登按页面完成协议用例，然后执行下列命令。切换账号前退出调试包，保留正式应用的所有数据。
+- 复现后台消息服务问题时，先在本机回环包 `top.ihomy.app.reviews26` 登录虚构家庭并开启后台消息提醒。保留 `adb reverse tcp:19482 tcp:19482` 端口映射，在应用前台运行 `python -X utf8 test/ui-automation/check_android_live.py`。默认 15 轮，每轮打开 11 次链接，隔轮回一次桌面。旧的系统服务事件不计入应用。要求进程与 `LiveService` 的 `lastStartId` 均保持不变，并且没有新增应用无响应或崩溃。`am start -W` 时间只表示系统处理导航的等待时间，页面内容仍要通过截图和可见控件复核。
+- `--pages` 可填分组或单个页面，例如 `settings-storage,loan`。`--modes` 默认覆盖 `phone-dawn,phone-dusk,tablet-dawn,tablet-dusk`，手机 393×851、平板 1280×800 是逻辑尺寸。两端主题均默认暖居。`--resume` 跳过已经生成状态文件的项，重测失败项时指定其代号并省略该参数。在输出目录建立 `stop` 文件可在下一页前中断。
+- Web 禁止访问外站、下载和播放音频。Android 采集前确认前台为目标包，离开后恢复原屏幕尺寸与密度。保险箱只记录检查状态。出现登录或协议拦截会中止业务页采集，应用有新增 ANR 或崩溃时报错。每页状态只描述本次采集结果，需继续并排核对内容、层次、滚动区、按钮、颜色及实际操作。
+- iOS 的模拟器检查使用 `frontend/ios-native/IhomyTests/NativeLayoutTests.swift` 和本地模拟响应。GitHub Actions 分别运行 iPhone 与 iPad，将截图作为临时产物。对照同名页面时预留系统状态栏和安全区，明确区分模拟响应与联机验证。
+
+```powershell
+python -X utf8 test/ui-automation/android_matrix.py --pages $pages --output "$qa/a"
+python -X utf8 test/ui-automation/matrix_report.py --web "$qa/w" --android "$qa/a" --output "$qa/report.html"
+# 仅移除本次测试创建的反向端口和专用测试包
+adb -s emulator-5554 reverse --remove tcp:15173
+adb -s emulator-5554 uninstall top.ihomy.app.qa
+```
+
+打开 `report.html` 查看同名页面。索引按分组、设备与模式筛选，左右方向键翻页。加上 `--ios "$qa/i"` 可并排显示 iOS 图，目录格式与 Android 相同，例如 `i/phone-dawn/login.png`。索引使用相对链接，转移证据时一起移动整组目录。
+
+### 扩充浏览器、应用与桌面对照
+
+当前清单包含 165 个页面入口，含同页不同参数和旧链接。手机、平板各有浅深两种模式。桌面对比 Chromium 和 WebKit 的 1440×900 视口。WebKit 的 iPhone、iPad 视口分别是 402×874 和 1032×1376。浏览器测试能检查 Web 的 Safari 兼容性，不能代替 macOS 安装 PWA、系统权限和实体设备验收。
+
+在安装 Playwright 两个引擎且本机隔离实例就绪后，可在启动 AVD 前继续运行。登录前页面必须与业务页分开。编辑测试会拦截页面写操作，并检查提交内容和顺序，不向站外发送请求。
+
+```powershell
+$mobile = 'phone-dawn,phone-dusk,tablet-dawn,tablet-dusk'
+$desktop = 'desktop-dawn,desktop-dusk'
+$apple = 'iphone-dawn,iphone-dusk,ipad-dawn,ipad-dusk,mac-dawn,mac-dusk'
+foreach ($group in @('auth', $pages)) {
+    python -X utf8 test/ui-automation/web_matrix.py --pages $group --modes $desktop --output "$qa/w"
+    python -X utf8 test/ui-automation/web_matrix.py --pages $group --engine webkit --modes $apple --output "$qa/w"
+}
+python -X utf8 test/ui-automation/editor_flows.py --modes "$mobile,$desktop"
+python -X utf8 test/ui-automation/editor_flows.py --engine webkit --modes $apple
+python -X utf8 test/ui-automation/check_pwa.py --instance data/automation
+# 先把同一候选版本的 iOS 原生与内嵌截图按设备和明暗归入 i 目录
+python -X utf8 test/ui-automation/matrix_report.py --web "$qa/w" --android "$qa/a" --ios "$qa/i" --webkit "$qa/w" --output "$qa/report.html"
+```
+
+- `editor_flows.py` 在每个设备与明暗组合各跑十一项。检查博客封面、日记编辑、日记翻书、记账与周期设置、影视详情、接收分享、Flash 失败后重试、脑图保存与冲突、健康分享重试、光影实验台恢复和照片瀑布。Chromium 与 WebKit 各六种组合，全量为 132 项。照片瀑布要在失败重试后点开实际可见的照片，确认大图解码并返回。健康分享区分网络暂时失败与链接失效。光影测试优先通过 `WEBGL_lose_context` 触发真实丢失，缺少该扩展时会在日志标为 `event`。恢复后要保留开窗角度，并能点击手动控制。
+- `check_pwa.py` 使用 Chromium 的 Service Worker 和 CDP。先确认页面由 Service Worker 接管，再同时切断请求并覆盖浏览器联网状态，检查手动重试、离线返回缓存首页和恢复网络后重开原始路径。未加载过的登录页要显示提示，已输入内容的页面不能因此强制重载。
+- 壁纸使用本机独立明暗偏好。分别指定两种模式，检查时钟和三张卡片互不遮挡、相片实际解码、光影页面主控按钮露出且中心可点。iOS 原生布局测试临时设置壁纸偏好，测试结束恢复原值。
+- 报告中的「已采集」只表示有对应图片或元数据。浏览器和安卓的异常需单独复查。保险箱只允许状态证明，iOS 保存固定的 `{"protected":true,"checked":true}`。不采集画面、标题、保险箱内容和密码，旧版缺少状态的结果显示「不采集」。
+- 安卓宿主在 12 秒未绘制时提供手动重试，75 秒未收到有效回调则终止本次加载。测试要确认本次进程、本次导航、最终路径、明暗、可见视口和指定控件。仅专用回环调试包 `top.ihomy.app.reviews26` 对 `http://127.0.0.1:19482` 发出这些检查信号。常规 `.qa` 包用于本机界面检查。正式包不暴露调试信号。
+- 一致性脚本逐项核对 Web 色值、计量单位、城市、天气码和字体文件。改动和风天气字体时，同时检查 Android 字体、iOS 的 `UIAppFonts` 与 XcodeGen 资源路径。请保留对应授权文件。
+
+### GitHub 上的验证与打包
+
+| 工作流 | 可选项与检查范围 | 结果与边界 |
+|---|---|---|
+| `android-native-check.yml` | `layouts` 运行安卓和 Web，叠加 `webkit` 补齐 WebKit 与桌面。原生及内嵌组分开，开机后先检查系统响应 | 回环 APK 只用于隔离实例。`release` 额外生成未签名正式 APK，交付前离线签名并和已安装包核对证书 |
+| `ios-native-check.yml` | 默认在 iPhone、iPad 运行原生布局与设置入口，iPhone 另跑单元测试、设备 Release 编译。`hosted` 单独运行同版本 Web 构建和合成接口回放 | 保留各模式截图。布局采集和设置点击之间重启一次模拟器。只有 XCTest 启动前的系统建连失败可重启同一台模拟器一次。断言、已启动的测试和应用崩溃都保留失败 |
+| `ios-native-testflight.yml` | 手动触发，默认 `upload=false`。归档时在临时构建机本地签名，导出时由 Xcode 使用分发证书与 App Store 描述文件 | 下载前核验正式签名、三个组件的 App Group、版本与构建号。选择 `upload=true` 会直接向 App Store Connect 上传，需要独立授权 |
+
+GitHub 验证使用临时 MySQL、Redis 和后端，只有前端绑定回环端口。iOS 的内嵌流程通过本机回放服务读取同一版本的合成响应，原生页使用固定测试数据。比较前核对提交号、运行号和产物摘要。除专用重试外，漏页、错误页、错误重定向、宿主无响应或应用崩溃都应查明原因。完整原图、屏幕方向、相同业务数据与视觉判断要分开记录。
+
+## 脑图截图证据规范
 
 - **命名**:`<模块前缀>-<用例号>_<要点>.png`,如 `m117_bold_applied.png`(模块=脑图,用例 MM-117,要点=加粗已应用)。
 - **对应关系**:每张截图对应 `cases/功能测试用例.md` §32 的一条 MM 用例,用例号见文件名前缀。

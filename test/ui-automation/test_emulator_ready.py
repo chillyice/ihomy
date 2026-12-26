@@ -66,6 +66,15 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(self.device.call.call_count, 3)
         self.device.shell.assert_not_called()
 
+    def test_cold_boot_waits_for_quiet_system_services(self):
+        idle = b"4\n0.60 1.20 1.08 1/1039 1200\n"
+        busy = b"4\n9.35 5.47 2.13 1/2474 4362\n"
+        self.device.call.side_effect = [idle, idle, busy, idle, idle, idle]
+        with patch.object(ready.time, "sleep"), patch.object(ready, "snapshot", return_value=(self.launcher, "")):
+            ready.wait_ready(self.device, 10, 0, False, check_guest_load=True)
+        self.assertEqual(self.device.call.call_count, 6)
+        self.device.shell.assert_not_called()
+
     def test_reject_reused_port_before_probing_or_tapping(self):
         self.device.call.return_value = b"another_device\r\nOK\r\n"
         with patch.object(ready, "snapshot") as probe, self.assertRaisesRegex(RuntimeError, "changed"):

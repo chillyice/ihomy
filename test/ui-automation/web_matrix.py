@@ -137,6 +137,7 @@ METRICS = """() => {
         width: innerWidth, height: innerHeight, scrollWidth: doc.scrollWidth,
         dark: doc.classList.contains('dark'), painted: !!root?.innerText.trim() || !!root?.querySelector('canvas, video'),
         palette: Object.fromEntries(variables.map(k => [k, style.getPropertyValue(k).trim()])),
+        unavailable: !!root?.querySelector('.route-unavailable, :scope > button:only-child'),
         blocked: !!document.querySelector('.agreement-dialog[open] .actions'),
         busy: !dialogReady || Array.from(document.querySelectorAll('.el-loading-mask, [aria-busy="true"]')).some(el => el.offsetHeight > 0),
     }
@@ -154,6 +155,34 @@ def card_entry(shell, zh, en):
 
 
 CONTENT_PROBES = {
+    "cascade": """() => [...document.querySelectorAll('.pc-overlay .leaf-card img')].some(image => {
+        if (!image.complete || image.naturalWidth < 1) return false;
+        const r = image.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        return r.width > 60 && r.height > 32 && cx > 0 && cx < innerWidth && cy > 60 && cy < innerHeight &&
+            document.elementFromPoint(cx, cy)?.closest('.leaf-card') === image.closest('.leaf-card');
+    })""",
+    "games-eight-ball": """() => {
+      const canvas = document.querySelector('.pool-table canvas.pool-surface');
+      return canvas?.width >= 120 && canvas.height >= 120 && canvas.offsetWidth >= 120 && canvas.offsetHeight >= 120 &&
+        document.querySelector('.pool-table canvas.pool-cloth')?.width >= 120;
+    }""",
+    "games-chinese-checkers": """() => {
+      const board = document.querySelector('.cc-board');
+      return board?.offsetWidth >= 120 && board.offsetHeight >= 120 && board.querySelector('svg.cc-drawing') &&
+        board.querySelectorAll('button.cc-cell').length === 121 && board.querySelector('.cc-cell')?.offsetWidth > 0;
+    }""",
+    "games-gomoku": """() => {
+      const board = document.querySelector('.gm-board');
+      return board?.offsetWidth >= 120 && board.offsetHeight >= 120 &&
+        board.querySelectorAll('button.gm-point').length === 225 && board.querySelector('.gm-point')?.offsetWidth > 0;
+    }""",
+    "games-mahjong": """() => {
+      const cover = document.querySelector('.mj-shell .cover');
+      const start = cover?.querySelector('button.start-btn');
+      return start?.offsetWidth > 0 && !start.disabled &&
+        cover.querySelector('button.rules-option[aria-checked="true"]')?.offsetWidth > 0;
+    }""",
     "wallpaper": """() => {
         const clock = document.querySelector('.wp-ambient .wp-time');
         const photo = document.querySelector('.wpw-photos .wp-viewport img');
@@ -247,6 +276,9 @@ CONTENT_PROBES = {
 }
 
 
+CONTENT_PROBES["games-pool"] = CONTENT_PROBES["games-eight-ball"]
+
+
 def review(context, base, mode, label, path, output):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     page = context.new_page()
@@ -291,6 +323,8 @@ def review(context, base, mode, label, path, output):
             flags.append("overflow")
         if info["dark"] != mode.endswith("-dusk") and not destination(path).startswith(("/bit-pouch", "/kada")):
             flags.append("theme")
+        if info["unavailable"]:
+            flags.append("unexpected-page")
         if not info["painted"] or info["busy"]:
             flags.append("loading")
         if info["blocked"]:

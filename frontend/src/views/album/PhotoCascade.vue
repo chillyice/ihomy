@@ -21,6 +21,7 @@
             @mouseleave="resumeCard(c)"
             @touchstart="pauseCard(c)"
             @touchend="resumeCard(c)"
+            @touchcancel="resumeCard(c)"
             @click.stop="openViewer(c)"
           >
             <AlbumThumbnail :url="c.photo.url" :alt="c.photo.description || ''" />
@@ -39,7 +40,13 @@
       </div>
     </div>
 
-    <div v-if="!loading && !photos.length" class="cascade-empty">
+    <div v-if="loading" class="cascade-empty" role="status">{{ $t('common.loading') }}</div>
+    <div v-else-if="failed" class="cascade-empty" role="alert">
+      <el-empty :description="$t('common.loadFailed')">
+        <el-button type="primary" @click="load">{{ $t('common.retry') }}</el-button>
+      </el-empty>
+    </div>
+    <div v-else-if="!photos.length" class="cascade-empty">
       <el-empty :description="$t('cascade.empty')" />
     </div>
 
@@ -51,6 +58,7 @@
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { Close } from '@element-plus/icons-vue'
 import { photoApi } from '@/api'
+import { useAppStore } from '@/stores/app'
 import PhotoViewer from '@/components/PhotoViewer.vue'
 import { usePlaybackLighting } from '@/utils/useSunLight'
 import AlbumThumbnail from '@/components/AlbumThumbnail.vue'
@@ -63,6 +71,9 @@ const stage = ref(null)
 const photos = ref([])
 const cards = ref([])
 const loading = ref(true)
+const appStore = useAppStore()
+const failed = ref(false)
+let loadId = 0
 const viewerVisible = ref(false)
 const viewerIdx = ref(0)
 
@@ -71,6 +82,7 @@ let spawnTimer = null
 let fadeTimers = []
 
 const clearTimers = () => {
+  loadId++
   if (spawnTimer) {
     clearInterval(spawnTimer)
     spawnTimer = null
@@ -89,9 +101,13 @@ const turnCard = (card) => {
   card.headingRight = !card.headingRight
 }
 
-const spawnCard = () => {
+const spawnCard = (index = -1) => {
   if (!photos.value.length) return
-  const photo = photos.value[Math.floor(Math.random() * photos.value.length)]
+  const photo = photos.value[index] || photos.value[Math.floor(Math.random() * photos.value.length)]
+  // 首批在不同高度入场。接口返回后即可点开相片，后续卡片仍从屏幕上边缘进入。
+  const first = index >= 0
+  const start = first ? (photos.value.length === 1 ? 0.53 : 0.36 + index * 0.17) : 0
+  const lane = first ? (photos.value.length === 1 ? 0.5 : [0.2, 0.8, 0.45][index]) : Math.random()
   // 窄屏(移动端)缩小卡片尺寸,避免超出视口被 overflow:hidden 裁掉
   const narrow = window.innerWidth < 768
   const maxSize = narrow ? 150 : 220
@@ -103,7 +119,8 @@ const spawnCard = () => {
   const card = {
     key: ++cardSeq,
     photo,
-    x: reach + Math.random() * (room - 2 * reach),
+    x: reach + lane * Math.max(0, room - 2 * reach),
+    start,
     duration: 20 + Math.random() * 12,
     size,
     rot: (Math.random() - 0.5) * 14,
@@ -123,11 +140,11 @@ const spawnCard = () => {
   if (cards.value.length > 20) {
     const old = cards.value[0]
     old.fading = true
-    fadeTimers.push(
-      setTimeout(() => {
-        cards.value = cards.value.filter((c) => c !== old)
-      }, 1500),
-    )
+    const expire = setTimeout(() => {
+      fadeTimers = fadeTimers.filter((t) => t !== expire)
+      cards.value = cards.value.filter((c) => c !== old)
+    }, 1500)
+    fadeTimers.push(expire)
   }
 }
 
@@ -142,6 +159,7 @@ const cardStyle = (c) => ({
   left: c.x + 'px',
   width: c.size + 'px',
   animationDuration: c.duration + 's',
+  animationDelay: -c.duration * c.start + 's',
   '--swing-time': c.swing + 's',
   '--swing-phase': c.phase + 's',
   '--breeze': c.breeze + 'px',
@@ -170,34 +188,42 @@ const formatDate = (d) => {
 const close = () => emit('update:visible', false)
 
 const load = async () => {
+  clearTimers()
+  const request = loadId
   loading.value = true
+  failed.value = false
   cards.value = []
+  photos.value = []
   try {
-    photos.value = (await photoApi.cascade()) || []
-    if (photos.value.length) {
-      for (let i = 0; i < 5; i++) {
-        fadeTimers.push(setTimeout(() => spawnCard(), i * 1000))
-      }
-      spawnTimer = setInterval(spawnCard, 3000)
+    const list = (await photoApi.cascade()) || []
+    if (request !== loadId || !props.visible) return
+    photos.value = list
+    if (!list.length) return
+    const initial = Math.min(3, list.length)
+    for (let i = 0; i < initial; i++) spawnCard(i)
+    for (let i = initial; i < 5; i++) {
+      fadeTimers.push(setTimeout(() => spawnCard(), (i - initial + 1) * 1000))
     }
-  } catch (e) {
-    photos.value = []
+    spawnTimer = setInterval(() => spawnCard(), 3000)
+  } catch {
+    if (request === loadId) failed.value = true
   } finally {
-    loading.value = false
+    if (request === loadId) loading.value = false
   }
 }
 
-// 每次打开重新拉取并起飘落;关闭即停表并清空,避免后台空转(持续动画页性能规范)
 watch(
-  () => props.visible,
-  (v) => {
-    if (v) load()
+  [() => props.visible, () => appStore.generation],
+  ([visible]) => {
+    viewerVisible.value = false
+    if (visible) load()
     else {
       clearTimers()
+      photos.value = []
       cards.value = []
-      viewerVisible.value = false
     }
   },
+  { immediate: true },
 )
 
 onBeforeUnmount(clearTimers)
