@@ -2,10 +2,24 @@ package top.ihomy.app.nativeclient.features
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import top.ihomy.app.nativeclient.core.parsePublicShareLink
 import top.ihomy.app.nativeclient.features.main.NativeRoute
 import top.ihomy.app.nativeclient.features.main.NativeRoutes
 
 class NativeRoutesTest {
+    @Test
+    fun publicLinksKeepMemberNavigationWithoutUpgradingToPrivateRoutes() {
+        for ((url, path) in listOf(
+            "ihomy://album/shared/qa_token?p=sk3" to "/album/shared/qa_token?p=sk3",
+            "ihomy-app:///health/shared/test_1" to "/health/shared/test_1",
+            "https://ihomy.top/album/shared/qa_token" to "/album/shared/qa_token",
+        )) {
+            assertEquals(route(path), NativeRoutes.forPublicShare(requireNotNull(parsePublicShareLink(url))))
+        }
+        val callback = "/storage/baidu/callback?error=access_denied"
+        assertEquals(NativeRoute.Web(callback, "百度网盘授权"), route(callback))
+    }
+
     @Test
     fun shortcutsUseWebPrecedenceAndDoNotReplayOnBack() {
         assertEquals(NativeRoute.Book("loan", "new"), route("/book?tab=loan&voice=1&new=1"))

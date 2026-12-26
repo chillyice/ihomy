@@ -18,7 +18,7 @@ import { isNativeApp } from './utils/platform'
 import { hostSession, isHostedPage } from './native/hostSession'
 import { applyBootTokens, setBootTokens, useUserStore } from './stores/user'
 import { useAppIconStore } from './stores/appIcon'
-import { watchServiceWorkerUpdates } from './utils/chunkHeal'
+import { initialRouteStatus, watchServiceWorkerUpdates } from './utils/chunkHeal'
 
 // 天气图标字体仅在天气面板/光照测试台用,异步加载不阻塞首屏
 import('qweather-icons/font/qweather-icons.css')
@@ -57,7 +57,7 @@ async function preloadNativeSession() {
 async function boot() {
   // 预读失败也必须继续启动(否则整页空白,比游客态更糟)
   await preloadNativeSession()
-  const app = createApp(App)
+  const app = createApp(App, { initialRoute: initialRouteStatus(router) })
   app.use(createPinia())
   if (isHostedPage) {
     // 老版容器注入的资料不能带进新账号。凭证只保留在内存中。

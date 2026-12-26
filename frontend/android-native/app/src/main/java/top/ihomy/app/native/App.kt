@@ -119,6 +119,13 @@ fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = n
         // MainActivity.onResume 已按前台节流规则安排更新检查。
     }
 
+    // 每个外部链接都可能引起 onResume。只在账号准入完成且窗口可见时请求一次后台提醒。
+    LaunchedEffect(authorized, focused, user?.id, user?.familyId) {
+        if (authorized && focused && !LiveController.isRunning()) {
+            LiveController.sync(appContext, user?.familyId != null)
+        }
+    }
+
     // 登录态变化:同步桌面卡片令牌/后台提醒服务;登出清理健康自动同步与卡片口令
     LaunchedEffect(sessionState::class, user?.id, user?.familyId, gate?.generation, gate?.phase) {
         val state = sessionState
@@ -126,7 +133,7 @@ fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = n
         if (state == SessionState.Booting || gate?.phase == AccountGate.Phase.Checking ||
             gate?.phase == AccountGate.Phase.Offline) return@LaunchedEffect
         if (state is SessionState.Authenticated && authorized) {
-            LiveController.sync(appContext, true)
+            if (user?.familyId == null) LiveController.stop(appContext)
             launch { WidgetBridge.syncToken(appContext, env) }
             runCatching { PhotoBackupManager.bind(env, appContext) }
         } else {
@@ -152,14 +159,16 @@ fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = n
 
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    // 公开分享页(健康报表 / 相册)免登录可看,作为全屏层盖在登录页或主壳之上;按返回关闭后回到原页面
-    var closedShareKey by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(authLinkKey) { closedShareKey = null }
+    // 同一条外部分享只消费一次。账号校验通过的成员沿用站内导航，访客只打开公开内容。
+    var closedShareKey by remember(authLinkKey, deepLinkRaw) { mutableStateOf<String?>(null) }
     val shareTarget = remember(authLinkKey, deepLinkRaw) {
         val raw = deepLinkRaw ?: runCatching { context.findActivity()?.intent?.data?.toString() }.getOrNull()
         parsePublicShareLink(raw)
     }
-    val activeShare = shareTarget?.takeIf { it.key != closedShareKey }
+    val pendingShare = shareTarget?.takeIf { it.key != closedShareKey }
+    val awaitingSession = sessionState is SessionState.Booting || (sessionState is SessionState.Authenticated &&
+        (gate == null || gate.phase == AccountGate.Phase.Checking))
+    val activeShare = pendingShare?.takeUnless { awaitingSession || (user != null && gate?.showPages == true) }
 
     CompositionLocalProvider(
         LocalEnvironment provides env,
@@ -200,7 +209,9 @@ fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = n
                                 // 切换家庭时清空返回栈、动态与旧家庭页面的异步任务。
                                 MainShell(
                                     user = state.user,
-                                    deepLinkRaw = deepLinkRaw,
+                                    deepLinkRaw = deepLinkRaw.takeIf { shareTarget == null },
+                                    publicShare = pendingShare,
+                                    onPublicShareHandled = { closedShareKey = it.key },
                                     deepLinkTick = authLinkKey,
                                     shareTick = shareTick,
                                 )

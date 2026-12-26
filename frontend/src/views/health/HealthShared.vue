@@ -8,10 +8,11 @@
       <span>{{ $t('health.shared.loading') }}</span>
     </div>
 
-    <div v-else-if="error" class="card state-card">
-      <div class="state-title">{{ $t('health.shared.expired') }}</div>
-      <div class="state-hint">{{ $t('health.shared.expiredHint') }}</div>
-      <router-link to="/home">
+    <div v-else-if="error" class="card state-card" role="alert">
+      <div class="state-title">{{ $t(error === 'expired' ? 'health.shared.expired' : 'device.reportUnavailable') }}</div>
+      <div class="state-hint">{{ $t(error === 'expired' ? 'health.shared.expiredHint' : 'device.pageUnavailableHint') }}</div>
+      <el-button v-if="error === 'retry'" type="primary" @click="loadShare">{{ $t('common.retry') }}</el-button>
+      <router-link v-else to="/home">
         <el-button type="primary">{{ $t('health.shared.backHome') }}</el-button>
       </router-link>
     </div>
@@ -31,7 +32,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Loading } from '@element-plus/icons-vue'
 import { publicApi } from '@/api'
@@ -40,21 +41,40 @@ import HealthReport from './HealthReport.vue'
 const route = useRoute()
 const data = ref(null)
 const loading = ref(true)
-const error = ref(false)
+const error = ref('')
+let revision = 0
 
 const ownerName = computed(() => data.value?.share?.ownerName || '—')
 const expireText = computed(() => String(data.value?.share?.expireAt || '').slice(0, 10) || '—')
 
-onMounted(async () => {
+async function loadShare() {
+  const request = ++revision
+  const token = route.params.token
+  loading.value = true
+  error.value = ''
+  data.value = null
   try {
-    data.value = await publicApi.healthShared(route.params.token)
-    if (!data.value?.report) error.value = true
+    const snapshot = await publicApi.healthShared(token)
+    if (request !== revision) return
+    if (snapshot?.report) data.value = snapshot
+    else error.value = 'retry'
   } catch (e) {
-    error.value = true
+    if (request !== revision) return
+    error.value = e?.code === 404 || e?.response?.status === 404 || e?.response?.data?.code === 404 ? 'expired' : 'retry'
   } finally {
-    loading.value = false
+    if (request === revision) loading.value = false
   }
-})
+}
+
+// 从一份快照切换到另一份时立即清空前一份，旧请求不能覆盖当前报告。
+watch(
+  () => route.params.token,
+  (token) => {
+    if (token) loadShare()
+    else revision++
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>

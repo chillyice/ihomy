@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import top.ihomy.app.nativeclient.core.net.ApiEnvelopeParser
+import top.ihomy.app.nativeclient.core.net.ApiError
+import top.ihomy.app.nativeclient.features.health.isExpiredHealthShare
 import top.ihomy.app.nativeclient.features.health.HealthReport
 import top.ihomy.app.nativeclient.features.health.HealthSharedResponse
 import top.ihomy.app.nativeclient.features.health.HealthSleepListResponse
@@ -14,6 +16,15 @@ import top.ihomy.app.nativeclient.features.health.hasSyncedData
 import top.ihomy.app.nativeclient.features.health.seriesItems
 
 class HealthReportParityTest {
+    @Test
+    fun onlyMissingShareIsExpired() {
+        assertTrue(isExpiredHealthShare(ApiError.Business(404, "not found")))
+        assertTrue(isExpiredHealthShare(ApiError.Http(404, "not found")))
+        assertFalse(isExpiredHealthShare(ApiError.Transport()))
+        assertFalse(isExpiredHealthShare(ApiError.Http(503, "unavailable")))
+        assertFalse(isExpiredHealthShare(ApiError.Decoding()))
+    }
+
     private val json = ApiEnvelopeParser.json
     private val night = """{"id":1,"stageLevel":"FULL","sleepDate":"2024-08-03","totalMin":435,"remMin":null}"""
     private val report = """

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -203,7 +204,7 @@ fun CinemaDetailScreen(
                                 credits = credits,
                                 playLoading = playLoading,
                                 onPlay = { play() },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).heightIn(min = WidePosterHeight),
                             )
                         }
                     } else {
@@ -330,6 +331,8 @@ private fun DetailMeta(
                 lineHeight = 24.sp,
             )
         }
+        // 对齐 Web 的 .actions { margin-top: auto }。长简介自然撑开，手机保持上下排列。
+        if (LocalDeviceLayout.current.isTablet) Spacer(Modifier.weight(1f))
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

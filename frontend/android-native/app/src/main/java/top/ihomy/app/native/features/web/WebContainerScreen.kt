@@ -488,7 +488,7 @@ private fun confirmHostedLayout(
             if (retries > 0) confirmHostedLayout(view, origin, expectedMode, retries - 1)
             return@postDelayed
         }
-        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format") &&
+        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format", "/wallpaper") &&
             !Regex("/games/[a-z0-9/-]+").matches(route)
         ) return@postDelayed
         view.evaluateJavascript(
@@ -524,9 +524,28 @@ private fun confirmHostedLayout(
                   if (!title?.offsetWidth || !table.slice(1).includes(title.textContent.trim()) ||
                       !start?.offsetWidth || start.disabled) return null;
                 }
+                if (location.pathname === '/wallpaper' && !(() => {
+                    const clock = document.querySelector('.wp-ambient .wp-time');
+                    const photo = document.querySelector('.wpw-photos .wp-viewport img');
+                    const widgets = [...document.querySelectorAll('.wpw-photos, .wpw-task, .wpw-anni')];
+                    if (!clock || !/^[0-9]{2}:[0-9]{2}$/.test(clock.textContent.trim()) ||
+                        !photo?.complete || !photo.naturalWidth || !photo.offsetWidth || widgets.length !== 3 ||
+                        !document.querySelector('.wpw-task .wpw-row')?.offsetWidth ||
+                        !document.querySelector('.wpw-anni .wpw-row')?.offsetWidth) return false;
+                    const range = document.createRange();
+                    range.selectNodeContents(clock);
+                    const time = range.getBoundingClientRect();
+                    const cards = widgets.map(w => w.getBoundingClientRect());
+                    return time.width > 40 && time.height > 20 && cards.every((b, i) =>
+                        b.width > 40 && b.height > 32 && b.left >= -1 && b.right <= innerWidth + 1 &&
+                        b.top >= -1 && b.bottom <= innerHeight + 1 &&
+                        [time, ...cards.slice(0, i)].every(a => a.left >= b.right || b.left >= a.right ||
+                            a.top >= b.bottom || b.top >= a.bottom));
+                })()) return null;
                 if (location.pathname === '/tools/light-lab') {
                     const canvas = root.querySelector('.light-lab-canvas canvas');
                     if (!canvas || canvas.width < 120 || canvas.height < 120 || canvas.clientHeight < 120 ||
+                        canvas.getContext('webgl2')?.isContextLost() !== false ||
                         !root.querySelector('.light-lab .hud-title')?.offsetWidth) return null;
                 }
                 if (location.pathname === '/games/mahjong3d') {
@@ -602,6 +621,7 @@ private fun confirmHostedLayout(
             if (mode == expectedMode && mode == previousMode && mode in setOf("dawn", "dusk")) {
                 val proof = when (route) {
                     "/games/guandan", "/games/baohuang", "/games/gouji" -> " card"
+                    "/wallpaper" -> " clock"
                     "/games/mahjong3d" -> " rules"
                     "/games/embed/bubble" -> " menu"
                     "/games/web/73004" -> " frame"

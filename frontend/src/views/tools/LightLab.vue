@@ -314,11 +314,15 @@ const { isMobile, isTablet } = useDevice()
 const ready = ref(false)
 const failed = ref(false)
 let compactRenderer = false
+let startupTimer = null
+let recovering = false
+let savedView = null
 let shadowSize = 2048
 
 // 保留同一套场景和 PCSS 算法，限制高密度屏幕的离屏缓冲区。旋转或分屏时重新计算。
 function resizeRenderer(w, h) {
-  const scale = compactRenderer ? Math.min(1.5, Math.sqrt(1050000 / Math.max(1, w * h))) : 2
+  const pixelBudget = recovering ? 580000 : 1050000
+  const scale = compactRenderer ? Math.min(1.5, Math.sqrt(pixelBudget / Math.max(1, w * h))) : 2
   renderer.setDrawingBufferSize(w, h, Math.min(scale, window.devicePixelRatio || 1))
   renderer.domElement.style.width = w + 'px'
   renderer.domElement.style.height = h + 'px'
@@ -417,9 +421,10 @@ function init() {
   const w = container.clientWidth || window.innerWidth
   const h = container.clientHeight || window.innerHeight
 
-  compactRenderer = isMobile.value || isTablet.value
-  shadowSize = compactRenderer ? 1024 : 2048
+  compactRenderer = recovering || isMobile.value || isTablet.value
+  shadowSize = recovering ? 512 : compactRenderer ? 1024 : 2048
   renderer = new THREE.WebGLRenderer({ antialias: !compactRenderer })
+  renderer.domElement.addEventListener('webglcontextlost', onContextLost)
   resizeRenderer(w, h)
   renderer.shadowMap.enabled = shadowOn.value
   renderer.shadowMap.type = shadowMode.value === 'pcss' ? THREE.BasicShadowMap : THREE.PCFShadowMap
@@ -433,10 +438,10 @@ function init() {
 
   camera = new THREE.PerspectiveCamera(CAMERA_FOV, w / h, CAMERA_NEAR, CAMERA_FAR)
   // 默认机位:房间北侧朝南拍,完整框住窗户+整张桌子+抽屉,上下留白
-  camera.position.copy(CAMERA_POS)
+  camera.position.copy(savedView?.camera ?? CAMERA_POS)
 
   controls = new OrbitControls(camera, renderer.domElement)
-  controls.target.copy(CAMERA_TARGET)
+  controls.target.copy(savedView?.target ?? CAMERA_TARGET)
   controls.enableDamping = !reducedMotion.value
   controls.dampingFactor = 0.08
   controls.minDistance = 0.6
@@ -481,6 +486,10 @@ function init() {
 
   // 手动光源(初始平行光,默认隐藏;进入手动模式才显示)
   applyLightType()
+  if (savedView?.light) {
+    manualLight.position.copy(savedView.light)
+    gizmo.position.copy(savedView.light)
+  }
   syncLightVisibility()
 
   // 给所有材质注入 PCSS 软硬度 uniform(共享引用,HUD 滑杆改动即时生效)
@@ -502,10 +511,12 @@ function init() {
   window.addEventListener('resize', onResize)
   document.addEventListener('visibilitychange', onVisibility)
 
-  // 初始时间 = 济南当前时刻
-  const nowJinan = new Date(Date.now() + TZ_OFFSET_HOURS * 3600000)
-  dateStr.value = nowJinan.toISOString().slice(0, 10)
-  minutesOfDay = nowJinan.getUTCHours() * 60 + nowJinan.getUTCMinutes()
+  // 仅第一次打开使用济南当前时刻，图形上下文恢复后继续用户选中的日期与时间。
+  if (!dateStr.value) {
+    const nowJinan = new Date(Date.now() + TZ_OFFSET_HOURS * 3600000)
+    dateStr.value = nowJinan.toISOString().slice(0, 10)
+    minutesOfDay = nowJinan.getUTCHours() * 60 + nowJinan.getUTCMinutes()
+  }
 
   loop()
 }
@@ -1252,6 +1263,9 @@ function loop(now) {
 }
 
 function dispose() {
+  clearTimeout(startupTimer)
+  startupTimer = null
+  renderer?.domElement.removeEventListener('webglcontextlost', onContextLost)
   if (rafId) {
     cancelAnimationFrame(rafId)
     rafId = null
@@ -1278,7 +1292,11 @@ function dispose() {
   renderer?.domElement.remove()
   renderer = null
   controls = null
+  dragging = false
+  camera = null
   sunLight = null
+  lampLight = null
+  lampShadeMat = null
   scene = null
   lastFrameMs = lastTickMs = lastHudFlushMs = null
 }
@@ -1315,21 +1333,59 @@ watch([lat, lng, dateStr], () => {
   }
 })
 
-function start() {
-  failed.value = false
-  // 首帧先交给宿主和返回按钮，避免大着色器初始化阻塞整个页面。
+function onContextLost(event) {
+  if (event.currentTarget !== renderer?.domElement) return
+  event.preventDefault()
+  if (ready.value) {
+    savedView = {
+      camera: camera.position.clone(),
+      target: controls.target.clone(),
+      light: manualLight?.position.clone(),
+    }
+  }
+  recoverRenderer()
+}
+
+function recoverRenderer() {
+  ready.value = false
+  dispose()
+  if (recovering || typeof WebGL2RenderingContext === 'undefined') {
+    failed.value = true
+    return
+  }
+  // 给 WebKit 的图形进程留出重启时间。自动降低一次缓冲区开销，仍失败时交由用户重试。
+  recovering = true
+  startupTimer = setTimeout(prepareScene, 1500)
+}
+
+function prepareScene() {
+  // 先让宿主和返回按钮绘制。WKWebView 刚显示时可能暂时没有动画帧。
+  const launch = () => {
+    clearTimeout(startupTimer)
+    startupTimer = null
+    if (rafId) cancelAnimationFrame(rafId)
+    rafId = null
+    if (!canvasRef.value) return
+    try {
+      init()
+      if (renderer.getContext().isContextLost()) return recoverRenderer()
+      ready.value = true
+    } catch (error) {
+      console.warn('[light-lab] renderer unavailable', error?.name)
+      recoverRenderer()
+    }
+  }
+  startupTimer = setTimeout(launch, 300)
   rafId = requestAnimationFrame(() => {
-    rafId = requestAnimationFrame(() => {
-      try {
-        init()
-        ready.value = true
-      } catch (error) {
-        dispose()
-        failed.value = true
-        console.warn('[light-lab] renderer unavailable', error?.name)
-      }
-    })
+    rafId = requestAnimationFrame(launch)
   })
+}
+
+function start() {
+  if (startupTimer !== null || renderer) return
+  failed.value = false
+  recovering = false
+  prepareScene()
 }
 
 onMounted(() => {

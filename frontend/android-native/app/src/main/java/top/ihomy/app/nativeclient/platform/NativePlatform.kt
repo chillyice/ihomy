@@ -26,7 +26,6 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
 import top.ihomy.app.nativeclient.platform.reminder.ReminderNotifier
 import kotlinx.coroutines.CancellationException
@@ -613,16 +612,19 @@ object LiveController {
 
     fun start(context: Context) {
         val app = context.applicationContext
+        if (!LiveService.requestStart()) return
         try {
             val intent = Intent(app, LiveService::class.java).setAction(LiveService.ACTION_START)
-            ContextCompat.startForegroundService(app, intent)
+            if (app.startForegroundService(intent) == null) LiveService.startFailed()
         } catch (e: Exception) {
+            LiveService.startFailed()
             Log.w("IhomyLive", "start live failed", e)
         }
     }
 
     fun stop(context: Context) {
         val app = context.applicationContext
+        LiveService.requestStop()
         runCatching { app.stopService(Intent(app, LiveService::class.java)) }
     }
 

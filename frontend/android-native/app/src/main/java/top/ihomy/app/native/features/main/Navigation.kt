@@ -1,6 +1,7 @@
 package top.ihomy.app.nativeclient.features.main
 
 import java.net.URLDecoder
+import top.ihomy.app.nativeclient.core.PublicShareTarget
 import top.ihomy.app.nativeclient.core.albumPhotoKey
 
 /**
@@ -77,6 +78,11 @@ sealed interface NativeRoute {
 /** 站内路径 → 原生页面;未覆盖的路径保留 WebView 兜底。 */
 object NativeRoutes {
     private val mediaId = Regex("(?:[1-9][0-9]*|[0-9a-fA-F]{32})")
+
+    fun forPublicShare(target: PublicShareTarget): NativeRoute = when (target) {
+        is PublicShareTarget.Album -> NativeRoute.AlbumShared(target.token, target.photoKey)
+        is PublicShareTarget.Health -> NativeRoute.HealthShared(target.token)
+    }
 
     fun isStandalone(path: String): Boolean {
         val page = path.substringBefore('#').substringBefore('?').trimEnd('/')
@@ -274,6 +280,7 @@ object NativeRoutes {
             "/kitchen" -> NativeRoute.Kitchen
             "/kitchen/ingredients" -> NativeRoute.KitchenIngredients
             "/storage/files" -> NativeRoute.StorageFiles
+            "/storage/baidu/callback" -> NativeRoute.Web(path, "百度网盘授权")
             "/health" -> NativeRoute.Health(
                 tab = queryParam("tab")?.takeIf { it.isNotBlank() },
                 metric = queryParam("metric")?.takeIf { it.isNotBlank() },

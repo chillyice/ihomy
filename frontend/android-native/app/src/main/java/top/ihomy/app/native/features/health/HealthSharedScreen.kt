@@ -25,8 +25,16 @@ import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpCard
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.LocalPalette
+import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.core.net.decodeEnvelopeData
 import java.net.URLEncoder
+import kotlinx.coroutines.CancellationException
+
+internal fun isExpiredHealthShare(error: Exception): Boolean = when (error) {
+    is ApiError.Business -> error.code == 404
+    is ApiError.Http -> error.status == 404
+    else -> false
+}
 
 /**
  * 健康报表分享快照(公开只读页 `/health/shared/:token`,对应 Web `HealthShared.vue`)。
@@ -42,32 +50,31 @@ fun HealthSharedScreen(
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     var loading by remember(token) { mutableStateOf(true) }
-    var error by remember(token) { mutableStateOf(false) }
+    var expired by remember(token) { mutableStateOf(false) }
+    var attempt by remember(token) { mutableStateOf(0) }
     var data by remember(token) { mutableStateOf<HealthSharedResponse?>(null) }
 
-    LaunchedEffect(token) {
+    LaunchedEffect(token, attempt) {
         loading = true
-        error = false
+        expired = false
         data = null
         try {
             val encodedToken = URLEncoder.encode(token, Charsets.UTF_8.name())
             val result = decodeEnvelopeData<HealthSharedResponse>(
                 env.http.get("/public/health/share/$encodedToken"),
             )
-            if (result.report == null) {
-                error = true
-            } else {
-                data = result
-            }
-        } catch (_: Exception) {
-            error = true
+            data = result.takeIf { it.report != null }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            expired = isExpiredHealthShare(error)
         } finally {
             loading = false
         }
     }
 
     EpScaffold(
-        title = "健康报表",
+        title = "健康数据",
         onBack = onBack,
         showBreadcrumb = false,
     ) {
@@ -91,7 +98,7 @@ fun HealthSharedScreen(
                 }
             }
 
-            error -> EpCard(
+            data == null -> EpCard(
                 modifier = Modifier.fillMaxWidth(),
                 padding = PaddingValues(horizontal = 20.dp, vertical = 40.dp),
             ) {
@@ -101,28 +108,37 @@ fun HealthSharedScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = "这份报告已过期或已被删除",
+                        text = if (expired) "这份报告已过期或已被删除" else "暂时无法打开健康报表",
                         color = palette.text,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = "健康报表分享链接只在生成后 7 天内有效，需要的话请让分享人重新分享一次。",
+                        text = if (expired) {
+                            "健康报表分享链接只在生成后 7 天内有效，需要的话请让分享人重新分享一次。"
+                        } else {
+                            "请检查网络连接，稍后再试。"
+                        },
                         color = palette.text2,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.widthIn(max = 420.dp),
                     )
                     EpButton(
-                        text = "回到首页",
-                        onClick = onBack,
+                        text = if (expired) "回到首页" else "重试",
+                        onClick = {
+                            if (expired) onBack() else {
+                                loading = true
+                                attempt++
+                            }
+                        },
                         kind = EpButtonKind.Primary,
                     )
                 }
             }
 
-            data != null -> {
+            else -> {
                 val shared = data!!
                 val report = shared.report
                 if (report != null) {

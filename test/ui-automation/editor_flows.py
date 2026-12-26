@@ -13,7 +13,7 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,cinema-item,share,games-flash,mindmap-edit")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab")
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
 DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004"}
@@ -27,6 +27,7 @@ class Sandbox:
     def __init__(self, base, label):
         self.base = base
         self.fail_once = "/ruffle/ruffle.js" if label == "games-flash" else DETAILS.get(label)
+        self.health_loads = 0
         self.pending = {}
         self.actions = []
         self.errors = []
@@ -37,6 +38,13 @@ class Sandbox:
             return route.fallback()
         path = urlsplit(request.url).path
         if request.method in ("GET", "HEAD"):
+            if path.startswith("/api/public/health/share/"):
+                self.health_loads += 1
+                if self.health_loads == 1:
+                    return route.fulfill(status=503, json={"code": 503, "message": "QA unavailable"})
+                if self.health_loads == 3:
+                    return route.fulfill(json={"code": 404, "message": "QA expired", "data": None})
+                return route.fallback()
             if path == MAP_PATH:
                 family = self.actions.count(("PUT", MAP_PATH)) >= 3
                 tree = {"root": {"data": {"text": "早餐"}, "children": [{"data": {"text": "燕麦"}}]}}
@@ -261,6 +269,45 @@ def share(page, sandbox, expect):
     assert ("POST", "/api/file/upload") not in sandbox.actions
 
 
+def light_lab(page, sandbox, expect):
+    page.wait_for_function(CONTENT_PROBES["tools-light-lab"], timeout=80000)
+    hud = page.locator(".light-lab .hud")
+    hud.locator("input[max='90']").fill("28")
+    canvas = page.locator(".light-lab-canvas canvas")
+    # 有扩展时让驱动丢失上下文；没有扩展的环境也要验证浏览器派发事件后的恢复路径。
+    driver = canvas.evaluate("""node => {
+        node.dataset.first = 'true'
+        const gl = node.getContext('webgl2')
+        if (!gl || gl.isContextLost()) throw Error('missing context')
+        const loss = gl.getExtension('WEBGL_lose_context')
+        if (loss) { loss.loseContext(); return true }
+        node.dispatchEvent(new Event('webglcontextlost', {cancelable: true}))
+        return false
+    }""")
+    expect(page.locator("canvas[data-first]")).to_have_count(0)
+    page.wait_for_function(CONTENT_PROBES["tools-light-lab"], timeout=80000)
+    expect(canvas).to_have_count(1)
+    assert canvas.evaluate("node => node.getContext('webgl2')?.isContextLost() === false")
+    expect(hud.locator("input[max='90']")).to_have_value("28")
+    hud.locator(".hud-seg").first.locator("button").last.click()
+    expect(hud.locator(".hud-coords")).to_be_visible()
+    print("Light Lab context recovery", "driver" if driver else "event", flush=True)
+
+
+def health_share(page, sandbox, expect):
+    alert = page.locator(".shared-page [role=alert]")
+    expect(alert).to_contain_text("暂时无法打开健康报表")
+    expect(alert).not_to_contain_text("已过期")
+    alert.get_by_role("button", name="重试").click()
+    expect(page.locator(".shared-head")).to_contain_text("QA owner")
+    expect(alert).to_have_count(0)
+    page.reload(wait_until="domcontentloaded")
+    expect(alert).to_contain_text("这份报告已过期或已被删除")
+    expect(alert.get_by_role("button", name="重试")).to_have_count(0)
+    expect(page.locator(".shared-head")).to_have_count(0)
+    assert sandbox.health_loads == 3
+
+
 def flash(page, sandbox, expect):
     retry = page.locator(".flash-status.error button")
     expect(retry).to_be_visible()
@@ -335,7 +382,8 @@ def run(args):
     if not set(modes) <= set(allowed):
         raise ValueError("未知设备")
     checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "cinema-item": cinema,
-              "share": share, "games-flash": flash, "mindmap-edit": mindmap}
+              "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
+              "tools-light-lab": light_lab}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")

@@ -2,9 +2,19 @@
 <template>
   <el-config-provider :locale="elLocale">
     <AgreementDialog v-if="gate.locked" :gate="gate" @leave="declineAgreement" />
+    <main v-else-if="initialError" class="route-unavailable">
+      <section class="card" role="alert">
+        <h1>{{ $t(initialError === 'offline' ? 'device.offlinePage' : 'device.pageUnavailable') }}</h1>
+        <p>{{ $t(initialError === 'offline' ? 'device.offlinePageHint' : 'device.pageUnavailableHint') }}</p>
+        <div class="route-actions">
+          <a v-if="!isHostedPage" href="/" @click.left.exact.prevent="openCachedHome">{{ $t('device.backHome') }}</a>
+          <el-button type="primary" @click="retryInitialRoute">{{ $t('common.retry') }}</el-button>
+        </div>
+      </section>
+    </main>
     <!-- 宿主已绘制普通导航。游戏仍需共用移动端的满屏容器、退出前保存和退房处理。 -->
     <MobileLayout v-else-if="isHostedPage && routeReady && isMobile && isMobileGamePath(route.path)" window-host />
-    <router-view v-else-if="standalone || (isHostedPage && routeReady)" v-slot="{ Component, route }">
+    <router-view v-else-if="standalone || (routeReady && (isHostedPage || immersive))" v-slot="{ Component, route }">
       <component :is="Component" :key="route.path" />
     </router-view>
     <template v-else-if="routeReady">
@@ -196,7 +206,42 @@ const immersive = computed(() => !!route.meta.immersive)
 // 路由首次解析完成前 currentRoute 是 START_LOCATION(meta 为空),此时按「非独立页」渲染会先挂载整个
 // 外壳(侧栏/播放器/暖居/首页)再被卸载——独立页(Kada/壁纸)因此会打出一批与它无关的 ihomy 接口
 // (含 OPS 权限 403 弹错、appStore 重复拉首页)。故外壳一律等解析完成后再渲染。
+const startup = defineProps({ initialRoute: { type: Promise, required: true } })
 const routeReady = ref(false)
+const initialError = ref(null)
+
+let openingHome = false
+
+// 首次深链加载失败时 Vue Router 还没有当前页。沿用当前文档的缓存和导航守卫，
+// 避免再次请求 HTML，或让浏览器自动重试失败的深链覆盖用户主动选择的首页。
+async function openCachedHome() {
+  if (openingHome) return
+  openingHome = true
+  try {
+    await router.replace({ name: 'Home' })
+    if (!router.currentRoute.value.name) return
+    initialError.value = null
+    routeReady.value = true
+  } catch {
+    initialError.value = navigator.onLine ? 'unavailable' : 'offline'
+  } finally {
+    openingHome = false
+  }
+}
+
+function retryInitialRoute() {
+  if (!openingHome) window.location.reload()
+}
+
+function onOffline() {
+  if (initialError.value) initialError.value = 'offline'
+}
+
+function onBackOnline() {
+  if (initialError.value === 'offline') retryInitialRoute()
+  else loadFamily()
+}
+
 // 独立站点页(咔哒软件首页等)：完全独立全屏，不套 ihomy 外壳/光影/侧栏/页脚
 const standalone = computed(() => gate.locked || (routeReady.value && !!route.meta.standalone))
 // 全局快捷键:模块级单例,只绑一次;面板状态由这里与 CommandPalette 共享
@@ -297,12 +342,17 @@ onMounted(async () => {
   if (isNative) import('@/native').then((m) => m.bootNative()).catch((e) => console.warn('[native] 初始化失败', e))
   // 界面偏好同步:页面隐藏/关闭前把未发的那次上传发出去(纯事件绑定,不发请求)
   initPrefSync()
-  window.addEventListener('online', loadFamily)
+  window.addEventListener('offline', onOffline)
+  window.addEventListener('online', onBackOnline)
   // 等首次导航解析完再判定独立页,否则会把独立页当普通页初始化一次 ihomy 家庭数据
-  await router.isReady()
-  routeReady.value = true
+  const failure = await startup.initialRoute
+  initialError.value = failure && !navigator.onLine ? 'offline' : failure
+  routeReady.value = !initialError.value
 })
-onBeforeUnmount(() => window.removeEventListener('online', loadFamily))
+onBeforeUnmount(() => {
+  window.removeEventListener('offline', onOffline)
+  window.removeEventListener('online', onBackOnline)
+})
 
 // 壳内冷启动:外壳与首屏真正画出第一帧后,才让原生撤掉系统启动页
 // (MainActivity.watchFirstPaint 轮询这个标记)。撤早了会先闪一帧空白页。
@@ -383,6 +433,40 @@ watch(
 </script>
 
 <style>
+.route-unavailable {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+.route-unavailable .card {
+  width: min(100%, 380px);
+  padding: 28px;
+}
+.route-unavailable h1 {
+  margin: 0;
+  font-size: 20px;
+}
+.route-unavailable p {
+  margin: 10px 0 24px;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+.route-unavailable .route-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 20px;
+}
+.route-unavailable .route-actions a {
+  font-size: 14px;
+  color: var(--color-brand);
+  line-height: 44px;
+}
 .home-load-error {
   position: fixed;
   left: 50%;

@@ -104,7 +104,7 @@ import top.ihomy.app.nativeclient.R
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.auth.FamilySummary
 import top.ihomy.app.nativeclient.core.config.AppConfig
-import top.ihomy.app.nativeclient.core.parsePublicShareLink
+import top.ihomy.app.nativeclient.core.PublicShareTarget
 import top.ihomy.app.nativeclient.core.design.EpGlyph
 import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
@@ -209,6 +209,8 @@ fun MainShell(
     deepLinkRaw: String? = null,
     deepLinkTick: Int = 0,
     shareTick: Int = 0,
+    publicShare: PublicShareTarget? = null,
+    onPublicShareHandled: (PublicShareTarget) -> Unit = {},
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -277,11 +279,15 @@ fun MainShell(
         val route = NativeRoute.Share(pending.receivedAt)
         if (stack.lastOrNull() is NativeRoute.Share) stack[stack.lastIndex] = route else pushRoute(route)
     }
-    // 外部深链(通知/卡片/快捷方式):跳过公开分享与 content/file 地址,其余落到站内页面
+    // 公开分享沿用只读路由和本机功能开关，保留原返回栈。content/file 地址由系统分享入口处理。
     LaunchedEffect(deepLinkTick, user?.id) {
         if (user == null) return@LaunchedEffect
+        if (publicShare != null) {
+            pushRoute(NativeRoutes.forPublicShare(publicShare))
+            onPublicShareHandled(publicShare)
+            return@LaunchedEffect
+        }
         val raw = deepLinkRaw ?: return@LaunchedEffect
-        if (parsePublicShareLink(raw) != null) return@LaunchedEffect
         val path = parseDeepLinkPath(raw) ?: return@LaunchedEffect
         val cleanPath = path.substringBefore('?').substringBefore('#').trimEnd('/').ifEmpty { "/" }
         if (cleanPath == "/" || cleanPath == "/home") {
@@ -896,7 +902,7 @@ private fun routeTitleOf(route: NativeRoute): String = when (route) {
         else -> "计划"
     }
     is NativeRoute.AlbumList -> "相册"
-    is NativeRoute.AlbumShared -> "相册分享"
+    is NativeRoute.AlbumShared -> "相册详情"
     is NativeRoute.Share -> "分享到家庭"
     NativeRoute.Messages -> "消息"
     NativeRoute.Members -> "家庭成员"
@@ -927,7 +933,7 @@ private fun routeTitleOf(route: NativeRoute): String = when (route) {
     is NativeRoute.RecipeEdit -> "编辑菜谱"
     NativeRoute.StorageFiles -> "存储管理"
     is NativeRoute.Health -> "健康"
-    is NativeRoute.HealthShared -> "健康报表"
+    is NativeRoute.HealthShared -> "健康数据"
     is NativeRoute.Item -> "物品定位"
     is NativeRoute.LibraryList -> "书架"
     is NativeRoute.LibraryEdit -> "编辑图书"

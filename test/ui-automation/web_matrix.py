@@ -60,7 +60,8 @@ def open_browser_context(browser, base, mode, theme, session):
         "ihomy:morning:v1": json.dumps({"enabled": False}),
         # test 模式额外开放手机光影。这里与正式 Web、安卓采集保持一致，单独在光影实验室验效果。
         "ihomy:effects": json.dumps({"effectsEnabled": form not in ("phone", "iphone")}),
-        "ihomy-theme": json.dumps({"mode": shade, "theme": theme, "autoMode": False}), **session,
+        "ihomy-theme": json.dumps({"mode": shade, "theme": theme, "autoMode": False}),
+        "ihomy:wallpaper:theme:v1": json.dumps({"mode": shade, "theme": theme, "autoMode": False}), **session,
     }
     origin = {"origin": base, "localStorage": [{"name": k, "value": v} for k, v in prefs.items()]}
     ctx = browser.new_context(viewport=view, screen=view, user_agent=user_agent,
@@ -153,6 +154,24 @@ def card_entry(shell, zh, en):
 
 
 CONTENT_PROBES = {
+    "wallpaper": """() => {
+        const clock = document.querySelector('.wp-ambient .wp-time');
+        const photo = document.querySelector('.wpw-photos .wp-viewport img');
+        const widgets = [...document.querySelectorAll('.wpw-photos, .wpw-task, .wpw-anni')];
+        if (!clock || !/^[0-9]{2}:[0-9]{2}$/.test(clock.textContent.trim()) ||
+            !photo?.complete || !photo.naturalWidth || !photo.offsetWidth || widgets.length !== 3 ||
+            !document.querySelector('.wpw-task .wpw-row')?.offsetWidth ||
+            !document.querySelector('.wpw-anni .wpw-row')?.offsetWidth) return false;
+        const range = document.createRange();
+        range.selectNodeContents(clock);
+        const time = range.getBoundingClientRect();
+        const cards = widgets.map(w => w.getBoundingClientRect());
+        return time.width > 40 && time.height > 20 && cards.every((b, i) =>
+            b.width > 40 && b.height > 32 && b.left >= -1 && b.right <= innerWidth + 1 &&
+            b.top >= -1 && b.bottom <= innerHeight + 1 &&
+            [time, ...cards.slice(0, i)].every(a => a.left >= b.right || b.left >= a.right ||
+                a.top >= b.bottom || b.top >= a.bottom));
+    }""",
     "games-guandan": card_entry("gu", "掼蛋", "Guandan"),
     "games-baohuang": card_entry("bh", "保皇", "Bao Huang"),
     "games-gouji": card_entry("gj", "够级", "Gou Ji"),
@@ -173,7 +192,12 @@ CONTENT_PROBES = {
     }""",
     "tools-light-lab": """() => {
         const canvas = document.querySelector('.light-lab-canvas canvas');
+        const panel = document.querySelector('.light-lab .hud');
+        const button = panel?.querySelector('.hud-seg button:last-child');
+        const box = button?.getBoundingClientRect();
+        if (!box?.width || !button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return false;
         return canvas?.width >= 120 && canvas.height >= 120 && canvas.clientHeight >= 120 &&
+            canvas.getContext('webgl2')?.isContextLost() === false &&
             document.querySelector('.light-lab .hud-title')?.offsetWidth > 0;
     }""",
     "games-ludo": """() => {
@@ -265,7 +289,7 @@ def review(context, base, mode, label, path, output):
             flags.append("redirect")
         if info["scrollWidth"] > info["width"] + 1:
             flags.append("overflow")
-        if info["dark"] != mode.endswith("-dusk") and not destination(path).startswith(("/bit-pouch", "/kada", "/wallpaper")):
+        if info["dark"] != mode.endswith("-dusk") and not destination(path).startswith(("/bit-pouch", "/kada")):
             flags.append("theme")
         if not info["painted"] or info["busy"]:
             flags.append("loading")

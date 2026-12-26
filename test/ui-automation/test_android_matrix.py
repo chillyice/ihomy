@@ -192,6 +192,19 @@ class MatrixTests(unittest.TestCase):
             self.assertFalse(matrix.confirmed_render(row + " frame", path, "tablet-dusk", 1170))
             self.assertTrue(matrix.confirmed_render(row + " " + kind, path, "tablet-dusk", 1170))
 
+    def test_wallpaper_requires_clock_and_a_live_non_overlapping_scene(self):
+        row = "1188 dawn /wallpaper visible"
+        self.assertFalse(matrix.confirmed_render(row, "/wallpaper", "phone-dawn", 1000))
+        self.assertFalse(matrix.confirmed_render(row + " clock", "/wallpaper", "phone-dusk", 1000))
+        self.assertTrue(matrix.confirmed_render(row + " clock", "/wallpaper", "phone-dawn", 1000))
+
+    def test_member_share_keeps_the_navigation_and_storage_callback_title(self):
+        for label, title in [("health-shared", "健康数据"), ("album-shared", "相册详情")]:
+            self.assertFalse(matrix.member_share_ready("phone-dusk", label, title))
+            self.assertTrue(matrix.member_share_ready("phone-dusk", label, title + " 首页 我的"))
+        self.assertFalse(matrix.member_share_ready("phone-dawn", "storage-callback", "ihomy 返回存储设置"))
+        self.assertTrue(matrix.member_share_ready("phone-dawn", "storage-callback", "百度网盘授权 返回存储设置"))
+
     def test_phone_epub_requires_a_visible_text_layer(self):
         path = matrix.PAGES["more"]["library-reader"]
         self.assertTrue(matrix.confirmed_render("731 dawn /library/reader visible", path, "phone-dawn", 650))

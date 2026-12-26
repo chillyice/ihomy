@@ -246,18 +246,27 @@ def inspect_tree(tree, label, package):
 FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/tools/format"}
 
 
-VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash"}
+VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash", "/wallpaper"}
 CARD_LOBBIES = {"/games/guandan", "/games/baohuang", "/games/gouji"}
 CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES},
                  "/games/web/73004": " frame", "/games/play/73002": " movie",
-                 "/games/mahjong3d": " rules", "/games/embed/bubble": " menu"}
+                 "/games/mahjong3d": " rules", "/games/embed/bubble": " menu", "/wallpaper": " clock"}
 # 仅列入 WebView 中检查了具体内容的页面。普通页面仍以无障碍文字检测误跳转。
 CONTENT_VERIFIED = {
-    "tools-light-lab", "games-homestead",
+    "tools-light-lab", "games-homestead", "wallpaper",
     "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku", "games-mahjong3d",
     "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
     "games-guandan", "games-baohuang", "games-gouji",
 }
+
+
+def member_share_ready(mode, label, words):
+    if not mode.startswith("phone-"):
+        return True
+    if label == "storage-callback":
+        return "百度网盘授权" in words and ("返回存储设置" in words or "授权失败" in words)
+    title = {"album-shared": "相册详情", "health-shared": "健康数据"}.get(label)
+    return not title or (title in words and "首页" in words and "我的" in words)
 
 
 def confirmed_render(log, path, mode, started):
@@ -270,7 +279,7 @@ def confirmed_render(log, path, mode, started):
                 "/games/spider": "/games/cards/spider"}.get(path, path)
     if path in FORMAT_LINKS:
         expected = "/bit-pouch/tools/format"
-    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie| rules| menu)?\s*$", log)
+    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie| rules| menu| clock)?\s*$", log)
     if not rows:
         return False
     timestamp, appearance, current, proof = rows[-1]
@@ -485,9 +494,13 @@ class ReviewDevice:
         format_link = self.pkg == "top.ihomy.app.reviews26" and path in FORMAT_LINKS
         if animated or format_link:
             launch_ms = int(float(self.shell("cat /proc/uptime").split()[0]) * 1000)
+        # 壁纸有自己的太阳自动模式。测试时显式传入该页支持的晨暮参数，保持站点偏好不变。
+        entry = f"{path}?mode={mode.split('-')[1]}" if path == "/wallpaper" else path
         for attempt in range(1, 4):
             wait = (3.4 if hosted else 2) if attempt == 1 else attempt + 0.6
-            words, png, flags = self.capture(label, path, launch, wait, animated or format_link)
+            words, png, flags = self.capture(label, entry, launch, wait, animated or format_link)
+            if not member_share_ready(mode, label, words):
+                flags.append("missing-navigation")
             if format_link or animated:
                 status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')

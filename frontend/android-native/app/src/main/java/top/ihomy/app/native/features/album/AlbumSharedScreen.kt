@@ -47,7 +47,7 @@ fun AlbumSharedScreen(
             .then(if (!device.isTablet) Modifier.paperGround(palette) else Modifier),
     ) {
         if (!device.isTablet) {
-            PageHeader(title = active.second, onBack = { handleBack() })
+            PageHeader(title = "相册详情", onBack = { handleBack() })
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             // 名称由接口回填，不能把名称作为 key，否则会二次取数并重置查看器。

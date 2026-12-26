@@ -1,4 +1,4 @@
-"""用已经接管页面的 Service Worker 验证静态 iframe 导航，独立于默认禁用 SW 的截图矩阵。"""
+"""验证已接管页面的 Service Worker、静态 iframe 和离线深链恢复，独立于默认禁用 SW 的截图矩阵。"""
 import argparse
 import json
 from pathlib import Path
@@ -15,7 +15,7 @@ def run(instance):
             "--mute-audio", "--disable-background-networking", "--disable-sync",
             "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
         ])
-        context = browser.new_context(accept_downloads=False)
+        context = browser.new_context(accept_downloads=False, locale="zh-CN")
         try:
             page = context.new_page()
             page.set_default_timeout(60000)
@@ -36,6 +36,69 @@ def run(instance):
                 page.wait_for_function(CONTENT_PROBES["games-ludo"], timeout=20000)
                 assert page.evaluate("() => !!navigator.serviceWorker.controller")
             print("PWA static iframe with and without a version query: ok")
+
+            # 新缓存里只有首屏依赖，第一次断网直达登录页不能出现空白页。
+            # 只切换本次浏览器上下文，不更改系统网络。重试必须保留原始查询参数。
+            target = base + "/login?redirect=%2Fweather"
+            # 在已被 SW 接管的同一标签内断网、跳转和恢复。新开标签可能在网络模拟生效前先启动首个请求。
+            recovery = page
+            recovery.set_default_timeout(35000)
+            session = context.new_cdp_session(recovery)
+            session.send("Network.enable")
+
+            def set_network(offline):
+                # Chromium 的请求层和 navigator 的网络状态分别控制。换文档后核实二者仍一致。
+                context.set_offline(offline)
+                session.send("Network.overrideNetworkState", {
+                    "offline": offline, "latency": 0, "downloadThroughput": -1, "uploadThroughput": -1,
+                })
+
+            def confirm_offline():
+                set_network(True)
+                recovery.wait_for_function("() => !navigator.onLine", polling=100)
+
+            confirm_offline()
+            response = recovery.goto(target, wait_until="domcontentloaded")
+            assert response and response.from_service_worker
+            confirm_offline()
+            notice = recovery.locator(".route-unavailable")
+            notice.locator("a[href='/']").wait_for(state="visible")
+            assert notice.get_by_role("button", name="重试").is_visible()
+            assert "此页面尚未离线保存" in notice.inner_text()
+            assert recovery.evaluate("() => !navigator.onLine && !sessionStorage.getItem('ihomy:chunk-heal')")
+            assert recovery.url == target
+            # 手动重试仍处于离线状态，首页应继续使用已缓存的访客外壳。
+            recovery.evaluate("window.beforeManualRetry = true")
+            with recovery.expect_response(lambda r: r.url == target and r.request.is_navigation_request()
+                                          and r.request.frame == recovery.main_frame) as reload:
+                notice.get_by_role("button", name="重试").click()
+            assert reload.value.from_service_worker
+            recovery.wait_for_function("""() => !window.beforeManualRetry && document.readyState === 'complete' &&
+                performance.getEntriesByType('navigation')[0]?.type === 'reload'""")
+            confirm_offline()
+            notice.wait_for(state="visible")
+            assert recovery.url == target
+            assert recovery.evaluate("() => !navigator.onLine")
+            recovery.evaluate("window.beforeCachedHome = true")
+            notice.locator("a[href='/']").click()
+            recovery.wait_for_function("""() => location.pathname === '/home' &&
+                !document.querySelector('.route-unavailable') &&
+                !!document.querySelector('#app main, #app .mobile-layout, #app .window-shell')?.offsetWidth""", polling=100)
+            assert recovery.evaluate("() => window.beforeCachedHome && !navigator.onLine")
+            recovery.goto(target, wait_until="domcontentloaded")
+            confirm_offline()
+            notice.wait_for(state="visible")
+            assert "此页面尚未离线保存" in notice.inner_text()
+            assert recovery.url == target
+            set_network(False)
+            # 热切换布局时两个表单可能短暂共存，最终只能保留一个可操作的登录页。
+            recovery.wait_for_function("""() => {
+                const controls = document.querySelectorAll('input[name=password]');
+                return navigator.onLine && !document.querySelector('.route-unavailable') &&
+                    controls.length === 1 && controls[0].offsetWidth > 0;
+            }""", polling=100)
+            assert recovery.url == target
+            print("PWA offline notice and automatic deep-link retry: ok")
         finally:
             context.close()
             browser.close()

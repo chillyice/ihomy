@@ -26,7 +26,7 @@ export const publicApi = {
   // 公历/农历互转:传 date 查该日农历,或传 { year, month, day, leap } 查对应公历;免登录
   calendarConvert: (params) => request.get('/public/calendar/convert', { params }),
   // 健康报表分享快照:免登录,凭令牌只看那一份冻结报告(失效即 404)
-  healthShared: (token) => request.get(`/public/health/share/${encodeURIComponent(token)}`),
+  healthShared: (token) => request.get(`/public/health/share/${encodeURIComponent(token)}`, { isBackgroundRead: () => true }),
 }
 
 // 每日内容:必应每日一图(后端代理)+ 每日知识(公开接口,游客可用)

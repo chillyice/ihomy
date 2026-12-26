@@ -17,7 +17,6 @@ import top.ihomy.app.nativeclient.platform.AppUpdateManager
 import top.ihomy.app.nativeclient.platform.BiometricPromptManager
 import top.ihomy.app.nativeclient.platform.LocalPrefs
 import top.ihomy.app.nativeclient.platform.PhotoBackupManager
-import top.ihomy.app.nativeclient.platform.LiveController
 import top.ihomy.app.nativeclient.platform.PipController
 import top.ihomy.app.nativeclient.platform.ShareInboxManager
 import top.ihomy.app.nativeclient.platform.live.AppVisibility
@@ -87,9 +86,6 @@ class MainActivity : ComponentActivity() {
 
     private fun syncForeground(env: AppEnvironment) {
         val logged = env.session.isLoggedIn
-        if (env.session.state.value !is top.ihomy.app.nativeclient.core.auth.SessionState.Booting) {
-            LiveController.sync(this, logged)
-        }
         runCatching { AppUpdateManager.onForeground(applicationContext) }
         runCatching { PhotoBackupManager.onForeground(applicationContext) }
         val gap = if (pausedAt > 0L) SystemClock.elapsedRealtime() - pausedAt else 0L

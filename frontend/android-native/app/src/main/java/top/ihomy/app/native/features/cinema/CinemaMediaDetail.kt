@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -374,7 +376,7 @@ private fun CinemaDetailHead(
         if (isTablet) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 CinemaPoster(work.imageUrl, work.displayName, wide = true)
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).heightIn(min = WidePosterHeight)) {
                     DetailMetaContent(
                         work = work,
                         loggedIn = loggedIn,
@@ -412,7 +414,7 @@ private fun CinemaDetailHead(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailMetaContent(
+private fun ColumnScope.DetailMetaContent(
     work: CinemaMediaWork,
     loggedIn: Boolean,
     primaryLabel: String,
@@ -534,6 +536,7 @@ private fun DetailMetaContent(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+    if (LocalDeviceLayout.current.isTablet) Spacer(Modifier.weight(1f))
     Spacer(Modifier.height(16.dp))
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -631,10 +634,12 @@ private fun systemShareCinema(context: Context, title: String, link: String): Bo
     context.startActivity(Intent.createChooser(send, "分享影片"))
 }.isSuccess
 
+internal val WidePosterHeight = 330.dp
+
 @Composable
 internal fun CinemaPoster(imageUrl: String?, title: String, wide: Boolean) {
     if (wide) {
-        MediaPoster(imageUrl, title, Modifier.width(220.dp).height(330.dp))
+        MediaPoster(imageUrl, title, Modifier.width(220.dp).height(WidePosterHeight))
     } else {
         // fillMaxWidth + aspectRatio 会在同时受最大高度限制时越界，压到下一行标题。
         BoxWithConstraints(Modifier.fillMaxWidth()) {
