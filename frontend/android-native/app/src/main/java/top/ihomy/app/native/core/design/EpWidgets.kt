@@ -212,6 +212,7 @@ fun EpHeaderIconAction(onClick: () -> Unit) {
         modifier = Modifier
             .size(34.dp)
             .clip(RoundedCornerShape(8.dp))
+            .semantics { contentDescription = "刷新" }
             .epClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

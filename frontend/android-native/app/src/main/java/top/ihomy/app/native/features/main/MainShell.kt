@@ -60,6 +60,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick as onSemanticClick
+import androidx.compose.ui.semantics.onLongClick as onSemanticLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import top.ihomy.app.nativeclient.core.design.captureRingColor
+import top.ihomy.app.nativeclient.core.design.mobileBar
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -339,15 +349,15 @@ fun MainShell(
     BackHandler(enabled = stack.isNotEmpty()) { pop() }
     BackHandler(enabled = stack.isEmpty() && device.isPhone && shellTab != "home") { shellTab = "home" }
 
-    val activeCode = if (device.isPhone) {
-        if (stack.isEmpty()) shellTab else phoneActiveCode(stack.lastOrNull(), mobileTabs)
-    } else {
-        ""
-    }
     val top = stack.lastOrNull()
     // Vue 的 history.pushState 不会改变 Compose 返回栈，从大厅进入游戏时同步切换外壳。
     var webPath by remember(top) { mutableStateOf<String?>(null) }
     val routePath = webPath ?: top?.let(::routePathOf) ?: "/home"
+    val activeCode = when {
+        !device.isPhone -> ""
+        top == null -> shellTab
+        else -> phoneActiveCode(routePath, mobileTabs)
+    }
     val routeName = stack.lastOrNull()?.let { routeTitleOf(it) } ?: "Home"
     val immersive = top is NativeRoute.LibraryReader || NativeRoutes.isImmersive(routePath)
     val hideTabBar = immersive || routePath == "/login" || routePath == "/reset-password"
@@ -366,7 +376,7 @@ fun MainShell(
         LocalOpenWebVersion provides { path, title -> pushRoute(NativeRoute.Web(path, title)) },
         LocalMorningSchedule provides { openWeb("/plan", "日程提醒") },
         LocalWebPathChanged provides { path -> webPath = path },
-        LocalMobileTabHasActive provides (activeCode.isNotEmpty()),
+        LocalMobileTabHasActive provides (hideTabBar || activeCode.isNotEmpty()),
     ) {
         ChatGlobalHost(
             onOpenWeb = openWeb,
@@ -559,6 +569,7 @@ private fun RouteScreen(
             onOpenWeb = openWeb,
         )
         is NativeRoute.AlbumList -> AlbumListScreen(
+            onBack = onBack,
             onOpenAlbum = { album -> onPush(NativeRoute.AlbumDetail(album.id, album.name)) },
             onOpenWeb = openWeb,
             initialCascade = route.openCascade,
@@ -941,20 +952,14 @@ private fun routeTitleOf(route: NativeRoute): String = when (route) {
  * 当前高亮槽位,对齐 web MobileLayout.activeCode + isMobileTabActive:
  * 只有路由命中某个页签路径(或前缀,详情页也算)才点亮;设置/消息/成员/任务等模块页保持全不亮。
  */
-private fun phoneActiveCode(top: NativeRoute?, tabs: List<MobileTabItem>): String {
-    if (top == null) return "home"
-    val path = routePathOf(top)
-    val hit = tabs.firstOrNull { tab ->
+internal fun phoneActiveCode(routePath: String, tabs: List<MobileTabItem>): String {
+    val path = routePath.substringBefore('?').substringBefore('#').trimEnd('/')
+    if (path == "/me") return tabs.firstOrNull { it.shellTab == "me" }?.code.orEmpty()
+    return tabs.firstOrNull { tab ->
         if (tab.shellTab != null || tab.capture || tab.path.isBlank()) return@firstOrNull false
-        val base = tab.path.substringBefore('?').trimEnd('/')
-        path == base || path.startsWith("$base/")
-    }
-    if (hit != null) return hit.code
-    return when (path) {
-        "/me" -> tabs.firstOrNull { it.shellTab == "me" }?.code.orEmpty()
-        "/plan" -> tabs.firstOrNull { it.path == "/plan" }?.code.orEmpty()
-        else -> ""
-    }
+        val base = tab.path.substringBefore('?').substringBefore('#').trimEnd('/')
+        base.isNotBlank() && (path == base || path.startsWith("$base/"))
+    }?.code.orEmpty()
 }
 
 @Composable
@@ -966,17 +971,15 @@ private fun PhoneTabBar(
     onEdit: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val captureBorder = if (palette.isDark) palette.card.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)
-    val borderTop = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val captureBorder = captureRingColor(palette)
+    val liquid = palette.isLiquid
     val activeIndex = tabs.indexOfFirst { it.code == activeCode }
     val currentPick by rememberUpdatedState(onPick)
-    Column(modifier = Modifier.fillMaxWidth().clothBackground(palette)) {
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(borderTop))
+    Column(modifier = Modifier.fillMaxWidth().mobileBar(palette, top = false)) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(56.dp),
+                .height(if (liquid) 62.dp else 56.dp),
         ) {
             val slotWidth = maxWidth / tabs.size.coerceAtLeast(1)
             val indicatorX by animateDpAsState(
@@ -986,18 +989,18 @@ private fun PhoneTabBar(
             if (activeIndex in tabs.indices && !tabs[activeIndex].capture) {
                 Box(
                     modifier = Modifier
-                        .offset(x = indicatorX)
+                        .offset(x = indicatorX, y = if (liquid) 8.dp else 0.dp)
                         .width(slotWidth)
-                        .height(3.dp)
+                        .height(if (liquid) 46.dp else 3.dp)
                         .align(Alignment.TopStart),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(28.dp)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
-                            .background(palette.leaf),
+                            .width(if (liquid) slotWidth * 0.56f else 28.dp)
+                            .fillMaxHeight()
+                            .clip(if (liquid) RoundedCornerShape(22.dp) else RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
+                            .background(if (liquid) palette.brand.copy(alpha = 0.16f) else palette.leaf),
                     )
                 }
             }
@@ -1012,7 +1015,17 @@ private fun PhoneTabBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .pointerInput(spec.code, spec.capture) {
+                            .semantics(mergeDescendants = true) {
+                                role = if (spec.capture) Role.Button else Role.Tab
+                                if (spec.capture) contentDescription = spec.title else selected = active
+                                if (spec.capture && capturing) {
+                                    disabled()
+                                } else {
+                                    onSemanticClick(label = spec.title) { currentPick(spec); true }
+                                    onSemanticLongClick(label = "编辑底栏") { onEdit(); true }
+                                }
+                            }
+                            .pointerInput(spec, capturing) {
                                 awaitEachGesture {
                                     awaitFirstDown(requireUnconsumed = false)
                                     var finished = false
@@ -1040,7 +1053,7 @@ private fun PhoneTabBar(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .offset(y = (-14).dp)
+                                        .offset(y = if (liquid) (-5).dp else (-14).dp)
                                         .size(50.dp)
                                         .shadow(
                                             elevation = 8.dp,

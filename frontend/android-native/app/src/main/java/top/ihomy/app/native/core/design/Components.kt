@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,13 +32,14 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -165,7 +165,7 @@ fun Modifier.clothBackground(palette: Palette = LocalPalette.current): Modifier 
         }
         palette.isWarm -> background(palette.card2)
         palette.isLiquid -> background(palette.card.copy(alpha = 0.72f))
-        palette.isDark -> background(palette.card.copy(alpha = 0.94f))
+        palette.isDark -> background(palette.card.copy(alpha = 0.92f))
         else -> background(Color.White.copy(alpha = 0.92f))
     }
 }
@@ -428,13 +428,14 @@ private fun HeaderGlyphButton(glyph: EpGlyph, label: String, onClick: () -> Unit
     Box(
         modifier = Modifier
             .size(44.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clip(if (palette.isLiquid) CircleShape else RoundedCornerShape(10.dp))
+            .semantics { contentDescription = label }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         EpGlyphIcon(
             glyph = glyph,
-            tint = if (palette.isDark && palette.isWarm) Color(0xFFE8DCC8) else palette.text,
+            tint = if (palette.isDark && !palette.isLiquid) Color(0xFFE8DCC8) else palette.text,
             size = 18.dp,
         )
     }
@@ -470,7 +471,8 @@ fun PageHeader(
                         .clip(shape)
                         .background(palette.card)
                         .border(1.dp, palette.border, shape)
-                        .clickable(onClick = onBack),
+                        .semantics { contentDescription = "返回" }
+                    .clickable(role = Role.Button, onClick = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
                     EpGlyphIcon(
@@ -506,18 +508,17 @@ fun PageHeader(
     }
 
     val goHome = LocalGoHome.current
-    val headerOnDark = palette.isDark && palette.isWarm
+    val headerOnDark = palette.isDark && !palette.isLiquid
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clothBackground(palette)
-            .statusBarsPadding(),
+            .mobileBar(palette, top = true),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .padding(start = 8.dp, end = 12.dp),
+                .then(if (palette.isLiquid) Modifier else Modifier.padding(start = 8.dp, end = 12.dp)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -531,12 +532,12 @@ fun PageHeader(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!LocalMobileTabHasActive.current) {
+                if (title.isNotBlank() && !LocalMobileTabHasActive.current) {
                     Box(
                         modifier = Modifier
                             .padding(end = 7.dp)
                             .size(7.dp)
-                            .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 2.dp))
+                            .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 6.dp, bottomEnd = 2.dp, bottomStart = 6.dp))
                             .background(palette.leaf),
                     )
                 }
@@ -556,10 +557,6 @@ fun PageHeader(
                 content = actions,
             )
         }
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = if (palette.isWarm) palette.border else if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f),
-        )
     }
 }
 

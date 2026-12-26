@@ -27,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-native-check-${{ github.ref }}
+  group: android-native-check-${{ github.ref }}-${{ inputs.layouts || contains(github.event.head_commit.message, '[layouts]') }}
   cancel-in-progress: true
 
 jobs:
@@ -120,15 +120,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: web
-            modes: phone-dawn,phone-dusk,tablet-dawn,tablet-dusk
-          - target: android-phone
-            modes: phone-dawn,phone-dusk
-          - target: android-tablet
-            modes: tablet-dawn,tablet-dusk
+        target: ${{ fromJSON(contains(github.event.head_commit.message, '[avds]') && '["android-phone","android-tablet"]' || '["web","android-phone","android-tablet"]') }}
     env:
-      MODES: ${{ matrix.modes }}
+      MODES: ${{ matrix.target == 'web' && 'phone-dawn,phone-dusk,tablet-dawn,tablet-dusk' || matrix.target == 'android-phone' && 'phone-dawn,phone-dusk' || 'tablet-dawn,tablet-dusk' }}
       TARGET: ${{ matrix.target }}
       TZ: Asia/Shanghai
       PYTHONUNBUFFERED: 1
@@ -200,12 +194,31 @@ jobs:
           printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           image='system-images;android-34;google_apis;x86_64'
           sdkmanager --install 'emulator' 'platform-tools' "$image" > "$RUNNER_TEMP/sdk.log"
-          avdmanager create avd --name ihomy_ci --package "$image" --device pixel_5 <<< no
+          # Recent command-line tools and emulator versions can use different Linux home directories.
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name ihomy_ci --package "$image" --device pixel_5 \
+            --path "$ANDROID_AVD_HOME/ihomy_ci.avd" <<< no
+          if [[ ! -s "$ANDROID_AVD_HOME/ihomy_ci.ini" ]]; then
+            # Find this job's unique new registration, leaving its data directory in place.
+            mapfile -t configs < <(find "$HOME" "$RUNNER_TEMP" -name 'ihomy_ci.ini' -type f)
+            [[ "${#configs[@]}" -eq 1 ]]
+            export ANDROID_AVD_HOME="$(dirname "${configs[0]}")"
+          fi
+          emulator -list-avds | grep -Fx ihomy_ci
           adb start-server
           nohup emulator -avd ihomy_ci -port 5554 -accel on -gpu software -no-window -no-snapshot \
             -no-boot-anim -no-audio -no-metrics -camera-back none -camera-front none -timezone Asia/Shanghai \
             -cores 2 -memory 3072 -netdelay none -netspeed full > "$RUNNER_TEMP/avd.log" 2>&1 </dev/null &
-          timeout 150 adb -s emulator-5554 wait-for-device || { tail -35 "$RUNNER_TEMP/avd.log"; exit 1; }
+          emulator_pid=$!
+          for attempt in {1..75}; do
+            kill -0 "$emulator_pid" 2>/dev/null || { tail -35 "$RUNNER_TEMP/avd.log"; exit 1; }
+            if adb -s emulator-5554 get-state 2>/dev/null | grep -qx device; then break; fi
+            sleep 2
+          done
+          adb -s emulator-5554 get-state | grep -qx device || { tail -35 "$RUNNER_TEMP/avd.log"; exit 1; }
           python test/ui-automation/emulator_ready.py --recover-system
           adb -s emulator-5554 shell 'input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; input keyevent KEYCODE_HOME'
           adb -s emulator-5554 reverse --no-rebind tcp:19482 tcp:19482

@@ -107,6 +107,7 @@ import top.ihomy.app.nativeclient.core.models.ShareFamily
  */
 @Composable
 fun AlbumListScreen(
+    onBack: () -> Unit,
     onOpenAlbum: (AlbumItem) -> Unit,
     onOpenWeb: (String, String) -> Unit,
     initialCascade: Boolean = false,
@@ -802,6 +803,7 @@ fun AlbumListScreen(
         if (!device.isTablet) {
             PageHeader(
                 title = AlbumText.TITLE,
+                onBack = { if (selectMode) toggleSelect() else onBack() },
                 actions = {
                     EpHeaderTextAction(
                         text = AlbumText.RECYCLE,
