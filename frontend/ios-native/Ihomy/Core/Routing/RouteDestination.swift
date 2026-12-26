@@ -200,86 +200,85 @@ private struct MobileDestinationChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         let path = env.hostedPath ?? route.mobileWebPath
-        if WebRouteResolver.isStandalone(path) {
-            content.toolbar(.hidden, for: .navigationBar, .tabBar)
-        } else if env.layout.isMobileLayout && env.session.isLoggedIn {
+        // 站内重定向会更新 hostedPath。切换工具栏的可见性时保持内容节点和 WKWebView 的身份。
+        let standalone = WebRouteResolver.isStandalone(path)
+        if env.layout.isMobileLayout && env.session.isLoggedIn {
             let palette = env.theme.palette
             let isDark = env.theme.mode == .dusk
-            if MobileNavigation.isMobileGamePath(path) {
-                content.toolbar(.hidden, for: .navigationBar)
-            } else {
-                let headerTint = isDark ? Color(hex: 0xE8DCC8) : palette.text
-                let barBackground: Color = {
-                    if palette.isWarm { return palette.cardSecondary }
-                    return isDark ? palette.card.opacity(0.92) : Color.white.opacity(0.92)
-                }()
-                let hostedTitle = env.hostedPath.map { MobileNavigation.mobileHeaderTitle(forPath: $0) } ?? ""
-                let title = hostedTitle.isEmpty ? MobileNavigation.mobileHeaderTitle(for: route) : hostedTitle
-                let showTabBar = !MobileNavigation.isMobileGamePath(path)
-                    && path != "/login"
-                    && path != "/reset-password"
-                    && path != "/tools/light-lab"
-                let hasActiveTab = env.mobileTabs.tabs(env: env).contains {
-                    MobileNavigation.isMobileTabActive($0, path: path)
-                }
-                // Web `.mobile-layout.has-tabbar:not(:has(> .mobile-tabbar .tab-item.active))
-                // > .mobile-header > .header-title:not(:empty)::before`:当前模块未固定到底栏时,
-                // 页头标题前补 7×7 叶绿定位点(border-radius: 2px 6px → TL2/TR6/BR2/BL6)。
-                let showLeafMarker = showTabBar && !hasActiveTab && !title.isEmpty
-                content
-                    .toolbar(.visible, for: .navigationBar)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .navigationBarBackButtonHidden(true)
-                    .toolbar {
-                        ToolbarItemGroup(placement: .topBarLeading) {
-                            Button {
-                                if env.hostedBack?() != true { env.router.popMobile() }
-                            } label: {
-                                Image(systemName: "arrow.left")
-                                    .font(.system(size: 18, weight: .medium))
-                                    .frame(width: 44, height: 44)
-                            }
-                            .accessibilityLabel("返回")
-                            Button {
-                                env.router.openMobile(nil)
-                            } label: {
-                                Image(systemName: "house.fill")
-                                    .font(.system(size: 18, weight: .medium))
-                                    .frame(width: 44, height: 44)
-                            }
-                            .accessibilityLabel("首页")
-                        }
-                        .ihomyToolbarBackground(hidden: palette.isWarm)
-                        ToolbarItem(placement: .principal) {
-                            HStack(spacing: 7) {
-                                if showLeafMarker {
-                                    UnevenRoundedRectangle(
-                                        topLeadingRadius: 2,
-                                        bottomLeadingRadius: 6,
-                                        bottomTrailingRadius: 2,
-                                        topTrailingRadius: 6,
-                                        style: .continuous
-                                    )
-                                    .fill(palette.leaf)
-                                    .frame(width: 7, height: 7)
-                                }
-                                Text(title)
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(headerTint)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .ihomyToolbarBackground(hidden: palette.isWarm)
-                    }
-                    .tint(headerTint)
-                    .toolbarBackground(barBackground, for: .navigationBar)
-                    .toolbarBackground(.visible, for: .navigationBar)
-                    .toolbarColorScheme(isDark ? .dark : .light, for: .navigationBar)
+            let hidden = standalone || MobileNavigation.isMobileGamePath(path)
+            let headerTint = isDark ? Color(hex: 0xE8DCC8) : palette.text
+            let barBackground: Color = {
+                if palette.isWarm { return palette.cardSecondary }
+                return isDark ? palette.card.opacity(0.92) : Color.white.opacity(0.92)
+            }()
+            let hostedTitle = env.hostedPath.map { MobileNavigation.mobileHeaderTitle(forPath: $0) } ?? ""
+            let title = hostedTitle.isEmpty ? MobileNavigation.mobileHeaderTitle(for: route) : hostedTitle
+            let showTabBar = !MobileNavigation.isMobileGamePath(path)
+                && path != "/login"
+                && path != "/reset-password"
+                && path != "/tools/light-lab"
+            let hasActiveTab = env.mobileTabs.tabs(env: env).contains {
+                MobileNavigation.isMobileTabActive($0, path: path)
             }
+            // Web `.mobile-layout.has-tabbar:not(:has(> .mobile-tabbar .tab-item.active))
+            // > .mobile-header > .header-title:not(:empty)::before`:当前模块未固定到底栏时,
+            // 页头标题前补 7×7 叶绿定位点(border-radius: 2px 6px → TL2/TR6/BR2/BL6)。
+            let showLeafMarker = showTabBar && !hasActiveTab && !title.isEmpty
+            content
+                .toolbar(hidden ? .hidden : .visible, for: .navigationBar)
+                .toolbar(standalone ? .hidden : .automatic, for: .tabBar)
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationBarBackButtonHidden(true)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarLeading) {
+                        Button {
+                            if env.hostedBack?() != true { env.router.popMobile() }
+                        } label: {
+                            Image(systemName: "arrow.left")
+                                .font(.system(size: 18, weight: .medium))
+                                .frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("返回")
+                        Button {
+                            env.router.openMobile(nil)
+                        } label: {
+                            Image(systemName: "house.fill")
+                                .font(.system(size: 18, weight: .medium))
+                                .frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("首页")
+                    }
+                    .ihomyToolbarBackground(hidden: palette.isWarm)
+                    ToolbarItem(placement: .principal) {
+                        HStack(spacing: 7) {
+                            if showLeafMarker {
+                                UnevenRoundedRectangle(
+                                    topLeadingRadius: 2,
+                                    bottomLeadingRadius: 6,
+                                    bottomTrailingRadius: 2,
+                                    topTrailingRadius: 6,
+                                    style: .continuous
+                                )
+                                .fill(palette.leaf)
+                                .frame(width: 7, height: 7)
+                            }
+                            Text(title)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(headerTint)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .ihomyToolbarBackground(hidden: palette.isWarm)
+                }
+                .tint(headerTint)
+                .toolbarBackground(barBackground, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbarColorScheme(isDark ? .dark : .light, for: .navigationBar)
         } else {
             content
+                .toolbar(standalone ? .hidden : .automatic, for: .navigationBar, .tabBar)
         }
     }
 }

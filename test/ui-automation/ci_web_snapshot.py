@@ -69,7 +69,7 @@ def capture(target, instance):
     print("Synthetic API fixtures", len(samples), "WKWebView routes", len(pages()))
 
 
-def serve(target):
+def build_server(target):
     samples = json.loads((target / "responses.json").read_text("utf-8"))
     if set(samples) != set(API):
         raise ValueError("Unexpected snapshot routes")
@@ -79,13 +79,28 @@ def serve(target):
         raise ValueError("Missing production Web bundle")
     manifest = pages()
 
+    # WKWebView concurrently fetches many modulepreloads. The default socket backlog of five
+    # drops connections under load and leaves the first navigation waiting on a missing script.
+    class LocalServer(ThreadingHTTPServer):
+        request_queue_size = 128
+
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(45)
+
         def log_message(self, *args):
             pass  # Never persist query strings, credentials or form contents.
 
         def reply(self, data, mime, status=200):
             self.send_response(status)
             self.send_header("Content-Type", mime)
+            if self.command not in ("GET", "HEAD") or self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length"):
+                # Never consume or persist a simulated write. Discard its body with the connection.
+                self.send_header("Connection", "close")
+                self.close_connection = True
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -105,11 +120,15 @@ def serve(target):
             route = unquote(urlsplit(self.path).path)
             if route == "/_layout/pages":
                 return self.json_body(manifest)
+            if self.command not in ("GET", "HEAD"):
+                if not route.startswith("/api/"):
+                    return self.reply(b"", "text/plain", 405)
+                return self.json_body({"code": 0, "data": None, "message": "ok"})
             if route.startswith("/api/ws/"):
                 return self.reply(b"", "text/plain", 404)
             if route.startswith("/api/"):
                 # The native account handshake is separate. Background writes stay in this disposable process.
-                data = samples.get(route[4:], []) if self.command != "POST" else None
+                data = samples.get(route[4:], [])
                 return self.json_body({"code": 0, "data": data, "message": "ok"})
             if route.startswith("/files/"):
                 if route[7:] not in MEDIA:
@@ -127,9 +146,9 @@ def serve(target):
                     ".css": "text/css"}.get(resource.suffix, mimetypes.guess_type(resource.name)[0])
             self.reply(resource.read_bytes(), mime or "application/octet-stream")
 
-        do_HEAD = do_POST = do_GET
+        do_HEAD = do_POST = do_PUT = do_PATCH = do_DELETE = do_GET
 
-    ThreadingHTTPServer(ADDRESS, Handler).serve_forever()
+    return LocalServer(ADDRESS, Handler)
 
 
 if __name__ == "__main__":
@@ -141,4 +160,5 @@ if __name__ == "__main__":
     if args.command == "capture":
         capture(args.target, args.instance)
     else:
-        serve(args.target)
+        with build_server(args.target) as server:
+            server.serve_forever()

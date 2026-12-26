@@ -22,19 +22,16 @@ struct WebModuleView: View {
                 WebViewRepresentable(webView: webView)
                     .id(ObjectIdentifier(webView))
                     .onReceive(webView.publisher(for: \.url)) { url in
-                        guard let url, HostSessionHandler.trusted(url) else { return }
-                        env.hostedPath = url.path
-                        env.hostedBack = { [weak webView] in
+                        guard let url, HostSessionHandler.trusted(url), model.webView === webView else { return }
+                        env.registerHost(ObjectIdentifier(webView), path: url.path) { [weak webView] in
                             guard let webView, webView.canGoBack else { return false }
                             webView.goBack()
                             return true
                         }
                     }
                     .onDisappear {
-                        env.hostedPath = nil
-                        env.hostedBack = nil
+                        env.clearHost(ObjectIdentifier(webView))
                     }
-                    .opacity(model.isLoading && model.hasNeverFinished ? 0 : 1)
             } else {
                 ProgressView()
                     .tint(palette.brand)
@@ -129,7 +126,7 @@ struct WebModuleView: View {
                 .ihomyToolbarBackground(hidden: palette.isWarm)
             }
         }
-        .task(id: "\(path)|\(env.session.familyScopeKey)|\(env.theme.theme.rawValue)|\(env.theme.mode.rawValue)|\(env.theme.autoMode)|\(storedLocale)") {
+        .task(id: "\(AppConfig.webURL(path, query: query)?.absoluteString ?? path)|\(env.session.familyScopeKey)|\(env.theme.theme.rawValue)|\(env.theme.mode.rawValue)|\(env.theme.autoMode)|\(storedLocale)") {
             guard let url = AppConfig.webURL(path, query: query) else {
                 model.errorMessage = "页面地址无效"
                 return
@@ -228,7 +225,6 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     @Published var canGoBack = false
     @Published var canGoForward = false
     @Published var errorMessage: String?
-    @Published var hasNeverFinished = true
     @Published private(set) var webView: WKWebView?
 
     private var initialURL: URL?
@@ -240,7 +236,8 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             errorMessage = "页面地址无效"
             return
         }
-        if currentScope == session.familyScopeKey, url == initialURL, let webView {
+        if currentScope == session.familyScopeKey, url == initialURL, let webView,
+           webView.url != nil || webView.isLoading {
             if let current = webView.url, HostSessionHandler.trusted(current) {
                 webView.overrideUserInterfaceStyle = theme.mode == .dusk ? .dark : .light
                 let preference = HostSessionHandler.appearance(theme)
@@ -251,8 +248,14 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             }
             return
         }
+        webView?.navigationDelegate = nil
+        webView?.uiDelegate = nil
         webView?.stopLoading()
         webView = nil
+        errorMessage = nil
+        isLoading = false
+        canGoBack = false
+        canGoForward = false
         currentScope = session.familyScopeKey
         initialURL = url
         let configuration = WKWebViewConfiguration()
@@ -271,9 +274,10 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         view.allowsLinkPreview = true
         view.backgroundColor = .clear
         view.isOpaque = false
-        webView = view
+        // SwiftUI 可能在写 Cookie 期间重启 task。不要把一个尚未 load 的实例当成可复用网页。
         await Self.setAuthCookie(token: session.accessToken, webView: view)
-        guard !Task.isCancelled, self.webView === view, currentScope == session.familyScopeKey else { return }
+        guard !Task.isCancelled, currentScope == session.familyScopeKey, initialURL == url, webView == nil else { return }
+        webView = view
         view.load(URLRequest(url: url))
     }
 
@@ -356,7 +360,6 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         isLoading = false
-        hasNeverFinished = false
         refreshNavigationState(webView)
     }
 

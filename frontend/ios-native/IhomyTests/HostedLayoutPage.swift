@@ -61,17 +61,37 @@ struct HostedLayoutPage: Decodable {
             return 'busy';
           if (!location.pathname.startsWith('/bit-pouch/') && doc.classList.contains('dark') !== \(dark)) return 'theme';
           if (location.pathname === '/bit-pouch/tools/format' && !app.querySelector('textarea')) return 'editor';
-          if (/页面加载失败|请求失败|服务异常|加载中…|网络错误/.test(app.innerText)) return 'message';
+          if (location.pathname === '/games/play/73001') {
+            const canvas = app.querySelector('#gba-stage-inner canvas');
+            if (!window.EJS_emulator?.started || !canvas || canvas.width < 1 || canvas.height < 1 ||
+                canvas.offsetWidth < 40 || canvas.offsetHeight < 40) return 'emulator';
+          }
+          if (location.pathname === '/games/play/73002' &&
+              (!app.querySelector('.flash-stage-inner > *')?.offsetWidth || app.querySelector('.flash-status'))) return 'flash';
+          if (location.pathname === '/games/web/73004') {
+            const frame = app.querySelector('.wg-frame');
+            if (!frame?.contentDocument?.querySelector('#app')?.innerText.trim() || app.querySelector('.wg-cover')) return 'frame';
+          }
+          if (document.querySelector('.el-message--error') ||
+              /页面加载失败|请求失败|服务异常|加载中…|网络错误|Request failed with status code/.test(app.innerText)) return 'message';
           return 'ready';
         })()
         """
         var reason = "window"
         var consecutive = 0
-        for _ in 0..<72 {
+        var observed = Set<ObjectIdentifier>()
+        var attempts: [String: Int] = [:]
+        for _ in 0..<146 {
+            attempts[reason, default: 0] += 1
             try await Task.sleep(for: .milliseconds(350))
-            guard let view = visibleWebView(in: window), !view.isLoading,
-                  let url = view.url, AppConfig.isSameOrigin(url), url.path == finalPath else {
-                reason = "navigation"
+            guard let view = visibleWebView(in: window) else {
+                reason = "view"
+                consecutive = 0
+                continue
+            }
+            observed.insert(ObjectIdentifier(view))
+            guard let url = view.url, AppConfig.isSameOrigin(url), url.path == finalPath else {
+                reason = view.url == nil ? "unstarted" : (view.isLoading ? "navigation" : "destination")
                 consecutive = 0
                 continue
             }
@@ -83,6 +103,6 @@ struct HostedLayoutPage: Decodable {
             consecutive = reason == "ready" ? consecutive + 1 : 0
             if consecutive == 3 { return }
         }
-        XCTFail("\(label) WKWebView \(reason)")
+        XCTFail("\(label) WKWebView \(reason) instances=\(observed.count) states=\(attempts)")
     }
 }
