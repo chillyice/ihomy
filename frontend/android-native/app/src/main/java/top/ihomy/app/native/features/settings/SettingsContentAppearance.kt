@@ -9,13 +9,18 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +59,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,11 +81,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -1869,9 +1879,66 @@ private fun SmallSectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+private fun DrawScope.drawThemeSample(themeId: String, hovering: Boolean) {
+    val w = size.width
+    val h = size.height
+    when {
+        themeId == ThemePalettes.LIQUID -> rotate(if (hovering) -3f else -8f) {
+            val scale = if (hovering) 1.12f else 1f
+            val alpha = if (hovering) 1f else 0.85f
+            val chip = Size(w * 0.60f * scale, h * 0.44f * scale)
+            val top = Offset((w - chip.width) / 2f, (h - chip.height) / 2f)
+            val radius = CornerRadius(10.dp.toPx())
+            drawRoundRect(Color(0x24142D5A), top + Offset(0f, 3.dp.toPx()), chip, radius)
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.72f * alpha), Color.White.copy(alpha = 0.18f * alpha)),
+                    start = top, end = top + Offset(chip.width * 0.5f, chip.height),
+                ),
+                topLeft = top, size = chip, cornerRadius = radius,
+            )
+            drawRoundRect(Color.White.copy(alpha = 0.75f * alpha), top, chip, radius, style = Stroke(1.dp.toPx()))
+        }
+        !hovering -> Unit
+        themeId == ThemePalettes.GUANGCHEN -> {
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color(0xF2FFD696), Color(0x00FFBC6E)),
+                    center = Offset(0.72f * w, 0.08f * h), radius = 13.dp.toPx(),
+                ),
+            )
+            rotate(31f) {
+                drawRect(
+                    brush = Brush.verticalGradient(listOf(Color(0xF2FFDA9E), Color(0x80FFBC6C), Color(0x00FFBC6C))),
+                    topLeft = Offset(center.x - 7.dp.toPx(), 0f), size = Size(14.dp.toPx(), h),
+                )
+            }
+        }
+        else -> {
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color(0xE6F5B971), Color(0x00E8A34B)),
+                    center = Offset(center.x, 0.82f * h), radius = 32.dp.toPx(),
+                ),
+            )
+            rotate(-5f) {
+                val top = Offset(0.21f * w, 0.27f * h)
+                val frame = Size(0.58f * w, 0.46f * h)
+                val radius = CornerRadius(5.dp.toPx())
+                val line = 1.5.dp.toPx()
+                drawRoundRect(Brush.linearGradient(listOf(Color(0x59FFECC8), Color(0x1AFFC88C))), top, frame, radius)
+                drawRoundRect(Color(0x80785436), top, frame, radius, style = Stroke(line))
+                drawLine(Color(0x66785436), Offset(center.x, top.y), Offset(center.x, h - top.y), line)
+                drawLine(Color(0x66785436), Offset(top.x, center.y), Offset(w - top.x, center.y), line)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ThemeSwatchCircle(
     themeId: String,
+    duskAlpha: State<Float>,
     label: String,
     active: Boolean,
     onClick: () -> Unit,
@@ -1879,102 +1946,35 @@ private fun ThemeSwatchCircle(
     val palette = LocalPalette.current
     val dawn = ThemePalettes.palette(themeId, ThemePalettes.DAWN)
     val dusk = ThemePalettes.palette(themeId, ThemePalettes.DUSK)
+    val pointer = remember { MutableInteractionSource() }
+    val hovering by pointer.collectIsHoveredAsState()
+    val scale = animateFloatAsState(if (hovering) 1.5f else 1f, tween(320), label = "swatch-scale")
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+            .hoverable(pointer)
             .epClickable { onClick() }
-            .semantics { contentDescription = label },
+            .semantics {
+                contentDescription = label
+                selected = active
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(modifier = Modifier.size(50.dp), contentAlignment = Alignment.Center) {
-            if (active) {
-                Box(Modifier.matchParentSize().border(2.dp, palette.brand, CircleShape))
-            }
             Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(dawn.bg),
-            ) {
-                Canvas(Modifier.matchParentSize()) {
-                    val w = size.width
-                    val h = size.height
-                    when (themeId) {
-                        ThemePalettes.GUANGCHEN -> {
-                            drawCircle(
-                                color = dusk.bg.copy(alpha = 0.38f),
-                                radius = w * 0.28f,
-                                center = Offset(w * 0.74f, h * 0.22f),
-                            )
-                            drawLine(
-                                color = dusk.bg.copy(alpha = 0.24f),
-                                start = Offset(w * 0.80f, h * 0.16f),
-                                end = Offset(w * 0.20f, h * 0.86f),
-                                strokeWidth = w * 0.12f,
-                                cap = StrokeCap.Round,
-                            )
-                            drawCircle(
-                                color = palette.brand.copy(alpha = 0.55f),
-                                radius = w * 0.028f,
-                                center = Offset(w * 0.34f, h * 0.42f),
-                            )
-                            drawCircle(
-                                color = palette.brand.copy(alpha = 0.38f),
-                                radius = w * 0.022f,
-                                center = Offset(w * 0.58f, h * 0.64f),
-                            )
-                        }
-                        ThemePalettes.LIQUID -> {
-                            drawCircle(
-                                color = dusk.bg.copy(alpha = 0.30f),
-                                radius = w * 0.36f,
-                                center = Offset(w * 0.20f, h * 0.80f),
-                            )
-                            drawRoundRect(
-                                color = Color.White.copy(alpha = 0.38f),
-                                topLeft = Offset(w * 0.27f, h * 0.25f),
-                                size = Size(w * 0.47f, h * 0.47f),
-                                cornerRadius = CornerRadius(w * 0.13f),
-                            )
-                            drawLine(
-                                color = Color.White.copy(alpha = 0.60f),
-                                start = Offset(w * 0.36f, h * 0.36f),
-                                end = Offset(w * 0.62f, h * 0.62f),
-                                strokeWidth = w * 0.05f,
-                            )
-                        }
-                        else -> {
-                            drawCircle(
-                                color = dusk.bg.copy(alpha = 0.30f),
-                                radius = w * 0.44f,
-                                center = Offset(w * 0.26f, h * 0.74f),
-                            )
-                            drawRoundRect(
-                                color = Color(0xCCFFF2D8),
-                                topLeft = Offset(w * 0.32f, h * 0.22f),
-                                size = Size(w * 0.36f, h * 0.44f),
-                                cornerRadius = CornerRadius(w * 0.04f),
-                            )
-                            drawLine(
-                                color = dawn.brand.copy(alpha = 0.65f),
-                                start = Offset(w * 0.5f, h * 0.24f),
-                                end = Offset(w * 0.5f, h * 0.64f),
-                                strokeWidth = w * 0.035f,
-                            )
-                            drawLine(
-                                color = dawn.brand.copy(alpha = 0.65f),
-                                start = Offset(w * 0.34f, h * 0.45f),
-                                end = Offset(w * 0.66f, h * 0.45f),
-                                strokeWidth = w * 0.035f,
-                            )
-                            drawCircle(
-                                color = dusk.brand.copy(alpha = 0.60f),
-                                radius = w * 0.035f,
-                                center = Offset(w * 0.27f, h * 0.32f),
-                            )
-                        }
+                Modifier.matchParentSize()
+                    .graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
                     }
+                    .then(if (active) Modifier.border(2.dp, palette.brand, CircleShape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.size(46.dp).clip(CircleShape).background(dawn.bg)) {
+                    drawCircle(dusk.bg, alpha = duskAlpha.value)
+                    drawThemeSample(themeId, hovering)
+                    val edge = 1.dp.toPx()
+                    drawCircle(Color(0x2E7F6E5A), radius = size.minDimension / 2 - edge / 2, style = Stroke(edge))
                 }
             }
             if (active) {
@@ -2060,12 +2060,31 @@ private fun ThemeSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
 
     SettingsCard(title = "主题", modifier = modifier) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // 与 ThemeSwatch.vue 共用 6 秒节奏。只在 Canvas 绘制阶段读取动画值。
+            val preview = rememberInfiniteTransition(label = "theme-preview")
+            val ease = remember { CubicBezierEasing(0.42f, 0f, 0.58f, 1f) }
+            val duskAlpha = preview.animateFloat(
+                initialValue = 0f,
+                targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = 6000
+                        0f at 0
+                        0f at 2000 using ease
+                        1f at 3000
+                        1f at 5000 using ease
+                        0f at 6000
+                    },
+                ),
+                label = "theme-preview-dusk",
+            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(22.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ThemePalettes.themes.forEach { option ->
                     ThemeSwatchCircle(
+                        duskAlpha = duskAlpha,
                         themeId = option.id,
                         label = option.label,
                         active = theme == option.id,

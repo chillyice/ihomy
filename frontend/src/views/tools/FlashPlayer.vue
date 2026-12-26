@@ -281,6 +281,26 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 沉浸式游戏由 MobileGameChrome 在左上角显示返回和全屏按钮，留出按钮及安全区。 */
+html.game-mobile-immersive .flash-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 8px 12px 12px;
+}
+html.game-mobile-immersive .flash-bar {
+  flex: none;
+  min-height: 38px;
+  padding-inline-start: 88px;
+  margin-bottom: 8px;
+}
+html.game-mobile-immersive .flash-stage {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
 .flash-stage {
   position: relative;
   height: 480px;

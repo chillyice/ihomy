@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -75,6 +76,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -304,41 +307,54 @@ fun MindMapEditorScreen(
     }
 
     // ---------- 保存 ----------
-    suspend fun performSave(force: Boolean = false) {
-        val r = root ?: return
-        if (saving) return
-        saving = true
-        saveState = "saving"
-        try {
-            val exportTheme = MmThemes.resolve(themeTemplate, userThemeConfig, false, palette.isWarm)
-            val exportLaid = computeMindMapLayout(r, layoutType, exportTheme, measurer, density)
-            val thumb = mmBuildThumbDataUrl(exportLaid, layoutType, exportTheme, title.ifBlank { "mindmap" })
-            val data = MmModel.encodeData(r, layoutType, themeTemplate, userThemeConfig)
-            val payload = MmPayload(
-                title = title,
-                data = data,
-                thumbUrl = thumb,
-                baseUpdatedAt = if (force || remoteUpdatedAt.isBlank()) null else remoteUpdatedAt,
-            )
-            val saved = env.api.put<MmDetail, MmPayload>("/mindmap/$id", payload)
-            if (!saved.updatedAt.isNullOrBlank()) remoteUpdatedAt = saved.updatedAt
-            savedAt = formatLocalClock(LocalDateTime.now())
-            saveState = "saved"
-            val now = System.currentTimeMillis()
-            if (now - autoSnapAt >= 300_000L) {
-                autoSnapAt = now
-                scope.launch {
-                    runCatching {
-                        env.api.post<Unit>("/mindmap/$id/snapshot", mapOf<String, String?>("source" to "AUTO"))
+    val writes = remember(id) { MindMapSaveQueue() }
+    val sessionGeneration = remember(id) { env.session.sessionGeneration }
+    var leaving by remember { mutableStateOf(false) }
+    var discardVisible by remember { mutableStateOf(false) }
+
+    suspend fun performSave(force: Boolean = false): Boolean {
+        if (!inited || demoActive || loadingRemote || conflictVisible) return false
+        if (env.session.sessionGeneration != sessionGeneration) return false
+        saveJob?.cancel()
+        saveJob = null
+        return try {
+            val complete = writes.flush(force) { overwrite ->
+                val r = checkNotNull(root)
+                saving = true
+                saveState = "saving"
+                val exportTheme = MmThemes.resolve(themeTemplate, userThemeConfig, false, palette.isWarm)
+                val exportLaid = computeMindMapLayout(r, layoutType, exportTheme, measurer, density)
+                val thumb = mmBuildThumbDataUrl(exportLaid, layoutType, exportTheme, title.ifBlank { "mindmap" })
+                val data = MmModel.encodeData(r, layoutType, themeTemplate, userThemeConfig)
+                val payload = MmPayload(
+                    title = title,
+                    data = data,
+                    thumbUrl = thumb,
+                    baseUpdatedAt = if (overwrite || remoteUpdatedAt.isBlank()) null else remoteUpdatedAt,
+                )
+                if (sessionGeneration != env.session.sessionGeneration) throw CancellationException()
+                val saved = env.api.put<MmDetail, MmPayload>("/mindmap/$id", payload)
+                if (sessionGeneration != env.session.sessionGeneration) throw CancellationException()
+                if (!saved.updatedAt.isNullOrBlank()) remoteUpdatedAt = saved.updatedAt
+                savedAt = formatLocalClock(LocalDateTime.now())
+                if (System.currentTimeMillis() - autoSnapAt >= 300_000L) {
+                    autoSnapAt = System.currentTimeMillis()
+                    scope.launch {
+                        if (sessionGeneration == env.session.sessionGeneration) {
+                            runCatching { env.api.post<Unit>("/mindmap/$id/snapshot", mapOf<String, String?>("source" to "AUTO")) }
+                        }
                     }
                 }
             }
+            if (complete) saveState = "saved"
+            complete
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             saveState = "failed"
             val conflict = (e is ApiError.Business && e.code == 409) || (e is ApiError.Http && e.status == 409)
             if (conflict) conflictVisible = true
+            false
         } finally {
             saving = false
         }
@@ -347,25 +363,45 @@ fun MindMapEditorScreen(
     fun scheduleSave(preserveSearch: Boolean = false) {
         if (!inited || demoActive) return
         if (!preserveSearch) resetSearchState()
+        writes.edit()
         saveState = "dirty"
+        if (saving) return
         saveJob?.cancel()
         saveJob = scope.launch {
             delay(1500)
-            performSave(false)
+            saveJob = null
+            performSave()
         }
     }
 
     fun triggerSave(force: Boolean = false) {
         if (saving || demoActive) return
-        saveJob?.cancel()
         scope.launch { performSave(force) }
+    }
+
+    fun requestBack() {
+        if (leaving || loadingRemote || restoring || conflictVisible) return
+        if (!writes.dirty && !saving) {
+            onBack()
+            return
+        }
+        leaving = true
+        scope.launch {
+            try {
+                if (performSave()) onBack()
+                else if (!conflictVisible && sessionGeneration == env.session.sessionGeneration) discardVisible = true
+            } finally {
+                leaving = false
+            }
+        }
     }
 
     // ---------- 远端记录应用 ----------
     fun applyRemoteRecord(record: MmDetail) {
-        val raw = record.data ?: return
-        val obj = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return
-        val rootEl = obj["root"] as? JsonObject ?: return
+        check(sessionGeneration == env.session.sessionGeneration && !saving)
+        val raw = checkNotNull(record.data)
+        val obj = Json.parseToJsonElement(raw) as JsonObject
+        val rootEl = obj["root"] as JsonObject
         val newRoot = MmModel.parseNode(rootEl)
         if (record.title.isNotBlank()) title = record.title
         obj.primitiveString("layout")?.takeIf { MmLayouts.isValid(it) }?.let { l ->
@@ -376,6 +412,11 @@ fun MindMapEditorScreen(
             themeObj.primitiveString("template")?.takeIf { MmThemes.isValid(it) }?.let { themeTemplate = it }
             userThemeConfig = (themeObj["config"] as? JsonObject)?.let { JsonObject(it.toMap()) } ?: JsonObject(emptyMap())
         }
+        saveJob?.cancel()
+        writes.acceptRemote()
+        saveState = "saved"
+        undoStack.clear()
+        redoStack.clear()
         root = newRoot
         activeUid = null
         treeVersion += 1
@@ -388,9 +429,10 @@ fun MindMapEditorScreen(
         loadingRemote = true
         scope.launch {
             try {
+                val before = writes.revision
                 val fresh = env.api.get<MmDetail>("/mindmap/$id")
+                if (before != writes.revision) return@launch
                 applyRemoteRecord(fresh)
-                saveState = "saved"
                 showToolToast(context, "已加载家人的最新版本")
             } catch (e: CancellationException) {
                 throw e
@@ -911,7 +953,7 @@ fun MindMapEditorScreen(
         historyCreating = true
         scope.launch {
             try {
-                if (!saving) performSave(false)
+                if (!performSave()) return@launch
                 env.api.post<Unit>("/mindmap/$id/snapshot")
                 autoSnapAt = System.currentTimeMillis()
                 showToolToast(context, "快照已创建")
@@ -931,9 +973,11 @@ fun MindMapEditorScreen(
         restoring = true
         scope.launch {
             try {
+                if (!performSave()) return@launch
+                val before = writes.revision
                 val restored = env.api.put<MmDetail>("/mindmap/$id/snapshot/${snap.id}/restore")
+                if (before != writes.revision) return@launch
                 autoSnapAt = System.currentTimeMillis()
-                if (restored.title.isNotBlank()) title = restored.title
                 applyRemoteRecord(restored)
                 showToolToast(context, "已回滚")
                 reloadHistoryList()
@@ -1089,7 +1133,7 @@ fun MindMapEditorScreen(
 
     fun enterDemo() {
         val r = root ?: return
-        if (!inited || demoActive) return
+        if (!inited || demoActive || saving || writes.dirty || loadingRemote || restoring) return
         demoSavedJson = MmModel.nodeToJson(r).toString()
         demoSavedZoom = zoom
         demoSavedPanX = panX
@@ -1280,9 +1324,14 @@ fun MindMapEditorScreen(
         if (!inited) return@LaunchedEffect
         while (isActive) {
             delay(20_000L)
-            if (saving || saveState == "dirty" || saveState == "saving" || conflictVisible || demoActive) continue
+            if (sessionGeneration != env.session.sessionGeneration) return@LaunchedEffect
+            if (saving || writes.dirty || loadingRemote || restoring || conflictVisible || demoActive) continue
             try {
+                val before = writes.revision
                 val rec = env.api.get<MmDetail>("/mindmap/$id")
+                if (before != writes.revision || saving || writes.dirty || loadingRemote || restoring ||
+                    conflictVisible || demoActive || sessionGeneration != env.session.sessionGeneration
+                ) continue
                 val remote = rec.updatedAt
                 if (!remote.isNullOrBlank() && remote != remoteUpdatedAt) {
                     if (remoteUpdatedAt.isBlank()) {
@@ -1348,6 +1397,10 @@ fun MindMapEditorScreen(
     }
     val panelBg = if (palette.isWarm) palette.card else if (palette.isDark) palette.card else Color(0xFFFCF8F0)
 
+    BackHandler(enabled = !loading && (demoActive || saving || saveState != "saved")) {
+        if (demoActive) exitDemo() else requestBack()
+    }
+
     if (loading) {
         Box(Modifier.fillMaxSize().background(palette.bg), contentAlignment = Alignment.Center) {
             LoadingState()
@@ -1412,7 +1465,9 @@ fun MindMapEditorScreen(
             // ---------- 顶栏 ----------
             if (!demoActive) {
                 BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    val wide = maxWidth >= 900.dp
+                    // 十个工具和布局、主题、导入导出需同时可达，只有横屏矮窗才横滚。
+                    val wide = maxWidth >= 1120.dp
+                    val short = maxHeight < 420.dp
                     val titleBlock: @Composable (Modifier) -> Unit = { mod ->
                         MmTitleBlock(
                             title = title.ifBlank { "未命名脑图" },
@@ -1426,23 +1481,27 @@ fun MindMapEditorScreen(
                         )
                     }
                     val toolsBar: @Composable () -> Unit = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            MmIconButton(enabled = inited, onClick = { undo() }) { tint ->
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            MmIconButton("撤销", enabled = inited, onClick = { undo() }) { tint ->
                                 ToolGlyphIcon(ToolGlyph.RefreshLeft, tint, size = 15.dp)
                             }
-                            MmIconButton(enabled = inited, onClick = { redo() }) { tint ->
+                            MmIconButton("重做", enabled = inited, onClick = { redo() }) { tint ->
                                 ToolGlyphIcon(ToolGlyph.RefreshRight, tint, size = 15.dp)
                             }
-                            MmIconButton(enabled = inited, onClick = { addChild() }) { tint ->
+                            MmIconButton("添加子节点", enabled = inited, onClick = { addChild() }) { tint ->
                                 ToolGlyphIcon(ToolGlyph.CirclePlus, tint, size = 16.dp)
                             }
-                            MmIconButton(enabled = inited, onClick = { addSibling() }) { tint ->
+                            MmIconButton("添加同级节点", enabled = inited, onClick = { addSibling() }) { tint ->
                                 EpGlyphIcon(EpGlyph.Plus, tint, size = 15.dp)
                             }
-                            MmIconButton(enabled = inited, onClick = { removeActive() }) { tint ->
+                            MmIconButton("删除节点", enabled = inited, onClick = { removeActive() }) { tint ->
                                 EpGlyphIcon(EpGlyph.Delete, tint, size = 15.dp)
                             }
                             MmIconButton(
+                                label = "定位根节点",
                                 enabled = inited,
                                 onClick = {
                                     val r = root
@@ -1452,25 +1511,31 @@ fun MindMapEditorScreen(
                                 ToolGlyphIcon(ToolGlyph.Aim, tint, size = 16.dp)
                             }
                             MmIconButton(
+                                label = "节点样式",
                                 enabled = inited && activeNode != null,
                                 active = styleVisible,
                                 onClick = { styleVisible = !styleVisible },
                             ) { tint ->
                                 ToolGlyphIcon(ToolGlyph.Brush, tint, size = 15.dp)
                             }
-                            MmIconButton(enabled = inited, active = searchVisible, onClick = { openSearch() }) { tint ->
+                            MmIconButton("搜索", enabled = inited, active = searchVisible, onClick = { openSearch() }) { tint ->
                                 EpGlyphIcon(EpGlyph.Search, tint, size = 15.dp)
                             }
-                            MmIconButton(enabled = inited, onClick = { enterDemo() }) { tint ->
+                            MmIconButton("演示", enabled = inited, onClick = {
+                                scope.launch { if (performSave()) enterDemo() }
+                            }) { tint ->
                                 ToolGlyphIcon(ToolGlyph.CaretRight, tint, size = 15.dp)
                             }
-                            MmIconButton(enabled = inited, onClick = { openHistory() }) { tint ->
+                            MmIconButton("历史版本", enabled = inited, onClick = { openHistory() }) { tint ->
                                 ToolGlyphIcon(ToolGlyph.Clock, tint, size = 15.dp)
                             }
                         }
                     }
                     val rightControls: @Composable () -> Unit = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             ToolSelect(
                                 value = layoutType,
                                 options = MmLayouts.options,
@@ -1502,6 +1567,7 @@ fun MindMapEditorScreen(
                                 fontSize = 12,
                             )
                             MmIconButton(
+                                label = if (darkEdit) "浅色编辑" else "深色编辑",
                                 enabled = inited,
                                 onClick = {
                                     darkEdit = !darkEdit
@@ -1559,14 +1625,13 @@ fun MindMapEditorScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            MmIconButton(onClick = {
-                                if (demoActive) exitDemo() else onBack()
+                            MmIconButton("返回", onClick = {
+                                if (demoActive) exitDemo() else requestBack()
                             }) { tint ->
                                 EpGlyphIcon(EpGlyph.ArrowLeft, tint, size = 17.dp)
                             }
-                            titleBlock(Modifier.widthIn(max = 260.dp))
+                            titleBlock(Modifier.weight(1f))
                             toolsBar()
-                            Spacer(Modifier.weight(1f))
                             rightControls()
                             saveIndicator()
                         }
@@ -1577,17 +1642,22 @@ fun MindMapEditorScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                MmIconButton(onClick = { onBack() }) { tint ->
+                                MmIconButton("返回", onClick = { requestBack() }) { tint ->
                                     EpGlyphIcon(EpGlyph.ArrowLeft, tint, size = 17.dp)
                                 }
                                 titleBlock(Modifier.weight(1f))
                                 saveIndicator()
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
+                            if (short) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    toolsBar()
+                                    rightControls()
+                                }
+                            } else {
                                 toolsBar()
                                 rightControls()
                             }
@@ -1610,9 +1680,16 @@ fun MindMapEditorScreen(
                         viewH = it.height
                     },
             ) {
+                val description = remember(laid, inited, viewW, viewH) {
+                    if (!inited || laid == null || viewW <= 0 || viewH <= 0) null
+                    else laid.byUid[laid.rootUid]?.let { center ->
+                        "思维导图，根节点 ${center.node.plainText.take(60)}，节点 ${laid.nodes.size}"
+                    }
+                }
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
+                        .semantics { if (description != null) contentDescription = description }
                         .pointerInput(laid, effectiveTheme, demoActive, inited) {
                             detectTransformGestures { centroid, pan, gestureZoom, _ ->
                                 if (demoActive) return@detectTransformGestures
@@ -1705,10 +1782,10 @@ fun MindMapEditorScreen(
                                     textAlign = TextAlign.Center,
                                 )
                             }
-                            MmIconButton(enabled = searchMatches.isNotEmpty(), onClick = { searchPrev() }) { tint ->
+                            MmIconButton("上一个搜索结果", enabled = searchMatches.isNotEmpty(), onClick = { searchPrev() }) { tint ->
                                 ToolGlyphIcon(ToolGlyph.ArrowUp, tint, size = 15.dp)
                             }
-                            MmIconButton(enabled = searchMatches.isNotEmpty(), onClick = { searchNext() }) { tint ->
+                            MmIconButton("下一个搜索结果", enabled = searchMatches.isNotEmpty(), onClick = { searchNext() }) { tint ->
                                 WebGlyphIcon(WebGlyph.ChevronDown, tint, size = 15.dp, strokeWidth = 1.8f)
                             }
                             EpInput(
@@ -2240,9 +2317,12 @@ fun MindMapEditorScreen(
                             if (next.isEmpty()) {
                                 showToolToast(context, "请输入脑图标题")
                             } else {
-                                title = next
                                 renameVisible = false
-                                triggerSave(false)
+                                if (next != title) {
+                                    title = next
+                                    scheduleSave()
+                                    triggerSave()
+                                }
                             }
                         },
                         kind = EpButtonKind.Primary,
@@ -2261,10 +2341,24 @@ fun MindMapEditorScreen(
             }
         }
 
+        if (discardVisible) {
+            EpDialog(
+                title = "保存失败",
+                onDismiss = { discardVisible = false },
+                width = 400.dp,
+                footer = {
+                    EpButton("继续编辑", { discardVisible = false }, kind = EpButtonKind.Default, dialog = true)
+                    EpButton("放弃并离开", { onBack() }, kind = EpButtonKind.Danger, dialog = true)
+                },
+            ) {
+                Text("仍有修改未保存，离开后将丢失这些修改。", color = palette.text2, fontSize = 14.sp)
+            }
+        }
+
         if (conflictVisible) {
             EpDialog(
                 title = "保存冲突",
-                onDismiss = { loadRemoteVersion() },
+                onDismiss = { conflictVisible = false },
                 width = 460.dp,
                 footer = {
                     EpButton(
@@ -2513,6 +2607,7 @@ fun MindMapEditorScreen(
 
 @Composable
 private fun MmIconButton(
+    label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -2525,6 +2620,7 @@ private fun MmIconButton(
     Box(
         modifier = modifier
             .size(30.dp)
+            .semantics { contentDescription = label }
             .clip(shape)
             .background(if (active) palette.primary.copy(alpha = 0.12f) else if (palette.isDark) palette.card2 else palette.card)
             .border(1.dp, if (active) palette.primary.copy(alpha = 0.5f) else palette.border, shape)

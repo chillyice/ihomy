@@ -77,7 +77,9 @@ TARGET = {
     "music": "音乐|歌曲|歌单",
     "cinema": "放映厅|影视|视频",
     "tools": "工具箱|脑图设计|单位换算",
-    "tools-mindmap": "早餐脑图|新建脑图",
+    # Android 的脑图是 Compose 列表与原生 Canvas，iOS 和 Web 另验 DOM 和 SVG。
+    "tools-mindmap": r"(?=.*早餐脑图)(?=.*新建脑图)(?=.*回收站)",
+    "mindmap-edit": r"(?=.*早餐脑图)(?=.*思维导图，根节点 早餐，节点 (?:[2-9]|[1-9]\d+))(?=.*导入)(?=.*导出)(?=.*保存)",
     "tools-ai-playground": "AI 测试台|系统提示词",
     "tools-pdf": "PDF 转换|选择 PDF|PDF 文件",
     "tools-image": "选择图片|压缩|最大宽度",
@@ -244,11 +246,13 @@ def inspect_tree(tree, label, package):
 FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/tools/format"}
 
 
-VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash", "/tools/mindmap", "/tools/mindmap/73001"}
+VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash"}
 CARD_LOBBIES = {"/games/guandan", "/games/baohuang", "/games/gouji"}
+CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES},
+                 "/games/web/73004": " frame", "/games/play/73002": " movie"}
 # 仅列入 WebView 中检查了具体内容的页面。普通页面仍以无障碍文字检测误跳转。
 CONTENT_VERIFIED = {
-    "tools-mindmap", "mindmap-edit", "tools-light-lab", "games-homestead",
+    "tools-light-lab", "games-homestead",
     "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku",
     "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
     "games-guandan", "games-baohuang", "games-gouji",
@@ -265,11 +269,11 @@ def confirmed_render(log, path, mode, started):
                 "/games/spider": "/games/cards/spider"}.get(path, path)
     if path in FORMAT_LINKS:
         expected = "/bit-pouch/tools/format"
-    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card)?\s*$", log)
+    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie)?\s*$", log)
     if not rows:
         return False
-    timestamp, appearance, current, card = rows[-1]
-    if bool(card) != (expected in CARD_LOBBIES):
+    timestamp, appearance, current, proof = rows[-1]
+    if proof != CONTENT_PROOF.get(expected, ""):
         return False
     return int(timestamp) >= started and current == expected and mode.endswith("-" + appearance)
 
@@ -488,7 +492,7 @@ class ReviewDevice:
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
                 if "morning" not in flags and label in CONTENT_VERIFIED and label != "games-sudoku":
                     # 图片解码、WASM 和子窗口可能晚于 WebView 外壳。只观察当前 PID，不重复启动。
-                    deadline = started + (90 if label in ("tools-light-lab", "games-play", "games-flash") else 48)
+                    deadline = started + (90 if label in ("tools-light-lab", "games-play", "games-flash", "games-web") else 48)
                     while not confirmed_render(status, path, mode, launch_ms) and time.monotonic() < deadline:
                         time.sleep(1)
                         status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
@@ -516,6 +520,10 @@ class ReviewDevice:
                 break
         if launch:
             raise RuntimeError("目标路由仍被早安页遮挡")
+        if "missing-viewport" in flags:
+            states = [state for tick, state in re.findall(r"(?m)^(\d+) waiting (frame|editor|theme|viewport)\s*$", status)
+                      if int(tick) >= launch_ms]
+            print(mode, label, "waiting", states[-1] if states else "no-current-marker", flush=True)
         if animated or format_link:
             # 先核对当前渲染状态再保存画面，避免将仍处于淡入过程的画面记为已通过。
             data = self.call("exec-out", "sh", "-c", f"sleep .3; {self.guard}; screencap -p", timeout=60)

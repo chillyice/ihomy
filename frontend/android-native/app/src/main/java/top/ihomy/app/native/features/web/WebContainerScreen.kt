@@ -275,12 +275,13 @@ fun WebContainerScreen(
                                 val attempt = navigation
                                 waitForWebPaint(view, active = { isCurrent(view) && navigation == attempt && loading && errorText == null }) { painted ->
                                     loading = false
-                                    if (!painted) errorText = "页面加载失败，请检查网络后重试"
-                                }
-                                if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "top.ihomy.app.reviews26" &&
-                                    origin == "http://127.0.0.1:19482" && webView != null
-                                ) {
-                                    confirmHostedLayout(webView, origin)
+                                    if (!painted) {
+                                        errorText = "页面加载失败，请检查网络后重试"
+                                    } else if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "top.ihomy.app.reviews26" &&
+                                        origin == "http://127.0.0.1:19482"
+                                    ) {
+                                        confirmHostedLayout(view, origin, env.themeStore.mode.value)
+                                    }
                                 }
                             }
 
@@ -403,22 +404,27 @@ fun WebContainerScreen(
  * 仅本机隔离调试包。持续绘制的 Canvas 可能让 UIAutomator 始终等不到空闲。
  * 仅记录受控测试路由、配色与单调时间，不记录查询参数、页面文字或会话。
  */
-private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 180, previousMode: String? = null) {
+private fun confirmHostedLayout(
+    view: WebView,
+    origin: String,
+    expectedMode: String,
+    retries: Int = 180,
+    previousMode: String? = null,
+) {
     view.postDelayed({
         if (!view.isAttachedToWindow) return@postDelayed
         if (!view.isShown) {
-            if (retries > 0) confirmHostedLayout(view, origin, retries - 1)
+            if (retries > 0) confirmHostedLayout(view, origin, expectedMode, retries - 1)
             return@postDelayed
         }
         val current = view.url ?: return@postDelayed
         if (!current.startsWith("$origin/")) return@postDelayed
         val route = Uri.parse(current).path ?: return@postDelayed
         if (route == "/bit-pouch/tools/json" || route == "/bit-pouch/tools/markup") {
-            if (retries > 0) confirmHostedLayout(view, origin, retries - 1)
+            if (retries > 0) confirmHostedLayout(view, origin, expectedMode, retries - 1)
             return@postDelayed
         }
-        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format",
-                "/tools/mindmap", "/tools/mindmap/73001") &&
+        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format") &&
             !Regex("/games/[a-z0-9/-]+").matches(route)
         ) return@postDelayed
         view.evaluateJavascript(
@@ -454,15 +460,6 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 18
                   if (!title?.offsetWidth || !table.slice(1).includes(title.textContent.trim()) ||
                       !start?.offsetWidth || start.disabled) return null;
                 }
-                if (location.pathname === '/tools/mindmap') {
-                    const title = root.querySelector('.mm-card .mm-card-title');
-                    if (!title?.offsetWidth || !title.textContent.trim()) return null;
-                }
-                if (location.pathname === '/tools/mindmap/73001') {
-                    const svg = root.querySelector('.mm-canvas svg');
-                    if (!root.querySelector('.mm-title-text')?.offsetWidth ||
-                        !svg || svg.getBoundingClientRect().height < 80) return null;
-                }
                 if (location.pathname === '/tools/light-lab') {
                     const canvas = root.querySelector('.light-lab-canvas canvas');
                     if (!canvas || canvas.width < 120 || canvas.height < 120 || canvas.clientHeight < 120 ||
@@ -497,12 +494,21 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 18
                     if (!window.EJS_emulator?.started || !canvas?.width || !canvas.height ||
                         canvas.offsetWidth < 40 || canvas.offsetHeight < 40) return null;
                 }
-                if (location.pathname === '/games/play/73002' &&
-                    (!root.querySelector('.flash-stage-inner > *')?.offsetWidth || root.querySelector('.flash-status'))) return null;
+                if (location.pathname === '/games/play/73002') {
+                    const player = root.querySelector('.flash-stage-inner > *');
+                    const bar = root.querySelector('.flash-name')?.getBoundingClientRect();
+                    const back = document.querySelector('.mobile-game-chrome')?.getBoundingClientRect();
+                    if (!player?.offsetWidth || player.readyState !== 2 ||
+                        player.metadata?.width !== 128 || player.metadata?.height !== 72 ||
+                        root.querySelector('.flash-status') || !bar?.width ||
+                        (back?.width && bar.left < back.right && bar.top < back.bottom)) return null;
+                }
                 if (location.pathname === '/games/web/73004') {
-                    const inner = root.querySelector('.wg-frame')?.contentDocument;
-                    if (inner?.location.pathname !== '/bit-pouch/tools/format' ||
-                        !inner.querySelector('#app textarea')?.offsetWidth || root.querySelector('.wg-cover')) return null;
+                    const frame = root.querySelector('.wg-frame');
+                    const inner = frame?.contentDocument;
+                    if (!frame?.offsetWidth || frame.offsetHeight < 120 || inner?.location.pathname !== '/bit-pouch/tools/format') return 'frame';
+                    const editor = inner.querySelector('#app textarea');
+                    if (!editor?.offsetWidth || editor.offsetHeight < 40 || root.querySelector('.wg-cover')) return 'editor';
                 }
                 if (location.pathname === '/games/sudoku') {
                     const dialog = document.querySelector('.el-dialog.gs-setup');
@@ -520,14 +526,27 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 18
                 return document.documentElement.classList.contains('dark') ? 'dusk' : 'dawn';
             })()""".trimIndent(),
         ) { result ->
-            if (!view.isAttachedToWindow || view.url != current) return@evaluateJavascript
-            val mode = result?.trim('"')
-            // 加载结束可能早于 Vue 的异步挂载和弹层过渡。等相邻两次探测都能实际显示后再抓图。
-            if ((mode == "dawn" || mode == "dusk") && mode == previousMode) {
-                val proof = if (route in setOf("/games/guandan", "/games/baohuang", "/games/gouji")) " card" else ""
+            if (!view.isAttachedToWindow) return@evaluateJavascript
+            val mode = if (view.url == current && view.isShown) result?.trim('"') else null
+            // 首帧可能早于宿主配色同步。连续两次验证实际内容和本次目标模式后再报告。
+            if (mode == expectedMode && mode == previousMode && mode in setOf("dawn", "dusk")) {
+                val proof = when (route) {
+                    "/games/guandan", "/games/baohuang", "/games/gouji" -> " card"
+                    "/games/web/73004" -> " frame"
+                    "/games/play/73002" -> " movie"
+                    else -> ""
+                }
                 android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} $mode $route visible$proof")
             } else if (retries > 0) {
-                confirmHostedLayout(view, origin, retries - 1, mode)
+                if (retries % 8 == 0) {
+                    val reason = when (mode) {
+                        "frame", "editor" -> mode
+                        "dawn", "dusk" -> "theme"
+                        else -> "viewport"
+                    }
+                    android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} waiting $reason")
+                }
+                confirmHostedLayout(view, origin, expectedMode, retries - 1, mode)
             }
         }
     }, 500)

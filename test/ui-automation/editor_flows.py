@@ -12,7 +12,8 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
-ROUTES = select("blog-edit,diary-edit,book-new,cinema-item,share,games-flash")
+ROUTES = select("blog-edit,diary-edit,book-new,cinema-item,share,games-flash,mindmap-edit")
+MAP_PATH = "/api/mindmap/73001"
 DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004"}
 
 
@@ -34,6 +35,12 @@ class Sandbox:
             return route.fallback()
         path = urlsplit(request.url).path
         if request.method in ("GET", "HEAD"):
+            if path == MAP_PATH:
+                family = self.actions.count(("PUT", MAP_PATH)) >= 3
+                tree = {"root": {"data": {"text": "早餐"}, "children": [{"data": {"text": "燕麦"}}]}}
+                return reply(route, {"id": 73001, "title": "家人的早餐" if family else "早餐脑图",
+                                     "updatedAt": "2026-03-01T10:00:03" if family else "2026-03-01T10:00:00",
+                                     "data": json.dumps(tree, ensure_ascii=False)})
             if path == self.fail_once:
                 self.fail_once = None
                 if path == "/ruffle/ruffle.js":
@@ -45,7 +52,7 @@ class Sandbox:
             return route.fallback()
         action = (request.method, path)
         self.actions.append(action)
-        if path in (*DETAILS.values(), "/api/book", "/api/book/recurring", "/api/file/upload"):
+        if path in (*DETAILS.values(), MAP_PATH, "/api/book", "/api/book/recurring", "/api/file/upload"):
             if path in self.pending:
                 self.errors.append("duplicate write")
                 return reply(route)
@@ -53,11 +60,11 @@ class Sandbox:
             return
         return reply(route)
 
-    def held(self, page, method, path):
+    def held(self, page, method, path, count=1):
         until = time.monotonic() + 16
         while path not in self.pending and time.monotonic() < until:
             page.wait_for_timeout(50)
-        assert self.actions.count((method, path)) == 1 and path in self.pending, "missing or duplicate write"
+        assert self.actions.count((method, path)) == count and path in self.pending, "missing or duplicate write"
         return self.pending.pop(path)
 
 
@@ -233,6 +240,59 @@ def flash(page, sandbox, expect):
     expect(retry).to_have_count(0)
 
 
+def mindmap(page, sandbox, expect):
+    """单纯阅读不回写，显式保存携带版本，协作冲突和退出都保留用户的修改。"""
+    action = ("PUT", MAP_PATH)
+    page.wait_for_function(CONTENT_PROBES["mindmap-edit"])
+    expect(page.locator(".mm-canvas[inert]")).to_have_count(0)
+    expect(page.locator(".mm-title-text")).to_have_text("早餐脑图")
+
+    def rename(title):
+        page.locator(".mm-title").click()
+        dialog = page.locator(".el-message-box:visible")
+        dialog.locator("input").fill(title)
+        dialog.locator(".el-button--primary").click()
+        expect(page.locator(".mm-title-text")).to_have_text(title)
+
+    # 等过 1.5 秒自动保存周期，同时覆盖纯文本首次被富文本插件转成段落的情况。
+    page.locator(".mm-right > button.is-circle").first.click()
+    page.wait_for_timeout(2100)
+    assert action not in sandbox.actions
+    expect(page.locator(".mm-save-state.saved")).to_be_visible()
+    page.locator(".mm-right > button.el-button--primary").click()
+    first = sandbox.held(page, *action)
+    assert first.request.post_data_json["baseUpdatedAt"] == "2026-03-01T10:00:00"
+    await_title = "早餐的新名字"
+    rename(await_title)
+    assert sandbox.actions.count(action) == 1
+    reply(first, {"updatedAt": "2026-03-01T10:00:01"})
+    second = sandbox.held(page, *action, count=2)
+    sent = second.request.post_data_json
+    assert sent["title"] == await_title and sent["baseUpdatedAt"] == "2026-03-01T10:00:01"
+    reply(second, {"updatedAt": "2026-03-01T10:00:02"})
+    expect(page.locator(".mm-save-state.saved")).to_be_visible()
+
+    rename("冲突草稿")
+    conflict = sandbox.held(page, *action, count=3)
+    conflict.fulfill(json={"code": 409, "message": "QA conflict"})
+    page.get_by_role("button", name="加载家人的版本", exact=True).click()
+    expect(page.locator(".mm-title-text")).to_have_text("家人的早餐")
+    page.wait_for_timeout(2100)
+    assert sandbox.actions.count(action) == 3
+    expect(page.locator(".mm-save-state.saved")).to_be_visible()
+
+    # 保存尚未返回时点击返回，不能销毁编辑器或重复写一次。
+    rename("退出前的修改")
+    pending = sandbox.held(page, *action, count=4)
+    assert pending.request.post_data_json["baseUpdatedAt"] == "2026-03-01T10:00:03"
+    page.locator(".mm-topbar > button").first.click()
+    page.wait_for_timeout(160)
+    expect(page.locator(".mm-title-text")).to_have_text("退出前的修改")
+    reply(pending, {"updatedAt": "2026-03-01T10:00:04"})
+    expect(page.locator(".mm-topbar")).to_have_count(0)
+    assert sandbox.actions.count(action) == 4
+
+
 def run(args):
     from playwright.sync_api import expect, sync_playwright
     credentials = json.loads((args.instance / "accounts.json").read_text(encoding="utf-8"))
@@ -243,7 +303,7 @@ def run(args):
     if not set(modes) <= set(allowed):
         raise ValueError("未知设备")
     checks = {"blog-edit": blog, "diary-edit": diary, "book-new": entry, "cinema-item": cinema,
-              "share": share, "games-flash": flash}
+              "share": share, "games-flash": flash, "mindmap-edit": mindmap}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")

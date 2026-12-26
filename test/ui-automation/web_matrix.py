@@ -203,8 +203,16 @@ CONTENT_PROBES = {
         return frame?.location.pathname === '/bit-pouch/tools/format' &&
             frame.querySelector('#app textarea')?.offsetWidth > 0 && !document.querySelector('.wg-cover');
     }""",
-    "games-flash": """() => !!document.querySelector('.flash-stage-inner > *')?.offsetWidth &&
-        !document.querySelector('.flash-status')""",
+    # load() 返回时播放器可能还在显示启动画面，必须读到 media._swf 的真实尺寸。
+    "games-flash": """() => {
+        const player = document.querySelector('.flash-stage-inner > *');
+        const bar = document.querySelector('.flash-name')?.getBoundingClientRect();
+        const back = document.querySelector('.mobile-game-chrome')?.getBoundingClientRect();
+        return !!player?.offsetWidth && player.readyState === 2 &&
+            player.metadata?.width === 128 && player.metadata?.height === 72 &&
+            !document.querySelector('.flash-status') && !!bar?.width &&
+            (!back?.width || bar.left >= back.right || bar.top >= back.bottom);
+    }""",
 }
 
 

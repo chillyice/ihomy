@@ -176,6 +176,15 @@ class MatrixTests(unittest.TestCase):
             _, flagged = device.review("phone-dawn", "games-gouji", "/games/gouji", "开始牌局", Path(folder))
             self.assertFalse(flagged)
 
+    def test_nested_web_and_flash_require_actual_child_content(self):
+        for path, kind in [("/games/web/73004", "frame"), ("/games/play/73002", "movie")]:
+            row = f"1210 dusk {path} visible"
+            self.assertFalse(matrix.confirmed_render(row, path, "phone-dusk", 1180))
+            self.assertFalse(matrix.confirmed_render(row + " card", path, "phone-dusk", 1180))
+            self.assertFalse(matrix.confirmed_render(row + " " + kind, path, "phone-dawn", 1180))
+            self.assertFalse(matrix.confirmed_render(row + " " + kind, path, "phone-dusk", 1220))
+            self.assertTrue(matrix.confirmed_render(row + " " + kind, path, "phone-dusk", 1180))
+
     def test_phone_epub_requires_a_visible_text_layer(self):
         path = matrix.PAGES["more"]["library-reader"]
         self.assertTrue(matrix.confirmed_render("731 dawn /library/reader visible", path, "phone-dawn", 650))
@@ -241,6 +250,20 @@ class MatrixTests(unittest.TestCase):
             self.assertTrue(flagged)
             record = json.loads((target / "games-sudoku.json").read_text("utf-8"))
             self.assertEqual(record["flags"], ["missing-viewport"])
+
+    def test_native_mindmap_needs_a_populated_canvas_and_visible_controls(self):
+        def flags(label, header, canvas=""):
+            tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{header}"/>'
+                                 f'<node package="{self.pkg}" content-desc="{canvas}"/></hierarchy>')
+            return matrix.inspect_tree(tree, label, self.pkg)[1]
+
+        self.assertFalse(flags("tools-mindmap", "回收站 新建脑图 早餐脑图"))
+        self.assertTrue(flags("tools-mindmap", "回收站 新建脑图"))
+        toolbar = "早餐脑图 保存 导入 导出"
+        self.assertTrue(flags("mindmap-edit", toolbar))
+        self.assertTrue(flags("mindmap-edit", toolbar, "思维导图，根节点 早餐，节点 1"))
+        self.assertFalse(flags("mindmap-edit", toolbar, "思维导图，根节点 早餐，节点 2"))
+        self.assertTrue(flags("mindmap-edit", "早餐脑图 保存", "思维导图，根节点 早餐，节点 2"))
 
     def test_tablet_can_identify_panels_without_phone_header(self):
         for page, marker in (("settings-capabilities", "系统权限"), ("iot", "搜索设备或房间"), ("vault", "新增保密文本")):
