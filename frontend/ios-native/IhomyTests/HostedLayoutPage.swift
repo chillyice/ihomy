@@ -28,6 +28,32 @@ struct HostedLayoutPage: Decodable {
         return pages
     }
 
+    // WKWebView 的 DOM 可以早于 WindowServer 画面就绪。忽略顶栏、底边和返回按钮，
+    // 对有棋盘、插画或控件的场景额外判断成图是否仍是纯色。只计算差值，不上传像素统计。
+    @MainActor func hasPaintedBody(_ image: UIImage) -> Bool {
+        let inspect: Set<String> = [
+            "games-ludo", "games-petlink", "games-spider", "games-embed-space-cadet", "games-embed-bubble",
+            "games-web", "games-homestead", "games-sudoku", "games-play", "games-embed-reversi"
+        ]
+        guard inspect.contains(name) else { return true }
+        guard let source = image.cgImage else { return false }
+        let width = CGFloat(source.width)
+        let height = CGFloat(source.height)
+        let area = CGRect(x: width * 0.05, y: height * 0.17, width: width * 0.90, height: height * 0.70)
+        guard let region = source.cropping(to: area.integral) else { return false }
+        let side = 64
+        var pixels = [UInt8](repeating: 0, count: side * side)
+        let drew = pixels.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                                          bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(),
+                                          bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.draw(region, in: CGRect(x: 0, y: 0, width: CGFloat(side), height: CGFloat(side)))
+            return true
+        }
+        let sorted = pixels.sorted()
+        return drew && Int(sorted[sorted.count - 9]) - Int(sorted[8]) >= 24
+    }
+
     @MainActor private func visibleWebView(in view: UIView) -> WKWebView? {
         guard !view.isHidden, view.alpha > 0.01 else { return nil }
         if let page = view as? WKWebView, page.bounds.width > 200, page.bounds.height > 120 { return page }
@@ -61,6 +87,25 @@ struct HostedLayoutPage: Decodable {
             return 'busy';
           if (!location.pathname.startsWith('/bit-pouch/') && doc.classList.contains('dark') !== \(dark)) return 'theme';
           if (location.pathname === '/bit-pouch/tools/format' && !app.querySelector('textarea')) return 'editor';
+          if (location.pathname === '/games/ludo' && !(() => {
+              const doc = document.querySelector('.runway-table')?.contentDocument;
+              return doc?.location.pathname === '/runway-52.html' && doc.getElementById('chart')?.offsetWidth > 100 &&
+                  doc.getElementById('roll')?.offsetWidth > 0 && doc.querySelectorAll('#chart svg > *').length > 0;
+          })()) return 'games-ludo';
+          if (location.pathname === '/games/embed/space-cadet' && !(() => {
+              const doc = document.querySelector('.wg-frame')?.contentDocument;
+              return doc?.defaultView?.Module?.calledRun === true && doc.getElementById('status')?.hidden === true &&
+                  doc.getElementById('canvas')?.width > 0 && doc.getElementById('canvas')?.offsetWidth > 40;
+          })()) return 'games-embed-space-cadet';
+          if (location.pathname === '/games/embed/bubble' && !(() => {
+              return document.querySelector('.bb-home .bb-main')?.offsetWidth > 40;
+          })()) return 'games-embed-bubble';
+          if (location.pathname === '/games/petlink' && !(() => {
+              return document.querySelector('.pl-layout .start-btn')?.offsetWidth > 40;
+          })()) return 'games-petlink';
+          if (location.pathname === '/games/cards/spider' && !(() => {
+              return document.querySelectorAll('.sol-card:not(.sol-no-anim) .sol-tableau .sol-pile').length === 10;
+          })()) return 'games-spider';
           if (location.pathname === '/games/homestead') {
             const scene = app.querySelector('.hs-wrap.atlas-ready .atlas .land > img');
             if (!scene?.complete || !scene.naturalWidth || scene.offsetWidth < 40 || scene.offsetHeight < 40 ||
@@ -88,7 +133,9 @@ struct HostedLayoutPage: Decodable {
         var consecutive = 0
         var observed = Set<ObjectIdentifier>()
         var attempts: [String: Int] = [:]
+        let deadline = ContinuousClock.now.advanced(by: .seconds(60))
         for _ in 0..<146 {
+            if ContinuousClock.now >= deadline { break }
             attempts[reason, default: 0] += 1
             try await Task.sleep(for: .milliseconds(350))
             guard let view = visibleWebView(in: window) else {
@@ -108,7 +155,14 @@ struct HostedLayoutPage: Decodable {
                 reason = "javascript"
             }
             consecutive = reason == "ready" ? consecutive + 1 : 0
-            if consecutive == 3 { return }
+            if consecutive == 3 {
+                // WebContent 和 GPU 进程的提交异步完成。等两个实际绘制帧，再由 UIWindow 截取整页。
+                let committed = try await view.callAsyncJavaScript(
+                    "return await new Promise(resolve => { const timer = setTimeout(() => resolve(null), 1500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(location.pathname) })) })",
+                    arguments: [:], in: nil, in: .page)
+                if committed as? String == finalPath { return }
+                consecutive = 0
+            }
         }
         XCTFail("\(label) WKWebView \(reason) instances=\(observed.count) states=\(attempts)")
     }

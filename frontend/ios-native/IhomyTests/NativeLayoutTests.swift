@@ -426,8 +426,22 @@ final class NativeLayoutTests: XCTestCase {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
-        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-            XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true), name)
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+        @MainActor func snapshot() -> UIImage {
+            renderer.image { _ in
+                XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true), name)
+            }
+        }
+        var image = snapshot()
+        if let hosted {
+            for _ in 0..<12 {
+                if hosted.hasPaintedBody(image) { break }
+                try await Task.sleep(for: .milliseconds(350))
+                window.layoutIfNeeded()
+                CATransaction.flush()
+                image = snapshot()
+            }
+            XCTAssertTrue(hosted.hasPaintedBody(image), "页面主体仍为空白 " + name)
         }
         let bytes = try XCTUnwrap(image.pngData())
         try bytes.write(to: folder.appendingPathComponent(name + ".png"), options: .atomic)
