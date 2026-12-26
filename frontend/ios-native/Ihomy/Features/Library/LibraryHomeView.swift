@@ -964,6 +964,7 @@ private struct LibraryMoveTarget: Identifiable {
     let ids: [Int64]
 }
 
+@MainActor
 private func libraryPush(env: AppEnvironment, route: NativeRoute) {
     if env.layout.isMobileLayout {
         env.router.pushMobile(route)

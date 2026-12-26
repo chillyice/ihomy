@@ -72,7 +72,7 @@ struct StorageFilesView: View {
     private var customDevices: [StorageDevice] { devices.filter { $0.isCustom } }
     private var activeDevice: StorageDevice? { customDevices.first(where: { $0.id == activeDeviceId }) }
     private var canManage: Bool { env.session.isOwner && activeDeviceId > 0 }
-    private var previewWide: Bool { tab == .device && env.layout.isWide && !selectMode && !customDevices.isEmpty }
+    private var previewWide: Bool { env.layout.isWide && !selectMode && !customDevices.isEmpty }
     private var columns: [GridItem] {
         isMobile
             ? [GridItem(.flexible(), spacing: 12)]
@@ -118,17 +118,6 @@ struct StorageFilesView: View {
         .navigationTitle("存储管理")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await refreshCurrent() }
-        .onChange(of: tab) { _, _ in clearPreview() }
-        .onChange(of: previewWide) { _, wide in
-            guard tab == .device, !selectMode else { return }
-            if wide, let selection = previewSheet {
-                previewSheet = nil
-                preview = selection
-            } else if !wide, let selection = preview {
-                preview = nil
-                previewSheet = selection
-            }
-        }
         .task {
             guard !didInitialLoad else { return }
             didInitialLoad = true
@@ -325,7 +314,7 @@ struct StorageFilesView: View {
                     .frame(width: 140, alignment: .leading)
             }
             Text("操作")
-                .frame(width: 44, alignment: .trailing)
+                .frame(width: isMobile ? 124 : 148, alignment: .trailing)
         }
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(palette.textSecondary)
@@ -341,10 +330,9 @@ struct StorageFilesView: View {
                     .font(.system(size: 16))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.fileName)
-                        .font(.subheadline.weight(palette.isWarm ? .medium : .regular))
+                        .font(.system(size: 13, weight: palette.isWarm ? .medium : .regular))
                         .foregroundStyle(palette.text)
-                        .lineLimit(2)
-                        .truncationMode(.middle)
+                        .lineLimit(1)
                     if isMobile {
                         Text([StorageFormat.formatSize(row.fileSize), StorageFormat.formatIsoTime(row.createdAt)].joined(separator: " · "))
                             .font(.system(size: 11))
@@ -364,24 +352,24 @@ struct StorageFilesView: View {
                     .foregroundStyle(palette.textSecondary)
                     .frame(width: 140, alignment: .leading)
             }
-            fileMenu(palette: palette) {
+            HStack(spacing: 2) {
                 if StorageFormat.isFamilyPreviewable(row.mimeType) {
-                    Button("预览", systemImage: "eye") { previewFamily(row) }
+                    iconAction("eye", label: "预览", palette: palette) { previewFamily(row) }
                 }
-                Button("分享", systemImage: "square.and.arrow.up") {
+                iconAction("square.and.arrow.up", label: "分享", palette: palette) {
                     Task { await prepareShare(urlString: row.fileUrl, fileName: row.fileName) }
                 }
-                Button("下载", systemImage: "arrow.down.circle") {
+                iconAction("arrow.down.circle", label: "下载", palette: palette) {
                     Task { await prepareShare(urlString: row.fileUrl, fileName: row.fileName, download: true) }
                 }
                 if canDeleteFamily(row) {
-                    Button("删除", systemImage: "trash", role: .destructive) {
+                    iconAction("trash", label: "删除", palette: palette, tint: palette.danger) {
                         familyDeleteTarget = row
                         showFamilyDeleteConfirm = true
                     }
                 }
             }
-            .frame(width: 44, alignment: .trailing)
+            .frame(width: isMobile ? 124 : 148, alignment: .trailing)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
@@ -425,7 +413,7 @@ struct StorageFilesView: View {
                     HStack(alignment: .top, spacing: 16) {
                         deviceEntriesCard(palette: palette)
                         widePreviewColumn(palette: palette)
-                            .frame(width: min(380, max(260, env.layout.size.width * 0.30)))
+                            .frame(width: min(380, max(260, env.layout.size.width * 0.34)))
                     }
                 } else {
                     deviceEntriesCard(palette: palette)
@@ -621,7 +609,7 @@ struct StorageFilesView: View {
             Text("修改时间")
                 .frame(width: 130, alignment: .leading)
             Text("操作")
-                .frame(width: 44, alignment: .trailing)
+                .frame(width: 140, alignment: .trailing)
         }
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(palette.textSecondary)
@@ -643,10 +631,9 @@ struct StorageFilesView: View {
                 Text(row.isDir ? "📁" : StorageFormat.fileIcon(row.name))
                     .font(.system(size: 16))
                 Text(row.name)
-                    .font(.subheadline.weight(palette.isWarm ? .medium : .regular))
+                    .font(.system(size: 13, weight: palette.isWarm ? .medium : .regular))
                     .foregroundStyle(palette.text)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
+                    .lineLimit(1)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -661,31 +648,31 @@ struct StorageFilesView: View {
                     .frame(width: 130, alignment: .leading)
             }
             if !selectMode {
-                fileMenu(palette: palette) {
+                HStack(spacing: 2) {
                     if StorageFormat.isPreviewable(row.name) {
-                        Button("预览", systemImage: "eye") { previewDevice(row) }
+                        iconAction("eye", label: "预览", palette: palette) { previewDevice(row) }
                     }
                     if env.session.isLoggedIn && !row.isDir {
-                        Button("分享", systemImage: "square.and.arrow.up") {
+                        iconAction("square.and.arrow.up", label: "分享", palette: palette) {
                             let url = (row.signedUrl?.isEmpty == false)
                                 ? row.signedUrl!
                                 : (StorageURLs.fileURL(deviceId: activeDeviceId, path: path, download: false)?.absoluteString ?? "")
                             Task { await prepareShare(urlString: url, fileName: row.name) }
                         }
                     }
-                    Button("下载", systemImage: "arrow.down.circle") {
+                    iconAction("arrow.down.circle", label: "下载", palette: palette) {
                         let url = StorageURLs.downloadURL(row: row, deviceId: activeDeviceId, directory: activePath)
                         Task { await prepareShare(urlString: url, fileName: row.name, download: true) }
                     }
                     if canManage {
-                        Button("重命名", systemImage: "pencil") {
+                        iconAction("pencil", label: "重命名", palette: palette) {
                             renameTarget = row
                             renameName = row.name
                             showRenameAlert = true
                         }
                     }
                 }
-                .frame(width: 44, alignment: .trailing)
+                .frame(width: isMobile ? 120 : 140, alignment: .trailing)
             }
         }
         .padding(.horizontal, 14)
@@ -1106,18 +1093,15 @@ struct StorageFilesView: View {
 
     // MARK: - 小组件
 
-    private func fileMenu<Actions: View>(palette: ThemePalette, @ViewBuilder actions: () -> Actions) -> some View {
-        Menu {
-            actions()
-        } label: {
-            Image(systemName: "ellipsis.circle")
-                .font(.body)
-                .foregroundStyle(palette.textSecondary)
-                .frame(width: 30, height: 30)
-                .background(palette.cardSecondary.opacity(palette.isWarm ? 0.45 : 0.3), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+    private func iconAction(_ symbol: String, label: String, palette: ThemePalette, tint: Color? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(tint ?? palette.textSecondary)
+                .frame(width: 28, height: 28)
+                .background(palette.cardSecondary.opacity(palette.isWarm ? 0.45 : 0.3), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
-        .accessibilityLabel("更多操作")
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }

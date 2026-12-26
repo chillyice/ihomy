@@ -35,7 +35,8 @@ func libraryLoadFileData(env: AppEnvironment, path: String) async throws -> Data
         throw NSError(domain: "Library", code: 1, userInfo: [NSLocalizedDescriptionKey: "文件地址无效"])
     }
     let isExternal = !AppConfig.isSameOrigin(url)
-    if isExternal || !env.session.isLoggedIn {
+    let loggedIn = await env.session.isLoggedIn
+    if isExternal || !loggedIn {
         return try await env.http.rawData(url)
     }
     return try await env.api.rawFileData(url: url)

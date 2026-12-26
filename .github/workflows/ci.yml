@@ -28,6 +28,12 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: Cache Maven wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ runner.os }}-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
       - name: Prepare Maven wrapper
         working-directory: backend
         # Central 偶发 429 时只重试 Wrapper 下载，编译及单元测试失败仍立即报错。

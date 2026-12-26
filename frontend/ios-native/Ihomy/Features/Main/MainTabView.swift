@@ -10,17 +10,12 @@ struct MainTabView: View {
     }
 
     var body: some View {
-        Group {
-            if env.layout.isMobileLayout {
-                MobileShellView()
-            } else if env.theme.theme == .warm {
-                WarmDesktopShellView()
-            } else {
-                legacyTabView
-            }
-        }
-        .onChange(of: env.layout.isMobileLayout) { _, mobile in
-            env.router.adaptLayout(mobile: mobile, warm: env.theme.theme == .warm)
+        if env.layout.isMobileLayout {
+            MobileShellView()
+        } else if env.theme.theme == .warm {
+            WarmDesktopShellView()
+        } else {
+            legacyTabView
         }
     }
 

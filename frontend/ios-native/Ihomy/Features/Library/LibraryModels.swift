@@ -139,6 +139,7 @@ struct LibraryBook: Decodable, Identifiable, Equatable {
         return String(createdAt.prefix(10))
     }
 
+    @MainActor
     func canEdit(env: AppEnvironment) -> Bool {
         guard env.session.isLoggedIn, !readOnly else { return false }
         if env.session.isOwner { return true }

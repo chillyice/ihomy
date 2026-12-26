@@ -8,14 +8,19 @@ struct MobileMoreGridView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(MobileScrollCoordinator.self) private var scrollCoordinator
 
-    @Environment(\.dynamicTypeSize) private var typeSize
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4)
 
-    private var columns: [GridItem] {
-        let count = typeSize.isAccessibilitySize ? 2 : 4
-        return Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: count)
+    private var groups: [MobileNavGroup] {
+        let userId = env.session.user?.id
+        return MobileNavigation.buildNavGroups(
+            modules: env.mobileTabs.modules,
+            hasOps: env.session.isOps || env.session.isOwner,
+            child: WarmFeatureGateVisibility.displayMode(userId: userId) == "child",
+            isVisible: { code in
+                WarmFeatureGateVisibility.isVisible(featureId: code, userId: userId)
+            }
+        )
     }
-
-    private var groups: [MobileNavGroup] { visibleModuleGroups(env) }
 
     var body: some View {
         let palette = env.theme.palette
@@ -63,7 +68,7 @@ struct MobileMoreGridView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(group.label)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(palette.textSecondary)
+                .foregroundStyle(isDark ? Color(hex: 0xE8DCC8).opacity(0.5) : palette.textSecondary)
                 .padding(.leading, 4)
                 .padding(.bottom, 12)
 
@@ -102,9 +107,9 @@ struct MobileMoreGridView: View {
                 .frame(width: 52, height: 52)
 
                 Text(item.title)
-                    .font(.caption)
+                    .font(.system(size: 12))
                     .foregroundStyle(isDark ? Color(hex: 0xE8DCC8) : palette.text)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .lineLimit(1)
                     .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: .infinity)
@@ -116,83 +121,6 @@ struct MobileMoreGridView: View {
 }
 
 /// 宫格图标:52×52 圆角 14,浅色 8% 品牌底 / 深色 12%,按压单独缩到 0.92。
-// 功能检索沿用全部功能的家庭身份、儿童模式和设备开关。
-@MainActor
-private func visibleModuleGroups(_ env: AppEnvironment) -> [MobileNavGroup] {
-    let userId = env.session.user?.id
-    return MobileNavigation.buildNavGroups(
-        modules: env.mobileTabs.modules,
-        hasOps: env.session.isOps || env.session.isOwner,
-        child: WarmFeatureGateVisibility.displayMode(userId: userId) == "child",
-        isVisible: { code in WarmFeatureGateVisibility.isVisible(featureId: code, userId: userId) }
-    )
-}
-
-struct ModuleSearchButton: View {
-    @Environment(AppEnvironment.self) private var env
-    @State private var presented = false
-    @State private var query = ""
-
-    private var matches: [MobileNavItem] {
-        let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return visibleModuleGroups(env).flatMap(\.items).filter { item in
-            keyword.isEmpty || item.title.localizedCaseInsensitiveContains(keyword) || item.code.localizedCaseInsensitiveContains(keyword)
-        }
-    }
-
-    var body: some View {
-        Button {
-            query = ""
-            presented = true
-        } label: {
-            Image(systemName: "magnifyingglass")
-                .font(.body.weight(.medium))
-                .foregroundStyle(env.theme.palette.text)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("搜索功能")
-        .keyboardShortcut("k", modifiers: .command)
-        .sheet(isPresented: $presented) {
-            NavigationStack {
-                List(matches) { item in
-                    Button {
-                        presented = false
-                        let route = MobileNavigation.route(forPath: item.path)
-                        if env.layout.isMobileLayout {
-                            env.router.pushMobile(route)
-                        } else {
-                            env.router.desktopPath = [route]
-                        }
-                    } label: {
-                        Label(item.title, systemImage: MobileNavigation.iconSymbol(for: item.code))
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(env.theme.palette.card)
-                }
-                .overlay {
-                    if !query.isEmpty && matches.isEmpty { ContentUnavailableView.search(text: query) }
-                }
-                .scrollContentBackground(.hidden)
-                .ihomyPageBackground(env.theme.palette)
-                .navigationTitle("全部功能")
-                .navigationBarTitleDisplayMode(.inline)
-                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索功能")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("关闭") { presented = false }
-                    }
-                }
-            }
-            .tint(env.theme.palette.brand)
-            .task { await env.mobileTabs.loadModules(env: env) }
-        }
-    }
-}
-
 private struct MobileMoreIcon: View {
     let symbol: String
     let palette: ThemePalette

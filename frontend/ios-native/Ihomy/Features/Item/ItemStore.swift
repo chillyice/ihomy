@@ -1287,7 +1287,7 @@ final class ItemStore {
     func saveFurnitureGeometry(id: Int64, x: Double, y: Double, w: Double, h: Double, roomId: Int64?, type: String?, pushUndo: Bool = true) async throws {
         let f = floorPlan?.safeFurnitures.first(where: { $0.id == id }) ?? allFurnitures.first(where: { $0.id == id })
         if pushUndo, let f {
-            pushUndo(.furniture(id, ItemFurnitureGeometryRequest(
+            self.pushUndo(.furniture(id, ItemFurnitureGeometryRequest(
                 x: f.x ?? 0, y: f.y ?? 0, w: f.w ?? 0, h: f.h ?? 0, roomId: f.roomId, type: f.type
             )))
         }
@@ -1314,7 +1314,7 @@ final class ItemStore {
     func saveItemPlace(id: Int64, relX: Double, relY: Double, pushUndo: Bool = true) async throws {
         let current = floorPlan?.safeItems.first(where: { $0.id == id })
         if pushUndo, let current {
-            pushUndo(.item(id, ItemPlaceRequest(relX: current.relX ?? 0.5, relY: current.relY ?? 0.5)))
+            self.pushUndo(.item(id, ItemPlaceRequest(relX: current.relX ?? 0.5, relY: current.relY ?? 0.5)))
         }
         try await env.api.putVoid("/item/\(id)/place", body: ItemPlaceRequest(relX: relX, relY: relY))
         if let idx = floorPlan?.items?.firstIndex(where: { $0.id == id }) {

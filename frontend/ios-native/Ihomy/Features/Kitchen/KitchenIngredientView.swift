@@ -81,7 +81,7 @@ private struct KitchenIngredientContent: View {
                 houses: houses,
                 rooms: rooms,
                 furnitures: furnitures,
-                defaultPath: editing == nil ? defaultLocationPath() : editLocationPath(editing),
+                defaultPath: editing.map { editLocationPath($0) } ?? defaultLocationPath(),
                 onSaved: { Task { await loadList() } }
             )
             .environment(env)

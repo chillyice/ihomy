@@ -542,6 +542,7 @@ func kitchenEncodeJSONArray<T: Encodable>(_ items: [T]) -> String {
 
 // MARK: - 路由与回退辅助
 
+@MainActor
 func kitchenPush(env: AppEnvironment, route: NativeRoute) {
     if env.layout.isMobileLayout {
         env.router.pushMobile(route)

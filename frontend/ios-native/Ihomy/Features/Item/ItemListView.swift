@@ -910,26 +910,30 @@ private struct ItemPageBody: View {
         }
     }
 
+    private func floorButton(_ floor: Int) -> some View {
+        let selected = floor == store.currentFloor
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return Button {
+            Task { await store.switchFloor(floor) }
+        } label: {
+            Text("\(floor)F")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(selected ? palette.brandText : palette.textSecondary)
+                .frame(minWidth: 36, minHeight: 36)
+                .padding(.horizontal, 4)
+                .background(selected ? palette.brand : palette.card, in: shape)
+                .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private var floorsBar: some View {
         HStack(spacing: 4) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
-                    ForEach(store.floors, id: \.self) { f in
-                        Button {
-                            Task { await store.switchFloor(f) }
-                        } label: {
-                            Text("\(f)F")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(f == store.currentFloor ? palette.brandText : palette.textSecondary)
-                                .frame(minWidth: 36, minHeight: 36)
-                                .padding(.horizontal, 4)
-                                .background(
-                                    f == store.currentFloor ? palette.brand : palette.card,
-                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                )
-                                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(palette.border, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
+                    ForEach(store.floors, id: \.self) { floor in
+                        floorButton(floor)
                     }
                 }
             }
@@ -939,13 +943,13 @@ private struct ItemPageBody: View {
                 floorIconButton("chevron.up", label: "上移", disabled: nextFloor(up: true) == nil) {
                     if let target = nextFloor(up: true) {
                         let current = store.currentFloor
-                        Task { await store.swapFloor(current, to: target) }
+                        Task { await store.swapFloor(current, target) }
                     }
                 }
                 floorIconButton("chevron.down", label: "下移", disabled: nextFloor(up: false) == nil) {
                     if let target = nextFloor(up: false) {
                         let current = store.currentFloor
-                        Task { await store.swapFloor(current, to: target) }
+                        Task { await store.swapFloor(current, target) }
                     }
                 }
                 floorIconButton("pencil", label: "改楼层号", disabled: false) {
