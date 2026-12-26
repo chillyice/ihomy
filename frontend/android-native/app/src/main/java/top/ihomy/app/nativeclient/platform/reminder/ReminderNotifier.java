@@ -29,6 +29,10 @@ public final class ReminderNotifier {
     /** 固定 id:多次提示互相覆盖,不堆栈 */
     private static final int NOTIFY_ID = 7200;
 
+    public static void cancel(Context context) {
+        NotificationManagerCompat.from(context).cancel(NOTIFY_ID);
+    }
+
     private ReminderNotifier() {
     }
 

@@ -45,6 +45,7 @@ public class StaleCheckWorker extends Worker {
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build();
         PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(StaleCheckWorker.class, 1, TimeUnit.DAYS)
+                .setInitialDelay(1, TimeUnit.DAYS)
                 .setConstraints(constraints)
                 .build();
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
@@ -56,7 +57,8 @@ public class StaleCheckWorker extends Worker {
     public Result doWork() {
         Context ctx = getApplicationContext();
         try {
-            if (WidgetPrefs.token(ctx).isEmpty()) return Result.success();
+            String token = WidgetPrefs.token(ctx);
+            if (token.isEmpty()) return Result.success();
             long now = System.currentTimeMillis();
             long lastSync = WidgetPrefs.reminderSyncAt(ctx);
             if (lastSync > 0 && now - lastSync <= STALE_MS) return Result.success();
@@ -68,8 +70,11 @@ public class StaleCheckWorker extends Worker {
             int count = upcoming(items);
             if (count <= 0) return Result.success();
 
-            ReminderNotifier.notifyStale(ctx, count);
-            WidgetPrefs.setLastNudgeDate(ctx, today);
+            synchronized (WidgetPrefs.class) {
+                if (isStopped() || !token.equals(WidgetPrefs.token(ctx))) return Result.success();
+                ReminderNotifier.notifyStale(ctx, count);
+                WidgetPrefs.setLastNudgeDate(ctx, today);
+            }
             Log.i(TAG, "stale nudge sent, items=" + count);
             return Result.success();
         } catch (Exception e) {

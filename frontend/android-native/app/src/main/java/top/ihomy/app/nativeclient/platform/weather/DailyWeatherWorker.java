@@ -47,7 +47,7 @@ public class DailyWeatherWorker extends Worker {
 
     /** 确保周期任务在排(幂等):App 启动与令牌下发时调用,已有同任务则不动 */
     public static void ensureScheduled(Context context) {
-        if (!WidgetPrefs.dailyWeatherEnabled(context)) {
+        if (!WidgetPrefs.dailyWeatherEnabled(context) || WidgetPrefs.token(context).isEmpty()) {
             cancelSchedule(context);
             return;
         }
@@ -56,7 +56,7 @@ public class DailyWeatherWorker extends Worker {
 
     /** 时间或开关变化后重排:换时刻必须 CANCEL_AND_REENQUEUE,否则旧延迟不会跟着变 */
     public static void reschedule(Context context) {
-        if (!WidgetPrefs.dailyWeatherEnabled(context)) {
+        if (!WidgetPrefs.dailyWeatherEnabled(context) || WidgetPrefs.token(context).isEmpty()) {
             cancelSchedule(context);
             return;
         }
@@ -106,7 +106,8 @@ public class DailyWeatherWorker extends Worker {
         boolean preview = getInputData().getBoolean(INPUT_PREVIEW, false);
         if (!preview && !WidgetPrefs.dailyWeatherEnabled(ctx)) return Result.success();
         // 没有卡片令牌 = 未登录/已登出:天气会退化成服务器 IP 定位,宁可不发
-        if (WidgetPrefs.token(ctx).isEmpty()) return Result.success();
+        String token = WidgetPrefs.token(ctx);
+        if (token.isEmpty()) return Result.success();
 
         String today = LocalDate.now().toString();
         if (!preview) {
@@ -125,8 +126,12 @@ public class DailyWeatherWorker extends Worker {
                 Log.i(TAG, "daily weather skipped: weather not configured");
                 return Result.success();
             }
-            DailyWeatherNotifier.show(ctx, snapshot, WeatherAdvice.of(snapshot));
-            if (!preview) WidgetPrefs.setLastWeatherDate(ctx, today);
+            synchronized (WidgetPrefs.class) {
+                if (isStopped() || !token.equals(WidgetPrefs.token(ctx))) return Result.success();
+                if (!preview && !WidgetPrefs.dailyWeatherEnabled(ctx)) return Result.success();
+                DailyWeatherNotifier.show(ctx, snapshot, WeatherAdvice.of(snapshot));
+                if (!preview) WidgetPrefs.setLastWeatherDate(ctx, today);
+            }
             return Result.success();
         } catch (Exception e) {
             Log.w(TAG, "daily weather fetch failed: " + e.getMessage());

@@ -27,6 +27,8 @@ import android.view.View
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.work.WorkManager
+import top.ihomy.app.nativeclient.platform.reminder.ReminderNotifier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
@@ -67,12 +69,7 @@ object PlatformBootstrap {
         val app = context.applicationContext
         scope.launch(Dispatchers.IO) {
             runCatching { AutoUpdateWorker.ensureScheduled(app) }
-            // 新账号待 WidgetBridge 成功取得本人令牌后再安排。未登录时不产生立即运行的空任务。
-            if (WidgetPrefs.token(app).isNotBlank()) {
-                runCatching { WidgetWorker.schedulePeriodic(app) }
-                runCatching { StaleCheckWorker.schedulePeriodic(app) }
-            }
-            runCatching { DailyWeatherWorker.ensureScheduled(app) }
+            // 账号相关任务由授权完成后的 WidgetBridge 恢复，避免旧账号和登录页唤起后台任务。
         }
     }
 }
@@ -632,6 +629,20 @@ object LiveController {
     fun isRunning(): Boolean = LiveService.isRunning()
 }
 
+internal enum class WidgetTokenAction { REPLACE, RENEW, KEEP }
+
+internal fun widgetTokenAction(
+    previousScope: String,
+    currentScope: String,
+    token: String,
+    now: Long = System.currentTimeMillis(),
+): WidgetTokenAction {
+    if (previousScope != currentScope || currentScope.isBlank() || Jwt.isExpired(token, now, skewMillis = 0L)) {
+        return WidgetTokenAction.REPLACE
+    }
+    return if (Jwt.isExpired(token, now, skewMillis = 86_400_000L)) WidgetTokenAction.RENEW else WidgetTokenAction.KEEP
+}
+
 object WidgetBridge {
     private val lock = Mutex()
 
@@ -648,12 +659,15 @@ object WidgetBridge {
         val refresh = lock.withLock {
             if (generation != env.session.sessionGeneration) return@withContext
             val previous = WidgetPrefs.token(app)
-            if (WidgetPrefs.scope(app) != scope || Jwt.isExpired(previous, skewMillis = 0L)) {
-                if (previous.isNotBlank() || WidgetPrefs.scope(app).isNotBlank()) clearLocked(app)
-                true
+            val action = widgetTokenAction(WidgetPrefs.scope(app), scope, previous)
+            if (action == WidgetTokenAction.REPLACE) {
+                // 旧版本会在登录前安排周期任务，即便没有凭证也需要撤销遗留任务。
+                clearLocked(app)
             } else {
-                Jwt.isExpired(previous, skewMillis = 86_400_000L)
+                // 续期暂时失败时继续使用本账号尚未过期的令牌。
+                scheduleLocked(app)
             }
+            action != WidgetTokenAction.KEEP
         }
         if (!refresh) return@withContext
         val token = try {
@@ -669,16 +683,30 @@ object WidgetBridge {
             WidgetPrefs.setToken(app, token, scope)
             WidgetPrefs.setReminderSyncAt(app, System.currentTimeMillis())
             runCatching { Widgets.updateAll(app) }
-            runCatching { WidgetWorker.schedulePeriodic(app) }
+            scheduleLocked(app)
             runCatching { WidgetWorker.refreshNow(app) }
-            runCatching { StaleCheckWorker.schedulePeriodic(app) }
-            runCatching { DailyWeatherWorker.ensureScheduled(app) }
         }
         Unit
     }
 
+    private fun scheduleLocked(context: Context) {
+        runCatching { WidgetWorker.schedulePeriodic(context) }
+        runCatching { StaleCheckWorker.schedulePeriodic(context) }
+        runCatching { DailyWeatherWorker.ensureScheduled(context) }
+    }
+
     private fun clearLocked(context: Context) {
         WidgetPrefs.clearToken(context)
+        // 仅取消依赖账号的任务。保留用户的天气时刻、开关和设备级自动更新。
+        for (name in listOf(
+            WidgetWorker.PERIODIC_WORK, StaleCheckWorker.PERIODIC_WORK,
+            DailyWeatherWorker.PERIODIC_WORK, DailyWeatherWorker.PREVIEW_WORK,
+        )) {
+            runCatching { WorkManager.getInstance(context).cancelUniqueWork(name) }
+                .onFailure { Log.w("IhomyWidget", "Could not cancel $name", it) }
+        }
+        runCatching { ReminderNotifier.cancel(context) }
+        runCatching { DailyWeatherNotifier.cancel(context) }
         runCatching { Widgets.updateAll(context) }
     }
 
