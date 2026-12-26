@@ -36,6 +36,8 @@ targets:
           - "**/.DS_Store"
       - path: Ihomy/Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
+      - path: ../src/assets/lighting/window-aperture.png
+        buildPhase: resources
       - path: Shared
     dependencies:
       - target: IhomyWidgets

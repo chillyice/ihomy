@@ -104,6 +104,9 @@ class HomesteadBazaarBuyTest {
     @Test
     void buyingGearInsertsDeterministicInstanceWithOfferedQuality() {
         HomesteadBazaar.Offer offer = offer(HomesteadBazaar.KIND_GEAR);
+        // 每日装备轮换会改变报价，按当日价格准备余额，仍校验逐笔扣款。
+        long start = Math.addExact(offer.price(), 100L);
+        player.setCoins(start);
 
         service.buyBazaar(USER, FAMILY, offer.code(), 1, null);
 
@@ -116,7 +119,7 @@ class HomesteadBazaarBuyTest {
         assertEquals(0, row.getEnhance());
         assertEquals(0, row.getLocked());
         assertEquals(HomesteadBazaar.gearDrop(content, offer, USER, LocalDate.now()).affixes(), row.getAffixes());
-        assertEquals(1_000_000L - offer.price(), player.getCoins());
+        assertEquals(start - offer.price(), player.getCoins());
     }
 
     @Test

@@ -50,6 +50,7 @@ struct NativeLighting: View {
         let needsSun = prefs.shadowEnabled || prefs.lampMode == "auto"
         LightingCanvas(
             prefs: prefs, slot: sun?.lightingSlot(at: sampledAt),
+            noon: sun?.allSlots.compactMap(\.altitude).max() ?? DaylightProjection.equinox,
             weather: prefs.weatherEffectEnabled ? sky?.condition : nil, idle: idle
         )
         .onReceive(NotificationCenter.default.publisher(for: .ihomyWeatherLocationChanged)) { event in
@@ -111,6 +112,7 @@ private struct LightingCanvas: View {
     @Environment(AppEnvironment.self) private var env
     let prefs: SettingsLightPrefs
     let slot: WeatherSolarSlot?
+    let noon: Double
     let weather: String?
     let idle: Bool
 
@@ -139,29 +141,31 @@ private struct LightingCanvas: View {
             }
             if prefs.shadowEnabled, slot != nil {
                 let daylight = min(1, max(0, altitude / 12))
-                let depth = prefs.shadowDepth / 130
+                let depth = prefs.shadowDepth
                 let tint = altitude < 0 ? Color(hex: 0x425584) : Color(hex: 0xFFCF84)
                 context.fill(full, with: glow(tint, dark ? 0.05 : 0.08, 0.5, 0, 0.84))
                 if daylight > 0 {
                     context.fill(full, with: glow(.yellow, 0.10 * daylight * dim, 0.5 + side * 0.5, 0, 0.62))
                 }
-                if warm && daylight > 0 && depth > 0 {
-                    let shadow = Color(hex: 0x21160E, opacity: 0.12 * depth * daylight * dim)
-                    let edge = CGFloat(0.08 + 0.0037 * prefs.featherStrength)
-                    let gradient = Gradient(stops: [
-                        .init(color: .clear, location: 0), .init(color: shadow, location: edge),
-                        .init(color: shadow, location: 1 - edge), .init(color: .clear, location: 1)
-                    ])
-                    let bar = radius * 0.023
-                    let drift = bar * 0.32 * side
-                    for center in [width * (0.53 + side * 0.13), width * (0.01 + side * 0.13)] {
-                        let start = CGPoint(x: center - bar, y: height / 2 - drift)
-                        let end = CGPoint(x: center + bar, y: height / 2 + drift)
-                        context.fill(full, with: .linearGradient(gradient, startPoint: start, endPoint: end))
+                if warm && daylight > 0 && depth > 0,
+                   let projection = DaylightProjection(width: width, height: height, altitude: altitude,
+                                                        azimuth: slot?.azimuth ?? 180, noon: noon,
+                                                        real: prefs.projectionStandard == "real") {
+                    let shade = DaylightProjection.shade(altitude: altitude, depth: depth, condition: condition)
+                    if shade > 0 {
+                        // 只在隔离图层内挖出透光区域，不影响下面的页面和交互。
+                        var shadow = context
+                        shadow.opacity = shade
+                        shadow.drawLayer { layer in
+                            layer.fill(full, with: .color(.black))
+                            layer.blendMode = .destinationOut
+                            layer.addFilter(.blur(radius: projection.featherRadius(strength: prefs.featherStrength, condition: condition)))
+                            layer.concatenate(CGAffineTransform(a: projection.paneWidth, b: 0, c: projection.shear,
+                                                                d: projection.depth, tx: projection.left, ty: projection.top))
+                            layer.draw(Image("window-aperture").renderingMode(.original),
+                                       in: CGRect(x: 0, y: DaylightProjection.sill, width: 1, height: DaylightProjection.frameHeight))
+                        }
                     }
-                    let start = CGPoint(x: width / 2, y: height * 0.56 - bar)
-                    let end = CGPoint(x: width / 2, y: height * 0.56 + bar)
-                    context.fill(full, with: .linearGradient(gradient, startPoint: start, endPoint: end))
                 }
             }
             if dim < 1 {
@@ -226,7 +230,8 @@ struct NativeLightingPreview: View {
                         Image(systemName: "house.fill")
                             .font(.system(size: 66))
                             .foregroundStyle(palette.leafInk.opacity(0.45))
-                        LightingCanvas(prefs: prefs, slot: slot, weather: condition, idle: false)
+                        LightingCanvas(prefs: prefs, slot: slot, noon: slots.compactMap(\.altitude).max() ?? DaylightProjection.equinox,
+                                       weather: condition, idle: false)
                     }
                     .frame(height: 228)
                     .clipShape(RoundedRectangle(cornerRadius: 18))

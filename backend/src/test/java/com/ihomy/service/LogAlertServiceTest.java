@@ -160,6 +160,20 @@ class LogAlertServiceTest {
     }
 
     @Test
+    void levelMatchingIsCaseInsensitiveButLoggerNamesAreExact() {
+        ReflectionTestUtils.setField(service, "levelsCsv", " error , warn ");
+        ReflectionTestUtils.setField(service, "excludeLoggersCsv", " Foo, bar.Report , ");
+        service.start();
+        for (String logger : List.of("Foo", "bar.Report", "bar.report")) {
+            for (int i = 0; i < 2; i++) {
+                service.onEvent(new LogAlertFingerprint.Event("WARN", logger, "同类话", null, null, null, null));
+            }
+        }
+        assertThat(inserted).hasSize(1);
+        assertThat(inserted.get(0).getLogger()).isEqualTo("bar.report");
+    }
+
+    @Test
     void excludedLoggerIsIgnored() {
         service.start();
         service.onEvent(new LogAlertFingerprint.Event("ERROR", "com.ihomy.service.LogAlertService", "同类话", null, null, null, null));

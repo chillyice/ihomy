@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -35,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 同类异常聚合预警(V10.15):
@@ -131,11 +133,12 @@ public class LogAlertService implements LogAlertAppender.Sink {
 
     @PostConstruct
     void start() {
-        levelSet = split(levelsCsv);
+        levelSet = split(levelsCsv).map(level -> level.toUpperCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
         if (levelSet.isEmpty()) {
             levelSet = Set.of("ERROR");
         }
-        excludeSet = split(excludeLoggersCsv);
+        // 日志级别不区分大小写，logger 名称须保留原始包名和类名。
+        excludeSet = split(excludeLoggersCsv).collect(Collectors.toUnmodifiableSet());
         if (!enabled || threshold < 1 || windowSeconds < 1) {
             log.info("同类异常聚合预警未启用(enabled={}, threshold={}, windowSeconds={})", enabled, threshold, windowSeconds);
             return;
@@ -165,7 +168,7 @@ public class LogAlertService implements LogAlertAppender.Sink {
         if (!running || event == null) {
             return;
         }
-        if (event.level() == null || !levelSet.contains(event.level().toUpperCase())) {
+        if (event.level() == null || !levelSet.contains(event.level().toUpperCase(Locale.ROOT))) {
             return;
         }
         if (event.logger() != null && excludeSet.contains(event.logger())) {
@@ -217,7 +220,7 @@ public class LogAlertService implements LogAlertAppender.Sink {
     private ReportAlert build(LogAlertFingerprint.Fingerprint fp, LogAlertFingerprint.Event e, Window w) {
         ReportAlert a = new ReportAlert();
         a.setFingerprint(fp.key());
-        a.setLevel(e.level() == null ? "ERROR" : e.level().toUpperCase());
+        a.setLevel(e.level() == null ? "ERROR" : e.level().toUpperCase(Locale.ROOT));
         a.setLogger(truncate(e.logger(), 128));
         a.setTitle(truncate(fp.title(), 255));
         a.setSampleMessage(truncate(e.message(), 1000));
@@ -479,15 +482,11 @@ public class LogAlertService implements LogAlertAppender.Sink {
         });
     }
 
-    private static Set<String> split(String csv) {
+    private static Stream<String> split(String csv) {
         if (!StringUtils.hasText(csv)) {
-            return Set.of();
+            return Stream.empty();
         }
-        return Arrays.stream(csv.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .map(s -> s.toUpperCase())
-                .collect(Collectors.toUnmodifiableSet());
+        return Arrays.stream(csv.split(",")).map(String::trim).filter(s -> !s.isEmpty());
     }
 
     private static String truncate(String s, int max) {
