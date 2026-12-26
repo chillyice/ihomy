@@ -250,13 +250,7 @@ struct ScheduleContentEditorView: View {
         }
         let last = parsed[parsed.count - 1]
         var lines = parsed
-        if last.isTask {
-            lines[parsed.count - 1].isTask = false
-            lines[parsed.count - 1].checked = false
-        } else {
-            lines[parsed.count - 1].isTask = true
-            lines[parsed.count - 1].checked = false
-        }
+        lines[parsed.count - 1] = .init(id: last.id, isTask: !last.isTask, checked: false, text: last.text)
         content = ScheduleLogic.serializeContent(lines)
     }
 }

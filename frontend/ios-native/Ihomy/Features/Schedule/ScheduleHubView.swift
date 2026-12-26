@@ -48,7 +48,7 @@ struct ScheduleHubView: View {
         let palette = env.theme.palette
         let mobile = env.layout.isMobileLayout
         let wide = env.layout.isWide
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 topBar(palette: palette)
                 if let errorText = model.errorText, !errorText.isEmpty {

@@ -804,7 +804,9 @@ private struct SettingsMorningEditorSheet: View {
 
                             SettingsDashedDivider()
 
-                            SettingsCheckRow(title: "天气动效", isOn: $prefs.animation)
+                            SettingsCheckRow(title: "天气动效", isOn: Binding(
+                    get: { prefs.animation }, set: { prefs.animation = $0 }
+                ))
                             SettingsTipText(text: "关闭后将静态显示当前天气场景。")
 
                             SettingsDashedDivider()
