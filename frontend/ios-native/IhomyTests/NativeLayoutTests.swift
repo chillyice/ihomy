@@ -86,6 +86,7 @@ final class NativeLayoutTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let oldLocale = UserDefaults.standard.object(forKey: MobileLocale.storageKey)
         let oldLight = UserDefaults.standard.object(forKey: SettingsLightPrefs.storageKey)
+        let oldWallpaper = UserDefaults.standard.object(forKey: wpThemeKey)
         // 回环测试与 Android、Web 采用相同状态，手机不叠加光照，平板开启。
         var lighting = SettingsLightPrefs()
         lighting.effectsEnabled = UIDevice.current.userInterfaceIdiom == .pad
@@ -94,6 +95,7 @@ final class NativeLayoutTests: XCTestCase {
         defer {
             UserDefaults.standard.set(oldLocale, forKey: MobileLocale.storageKey)
             UserDefaults.standard.set(oldLight, forKey: SettingsLightPrefs.storageKey)
+            UserDefaults.standard.set(oldWallpaper, forKey: wpThemeKey)
             defaults.removePersistentDomain(forName: suite)
             StubURLProtocol.handler = nil
         }
@@ -146,6 +148,11 @@ final class NativeLayoutTests: XCTestCase {
         household["family"] = fixtures["/family"]
         household["isMember"] = true
         household["isDemo"] = false
+        var homeStats = household["stats"] as? [String: Any] ?? [:]
+        homeStats["upcomingEvents"] = [
+            ["id": 73001, "type": "ANNIVERSARY", "label": "家庭日", "date": "2026-12-29", "days": 2] as [String: Any]
+        ]
+        household["stats"] = homeStats
         samples["/ops/ai/timeline"] = (0..<24).map {
             ["time_bucket": String(format: "%02d:00", $0), "total": 0, "failed": 0] as [String: Any]
         }
@@ -420,6 +427,11 @@ final class NativeLayoutTests: XCTestCase {
             let theme = ThemeStore(defaults: defaults)
             theme.setTheme(.warm)
             theme.setMode(mode)
+            // 独立壁纸页有自己的偏好。固定晨暮，结束时还原，避免自动模式让两轮都使用同一配色。
+            let wallpaper = try JSONSerialization.data(withJSONObject: [
+                "theme": "warm", "mode": mode.rawValue, "autoMode": false
+            ] as [String: Any])
+            UserDefaults.standard.set(String(decoding: wallpaper, as: UTF8.self), forKey: wpThemeKey)
             let env = AppEnvironment(http: makeStubHTTPClient(), storage: MemorySessionStorage(), theme: theme)
             env.session.bootstrap()
             env.layout.update(size: window.bounds.size, idiom: tablet ? .pad : .phone)

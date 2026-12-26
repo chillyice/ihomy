@@ -810,6 +810,9 @@ const applyWidgetMove = () => {
 
 const onWidgetDown = (id, e) => {
   if (e.button !== 0) return
+  // 小屏长列表可在正文区上下滑动，标题仍用于拖动整张卡片。
+  const list = e.target.closest?.('.wpw-body')
+  if (list && list.scrollHeight > list.clientHeight + 1) return
   const r = e.currentTarget.getBoundingClientRect()
   // 把 CSS 默认位置固化成 px 坐标,从当前视觉位置无缝接管
   widgetPos[id] = { x: r.left, y: r.top }
@@ -818,6 +821,7 @@ const onWidgetDown = (id, e) => {
   // 拖拽开始才挂监听器,结束即摘(事件监听器按需挂载,不要常驻)
   window.addEventListener('pointermove', onWidgetMove)
   window.addEventListener('pointerup', onWidgetUp)
+  window.addEventListener('pointercancel', onWidgetUp)
   e.preventDefault()
 }
 const onWidgetMove = (e) => {
@@ -837,6 +841,7 @@ const onWidgetUp = () => {
   dragId.value = ''
   window.removeEventListener('pointermove', onWidgetMove)
   window.removeEventListener('pointerup', onWidgetUp)
+  window.removeEventListener('pointercancel', onWidgetUp)
   saveWidgetPos()
 }
 const widgetStyle = (id) => ({
@@ -1052,6 +1057,7 @@ onBeforeUnmount(() => {
   if (dragRaf) cancelAnimationFrame(dragRaf)
   window.removeEventListener('pointermove', onWidgetMove)
   window.removeEventListener('pointerup', onWidgetUp)
+  window.removeEventListener('pointercancel', onWidgetUp)
 })
 </script>
 
@@ -1994,5 +2000,97 @@ html.theme-warm .wp-login-btn {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 2px 6px rgba(58, 46, 34, 0.24);
+}
+/* 竖屏先给顶部切换器和底部时间留出空间，三张默认卡片分列在剩余区域内。
+   只改变尚未拖动的默认落点；已保存的坐标仍由 widgetStyle 和 onWinResize 约束。 */
+@media (max-width: 768px) and (orientation: portrait) {
+  .wp {
+    --wp-top: max(76px, calc(env(safe-area-inset-top) + 56px));
+    --wp-bottom: max(170px, calc(env(safe-area-inset-bottom) + 150px));
+    --wp-space: calc(100dvh - var(--wp-top) - var(--wp-bottom));
+    --wp-photo: clamp(120px, min(56vw, calc(var(--wp-space) * 0.43)), 368px);
+    --wp-card-height: max(84px, calc((var(--wp-space) - var(--wp-photo) * 0.75 - 58px) / 2));
+  }
+  .wp-ambient {
+    padding: 20px 20px max(20px, env(safe-area-inset-bottom));
+  }
+  .wp-meta,
+  .wp-wcity {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .wp-ui {
+    top: max(14px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    gap: 6px;
+  }
+  .wp-segbtn {
+    padding-inline: clamp(6px, 1.8vw, 11px);
+  }
+  .wpw-photos:not(.placed) {
+    top: calc(var(--wp-top) + var(--wp-space) * 0.5);
+  }
+  .wp-stage {
+    width: var(--wp-photo);
+    box-sizing: border-box;
+  }
+  .wpw-photos .wp-cap {
+    max-width: var(--wp-photo);
+    margin-top: 8px;
+  }
+  .wpw-anni:not(.placed),
+  .wpw-task:not(.placed) {
+    right: 16px;
+  }
+  .wpw-anni:not(.placed) {
+    top: var(--wp-top);
+  }
+  .wpw-task:not(.placed) {
+    bottom: var(--wp-bottom);
+  }
+  .wpw-anni,
+  .wpw-task {
+    width: min(264px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    max-height: var(--wp-card-height);
+  }
+  .wpw-anni .wpw-body,
+  .wpw-task .wpw-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .wpw-row {
+    flex-shrink: 0;
+  }
+  .wp-widgets {
+    max-height: calc(100dvh - 128px);
+  }
+}
+@media (orientation: portrait) and (max-width: 768px) and (max-height: 710px) {
+  .wp {
+    --wp-top: max(72px, calc(env(safe-area-inset-top) + 48px));
+    --wp-bottom: max(142px, calc(env(safe-area-inset-bottom) + 126px));
+  }
+  .wp-time {
+    font-size: 44px;
+  }
+  .wp-weather {
+    margin-top: 6px;
+  }
+  .wp-ambient {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .wp .wp-widget.wpw-anni,
+  .wp .wp-widget.wpw-task {
+    padding-block: 8px;
+  }
+  .wpw-row {
+    padding-block: 4px;
+  }
 }
 </style>

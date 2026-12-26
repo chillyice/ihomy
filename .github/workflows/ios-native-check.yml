@@ -223,6 +223,9 @@ jobs:
           set -euo pipefail
           id="$PHONE_ID"
           if [[ "${{ matrix.device }}" == tablet ]]; then id="$PAD_ID"; fi
+          # Start the accessibility session on a fresh boot after the full layout suite.
+          xcrun simctl shutdown "$id" || true
+          xcrun simctl bootstatus "$id" -b
           bash ci-simulator-tests.sh settings "$id"
       - name: Show failing page and assertion
         if: ${{ failure() && !cancelled() }}

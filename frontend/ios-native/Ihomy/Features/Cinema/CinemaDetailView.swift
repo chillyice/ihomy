@@ -134,11 +134,13 @@ struct CinemaDetailView: View {
         .shadow(color: palette.isWarm ? WarmPaper.shadow(palette) : Color.black.opacity(0.05), radius: 12, x: 0, y: 8)
     }
 
+    private let widePosterHeight: CGFloat = 330
+
     private func posterBox(_ detail: CinemaMediaWork) -> some View {
         Color(hex: 0x1C2B3A)
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .frame(width: isMobile ? nil : 220)
-            .frame(maxWidth: isMobile ? .infinity : 220, maxHeight: isMobile ? 420 : 330)
+            .frame(maxWidth: isMobile ? .infinity : 220, maxHeight: isMobile ? 420 : widePosterHeight)
             .overlay {
                 if let url = detail.imageUrl, !url.isEmpty {
                     RemoteImage(path: url, contentMode: .fill, thumbnail: false)
@@ -154,12 +156,12 @@ struct CinemaDetailView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(detail.displayName)
-                    .font(.system(size: isMobile ? 20 : 24, weight: .bold))
+                    .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(palette.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let year = detail.year {
                     Text(String(year))
-                        .font(.system(size: 14))
+                        .font(.system(size: 15))
                         .foregroundStyle(palette.textSecondary)
                 }
                 if detail.played == true {
@@ -245,6 +247,8 @@ struct CinemaDetailView: View {
                     .padding(.top, 2)
             }
 
+            // Web 的操作行靠海报下沿。内容超出海报高度时保持全文可读。
+            if !isMobile { Spacer(minLength: 0) }
             CinemaAudienceFlowLayout(spacing: 8) {
                 Button {
                     if let video = familyVideo {
@@ -285,7 +289,7 @@ struct CinemaDetailView: View {
             }
             .padding(.top, 4)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: isMobile ? nil : widePosterHeight, alignment: .leading)
     }
 
     private var primaryTargetMissing: Bool {

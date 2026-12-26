@@ -27,7 +27,50 @@ private let wpDefaultWidgets = ["photos", "anni", "task"]
 private let wpWidgetsKey = "ihomy:wallpaper:widgets:v1"
 private let wpWidgetsPref = "wallpaper.widgets"
 private let wpWidgetPosKey = "ihomy:wallpaper:widget-pos:v1"
-private let wpThemeKey = "ihomy:wallpaper:theme:v1"
+let wpThemeKey = "ihomy:wallpaper:theme:v1"
+
+/// 与 Web 壁纸对齐。竖屏按切换器、卡片、时钟分配高度，照片大小以相纸外框为准。
+struct WallpaperLayout {
+    let size: CGSize
+    let portrait: Bool
+    let controlsTop: CGFloat
+    let top: CGFloat
+    let bottom: CGFloat
+    let photoWidth: CGFloat
+    let photoCenterY: CGFloat
+    let listLimit: CGFloat?
+
+    init(size: CGSize, safeTop: CGFloat = 0, safeBottom: CGFloat = 0) {
+        self.size = size
+        let w = size.width
+        let h = size.height
+        portrait = w <= 768 && h >= w
+        let short = h <= 710
+        controlsTop = max(safeTop, h > w * 2 && w < 500 ? 52 : 14)
+        if portrait {
+            let upper = max(short ? 72 : 76, controlsTop + 50)
+            let lower = max(short ? 142 : 170, safeBottom + (short ? 126 : 150))
+            let space = max(0, h - upper - lower)
+            let photo = max(120, min(w * 0.56, space * 0.43, 368))
+            top = upper
+            bottom = lower
+            photoWidth = photo
+            photoCenterY = upper + space / 2
+            listLimit = max(84, (space - photo * 0.75 - 58) / 2)
+        } else {
+            top = min(max(h * 0.04, 20), 48)
+            bottom = min(max(h * 0.13, 88), 150)
+            photoWidth = h <= 840 ? min(w * 0.34, 460) : min(w * 0.46, 640)
+            photoCenterY = h * 0.45
+            listLimit = nil
+        }
+    }
+
+    func bounded(_ point: CGPoint, widget: CGSize) -> CGPoint {
+        CGPoint(x: min(max(0, point.x), max(0, size.width - widget.width)),
+                y: min(max(0, point.y), max(0, size.height - widget.height)))
+    }
+}
 
 /// 独立产品页自己的主题偏好(不跟随站点 `ihomy-theme`,缺省暖居 + 自动晨暮)。
 private struct WpThemePref: Codable {
@@ -88,6 +131,7 @@ struct WallpaperView: View {
     // 小组件启停与位置
     @State private var enabledWidgets: [String] = wpDefaultWidgets
     @State private var widgetPositions: [String: CGPoint] = wpLoadPositions()
+    @State private var widgetHeights: [String: CGFloat] = [:]
     @State private var prefSync = WarmPrefSync()
 
     // 拖拽态
@@ -193,12 +237,13 @@ struct WallpaperView: View {
         .ignoresSafeArea()
         .statusBarHidden(true)
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: env.session.isLoggedIn) {
+        .task(id: env.session.familyScopeKey) {
+            resetSessionData()
             await loadWeather()
+            guard !Task.isCancelled else { return }
             if env.session.isLoggedIn {
                 await enterLoggedIn()
             } else {
-                resetSessionData()
                 await loadCaptcha()
             }
         }
@@ -291,6 +336,7 @@ struct WallpaperView: View {
                     .foregroundStyle(hasBg ? Color.white : pal.text)
                     .shadow(color: hasBg ? Color.black.opacity(0.4) : .clear, radius: 20, x: 0, y: 2)
                 Text(metaParts.joined(separator: " · "))
+                    .lineLimit(1)
                     .font(.system(size: 13.5))
                     .kerning(1.0)
                     .foregroundStyle(hasBg ? Color.white.opacity(0.85) : pal.textSecondary)
@@ -315,8 +361,8 @@ struct WallpaperView: View {
                     .padding(.top, 14)
                 }
             }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
-            .padding(wpClamp(min(geo.size.width, geo.size.height) * 0.045, 28, 72))
+            .padding(geo.size.width <= 768 ? 20 : wpClamp(geo.size.width * 0.045, 28, 72))
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .bottomLeading)
             .allowsHitTesting(false)
         }
     }
@@ -328,13 +374,14 @@ struct WallpaperView: View {
         let narrow = geo.size.width <= 768
         let leftPad = narrow ? 16.0 : wpClamp(geo.size.width * 0.04, 24, 64)
         let rightPad = leftPad
-        let topPad = narrow ? 20.0 : wpClamp(geo.size.height * 0.04, 20, 48)
+        let layout = WallpaperLayout(size: geo.size, safeTop: geo.safeAreaInsets.top, safeBottom: geo.safeAreaInsets.bottom)
+        let topPad = layout.top
 
         if isOn("photos"), !photos.isEmpty {
-            let stageWidth = stageWidthFor(geo)
-            let stageHeight = stageWidth * 0.75 + 46
+            let stageWidth = layout.photoWidth - (pal.isWarm ? 40 : 0)
+            let stageHeight = widgetHeights["photos"] ?? layout.photoWidth * 0.75
             let cx = geo.size.width / 2
-            let cy = geo.size.height * 0.45
+            let cy = layout.photoCenterY
             wpPlaced(
                 id: "photos",
                 width: stageWidth + (pal.isWarm ? 40 : 0),
@@ -359,7 +406,7 @@ struct WallpaperView: View {
                 ),
                 geo: geo
             ) {
-                WpCard(title: "纪念日", chip: pal.blob1, palette: pal) {
+                WpCard(title: "纪念日", chip: pal.blob1, palette: pal, limit: layout.listLimit) {
                     let rows = Array(anniEvents.prefix(5))
                     VStack(spacing: 0) {
                         ForEach(rows, id: \.identity) { ev in
@@ -403,17 +450,17 @@ struct WallpaperView: View {
 
         if isOn("task"), env.session.isLoggedIn, !todoTasks.isEmpty {
             let w = min(264.0, geo.size.width - 32)
-            let bottomPad = narrow ? 88.0 : wpClamp(geo.size.height * 0.13, 88, 150)
+            let taskHeight = widgetHeights["task"] ?? 92
             wpPlaced(
                 id: "task",
                 width: w,
                 defaultOrigin: CGPoint(
                     x: geo.size.width - rightPad - w,
-                    y: geo.size.height - bottomPad - 196
+                    y: geo.size.height - layout.bottom - taskHeight
                 ),
                 geo: geo
             ) {
-                WpCard(title: "待办", chip: pal.blob5, palette: pal) {
+                WpCard(title: "待办", chip: pal.blob5, palette: pal, limit: layout.listLimit) {
                     let rows = Array(todoTasks.prefix(5))
                     VStack(spacing: 0) {
                         ForEach(rows, id: \.id) { tk in
@@ -750,14 +797,6 @@ struct WallpaperView: View {
 
     // MARK: - 照片轮播
 
-    private func stageWidthFor(_ geo: GeometryProxy) -> CGFloat {
-        let compactHeight = geo.size.height <= 840
-        let raw = compactHeight
-            ? min(geo.size.width * 0.34, 460)
-            : min(geo.size.width * 0.46, 640)
-        return max(180, min(raw, geo.size.width - 32))
-    }
-
     private func photosWidget(stageWidth: CGFloat, pal: ThemePalette) -> some View {
         VStack(spacing: pal.isWarm ? 10 : 20) {
             ZStack {
@@ -852,7 +891,9 @@ struct WallpaperView: View {
                 )
                 .padding(pal.isWarm ? EdgeInsets(top: 16, leading: 24, bottom: 13, trailing: 16) : EdgeInsets())
             }
-            .frame(width: pal.isWarm ? stageWidth + 40 : stageWidth)
+            // 纸纹底的弹性矩形必须同时约束高度，否则会把照片拉到屏幕底部。
+            .frame(width: pal.isWarm ? stageWidth + 40 : stageWidth,
+                   height: stageWidth * 0.75 + (pal.isWarm ? 29 : 0))
             .overlay(alignment: .leading) {
                 if pal.isWarm {
                     Rectangle()
@@ -942,17 +983,24 @@ struct WallpaperView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         let stored = widgetPositions[id]
-        let origin = stored ?? defaultOrigin
+        let layout = WallpaperLayout(size: geo.size)
+        let widget = CGSize(width: width, height: widgetHeights[id] ?? 48)
+        let origin = layout.bounded(stored ?? defaultOrigin, widget: widget)
         let active = dragId == id
         let offsetX = active ? dragDelta.width : 0
         let offsetY = active ? dragDelta.height : 0
+        let location = layout.bounded(CGPoint(x: origin.x + offsetX, y: origin.y + offsetY), widget: widget)
         return content()
             .frame(width: width, alignment: .leading)
-            .scaleEffect(active ? 1.02 : 1, anchor: .topLeading)
-            .offset(x: origin.x + offsetX, y: origin.y + offsetY)
-            .zIndex(active ? 60 : 30)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.onChange(of: proxy.size.height, initial: true) { _, height in
+                        if height > 0 { widgetHeights[id] = height }
+                    }
+                }
+            }
             .contentShape(Rectangle())
-            .highPriorityGesture(
+            .gesture(
                 DragGesture(minimumDistance: 6)
                     .onChanged { value in
                         if dragId != id {
@@ -962,17 +1010,16 @@ struct WallpaperView: View {
                         dragDelta = value.translation
                     }
                     .onEnded { value in
-                        let maxX = max(0, geo.size.width - 48)
-                        let maxY = max(0, geo.size.height - 48)
-                        widgetPositions[id] = CGPoint(
-                            x: wpClamp(dragBase.x + value.translation.width, 0, maxX),
-                            y: wpClamp(dragBase.y + value.translation.height, 0, maxY)
-                        )
+                        let next = CGPoint(x: dragBase.x + value.translation.width, y: dragBase.y + value.translation.height)
+                        widgetPositions[id] = layout.bounded(next, widget: widget)
                         savePositions()
                         dragId = ""
                         dragDelta = .zero
                     }
             )
+            .scaleEffect(active ? 1.02 : 1, anchor: .topLeading)
+            .offset(x: location.x, y: location.y)
+            .zIndex(active ? 60 : 30)
     }
 
     private func savePositions() {
@@ -990,12 +1037,13 @@ struct WallpaperView: View {
 
     private func controlsLayer(geo: GeometryProxy, pal: ThemePalette) -> some View {
         let narrow = geo.size.width <= 768
-        let pad = wpClamp(geo.size.width * 0.04, 24, 64)
+        let pad: CGFloat = narrow ? 12 : wpClamp(geo.size.width * 0.04, 24, 64)
+        let layout = WallpaperLayout(size: geo.size, safeTop: geo.safeAreaInsets.top)
         return VStack(alignment: .trailing, spacing: 10) {
             if panelOpen {
                 widgetPanel(pal: pal)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: narrow ? 5 : 10) {
                 if canGoBack {
                     Button {
                         dismiss()
@@ -1060,7 +1108,7 @@ struct WallpaperView: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(pal.border, lineWidth: 1))
             }
         }
-        .padding(narrow ? EdgeInsets(top: wpClamp(geo.size.width * 0.04, 18, 28), leading: pad, bottom: 0, trailing: pad) : EdgeInsets(top: 0, leading: pad, bottom: pad, trailing: pad))
+        .padding(narrow ? EdgeInsets(top: layout.controlsTop, leading: pad, bottom: 0, trailing: pad) : EdgeInsets(top: 0, leading: pad, bottom: pad, trailing: pad))
         .frame(
             width: geo.size.width,
             height: geo.size.height,
@@ -1086,7 +1134,8 @@ struct WallpaperView: View {
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(on ? pal.brandText : pal.textSecondary)
                 .lineLimit(1)
-                .padding(.horizontal, 12)
+                .minimumScaleFactor(0.82)
+                .padding(.horizontal, 6)
                 .padding(.vertical, 6)
                 .background(on ? pal.brand : Color.clear, in: RoundedRectangle(cornerRadius: 9))
         }
@@ -1322,7 +1371,9 @@ struct WallpaperView: View {
 
     private func loadPhotos() async {
         guard env.session.isLoggedIn else { return }
-        guard let home: WarmPublicHome = try? await env.api.get("/public/home") else { return }
+        let scope = env.session.familyScopeKey
+        guard let home: WarmPublicHome = try? await env.api.get("/public/home"),
+              !Task.isCancelled, env.session.familyScopeKey == scope else { return }
         photos = (home.photos ?? []).filter { !$0.url.isEmpty }
         if photoIndex >= photos.count { photoIndex = 0 }
         familyName = home.family?.name ?? ""
@@ -1331,7 +1382,9 @@ struct WallpaperView: View {
 
     private func loadTodos() async {
         guard env.session.isLoggedIn else { return }
-        guard let list: WarmTaskList = try? await env.api.get("/task/list") else { return }
+        let scope = env.session.familyScopeKey
+        guard let list: WarmTaskList = try? await env.api.get("/task/list"),
+              !Task.isCancelled, env.session.familyScopeKey == scope else { return }
         let filtered = list.items
             .filter { $0.status == "IN_PROGRESS" || $0.status == "OPEN" }
             .enumerated()
@@ -1491,8 +1544,11 @@ private struct WpCard<Content: View>: View {
     let chip: Color
     let palette: ThemePalette
     let content: () -> Content
+    let limit: CGFloat?
+    @State private var contentHeight: CGFloat = 0
 
-    init(title: String, chip: Color, palette: ThemePalette, @ViewBuilder content: @escaping () -> Content) {
+    init(title: String, chip: Color, palette: ThemePalette, limit: CGFloat? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.limit = limit
         self.title = title
         self.chip = chip
         self.palette = palette
@@ -1513,7 +1569,23 @@ private struct WpCard<Content: View>: View {
                     .foregroundStyle(palette.isWarm ? palette.text : palette.textSecondary)
             }
             .padding(.bottom, palette.isWarm ? 6 : 4)
-            content()
+            if let limit {
+                let cap = max(32, limit - (palette.isWarm ? 52 : 42))
+                ScrollView {
+                    content()
+                        .background {
+                            GeometryReader { proxy in
+                                Color.clear.onChange(of: proxy.size.height, initial: true) { _, height in
+                                    contentHeight = height
+                                }
+                            }
+                        }
+                }
+                .frame(height: contentHeight > 0 ? min(contentHeight, cap) : cap)
+                .scrollDisabled(contentHeight <= cap)
+            } else {
+                content()
+            }
         }
         .padding(.horizontal, palette.isWarm ? 18 : 16)
         .padding(.top, palette.isWarm ? 16 : 12)

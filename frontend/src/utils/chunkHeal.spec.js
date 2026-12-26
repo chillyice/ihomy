@@ -1,9 +1,34 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { HEAL_WINDOW_MS, isChunkLoadError, nextHealStep, purgeOfflineCaches, watchServiceWorkerUpdates } from './chunkHeal'
+import {
+  HEAL_WINDOW_MS,
+  initialRouteStatus,
+  isChunkLoadError,
+  nextHealStep,
+  purgeOfflineCaches,
+  watchServiceWorkerUpdates,
+} from './chunkHeal'
 
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+describe('initialRouteStatus', () => {
+  it('已缓存的首屏即使在离线状态也照常显示', async () => {
+    expect(await initialRouteStatus({ isReady: () => Promise.resolve() }, () => false)).toBeNull()
+  })
+
+  it.each([
+    [false, 'offline'],
+    [true, 'unavailable'],
+  ])('首次挂载比路由失败晚时仍然能显示提示，联网状态 %s', async (online, status) => {
+    const isReady = vi.fn().mockRejectedValue(new Error('Importing a module script failed.'))
+    const ready = initialRouteStatus({ isReady }, () => online)
+    expect(isReady).toHaveBeenCalledOnce()
+    await Promise.resolve()
+    expect(await ready).toBe(status)
+    expect(isReady).toHaveBeenCalledOnce()
+  })
 })
 
 describe('isChunkLoadError', () => {

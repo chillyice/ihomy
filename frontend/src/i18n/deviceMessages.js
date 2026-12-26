@@ -1,4 +1,10 @@
 const pairs = {
+  offlinePage: ['此页面尚未离线保存', 'This page is not saved offline'],
+  offlinePageHint: ['联网后将自动重试。', 'We’ll try again when you reconnect.'],
+  pageUnavailable: ['暂时无法打开此页面', 'This page is temporarily unavailable'],
+  reportUnavailable: ['暂时无法打开健康报表', 'The health report is temporarily unavailable'],
+  pageUnavailableHint: ['请检查网络连接，稍后再试。', 'Check your connection and try again.'],
+  backHome: ['返回首页', 'Back to home'],
   title: ['权限与设备', 'Permissions & device'],
   access: ['系统权限', 'System permissions'],
   diagnostics: ['原生能力', 'Native capabilities'],

@@ -31,14 +31,21 @@ struct HostedLayoutPage: Decodable {
     // WKWebView 的 DOM 可以早于 WindowServer 画面就绪。忽略顶栏、底边和返回按钮，
     // 对有棋盘、插画或控件的场景额外判断成图是否仍是纯色。只计算差值，不上传像素统计。
     @MainActor func hasPaintedBody(_ image: UIImage) -> Bool {
-        guard name == "games" || name.hasPrefix("games-") else { return true }
+        guard name == "games" || name.hasPrefix("games-") || name == "tools-light-lab" else { return true }
         guard let source = image.cgImage else { return false }
         let width = CGFloat(source.width)
         let height = CGFloat(source.height)
-        // 跑道页的有效内容在最左侧，顶部按钮和底部提示都不能作为成图证据。
-        let area = name == "games-embed-trex"
-            ? CGRect(x: 0, y: height * 0.23, width: width * 0.20, height: height * 0.54)
-            : CGRect(x: width * 0.05, y: height * 0.17, width: width * 0.90, height: height * 0.70)
+        let area: CGRect
+        switch name {
+        case "games-embed-trex":
+            // 跑道有效内容在最左侧，排除顶部按钮和底部提示。
+            area = CGRect(x: 0, y: height * 0.23, width: width * 0.20, height: height * 0.54)
+        case "tools-light-lab":
+            // 检查窗和书桌，避开左上角的控制面板。
+            area = CGRect(x: width * 0.48, y: height * 0.33, width: width * 0.48, height: height * 0.47)
+        default:
+            area = CGRect(x: width * 0.05, y: height * 0.17, width: width * 0.90, height: height * 0.70)
+        }
         guard let region = source.cropping(to: area.integral) else { return false }
         // media._swf 是 128×72 的单色样片，主体填满画面时不能使用灰度对比度判定。
         if name == "games-flash" { return hasSampleFrame(region) }
@@ -139,6 +146,7 @@ struct HostedLayoutPage: Decodable {
           if (location.pathname === '/tools/light-lab') {
               const canvas = app.querySelector('.light-lab-canvas canvas');
               if (!canvas || canvas.width < 120 || canvas.height < 120 || canvas.clientHeight < 120 ||
+                  canvas.getContext('webgl2')?.isContextLost() !== false ||
                   !app.querySelector('.light-lab .hud-title')?.offsetWidth) return 'light-lab';
           }
           if (location.pathname === '/games/ludo' && !(() => {
