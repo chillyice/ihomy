@@ -123,21 +123,20 @@ enum DiaryCatalog {
         return nil
     }
 
-    /// 封面三种变体：0 暖棕皮面 / 1 亚麻蓝灰书脊 / 2 花纹红皮；由 authorId 确定性决定。
-    static func coverVariant(_ authorId: Int64) -> Int {
-        Int(abs(authorId) % 3)
+    /// 与 warmMaterials.journalArt 共用进程种子。同一作者翻页回来后封面不变。
+    static func coverVariant(_ authorId: Int64, seed: UInt32 = WarmPaperMaterial.materialSeed) -> Int {
+        Int(WarmPaperMaterial.keyedDraw("journal:\(authorId)", seed: seed) * 3)
     }
 
     static let inkColors: [String] = [
-        "#3A2E22", "#5B4636", "#7A5C45", "#A0714F", "#C08552", "#D9A066",
-        "#8C4A3C", "#B5533C", "#D96C5F", "#E8938A", "#F2B5A7", "#7D2E2E",
-        "#B8860B", "#D4A017", "#E6C229", "#F3DE8A", "#6B8E23", "#8FBC5A",
-        "#3F6B4A", "#2E5E4E", "#4F7C82", "#6FA8A3", "#2F5D8A", "#4A7FB5",
-        "#8A6FA8", "#B39DDB", "#5D5D5D", "#9E9E9E", "#F5F2EA"
+        "#1A1A1A", "#3A2E22", "#6B5C4A", "#9AA0A6", "#C8CDD2", "#F5F2EA", "#EFE6D0",
+        "#A8483A", "#C05B4D", "#D97B29", "#E8963C", "#E3B23C", "#E8CC5A", "#F0E4A0",
+        "#7BA05B", "#5B8C5A", "#3D6B4F", "#4A9E8F", "#7FB3D5", "#4A7FB5", "#2E5A8F",
+        "#1E3A5F", "#7B5EA7", "#A98FC9", "#C96A8B", "#E8B4C8", "#8B6F47", "#B5976B"
     ]
 
     static func defaultInk(dusk: Bool) -> String {
-        dusk ? "#F5F2EA" : "#3A2E22"
+        dusk ? "#F5F2EA" : inkColors[0]
     }
 
     /// 解析 "#RRGGBB" / "#RRGGBBAA" 笔迹颜色；无法解析时回退到默认墨色。

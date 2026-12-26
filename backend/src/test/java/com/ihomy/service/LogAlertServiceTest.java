@@ -160,7 +160,7 @@ class LogAlertServiceTest {
     }
 
     @Test
-    void levelMatchingIsCaseInsensitiveButLoggerNamesAreExact() {
+    void levelMatchingIsCaseInsensitiveButLoggerNamesAreExact() throws InterruptedException {
         ReflectionTestUtils.setField(service, "levelsCsv", " error , warn ");
         ReflectionTestUtils.setField(service, "excludeLoggersCsv", " Foo, bar.Report , ");
         service.start();
@@ -169,8 +169,9 @@ class LogAlertServiceTest {
                 service.onEvent(new LogAlertFingerprint.Event("WARN", logger, "同类话", null, null, null, null));
             }
         }
-        assertThat(inserted).hasSize(1);
-        assertThat(inserted.get(0).getLogger()).isEqualTo("bar.report");
+        // 非排除项排在最后，等消费线程写入后再断言，避免与队列竞争。
+        waitInserted(1, 3000);
+        assertThat(inserted).extracting(ReportAlert::getLogger).containsExactly("bar.report");
     }
 
     @Test

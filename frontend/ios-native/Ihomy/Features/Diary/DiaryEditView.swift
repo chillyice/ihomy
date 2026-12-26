@@ -38,7 +38,7 @@ struct DiaryEditView: View {
     @State private var activeBrush: String?
     @State private var brushSize: Double = 4
     @State private var brushAlpha: Double = 100
-    @State private var brushColor = "#3A2E22"
+    @State private var brushColor = DiaryCatalog.defaultInk(dusk: false)
     @State private var history: [[DiaryDoodleStroke]] = [[]]
     @State private var historyIndex = 0
     @State private var liveStroke: DiaryDoodleStroke?
@@ -714,7 +714,7 @@ struct DiaryEditView: View {
     private func initialLoad() async {
         loading = true
         loadError = nil
-        brushColor = DiaryCatalog.defaultInk(dusk: palette.isWarmDusk)
+        brushColor = DiaryCatalog.defaultInk(dusk: env.theme.mode == .dusk)
         let draft = DiaryDraftStore.load(id: diaryId, userId: env.session.user?.id)
 
         if let diaryId {

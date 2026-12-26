@@ -9,7 +9,7 @@ struct LibraryCategoryDialog: View {
     let categories: [LibraryCategory]
     var editing: LibraryCategory? = nil
     var presetParentId: Int64? = nil
-    var onSaved: (LibraryCategory) -> Void = {}
+    var onSaved: (LibraryCategory) -> Void = { _ in }
 
     @State private var name = ""
     @State private var parentId: Int64?

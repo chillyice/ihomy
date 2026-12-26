@@ -62,17 +62,15 @@ struct DiaryListView: View {
                     .padding(.top, 50)
                 } else {
                     LazyVGrid(
-                        columns: mobile
-                            ? Array(repeating: GridItem(.flexible(), spacing: 18, alignment: .top), count: 2)
-                            : [GridItem(.adaptive(minimum: 180), spacing: 26, alignment: .top)],
+                        columns: [GridItem(.adaptive(minimum: mobile ? 140 : 180), spacing: mobile ? 14 : 22, alignment: .top)],
                         alignment: .leading,
-                        spacing: mobile ? 14 : 22
+                        spacing: mobile ? 18 : 26
                     ) {
                         ForEach(shelves, id: \.authorId) { shelf in
                             Button {
                                 route = .book(String(shelf.authorId))
                             } label: {
-                                DiaryShelfBook(shelf: shelf, mobile: mobile)
+                                DiaryShelfBook(shelf: shelf)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(shelf.authorName) 的日记本，\(shelf.items.count) 篇日记")
@@ -146,144 +144,118 @@ struct DiaryListView: View {
 private struct DiaryShelfBook: View {
     @Environment(AppEnvironment.self) private var env
     let shelf: DiaryShelf
-    let mobile: Bool
 
-    private var variant: Int { DiaryCatalog.coverVariant(shelf.authorId) }
-
+    private var variant: Int { palette.isWarm ? DiaryCatalog.coverVariant(shelf.authorId) : 0 }
     private var palette: ThemePalette { env.theme.palette }
+    private var dark: Bool { env.theme.mode == .dusk }
+    private var labelInk: Color { Color(hex: dark ? 0xE8DCC8 : 0x3A2E22) }
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5, bottomTrailingRadius: 12, topTrailingRadius: 12, style: .continuous)
-        VStack(alignment: .leading, spacing: 2) {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5,
+                                           bottomTrailingRadius: 12, topTrailingRadius: 12, style: .continuous)
+        Color.clear
+            .aspectRatio(3.0 / 4.0, contentMode: .fit)
+            .overlay {
+                GeometryReader { proxy in
+                    let width = proxy.size.width
+                    let height = proxy.size.height
+                    let band: CGFloat = variant == 2 ? 7 : 5
+                    ZStack(alignment: .topLeading) {
+                        cover
+                        if variant == 2 {
+                            RoundedRectangle(cornerRadius: 5)
+                                .strokeBorder(Color(hex: 0xCDA878), lineWidth: 1)
+                                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(hex: 0xCDA878)).padding(2))
+                                .padding(EdgeInsets(top: 9, leading: 19, bottom: 9, trailing: 10))
+                        }
+                        spine.frame(width: variant == 1 ? width * 0.1 : 16)
+                        strap
+                            .frame(width: band, height: height * 0.92)
+                            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 3, bottomTrailingRadius: 3))
+                            .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                            .offset(x: width - band - (variant == 2 ? width * 0.09 : 12))
+                        paperLabel
+                            .frame(width: width * 0.73)
+                            .rotationEffect(.degrees(-1.2))
+                            .offset(x: width * 0.13, y: height * 0.16)
+                    }
+                    .frame(width: width, height: height, alignment: .topLeading)
+                }
+            }
+            .clipShape(shape)
+            .shadow(color: Color.black.opacity(dark ? 0.4 : 0.2), radius: 10, y: 7)
+            .contentShape(Rectangle())
+    }
+
+    private var paperLabel: some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text(shelf.authorName)
-                .font(.system(size: mobile ? 14 : 16, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .lineLimit(1)
                 .foregroundStyle(labelInk)
-            Text(shelf.items.count == 1 ? "1 篇日记" : "\(shelf.items.count) 篇日记")
-                .font(.system(size: 12))
-                .foregroundStyle(labelInk.opacity(0.75))
-            if shelf.items.contains(where: { $0.sharedFrom != nil }) {
-                Text("有亲友分享")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(labelInk.opacity(0.8))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(labelInk.opacity(0.4), lineWidth: 0.8))
-            }
-            Spacer(minLength: 2)
-            if let latest = shelf.latest {
-                Text(DiaryFormat.excerpt(latest, length: 24))
+            if let shared = shelf.items.first(where: { $0.sharedFrom != nil }) {
+                Text(DiaryFormat.sharedFromText(shared))
                     .font(.system(size: 11))
                     .lineLimit(1)
-                    .foregroundStyle(labelInk.opacity(0.72))
-                Text(DiaryFormat.dateLabel(latest))
-                    .font(.system(size: 10))
-                    .foregroundStyle(labelInk.opacity(0.55))
+                    .foregroundStyle(dark ? palette.textSecondary : Color(hex: 0x7A4B32))
             }
-        }
-        .padding(.leading, 24)
-        .padding(.trailing, 16)
-        .padding(.top, 20)
-        .padding(.bottom, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .aspectRatio(3.0 / 4.0, contentMode: .fit)
-        .background(coverBackground(shape: shape))
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.black.opacity(0.10), lineWidth: 1))
-        .overlay(alignment: .trailing) {
-            // 右侧红色松紧带
-            if variant != 1 {
-                Rectangle()
-                    .fill(variant == 2 ? Color(hex: 0x694438) : Color(hex: 0xA0442F))
-                    .frame(width: 5)
-                    .padding(.vertical, 0)
-            }
-        }
-        .overlay(alignment: .leading) {
-            // 书脊：16px 亮暗过渡
-            LinearGradient(
-                colors: [Color.black.opacity(0.32), Color.black.opacity(0.12), Color.white.opacity(0.08), Color.black.opacity(0.04)],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-            .frame(width: 16)
-            .overlay(alignment: .trailing) {
-                Rectangle().fill(Color.black.opacity(0.18)).frame(width: 1)
-            }
-        }
-        .overlay(alignment: .topLeading) {
-            // 纸标签
-            Text(shelf.authorName)
-                .font(.system(size: mobile ? 13 : 15, weight: .semibold))
-                .foregroundStyle(Color(hex: 0x4B3826))
+            Text("\(shelf.items.count) 篇日记")
+                .font(.system(size: 12))
+                .foregroundStyle(dark ? labelInk.opacity(0.6) : Color(hex: 0x6B5C4A))
+                .padding(.top, 2)
+            if let latest = shelf.latest {
+                VStack(alignment: .leading, spacing: 2) {
+                    if shelf.items.count > 1, let first = shelf.items.last {
+                        Text("起 \(first.dateKey)")
+                    }
+                    Text(shelf.items.count > 1 ? "迄 \(latest.dateKey)" : latest.dateKey)
+                }
+                .font(.system(size: 11).monospacedDigit())
                 .lineLimit(1)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .frame(minWidth: 70, maxWidth: .infinity, alignment: .leading)
-                .background(Color(hex: 0xF3E7CD).opacity(0.94), in: RoundedRectangle(cornerRadius: 2))
-                .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Color(hex: 0x8B6F47).opacity(0.25), lineWidth: 1))
-                .rotationEffect(.degrees(-1.2))
-                .padding(.leading, 24)
-                .padding(.trailing, 22)
-                .padding(.top, 34)
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(dark ? palette.textSecondary : Color(hex: 0x8A7A64))
+            }
         }
-        .shadow(color: Color(hex: 0x4A3421).opacity(palette.isWarmDusk ? 0.5 : 0.22), radius: palette.isWarmDusk ? 12 : 10, x: 0, y: 7)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(shelf.authorName) 的日记本，\(shelf.items.count) 篇")
+        .padding(EdgeInsets(top: 14, leading: 12, bottom: 12, trailing: 12))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(dark ? palette.card.opacity(0.92) : Color(hex: 0xFFFDF8).opacity(0.94), in: RoundedRectangle(cornerRadius: 4))
+        .overlay {
+            RoundedRectangle(cornerRadius: 3)
+                .strokeBorder(labelInk.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                .padding(4)
+        }
+        .shadow(color: .black.opacity(dark ? 0.4 : 0.22), radius: 4, y: 2)
     }
 
-    private var labelInk: Color {
-        Color(hex: 0xF6E8CF).opacity(0.92)
+    @ViewBuilder private var cover: some View {
+        if variant != 0 {
+            palette.background
+                .overlay(Color(hex: variant == 1 ? 0xAA976F : 0xA05240).opacity(variant == 1 ? 0.68 : 0.72))
+                .overlay(Image("AlbumBookcloth").resizable(resizingMode: .tile).blendMode(.softLight))
+        } else {
+            LinearGradient(colors: dark
+                           ? [Color(hex: 0x5A4630), Color(hex: 0x463622), Color(hex: 0x322616)]
+                           : [Color(hex: 0xA8845C), Color(hex: 0x8B6F47), Color(hex: 0x6B5435)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
     }
 
-    @ViewBuilder
-    private func coverBackground(shape: UnevenRoundedRectangle) -> some View {
-        let base: LinearGradient
+    @ViewBuilder private var spine: some View {
+        if variant == 1 {
+            palette.background.overlay(Color(hex: 0x536977).opacity(0.78))
+        } else {
+            LinearGradient(colors: [.black.opacity(0.32), .black.opacity(0.08), .white.opacity(0.12)],
+                           startPoint: .leading, endPoint: .trailing)
+        }
+    }
+
+    @ViewBuilder private var strap: some View {
         switch variant {
-        case 1:
-            // 亚麻布
-            base = LinearGradient(
-                colors: [Color(hex: 0xBCA982), Color(hex: 0xAA976F), Color(hex: 0x8F7C58)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case 2:
-            // 花纹红皮
-            base = LinearGradient(
-                colors: [Color(hex: 0xB5634E), Color(hex: 0xA05240), Color(hex: 0x7E3B2E)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+        case 1: Color(hex: 0x536977)
+        case 2: Color(hex: 0x694438)
         default:
-            // 暖棕皮面
-            base = LinearGradient(
-                colors: [Color(hex: 0xA8845C), Color(hex: 0x8B6F47), Color(hex: 0x6B5435)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
-        return ZStack {
-            base
-            if palette.isWarm {
-                Image("PaperGrain")
-                    .resizable(resizingMode: .tile)
-                    .blendMode(.softLight)
-                    .opacity(0.5)
-            }
-            if variant == 1 {
-                LinearGradient(colors: [Color(hex: 0x536977), Color(hex: 0x445866)], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if variant == 2 {
-                shape
-                    .strokeBorder(Color(hex: 0xCDA878).opacity(0.55), lineWidth: 3)
-                    .padding(10)
-                shape
-                    .strokeBorder(Color(hex: 0xCDA878).opacity(0.32), lineWidth: 1)
-                    .padding(16)
-            }
+            LinearGradient(colors: [Color(hex: 0xA8483A).opacity(0.75), Color(hex: 0x7A3228).opacity(0.75)],
+                           startPoint: .top, endPoint: .bottom)
         }
     }
 }

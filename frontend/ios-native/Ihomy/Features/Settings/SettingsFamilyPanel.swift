@@ -138,7 +138,7 @@ struct SettingsFamilyPanel: View {
     @State private var auditItems: [SettingsShareAuditRow] = []
     @State private var auditTotal = 0
     @State private var auditPage = 1
-    @State private let auditSize = 10
+    private let auditSize = 10
     @State private var auditLoading = false
     @State private var confirmRevokeAll = false
 

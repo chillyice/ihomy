@@ -3,6 +3,14 @@ import XCTest
 @testable import Ihomy
 
 final class NativeContentTests: XCTestCase {
+    func testDiaryUsesWebMaterialsAndInk() {
+        let authors: [Int64] = [1, 2, 3, 7, 73001]
+        XCTAssertEqual(authors.map { DiaryCatalog.coverVariant($0, seed: 47) }, [1, 2, 0, 1, 2])
+        XCTAssertEqual(DiaryCatalog.inkColors.count, 28)
+        XCTAssertEqual(DiaryCatalog.defaultInk(dusk: false), "#1A1A1A")
+        XCTAssertEqual(DiaryCatalog.defaultInk(dusk: true), "#F5F2EA")
+    }
+
     @MainActor
     func testRecentBookMergeKeepsProgressAndRequiresSameAccount() throws {
         let older = try XCTUnwrap(MobileLastDoingStore.normalize(raw: [

@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import PhotosUI
+import UniformTypeIdentifiers
 
 // MARK: - 本地偏好读写(与 Web localStorage 的 JSON / 字符串口径兼容)
 
@@ -471,7 +473,6 @@ enum SettingsUpload {
     static func imageFromPickerItem(_ item: PhotosPickerItem) async -> (Data, String)? {
         guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
         let type = item.supportedContentTypes.first
-        let mime = type?.preferredMIMEType ?? "image/jpeg"
         let ext = type?.preferredFilenameExtension ?? "jpg"
         return (data, "upload.\(ext)")
     }

@@ -12,7 +12,7 @@ struct FileToolView: View {
 
     @State private var mode = "detect"
     @State private var selected: [ToolsSelectedFile] = []
-    @State private var detected: ToolsFileKind?
+    @State private var detected: ToolsFileEngine.FileKind?
     @State private var headHex = ""
     @State private var sha256 = ""
     @State private var zipName = "archive"

@@ -3,10 +3,10 @@ import SwiftUI
 /// 单位换算:算法与数据口径逐条对齐 Web `utils/tools/unitTool.js`。
 struct UnitToolView: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var category: ToolsUnitCategory = .length
+    @State private var category = ToolsUnitEngine.length
     @State private var input: String = "1"
     @State private var fromUnit: String = "m"
-    @State private var toUnit: String = "cm"
+    @State private var toUnit: String = "km"
 
     var body: some View {
         let palette = env.theme.palette
@@ -252,11 +252,13 @@ struct ToolsUnitCategory: Identifiable, Hashable {
 }
 
 enum ToolsUnitEngine {
+    static let length = ToolsUnitCategory(id: "length", title: "长度", units: units([
+        ("mm", "毫米"), ("cm", "厘米"), ("m", "米"), ("km", "千米"), ("in", "英寸"),
+        ("ft", "英尺"), ("yd", "码"), ("mi", "英里"), ("nmi", "海里"),
+    ]))
+
     static let categories: [ToolsUnitCategory] = [
-        ToolsUnitCategory(id: "length", title: "长度", units: units([
-            ("mm", "毫米"), ("cm", "厘米"), ("m", "米"), ("km", "千米"), ("in", "英寸"),
-            ("ft", "英尺"), ("yd", "码"), ("mi", "英里"), ("nmi", "海里"),
-        ])),
+        length,
         ToolsUnitCategory(id: "area", title: "面积", units: units([
             ("cm2", "平方厘米"), ("m2", "平方米"), ("km2", "平方千米"), ("ha", "公顷"),
             ("mu", "亩"), ("acre", "英亩"), ("ft2", "平方英尺"), ("in2", "平方英寸"),

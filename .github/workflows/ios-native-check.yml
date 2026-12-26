@@ -33,7 +33,7 @@ jobs:
           echo "VERSION=$expected xcconfig=$actual"
           test "$expected" = "$actual"
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: bash frontend/ios-native/ci-xcodegen.sh
       - name: Generate Xcode project
         working-directory: frontend/ios-native
         run: xcodegen generate
