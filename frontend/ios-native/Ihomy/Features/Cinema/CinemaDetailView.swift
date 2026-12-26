@@ -15,6 +15,8 @@ struct CinemaDetailView: View {
     }
 
     @State private var detail: CinemaMediaWork?
+    @State private var familyVideo: CinemaVideo?
+    @State private var playingVideo: CinemaVideo?
     @State private var loading = false
     @State private var loadError = false
     @State private var markingId: String?
@@ -79,6 +81,8 @@ struct CinemaDetailView: View {
         .task(id: itemId) {
             season = nil
             detail = nil
+            familyVideo = nil
+            playingVideo = nil
             appliedInitialEpisode = nil
             await load()
         }
@@ -86,6 +90,9 @@ struct CinemaDetailView: View {
             if let detail { selectEpisode(id, in: detail) }
         }
         .refreshable { await load() }
+        .sheet(item: $playingVideo) { video in
+            CinemaVideoPlayerSheet(video: video)
+        }
         .sheet(item: $playerItem) { item in
             CinemaMediaPlayerView(item: item, workId: itemId) { _ in
                 Task { await load() }
@@ -106,12 +113,8 @@ struct CinemaDetailView: View {
         let palette = self.palette
         return Group {
             if isMobile {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        Spacer(minLength: 0)
-                        posterBox(detail)
-                        Spacer(minLength: 0)
-                    }
+                VStack(alignment: .leading, spacing: 24) {
+                    posterBox(detail)
                     metaBlock(detail)
                 }
             } else {
@@ -121,7 +124,7 @@ struct CinemaDetailView: View {
                 }
             }
         }
-        .padding(isMobile ? 14 : 20)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.card, in: RoundedRectangle(cornerRadius: palette.isWarm ? 16 : 20, style: .continuous))
         .overlay(
@@ -132,25 +135,18 @@ struct CinemaDetailView: View {
     }
 
     private func posterBox(_ detail: CinemaMediaWork) -> some View {
-        let palette = self.palette
-        return Group {
-            if let url = detail.imageUrl, !url.isEmpty {
-                RemoteImage(path: url, contentMode: .fill, thumbnail: false)
-                    .frame(width: isMobile ? 160 : 220, height: isMobile ? 240 : 330)
-                    .clipped()
-            } else {
-                ZStack {
-                    palette.backgroundSecondary
-                    Text("🎬").font(.system(size: 40))
+        Color(hex: 0x1C2B3A)
+            .aspectRatio(2.0 / 3.0, contentMode: .fit)
+            .frame(width: isMobile ? nil : 220)
+            .frame(maxWidth: isMobile ? .infinity : 220, maxHeight: isMobile ? 420 : 330)
+            .overlay {
+                if let url = detail.imageUrl, !url.isEmpty {
+                    RemoteImage(path: url, contentMode: .fill, thumbnail: false)
+                } else {
+                    Text("🎬").font(.system(size: 54)).opacity(0.25)
                 }
-                .frame(width: isMobile ? 160 : 220, height: isMobile ? 240 : 330)
             }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(palette.border, lineWidth: 1)
-        )
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func metaBlock(_ detail: CinemaMediaWork) -> some View {
@@ -182,6 +178,11 @@ struct CinemaDetailView: View {
                     .foregroundStyle(palette.textSecondary)
             }
             CinemaAudienceFlowLayout(spacing: 8) {
+                if let video = familyVideo {
+                    Text(video.mediaTypeLabel)
+                    if let language = video.language, !language.isEmpty { Text(language) }
+                    if let count = video.episodes, count > 0 { Text("\(count)集") }
+                }
                 if let rating = detail.rating, rating > 0 {
                     Text("⭐ \(cinemaFormatRating(rating))")
                 }
@@ -246,7 +247,9 @@ struct CinemaDetailView: View {
 
             CinemaAudienceFlowLayout(spacing: 8) {
                 Button {
-                    if let target = primaryTarget() {
+                    if let video = familyVideo {
+                        playingVideo = video
+                    } else if let target = primaryTarget() {
                         openPlayer(target)
                     }
                 } label: {
@@ -258,15 +261,17 @@ struct CinemaDetailView: View {
                 .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
                 .disabled(primaryTargetMissing)
 
-                Button {
-                    Task { await togglePlayed(primaryTarget(), played: detail.played != true) }
-                } label: {
-                    Text(detail.played == true ? "取消看过" : "标记看过")
+                if familyVideo == nil {
+                    Button {
+                        Task { await togglePlayed(primaryTarget(), played: detail.played != true) }
+                    } label: {
+                        Text(detail.played == true ? "取消看过" : "标记看过")
+                    }
+                    .buttonStyle(WarmGhostButtonStyle(palette: palette))
+                    .disabled(markingId != nil || primaryTargetMissing)
                 }
-                .buttonStyle(WarmGhostButtonStyle(palette: palette))
-                .disabled(markingId != nil || primaryTargetMissing)
 
-                if isLoggedIn {
+                if isLoggedIn && familyVideo == nil {
                     Button {
                         wishOpen = true
                     } label: {
@@ -534,8 +539,23 @@ struct CinemaDetailView: View {
         loadError = false
         defer { loading = false }
         do {
-            let encoded = itemId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? itemId
-            let work: CinemaMediaWork = try await env.api.get("/media/works/\(encoded)")
+            guard let source = CinemaItemSource(itemId) else {
+                detail = nil
+                familyVideo = nil
+                return
+            }
+            switch source {
+            case .video(let id):
+                let list: [CinemaVideo] = try await env.api.get("/video/list")
+                guard !Task.isCancelled else { return }
+                let match = list.first { $0.id == id }
+                familyVideo = match
+                detail = match.map { CinemaMediaWork(video: $0) }
+                return
+            case .media:
+                familyVideo = nil
+            }
+            let work: CinemaMediaWork = try await env.api.get("/media/works/\(itemId)")
             guard !Task.isCancelled else { return }
             detail = work
             // 继续观看 `?ep=` 深链:定位到该集所在季度。
@@ -553,6 +573,8 @@ struct CinemaDetailView: View {
                 season = work.seasons?.first?.seasonNumber ?? work.episodes?.first?.seasonNumber
             }
         } catch {
+            guard !Task.isCancelled else { return }
+            familyVideo = nil
             detail = nil
             loadError = true
         }

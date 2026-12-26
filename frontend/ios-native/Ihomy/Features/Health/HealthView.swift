@@ -7,6 +7,12 @@ struct HealthMetricRange {
     var key: String
     var from: String
     var to: String
+
+    // 体征、活动、身体与 Web 共用 14 天初始区间。睡眠有独立的 30 天预设。
+    static func initialMetric(today: String? = nil) -> HealthMetricRange {
+        let span = HealthRangeUtil.presetRange(days: 14, today: today)
+        return HealthMetricRange(key: "d14", from: span.from, to: span.to)
+    }
 }
 
 struct HealthSeriesData {
@@ -583,12 +589,10 @@ private struct HealthContentView: View {
             ("night", "最近一晚"), ("d7", "近 7 天"), ("d30", "近 30 天"), ("d90", "近 90 天"), ("d365", "近 365 天")
         ]
         return VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(presets, id: \.key) { preset in
-                        chip(preset.title, active: sleepRange.key == preset.key, palette: palette) {
-                            selectSleepKey(preset.key)
-                        }
+            WarmFlowLayout(spacing: 8) {
+                ForEach(presets, id: \.key) { preset in
+                    chip(preset.title, active: sleepRange.key == preset.key, palette: palette) {
+                        selectSleepKey(preset.key)
                     }
                 }
             }
@@ -737,13 +741,11 @@ private struct HealthContentView: View {
     private func metricChips(_ pane: HealthTab, palette: ThemePalette) -> some View {
         let codes = pane.metrics
         let current = selectedMetric[pane] ?? pane.defaultMetric
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(codes, id: \.self) { code in
-                    chip(HealthCatalog.metricName(code), active: current == code, palette: palette) {
-                        selectedMetric[pane] = code
-                        Task { await loadMetric(pane: pane, force: false) }
-                    }
+        return WarmFlowLayout(spacing: 8) {
+            ForEach(codes, id: \.self) { code in
+                chip(HealthCatalog.metricName(code), active: current == code, palette: palette) {
+                    selectedMetric[pane] = code
+                    Task { await loadMetric(pane: pane, force: false) }
                 }
             }
         }
@@ -751,12 +753,10 @@ private struct HealthContentView: View {
 
     private func rangeChips(_ pane: HealthTab, range: HealthMetricRange, palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(HealthRangeUtil.rangePresets, id: \.key) { preset in
-                        chip(preset.days == 1 ? "今天" : "近 \(preset.days) 天", active: range.key == preset.key, palette: palette, compact: true) {
-                            selectMetricRange(pane, preset.key)
-                        }
+            WarmFlowLayout(spacing: 8) {
+                ForEach(HealthRangeUtil.rangePresets, id: \.key) { preset in
+                    chip(preset.days == 1 ? "今天" : "近 \(preset.days) 天", active: range.key == preset.key, palette: palette, compact: true) {
+                        selectMetricRange(pane, preset.key)
                     }
                 }
             }
@@ -855,6 +855,7 @@ private struct HealthContentView: View {
                 .overlay(Capsule().strokeBorder(active ? barColor : palette.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private func statInline(_ label: String, _ value: String, palette: ThemePalette) -> some View {
@@ -893,8 +894,7 @@ private struct HealthContentView: View {
 
     private func metricRange(for pane: HealthTab) -> HealthMetricRange {
         if let existing = metricRanges[pane] { return existing }
-        let preset = HealthRangeUtil.presetRange(days: 30)
-        return HealthMetricRange(key: "d30", from: preset.from, to: preset.to)
+        return .initialMetric()
     }
 
     private func currentSeries(metric: String, range: HealthMetricRange) -> HealthSeriesData {

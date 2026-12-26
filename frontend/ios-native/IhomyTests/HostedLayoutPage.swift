@@ -46,6 +46,15 @@ struct HostedLayoutPage: Decodable {
           if (!app.innerText.trim() && !app.querySelector('canvas, iframe, video')) return 'empty';
           if (innerHeight < 120 || innerWidth < 200) return 'viewport';
           if (doc.scrollWidth > innerWidth + 2) return 'overflow';
+          if (location.pathname === '/games/sudoku') {
+            const dialog = document.querySelector('.el-dialog.gs-setup');
+            const body = dialog?.querySelector('.el-dialog__body');
+            if (!body || body.offsetHeight < 60 || !dialog.querySelector('button.el-button--primary')?.offsetWidth) return 'dialog';
+            for (let el = dialog; el; el = el.parentElement) {
+              const style = getComputedStyle(el);
+              if (style.visibility !== 'visible' || Number(style.opacity) < 0.99) return 'dialog';
+            }
+          }
           const stage = app.querySelector('.mobile-sub-content.is-game-stage');
           if (stage && (!stage.firstElementChild || stage.clientHeight < innerHeight * 0.9)) return 'stage';
           if ([...document.querySelectorAll('.el-loading-mask,[aria-busy="true"]')].some(e => e.offsetHeight))

@@ -71,7 +71,6 @@
   "/media/status": {"configured":false,"enabled":false,"connected":false},
   "/media/my-account": {},
   "/media/config": {},
-  "/media/works/73001": {"id":"73001","name":"家庭散步","type":"Movie","year":2026,"runtimeMinutes":3,"overview":"公园里的周末。","played":false},
   "/public/app/latest": {"notes":"仅用于布局验证"},
   "/ops/alerts/summary": {},
   "/ai/assistant/status": {"enabled":false},

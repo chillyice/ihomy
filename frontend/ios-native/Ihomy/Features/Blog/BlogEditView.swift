@@ -44,6 +44,7 @@ struct BlogEditView: View {
 
     private var mobile: Bool { env.layout.isMobileLayout }
     private var isNew: Bool { blogId == nil }
+    private var coverBusy: Bool { uploadingCover || generatingCover || photoItem != nil }
     private var showAudience: Bool { status == "PUBLISHED" && visibility == "CIRCLE" }
 
     var body: some View {
@@ -54,12 +55,12 @@ struct BlogEditView: View {
                     LoadingBlock().padding(.top, 40)
                 }
                 if let errorText {
-                    ErrorBanner(message: errorText) { Task { await load() } }
+                    ErrorBanner(message: errorText) { Task { await initialLoad() } }
                 }
                 if let actionError {
                     ErrorBanner(message: actionError) { self.actionError = nil }
                 }
-                if !loading {
+                if !loading && loaded {
                     basicCard(palette: palette)
                     contentCard(palette: palette)
                     settingsCard(palette: palette)
@@ -69,6 +70,7 @@ struct BlogEditView: View {
                     saveBar(palette: palette)
                 }
             }
+            .disabled(saving)
             .padding(.horizontal, mobile ? 12 : 22)
             .padding(.top, 12)
             .padding(.bottom, 32)
@@ -100,87 +102,74 @@ struct BlogEditView: View {
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textSecondary)
             TextField("请输入标题", text: $title)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 14))
                 .ihomyField(palette: palette)
 
-            Text("封面")
+            Text("封面图片")
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textSecondary)
-            if !coverImage.isEmpty {
-                ZStack(alignment: .topTrailing) {
-                    RemoteImage(path: coverImage, contentMode: .fill, thumbnail: true)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 170)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                    Button {
-                        coverImage = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(.white, .black.opacity(0.55))
-                            .padding(8)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("移除封面")
-                }
-            }
-            HStack(spacing: 8) {
-                PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
-                    HStack(spacing: 5) {
-                        if uploadingCover {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "photo.badge.plus").font(.system(size: 12))
-                        }
-                        Text(uploadingCover ? "上传中…" : "上传封面").font(.system(size: 13))
-                    }
-                    .foregroundStyle(palette.text)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(palette.cardSecondary.opacity(0.6), in: RoundedRectangle(cornerRadius: 9))
-                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(palette.border, lineWidth: 1))
-                }
-                .disabled(uploadingCover)
-
-                if let aiStatus, aiStatus.available == true || aiStatus.enabled == true {
+            WarmFlowLayout(spacing: 8) {
+                coverPicker(palette: palette)
+                if aiStatus?.available == true {
                     Button {
                         Task { await generateAiCover() }
                     } label: {
-                        HStack(spacing: 5) {
-                            if generatingCover {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Image(systemName: "wand.and.stars").font(.system(size: 12))
-                            }
-                            Text(generatingCover ? "生成中…" : "AI 生成封面").font(.system(size: 13))
-                        }
-                        .foregroundStyle(palette.accent)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(palette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
-                        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(palette.accent.opacity(0.3), lineWidth: 1))
+                        Image(systemName: "wand.and.stars")
+                            .font(.system(size: 15))
+                            .foregroundStyle(palette.text)
+                            .frame(width: 36, height: 36)
+                            .background(palette.card, in: Circle())
+                            .overlay(Circle().strokeBorder(palette.border, lineWidth: 1))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(generatingCover)
+                    .accessibilityLabel("AI 生成封面")
                 }
-                if uploadingCover || generatingCover {
-                    ProgressView().controlSize(.small)
+                if !coverImage.isEmpty {
+                    Button("移除") { coverImage = "" }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.danger)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                        .accessibilityLabel("移除封面")
                 }
             }
-
-            Text("标签")
-                .font(.system(size: 13))
-                .foregroundStyle(palette.textSecondary)
-            TextField("用逗号分隔，例如：日常, 摄影", text: $tags)
-                .font(.system(size: 14))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .ihomyField(palette: palette)
+            .disabled(coverBusy)
         }
         .padding(mobile ? 14 : 18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.card, in: shape)
         .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
+    }
+
+    private func coverPicker(palette: ThemePalette) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8)
+        return PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
+            ZStack {
+                if coverImage.isEmpty {
+                    Text("上传封面")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textSecondary)
+                } else {
+                    RemoteImage(path: coverImage, contentMode: .fill, thumbnail: true)
+                        .frame(width: 180, height: 100)
+                        .clipped()
+                }
+                if coverBusy {
+                    palette.card.opacity(0.85)
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .frame(width: 180, height: 100)
+            .background(palette.background)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(palette.border, style: StrokeStyle(lineWidth: 1, dash: coverImage.isEmpty ? [4, 3] : [])))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(coverImage.isEmpty ? "上传封面" : "更换封面")
     }
 
     // MARK: - 正文
@@ -272,6 +261,16 @@ struct BlogEditView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("新建分类")
             }
+            DisclosureGroup("标签") {
+                TextField("用逗号分隔，例如日常, 摄影", text: $tags)
+                    .font(.system(size: 14))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .ihomyField(palette: palette)
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(palette.textSecondary)
+            .tint(palette.textSecondary)
 
             Divider().overlay(palette.line)
 
@@ -281,8 +280,8 @@ struct BlogEditView: View {
                     .foregroundStyle(palette.textSecondary)
                 Spacer(minLength: 4)
                 HStack(spacing: 6) {
-                    statusButton("PUBLISHED", title: "发布", palette: palette)
                     statusButton("DRAFT", title: "草稿", palette: palette)
+                    statusButton("PUBLISHED", title: "发布", palette: palette)
                 }
             }
 
@@ -354,7 +353,7 @@ struct BlogEditView: View {
             BlogActionButton(title: "保存", icon: "checkmark", primary: true, loading: saving) {
                 Task { await save() }
             }
-            .disabled(saving)
+            .disabled(saving || coverBusy || !loaded)
         }
     }
 
@@ -421,6 +420,7 @@ struct BlogEditView: View {
     }
 
     private func load() async {
+        loaded = false
         errorText = nil
         async let categoriesTask: [BlogCategoryItem] = (try? env.api.get("/blog/categories")) ?? []
         async let aiTask: BlogAiCoverStatus? = try? env.api.get("/blog/ai-cover")
@@ -436,7 +436,7 @@ struct BlogEditView: View {
                 coverImage = post.coverImage ?? ""
                 category = post.category ?? ""
                 tags = post.tags ?? ""
-                status = post.status ?? "PUBLISHED"
+                status = post.status == "PUBLISHED" ? "PUBLISHED" : "DRAFT"
                 visibility = post.visibility ?? "FAMILY"
                 loaded = true
             } catch {
@@ -457,6 +457,7 @@ struct BlogEditView: View {
 
     private func handlePhoto(_ item: PhotosPickerItem) async {
         defer { photoItem = nil }
+        guard !uploadingCover, !generatingCover, !saving else { return }
         uploadingCover = true
         actionError = nil
         do {
@@ -481,7 +482,11 @@ struct BlogEditView: View {
     }
 
     private func generateAiCover() async {
-        guard !generatingCover else { return }
+        guard !coverBusy, !saving, aiStatus?.available == true else { return }
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            titleAlert = true
+            return
+        }
         generatingCover = true
         actionError = nil
         do {
@@ -523,20 +528,21 @@ struct BlogEditView: View {
     }
 
     private func save() async {
-        guard !saving else { return }
+        guard !saving, !coverBusy, loaded else { return }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else {
             titleAlert = true
             return
         }
         saving = true
+        defer { saving = false }
         actionError = nil
         let generation = env.session.sessionGeneration
         let payload = BlogRequest(
             title: trimmedTitle,
             content: content,
-            coverImage: coverImage.isEmpty ? nil : coverImage,
-            tags: tags.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : tags.trimmingCharacters(in: .whitespacesAndNewlines),
+            coverImage: coverImage,
+            tags: tags.trimmingCharacters(in: .whitespacesAndNewlines),
             category: category,
             status: status,
             visibility: visibility
@@ -572,12 +578,11 @@ struct BlogEditView: View {
             } else {
                 env.showMobileToast("保存成功", style: .success)
             }
-            saving = false
+            guard generation == env.session.sessionGeneration else { return }
             onSaved()
             dismiss()
         } catch {
             actionError = apiMessage(error)
-            saving = false
         }
     }
 }
