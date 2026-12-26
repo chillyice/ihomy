@@ -128,15 +128,16 @@ final class SessionStore {
 
     /// 发请求前调用:有效 access 直接用,过期则先续期。
     func validAccessToken() async -> String? {
+        try? await accessTokenForRequest()
+    }
+
+    /// 仅后台、媒体等可选调用把错误视为无令牌。业务请求需要知道断网或身份过期的区别。
+    func accessTokenForRequest() async throws -> String? {
         if !accessToken.isEmpty && !JWT.isExpired(accessToken) {
             return accessToken
         }
         if !refreshToken.isEmpty && !JWT.isExpired(refreshToken) {
-            do {
-                return try await refreshAccessToken()
-            } catch {
-                return nil
-            }
+            return try await refreshAccessToken()
         }
         if state != .booting {
             clearLocalSession()
@@ -146,14 +147,19 @@ final class SessionStore {
 
     /// 业务 401 后调用:别的请求已续期则复用新令牌,否则发起单飞续期。
     func refreshAfterUnauthorized(sentToken: String) async -> String? {
+        try? await refreshForRequest(sentToken: sentToken)
+    }
+
+    func refreshForRequest(sentToken: String) async throws -> String? {
         // 只有同一次登录、同一家庭的上轮请求可复用刚刚续期的令牌。
         guard sentToken == accessToken || sentToken == previousAccessToken else { return nil }
         if sentToken != accessToken && !accessToken.isEmpty && !JWT.isExpired(accessToken) {
             return accessToken
         }
         if !refreshToken.isEmpty && !JWT.isExpired(refreshToken) {
-            return try? await refreshAccessToken()
+            return try await refreshAccessToken()
         }
+        if sentToken == accessToken { clearLocalSession() }
         return nil
     }
 

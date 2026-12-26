@@ -61,7 +61,7 @@ struct MemberListView: View {
                             }
                         }
                         if loadError && members.isEmpty {
-                            EmptyStateView(icon: "exclamationmark.triangle", title: "加载失败", message: "请检查网络后重试") {
+                            ErrorBanner(message: "加载失败，请检查网络后重试") {
                                 Task { await load() }
                             }
                         } else if loading && members.isEmpty {

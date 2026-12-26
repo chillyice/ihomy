@@ -47,6 +47,7 @@ final class AccountGate {
     func reload(in env: AppEnvironment, allowOffline: Bool = false) async {
         guard env.session.isLoggedIn else { return }
         let restricted = phase == .restricted
+        let canOpenOffline = allowOffline && (phase == .checking || phase == .offline)
         let account = env.session.user?.id
         revision += 1
         let run = revision
@@ -76,7 +77,7 @@ final class AccountGate {
             guard run == revision, !Task.isCancelled else { return }
             if restricted {
                 phase = .restricted
-            } else if allowOffline, let apiError = error as? APIError, case .transport = apiError {
+            } else if canOpenOffline, let apiError = error as? APIError, case .transport = apiError {
                 phase = .offline
             } else {
                 phase = .failed

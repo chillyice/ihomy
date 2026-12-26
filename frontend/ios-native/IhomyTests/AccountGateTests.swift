@@ -20,6 +20,39 @@ final class AccountGateTests: XCTestCase {
     }
 
     @MainActor
+    func testNetworkFailureDuringRefreshResumesAtRequiredAgreement() async throws {
+        defer { StubURLProtocol.handler = nil }
+        let env = AppEnvironment(http: makeStubHTTPClient(), storage: MemorySessionStorage())
+        let old = makeTestToken(expOffset: -600)
+        let refresh = makeTestToken(expOffset: 7200)
+        StubURLProtocol.handler = { _ in
+            stubJSON(#"{"code":0,"data":{"accessToken":"\#(old)","refreshToken":"\#(refresh)","user":{"id":1,"familyId":7}}}"#)
+        }
+        try await env.session.login(email: "review@example.invalid", password: "fixture",
+                                    captchaId: "test", captchaCode: "1234")
+        let gate = env.session.accountGate
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(request.url?.path, "/api/auth/refresh")
+            throw URLError(.timedOut)
+        }
+        await gate.reload(in: env, allowOffline: true)
+        XCTAssertEqual(gate.phase, .offline)
+        XCTAssertTrue(env.session.isLoggedIn)
+        let next = makeTestToken(expOffset: 1800)
+        StubURLProtocol.handler = { request in
+            if request.url?.path == "/api/auth/refresh" {
+                return stubJSON(#"{"code":0,"data":{"accessToken":"\#(next)"}}"#)
+            }
+            return Self.response("new", false)
+        }
+        await gate.reload(in: env, allowOffline: true)
+        XCTAssertEqual(gate.phase, .review)
+        StubURLProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
+        await gate.reload(in: env, allowOffline: true)
+        XCTAssertEqual(gate.phase, .failed)
+    }
+
+    @MainActor
     func testInvalidPolicyOrWrongAccountNeverUnlocks() async throws {
         defer { StubURLProtocol.handler = nil }
         let env = try await makeEnvironment()
