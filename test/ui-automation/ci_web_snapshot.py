@@ -54,7 +54,8 @@ def capture(target, instance):
         raise ValueError("Expected the four test games only")
     for item in [samples["/game/73004"], *samples["/game"]]:
         if item["id"] == 73004:
-            item["linkUrl"] = ORIGIN + "/games"
+            # 同源内嵌页没有宿主的 Bearer 会话。用公开测试工具核对实际加载，避免登录页误通过。
+            item["linkUrl"] = ORIGIN + "/bit-pouch/tools/format"
     output = json.dumps(samples, ensure_ascii=False, separators=(",", ":"))
     if any(secret and secret in output for secret in (session["token"], session["refreshToken"], credentials["password"])):
         raise ValueError("Unexpected credential in replay")

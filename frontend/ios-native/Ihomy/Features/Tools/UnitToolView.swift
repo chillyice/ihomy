@@ -1,196 +1,221 @@
 import SwiftUI
 
-/// 单位换算:算法与数据口径逐条对齐 Web `utils/tools/unitTool.js`。
+/// 单位、初始选择和结果精度与 Web 的 UnitTool 保持一致。
 struct UnitToolView: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var category = ToolsUnitEngine.length
-    @State private var input: String = "1"
-    @State private var fromUnit: String = "m"
-    @State private var toUnit: String = "km"
+    @State private var selection = ToolsUnitSelection()
+    @State private var input = "1"
 
     var body: some View {
         let palette = env.theme.palette
-        let result = ToolsUnitEngine.convertAll(input: input, category: category.id, from: fromUnit)
-        ScrollView {
-            VStack(spacing: 14) {
-                ToolsToolbarBar {
-                    ToolsPageTitle(title: "单位换算")
-                } trailing: {
-                    Button {
-                        input = "1"
-                        fromUnit = category.units.first?.id ?? fromUnit
-                        toUnit = category.units.dropFirst().first?.id ?? toUnit
-                    } label: {
-                        Label("重置", systemImage: "arrow.counterclockwise")
-                    }
-                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                }
-
-                VStack(alignment: .leading, spacing: 14) {
-                    ToolsSegmented(
-                        options: ToolsUnitEngine.categories.map { ($0.id, $0.title) },
-                        selection: Binding(
-                            get: { category.id },
-                            set: { newValue in
-                                guard let next = ToolsUnitEngine.categories.first(where: { $0.id == newValue }) else { return }
-                                category = next
-                                fromUnit = next.units.first?.id ?? ""
-                                toUnit = next.units.dropFirst().first?.id ?? fromUnit
-                            }
-                        )
-                    )
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        ToolsFieldLabel(title: "数值")
-                        ToolsNumberField(placeholder: "输入数值", text: $input)
-
-                        HStack(alignment: .bottom, spacing: 10) {
-                            unitPicker(title: "从", selection: $fromUnit)
-                            Button {
-                                swap(&fromUnit, &toUnit)
-                            } label: {
-                                Image(systemName: "arrow.left.arrow.right")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(palette.brand)
-                                    .frame(width: 38, height: 38)
-                                    .background(palette.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("交换单位")
-                            unitPicker(title: "到", selection: $toUnit)
+        let result = ToolsUnitEngine.convertAll(input: input, category: selection.category.id, from: selection.from)
+        GeometryReader { bounds in
+            let width = min(bounds.size.width, 1120)
+            let inset: CGFloat = bounds.size.width <= 640 ? 12 : 20
+            ScrollView {
+                VStack(spacing: 16) {
+                    toolbar
+                    if !env.layout.isMobileLayout && width > 780 {
+                        HStack(alignment: .top, spacing: 16) {
+                            entryPane(result).frame(width: (width - 2 * inset - 16) * 5 / 9)
+                            comparisonPane(result)
                         }
-                    }
-
-                    if let error = result.error {
-                        ToolsNotice(message: error)
-                    } else if let value = result.values[toUnit] {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("换算结果")
-                                .font(.system(size: 12))
-                                .foregroundStyle(palette.textSecondary)
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(value)
-                                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                                    .foregroundStyle(palette.isWarm ? palette.accent : palette.brand)
-                                    .textSelection(.enabled)
-                                    .minimumScaleFactor(0.5)
-                                    .lineLimit(2)
-                                Text(ToolsUnitEngine.label(toUnit, category: category.id))
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(palette.textSecondary)
-                                Spacer(minLength: 6)
-                                Button {
-                                    ToolsUI.copy("\(value) \(ToolsUnitEngine.label(toUnit, category: category.id))", env: env)
-                                } label: {
-                                    Image(systemName: "doc.on.doc")
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(palette.brand)
-                                        .frame(width: 34, height: 34)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("复制结果")
-                            }
-                            Text("\(input) \(ToolsUnitEngine.label(fromUnit, category: category.id)) = \(value) \(ToolsUnitEngine.label(toUnit, category: category.id))")
-                                .font(.system(size: 12))
-                                .foregroundStyle(palette.textTertiary)
-                                .lineLimit(2)
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(palette.brand.opacity(palette.isWarm ? 0.09 : 0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(palette.brand.opacity(0.24), lineWidth: 1)
-                        )
-                    }
-                }
-                .padding(18)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-                .warmStandardShadowIfNeeded(palette)
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("全部单位")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(palette.text)
-                    if result.error != nil {
-                        Text("输入有效数字后展示全部单位换算结果")
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textTertiary)
-                            .padding(.vertical, 12)
                     } else {
-                        ForEach(Array(category.units.enumerated()), id: \.element.id) { index, unit in
-                            HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(unit.label)
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(palette.text)
-                                    Text(unit.id)
-                                        .font(ToolsUI.mono(10))
-                                        .foregroundStyle(palette.textTertiary)
-                                }
-                                Spacer(minLength: 8)
-                                Text(result.values[unit.id] ?? "—")
-                                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(unit.id == toUnit ? (palette.isWarm ? palette.accent : palette.brand) : palette.text)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.65)
-                                    .textSelection(.enabled)
-                                Button {
-                                    ToolsUI.copy(result.values[unit.id] ?? "", env: env)
-                                } label: {
-                                    Image(systemName: "doc.on.doc")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(palette.textTertiary)
-                                        .frame(width: 28, height: 28)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("复制\(unit.label)")
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(
-                                unit.id == toUnit ? palette.brand.opacity(0.08) : (index.isMultiple(of: 2) ? palette.backgroundSecondary.opacity(0.35) : Color.clear),
-                                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            )
-                            .onTapGesture { toUnit = unit.id }
+                        entryPane(result)
+                        comparisonPane(result)
+                    }
+                }
+                .padding(.horizontal, inset)
+                .padding(.top, 10)
+                .padding(.bottom, 30)
+                .frame(maxWidth: 1120)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .ihomyPageBackground(palette)
+        .navigationTitle("单位换算")
+    }
+
+    private var toolbar: some View {
+        let palette = env.theme.palette
+        return ToolsToolbarBar {
+            Menu {
+                ForEach(ToolsUnitEngine.categories) { group in
+                    Button {
+                        selection.choose(group)
+                    } label: {
+                        if selection.category.id == group.id {
+                            Label(group.title, systemImage: "checkmark")
+                        } else {
+                            Text(group.title)
                         }
                     }
                 }
-                .padding(16)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-                .warmStandardShadowIfNeeded(palette)
-
-                ToolsHintText(text: "换算关系与 Web 端一致:长度、面积、体积、重量、速度、压力、数据量、时间使用标准换算因子，温度按摄氏度 / 华氏度 / 开尔文公式计算。")
+            } label: {
+                pickerFace(selection.category.title)
             }
-            .padding(.horizontal, env.layout.isMobileLayout ? 14 : 22)
-            .padding(.top, 10)
-            .padding(.bottom, 30)
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
-        }
-        .background { background(palette) }
-        .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("单位换算")
-        .onAppear {
-            fromUnit = category.units.first?.id ?? "m"
-            toUnit = category.units.dropFirst().first?.id ?? "cm"
+            .frame(maxWidth: 150)
+            .accessibilityLabel("类别，\(selection.category.title)")
+        } trailing: {
+            HStack(spacing: 4) {
+                Text("换算只在本机完成")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    input = "1"
+                    selection = ToolsUnitSelection()
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("重置")
+            }
         }
     }
 
-    private func unitPicker(title: String, selection: Binding<String>) -> some View {
+    private func entryPane(_ result: ToolsUnitEngine.Result) -> some View {
         let palette = env.theme.palette
-        return VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(palette.textSecondary)
-            Menu {
-                ForEach(category.units) { unit in
+        return CardBox(padding: 20) {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle(title: "数值")
+                TextField("输入数字", text: $input)
+                    .keyboardType(.numbersAndPunctuation)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.system(size: 14))
+                    .foregroundStyle(palette.text)
+                    .ihomyField(palette: palette)
+                    .accessibilityLabel("数值")
+                HStack(alignment: .bottom, spacing: 10) {
+                    unitPicker(title: "从", selection: $selection.from)
                     Button {
-                        selection.wrappedValue = unit.id
+                        selection.swap()
                     } label: {
-                        if selection.wrappedValue == unit.id {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .font(.system(size: 15))
+                            .foregroundStyle(palette.text)
+                            .frame(width: 44, height: 44)
+                            .overlay(Circle().strokeBorder(palette.border, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("交换单位")
+                    unitPicker(title: "到", selection: $selection.to)
+                }
+
+                Group {
+                    if let error = result.error {
+                        Text(error).font(.system(size: 12)).foregroundStyle(palette.danger)
+                    } else if let value = result.values[selection.to], let number = ToolsUnitEngine.parse(input) {
+                        let output = "\(value) \(selection.label(selection.to))"
+                        HStack(spacing: 4) {
+                            Text("\(ToolsUnitEngine.formatNumber(number)) \(selection.label(selection.from)) = \(output)")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(palette.text)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            Button {
+                                ToolsUI.copy(output, env: env)
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                                    .foregroundStyle(palette.textSecondary)
+                                    .frame(width: 44, height: 44)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("复制结果")
+                        }
+                    }
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 6)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                .background(palette.backgroundSecondary, in: RoundedRectangle(cornerRadius: 10))
+
+                Text("数据量同时提供十进制（KB/MB）与二进制（KiB/MiB）单位。月按 30 天、年按 365 天。")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func comparisonPane(_ result: ToolsUnitEngine.Result) -> some View {
+        let palette = env.theme.palette
+        return CardBox(padding: 20) {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle(title: "换算对照")
+                if result.values.isEmpty {
+                    ToolsHintText(text: "输入数字后这里显示全部单位的结果")
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(selection.category.units.enumerated()), id: \.element.id) { index, unit in
+                            if let value = result.values[unit.id] {
+                                comparisonRow(index: index, unit: unit, value: value)
+                            }
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.border, lineWidth: 1))
+                }
+            }
+        }
+    }
+
+    private func comparisonRow(index: Int, unit: ToolsUnitDef, value: String) -> some View {
+        let palette = env.theme.palette
+        let text = "\(value) \(unit.label)"
+        let active = unit.id == selection.to
+        return HStack(spacing: 4) {
+            Button {
+                selection.to = unit.id
+            } label: {
+                HStack(spacing: 8) {
+                    Text(unit.label)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(maxWidth: 100, alignment: .leading)
+                    Text(text)
+                        .font(ToolsUI.mono(12.5))
+                        .foregroundStyle(palette.text)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(1)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityAddTraits(active ? .isSelected : [])
+            Button("复制") { ToolsUI.copy(text, env: env) }
+                .font(.system(size: 13))
+                .foregroundStyle(palette.brand)
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityLabel("复制\(text)")
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .background(index.isMultiple(of: 2) ? palette.backgroundSecondary : palette.card)
+        .overlay(alignment: .leading) {
+            if active { Rectangle().fill(palette.accent).frame(width: 3) }
+        }
+    }
+
+    private func unitPicker(title: String, selection value: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ToolsFieldLabel(title: title)
+            Menu {
+                ForEach(selection.category.units) { unit in
+                    Button {
+                        value.wrappedValue = unit.id
+                    } label: {
+                        if value.wrappedValue == unit.id {
                             Label("\(unit.label) (\(unit.id))", systemImage: "checkmark")
                         } else {
                             Text("\(unit.label) (\(unit.id))")
@@ -198,43 +223,51 @@ struct UnitToolView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 6) {
-                    Text(ToolsUnitEngine.label(selection.wrappedValue, category: category.id))
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(palette.text)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(palette.textTertiary)
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 40)
-                .background(palette.backgroundSecondary.opacity(0.5), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+                pickerFace(selection.label(value.wrappedValue))
             }
-            .frame(maxWidth: .infinity)
+            .accessibilityLabel("\(title)，\(selection.label(value.wrappedValue))")
         }
+        .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder
-    private func background(_ palette: ThemePalette) -> some View {
-        if palette.isWarm {
-            if env.layout.isMobileLayout {
-                WarmStudioPaperBackground(palette: palette).ignoresSafeArea()
-            } else {
-                WarmPaperBackground(palette: palette)
-            }
-        } else {
-            palette.background.ignoresSafeArea()
+    private func pickerFace(_ text: String) -> some View {
+        let palette = env.theme.palette
+        return HStack(spacing: 4) {
+            Text(text)
+                .font(.system(size: 14))
+                .foregroundStyle(palette.text)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(palette.textTertiary)
         }
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.border, lineWidth: 1))
     }
 }
 
-private extension View {
-    @ViewBuilder
-    func warmStandardShadowIfNeeded(_ palette: ThemePalette) -> some View {
-        if palette.isWarm { warmStandardShadow(palette) } else { self }
+struct ToolsUnitSelection {
+    private(set) var category = ToolsUnitEngine.length
+    var from = "m"
+    var to = "km"
+
+    mutating func choose(_ next: ToolsUnitCategory) {
+        guard category.id != next.id, let first = next.units.first else { return }
+        category = next
+        from = first.id
+        to = next.units.dropFirst().first?.id ?? first.id
+    }
+
+    mutating func swap() {
+        (from, to) = (to, from)
+    }
+
+    func label(_ id: String) -> String {
+        ToolsUnitEngine.label(id, category: category.id)
     }
 }
 
@@ -297,7 +330,7 @@ enum ToolsUnitEngine {
     static let linear: [String: [String: Double]] = [
         "length": ["mm": 0.001, "cm": 0.01, "m": 1, "km": 1000, "in": 0.0254, "ft": 0.3048, "yd": 0.9144, "mi": 1609.344, "nmi": 1852],
         "area": ["cm2": 0.0001, "m2": 1, "km2": 1_000_000, "ha": 10000, "mu": 666.6667, "acre": 4046.8564, "ft2": 0.092903, "in2": 0.00064516],
-        "volume": ["ml": 0.001, "l": 1, "m3": 1000, "tsp": 0.00492892, "tbsp": 0.0147868, "floz": 0.0294735, "cup": 0.236588, "pt": 0.473176, "qt": 0.946353, "gal": 3.785412],
+        "volume": ["ml": 0.001, "l": 1, "m3": 1000, "tsp": 0.00492892, "tbsp": 0.0147868, "floz": 0.0295735, "cup": 0.236588, "pt": 0.473176, "qt": 0.946353, "gal": 3.785412],
         "weight": ["mg": 0.000001, "g": 0.001, "kg": 1, "t": 1000, "jin": 0.5, "oz": 0.0283495, "lb": 0.453592],
         "speed": ["mps": 1, "kmh": 1.0 / 3.6, "mph": 0.44704, "knot": 0.514444, "fts": 0.3048],
         "pressure": ["pa": 0.001, "hpa": 0.1, "kpa": 1, "mpa": 1000, "bar": 100, "atm": 101.325, "psi": 6.894757, "mmhg": 0.133322],
@@ -335,9 +368,15 @@ enum ToolsUnitEngine {
         return (value * f) / t
     }
 
+    static func parse(_ raw: String) -> Double? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return 0 }
+        guard let value = Double(trimmed), value.isFinite else { return nil }
+        return value
+    }
+
     static func convertAll(input: String, category: String, from: String) -> Result {
-        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let value = Double(trimmed), value.isFinite else {
+        guard let value = parse(input) else {
             return Result(values: [:], error: "请输入数字")
         }
         guard let cat = categories.first(where: { $0.id == category }), cat.units.contains(where: { $0.id == from }) else {
@@ -376,10 +415,15 @@ enum ToolsUnitEngine {
         }
         let exp = floor(log10(abs))
         let digits = Int(min(max(0, 6 - exp - 1), 10))
-        var text = String(format: "%.\(digits)f", value)
+        let rounded = digits == 0 ? value.rounded(.toNearestOrAwayFromZero) : value
+        var text = String(format: "%.\(digits)f", rounded)
         if text.contains(".") {
             while text.hasSuffix("0") { text.removeLast() }
             if text.hasSuffix(".") { text.removeLast() }
+        }
+        // JS String(Number(...)) 在绝对值小于 1e-6 时转为不带前导零的指数形式。
+        if let n = Double(text), n != 0, Swift.abs(n) < 1e-6 {
+            return String(n).replacingOccurrences(of: "e-0", with: "e-")
         }
         if text == "-0" { return "0" }
         return text

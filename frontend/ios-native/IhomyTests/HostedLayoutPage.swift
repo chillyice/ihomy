@@ -61,6 +61,11 @@ struct HostedLayoutPage: Decodable {
             return 'busy';
           if (!location.pathname.startsWith('/bit-pouch/') && doc.classList.contains('dark') !== \(dark)) return 'theme';
           if (location.pathname === '/bit-pouch/tools/format' && !app.querySelector('textarea')) return 'editor';
+          if (location.pathname === '/games/homestead') {
+            const scene = app.querySelector('.hs-wrap.atlas-ready .atlas .land > img');
+            if (!scene?.complete || !scene.naturalWidth || scene.offsetWidth < 40 || scene.offsetHeight < 40 ||
+                app.querySelector('.hs-state .el-skeleton')) return 'scene';
+          }
           if (location.pathname === '/games/play/73001') {
             const canvas = app.querySelector('#gba-stage-inner canvas');
             if (!window.EJS_emulator?.started || !canvas || canvas.width < 1 || canvas.height < 1 ||
@@ -70,7 +75,9 @@ struct HostedLayoutPage: Decodable {
               (!app.querySelector('.flash-stage-inner > *')?.offsetWidth || app.querySelector('.flash-status'))) return 'flash';
           if (location.pathname === '/games/web/73004') {
             const frame = app.querySelector('.wg-frame');
-            if (!frame?.contentDocument?.querySelector('#app')?.innerText.trim() || app.querySelector('.wg-cover')) return 'frame';
+            const inner = frame?.contentDocument;
+            if (inner?.location.pathname !== '/bit-pouch/tools/format' ||
+                !inner.querySelector('#app textarea')?.offsetWidth || app.querySelector('.wg-cover')) return 'frame';
           }
           if (document.querySelector('.el-message--error') ||
               /页面加载失败|请求失败|服务异常|加载中…|网络错误|Request failed with status code/.test(app.innerText)) return 'message';
