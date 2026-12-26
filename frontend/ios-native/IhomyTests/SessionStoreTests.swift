@@ -3,6 +3,86 @@ import XCTest
 @testable import Ihomy
 
 final class SessionStoreTests: XCTestCase {
+    private func scopedToken(_ type: String, familyId: Int, lifetime: Int = 7200) -> String {
+        let exp = Int(Date().timeIntervalSince1970) + lifetime
+        let json = #"{"sub":"1","familyId":\#(familyId),"type":"\#(type)","exp":\#(exp)}"#
+        return "e30.\(Data(json.utf8).base64EncodedString()).sig"
+    }
+
+    @MainActor
+    func testWidgetRejectsMainExpiredAndForeignTokensAndClearsCacheOnLogout() {
+        defer { WidgetCredentials.clear() }
+        WidgetCredentials.clear()
+        for token in [scopedToken("ACCESS", familyId: 7), scopedToken("WIDGET", familyId: 2),
+                      scopedToken("WIDGET", familyId: 7, lifetime: -60)] {
+            IhomyPrefs.setWidgetToken(token, scope: "7:1")
+            XCTAssertTrue(IhomyPrefs.token.isEmpty)
+        }
+        let grant = scopedToken("WIDGET", familyId: 7)
+        IhomyPrefs.setWidgetToken(grant, scope: "7:1")
+        IhomyPrefs.putCache("book", "summary")
+        XCTAssertEqual(IhomyPrefs.cache("book"), "summary")
+        let session = SessionStore(http: makeStubHTTPClient(), storage: MemorySessionStorage())
+        session.clearLocalSession()
+        XCTAssertTrue(IhomyPrefs.token.isEmpty)
+        IhomyPrefs.setWidgetToken(grant, scope: "7:1")
+        XCTAssertTrue(IhomyPrefs.cache("book").isEmpty)
+    }
+
+    @MainActor
+    func testLateRefreshCannotReplaceSwitchedFamily() async throws {
+        let refreshStarted = expectation(description: "正在续期")
+        let allowResponse = DispatchSemaphore(value: 0)
+        StubURLProtocol.handler = { _ in
+            refreshStarted.fulfill()
+            _ = allowResponse.wait(timeout: .now() + 3)
+            return stubJSON(#"{"code":0,"data":{"accessToken":"stale","user":{"id":1,"familyId":7}}}"#)
+        }
+        let storage = MemorySessionStorage()
+        let session = SessionStore(http: makeStubHTTPClient(), storage: storage)
+        session.accessToken = "old"
+        session.refreshToken = makeTestToken(expOffset: 7200)
+        let request = Task { try? await session.refreshAccessToken() }
+        await fulfillment(of: [refreshStarted], timeout: 3)
+        let data = Data(#"{"accessToken":"current","refreshToken":"new","user":{"id":1,"familyId":2}}"#.utf8)
+        let switched = try JSONDecoder().decode(TokenResponse.self, from: data)
+        allowResponse.signal()
+        session.applySessionResponse(switched)
+        let staleResult = await request.value
+        XCTAssertNil(staleResult)
+        let replay = await session.refreshAfterUnauthorized(sentToken: "old")
+        XCTAssertNil(replay)
+        XCTAssertEqual(session.familyScopeKey, "2:1")
+        XCTAssertEqual(session.accessToken, "current")
+    }
+
+    @MainActor
+    func testLateSuccessIsDiscardedAfterSessionChange() async throws {
+        let started = expectation(description: "正在读取旧家庭")
+        let response = DispatchSemaphore(value: 0)
+        StubURLProtocol.handler = { _ in
+            started.fulfill()
+            _ = response.wait(timeout: .now() + 3)
+            return stubJSON(#"{"code":0,"data":"旧家庭内容"}"#)
+        }
+        let http = makeStubHTTPClient()
+        let session = SessionStore(http: http, storage: MemorySessionStorage())
+        session.accessToken = makeTestToken(expOffset: 7200)
+        let api = APIClient(http: http, session: session)
+        let request = Task { () async throws -> String in
+            try await api.get("/home/overview")
+        }
+        await fulfillment(of: [started], timeout: 3)
+        session.clearLocalSession()
+        response.signal()
+        do {
+            _ = try await request.value
+            XCTFail("不应返回旧家庭数据")
+        } catch is CancellationError {
+            XCTAssertEqual(session.state, .loggedOut)
+        }
+    }
+
     override func tearDown() {
         StubURLProtocol.handler = nil
         super.tearDown()

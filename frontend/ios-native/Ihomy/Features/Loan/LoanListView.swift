@@ -1,334 +1,683 @@
 import SwiftUI
 
-struct LoanEventItem: Decodable, Identifiable {
-    let id: Int64?
-    let type: String?
-    let effectivePeriod: Int?
-    let rate: Double?
-    let amount: Double?
-    let strategy: String?
-    let accountId: Int64?
-    let accountName: String?
-    let triggerDate: String?
-    let note: String?
+// MARK: - 贷款记录页（对应 Web views/tools/LoanRecords.vue）
 
-    var typeLabel: String {
-        switch type {
-        case "RATE_CHANGE": return "利率调整"
-        case "PREPAY": return "提前还款"
-        case "ACCOUNT_CHANGE": return "换还款账户"
-        default: return type ?? "事件"
-        }
-    }
-
-    var detail: String {
-        switch type {
-        case "RATE_CHANGE":
-            return "第 \(effectivePeriod ?? 0) 期后利率 \(String(format: "%.4f", rate ?? 0))%"
-        case "PREPAY":
-            let amountText = IhomyFormat.money(amount ?? 0)
-            let strategyText = strategy == "REDUCE" ? "减少月供" : "缩短年限"
-            return "第 \(effectivePeriod ?? 0) 期后提前还 \(amountText),\(strategyText)"
-        case "ACCOUNT_CHANGE":
-            return "第 \(effectivePeriod ?? 0) 期后改从「\(accountName ?? "新账户")」扣款"
-        default:
-            return note ?? ""
-        }
-    }
+private struct LoanEditorRequest: Identifiable {
+    let id = UUID()
+    let loan: LoanView?
 }
 
-struct LoanView: Decodable, Identifiable {
-    let id: Int64
-    let name: String
-    let contractNo: String?
-    let channel: String?
-    let method: String?
-    let amount: Double?
-    let months: Int?
-    let loanDate: String?
-    let firstPayDate: String?
-    let firstPayment: Double?
-    let rate: Double?
-    let accountId: Int64?
-    let accountName: String?
-    let groupName: String?
-    let note: String?
-    let createdByName: String?
-    let bookedPeriods: [Int]?
-    let events: [LoanEventItem]?
-
-    var methodLabel: String {
-        method == "EQUAL_PRINCIPAL" ? "等额本金" : "等额本息"
-    }
-
-    var channelLabel: String {
-        switch channel {
-        case "FUND": return "公积金"
-        case "COMMERCIAL": return "商贷"
-        default: return "其它"
-        }
-    }
+private struct LoanDeleteTarget: Identifiable {
+    let loan: LoanView
+    var id: Int64 { loan.id }
 }
 
-struct LoanEventRequest: Encodable {
-    var type: String?
-    var effectivePeriod: Int?
-    var triggerDate: String?
-    var rate: Double?
-    var amount: Double?
-    var strategy: String?
-    var accountId: Int64?
-    var note: String?
+private struct LoanEventDeleteTarget: Identifiable {
+    let loan: LoanView
+    let event: LoanEventItem
+    let label: String
+    var id: String { "\(loan.id)-\(event.id ?? -1)-\(label)" }
 }
 
-struct LoanRequest: Encodable {
-    var name: String?
-    var contractNo: String?
-    var channel: String?
-    var method: String?
-    var amount: Double?
-    var months: Int?
-    var loanDate: String?
-    var firstPayDate: String?
-    var firstPayment: Double?
-    var rate: Double?
-    var accountId: Int64?
-    var groupName: String?
-    var note: String?
-    var events: [LoanEventRequest]?
+private enum LoanDetailMode: String, CaseIterable {
+    case month = "按月"
+    case year = "按年"
 }
 
-/// 还款计划一行(客户端测算,按当前利率与利率调整事件)。
-struct LoanScheduleRow: Identifiable {
-    let period: Int
-    let payment: Double
-    let principal: Double
-    let interest: Double
-    let remaining: Double
-    var id: Int { period }
-}
-
-enum LoanCalculator {
-    static func schedule(amount: Double, annualRate: Double, months: Int, method: String, events: [LoanEventItem]) -> [LoanScheduleRow] {
-        guard amount > 0, months > 0 else { return [] }
-        var rateChanges: [Int: Double] = [:]
-        for event in events where event.type == "RATE_CHANGE" {
-            if let period = event.effectivePeriod, let rate = event.rate {
-                rateChanges[period] = rate
-            }
-        }
-        var rows: [LoanScheduleRow] = []
-        var remaining = amount
-        var rate = annualRate
-        let monthlyFactor = { (r: Double) -> Double in r / 100.0 / 12.0 }
-        // 等额本息:初始月供;遇利率调整时按剩余本金与剩余期数重算
-        var payment: Double = {
-            let r = monthlyFactor(rate)
-            if r == 0 { return amount / Double(months) }
-            let factor = pow(1 + r, Double(months))
-            return amount * r * factor / (factor - 1)
-        }()
-        let principalFixed = amount / Double(months)
-        for period in 1...months {
-            if let newRate = rateChanges[period - 1] {
-                rate = newRate
-                let leftMonths = months - period + 1
-                if method != "EQUAL_PRINCIPAL" {
-                    let r = monthlyFactor(rate)
-                    if r == 0 {
-                        payment = remaining / Double(leftMonths)
-                    } else {
-                        let factor = pow(1 + r, Double(leftMonths))
-                        payment = remaining * r * factor / (factor - 1)
-                    }
-                }
-            }
-            let r = monthlyFactor(rate)
-            let interest = remaining * r
-            let principal: Double
-            let pay: Double
-            if method == "EQUAL_PRINCIPAL" {
-                principal = min(principalFixed, remaining)
-                pay = principal + interest
-            } else {
-                if period == months {
-                    principal = remaining
-                    pay = principal + interest
-                } else {
-                    pay = payment
-                    principal = max(pay - interest, 0)
-                }
-            }
-            remaining = max(remaining - principal, 0)
-            rows.append(LoanScheduleRow(period: period, payment: pay, principal: principal, interest: interest, remaining: remaining))
-        }
-        return rows
-    }
+private struct LoanDetailLine: Identifiable {
+    let id: String
+    let periodText: String
+    let dateText: String
+    let payment: String
+    let principal: String
+    let interest: String
+    let balance: String
+    let status: String
+    let statusTint: Color
 }
 
 struct LoanListView: View {
     @Environment(AppEnvironment.self) private var env
+    private let embeddedLevel: String?
+    @State private var standaloneLevel: String?
+    @State private var loadRequest = UUID()
+
+    init(embeddedLevel: String? = nil) {
+        self.embeddedLevel = embeddedLevel
+    }
 
     @State private var loans: [LoanView] = []
-    @State private var accounts: [BookAccountItem] = []
+    @State private var accounts: [LoanAccountOption] = []
     @State private var loading = false
-    @State private var errorText: String?
-    @State private var showCreate = false
-    @State private var editing: LoanView?
-    @State private var pendingDelete: LoanView?
-    @State private var expandedId: Int64?
+    @State private var loadError: String?
+    @State private var selectedKey = ""
+    @State private var today = IhomyFormat.todayISO()
+
+    @State private var editorRequest: LoanEditorRequest?
+    @State private var eventRequest: LoanEventEditorRequest?
+    @State private var deleteLoanTarget: LoanDeleteTarget?
+    @State private var deleteEventTarget: LoanEventDeleteTarget?
+
+    @State private var detailMode: LoanDetailMode = .month
+    @State private var detailPage = 0
+
+    private var canManage: Bool {
+        env.session.isOwner || (env.session.user?.permissions?.contains("loan:manage") ?? false)
+    }
+
+    private var bookLevel: String {
+        env.session.isOwner ? "MANAGE" : (embeddedLevel ?? standaloneLevel ?? "NONE")
+    }
+    private var canReadBook: Bool { ["READ", "WRITE", "MANAGE"].contains(bookLevel) }
+    private var canWriteBook: Bool { ["WRITE", "MANAGE"].contains(bookLevel) }
+
+    private var cards: [LoanCardView] {
+        LoanRecordBuilder.cardViews(loans, today: today)
+    }
+    private var groups: [LoanGroupView] {
+        LoanRecordBuilder.groupViews(cards)
+    }
+    private var rows: [LoanListRow] {
+        LoanRecordBuilder.listRows(cards: cards, groups: groups)
+    }
+    private var selection: LoanDetailSelection? {
+        LoanRecordBuilder.selection(selectedKey: selectedKey, cards: cards, groups: groups)
+    }
+    private var groupNames: [String] {
+        Array(Set(loans.compactMap { loan -> String? in
+            let name = (loan.groupName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty ? nil : name
+        })).sorted()
+    }
+    private var ledgerError: String? {
+        if let bad = cards.first(where: { !$0.ledger.valid }) {
+            return LoanEngine.errorMessage(bad.ledger.error)
+        }
+        return nil
+    }
 
     var body: some View {
         let palette = env.theme.palette
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                if let errorText {
-                    ErrorBanner(message: errorText) { Task { await load() } }
+            VStack(alignment: .leading, spacing: 14) {
+                if !env.session.isLoggedIn {
+                    loginGate(palette: palette)
+                } else if loading && loans.isEmpty {
+                    LoadingBlock()
+                } else if let loadError, loans.isEmpty {
+                    ErrorBanner(message: loadError) { Task { await load() } }
+                } else if loans.isEmpty {
+                    emptyState(palette: palette)
+                } else {
+                    if let loadError {
+                        ErrorBanner(message: loadError) { Task { await load() } }
+                    }
+                    if let ledgerError {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(palette.warning)
+                            Text(ledgerError)
+                                .font(.footnote)
+                                .foregroundStyle(palette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(palette.warning.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    mainContent(palette: palette)
+                }
+            }
+            .frame(maxWidth: 1152)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, env.layout.isMobileLayout ? 14 : 20)
+            .padding(.top, 12)
+            .padding(.bottom, 30)
+        }
+        .ihomyPageBackground(palette)
+        .navigationTitle("贷款记录")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: env.session.isLoggedIn) {
+            if env.session.isLoggedIn {
+                today = IhomyFormat.todayISO()
+                // 账本外壳首次进入时已对账，独立贷款入口自行触发。
+                await load(sync: embeddedLevel == nil)
+            }
+        }
+        .refreshable {
+            today = IhomyFormat.todayISO()
+            await load()
+        }
+        .sheet(item: $editorRequest) { request in
+            LoanEditorView(
+                existing: request.loan,
+                canBind: canWriteBook,
+                accounts: accounts,
+                groupNames: groupNames
+            ) { newId in
+                if let newId {
+                    selectedKey = String(newId)
+                }
+                Task {
+                    today = IhomyFormat.todayISO()
+                    await load()
+                }
+            }
+        }
+        .sheet(item: $eventRequest) { request in
+            LoanEventEditorView(
+                loan: request.loan,
+                type: request.type,
+                existing: request.event,
+                presetPeriod: request.presetPeriod,
+                accounts: accounts
+            ) {
+                Task {
+                    today = IhomyFormat.todayISO()
+                    await load()
+                }
+            }
+        }
+        .confirmationDialog(
+            "确认删除贷款？",
+            isPresented: Binding(
+                get: { deleteLoanTarget != nil },
+                set: { if !$0 { deleteLoanTarget = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: deleteLoanTarget
+        ) { target in
+            Button("删除", role: .destructive) {
+                Task { await performDeleteLoan(target.loan) }
+            }
+            Button("取消", role: .cancel) {}
+        } message: { target in
+            Text("确认删除「\(target.loan.name)」？其还款流水与事件将一并删除")
+        }
+        .confirmationDialog(
+            "确认删除该事件？",
+            isPresented: Binding(
+                get: { deleteEventTarget != nil },
+                set: { if !$0 { deleteEventTarget = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: deleteEventTarget
+        ) { target in
+            Button("删除", role: .destructive) {
+                Task { await performDeleteEvent(target) }
+            }
+            Button("取消", role: .cancel) {}
+        } message: { _ in
+            Text("还款流水将按剩余事件重算")
+        }
+        .onChange(of: selectedKey) { _, _ in
+            detailPage = 0
+        }
+    }
+
+    // MARK: 登录/空态
+
+    private func loginGate(palette: ThemePalette) -> some View {
+        CardBox(padding: 20) {
+            VStack(spacing: 12) {
+                Image(systemName: "lock")
+                    .font(.system(size: 38, weight: .regular))
+                    .foregroundStyle(palette.textSecondary)
+                Text("贷款记录是家庭共享数据，登录后即可登记与全家人一起跟踪")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
+        }
+    }
+
+    private func emptyState(palette: ThemePalette) -> some View {
+        CardBox(padding: 18) {
+            VStack(spacing: 10) {
+                EmptyStateView(
+                    icon: "house",
+                    title: "还没有贷款记录",
+                    message: "登记家庭的真实贷款，按放款、利率调整、提前还款自动算出每期还款流水"
+                )
+                if canManage {
+                    Button {
+                        editorRequest = LoanEditorRequest(loan: nil)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "plus")
+                            Text("新增贷款")
+                        }
+                    }
+                    .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+                } else {
+                    Text("仅家长和管理成员可以修改贷款记录")
+                        .font(.caption)
+                        .foregroundStyle(palette.textTertiary)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    // MARK: 主布局
+
+    @ViewBuilder
+    private func mainContent(palette: ThemePalette) -> some View {
+        let wide = !env.layout.isMobileLayout && env.layout.size.width > 920
+        let horizontalPadding: CGFloat = env.layout.isMobileLayout ? 14 : 20
+        let available = min(max(env.layout.size.width, 360), 1152) - horizontalPadding * 2
+        let leftWidth = wide ? max(320, (available - 16) / 2.3) : available
+
+        VStack(alignment: .leading, spacing: 16) {
+            if wide {
+                HStack(alignment: .top, spacing: 16) {
+                    listCard(palette: palette)
+                        .frame(width: leftWidth, alignment: .topLeading)
+                    VStack(alignment: .leading, spacing: 16) {
+                        detailArea(palette: palette)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 16) {
+                    listCard(palette: palette)
+                    detailArea(palette: palette)
+                }
+            }
+            pipelineAndDetail(palette: palette)
+        }
+    }
+
+    // MARK: 左列 · 贷款列表
+
+    private func listCard(palette: ThemePalette) -> some View {
+        CardBox(padding: 16) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text("贷款列表")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(palette.text)
+                    Spacer(minLength: 4)
+                    if canManage {
+                        Button {
+                            editorRequest = LoanEditorRequest(loan: nil)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text("新增贷款")
+                            }
+                        }
+                        .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+                    }
+                }
+                if !canManage {
+                    Text("仅家长和管理成员可以修改贷款记录")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textTertiary)
                 }
                 if loading && loans.isEmpty {
                     LoadingBlock()
-                } else if loans.isEmpty && errorText == nil {
-                    EmptyStateView(icon: "banknote", title: "还没有贷款记录", message: "点右上角「+」录入房贷、车贷等,自动测算月供。")
+                } else if let loadError, loans.isEmpty {
+                    ErrorBanner(message: loadError) { Task { await load() } }
+                } else if rows.isEmpty {
+                    EmptyStateView(
+                        icon: "house",
+                        title: "还没有贷款记录",
+                        message: "登记家庭的真实贷款，按放款、利率调整、提前还款自动算出每期还款流水"
+                    )
                 } else {
-                    ForEach(loans) { loan in
-                        card(loan, palette: palette)
+                    VStack(spacing: 0) {
+                        ForEach(rows.indices, id: \.self) { index in
+                            let row = rows[index]
+                            listRow(row, palette: palette)
+                            if index < rows.count - 1 {
+                                Rectangle()
+                                    .fill(palette.line)
+                                    .frame(height: 1)
+                                    .padding(.leading, 8)
+                            }
+                        }
                     }
                 }
             }
-            .ihomyCardList()
-        }
-        .ihomyPageBackground(palette)
-        .navigationTitle("贷款")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showCreate = true } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("新增贷款")
-            }
-        }
-        .task { await load() }
-        .refreshable { await load() }
-        .sheet(isPresented: $showCreate) {
-            LoanEditorView(accounts: accounts) { Task { await load() } }
-        }
-        .sheet(item: $editing) { loan in
-            LoanEditorView(existing: loan, accounts: accounts) { Task { await load() } }
-        }
-        .confirmationDialog("确认删除这笔贷款？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible, presenting: pendingDelete) { loan in
-            Button("删除", role: .destructive) { Task { await delete(loan) } }
-            Button("取消", role: .cancel) {}
         }
     }
 
-    private func card(_ loan: LoanView, palette: ThemePalette) -> some View {
-        let expanded = expandedId == loan.id
-        let rows = expanded ? LoanCalculator.schedule(
-            amount: loan.amount ?? 0,
-            annualRate: loan.rate ?? 0,
-            months: loan.months ?? 0,
-            method: loan.method ?? "EQUAL_INSTALLMENT",
-            events: loan.events ?? []
-        ) : []
-        let booked = Set(loan.bookedPeriods ?? [])
-        return CardBox(padding: 14) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(loan.name)
-                            .font(.subheadline.weight(.semibold))
+    @ViewBuilder
+    private func listRow(_ row: LoanListRow, palette: ThemePalette) -> some View {
+        switch row {
+        case .group(let group):
+            let active = selectedKey == group.id
+            Button {
+                selectedKey = group.id
+            } label: {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "rectangle.stack")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.brand)
+                        .frame(width: 26, height: 26)
+                        .background(palette.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text(group.name)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(palette.text)
+                                .lineLimit(1)
+                            TagChip(text: "\(group.members.count) 笔合计", tint: palette.brand, wash: palette.brand.opacity(0.10))
+                        }
+                        Text("本金 \(IhomyFormat.money(group.amount)) · \(group.ledger.rows.count) 期")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
+                        LoanMiniProgress(progress: progressRatio(group.snapshot, total: group.ledger.rows.count), tint: palette.brand)
+                    }
+                    Spacer(minLength: 0)
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(IhomyFormat.money(group.snapshot.balance))
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(palette.text)
-                        Text("\(loan.channelLabel) · \(loan.methodLabel) · \(loan.months ?? 0) 期")
-                            .font(.caption)
-                            .foregroundStyle(palette.textTertiary)
+                        Text(group.snapshot.settled ? "已结清" : "剩余 \(group.snapshot.remainingPeriods) 期")
+                            .font(.system(size: 11))
+                            .foregroundStyle(group.snapshot.settled ? palette.green : palette.textTertiary)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 10)
+                .background(active ? palette.brand.opacity(0.09) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+        case .loan(let card, let child):
+            let active = selectedKey == String(card.loan.id)
+            Button {
+                selectedKey = String(card.loan.id)
+            } label: {
+                HStack(alignment: .top, spacing: 10) {
+                    if child {
+                        Rectangle()
+                            .fill(palette.brand.opacity(0.25))
+                            .frame(width: 2, height: 36)
+                            .padding(.leading, 6)
+                            .padding(.top, 6)
+                    }
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Text(card.loan.name)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(palette.text)
+                                .lineLimit(1)
+                            if card.snapshot.settled {
+                                TagChip(text: "已结清", tint: palette.green)
+                            }
+                        }
+                        Text("\(card.loan.channelLabel) · \(card.loan.methodLabel)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
+                        if card.valid {
+                            LoanMiniProgress(progress: progressRatio(card.snapshot, total: card.ledger.rows.count), tint: card.snapshot.settled ? palette.green : palette.brand)
+                            Text("已还 \(card.snapshot.paidPeriods) / \(card.ledger.rows.count) 期 · 剩余本金 \(IhomyFormat.money(card.snapshot.balance))")
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.textTertiary)
+                                .lineLimit(1)
+                        } else {
+                            Text("贷款参数有误，无法生成还款流水")
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.warning)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(IhomyFormat.money(card.loan.amount ?? 0))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(palette.text)
+                        if !card.snapshot.settled, card.valid {
+                            Text("月供 \(IhomyFormat.money(card.snapshot.currentPayment))")
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.textSecondary)
+                                .lineLimit(1)
+                        }
+                        if card.snapshot.settled, card.ledger.settledAt > 0 {
+                            Text("第 \(card.ledger.settledAt) 期结清")
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.textTertiary)
+                        }
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 10)
+                .background(active ? palette.brand.opacity(0.09) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func progressRatio(_ snapshot: LoanSnapshot, total: Int) -> Double {
+        guard total > 0 else { return 0 }
+        return Double(min(max(snapshot.paidPeriods, 0), total)) / Double(total)
+    }
+
+    // MARK: 右列 · 进度 / 时间轴 / 分段 / 对比
+
+    @ViewBuilder
+    private func detailArea(palette: ThemePalette) -> some View {
+        if let selection {
+            switch selection {
+            case .loan(let card):
+                progressCard(card, palette: palette)
+                timelineCard(card, palette: palette)
+                if card.ledger.valid, card.ledger.segments.count > 1 {
+                    segmentsCard(card, palette: palette)
+                }
+                compareCard(delta: card.ledger.delta, baselineInterest: card.ledger.baseline?.totalInterest, palette: palette)
+            case .group(let group):
+                groupProgressCard(group, palette: palette)
+                groupTimelineCard(group, palette: palette)
+                compareCard(delta: group.delta, baselineInterest: group.baselineInterest, palette: palette)
+            }
+        } else {
+            CardBox(padding: 18) {
+                EmptyStateView(
+                    icon: "hand.tap",
+                    title: loans.isEmpty ? "还没有贷款记录" : "选择左侧贷款查看还款流水",
+                    message: nil
+                )
+                .frame(minHeight: 150)
+            }
+        }
+    }
+
+    private func progressCard(_ card: LoanCardView, palette: ThemePalette) -> some View {
+        let loan = card.loan
+        let snapshot = card.snapshot
+        let ledger = card.ledger
+        return CardBox(padding: 18) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Text(loan.name)
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(palette.text)
+                            TagChip(text: loan.channelLabel, tint: palette.brand, wash: palette.brand.opacity(0.10))
+                            if loan.method == LoanEngine.methodPrincipal {
+                                TagChip(text: loan.methodLabel, tint: palette.textSecondary, wash: palette.cardSecondary)
+                            }
+                        }
+                        Text(headerMeta(loan))
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 4)
-                    Text(IhomyFormat.money(loan.amount ?? 0))
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(palette.text)
+                    if snapshot.settled {
+                        TagChip(text: "已结清", tint: palette.green, wash: palette.green.opacity(0.14))
+                    }
+                    if canManage {
+                        HStack(spacing: 4) {
+                            Button {
+                                editorRequest = LoanEditorRequest(loan: loan)
+                            } label: {
+                                Image(systemName: "square.and.pencil")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(palette.brand)
+                                    .frame(width: 30, height: 28)
+                                    .background(palette.cardSecondary.opacity(0.65), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("编辑贷款")
+                            Button {
+                                deleteLoanTarget = LoanDeleteTarget(loan: loan)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(palette.danger)
+                                    .frame(width: 30, height: 28)
+                                    .background(palette.cardSecondary.opacity(0.65), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("删除贷款")
+                        }
+                    }
                 }
-                HStack(spacing: 12) {
-                    Text("年利率 \(String(format: "%.4f", loan.rate ?? 0))%")
-                        .font(.caption)
-                        .foregroundStyle(palette.textSecondary)
-                    if let first = loan.firstPayment, first > 0 {
-                        Text("首期 \(IhomyFormat.money(first))")
-                            .font(.caption)
+                if snapshot.settled, ledger.settledAt > 0 {
+                    Text("第 \(ledger.settledAt) 期结清")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(palette.green)
+                }
+                if !ledger.valid {
+                    Text(LoanEngine.errorMessage(ledger.error))
+                        .font(.footnote)
+                        .foregroundStyle(palette.warning)
+                } else {
+                    progressTiles(snapshot: snapshot, ledger: ledger, palette: palette)
+                    progressBar(snapshot: snapshot, total: ledger.rows.count, palette: palette)
+                    let firstDays = ledger.firstDays
+                    Text("首期计息 \(firstDays) 天 · 已还利息 \(IhomyFormat.money(snapshot.paidInterest)) · 占本金 \(percent(ledger.summary.interestRatio * 100))")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if ledger.summary.prepaidTotal > 0 {
+                        Text("累计提前还款 \(IhomyFormat.money(ledger.summary.prepaidTotal))" + (ledger.summary.prepayInterest > 0 ? " · 提前还款利息 \(IhomyFormat.money(ledger.summary.prepayInterest))" : ""))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(palette.textSecondary)
                     }
-                    if !booked.isEmpty {
-                        TagChip(text: "已还 \(booked.count) 期", tint: palette.green)
+                    if let booked = loan.bookedPeriods, !booked.isEmpty {
+                        Text("已自动记账 \(booked.count) 期")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(palette.textTertiary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func headerMeta(_ loan: LoanView) -> String {
+        var parts: [String] = []
+        if let contractNo = loan.contractNo, !contractNo.isEmpty { parts.append("合同 \(contractNo)") }
+        if let groupName = loan.groupName, !groupName.isEmpty { parts.append("组 \(groupName)") }
+        if let accountName = loan.accountName, !accountName.isEmpty { parts.append("还款账户 \(accountName)") }
+        if let loanDate = loan.loanDate, !loanDate.isEmpty { parts.append("放款 \(loanDate)") }
+        if let firstPay = loan.firstPayDate, !firstPay.isEmpty { parts.append("首期 \(firstPay)") }
+        return parts.isEmpty ? "本金 \(IhomyFormat.money(loan.amount ?? 0)) · \(loan.months ?? 0) 期" : parts.joined(separator: " · ")
+    }
+
+    private func progressTiles(snapshot: LoanSnapshot, ledger: LoanLedgerResult, palette: ThemePalette) -> some View {
+        let columns = [GridItem(.adaptive(minimum: 112), spacing: 10, alignment: .top)]
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+            StatTile(
+                label: "剩余本金",
+                value: IhomyFormat.money(snapshot.balance),
+                tint: snapshot.settled ? palette.green : palette.text
+            )
+            StatTile(
+                label: "已还 / 总期数",
+                value: "\(snapshot.paidPeriods) / \(ledger.rows.count)",
+                tint: palette.text
+            )
+            StatTile(
+                label: snapshot.settled ? "贷款状态" : "下一期月供",
+                value: snapshot.settled ? "已结清" : IhomyFormat.money(snapshot.currentPayment),
+                tint: snapshot.settled ? palette.green : palette.text
+            )
+            StatTile(
+                label: "当前年利率",
+                value: String(format: "%.4f%%", snapshot.currentRate),
+                tint: palette.text
+            )
+            StatTile(
+                label: "已还本金",
+                value: IhomyFormat.money(snapshot.paidPrincipal),
+                tint: palette.text
+            )
+            StatTile(
+                label: "流水利息合计",
+                value: IhomyFormat.money(ledger.summary.totalInterest),
+                tint: palette.text
+            )
+        }
+    }
+
+    private func progressBar(snapshot: LoanSnapshot, total: Int, palette: ThemePalette) -> some View {
+        let ratio = progressRatio(snapshot, total: total)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(snapshot.settled ? "已结清" : "还款进度")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(palette.textSecondary)
+                Spacer()
+                Text(snapshot.settled ? "全部 \(total) 期" : "剩余 \(snapshot.remainingPeriods) 期")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+            }
+            LoanMiniProgress(progress: ratio, tint: snapshot.settled ? palette.green : palette.brand, height: 6)
+        }
+    }
+
+    private func groupProgressCard(_ group: LoanGroupView, palette: ThemePalette) -> some View {
+        CardBox(padding: 18) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text(group.name)
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(palette.text)
+                            TagChip(text: "\(group.members.count) 笔合计", tint: palette.brand, wash: palette.brand.opacity(0.10))
+                            if group.snapshot.settled {
+                                TagChip(text: "已结清", tint: palette.green)
+                            }
+                        }
+                        Text("\(group.members.count) 笔贷款合计")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
                     }
                     Spacer(minLength: 0)
                 }
-                if let date = loan.firstPayDate, !date.isEmpty {
-                    Text("首次还款:\(date)")
-                        .font(.caption2)
-                        .foregroundStyle(palette.textTertiary)
-                }
-                if let events = loan.events, !events.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(Array(events.enumerated()), id: \.offset) { _, event in
-                            HStack(spacing: 6) {
-                                TagChip(text: event.typeLabel, tint: palette.leaf)
-                                Text(event.detail)
-                                    .font(.caption)
-                                    .foregroundStyle(palette.textSecondary)
-                            }
-                        }
-                    }
-                }
-                HStack(spacing: 14) {
-                    Button(expanded ? "收起还款计划" : "查看还款计划") {
-                        expandedId = expanded ? nil : loan.id
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.brand)
-                    Spacer()
-                    Button {
-                        editing = loan
-                    } label: {
-                        Image(systemName: "square.and.pencil")
-                            .foregroundStyle(palette.brand)
-                    }
-                    .accessibilityLabel("编辑贷款")
-                    Button {
-                        pendingDelete = loan
-                    } label: {
-                        Image(systemName: "trash")
-                            .foregroundStyle(palette.danger)
-                    }
-                    .accessibilityLabel("删除贷款")
-                }
-                if expanded {
-                    let totalInterest = rows.reduce(0) { $0 + $1.interest }
-                    Text("预计总利息 \(IhomyFormat.money(totalInterest))")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(palette.textSecondary)
-                    VStack(spacing: 4) {
-                        HStack {
-                            Text("期数").frame(width: 36, alignment: .leading)
-                            Text("月供").frame(maxWidth: .infinity, alignment: .trailing)
-                            Text("本金").frame(maxWidth: .infinity, alignment: .trailing)
-                            Text("利息").frame(maxWidth: .infinity, alignment: .trailing)
-                            Text("剩余").frame(maxWidth: .infinity, alignment: .trailing)
-                        }
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(palette.textTertiary)
-                        ForEach(rows) { row in
-                            HStack {
-                                Text("\(row.period)\(booked.contains(row.period) ? "✓" : "")")
-                                    .frame(width: 36, alignment: .leading)
-                                Text(IhomyFormat.money(row.payment))
-                                    .frame(maxWidth: .infinity, alignment: .trailing)
-                                Text(IhomyFormat.money(row.principal))
-                                    .frame(maxWidth: .infinity, alignment: .trailing)
-                                Text(IhomyFormat.money(row.interest))
-                                    .frame(maxWidth: .infinity, alignment: .trailing)
-                                Text(IhomyFormat.money(row.remaining))
-                                    .frame(maxWidth: .infinity, alignment: .trailing)
-                            }
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(booked.contains(row.period) ? palette.green : palette.textSecondary)
+                Text("合计视图；调整请在列表里点开单笔贷款操作")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textTertiary)
+                progressTiles(snapshot: group.snapshot, ledger: group.ledger, palette: palette)
+                progressBar(snapshot: group.snapshot, total: group.ledger.rows.count, palette: palette)
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(group.members) { member in
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(palette.brand)
+                                .frame(width: 5, height: 5)
+                            Text(member.loan.name)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(palette.text)
+                            Text("\(member.loan.channelLabel) · 本金 \(IhomyFormat.money(member.loan.amount ?? 0))")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(palette.textSecondary)
+                            Spacer(minLength: 0)
+                            Text("剩余 \(IhomyFormat.money(member.snapshot.balance))")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(palette.textSecondary)
                         }
                     }
                 }
@@ -336,178 +685,816 @@ struct LoanListView: View {
         }
     }
 
-    private func load() async {
-        loading = true
-        errorText = nil
-        defer { loading = false }
-        do {
-            loans = try await env.api.get("/loan/list")
-            accounts = (try? await env.api.get("/book/accounts")) ?? []
-        } catch {
-            errorText = apiMessage(error)
+    private func timelineCard(_ card: LoanCardView, palette: ThemePalette) -> some View {
+        let loan = card.loan
+        let events = loan.eventsList
+        return CardBox(padding: 18) {
+            VStack(alignment: .leading, spacing: 10) {
+                timelineHeader(
+                    title: "事件时间轴",
+                    canAdd: canManage,
+                    showAccount: canWriteBook && (!accounts.isEmpty || loan.accountId != nil),
+                    palette: palette
+                ) { type in
+                    openEvent(type: type, event: nil, loan: loan, presetPeriod: nil)
+                }
+                if events.isEmpty {
+                    Text("暂无利率调整、提前还款与换账户记录，流水按初始条件一直算到底；点右上角按钮补记事件")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(events.indices, id: \.self) { index in
+                            let event = events[index]
+                            eventRow(event: event, loan: loan, isLast: index == events.count - 1, palette: palette)
+                        }
+                    }
+                }
+            }
         }
     }
 
-    private func delete(_ loan: LoanView) async {
+    private func groupTimelineCard(_ group: LoanGroupView, palette: ThemePalette) -> some View {
+        CardBox(padding: 18) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("事件时间轴")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(palette.text)
+                if group.events.isEmpty {
+                    Text("暂无利率调整、提前还款与换账户记录；请点开列表里的单笔贷款补记事件")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textTertiary)
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(group.events.indices, id: \.self) { index in
+                            let item = group.events[index]
+                            if let member = group.members.first(where: { $0.loan.id == item.loanId }) {
+                                eventRow(
+                                    event: item.event,
+                                    loan: member.loan,
+                                    isLast: index == group.events.count - 1,
+                                    palette: palette,
+                                    prefix: item.loanName
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func timelineHeader(
+        title: String,
+        canAdd: Bool,
+        showAccount: Bool,
+        palette: ThemePalette,
+        onAdd: @escaping (String) -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(palette.text)
+                Spacer(minLength: 0)
+                if canAdd {
+                    HStack(spacing: 5) {
+                        timelineAddButton("调整利率", palette: palette) { onAdd(LoanEngine.eventRate) }
+                        timelineAddButton("提前还款", palette: palette) { onAdd(LoanEngine.eventPrepay) }
+                        if showAccount {
+                            timelineAddButton("换账户", palette: palette) { onAdd(LoanEngine.eventAccount) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func timelineAddButton(_ title: String, palette: ThemePalette, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(palette.textSecondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(palette.cardSecondary.opacity(0.65), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(palette.border, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func eventRow(
+        event: LoanEventItem,
+        loan: LoanView,
+        isLast: Bool,
+        palette: ThemePalette,
+        prefix: String? = nil
+    ) -> some View {
+        let tint = eventTint(event.type, palette: palette)
+        return HStack(alignment: .top, spacing: 10) {
+            VStack(spacing: 0) {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 9, height: 9)
+                    .padding(.top, 4)
+                if !isLast {
+                    Rectangle()
+                        .fill(palette.line)
+                        .frame(width: 1)
+                        .frame(minHeight: 28)
+                }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(event.typeLabel)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(tint)
+                    if let prefix, !prefix.isEmpty {
+                        Text(prefix)
+                            .font(.system(size: 11))
+                            .foregroundStyle(palette.textTertiary)
+                            .lineLimit(1)
+                    }
+                    Text("第 \(event.effectivePeriod ?? 0) 期还款后")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.textSecondary)
+                    if let month = eventMonth(event, loan: loan) {
+                        Text("（\(month)）")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(palette.textTertiary)
+                    }
+                }
+                Text(event.detail)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let triggerDate = event.triggerDate, !triggerDate.isEmpty {
+                    Text("事件时间 \(triggerDate)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textTertiary)
+                }
+                if let note = event.note, !note.isEmpty {
+                    Text(note)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            if canManage && (canWriteBook || event.type != LoanEngine.eventAccount) {
+                HStack(spacing: 4) {
+                    Button {
+                        openEvent(type: event.type ?? LoanEngine.eventRate, event: event, loan: loan, presetPeriod: nil)
+                    } label: {
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.brand)
+                            .frame(width: 26, height: 26)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("编辑事件")
+                    Button {
+                        deleteEventTarget = LoanEventDeleteTarget(loan: loan, event: event, label: event.typeLabel)
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.danger)
+                            .frame(width: 26, height: 26)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("删除事件")
+                }
+            }
+        }
+        .padding(.vertical, 7)
+    }
+
+    private func eventTint(_ type: String?, palette: ThemePalette) -> Color {
+        switch type {
+        case LoanEngine.eventRate: return palette.isWarm ? Color(hex: 0xC9807A) : palette.accent
+        case LoanEngine.eventAccount: return palette.leaf
+        default: return palette.isWarm ? Color(hex: 0xB06A3B) : palette.warning
+        }
+    }
+
+    private func eventMonth(_ event: LoanEventItem, loan: LoanView) -> String? {
+        guard let period = event.effectivePeriod else { return nil }
+        let month = LoanEngine.periodYearMonth(firstPayDate: loan.firstPayDate, period: period + 1)
+        return month.isEmpty ? nil : month
+    }
+
+    private func segmentsCard(_ card: LoanCardView, palette: ThemePalette) -> some View {
+        CardBox(padding: 18) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("利率分段")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(palette.text)
+                ForEach(card.ledger.segments) { segment in
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 8) {
+                            Text("第 \(segment.fromPeriod)~\(segment.toPeriod) 期")
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(palette.text)
+                            TagChip(text: String(format: "%.4f%%", segment.rate), tint: palette.brand, wash: palette.brand.opacity(0.10))
+                            Spacer(minLength: 0)
+                            Text("月供 \(IhomyFormat.money(segment.payment))")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(palette.text)
+                        }
+                        HStack(spacing: 10) {
+                            if abs(segment.firstPayment - segment.payment) > 0.005 {
+                                Text("首期 \(IhomyFormat.money(segment.firstPayment))")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(palette.textSecondary)
+                            }
+                            if segment.transitionPayment > 0 {
+                                Text("调息当期 \(IhomyFormat.money(segment.transitionPayment))")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(palette.textSecondary)
+                            }
+                            Spacer(minLength: 0)
+                            Text("利息小计 \(IhomyFormat.money(segment.interest)) · 本金 \(IhomyFormat.money(segment.principal))")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(palette.textSecondary)
+                        }
+                    }
+                    .padding(.vertical, 7)
+                    if segment.id != card.ledger.segments.last?.id {
+                        Rectangle().fill(palette.line).frame(height: 1)
+                    }
+                }
+            }
+        }
+    }
+
+    private func compareCard(delta: LoanLedgerDelta?, baselineInterest: Double?, palette: ThemePalette) -> some View {
+        CardBox(padding: 18) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("与「从未调整」对比")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(palette.text)
+                Text("同一笔贷款若利率一直不变、不提前还款的利息")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textTertiary)
+                if let delta {
+                    let columns = [GridItem(.adaptive(minimum: 130), spacing: 10, alignment: .top)]
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+                        StatTile(
+                            label: "利率浮动多付利息",
+                            value: signedMoney(delta.rateImpact),
+                            tint: delta.rateImpact > 0 ? palette.danger : (delta.rateImpact < 0 ? palette.green : palette.text)
+                        )
+                        StatTile(
+                            label: "提前还款省下利息",
+                            value: IhomyFormat.money(delta.prepaySaved),
+                            tint: delta.prepaySaved > 0 ? palette.green : palette.text
+                        )
+                        StatTile(
+                            label: "利息总差额",
+                            value: signedMoney(delta.totalDiff),
+                            tint: delta.totalDiff > 0 ? palette.danger : (delta.totalDiff < 0 ? palette.green : palette.text)
+                        )
+                    }
+                    if let baselineInterest {
+                        Text("基准利息 \(IhomyFormat.money(baselineInterest))")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(palette.textTertiary)
+                    }
+                } else {
+                    Text("当前贷款参数暂无可对比的基准流水")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textTertiary)
+                }
+            }
+        }
+    }
+
+    // MARK: 流水线 + 明细表
+
+    @ViewBuilder
+    private func pipelineAndDetail(palette: ThemePalette) -> some View {
+        if let selection {
+            switch selection {
+            case .loan(let card):
+                if card.valid, !card.ledger.rows.isEmpty {
+                    pipelineCard(selection: selection, palette: palette)
+                    detailTableCard(selection: selection, palette: palette)
+                }
+            case .group(let group):
+                if group.ledger.valid, !group.ledger.rows.isEmpty {
+                    pipelineCard(selection: selection, palette: palette)
+                    detailTableCard(selection: selection, palette: palette)
+                }
+            }
+        }
+    }
+
+    private func pipelineCard(selection: LoanDetailSelection, palette: ThemePalette) -> some View {
+        let ledger: LoanLedgerResult
+        let firstPayDate: String?
+        let paidPeriods: Int
+        let groupEvents: [LoanGroupEvent]
+        let singleLoan: LoanView?
+        switch selection {
+        case .loan(let card):
+            ledger = card.ledger
+            firstPayDate = card.loan.firstPayDate
+            paidPeriods = card.paidPeriods
+            groupEvents = []
+            singleLoan = card.loan
+        case .group(let group):
+            ledger = group.ledger
+            firstPayDate = group.firstPayDate
+            paidPeriods = group.paidPeriods
+            groupEvents = group.events
+            singleLoan = nil
+        }
+        return CardBox(padding: 18) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("还款流水线")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(palette.text)
+                Text("自下而上——最下方是第 1 期，最上方是下一期；圆点为期次，点右侧「+」可在该期后补记事件")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if canManage, let loan = singleLoan {
+                    HStack(spacing: 6) {
+                        Text("补记事件：")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(palette.textSecondary)
+                        timelineAddButton("调整利率", palette: palette) {
+                            openEvent(type: LoanEngine.eventRate, event: nil, loan: loan, presetPeriod: max(1, paidPeriods))
+                        }
+                        timelineAddButton("提前还款", palette: palette) {
+                            openEvent(type: LoanEngine.eventPrepay, event: nil, loan: loan, presetPeriod: max(1, paidPeriods))
+                        }
+                        if canWriteBook && (!accounts.isEmpty || loan.accountId != nil) {
+                            timelineAddButton("换账户", palette: palette) {
+                                openEvent(type: LoanEngine.eventAccount, event: nil, loan: loan, presetPeriod: max(1, paidPeriods))
+                            }
+                        }
+                    }
+                }
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(ledger.rows.reversed())) { row in
+                        let due = LoanEngine.periodDate(firstPayDate: firstPayDate, period: row.period)
+                        let isNext = !ledger.settled && row.period == paidPeriods + 1
+                        let isFuture = !ledger.settled && row.period > paidPeriods + 1
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text("第 \(row.period) 期")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(palette.text)
+                                    .frame(width: 54, alignment: .leading)
+                                Text(due.isEmpty ? LoanEngine.periodYearMonth(firstPayDate: firstPayDate, period: row.period) : due)
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(palette.textSecondary)
+                                if isNext {
+                                    TagChip(text: "下一期", tint: palette.brand, wash: palette.brand.opacity(0.10))
+                                } else if isFuture {
+                                    TagChip(text: "未生效", tint: palette.leaf, wash: palette.leafWash)
+                                }
+                                Spacer(minLength: 4)
+                                Text("待还本金 \(IhomyFormat.money(row.balance))")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(palette.textSecondary)
+                                if canManage, let loan = singleLoan {
+                                    Menu {
+                                        Button("在第 \(row.period) 期后调整利率") {
+                                            openEvent(type: LoanEngine.eventRate, event: nil, loan: loan, presetPeriod: row.period)
+                                        }
+                                        Button("在第 \(row.period) 期后提前还款") {
+                                            openEvent(type: LoanEngine.eventPrepay, event: nil, loan: loan, presetPeriod: row.period)
+                                        }
+                                        if canWriteBook && (!accounts.isEmpty || loan.accountId != nil) {
+                                            Button("在第 \(row.period) 期后换账户") {
+                                                openEvent(type: LoanEngine.eventAccount, event: nil, loan: loan, presetPeriod: row.period)
+                                            }
+                                        }
+                                    } label: {
+                                        Image(systemName: "plus.circle")
+                                            .font(.system(size: 14))
+                                            .foregroundStyle(palette.brand)
+                                            .frame(width: 24, height: 24)
+                                    }
+                                }
+                            }
+                            HStack(spacing: 8) {
+                                Text("月供 \(IhomyFormat.money(row.payment))")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(palette.text)
+                                Text("本金 \(IhomyFormat.money(row.principal))")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(palette.textSecondary)
+                                Text("利息 \(IhomyFormat.money(row.interest))")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(palette.textSecondary)
+                                if row.prepayInterest > 0 {
+                                    TagChip(text: "含提前还款 \(row.prepayDays) 天利息 \(IhomyFormat.money(row.prepayInterest))", tint: palette.warning, wash: palette.warning.opacity(0.10))
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            if singleLoan != nil {
+                                let events = row.events
+                                if !events.isEmpty {
+                                    HStack(spacing: 5) {
+                                        ForEach(events.indices, id: \.self) { index in
+                                            let event = events[index]
+                                            TagChip(text: eventLabel(event.type), tint: eventTint(event.type, palette: palette), wash: eventTint(event.type, palette: palette).opacity(0.10))
+                                        }
+                                    }
+                                }
+                            } else {
+                                let matched = groupEvents.filter { $0.effectivePeriod == row.period }
+                                if !matched.isEmpty {
+                                    HStack(spacing: 5) {
+                                        ForEach(matched) { item in
+                                            TagChip(text: "\(item.loanName) · \(eventLabel(item.event.type))", tint: eventTint(item.event.type, palette: palette), wash: eventTint(item.event.type, palette: palette).opacity(0.10))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 7)
+                        .padding(.horizontal, 6)
+                        .background(isNext ? palette.brand.opacity(0.05) : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        Rectangle()
+                            .fill(palette.line)
+                            .frame(height: 1)
+                    }
+                }
+            }
+        }
+    }
+
+    private func eventLabel(_ type: String?) -> String {
+        switch type {
+        case LoanEngine.eventRate: return "利率调整"
+        case LoanEngine.eventPrepay: return "提前还款"
+        case LoanEngine.eventAccount: return "换账户"
+        default: return "事件"
+        }
+    }
+
+    private func detailTableCard(selection: LoanDetailSelection, palette: ThemePalette) -> some View {
+        let ledger: LoanLedgerResult
+        let firstPayDate: String?
+        let paidPeriods: Int
+        switch selection {
+        case .loan(let card):
+            ledger = card.ledger
+            firstPayDate = card.loan.firstPayDate
+            paidPeriods = card.paidPeriods
+        case .group(let group):
+            ledger = group.ledger
+            firstPayDate = group.firstPayDate
+            paidPeriods = group.paidPeriods
+        }
+        let lines = detailLines(ledger: ledger, firstPayDate: firstPayDate, paidPeriods: paidPeriods, palette: palette)
+        let pageSize = detailMode == .month ? 12 : 10
+        let pageCount = max(1, Int(ceil(Double(lines.count) / Double(pageSize))))
+        let safePage = min(max(detailPage, 0), pageCount - 1)
+        let start = safePage * pageSize
+        let end = min(lines.count, start + pageSize)
+        let pageLines = start < end ? Array(lines[start..<end]) : []
+        return CardBox(padding: 18) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text("还款流水")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(palette.text)
+                    Spacer(minLength: 0)
+                    HStack(spacing: 0) {
+                        ForEach(LoanDetailMode.allCases, id: \.rawValue) { mode in
+                            let active = detailMode == mode
+                            Button {
+                                detailMode = mode
+                                detailPage = 0
+                            } label: {
+                                Text(mode.rawValue)
+                                    .font(.system(size: 12, weight: active ? .semibold : .regular))
+                                    .foregroundStyle(active ? palette.brandText : palette.textSecondary)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(active ? palette.brand : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(2)
+                    .background(palette.cardSecondary.opacity(0.7), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        detailHeaderRow(palette: palette)
+                        ForEach(pageLines) { line in
+                            detailRow(line, palette: palette)
+                        }
+                    }
+                    .frame(minWidth: 600, alignment: .leading)
+                }
+                HStack(spacing: 10) {
+                    Button {
+                        detailPage = max(0, safePage - 1)
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .frame(width: 28, height: 26)
+                    }
+                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                    .disabled(safePage <= 0)
+                    Text("第 \(safePage + 1) / \(pageCount) 页 · 共 \(lines.count) 条")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textSecondary)
+                    Button {
+                        detailPage = min(pageCount - 1, safePage + 1)
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .frame(width: 28, height: 26)
+                    }
+                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                    .disabled(safePage >= pageCount - 1)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+
+    private func detailHeaderRow(palette: ThemePalette) -> some View {
+        HStack(spacing: 0) {
+            detailCell(detailMode == .month ? "期次" : "年份", width: 70, palette: palette, bold: true)
+            detailCell("年月", width: 96, palette: palette, bold: true)
+            detailCell("月供", width: 100, palette: palette, bold: true, align: .trailing)
+            detailCell("本金", width: 100, palette: palette, bold: true, align: .trailing)
+            detailCell("利息", width: 96, palette: palette, bold: true, align: .trailing)
+            detailCell("剩余本金", width: 110, palette: palette, bold: true, align: .trailing)
+            detailCell("状态", width: 62, palette: palette, bold: true, align: .trailing)
+        }
+        .padding(.vertical, 7)
+        .background(palette.cardSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+
+    private func detailRow(_ line: LoanDetailLine, palette: ThemePalette) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                detailCell(line.periodText, width: 70, palette: palette)
+                detailCell(line.dateText, width: 96, palette: palette)
+                detailCell(line.payment, width: 100, palette: palette, align: .trailing)
+                detailCell(line.principal, width: 100, palette: palette, align: .trailing)
+                detailCell(line.interest, width: 96, palette: palette, align: .trailing)
+                detailCell(line.balance, width: 110, palette: palette, align: .trailing)
+                HStack {
+                    Spacer(minLength: 0)
+                    Text(line.status)
+                        .font(.system(size: 11.5, weight: line.status == "下一期" ? .semibold : .regular))
+                        .foregroundStyle(line.statusTint)
+                        .lineLimit(1)
+                }
+                .frame(width: 62, alignment: .trailing)
+            }
+            .padding(.vertical, 7)
+            Rectangle()
+                .fill(palette.line)
+                .frame(height: 1)
+        }
+    }
+
+    private func detailCell(_ text: String, width: CGFloat, palette: ThemePalette, bold: Bool = false, align: Alignment = .leading) -> some View {
+        Text(text)
+            .font(.system(size: 12, weight: bold ? .semibold : .regular))
+            .foregroundStyle(bold ? palette.textSecondary : palette.text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
+            .frame(width: width, alignment: align)
+    }
+
+    private func detailLines(ledger: LoanLedgerResult, firstPayDate: String?, paidPeriods: Int, palette: ThemePalette) -> [LoanDetailLine] {
+        if detailMode == .month {
+            return ledger.rows.map { row in
+                let due = LoanEngine.periodDate(firstPayDate: firstPayDate, period: row.period)
+                let dateText = due.isEmpty ? LoanEngine.periodYearMonth(firstPayDate: firstPayDate, period: row.period) : due
+                let status: String
+                let statusTint: Color
+                if ledger.settled && row.period <= max(paidPeriods, ledger.settledAt) {
+                    status = "已还"
+                    statusTint = palette.green
+                } else if row.period <= paidPeriods {
+                    status = "已还"
+                    statusTint = palette.green
+                } else if row.period == paidPeriods + 1 {
+                    status = "下一期"
+                    statusTint = palette.brand
+                } else {
+                    status = "未生效"
+                    statusTint = palette.textTertiary
+                }
+                return LoanDetailLine(
+                    id: "m-\(row.period)",
+                    periodText: "第 \(row.period) 期",
+                    dateText: dateText,
+                    payment: IhomyFormat.money(row.payment),
+                    principal: IhomyFormat.money(row.principal),
+                    interest: IhomyFormat.money(row.interest),
+                    balance: IhomyFormat.money(row.balance),
+                    status: status,
+                    statusTint: statusTint
+                )
+            }
+        }
+        // 按年汇总：有首期还款日按年月归属，否则每 12 期视作一年。
+        struct YearBucket {
+            var year: String
+            var fromPeriod: Int
+            var toPeriod: Int
+            var payment: Double = 0
+            var principal: Double = 0
+            var interest: Double = 0
+            var balance: Double = 0
+        }
+        var buckets: [YearBucket] = []
+        for row in ledger.rows {
+            let due = LoanEngine.periodDate(firstPayDate: firstPayDate, period: row.period)
+            let year: String
+            if !due.isEmpty, due.count >= 4 {
+                year = String(due.prefix(4))
+            } else {
+                year = "\(Int((row.period - 1) / 12) + 1) 年"
+            }
+            if !buckets.isEmpty, buckets[buckets.count - 1].year == year {
+                buckets[buckets.count - 1].toPeriod = row.period
+                buckets[buckets.count - 1].payment += row.payment
+                buckets[buckets.count - 1].principal += row.principal
+                buckets[buckets.count - 1].interest += row.interest
+                buckets[buckets.count - 1].balance = row.balance
+            } else {
+                buckets.append(YearBucket(
+                    year: year,
+                    fromPeriod: row.period,
+                    toPeriod: row.period,
+                    payment: row.payment,
+                    principal: row.principal,
+                    interest: row.interest,
+                    balance: row.balance
+                ))
+            }
+        }
+        return buckets.map { bucket in
+            let done = bucket.toPeriod <= paidPeriods
+            return LoanDetailLine(
+                id: "y-\(bucket.year)-\(bucket.fromPeriod)",
+                periodText: "第 \(bucket.fromPeriod)~\(bucket.toPeriod) 期",
+                dateText: bucket.year,
+                payment: IhomyFormat.money(bucket.payment),
+                principal: IhomyFormat.money(bucket.principal),
+                interest: IhomyFormat.money(bucket.interest),
+                balance: IhomyFormat.money(bucket.balance),
+                status: done ? "已还" : (bucket.fromPeriod <= paidPeriods + 1 ? "进行中" : "未生效"),
+                statusTint: done ? palette.green : (bucket.fromPeriod <= paidPeriods + 1 ? palette.brand : palette.textTertiary)
+            )
+        }
+    }
+
+    // MARK: 计算与格式
+
+    private func signedMoney(_ value: Double) -> String {
+        if value > 0 { return "+\(IhomyFormat.money(value))" }
+        if value < 0 { return "-\(IhomyFormat.money(abs(value)))" }
+        return IhomyFormat.money(0)
+    }
+
+    private func percent(_ value: Double) -> String {
+        String(format: "%.2f%%", value)
+    }
+
+    // MARK: 数据加载 / 自动记账
+
+    private func fetchAccounts() async -> [LoanAccountOption] {
+        guard canReadBook else { return [] }
+        return (try? await env.api.get("/book/accounts")) ?? []
+    }
+
+    private func load(sync: Bool = true) async {
+        guard env.session.isLoggedIn else { return }
+        let request = UUID()
+        loadRequest = request
+        loading = true
+        loadError = nil
+        defer { if request == loadRequest { loading = false } }
+        if embeddedLevel == nil && !env.session.isOwner {
+            let permission: BookPermissionOverview? = try? await env.api.get("/book/permission")
+            guard !Task.isCancelled, request == loadRequest else { return }
+            standaloneLevel = permission?.level
+            if !canReadBook { accounts = [] }
+        }
+        do {
+            async let loansTask: [LoanView] = env.api.get("/loan/list", query: [URLQueryItem(name: "ledger", value: "true")])
+            async let accountsTask: [LoanAccountOption] = fetchAccounts()
+            let list = try await loansTask
+            let acc = await accountsTask
+            guard !Task.isCancelled, request == loadRequest else { return }
+            loans = list
+            accounts = acc
+            let keys = Set(rows.map { row -> String in
+                switch row {
+                case .group(let view): return view.id
+                case .loan(let view, _): return String(view.loan.id)
+                }
+            })
+            if !keys.contains(selectedKey) {
+                selectedKey = LoanRecordBuilder.firstListKey(rows: rows)
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled, request == loadRequest else { return }
+            loadError = apiMessage(error)
+            return
+        }
+        if sync && canReadBook && canWriteBook {
+            await syncDueRepays()
+        }
+    }
+
+    private func syncDueRepays() async {
+        guard let response = try? await env.api.syncLoanRepays(loans: loans, today: today) else { return }
+        let created = response.created ?? 0
+        let moved = response.moved ?? 0
+        let adjusted = response.adjusted ?? 0
+        if moved > 0 {
+            env.showMobileToast("已按新的还款账户调整 \(moved) 期账目", style: .success)
+        }
+        if adjusted > 0 {
+            env.showMobileToast("已按最新贷款信息调整 \(adjusted) 期账目", style: .success)
+        }
+        if created > 0 || moved > 0 || adjusted > 0 {
+            await load(sync: false)
+        }
+    }
+
+    // MARK: 操作
+
+    private func openEvent(type: String, event: LoanEventItem?, loan: LoanView, presetPeriod: Int?) {
+        guard canManage, !loan.name.isEmpty else { return }
+        eventRequest = LoanEventEditorRequest(
+            type: type,
+            event: event,
+            loan: loan,
+            presetPeriod: presetPeriod
+        )
+    }
+
+    private func performDeleteLoan(_ loan: LoanView) async {
         do {
             try await env.api.deleteVoid("/loan/\(loan.id)")
+            env.showMobileToast("已删除", style: .success)
+            if selectedKey == String(loan.id) { selectedKey = "" }
             await load()
         } catch {
-            errorText = apiMessage(error)
+            loadError = apiMessage(error)
+            env.showMobileToast(apiMessage(error), style: .error)
+        }
+    }
+
+    private func performDeleteEvent(_ target: LoanEventDeleteTarget) async {
+        let loan = target.loan
+        let event = target.event
+        let remaining = loan.eventsList.filter { item in
+            if let id = event.id { return item.id != id }
+            return !(item.type == event.type && item.effectivePeriod == event.effectivePeriod && item.amount == event.amount && item.rate == event.rate)
+        }
+        do {
+            let payload = LoanRecordBuilder.loanPayload(loan, events: remaining)
+            try await env.api.putVoid("/loan/\(loan.id)", body: payload)
+            env.showMobileToast("已删除", style: .success)
+            await load()
+        } catch {
+            loadError = apiMessage(error)
+            env.showMobileToast(apiMessage(error), style: .error)
         }
     }
 }
 
-struct LoanEditorView: View {
-    @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
-    var existing: LoanView?
-    let accounts: [BookAccountItem]
-    var onSaved: () -> Void
+// MARK: - 简单进度条
 
-    @State private var name = ""
-    @State private var channel = "COMMERCIAL"
-    @State private var method = "EQUAL_INSTALLMENT"
-    @State private var amountText = ""
-    @State private var monthsText = "360"
-    @State private var loanDate = Date()
-    @State private var firstPayDate = Date()
-    @State private var firstPaymentText = ""
-    @State private var rateText = ""
-    @State private var accountId: Int64?
-    @State private var contractNo = ""
-    @State private var groupName = ""
-    @State private var note = ""
-    @State private var saving = false
-    @State private var errorText: String?
+private struct LoanMiniProgress: View {
+    let progress: Double
+    let tint: Color
+    var height: CGFloat = 4
 
     var body: some View {
-        let palette = env.theme.palette
-        NavigationStack {
-            Form {
-                Section("贷款信息") {
-                    TextField("名称", text: $name)
-                    Picker("渠道", selection: $channel) {
-                        Text("商贷").tag("COMMERCIAL")
-                        Text("公积金").tag("FUND")
-                        Text("其它").tag("OTHER")
-                    }
-                    Picker("还款方式", selection: $method) {
-                        Text("等额本息").tag("EQUAL_INSTALLMENT")
-                        Text("等额本金").tag("EQUAL_PRINCIPAL")
-                    }
-                    TextField("贷款总额", text: $amountText)
-                        .keyboardType(.decimalPad)
-                    TextField("期数(月)", text: $monthsText)
-                        .keyboardType(.numberPad)
-                    TextField("年利率(%)", text: $rateText)
-                        .keyboardType(.decimalPad)
-                    TextField("首期月供(可选,留空自动测算)", text: $firstPaymentText)
-                        .keyboardType(.decimalPad)
-                }
-                .listRowBackground(palette.card)
-
-                Section("日期与账户") {
-                    DatePicker("放款日期", selection: $loanDate, displayedComponents: .date)
-                    DatePicker("首次还款日", selection: $firstPayDate, displayedComponents: .date)
-                    Picker("还款账户", selection: $accountId) {
-                        Text("不自动记账").tag(Int64?.none)
-                        ForEach(accounts) { account in
-                            Text(account.name).tag(Optional(account.id))
-                        }
-                    }
-                }
-                .listRowBackground(palette.card)
-
-                Section("其它") {
-                    TextField("合同编号", text: $contractNo)
-                    TextField("组合贷组名(可选)", text: $groupName)
-                    TextField("备注", text: $note)
-                }
-                .listRowBackground(palette.card)
-
-                if let errorText {
-                    Section {
-                        Text(errorText).font(.footnote).foregroundStyle(palette.danger)
-                    }
-                    .listRowBackground(palette.card)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(palette.background.ignoresSafeArea())
-            .navigationTitle(existing == nil ? "新增贷款" : "编辑贷款")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (Double(amountText) ?? 0) <= 0 || (Int(monthsText) ?? 0) <= 0)
-                }
-            }
-            .onAppear {
-                guard let existing else { return }
-                name = existing.name
-                channel = existing.channel ?? "COMMERCIAL"
-                method = existing.method ?? "EQUAL_INSTALLMENT"
-                amountText = existing.amount.map { String(format: "%.2f", $0) } ?? ""
-                monthsText = "\(existing.months ?? 0)"
-                rateText = existing.rate.map { String(format: "%.4f", $0) } ?? ""
-                firstPaymentText = existing.firstPayment.map { String(format: "%.2f", $0) } ?? ""
-                accountId = existing.accountId
-                contractNo = existing.contractNo ?? ""
-                groupName = existing.groupName ?? ""
-                note = existing.note ?? ""
-                if let date = existing.loanDate, let parsed = IhomyDate.date(date) { loanDate = parsed }
-                if let date = existing.firstPayDate, let parsed = IhomyDate.date(date) { firstPayDate = parsed }
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(tint.opacity(0.14))
+                Capsule()
+                    .fill(tint)
+                    .frame(width: max(0, min(proxy.size.width, proxy.size.width * min(max(progress, 0), 1))))
             }
         }
-    }
-
-    private func save() async {
-        guard let amount = Double(amountText), let months = Int(monthsText), let rate = Double(rateText) else { return }
-        saving = true
-        errorText = nil
-        defer { saving = false }
-        let events = (existing?.events ?? []).map { event in
-            LoanEventRequest(
-                type: event.type,
-                effectivePeriod: event.effectivePeriod,
-                triggerDate: event.triggerDate,
-                rate: event.rate,
-                amount: event.amount,
-                strategy: event.strategy,
-                accountId: event.accountId,
-                note: event.note
-            )
-        }
-        let request = LoanRequest(
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-            contractNo: contractNo.trimmingCharacters(in: .whitespacesAndNewlines),
-            channel: channel,
-            method: method,
-            amount: amount,
-            months: months,
-            loanDate: IhomyDate.string(loanDate),
-            firstPayDate: IhomyDate.string(firstPayDate),
-            firstPayment: Double(firstPaymentText),
-            rate: rate,
-            accountId: accountId,
-            groupName: groupName.trimmingCharacters(in: .whitespacesAndNewlines),
-            note: note.trimmingCharacters(in: .whitespacesAndNewlines),
-            events: events
-        )
-        do {
-            if let existing {
-                try await env.api.putVoid("/loan/\(existing.id)", body: request)
-            } else {
-                let _: Int64 = try await env.api.post("/loan", body: request)
-            }
-            onSaved()
-            dismiss()
-        } catch {
-            errorText = apiMessage(error)
-        }
+        .frame(height: height)
     }
 }

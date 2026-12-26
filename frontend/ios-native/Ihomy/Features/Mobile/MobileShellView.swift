@@ -1,70 +1,275 @@
 import SwiftUI
+import UIKit
 
-/// 暖居手机壳:对齐 Web `MobileLayout.vue` / `MobileTabBar.vue`。
-/// 默认五槽:首页(家庭动态) / 相册 / 居中拍摄 / 计划 / 我的;
-/// 底部 56pt 布纹栏 + 顶部 3pt 选中指示条 + 上浮 50pt 圆形拍摄键。
+/// 暖居手机壳:逐段翻译 Web `layouts/MobileLayout.vue`。
+/// - 根页只有 home / more / me 三 Tab,保留各自状态(对应 KeepAlive);
+/// - 其余入口统一压入 `router.mobilePath`,固定页头 + 底部五格常驻(游戏沉浸/登录类除外);
+/// - 底栏五格由 `MobileTabsStore` 解析,拍摄键按 `utils/quickCapture.js` 直调系统相机;
+/// - 离开根页时 `activeTab` 回落 home(与 Web 路由 watch 一致),返回后落到首页。
 struct MobileShellView: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var showQuickCapture = false
+
+    @AppStorage(MobileLocale.storageKey) private var storedLocale = ""
+    @State private var activeRoot = "home"
+    @State private var visitedRoots: Set<String> = ["home"]
+    @State private var capturingQuick = false
+    @State private var cameraPresented = false
+    @State private var scrollCoordinator = MobileScrollCoordinator()
+
+    private var currentRoute: NativeRoute? {
+        env.router.mobilePath.last
+    }
+
+    private var currentWebPath: String {
+        env.hostedPath ?? currentRoute?.mobileWebPath ?? "/home"
+    }
+
+    private var isGameRoute: Bool {
+        currentRoute != nil && MobileNavigation.isMobileGamePath(currentWebPath)
+    }
+
+    private var showTabBar: Bool {
+        // Web MobileLayout:route.meta.immersive(当前仅 /tools/light-lab)、游戏与登录类不挂底栏。
+        if isGameRoute { return false }
+        if currentWebPath == "/tools/light-lab" { return false }
+        return currentWebPath != "/login" && currentWebPath != "/reset-password"
+    }
+
+    /// Web `.mobile-layout.is-chat-route`:外壳锁成一屏;原生聊天页读取 `mobileChatRouteLocked` 后自行改为整屏 flex。
+    private var isChatRoute: Bool {
+        guard !env.router.mobilePath.isEmpty else { return false }
+        if let currentRoute, currentRoute == .chat { return true }
+        return MobileNavigation.cleanPath(currentWebPath) == "/chat"
+    }
+
+    /// Web `.island-strip`:iPhone、手机布局、竖屏、顶部安全区 ≥54、且还在根 Tab(非子页)。
+    private var showIslandBrand: Bool {
+        guard env.router.mobilePath.isEmpty else { return false }
+        return env.layout.isPhone
+            && env.layout.isMobileLayout
+            && !env.layout.isLandscape
+            && MobileChromeMetrics.topSafeInset >= MobileChromeMetrics.islandMinTopInset
+    }
+
+    private var activeLocaleIdentifier: String {
+        MobileLocale.resolve(storedLocale)
+    }
+
+    /// Web `tabOrder`:仅允许滑到仍在底栏上的外壳 Tab。
+    private var swipeTabOrder: [String] {
+        let shellTabs = Set(tabs.compactMap { $0.shellTab })
+        return ["home", "more", "me"].filter { $0 == activeRoot || shellTabs.contains($0) }
+    }
+
+    private var canSwipeRootTabs: Bool {
+        env.router.mobilePath.isEmpty
+            && !env.mobileTabs.editorOpen
+            && !cameraPresented
+            && !isGameRoute
+    }
+
+    private var showBackToTop: Bool {
+        env.router.mobilePath.isEmpty
+            && !isGameRoute
+            && scrollCoordinator.offset(for: activeRoot) > MobileChromeMetrics.backToTopThreshold
+    }
+
+    private var tabs: [ResolvedMobileTab] {
+        env.mobileTabs.tabs(env: env)
+    }
+
+    private var activeCode: String {
+        if env.router.mobilePath.isEmpty { return activeRoot }
+        let path = currentWebPath
+        if let hit = tabs.first(where: { MobileNavigation.isMobileTabActive($0, path: path) }) {
+            return hit.code
+        }
+        return ""
+    }
 
     var body: some View {
         @Bindable var router = env.router
+        @Bindable var mobileTabs = env.mobileTabs
         let palette = env.theme.palette
-        ZStack(alignment: .bottom) {
-            ZStack {
-                tabStack(isActive: router.mobileTab == .home) {
-                    NavigationStack(path: $router.homePath) {
-                        MobileHomeFeedView()
-                            .ihomyRouteDestinations()
-                    }
+
+        ZStack(alignment: .top) {
+            Group {
+                if palette.isWarm {
+                    // Web `html.warm-paper-page`:根底走 88% 纸雾的 home-paper-ground。
+                    WarmPaperBackground(palette: palette, washOpacity: 0.88)
+                } else {
+                    palette.background.ignoresSafeArea()
                 }
-                tabStack(isActive: router.mobileTab == .album) {
-                    NavigationStack(path: $router.albumPath) {
-                        AlbumListView()
-                            .ihomyRouteDestinations()
-                            .ihomyWarmNavigationChrome()
-                    }
-                }
-                tabStack(isActive: router.mobileTab == .plan) {
-                    NavigationStack(path: $router.schedulePath) {
-                        ScheduleHubView()
-                            .ihomyRouteDestinations()
-                            .ihomyWarmNavigationChrome()
-                    }
-                }
-                tabStack(isActive: router.mobileTab == .me || router.mobileTab == .more) {
-                    NavigationStack(path: $router.mePath) {
-                        if router.mobileTab == .more {
-                            MobileMoreGridView()
-                                .toolbar(.hidden, for: .navigationBar)
-                                .ihomyRouteDestinations()
-                        } else {
-                            MobileMeView()
-                                .ihomyRouteDestinations()
-                        }
+            }
+
+            NavigationStack(path: $router.mobilePath) {
+                rootTabs(palette: palette)
+                    .ihomyRouteDestinations()
+                    .toolbar(.hidden, for: .navigationBar)
+            }
+            .environment(scrollCoordinator)
+            .environment(\.mobileChatRouteLocked, isChatRoute)
+            .background {
+                MobileRootSwipeView(
+                    isEnabled: canSwipeRootTabs,
+                    activeRoot: activeRoot,
+                    tabOrder: swipeTabOrder,
+                    tabBarVisible: showTabBar && env.router.mobilePath.isEmpty,
+                    onSwitch: { code in switchRoot(code) }
+                )
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if showIslandBrand {
+                    MobileIslandBrandStrip {
+                        scrollActiveRootToTop()
                     }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                Color.clear.frame(height: 56)
+                if showTabBar {
+                    MobileTabBarView(
+                        items: tabs,
+                        activeCode: activeCode,
+                        capturing: capturingQuick,
+                        onPick: handleTabPick,
+                        onEdit: { env.mobileTabs.openEditor() }
+                    )
+                }
             }
 
-            tabBar(palette: palette)
-        }
-        .background {
-            if palette.isWarm {
-                WarmPaperBackground(palette: palette)
-            } else {
-                palette.background.ignoresSafeArea()
+            if isGameRoute {
+                // Web MobileGameChrome:游戏沉浸态页头/底栏全收起,只留左上角浮动返回。
+                Button {
+                    if env.hostedBack?() != true { env.router.popMobile() }
+                } label: {
+                    Image(systemName: "arrow.left")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(palette.text)
+                        .frame(width: 38, height: 38)
+                        .background(palette.card.opacity(0.92), in: Circle())
+                        .overlay(
+                            Circle().strokeBorder(palette.card.opacity(0.55), lineWidth: 1)
+                        )
+                        .shadow(color: Color.black.opacity(0.16), radius: 10, x: 0, y: 4)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("返回")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.top, 8)
+                .padding(.leading, 8)
+                .zIndex(15)
             }
+
+            if let toastText = env.mobileToastText {
+                MobileToastBanner(text: toastText, style: env.mobileToastStyle, palette: palette)
+                    .padding(.top, 12)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .zIndex(20)
+            }
+
+            Group {
+                if showBackToTop {
+                    MobileBackToTopButton {
+                        scrollActiveRootToTop()
+                    }
+                    .padding(.trailing, 24)
+                    .padding(.bottom, MobileChromeMetrics.tabBarHeight + MobileChromeMetrics.backToTopBottomGap)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .transition(
+                        .asymmetric(
+                            insertion: .opacity.combined(with: .offset(y: 8)),
+                            removal: .opacity.combined(with: .offset(y: 8))
+                        )
+                    )
+                    .zIndex(12)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: showBackToTop)
+
+            // Web InstallPrompt:固定在底部、z-action,高于回顶按钮/提示条。
+            MobileInstallPrompt()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .zIndex(30)
         }
-        .sheet(isPresented: $showQuickCapture) {
-            QuickCaptureSheet()
+        .environment(\.locale, Locale(identifier: activeLocaleIdentifier))
+        .preference(key: AutomaticDisplayRootKey.self, value: activeRoot)
+        .sheet(isPresented: $mobileTabs.editorOpen) {
+            MobileTabEditorView()
+                .presentationDetents([.fraction(0.72)])
+                .presentationDragIndicator(.hidden)
+                .presentationCornerRadius(16)
+                .presentationBackground(env.theme.palette.card)
+        }
+        .fullScreenCover(isPresented: $cameraPresented) {
+            MobileCameraPicker { image in
+                cameraPresented = false
+                guard let image else {
+                    capturingQuick = false
+                    return
+                }
+                Task { await uploadCaptured(image) }
+            }
+            .ignoresSafeArea()
+        }
+        .onAppear {
+            scrollCoordinator.activeRoot = activeRoot
+        }
+        .onChange(of: activeRoot) { _, next in
+            scrollCoordinator.activeRoot = next
+        }
+        .task {
+            await loadMobileTabs()
+        }
+        .onChange(of: env.session.familyScopeKey) { oldValue, newValue in
+            guard oldValue != newValue else { return }
+            env.resetMobileSessionCaches()
+            switchRoot("home")
+            Task { await loadMobileTabs() }
+        }
+        .onChange(of: router.mobilePath) { _, next in
+            // Web: 离开 `/home` 路由时 activeTab 回落 home,返回后显示「家人动态」。
+            if !next.isEmpty {
+                switchRoot("home", keepStack: true)
+            }
         }
     }
 
-    /// 保留各槽位的视图状态(对应 Web `KeepAlive`),仅切换显隐与命中。
-    private func tabStack<Content: View>(isActive: Bool, @ViewBuilder content: () -> Content) -> some View {
+    // MARK: - 根页三 Tab(保留状态)
+
+    @ViewBuilder
+    private func rootTabs(palette: ThemePalette) -> some View {
+        ZStack {
+            if visitedRoots.contains("home") {
+                rootTab(isActive: activeRoot == "home") {
+                    MobileHomeFeedView()
+                }
+            }
+            if visitedRoots.contains("more") {
+                rootTab(isActive: activeRoot == "more") {
+                    MobileMoreGridView()
+                }
+            }
+            if visitedRoots.contains("me") {
+                rootTab(isActive: activeRoot == "me") {
+                    MobileMeView()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            Group {
+                if palette.isWarm {
+                    // Web `.mobile-tab-content`:bg + 纸纹 + 全幅 wash + 椭圆晕染(studio 纸底)。
+                    WarmStudioPaperBackground(palette: palette)
+                        .ignoresSafeArea()
+                } else {
+                    palette.background.ignoresSafeArea()
+                }
+            }
+        }
+    }
+
+    private func rootTab<Content: View>(isActive: Bool, @ViewBuilder content: () -> Content) -> some View {
         content()
             .opacity(isActive ? 1 : 0)
             .allowsHitTesting(isActive)
@@ -72,124 +277,118 @@ struct MobileShellView: View {
             .accessibilityHidden(!isActive)
     }
 
-    // MARK: - 底部栏
-
-    private func tabBar(palette: ThemePalette) -> some View {
-        let activeIndex = indicatorIndex
-        return VStack(spacing: 0) {
-            Rectangle()
-                .fill(palette.border)
-                .frame(height: 1)
-            HStack(spacing: 0) {
-                tabButton(.home, index: 0, title: "首页", icon: "house.fill", palette: palette)
-                tabButton(.album, index: 1, title: "相册", icon: "photo.on.rectangle", palette: palette)
-                captureButton(palette: palette)
-                tabButton(.plan, index: 3, title: "计划", icon: "calendar", palette: palette)
-                tabButton(.me, index: 4, title: "我的", icon: "person.fill", palette: palette)
-            }
-            .frame(height: 56)
+    private func switchRoot(_ code: String, keepStack: Bool = false) {
+        if !keepStack && !env.router.mobilePath.isEmpty {
+            env.router.openMobile(nil)
         }
-        .background(
-            WarmClothBackground(palette: palette)
-                .ignoresSafeArea(edges: .bottom)
+        visitedRoots.insert(code)
+        scrollCoordinator.activeRoot = code
+        if activeRoot != code {
+            withAnimation(.easeOut(duration: 0.18)) {
+                activeRoot = code
+            }
+        }
+    }
+
+    private func scrollActiveRootToTop() {
+        scrollCoordinator.requestScrollToTop(
+            tab: activeRoot,
+            animated: !UIAccessibility.isReduceMotionEnabled
         )
-        .overlay(alignment: .topLeading) {
-            if let activeIndex {
-                GeometryReader { proxy in
-                    let slotWidth = proxy.size.width / 5
-                    Capsule()
-                        .fill(palette.isWarm ? palette.leaf.opacity(0.85) : palette.brand)
-                        .frame(width: 28, height: 3)
-                        .position(x: slotWidth * CGFloat(activeIndex) + slotWidth / 2, y: 2)
-                }
-                .allowsHitTesting(false)
-            }
+    }
+
+    // MARK: - 底栏动作
+
+    private func handleTabPick(_ item: ResolvedMobileTab) {
+        if item.capture {
+            runQuickCapture()
+            return
         }
-        .overlay(alignment: .top) {
-            LinearGradient(
-                colors: [palette.line, .clear],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 8)
-            .allowsHitTesting(false)
+        if let shell = item.shellTab {
+            switchRoot(shell)
+            return
+        }
+        guard !item.path.isEmpty else { return }
+        if currentWebPath != item.path {
+            env.router.pushMobile(MobileNavigation.route(forPath: item.path))
         }
     }
 
-    private var indicatorIndex: Int? {
-        switch env.router.mobileTab {
-        case .home: return 0
-        case .album: return 1
-        case .plan: return 3
-        case .me: return 4
-        case .more: return nil
-        case .capture: return nil
+    // MARK: - 快速拍摄(对应 Web `runQuickCapture`)
+
+    private func runQuickCapture() {
+        guard !capturingQuick else { return }
+        guard env.session.isLoggedIn else {
+            env.showMobileToast("登录后才能拍照上传", style: .warning)
+            env.router.openMobile(.web(path: "/login", title: "登录"))
+            return
+        }
+        guard MobileQuickCapture.isCameraAvailable else {
+            env.showMobileToast("这台设备没有可用的相机，试试从相册选一张", style: .warning)
+            return
+        }
+        capturingQuick = true
+        cameraPresented = true
+    }
+
+    private func uploadCaptured(_ image: UIImage) async {
+        defer { capturingQuick = false }
+        do {
+            try await MobileQuickCapture.upload(image, env: env)
+            env.showMobileToast("已上传到「随手拍」", style: .success)
+        } catch {
+            // Web 端网页相机取消走 cancel 静默,其余任何失败统一提示 captureFailed。
+            env.showMobileToast("拍照上传没有成功，请再试一次", style: .error)
         }
     }
 
-    private func tabButton(_ tab: MobileTab, index: Int, title: String, icon: String, palette: ThemePalette) -> some View {
-        let active = env.router.mobileTab == tab
-        let tint = active ? (palette.isWarm ? palette.leafInk : palette.brand) : palette.textSecondary
-        return Button {
-            env.router.selectMobileTab(tab)
-            switch tab {
-            case .home: env.router.homePath = []
-            case .album: env.router.albumPath = []
-            case .plan: env.router.schedulePath = []
-            case .me: env.router.mePath = []
-            default: break
-            }
-        } label: {
-            VStack(spacing: 2) {
-                Image(systemName: icon)
-                    .font(.system(size: 21, weight: active ? .semibold : .regular))
-                    .foregroundStyle(tint)
-                    .scaleEffect(active ? 1.1 : 1)
-                    .offset(y: active ? -2 : 0)
-                    .frame(height: 24)
-                Text(title)
-                    .font(.system(size: 11, weight: active ? .semibold : .regular))
-                    .foregroundStyle(tint)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .contentShape(Rectangle())
+    private func loadMobileTabs() async {
+        await env.mobileTabs.loadModules(env: env)
+        await env.mobileTabs.ensureSynced(env: env)
+    }
+}
+
+private struct MobileToastBanner: View {
+    let text: String
+    let style: MobileToastStyle
+    let palette: ThemePalette
+
+    private var tint: Color {
+        switch style {
+        case .normal: return palette.text
+        case .success: return palette.leafInk
+        case .warning: return palette.warning
+        case .error: return palette.danger
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
-    private func captureButton(palette: ThemePalette) -> some View {
-        Button {
-            showQuickCapture = true
-        } label: {
-            ZStack {
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [palette.brand, palette.brand.opacity(0.78)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 54, height: 54)
-                    .overlay(
-                        Circle()
-                            .strokeBorder(Color.white.opacity(0.92), lineWidth: 3)
-                    )
-                    .shadow(color: palette.brand.opacity(0.32), radius: 10, x: 0, y: 5)
-                Image(systemName: "camera.fill")
-                    .font(.system(size: 23, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .contentShape(Rectangle())
+    private var symbol: String {
+        switch style {
+        case .normal: return "info.circle.fill"
+        case .success: return "checkmark.circle.fill"
+        case .warning: return "exclamationmark.triangle.fill"
+        case .error: return "xmark.circle.fill"
         }
-        .buttonStyle(.plain)
-        .padding(.top, -22)
-        .accessibilityLabel("拍摄")
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(tint)
+            Text(text)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette.text)
+                .multilineTextAlignment(.leading)
+        }
+        .padding(.vertical, 9)
+        .padding(.horizontal, 14)
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(palette.border, lineWidth: 1)
+        )
+        .warmShadow(palette, hover: true)
+        .padding(.horizontal, 24)
     }
 }

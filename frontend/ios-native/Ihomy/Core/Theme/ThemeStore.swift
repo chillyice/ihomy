@@ -107,7 +107,7 @@ enum ThemePalettes {
         border: Color(hex: 0xC9A16E, opacity: 0.16),
         leaf: Color(hex: 0xA6B784),
         leafInk: Color(hex: 0xC1D19E),
-        leafWash: Color(hex: 0xA6B784, opacity: 0.12),
+        leafWash: Color(hex: 0xA6B784, opacity: 0.15),
         line: Color(hex: 0xC9A16E, opacity: 0.12),
         accent: Color(hex: 0xE19A8C),
         blob1: Color(hex: 0xE19A8C),
@@ -135,7 +135,9 @@ enum ThemePalettes {
         border: Color(hex: 0x3A2E22, opacity: 0.12),
         leaf: Color(hex: 0x6D7F40),
         leafInk: Color(hex: 0x50622F),
-        leafWash: Color(hex: 0x6D7F40, opacity: 0.12)
+        leafWash: Color(hex: 0x6D7F40, opacity: 0.12),
+        line: Color(hex: 0x3A2E22, opacity: 0.12),
+        accent: Color(hex: 0xA8483A)
     )
 
     static let guangchenDusk = ThemePalette(
@@ -154,7 +156,9 @@ enum ThemePalettes {
         border: Color(hex: 0xE8DCC8, opacity: 0.10),
         leaf: Color(hex: 0xA6B784),
         leafInk: Color(hex: 0xC1D19E),
-        leafWash: Color(hex: 0xA6B784, opacity: 0.12)
+        leafWash: Color(hex: 0xA6B784, opacity: 0.15),
+        line: Color(hex: 0xE8DCC8, opacity: 0.10),
+        accent: Color(hex: 0xE0958A)
     )
 
     static let liquidDawn = ThemePalette(
@@ -173,7 +177,9 @@ enum ThemePalettes {
         border: Color(hex: 0x16263C, opacity: 0.12),
         leaf: Color(hex: 0x1F8A78),
         leafInk: Color(hex: 0x1B6F61),
-        leafWash: Color(hex: 0x1F8A78, opacity: 0.14)
+        leafWash: Color(hex: 0x1F8A78, opacity: 0.14),
+        line: Color(hex: 0x16263C, opacity: 0.10),
+        accent: Color(hex: 0x2F6FED)
     )
 
     static let liquidDusk = ThemePalette(
@@ -192,7 +198,9 @@ enum ThemePalettes {
         border: Color(hex: 0xAAC8FF, opacity: 0.14),
         leaf: Color(hex: 0x8AD3BF),
         leafInk: Color(hex: 0x8AD3BF),
-        leafWash: Color(hex: 0x8AD3BF, opacity: 0.16)
+        leafWash: Color(hex: 0x8AD3BF, opacity: 0.16),
+        line: Color(hex: 0xAAC8FF, opacity: 0.10),
+        accent: Color(hex: 0x8AB4FF)
     )
 
     static func palette(for theme: IhomyThemeID, mode: IhomyMode) -> ThemePalette {
@@ -204,6 +212,42 @@ enum ThemePalettes {
         case (.liquid, .dawn): return liquidDawn
         case (.liquid, .dusk): return liquidDusk
         }
+    }
+}
+
+/// 和 Web solarSamples.js 使用同一条五分钟时间轴，夏令时切换日以真实分钟数索引。
+struct HomeSunDay: Decodable {
+    struct Slot: Decodable {
+        let altitude: Double
+        let azimuth: Double
+    }
+
+    let date: String
+    let timezone: String
+    let slots: [Slot]
+    let timeline: [Slot]?
+    let nextMidnight: Slot
+
+    func mode(at now: Date) -> IhomyMode? {
+        guard let zone = TimeZone(identifier: timezone) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.year, .month, .day], from: now)
+        guard String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0) == date else { return nil }
+        let position = now.timeIntervalSince(calendar.startOfDay(for: now)) / 300
+        let index = Int(position)
+        let samples = timeline ?? slots
+        guard samples.indices.contains(index) else { return nil }
+        func direction(_ sample: Slot) -> SIMD3<Double> {
+            let altitude = sample.altitude * .pi / 180
+            let azimuth = sample.azimuth * .pi / 180
+            return SIMD3(cos(altitude) * sin(azimuth), cos(altitude) * cos(azimuth), sin(altitude))
+        }
+        let start = direction(samples[index])
+        let end = direction(index + 1 < samples.count ? samples[index + 1] : nextMidnight)
+        let point = start + (end - start) * (position - Double(index))
+        let altitude = atan2(point.z, hypot(point.x, point.y)) * 180 / Double.pi
+        return altitude < -0.833 ? .dusk : .dawn
     }
 }
 
@@ -232,6 +276,18 @@ final class ThemeStore {
     var palette: ThemePalette { ThemePalettes.palette(for: theme, mode: mode) }
     var preferredColorScheme: ColorScheme { mode == .dusk ? .dark : .light }
 
+    /// Web `--color-primary`:与 `--color-brand` 不同(暖居晨更亮、暖居暮偏白,流动玻璃另有蓝白)。
+    var primaryColor: Color {
+        switch (theme, mode) {
+        case (.warm, .dawn): return Color(hex: 0x8A6A4E)
+        case (.warm, .dusk): return Color(hex: 0xEFE0C8)
+        case (.guangchen, .dawn): return Color(hex: 0x3A2E22)
+        case (.guangchen, .dusk): return Color(hex: 0xE8DCC8)
+        case (.liquid, .dawn): return Color(hex: 0x16304F)
+        case (.liquid, .dusk): return Color(hex: 0xE9F1FF)
+        }
+    }
+
     func setTheme(_ newTheme: IhomyThemeID) {
         theme = newTheme
         defaults.set(newTheme.rawValue, forKey: Keys.theme)
@@ -250,11 +306,34 @@ final class ThemeStore {
         if enabled { refreshAutoMode() }
     }
 
-    /// 自动模式:06:00–18:00 晨,其余暮(后续接入 /public/sun-info 按经纬度计算)。
+    private(set) var sunlightMode: IhomyMode?
+    private var sunDay: HomeSunDay?
+    private var sunScope: String?
+
+    func followSun(http: HTTPClient, session: SessionStore) async {
+        let scope = session.familyScopeKey
+        if sunScope != scope {
+            sunScope = scope
+            sunDay = nil
+            sunlightMode = nil
+        }
+        while !Task.isCancelled {
+            if sunDay?.mode(at: Date()) == nil {
+                let token = session.isLoggedIn ? await session.validAccessToken() : nil
+                if !session.isLoggedIn || token != nil {
+                    let result: HomeSunDay? = try? await http.get("/public/sun-info", token: token)
+                    guard !Task.isCancelled, session.familyScopeKey == scope else { return }
+                    sunDay = result
+                }
+            }
+            refreshAutoMode()
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+        }
+    }
+
     func refreshAutoMode(now: Date = Date()) {
-        guard autoMode else { return }
-        let hour = Calendar.current.component(.hour, from: now)
-        let target: IhomyMode = (hour >= 6 && hour < 18) ? .dawn : .dusk
+        sunlightMode = sunDay?.mode(at: now)
+        guard autoMode, let target = sunlightMode else { return }
         if mode != target {
             mode = target
             defaults.set(target.rawValue, forKey: Keys.mode)

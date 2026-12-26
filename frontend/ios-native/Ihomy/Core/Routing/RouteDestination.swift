@@ -1,16 +1,27 @@
 import SwiftUI
 
 /// 把 `NativeRoute` 映射到具体页面;整站所有 `NavigationStack` 共用同一个目的地表。
+/// 手机壳下统一接管导航栏:隐藏系统返回键,补 Web `MobileHeader` 的「返回 + 首页 + 标题」,
+/// 同时保留各页面自己挂在右上角的 `.toolbar` 操作项(新建、刷新、前进后退等)。
 struct RouteDestination: View {
+    @Environment(AppEnvironment.self) private var env
     let route: NativeRoute
 
-    var body: some View {
+    @ViewBuilder
+    private var destination: some View {
         switch route {
         // 阶段 1 · 家庭核心
         case .album:
             AlbumListView()
-        case .albumDetail(let id):
-            AlbumDetailView(albumId: id)
+        case .photoCascade:
+            AlbumListView(initialCascade: true)
+        case .albumDetail(let id, let photo):
+            AlbumDetailView(albumId: id, photoShareId: photo)
+        case .albumShared(let token, let photo):
+            AlbumSharedView(token: token, photoShareId: photo)
+        case .schedulePage(let filter, let viewMode, let date, let create, let focus):
+            ScheduleHubView(initialFilter: filter, initialViewMode: viewMode,
+                            initialDate: date, initialCreate: create, initialFocus: focus)
         case .schedule:
             ScheduleHubView()
         case .task:
@@ -29,6 +40,8 @@ struct RouteDestination: View {
             FamilySwitchView()
         case .settings:
             SettingsView()
+        case .settingsSection(let tab):
+            SettingsView(initialTab: tab)
         case .profile:
             ProfileView()
         case .storeAccount:
@@ -45,52 +58,219 @@ struct RouteDestination: View {
             AnnouncementListView()
         case .shareInbox:
             ShareInboxView()
+        case .points:
+            PointsView()
+        case .achievements:
+            AchievementsView()
+        case .sharedThings:
+            SharedThingsView()
 
         // 阶段 3 · 生活模块
         case .book:
             BookListView()
+        case .bookAction(let tab, let intent):
+            BookListView(initialTab: tab, initialIntent: intent)
+        case .shopping:
+            WishListView(initialShopping: true)
         case .wish:
             WishListView()
         case .loan:
             LoanListView()
         case .item:
             ItemListView()
+        case .itemAction(let search, let map):
+            ItemListView(initialSearch: search, initialMap: map)
         case .iot:
             IoTListView()
         case .health:
             HealthView()
+        case .healthShared(let token):
+            HealthSharedView(token: token)
+        case .weather:
+            WeatherView()
+        case .vault:
+            VaultView()
+        case .storageFiles:
+            StorageFilesView()
+        case .baiduCallback:
+            BaiduCallbackView(url: env.router.pendingBaiduCallbackURL)
         case .blog:
             BlogListView()
+        case .blogDetail(let id):
+            BlogDetailView(blogId: id)
+        case .blogEdit(let id):
+            BlogEditView(blogId: id)
         case .diary:
             DiaryListView()
+        case .diaryBook(let authorId, let entry):
+            DiaryBookView(authorId: authorId, entryId: entry)
+        case .diaryEdit(let id):
+            DiaryEditView(diaryId: id)
         case .tree:
-            TreeView()
+            MemberListView(initialTree: true)
         case .circle:
             CircleListView()
 
-        // 阶段 4 · 娱乐与工具(Web 运行时模块走带登录态的内嵌容器)
+        // 阶段 4 · 娱乐、工具与独立页
         case .music:
-            WebModuleView(path: "/music", title: "音乐")
+            MusicHomeView()
         case .cinema:
-            WebModuleView(path: "/cinema", title: "放映厅")
+            CinemaHomeView()
+        case .cinemaDetail(let itemId, let episode):
+            CinemaDetailView(itemId: itemId, initialEpisodeId: episode)
+        case .libraryBook(let id):
+            LibraryHomeView(initialBookId: id)
         case .library:
-            WebModuleView(path: "/library", title: "图书")
+            LibraryHomeView()
+        case .libraryEdit(let id):
+            LibraryEditView(bookId: id)
         case .kitchen:
-            WebModuleView(path: "/kitchen", title: "厨房")
+            KitchenHomeView()
+        case .kitchenIngredients:
+            KitchenIngredientView()
+        case .kitchenRecipeDetail(let id):
+            KitchenRecipeDetailView(recipeId: id)
+        case .kitchenRecipeEdit(let id):
+            KitchenRecipeEditView(recipeId: id)
         case .games:
             WebModuleView(path: "/games", title: "游戏")
         case .homestead:
+            // 瓦舍炊烟是服务端裁决的 Web 游戏运行时,保留 WKWebView 边界。
             WebModuleView(path: "/games/homestead", title: "瓦舍炊烟")
         case .garden:
-            WebModuleView(path: "/games/garden", title: "家圃时光")
+            // 旧深链仍可打开，正式站没有可嵌入的独立花园路由。
+            ContentUnavailableView("家圃时光暂未开放", systemImage: "leaf",
+                                   description: Text("开放后可从家庭首页进入。"))
         case .tools:
-            WebModuleView(path: "/tools", title: "工具箱")
-        case .assistant:
-            WebModuleView(path: "/ai", title: "AI 助手")
+            ToolsHomeView()
+        case .tool(let id):
+            toolDestination(id)
         case .ops:
-            WebModuleView(path: "/ops", title: "运维")
+            OpsHomeView()
+        case .kada:
+            KadaView()
+        case .bitPouch:
+            BitPouchView()
+        case .wallpaper:
+            WallpaperView()
+        case .help:
+            HelpView()
+        case .appDownload:
+            AppDownloadView()
+        case .resetPassword:
+            ResetPasswordView()
+        case .privacy:
+            PrivacyView()
         case .web(let path, let title):
             WebModuleView(path: path, title: title)
+        }
+    }
+
+    @ViewBuilder
+    private func toolDestination(_ id: String) -> some View {
+        switch id {
+        case "image": ImageToolView()
+        case "file": FileToolView()
+        case "color": ColorToolView()
+        case "unit": UnitToolView()
+        case "world-time": WorldTimeToolView()
+        case "almanac": AlmanacToolView()
+        case "markdown": MarkdownReaderToolView()
+        case "loan": LoanCalculatorToolView()
+        default:
+            WebModuleView(path: "/tools/\(id)", title: ToolsToolCatalog.title(for: id))
+        }
+    }
+
+    var body: some View {
+        destination
+            .modifier(MobileDestinationChrome(route: route))
+    }
+}
+
+/// 手机壳子页导航栏样式:对应 Web `MobileHeader.vue`。
+/// 游戏沉浸路由收起导航栏(由外壳提供左上角浮动返回按钮)。
+private struct MobileDestinationChrome: ViewModifier {
+    @Environment(AppEnvironment.self) private var env
+    let route: NativeRoute
+
+    func body(content: Content) -> some View {
+        if env.layout.isMobileLayout && env.session.isLoggedIn {
+            let palette = env.theme.palette
+            let isDark = env.theme.mode == .dusk
+            if MobileNavigation.isMobileGamePath(env.hostedPath ?? route.mobileWebPath) || route == .wallpaper {
+                content.toolbar(.hidden, for: .navigationBar)
+            } else {
+                let headerTint = isDark ? Color(hex: 0xE8DCC8) : palette.text
+                let barBackground: Color = {
+                    if palette.isWarm { return palette.cardSecondary }
+                    return isDark ? palette.card.opacity(0.92) : Color.white.opacity(0.92)
+                }()
+                let title = MobileNavigation.mobileHeaderTitle(for: route)
+                let path = env.hostedPath ?? route.mobileWebPath
+                let showTabBar = !MobileNavigation.isMobileGamePath(path)
+                    && path != "/login"
+                    && path != "/reset-password"
+                    && path != "/tools/light-lab"
+                let hasActiveTab = env.mobileTabs.tabs(env: env).contains {
+                    MobileNavigation.isMobileTabActive($0, path: path)
+                }
+                // Web `.mobile-layout.has-tabbar:not(:has(> .mobile-tabbar .tab-item.active))
+                // > .mobile-header > .header-title:not(:empty)::before`:当前模块未固定到底栏时,
+                // 页头标题前补 7×7 叶绿定位点(border-radius: 2px 6px → TL2/TR6/BR2/BL6)。
+                let showLeafMarker = showTabBar && !hasActiveTab && !title.isEmpty
+                content
+                    .toolbar(.visible, for: .navigationBar)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarBackButtonHidden(true)
+                    .toolbar {
+                        ToolbarItemGroup(placement: .topBarLeading) {
+                            Button {
+                                env.router.popMobile()
+                            } label: {
+                                Image(systemName: "arrow.left")
+                                    .font(.system(size: 18, weight: .medium))
+                                    .frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel("返回")
+                            Button {
+                                env.router.openMobile(nil)
+                            } label: {
+                                Image(systemName: "house.fill")
+                                    .font(.system(size: 18, weight: .medium))
+                                    .frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel("首页")
+                        }
+                        ToolbarItem(placement: .principal) {
+                            HStack(spacing: 7) {
+                                if showLeafMarker {
+                                    UnevenRoundedRectangle(
+                                        topLeadingRadius: 2,
+                                        bottomLeadingRadius: 6,
+                                        bottomTrailingRadius: 2,
+                                        topTrailingRadius: 6,
+                                        style: .continuous
+                                    )
+                                    .fill(palette.leaf)
+                                    .frame(width: 7, height: 7)
+                                }
+                                Text(title)
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(headerTint)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .tint(headerTint)
+                    .toolbarBackground(barBackground, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
+                    .toolbarColorScheme(isDark ? .dark : .light, for: .navigationBar)
+            }
+        } else {
+            content
         }
     }
 }

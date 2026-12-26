@@ -1,327 +1,558 @@
 import SwiftUI
 
-/// 日程 Tab 根页:按 Web 端清单筛选口径分七类,近期取本月+下月聚合日程。
+/// 日程主页:逐项对应 Web `views/schedule/Schedule.vue`。
+/// 顶部:日历/清单切换、清单分类、来源开关、记一笔、新建;
+/// 日历视图:近期提醒条 + 月历 + 当日详情 + 待安排(宽屏 62/38 双栏,窄屏纵向);
+/// 清单视图:近期(本月+下月)或分类全部,按日期分组;所有弹窗复用统一日程弹窗/详情/记一笔。
 struct ScheduleHubView: View {
     @Environment(AppEnvironment.self) private var env
+    @State private var model = ScheduleHubModel()
+    @State private var pendingDelete: ScheduleHubDeleteTarget?
+    @State private var didConfigure = false
+    @State private var didApplyAction = false
+    @State private var highlightedRow: String?
+    private let initialFilter: String?
+    private let initialViewMode: String
+    private let initialDate: String?
+    private let initialCreate: Bool
+    private let initialFocus: String?
+    private let pageTitle: String
 
-    private let filters = ["RECENT", "ANNIVERSARY", "REMINDER", "TASK", "ITEM", "PLAN", "RECORD"]
-
-    @State private var filter = "RECENT"
-    @State private var dayGroups: [DayGroup] = []
-    @State private var undated: [UndatedItem] = []
-    @State private var loading = false
-    @State private var errorText: String?
-    @State private var sheet: HubSheet?
-    @State private var togglingKeys: Set<String> = []
-
-    private enum HubSheet: String, Identifiable {
-        case reminder, plan, anniversary, task, record
-        var id: String { rawValue }
+    /// 无参初始化供日程 Tab / 路由直接使用;独立分类页传入预设清单筛选与标题,
+    /// 与 Web `/plan?tab=anniversary`、`?tab=plan&type=REMINDER` 展示同一页面口径。
+    init(initialFilter: String? = nil, initialViewMode: String = "calendar", pageTitle: String = "日程",
+         initialDate: String? = nil, initialCreate: Bool = false, initialFocus: String? = nil) {
+        self.initialFilter = initialFilter?.uppercased()
+        self.initialViewMode = initialViewMode
+        self.pageTitle = pageTitle
+        self.initialDate = initialDate
+        self.initialCreate = initialCreate
+        self.initialFocus = initialFocus
     }
 
     var body: some View {
-        let palette = env.theme.palette
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
-                filterChips(palette: palette)
-                if let errorText {
-                    ErrorBanner(message: errorText) { Task { await load() } }
+        ScrollViewReader { reader in
+            pageContent
+                .onChange(of: highlightedRow) { _, target in
+                    if let target { reader.scrollTo(target, anchor: .center) }
                 }
-                if loading && dayGroups.isEmpty && undated.isEmpty {
-                    LoadingBlock()
-                } else if dayGroups.isEmpty && undated.isEmpty && errorText == nil {
-                    EmptyStateView(icon: "calendar", title: "暂无日程", message: "点右上角「+」添加提醒、计划、纪念日或记一笔。")
+                .task(id: highlightedRow) {
+                    guard let target = highlightedRow else { return }
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    if !Task.isCancelled, highlightedRow == target { highlightedRow = nil }
+                }
+        }
+    }
+
+    private var pageContent: some View {
+        let palette = env.theme.palette
+        let mobile = env.layout.isMobileLayout
+        let wide = env.layout.isWide
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                topBar(palette: palette)
+                if let errorText = model.errorText, !errorText.isEmpty {
+                    ErrorBanner(message: errorText) {
+                        Task { await model.reloadPrimary() }
+                    }
+                }
+                if model.viewMode == "calendar" {
+                    calendarContent(palette: palette)
                 } else {
-                    ForEach(dayGroups) { group in
-                        daySection(group, palette: palette)
-                    }
-                    if !undated.isEmpty {
-                        undatedSection(palette: palette)
-                    }
+                    listContent(palette: palette)
                 }
             }
-            .ihomyCardList()
+            .padding(.horizontal, mobile ? 12 : 16)
+            .padding(.top, 10)
+            .padding(.bottom, 28)
+            .frame(maxWidth: wide ? 1100 : 760)
+            .frame(maxWidth: .infinity)
         }
         .ihomyPageBackground(palette)
-        .navigationTitle("日程")
+        .navigationTitle(pageTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button { sheet = .reminder } label: { Label("新建提醒", systemImage: "bell.badge") }
-                    Button { sheet = .plan } label: { Label("新建计划", systemImage: "target") }
-                    Button { sheet = .anniversary } label: { Label("新建纪念日", systemImage: "gift") }
-                    Button { sheet = .task } label: { Label("新建家庭任务", systemImage: "checklist") }
-                    Button { sheet = .record } label: { Label("记一笔", systemImage: "pencil.and.list.clipboard") }
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("新建日程")
-            }
+        .refreshable {
+            await model.reloadAll()
+            consumePendingDate()
+            consumePendingDetail()
         }
-        .task(id: filter) { await load() }
-        .refreshable { await load() }
-        .sheet(item: $sheet) { current in
-            switch current {
-            case .reminder:
-                ReminderEditorView { Task { await load() } }
-            case .plan:
-                PlanEditorView { Task { await load() } }
-            case .anniversary:
-                AnniversaryEditorView { Task { await load() } }
-            case .task:
-                TaskEditorView { Task { await load() } }
-            case .record:
-                RecordEditorView { Task { await load() } }
+        .task {
+            if !didConfigure {
+                didConfigure = true
+                if let initialDate, ScheduleLogic.isDateString(initialDate),
+                   let year = Int(initialDate.prefix(4)), let month = Int(initialDate.dropFirst(5).prefix(2)) {
+                    model.selectedDate = initialDate
+                    model.cursor = ScheduleMonthCursor(year: year, month: month)
+                    model.viewMode = "calendar"
+                } else if initialViewMode == "list" {
+                    model.viewMode = "list"
+                    if let initialFilter, ScheduleTypeName.allFilters.contains(initialFilter) {
+                        model.filter = initialFilter
+                    }
+                }
             }
+            await model.loadAll(env: env)
+            guard !Task.isCancelled else { return }
+            consumePendingDate()
+            consumePendingDetail()
+            applyInitialAction()
+        }
+        .onChange(of: env.session.isLoggedIn) { _, _ in
+            model.attach(env)
+            Task { await model.reloadAll() }
+        }
+        .modifier(ScheduleToastOverlay(text: model.toastText, style: model.toastStyle))
+        .sheet(item: editorBinding) { target in
+            ScheduleDialogView(
+                target: target,
+                bundle: model.recordForEditor(target),
+                members: model.members
+            ) {
+                await model.reloadAll()
+            }
+            .environment(env)
+        }
+        .sheet(item: detailBinding, onDismiss: {
+            Task { await model.reloadAll() }
+        }) { target in
+            ScheduleDetailView(model: model, target: target)
+                .environment(env)
+        }
+        .sheet(item: quickBinding) { target in
+            QuickRecordView(model: model, target: target)
+                .environment(env)
+        }
+        .confirmationDialog(
+            "删除确认",
+            isPresented: deleteDialogBinding,
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { target in
+            Button("删除", role: .destructive) {
+                Task { await confirmDelete(target) }
+            }
+            Button("取消", role: .cancel) {}
+        } message: { target in
+            Text("确定删除「\(target.title)」吗？")
         }
     }
 
-    // MARK: - 筛选条
+    // MARK: - 绑定
 
-    private func filterChips(palette: ThemePalette) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+    private var editorBinding: Binding<ScheduleEditorTarget?> {
+        Binding(get: { model.editorTarget }, set: { model.editorTarget = $0 })
+    }
+
+    private var detailBinding: Binding<ScheduleDetailTarget?> {
+        Binding(get: { model.detailTarget }, set: { model.detailTarget = $0 })
+    }
+
+    private var quickBinding: Binding<ScheduleQuickTarget?> {
+        Binding(get: { model.quickTarget }, set: { model.quickTarget = $0 })
+    }
+
+    private var deleteDialogBinding: Binding<Bool> {
+        Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
+    }
+
+    // MARK: - 顶部工具栏
+
+    private func topBar(palette: ThemePalette) -> some View {
+        let mobile = env.layout.isMobileLayout
+        let isList = model.viewMode == "list"
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                ForEach(filters, id: \.self) { value in
-                    let active = value == filter
+                viewSwitcher(palette)
+                if isList && !mobile {
+                    filterMenu(palette)
+                }
+                Spacer(minLength: 4)
+                if model.isLoggedIn {
+                    sourceMenu(palette)
+                }
+                if model.isLoggedIn {
                     Button {
-                        filter = value
+                        model.openQuickRecord(tab: "record")
                     } label: {
-                        Text(filterLabel(value))
-                            .font(.footnote.weight(active ? .semibold : .regular))
-                            .foregroundStyle(active ? palette.brandText : palette.textSecondary)
-                            .padding(.horizontal, 13)
-                            .padding(.vertical, 8)
-                            .background(active ? palette.brand : palette.card, in: Capsule())
-                            .overlay(Capsule().strokeBorder(palette.border, lineWidth: active ? 0 : 1))
+                        Label("记一笔", systemImage: "square.and.pencil")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                    .accessibilityLabel("记一笔")
+                }
+                if model.isLoggedIn {
+                    Button {
+                        model.openCreate(date: model.selectedDate)
+                    } label: {
+                        Label("新建", systemImage: "plus")
+                    }
+                    .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+                    .accessibilityLabel("新建日程")
                 }
             }
-            .padding(.vertical, 2)
-        }
-    }
-
-    private func filterLabel(_ value: String) -> String {
-        switch value {
-        case "RECENT": return "近期"
-        case "ANNIVERSARY": return "纪念日"
-        case "REMINDER": return "提醒"
-        case "TASK": return "每日任务"
-        case "ITEM": return "事项"
-        case "PLAN": return "计划"
-        case "RECORD": return "记一笔"
-        default: return value
-        }
-    }
-
-    // MARK: - 分组
-
-    private func daySection(_ group: DayGroup, palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(title: IhomyFormat.dayTitle(group.date), trailing: "\(group.items.count) 项")
-            CardBox(padding: 12) {
-                VStack(spacing: 0) {
-                    ForEach(Array(group.items.enumerated()), id: \.element.identity) { index, item in
-                        row(item, palette: palette)
-                        if index < group.items.count - 1 {
-                            Divider().overlay(palette.border).padding(.vertical, 4)
-                        }
-                    }
-                }
+            if isList && mobile {
+                filterMenu(palette)
             }
-        }
-    }
-
-    @ViewBuilder
-    private func row(_ item: ScheduleItem, palette: ThemePalette) -> some View {
-        HStack(spacing: 10) {
-            if let route = route(for: item) {
-                NavigationLink(value: route) {
-                    rowContent(item, palette: palette)
-                }
-                .buttonStyle(.plain)
-            } else {
-                rowContent(item, palette: palette)
-            }
-            if canToggle(item) {
-                Button {
-                    Task { await toggle(item) }
-                } label: {
-                    if togglingKeys.contains(item.identity) {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                            .font(.title3)
-                            .foregroundStyle(item.isDone ? palette.green : palette.textTertiary)
-                    }
-                }
-                .buttonStyle(.plain)
-                .disabled(togglingKeys.contains(item.identity))
-                .accessibilityLabel(item.isDone ? "标记未完成" : "标记完成")
-            }
-        }
-    }
-
-    private func rowContent(_ item: ScheduleItem, palette: ThemePalette) -> some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle().fill(palette.brand.opacity(0.12))
-                Image(systemName: ScheduleKind.icon(item.kind))
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(palette.brand)
-            }
-            .frame(width: 34, height: 34)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title ?? "未命名")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(palette.text)
-                    .strikethrough(item.isDone, color: palette.textTertiary)
-                    .lineLimit(2)
-                HStack(spacing: 6) {
-                    let clock = IhomyFormat.clock(item.time)
-                    if !clock.isEmpty {
-                        Text(clock).font(.caption).foregroundStyle(palette.textSecondary)
-                    }
-                    if item.kind == "ANNIVERSARY", let days = item.days {
-                        Text(days == 0 ? "就是今天" : "还有 \(days) 天")
-                            .font(.caption)
-                            .foregroundStyle(palette.brand)
-                    }
-                    if item.kind == "TASK", let repeatType = item.repeatType {
-                        Text(RepeatType.label(repeatType))
-                            .font(.caption)
-                            .foregroundStyle(palette.textTertiary)
-                    }
-                    if item.kind == "PLAN", let status = item.status, status == "DONE" {
-                        Text("已完成").font(.caption).foregroundStyle(palette.green)
-                    }
-                    if let names = item.memberNames, !names.isEmpty {
-                        Text(names.joined(separator: "、"))
-                            .font(.caption)
-                            .foregroundStyle(palette.textTertiary)
-                            .lineLimit(1)
-                    }
-                }
-            }
-            Spacer(minLength: 4)
-            TagChip(text: ScheduleKind.label(item.kind))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
     }
 
-    private func undatedSection(palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(title: "未定日期", trailing: "\(undated.count) 项")
-            CardBox(padding: 12) {
-                VStack(spacing: 0) {
-                    ForEach(Array(undated.enumerated()), id: \.element.id) { index, item in
-                        HStack(spacing: 10) {
-                            Image(systemName: item.kind == "PLAN_TASK" ? "checklist" : "target")
-                                .foregroundStyle(palette.brand)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title ?? "未命名")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(palette.text)
-                                if let planTitle = item.planTitle, !planTitle.isEmpty {
-                                    Text(planTitle)
-                                        .font(.caption)
-                                        .foregroundStyle(palette.textTertiary)
-                                }
-                            }
-                            Spacer()
-                            TagChip(text: item.kind == "PLAN_TASK" ? "子任务" : "计划")
-                        }
-                        .padding(.vertical, 4)
-                        if index < undated.count - 1 {
-                            Divider().overlay(palette.border).padding(.vertical, 4)
+    private func viewSwitcher(_ palette: ThemePalette) -> some View {
+        HStack(spacing: 0) {
+            switchButton("日历", value: "calendar", selected: model.viewMode == "calendar", palette: palette)
+            switchButton("清单", value: "list", selected: model.viewMode == "list", palette: palette)
+        }
+        .padding(2)
+        .background(palette.backgroundSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+    }
+
+    private func switchButton(_ title: String, value: String, selected: Bool, palette: ThemePalette) -> some View {
+        Button {
+            model.setViewMode(value)
+        } label: {
+            Text(title)
+                .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? palette.brandText : palette.textSecondary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(selected ? palette.brand : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func filterMenu(_ palette: ThemePalette) -> some View {
+        Menu {
+            ForEach(ScheduleTypeName.allFilters, id: \.self) { value in
+                Button {
+                    model.setFilter(value)
+                } label: {
+                    HStack {
+                        Text(ScheduleTypeName.label(value))
+                        if model.filter == value {
+                            Image(systemName: "checkmark")
                         }
                     }
                 }
             }
+        } label: {
+            HStack(spacing: 6) {
+                Text(ScheduleTypeName.label(model.filter))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(palette.text)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(palette.textSecondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
         }
+        .accessibilityLabel("清单分类：\(ScheduleTypeName.label(model.filter))")
     }
 
-    // MARK: - 路由与动作
-
-    private func route(for item: ScheduleItem) -> NativeRoute? {
-        switch item.kind {
-        case "ANNIVERSARY": return .anniversary
-        case "REMINDER": return .reminder
-        case "TASK": return .task
-        case "PLAN", "PLAN_TASK": return .plan
-        case "LOAN", "FINANCE": return .book
-        case "ITEM_EXPIRY": return .kitchen
-        default: return nil
-        }
-    }
-
-    private func canToggle(_ item: ScheduleItem) -> Bool {
-        guard item.readOnly != true else { return false }
-        switch item.kind {
-        case "REMINDER", "TASK", "PLAN_TASK": return item.rawId != nil
-        default: return false
-        }
-    }
-
-    private func toggle(_ item: ScheduleItem) async {
-        guard let id = item.rawId else { return }
-        togglingKeys.insert(item.identity)
-        defer { togglingKeys.remove(item.identity) }
-        do {
-            if item.kind == "PLAN_TASK" {
-                let body = PlanTaskRequest(title: nil, assigneeId: nil, dueDate: nil, done: item.isDone ? 0 : 1)
-                try await env.api.putVoid("/plan/task/\(id)", body: body)
-            } else {
-                var query = [URLQueryItem(name: "done", value: "true")]
-                if item.kind == "TASK", let date = item.date {
-                    query.append(URLQueryItem(name: "date", value: date))
+    private func sourceMenu(_ palette: ThemePalette) -> some View {
+        Menu {
+            Text("来源筛选")
+            ForEach(ScheduleLogic.sourceOptions, id: \.self) { source in
+                let enabled = model.sourcePrefs[source] ?? true
+                Button {
+                    model.setSource(source, enabled: !enabled)
+                } label: {
+                    HStack {
+                        Text(ScheduleLogic.sourceLabel(source))
+                        if enabled {
+                            Image(systemName: "checkmark")
+                        }
+                    }
                 }
-                try await env.api.postVoid("/reminder/\(id)/toggle-done", query: item.isDone ? [] : query, body: EmptyBody())
             }
-            await load()
-        } catch {
-            errorText = apiMessage(error)
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease.circle")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(palette.textSecondary)
+                .frame(width: 32, height: 30)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+        }
+        .accessibilityLabel("来源筛选")
+    }
+
+    // MARK: - 日历视图
+
+    @ViewBuilder
+    private func calendarContent(palette: ThemePalette) -> some View {
+        if model.loadingPrimary && model.calendarDays.isEmpty && model.eventsDays.isEmpty {
+            LoadingBlock()
+        } else if env.layout.isWide {
+            VStack(alignment: .leading, spacing: 12) {
+                if model.isLoggedIn {
+                    ScheduleUpcomingView(items: model.pinnedUpcoming) { item in
+                        model.openUpcoming(item)
+                    }
+                }
+                ScheduleWideColumnsLayout(spacing: 16, leftRatio: 0.62) {
+                    ScheduleCalendarView(
+                        cells: model.monthCells,
+                        calendarDays: model.calendarDays,
+                        eventsDays: model.eventsDays,
+                        sourcePrefs: model.sourcePrefs,
+                        selected: model.selectedDate,
+                        title: model.monthTitle,
+                        onShift: { delta in model.shiftMonth(delta) },
+                        onToday: { model.goToday() },
+                        onSelect: { date in model.selectDate(date) }
+                    )
+                    VStack(alignment: .leading, spacing: 12) {
+                        dayPanel(palette: palette)
+                        if model.showUndated {
+                            undatedView()
+                        }
+                    }
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                if model.isLoggedIn {
+                    ScheduleUpcomingView(items: model.pinnedUpcoming) { item in
+                        model.openUpcoming(item)
+                    }
+                }
+                ScheduleCalendarView(
+                    cells: model.monthCells,
+                    calendarDays: model.calendarDays,
+                    eventsDays: model.eventsDays,
+                    sourcePrefs: model.sourcePrefs,
+                    selected: model.selectedDate,
+                    title: model.monthTitle,
+                    onShift: { delta in model.shiftMonth(delta) },
+                    onToday: { model.goToday() },
+                    onSelect: { date in model.selectDate(date) }
+                )
+                dayPanel(palette: palette)
+                if model.showUndated {
+                    undatedView()
+                }
+            }
         }
     }
 
-    // MARK: - 数据
+    private func dayPanel(palette: ThemePalette) -> some View {
+        ScheduleDayPanelView(
+            date: model.selectedDate,
+            items: model.selectedDayItems,
+            info: model.selectedCalendarDay,
+            isLoggedIn: model.isLoggedIn,
+            hintProvider: { item in model.hint(for: item) },
+            recordReadOnlyProvider: { item in recordReadOnly(item) },
+            busyIds: model.busyIds,
+            onOpen: { item in model.openDetail(item) },
+            onEdit: { item in model.openEdit(item) },
+            onDelete: { item in queueDelete(item) },
+            onToggle: { item in Task { await model.toggle(item) } }
+        )
+    }
 
-    private func load() async {
-        loading = true
-        errorText = nil
-        defer { loading = false }
-        do {
-            if filter == "RECENT" {
-                let calendar = Calendar.current
-                let now = Date()
-                let start = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? now
-                let endBase = calendar.date(byAdding: .month, value: 2, to: start) ?? now
-                let end = calendar.date(byAdding: .day, value: -1, to: endBase) ?? now
-                let response: ScheduleDaysResponse = try await env.api.get("/schedule/events", query: [
-                    URLQueryItem(name: "from", value: IhomyDate.string(start)),
-                    URLQueryItem(name: "to", value: IhomyDate.string(end))
-                ])
-                apply(response, onlyNonEmpty: true)
-            } else {
-                let response: ScheduleDaysResponse = try await env.api.get("/schedule/category-events", query: [
-                    URLQueryItem(name: "type", value: filter)
-                ])
-                apply(response, onlyNonEmpty: true)
+    private func undatedView() -> some View {
+        ScheduleUndatedView(
+            items: model.undated,
+            highlightedRow: highlightedRow,
+            onArrange: { item in model.openPlanEditor(undated: item) },
+            onEdit: { item in model.openPlanEditor(undated: item) },
+            onDelete: { item in queueDeleteUndated(item) },
+            onToggle: { item in Task { await model.toggleUndated(item) } },
+            onOpenPlan: { item in model.openUndatedPlan(item) }
+        )
+    }
+
+    // MARK: - 清单视图
+
+    @ViewBuilder
+    private func listContent(palette: ThemePalette) -> some View {
+        if model.loadingPrimary && model.listGroups.isEmpty && !model.showUndated {
+            LoadingBlock()
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                if model.loadingPrimary && !model.listGroups.isEmpty {
+                    HStack(spacing: 6) {
+                        Spacer()
+                        ProgressView().controlSize(.small)
+                        Text("加载中…")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textTertiary)
+                    }
+                }
+                ScheduleListModeView(
+                    groups: model.listGroups,
+                    highlightedRow: highlightedRow,
+                    loading: model.loadingPrimary,
+                    isLoggedIn: model.isLoggedIn,
+                    hintProvider: { item in model.hint(for: item) },
+                    recordReadOnlyProvider: { item in recordReadOnly(item) },
+                    busyIds: model.busyIds,
+                    onOpen: { item in model.openDetail(item) },
+                    onEdit: { item in model.openEdit(item) },
+                    onDelete: { item in queueDelete(item) },
+                    onToggle: { item in Task { await model.toggle(item) } }
+                )
+                if model.showUndated {
+                    undatedView()
+                }
             }
-        } catch {
-            errorText = apiMessage(error)
         }
     }
 
-    private func apply(_ response: ScheduleDaysResponse, onlyNonEmpty: Bool) {
-        let groups = response.days.keys.sorted().compactMap { key -> DayGroup? in
-            let items = response.days[key] ?? []
-            if onlyNonEmpty && items.isEmpty { return nil }
-            return DayGroup(date: key, items: items)
+    // MARK: - 辅助逻辑
+
+    private func recordReadOnly(_ item: ScheduleItem) -> Bool {
+        switch item.kind {
+        case "ANNIVERSARY":
+            return model.anniversaryRecord(for: item)?.readOnly == true
+        case "REMINDER", "TASK":
+            return model.reminderRecord(for: item)?.readOnly == true
+        case "PLAN":
+            return model.planRecord(for: item)?.readOnly == true
+        case "PLAN_TASK":
+            return model.planRecord(id: item.planId)?.readOnly == true
+        case "RECORD":
+            return true
+        default:
+            return false
         }
-        dayGroups = groups
-        undated = response.undated ?? []
+    }
+
+    private func queueDelete(_ item: ScheduleItem) {
+        guard !item.blocksWrite, !recordReadOnly(item), let id = item.rawId else { return }
+        let title: String
+        if item.kind == "ANNIVERSARY" {
+            title = model.anniversaryRecord(for: item)?.name ?? item.displayTitle
+        } else {
+            title = item.displayTitle
+        }
+        pendingDelete = ScheduleHubDeleteTarget(
+            uid: item.identity,
+            title: title,
+            kind: item.kind,
+            rawId: id,
+            undated: nil
+        )
+    }
+
+    private func queueDeleteUndated(_ item: UndatedItem) {
+        guard let id = item.rawId else { return }
+        pendingDelete = ScheduleHubDeleteTarget(
+            uid: "undated-\(item.id)",
+            title: item.title ?? "",
+            kind: item.kind,
+            rawId: id,
+            undated: item
+        )
+    }
+
+    private func confirmDelete(_ target: ScheduleHubDeleteTarget) async {
+        pendingDelete = nil
+        if let undated = target.undated {
+            _ = await model.deleteUndated(undated)
+        } else {
+            _ = await model.deleteItem(kind: target.kind, id: target.rawId, title: target.title)
+        }
+    }
+
+    private func applyInitialAction() {
+        guard !didApplyAction, model.detailTarget == nil else { return }
+        if initialCreate {
+            guard env.session.isLoggedIn else { return }
+            didApplyAction = true
+            model.openCreate(date: model.selectedDate)
+        } else if model.viewMode == "list", let raw = initialFocus, let id = Int64(raw), id > 0 {
+            didApplyAction = true
+            let scheduled = model.listGroups.flatMap { $0.items }.first { $0.kind == "PLAN" && $0.rawId == id }
+            highlightedRow = scheduled?.id ?? model.undated.first { $0.kind == "PLAN" && $0.rawId == id }?.id
+        }
+    }
+
+    private func consumePendingDate() {
+        guard let date = env.router.pendingScheduleDate else { return }
+        env.router.pendingScheduleDate = nil
+        guard ScheduleLogic.isDateString(date) else { return }
+        model.viewMode = "calendar"
+        model.selectDate(date)
+        Task { await model.reloadPrimary() }
+    }
+
+    /// 处理通知/聊天里的 `/plan?kind=ANNIVERSARY&id=` 详情深链,
+    /// 等列表加载完成后按 id 打开对应纪念日/计划/提醒详情。
+    private func consumePendingDetail() {
+        guard let kind = env.router.pendingScheduleDetailKind,
+              let raw = env.router.pendingScheduleDetailId else { return }
+        env.router.pendingScheduleDetailKind = nil
+        env.router.pendingScheduleDetailId = nil
+        guard let id = Int64(raw) else { return }
+        let normalized = kind == "REMINDER" || kind == "TASK" ? "REMINDER" : kind
+        switch normalized {
+        case "ANNIVERSARY":
+            guard model.anniversaries.contains(where: { $0.id == id }) else { return }
+        case "PLAN":
+            guard model.plans.contains(where: { $0.id == id }) else { return }
+        case "REMINDER":
+            guard model.reminders.contains(where: { $0.id == id }) else { return }
+        default:
+            return
+        }
+        model.detailTarget = ScheduleDetailTarget(kind: normalized, itemId: id, event: nil)
+    }
+}
+
+// MARK: - 删除确认目标
+
+private struct ScheduleHubDeleteTarget: Identifiable {
+    let uid: String
+    let title: String
+    let kind: String
+    let rawId: Int64
+    let undated: UndatedItem?
+    var id: String { uid }
+}
+
+// MARK: - 宽屏 62/38 双栏
+
+private struct ScheduleWideColumnsLayout: Layout {
+    let spacing: CGFloat
+    let leftRatio: CGFloat
+
+    private func widths(_ total: CGFloat) -> (CGFloat, CGFloat) {
+        let usable = max(0, total - spacing)
+        let left = usable * leftRatio
+        return (left, usable - left)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else {
+            return subviews.first?.sizeThatFits(proposal) ?? .zero
+        }
+        let width = proposal.width ?? 0
+        let (leftWidth, rightWidth) = widths(width)
+        let leftHeight = subviews[0].sizeThatFits(ProposedViewSize(width: leftWidth, height: nil)).height
+        let rightHeight = subviews[1].sizeThatFits(ProposedViewSize(width: rightWidth, height: nil)).height
+        return CGSize(width: width, height: max(leftHeight, rightHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else {
+            subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
+            return
+        }
+        let (leftWidth, rightWidth) = widths(bounds.width)
+        subviews[0].place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY),
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: leftWidth, height: nil)
+        )
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX + leftWidth + spacing, y: bounds.minY),
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: rightWidth, height: nil)
+        )
     }
 }

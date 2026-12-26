@@ -1,16 +1,16 @@
 import SwiftUI
 import WebKit
+import UniformTypeIdentifiers
+import Combine
 
 /// 站内 Web 内容容器(游戏 / 模拟器 / 瓦舍炊烟 / 家圃时光等本身就是 Web 运行时的模块)。
-/// 以原生会话注入 Web 端登录态:
-/// - `localStorage.token` / `refreshToken` / `userInfo`(与 `stores/user.js` 同键)
-/// - Cookie `ihomy_at`(后端给私有照片、电子书、视频流鉴权)
-/// Web 端 401 自动续期轮换后的令牌在页面完成 / 退到后台时回写 Keychain,避免两边 refresh token 分叉。
+/// 普通续期凭证由宿主持有。只向站内主框架响应短期访问状态。
 struct WebModuleView: View {
     @Environment(AppEnvironment.self) private var env
     let path: String
     let title: String
     var query: [URLQueryItem] = []
+    var onCloseCall: (() -> Void)? = nil
 
     @StateObject private var model = WebContainerModel()
 
@@ -19,6 +19,20 @@ struct WebModuleView: View {
         ZStack(alignment: .top) {
             if let webView = model.webView {
                 WebViewRepresentable(webView: webView)
+                    .id(ObjectIdentifier(webView))
+                    .onReceive(webView.publisher(for: \.url)) { url in
+                        guard let url, HostSessionHandler.trusted(url) else { return }
+                        env.hostedPath = url.path
+                        env.hostedBack = { [weak webView] in
+                            guard let webView, webView.canGoBack else { return false }
+                            webView.goBack()
+                            return true
+                        }
+                    }
+                    .onDisappear {
+                        env.hostedPath = nil
+                        env.hostedBack = nil
+                    }
                     .opacity(model.isLoading && model.hasNeverFinished ? 0 : 1)
             } else {
                 ProgressView()
@@ -59,6 +73,18 @@ struct WebModuleView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let onCloseCall {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("结束并返回") {
+                        Task { @MainActor in
+                            if let view = model.webView, let url = view.url, HostSessionHandler.trusted(url) {
+                                _ = try? await view.evaluateJavaScript("window.dispatchEvent(new Event('ihomy-close-call'))")
+                            }
+                            onCloseCall()
+                        }
+                    }
+                }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
                     model.goBack()
@@ -82,18 +108,12 @@ struct WebModuleView: View {
                 .accessibilityLabel("刷新")
             }
         }
-        .task(id: "\(path)|\(env.session.familyScopeKey)") {
+        .task(id: "\(path)|\(env.session.familyScopeKey)|\(env.theme.theme.rawValue)|\(env.theme.mode.rawValue)") {
             guard let url = AppConfig.webURL(path, query: query) else {
                 model.errorMessage = "页面地址无效"
                 return
             }
-            await model.start(url: url, session: env.session)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
-            Task { await model.syncTokensBack(session: env.session) }
-        }
-        .onDisappear {
-            Task { await model.syncTokensBack(session: env.session) }
+            await model.start(url: url, session: env.session, theme: env.theme)
         }
     }
 }
@@ -106,6 +126,76 @@ private struct WebViewRepresentable: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 }
 
+// WKUserContentController 持有处理器，处理器只弱引用主应用会话。
+@MainActor
+private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithReply {
+    weak var session: SessionStore?
+    weak var theme: ThemeStore?
+    let scope: String
+    let generation: Int
+
+    init(session: SessionStore, theme: ThemeStore) {
+        self.session = session
+        self.theme = theme
+        self.scope = session.familyScopeKey
+        self.generation = session.sessionGeneration
+    }
+
+    static func trusted(_ url: URL) -> Bool {
+        AppConfig.isSameOrigin(url)
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard message.frameInfo.isMainFrame,
+              let url = message.frameInfo.request.url, Self.trusted(url),
+              let request = message.body as? [String: Any],
+              let action = request["action"] as? String,
+              let session, let theme, session.isLoggedIn, session.sessionGeneration == generation, session.familyScopeKey == scope else {
+            replyHandler(nil, "Session unavailable")
+            return
+        }
+        let sentToken = request["sentToken"] as? String ?? ""
+        Task { @MainActor [self] in
+            guard session.sessionGeneration == generation else {
+                replyHandler(nil, "Session changed")
+                return
+            }
+            let token: String?
+            switch action {
+            case "open":
+                token = await session.validAccessToken()
+            case "refresh" where !sentToken.isEmpty:
+                token = await session.refreshAfterUnauthorized(sentToken: sentToken)
+            case "logout" where sentToken == session.accessToken:
+                await session.logout()
+                replyHandler(true, nil)
+                return
+            default:
+                replyHandler(nil, "Unsupported session request")
+                return
+            }
+            guard let token, session.sessionGeneration == generation, session.familyScopeKey == scope, session.isLoggedIn,
+                  let user = session.user, let data = try? JSONEncoder().encode(user),
+                  let profile = try? JSONSerialization.jsonObject(with: data) else {
+                replyHandler(nil, "Session changed")
+                return
+            }
+            if let view = message.webView {
+                await WebContainerModel.setAuthCookie(token: token, webView: view)
+            }
+            guard session.sessionGeneration == generation, session.familyScopeKey == scope, token == session.accessToken else {
+                replyHandler(nil, "Session changed")
+                return
+            }
+            let appearance: [String: Any] = ["theme": theme.theme.rawValue, "mode": theme.mode.rawValue,
+                                             "autoMode": theme.autoMode]
+            replyHandler(["accessToken": token, "user": profile, "appearance": appearance], nil)
+        }
+    }
+}
+
 @MainActor
 final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     @Published var isLoading = false
@@ -115,40 +205,38 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     @Published var hasNeverFinished = true
     @Published private(set) var webView: WKWebView?
 
-    private weak var session: SessionStore?
     private var initialURL: URL?
-    private var didStart = false
+    private var currentScope: String?
     private var pickerDelegate: DocumentPickerDelegate?
 
-    private struct WebTokenSnapshot: Decodable {
-        let token: String
-        let refreshToken: String
-        let userInfo: String
-    }
-
-    func start(url: URL, session: SessionStore) async {
-        self.session = session
-        self.initialURL = url
-        if let webView {
-            await injectFreshState(webView: webView, session: session)
-            if webView.url == nil || !didStart { webView.load(URLRequest(url: url)) }
-            didStart = true
+    func start(url: URL, session: SessionStore, theme: ThemeStore) async {
+        guard HostSessionHandler.trusted(url) else {
+            errorMessage = "页面地址无效"
             return
         }
+        if currentScope == session.familyScopeKey, url == initialURL, let webView {
+            if let current = webView.url, HostSessionHandler.trusted(current) {
+                let preference: [String: Any] = ["theme": theme.theme.rawValue, "mode": theme.mode.rawValue,
+                                                  "autoMode": theme.autoMode]
+                _ = try? await webView.callAsyncJavaScript(
+                    "window.dispatchEvent(new CustomEvent('ihomy-appearance', { detail: preference }))",
+                    arguments: ["preference": preference], in: nil, in: .page
+                )
+            }
+            return
+        }
+        webView?.stopLoading()
+        webView = nil
+        currentScope = session.familyScopeKey
+        initialURL = url
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .default()
+        configuration.websiteDataStore = .nonPersistent()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        let contentController = WKUserContentController()
-        contentController.addUserScript(
-            WKUserScript(
-                source: Self.bootstrapScript(session: session),
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: true
-            )
+        configuration.userContentController.addScriptMessageHandler(
+            HostSessionHandler(session: session, theme: theme), contentWorld: .page, name: "ihomyHost"
         )
-        configuration.userContentController = contentController
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
         view.uiDelegate = self
@@ -157,16 +245,18 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         view.backgroundColor = .clear
         view.isOpaque = false
         webView = view
-        await setAuthCookie(token: session.accessToken, webView: view)
+        await Self.setAuthCookie(token: session.accessToken, webView: view)
+        guard !Task.isCancelled, self.webView === view, currentScope == session.familyScopeKey else { return }
         view.load(URLRequest(url: url))
-        didStart = true
     }
 
     func reload(session: SessionStore) {
         errorMessage = nil
         guard let webView else { return }
         Task {
-            await injectFreshState(webView: webView, session: session)
+            guard let token = await session.validAccessToken(), currentScope == session.familyScopeKey else { return }
+            await Self.setAuthCookie(token: token, webView: webView)
+            guard self.webView === webView, currentScope == session.familyScopeKey else { return }
             if webView.url != nil {
                 webView.reload()
             } else if let initialURL {
@@ -183,12 +273,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         webView?.goForward()
     }
 
-    private func injectFreshState(webView: WKWebView, session: SessionStore) async {
-        await setAuthCookie(token: session.accessToken, webView: webView)
-        _ = try? await webView.evaluateJavaScript(Self.tokenScript(session: session))
-    }
-
-    private func setAuthCookie(token: String, webView: WKWebView) async {
+    fileprivate static func setAuthCookie(token: String, webView: WKWebView) async {
         guard let host = AppConfig.serverOrigin.host, !token.isEmpty else { return }
         let store = webView.configuration.websiteDataStore.httpCookieStore
         let properties: [HTTPCookiePropertyKey: Any] = [
@@ -204,53 +289,6 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         }
     }
 
-    /// 把 Web 端 localStorage 里的最新令牌回写原生会话(Web 内 401 续期会轮换 refresh token)。
-    func syncTokensBack(session: SessionStore) async {
-        guard let webView else { return }
-        let script = "JSON.stringify({token: localStorage.getItem('token') || '', refreshToken: localStorage.getItem('refreshToken') || '', userInfo: localStorage.getItem('userInfo') || 'null'})"
-        guard let raw = try? await webView.evaluateJavaScript(script) as? String,
-              let data = raw.data(using: .utf8),
-              let snapshot = try? JSONDecoder().decode(WebTokenSnapshot.self, from: data) else {
-            return
-        }
-        let userJSON = snapshot.userInfo == "null" ? nil : snapshot.userInfo
-        session.adoptWebTokens(accessToken: snapshot.token, refreshToken: snapshot.refreshToken, userInfoJSON: userJSON)
-        if let token = await session.validAccessToken() {
-            await setAuthCookie(token: token, webView: webView)
-        }
-    }
-
-    // MARK: - 注入脚本
-
-    private static func jsString(_ value: String) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: [value]),
-              let array = String(data: data, encoding: .utf8),
-              array.count >= 2 else {
-            return "\"\""
-        }
-        return String(array.dropFirst().dropLast())
-    }
-
-    private static func tokenScript(session: SessionStore) -> String {
-        let userJSON = (try? JSONEncoder().encode(session.user))?.flatMap { String(data: $0, encoding: .utf8) } ?? "null"
-        return """
-        (function() {
-          try {
-            localStorage.setItem('token', \(jsString(session.accessToken)));
-            localStorage.setItem('refreshToken', \(jsString(session.refreshToken)));
-            var current = localStorage.getItem('userInfo');
-            if (!current || current === 'null') {
-              localStorage.setItem('userInfo', \(jsString(userJSON)));
-            }
-          } catch (e) {}
-        })();
-        """
-    }
-
-    private static func bootstrapScript(session: SessionStore) -> String {
-        tokenScript(session: session)
-    }
-
     // MARK: - WKNavigationDelegate
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -260,7 +298,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         }
         let scheme = url.scheme?.lowercased() ?? ""
         if scheme == "about" || scheme == "data" || scheme == "blob" || scheme == "javascript" {
-            decisionHandler(.allow)
+            decisionHandler(navigationAction.targetFrame?.isMainFrame == false ? .allow : .cancel)
             return
         }
         if scheme == "ihomy" {
@@ -271,9 +309,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             return
         }
         if scheme == "http" || scheme == "https" {
-            let host = url.host?.lowercased() ?? ""
-            let serverHost = AppConfig.serverOrigin.host?.lowercased() ?? ""
-            if host == serverHost || host.hasSuffix(".\(serverHost)") || serverHost.isEmpty {
+            if HostSessionHandler.trusted(url) || navigationAction.targetFrame?.isMainFrame == false {
                 decisionHandler(.allow)
             } else {
                 decisionHandler(.cancel)
@@ -295,9 +331,6 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         isLoading = false
         hasNeverFinished = false
         refreshNavigationState(webView)
-        if let session {
-            Task { await syncTokensBack(session: session) }
-        }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -328,7 +361,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if navigationAction.targetFrame == nil, let url = navigationAction.request.url {
-            if url.host == AppConfig.serverOrigin.host {
+            if HostSessionHandler.trusted(url) {
                 webView.load(URLRequest(url: url))
             } else {
                 UIApplication.shared.open(url)
@@ -338,6 +371,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     }
 
     /// 网页 `<input type="file">` 走系统文件选择器(音乐/图书/厨房图片上传等)。
+    @available(iOS 18.4, *)
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
         guard let presenter = topViewController() else {
             completionHandler(nil)
@@ -358,7 +392,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-        presentAlert(title: nil, message: message, buttons: ["好"], completion: completionHandler)
+        presentAlert(title: nil, message: message, buttons: ["好"]) { _ in completionHandler() }
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {

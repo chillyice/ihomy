@@ -15,11 +15,29 @@ struct RootView: View {
             case .booting:
                 SplashView()
             case .loggedOut:
-                LoginView()
+                if let share = env.router.publicShare {
+                    NavigationStack {
+                        RouteDestination(route: share)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("关闭") { env.router.publicShare = nil }
+                                }
+                            }
+                    }
+                    .id(share)
+                } else {
+                    LoginView()
+                }
             case .mustChangePassword:
                 ForcePasswordChangeView()
             case .authenticated:
-                MainTabView()
+                if env.appLock.requiresLock(for: env.session.user?.id) {
+                    DeviceLockView()
+                } else {
+                    MainTabView()
+                        .modifier(AutomaticDisplayModifier())
+                        .id("\(env.session.familyScopeKey):\(env.session.sessionGeneration)")
+                }
             }
         }
         .background {
@@ -34,9 +52,14 @@ struct RootView: View {
         }
         .tint(env.theme.palette.brand)
         .animation(.easeInOut(duration: 0.2), value: env.session.state)
+        .onChange(of: env.session.isLoggedIn ? env.session.user?.id : nil, initial: true) { _, user in
+            env.appLock.bind(user: user)
+        }
         .task(id: env.session.state) {
             if env.session.state == .authenticated {
                 env.activateAuthenticatedSession()
+            } else if env.session.state == .loggedOut {
+                env.activateLoggedOutSession()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .ihomyInternalDeepLink)) { note in

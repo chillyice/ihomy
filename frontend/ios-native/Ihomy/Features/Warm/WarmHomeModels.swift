@@ -107,8 +107,15 @@ struct WarmHomeSnapshot {
     var tasks: [TaskItem] = []
     var wishes: [WishItem] = []
     var weather: WarmWeather?
+    var weatherDetail: WarmWeatherDetail?
     var dailyImage: WarmDailyImage?
     var dailyKnowledge: String?
+    var financeList: [WarmFinanceProduct] = []
+    var itemHouse: WarmItemHouse?
+    var itemFloorPlan: WarmFloorPlanPayload?
+    var itemImgTransform: (x: Double, y: Double, k: Double)?
+    var itemImgSize: (w: Double, h: Double)?
+    var itemImage: UIImage?
 
     var photos: [PhotoItem] { home?.photos ?? [] }
     var family: FamilyInfo? { home?.family }
@@ -198,20 +205,56 @@ struct WarmResolvedWidget: Identifiable, Equatable {
     var isLinkCard: Bool {
         base == "weather" || base == "anni" || base == "finance"
     }
+    /// 对应 Web `cardKey(w) = w.dataKey || baseOf(w)`;只有 feed/reminder/finance/ledger/item/task/wish
+    /// 挂在 cardData 上,其余键查不到加载状态(不显示加载/错误占位)。
     var dataKey: String {
-        if id == "finance:trend" { return "ledger" }
-        switch kind {
-        case .photos: return "home"
-        case .feed: return "feed"
-        case .reminder: return "reminder"
-        case .anni: return "home"
-        case .finance: return "finance"
-        case .item: return "item"
-        case .task: return "task"
-        case .wish: return "wish"
-        case .weather: return "weather"
-        case .daily: return "daily"
-        case .link, .unknown: return ""
+        let raw: String
+        if id == "finance:trend" {
+            raw = "ledger"
+        } else {
+            switch kind {
+            case .feed: raw = "feed"
+            case .reminder: raw = "reminder"
+            case .finance: raw = "finance"
+            case .item: raw = "item"
+            case .task: raw = "task"
+            case .wish: raw = "wish"
+            default: raw = ""
+            }
+        }
+        return WarmCardDataKey.keys.contains(raw) ? raw : ""
+    }
+
+    /// 所属导航模块 code(对应 Web `w.kind === 'link' ? w.code : w.module`)。
+    var moduleCode: String? {
+        if case .link(let code) = kind { return code }
+        return module
+    }
+
+    /// 紧凑图标档点击直达路径(对应 Web `TILE_PATH` / 快捷入口 `w.path`)。
+    var tileRoute: NativeRoute? {
+        if case .link(let code) = kind { return WarmLinkMeta.meta(for: code)?.route }
+        switch base {
+        case "weather": return .weather
+        case "feed": return .blog
+        case "photos": return .album
+        case "anni": return .anniversary
+        case "finance": return .book
+        case "item": return .item
+        case "task": return .task
+        case "wish": return .wish
+        case "reminder": return .plan
+        default: return nil
+        }
+    }
+
+    /// 整卡可跳转(对应 Web `LINK_IDS = ['weather', 'anni', 'finance']` + `dest` 映射)。
+    var cardRoute: NativeRoute? {
+        switch base {
+        case "weather": return .weather
+        case "anni": return .anniversary
+        case "finance": return .book
+        default: return nil
         }
     }
 }
@@ -260,8 +303,42 @@ enum WarmWidgetCatalog {
     static let allowedSpans: Set<Int> = [1, 2, 4, 6, 8, 12]
     static let allowedRows: Set<Int> = [1, 2, 3, 4, 6]
 
+    /// 对应 Web `MODULE_DEFAULT_WIDGET`:同模块第一条即默认样式。
+    static let moduleDefaultWidget: [String: String] = {
+        var map: [String: String] = [:]
+        for item in defs {
+            if let module = item.module, map[module] == nil { map[module] = item.id }
+        }
+        return map
+    }()
+
+    /// 对应 Web `WIDGET_MODULE`。
+    static let widgetModule: [String: String] = {
+        var map: [String: String] = [:]
+        for item in defs { map[item.id] = item.module }
+        return map
+    }()
+
     static func def(for id: String) -> WarmWidgetDef? {
         defs.first { $0.id == id }
+    }
+
+    static func defaultWidgetId(for module: String) -> String? {
+        moduleDefaultWidget[module]
+    }
+
+    static func defaultSpan(_ id: String) -> Int {
+        def(for: id)?.span ?? 4
+    }
+
+    static func defaultRow(_ id: String) -> Int {
+        def(for: id)?.row ?? 2
+    }
+
+    /// 同功能的其它样式(对应 Web `siblingsOf`);无模块的组件(如 daily)没有兄弟样式。
+    static func siblings(of id: String) -> [WarmWidgetDef] {
+        guard let def = def(for: id), let module = def.module else { return [] }
+        return defs.filter { $0.module == module && $0.id != id }
     }
 
     static func resolve(_ entry: WarmWidgetLayout) -> WarmResolvedWidget? {
@@ -284,10 +361,11 @@ enum WarmWidgetCatalog {
             )
         }
         guard let def = def(for: id) else { return nil }
+        let resolvedBase = def.module.map { moduleDefaultWidget[$0] ?? def.id } ?? def.id
         return WarmResolvedWidget(
             id: id,
             module: def.module,
-            base: def.base,
+            base: resolvedBase,
             label: def.label,
             icon: def.icon,
             span: normalizedSpan(entry.span, fallback: def.span),
@@ -299,14 +377,27 @@ enum WarmWidgetCatalog {
     }
 
     /// 解析并规范化本地 / 服务端布局 JSON;空数组或无法解析时返回 nil(由调用方回落默认布局)。
+    /// 兼容 v1(字符串 id 数组)与 v3({ id, span, row, featured } 对象数组),缺省 span/row 取组件定义。
     static func parse(_ raw: String?) -> [WarmWidgetLayout]? {
         guard let raw, let data = raw.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode([WarmWidgetLayout].self, from: data) else {
+              let any = try? JSONSerialization.jsonObject(with: data),
+              let arr = any as? [Any], !arr.isEmpty else {
             return nil
         }
         var seen = Set<String>()
         var out: [WarmWidgetLayout] = []
-        for entry in decoded {
+        for item in arr {
+            let entry: WarmWidgetLayout
+            if let text = item as? String {
+                entry = WarmWidgetLayout(id: text, span: defaultSpan(text), row: defaultRow(text))
+            } else if let obj = item as? [String: Any], let id = obj["id"] as? String, !id.isEmpty {
+                let span = (obj["span"] as? NSNumber)?.intValue ?? defaultSpan(id)
+                let row = (obj["row"] as? NSNumber)?.intValue ?? defaultRow(id)
+                let featured = (obj["featured"] as? Bool) == true
+                entry = WarmWidgetLayout(id: id, span: span, row: row, featured: featured ? true : nil)
+            } else {
+                continue
+            }
             guard let resolved = resolve(entry), !seen.contains(resolved.id) else { continue }
             seen.insert(resolved.id)
             out.append(WarmWidgetLayout(id: resolved.id, span: resolved.span, row: resolved.row, featured: resolved.featured ? true : nil))
@@ -329,6 +420,364 @@ enum WarmWidgetCatalog {
     }
 }
 
+// MARK: - 可见性 / 纸面材质 / 理财与寻物模型
+
+/// 首页卡片的可见性口径(逐条对应 Web `WarmHome.vue`):
+/// - 记账:用户账本权限可读(`bookLevel` 为空时 OWNER 视为 MANAGE,其余 WRITE);
+/// - 游客隐藏需登录数据源:记账 / 寻物 / 悬赏 / 提醒。
+enum WarmHomeVisibility {
+    static let guestHiddenBases: Set<String> = ["finance", "item", "task", "reminder"]
+
+    static func canReadBook(_ user: AuthUser?, isLoggedIn: Bool) -> Bool {
+        guard isLoggedIn, let user else { return false }
+        let level = user.bookLevel ?? ""
+        let resolved = level.isEmpty ? (user.role == "OWNER" ? "MANAGE" : "WRITE") : level
+        return ["READ", "WRITE", "MANAGE"].contains(resolved)
+    }
+}
+
+/// 本机功能开关与显示模式(对应 Web `utils/featureGates.js` / `utils/displayMode.js`):
+/// 首页卡片按所属模块 code 判断是否显示;「仅成年人」在儿童模式下隐藏。
+enum WarmFeatureGateVisibility {
+    private static func scope(_ userId: Int64?) -> String {
+        if let userId { return String(userId) }
+        return "guest"
+    }
+
+    static func displayMode(userId: Int64?) -> String {
+        let key = "ihomy:display-mode:u\(scope(userId)):v1"
+        if let data = UserDefaults.standard.data(forKey: key),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let mode = obj["mode"] as? String,
+           ["normal", "elder", "child"].contains(mode) {
+            return mode
+        }
+        if let raw = UserDefaults.standard.string(forKey: key),
+           let data = raw.data(using: .utf8),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let mode = obj["mode"] as? String,
+           ["normal", "elder", "child"].contains(mode) {
+            return mode
+        }
+        return "normal"
+    }
+
+    static func state(featureId: String, userId: Int64?) -> String {
+        let key = "ihomy:feature-gates:u\(scope(userId)):v1"
+        let raw: String?
+        if let text = UserDefaults.standard.string(forKey: key) {
+            raw = text
+        } else if let data = UserDefaults.standard.data(forKey: key) {
+            raw = String(data: data, encoding: .utf8)
+        } else {
+            raw = nil
+        }
+        guard let raw, let data = raw.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+              let saved = obj[featureId] else { return "on" }
+        return ["on", "off", "adult"].contains(saved) ? saved : "on"
+    }
+
+    static func isVisible(featureId: String?, userId: Int64?) -> Bool {
+        guard let featureId, !featureId.isEmpty else { return true }
+        let value = state(featureId: featureId, userId: userId)
+        if value == "off" { return false }
+        if value == "adult" { return displayMode(userId: userId) != "child" }
+        return true
+    }
+}
+
+/// `/public/sun-info` 仅取当前太阳高度角(用于天气活窗夜景阈值,对应 Web `windowLight.js`)。
+struct WarmSunInfo: Decodable {
+    let current: WarmSunCurrent?
+}
+
+struct WarmSunCurrent: Decodable {
+    let altitude: Double?
+}
+
+/// 手绘卡片纸材选择(对应 `utils/warmMaterials.js` 的 `materialSeed` / `keyedDraw` / `cardPaper`)。
+/// 种子在进程生命周期内固定,同一卡片每次渲染得到同一款纸。
+enum WarmPaperMaterial {
+    static let materialSeed: UInt32 = UInt32.random(in: 0...UInt32.max)
+
+    static func keyedDraw(_ key: String, seed: UInt32 = materialSeed) -> Double {
+        var hash = seed
+        for scalar in key.unicodeScalars {
+            hash = (hash ^ scalar.value) &* 16777619
+        }
+        return mulberry32(hash)
+    }
+
+    /// 与 Web `seededRng` 同构的确定性伪随机(只取 [0, 1))。
+    private static func mulberry32(_ input: UInt32) -> Double {
+        var t = input &+ 0x6D2B79F5
+        t = (t ^ (t >> 15)) &* (1 | t)
+        t = (t &+ ((t ^ (t >> 7)) &* (61 | t))) ^ t
+        return Double((t ^ (t >> 14)) >> 0) / 4294967296.0
+    }
+
+    static func surface(for key: String, seed: UInt32 = materialSeed) -> WarmPaintedSurface {
+        let draw = keyedDraw("paper:" + key, seed: seed)
+        let index = Int((draw * 3).rounded(.down))
+        switch index {
+        case 1: return .pressed
+        case 2: return .laid
+        default: return .normal
+        }
+    }
+}
+
+/// 理财持仓产品(`/finance/list` 只取持仓汇总需要的最小字段;`summarizePortfolio` 同口径)。
+struct WarmFinanceProduct: Decodable, Identifiable {
+    let id: Int64?
+    let name: String?
+    let principal: Double?
+    let status: String?
+    let startDate: String?
+    let endDate: String?
+    let termMonths: Int?
+
+    var identity: String { String(id ?? 0) }
+}
+
+enum WarmPortfolio {
+    static let excludedStatuses: Set<String> = ["REDEEMED", "CANCELLED"]
+
+    /// 持仓笔数 + 本金合计(元):已赎回 / 已作废不计,其余(含到期未赎回)按本金入账。
+    static func holding(_ list: [WarmFinanceProduct]) -> (count: Int, principal: Double) {
+        var count = 0
+        var cents: Int64 = 0
+        for p in list {
+            let status = (p.status ?? "").uppercased()
+            if excludedStatuses.contains(status) { continue }
+            count += 1
+            cents += Int64(((p.principal ?? 0) * 100).rounded())
+        }
+        return (count, Double(cents) / 100.0)
+    }
+}
+
+struct WarmItemHouse: Decodable, Identifiable {
+    let id: Int64
+    let name: String?
+    let floorPlans: String?
+}
+
+/// `/item/floor-plan` 返回(字段与 Web `itemApi.floorPlan` 一致)。
+struct WarmFloorPlanPayload: Decodable {
+    let houseId: Int64?
+    let houseName: String?
+    let floor: Int?
+    let imageUrl: String?
+    let scale: Double?
+    let rooms: [WarmFloorRoom]?
+    let furnitures: [WarmFloorFurniture]?
+    let items: [WarmFloorItem]?
+}
+
+struct WarmFloorRoom: Decodable {
+    let id: Int64?
+    let name: String?
+    let geometry: String?
+    let floor: Int?
+}
+
+struct WarmFloorFurniture: Decodable {
+    let id: Int64?
+    let name: String?
+    let x: Double?
+    let y: Double?
+    let w: Double?
+    let h: Double?
+    let roomId: Int64?
+}
+
+struct WarmFloorItem: Decodable {
+    let id: Int64?
+    let name: String?
+    let furnitureId: Int64?
+    let roomId: Int64?
+    let relX: Double?
+    let relY: Double?
+}
+
+struct WarmFloorPoint: Decodable, Equatable {
+    let x: Double
+    let y: Double
+}
+
+enum WarmFloorPlan {
+    /// 默认楼层:有 1 楼选 1 楼,否则选最高层,无配置回落 1 楼(对应 `pickDefaultFloor`)。
+    static func defaultFloor(_ floorPlans: String?) -> Int {
+        var floors = Set<Int>()
+        if let raw = floorPlans, let data = raw.data(using: .utf8),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            for key in obj.keys where key != "floorOrder" {
+                if let value = Int(key) { floors.insert(value) }
+            }
+        }
+        if floors.contains(1) { return 1 }
+        if let maxFloor = floors.max() { return maxFloor }
+        return 1
+    }
+
+    static func imageTransform(_ floorPlans: String?, floor: Int) -> (x: Double, y: Double, k: Double)? {
+        guard let raw = floorPlans, let data = raw.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let cfg = obj[String(floor)] as? [String: Any],
+              let img = cfg["img"] as? [String: Any] else { return nil }
+        let x = (img["x"] as? NSNumber)?.doubleValue ?? 0
+        let y = (img["y"] as? NSNumber)?.doubleValue ?? 0
+        let k = (img["k"] as? NSNumber)?.doubleValue ?? 1
+        return (x, y, k)
+    }
+}
+
+struct WarmFloorRoomPoint: Identifiable {
+    let id: Int64
+    let name: String
+    let points: [WarmFloorPoint]
+    let cx: Double
+    let cy: Double
+}
+
+struct WarmFloorFurnitureBox: Identifiable {
+    let id: Int64
+    let name: String
+    let x: Double
+    let y: Double
+    let w: Double
+    let h: Double
+}
+
+struct WarmFloorItemDot: Identifiable {
+    let id: Int64
+    let name: String
+    let ax: Double
+    let ay: Double
+}
+
+/// 户型图预览视图模型(对应 `itemFloorPlanView`):自适应包围盒、底图变换、命中房间。
+struct WarmFloorPlanView {
+    let rooms: [WarmFloorRoomPoint]
+    let furnitures: [WarmFloorFurnitureBox]
+    let items: [WarmFloorItemDot]
+    let imageUrl: String?
+    let imgTransform: (x: Double, y: Double, k: Double)?
+    let viewBox: CGRect
+
+    static func build(
+        _ fp: WarmFloorPlanPayload?,
+        imgTransform: (x: Double, y: Double, k: Double)?,
+        imageSize: (w: Double, h: Double)?
+    ) -> WarmFloorPlanView? {
+        guard let fp else { return nil }
+        var rooms: [(id: Int64, name: String, poly: [WarmFloorPoint])] = []
+        for raw in fp.rooms ?? [] {
+            guard let id = raw.id, let geometry = raw.geometry,
+                  let data = geometry.data(using: .utf8),
+                  let poly = try? JSONDecoder().decode([WarmFloorPoint].self, from: data),
+                  poly.count >= 3 else { continue }
+            rooms.append((id, raw.name ?? "", poly))
+        }
+        let hasFurn = (fp.furnitures ?? []).contains { $0.x != nil }
+        if rooms.isEmpty && !hasFurn && (fp.imageUrl?.isEmpty ?? true) { return nil }
+
+        var roomPts: [WarmFloorRoomPoint] = []
+        var roomBox: [Int64: (minX: Double, minY: Double, maxX: Double, maxY: Double)] = [:]
+        for room in rooms {
+            let xs = room.poly.map { $0.x }
+            let ys = room.poly.map { $0.y }
+            guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { continue }
+            roomBox[room.id] = (minX, minY, maxX, maxY)
+            roomPts.append(WarmFloorRoomPoint(
+                id: room.id,
+                name: room.name,
+                points: room.poly,
+                cx: (minX + maxX) / 2,
+                cy: (minY + maxY) / 2
+            ))
+        }
+        let furnitures: [WarmFloorFurnitureBox] = (fp.furnitures ?? []).compactMap { f in
+            guard let id = f.id, let x = f.x, let y = f.y else { return nil }
+            return WarmFloorFurnitureBox(id: id, name: f.name ?? "", x: x, y: y, w: f.w ?? 0, h: f.h ?? 0)
+        }
+        let furnitureById = Dictionary(uniqueKeysWithValues: furnitures.map { ($0.id, $0) })
+        var items: [WarmFloorItemDot] = []
+        for it in fp.items ?? [] {
+            guard let id = it.id else { continue }
+            let relX = it.relX ?? 0.5
+            let relY = it.relY ?? 0.5
+            var ax: Double?
+            var ay: Double?
+            if let fid = it.furnitureId, let f = furnitureById[fid] {
+                ax = f.x + relX * f.w
+                ay = f.y + relY * f.h
+            } else if let rid = it.roomId, let b = roomBox[rid] {
+                ax = b.minX + relX * (b.maxX - b.minX)
+                ay = b.minY + relY * (b.maxY - b.minY)
+            }
+            if let ax, let ay {
+                items.append(WarmFloorItemDot(id: id, name: it.name ?? "", ax: ax, ay: ay))
+            }
+        }
+
+        var minX = Double.infinity, minY = Double.infinity
+        var maxX = -Double.infinity, maxY = -Double.infinity
+        func collect(_ x: Double, _ y: Double) {
+            minX = min(minX, x)
+            maxX = max(maxX, x)
+            minY = min(minY, y)
+            maxY = max(maxY, y)
+        }
+        for room in rooms { for pt in room.poly { collect(pt.x, pt.y) } }
+        for f in furnitures { collect(f.x, f.y); collect(f.x + f.w, f.y + f.h) }
+        for it in items { collect(it.ax, it.ay) }
+        if let imageUrl = fp.imageUrl, !imageUrl.isEmpty, let t = imgTransform, let size = imageSize, size.w > 0 {
+            collect(t.x, t.y)
+            collect(t.x + size.w * t.k, t.y + size.h * t.k)
+        }
+        if !minX.isFinite || !minY.isFinite {
+            minX = 0
+            minY = 0
+            maxX = 100
+            maxY = 100
+        }
+        let pad = 26.0
+        let rect = CGRect(
+            x: minX - pad,
+            y: minY - pad,
+            width: maxX - minX + pad * 2,
+            height: maxY - minY + pad * 2
+        )
+        return WarmFloorPlanView(
+            rooms: roomPts,
+            furnitures: furnitures,
+            items: items,
+            imageUrl: (fp.imageUrl?.isEmpty == false) ? fp.imageUrl : nil,
+            imgTransform: imgTransform,
+            viewBox: rect
+        )
+    }
+}
+
+/// `/task/list` 兼容数组与 `{ records: [...] }` 两种返回形状。
+struct WarmTaskList: Decodable {
+    let items: [TaskItem]
+
+    init(from decoder: Decoder) throws {
+        if let list = try? decoder.singleValueContainer().decode([TaskItem].self) {
+            items = list
+            return
+        }
+        let keyed = try decoder.container(keyedBy: CodingKeys.self)
+        items = (try? keyed.decode([TaskItem].self, forKey: .records)) ?? []
+    }
+
+    private enum CodingKeys: String, CodingKey { case records }
+}
+
 // MARK: - 快捷入口(link:<code>)
 
 struct WarmLinkMeta {
@@ -338,31 +787,31 @@ struct WarmLinkMeta {
 
     static func meta(for code: String) -> WarmLinkMeta? {
         switch code {
-        case "blog": return WarmLinkMeta(label: "小窝", icon: "📝", route: .blog)
-        case "diary": return WarmLinkMeta(label: "日记", icon: "📖", route: .diary)
+        case "blog": return WarmLinkMeta(label: "博客", icon: "📝", route: .blog)
+        case "diary": return WarmLinkMeta(label: "日记本", icon: "📖", route: .diary)
         case "album": return WarmLinkMeta(label: "相册", icon: "📷", route: .album)
         case "cinema": return WarmLinkMeta(label: "放映厅", icon: "🎬", route: .cinema)
         case "music": return WarmLinkMeta(label: "音乐", icon: "🎵", route: .music)
-        case "library": return WarmLinkMeta(label: "图书", icon: "📚", route: .library)
-        case "item": return WarmLinkMeta(label: "寻物", icon: "📦", route: .item)
+        case "library": return WarmLinkMeta(label: "书架", icon: "📚", route: .library)
+        case "item": return WarmLinkMeta(label: "物品定位", icon: "📦", route: .item)
         case "kitchen": return WarmLinkMeta(label: "厨房", icon: "🍳", route: .kitchen)
         case "anniversary": return WarmLinkMeta(label: "纪念日", icon: "🎂", route: .anniversary)
-        case "points": return WarmLinkMeta(label: "积分", icon: "🏆", route: .web(path: "/points", title: "积分"))
-        case "achievement": return WarmLinkMeta(label: "成就", icon: "🥇", route: .web(path: "/achievements", title: "成就"))
-        case "task": return WarmLinkMeta(label: "悬赏任务", icon: "🎯", route: .task)
-        case "reminder": return WarmLinkMeta(label: "提醒", icon: "🔔", route: .reminder)
+        case "points": return WarmLinkMeta(label: "积分商城", icon: "🏆", route: .points)
+        case "achievement": return WarmLinkMeta(label: "成就墙", icon: "🥇", route: .achievements)
+        case "task": return WarmLinkMeta(label: "任务悬赏", icon: "🎯", route: .task)
+        case "reminder": return WarmLinkMeta(label: "今日", icon: "🔔", route: .plan)
         case "plan": return WarmLinkMeta(label: "家庭计划", icon: "📋", route: .plan)
         case "wish": return WarmLinkMeta(label: "愿望单", icon: "⭐", route: .wish)
-        case "book": return WarmLinkMeta(label: "记账", icon: "💰", route: .book)
-        case "tree": return WarmLinkMeta(label: "家族树", icon: "🌳", route: .tree)
+        case "book": return WarmLinkMeta(label: "记账本", icon: "💰", route: .book)
+        case "tree": return WarmLinkMeta(label: "家谱", icon: "🌳", route: .tree)
         case "tools": return WarmLinkMeta(label: "工具箱", icon: "🧰", route: .tools)
         case "member": return WarmLinkMeta(label: "家庭成员", icon: "👨‍👩‍👧", route: .member)
-        case "storage": return WarmLinkMeta(label: "文件", icon: "🗂", route: .web(path: "/storage/files", title: "文件"))
-        case "chat": return WarmLinkMeta(label: "聊天", icon: "💬", route: .chat)
-        case "games": return WarmLinkMeta(label: "游戏", icon: "🎮", route: .games)
-        case "vault": return WarmLinkMeta(label: "保险箱", icon: "🔐", route: .web(path: "/vault", title: "保险箱"))
+        case "storage": return WarmLinkMeta(label: "文件浏览", icon: "🗂", route: .storageFiles)
+        case "chat": return WarmLinkMeta(label: "聊天室", icon: "💬", route: .chat)
+        case "games": return WarmLinkMeta(label: "小游戏", icon: "🎮", route: .games)
+        case "vault": return WarmLinkMeta(label: "保险箱", icon: "🔐", route: .vault)
         case "iot": return WarmLinkMeta(label: "智能家居", icon: "🏠", route: .iot)
-        case "help": return WarmLinkMeta(label: "帮助", icon: "❓", route: .web(path: "/help", title: "帮助"))
+        case "help": return WarmLinkMeta(label: "帮助", icon: "❓", route: .help)
         case "announcement": return WarmLinkMeta(label: "家庭公告", icon: "📢", route: .announcements)
         case "recycle": return WarmLinkMeta(label: "回收站", icon: "🗑", route: .recycle)
         default:
@@ -404,7 +853,7 @@ enum WarmFeed {
         case "blog": return "博客"
         case "diary": return "日记"
         case "photo": return "照片"
-        case "video": return "视频"
+        case "video": return "放映厅"
         case "wish": return "愿望"
         case "task": return "任务"
         case "recipe": return "菜谱"
@@ -436,19 +885,35 @@ enum WarmFeed {
         }
     }
 
+    static func firstImage(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        let raw = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard raw.hasPrefix("[") || raw.hasPrefix("{") else { return raw.isEmpty ? nil : raw }
+        guard let data = raw.data(using: .utf8),
+              let parsed = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        if let array = parsed as? [Any] {
+            if let first = array.first as? String { return first }
+            if let first = array.first as? [String: Any], let url = first["url"] as? String { return url }
+            return nil
+        }
+        if let obj = parsed as? [String: Any] { return obj["url"] as? String }
+        return nil
+    }
+
     static func cover(_ item: FeedItem) -> String? {
         if let cover = item.coverImage, !cover.isEmpty { return cover }
-        if let first = item.urls?.first, !first.isEmpty { return first }
+        if let first = firstImage(item.images) { return first }
+        if let first = firstImage(item.urls?.first) { return first }
         return nil
     }
 
     static func route(_ item: FeedItem) -> NativeRoute? {
         switch item.type {
         case "blog":
-            if let id = item.rawId { return .web(path: "/blog/\(id)", title: "小窝") }
+            if let id = item.rawId { return .blogDetail(String(id)) }
             return .blog
         case "recipe":
-            if let id = item.rawId { return .web(path: "/kitchen/recipe/\(id)", title: "厨房") }
+            if let id = item.rawId { return .kitchenRecipeDetail(String(id)) }
             return .kitchen
         case "diary": return .diary
         case "photo": return .album
@@ -472,7 +937,7 @@ struct WarmAgendaItem: Identifiable {
     var icon: String { kind == "reminder" ? "🔔" : "📋" }
     var meta: String {
         if !time.isEmpty { return time }
-        return overdueDays > 0 ? "逾期 \(overdueDays) 天" : ""
+        return overdueDays > 0 ? "已逾期 \(overdueDays) 天" : ""
     }
 }
 
@@ -599,6 +1064,30 @@ enum WarmDate {
 
 func warmMoney(_ value: Double?) -> String {
     String(format: "%.2f", value ?? 0)
+}
+
+/// 千分位金额(对应 Web `formatYuan`:zh-CN 分组 + 2 位小数),收支趋势合计使用。
+func warmYuan(_ value: Double?) -> String {
+    let formatter = NumberFormatter()
+    formatter.locale = Locale(identifier: "zh_CN")
+    formatter.numberStyle = .decimal
+    formatter.minimumFractionDigits = 2
+    formatter.maximumFractionDigits = 2
+    return formatter.string(from: NSNumber(value: value ?? 0)) ?? String(format: "%.2f", value ?? 0)
+}
+
+/// 天气日期 `M/d`(对应 `new Date(fxDate).toLocaleDateString(i18n.locale, { month: 'numeric', day: 'numeric', timeZone: 'UTC' })`)。
+func warmMonthDay(_ raw: String?) -> String {
+    guard let raw, !raw.isEmpty else { return "—" }
+    let trimmed = String(raw.prefix(10))
+    let parts = trimmed.split(separator: "-")
+    guard parts.count >= 3, let month = Int(parts[1]), let day = Int(parts[2]) else { return "—" }
+    return "\(month)/\(day)"
+}
+
+/// 首页卡片数据源键:只有这些键挂在 Web `cardData` 上,其余组件不显示加载/错误占位。
+enum WarmCardDataKey {
+    static let keys: Set<String> = ["feed", "reminder", "finance", "ledger", "wish", "task", "item"]
 }
 
 // MARK: - 色相与行数档位
@@ -803,6 +1292,7 @@ struct WarmMoreLink: View {
 struct WarmListRowView<Content: View>: View {
     @Environment(AppEnvironment.self) private var env
     var verticalPadding: CGFloat = 9
+    var showsDivider: Bool = true
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -811,10 +1301,13 @@ struct WarmListRowView<Content: View>: View {
             HStack(spacing: 8) {
                 content()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, verticalPadding)
-            Rectangle()
-                .fill(palette.line)
-                .frame(height: 1)
+            if showsDivider {
+                Rectangle()
+                    .fill(palette.line)
+                    .frame(height: 1)
+            }
         }
     }
 }

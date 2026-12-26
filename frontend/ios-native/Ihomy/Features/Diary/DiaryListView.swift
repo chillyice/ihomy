@@ -1,356 +1,289 @@
 import SwiftUI
 
-struct DiaryPage: Decodable {
-    let records: [DiaryItem]?
-    let total: Int?
-    let current: Int?
-    let pages: Int?
+private struct DiaryShelf {
+    let authorId: Int64
+    let authorName: String
+    let items: [DiaryItem]
+    let latest: DiaryItem?
 }
 
-struct DiaryItem: Decodable, Identifiable {
-    let id: Int64
-    let content: String?
-    let mood: String?
-    let weather: String?
-    let images: String?
-    let doodle: String?
-    let likeCount: Int?
-    let authorName: String?
-    let visibility: String?
-    let createdAt: String?
-    let readOnly: Bool?
-
-    var imagePaths: [String] {
-        guard let images, !images.isEmpty else { return [] }
-        return images
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-    }
-}
-
-struct DiaryRequest: Encodable {
-    let content: String
-    let mood: String?
-    let weather: String?
-    let visibility: String?
-    let images: String?
-    let doodle: String?
-    let date: String?
-}
-
-/// 生活日志(日记):按月/分页浏览,支持写日记与删除。
+/// 日记列表（书架）：按作者聚合，每位家人一本手账，按最近记录排序。
 struct DiaryListView: View {
     @Environment(AppEnvironment.self) private var env
 
     @State private var items: [DiaryItem] = []
-    @State private var current = 1
-    @State private var pages = 1
     @State private var loading = false
     @State private var errorText: String?
-    @State private var showEditor = false
-    @State private var editingItem: DiaryItem?
-    @State private var confirmDeleteId: Int64?
+    @State private var refreshToken = 0
+    @State private var route: DiaryListRoute?
+
+    private var mobile: Bool { env.layout.isMobileLayout }
+
+    private var shelves: [DiaryShelf] {
+        var grouped: [Int64: [DiaryItem]] = [:]
+        for item in items {
+            grouped[item.authorId ?? 0, default: []].append(item)
+        }
+        return grouped.map { authorId, list in
+            let sorted = list.sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") }
+            let latest = sorted.first
+            var name = sorted.compactMap { $0.authorName }.first(where: { !$0.isEmpty }) ?? ""
+            if name.isEmpty {
+                if let uid = env.session.user?.id, uid == authorId {
+                    name = env.session.user?.displayName ?? "我"
+                } else {
+                    name = authorId == 0 ? "家人" : "家人 \(authorId)"
+                }
+            }
+            return DiaryShelf(authorId: authorId, authorName: name, items: sorted, latest: latest)
+        }
+        .sorted { ($0.latest?.createdAt ?? "") > ($1.latest?.createdAt ?? "") }
+    }
 
     var body: some View {
         let palette = env.theme.palette
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 if let errorText {
-                    ErrorBanner(message: errorText) { Task { await reload() } }
+                    ErrorBanner(message: errorText) { refreshToken += 1 }
                 }
                 if loading && items.isEmpty {
-                    LoadingBlock()
+                    LoadingBlock().padding(.top, 60)
                 } else if items.isEmpty {
-                    EmptyStateView(icon: "book.closed", title: "还没有日记", message: "记下今天的心情与天气。")
-                } else {
-                    ForEach(items) { item in
-                        diaryCard(item, palette: palette)
-                    }
-                    paginationBar(palette: palette)
-                }
-            }
-            .ihomyCardList()
-        }
-        .ihomyPageBackground(palette)
-        .navigationTitle("日记")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    editingItem = nil
-                    showEditor = true
-                } label: {
-                    Image(systemName: "square.and.pencil")
-                }
-                .accessibilityLabel("写日记")
-            }
-        }
-        .task { await reload() }
-        .refreshable { await reload() }
-        .sheet(isPresented: $showEditor) {
-            DiaryEditorView(existing: editingItem) {
-                Task { await reload() }
-            }
-        }
-        .confirmationDialog("删除这篇日记?", isPresented: Binding(get: { confirmDeleteId != nil }, set: { if !$0 { confirmDeleteId = nil } }), titleVisibility: .visible) {
-            Button("删除", role: .destructive) {
-                if let id = confirmDeleteId { Task { await deleteItem(id) } }
-                confirmDeleteId = nil
-            }
-            Button("取消", role: .cancel) { confirmDeleteId = nil }
-        }
-    }
-
-    private func diaryCard(_ item: DiaryItem, palette: ThemePalette) -> some View {
-        CardBox(padding: 14) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    if let author = item.authorName, !author.isEmpty {
-                        Text(author)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(palette.text)
-                    }
-                    if let mood = item.mood, !mood.isEmpty {
-                        TagChip(text: mood)
-                    }
-                    if let weather = item.weather, !weather.isEmpty {
-                        TagChip(text: weather, tint: palette.textSecondary)
-                    }
-                    Spacer()
-                    if let createdAt = item.createdAt {
-                        Text(createdAt)
-                            .font(.caption2)
-                            .foregroundStyle(palette.textTertiary)
-                    }
-                }
-                if let content = item.content, !content.isEmpty {
-                    Text(content)
-                        .font(.body)
-                        .foregroundStyle(palette.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                let paths = item.imagePaths
-                if !paths.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(paths, id: \.self) { path in
-                                RemoteImage(path: path, contentMode: .fill, thumbnail: true)
-                                    .frame(width: 96, height: 96)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    VStack(spacing: 12) {
+                        EmptyStateView(icon: "book.closed", title: "还没有日记")
+                        if env.session.isLoggedIn {
+                            BlogActionButton(title: "写日记", icon: "square.and.pencil", primary: true) {
+                                route = .edit(nil)
                             }
                         }
                     }
-                }
-                HStack(spacing: 12) {
-                    if item.likeCount ?? 0 > 0 {
-                        Text("喜欢 \(item.likeCount ?? 0)")
-                            .font(.caption2)
-                            .foregroundStyle(palette.textTertiary)
-                    }
-                    if item.readOnly == true {
-                        Text("只读共享")
-                            .font(.caption2)
-                            .foregroundStyle(palette.textTertiary)
-                    }
-                    Spacer()
-                    if item.readOnly != true {
-                        Button("编辑") {
-                            editingItem = item
-                            showEditor = true
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 50)
+                } else {
+                    LazyVGrid(
+                        columns: mobile
+                            ? Array(repeating: GridItem(.flexible(), spacing: 18, alignment: .top), count: 2)
+                            : [GridItem(.adaptive(minimum: 180), spacing: 26, alignment: .top)],
+                        alignment: .leading,
+                        spacing: mobile ? 14 : 22
+                    ) {
+                        ForEach(shelves, id: \.authorId) { shelf in
+                            Button {
+                                route = .book(String(shelf.authorId))
+                            } label: {
+                                DiaryShelfBook(shelf: shelf, mobile: mobile)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(shelf.authorName) 的日记本，\(shelf.items.count) 篇日记")
                         }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(palette.brand)
-                        Button("删除") { confirmDeleteId = item.id }
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(palette.danger)
                     }
                 }
             }
+            .padding(.horizontal, mobile ? 14 : 24)
+            .padding(.top, 14)
+            .padding(.bottom, 30)
+            .frame(maxWidth: 1180)
+            .frame(maxWidth: .infinity)
         }
-    }
-
-    private func paginationBar(palette: ThemePalette) -> some View {
-        HStack {
-            Button("上一页") { Task { await go(current - 1) } }
-                .disabled(current <= 1 || loading)
-            Spacer()
-            Text("第 \(current)/\(max(pages, 1)) 页")
-                .font(.caption)
-                .foregroundStyle(palette.textSecondary)
-            Spacer()
-            Button("下一页") { Task { await go(current + 1) } }
-                .disabled(current >= pages || loading)
+        .ihomyPageBackground(palette)
+        .navigationTitle("日记本")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { refreshToken += 1 }
+        .task(id: refreshToken) { await load() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 12) {
+                    if env.session.isLoggedIn {
+                        Button {
+                            route = .edit(nil)
+                        } label: {
+                            if mobile {
+                                Image(systemName: "square.and.pencil")
+                            } else {
+                                Label("写日记", systemImage: "square.and.pencil")
+                            }
+                        }
+                        .accessibilityLabel("写日记")
+                    }
+                    Button {
+                        refreshToken += 1
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .accessibilityLabel("刷新")
+                }
+            }
         }
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(palette.brand)
-        .padding(.vertical, 6)
-    }
-
-    private func go(_ page: Int) async {
-        guard page >= 1 else { return }
-        current = page
-        await load()
-    }
-
-    private func reload() async {
-        current = 1
-        await load()
+        .navigationDestination(item: $route) { target in
+            switch target {
+            case .book(let authorId):
+                DiaryBookView(authorId: authorId, onChanged: { refreshToken += 1 })
+            case .edit(let id):
+                DiaryEditView(diaryId: id, onSaved: { refreshToken += 1 })
+            }
+        }
     }
 
     private func load() async {
-        loading = true
+        if items.isEmpty { loading = true }
         errorText = nil
-        defer { loading = false }
         do {
             let page: DiaryPage = try await env.api.get("/diary/list", query: [
-                URLQueryItem(name: "current", value: "\(current)"),
-                URLQueryItem(name: "size", value: "20")
+                URLQueryItem(name: "current", value: "1"),
+                URLQueryItem(name: "size", value: "200")
             ])
             items = page.records ?? []
-            pages = max(page.pages ?? 1, 1)
-            if let serverCurrent = page.current { current = serverCurrent }
         } catch {
             errorText = apiMessage(error)
         }
-    }
-
-    private func deleteItem(_ id: Int64) async {
-        do {
-            try await env.api.deleteVoid("/diary/\(id)")
-            await load()
-        } catch {
-            errorText = apiMessage(error)
-        }
+        loading = false
     }
 }
 
-/// 写日记/编辑日记。
-struct DiaryEditorView: View {
+// MARK: - 手账封面
+
+private struct DiaryShelfBook: View {
     @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
+    let shelf: DiaryShelf
+    let mobile: Bool
 
-    let existing: DiaryItem?
-    var onSaved: () -> Void
+    private var variant: Int { DiaryCatalog.coverVariant(shelf.authorId) }
 
-    @State private var content = ""
-    @State private var mood = ""
-    @State private var weather = ""
-    @State private var images = ""
-    @State private var visibility = "FAMILY"
-    @State private var saving = false
-    @State private var errorText: String?
-    @State private var loaded = false
-
-    private let moods = ["开心", "平静", "难过", "生气", "期待", "疲惫"]
-    private let visibilityOptions = ["PUBLIC", "CIRCLE", "FAMILY", "PRIVATE"]
+    private var palette: ThemePalette { env.theme.palette }
 
     var body: some View {
-        let palette = env.theme.palette
-        NavigationStack {
-            Form {
-                Section("今天") {
-                    TextField("心情", text: $mood)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(moods, id: \.self) { value in
-                                Button(value) { mood = value }
-                                    .font(.caption.weight(mood == value ? .semibold : .regular))
-                                    .foregroundStyle(mood == value ? palette.brandText : palette.textSecondary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(mood == value ? palette.brand : palette.background, in: Capsule())
-                            }
-                        }
-                    }
-                    TextField("天气", text: $weather)
-                }
-                .listRowBackground(palette.card)
-                Section("正文") {
-                    TextEditor(text: $content)
-                        .frame(minHeight: 200)
-                        .scrollContentBackground(.hidden)
-                        .background(palette.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                .listRowBackground(palette.card)
-                Section("图片与可见范围") {
-                    TextField("图片地址(逗号分隔,可选)", text: $images)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Picker("可见范围", selection: $visibility) {
-                        ForEach(visibilityOptions, id: \.self) { value in
-                            Text(visibilityText(value)).tag(value)
-                        }
-                    }
-                }
-                .listRowBackground(palette.card)
-                if let errorText {
-                    Section {
-                        Text(errorText).font(.footnote).foregroundStyle(palette.danger)
-                    }
-                    .listRowBackground(palette.card)
-                }
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5, bottomTrailingRadius: 12, topTrailingRadius: 12, style: .continuous)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(shelf.authorName)
+                .font(.system(size: mobile ? 14 : 16, weight: .semibold))
+                .lineLimit(1)
+                .foregroundStyle(labelInk)
+            Text(shelf.items.count == 1 ? "1 篇日记" : "\(shelf.items.count) 篇日记")
+                .font(.system(size: 12))
+                .foregroundStyle(labelInk.opacity(0.75))
+            if shelf.items.contains(where: { $0.sharedFrom != nil }) {
+                Text("有亲友分享")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(labelInk.opacity(0.8))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(labelInk.opacity(0.4), lineWidth: 0.8))
             }
-            .scrollContentBackground(.hidden)
-            .background(palette.background.ignoresSafeArea())
-            .navigationTitle(existing == nil ? "写日记" : "编辑日记")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .onAppear {
-                guard !loaded else { return }
-                loaded = true
-                if let existing {
-                    content = existing.content ?? ""
-                    mood = existing.mood ?? ""
-                    weather = existing.weather ?? ""
-                    images = existing.images ?? ""
-                    visibility = existing.visibility ?? "FAMILY"
-                }
+            Spacer(minLength: 2)
+            if let latest = shelf.latest {
+                Text(DiaryFormat.excerpt(latest, length: 24))
+                    .font(.system(size: 11))
+                    .lineLimit(1)
+                    .foregroundStyle(labelInk.opacity(0.72))
+                Text(DiaryFormat.dateLabel(latest))
+                    .font(.system(size: 10))
+                    .foregroundStyle(labelInk.opacity(0.55))
             }
         }
-    }
-
-    private func visibilityText(_ raw: String) -> String {
-        switch raw {
-        case "PUBLIC": return "公开"
-        case "CIRCLE": return "圈子"
-        case "FAMILY": return "家庭"
-        case "PRIVATE": return "仅自己"
-        default: return raw
-        }
-    }
-
-    private func save() async {
-        saving = true
-        errorText = nil
-        defer { saving = false }
-        let request = DiaryRequest(
-            content: content,
-            mood: mood.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : mood,
-            weather: weather.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : weather,
-            visibility: visibility,
-            images: images.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : images,
-            doodle: existing?.doodle,
-            date: existing == nil ? IhomyFormat.todayISO() : nil
-        )
-        do {
-            if let existing {
-                let _: DiaryItem = try await env.api.put("/diary/\(existing.id)", body: request)
-            } else {
-                let _: DiaryItem = try await env.api.post("/diary", body: request)
+        .padding(.leading, 24)
+        .padding(.trailing, 16)
+        .padding(.top, 20)
+        .padding(.bottom, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .aspectRatio(3.0 / 4.0, contentMode: .fit)
+        .background(coverBackground(shape: shape))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.black.opacity(0.10), lineWidth: 1))
+        .overlay(alignment: .trailing) {
+            // 右侧红色松紧带
+            if variant != 1 {
+                Rectangle()
+                    .fill(variant == 2 ? Color(hex: 0x694438) : Color(hex: 0xA0442F))
+                    .frame(width: 5)
+                    .padding(.vertical, 0)
             }
-            onSaved()
-            dismiss()
-        } catch {
-            errorText = apiMessage(error)
+        }
+        .overlay(alignment: .leading) {
+            // 书脊：16px 亮暗过渡
+            LinearGradient(
+                colors: [Color.black.opacity(0.32), Color.black.opacity(0.12), Color.white.opacity(0.08), Color.black.opacity(0.04)],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: 16)
+            .overlay(alignment: .trailing) {
+                Rectangle().fill(Color.black.opacity(0.18)).frame(width: 1)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            // 纸标签
+            Text(shelf.authorName)
+                .font(.system(size: mobile ? 13 : 15, weight: .semibold))
+                .foregroundStyle(Color(hex: 0x4B3826))
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(minWidth: 70, maxWidth: .infinity, alignment: .leading)
+                .background(Color(hex: 0xF3E7CD).opacity(0.94), in: RoundedRectangle(cornerRadius: 2))
+                .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Color(hex: 0x8B6F47).opacity(0.25), lineWidth: 1))
+                .rotationEffect(.degrees(-1.2))
+                .padding(.leading, 24)
+                .padding(.trailing, 22)
+                .padding(.top, 34)
+        }
+        .shadow(color: Color(hex: 0x4A3421).opacity(palette.isWarmDusk ? 0.5 : 0.22), radius: palette.isWarmDusk ? 12 : 10, x: 0, y: 7)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(shelf.authorName) 的日记本，\(shelf.items.count) 篇")
+    }
+
+    private var labelInk: Color {
+        Color(hex: 0xF6E8CF).opacity(0.92)
+    }
+
+    @ViewBuilder
+    private func coverBackground(shape: UnevenRoundedRectangle) -> some View {
+        let base: LinearGradient
+        switch variant {
+        case 1:
+            // 亚麻布
+            base = LinearGradient(
+                colors: [Color(hex: 0xBCA982), Color(hex: 0xAA976F), Color(hex: 0x8F7C58)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case 2:
+            // 花纹红皮
+            base = LinearGradient(
+                colors: [Color(hex: 0xB5634E), Color(hex: 0xA05240), Color(hex: 0x7E3B2E)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        default:
+            // 暖棕皮面
+            base = LinearGradient(
+                colors: [Color(hex: 0xA8845C), Color(hex: 0x8B6F47), Color(hex: 0x6B5435)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+        return ZStack {
+            base
+            if palette.isWarm {
+                Image("PaperGrain")
+                    .resizable(resizingMode: .tile)
+                    .blendMode(.softLight)
+                    .opacity(0.5)
+            }
+            if variant == 1 {
+                LinearGradient(colors: [Color(hex: 0x536977), Color(hex: 0x445866)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if variant == 2 {
+                shape
+                    .strokeBorder(Color(hex: 0xCDA878).opacity(0.55), lineWidth: 3)
+                    .padding(10)
+                shape
+                    .strokeBorder(Color(hex: 0xCDA878).opacity(0.32), lineWidth: 1)
+                    .padding(16)
+            }
         }
     }
 }

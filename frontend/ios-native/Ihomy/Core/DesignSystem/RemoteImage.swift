@@ -66,10 +66,11 @@ struct RemoteImage: View {
             }
         }
         do {
-            // 外部图片(如每日一图 Bing)不带站内 Bearer,避免令牌外泄
-            let isExternal = target.host != AppConfig.serverOrigin.host
+            // 外部图片(如每日一图 Bing)不带站内 Bearer,避免令牌外泄;
+            // 未登录的游客页(公开家庭封面等)也走公开通道,避免被要求登录。
+            let isExternal = !AppConfig.isSameOrigin(target)
             let data: Data
-            if isExternal {
+            if isExternal || !env.session.isLoggedIn {
                 data = try await env.http.rawData(target)
             } else {
                 data = try await env.api.rawFileData(url: target)

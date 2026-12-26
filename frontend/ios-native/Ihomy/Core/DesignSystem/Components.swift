@@ -246,14 +246,7 @@ func doubleValue(_ any: Any?) -> Double {
 extension View {
     /// 页面统一背景与内容边距。
     func ihomyPageBackground(_ palette: ThemePalette) -> some View {
-        self
-            .background {
-                if palette.isWarm {
-                    WarmPaperBackground(palette: palette)
-                } else {
-                    palette.background.ignoresSafeArea()
-                }
-            }
+        modifier(IhomyPageBackgroundModifier(palette: palette))
     }
 
     func ihomyCardList(padding: CGFloat = 16) -> some View {
@@ -263,6 +256,29 @@ extension View {
             .padding(.bottom, 28)
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
+    }
+}
+
+/// 页面底色:暖居手机子页对应 Web `.mobile-sub-content`(studio 纸底:bg + 纸纹 + 全幅 wash + 椭圆晕染),
+/// 桌面暖居沿用 `home-paper-ground` 88% 纸雾,非暖居为纯 `background`。
+private struct IhomyPageBackgroundModifier: ViewModifier {
+    @Environment(AppEnvironment.self) private var env
+    let palette: ThemePalette
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if palette.isWarm {
+                    if env.layout.isMobileLayout {
+                        WarmStudioPaperBackground(palette: palette)
+                            .ignoresSafeArea()
+                    } else {
+                        WarmPaperBackground(palette: palette)
+                    }
+                } else {
+                    palette.background.ignoresSafeArea()
+                }
+            }
     }
 }
 

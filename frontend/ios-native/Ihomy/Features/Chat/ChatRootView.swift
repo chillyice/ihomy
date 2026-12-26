@@ -1,731 +1,703 @@
-import Foundation
-import Observation
 import SwiftUI
 
-// MARK: - 模型
-
-struct ChatRoomItem: Decodable, Identifiable {
-    let familyId: Int64
-    let familyName: String?
-    let coverImage: String?
-    let alias: String?
-    let selfRoom: Bool?
-    let unread: Int?
-    let lastMsgId: Int64?
-
-    var id: Int64 { familyId }
-
-    var displayName: String {
-        if let alias, !alias.isEmpty { return alias }
-        if let familyName, !familyName.isEmpty { return familyName }
-        return "家庭"
-    }
-
-    enum CodingKeys: String, CodingKey {
-        case familyId, familyName, coverImage, alias, unread, lastMsgId
-        case selfRoom = "self"
-    }
+private enum ChatRailTarget {
+    case home
+    case peer
+    case room
+    case assistant
 }
 
-struct ChatDMRef: Decodable {
-    let userId: Int64?
-}
-
-struct ChatMessage: Decodable, Identifiable {
-    let id: Int64
-    let familyId: Int64?
-    let senderId: Int64?
-    let recipientId: Int64?
-    let senderName: String?
-    let senderAvatar: String?
-    let senderFamilyName: String?
-    let content: String?
-    let msgType: String?
-    let payload: String?
-    let createdAt: String?
-    let dm: ChatDMRef?
-}
-
-struct ChatDMUnread: Decodable, Identifiable {
-    let peerId: Int64?
-    let userId: Int64?
-    let name: String?
-    let avatar: String?
-    let unread: Int?
-    let lastMsg: ChatMessage?
-
-    var id: Int64 { peerId ?? userId ?? 0 }
-
-    var displayName: String {
-        if let name, !name.isEmpty { return name }
-        return "成员"
-    }
-}
-
-struct ChatReadRequest: Encodable {
-    let familyId: Int64?
-    let msgId: Int64?
-    let peerId: Int64?
-}
-
-struct ChatReadResult: Decodable {
-    let read: Int?
-}
-
-// MARK: - WebSocket
-
-/// 聊天 WebSocket 单持有:心跳 25 秒、断线指数退避重连(3–60 秒)、下行消息汇总到 `incoming`。
-@MainActor
-@Observable
-final class ChatSocketStore {
-    var connected = false
-    var connecting = false
-    var lastError: String?
-    var incoming: [ChatMessage] = []
-
-    @ObservationIgnored private var task: URLSessionWebSocketTask?
-    @ObservationIgnored private var session: URLSession?
-    @ObservationIgnored private var receiveTask: Task<Void, Never>?
-    @ObservationIgnored private var pingTask: Task<Void, Never>?
-    @ObservationIgnored private var reconnectTask: Task<Void, Never>?
-    @ObservationIgnored private var token = ""
-    @ObservationIgnored private var shouldRun = false
-    @ObservationIgnored private var attempt = 0
-
-    func connect(token: String) {
-        guard !token.isEmpty else { return }
-        if self.token == token, shouldRun, task != nil { return }
-        self.token = token
-        shouldRun = true
-        attempt = 0
-        openSocket()
-    }
-
-    func disconnect() {
-        shouldRun = false
-        connected = false
-        connecting = false
-        reconnectTask?.cancel()
-        reconnectTask = nil
-        pingTask?.cancel()
-        pingTask = nil
-        receiveTask?.cancel()
-        receiveTask = nil
-        task?.cancel(with: .goingAway, reason: nil)
-        task = nil
-        session?.invalidateAndCancel()
-        session = nil
-    }
-
-    func send(content: String, familyId: Int64?, dmUserId: Int64?) {
-        var data: [String: Any] = ["content": content]
-        if let familyId { data["familyId"] = familyId }
-        if let dmUserId { data["dm"] = ["userId": dmUserId] }
-        sendPacket(["type": "message", "data": data])
-    }
-
-    private func ping() {
-        sendPacket(["type": "ping"])
-    }
-
-    private func sendPacket(_ packet: [String: Any]) {
-        guard let ws = task else { return }
-        guard let raw = try? JSONSerialization.data(withJSONObject: packet),
-              let text = String(data: raw, encoding: .utf8) else { return }
-        Task { [weak ws] in
-            try? await ws?.send(.string(text))
-        }
-    }
-
-    private func socketURL() -> URL? {
-        guard var components = URLComponents(url: AppConfig.apiBaseURL, resolvingAgainstBaseURL: false) else { return nil }
-        components.scheme = components.scheme == "https" ? "wss" : "ws"
-        var path = components.path
-        while path.hasSuffix("/") { path.removeLast() }
-        components.path = path + "/ws/chat"
-        components.queryItems = [URLQueryItem(name: "token", value: token)]
-        return components.url
-    }
-
-    private func openSocket() {
-        guard shouldRun, task == nil, let url = socketURL() else { return }
-        connecting = true
-        let configuration = URLSessionConfiguration.default
-        configuration.waitsForConnectivity = false
-        let session = URLSession(configuration: configuration)
-        self.session = session
-        let ws = session.webSocketTask(with: url)
-        task = ws
-        ws.resume()
-        receiveTask = Task { [weak self] in
-            await self?.receiveLoop(ws)
-        }
-        pingTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(25))
-                if Task.isCancelled { break }
-                await self?.ping()
-            }
-        }
-    }
-
-    private func receiveLoop(_ ws: URLSessionWebSocketTask) async {
-        while !Task.isCancelled && shouldRun {
-            do {
-                let message = try await ws.receive()
-                connecting = false
-                connected = true
-                attempt = 0
-                switch message {
-                case .string(let text):
-                    handle(text: text)
-                case .data(let data):
-                    if let text = String(data: data, encoding: .utf8) {
-                        handle(text: text)
-                    }
-                @unknown default:
-                    break
-                }
-            } catch {
-                if Task.isCancelled || !shouldRun { break }
-                connected = false
-                connecting = false
-                scheduleReconnect()
-                return
-            }
-        }
-    }
-
-    private func scheduleReconnect() {
-        guard shouldRun else { return }
-        pingTask?.cancel()
-        pingTask = nil
-        task?.cancel(with: .goingAway, reason: nil)
-        task = nil
-        session?.invalidateAndCancel()
-        session = nil
-        receiveTask = nil
-        attempt += 1
-        let delay = min(3 * Int(pow(2.0, Double(max(attempt - 1, 0)))), 60)
-        reconnectTask?.cancel()
-        reconnectTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            if Task.isCancelled { return }
-            await self?.openSocket()
-        }
-    }
-
-    private func handle(text: String) {
-        guard let raw = text.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
-              let type = object["type"] as? String else { return }
-        switch type {
-        case "message":
-            guard let dataObject = object["data"] as? [String: Any],
-                  let data = try? JSONSerialization.data(withJSONObject: dataObject),
-                  let message = try? JSONDecoder().decode(ChatMessage.self, from: data) else { return }
-            if incoming.contains(where: { $0.id == message.id }) { return }
-            incoming.append(message)
-            if incoming.count > 200 {
-                incoming.removeFirst(incoming.count - 200)
-            }
-        case "error":
-            if let data = object["data"] as? [String: Any], let reason = data["reason"] as? String {
-                lastError = reason
-            }
-        default:
-            break
-        }
-    }
-}
-
-// MARK: - 聊天首页
-
-/// 聊天入口:本家 + 亲友圈家庭房间、私聊列表;点房间进入消息页。
+/// 聊天页(对应 Web `views/chat/Chat.vue`):
+/// 桌面/横屏为「联系人 rail + 会话面板」双栏;手机竖屏先显示整页联系人,选中后进入单会话。
 struct ChatRootView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.mobileChatRouteLocked) private var mobileChatRouteLocked
+    @State private var store = ChatStore()
+    @State private var assistant = AssistantStore()
+    @State private var assistantSelected = false
+    @State private var mobileConversationOpen = false
+    @State private var pendingCard: ChatPendingCard?
+    @State private var railOpen: Bool
+    @State private var railWidth: CGFloat
+    @State private var railDragStart: CGFloat?
 
-    @State private var socket = ChatSocketStore()
-    @State private var rooms: [ChatRoomItem] = []
-    @State private var dms: [ChatDMUnread] = []
-    @State private var loading = false
-    @State private var errorText: String?
+    init() {
+        let defaults = UserDefaults.standard
+        let open = defaults.string(forKey: "ihomy:chat:rail:v1") ?? "1"
+        _railOpen = State(initialValue: open != "0")
+        let saved = defaults.double(forKey: "ihomy:chat:rail:w:v1")
+        _railWidth = State(initialValue: saved > 0 ? CGFloat(saved) : 0)
+    }
 
     var body: some View {
-        let palette = env.theme.palette
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(socket.connected ? palette.green : palette.warning)
-                        .frame(width: 8, height: 8)
-                    Text(socket.connected ? "实时连接中" : (socket.connecting ? "正在连接…" : "正在重连…"))
-                        .font(.caption2)
-                        .foregroundStyle(palette.textTertiary)
-                    Spacer()
+        GeometryReader { geo in
+            let palette = env.theme.palette
+            let locked = mobileChatRouteLocked && env.layout.isMobileLayout
+            let portrait = env.layout.isMobileLayout && !env.layout.isLandscape
+            let defaultRail: CGFloat = env.layout.isMobileLayout ? 132 : 168
+            let rawRail = railWidth > 0 ? railWidth : defaultRail
+            let maxRail = max(40, min(280, geo.size.width - 200))
+            let effectiveRail = min(max(40, rawRail), maxRail)
+
+            VStack(spacing: 0) {
+                if !portrait {
+                    desktopTitleBar(palette: palette)
                 }
-                .padding(.horizontal, 2)
-                if let errorText {
-                    ErrorBanner(message: errorText) { Task { await reload() } }
-                }
-                if loading && rooms.isEmpty && dms.isEmpty {
-                    LoadingBlock()
+                if portrait && !mobileConversationOpen {
+                    ChatContactRailView(
+                        store: store,
+                        assistantSelected: assistantSelected,
+                        assistantEligible: assistant.eligible,
+                        assistantPending: assistant.pending,
+                        narrow: false,
+                        fill: true
+                    ) { target in
+                        handleRailPick(target)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if portrait {
+                    chatPanel(singlePane: true, palette: palette)
                 } else {
-                    let unreadDMs = dms.filter { ($0.unread ?? 0) > 0 }
-                    let allDMs = dms
-                    if !allDMs.isEmpty {
-                        CardBox(padding: 14) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                SectionTitle(title: "私聊", trailing: unreadDMs.isEmpty ? nil : "\(unreadDMs.count) 人未读")
-                                ForEach(allDMs) { dm in
-                                    NavigationLink {
-                                        ChatRoomView(mode: .dm(peerId: dm.id, name: dm.displayName), socket: socket)
-                                    } label: {
-                                        dmRow(dm, palette: palette)
-                                    }
-                                    .buttonStyle(.plain)
-                                    if dm.id != allDMs.last?.id {
-                                        Divider().overlay(palette.border)
-                                    }
-                                }
+                    HStack(spacing: 0) {
+                        if railOpen {
+                            ChatContactRailView(
+                                store: store,
+                                assistantSelected: assistantSelected,
+                                assistantEligible: assistant.eligible,
+                                assistantPending: assistant.pending,
+                                narrow: effectiveRail < 104,
+                                fill: false
+                            ) { target in
+                                handleRailPick(target)
                             }
+                            .frame(width: effectiveRail)
+                            railResizer(effectiveRail: effectiveRail, maxRail: maxRail)
                         }
-                    }
-                    CardBox(padding: 14) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            SectionTitle(title: "家庭房间")
-                            if rooms.isEmpty {
-                                Text("亲友圈里加入其他家庭后,就能在家庭房间里聊天。")
-                                    .font(.footnote)
-                                    .foregroundStyle(palette.textSecondary)
-                            } else {
-                                ForEach(rooms) { room in
-                                    NavigationLink {
-                                        ChatRoomView(mode: .family(room), socket: socket)
-                                    } label: {
-                                        roomRow(room, palette: palette)
-                                    }
-                                    .buttonStyle(.plain)
-                                    if room.id != rooms.last?.id {
-                                        Divider().overlay(palette.border)
-                                    }
-                                }
-                            }
-                        }
+                        chatPanel(singlePane: false, palette: palette)
+                            .frame(maxWidth: .infinity)
                     }
                 }
             }
-            .ihomyCardList()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { chatBoxBackground(palette: palette) }
+            .clipShape(
+                RoundedRectangle(cornerRadius: locked ? 0 : (palette.isWarm ? 12 : 20), style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: locked ? 0 : (palette.isWarm ? 12 : 20), style: .continuous)
+                    .strokeBorder(palette.border.opacity(locked ? 0 : 1), lineWidth: 1)
+            )
+            .modifier(ChatBoxShadowModifier(palette: palette, enabled: !locked))
+            .padding(.horizontal, locked ? 0 : 8)
+            .padding(.vertical, locked ? 0 : 8)
+            .frame(maxWidth: locked ? .infinity : 1320)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .ihomyPageBackground(palette)
         }
-        .ihomyPageBackground(palette)
-        .navigationTitle("聊天")
-        .navigationBarTitleDisplayMode(.inline)
         .task {
-            if let token = await env.session.validAccessToken() {
-                socket.connect(token: token)
+            let portrait = env.layout.isMobileLayout && !env.layout.isLandscape
+            store.start(api: env.api, session: env.session, pageActive: !portrait)
+            assistant.configure(env: env)
+            Task { await assistant.refreshPending() }
+            openTarget(env.router.pendingChatTarget)
+        }
+        .onChange(of: env.router.pendingChatTarget) { _, target in
+            openTarget(target)
+        }
+        .onChange(of: env.session.sessionGeneration) { _, _ in pendingCard = nil }
+        .onChange(of: store.activePeer) { _, newValue in
+            if newValue != nil, mobileConversationOpen, env.layout.isMobileLayout {
+                store.setPageActive(true)
             }
-            await reload()
         }
+        .onChange(of: store.activeRoomId) { _, newValue in
+            if newValue != nil, mobileConversationOpen, env.layout.isMobileLayout {
+                store.setPageActive(true)
+            }
+        }
+        .onChange(of: env.layout.isMobileLayout) { _, _ in syncPageActive() }
+        .onChange(of: env.layout.isLandscape) { _, _ in syncPageActive() }
         .onDisappear {
-            socket.disconnect()
-        }
-        .refreshable { await reload() }
-        .onChange(of: socket.incoming.count) { _, _ in
-            Task { await reload() }
+            assistant.leave()
+            store.shutdown()
         }
     }
 
-    private func roomRow(_ room: ChatRoomItem, palette: ThemePalette) -> some View {
-        HStack(spacing: 10) {
-            avatar(path: room.coverImage, fallbackSymbol: "person.3.fill", palette: palette)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(room.displayName)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(palette.text)
-                    if room.selfRoom == true {
-                        TagChip(text: "本家", tint: palette.brand)
+    // MARK: 交互
+
+    private func openTarget(_ target: String?) {
+        guard let target else { return }
+        if target == "assistant" {
+            env.router.pendingChatTarget = nil
+            openAssistant()
+        } else if let card = ChatShareDraft.take(target, env: env) {
+            env.router.pendingChatTarget = nil
+            leaveAssistantIfNeeded()
+            store.closeDM()
+            mobileConversationOpen = true
+            pendingCard = card
+            store.setPageActive(true)
+            env.showMobileToast("已加入草稿，请确认会话后发送", style: .success)
+        }
+    }
+
+    private func handleRailPick(_ target: ChatRailTarget) {
+        if target == .assistant {
+            openAssistant()
+            return
+        }
+        leaveAssistantIfNeeded()
+        if env.layout.isMobileLayout {
+            mobileConversationOpen = true
+            if target == .home {
+                store.setPageActive(true)
+            }
+        } else {
+            syncPageActive()
+        }
+    }
+
+    /// 切换 AI 助手会话:对齐 Web `chatStore.openAssistant()`(清私聊/房间选择、隐藏联系人页)。
+    private func openAssistant() {
+        guard assistant.eligible else { return }
+        store.closeDM()
+        assistantSelected = true
+        if env.layout.isMobileLayout { mobileConversationOpen = true }
+        store.setPageActive(false)
+    }
+
+    private func leaveAssistantIfNeeded() {
+        guard assistantSelected else { return }
+        assistantSelected = false
+        assistant.leave()
+        Task { await assistant.refreshPending() }
+    }
+
+    private func syncPageActive() {
+        if assistantSelected {
+            store.setPageActive(false)
+            return
+        }
+        let portrait = env.layout.isMobileLayout && !env.layout.isLandscape
+        store.setPageActive(!portrait || mobileConversationOpen)
+    }
+
+    private func backToContacts() {
+        leaveAssistantIfNeeded()
+        mobileConversationOpen = false
+        store.setPageActive(false)
+    }
+
+    private func toggleRail() {
+        railOpen.toggle()
+        UserDefaults.standard.set(railOpen ? "1" : "0", forKey: "ihomy:chat:rail:v1")
+    }
+
+    // MARK: 双栏标题(Web `.chat-title`)
+
+    @ViewBuilder
+    private func desktopTitleBar(palette: ThemePalette) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "envelope.open")
+                .font(.system(size: 19, weight: .medium))
+                .foregroundStyle(palette.text)
+            Text("聊天室")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(palette.text)
+            Text("在线成员实时接收")
+                .font(.system(size: 12))
+                .foregroundStyle(palette.textSecondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if palette.isWarm {
+                WarmClothBackground(palette: palette)
+            } else {
+                palette.card
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(palette.isWarm ? palette.line : palette.border)
+                .frame(height: 1)
+        }
+    }
+
+    // MARK: 会话面板
+
+    @ViewBuilder
+    private func chatPanel(singlePane: Bool, palette: ThemePalette) -> some View {
+        VStack(spacing: 0) {
+            chatHeader(singlePane: singlePane, palette: palette)
+            Rectangle()
+                .fill(palette.isWarm ? palette.line : palette.border)
+                .frame(height: 1)
+            if assistantSelected {
+                AssistantConversationView(store: assistant)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ChatMessageListView(store: store)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Rectangle()
+                    .fill(palette.isWarm ? palette.line : palette.border)
+                    .frame(height: 1)
+                    ChatComposerView(store: store, pendingCard: $pendingCard)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private func chatHeader(singlePane: Bool, palette: ThemePalette) -> some View {
+        let hasTarget = !assistantSelected && (store.activePeer != nil || store.activeRoomId != nil)
+        HStack(spacing: 8) {
+            if singlePane {
+                Button {
+                    backToContacts()
+                } label: {
+                    HStack(spacing: 2) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("联系人")
+                            .font(.system(size: 13, weight: .medium))
+                    }
+                    .foregroundStyle(palette.brand)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button {
+                    toggleRail()
+                } label: {
+                    Image(systemName: railOpen ? "sidebar.left" : "rectangle.split.2x1")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(railOpen ? palette.brand : palette.textSecondary)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(railOpen ? "收起联系人" : "展开联系人")
+            }
+
+            Text(assistantSelected ? "AI 助手" : store.conversationTitle)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.text)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(1)
+
+            Spacer(minLength: 4)
+
+            if hasTarget {
+                Button {
+                    leaveAssistantIfNeeded()
+                    Task { await store.selectHome() }
+                } label: {
+                    if singlePane {
+                        Image(systemName: "house.fill")
+                            .font(.system(size: 13, weight: .medium))
+                    } else {
+                        Text("回家庭房")
                     }
                 }
-                Text(room.selfRoom == true ? "家庭成员群聊" : "亲友圈家庭房间")
-                    .font(.caption2)
-                    .foregroundStyle(palette.textTertiary)
+                .modifier(ChatHeaderButtonModifier(palette: palette, compact: true))
+                .accessibilityLabel("回家庭房")
             }
-            Spacer()
-            if let unread = room.unread, unread > 0 {
-                Text("\(unread)")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(palette.danger, in: Capsule())
-            }
-            Image(systemName: "chevron.right")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(palette.textTertiary)
-        }
-        .padding(.vertical, 4)
-    }
 
-    private func dmRow(_ dm: ChatDMUnread, palette: ThemePalette) -> some View {
-        HStack(spacing: 10) {
-            avatar(path: dm.avatar, fallbackSymbol: "person.fill", palette: palette)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(dm.displayName)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.text)
-                if let last = dm.lastMsg, let content = last.content, !content.isEmpty {
-                    Text(content)
-                        .font(.caption2)
-                        .foregroundStyle(palette.textTertiary)
-                        .lineLimit(1)
-                }
-            }
-            Spacer()
-            if let unread = dm.unread, unread > 0 {
-                Text("\(unread)")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(palette.danger, in: Capsule())
-            }
-            Image(systemName: "chevron.right")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(palette.textTertiary)
+            connectionChip(palette: palette)
         }
-        .padding(.vertical, 4)
-    }
-
-    private func avatar(path: String?, fallbackSymbol: String, palette: ThemePalette) -> some View {
-        Group {
-            if let path, !path.isEmpty {
-                RemoteImage(path: path, contentMode: .fill, thumbnail: true)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 46)
+        .background {
+            if palette.isWarm {
+                WarmPaperSurfaceBackground(palette: palette)
             } else {
-                Rectangle()
-                    .fill(palette.brand.opacity(0.12))
-                    .overlay(
-                        Image(systemName: fallbackSymbol)
-                            .font(.footnote)
-                            .foregroundStyle(palette.brand)
-                    )
+                palette.card
             }
         }
-        .frame(width: 40, height: 40)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private func reload() async {
-        loading = true
-        errorText = nil
-        defer { loading = false }
-        do {
-            rooms = try await env.api.get("/chat/rooms")
-            dms = try await env.api.get("/chat/dm/unread")
-        } catch {
-            errorText = apiMessage(error)
+    @ViewBuilder
+    private func connectionChip(palette: ThemePalette) -> some View {
+        let color: Color
+        let label: String
+        if assistantSelected {
+            let ready = assistant.status?.isAvailable == true
+            color = ready ? palette.green : palette.danger
+            label = ready ? "已就绪" : "暂不可用"
+        } else {
+            switch store.socketStatus {
+            case .open:
+                color = palette.green
+                label = "已连接"
+            case .connecting, .idle:
+                color = palette.warning
+                label = "连接中..."
+            case .closed:
+                color = palette.danger
+                label = "连接断开，正在重连"
+            }
+        }
+        return HStack(spacing: 4) {
+            Circle()
+                .fill(color)
+                .frame(width: 7, height: 7)
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(palette.textSecondary)
+                .lineLimit(1)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    // MARK: 布局与外观
+
+    private func railResizer(effectiveRail: CGFloat, maxRail: CGFloat) -> some View {
+        ZStack {
+            Color.clear
+            Rectangle()
+                .fill(env.theme.palette.isWarm ? env.theme.palette.line : env.theme.palette.border)
+                .frame(width: 1)
+        }
+        .frame(width: 10)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { value in
+                    if railDragStart == nil { railDragStart = effectiveRail }
+                    let next = (railDragStart ?? effectiveRail) + value.translation.width
+                    railWidth = min(max(40, next), maxRail)
+                }
+                .onEnded { _ in
+                    railDragStart = nil
+                    let saved = min(max(40, railWidth), maxRail)
+                    railWidth = saved
+                    UserDefaults.standard.set(Double(saved), forKey: "ihomy:chat:rail:w:v1")
+                }
+        )
+        .accessibilityLabel("调整联系人栏宽度")
+    }
+
+    @ViewBuilder
+    private func chatBoxBackground(palette: ThemePalette) -> some View {
+        if palette.isWarm {
+            WarmPaperSurfaceBackground(palette: palette)
+        } else {
+            palette.card
         }
     }
 }
 
-// MARK: - 房间消息
+/// 会话头按钮:暖居走 `.gc-btn.sm`,其他主题保持轻描边。
+private struct ChatHeaderButtonModifier: ViewModifier {
+    let palette: ThemePalette
+    var compact: Bool = true
 
-/// 单个家庭房间或私聊会话:历史分页、实时收发、自动标记已读。
-struct ChatRoomView: View {
-    enum Mode {
-        case family(ChatRoomItem)
-        case dm(peerId: Int64, name: String)
-    }
-
-    @Environment(AppEnvironment.self) private var env
-
-    let mode: Mode
-    let socket: ChatSocketStore
-
-    @State private var messages: [ChatMessage] = []
-    @State private var loading = false
-    @State private var loadingMore = false
-    @State private var hasMore = true
-    @State private var sending = false
-    @State private var draft = ""
-    @State private var errorText: String?
-
-    private var familyId: Int64? {
-        if case .family(let room) = mode { return room.familyId }
-        return nil
-    }
-
-    private var peerId: Int64? {
-        if case .dm(let peerId, _) = mode { return peerId }
-        return nil
-    }
-
-    private var title: String {
-        switch mode {
-        case .family(let room): return room.displayName
-        case .dm(_, let name): return name
+    func body(content: Content) -> some View {
+        if palette.isWarm {
+            content.buttonStyle(WarmGhostButtonStyle(palette: palette, compact: compact))
+        } else {
+            content
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(palette.textSecondary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(palette.backgroundSecondary, in: Capsule())
+                .overlay(Capsule().strokeBorder(palette.border, lineWidth: 1))
+                .buttonStyle(.plain)
         }
     }
+}
 
-    private var myId: Int64? { env.session.user?.id }
+private struct ChatBoxShadowModifier: ViewModifier {
+    let palette: ThemePalette
+    var enabled: Bool = true
+
+    func body(content: Content) -> some View {
+        if enabled && palette.isWarm {
+            content.warmShadow(palette)
+        } else {
+            content
+        }
+    }
+}
+
+// MARK: - 联系人 rail
+
+/// 对应 Web `components/chat/ChatContactRail.vue`。
+/// `fill` 为手机竖屏整页联系人模式;`narrow`(宽度 < 104)只显示头像与红点。
+private struct ChatContactRailView: View {
+    @Environment(AppEnvironment.self) private var env
+    let store: ChatStore
+    let assistantSelected: Bool
+    let assistantEligible: Bool
+    let assistantPending: Int
+    let narrow: Bool
+    let fill: Bool
+    let onPick: (ChatRailTarget) -> Void
 
     var body: some View {
         let palette = env.theme.palette
-        VStack(spacing: 0) {
-            if let errorText {
-                ErrorBanner(message: errorText) { Task { await loadInitial() } }
-                    .padding(.horizontal, 12)
-                    .padding(.top, 8)
-            }
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        if hasMore && !messages.isEmpty {
-                            Button(loadingMore ? "加载中…" : "加载更早的消息") {
-                                Task { await loadMore() }
-                            }
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(palette.brand)
-                            .frame(maxWidth: .infinity)
-                            .disabled(loadingMore)
-                        }
-                        if loading && messages.isEmpty {
-                            LoadingBlock()
-                        } else if messages.isEmpty {
-                            EmptyStateView(icon: "bubble.left.and.bubble.right", title: "还没有消息", message: "说点什么打个招呼。")
-                        } else {
-                            ForEach(messages) { message in
-                                messageRow(message, palette: palette).id(message.id)
-                            }
-                        }
-                    }
-                    .ihomyCardList()
+        ScrollView(showsIndicators: false) {
+            LazyVStack(alignment: .leading, spacing: 2) {
+                if store.contactsLoading && store.ownMembers.isEmpty && store.circles.isEmpty {
+                    LoadingBlock()
                 }
-                .onChange(of: messages.count) { _, _ in
-                    if let last = messages.last {
-                        withAnimation(.easeOut(duration: 0.2)) {
-                            proxy.scrollTo(last.id, anchor: .bottom)
+                if assistantEligible {
+                    ChatRailRow(
+                        title: "AI 助手",
+                        badge: assistantPending,
+                        active: assistantSelected,
+                        narrow: narrow,
+                        fill: fill
+                    ) {
+                        onPick(.assistant)
+                    } leading: {
+                        ZStack {
+                            Circle()
+                                .fill(palette.brand.opacity(0.14))
+                                .frame(width: fill ? 36 : 24, height: fill ? 36 : 24)
+                            Image(systemName: "sparkles")
+                                .font(.system(size: fill ? 15 : 11, weight: .semibold))
+                                .foregroundStyle(palette.brand)
                         }
                     }
                 }
+                ownSection(palette: palette)
+                ForEach(store.circles) { circle in
+                    circleSection(circle, palette: palette)
+                }
             }
-            .ihomyPageBackground(palette)
-            composer(palette: palette)
+            .padding(.horizontal, fill ? 8 : 0)
+            .padding(.vertical, 10)
         }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            await loadInitial()
-        }
-        .onChange(of: socket.incoming.count) { _, _ in
-            mergeIncoming()
-        }
-    }
-
-    private func composer(palette: ThemePalette) -> some View {
-        HStack(spacing: 8) {
-            TextField("说点什么…", text: $draft, axis: .vertical)
-                .lineLimit(1...4)
-                .font(.subheadline)
-                .ihomyField(palette: palette)
-                .submitLabel(.send)
-                .onSubmit { Task { await send() } }
-            Button {
-                Task { await send() }
-            } label: {
-                Image(systemName: "paperplane.fill")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(palette.brandText)
-                    .padding(10)
-                    .background(palette.brand, in: Circle())
-                    .opacity(canSend ? 1 : 0.4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            if fill {
+                Color.clear
+            } else if palette.isWarm {
+                WarmClothBackground(palette: palette)
+            } else {
+                palette.backgroundSecondary.opacity(0.35)
             }
-            .disabled(!canSend)
-            .accessibilityLabel("发送")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(palette.background)
-        .overlay(alignment: .top) {
-            Divider().overlay(palette.border)
+        .overlay(alignment: .trailing) {
+            if !fill {
+                Rectangle()
+                    .fill(palette.isWarm ? palette.line : palette.border)
+                    .frame(width: 1)
+            }
         }
     }
 
-    private var canSend: Bool {
-        !sending && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    @ViewBuilder
+    private func ownSection(palette: ThemePalette) -> some View {
+        if !narrow {
+            groupLabel(store.ownFamilyName.isEmpty ? "家庭" : store.ownFamilyName, palette: palette)
+        }
+        ChatRailRow(
+            title: store.ownFamilyName.isEmpty ? "家庭" : store.ownFamilyName,
+            badge: store.unread,
+            active: !assistantSelected && store.activePeer == nil && store.activeRoomId == nil,
+            narrow: narrow,
+            fill: fill
+        ) {
+            onPick(.home)
+            Task { await store.selectHome() }
+        } leading: {
+            ChatFamilyCoverView(path: store.ownFamilyCover, size: fill ? 36 : 24)
+        }
+        if store.ownMembers.isEmpty {
+            if !store.contactsLoading {
+                emptyHint("暂无成员", palette: palette)
+            }
+        } else {
+            ForEach(store.ownMembers) { member in
+                memberRow(member, palette: palette)
+            }
+        }
     }
 
-    private func messageRow(_ message: ChatMessage, palette: ThemePalette) -> some View {
-        let mine = message.senderId == myId
-        return HStack(alignment: .top, spacing: 8) {
-            if mine { Spacer(minLength: 44) }
-            if !mine {
-                Group {
-                    if let avatar = message.senderAvatar, !avatar.isEmpty {
-                        RemoteImage(path: avatar, contentMode: .fill, thumbnail: true)
+    @ViewBuilder
+    private func circleSection(_ circle: ChatCircleItem, palette: ThemePalette) -> some View {
+        let families = (circle.families ?? []).filter { $0.selfFamily != true }
+        if !narrow {
+            groupLabel(circle.displayName, palette: palette)
+        }
+        ForEach(families) { family in
+            ChatRailRow(
+                title: family.displayName,
+                badge: store.roomUnread[family.familyId] ?? 0,
+                active: store.activeRoomId == family.familyId,
+                narrow: narrow,
+                fill: fill
+            ) {
+                onPick(.room)
+                Task { await store.openRoom(familyId: family.familyId, name: family.displayName) }
+            } leading: {
+                ChatFamilyCoverView(path: family.familyCoverImage, size: fill ? 36 : 24)
+            }
+            let members = store.circleMembers(for: family.familyId)
+            if store.isCircleMembersLoading(family.familyId) && members.isEmpty {
+                if !narrow {
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .tint(palette.brand)
+                        Text("加载中…")
+                            .font(.system(size: 11))
+                            .foregroundStyle(palette.textTertiary)
+                    }
+                    .padding(.horizontal, fill ? 14 : 10)
+                    .padding(.vertical, 6)
+                }
+            } else if members.isEmpty {
+                if !narrow {
+                    emptyHint("暂无成员", palette: palette)
+                }
+            } else {
+                ForEach(members) { member in
+                    ChatRailRow(
+                        title: member.displayName,
+                        badge: store.dmUnread[member.id] ?? 0,
+                        active: store.activePeer == member.id,
+                        narrow: narrow,
+                        fill: fill
+                    ) {
+                        onPick(.peer)
+                        Task { await store.openDM(peerId: member.id, name: member.displayName) }
+                    } leading: {
+                        ChatAvatarView(
+                            path: member.avatar,
+                            name: member.displayName,
+                            size: fill ? 36 : 24,
+                            status: store.resolvePresence(id: member.id, online: member.online, manual: member.presenceStatus)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func memberRow(_ member: MemberItem, palette: ThemePalette) -> some View {
+        ChatRailRow(
+            title: member.displayName,
+            badge: store.dmUnread[member.id] ?? 0,
+            active: store.activePeer == member.id,
+            narrow: narrow,
+            fill: fill
+        ) {
+            onPick(.peer)
+            Task { await store.openDM(peerId: member.id, name: member.displayName) }
+        } leading: {
+            ChatAvatarView(
+                path: member.avatar,
+                name: member.displayName,
+                size: fill ? 36 : 24,
+                status: store.resolvePresence(id: member.id, online: member.online, manual: member.presenceStatus)
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func groupLabel(_ title: String, palette: ThemePalette) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(palette.textTertiary)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, fill ? 12 : 8)
+            .padding(.top, 10)
+            .padding(.bottom, 3)
+    }
+
+    @ViewBuilder
+    private func emptyHint(_ text: String, palette: ThemePalette) -> some View {
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundStyle(palette.textTertiary)
+            .padding(.horizontal, fill ? 14 : 10)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct ChatRailRow<Leading: View>: View {
+    @Environment(AppEnvironment.self) private var env
+    let title: String
+    let badge: Int
+    let active: Bool
+    let narrow: Bool
+    let fill: Bool
+    let action: () -> Void
+    @ViewBuilder var leading: () -> Leading
+
+    var body: some View {
+        let palette = env.theme.palette
+        Button(action: action) {
+            ZStack(alignment: .topTrailing) {
+                HStack(spacing: fill ? 12 : 7) {
+                    leading()
+                    if !narrow {
+                        Text(title)
+                            .font(.system(size: fill ? 14 : 12.5, weight: active ? .semibold : .regular))
+                            .foregroundStyle(active ? palette.text : palette.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 0)
+                        if badge > 0 {
+                            Text(badge > 99 ? "99+" : "\(badge)")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5)
+                                .frame(minWidth: 18, minHeight: 18)
+                                .background(palette.danger, in: Capsule())
+                        }
+                    }
+                }
+                .padding(.horizontal, narrow ? 4 : (fill ? 12 : 8))
+                .padding(.vertical, fill ? 10 : 6)
+                .frame(maxWidth: .infinity, alignment: narrow ? .center : .leading)
+
+                if narrow && badge > 0 {
+                    Circle()
+                        .fill(palette.danger)
+                        .frame(width: 8, height: 8)
+                        .padding(.top, 3)
+                        .padding(.trailing, 3)
+                }
+            }
+            .background {
+                if active {
+                    if palette.isWarm {
+                        WarmPaperSurfaceBackground(palette: palette)
                     } else {
-                        Rectangle()
-                            .fill(palette.brand.opacity(0.12))
-                            .overlay(
-                                Image(systemName: "person.fill")
-                                    .font(.caption2)
-                                    .foregroundStyle(palette.brand)
-                            )
+                        palette.brand.opacity(0.14)
                     }
                 }
-                .frame(width: 32, height: 32)
-                .clipShape(Circle())
             }
-            VStack(alignment: mine ? .trailing : .leading, spacing: 3) {
-                if !mine {
-                    HStack(spacing: 4) {
-                        Text(message.senderName ?? "成员")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(palette.textSecondary)
-                        if let family = message.senderFamilyName, !family.isEmpty {
-                            Text("(\(family))")
-                                .font(.caption2)
-                                .foregroundStyle(palette.textTertiary)
-                        }
-                    }
-                }
-                Text(displayText(message))
-                    .font(.subheadline)
-                    .foregroundStyle(mine ? palette.brandText : palette.text)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(mine ? palette.brand : palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(mine ? .clear : palette.border, lineWidth: 1)
-                    )
-                    .textSelection(.enabled)
-                if let createdAt = message.createdAt {
-                    Text(clockText(createdAt))
-                        .font(.caption2)
-                        .foregroundStyle(palette.textTertiary)
+            .overlay(alignment: .leading) {
+                if active {
+                    Rectangle()
+                        .fill(palette.isWarm ? palette.accent : palette.brand)
+                        .frame(width: 3)
                 }
             }
-            if !mine { Spacer(minLength: 44) }
+            .clipShape(
+                UnevenRoundedRectangle(
+                    topLeadingRadius: 0,
+                    bottomLeadingRadius: 0,
+                    bottomTrailingRadius: 8,
+                    topTrailingRadius: 8,
+                    style: .continuous
+                )
+            )
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-    }
-
-    private func clockText(_ raw: String) -> String {
-        if raw.count >= 16 {
-            return String(raw.dropFirst(11).prefix(5))
-        }
-        return raw
-    }
-
-    private func displayText(_ message: ChatMessage) -> String {
-        let content = message.content ?? ""
-        switch message.msgType {
-        case "IMAGE": return content.isEmpty ? "[图片]" : content
-        case "LINK": return content.isEmpty ? "[链接]" : content
-        case "CARD": return content.isEmpty ? "[卡片]" : content
-        case "GAME_INVITE": return "🎮 一起玩:\(content)"
-        case "CALL": return "📞 通话记录:\(content)"
-        default: return content
-        }
-    }
-
-    private func matches(_ message: ChatMessage) -> Bool {
-        if let familyId {
-            return message.familyId == familyId && message.dm == nil
-        }
-        if let peerId {
-            if let target = message.dm?.userId {
-                return target == peerId || message.senderId == peerId
-            }
-            return message.senderId == peerId || message.recipientId == peerId
-        }
-        return false
-    }
-
-    private func mergeIncoming() {
-        let incoming = socket.incoming.filter(matches)
-        guard !incoming.isEmpty else { return }
-        for message in incoming where !messages.contains(where: { $0.id == message.id }) {
-            messages.append(message)
-        }
-        messages.sort { $0.id < $1.id }
-        if let last = messages.last {
-            Task { await markRead(lastId: last.id) }
-        }
-    }
-
-    private func loadInitial() async {
-        loading = true
-        errorText = nil
-        defer { loading = false }
-        do {
-            let history = try await fetchHistory(beforeId: nil)
-            messages = history.sorted { $0.id < $1.id }
-            hasMore = history.count >= 50
-            mergeIncoming()
-            if let last = messages.last {
-                await markRead(lastId: last.id)
-            }
-        } catch {
-            errorText = apiMessage(error)
-        }
-    }
-
-    private func loadMore() async {
-        guard let oldest = messages.first?.id else { return }
-        loadingMore = true
-        defer { loadingMore = false }
-        do {
-            let history = try await fetchHistory(beforeId: oldest)
-            let fresh = history.filter { item in !messages.contains(where: { $0.id == item.id }) }
-            messages.insert(contentsOf: fresh, at: 0)
-            messages.sort { $0.id < $1.id }
-            hasMore = history.count >= 50
-        } catch {
-            errorText = apiMessage(error)
-        }
-    }
-
-    private func fetchHistory(beforeId: Int64?) async throws -> [ChatMessage] {
-        if let peerId {
-            var query = [
-                URLQueryItem(name: "peerId", value: "\(peerId)"),
-                URLQueryItem(name: "limit", value: "50")
-            ]
-            if let beforeId { query.append(URLQueryItem(name: "beforeId", value: "\(beforeId)")) }
-            return try await env.api.get("/chat/dm/history", query: query)
-        }
-        var query = [URLQueryItem(name: "limit", value: "50")]
-        if let familyId { query.append(URLQueryItem(name: "familyId", value: "\(familyId)")) }
-        if let beforeId { query.append(URLQueryItem(name: "beforeId", value: "\(beforeId)")) }
-        return try await env.api.get("/chat/history", query: query)
-    }
-
-    private func markRead(lastId: Int64) async {
-        if let familyId {
-            try? await env.api.postVoid("/chat/read", body: ChatReadRequest(familyId: familyId, msgId: lastId, peerId: nil))
-        } else if let peerId {
-            let _: ChatReadResult? = try? await env.api.post("/chat/dm/read", body: ChatReadRequest(familyId: nil, msgId: nil, peerId: peerId))
-        }
-    }
-
-    private func send() async {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !sending else { return }
-        if !socket.connected {
-            if let token = await env.session.validAccessToken() {
-                socket.connect(token: token)
-            }
-            try? await Task.sleep(for: .milliseconds(300))
-        }
-        guard socket.connected else {
-            errorText = "连接尚未就绪，请稍后重试"
-            return
-        }
-        sending = true
-        defer { sending = false }
-        socket.send(content: text, familyId: familyId, dmUserId: peerId)
-        draft = ""
+        .buttonStyle(.plain)
+        .accessibilityLabel(badge > 0 && !narrow ? "\(title)，\(badge) 条未读" : title)
     }
 }

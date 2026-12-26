@@ -11,18 +11,24 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     var onLink: ((String) -> Void)?
     /// 冷启动或未登录时收到的待处理链接。
     private(set) var pendingLink: String?
+    private var pendingScope: String?
 
     func install() {
         UNUserNotificationCenter.current().delegate = self
     }
 
     func consumePendingLink() -> String? {
-        let link = pendingLink
-        pendingLink = nil
-        return link
+        defer {
+            pendingLink = nil
+            pendingScope = nil
+        }
+        guard pendingScope == nil || pendingScope == LocalSchedules.activeScope else { return nil }
+        return pendingLink
     }
 
     private func deliver(_ userInfo: [AnyHashable: Any]) {
+        let scope = userInfo["scope"] as? String
+        guard scope == nil || scope == LocalSchedules.activeScope else { return }
         var link: String?
         if let extra = userInfo["cap_extra"] as? [String: Any], let value = extra["link"] as? String {
             link = value
@@ -36,6 +42,7 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
             onLink(link)
         } else {
             pendingLink = link
+            pendingScope = scope
         }
     }
 

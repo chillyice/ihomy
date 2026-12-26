@@ -1,65 +1,84 @@
 import SwiftUI
 
-/// 手机壳「我的」页(暖居 Web `MobileMePage.vue` 的原生复刻):
-/// 家庭封面 + 资料卡 + 家庭切换 + 晨暮切换 + 功能入口 + 退出登录。
+/// 手机壳「我的」页:逐段翻译 Web `components/MobileMePage.vue`。
+/// - 家庭封面只在有封面图时占位(16:9 圆角 14,不挂点击);
+/// - 资料卡(56 头像 + 昵称/家庭名) → 多家庭切换(可展开,44 封面缩略图) → 设置(晨暮/语言/底部导航) → 功能入口 → 退出登录;
+/// - 退出登录不再二次确认(与 Web 一致),切换家庭成功后提示「切换家庭 ✓」并复位会话缓存。
 struct MobileMeView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.meRowPressed) private var rowPressed
+    @Environment(\.locale) private var locale
+    @Environment(MobileScrollCoordinator.self) private var scrollCoordinator
+    @AppStorage(MobileLocale.storageKey) private var storedLocale = ""
 
     @State private var family: FamilyInfo?
     @State private var families: [FamilyMembership] = []
     @State private var showFamilySwitch = false
     @State private var switchingFamilyId: Int64?
-    @State private var showLogoutConfirm = false
-    @State private var errorText: String?
+    @State private var lightEffectsOn = MobileLightEffects.isEnabled
+
+    private var activeLocale: String {
+        MobileLocale.resolve(storedLocale)
+    }
 
     var body: some View {
         let palette = env.theme.palette
-        ScrollView {
-            VStack(spacing: 0) {
-                if let cover = family?.coverImage, !cover.isEmpty {
-                    familyCover(cover)
-                }
+        let isDark = env.theme.mode == .dusk
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Color.clear
+                        .frame(height: 0)
+                        .id(MobileScrollCoordinator.anchor("me"))
 
-                headerCard(palette: palette)
-                    .padding(.bottom, 16)
+                    if let cover = family?.coverImage, !cover.isEmpty {
+                        familyCover(cover)
+                            .padding(.bottom, 12)
+                    }
 
-                if let errorText {
-                    ErrorBanner(message: errorText)
+                    headerCard(palette: palette, isDark: isDark)
+                        .padding(.bottom, 16)
+
+                    if env.session.isLoggedIn && families.count > 1 {
+                        familySwitchSection(palette: palette, isDark: isDark)
+                            .padding(.bottom, 12)
+                    }
+
+                    settingsSection(palette: palette, isDark: isDark)
                         .padding(.bottom, 12)
+
+                    if env.session.isLoggedIn {
+                        featureSection(palette: palette, isDark: isDark)
+                            .padding(.bottom, 12)
+
+                        logoutSection(palette: palette, isDark: isDark)
+                            .padding(.bottom, 12)
+                    }
                 }
-
-                if families.count > 1 {
-                    familySwitchSection(palette: palette)
-                        .padding(.bottom, 12)
-                }
-
-                settingsSection(palette: palette)
-                    .padding(.bottom, 12)
-
-                featureSection(palette: palette)
-                    .padding(.bottom, 12)
-
-                logoutSection(palette: palette)
-                    .padding(.bottom, 16)
-
-                Text("V\(AppConfig.appVersion) (\(AppConfig.buildNumber))")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textTertiary)
-                    .padding(.bottom, 12)
+                .padding(.top, 16)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 80)
+                .background(MobileRootScrollOffsetReader(tab: "me"))
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-            .padding(.bottom, 80)
+            .background(Color.clear)
+            .mobileRootScrollTracking(tab: "me", coordinator: scrollCoordinator)
+            .onChange(of: scrollCoordinator.topRequestToken) { _, _ in
+                guard scrollCoordinator.shouldScrollToTop(tab: "me") else { return }
+                let anchor = MobileScrollCoordinator.anchor("me")
+                if scrollCoordinator.topRequestAnimated {
+                    withAnimation(.easeInOut(duration: 0.28)) {
+                        proxy.scrollTo(anchor, anchor: .top)
+                    }
+                } else {
+                    proxy.scrollTo(anchor, anchor: .top)
+                }
+            }
         }
-        .ihomyPageBackground(palette)
-        .toolbar(.hidden, for: .navigationBar)
-        .task { await load() }
-        .refreshable { await load() }
-        .confirmationDialog("确定退出登录？", isPresented: $showLogoutConfirm, titleVisibility: .visible) {
-            Button("退出登录", role: .destructive) {
-                Task { await env.signOut() }
-            }
-            Button("取消", role: .cancel) {}
+        .onAppear {
+            lightEffectsOn = MobileLightEffects.isEnabled
+        }
+        .task(id: env.session.familyScopeKey) {
+            await load()
         }
     }
 
@@ -68,260 +87,490 @@ struct MobileMeView: View {
     private func familyCover(_ path: String) -> some View {
         Color.clear
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
-            .overlay(RemoteImage(path: path, thumbnail: false))
+            .background(Color.black.opacity(0.04))
+            .overlay(
+                RemoteImage(path: path, thumbnail: false)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            )
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .padding(.bottom, 12)
     }
 
     // MARK: - 资料卡
 
-    private func headerCard(palette: ThemePalette) -> some View {
+    private func headerCard(palette: ThemePalette, isDark: Bool) -> some View {
+        let loginMore = MobileLocale.t("登录查看更多", "Sign in to see more", locale: locale)
         let user = env.session.user
+        let nickname = (user?.nickname?.isEmpty == false) ? (user!.nickname ?? "") : loginMore
+        let initial = String(((user?.nickname?.isEmpty == false) ? (user!.nickname ?? "U") : "U").prefix(1))
+        let familyName = (family?.name?.isEmpty == false) ? (family!.name ?? "ihomy") : "ihomy"
         return HStack(spacing: 14) {
             ZStack {
-                Circle().fill(palette.brand.opacity(0.16))
+                // Web `.el-avatar`:品牌色实底 + 品牌文字色,字号固定 14。
+                Circle().fill(palette.brand)
                 if let avatar = user?.avatar, !avatar.isEmpty {
                     RemoteImage(path: avatar, thumbnail: true)
                         .frame(width: 56, height: 56)
                         .clipShape(Circle())
                 } else {
-                    Text(String((user?.displayName ?? "家").prefix(1)))
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(palette.brand)
+                    Text(initial)
+                        .font(.system(size: 14))
+                        .foregroundStyle(palette.brandText)
                 }
             }
             .frame(width: 56, height: 56)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(user?.displayName ?? "家人")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(nickname)
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(palette.text)
+                    .foregroundStyle(isDark ? Color(hex: 0xE8DCC8) : palette.text)
                     .lineLimit(1)
-                Text(family?.name ?? "ihomy")
+                Text(familyName)
                     .font(.system(size: 13))
-                    .foregroundStyle(palette.textSecondary)
+                    .foregroundStyle(
+                        isDark ? Color(hex: 0xE8DCC8).opacity(0.5) : palette.textSecondary
+                    )
                     .lineLimit(1)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if !env.session.isLoggedIn {
+                Button {
+                    env.router.pushMobile(.web(path: "/login", title: "登录"))
+                } label: {
+                    Text(loginMore)
+                        .font(.system(size: 13))
+                        .foregroundStyle(isDark ? Color(hex: 0x1A1A1A) : Color.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 6)
+                        .frame(minHeight: 44)
+                        .background(
+                            isDark ? palette.brand : env.theme.primaryColor,
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(loginMore)
+            }
         }
         .padding(.vertical, 20)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(sectionFill(palette: palette, isDark: isDark))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(palette.border, lineWidth: 1)
+                .strokeBorder(sectionBorder(palette: palette, isDark: isDark), lineWidth: 1)
         )
     }
 
     // MARK: - 家庭切换
 
-    private func familySwitchSection(palette: ThemePalette) -> some View {
+    private func familySwitchSection(palette: ThemePalette, isDark: Bool) -> some View {
         VStack(spacing: 0) {
             Button {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(.easeInOut(duration: 0.22)) {
                     showFamilySwitch.toggle()
                 }
             } label: {
-                meRow(
-                    icon: "arrow.left.arrow.right",
-                    title: "切换家庭",
-                    trailingIcon: showFamilySwitch ? "chevron.down" : "chevron.right",
+                rowContent(
+                    icon: .family,
+                    title: MobileLocale.t("切换家庭", "Switch family", locale: locale),
                     palette: palette,
-                    showsDivider: showFamilySwitch
-                )
+                    showsDivider: true
+                ) {
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 14))
+                        .foregroundStyle(palette.textSecondary)
+                        .rotationEffect(.degrees(showFamilySwitch ? 90 : 0))
+                        .animation(.easeInOut(duration: 0.2), value: showFamilySwitch)
+                }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MeRowButtonStyle(isDark: isDark))
 
             if showFamilySwitch {
                 VStack(spacing: 0) {
-                    ForEach(families) { item in
-                        Button {
-                            Task { await switchFamily(item) }
-                        } label: {
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .fill(palette.brand.opacity(0.12))
-                                    if let cover = item.coverImage, !cover.isEmpty {
-                                        RemoteImage(path: cover, thumbnail: true)
-                                            .frame(width: 44, height: 44)
-                                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                                    } else {
-                                        Text(String((item.name ?? "家").prefix(1)))
-                                            .font(.system(size: 16, weight: .semibold))
-                                            .foregroundStyle(palette.brand)
-                                    }
-                                }
-                                .frame(width: 44, height: 44)
-                                Text(item.name ?? "家庭")
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(palette.text)
-                                Spacer(minLength: 0)
-                                if item.isCurrent == true {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(palette.brand)
-                                } else if switchingFamilyId == item.familyId {
-                                    ProgressView().controlSize(.small)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                    ForEach(Array(families.enumerated()), id: \.element.id) { index, item in
+                        familyItem(item, palette: palette, isDark: isDark, showsDivider: index < families.count - 1)
                     }
                 }
-                .padding(.bottom, 6)
+                .transition(.opacity)
             }
         }
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(sectionFill(palette: palette, isDark: isDark))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(palette.border, lineWidth: 1)
+                .strokeBorder(sectionBorder(palette: palette, isDark: isDark), lineWidth: 1)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func familyItem(
+        _ item: FamilyMembership,
+        palette: ThemePalette,
+        isDark: Bool,
+        showsDivider: Bool
+    ) -> some View {
+        let active = item.isCurrent == true
+        // Web `.family-item.active`:浅色 `--color-primary`,深色 `--color-brand`;勾选图标继承当前文字色。
+        let activeColor = isDark ? palette.brand : env.theme.primaryColor
+        let idleColor = isDark ? Color(hex: 0xE8DCC8) : palette.text
+        return Button {
+            Task { await switchFamily(item) }
+        } label: {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    familyThumb(item, palette: palette)
+                    Text(item.name ?? "")
+                        .font(.system(size: 14, weight: active ? .semibold : .regular))
+                        .foregroundStyle(active ? activeColor : idleColor)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if active {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 14))
+                            .foregroundStyle(activeColor)
+                    } else if switchingFamilyId == item.familyId {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+                .padding(.top, 12)
+                .padding(.bottom, 12)
+                .padding(.leading, 52)
+                .padding(.trailing, 16)
+                .contentShape(Rectangle())
+
+                if showsDivider {
+                    Rectangle()
+                        .fill(dividerColor(isDark: isDark))
+                        .frame(height: 1)
+                        .padding(.leading, 52)
+                }
+            }
+        }
+        .buttonStyle(MeRowButtonStyle(isDark: false))
+        .accessibilityLabel(item.name ?? "")
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func familyThumb(_ item: FamilyMembership, palette: ThemePalette) -> some View {
+        ZStack {
+            // Web `FamilyCover size=44 shape=square`:el-avatar 品牌底 + 14pt 品牌文字色。
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(palette.brand)
+            if let cover = item.coverImage, !cover.isEmpty {
+                RemoteImage(path: cover, thumbnail: true)
+                    .frame(width: 44, height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            } else {
+                Text(String((item.name?.isEmpty == false ? item.name! : "i").prefix(1)))
+                    .font(.system(size: 14))
+                    .foregroundStyle(palette.brandText)
+            }
+        }
+        .frame(width: 44, height: 44)
     }
 
     // MARK: - 设置区
 
-    private func settingsSection(palette: ThemePalette) -> some View {
+    private func settingsSection(palette: ThemePalette, isDark: Bool) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                rowIcon("moon.stars", palette: palette)
-                Text(env.theme.mode == .dusk ? "暮夜" : "晨光")
-                    .font(.system(size: 15))
-                    .foregroundStyle(palette.text)
-                Spacer(minLength: 0)
-                Toggle("", isOn: Binding(
-                    get: { env.theme.mode == .dusk },
-                    set: { env.theme.setMode($0 ? .dusk : .dawn) }
-                ))
-                .labelsHidden()
-                .tint(palette.brand)
-                .controlSize(.small)
+            Button {
+                env.theme.setMode(env.theme.mode == .dusk ? .dawn : .dusk)
+            } label: {
+                let isDusk = env.theme.mode == .dusk
+                rowContent(
+                    icon: isDusk ? .dusk : .dawn,
+                    title: MobileLocale.t(isDusk ? "暮" : "晨", isDusk ? "Dusk" : "Dawn", locale: locale),
+                    palette: palette,
+                    showsDivider: true
+                ) {
+                    MeSwitch(isOn: isDusk, palette: palette)
+                }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .buttonStyle(MeRowButtonStyle(isDark: isDark))
+
+            // Web `lightAvailable && sunLight`:移动端生产包隐藏,仅在开发/测试构建显示光影总开关。
+            if MobileLightEffects.isAvailable {
+                Button {
+                    let next = !lightEffectsOn
+                    lightEffectsOn = next
+                    MobileLightEffects.setEnabled(next)
+                } label: {
+                    rowContent(
+                        icon: .light,
+                        title: MobileLocale.t("光影特效", "Light effects", locale: locale),
+                        palette: palette,
+                        showsDivider: true
+                    ) {
+                        MeSwitch(isOn: lightEffectsOn, palette: palette)
+                    }
+                }
+                .buttonStyle(MeRowButtonStyle(isDark: isDark))
+                .accessibilityAddTraits(.isButton)
+            }
+
+            // Web `toggleLang`:在 zh-CN / en 间切换,写入 ihomy-lang;当前值显示 中 / EN。
+            Button {
+                let next = activeLocale == "en" ? "zh-CN" : "en"
+                storedLocale = next
+            } label: {
+                rowContent(
+                    icon: .language,
+                    title: MobileLocale.t("语言", "Language", locale: locale),
+                    palette: palette,
+                    showsDivider: true
+                ) {
+                    Text(activeLocale == "en" ? "EN" : "中")
+                        .font(.system(size: 14))
+                        .foregroundStyle(palette.textSecondary)
+                }
+            }
+            .buttonStyle(MeRowButtonStyle(isDark: isDark))
+            .accessibilityLabel(MobileLocale.t("语言", "Language", locale: locale))
+            .accessibilityValue(activeLocale == "en" ? "EN" : "中")
+
+            Button {
+                env.mobileTabs.openEditor()
+            } label: {
+                rowContent(
+                    icon: .client,
+                    title: MobileLocale.t("底部导航", "Bottom bar", locale: locale),
+                    palette: palette,
+                    showsDivider: false
+                ) {
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 14))
+                        .foregroundStyle(palette.textSecondary)
+                }
+            }
+            .buttonStyle(MeRowButtonStyle(isDark: isDark))
         }
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(sectionFill(palette: palette, isDark: isDark))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(palette.border, lineWidth: 1)
+                .strokeBorder(sectionBorder(palette: palette, isDark: isDark), lineWidth: 1)
         )
     }
 
     // MARK: - 功能入口
 
-    private func featureSection(palette: ThemePalette) -> some View {
+    private func featureSection(palette: ThemePalette, isDark: Bool) -> some View {
         VStack(spacing: 0) {
-            NavigationLink(value: NativeRoute.settings) {
-                meRow(icon: "gearshape", title: "设置", trailingIcon: "chevron.right", palette: palette)
-            }
-            .buttonStyle(.plain)
-            NavigationLink(value: NativeRoute.member) {
-                meRow(icon: "person.2", title: "家庭成员", trailingIcon: "chevron.right", palette: palette)
-            }
-            .buttonStyle(.plain)
-            NavigationLink(value: NativeRoute.profile) {
-                meRow(icon: "person.crop.circle", title: "个人资料", trailingIcon: "chevron.right", palette: palette)
-            }
-            .buttonStyle(.plain)
-            NavigationLink {
-                MobileMoreGridView()
+            Button {
+                env.router.pushMobile(.settings)
             } label: {
-                meRow(icon: "square.grid.2x2", title: "全部功能", trailingIcon: "chevron.right", palette: palette)
+                rowContent(
+                    icon: .settings,
+                    title: MobileLocale.t("设置", "Settings", locale: locale),
+                    palette: palette,
+                    showsDivider: true
+                ) {
+                    arrowRight(palette: palette)
+                }
             }
-            .buttonStyle(.plain)
-            NavigationLink(value: NativeRoute.notifications) {
-                meRow(icon: "bell", title: "通知中心", trailingIcon: "chevron.right", palette: palette, showsDivider: false)
+            .buttonStyle(MeRowButtonStyle(isDark: isDark))
+
+            Button {
+                env.router.pushMobile(.member)
+            } label: {
+                rowContent(
+                    icon: .members,
+                    title: MobileLocale.t("成员管理", "Members", locale: locale),
+                    palette: palette,
+                    showsDivider: true
+                ) {
+                    arrowRight(palette: palette)
+                }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MeRowButtonStyle(isDark: isDark))
+
+            Button {
+                env.router.pushMobile(.profile)
+            } label: {
+                rowContent(
+                    icon: .profile,
+                    title: MobileLocale.t("个人资料", "Profile", locale: locale),
+                    palette: palette,
+                    showsDivider: false
+                ) {
+                    arrowRight(palette: palette)
+                }
+            }
+            .buttonStyle(MeRowButtonStyle(isDark: isDark))
         }
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(sectionFill(palette: palette, isDark: isDark))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(palette.border, lineWidth: 1)
+                .strokeBorder(sectionBorder(palette: palette, isDark: isDark), lineWidth: 1)
         )
     }
 
     // MARK: - 退出登录
 
-    private func logoutSection(palette: ThemePalette) -> some View {
+    private func logoutSection(palette: ThemePalette, isDark: Bool) -> some View {
         Button {
-            showLogoutConfirm = true
+            Task { await env.signOut() }
         } label: {
-            Text("退出登录")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Color(hex: 0xB04A3A))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(palette.border, lineWidth: 1)
-        )
-    }
-
-    // MARK: - 行
-
-    private func rowIcon(_ name: String, palette: ThemePalette) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(palette.brand)
-            .frame(width: 22)
-    }
-
-    private func meRow(
-        icon: String,
-        title: String,
-        trailingIcon: String?,
-        palette: ThemePalette,
-        showsDivider: Bool = true
-    ) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                rowIcon(icon, palette: palette)
-                Text(title)
+            HStack(spacing: 0) {
+                Text(MobileLocale.t("退出登录", "Log out", locale: locale))
                     .font(.system(size: 15))
-                    .foregroundStyle(palette.text)
-                Spacer(minLength: 0)
-                if let trailingIcon {
-                    Image(systemName: trailingIcon)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.textTertiary)
-                }
+                    .foregroundStyle(isDark ? palette.danger : Color(hex: 0xB04A3A))
+                    .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .contentShape(Rectangle())
+        }
+        .buttonStyle(MeRowButtonStyle(isDark: isDark))
+        .background(sectionFill(palette: palette, isDark: isDark))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(sectionBorder(palette: palette, isDark: isDark), lineWidth: 1)
+        )
+    }
+
+    // MARK: - 行与图标
+
+    private enum MeIcon {
+        case family
+        case dawn
+        case dusk
+        case light
+        case language
+        case client
+        case settings
+        case members
+        case profile
+
+        var symbol: String {
+            switch self {
+            case .family: return "house.fill"
+            case .dawn: return "sun.max.fill"
+            case .dusk: return "moon.stars.fill"
+            case .light: return "paintpalette.fill"
+            case .language: return "globe"
+            case .client: return "iphone"
+            case .settings: return "gearshape"
+            case .members: return "person.2.fill"
+            case .profile: return "person.crop.circle"
+            }
+        }
+
+        var emoji: String {
+            switch self {
+            case .family: return "🔄"
+            case .dawn: return "☀️"
+            case .dusk: return "🌙"
+            case .light: return "✨"
+            case .language: return "🌐"
+            case .client: return "📱"
+            case .settings: return "⚙️"
+            case .members: return "👥"
+            case .profile: return "👤"
+            }
+        }
+    }
+
+    private func rowContent<Trailing: View>(
+        icon: MeIcon,
+        title: String,
+        palette: ThemePalette,
+        showsDivider: Bool,
+        @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Group {
+                    if palette.isWarm {
+                        Image(systemName: icon.symbol)
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(palette.text)
+                            .frame(width: 28, height: 28)
+                    } else {
+                        Text(icon.emoji)
+                            .font(.system(size: 18))
+                            .frame(width: 24)
+                    }
+                }
+                // Web `.me-row:active .me-row-icon { transform: scale(.88) }`。
+                .scaleEffect(rowPressed ? 0.88 : 1)
+                .animation(.spring(response: 0.22, dampingFraction: 0.72), value: rowPressed)
+                Text(title)
+                    .font(.system(size: 15))
+                    .foregroundStyle(env.theme.mode == .dusk ? Color(hex: 0xE8DCC8) : palette.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                trailing()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+
             if showsDivider {
                 Rectangle()
-                    .fill(palette.line)
+                    .fill(dividerColor(isDark: env.theme.mode == .dusk))
                     .frame(height: 1)
             }
         }
     }
 
-    // MARK: - 数据
+    private func arrowRight(palette: ThemePalette) -> some View {
+        Image(systemName: "arrow.right")
+            .font(.system(size: 14))
+            .foregroundStyle(palette.textSecondary)
+    }
 
-    private func load() async {
-        errorText = nil
-        async let familyTask: FamilyInfo? = try? await env.api.get("/family")
-        async let familiesTask: [FamilyMembership]? = try? await env.api.get("/auth/families")
-        let (familyResult, familiesResult) = await (familyTask, familiesTask)
-        if let familyResult { family = familyResult }
-        if let familiesResult { families = familiesResult }
-        if familyResult == nil && familiesResult == nil {
-            errorText = "资料加载失败，下拉重试"
+    private func sectionFill(palette: ThemePalette, isDark: Bool) -> some View {
+        Group {
+            if palette.isWarm {
+                WarmPaperSurfaceBackground(palette: palette)
+            } else {
+                isDark ? Color.white.opacity(0.06) : Color.white.opacity(0.5)
+            }
         }
     }
 
+    private func sectionBorder(palette: ThemePalette, isDark: Bool) -> Color {
+        if palette.isWarm { return palette.border }
+        return isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04)
+    }
+
+    private func dividerColor(isDark: Bool) -> Color {
+        isDark ? Color.white.opacity(0.04) : Color.black.opacity(0.03)
+    }
+
+    // MARK: - 数据
+
+    private func load() async {
+        let scope = env.session.familyScopeKey
+        let loggedIn = env.session.isLoggedIn
+        async let familyTask: FamilyInfo? = fetchFamily()
+        async let familiesTask: [FamilyMembership]? = fetchFamiliesIfNeeded(loggedIn)
+        let (familyResult, familiesResult) = await (familyTask, familiesTask)
+        guard scope == env.session.familyScopeKey else { return }
+        if loggedIn {
+            if let familyResult { family = familyResult }
+        } else {
+            family = nil
+        }
+        families = familiesResult ?? []
+    }
+
+    private func fetchFamily() async -> FamilyInfo? {
+        try? await env.api.get("/family")
+    }
+
+    private func fetchFamiliesIfNeeded(_ loggedIn: Bool) async -> [FamilyMembership]? {
+        guard loggedIn else { return nil }
+        return try? await env.api.get("/auth/families")
+    }
+
     private func switchFamily(_ item: FamilyMembership) async {
+        guard switchingFamilyId == nil else { return }
+        let generation = env.session.sessionGeneration
         switchingFamilyId = item.familyId
         defer { switchingFamilyId = nil }
         do {
@@ -329,11 +578,62 @@ struct MobileMeView: View {
                 "/auth/family/switch",
                 body: FamilySwitchRequest(familyId: item.familyId, setDefault: true)
             )
+            guard generation == env.session.sessionGeneration else { return }
             env.session.applySessionResponse(response)
+            env.resetMobileSessionCaches()
             env.router.reset()
+            env.showMobileToast("切换家庭 ✓", style: .success)
             await load()
         } catch {
-            errorText = apiMessage(error)
+            let message = apiMessage(error)
+            env.showMobileToast(message.isEmpty ? "Failed" : message, style: .error)
         }
+    }
+}
+
+private struct MeSwitch: View {
+    let isOn: Bool
+    let palette: ThemePalette
+
+    var body: some View {
+        // Web `el-switch size="small"`:轨道 min-width 30 / 高 16 / 圆角 8,
+        // 圆点 12×12,左右各留 1pt;关闭色取 `--el-switch-off-color`(默认 `--el-border-color`)。
+        ZStack(alignment: isOn ? .trailing : .leading) {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(isOn ? palette.brand : palette.border)
+                .frame(width: 30, height: 16)
+            Circle()
+                .fill(Color.white)
+                .frame(width: 12, height: 12)
+                .padding(.horizontal, 1)
+        }
+        .frame(width: 30, height: 16)
+        .animation(.easeOut(duration: 0.24), value: isOn)
+    }
+}
+
+private struct MeRowPressedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private extension EnvironmentValues {
+    var meRowPressed: Bool {
+        get { self[MeRowPressedKey.self] }
+        set { self[MeRowPressedKey.self] = newValue }
+    }
+}
+
+private struct MeRowButtonStyle: ButtonStyle {
+    let isDark: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .environment(\.meRowPressed, configuration.isPressed)
+            .background(
+                configuration.isPressed
+                    ? (isDark ? Color.white.opacity(0.04) : Color.black.opacity(0.03))
+                    : Color.clear
+            )
+            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
     }
 }

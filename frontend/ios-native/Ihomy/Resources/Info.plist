@@ -47,18 +47,21 @@
 	<string>$(IHOMY_APP_GROUP)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>把你选择导出的日程同步到 ihomy 专用日历，核对并清理本应用创建的日程，避免重复。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>如选择拍照，将照片添加到你确认的相册。</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>使用面容 ID 验证身份后填充登录密码。</string>
+	<string>验证身份后解锁应用、访问保险箱或填充登录密码。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>选择照片并在确认后添加到你的家庭或私人相册。</string>
+	<string>选择要分享的照片，或在你开启自动备份后读取授权范围内的新照片。</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>语音消息和通话需要使用麦克风。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>在局域网内发现并控制你授权接入的智能家居设备。</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>fetch</string>
 		<string>remote-notification</string>
 	</array>

@@ -28,32 +28,21 @@ final class ThemeStoreTests: XCTestCase {
     }
 
     @MainActor
-    func testAutoModeSwitchesByDaylightHours() async {
+    func testSolarModeUsesHomeTimeAndKeepsLastModeOffline() {
         let (defaults, suite) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
-
         let store = ThemeStore(defaults: defaults)
-        store.autoMode = true
+        let midnight = Date(timeIntervalSince1970: 0)
+        store.refreshAutoMode(now: midnight)
+        XCTAssertEqual(store.mode, .dawn)
 
-        var components = DateComponents()
-        components.year = 2026
-        components.month = 6
-        components.day = 1
-        components.hour = 10
-        if let morning = Calendar.current.date(from: components) {
-            store.refreshAutoMode(now: morning)
-            XCTAssertEqual(store.mode, .dawn)
-        } else {
-            XCTFail("无法构造上午时间")
-        }
-
-        components.hour = 23
-        if let night = Calendar.current.date(from: components) {
-            store.refreshAutoMode(now: night)
-            XCTAssertEqual(store.mode, .dusk)
-        } else {
-            XCTFail("无法构造夜间时间")
-        }
+        let night = HomeSunDay.Slot(altitude: -2, azimuth: 0)
+        let day = HomeSunDay.Slot(altitude: 2, azimuth: 0)
+        let sun = HomeSunDay(date: "1970-01-01", timezone: "UTC", slots: [day],
+                             timeline: [night, day], nextMidnight: night)
+        XCTAssertEqual(sun.mode(at: midnight), .dusk)
+        XCTAssertEqual(sun.mode(at: midnight.addingTimeInterval(150)), .dawn)
+        XCTAssertNil(sun.mode(at: midnight.addingTimeInterval(86400)))
     }
 
     func testPalettesExistForEveryThemeAndMode() {

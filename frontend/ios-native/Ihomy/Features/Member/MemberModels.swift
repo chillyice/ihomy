@@ -83,17 +83,56 @@ struct FamilyInfo: Decodable {
     let musicUrl: String?
     let musicTitle: String?
     let weatherCity: String?
+    let shareToken: String?
+    let weatherLat: Double?
+    let weatherLng: Double?
 }
 
 /// 家庭设置更新:只提交本次修改的字段(可选字段为 nil 时不会编码)。
 struct FamilyUpdateRequest: Encodable {
     var name: String?
     var description: String?
+    var coverImage: String?
     var coverText: String?
     var coverSubtitle: String?
     var isPublic: Int?
     var circleEnabled: Int?
     var sharePolicy: String?
+    var musicUrl: String?
+    var musicTitle: String?
+    var weatherCity: String?
+    var weatherLat: Double?
+    var weatherLng: Double?
+
+    init(
+        name: String? = nil,
+        description: String? = nil,
+        coverImage: String? = nil,
+        coverText: String? = nil,
+        coverSubtitle: String? = nil,
+        isPublic: Int? = nil,
+        circleEnabled: Int? = nil,
+        sharePolicy: String? = nil,
+        musicUrl: String? = nil,
+        musicTitle: String? = nil,
+        weatherCity: String? = nil,
+        weatherLat: Double? = nil,
+        weatherLng: Double? = nil
+    ) {
+        self.name = name
+        self.description = description
+        self.coverImage = coverImage
+        self.coverText = coverText
+        self.coverSubtitle = coverSubtitle
+        self.isPublic = isPublic
+        self.circleEnabled = circleEnabled
+        self.sharePolicy = sharePolicy
+        self.musicUrl = musicUrl
+        self.musicTitle = musicTitle
+        self.weatherCity = weatherCity
+        self.weatherLat = weatherLat
+        self.weatherLng = weatherLng
+    }
 }
 
 struct WeatherAlertPushSetting: Decodable {

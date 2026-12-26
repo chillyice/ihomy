@@ -1,249 +1,22 @@
 import SwiftUI
 
-/// 当前家庭设置:基本信息、天气预警推送开关、入家申请审核、生成邀请码。
+/// 当前家庭设置:复用设置页的家庭面板(基本信息、封面、分享链接、亲友圈、分享记录/收回、默认分享目标、BGM、我的家庭与加入/创建)。
 struct FamilyView: View {
     @Environment(AppEnvironment.self) private var env
-
-    @State private var family: FamilyInfo?
-    @State private var weatherPush = true
-    @State private var applies: [FamilyApplyItem] = []
-    @State private var loading = false
-    @State private var errorText: String?
-    @State private var saving = false
-    @State private var infoMessage: String?
-
-    @State private var name = ""
-    @State private var description = ""
-    @State private var coverText = ""
-    @State private var coverSubtitle = ""
-    @State private var isPublic = true
-    @State private var circleEnabled = true
-    @State private var sharePolicy = "SELF_ONLY"
-
-    private var canManage: Bool {
-        env.session.user?.role == "OWNER" || (env.session.user?.permissions?.contains("family:manage") ?? false)
-    }
 
     var body: some View {
         let palette = env.theme.palette
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
-                if let errorText {
-                    ErrorBanner(message: errorText) { Task { await load() } }
-                }
-                if loading && family == nil {
-                    LoadingBlock()
-                } else if let family {
-                    basicCard(family, palette: palette)
-                    if canManage {
-                        weatherCard(palette: palette)
-                        appliesSection(palette: palette)
-                    }
-                }
-            }
-            .ihomyCardList()
+            SettingsFamilyPanel()
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
         }
         .ihomyPageBackground(palette)
         .navigationTitle("家庭设置")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if canManage {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-        }
-        .task { await load() }
-        .refreshable { await load() }
-        .alert("提示", isPresented: Binding(get: { infoMessage != nil }, set: { if !$0 { infoMessage = nil } })) {
-            Button("好", role: .cancel) {}
-        } message: {
-            Text(infoMessage ?? "")
-        }
-    }
-
-    private func basicCard(_ family: FamilyInfo, palette: ThemePalette) -> some View {
-        CardBox(padding: 14) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionTitle(title: "家庭信息", trailing: family.name)
-                if canManage {
-                    field("家庭名称", text: $name)
-                    field("家庭简介", text: $description, axis: .vertical)
-                    field("封面文字", text: $coverText)
-                    field("封面副标题", text: $coverSubtitle)
-                    Toggle("公开家庭(可被搜索与申请加入)", isOn: $isPublic)
-                        .tint(palette.brand)
-                        .font(.subheadline)
-                        .foregroundStyle(palette.text)
-                    Toggle("参与亲友圈", isOn: $circleEnabled)
-                        .tint(palette.brand)
-                        .font(.subheadline)
-                        .foregroundStyle(palette.text)
-                    Picker("外分享策略", selection: $sharePolicy) {
-                        Text("仅本人可分享").tag("SELF_ONLY")
-                        Text("仅家长可分享").tag("OWNER_ONLY")
-                        Text("关闭分享").tag("OFF")
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(palette.text)
-                } else {
-                    infoRow("家庭名称", family.name ?? "—", palette: palette)
-                    infoRow("家庭简介", (family.description?.isEmpty == false ? family.description! : "—"), palette: palette)
-                }
-            }
-        }
-    }
-
-    private func weatherCard(palette: ThemePalette) -> some View {
-        CardBox(padding: 14) {
-            Toggle(isOn: Binding(get: { weatherPush }, set: { value in
-                weatherPush = value
-                Task { await saveWeatherPush(value) }
-            })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("天气预警推送")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(palette.text)
-                    Text("关闭后本家庭不再收到天气预警类站内推送")
-                        .font(.caption)
-                        .foregroundStyle(palette.textTertiary)
-                }
-            }
-            .tint(palette.brand)
-        }
-    }
-
-    @ViewBuilder
-    private func appliesSection(palette: ThemePalette) -> some View {
-        let pending = applies.filter { ($0.status ?? "PENDING") == "PENDING" }
-        if !pending.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionTitle(title: "入家申请", trailing: "\(pending.count) 条待处理")
-                ForEach(pending) { item in
-                    CardBox(padding: 12) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text(item.applicantName ?? "未知")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(palette.text)
-                                Spacer()
-                                if let createdAt = item.createdAt {
-                                    Text(IhomyFormat.dateTime(createdAt))
-                                        .font(.caption)
-                                        .foregroundStyle(palette.textTertiary)
-                                }
-                            }
-                            if let message = item.message, !message.isEmpty {
-                                Text(message)
-                                    .font(.footnote)
-                                    .foregroundStyle(palette.textSecondary)
-                            }
-                            HStack(spacing: 12) {
-                                Button("拒绝") { Task { await handleApply(item, approve: false) } }
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(palette.danger)
-                                Button("通过") { Task { await handleApply(item, approve: true) } }
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(palette.brand)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func field(_ title: String, text: Binding<String>, axis: Axis = .horizontal) -> some View {
-        let palette = env.theme.palette
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(palette.textTertiary)
-            TextField(title, text: text, axis: axis)
-                .font(.subheadline)
-                .foregroundStyle(palette.text)
-                .ihomyField(palette: palette)
-        }
-    }
-
-    private func infoRow(_ title: String, _ value: String, palette: ThemePalette) -> some View {
-        HStack(alignment: .top) {
-            Text(title)
-                .font(.footnote)
-                .foregroundStyle(palette.textTertiary)
-            Spacer(minLength: 12)
-            Text(value)
-                .font(.footnote)
-                .foregroundStyle(palette.text)
-                .multilineTextAlignment(.trailing)
-        }
-    }
-
-    private func load() async {
-        loading = true
-        errorText = nil
-        defer { loading = false }
-        do {
-            let info: FamilyInfo = try await env.api.get("/family")
-            family = info
-            name = info.name ?? ""
-            description = info.description ?? ""
-            coverText = info.coverText ?? ""
-            coverSubtitle = info.coverSubtitle ?? ""
-            isPublic = (info.isPublic ?? 1) != 0
-            circleEnabled = (info.circleEnabled ?? 1) != 0
-            sharePolicy = info.sharePolicy ?? "SELF_ONLY"
-            if canManage {
-                if let push: WeatherAlertPushSetting = try? await env.api.get("/family/weather-alert-push") {
-                    weatherPush = push.enabled ?? true
-                }
-                if let list: [FamilyApplyItem] = try? await env.api.get("/family/apply/list") {
-                    applies = list
-                }
-            }
-        } catch {
-            errorText = apiMessage(error)
-        }
-    }
-
-    private func save() async {
-        saving = true
-        defer { saving = false }
-        let request = FamilyUpdateRequest(
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-            description: description,
-            coverText: coverText,
-            coverSubtitle: coverSubtitle,
-            isPublic: isPublic ? 1 : 0,
-            circleEnabled: circleEnabled ? 1 : 0,
-            sharePolicy: sharePolicy
-        )
-        do {
-            let _: FamilyInfo = try await env.api.put("/family", body: request)
-            infoMessage = "家庭设置已保存"
-            await load()
-        } catch {
-            errorText = apiMessage(error)
-        }
-    }
-
-    private func saveWeatherPush(_ enabled: Bool) async {
-        do {
-            try await env.api.putVoid("/family/weather-alert-push", query: [URLQueryItem(name: "enabled", value: enabled ? "true" : "false")], body: EmptyBody())
-        } catch {
-            weatherPush = !enabled
-            errorText = apiMessage(error)
-        }
-    }
-
-    private func handleApply(_ item: FamilyApplyItem, approve: Bool) async {
-        do {
-            try await env.api.putVoid("/family/apply/\(item.id)", query: [URLQueryItem(name: "action", value: approve ? "approve" : "reject")], body: EmptyBody())
-            await load()
-        } catch {
-            errorText = apiMessage(error)
-        }
     }
 }
 
@@ -272,6 +45,9 @@ struct FamilySwitchView: View {
                 if let errorText {
                     ErrorBanner(message: errorText) { Task { await load() } }
                 }
+                if let infoMessage, !infoMessage.isEmpty {
+                    SettingsInfoBanner(text: infoMessage)
+                }
                 myFamiliesSection(palette: palette)
                 joinSection(palette: palette)
                 searchSection(palette: palette)
@@ -283,11 +59,6 @@ struct FamilySwitchView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
-        .alert("提示", isPresented: Binding(get: { infoMessage != nil }, set: { if !$0 { infoMessage = nil } })) {
-            Button("好", role: .cancel) {}
-        } message: {
-            Text(infoMessage ?? "")
-        }
         .alert("申请加入", isPresented: Binding(get: { applyTarget != nil }, set: { if !$0 { applyTarget = nil } }), presenting: applyTarget) { target in
             TextField("申请留言(可选)", text: $applyMessage)
             Button("提交申请") { Task { await submitApply(target) } }
@@ -302,6 +73,8 @@ struct FamilySwitchView: View {
             SectionTitle(title: "已加入的家庭", trailing: "\(families.count) 个")
             if loading && families.isEmpty {
                 LoadingBlock()
+            } else if families.isEmpty && errorText == nil {
+                EmptyStateView(icon: "house", title: "还没有加入家庭", message: "凭邀请码加入,或搜索公开家庭提交申请。")
             }
             ForEach(families) { item in
                 CardBox(padding: 12) {
@@ -408,7 +181,7 @@ struct FamilySwitchView: View {
                                 .foregroundStyle(palette.brand)
                         }
                     }
-                    .disabled(searching)
+                    .disabled(searching || keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 if let results = searchResults {
                     if results.isEmpty {
@@ -481,6 +254,7 @@ struct FamilySwitchView: View {
 
     private func join() async {
         joining = true
+        errorText = nil
         defer { joining = false }
         do {
             try await env.api.postVoid("/auth/join", body: JoinFamilyRequest(inviteCode: inviteCode.trimmingCharacters(in: .whitespacesAndNewlines)))
@@ -493,10 +267,13 @@ struct FamilySwitchView: View {
     }
 
     private func search() async {
+        let value = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
         searching = true
+        errorText = nil
         defer { searching = false }
         do {
-            searchResults = try await env.api.get("/family/search", query: [URLQueryItem(name: "keyword", value: keyword)])
+            searchResults = try await env.api.get("/family/search", query: [URLQueryItem(name: "keyword", value: value)])
         } catch {
             errorText = apiMessage(error)
         }

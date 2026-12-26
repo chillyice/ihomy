@@ -20,9 +20,12 @@ final class APIClient {
 
     func post<T: Decodable, B: Encodable>(_ path: String, query: [URLQueryItem] = [], body: B) async throws -> T {
         let http = self.http
-        return try await authorized { token in
+        let generation = session.sessionGeneration
+        let result: T = try await authorized { token in
             try await http.post(path, query: query, body: body, token: token)
         }
+        if generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
+        return result
     }
 
     func postVoid<B: Encodable>(_ path: String, query: [URLQueryItem] = [], body: B) async throws {
@@ -31,9 +34,12 @@ final class APIClient {
 
     func put<T: Decodable, B: Encodable>(_ path: String, query: [URLQueryItem] = [], body: B) async throws -> T {
         let http = self.http
-        return try await authorized { token in
+        let generation = session.sessionGeneration
+        let result: T = try await authorized { token in
             try await http.put(path, query: query, body: body, token: token)
         }
+        if generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
+        return result
     }
 
     func putVoid<B: Encodable>(_ path: String, query: [URLQueryItem] = [], body: B) async throws {
@@ -42,9 +48,12 @@ final class APIClient {
 
     func delete<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
         let http = self.http
-        return try await authorized { token in
+        let generation = session.sessionGeneration
+        let result: T = try await authorized { token in
             try await http.delete(path, query: query, token: token)
         }
+        if generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
+        return result
     }
 
     func deleteVoid(_ path: String, query: [URLQueryItem] = []) async throws {
@@ -85,28 +94,39 @@ final class APIClient {
     /// 用当前有效令牌取 `/files/**` 字节;401 时续期重放一次。
     func rawFileData(url: URL) async throws -> Data {
         let http = self.http
-        guard let sentToken = await session.validAccessToken() else {
-            throw APIError.business(code: 401, message: "登录状态已失效，请重新登录")
-        }
-        do {
-            return try await http.rawData(url, token: sentToken)
-        } catch let error as APIError where error.isUnauthorized {
-            guard let renewed = await session.refreshAfterUnauthorized(sentToken: sentToken) else { throw error }
-            return try await http.rawData(url, token: renewed)
+        return try await authorized { token in
+            try await http.rawData(url, token: token)
         }
     }
 
     private func authorized<T>(_ operation: (String) async throws -> T) async throws -> T {
+        do {
+            return try await performAuthorized(operation)
+        } catch let error as APIError {
+            if !Task.isCancelled { ClientDiagnostics.shared.recordAPI(error) }
+            throw error
+        }
+    }
+
+    private func performAuthorized<T>(_ operation: (String) async throws -> T) async throws -> T {
+        let generation = session.sessionGeneration
         guard let sentToken = await session.validAccessToken() else {
             throw APIError.business(code: 401, message: "登录状态已失效，请重新登录")
         }
+        guard generation == session.sessionGeneration else { throw CancellationError() }
+        let result: T
         do {
-            return try await operation(sentToken)
+            result = try await operation(sentToken)
         } catch let error as APIError where error.isUnauthorized {
+            guard generation == session.sessionGeneration else { throw CancellationError() }
             guard let renewed = await session.refreshAfterUnauthorized(sentToken: sentToken) else {
                 throw error
             }
-            return try await operation(renewed)
+            guard generation == session.sessionGeneration else { throw CancellationError() }
+            result = try await operation(renewed)
         }
+        // 覆盖普通 200 和 401 重放。旧家庭返回的 JSON 与文件都不能写入新家庭界面。
+        guard generation == session.sessionGeneration else { throw CancellationError() }
+        return result
     }
 }

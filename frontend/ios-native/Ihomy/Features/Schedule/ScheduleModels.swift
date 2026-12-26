@@ -2,7 +2,8 @@ import Foundation
 
 // MARK: - 日程聚合
 
-/// `/schedule/events` 与 `/schedule/category-events` 的条目(字段随 kind 变化,全部按可选解码)。
+/// `/schedule/events`、`/schedule/category-events`、`/schedule/upcoming` 的条目。
+/// 字段随 kind 变化，全部按可选解码，避免某个 kind 多/少字段导致整页失败。
 struct ScheduleItem: Decodable, Hashable, Identifiable {
     let kind: String
     let rawId: Int64?
@@ -21,9 +22,18 @@ struct ScheduleItem: Decodable, Hashable, Identifiable {
     let memberNames: [String]?
     let readOnly: Bool?
     let shared: Bool?
+    let sharedFrom: SharedFromInfo?
+    let source: String?
+    let period: Int?
+    let content: String?
+    let lunarMonth: Int?
+    let lunarDay: Int?
+    let isLeap: Int?
+    let appNotify: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case kind, title, date, time, days, calendar, done, doneToday, status, planId, itemKey, link, memberNames, readOnly, shared
+        case kind, title, date, time, days, calendar, done, doneToday, status, planId, itemKey, key, link
+        case memberNames, readOnly, shared, sharedFrom, source, period, content, lunarMonth, lunarDay, isLeap, appNotify
         case rawId = "id"
         case repeatType = "repeat"
     }
@@ -42,16 +52,60 @@ struct ScheduleItem: Decodable, Hashable, Identifiable {
         doneToday = try? container.decode(Bool.self, forKey: .doneToday)
         status = try? container.decode(String.self, forKey: .status)
         planId = try? container.decode(Int64.self, forKey: .planId)
-        itemKey = try? container.decode(String.self, forKey: .itemKey)
+        itemKey = (try? container.decode(String.self, forKey: .itemKey))
+            ?? (try? container.decode(String.self, forKey: .key))
         link = try? container.decode(String.self, forKey: .link)
         memberNames = try? container.decode([String].self, forKey: .memberNames)
         readOnly = try? container.decode(Bool.self, forKey: .readOnly)
         shared = try? container.decode(Bool.self, forKey: .shared)
+        sharedFrom = try? container.decode(SharedFromInfo.self, forKey: .sharedFrom)
+        source = try? container.decode(String.self, forKey: .source)
+        period = try? container.decode(Int.self, forKey: .period)
+        content = try? container.decode(String.self, forKey: .content)
+        lunarMonth = try? container.decode(Int.self, forKey: .lunarMonth)
+        lunarDay = try? container.decode(Int.self, forKey: .lunarDay)
+        isLeap = try? container.decode(Int.self, forKey: .isLeap)
+        appNotify = try? container.decode(Bool.self, forKey: .appNotify)
+    }
+
+    init(deviceID: Int64, title: String, date: String, time: String?) {
+        kind = "DEVICE_CALENDAR"
+        rawId = deviceID
+        self.title = title
+        self.date = date
+        self.time = time
+        source = "DEVICE_CALENDAR"
+        readOnly = true
+        appNotify = false
+        days = nil
+        calendar = nil
+        repeatType = nil
+        done = nil
+        doneToday = nil
+        status = nil
+        planId = nil
+        itemKey = nil
+        link = nil
+        memberNames = nil
+        shared = nil
+        sharedFrom = nil
+        period = nil
+        content = nil
+        lunarMonth = nil
+        lunarDay = nil
+        isLeap = nil
     }
 
     var identity: String { "\(kind)-\(rawId ?? 0)-\(date ?? "")-\(time ?? "")" }
+    var blocksWrite: Bool { isReadOnlySource || readOnly == true || shared == true || sharedFrom != nil }
     var id: String { identity }
     var isDone: Bool { done == true || doneToday == true }
+    var isReadOnlySource: Bool { ScheduleLogic.isReadOnlySource(source ?? (ScheduleLogic.sourceOptions.contains(kind) ? kind : nil)) }
+    var sourceKey: String { source ?? (ScheduleLogic.sourceOptions.contains(kind) ? kind : "") }
+    var displayTitle: String { (title?.isEmpty == false ? title : nil) ?? ScheduleKind.label(kind) }
+    var isFromPlan: Bool { kind == "PLAN_TASK" }
+    var isEditableKind: Bool { ["REMINDER", "TASK", "ANNIVERSARY", "PLAN"].contains(kind) }
+    var isCheckableKind: Bool { ["REMINDER", "TASK", "PLAN_TASK"].contains(kind) }
 }
 
 struct ScheduleDaysResponse: Decodable {
@@ -79,6 +133,52 @@ struct UndatedItem: Decodable, Identifiable {
 struct CategoryEventsPayload {
     var dated: [(date: String, items: [ScheduleItem])]
     var undated: [UndatedItem]
+}
+
+// MARK: - 日历 / 农历
+
+struct ScheduleCalendarHoliday: Decodable, Hashable {
+    let type: String?
+    let name: String?
+}
+
+struct ScheduleCalendarDay: Decodable, Hashable {
+    let date: String
+    let lunarMonth: Int?
+    let lunarDay: Int?
+    let lunarText: String?
+    let lunarMonthText: String?
+    let leapMonth: Bool?
+    let term: String?
+    let festivals: [String]?
+    let holiday: ScheduleCalendarHoliday?
+    let weekend: Bool?
+}
+
+struct ScheduleCalendarResponse: Decodable {
+    let month: String?
+    let days: [ScheduleCalendarDay]
+}
+
+struct ScheduleConvertResult: Decodable {
+    let date: String?
+    let lunarYear: Int?
+    let lunarMonth: Int?
+    let lunarDay: Int?
+    let isLeap: Int?
+}
+
+struct ScheduleMonthCursor: Equatable {
+    var year: Int
+    var month: Int
+}
+
+struct ScheduleCalendarCell: Identifiable, Hashable {
+    let date: String
+    let day: Int
+    let inMonth: Bool
+    let weekday: Int
+    var id: String { date }
 }
 
 // MARK: - 今日(/plan/today)
@@ -143,9 +243,11 @@ struct ReminderItem: Decodable, Identifiable {
     let planId: Int64?
     let createdBy: Int64?
     let readOnly: Bool?
+    let sharedFrom: SharedFromInfo?
 
     var isDone: Bool { done == 1 }
     var repeatLabel: String { RepeatType.label(repeatType) }
+    var isFromPlan: Bool { planId != nil }
 }
 
 struct ReminderRequest: Encodable {
@@ -164,6 +266,7 @@ struct ReminderRequest: Encodable {
 enum RepeatType {
     static let all = ["ONCE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"]
     static let createOrder = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY", "ONCE"]
+    static let options = ["NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"]
 
     static func label(_ raw: String?) -> String {
         switch raw {
@@ -172,7 +275,32 @@ enum RepeatType {
         case "MONTHLY": return "每月"
         case "YEARLY": return "每年"
         case "ONCE": return "一次"
-        default: return raw ?? "一次"
+        default: return raw == nil || raw == "NONE" ? "不重复" : (raw ?? "一次")
+        }
+    }
+
+    static func shortLabel(_ raw: String?) -> String {
+        switch raw {
+        case "DAILY": return "每天"
+        case "WEEKLY": return "每周"
+        case "MONTHLY": return "每月"
+        case "YEARLY": return "每年"
+        case "ONCE": return "一次"
+        default: return ""
+        }
+    }
+}
+
+enum ScheduleRemind {
+    static let none = "NONE"
+    static let onTime = "ON_TIME"
+    static let advance = "ADVANCE"
+
+    static func label(_ raw: String?) -> String {
+        switch raw {
+        case "ON_TIME": return "当天提醒"
+        case "ADVANCE": return "提前提醒"
+        default: return "不提醒"
         }
     }
 }
@@ -192,6 +320,10 @@ struct PlanItem: Decodable, Identifiable {
     let doneCount: Int?
     let totalCount: Int?
     let tasks: [PlanTaskItem]?
+    let lunarMonth: Int?
+    let lunarDay: Int?
+    let isLeap: Int?
+    let readOnly: Bool?
 
     var progress: Double {
         let total = totalCount ?? tasks?.count ?? 0
@@ -206,6 +338,8 @@ struct PlanItem: Decodable, Identifiable {
         default: return "进行中"
         }
     }
+
+    var isActive: Bool { status == "ACTIVE" }
 }
 
 struct PlanTaskItem: Decodable, Identifiable {
@@ -214,6 +348,7 @@ struct PlanTaskItem: Decodable, Identifiable {
     let assigneeId: Int64?
     let dueDate: String?
     let done: Int?
+    let assigneeName: String?
 
     var isDone: Bool { done == 1 }
 }
@@ -225,6 +360,9 @@ struct PlanRequest: Encodable {
     var calendar: String?
     var status: String?
     var remindTime: String?
+    var lunarMonth: Int?
+    var lunarDay: Int?
+    var isLeap: Int?
 }
 
 struct PlanTaskRequest: Encodable {
@@ -244,20 +382,23 @@ struct AnniversaryItem: Decodable, Identifiable {
     let day: Int
     let isLeap: Int?
     let recurring: String?
+    let repeatType: String?
     let remindDaysBefore: Int?
     let remindTime: String?
     let memberIds: [Int64]?
     let memberNames: [String]?
     let readOnly: Bool?
+    let sharedFrom: SharedFromInfo?
 
     var calendarLabel: String { calendar == "lunar" ? "农历" : "公历" }
     var recurringLabel: String {
-        switch recurring {
+        switch recurring ?? repeatType {
         case "MONTHLY": return "每月"
         case "ONCE": return "仅一次"
         default: return "每年"
         }
     }
+    var isMonthly: Bool { (recurring ?? repeatType) == "MONTHLY" }
 }
 
 struct AnniversaryRequest: Encodable {
@@ -267,6 +408,7 @@ struct AnniversaryRequest: Encodable {
     var day: Int?
     var isLeap: Int?
     var memberIds: [Int64]?
+    var recurring: Int?
     var repeatType: String?
     var remindDaysBefore: Int?
     var remindTime: String?
@@ -334,6 +476,10 @@ struct ScheduleRecordRequest: Encodable {
     let itemName: String
 }
 
+struct ScheduleRecordUpdateRequest: Encodable {
+    let recordedAt: String
+}
+
 struct RecordReport: Decodable {
     let from: String
     let to: String
@@ -359,6 +505,66 @@ struct RecordItemStat: Decodable, Identifiable {
     var id: String { itemKey }
 }
 
+// MARK: - 跨家庭分享 / 祝福 / 许愿
+
+struct ScheduleShareFamily: Decodable, Identifiable, Hashable {
+    let familyId: Int64
+    let familyName: String?
+    let alias: String?
+    let circleName: String?
+    var id: Int64 { familyId }
+    var label: String {
+        if let alias, !alias.isEmpty { return alias }
+        return familyName ?? "家庭 \(familyId)"
+    }
+}
+
+struct ScheduleShareDefaults: Decodable {
+    let targetFamilyIds: [Int64]
+    let families: [ScheduleShareFamily]
+}
+
+struct ScheduleAudienceState: Decodable {
+    let selectedFamilyIds: [Int64]?
+    let canShare: Bool?
+}
+
+struct ScheduleAudiencePayload: Encodable {
+    let targetFamilyIds: [Int64]
+}
+
+struct ScheduleLikeState: Decodable {
+    let liked: Bool
+    let likeCount: Int
+}
+
+struct ScheduleLikeTogglePayload: Encodable {
+    let contentType: String
+    let contentId: Int64
+}
+
+struct ScheduleLikeUser: Decodable, Identifiable {
+    let memberName: String?
+    let alias: String?
+    let familyName: String?
+    let createdAt: String?
+    var id: String { "\(memberName ?? "")-\(alias ?? "")-\(familyName ?? "")-\(createdAt ?? "")" }
+    var label: String {
+        if let memberName, !memberName.isEmpty { return memberName }
+        if let alias, !alias.isEmpty { return alias }
+        return familyName ?? "亲友"
+    }
+}
+
+struct ScheduleWishPayload: Encodable {
+    let title: String
+    let reason: String?
+    let category: String?
+    let sourceType: String?
+    let sourceId: String?
+    let sourceTitle: String?
+}
+
 // MARK: - 分类标签
 
 enum ScheduleKind {
@@ -373,6 +579,7 @@ enum ScheduleKind {
         case "LOAN": return "贷款"
         case "FINANCE": return "理财"
         case "ITEM_EXPIRY": return "食材到期"
+        case "DEVICE_CALENDAR": return "手机日历"
         default: return "日程"
         }
     }
@@ -400,7 +607,24 @@ enum ScheduleKind {
         case "PLAN": return "ITEM"
         case "PLAN_TASK": return "PLAN"
         case "RECORD": return "RECORD"
-        default: return nil
+        default: return "ITEM"
+        }
+    }
+}
+
+enum ScheduleTypeName {
+    static let allFilters = ["RECENT", "ANNIVERSARY", "REMINDER", "TASK", "ITEM", "PLAN", "RECORD"]
+
+    static func label(_ type: String) -> String {
+        switch type {
+        case "RECENT": return "近期"
+        case "ANNIVERSARY": return "纪念日"
+        case "REMINDER": return "提醒"
+        case "TASK": return "每日任务"
+        case "ITEM": return "事项"
+        case "PLAN": return "计划"
+        case "RECORD": return "记一笔"
+        default: return "日程"
         }
     }
 }
@@ -411,4 +635,52 @@ struct DayGroup: Identifiable {
     let date: String
     let items: [ScheduleItem]
     var id: String { date }
+}
+
+// MARK: - 具体编辑模式
+
+enum ScheduleEditMode: String {
+    case item = "ITEM"
+    case reminder = "REMINDER"
+    case task = "TASK"
+    case anniversary = "ANNIVERSARY"
+    case plan = "PLAN"
+
+    var label: String { ScheduleTypeName.label(rawValue) }
+}
+
+struct ScheduleEditorTarget: Identifiable, Hashable {
+    var kind: String
+    var itemId: Int64?
+    var date: String?
+    var lockedType: Bool = false
+
+    var id: String { "\(kind)-\(itemId ?? 0)-\(date ?? "")-\(lockedType)" }
+
+    /// 对应 `/schedule/events` 行的编辑入口。
+    static func row(kind: String, itemId: Int64) -> ScheduleEditorTarget {
+        ScheduleEditorTarget(kind: kind, itemId: itemId, date: nil, lockedType: true)
+    }
+}
+
+struct ScheduleDetailTarget: Identifiable, Hashable {
+    var kind: String
+    var itemId: Int64
+    var event: ScheduleItem?
+
+    var id: String { "\(kind)-\(itemId)" }
+}
+
+struct ScheduleQuickTarget: Identifiable, Hashable {
+    var uid: String = UUID().uuidString
+    var initialTab: String = "today"
+    var itemKey: String?
+    var itemName: String?
+
+    var id: String { uid }
+
+    static func record() -> ScheduleQuickTarget { ScheduleQuickTarget(initialTab: "today") }
+    static func report(itemKey: String?, itemName: String?) -> ScheduleQuickTarget {
+        ScheduleQuickTarget(initialTab: "report", itemKey: itemKey, itemName: itemName)
+    }
 }

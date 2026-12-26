@@ -1,449 +1,456 @@
 import SwiftUI
 
-struct TreeMemberRow: Decodable, Identifiable {
-    let id: Int64
-    let name: String?
-    let gender: Int?
-    let birthDate: String?
-    let photo: String?
-    let userId: Int64?
-    let userName: String?
-    let fatherId: Int64?
-    let fatherName: String?
-    let motherId: Int64?
-    let motherName: String?
-    let spouseId: Int64?
-    let spouseName: String?
-    let generation: Int?
-    let note: String?
-
-    var genderLabel: String {
-        switch gender {
-        case 1: return "男"
-        case 2: return "女"
-        default: return "未填"
-        }
-    }
+private struct TreeEditorContext: Identifiable {
+    let id = UUID()
+    let member: TreeMemberRow?
 }
 
-struct TreeMemberRequest: Encodable {
-    let name: String
-    let gender: Int?
-    let birthDate: String?
-    let photo: String?
-    let userId: Int64?
-    let fatherId: Int64?
-    let motherId: Int64?
-    let spouseId: Int64?
-    let generation: Int?
-    let note: String?
-}
-
-struct TreeImportRequest: Encodable {
-    let userIds: [Int64]?
-}
-
-struct TreeImportResult: Decodable {
-    let count: Int?
-}
-
-struct TreeRelationRequest: Encodable {
+private struct TreeLinkPair: Identifiable, Hashable {
+    let id = UUID()
     let fromId: Int64
     let toId: Int64
-    let kind: String
 }
 
-/// 亲友圈(家谱):成员列表按代际分组,支持新增/编辑/删除、从家庭成员导入与建立亲属关系。
+/// 家谱（家族树）：成员节点图谱、亲属称谓计算、成员编辑、从家庭成员导入、关系建立/解除与删除。
 struct TreeView: View {
     @Environment(AppEnvironment.self) private var env
 
     @State private var members: [TreeMemberRow] = []
-    @State private var loading = false
+    @State private var loading = true
     @State private var errorText: String?
-    @State private var infoMessage: String?
-    @State private var showEditor = false
-    @State private var editingMember: TreeMemberRow?
-    @State private var showRelation = false
-    @State private var relationFrom: Int64?
-    @State private var relationTo: Int64?
-    @State private var relationKind = "FATHER"
-    @State private var confirmDeleteId: Int64?
-    @State private var importing = false
+    @State private var actionError: String?
+    @State private var refreshToken = 0
 
-    private var grouped: [(generation: Int, members: [TreeMemberRow])] {
-        let dict = Dictionary(grouping: members) { $0.generation ?? 0 }
-        return dict.keys.sorted().map { key in
-            (key, dict[key] ?? [])
-        }
+    @State private var selectedIds: [Int64] = []
+    @State private var connectFrom: Int64?
+    @State private var editorContext: TreeEditorContext?
+    @State private var showImport = false
+    @State private var linkPair: TreeLinkPair?
+    @State private var unlinkTarget: TreeMemberRow?
+    @State private var deleteTarget: TreeMemberRow?
+    @State private var deleting = false
+
+    private var palette: ThemePalette { env.theme.palette }
+    private var mobile: Bool { env.layout.isMobileLayout }
+    private var loggedIn: Bool { env.session.isLoggedIn }
+
+    private var model: TreeGraphModel {
+        TreeGraphLayout.build(members)
+    }
+
+    private var orphanCount: Int {
+        TreeSupport.orphanLinkCount(members)
+    }
+
+    private var selectedMembers: [TreeMemberRow] {
+        selectedIds.compactMap { id in members.first(where: { $0.id == id }) }
     }
 
     var body: some View {
-        let palette = env.theme.palette
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    Button {
-                        Task { await importMembers() }
-                    } label: {
-                        Label(importing ? "导入中…" : "从家庭成员导入", systemImage: "person.2.badge.plus")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(palette.brandText)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(palette.brand, in: Capsule())
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let errorText {
+                        ErrorBanner(message: errorText) { refreshToken += 1 }
                     }
-                    .disabled(importing)
-                    Spacer()
-                    Button {
-                        editingMember = nil
-                        showEditor = true
-                    } label: {
-                        Label("新增成员", systemImage: "plus")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(palette.brand)
+                    if let actionError {
+                        ErrorBanner(message: actionError) { actionError = nil }
                     }
-                }
-                if let errorText {
-                    ErrorBanner(message: errorText) { Task { await load() } }
-                }
-                if loading && members.isEmpty {
-                    LoadingBlock()
-                } else if members.isEmpty {
-                    EmptyStateView(icon: "tree", title: "家谱还是空的", message: "先新增成员,或从家庭成员一键导入。")
-                } else {
-                    ForEach(grouped, id: \.generation) { group in
-                        CardBox(padding: 14) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                SectionTitle(title: "第 \(group.generation) 代", trailing: "\(group.members.count) 人")
-                                ForEach(group.members) { member in
-                                    memberRow(member, palette: palette)
-                                    if member.id != group.members.last?.id {
-                                        Divider().overlay(palette.border)
-                                    }
-                                }
-                            }
+                    if !loggedIn {
+                        EmptyStateView(icon: "person.3.fill", title: "登录后即可查看家庭家谱")
+                            .padding(.top, 60)
+                    } else if loading && members.isEmpty {
+                        LoadingBlock().padding(.top, 60)
+                    } else if members.isEmpty && !loading && errorText == nil {
+                        emptyState
+                    } else if !members.isEmpty {
+                        tipBanner
+                        if orphanCount > 0 {
+                            orphanBanner
                         }
+                        if connectFrom != nil {
+                            connectBanner
+                        }
+                        graphCard(screenHeight: geo.size.height)
+                        kinshipCard
+                        legendCard
                     }
                 }
+                .padding(.horizontal, mobile ? 12 : 22)
+                .padding(.top, 12)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 1180)
+                .frame(maxWidth: .infinity)
             }
-            .ihomyCardList()
+            .ihomyPageBackground(palette)
         }
-        .ihomyPageBackground(palette)
-        .navigationTitle("亲友圈")
+        .navigationTitle("家谱")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
         .refreshable { await load() }
-        .alert("提示", isPresented: Binding(get: { infoMessage != nil }, set: { if !$0 { infoMessage = nil } })) {
-            Button("好", role: .cancel) {}
-        } message: {
-            Text(infoMessage ?? "")
-        }
-        .sheet(isPresented: $showEditor) {
-            TreeMemberEditorView(existing: editingMember, members: members) {
-                Task { await load() }
+        .task(id: refreshToken) { await load() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 12) {
+                    if loggedIn {
+                        Button {
+                            editorContext = TreeEditorContext(member: nil)
+                        } label: {
+                            Image(systemName: "person.badge.plus")
+                        }
+                        .accessibilityLabel("添加成员")
+                        Button {
+                            showImport = true
+                        } label: {
+                            Image(systemName: "person.2.badge.plus")
+                        }
+                        .accessibilityLabel("从家庭成员导入")
+                    }
+                    Button {
+                        refreshToken += 1
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .accessibilityLabel("刷新")
+                }
             }
         }
-        .sheet(isPresented: $showRelation) {
-            relationSheet(palette: palette)
+        .sheet(item: $editorContext) { context in
+            NavigationStack {
+                TreeMemberEditorView(
+                    existing: context.member,
+                    members: members,
+                    onSaved: {
+                        refreshToken += 1
+                    },
+                    onDeleted: {
+                        if let id = context.member?.id {
+                            selectedIds.removeAll { $0 == id }
+                            if connectFrom == id { connectFrom = nil }
+                        }
+                        refreshToken += 1
+                    }
+                )
+            }
         }
-        .confirmationDialog("删除这名家谱成员?", isPresented: Binding(get: { confirmDeleteId != nil }, set: { if !$0 { confirmDeleteId = nil } }), titleVisibility: .visible) {
+        .sheet(isPresented: $showImport) {
+            NavigationStack {
+                TreeImportSheet(members: members) { count in
+                    env.showMobileToast("已导入 \(count) 位成员", style: .success)
+                    refreshToken += 1
+                }
+            }
+        }
+        .sheet(item: $linkPair) { pair in
+            if let source = members.first(where: { $0.id == pair.fromId }),
+               let target = members.first(where: { $0.id == pair.toId }) {
+                NavigationStack {
+                    TreeRelationSheet(source: source, target: target, members: members) {
+                        env.showMobileToast("关系已保存", style: .success)
+                        refreshToken += 1
+                    }
+                }
+            }
+        }
+        .sheet(item: $unlinkTarget) { member in
+            NavigationStack {
+                TreeUnlinkSheet(member: member) {
+                    refreshToken += 1
+                }
+            }
+        }
+        .alert("确定删除该成员吗？其父/母/配偶关联也会被清除", isPresented: Binding(
+            get: { deleteTarget != nil },
+            set: { if !$0 { deleteTarget = nil } }
+        )) {
+            Button("取消", role: .cancel) { deleteTarget = nil }
             Button("删除", role: .destructive) {
-                if let id = confirmDeleteId { Task { await deleteMember(id) } }
-                confirmDeleteId = nil
+                if let target = deleteTarget {
+                    deleteTarget = nil
+                    Task { await deleteMember(target) }
+                }
             }
-            Button("取消", role: .cancel) { confirmDeleteId = nil }
+        }
+        .onChange(of: members.map(\.id)) { _, ids in
+            let valid = Set(ids)
+            selectedIds.removeAll { !valid.contains($0) }
+            if let source = connectFrom, !valid.contains(source) { connectFrom = nil }
         }
     }
 
-    private func memberRow(_ member: TreeMemberRow, palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    // MARK: - 顶部提示
+
+    private var tipBanner: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "hand.tap")
+                .font(.system(size: 13))
+                .foregroundStyle(palette.brand)
+                .padding(.top, 1)
+            Text("点击任意两位成员，可查看彼此的称谓；点卡片右上角铅笔编辑资料与关系。")
+                .font(.system(size: 12.5))
+                .foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background {
+            if palette.isWarm {
+                WarmPaperSurfaceBackground(palette: palette)
+                    .clipShape(RoundedRectangle(cornerRadius: 11))
+            } else {
+                RoundedRectangle(cornerRadius: 11).fill(palette.card)
+            }
+        }
+        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(palette.border, lineWidth: 1))
+    }
+
+    private var orphanBanner: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(palette.warning)
+                .padding(.top, 1)
+            Text("有 \(orphanCount) 条关系指向已不存在的人，请编辑相关成员修正。")
+                .font(.system(size: 12.5))
+                .foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(palette.warning.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
+        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(palette.warning.opacity(0.3), lineWidth: 1))
+    }
+
+    private var connectBanner: some View {
+        let name = TreeSupport.member(connectFrom, in: members)?.displayName ?? ""
+        return HStack(spacing: 8) {
+            Image(systemName: "link")
+                .font(.system(size: 12))
+                .foregroundStyle(palette.accent)
+            Text("点另一位成员完成连线，点空白处取消")
+                .font(.system(size: 12.5))
+                .foregroundStyle(palette.text)
+            Spacer(minLength: 0)
+            Button("取消连接") {
+                connectFrom = nil
+            }
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(palette.brand)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(palette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
+        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(palette.accent.opacity(0.35), lineWidth: 1))
+        .accessibilityLabel("已选择「\(name)」，点另一位成员完成连线")
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 14) {
+            EmptyStateView(icon: "person.3", title: "还没有家谱成员，点击「添加成员」录入第一位家人吧")
             HStack(spacing: 10) {
-                if let photo = member.photo, !photo.isEmpty {
-                    RemoteImage(path: photo, contentMode: .fill, thumbnail: true)
-                        .frame(width: 40, height: 40)
-                        .clipShape(Circle())
-                } else {
-                    Circle()
-                        .fill(palette.brand.opacity(0.12))
-                        .frame(width: 40, height: 40)
-                        .overlay(
-                            Text(String((member.name ?? "?").prefix(1)))
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(palette.brand)
-                        )
+                BlogActionButton(title: "添加成员", icon: "person.badge.plus", primary: true) {
+                    editorContext = TreeEditorContext(member: nil)
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(member.name ?? "未命名")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(palette.text)
-                        TagChip(text: member.genderLabel, tint: palette.textSecondary)
-                        if let userName = member.userName, !userName.isEmpty {
-                            TagChip(text: "账号:\(userName)", tint: palette.brand)
-                        }
-                    }
-                    if let birth = member.birthDate, !birth.isEmpty {
-                        Text("生日 \(birth)")
-                            .font(.caption2)
-                            .foregroundStyle(palette.textTertiary)
-                    }
-                }
-                Spacer()
-                Menu {
-                    Button("编辑") {
-                        editingMember = member
-                        showEditor = true
-                    }
-                    Button("建立关系") {
-                        relationFrom = member.id
-                        relationTo = nil
-                        relationKind = "FATHER"
-                        showRelation = true
-                    }
-                    Button("删除", role: .destructive) { confirmDeleteId = member.id }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .foregroundStyle(palette.textSecondary)
-                }
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                if let father = member.fatherName, !father.isEmpty {
-                    Text("父亲:\(father)").font(.caption2).foregroundStyle(palette.textSecondary)
-                }
-                if let mother = member.motherName, !mother.isEmpty {
-                    Text("母亲:\(mother)").font(.caption2).foregroundStyle(palette.textSecondary)
-                }
-                if let spouse = member.spouseName, !spouse.isEmpty {
-                    Text("配偶:\(spouse)").font(.caption2).foregroundStyle(palette.textSecondary)
-                }
-                if let note = member.note, !note.isEmpty {
-                    Text(note).font(.caption2).foregroundStyle(palette.textTertiary)
+                BlogActionButton(title: "从家庭成员导入", icon: "person.2.badge.plus") {
+                    showImport = true
                 }
             }
         }
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 40)
     }
 
-    private func relationSheet(palette: ThemePalette) -> some View {
-        NavigationStack {
-            Form {
-                Section("关系") {
-                    Picker("由谁", selection: $relationFrom) {
-                        ForEach(members) { member in
-                            Text(member.name ?? "未命名").tag(Optional(member.id))
-                        }
-                    }
-                    Picker("关系类型", selection: $relationKind) {
-                        Text("父亲").tag("FATHER")
-                        Text("母亲").tag("MOTHER")
-                        Text("配偶").tag("SPOUSE")
-                    }
-                    Picker("指向谁", selection: $relationTo) {
-                        Text("请选择").tag(nil as Int64?)
-                        ForEach(members) { member in
-                            if member.id != relationFrom {
-                                Text(member.name ?? "未命名").tag(Optional(member.id))
-                            }
-                        }
-                    }
-                }
-                .listRowBackground(palette.card)
+    // MARK: - 图谱
+
+    private func graphHeight(screenHeight: CGFloat) -> CGFloat {
+        if mobile {
+            return min(max(340, screenHeight * 0.60), 640)
+        }
+        return min(max(420, screenHeight * 0.68), 780)
+    }
+
+    private func graphCard(screenHeight: CGFloat) -> some View {
+        TreeGraphView(
+            model: model,
+            selectedIds: $selectedIds,
+            connectFrom: $connectFrom,
+            onRequestLink: { from, to in
+                guard from != to else { return }
+                linkPair = TreeLinkPair(fromId: from, toId: to)
+                connectFrom = nil
+            },
+            onEdit: { member in
+                editorContext = TreeEditorContext(member: member)
+            },
+            onUnlink: { member in
+                unlinkTarget = member
+            },
+            onDelete: { member in
+                deleteTarget = member
+            },
+            onCanvasAdd: {
+                editorContext = TreeEditorContext(member: nil)
             }
-            .scrollContentBackground(.hidden)
-            .background(palette.background.ignoresSafeArea())
-            .navigationTitle("建立关系")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { showRelation = false }
+        )
+        .frame(height: graphHeight(screenHeight: screenHeight))
+    }
+
+    // MARK: - 称谓面板
+
+    private var kinshipCard: some View {
+        let shape = RoundedRectangle(cornerRadius: palette.isWarm ? 14 : 12, style: .continuous)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("称谓")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(palette.text)
+                Spacer()
+                if !selectedIds.isEmpty {
+                    Button("清除选择") {
+                        selectedIds = []
+                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.brand)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await linkRelation() } }
-                        .disabled(relationFrom == nil || relationTo == nil || relationFrom == relationTo)
+            }
+            if selectedMembers.isEmpty {
+                Text("点击选择，用于计算称谓")
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.textSecondary)
+                Text("点击任意两位成员，查看彼此的称谓")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textTertiary)
+            } else if selectedMembers.count == 1 {
+                Text("已选中「\(selectedMembers[0].displayName)」，再点一位成员查看称谓")
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                let a = selectedMembers[0]
+                let b = selectedMembers[1]
+                let mutual = TreeKinship.mutual(a, b, in: members)
+                VStack(alignment: .leading, spacing: 10) {
+                    kinshipRow(title: "\(a.displayName) 称呼 \(b.displayName)", result: mutual.aToB)
+                    Divider().overlay(palette.line)
+                    kinshipRow(title: "\(b.displayName) 称呼 \(a.displayName)", result: mutual.bToA)
+                    if !mutual.aToB.hasRelation && !mutual.bToA.hasRelation {
+                        Text("两人在图谱中还没有可连通的关系，可编辑成员补上父/母/配偶。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.card, in: shape)
+        .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
+        .modifier(TreeWarmShadow(palette: palette))
     }
+
+    private func kinshipRow(title: String, result: TreeKinshipResult) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(palette.textSecondary)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(result.label)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(result.hasRelation ? palette.brand : palette.textSecondary)
+                Text(result.typeLabel)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(result.hasRelation ? palette.accent : palette.textTertiary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(palette.accent.opacity(result.hasRelation ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 6))
+                if result.hasRelation && result.distance > 0 {
+                    Text("\(result.distance) 步")
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.textTertiary)
+                }
+                Spacer(minLength: 0)
+            }
+            if !result.chain.isEmpty && result.hasRelation {
+                Text(result.chain.joined(separator: " → "))
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.textTertiary)
+                    .lineLimit(2)
+            }
+        }
+    }
+
+    private var legendCard: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 14) {
+                HStack(spacing: 5) {
+                    Rectangle().fill(Color(hex: 0xE85D75)).frame(width: 22, height: 2.5)
+                    Text("夫妻").font(.system(size: 11.5)).foregroundStyle(palette.textSecondary)
+                }
+                HStack(spacing: 5) {
+                    Rectangle().fill(palette.isWarm ? palette.brand.opacity(0.62) : palette.textSecondary.opacity(0.55)).frame(width: 22, height: 2)
+                    Text("亲子").font(.system(size: 11.5)).foregroundStyle(palette.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+            Text("悬停或选中成员时，只高亮与 TA 相关的关系线")
+                .font(.system(size: 11))
+                .foregroundStyle(palette.textTertiary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.cardSecondary.opacity(palette.isWarm ? 0.5 : 0.3), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(palette.border, lineWidth: 1))
+    }
+
+    // MARK: - 数据
 
     private func load() async {
-        loading = true
+        guard loggedIn else {
+            members = []
+            loading = false
+            errorText = nil
+            return
+        }
+        if members.isEmpty { loading = true }
         errorText = nil
-        defer { loading = false }
         do {
-            members = try await env.api.get("/tree/list")
+            let list: [TreeMemberRow] = try await env.api.get("/tree/list")
+            guard !Task.isCancelled else { return }
+            members = list.sorted { $0.id < $1.id }
         } catch {
+            guard !Task.isCancelled else { return }
             errorText = apiMessage(error)
         }
+        loading = false
     }
 
-    private func importMembers() async {
-        importing = true
-        defer { importing = false }
+    private func deleteMember(_ member: TreeMemberRow) async {
+        guard !deleting else { return }
+        deleting = true
+        actionError = nil
         do {
-            let result: TreeImportResult = try await env.api.post("/tree/import-members", body: TreeImportRequest(userIds: nil))
-            infoMessage = "已导入 \(result.count ?? 0) 位家庭成员"
-            await load()
+            try await env.api.deleteVoid("/tree/\(member.id)")
+            env.showMobileToast("已删除", style: .success)
+            selectedIds.removeAll { $0 == member.id }
+            if connectFrom == member.id { connectFrom = nil }
+            refreshToken += 1
         } catch {
-            errorText = apiMessage(error)
+            actionError = apiMessage(error)
         }
-    }
-
-    private func linkRelation() async {
-        guard let from = relationFrom, let to = relationTo else { return }
-        do {
-            try await env.api.postVoid("/tree/relation", body: TreeRelationRequest(fromId: from, toId: to, kind: relationKind))
-            showRelation = false
-            await load()
-        } catch {
-            errorText = apiMessage(error)
-        }
-    }
-
-    private func deleteMember(_ id: Int64) async {
-        do {
-            try await env.api.deleteVoid("/tree/\(id)")
-            await load()
-        } catch {
-            errorText = apiMessage(error)
-        }
+        deleting = false
     }
 }
 
-/// 家谱成员编辑。
-struct TreeMemberEditorView: View {
-    @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
-
-    let existing: TreeMemberRow?
-    let members: [TreeMemberRow]
-    var onSaved: () -> Void
-
-    @State private var name = ""
-    @State private var gender = 0
-    @State private var birthDate = ""
-    @State private var photo = ""
-    @State private var fatherId: Int64?
-    @State private var motherId: Int64?
-    @State private var spouseId: Int64?
-    @State private var generation = 1
-    @State private var note = ""
-    @State private var saving = false
-    @State private var errorText: String?
-    @State private var loaded = false
-
-    var body: some View {
-        let palette = env.theme.palette
-        NavigationStack {
-            Form {
-                Section("基本信息") {
-                    TextField("姓名", text: $name)
-                    Picker("性别", selection: $gender) {
-                        Text("未填").tag(0)
-                        Text("男").tag(1)
-                        Text("女").tag(2)
-                    }
-                    TextField("生日(yyyy-MM-dd)", text: $birthDate)
-                        .keyboardType(.numbersAndPunctuation)
-                    TextField("照片地址(可选)", text: $photo)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Stepper("代际:第 \(generation) 代", value: $generation, in: 1...20)
-                }
-                .listRowBackground(palette.card)
-                Section("亲属关系") {
-                    Picker("父亲", selection: $fatherId) {
-                        Text("未设置").tag(nil as Int64?)
-                        ForEach(others) { member in
-                            Text(member.name ?? "未命名").tag(Optional(member.id))
-                        }
-                    }
-                    Picker("母亲", selection: $motherId) {
-                        Text("未设置").tag(nil as Int64?)
-                        ForEach(others) { member in
-                            Text(member.name ?? "未命名").tag(Optional(member.id))
-                        }
-                    }
-                    Picker("配偶", selection: $spouseId) {
-                        Text("未设置").tag(nil as Int64?)
-                        ForEach(others) { member in
-                            Text(member.name ?? "未命名").tag(Optional(member.id))
-                        }
-                    }
-                }
-                .listRowBackground(palette.card)
-                Section("备注") {
-                    TextField("备注", text: $note, axis: .vertical)
-                        .lineLimit(2...4)
-                }
-                .listRowBackground(palette.card)
-                if let errorText {
-                    Section {
-                        Text(errorText).font(.footnote).foregroundStyle(palette.danger)
-                    }
-                    .listRowBackground(palette.card)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(palette.background.ignoresSafeArea())
-            .navigationTitle(existing == nil ? "新增家谱成员" : "编辑家谱成员")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .onAppear {
-                guard !loaded else { return }
-                loaded = true
-                if let existing {
-                    name = existing.name ?? ""
-                    gender = existing.gender ?? 0
-                    birthDate = existing.birthDate ?? ""
-                    photo = existing.photo ?? ""
-                    fatherId = existing.fatherId
-                    motherId = existing.motherId
-                    spouseId = existing.spouseId
-                    generation = existing.generation ?? 1
-                    note = existing.note ?? ""
-                }
-            }
-        }
-    }
-
-    private var others: [TreeMemberRow] {
-        members.filter { $0.id != existing?.id }
-    }
-
-    private func save() async {
-        saving = true
-        errorText = nil
-        defer { saving = false }
-        let request = TreeMemberRequest(
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-            gender: gender == 0 ? nil : gender,
-            birthDate: birthDate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : birthDate,
-            photo: photo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : photo,
-            userId: existing?.userId,
-            fatherId: fatherId,
-            motherId: motherId,
-            spouseId: spouseId,
-            generation: generation,
-            note: note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : note
-        )
-        do {
-            if let existing {
-                try await env.api.putVoid("/tree/\(existing.id)", body: request)
-            } else {
-                let _: TreeMemberRow = try await env.api.post("/tree", body: request)
-            }
-            onSaved()
-            dismiss()
-        } catch {
-            errorText = apiMessage(error)
+private struct TreeWarmShadow: ViewModifier {
+    let palette: ThemePalette
+    func body(content: Content) -> some View {
+        if palette.isWarm {
+            content.warmStandardShadow(palette)
+        } else {
+            content
         }
     }
 }

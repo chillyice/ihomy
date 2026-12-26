@@ -1,6 +1,6 @@
 // ihomy 原生 iOS 客户端构建配置。
 // MARKETING_VERSION 必须与仓库根 VERSION 一致(ios-native-check.yml 会校验)。
-MARKETING_VERSION = 19.28
+MARKETING_VERSION = 19.31
 CURRENT_PROJECT_VERSION = 1
 
 // 最终上架使用 top.ihomy.app;需要与 Capacitor 个人试装同机共存时,
