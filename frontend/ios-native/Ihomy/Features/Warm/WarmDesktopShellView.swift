@@ -133,6 +133,18 @@ struct WarmDesktopShellView: View {
     @State private var lastDoing: [MobileDoingEntry] = []
     @State private var showWeatherTip = false
     @State private var dataRevision = 0
+    @AppStorage("ihomy.warm.sidebar.compact") private var compactHidden = true
+    @AppStorage("ihomy.warm.sidebar.regular") private var regularHidden = false
+
+    private var compact: Bool { env.layout.size.width < 1080 }
+    private var sidebarHidden: Bool { compact ? compactHidden : regularHidden }
+    private var contentWidth: CGFloat {
+        switch env.router.desktopPath.last {
+        case .album, .albumDetail, .schedule, .schedulePage, .storageFiles, .library, .cinema,
+             .book, .item, .chat, .health, .settings, .settingsSection, .ops: return 1680
+        default: return 1180
+        }
+    }
 
     var body: some View {
         let palette = env.theme.palette
@@ -147,7 +159,7 @@ struct WarmDesktopShellView: View {
             .padding(.top, 24)
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
-            .frame(maxWidth: 1180, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: contentWidth, maxHeight: .infinity, alignment: .top)
 
             if let toastText = warmStore.toastText {
                 Text(toastText)
@@ -192,7 +204,19 @@ struct WarmDesktopShellView: View {
 
     private func topbar(palette: ThemePalette) -> some View {
         let router = env.router
-        return HStack(spacing: 16) {
+        return HStack(spacing: compact ? 8 : 16) {
+            Button {
+                if compact { compactHidden.toggle() } else { regularHidden.toggle() }
+            } label: {
+                Image(systemName: "sidebar.left")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(palette.text)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(sidebarHidden ? "展开侧栏" : "收起侧栏")
+            .keyboardShortcut("s", modifiers: [.control, .command])
             Button {
                 router.desktopPath = []
             } label: {
@@ -230,7 +254,9 @@ struct WarmDesktopShellView: View {
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .strokeBorder(palette.border, lineWidth: 1)
                         )
-                        .warmStandardShadow(palette)
+                .warmStandardShadow(palette)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("返回上一级")
@@ -239,6 +265,7 @@ struct WarmDesktopShellView: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 0) {
+                ModuleSearchButton()
                 WarmLampToggle(palette: palette)
                 WarmModeToggleView(palette: palette)
             }
@@ -281,23 +308,25 @@ struct WarmDesktopShellView: View {
         )
         let fold = WarmPaper.fold(palette)
         return HStack(spacing: 0) {
-            sidebar(palette: palette)
-                .frame(width: 230)
-                .background(WarmClothBackground(palette: palette))
-                .overlay(alignment: .trailing) {
-                    Rectangle()
-                        .fill(fold)
-                        .frame(width: 1)
-                }
-                .overlay(alignment: .trailing) {
-                    LinearGradient(
-                        colors: [.clear, fold.opacity(0.9)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: 8)
-                    .allowsHitTesting(false)
-                }
+            if !sidebarHidden {
+                sidebar(palette: palette)
+                    .frame(width: compact ? 192 : 230)
+                    .background(WarmClothBackground(palette: palette))
+                    .overlay(alignment: .trailing) {
+                        Rectangle()
+                            .fill(fold)
+                            .frame(width: 1)
+                    }
+                    .overlay(alignment: .trailing) {
+                        LinearGradient(
+                            colors: [.clear, fold.opacity(0.9)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 8)
+                        .allowsHitTesting(false)
+                    }
+            }
 
             WarmDesktopMainArea()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

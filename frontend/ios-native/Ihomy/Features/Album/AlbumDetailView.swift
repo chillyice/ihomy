@@ -611,7 +611,7 @@ struct AlbumDetailView: View {
                     Image(systemName: "pencil")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
-                        .frame(width: 28, height: 26)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -624,7 +624,7 @@ struct AlbumDetailView: View {
                     Image(systemName: "trash")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.danger)
-                        .frame(width: 28, height: 26)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -637,7 +637,7 @@ struct AlbumDetailView: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
-                        .frame(width: 28, height: 26)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -956,6 +956,7 @@ struct AlbumDetailView: View {
                 photoWallCard(photo, palette: palette)
             }
         }
+        .scrollTargetLayout()
     }
 
     @ViewBuilder
@@ -981,11 +982,7 @@ struct AlbumDetailView: View {
                         .padding(8)
                 }
             }
-            .overlay {
-                if hovered && !selectMode {
-                    photoHoverOverlay(photo, palette: palette)
-                }
-            }
+
             .clipped()
             .clipShape(shape)
             .overlay {
@@ -1011,6 +1008,9 @@ struct AlbumDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             cover
                 .animation(.easeOut(duration: 0.2), value: hovered)
+                .overlay(alignment: .bottomTrailing) {
+                    photoMenu(photo, overImage: true, palette: palette)
+                }
 
             if let title = photo.title, !title.isEmpty {
                 Text(title)
@@ -1047,54 +1047,31 @@ struct AlbumDetailView: View {
             .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
-    private func photoHoverOverlay(_ photo: PhotoItem, palette: ThemePalette) -> some View {
-        ZStack {
-            Color.black.opacity(0.45)
-            AlbumFlowLayout(spacing: 6) {
-                if canManagePhoto(photo) {
-                    hoverChip(icon: "pencil", title: "备注") {
-                        swallowNextTap()
-                        openDesc(photo)
-                    }
+    @ViewBuilder
+    private func photoMenu(_ photo: PhotoItem, overImage: Bool, palette: ThemePalette) -> some View {
+        if !selectMode && canManagePhoto(photo) && !publicAccess {
+            Menu {
+                Button("备注", systemImage: "pencil") { openDesc(photo) }
+                if aiAvailable {
+                    Button("AI 生成", systemImage: "sparkles") { openAiCaption(photo) }
                 }
-                if canManagePhoto(photo) && aiAvailable {
-                    hoverChip(icon: "sparkles", title: "AI 生成") {
-                        swallowNextTap()
-                        openAiCaption(photo)
-                    }
+                if canSharePhotos {
+                    Button("分享", systemImage: "square.and.arrow.up") { openPhotoAudience(photo) }
                 }
-                if canManagePhoto(photo) && canSharePhotos {
-                    hoverChip(icon: "square.and.arrow.up", title: "分享") {
-                        swallowNextTap()
-                        openPhotoAudience(photo)
-                    }
-                }
-                if canManagePhoto(photo) {
-                    hoverChip(icon: "trash", title: "删除") {
-                        swallowNextTap()
-                        requestPhotoDelete(photo)
-                    }
-                }
+                Divider()
+                Button("删除", systemImage: "trash", role: .destructive) { requestPhotoDelete(photo) }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(overImage ? Color.white : palette.text)
+                    .frame(width: 28, height: 28)
+                    .background(overImage ? Color.black.opacity(0.6) : palette.cardSecondary, in: Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .padding(6)
+            .accessibilityLabel("更多操作")
+            .accessibilityHint(photoAlt(photo))
         }
-    }
-
-    private func hoverChip(icon: String, title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 12))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
     }
 
     private func photoMetaRow(_ photo: PhotoItem, palette: ThemePalette) -> some View {
@@ -1134,6 +1111,7 @@ struct AlbumDetailView: View {
                 photoListRow(photo, palette: palette)
             }
         }
+        .scrollTargetLayout()
     }
 
     @ViewBuilder
@@ -1171,20 +1149,7 @@ struct AlbumDetailView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if !selectMode && canManagePhoto(photo) {
-                Button {
-                    swallowNextTap()
-                    requestPhotoDelete(photo)
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.danger)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("删除")
-            }
+            photoMenu(photo, overImage: false, palette: palette)
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 12)

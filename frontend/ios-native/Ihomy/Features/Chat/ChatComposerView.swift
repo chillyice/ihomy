@@ -103,27 +103,41 @@ struct ChatComposerView: View {
 
     private func toolbar(_ palette: ThemePalette) -> some View {
         HStack(spacing: 2) {
-            toolButton("paintbrush", "字体设置", enabled: true) { showTextStyle = true }
             Button {
                 showEmoji = true
             } label: {
                 Text("🙂")
                     .font(.system(size: 17))
-                    .frame(width: 34, height: 32)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                     .opacity(connected ? 1 : 0.4)
             }
             .buttonStyle(.plain)
             .disabled(!connected)
             .accessibilityLabel("表情")
             toolButton("photo", "发图片", enabled: connected && !uploading) { showImagePicker = true }
-            toolButton("folder", "分享站内内容", enabled: connected) { showPicker = true }
-            toolButton("trophy", "游戏邀请", enabled: connected) { showGame = true }
             toolButton("phone", "通话", enabled: connected) {
                 // 通话期间只由网页持有聊天 WS，退出后原生恢复并补拉消息。
                 store.shutdown()
                 showCall = true
             }
-            toolButton("link", "站外链接", enabled: connected) { showLink = true }
+            Menu {
+                Button("分享站内内容", systemImage: "folder") { showPicker = true }
+                    .disabled(!connected)
+                Button("站外链接", systemImage: "link") { showLink = true }
+                    .disabled(!connected)
+                Button("游戏邀请", systemImage: "trophy") { showGame = true }
+                    .disabled(!connected)
+                Divider()
+                Button("字体设置", systemImage: "paintbrush") { showTextStyle = true }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.body)
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("更多")
             Spacer(minLength: 0)
             if uploading {
                 ProgressView()
@@ -136,9 +150,9 @@ struct ChatComposerView: View {
     private func toolButton(_ symbol: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .medium))
+                .font(.body.weight(.medium))
                 .foregroundStyle(env.theme.palette.textSecondary)
-                .frame(width: 34, height: 32)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
                 .opacity(enabled ? 1 : 0.4)
         }
@@ -161,7 +175,9 @@ struct ChatComposerView: View {
                 pendingCard = nil
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(palette.textTertiary)
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("移除待发送内容")
@@ -177,10 +193,11 @@ struct ChatComposerView: View {
         HStack(alignment: .center, spacing: 8) {
             TextField("输入消息，回车发送", text: $draft)
                 .textFieldStyle(.plain)
-                .font(.system(size: 14))
+                .font(.body)
                 .foregroundStyle(palette.text)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 9)
+                .frame(minHeight: 44)
                 .background(palette.background.opacity(palette.isWarm ? 0.55 : 0.8), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -194,10 +211,12 @@ struct ChatComposerView: View {
                 send()
             } label: {
                 Text(uploading ? "上传中" : "发送")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(palette.brandText)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
+                    .frame(minWidth: 44, minHeight: 44)
                     .background(
                         palette.brand.opacity(canSend ? 1 : 0.38),
                         in: RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -337,7 +356,7 @@ private struct ChatTextStylePanel: View {
             Text("我的气泡颜色")
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textSecondary)
-            HStack(spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 2)], spacing: 2) {
                 ForEach(ChatStyleOptions.colors, id: \.self) { value in
                     Button {
                         store.setTextColor(value)
@@ -357,6 +376,8 @@ private struct ChatTextStylePanel: View {
                             }
                         }
                         .frame(width: 28, height: 28)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(value.isEmpty ? "跟随主题" : value)
@@ -374,7 +395,7 @@ private struct ChatTextStylePanel: View {
             Spacer(minLength: 0)
         }
         .padding(20)
-        .presentationDetents([.height(360)])
+        .presentationDetents([.height(420), .large])
         .presentationDragIndicator(.visible)
         .background(palette.card)
     }
@@ -387,7 +408,7 @@ private struct ChatEmojiPanel: View {
     @Environment(\.dismiss) private var dismiss
     let onPick: (String) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 8)
+    private let columns = [GridItem(.adaptive(minimum: 44), spacing: 4)]
 
     var body: some View {
         let palette = env.theme.palette
@@ -413,7 +434,7 @@ private struct ChatEmojiPanel: View {
                         } label: {
                             Text(emoji)
                                 .font(.system(size: 22))
-                                .frame(width: 36, height: 36)
+                                .frame(width: 44, height: 44)
                                 .background(palette.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                         .buttonStyle(.plain)

@@ -21,9 +21,17 @@ final class RoutingStore {
     /// 旧版手机槽位(保留供旧路由字段兼容;新手机壳统一使用 `mobilePath`)。
     var mobileTab: MobileTab = .home
     /// 暖居手机壳子页栈:根为 home / more / me 任一外壳页,压栈后显示 Web 风格页头。
-    var mobilePath: [NativeRoute] = []
+    var mobilePath: [NativeRoute] = [] {
+        didSet { if oldValue.contains(.album), !mobilePath.contains(.album) { albumPanel = nil } }
+    }
+    var mobileRoot = "home"
+    // 仅本次浏览会话保留手动打开的相册，自动预览不改变窄屏首屏。
+    var albumPanel: Int64?
+    var albumPhotoAnchor: Int64?
     /// 暖居桌面壳主区路径:根为暖居首页,侧栏或深链压入子页。
-    var desktopPath: [NativeRoute] = []
+    var desktopPath: [NativeRoute] = [] {
+        didSet { if oldValue.contains(.album), !desktopPath.contains(.album) { albumPanel = nil } }
+    }
 
     var homePath: [NativeRoute] = []
     var albumPath: [NativeRoute] = []
@@ -58,6 +66,9 @@ final class RoutingStore {
         mePath = []
         tab = .home
         mobileTab = .home
+        mobileRoot = "home"
+        albumPanel = nil
+        albumPhotoAnchor = nil
         mobilePath = []
         desktopPath = []
         pendingLoginQuery = [:]
@@ -77,8 +88,37 @@ final class RoutingStore {
         tab = .home
         homePath = []
         mobileTab = .home
+        mobileRoot = "home"
+        albumPanel = nil
+        albumPhotoAnchor = nil
         mobilePath = []
         desktopPath = []
+    }
+
+    /// 分屏跨越外壳断点时复制当前路径，避免重新打开上一轮未清空的子页面。
+    func adaptLayout(mobile: Bool, warm: Bool) {
+        if mobile {
+            if warm {
+                mobilePath = desktopPath.map(Self.mobileRoute)
+            } else {
+                switch tab {
+                case .home: mobilePath = homePath
+                case .album: mobilePath = [.album] + albumPath
+                case .schedule: mobilePath = [.schedule] + schedulePath
+                case .chat: mobilePath = [.chat] + chatPath
+                case .me:
+                    if mePath.isEmpty { mobileRoot = "me" }
+                    mobilePath = mePath
+                }
+            }
+        } else if warm {
+            desktopPath = mobilePath
+        } else if let destination = mobilePath.last {
+            open(destination)
+        } else {
+            tab = mobileRoot == "me" ? .me : .home
+            if tab == .home { homePath = [] } else { mePath = [] }
+        }
     }
 
     /// 手机壳当前导航栈路径(统一栈,不再按旧槽位拆多套)。

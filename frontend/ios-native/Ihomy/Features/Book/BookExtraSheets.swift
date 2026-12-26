@@ -808,7 +808,7 @@ struct BookImportSheet: View {
 
     private var hasHeader: Bool {
         get { mapping.headerRows > 0 }
-        set { mapping.headerRows = newValue ? 1 : 0 }
+        nonmutating set { mapping.headerRows = newValue ? 1 : 0 }
     }
 
     private var preview: BookCsvPreview {

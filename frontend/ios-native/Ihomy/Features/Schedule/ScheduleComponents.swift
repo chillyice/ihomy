@@ -364,7 +364,7 @@ struct ScheduleRowView: View {
                 style: StrokeStyle(lineWidth: 1, dash: readOnly ? [4, 3] : [])
             )
         )
-        .opacity(done ? 0.6 : 1)
+        .opacity(done ? 0.82 : 1)
         .contentShape(Rectangle())
         .onTapGesture { onOpen() }
         .contextMenu {
@@ -433,35 +433,30 @@ struct ScheduleRowView: View {
                     Image(systemName: done ? "checkmark.square.fill" : "square")
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(done ? palette.brand : palette.textSecondary)
-                        .frame(width: 32, height: 30)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(busy)
                 .accessibilityLabel(done ? "取消完成" : "完成")
             }
-            if editable {
-                Button {
-                    onEdit?()
+            if editable || deletable {
+                Menu {
+                    if editable, let onEdit {
+                        Button("编辑", systemImage: "pencil", action: onEdit)
+                    }
+                    if deletable, let onDelete {
+                        Button("删除", systemImage: "trash", role: .destructive, action: onDelete)
+                    }
                 } label: {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 14))
+                    Image(systemName: "ellipsis.circle")
+                        .font(.body)
                         .foregroundStyle(palette.textSecondary)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("编辑")
-            }
-            if deletable {
-                Button {
-                    onDelete?()
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 14))
-                        .foregroundStyle(palette.danger)
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("删除")
+                .accessibilityLabel("更多")
+                .disabled(busy)
             }
         }
         .fixedSize(horizontal: true, vertical: false)
@@ -892,7 +887,7 @@ struct ScheduleUndatedView: View {
                 .foregroundStyle(palette.text)
                 .strikethrough(done)
                 .lineLimit(1)
-                .opacity(done ? 0.6 : 1)
+                .opacity(done ? 0.82 : 1)
             if isTask {
                 Text("属于「\(item.planTitle ?? "")」")
                     .font(.system(size: 12))

@@ -5,12 +5,13 @@ import UIKit
 /// - 根页只有 home / more / me 三 Tab,保留各自状态(对应 KeepAlive);
 /// - 其余入口统一压入 `router.mobilePath`,固定页头 + 底部五格常驻(游戏沉浸/登录类除外);
 /// - 底栏五格由 `MobileTabsStore` 解析,拍摄键按 `utils/quickCapture.js` 直调系统相机;
-/// - 离开根页时 `activeTab` 回落 home(与 Web 路由 watch 一致),返回后落到首页。
+/// - 详情返回原根页，再点当前根页回到顶部。
 struct MobileShellView: View {
     @Environment(AppEnvironment.self) private var env
 
     @AppStorage(MobileLocale.storageKey) private var storedLocale = ""
-    @State private var activeRoot = "home"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var activeRoot: String { env.router.mobileRoot }
     @State private var visitedRoots: Set<String> = ["home"]
     @State private var capturingQuick = false
     @State private var cameraPresented = false
@@ -184,12 +185,8 @@ struct MobileShellView: View {
                     .zIndex(12)
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: showBackToTop)
-
-            // Web InstallPrompt:固定在底部、z-action,高于回顶按钮/提示条。
-            MobileInstallPrompt()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .zIndex(30)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showBackToTop)
+            // 原生客户端已安装，添加到主屏幕的引导只留给浏览器。
         }
         .environment(\.locale, Locale(identifier: activeLocaleIdentifier))
         .preference(key: AutomaticDisplayRootKey.self, value: activeRoot)
@@ -215,6 +212,7 @@ struct MobileShellView: View {
             scrollCoordinator.activeRoot = activeRoot
         }
         .onChange(of: activeRoot) { _, next in
+            visitedRoots.insert(next)
             scrollCoordinator.activeRoot = next
         }
         .task {
@@ -226,12 +224,7 @@ struct MobileShellView: View {
             switchRoot("home")
             Task { await loadMobileTabs() }
         }
-        .onChange(of: router.mobilePath) { _, next in
-            // Web: 离开 `/home` 路由时 activeTab 回落 home,返回后显示「家人动态」。
-            if !next.isEmpty {
-                switchRoot("home", keepStack: true)
-            }
-        }
+
     }
 
     // MARK: - 根页三 Tab(保留状态)
@@ -239,17 +232,17 @@ struct MobileShellView: View {
     @ViewBuilder
     private func rootTabs(palette: ThemePalette) -> some View {
         ZStack {
-            if visitedRoots.contains("home") {
+            if activeRoot == "home" || visitedRoots.contains("home") {
                 rootTab(isActive: activeRoot == "home") {
-                    MobileHomeFeedView()
+                    MobileHomeFeedView(onOpenAll: { switchRoot("more") })
                 }
             }
-            if visitedRoots.contains("more") {
+            if activeRoot == "more" || visitedRoots.contains("more") {
                 rootTab(isActive: activeRoot == "more") {
                     MobileMoreGridView()
                 }
             }
-            if visitedRoots.contains("me") {
+            if activeRoot == "me" || visitedRoots.contains("me") {
                 rootTab(isActive: activeRoot == "me") {
                     MobileMeView()
                 }
@@ -277,15 +270,15 @@ struct MobileShellView: View {
             .accessibilityHidden(!isActive)
     }
 
-    private func switchRoot(_ code: String, keepStack: Bool = false) {
-        if !keepStack && !env.router.mobilePath.isEmpty {
+    private func switchRoot(_ code: String) {
+        if !env.router.mobilePath.isEmpty {
             env.router.openMobile(nil)
         }
         visitedRoots.insert(code)
         scrollCoordinator.activeRoot = code
         if activeRoot != code {
-            withAnimation(.easeOut(duration: 0.18)) {
-                activeRoot = code
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                env.router.mobileRoot = code
             }
         }
     }
@@ -305,7 +298,8 @@ struct MobileShellView: View {
             return
         }
         if let shell = item.shellTab {
-            switchRoot(shell)
+            if shell == activeRoot && env.router.mobilePath.isEmpty { scrollActiveRootToTop() }
+            else { switchRoot(shell) }
             return
         }
         guard !item.path.isEmpty else { return }

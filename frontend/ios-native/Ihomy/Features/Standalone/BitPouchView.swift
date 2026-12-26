@@ -24,43 +24,43 @@ struct StandaloneBpPalette {
     static func make(_ scheme: ColorScheme) -> StandaloneBpPalette {
         if scheme == .light {
             return StandaloneBpPalette(
-                bg: Color(hex: "#f2f1e7"),
-                panel: Color(hex: "#fbfaf2"),
-                line: Color(hex: "#ccd0bd"),
-                lineSoft: Color(hex: "#1e2814").opacity(0.10),
-                grid: Color(hex: "#233214").opacity(0.06),
-                text: Color(hex: "#161a12"),
-                muted: Color(hex: "#5f6b58"),
-                dim: Color(hex: "#64705d"),
-                accent: Color(hex: "#3f6b00"),
-                accentInk: Color(hex: "#ffffff"),
-                accentSoft: Color(hex: "#3f6b00").opacity(0.07),
-                tan: Color(hex: "#8a6434"),
-                termBg: Color(hex: "#050805"),
-                termLine: Color(hex: "#1f2c1c"),
-                termText: Color(hex: "#c9d8bf"),
-                termDim: Color(hex: "#6b7f66"),
-                danger: Color(hex: "#b3261e")
+                bg: Color(hex: 0xf2f1e7),
+                panel: Color(hex: 0xfbfaf2),
+                line: Color(hex: 0xccd0bd),
+                lineSoft: Color(hex: 0x1e2814).opacity(0.10),
+                grid: Color(hex: 0x233214).opacity(0.06),
+                text: Color(hex: 0x161a12),
+                muted: Color(hex: 0x5f6b58),
+                dim: Color(hex: 0x64705d),
+                accent: Color(hex: 0x3f6b00),
+                accentInk: Color(hex: 0xffffff),
+                accentSoft: Color(hex: 0x3f6b00).opacity(0.07),
+                tan: Color(hex: 0x8a6434),
+                termBg: Color(hex: 0x050805),
+                termLine: Color(hex: 0x1f2c1c),
+                termText: Color(hex: 0xc9d8bf),
+                termDim: Color(hex: 0x6b7f66),
+                danger: Color(hex: 0xb3261e)
             )
         }
         return StandaloneBpPalette(
-            bg: Color(hex: "#070a07"),
-            panel: Color(hex: "#0c110c"),
-            line: Color(hex: "#253126"),
-            lineSoft: Color(hex: "#b8ff3d").opacity(0.07),
-            grid: Color(hex: "#b8ff3d").opacity(0.045),
-            text: Color(hex: "#e6efdf"),
-            muted: Color(hex: "#8b9a8d"),
-            dim: Color(hex: "#7d8c78"),
-            accent: Color(hex: "#b8ff3d"),
-            accentInk: Color(hex: "#0a0d0b"),
-            accentSoft: Color(hex: "#b8ff3d").opacity(0.07),
-            tan: Color(hex: "#d9b98a"),
-            termBg: Color(hex: "#050805"),
-            termLine: Color(hex: "#1f2c1c"),
-            termText: Color(hex: "#c9d8bf"),
-            termDim: Color(hex: "#6b7f66"),
-            danger: Color(hex: "#ff8a7a")
+            bg: Color(hex: 0x070a07),
+            panel: Color(hex: 0x0c110c),
+            line: Color(hex: 0x253126),
+            lineSoft: Color(hex: 0xb8ff3d).opacity(0.07),
+            grid: Color(hex: 0xb8ff3d).opacity(0.045),
+            text: Color(hex: 0xe6efdf),
+            muted: Color(hex: 0x8b9a8d),
+            dim: Color(hex: 0x7d8c78),
+            accent: Color(hex: 0xb8ff3d),
+            accentInk: Color(hex: 0x0a0d0b),
+            accentSoft: Color(hex: 0xb8ff3d).opacity(0.07),
+            tan: Color(hex: 0xd9b98a),
+            termBg: Color(hex: 0x050805),
+            termLine: Color(hex: 0x1f2c1c),
+            termText: Color(hex: 0xc9d8bf),
+            termDim: Color(hex: 0x6b7f66),
+            danger: Color(hex: 0xff8a7a)
         )
     }
 }
@@ -89,13 +89,13 @@ struct StandaloneBpMark: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 32.0 / 32.0 * 0.21875, style: .continuous)
-                .fill(Color(hex: "#b8ff3d"))
+                .fill(Color(hex: 0xb8ff3d))
             Canvas { context, canvasSize in
                 let scale = canvasSize.width / 32
                 func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
                     CGRect(x: x * scale, y: y * scale, width: w * scale, height: h * scale)
                 }
-                let ink = Color(hex: "#142000")
+                let ink = Color(hex: 0x142000)
                 var path = Path()
                 // b 字外轮廓:左竖、上横、右竖、底横
                 path.addRect(rect(5, 9, 2, 12))
@@ -398,7 +398,7 @@ struct BitPouchView: View {
             }
             .padding(.bottom, 18)
 
-            HStack(alignment: .baseline, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text("bit_pouch")
                     .font(.system(size: compact ? 46 : 72, weight: .bold, design: .monospaced))
                     .tracking(-3.5)
@@ -581,8 +581,8 @@ struct BitPouchView: View {
             HStack(spacing: 10) {
                 HStack(spacing: 5) {
                     Rectangle().fill(p.accent.opacity(0.8)).frame(width: 7, height: 7)
-                    Rectangle().fill(Color(hex: "#2b3a26")).frame(width: 7, height: 7)
-                    Rectangle().fill(Color(hex: "#2b3a26")).frame(width: 7, height: 7)
+                    Rectangle().fill(Color(hex: 0x2b3a26)).frame(width: 7, height: 7)
+                    Rectangle().fill(Color(hex: 0x2b3a26)).frame(width: 7, height: 7)
                 }
                 Text("bit_pouch — shell")
                     .font(.system(size: 11, design: .monospaced))

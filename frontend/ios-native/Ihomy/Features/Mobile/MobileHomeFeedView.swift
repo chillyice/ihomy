@@ -10,6 +10,10 @@ struct MobileHomeFeedView: View {
     @Environment(MobileScrollCoordinator.self) private var scrollCoordinator
     @Environment(\.scenePhase) private var scenePhase
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var onOpenAll: () -> Void = {}
+
     @State private var items: [FeedItem] = []
     @State private var family: FamilyInfo?
     @State private var loading = true
@@ -79,15 +83,23 @@ struct MobileHomeFeedView: View {
                         .padding(.horizontal, 16)
                     }
 
-                    if palette.isWarm {
+                    HStack(spacing: 6) {
                         Text("家人动态")
-                            .font(.system(size: 17, weight: .bold))
+                            .font(.headline)
                             .foregroundStyle(palette.text)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 18)
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 8)
+                        Spacer(minLength: 0)
+                        ModuleSearchButton()
+                        Button(action: onOpenAll) {
+                            Label("全部功能", systemImage: "square.grid.2x2")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(palette.brand)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
 
                     Section {
                         feedBody(palette)
@@ -187,19 +199,16 @@ struct MobileHomeFeedView: View {
         let activeColor = isDark ? Color(hex: 0xE8DCC8) : palette.text
         let inactiveColor = isDark ? Color(hex: 0x9AA0A8) : palette.textSecondary
         return Button {
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
                 filter = entry.code
             }
         } label: {
             Text(entry.label)
-                .font(.system(size: 15, weight: active ? .semibold : .regular))
+                .font(.subheadline.weight(active ? .semibold : .regular))
                 .foregroundStyle(active ? activeColor : inactiveColor)
                 .fixedSize()
                 .padding(.vertical, 4)
-                .frame(
-                    minWidth: palette.isWarm ? 44 : nil,
-                    minHeight: palette.isWarm ? 44 : nil
-                )
+                .frame(minWidth: 44, minHeight: 44)
                 .overlay(alignment: .bottom) {
                     if active {
                         GeometryReader { proxy in
@@ -341,7 +350,10 @@ struct MobileHomeFeedView: View {
         let initial = String((rawAuthor.isEmpty ? "U" : rawAuthor).prefix(1))
         let label = feedTypeLabel(item.type)
         let isDark = env.theme.mode == .dusk
-        return HStack(spacing: 8) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             ZStack {
                 // Web `.el-avatar`:品牌色实底 + 品牌文字色,字号固定 14。
                 Circle().fill(palette.brand)
@@ -358,13 +370,13 @@ struct MobileHomeFeedView: View {
             .frame(width: 32, height: 32)
 
             Text(authorName)
-                .font(.system(size: 14, weight: .medium))
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(isDark ? Color(hex: 0xE8DCC8) : palette.text)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
 
             if !label.isEmpty {
                 Text(label)
-                    .font(.system(size: 11))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(isDark ? palette.brand : env.theme.primaryColor)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
@@ -374,12 +386,12 @@ struct MobileHomeFeedView: View {
                     )
             }
 
-            Spacer(minLength: 4)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
 
             Text(Self.relativeTime(item.createdAt))
-                .font(.system(size: 12))
+                .font(.caption)
                 .foregroundStyle(palette.textSecondary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
     }
 
@@ -398,16 +410,16 @@ struct MobileHomeFeedView: View {
         VStack(alignment: .leading, spacing: 4) {
             if item.type == "blog", let title = item.title, !title.isEmpty {
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(isDark ? Color(hex: 0xE8DCC8) : palette.text)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .multilineTextAlignment(.leading)
             }
             if let summaryText {
                 Text(summaryText)
-                    .font(.system(size: 13))
-                    .foregroundStyle(isDark ? Color(hex: 0xAAAAAA) : palette.textSecondary)
-                    .lineLimit(3)
+                    .font(.subheadline)
+                    .foregroundStyle(isDark ? Color(hex: 0xD6C7AC) : palette.textSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 3)
                     .multilineTextAlignment(.leading)
             }
         }

@@ -479,7 +479,7 @@ struct BlogDetailView: View {
             if let replies = comment.replies, !replies.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(replies) { reply in
-                        commentRow(reply, isReply: true, palette: palette)
+                        AnyView(commentRow(reply, isReply: true, palette: palette))
                     }
                 }
                 .padding(.leading, 12)

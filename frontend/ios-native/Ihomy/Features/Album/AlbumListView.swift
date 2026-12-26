@@ -45,6 +45,9 @@ struct AlbumListView: View {
     private var user: AuthUser? { env.session.user }
     private var mobile: Bool { env.layout.isMobileLayout }
     private var wideList: Bool { env.layout.isWide && !selectMode }
+    private var narrowDetail: Bool {
+        !wideList && !selectMode && activeAlbumId != nil && env.router.albumPanel == activeAlbumId
+    }
     private var backupAvailable: Bool { loggedIn } // 原生壳恒为真:与 Web `isNativeApp() && isLoggedIn` 一致
 
     private var topAlbums: [AlbumSummary] {
@@ -105,7 +108,7 @@ struct AlbumListView: View {
     var body: some View {
         let palette = env.theme.palette
         ZStack(alignment: .top) {
-            if wideList {
+            if wideList || narrowDetail {
                 wideLayout(palette: palette)
             } else {
                 nonWideLayout(palette: palette)
@@ -128,8 +131,11 @@ struct AlbumListView: View {
         .onChange(of: wideList) { _, wide in
             if wide { syncWideSelection() }
         }
-        .onChange(of: env.layout.isWide) { _, wide in
-            if !wide { activeAlbumId = nil }
+        .onChange(of: activeAlbumId) { old, next in
+            if old != nil, old != next {
+                env.router.albumPhotoAnchor = nil
+                if env.router.albumPanel != nil { env.router.albumPanel = next }
+            }
         }
         .onChange(of: topAlbums.map(\.id)) { _, _ in
             if wideList { syncWideSelection() }
@@ -175,37 +181,53 @@ struct AlbumListView: View {
     // MARK: - 宽屏双栏
 
     private func wideLayout(palette: ThemePalette) -> some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                if !palette.isWarm {
-                    breadcrumb(palette: palette)
+        @Bindable var router = env.router
+        return VStack(spacing: 0) {
+            if wideList {
+                VStack(alignment: .leading, spacing: 12) {
+                    if !palette.isWarm {
+                        breadcrumb(palette: palette)
+                    }
+                    toolbarContainer(palette: palette)
                 }
-                toolbarContainer(palette: palette)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .frame(maxWidth: 1560)
+                .frame(maxWidth: .infinity)
+            } else {
+                Button(action: clearActive) {
+                    Label("全部相册", systemImage: "chevron.left")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.brand)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .frame(maxWidth: 1100)
-            .frame(maxWidth: .infinity)
 
             GeometryReader { geo in
                 HStack(alignment: .top, spacing: 16) {
-                    ScrollView {
-                        widePane(palette: palette)
+                    if wideList {
+                        ScrollView {
+                            widePane(palette: palette)
+                        }
+                        .frame(width: min(280, max(196, geo.size.width * 0.26)))
+                        .frame(maxHeight: .infinity)
+                        .scrollIndicators(.hidden)
                     }
-                    .frame(width: 280)
-                    .frame(maxHeight: .infinity)
-                    .scrollIndicators(.hidden)
 
                     ScrollView {
                         wideDetailPane(palette: palette)
                     }
+                    .scrollPosition(id: $router.albumPhotoAnchor, anchor: .top)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .scrollIndicators(.hidden)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 12)
-                .frame(maxWidth: 1100)
+                .frame(maxWidth: 1560)
                 .frame(maxWidth: .infinity)
                 .frame(width: geo.size.width, height: geo.size.height)
             }
@@ -1075,6 +1097,8 @@ struct AlbumListView: View {
         do {
             let list: [AlbumSummary] = try await env.api.get("/album/list")
             albums = list
+            if activeAlbumId == nil, !panelClosed, let saved = env.router.albumPanel,
+               list.contains(where: { $0.id == saved }) { activeAlbumId = saved }
         } catch {
             loadError = true
         }
@@ -1092,12 +1116,15 @@ struct AlbumListView: View {
 
     private func selectAlbum(_ id: Int64) {
         panelClosed = false
+        env.router.albumPanel = id
         if activeAlbumId == id { return }
         activeAlbumId = id
     }
 
     private func clearActive() {
         panelClosed = true
+        env.router.albumPanel = nil
+        env.router.albumPhotoAnchor = nil
         activeAlbumId = nil
     }
 
