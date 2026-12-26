@@ -269,8 +269,32 @@ private struct WarmNavigationChromeModifier: ViewModifier {
 
 // MARK: - 暖居按钮(对应 `.gc-btn` / `.gc-btn.primary` / `.gc-btn.ghost` / `.gc-btn.sm`)
 
+// 页内小按钮保持紧凑。只给工具栏和普通主操作保留手机触控空间。
+private struct PageToolbarKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private extension EnvironmentValues {
+    var inPageToolbar: Bool {
+        get { self[PageToolbarKey.self] }
+        set { self[PageToolbarKey.self] = newValue }
+    }
+}
+
+extension View {
+    func warmPageToolbar(_ palette: ThemePalette) -> some View {
+        self.environment(\.inPageToolbar, true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background { WarmPaperHeaderBackground(palette: palette) }
+    }
+}
+
 struct WarmGhostButtonStyle: ButtonStyle {
     let palette: ThemePalette
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.inPageToolbar) private var inToolbar
     var compact: Bool = false
     var ghost: Bool = false
 
@@ -281,6 +305,8 @@ struct WarmGhostButtonStyle: ButtonStyle {
             .foregroundStyle(configuration.isPressed ? palette.text : palette.textSecondary)
             .padding(.vertical, compact ? 6 : 9)
             .padding(.horizontal, compact ? 12 : 16)
+            .frame(minWidth: 44, minHeight: sizeClass == .compact && (inToolbar || !compact) ? 44 : compact ? 28 : 36)
+            .contentShape(Rectangle())
             .background(
                 (ghost ? Color.clear : (configuration.isPressed ? palette.cardSecondary : palette.line)),
                 in: RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -295,6 +321,8 @@ struct WarmGhostButtonStyle: ButtonStyle {
 
 struct WarmPrimaryButtonStyle: ButtonStyle {
     let palette: ThemePalette
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.inPageToolbar) private var inToolbar
     var compact: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -304,6 +332,8 @@ struct WarmPrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(palette.brandText)
             .padding(.vertical, compact ? 6 : 9)
             .padding(.horizontal, compact ? 12 : 16)
+            .frame(minWidth: 44, minHeight: sizeClass == .compact && (inToolbar || !compact) ? 44 : compact ? 28 : 36)
+            .contentShape(Rectangle())
             .background(
                 palette.brand.opacity(configuration.isPressed ? 0.84 : 1),
                 in: RoundedRectangle(cornerRadius: radius, style: .continuous)

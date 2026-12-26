@@ -256,6 +256,33 @@ struct NativeWindowDeskOverlay: View {
     }
 }
 
+/// 与桌面共用插画、权限、拖动与打开方式，窄屏仅露出 Web edgePeek 的可见部分。
+struct MobileWindowDesk: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(NativeDeskFeed.self) private var feed
+    @Environment(ChatStore.self) private var chat
+    private let desk = NativeWindowDesk.shared
+    let path: String
+
+    var body: some View {
+        if desk.state.enabled && !desk.plan.isEmpty {
+            TimelineView(.everyMinute) { context in
+                GeometryReader { geo in
+                    let objects = desk.items(env, feed: feed, unread: chat.totalUnread, now: context.date)
+                    let seats = WindowSeat.mobile(objects, plan: desk.plan, bounds: geo.size)
+                    ForEach(seats) { seat in
+                        WindowDeskButton(seat: seat, bounds: geo.size) {
+                            desk.open(seat.item, env: env, feed: feed, unread: chat.totalUnread)
+                        }
+                    }
+                    .id("\(path):\(desk.seed):\(geo.size.width):\(geo.size.height)")
+                }
+            }
+            .clipped()
+        }
+    }
+}
+
 private struct WindowDeskButton: View {
     let seat: WindowSeat
     let bounds: CGSize

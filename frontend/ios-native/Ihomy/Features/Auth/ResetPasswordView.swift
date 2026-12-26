@@ -157,7 +157,7 @@ struct ResetPasswordView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+            .buttonStyle(PrimaryActionButtonStyle(palette: palette))
             .disabled(loading)
             .padding(.top, 8)
         }
@@ -220,7 +220,7 @@ struct ResetPasswordView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+            .buttonStyle(PrimaryActionButtonStyle(palette: palette))
             .disabled(loading || refreshing || captchaId.isEmpty)
             .padding(.top, 8)
             if sent {

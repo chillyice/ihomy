@@ -31,6 +31,24 @@ final class NativeLayoutTests: XCTestCase {
         let fixtures = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any])
         // 在主线程预先生成不可变的响应，URLProtocol 可以在不同线程处理并发请求。
         var samples = fixtures
+        // 模拟服务端已展开的本月重复提醒。保留今天的计划和非周期数据。
+        for key in ["/schedule/events", "/schedule/category-events?type=TASK"] {
+            var month = try XCTUnwrap(samples[key] as? [String: Any])
+            var days = try XCTUnwrap(month["days"] as? [String: [[String: Any]]])
+            let reading = try XCTUnwrap(days[today]?.first { $0["repeat"] as? String == "DAILY" })
+            let first = String(today.prefix(7)) + "-01"
+            for offset in 0..<31 {
+                let date = ScheduleLogic.addDays(first, offset)
+                guard date.prefix(7) == today.prefix(7) else { break }
+                if days[date] == nil {
+                    var item = reading
+                    item["date"] = date
+                    days[date] = [item]
+                }
+            }
+            month["days"] = days
+            samples[key] = month
+        }
         samples["/store/agreement"] = ["userId": 73001, "accepted": false,
                                         "policy": try XCTUnwrap(fixtures["/public/store/policy"])]
         var visitor = try XCTUnwrap(samples["/public/home"] as? [String: Any])
@@ -46,7 +64,7 @@ final class NativeLayoutTests: XCTestCase {
         // 与 test/automation/fixtures/media.py 的测试小图一致，专属 URL 不会访问真实站点。
         let swatches: [(String, Int, Int, Int)] = [
             ("public", 42, 132, 84), ("circle", 149, 77, 146),
-            ("family", 49, 103, 169), ("private", 147, 91, 52)
+            ("family", 49, 103, 169), ("private", 147, 91, 52), ("trash", 88, 88, 88)
         ]
         let photoFormat = UIGraphicsImageRendererFormat()
         photoFormat.scale = 1
@@ -78,6 +96,19 @@ final class NativeLayoutTests: XCTestCase {
             let bytes = try JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed])
             return String(decoding: bytes, as: UTF8.self)
         }
+        // 防止用错误响应形状把邀请、房间等入口测成空页面。
+        let decoder = JSONDecoder()
+        func decode<T: Decodable>(_ path: String, _ type: T.Type) throws -> T {
+            let value = try XCTUnwrap(replies[path], path)
+            return try decoder.decode(type, from: Data(value.utf8))
+        }
+        XCTAssertFalse(try decode("/member/invite", [InviteCodeItem].self).isEmpty)
+        XCTAssertFalse(try decode("/family/apply/list", [FamilyApplyItem].self).isEmpty)
+        XCTAssertEqual(try decode("/tree/list", [TreeMemberRow].self).count, 2)
+        XCTAssertEqual(try decode("/chat/rooms", [ChatRoomSummary].self).count, 2)
+        XCTAssertFalse(try decode("/file/family/list", [StorageFamilyFile].self).isEmpty)
+        let plan = try decode("/item/floor-plan", ItemFloorPlanResponse.self)
+        XCTAssertEqual(plan.safeRooms.count, 1)
         StubURLProtocol.handler = { request in
             if request.url?.path == "/files/automation/reading.txt" {
                 return .init(status: 200, body: Data("第一章 早餐\n牛奶与燕麦。\n第二章 散步\n公园见。".utf8))
@@ -267,7 +298,7 @@ final class NativeLayoutTests: XCTestCase {
                 env.router.pendingBaiduCallbackURL = route == .baiduCallback ? URL(string: "https://stub.invalid" + path) : nil
                 if tablet { env.router.desktopPath = [route] } else { env.router.mobilePath = [route] }
                 try await render(NativeMemberShell(), env: env, in: window, to: directory, name: "\(prefix)-\(name)")
-                XCTAssertEqual(tablet ? env.router.desktopPath : env.router.mobilePath, [route], path)
+                XCTAssertEqual(tablet ? env.router.desktopPath : env.router.mobilePath, [route], "\(prefix)-\(name) \(path)")
             }
         }
     }
@@ -286,6 +317,7 @@ final class NativeLayoutTests: XCTestCase {
         var appeared = false
         let host = UIHostingController(rootView: content.environment(env).tint(env.theme.palette.brand)
             .environment(\.locale, Locale(identifier: "zh_CN"))
+            .environment(\.scenePhase, .active)
             .preferredColorScheme(env.theme.preferredColorScheme)
             .onAppear { appeared = true })
         window.rootViewController = host
@@ -312,7 +344,7 @@ final class NativeLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(settled, 3, "仍在加载 " + name)
         XCTAssertGreaterThan(host.view.bounds.width, 300, name)
         XCTAssertGreaterThan(host.view.bounds.height, 500, name)
-        XCTAssertEqual(window.overrideUserInterfaceStyle, env.theme.mode == .dusk ? .dark : .light)
+        XCTAssertEqual(window.overrideUserInterfaceStyle, env.theme.mode == .dusk ? .dark : .light, name)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true

@@ -32,9 +32,8 @@ enum AuthPolicyValidator {
         return true
     }
 
-    static func sections(_ policy: AuthStorePolicy) -> [AuthPolicySection] {
-        let locale = Locale.preferredLanguages.first?.lowercased() ?? ""
-        let preferred = locale.hasPrefix("zh") ? "zh-CN" : "en"
+    static func sections(_ policy: AuthStorePolicy, locale: String = "") -> [AuthPolicySection] {
+        let preferred = MobileLocale.resolve(locale)
         return policy.agreement?.sections?[preferred]
             ?? policy.agreement?.sections?["zh-CN"]
             ?? []
@@ -44,6 +43,7 @@ enum AuthPolicyValidator {
 // MARK: - 协议正文(对应 Web `AgreementText.vue`)
 
 struct AuthAgreementTextView: View {
+    @AppStorage(MobileLocale.storageKey) private var storedLocale = ""
     @Environment(AppEnvironment.self) private var env
     let policy: AuthStorePolicy
 
@@ -58,7 +58,7 @@ struct AuthAgreementTextView: View {
 
     var body: some View {
         let palette = env.theme.palette
-        let sections = AuthPolicyValidator.sections(policy)
+        let sections = AuthPolicyValidator.sections(policy, locale: storedLocale)
         VStack(alignment: .leading, spacing: 0) {
             Text(editionLine)
                 .font(.system(size: 12))

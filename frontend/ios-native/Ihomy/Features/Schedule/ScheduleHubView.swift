@@ -5,6 +5,7 @@ import SwiftUI
 /// 日历视图:近期提醒条 + 月历 + 当日详情 + 待安排(宽屏 62/38 双栏,窄屏纵向);
 /// 清单视图:近期(本月+下月)或分类全部,按日期分组;所有弹窗复用统一日程弹窗/详情/记一笔。
 struct ScheduleHubView: View {
+    @Environment(\.chatDockInset) private var chatDockInset
     @Environment(AppEnvironment.self) private var env
     @State private var model = ScheduleHubModel()
     @State private var pendingDelete: ScheduleHubDeleteTarget?
@@ -64,7 +65,7 @@ struct ScheduleHubView: View {
             }
             .padding(.horizontal, mobile ? 12 : 16)
             .padding(.top, 10)
-            .padding(.bottom, 28)
+            .padding(.bottom, max(28, chatDockInset))
             .frame(maxWidth: wide ? 1100 : 760)
             .frame(maxWidth: .infinity)
         }
@@ -163,37 +164,40 @@ struct ScheduleHubView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 viewSwitcher(palette)
-                if isList && !mobile {
-                    filterMenu(palette)
-                }
-                Spacer(minLength: 4)
-                if model.isLoggedIn {
-                    sourceMenu(palette)
-                }
-                if model.isLoggedIn {
-                    Button {
-                        model.openQuickRecord(tab: "record")
-                    } label: {
-                        Label("记一笔", systemImage: "square.and.pencil")
-                    }
-                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                    .accessibilityLabel("记一笔")
-                }
-                if model.isLoggedIn {
-                    Button {
-                        model.openCreate(date: model.selectedDate)
-                    } label: {
-                        Label("新建", systemImage: "plus")
-                    }
-                    .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
-                    .accessibilityLabel("新建日程")
+                if isList { filterMenu(palette) }
+                if !mobile && model.isLoggedIn {
+                    Spacer(minLength: 4)
+                    scheduleActions(palette)
                 }
             }
-            if isList && mobile {
-                filterMenu(palette)
+            if mobile && model.isLoggedIn {
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    scheduleActions(palette)
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .warmPageToolbar(palette)
+    }
+
+    private func scheduleActions(_ palette: ThemePalette) -> some View {
+        HStack(spacing: 8) {
+            sourceMenu(palette)
+            Button {
+                model.openQuickRecord(tab: "record")
+            } label: {
+                Label("记一笔", systemImage: "square.and.pencil")
+            }
+            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+            .accessibilityLabel("记一笔")
+            Button {
+                model.openCreate(date: model.selectedDate)
+            } label: {
+                Label("新建日程", systemImage: "plus")
+            }
+            .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+            .accessibilityLabel("新建日程")
+        }
     }
 
     private func viewSwitcher(_ palette: ThemePalette) -> some View {
@@ -212,10 +216,11 @@ struct ScheduleHubView: View {
         } label: {
             Text(title)
                 .font(.system(size: 12, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? palette.brandText : palette.textSecondary)
+                .foregroundStyle(selected ? palette.leafInk : palette.textSecondary)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 5)
-                .background(selected ? palette.brand : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .frame(minHeight: env.layout.isMobileLayout ? 44 : 30)
+                .background(selected ? palette.leafWash : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -240,12 +245,13 @@ struct ScheduleHubView: View {
                 Text(ScheduleTypeName.label(model.filter))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(palette.text)
+                Spacer(minLength: 2)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(palette.textSecondary)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .frame(maxWidth: env.layout.isMobileLayout ? .infinity : 180, minHeight: env.layout.isMobileLayout ? 44 : 32)
             .background(palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
         }
@@ -272,7 +278,7 @@ struct ScheduleHubView: View {
             Image(systemName: "line.3.horizontal.decrease.circle")
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(palette.textSecondary)
-                .frame(width: 32, height: 30)
+                .frame(width: env.layout.isMobileLayout ? 44 : 32, height: env.layout.isMobileLayout ? 44 : 32)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
         }

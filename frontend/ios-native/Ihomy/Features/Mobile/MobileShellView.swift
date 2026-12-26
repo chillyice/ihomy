@@ -137,6 +137,16 @@ struct MobileShellView: View {
                 }
             }
 
+            if showTabBar && !capturingQuick && !cameraPresented && !env.mobileTabs.editorOpen &&
+                env.session.isLoggedIn && env.session.user?.role != "OPS" && env.hostedPath == nil {
+                let page = currentRoute == nil ? "/" + activeRoot : currentWebPath
+                if WindowSeat.allowsMobileShelf(page) {
+                    MobileWindowDesk(path: page)
+                        .padding(.top, 102)
+                        .padding(.bottom, MobileChromeMetrics.tabBarHeight + 76)
+                }
+            }
+
             if isGameRoute {
                 // Web MobileGameChrome:游戏沉浸态页头/底栏全收起,只留左上角浮动返回。
                 Button {

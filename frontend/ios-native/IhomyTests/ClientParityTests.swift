@@ -5,6 +5,16 @@ import XCTest
 final class ClientParityTests: XCTestCase {
     private let origin = URL(string: "https://home.example")!
 
+    @MainActor
+    func testPhonePageTitlesAndNotificationRoute() {
+        XCTAssertEqual(NativeRoute.notifications.mobileWebPath, "/notification")
+        XCTAssertEqual(MobileNavigation.mobileHeaderTitle(for: .notifications), "通知")
+        XCTAssertEqual(MobileNavigation.mobileHeaderTitle(forPath: "/notifications"), "通知")
+        XCTAssertEqual(MobileNavigation.mobileHeaderTitle(for: .shareInbox), "分享到家庭")
+        XCTAssertEqual(MobileNavigation.mobileHeaderTitle(forPath: "/health?tab=report"), "健康数据")
+        XCTAssertEqual(MobileNavigation.mobileHeaderTitle(forPath: "/reset-password"), "设置新密码")
+    }
+
     func testPasswordLengthMatchesUTF16Limits() {
         XCTAssertFalse(AuthInputRules.validNewPassword("     \t"))
         XCTAssertTrue(AuthInputRules.validNewPassword("🙂🙂🙂"))

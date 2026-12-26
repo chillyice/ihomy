@@ -3,6 +3,14 @@ import XCTest
 @testable import Ihomy
 
 final class NativeContentTests: XCTestCase {
+    func testBlogColumnBreakAccountsForShortDrafts() {
+        XCTAssertEqual(BlogColumns.split([], gap: 16), 0)
+        XCTAssertEqual(BlogColumns.split([88], gap: 16), 1)
+        XCTAssertEqual(BlogColumns.split([200, 200, 200, 200, 200], gap: 16), 3)
+        XCTAssertEqual(BlogColumns.split([200, 200, 200, 200, 120], gap: 16), 2)
+        XCTAssertEqual(BlogColumns.split([350, 110, 110, 110], gap: 12), 1)
+    }
+
     func testDiaryUsesWebMaterialsAndInk() {
         let authors: [Int64] = [1, 2, 3, 7, 73001]
         XCTAssertEqual(authors.map { DiaryCatalog.coverVariant($0, seed: 47) }, [1, 2, 0, 1, 2])

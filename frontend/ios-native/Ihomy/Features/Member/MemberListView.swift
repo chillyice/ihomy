@@ -84,7 +84,6 @@ struct MemberListView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
-                tabBar(palette: palette)
                 if activeTab == .members {
                     HStack {
                         Spacer()
@@ -92,17 +91,14 @@ struct MemberListView: View {
                             openSearch()
                         } label: {
                             Label("加入新家庭", systemImage: "person.badge.plus")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(palette.brand)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(palette.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+                    .warmPageToolbar(palette)
+                    .padding(.horizontal, env.layout.isMobileLayout ? 12 : 16)
+                    .padding(.vertical, 8)
                 }
+                tabBar(palette: palette)
             }
             .background(palette.background)
         }
@@ -127,7 +123,7 @@ struct MemberListView: View {
     // MARK: - 标签栏
 
     private func tabBar(palette: ThemePalette) -> some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 22) {
             ForEach(MemberPageTab.allCases, id: \.self) { tab in
                 let active = activeTab == tab
                 Button {
@@ -141,12 +137,14 @@ struct MemberListView: View {
                             .fill(active ? palette.brand : Color.clear)
                             .frame(height: 2)
                     }
-                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minHeight: 44, alignment: .bottom)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(active ? .isSelected : [])
             }
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)

@@ -13,6 +13,7 @@ struct WebModuleView: View {
     var onCloseCall: (() -> Void)? = nil
 
     @StateObject private var model = WebContainerModel()
+    @AppStorage(MobileLocale.storageKey) private var storedLocale = ""
 
     var body: some View {
         let palette = env.theme.palette
@@ -128,7 +129,7 @@ struct WebModuleView: View {
                 .ihomyToolbarBackground(hidden: palette.isWarm)
             }
         }
-        .task(id: "\(path)|\(env.session.familyScopeKey)|\(env.theme.theme.rawValue)|\(env.theme.mode.rawValue)") {
+        .task(id: "\(path)|\(env.session.familyScopeKey)|\(env.theme.theme.rawValue)|\(env.theme.mode.rawValue)|\(env.theme.autoMode)|\(storedLocale)") {
             guard let url = AppConfig.webURL(path, query: query) else {
                 model.errorMessage = "页面地址无效"
                 return
@@ -151,6 +152,12 @@ private struct WebViewRepresentable: UIViewRepresentable {
 private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithReply {
     weak var session: SessionStore?
     weak var theme: ThemeStore?
+
+    static func appearance(_ theme: ThemeStore, defaults: UserDefaults = .standard) -> [String: Any] {
+        let locale = MobileLocale.resolve(defaults.string(forKey: MobileLocale.storageKey) ?? "")
+        return ["theme": theme.theme.rawValue, "mode": theme.mode.rawValue,
+                "autoMode": theme.autoMode, "locale": locale]
+    }
     let scope: String
     let generation: Int
 
@@ -209,8 +216,7 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
                 replyHandler(nil, "Session changed")
                 return
             }
-            let appearance: [String: Any] = ["theme": theme.theme.rawValue, "mode": theme.mode.rawValue,
-                                             "autoMode": theme.autoMode]
+            let appearance = Self.appearance(theme)
             replyHandler(["accessToken": token, "user": profile, "appearance": appearance], nil)
         }
     }
@@ -236,8 +242,8 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         }
         if currentScope == session.familyScopeKey, url == initialURL, let webView {
             if let current = webView.url, HostSessionHandler.trusted(current) {
-                let preference: [String: Any] = ["theme": theme.theme.rawValue, "mode": theme.mode.rawValue,
-                                                  "autoMode": theme.autoMode]
+                webView.overrideUserInterfaceStyle = theme.mode == .dusk ? .dark : .light
+                let preference = HostSessionHandler.appearance(theme)
                 _ = try? await webView.callAsyncJavaScript(
                     "window.dispatchEvent(new CustomEvent('ihomy-appearance', { detail: preference }))",
                     arguments: ["preference": preference], in: nil, in: .page
@@ -258,6 +264,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             HostSessionHandler(session: session, theme: theme), contentWorld: .page, name: "ihomyHost"
         )
         let view = WKWebView(frame: .zero, configuration: configuration)
+        view.overrideUserInterfaceStyle = theme.mode == .dusk ? .dark : .light
         view.navigationDelegate = self
         view.uiDelegate = self
         view.allowsBackForwardNavigationGestures = true

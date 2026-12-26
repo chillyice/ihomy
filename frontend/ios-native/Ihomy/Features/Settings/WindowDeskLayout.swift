@@ -49,6 +49,7 @@ struct WindowObject: Identifiable, Equatable {
     /// 透明边缘的补偿比例取自 Web WindowDesk.vue。
     var ink: (CGFloat, CGFloat) {
         switch art {
+        case "bookmark": return (12, 30)
         case "coffee": return (41, 41)
         case "tea": return (37, 37)
         case "envelope": return (40, 46)
@@ -99,6 +100,26 @@ struct WindowSeat: Identifiable, Equatable {
         next.center.x = cropped ? edge : min(bounds.width - half, max(half, point.x))
         next.center.y = min(bounds.height - size / 2, max(size / 2, point.y))
         return next
+    }
+
+    static func allowsMobileShelf(_ path: String) -> Bool {
+        let page = String(path.prefix { $0 != "?" && $0 != "#" })
+        return [
+            "/home", "/more", "/me", "/plan", "/task", "/wish", "/points", "/achievements",
+            "/weather", "/announcement", "/member", "/shared", "/notification", "/notifications", "/recycle",
+            "/health", "/book", "/iot", "/kitchen", "/kitchen/ingredients", "/album", "/blog",
+            "/diary", "/library", "/music", "/cinema", "/tools", "/help"
+        ].contains(page)
+    }
+
+    static func mobile(_ items: [WindowObject], plan: [WindowSlot], bounds: CGSize) -> [Self] {
+        guard bounds.width <= bounds.height, bounds.height >= 360 else { return [] }
+        let edge = min(44, max(28, (bounds.width * 0.045).rounded()))
+        return arrange(items, plan: plan, bounds: bounds, margin: 0).map { seat in
+            let x = seat.left ? edge / 2 : bounds.width - edge / 2
+            return Self(item: seat.item, center: CGPoint(x: x, y: seat.center.y), size: seat.size,
+                        hitWidth: edge, angle: seat.angle, left: seat.left)
+        }
     }
 
     static func arrange(_ items: [WindowObject], plan: [WindowSlot], bounds: CGSize, margin: CGFloat) -> [Self] {

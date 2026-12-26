@@ -299,42 +299,43 @@ struct WishListView: View {
     // MARK: 工具栏与筛选
 
     private func toolbar(palette: ThemePalette) -> some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
+            if env.session.isLoggedIn {
+                HStack {
+                    Spacer(minLength: 0)
+                    Button {
+                        shoppingDraft = false
+                        showCreate = true
+                    } label: {
+                        Label("添加愿望", systemImage: "plus")
+                    }
+                    .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+                }
+                .warmPageToolbar(palette)
+            }
+            HStack(spacing: 22) {
                 ForEach(filters, id: \.self) { value in
                     let active = filter == value
                     Button {
                         filter = value
                     } label: {
-                        Text(filterLabel(value))
-                            .font(.system(size: 13, weight: active ? .semibold : .regular))
-                            .foregroundStyle(active ? palette.brandText : palette.textSecondary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .frame(maxWidth: .infinity)
-                            .background(active ? palette.brand : Color.clear)
+                        VStack(spacing: 6) {
+                            Text(filterLabel(value))
+                                .font(.system(size: 14, weight: active ? .semibold : .regular))
+                                .foregroundStyle(active ? palette.brand : palette.textSecondary)
+                            Rectangle().fill(active ? palette.brand : Color.clear).frame(height: 2)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(minHeight: 44, alignment: .bottom)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(active ? .isSelected : [])
                 }
+                Spacer(minLength: 0)
             }
-            .background(palette.card, in: RoundedRectangle(cornerRadius: palette.isWarm ? 9 : 11, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: palette.isWarm ? 9 : 11, style: .continuous)
-                    .strokeBorder(palette.border, lineWidth: 1)
-            )
-            Spacer(minLength: 0)
-            if env.session.isLoggedIn {
-                Button {
-                    shoppingDraft = false
-                    showCreate = true
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text("添加愿望")
-                    }
-                }
-                .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+            .background(alignment: .bottom) {
+                Rectangle().fill(palette.line).frame(height: 1)
             }
         }
     }

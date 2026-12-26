@@ -47,7 +47,9 @@ struct TaskListView: View {
         let mobile = env.layout.isMobileLayout
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                topBar(palette: palette)
+                if env.session.isLoggedIn {
+                    topBar(palette: palette).warmPageToolbar(palette)
+                }
                 tabBar(palette: palette)
                 if let errorText, !errorText.isEmpty {
                     ErrorBanner(message: errorText) { Task { await load() } }

@@ -473,6 +473,7 @@ enum MobileNavigation {
         if path.hasPrefix("/games/arrow-escape") { return "箭头出逃" }
         if path.hasPrefix("/games/huarong") { return "华容道" }
         if path.hasPrefix("/games/2048") { return "2048" }
+        if path.hasPrefix("/games/match/") || path.hasPrefix("/games/room/") { return "小游戏" }
         if path.hasPrefix("/games/play") || path.hasPrefix("/games/web") { return "小游戏" }
         if path.hasPrefix("/games/homestead") { return "瓦舍炊烟" }
         if path.hasPrefix("/games/garden") { return "家圃时光" }
@@ -483,6 +484,9 @@ enum MobileNavigation {
         case "/album", "/cascade": return "相册"
         case "/anniversary": return "日程提醒"
         case "/announcement": return "家庭公告"
+        case "/notification", "/notifications": return "通知"
+        case "/share": return "分享到家庭"
+        case "/health": return "健康数据"
         case "/cinema": return "放映厅"
         case "/music": return "背景音乐"
         case "/member": return "家庭成员"
@@ -514,7 +518,7 @@ enum MobileNavigation {
         case "/tools": return "工具箱"
         case "/games": return "小游戏"
         case "/help": return "帮助"
-        case "/reset-password": return "重置密码"
+        case "/reset-password": return "设置新密码"
         default: return ""
         }
     }
@@ -538,7 +542,7 @@ extension NativeRoute {
         case .settings, .profile, .storeAccount, .settingsSection: return "/settings"
         case .recycle: return "/recycle"
         case .chat: return "/chat"
-        case .notifications: return "/notifications"
+        case .notifications: return "/notification"
         case .announcements: return "/announcement"
         case .shareInbox: return "/share"
         case .points: return "/points"

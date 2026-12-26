@@ -56,6 +56,7 @@ struct PrimaryActionButtonStyle: ButtonStyle {
             .foregroundStyle(palette.brandText)
             .frame(maxWidth: .infinity)
             .padding(.vertical, palette.isWarm ? 11 : 13)
+            .frame(minHeight: 44)
             .background(
                 palette.brand.opacity(configuration.isPressed ? 0.82 : 1),
                 in: RoundedRectangle(cornerRadius: palette.isWarm ? 11 : 14, style: .continuous)

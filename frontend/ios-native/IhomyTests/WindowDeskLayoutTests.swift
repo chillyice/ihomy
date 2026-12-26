@@ -11,6 +11,23 @@ final class WindowDeskLayoutTests: XCTestCase {
         XCTAssertTrue(plan.allSatisfy { abs($0.angle) <= 30 })
     }
 
+    func testPhoneLeavesControlsClearAndNeverCoversEditors() throws {
+        let items = ["bookmark", "phone"].map { WindowObject(id: $0, art: $0, label: $0, path: "/home") }
+        let plan = WindowSlot.sample(draw: { 0.93 })
+        let bounds = CGSize(width: 393, height: 560)
+        XCTAssertTrue(WindowSeat.allowsMobileShelf("/plan?date=2026-12-20"))
+        for path in ["/blog/edit/2", "/chat", "/games/play/1", "/vault", "/item", "/ops"] {
+            XCTAssertFalse(WindowSeat.allowsMobileShelf(path))
+        }
+        XCTAssertTrue(WindowSeat.mobile(items, plan: plan, bounds: CGSize(width: 750, height: 320)).isEmpty)
+        let seat = try XCTUnwrap(WindowSeat.mobile(items, plan: plan, bounds: bounds).first)
+        XCTAssertEqual(seat.hitWidth, 28)
+        XCTAssertEqual(seat.center.x, seat.left ? 14 : bounds.width - 14)
+        let moved = seat.moved(to: CGPoint(x: seat.left ? bounds.width : 0, y: 210), in: bounds)
+        XCTAssertNotEqual(seat.left, moved.left)
+        XCTAssertTrue(moved.shift.isFinite)
+    }
+
     func testShelfKeepsTargetsApartAndDragInsideEdges() throws {
         let bounds = CGSize(width: 1024, height: 768)
         let items = ["journal", "phone", "note"].map {

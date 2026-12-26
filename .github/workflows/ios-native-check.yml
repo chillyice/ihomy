@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-native-layouts-${{ github.ref }}
-  cancel-in-progress: true
+  group: ios-native-layouts-${{ github.ref }}-native
+  cancel-in-progress: false
 
 jobs:
   verify:
@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         device: [phone, tablet]
-    timeout-minutes: 145
+    timeout-minutes: 175
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -85,7 +85,8 @@ jobs:
         if: matrix.device == 'phone'
         working-directory: frontend/ios-native
         run: |
-          xcodebuild -quiet -project IhomyNative.xcodeproj -scheme Ihomy \
+          xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
+            -resultBundlePath "$RUNNER_TEMP/layout-test.xcresult" \
             -destination "platform=iOS Simulator,id=$PHONE_ID" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
             -parallel-testing-enabled NO test-without-building CODE_SIGNING_ALLOWED=NO
       - name: Collect synthetic phone layout screenshots
@@ -98,13 +99,15 @@ jobs:
         with:
           name: ihomy-layout-phone-${{ github.run_number }}
           path: ${{ runner.temp }}/ihomy-layout-phone/*.png
+          compression-level: 0
           retention-days: 7
           if-no-files-found: error
       - name: Exercise iPad layouts
         if: ${{ !cancelled() && matrix.device == 'tablet' && steps.sim.outcome == 'success' }}
         working-directory: frontend/ios-native
         run: |
-          xcodebuild -quiet -project IhomyNative.xcodeproj -scheme Ihomy \
+          xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
+            -resultBundlePath "$RUNNER_TEMP/layout-test.xcresult" \
             -destination "platform=iOS Simulator,id=$PAD_ID" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
             -parallel-testing-enabled NO -only-testing:IhomyTests/NativeLayoutTests \
             test-without-building CODE_SIGNING_ALLOWED=NO
@@ -118,8 +121,19 @@ jobs:
         with:
           name: ihomy-layout-tablet-${{ github.run_number }}
           path: ${{ runner.temp }}/ihomy-layout-tablet/*.png
+          compression-level: 0
           retention-days: 7
           if-no-files-found: error
+      - name: Show failing page and assertion
+        if: ${{ failure() && !cancelled() }}
+        run: |
+          result="$RUNNER_TEMP/layout-test.xcresult"
+          if [[ -d "$result" ]]; then
+            xcrun xcresulttool get test-results summary --path "$result" | python3 -c '
+          import json, sys
+          for issue in json.load(sys.stdin).get("testFailures", []):
+              print(issue.get("testIdentifierString", ""), issue.get("failureText", ""))'
+          fi
       - name: Build unsigned Release for device
         if: matrix.device == 'phone'
         working-directory: frontend/ios-native

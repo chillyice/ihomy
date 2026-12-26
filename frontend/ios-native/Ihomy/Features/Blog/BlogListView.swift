@@ -1,5 +1,57 @@
 import SwiftUI
 
+/// 对齐 Web 多栏排版，卡片不切断，按实际高度确定由左列换到右列的位置。
+struct BlogColumns: Layout {
+    private let gap: CGFloat = 16
+
+    nonisolated static func split(_ heights: [CGFloat], gap: CGFloat) -> Int {
+        guard heights.count > 1 else { return heights.count }
+        let total = heights.reduce(0, +) + gap * CGFloat(heights.count - 2)
+        var left: CGFloat = 0
+        var best = CGFloat.infinity
+        var split = 1
+        for index in 0..<(heights.count - 1) {
+            left += heights[index] + (index == 0 ? 0 : gap)
+            let taller = max(left, total - left)
+            if taller <= best {
+                best = taller
+                split = index + 1
+            }
+        }
+        return split
+    }
+
+    private func positions(_ width: CGFloat, _ views: Subviews) -> (CGFloat, [CGPoint], CGFloat) {
+        let column = max(0, (width - gap) / 2)
+        let proposal = ProposedViewSize(width: column, height: nil)
+        let heights = views.map { $0.sizeThatFits(proposal).height }
+        let split = Self.split(heights, gap: gap)
+        var used: [CGFloat] = [0, 0]
+        var points: [CGPoint] = []
+        for index in heights.indices {
+            let side = index < split ? 0 : 1
+            let y = used[side] + (index == 0 || index == split ? 0 : gap)
+            points.append(CGPoint(x: side == 0 ? 0 : column + gap, y: y))
+            used[side] = y + heights[index]
+        }
+        return (column, points, max(used[0], used[1]))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let proposed = proposal.replacingUnspecifiedDimensions().width
+        let width = proposed.isFinite ? proposed : 0
+        return CGSize(width: width, height: positions(width, subviews).2)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (column, points, _) = positions(bounds.width, subviews)
+        for (index, point) in points.enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y),
+                                  anchor: .topLeading, proposal: ProposedViewSize(width: column, height: nil))
+        }
+    }
+}
+
 private struct BlogCategoryDialogState: Identifiable {
     let id = UUID()
     let mode: String // add / edit
@@ -40,11 +92,6 @@ struct BlogListView: View {
     @State private var deleteBlogTarget: BlogPost?
     @State private var actionError: String?
     @State private var savingCategory = false
-
-    private let columns = [
-        GridItem(.flexible(), spacing: 16, alignment: .top),
-        GridItem(.flexible(), spacing: 16, alignment: .top)
-    ]
 
     private var allTags: [String] {
         var seen: Set<String> = []
@@ -431,7 +478,7 @@ struct BlogListView: View {
     @ViewBuilder
     private func blogContent(palette: ThemePalette) -> some View {
         if palette.isWarm {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+            BlogColumns() {
                 ForEach(filteredPosts) { post in
                     warmCard(post, palette: palette)
                 }
