@@ -70,11 +70,14 @@
     <!-- 新增/编辑模板 -->
     <el-dialog
       v-model="editor.visible"
+      :close-on-click-modal="!saving"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
       append-to-body
       width="min(460px, 94vw)"
       :title="editor.form.id ? $t('book.recurring.edit') : $t('book.recurring.add')"
     >
-      <el-form :model="editor.form" label-position="top">
+      <el-form :model="editor.form" label-position="top" :disabled="saving">
         <el-form-item :label="$t('book.typeLabel')">
           <el-radio-group v-model="editor.form.type">
             <el-radio value="EXPENSE">{{ $t('book.type.EXPENSE') }}</el-radio>
@@ -83,7 +86,7 @@
         </el-form-item>
         <div class="form-row">
           <el-form-item :label="$t('book.amount')" style="flex: 1">
-            <el-input-number v-model="editor.form.amount" :min="0.01" :precision="2" :step="100" style="width: 100%" />
+            <el-input-number v-model="editor.form.amount" :min="0.01" :precision="2" :step="100" placeholder="0.00" style="width: 100%" />
           </el-form-item>
           <el-form-item :label="$t('book.recurring.periodLabel')" style="flex: 1">
             <el-select v-model="editor.form.period" style="width: 100%">
@@ -121,7 +124,7 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
+        <el-button :disabled="saving" @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
         <el-button type="primary" :loading="saving" @click="onSave">{{ $t('common.save') }}</el-button>
       </template>
     </el-dialog>
@@ -138,6 +141,7 @@ import { Edit, Delete, VideoPlay, VideoPause } from '@element-plus/icons-vue'
 import { bookApi } from '@/api'
 import { formatYuan } from '@/utils/money'
 import { BOOK_CATEGORIES } from '@/utils/bookLedger'
+import { todayString } from '@/utils/scheduleCalendar'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -193,20 +197,21 @@ const openEditor = (row) => {
     : {
         id: null,
         type: 'EXPENSE',
-        amount: 0,
+        amount: undefined,
         category: '其他',
         accountId: null,
         remark: '',
         period: 'MONTHLY',
-        startDate: new Date().toISOString().slice(0, 10),
+        startDate: todayString(),
         endDate: null,
         enabled: 1,
       }
 }
 
 const onSave = async () => {
+  if (saving.value) return
   const f = editor.form
-  if (!f.amount || f.amount <= 0) return ElMessage.warning(t('book.fillAmount'))
+  if (!Number.isFinite(f.amount) || f.amount <= 0) return ElMessage.warning(t('book.fillAmount'))
   if (!f.startDate) return ElMessage.warning(t('book.recurring.fillStart'))
   if (f.endDate && f.endDate < f.startDate) return ElMessage.warning(t('book.recurring.endBeforeStart'))
   const data = {

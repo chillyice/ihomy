@@ -7,6 +7,7 @@ import android.net.Uri
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -37,6 +38,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,8 @@ import androidx.core.view.doOnLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import kotlinx.serialization.encodeToString
 import org.json.JSONObject
 import top.ihomy.app.nativeclient.BuildConfig
@@ -55,6 +59,7 @@ import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.ErrorState
+import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PageHeader
@@ -86,11 +91,21 @@ fun WebContainerScreen(
 
     var webView by remember(url) { mutableStateOf<WebView?>(null) }
     var loading by remember(url) { mutableStateOf(true) }
-    var progress by remember { mutableIntStateOf(0) }
+    var progress by remember(url) { mutableIntStateOf(0) }
+    var rendererLost by remember(url) { mutableStateOf(false) }
+    var navigation by remember(url) { mutableIntStateOf(0) }
+    var initialized by remember(url) { mutableStateOf(false) }
+    var supportsHost by remember(url) { mutableStateOf(false) }
     var errorText by remember(url) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var currentPath by remember(url) { mutableStateOf(path) }
-    val supportsHost = remember { WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) }
+    // WebView 在部分系统会首次加载 Chromium。先画出本页和返回控件，再初始化内核。
+    LaunchedEffect(url) {
+        withFrameNanos { }
+        withFrameNanos { }
+        supportsHost = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+        initialized = true
+    }
     var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
 
     val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -110,7 +125,11 @@ fun WebContainerScreen(
         callback.onReceiveValue(uris)
     }
 
+    fun isCurrent(view: WebView): Boolean = !rendererLost && webView === view
+
     fun reload() {
+        rendererLost = false
+        val attempt = ++navigation
         val view = webView
         if (view == null) {
             errorText = null
@@ -125,8 +144,17 @@ fun WebContainerScreen(
             loading = false
             return
         }
-        applySession(env)
-        view.loadUrl(url)
+        val generation = env.session.sessionGeneration
+        scope.launch {
+            val applied = applySession(env)
+            if (webView !== view || navigation != attempt || generation != env.session.sessionGeneration) return@launch
+            if (applied) {
+                view.loadUrl(url)
+            } else {
+                loading = false
+                errorText = "页面加载失败，请检查网络后重试"
+            }
+        }
     }
 
     fun handleBack() {
@@ -164,16 +192,8 @@ fun WebContainerScreen(
             },
             onBack = { handleBack() },
         )
-        if (loading && progress in 1..99) {
-            LinearProgressIndicator(
-                progress = { progress / 100f },
-                modifier = Modifier.fillMaxWidth().height(2.dp),
-                color = palette.brand,
-                trackColor = Color.Transparent,
-            )
-        }
         Box(modifier = Modifier.fillMaxSize()) {
-            key(url) {
+            if (initialized && !rendererLost) key(url) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
@@ -216,7 +236,6 @@ fun WebContainerScreen(
                         view.webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(webView: WebView?, newProgress: Int) {
                                 progress = newProgress
-                                if (newProgress >= 100) loading = false
                             }
 
                             override fun onShowFileChooser(
@@ -245,12 +264,19 @@ fun WebContainerScreen(
 
                         view.webViewClient = object : WebViewClient() {
                             override fun onPageStarted(webView: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                navigation++
                                 loading = true
                                 errorText = null
                             }
 
                             override fun onPageFinished(webView: WebView?, url: String?) {
-                                loading = false
+                                if (!isCurrent(view) || !loading || errorText != null || url?.startsWith("$origin/") != true) return
+                                // onPageFinished 早于 Vue 懒加载路由。使用 Web 原有的双帧信号，保留失败页重试入口。
+                                val attempt = navigation
+                                waitForWebPaint(view, active = { isCurrent(view) && navigation == attempt && loading && errorText == null }) { painted ->
+                                    loading = false
+                                    if (!painted) errorText = "页面加载失败，请检查网络后重试"
+                                }
                                 if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "top.ihomy.app.reviews26" &&
                                     origin == "http://127.0.0.1:19482" && webView != null
                                 ) {
@@ -274,6 +300,17 @@ fun WebContainerScreen(
                                     loading = false
                                     errorText = "页面加载失败，请检查网络后重试"
                                 }
+                            }
+
+                            override fun onRenderProcessGone(webView: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                                // 进程被系统收回后，旧 WebView 不可重用。onRelease 会移除并释放该实例。
+                                if (isCurrent(view)) {
+                                    navigation++
+                                    rendererLost = true
+                                    loading = false
+                                    errorText = "页面加载失败，请检查网络后重试"
+                                }
+                                return true
                             }
 
                             override fun shouldOverrideUrlLoading(
@@ -304,7 +341,24 @@ fun WebContainerScreen(
                         view.doOnLayout { if (webView === view) reload() }
                         view
                     },
+                    onReset = null,
+                    onRelease = { released ->
+                        if (webView === released) webView = null
+                        released.destroy()
+                    },
                 )
+            }
+            if (loading) {
+                LoadingState(modifier = Modifier.align(androidx.compose.ui.Alignment.Center))
+                if (progress in 1..99) {
+                    // 不占 WebView 布局高度，避免 100vh 在首屏来回变化。
+                    LinearProgressIndicator(
+                        progress = { progress / 100f },
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = palette.brand,
+                        trackColor = Color.Transparent,
+                    )
+                }
             }
             val message = errorText
             if (message != null) {
@@ -337,11 +391,10 @@ fun WebContainerScreen(
         onDispose {
             fileChooserCallback?.onReceiveValue(null)
             fileChooserCallback = null
-            if (supportsHost) webView?.let { WebViewCompat.removeWebMessageListener(it, "ihomyHost") }
-            webView?.stopLoading()
-            CookieManager.getInstance().setCookie(origin, "ihomy_at=; Max-Age=0; Path=/")
-            webView?.destroy()
-            webView = null
+            navigation++
+            if (webView != null || initialized) {
+                CookieManager.getInstance().setCookie(origin, "ihomy_at=; Max-Age=0; Path=/", null)
+            }
         }
     }
 }
@@ -350,7 +403,7 @@ fun WebContainerScreen(
  * 仅本机隔离调试包。持续绘制的 Canvas 可能让 UIAutomator 始终等不到空闲。
  * 仅记录受控测试路由、配色与单调时间，不记录查询参数、页面文字或会话。
  */
-private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 18, previousMode: String? = null) {
+private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 88, previousMode: String? = null) {
     view.postDelayed({
         if (!view.isAttachedToWindow || !view.isShown) return@postDelayed
         val current = view.url ?: return@postDelayed
@@ -385,6 +438,42 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 18
                 }
                 const stage = root.querySelector('.mobile-sub-content.is-game-stage');
                 if (stage && (!stage.firstElementChild || stage.clientHeight < innerHeight * 0.9)) return null;
+                if (location.pathname === '/games/ludo' && !(() => {
+                    const doc = document.querySelector('.runway-table')?.contentDocument;
+                    return doc?.location.pathname === '/runway-52.html' && doc.getElementById('chart')?.offsetWidth > 100 &&
+                        doc.getElementById('roll')?.offsetWidth > 0 && doc.querySelectorAll('#chart svg > *').length > 0;
+                })()) return null;
+                if (location.pathname === '/games/embed/space-cadet' && !(() => {
+                    const doc = document.querySelector('.wg-frame')?.contentDocument;
+                    return doc?.defaultView?.Module?.calledRun === true && doc.getElementById('status')?.hidden === true &&
+                        doc.getElementById('canvas')?.width > 0 && doc.getElementById('canvas')?.offsetWidth > 40;
+                })()) return null;
+                if (location.pathname === '/games/embed/bubble' && !(() => {
+                    return document.querySelector('.bb-home .bb-main')?.offsetWidth > 40;
+                })()) return null;
+                if (location.pathname === '/games/petlink' && !(() => {
+                    return document.querySelector('.pl-layout .start-btn')?.offsetWidth > 40;
+                })()) return null;
+                if (location.pathname === '/games/cards/spider' && !(() => {
+                    return document.querySelectorAll('.sol-card:not(.sol-no-anim) .sol-tableau .sol-pile').length === 10;
+                })()) return null;
+                if (location.pathname === '/games/homestead') {
+                    const scene = root.querySelector('.hs-wrap.atlas-ready .atlas .land > img');
+                    if (!scene?.complete || !scene.naturalWidth || scene.offsetWidth < 40 || scene.offsetHeight < 40 ||
+                        root.querySelector('.hs-state .el-skeleton')) return null;
+                }
+                if (location.pathname === '/games/play/73001') {
+                    const canvas = root.querySelector('#gba-stage-inner canvas');
+                    if (!window.EJS_emulator?.started || !canvas?.width || !canvas.height ||
+                        canvas.offsetWidth < 40 || canvas.offsetHeight < 40) return null;
+                }
+                if (location.pathname === '/games/play/73002' &&
+                    (!root.querySelector('.flash-stage-inner > *')?.offsetWidth || root.querySelector('.flash-status'))) return null;
+                if (location.pathname === '/games/web/73004') {
+                    const inner = root.querySelector('.wg-frame')?.contentDocument;
+                    if (inner?.location.pathname !== '/bit-pouch/tools/format' ||
+                        !inner.querySelector('#app textarea')?.offsetWidth || root.querySelector('.wg-cover')) return null;
+                }
                 if (location.pathname === '/games/sudoku') {
                     const dialog = document.querySelector('.el-dialog.gs-setup');
                     const body = dialog?.querySelector('.el-dialog__body');
@@ -413,13 +502,46 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 18
     }, 500)
 }
 
-private fun applySession(env: AppEnvironment) {
+private fun waitForWebPaint(
+    view: WebView,
+    active: () -> Boolean,
+    retries: Int = 140,
+    complete: (Boolean) -> Unit,
+) {
+    if (!active() || !view.isAttachedToWindow) return
+    // 兼容尚未更新 Web 包的服务器及宿主会话失败时不经过 Vue 的重试按钮。
+    view.evaluateJavascript(
+        """(() => {
+            const app = document.getElementById('app');
+            return window.__ihomyBootPainted === true || !!app?.querySelector(':scope > button') ||
+                ($retries < 118 && !!app?.firstElementChild?.getClientRects().length);
+        })()""".trimIndent(),
+    ) { state ->
+        if (!active() || !view.isAttachedToWindow) return@evaluateJavascript
+        if (state == "true") {
+            complete(true)
+        } else if (retries > 0) {
+            view.postDelayed({ waitForWebPaint(view, active, retries - 1, complete) }, 300)
+        } else {
+            complete(false)
+        }
+    }
+}
+
+private suspend fun applySession(env: AppEnvironment): Boolean {
     val token = env.session.accessTokenSnapshot()
-    if (token.isEmpty()) return
+    if (token.isEmpty()) return true
     val origin = AppConfig.webOrigin
     val suffix = if (origin.startsWith("https://")) "Path=/; Secure" else "Path=/"
-    runCatching {
-        CookieManager.getInstance().setCookie(origin, "ihomy_at=$token; SameSite=Lax; $suffix")
+    // 让 Chromium 异步写入。首个请求仍需等到 Cookie 生效，不能让 UI 线程等磁盘。
+    return suspendCancellableCoroutine { continuation ->
+        try {
+            CookieManager.getInstance().setCookie(origin, "ihomy_at=$token; HttpOnly; SameSite=Lax; $suffix") { ok ->
+                if (continuation.isActive) continuation.resume(ok == true)
+            }
+        } catch (_: IllegalArgumentException) {
+            if (continuation.isActive) continuation.resume(false)
+        }
     }
 }
 
@@ -450,7 +572,7 @@ private suspend fun respondToHost(
     } ?: return reply
     val user = session.currentUserSnapshot() ?: return reply
     if (session.sessionGeneration != generation || !session.isLoggedIn) return reply
-    applySession(env)
+    if (!applySession(env) || session.sessionGeneration != generation || !session.isLoggedIn) return reply
     return reply.put("accessToken", token)
         .put("user", JSONObject(ApiEnvelopeParser.json.encodeToString<AuthUser>(user)))
         .put("appearance", hostAppearance(env, locale))

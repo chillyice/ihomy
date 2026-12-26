@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -86,11 +87,12 @@ internal fun BookRecordEditorDialog(
     var remark by remember(record, prefill) { mutableStateOf(base?.remark ?: "") }
     var saving by remember { mutableStateOf(false) }
 
+    val editGeneration = remember { env.session.sessionGeneration }
     val save: () -> Unit = save@{
-        if (saving) return@save
-        val amt = amount.trim().toDoubleOrNull()
-        if (amt == null || amt <= 0.0) {
-            showToast(context, "请填写金额")
+        if (saving || env.session.sessionGeneration != editGeneration) return@save
+        val amt = BookEntryMoney.parse(amount)
+        if (amt == null) {
+            showToast(context, "请填写正确金额，整数最多 8 位，小数最多 2 位")
             return@save
         }
         if (parseDate(recordDate.trim()) == null) {
@@ -102,6 +104,10 @@ internal fun BookRecordEditorDialog(
             return@save
         }
         val isTransfer = type == "TRANSFER"
+        if (isTransfer && fromAccountId != null && fromAccountId == toAccountId) {
+            showToast(context, "转出与转入账户不能是同一个")
+            return@save
+        }
         val payload = jsonObjectOf {
             put("type", jsonString(type))
             put("amount", JsonPrimitive(amt))
@@ -112,18 +118,22 @@ internal fun BookRecordEditorDialog(
             putNullable(this, "fromAccountId", if (isTransfer) jsonLong(fromAccountId) else JsonNull)
             putNullable(this, "toAccountId", if (isTransfer) jsonLong(toAccountId) else JsonNull)
         }
+        saving = true
         scope.launch {
-            saving = true
             try {
+                if (env.session.sessionGeneration != editGeneration) return@launch
                 if (record != null) {
                     env.api.put<Unit, JsonObject>("/book/${record.id}", payload)
                 } else {
                     env.api.post<Unit, JsonObject>("/book", payload)
                 }
+                if (env.session.sessionGeneration != editGeneration) return@launch
                 showToast(context, "保存成功")
                 onSaved()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
-                showToast(context, apiMessage(e))
+                if (env.session.sessionGeneration == editGeneration) showToast(context, apiMessage(e))
             } finally {
                 saving = false
             }
@@ -147,85 +157,25 @@ internal fun BookRecordEditorDialog(
             }
         }
         EpField("金额") {
-            EpInput(
-                value = amount,
-                onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                placeholder = "0.00",
-                keyboardType = KeyboardType.Decimal,
-            )
+            BookAmountInput(amount, step = 10) { amount = it }
         }
         EpField("日期") {
             BookDateField(value = recordDate, onChange = { recordDate = it })
         }
         if (type != "TRANSFER") {
             EpField("账户") {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ChoiceChip(text = "不挂账户", selected = accountId == null, onClick = { accountId = null })
-                    accounts.forEach { a ->
-                        ChoiceChip(
-                            text = a.name,
-                            selected = accountId == a.id,
-                            onClick = { accountId = a.id },
-                        )
-                    }
-                }
+                BookAccountChoice(accounts, accountId, "不挂账户") { accountId = it }
             }
         } else {
             EpField("转出账户") {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ChoiceChip(text = "账户外", selected = fromAccountId == null, onClick = { fromAccountId = null })
-                    accounts.forEach { a ->
-                        ChoiceChip(
-                            text = a.name,
-                            selected = fromAccountId == a.id,
-                            onClick = { fromAccountId = a.id },
-                        )
-                    }
-                }
+                BookAccountChoice(accounts, fromAccountId, "账户外") { fromAccountId = it }
             }
             EpField("转入账户") {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ChoiceChip(text = "账户外", selected = toAccountId == null, onClick = { toAccountId = null })
-                    accounts.forEach { a ->
-                        ChoiceChip(
-                            text = a.name,
-                            selected = toAccountId == a.id,
-                            onClick = { toAccountId = a.id },
-                        )
-                    }
-                }
+                BookAccountChoice(accounts, toAccountId, "账户外") { toAccountId = it }
             }
         }
         EpField("分类") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    BOOK_CATEGORIES.forEach { c ->
-                        ChoiceChip(
-                            text = c,
-                            selected = category == c,
-                            onClick = { category = c },
-                        )
-                    }
-                }
-                EpInput(
-                    value = category,
-                    onValueChange = { category = it },
-                    placeholder = "选择或输入",
-                    maxLength = 30,
-                )
-            }
+            BookCategoryChoice(category) { category = it }
         }
         EpField("备注") {
             EpInput(
@@ -1162,11 +1112,12 @@ private fun RecurringEditorDialog(
     var remark by remember(item) { mutableStateOf(item?.remark ?: "") }
     var saving by remember { mutableStateOf(false) }
 
+    val editGeneration = remember { env.session.sessionGeneration }
     val save: () -> Unit = save@{
-        if (saving) return@save
-        val amt = amount.trim().toDoubleOrNull()
-        if (amt == null || amt <= 0.0) {
-            showToast(context, "请填写金额")
+        if (saving || env.session.sessionGeneration != editGeneration) return@save
+        val amt = BookEntryMoney.parse(amount)
+        if (amt == null) {
+            showToast(context, "请填写正确金额，整数最多 8 位，小数最多 2 位")
             return@save
         }
         val start = startDate.trim().take(10)
@@ -1190,21 +1141,25 @@ private fun RecurringEditorDialog(
             putNullable(this, "endDate", end?.let { jsonString(it) })
             put("enabled", JsonPrimitive(item?.enabled ?: 1))
         }
+        saving = true
         scope.launch {
-            saving = true
             try {
+                if (env.session.sessionGeneration != editGeneration) return@launch
                 val n: Int = if (item != null) {
                     env.api.put<Int, JsonObject>("/book/recurring/${item.id}", payload)
                 } else {
                     env.api.post<BookRecurringCreateResult, JsonObject>("/book/recurring", payload).generated
                 }
+                if (env.session.sessionGeneration != editGeneration) return@launch
                 showToast(
                     context,
                     if (n > 0) "已保存，并按起始日补记 $n 笔历史账目" else "保存成功",
                 )
                 onSaved()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
-                showToast(context, apiMessage(e))
+                if (env.session.sessionGeneration == editGeneration) showToast(context, apiMessage(e))
             } finally {
                 saving = false
             }
@@ -1228,12 +1183,7 @@ private fun RecurringEditorDialog(
             }
         }
         EpField("金额") {
-            EpInput(
-                value = amount,
-                onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                placeholder = "0.00",
-                keyboardType = KeyboardType.Decimal,
-            )
+            BookAmountInput(amount, step = 100) { amount = it }
         }
         EpField("周期") {
             FlowRow(
@@ -1261,41 +1211,10 @@ private fun RecurringEditorDialog(
             )
         }
         EpField("账户") {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ChoiceChip(text = "不挂账户", selected = accountId == null, onClick = { accountId = null })
-                accounts.forEach { a ->
-                    ChoiceChip(
-                        text = a.name,
-                        selected = accountId == a.id,
-                        onClick = { accountId = a.id },
-                    )
-                }
-            }
+            BookAccountChoice(accounts, accountId, "不挂账户") { accountId = it }
         }
         EpField("分类") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    BOOK_CATEGORIES.forEach { c ->
-                        ChoiceChip(
-                            text = c,
-                            selected = category == c,
-                            onClick = { category = c },
-                        )
-                    }
-                }
-                EpInput(
-                    value = category,
-                    onValueChange = { category = it },
-                    placeholder = "选择或输入",
-                    maxLength = 30,
-                )
-            }
+            BookCategoryChoice(category) { category = it }
         }
         EpField("备注") {
             EpInput(

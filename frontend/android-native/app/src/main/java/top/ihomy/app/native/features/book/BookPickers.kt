@@ -91,10 +91,11 @@ internal fun BookDateField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(38.dp)
+            .height(44.dp)
             .clip(shape)
             .background(inputBg, shape)
             .border(1.dp, borderColor, shape)
+            .epClickable { openBookDatePicker(context, value.ifBlank { todayStr() }, minIso, maxIso, onChange) }
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -117,16 +118,7 @@ internal fun BookDateField(
             }
             Spacer(Modifier.width(4.dp))
         }
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .epClickable {
-                    openBookDatePicker(context, value.ifBlank { todayStr() }, minIso, maxIso, onChange)
-                }
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-        ) {
-            Text(text = "选择", color = palette.primary, fontSize = 13.sp)
-        }
+        Text(text = "选择", color = palette.primary, fontSize = 13.sp)
     }
 }
 

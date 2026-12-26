@@ -140,6 +140,47 @@ METRICS = """() => {
 }"""
 
 
+# 不能将启动壳、场景骨架或嵌入窗口的登录提示视为已加载。
+CONTENT_PROBES = {
+    "games-ludo": """() => {
+        const doc = document.querySelector('.runway-table')?.contentDocument;
+        return doc?.location.pathname === '/runway-52.html' && doc.getElementById('chart')?.offsetWidth > 100 &&
+            doc.getElementById('roll')?.offsetWidth > 0 && doc.querySelectorAll('#chart svg > *').length > 0;
+    }""",
+    "games-embed-space-cadet": """() => {
+        const doc = document.querySelector('.wg-frame')?.contentDocument;
+        return doc?.defaultView?.Module?.calledRun === true && doc.getElementById('status')?.hidden === true &&
+            doc.getElementById('canvas')?.width > 0 && doc.getElementById('canvas')?.offsetWidth > 40;
+    }""",
+    "games-embed-bubble": """() => {
+        return document.querySelector('.bb-home .bb-main')?.offsetWidth > 40;
+    }""",
+    "games-petlink": """() => {
+        return document.querySelector('.pl-layout .start-btn')?.offsetWidth > 40;
+    }""",
+    "games-spider": """() => {
+        return document.querySelectorAll('.sol-card:not(.sol-no-anim) .sol-tableau .sol-pile').length === 10;
+    }""",
+    "games-play": """() => {
+        const el = document.querySelector('#gba-stage-inner canvas');
+        return window.EJS_emulator?.started === true && el?.width > 0 && el.height > 0
+            && el.offsetWidth > 40 && el.offsetHeight > 40;
+    }""",
+    "games-homestead": """() => {
+        const scene = document.querySelector('.hs-wrap.atlas-ready .atlas .land > img');
+        return scene?.complete && scene.naturalWidth > 0 && scene.offsetWidth > 40 &&
+            scene.offsetHeight > 40 && !document.querySelector('.hs-state .el-skeleton');
+    }""",
+    "games-web": """() => {
+        const frame = document.querySelector('.wg-frame')?.contentDocument;
+        return frame?.location.pathname === '/bit-pouch/tools/format' &&
+            frame.querySelector('#app textarea')?.offsetWidth > 0 && !document.querySelector('.wg-cover');
+    }""",
+    "games-flash": """() => !!document.querySelector('.flash-stage-inner > *')?.offsetWidth &&
+        !document.querySelector('.flash-status')""",
+}
+
+
 def review(context, base, mode, label, path, output):
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     page = context.new_page()
@@ -167,13 +208,9 @@ def review(context, base, mode, label, path, output):
             pass
         page.wait_for_timeout(650)
         page.evaluate("document.fonts.ready")
-        if label == "games-play":
+        if label in CONTENT_PROBES:
             try:
-                page.wait_for_function("""() => {
-                    const el = document.querySelector('#gba-stage-inner canvas');
-                    return window.EJS_emulator?.started === true && el?.width > 0 && el.height > 0
-                        && el.offsetWidth > 40 && el.offsetHeight > 40;
-                }""", timeout=45000)
+                page.wait_for_function(CONTENT_PROBES[label], timeout=45000)
             except PlaywrightTimeout:
                 flags.append("missing-viewport")
         info = page.evaluate(METRICS)

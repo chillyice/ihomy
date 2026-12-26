@@ -476,6 +476,16 @@ class ReviewDevice:
             if format_link or animated:
                 status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
+                if "morning" not in flags and label in {
+                    "games-homestead", "games-play", "games-web", "games-flash", "games-ludo",
+                    "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
+                }:
+                    # 图片解码、WASM 和子窗口可能晚于 WebView 外壳。只观察当前 PID，不重复启动。
+                    deadline = started + 48
+                    while not confirmed_render(status, path, mode, launch_ms) and time.monotonic() < deadline:
+                        time.sleep(1)
+                        status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
+                                            'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
                 if confirmed_render(status, path, mode, launch_ms):
                     if format_link:
                         # 两个旧书签都转至同一格式化页。确认新导航和编辑器后，才允许内容与上一页相同。

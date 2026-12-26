@@ -47,7 +47,7 @@ def main():
     server.write(runtime / "link.sql", """
 CREATE TEMPORARY TABLE link_guard (ok INT NOT NULL CHECK (ok=1));
 INSERT INTO link_guard SELECT COUNT(*) FROM sys_parameter WHERE name='automation.instance' AND value='isolated-v1';
-UPDATE game_info SET link_url='http://127.0.0.1:19482/games'
+UPDATE game_info SET link_url='http://127.0.0.1:19482/bit-pouch/tools/format'
 WHERE family_id=73001 AND id=73004 AND user_id=73001 AND link_url='http://127.0.0.1:15173/games';
 """)
     server.run_sql("link.sql")

@@ -680,6 +680,9 @@ fun EpDialog(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             val top = maxHeight * 0.14f
+            // 常规表单只滚动内容，保存和取消保持可见。极矮的键盘视口允许整窗滚动。
+            val pinFooter = footer != null && maxHeight - top >= 240.dp
+            val scroll = rememberScrollState()
             Box(
                 modifier = Modifier.fillMaxSize().padding(top = top),
                 contentAlignment = Alignment.TopCenter,
@@ -699,7 +702,7 @@ fun EpDialog(
                         .clip(shape)
                         .background(bg, shape)
                         .border(1.dp, palette.border, shape)
-                        .verticalScroll(rememberScrollState()),
+                        .then(if (pinFooter) Modifier else Modifier.verticalScroll(scroll)),
                 ) {
                     Row(
                         modifier = Modifier
@@ -734,6 +737,7 @@ fun EpDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(if (pinFooter) Modifier.weight(1f, fill = false).verticalScroll(scroll) else Modifier)
                                 .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
                             content = body,
                         )
