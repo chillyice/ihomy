@@ -643,3 +643,8 @@ nav :is(svg, img) {
   font-size: 12px;
   color: #ffe1a3;
 }
+@container (max-height: 570px) {
+  .atlas nav.playing {
+    display: none;
+  }
+}

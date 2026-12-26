@@ -28,7 +28,7 @@ export function workshopStops(skill, row, decor) {
   return stops
 }
 
-// 只预览一轮用料，数量、加成和能否开工仍由工作单及服务端判断。
+// 只预览一轮用料，实际消耗、加成和能否开工仍由服务端判断。
 export function preparationBook(skill, recipes, inventory, level, site) {
   const priority = { READY: 0, MATERIALS: 1, BUILDING: 2, LOCKED: 3 }
   return recipes
@@ -70,7 +70,7 @@ const zh = {
   floorCheck: '每次用料 · 点材料查来处',
   floorStock: '持有 / 所需',
   floorSource: '查找{item}的来源',
-  floorWork: '查看工作单',
+  floorWork: '动手制作',
   floorClose: '收起料单',
 }
 const en = {
@@ -103,7 +103,7 @@ const en = {
   floorCheck: 'Per batch · Tap for sources',
   floorStock: 'Have / Need',
   floorSource: 'Find sources for {item}',
-  floorWork: 'View work order',
+  floorWork: 'Make by hand',
   floorClose: 'Put away list',
 }
 export const workshopMessages = { zh, 'zh-CN': zh, en }

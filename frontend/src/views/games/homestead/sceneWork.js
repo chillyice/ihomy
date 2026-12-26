@@ -1,5 +1,17 @@
-import { jobTier } from './sceneAtlas'
+import { jobTier, trades, sceneForTarget, areaOf } from './sceneAtlas'
 export const stations = ['COOKING', 'BREWING', 'CRAFT', 'SEWING', 'SMITH', 'ALCHEMY']
+
+// 地图的首阶别名、作坊主台和备料台都要到同一套场内操作。
+export function playableSite(target) {
+  const to = target.replace(/^work:/, '')
+  const [kind, code, param] = to.split(':')
+  const station = kind === 'recipe' ? code : to === 'wood' ? 'CRAFT' : to
+  if (stations.includes(station)) return { id: sceneForTarget(station), skill: station, tier: 0, recipe: kind === 'recipe' ? param : '' }
+  const skill = to === 'mulberry' ? 'WOOD' : to === 'pond' ? 'FISHING' : kind === 'z' ? code : ''
+  const tier = kind === 'z' ? Number(param) : 1
+  if (trades.includes(skill) && areaOf(tier)) return { id: sceneForTarget('z:' + skill + ':' + tier), skill, tier, recipe: '' }
+  return null
+}
 const stateOrder = { READY: 0, MATERIALS: 1, BUILDING: 2, LOCKED: 3 }
 export function sceneChoices(rows, jobs, tier) {
   return rows

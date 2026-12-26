@@ -8,7 +8,7 @@
     @keydown.esc.stop="!$event.defaultPrevented && back()"
   >
     <div
-      :inert="open || !!panelName"
+      :inert="open || !!panelName || !!play"
       ref="viewport"
       class="view"
       :class="{ 'peak-ground': training, miniature: w < 720, overland: id === 'world', regional: regions.includes(id) || id === 'river' }"
@@ -37,7 +37,7 @@
           <div
             :style="{ left: portraitSite }"
             class="scene-site"
-            v-if="site && !floor.length && (site.level || site.phase || decor?.level || decor?.phase)"
+            v-if="!play && site && !floor.length && (site.level || site.phase || decor?.level || decor?.phase)"
             :key="site.code + site.level"
           >
             <YardLandmark v-if="site.level || site.phase" :code="site.code" :level="site.level" :max-level="site.maxLevel" />
@@ -46,8 +46,13 @@
             <YardActivity :phase="site.phase || decor?.phase" />
           </div>
           <PaintedActor v-if="id === 'home' && !open && !action && !activity && !battle" skill="greeting" class="yard-guest" />
-          <PaintedActor v-if="workingScene && !open" class="field-worker" :skill="action.skill" :paused="activity?.paused" />
-          <div v-if="immersed && !orderMode && !activity?.paused" class="ambient" :class="id" aria-hidden="true">
+          <PaintedActor
+            v-if="!play && !browsing && workingScene && !open"
+            class="field-worker"
+            :skill="action.skill"
+            :paused="activity?.paused"
+          />
+          <div v-if="!play && immersed && !orderMode && !activity?.paused" class="ambient" :class="id" aria-hidden="true">
             <i v-for="n in 9" :key="n" :style="{ '--n': n }" />
           </div>
           <svg
@@ -99,7 +104,7 @@
             :portrait="width < w * 0.78"
             v-bind="{ activity, inventory, recipes, itemName, skills }"
             @focus="panTo"
-            @visit="emit('visit', $event)"
+            @visit="enterPoint"
           />
           <button
             v-show="showStops"
@@ -157,9 +162,10 @@
         {{ spot.side === 'west' ? '‹ ' : '' }}{{ t(spot.key) }}{{ spot.side === 'east' ? ' ›' : '' }}
       </button>
     </div>
+    <slot v-if="play" name="hands" :site="play" :active="!open && !panelName && !quiet" :leave="leaveGame" :room="lookAround" />
     <button v-if="quiet" class="restore" @click="quiet = false">‹ {{ t('exitScene') }}</button>
     <template v-else>
-      <div v-if="!open && !menu" class="top" :inert="!!panelName">
+      <div v-if="!open && !menu && !play" class="top" :inert="!!panelName">
         <div class="identity">
           <div class="status">
             <button class="portrait" :aria-label="t('profile')" @click="profileOpen = true">
@@ -210,7 +216,7 @@
       </div>
       <div v-if="open || panelName" class="journal-mask" aria-hidden="true" @click="closeOverlay"></div>
       <template v-if="!open">
-        <div v-if="!orderMode" class="controls" v-show="!menu && !list">
+        <div v-if="!orderMode && !play" class="controls" v-show="!menu && !list">
           <button @click="list = !list">{{ t('list') }}</button
           ><template v-if="!room?.practice"
             ><button :aria-label="t('plus')" @click="zoom(1.25)">＋</button><button @click="reset">{{ t('reset') }}</button
@@ -259,8 +265,8 @@
           >— {{ placeName(room?.title || tile?.title || id) }} —</strong
         >
       </template>
-      <slot v-if="!menu && !list" :scene="id" :on-site="immersed" />
-      <nav>
+      <slot v-if="!play && !menu && !list" :scene="id" :on-site="immersed" />
+      <nav :class="{ playing: play && !open && !panelName }">
         <button
           :class="{ 'is-current': open && pane === key }"
           v-for="key in dock"
@@ -321,7 +327,7 @@ import { useI18n } from 'vue-i18n'
 import portraitPeak from '../../../assets/games/homestead/landscape/peaks-portrait.webp'
 import peaks from '../../../assets/games/homestead/landscape/peaks.webp'
 import { trainingPlots, portraitPlots } from './trainingPeak'
-import { remainingRuns } from './sceneWork'
+import { playableSite, remainingRuns } from './sceneWork'
 import TerrainArt from './TerrainArt.vue'
 import InkPortrait from './InkPortrait.vue'
 import MapFigure from './MapFigure.vue'
@@ -435,7 +441,11 @@ const decor = computed(() => {
 const floorSkill = computed(() => (id.value === 'wood' ? 'CRAFT' : id.value))
 const floor = computed(() => workshopStops(floorSkill.value, site.value, decor.value))
 const indoor = computed(() => id.value === 'chamber' || room.value?.indoor || !!floor.value.length)
-const showStops = computed(() => !props.open && !quiet.value && !menu.value && !list.value && !props.orderMode && !immersed.value)
+const play = ref(null)
+const browsing = ref(false)
+const showStops = computed(
+  () => !play.value && !props.open && !quiet.value && !menu.value && !list.value && !props.orderMode && !immersed.value,
+)
 const project = computed(() => (site.value?.phase ? site.value : decor.value?.phase ? decor.value : null))
 watch(
   () => props.buildings,
@@ -559,7 +569,8 @@ const entries = computed(() => {
   return rest.length === group.length ? [...rest, [76, 62, 'upgrade', 'site:' + site.value.code]] : group
 })
 const immersed = computed(
-  () => !!props.action && props.fieldWork && !props.action.battle && !props.orderMode && id.value === start() && !list.value,
+  () =>
+    !browsing.value && !!props.action && props.fieldWork && !props.action.battle && !props.orderMode && id.value === start() && !list.value,
 )
 const mapMode = computed(() => maps.includes(id.value))
 const hasTerrain = computed(
@@ -582,8 +593,8 @@ const workingScene = computed(() => props.fieldWork && !!props.action && id.valu
 const tile = computed(() => {
   if (id.value === 'waters') return { sheet: 'villages', index: 8, title: id.value }
   if (room.value?.tile) return room.value.tile
-  if (workingScene.value && id.value === 'mulberry') return sceneTile('z:WOOD:1')
-  if (workingScene.value && id.value === 'pond') return sceneTile('z:FISHING:1')
+  if (!play.value && workingScene.value && id.value === 'mulberry') return sceneTile('z:WOOD:1')
+  if ((play.value || workingScene.value) && id.value === 'pond') return sceneTile('z:FISHING:1')
   if (site.value && (id.value !== 'wood' || workingScene.value || site.value.level >= 5)) {
     const interior = siteInterior(site.value.skill, site.value.level)
     if (interior) return interior
@@ -669,6 +680,7 @@ function clamp() {
   y.value = limit(y.value, (h.value - height.value) / 2)
 }
 function focusPoint() {
+  if (play.value?.skill === 'FISHING') return 0.36
   if (workingScene.value) return 0.5
   if (floor.value.length) return floor.value[0].x / 100
   if (room.value) return entries.value[0][0] / 100
@@ -756,6 +768,8 @@ function save() {
   return { id: id.value, x: x.value, y: y.value, z: z.value, tier: selectedTier.value }
 }
 function load(s) {
+  browsing.value = false
+  play.value = s.play || null
   menu.value = ''
   hover.value = ''
   emit('hide-order')
@@ -771,6 +785,15 @@ function load(s) {
 function home() {
   history.value = []
   load({ id: 'home' })
+}
+function lookAround() {
+  browsing.value = true
+  play.value = null
+  reset()
+}
+function leaveGame() {
+  if (history.value.length) back()
+  else lookAround()
 }
 function resume() {
   if (!props.activity && !props.battle) return choose('VILLAGE')
@@ -788,6 +811,7 @@ defineExpose({ choose, settingsHost, panelName })
 function enterPoint(to) {
   if (floor.value.length) {
     list.value = false
+    if (playableSite(to)) return choose(to)
     return emit('visit', to)
   }
   // 同一建筑在村图上是入口，在场内、施工快览里直接管营建。
@@ -798,7 +822,7 @@ function enterPoint(to) {
   }
   choose(to)
 }
-function choose(to) {
+function choose(to, repeatCode = '') {
   menu.value = ''
   if (to.startsWith('site:')) {
     list.value = false
@@ -811,7 +835,13 @@ function choose(to) {
     if (!target) return emit('visit', 'site:' + to.slice(6))
     to = target
   }
-  if (localRoom(to) || Object.hasOwn(workshops, to) || to === 'wood') {
+  const game = playableSite(to)
+  if (game) {
+    if (repeatCode) game.recipe = repeatCode
+    if (id.value !== game.id) history.value.push(save())
+    return load({ id: game.id, play: game })
+  }
+  if (localRoom(to) || Object.hasOwn(workshops, to)) {
     const destination = sceneForTarget(to)
     if (id.value !== destination) history.value.push(save())
     return load({ id: destination })
@@ -844,6 +874,7 @@ function back() {
   if (props.orderMode) return emit('hide-order')
   if (props.open) return emit('close')
   if (history.value.length) load(history.value.pop())
+  else if (play.value) lookAround()
 }
 function toggleMap() {
   menu.value = ''
@@ -882,7 +913,7 @@ watch(
     if (!action || action.code === previous?.code) return
     const following = previous && id.value === locate(previous, props.jobs)
     // 在眼前场地开工时保留来路，收起工作单后仍可退回原街巷。
-    if (id.value === start()) return
+    if (id.value === start() || play.value || browsing.value) return
     if ((props.open && props.pane === 'WORK') || props.orderMode === 'progress' || (!props.orderMode && following)) {
       history.value = []
       id.value = start()
@@ -894,7 +925,7 @@ watch([hasTerrain, id, () => props.open], () => {
   hover.value = ''
 })
 watch(workingScene, (working) => {
-  if (working) reset()
+  if (working && !play.value) reset()
 })
 watch(id, async () => {
   await nextTick()

@@ -385,31 +385,39 @@
         @close="atlasOpen = false"
         @resume="resumeAtlas"
       >
+        <template #hands="{ site, active, leave, room }">
+          <HandsOnScene
+            :key="site.id + ':' + site.recipe"
+            :site="site"
+            :active="active && !queueOpen"
+            v-bind="{ siteActions, planWork, queueRows, queueFull, busy, skillName, workGains }"
+            :jobs="content?.production?.gatheringJobs || []"
+            :timer="currentTimer"
+            :enqueue="enqueueAction"
+            @back="leave"
+            @room="room"
+            @source="openChain"
+            @queue="queueOpen = true"
+          />
+        </template>
         <template #default="{ scene, onSite }">
           <SceneWork
             v-if="!atlasOpen"
             :mode="orderMode"
-            :on-site="(onSite && isFieldWork) || !!(lastReceipt && !currentAction && !serviceJob && lastReceipt === scene)"
-            :rows="sceneRows"
-            :key="orderMode === 'pick' ? pickSession : orderMode"
-            :title="skillName(activeSkill)"
+            :on-site="(onSite && isFieldWork) || !!(lastReceipt && !currentAction && !serviceJob && lastReceipt.site === scene)"
+            :can-play="isFieldWork || !!lastReceipt"
             :timer="currentTimer"
             :activity="villageActivity"
             :totals="workTotals"
             :xp="workSkillXp"
             :queue="queueRows"
-            :full="queueFull"
             :duration="durationText"
-            :start="startAction"
-            :enqueue="enqueueAction"
             :stop="stopAction"
-            v-bind="{ busy, planWork, skillName }"
-            :snapshot="snapshotTime"
-            @inspect="inspectWorkItem"
+            v-bind="{ busy, skillName }"
             @details="completeOrder"
             @hide="orderMode = ''"
             @progress="showSceneProgress"
-            @pick="stations.includes(activeSkill) ? navigate(activeSkill) : (orderMode = 'pick')"
+            @pick="playAgain"
           />
         </template>
       </SceneAtlas>
@@ -1261,14 +1269,15 @@
 import { useI18n } from 'vue-i18n'
 import { Headset, Mute, Setting, Tickets, View } from '@element-plus/icons-vue'
 import SceneWork from './homestead/SceneWork.vue'
-import { sceneChoices, stations } from './homestead/sceneWork'
+import HandsOnScene from './homestead/HandsOnScene.vue'
+import { stations } from './homestead/sceneWork'
 import HouseRegister from './homestead/HouseRegister.vue'
 import SkillsJournal from './homestead/SkillsJournal.vue'
 import MapSiteDialog from './homestead/MapSiteDialog.vue'
 import { atlasMessages } from './homestead/atlasMessages'
 import { usePanelFocus } from './homestead/usePanelFocus'
 import SceneAtlas from './homestead/SceneAtlas.vue'
-import { jobTier, trades, locate } from './homestead/sceneAtlas'
+import { trades, locate } from './homestead/sceneAtlas'
 import SoundSettings from './homestead/SoundSettings.vue'
 import { provideHomesteadAudio } from './homestead/useHomesteadAudio'
 import { useWindowMusicStore } from '@/stores/windowMusic'
@@ -1539,6 +1548,7 @@ const {
   aidHint,
   bagAvailable,
   actionRows,
+  siteActions,
   market,
   marketOrders,
   bazaarMarkets,
@@ -1736,9 +1746,7 @@ const navBadges = computed(() =>
 )
 const atlasOpen = ref(false)
 const orderMode = ref('')
-const pickSession = ref(0)
-const sceneTier = ref(0)
-const lastReceipt = ref('')
+const lastReceipt = ref(null)
 const isFieldWork = computed(
   () =>
     !!currentAction.value &&
@@ -1746,32 +1754,27 @@ const isFieldWork = computed(
     !queueRows.value[0]?.foodOrder &&
     [...stations, ...trades].includes(currentAction.value.skill),
 )
-const sceneRows = computed(() =>
-  orderMode.value ? sceneChoices(actionRows.value, content.value?.production?.gatheringJobs || [], sceneTier.value) : [],
-)
-function pickScene(skill, tier = 0, mode = 'pick') {
-  selectedSkill.value = skill
-  sceneTier.value = tier
-  if (mode === 'pick') pickSession.value++
-  atlasOpen.value = false
-  orderMode.value = mode
+function playAgain() {
+  const action = currentAction.value || lastReceipt.value?.action
+  if (!action) return
+  const to = locate(action, content.value?.production?.gatheringJobs || [])
+  atlasView.value?.choose(to, action.gatherAll || action.zone ? '' : action.code)
 }
 function showSceneProgress() {
-  const job = currentAction.value
-  if (isFieldWork.value)
-    pickScene(job.skill, trades.includes(job.skill) ? jobTier(job, content.value?.production?.gatheringJobs || []) : 0, 'progress')
-  else if (job || serviceJob.value || pendingBattle.value) resumeAtlas()
-  else orderMode.value = 'progress'
+  if (isFieldWork.value || (!currentAction.value && !serviceJob.value && !pendingBattle.value)) {
+    atlasOpen.value = false
+    orderMode.value = 'progress'
+  } else resumeAtlas()
 }
 function completeOrder() {
   orderMode.value = ''
   queueOpen.value = true
 }
 watch(currentAction, (now, old) => {
-  if (now) lastReceipt.value = ''
+  if (now) lastReceipt.value = null
   if (now && orderMode.value === 'progress' && isFieldWork.value) showSceneProgress()
   if (!now && old && !old.battle && [...stations, ...trades].includes(old.skill))
-    lastReceipt.value = locate(old, content.value?.production?.gatheringJobs || [])
+    lastReceipt.value = { site: locate(old, content.value?.production?.gatheringJobs || []), action: old }
 })
 watch(textMode, () => {
   orderMode.value = ''
@@ -1787,7 +1790,6 @@ const panelKey = computed(() =>
 const panelLabel = computed(() => {
   if (!panelKey.value) return undefined
   if (journalOpen.value && pane.value === 'WORK') return skillName(activeSkill.value)
-  if (panelKey.value === 'pick') return skillName(activeSkill.value)
   if (panelKey.value === 'progress') return journalLabels.value.work
   return journalLabels.value[panelKey.value] || t('games.homestead.title')
 })
@@ -1800,23 +1802,18 @@ function closeJournal(event) {
   }
 }
 function resumeAtlas() {
-  if (isFieldWork.value)
-    return pickScene(
-      currentAction.value.skill,
-      trades.includes(currentAction.value.skill) ? jobTier(currentAction.value, content.value?.production?.gatheringJobs || []) : 0,
-      'progress',
-    )
+  if (isFieldWork.value) return showSceneProgress()
   enterGame(currentAction.value?.battle ? 'DUNGEON' : undefined)
 }
 const mapBuilding = ref('')
 const marketFocus = ref('')
 function visitAtlas(target) {
-  const [kind, code, tier] = target.split(':')
+  const [kind, code] = target.split(':')
   if (kind === 'chain') return openChain(code)
   if (kind === 'item') return inspectWorkItem(code)
   if (kind === 'WEEKLY') return openWeekly()
   if (kind === 'slot') return goQuest(questSlotRows.value.find((row) => row.slot === Number(code)))
-  if (kind === 'recipe') return openWorkAction(code, tier)
+  if (kind === 'recipe' || kind === 'z' || stations.includes(kind)) return atlasView.value?.choose(target)
   if (kind === 'dock') {
     navigate('RIVER')
     if (pane.value === 'RIVER') riverFocus.value = { tab: code }
@@ -1849,7 +1846,6 @@ function visitAtlas(target) {
     focusMap.value = code
     return
   }
-  if (kind === 'z') return pickScene(code, Number(tier))
   navigate(target)
 }
 const yardFocus = ref('')
