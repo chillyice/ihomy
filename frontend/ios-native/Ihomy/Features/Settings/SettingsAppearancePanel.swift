@@ -959,7 +959,8 @@ struct SettingsWindowDeskSettings: View {
                     .accessibilityLabel("选择打开的页面")
                 }
 
-                if desk.items(env).count > 1 {
+                // 初次抽样可能为空。只要有可用入口就允许重新摆放，预览由 NativeWindowShelf 统一生成。
+                if !available.isEmpty {
                     Button("换一批") { desk.rearrange() }
                         .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                 }

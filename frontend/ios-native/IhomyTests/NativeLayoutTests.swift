@@ -39,13 +39,21 @@ final class NativeLayoutTests: XCTestCase {
             ("public", 42, 132, 84), ("circle", 149, 77, 146),
             ("family", 49, 103, 169), ("private", 147, 91, 52)
         ]
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64))
+        let photoFormat = UIGraphicsImageRendererFormat()
+        photoFormat.scale = 1
+        photoFormat.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 40), format: photoFormat)
         var images = [String: Data]()
         for (name, red, green, blue) in swatches {
             images["/files/automation/\(name).png"] = renderer.pngData { context in
-                UIColor(red: CGFloat(red) / 255, green: CGFloat(green) / 255,
-                        blue: CGFloat(blue) / 255, alpha: 1).setFill()
-                context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+                for y in 0..<5 {
+                    for x in 0..<8 {
+                        let shift = (x + y).isMultiple(of: 2) ? 0 : 48
+                        func channel(_ v: Int) -> CGFloat { CGFloat(min(255, v + shift)) / 255 }
+                        UIColor(red: channel(red), green: channel(green), blue: channel(blue), alpha: 1).setFill()
+                        context.fill(CGRect(x: CGFloat(x * 8), y: CGFloat(y * 8), width: 8, height: 8))
+                    }
+                }
             }
         }
         let photoSamples = images
