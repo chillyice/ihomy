@@ -57,8 +57,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.R
@@ -102,6 +105,9 @@ import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.models.HomeDashboard
 import top.ihomy.app.nativeclient.core.models.HomeModule
 import top.ihomy.app.nativeclient.core.net.ApiError
+import top.ihomy.app.nativeclient.features.album.hasCameraApp
+import top.ihomy.app.nativeclient.features.album.rememberCameraCapture
+import top.ihomy.app.nativeclient.features.album.uploadCameraPhoto
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 import top.ihomy.app.nativeclient.features.achievements.AchievementsScreen
 import top.ihomy.app.nativeclient.features.ai.AiPlaygroundScreen
@@ -252,29 +258,34 @@ fun MainShell(
         if (target == null) goHome() else pushRoute(target)
     }
 
-    val capturePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isEmpty() || capturing) return@rememberLauncherForActivityResult
+    suspend fun uploadCapture(upload: suspend () -> Int) {
+        if (capturing) return
         capturing = true
-        scope.launch {
-            try {
-                val count = quickCaptureUpload(context, env, uris)
-                Toast.makeText(context, "已上传 $count 张到「$QUICK_ALBUM_NAME」", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(
-                    context,
-                    (e as? ApiError)?.userMessage ?: "上传失败，请稍后重试",
-                    Toast.LENGTH_SHORT,
-                ).show()
-            } finally {
-                capturing = false
-            }
+        try {
+            val count = upload()
+            Toast.makeText(context, "已上传 $count 张到「$QUICK_ALBUM_NAME」", Toast.LENGTH_SHORT).show()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Toast.makeText(context, (e as? ApiError)?.userMessage ?: "上传失败，请稍后重试", Toast.LENGTH_SHORT).show()
+        } finally {
+            capturing = false
+        }
+    }
+    val capturePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) scope.launch { uploadCapture { quickCaptureUpload(context, env, uris) } }
+    }
+    val takePhoto = rememberCameraCapture { file ->
+        uploadCapture {
+            uploadCameraPhoto(env, quickAlbumId(env), file)
+            1
         }
     }
     val runCapture: () -> Unit = {
         if (user == null) {
             Toast.makeText(context, "登录后才能拍照上传", Toast.LENGTH_SHORT).show()
         } else if (!capturing) {
-            capturePicker.launch("image/*")
+            if (hasCameraApp(context)) takePhoto() else capturePicker.launch("image/*")
         }
     }
     val pickMobileTab: (MobileTabItem) -> Unit = { item ->
@@ -296,17 +307,17 @@ fun MainShell(
     } else {
         ""
     }
-    val routePath = when (val top = stack.lastOrNull()) {
-        null -> if (device.isPhone) "/home" else "/home"
-        else -> routePathOf(top)
-    }
+    val top = stack.lastOrNull()
+    // Vue 的 history.pushState 不会改变 Compose 返回栈，从大厅进入游戏时同步切换外壳。
+    var webPath by remember(top) { mutableStateOf<String?>(null) }
+    val routePath = webPath ?: top?.let(::routePathOf) ?: "/home"
     val routeName = stack.lastOrNull()?.let { routeTitleOf(it) } ?: "Home"
-    val immersive = routePath.startsWith("/games") || routePath.startsWith("/tools/emulator")
-    // 对齐 MobileLayout:登录/重置密码不挂底栏
-    val hideTabBar = routePath == "/login" || routePath == "/reset-password"
+    val immersive = top is NativeRoute.LibraryReader || NativeRoutes.isImmersive(routePath)
+    val hideTabBar = immersive || routePath == "/login" || routePath == "/reset-password"
 
     CompositionLocalProvider(
         LocalGoHome provides goHome,
+        LocalWebPathChanged provides { path -> webPath = path },
         LocalMobileTabHasActive provides (activeCode.isNotEmpty()),
     ) {
         ChatGlobalHost(
@@ -317,7 +328,7 @@ fun MainShell(
             routeName = routeName,
         ) {
             if (device.isPhone) {
-                Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
+                Column(modifier = Modifier.fillMaxSize().paperGround(palette, home = stack.isEmpty() && shellTab == "home")) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         PhoneContent(
                             user = user,
@@ -437,6 +448,8 @@ private fun PhoneContent(
     }
 }
 
+private val LocalWebPathChanged = staticCompositionLocalOf<(String) -> Unit> { {} }
+
 @Composable
 private fun RouteScreen(
     route: NativeRoute,
@@ -447,7 +460,12 @@ private fun RouteScreen(
     openWeb: (String, String) -> Unit,
 ) {
     when (route) {
-        is NativeRoute.Web -> WebContainerScreen(path = route.path, title = route.title, onBack = onBack)
+        is NativeRoute.Web -> WebContainerScreen(
+            path = route.path,
+            title = route.title,
+            onBack = onBack,
+            onPathChanged = LocalWebPathChanged.current,
+        )
         is NativeRoute.Share -> ShareInboxScreen(
             refreshKey = route.receivedAt,
             onBack = onBack,
@@ -609,7 +627,12 @@ private fun RouteScreen(
                 onOpenWeb = openWeb,
                 onGoLogin = { openWeb("/login", "登录") },
             )
-            else -> WebContainerScreen(path = "/tools/${route.code}", title = route.code, onBack = onBack)
+            else -> WebContainerScreen(
+                path = "/tools/${route.code}",
+                title = route.code,
+                onBack = onBack,
+                onPathChanged = LocalWebPathChanged.current,
+            )
         }
         NativeRoute.Tree -> TreeScreen(onBack = onBack, onOpenWeb = openWeb)
         NativeRoute.Kitchen -> KitchenScreen(
@@ -859,6 +882,7 @@ private fun PhoneTabBar(
     val captureBorder = if (palette.isDark) palette.card.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)
     val borderTop = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
     val activeIndex = tabs.indexOfFirst { it.code == activeCode }
+    val currentPick by rememberUpdatedState(onPick)
     Column(modifier = Modifier.fillMaxWidth().clothBackground(palette)) {
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(borderTop))
         BoxWithConstraints(
@@ -916,7 +940,7 @@ private fun PhoneTabBar(
                                         onEdit()
                                         waitForUpOrCancellation()
                                     } else if (up != null) {
-                                        onPick(spec)
+                                        currentPick(spec)
                                     }
                                 }
                             },
@@ -1037,7 +1061,7 @@ private fun TabletShell(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .paperGround(palette)
+            .paperGround(palette, home = stack.isEmpty())
             .statusBarsPadding()
             .navigationBarsPadding(),
         contentAlignment = Alignment.TopCenter,
@@ -1191,7 +1215,7 @@ private fun TabletShell(
 /** studio 背景:暖居纸面(album-paper + 薄纱 + 颗粒);其余主题 bg + 右上/左下两团 12% 极淡色晕 */
 @Composable
 private fun Modifier.studioSurface(palette: top.ihomy.app.nativeclient.core.theme.Palette): Modifier {
-    if (palette.isWarm) return paperGround(palette, wash = 0.88f)
+    if (palette.isWarm) return paperGround(palette)
     val blob1 = WarmBlobColor(1, palette)
     val blob3 = WarmBlobColor(3, palette)
     return drawBehind {

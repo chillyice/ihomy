@@ -36,8 +36,25 @@ struct BookLedgerView: View {
     @State private var loadError: String?
     @State private var loadSequence = 0
 
-    @State private var investPrincipal: Double = 0
-    @State private var loanRemaining: Double?
+    private struct LoanNetWorth: Decodable {
+        let available: Bool
+        let reason: String?
+        let fund: Double?
+        let invest: Double?
+        let debt: Double?
+        let net: Double?
+    }
+
+    private struct NetSnapshot {
+        let fund: Double
+        let invest: Double
+        let debt: Double
+        let net: Double
+    }
+
+    @State private var netSnapshot: NetSnapshot?
+    @State private var netError: String?
+    @State private var netSequence = 0
 
     @State private var exportItem: BookLedgerExportFile?
     @State private var exportError: String?
@@ -48,13 +65,6 @@ struct BookLedgerView: View {
     }
     private var unassigned: Int { ledger?.unassigned?.count ?? 0 }
     private var fundTotal: Double { BookLedgerUtil.sumBalances(accounts) }
-    private var netWorthValue: Double {
-        BookLedgerUtil.netWorth(
-            fundTotal: fundTotal,
-            investPrincipal: investPrincipal,
-            loanRemaining: loanRemaining ?? 0
-        )
-    }
 
     private var scopeChips: [BookLedgerScopeChip] {
         [BookLedgerScopeChip(value: "ALL", label: "全部")]
@@ -286,8 +296,12 @@ struct BookLedgerView: View {
                     .frame(width: rightColumnWidth, alignment: .topLeading)
             }
         }
-        if loanRemaining != nil {
-            netWorthCard(palette: palette)
+        if let netSnapshot, canSeeNetWorth {
+            netWorthCard(palette: palette, snapshot: netSnapshot)
+        } else if let netError, canSeeNetWorth {
+            Text(netError)
+                .font(.system(size: 12))
+                .foregroundStyle(palette.textSecondary)
         }
         fundCard(palette: palette)
     }
@@ -569,7 +583,7 @@ struct BookLedgerView: View {
     }
 
     @ViewBuilder
-    private func netWorthCard(palette: ThemePalette) -> some View {
+    private func netWorthCard(palette: ThemePalette, snapshot: NetSnapshot) -> some View {
         ledgerPanel(title: "净资产", palette: palette) {
             VStack(alignment: .leading, spacing: 10) {
                 LazyVGrid(
@@ -579,29 +593,29 @@ struct BookLedgerView: View {
                 ) {
                     fundItem(
                         name: "账户资金",
-                        amount: "¥\(bookMoney(fundTotal))",
+                        amount: "¥\(bookMoney(snapshot.fund))",
                         negative: false,
                         total: false,
                         palette: palette
                     )
                     fundItem(
                         name: "理财持仓",
-                        amount: "¥\(bookMoney(investPrincipal))",
+                        amount: "¥\(bookMoney(snapshot.invest))",
                         negative: false,
                         total: false,
                         palette: palette
                     )
                     fundItem(
                         name: "贷款剩余本金",
-                        amount: "−¥\(bookMoney(loanRemaining ?? 0))",
-                        negative: (loanRemaining ?? 0) > 0,
+                        amount: "−¥\(bookMoney(snapshot.debt))",
+                        negative: snapshot.debt > 0,
                         total: false,
                         palette: palette
                     )
                     fundItem(
                         name: "净资产",
-                        amount: "¥\(bookMoney(netWorthValue))",
-                        negative: netWorthValue < 0,
+                        amount: "¥\(bookMoney(snapshot.net))",
+                        negative: snapshot.net < 0,
                         total: true,
                         palette: palette
                     )
@@ -777,25 +791,44 @@ struct BookLedgerView: View {
     }
 
     private func loadNetWorth() async {
-        guard env.session.isLoggedIn else {
-            loanRemaining = nil
-            investPrincipal = 0
-            return
-        }
-        guard canSeeNetWorth else {
-            loanRemaining = nil
-            investPrincipal = 0
-            return
-        }
+        netSequence += 1
+        let sequence = netSequence
+        let family = env.session.familyScopeKey
+        netSnapshot = nil
+        netError = nil
+        guard env.session.isLoggedIn, canSeeNetWorth else { return }
         do {
+            let value = try await requestNetWorth()
+            guard !Task.isCancelled, sequence == netSequence, family == env.session.familyScopeKey else { return }
+            if value.available, let fund = value.fund, let invest = value.invest, let debt = value.debt, let net = value.net {
+                netSnapshot = NetSnapshot(fund: fund, invest: invest, debt: debt, net: net)
+            } else {
+                netError = value.reason == "INVALID_LOAN" ? "贷款资料不完整，暂时无法计算净资产" : "暂时无法获取净资产"
+            }
+        } catch {
+            guard !Task.isCancelled, sequence == netSequence, family == env.session.familyScopeKey else { return }
+            netError = "暂时无法获取净资产"
+        }
+    }
+
+    private func requestNetWorth() async throws -> LoanNetWorth {
+        do {
+            return try await env.api.get("/loan/net-worth")
+        } catch let error as APIError where error.missingLoanEndpoint {
+            // 仅旧版服务器需要本地合并，任意一项失败均不能按零算。
+            async let accountsRequest: [BookAccountItem] = env.api.get("/book/accounts")
             async let productsRequest: [FinanceProduct] = env.api.get("/finance/list")
             async let loansRequest: [LoanView] = env.api.get("/loan/list")
-            let (products, loans) = try await (productsRequest, loansRequest)
-            let summary = BookFinanceEngine.summarizePortfolio(products)
-            investPrincipal = summary.holdingPrincipal
-            loanRemaining = LoanEngine.totalRemainingPrincipal(loans)
-        } catch {
-            loanRemaining = nil
+            let (balances, products, loans) = try await (accountsRequest, productsRequest, loansRequest)
+            let cards = LoanRecordBuilder.cardViews(loans)
+            guard cards.allSatisfy({ $0.ledger.valid }) else {
+                return LoanNetWorth(available: false, reason: "INVALID_LOAN", fund: nil, invest: nil, debt: nil, net: nil)
+            }
+            let fund = BookLedgerUtil.sumBalances(balances)
+            let invest = BookFinanceEngine.summarizePortfolio(products).holdingPrincipal
+            let debt = cards.reduce(0.0) { $0 + $1.snapshot.balance }
+            let net = BookLedgerUtil.netWorth(fundTotal: fund, investPrincipal: invest, loanRemaining: debt)
+            return LoanNetWorth(available: true, reason: nil, fund: fund, invest: invest, debt: debt, net: net)
         }
     }
 

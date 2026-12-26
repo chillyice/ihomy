@@ -6,6 +6,16 @@ import top.ihomy.app.nativeclient.features.main.NativeRoute
 import top.ihomy.app.nativeclient.features.main.NativeRoutes
 
 class NativeRoutesTest {
+    @Test
+    fun hidesNavigationOnlyForGameStagesAndImmersiveTools() {
+        for (path in listOf("/games", "/games/room/15", "/games/match/4", "/tools", "/tools/gba-manual")) {
+            assertEquals(path, false, NativeRoutes.isImmersive(path))
+        }
+        for (path in listOf("/games/play/72", "/games/cards/spider", "/games/mahjong3d", "/tools/gba?game=2", "/tools/flash#player", "/tools/light-lab")) {
+            assertEquals(path, true, NativeRoutes.isImmersive(path))
+        }
+    }
+
     private fun route(path: String, title: String = "") = NativeRoutes.routeFor(path, title)
 
     @Test

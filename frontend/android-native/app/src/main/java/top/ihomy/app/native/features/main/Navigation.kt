@@ -73,6 +73,14 @@ sealed interface NativeRoute {
 
 /** 站内路径 → 原生页面;未覆盖的路径保留 WebView 兜底。 */
 object NativeRoutes {
+    /** 对齐 mobileNav.isMobileGamePath。大厅、组房和战绩页保留站内导航。 */
+    fun isImmersive(path: String): Boolean {
+        val page = path.substringBefore('#').substringBefore('?').trimEnd('/')
+        if (page in setOf("/tools/gba", "/tools/flash", "/tools/light-lab")) return true
+        if (!page.startsWith("/games/")) return false
+        return page.removePrefix("/games/").substringBefore('/') !in setOf("room", "match", "garden")
+    }
+
     fun routeFor(path: String, title: String): NativeRoute {
         val hash = path.substringAfter('#', "").ifBlank { null }
         val withoutHash = path.substringBefore('#')

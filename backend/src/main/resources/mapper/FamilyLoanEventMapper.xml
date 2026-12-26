@@ -4,5 +4,8 @@
 
     <delete id="deleteByLoanId">
         DELETE FROM family_loan_event WHERE loan_id = #{loanId}
+        <if test="!includeAccounts">
+            AND type != 'ACCOUNT_CHANGE'
+        </if>
     </delete>
 </mapper>

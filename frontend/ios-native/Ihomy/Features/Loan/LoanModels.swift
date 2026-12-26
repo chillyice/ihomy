@@ -65,6 +65,9 @@ struct LoanView: Decodable, Identifiable {
     let updatedAt: String?
     let bookedPeriods: [Int]?
     let events: [LoanEventItem]?
+    let ledger: LoanLedgerResult?
+    let paidPeriods: Int?
+    let asOf: String?
 
     var methodLabel: String {
         method == "EQUAL_PRINCIPAL" ? "等额本金" : "等额本息"
@@ -129,6 +132,48 @@ struct LoanRepaySyncResponse: Decodable {
     let created: Int?
     let moved: Int?
     let adjusted: Int?
+}
+
+extension APIError {
+    var missingLoanEndpoint: Bool {
+        switch self {
+        case .http(404, _), .business(404, _): return true
+        default: return false
+        }
+    }
+}
+
+extension APIClient {
+    /// 新服务器仅接收对账请求。只有旧版列表或明确缺少接口时才提交旧版明细。
+    func syncLoanRepays(loans: [LoanView]? = nil, today: String = IhomyFormat.todayISO()) async throws -> LoanRepaySyncResponse {
+        if loans == nil || loans?.contains(where: { $0.ledger != nil }) == true {
+            do {
+                return try await post("/loan/repay/reconcile", body: [String: String]())
+            } catch let error as APIError where error.missingLoanEndpoint {
+                // 旧服务端没有此接口，沿用同一批已保存的贷款。
+            }
+        }
+        let legacyLoans: [LoanView]
+        if let loans {
+            legacyLoans = loans
+        } else {
+            legacyLoans = try await get("/loan/list")
+        }
+        let items = LoanEngine.loanRepayItems(legacyLoans, today: today)
+        var created = 0
+        var moved = 0
+        var adjusted = 0
+        for start in stride(from: 0, to: items.count, by: 200) {
+            let chunk = Array(items[start..<min(start + 200, items.count)])
+            let result: LoanRepaySyncResponse = try await post(
+                "/loan/repay/sync", body: LoanRepaySyncRequest(items: chunk)
+            )
+            created += result.created ?? 0
+            moved += result.moved ?? 0
+            adjusted += result.adjusted ?? 0
+        }
+        return LoanRepaySyncResponse(created: created, moved: moved, adjusted: adjusted)
+    }
 }
 
 struct LoanAccountOption: Decodable, Identifiable {
@@ -204,8 +249,8 @@ enum LoanDetailSelection {
 enum LoanRecordBuilder {
     static func cardViews(_ loans: [LoanView], today: String = IhomyFormat.todayISO()) -> [LoanCardView] {
         loans.map { loan in
-            let ledger = LoanEngine.loanLedger(LoanEngine.loanEngineInput(loan))
-            let paid = loan.firstPayDate != nil ? LoanEngine.periodsPaid(firstPayDate: loan.firstPayDate, today: today) : 0
+            let ledger = loan.ledger ?? LoanEngine.loanLedger(LoanEngine.loanEngineInput(loan))
+            let paid = loan.paidPeriods ?? LoanEngine.periodsPaid(firstPayDate: loan.firstPayDate, today: today)
             let snapshot = ledger.snapshot(paidPeriods: paid)
             return LoanCardView(loan: loan, ledger: ledger, snapshot: snapshot, paidPeriods: paid)
         }

@@ -2,6 +2,7 @@ package com.ihomy.security;
 
 import com.ihomy.common.DictConst;
 import com.ihomy.entity.SysUser;
+import com.ihomy.mapper.SysRoleMapper;
 import com.ihomy.mapper.SysUserMapper;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -15,9 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.lang.reflect.Field;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -31,6 +30,7 @@ class WidgetTokenTest {
 
     private JwtUtils jwtUtils;
     private SysUserMapper sysUserMapper;
+    private SysRoleMapper sysRoleMapper;
     private JwtAuthenticationFilter filter;
 
     @BeforeEach
@@ -42,7 +42,9 @@ class WidgetTokenTest {
         set("widgetExpire", 2592000L);
         jwtUtils.init();
         sysUserMapper = mock(SysUserMapper.class);
-        filter = new JwtAuthenticationFilter(jwtUtils, sysUserMapper, new AuthCookie(), new ObjectMapper());
+        sysRoleMapper = mock(SysRoleMapper.class);
+        when(sysRoleMapper.selectRoleCodeByUserAndFamily(7L, 2L)).thenReturn("OWNER");
+        filter = new JwtAuthenticationFilter(jwtUtils, sysUserMapper, sysRoleMapper, new AuthCookie(), new ObjectMapper());
     }
 
     private void set(String name, Object value) throws Exception {
@@ -166,13 +168,43 @@ class WidgetTokenTest {
         String token = jwtUtils.generateWidgetToken(7L, "widgeter", "OWNER", 2L);
         when(sysUserMapper.selectById(7L)).thenReturn(user(DictConst.USER_DISABLED));
 
-        MockHttpServletRequest req = request("GET", "/schedule/occurrences");
-        MockHttpServletResponse res = new MockHttpServletResponse();
-        req.addHeader("Authorization", "Bearer " + token);
-        FilterChain chain = mock(FilterChain.class);
-        filter.doFilter(req, res, chain);
-
+        assertThat(run(request("GET", "/schedule/occurrences"), token).getStatus()).isEqualTo(401);
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
-        verify(chain).doFilter(any(), any());
+    }
+
+    @Test
+    void checksRoleForBoundFamilyOnEveryWidgetRead() throws Exception {
+        String token = jwtUtils.generateWidgetToken(7L, "widgeter", "OWNER", 3L);
+        when(sysUserMapper.selectById(7L)).thenReturn(user(DictConst.USER_ACTIVE));
+        when(sysRoleMapper.selectRoleCodeByUserAndFamily(7L, 3L)).thenReturn("MEMBER", (String) null);
+        try {
+            MockHttpServletResponse allowed = run(request("GET", "/book/summary"), token);
+            assertThat(allowed.getHeader("Set-Cookie")).isNull();
+            var auth = SecurityContextHolder.getContext().getAuthentication();
+            LoginUser user = (LoginUser) auth.getPrincipal();
+            assertThat(user.getFamilyId()).isEqualTo(3L);
+            assertThat(user.getRole()).isEqualTo("MEMBER");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        assertThat(run(request("GET", "/book/summary"), token).getStatus()).isEqualTo(401);
+        assertThat(run(request("GET", "/book/list"), token).getStatus()).isEqualTo(401);
+        assertThat(run(request("POST", "/reminder/5/toggle-done"), token).getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    void legacyWidgetWithoutFamilyChecksPrimaryMembershipAndPasswordState() throws Exception {
+        String token = jwtUtils.generateWidgetToken(7L, "widgeter", "OWNER", null);
+        SysUser user = user(DictConst.USER_ACTIVE);
+        when(sysUserMapper.selectById(7L)).thenReturn(user);
+        try {
+            run(request("GET", "/schedule/occurrences"), token);
+            var auth = SecurityContextHolder.getContext().getAuthentication();
+            assertThat(((LoginUser) auth.getPrincipal()).getFamilyId()).isEqualTo(2L);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        user.setMustChangePassword(1);
+        assertThat(run(request("GET", "/schedule/occurrences"), token).getStatus()).isEqualTo(401);
     }
 }

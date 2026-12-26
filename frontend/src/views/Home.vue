@@ -300,10 +300,10 @@
             <router-link to="/wish" class="card-more">{{ $t('home.dashboard.viewAll') }}</router-link>
           </template>
 
-          <!-- 资产:净资产 = 账户资金 + 理财持仓本金 − 贷款剩余本金(口径走 utils/bookLedger.netWorth) -->
+          <!-- 资产与账本使用同日快照，缺数据时不把贷款当作零 -->
           <template v-else-if="w.id === 'asset'">
             <div class="card-head">{{ $t('home.dashboard.asset') }}</div>
-            <div class="asset-body">
+            <div v-if="assetCard" class="asset-body">
               <div class="asset-net">
                 <span class="asset-net-label">{{ $t('home.dashboard.assetNet') }}</span>
                 <span class="asset-net-val" :title="$t('home.dashboard.assetNote')">¥{{ formatYuan(assetCard.net) }}</span>
@@ -317,13 +317,13 @@
                   <span>{{ $t('home.dashboard.assetInvest') }}</span
                   ><span>¥{{ formatYuan(assetCard.invest) }}</span>
                 </div>
-                <div class="asset-row" :class="{ 'is-muted': assetCard.debtMissing }">
+                <div class="asset-row">
                   <span>{{ $t('home.dashboard.assetDebt') }}</span>
-                  <span>{{ assetCard.debtMissing ? '—' : `−¥${formatYuan(assetCard.debt)}` }}</span>
+                  <span>−¥{{ formatYuan(assetCard.debt) }}</span>
                 </div>
               </div>
-              <div v-if="assetCard.debtMissing" class="asset-note">{{ $t('home.dashboard.assetNoLoan') }}</div>
             </div>
+            <div v-else-if="assetError" class="asset-note">{{ $t(assetError) }}</div>
             <router-link to="/book?tab=ledger" class="card-more">{{ $t('home.dashboard.assetDetail') }}</router-link>
           </template>
 
@@ -468,11 +468,11 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useI18n } from 'vue-i18n'
-import { taskApi, pointsApi, planApi, bookApi, financeApi, loanApi, wishApi, itemApi, kitchenApi, healthApi } from '@/api'
+import { taskApi, pointsApi, planApi, bookApi, financeApi, wishApi, itemApi, kitchenApi, healthApi } from '@/api'
 import { useWeatherBg } from '@/composables/useWeatherBg'
 import { useDaily } from '@/composables/useDaily'
 import { usePullRefresh } from '@/composables/usePullRefresh'
-import { syncLoanRepays } from '@/composables/useLoanRepays'
+import { syncLoanRepays, useNetWorth } from '@/composables/useLoanRepays'
 import { buildAgenda } from '@/utils/agenda'
 import { gsap } from 'gsap'
 import { ElMessage } from 'element-plus'
@@ -490,7 +490,6 @@ import { useHomeFeed } from '@/composables/useHomeFeed'
 import { formatYuan } from '@/utils/money'
 import { sleepText, formatMetric } from '@/utils/healthMetrics'
 import { summarizePortfolio } from '@/utils/finance'
-import { resolveAssetCard } from '@/utils/assetCard'
 import { formatRelativeTime } from '@/utils/datetime'
 import { pickDefaultFloor } from '@/utils/floorPlanGeom'
 import { dictText } from '@/utils/dict'
@@ -594,39 +593,7 @@ const financeHolding = computed(() => {
   const s = summarizePortfolio(financeList.value)
   return { principal: s.holdingPrincipal, count: s.holdingCount }
 })
-// 资产卡:账户资金 + 理财持仓本金 − 贷款剩余本金(三项分别来自记账账户/理财/贷款接口)。
-// 无 loan:view 或取数失败时贷款按 0 处理并在卡片注明缺口,不能把缺省当真实净资产展示。
-const assetAccounts = ref([])
-const assetLoans = ref(null)
-const canViewLoan = computed(() => userStore.isOwner || userStore.hasPerm('loan:view'))
-const assetCard = computed(() =>
-  resolveAssetCard({
-    accounts: assetAccounts.value,
-    products: financeList.value,
-    loans: assetLoans.value,
-    canViewLoan: canViewLoan.value,
-  }),
-)
-const loadAssets = async () => {
-  // 账本不可读(档位 NONE)时不打注定 403 的账户接口
-  if (!userStore.isLoggedIn || !userStore.canReadBook) return
-  const [accounts, loans] = await Promise.all([
-    bookApi.accounts().catch(() => []),
-    canViewLoan.value ? loanApi.list().catch(() => null) : Promise.resolve(null),
-  ])
-  assetAccounts.value = Array.isArray(accounts) ? accounts : []
-  assetLoans.value = Array.isArray(loans) ? loans : null
-  // 有贷款的成员打开首页时顺手补记到期月供(幂等;只读档位不写,失败不影响资产卡)
-  if (Array.isArray(loans) && loans.length && userStore.canWriteBook) {
-    const { created, moved, adjusted } = await syncLoanRepays(loans).catch(() => ({ created: 0, moved: 0, adjusted: 0 }))
-    if (created > 0 || moved > 0 || adjusted > 0) {
-      // 账户余额与本月收支都变了:重取账户与摘要,资产卡/收支卡即刻反映月供
-      const [fresh] = await Promise.all([bookApi.accounts().catch(() => null)])
-      if (Array.isArray(fresh)) assetAccounts.value = fresh
-      loadBookSummary()
-    }
-  }
-}
+const { assetCard, assetError, loadAssets, clearAssets } = useNetWorth()
 const wishes = ref([])
 const itemKeyword = ref('')
 const searchResults = ref([])
@@ -1015,9 +982,18 @@ const resetLayout = () => {
 // 资产卡在布局里、已登录且账本可读时才取数(拖入/恢复默认/登录完成都会触发);游客不发请求,卡片本身也不渲染
 const hasAsset = computed(() => widgets.value.some((w) => w.id === 'asset'))
 watch(
-  [hasAsset, () => userStore.isLoggedIn, () => userStore.canReadBook],
-  ([on, loggedIn, readable]) => {
-    if (on && loggedIn && readable) loadAssets()
+  [hasAsset, () => userStore.isLoggedIn, () => userStore.canReadBook, () => userStore.userInfo?.familyId, () => userStore.userInfo?.id],
+  async ([on, loggedIn, readable], _, onCleanup) => {
+    clearAssets()
+    if (!on || !loggedIn || !readable) return
+    let active = true
+    onCleanup(() => {
+      active = false
+    })
+    const result = await syncLoanRepays().catch(() => null)
+    if (!active) return
+    if (result?.created || result?.moved || result?.adjusted) loadBookSummary()
+    loadAssets()
   },
   { immediate: true },
 )

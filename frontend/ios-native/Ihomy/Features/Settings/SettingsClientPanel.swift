@@ -2,23 +2,33 @@ import SwiftUI
 import UIKit
 import LocalAuthentication
 import UserNotifications
+import UniformTypeIdentifiers
 
 /// 设置 → 手机客户端:更新、提醒、备份与安全、设备与诊断。
 /// 有原生运行时的能力走真实读写;原生端未接入的项目明确禁用并标注限制。
 struct SettingsClientPanel: View {
     @Environment(AppEnvironment.self) private var env
 
-    @State private var wifiAutoUpdate = SettingsLocalStore.string("ihomy:ios:checkUpdates") != "0"
-    @State private var checkingUpdate = false
-    @State private var updatePhase: SettingsClientUpdatePhase = .idle
-    @State private var pendingUpdate: SettingsIosUpdate?
+    @State private var updates = NativeUpdateCenter.shared
+    @State private var diagnostics = ClientDiagnostics.shared
+    @State private var exportDiagnostics = false
+    @State private var clearDiagnostics = false
+    @State private var report = DiagnosticsDocument()
+    private var checkingUpdate: Bool { updates.phase == .checking }
+    private var pendingUpdate: SettingsIosUpdate? { updates.update }
     @State private var promptUpdate: SettingsIosUpdate?
 
+    @State private var schedules = LocalSchedules.shared
+    @State private var deviceCalendar = DeviceCalendar.shared
+    @State private var confirmExport = false
     @State private var unreadNotify = true
     @State private var dailyWeather = true
     @State private var dailyWeatherMinute = IhomyPrefs.defaultDailyWeatherMinute
     @State private var dailyWeatherBusy = false
 
+    @State private var confirmBackup = false
+    @State private var existingBackupKey = ""
+    @State private var backup = PhotoBackupManager.shared
     @State private var bioAvailable = false
     @State private var vaultLock = false
     @State private var hapticsOn = true
@@ -48,28 +58,27 @@ struct SettingsClientPanel: View {
                 promptUpdate = nil
             }
         } message: {
-            Text("在电脑上登录 GitHub，下载构建页的 Artifacts 压缩包。解压后用原 Apple 账户和应用标识签名并覆盖安装。")
+            Text("GitHub 已完成新版原生构建。请在 TestFlight 或 App Store 确认能否安装，构建成功不代表已上架。")
         }
     }
 
     // MARK: - 应用与更新
 
     private var updateButtonText: String {
-        if updatePhase == .found, pendingUpdate != nil { return "下载更新" }
+        if updates.phase == .found, pendingUpdate != nil { return "查看构建" }
         return "检查更新"
     }
 
     private var updateStatusText: String {
-        switch updatePhase {
+        switch updates.phase {
         case .idle:
-            return "检查 GitHub 上的新版 IPA。在电脑上用原 Apple 账户签名并覆盖安装。"
+            return "在 GitHub 上检查原生 iOS 构建。"
         case .checking:
             return "正在检查更新…"
         case .found:
-            if let pendingUpdate { return "发现新版 IPA \(pendingUpdate.version)，点击查看。" }
-            return "检查 GitHub 上的新版 IPA。在电脑上用原 Apple 账户签名并覆盖安装。"
+            return "发现新版原生构建 \(pendingUpdate?.version ?? "")。"
         case .latest:
-            return "当前已是最新版本。"
+            return "暂未发现更新的原生构建。"
         case .error:
             return "检查更新失败，请稍后再试"
         }
@@ -84,7 +93,7 @@ struct SettingsClientPanel: View {
                         Text("应用安装包")
                             .font(.system(size: 14.5, weight: .medium))
                             .foregroundStyle(palette.text)
-                        Text("客户端版本 \(AppConfig.appVersion) · 页面版本 \(AppConfig.appVersion)")
+                        Text("客户端版本 \(AppConfig.appVersion) · 构建号 \(AppConfig.buildNumber)")
                             .font(.system(size: 12.5))
                             .foregroundStyle(palette.textSecondary)
                         Text(updateStatusText)
@@ -116,54 +125,27 @@ struct SettingsClientPanel: View {
                 divider(palette)
 
                 toggleRow(
-                    title: "Wi-Fi 自动下载更新",
-                    desc: "连着 Wi-Fi 时自动检查新版，发现后提醒你。",
-                    isOn: $wifiAutoUpdate,
+                    title: "启动时自动检查",
+                    desc: "登录后，在 Wi-Fi 下每天最多自动检查一次。发现新构建后提醒你，不自动下载。",
+                    isOn: Binding(get: { updates.enabled }, set: { updates.enabled = $0 }),
                     palette: palette
-                ) { value in
-                    SettingsLocalStore.setString(value ? "1" : "0", key: "ihomy:ios:checkUpdates")
+                ) { enabled in
+                    if enabled { updates.checkIfDue(in: env) }
                 }
-                SettingsTipText(text: "原生端尚未接入启动时自动检查；这个开关会保存在本机。")
             }
         }
     }
 
     private func onUpdateButton() {
-        if updatePhase == .found, let update = pendingUpdate {
+        if updates.phase == .found, let update = pendingUpdate {
             promptUpdate = update
             return
         }
-        Task { await checkForUpdate() }
-    }
-
-    private func checkForUpdate() async {
-        guard !checkingUpdate else { return }
-        checkingUpdate = true
-        updatePhase = .checking
-        SettingsLocalStore.setString("\(Int(Date().timeIntervalSince1970 * 1000))", key: "ihomy:ios:lastUpdateCheck")
-        do {
-            let found = try await SettingsClientUpdateChecker.findUpdate(currentVersion: AppConfig.appVersion)
-            checkingUpdate = false
-            if let found {
-                pendingUpdate = found
-                updatePhase = .found
-            } else {
-                pendingUpdate = nil
-                updatePhase = .latest
-                env.showMobileToast("目前没有可下载的新版 IPA", style: .normal)
-            }
-        } catch {
-            checkingUpdate = false
-            pendingUpdate = nil
-            updatePhase = .error
-            env.showMobileToast("检查更新失败，请稍后再试", style: .warning)
-        }
+        Task { await updates.check(in: env) }
     }
 
     private func openBuild(_ update: SettingsIosUpdate) {
         UIApplication.shared.open(update.url)
-        pendingUpdate = nil
-        updatePhase = .idle
     }
 
     // MARK: - 游戏缓存
@@ -172,11 +154,10 @@ struct SettingsClientPanel: View {
     private func gameCacheCard(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "游戏缓存") {
             VStack(alignment: .leading, spacing: 6) {
-                Text("本机暂无游戏缓存。玩游戏时会按需下载资源。")
+                Text("游戏资源会按需加载。关闭游戏页面后临时网页缓存自动释放。")
                     .font(.system(size: 12.5))
                     .foregroundStyle(palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                SettingsTipText(text: "原生端暂未接入游戏资源缓存目录，无法查看或清理缓存。")
             }
         }
     }
@@ -187,6 +168,21 @@ struct SettingsClientPanel: View {
     private func remindersCard(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "提醒") {
             VStack(alignment: .leading, spacing: 10) {
+                Toggle("日程通知", isOn: Binding(
+                    get: { schedules.notificationsEnabled },
+                    set: { enabled in
+                        Task { await schedules.setNotifications(enabled, session: env.session) }
+                    }
+                ))
+                SettingsTipText(text: "安排未来 30 天内最近的提醒。23:00 至次日 06:00 的通知延后到早上 06:00。")
+                if !schedules.status.isEmpty { SettingsTipText(text: schedules.status) }
+                if schedules.notificationsEnabled {
+                    Button("立即同步日程") {
+                        Task { await schedules.activate(session: env.session) }
+                    }
+                    .disabled(schedules.syncing)
+                }
+                divider(palette)
                 toggleRow(
                     title: "后台消息提醒",
                     desc: "由系统在合适的时机后台检查一次消息与新通知；重要提醒建议同时打开「导出到系统日历」。23:00–06:00 不打扰。",
@@ -206,15 +202,14 @@ struct SettingsClientPanel: View {
 
                 divider(palette)
 
-                toggleRow(
-                    title: "在日程里显示手机日历",
-                    desc: "日程页一并显示手机日历里的事项，只读。",
-                    meta: "原生端暂未接入系统日历读取。",
-                    isOn: Binding(get: { false }, set: { _ in }),
-                    disabled: true,
-                    palette: palette
-                ) { _ in }
-
+                Toggle("在日程里显示手机日历", isOn: Binding(
+                    get: { deviceCalendar.showDevice },
+                    set: { enabled in
+                        let scope = env.session.familyScopeKey
+                        Task { await deviceCalendar.setDisplay(enabled, scope: scope) }
+                    }
+                ))
+                SettingsTipText(text: "仅在本机日历视图和近期清单中只读显示，数据留在设备上。")
                 divider(palette)
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -313,38 +308,27 @@ struct SettingsClientPanel: View {
 
     @ViewBuilder
     private func calendarExportRow(palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                Text("导出到系统日历")
-                    .font(.system(size: 14.5, weight: .medium))
-                    .foregroundStyle(palette.text)
-                tagView("不可用", tint: palette.textSecondary, palette: palette)
-            }
-            Text("写进手机系统日历，应用被清掉也能准点响。")
-                .font(.system(size: 12.5))
-                .foregroundStyle(palette.textSecondary)
-            Text("原生端暂未接入系统日历，无法导出或清空提醒。")
-                .font(.system(size: 12.5))
-                .foregroundStyle(palette.textSecondary)
-                .padding(.top, 3)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("导出到系统日历")
+                .font(.system(size: 14.5, weight: .medium))
+                .foregroundStyle(palette.text)
+            SettingsTipText(text: "将未来 90 天的提醒、纪念日、计划、还款日和理财到期日写入 ihomy 专用日历。")
+            if !deviceCalendar.status.isEmpty { SettingsTipText(text: deviceCalendar.status) }
             HStack(spacing: 10) {
-                Button {
-                } label: {
-                    Text("导出未来 90 天")
+                Button(deviceCalendar.exportEnabled ? "立即更新" : "导出未来 90 天") {
+                    confirmExport = true
                 }
                 .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                .disabled(true)
-                .opacity(0.5)
-
-                Button {
-                } label: {
-                    Text("清空已导出")
-                }
-                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                .disabled(true)
-                .opacity(0.5)
+                .disabled(schedules.syncing)
+                Button("清空已导出") { deviceCalendar.clear() }
+                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
             }
-            .padding(.top, 7)
+            .alert("同步到系统日历", isPresented: $confirmExport) {
+                Button("取消", role: .cancel) {}
+                Button("开始同步") { Task { await deviceCalendar.beginExport(session: env.session) } }
+            } message: {
+                Text("优先使用本地日历，设备没有本地来源时使用系统默认日历账户。系统日历可能经该账户同步到其他设备，并与应用同时提醒。")
+            }
         }
     }
 
@@ -444,17 +428,64 @@ struct SettingsClientPanel: View {
     private func backupCard(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "备份与安全") {
             VStack(alignment: .leading, spacing: 10) {
-                toggleRow(
-                    title: "相册自动备份",
-                    tag: "不可用",
-                    tagTint: palette.textSecondary,
-                    desc: "手机里的新照片自动存进家庭相册「手机备份」，只备份最近 90 天。",
-                    meta: "系统只允许访问部分照片时，只备份这些照片。",
-                    isOn: Binding(get: { false }, set: { _ in }),
-                    disabled: true,
-                    palette: palette
-                ) { _ in }
-                SettingsTipText(text: "原生端尚未实现相册自动备份。")
+                Toggle("相册自动备份", isOn: Binding(
+                    get: { backup.queue.enabled && backup.scope == env.session.familyScopeKey },
+                    set: { enabled in
+                        if enabled && backup.queue.deviceKey.isEmpty {
+                            existingBackupKey = ""
+                            confirmBackup = true
+                        } else {
+                            Task { await backup.setEnabled(enabled, session: env.session) }
+                        }
+                    }
+                ))
+                .disabled(backup.scope != env.session.familyScopeKey)
+                .task(id: env.session.familyScopeKey) {
+                    await backup.activate(session: env.session)
+                }
+                .alert("开启相册自动备份", isPresented: $confirmBackup) {
+                    TextField("旧备份标识（可选）", text: $existingBackupKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("取消", role: .cancel) {}
+                    Button(existingBackupKey.isEmpty ? "创建备份相册" : "沿用原标识") {
+                        Task {
+                            await backup.setEnabled(true, session: env.session, existingKey: existingBackupKey)
+                        }
+                    }
+                } message: {
+                    Text("将近 90 天内授权的照片备份到当前家庭。旧版用户可填写原设备的 android: 标识。留空会新建「手机备份」，同名相册不会合并。")
+                }
+                SettingsTipText(text: "回到应用时扫描近 90 天的授权照片，已排队的上传可在后台继续。")
+                if backup.queue.enabled && backup.scope == env.session.familyScopeKey {
+                    Toggle("仅通过 Wi-Fi 上传", isOn: Binding(
+                        get: { backup.queue.wifiOnly },
+                        set: { backup.updatePolicy(wifiOnly: $0, chargingOnly: backup.queue.chargingOnly) }
+                    ))
+                    Toggle("仅在充电时开始", isOn: Binding(
+                        get: { backup.queue.chargingOnly },
+                        set: { backup.updatePolicy(wifiOnly: backup.queue.wifiOnly, chargingOnly: $0) }
+                    ))
+                    let batch = backup.queue
+                    let total = batch.completed.count + batch.pending.count + batch.transfers.count + batch.failures.count
+                    if total > 0 {
+                        ProgressView(value: Double(batch.completed.count), total: Double(total))
+                    }
+                    SettingsTipText(text: "完成 \(batch.completed.count) 张（含去重 \(batch.skipped) 张） · 等待 \(batch.pending.count) 张 · 上传中 \(batch.transfers.count) 张 · 失败 \(batch.failures.count) 张")
+                    if let reason = batch.failures.values.first {
+                        SettingsTipText(text: reason)
+                    }
+                    if backup.limited {
+                        SettingsTipText(text: "已授权部分照片，可在系统设置中调整。")
+                    }
+                    Button(batch.failures.isEmpty ? "立即备份" : "重试失败照片") {
+                        backup.scan(retry: true)
+                    }
+                    .disabled(backup.scanning)
+                }
+                if !backup.status.isEmpty && backup.scope == env.session.familyScopeKey {
+                    SettingsTipText(text: backup.status)
+                }
 
                 divider(palette)
 
@@ -477,14 +508,14 @@ struct SettingsClientPanel: View {
 
                 toggleRow(
                     title: "应用锁",
-                    tag: bioAvailable ? "本机可用" : "本机不可用",
-                    tagTint: bioAvailable ? palette.leafInk : palette.textSecondary,
-                    desc: "离开 5 分钟后回来先验证指纹或人脸。",
-                    meta: "原生端尚未实现应用锁。",
-                    isOn: Binding(get: { false }, set: { _ in }),
-                    disabled: true,
+                    desc: "启动或离开 5 分钟后，使用面容、指纹或设备密码解锁。",
+                    meta: env.appLock.message,
+                    isOn: Binding(get: { env.appLock.enabled }, set: { _ in }),
+                    disabled: env.appLock.authenticating,
                     palette: palette
-                ) { _ in }
+                ) { enabled in
+                    Task { await env.appLock.configure(enabled) }
+                }
             }
         }
     }
@@ -517,31 +548,31 @@ struct SettingsClientPanel: View {
                         Text("诊断信息")
                             .font(.system(size: 14.5, weight: .medium))
                             .foregroundStyle(palette.text)
-                        tagView("不可用", tint: palette.textSecondary, palette: palette)
+                        tagView("本机累计 \(diagnostics.total) 次", tint: palette.textSecondary, palette: palette)
                     }
-                    Text("崩溃与页面报错只留在本机，可导出后发给开发者。")
+                    Text("导出版本、iOS 版本、后台刷新状态与网络、同步、备份等错误分类计数。不含账号、内容、凭证、网址、崩溃堆栈或网页报错。")
                         .font(.system(size: 12.5))
                         .foregroundStyle(palette.textSecondary)
-                    Text("原生端暂未接入崩溃与页面错误记录，无法导出或清空诊断信息。")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(palette.textSecondary)
-                        .padding(.top, 3)
                     HStack(spacing: 10) {
-                        Button {
-                        } label: {
-                            Text("导出诊断信息")
+                        Button("导出诊断信息") {
+                            report = DiagnosticsDocument(diagnostics.report())
+                            exportDiagnostics = true
                         }
                         .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                        .disabled(true)
-                        .opacity(0.5)
-
-                        Button {
-                        } label: {
-                            Text("清空")
+                        .fileExporter(isPresented: $exportDiagnostics, document: report, contentType: .plainText,
+                                      defaultFilename: "ihomy-diagnostics.txt") { result in
+                            report = DiagnosticsDocument()
+                            if case .failure = result {
+                                env.showMobileToast("未能导出诊断文件。", style: .warning)
+                            }
                         }
-                        .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                        .disabled(true)
-                        .opacity(0.5)
+                        Button("清空计数") { clearDiagnostics = true }
+                            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                            .disabled(diagnostics.total == 0)
+                            .confirmationDialog("清空本机错误计数？", isPresented: $clearDiagnostics, titleVisibility: .visible) {
+                                Button("清空", role: .destructive) { diagnostics.clear() }
+                                Button("取消", role: .cancel) {}
+                            }
                     }
                     .padding(.top, 7)
                 }
@@ -639,14 +670,6 @@ struct SettingsClientPanel: View {
     }
 }
 
-private enum SettingsClientUpdatePhase: Equatable {
-    case idle
-    case checking
-    case found
-    case latest
-    case error
-}
-
 struct SettingsIosUpdate: Identifiable, Equatable {
     let version: String
     let url: URL
@@ -657,34 +680,50 @@ private enum SettingsClientUpdateError: Error {
     case unavailable
 }
 
-/// 对应 Web `utils/appUpdate.js` + `native/iosUpdate.js` 的公开 GitHub Actions 检查。
-/// 匿名请求、不携带登录态,只认仓库自身 push 成功的 iOS 构建并打开构建页,不信任下载直链。
+/// 匿名检查原生构建。旧壳的 ios-ipa.yml 和当前 SwiftUI 是两条独立的发布流程。
 enum SettingsClientUpdateChecker {
     static let repo = "chillyice/ihomy"
-    static let workflowPath = ".github/workflows/ios-ipa.yml"
-    static let allowedBranches: Set<String> = ["main", "codex/ios-ipa"]
+    private static let workflowPath = ".github/workflows/ios-native-testflight.yml"
+    struct Candidate {
+        let sha: String
+        let url: URL
+    }
 
-    static func findUpdate(currentVersion: String, now: Date = Date()) async throws -> SettingsIosUpdate? {
-        let installed = normalize(currentVersion)
-        guard let installedVersion = installed, parseVersion(installedVersion) != nil else {
-            return nil
-        }
-        let data = try await github("artifacts?per_page=30")
-        let response: SettingsIosArtifactsResponse
-        do {
-            response = try JSONDecoder().decode(SettingsIosArtifactsResponse.self, from: data)
-        } catch {
-            throw SettingsClientUpdateError.unavailable
-        }
-        let candidates = candidates(from: response.artifacts, installed: installedVersion, now: now)
-        for candidate in candidates.prefix(3) {
-            guard let refId = candidate.ref.id else { continue }
-            let runData = try await github("runs/\(refId)")
-            guard let run = try? JSONDecoder().decode(SettingsIosRun.self, from: runData),
-                  let url = buildURL(candidate: candidate, run: run) else { continue }
-            return SettingsIosUpdate(version: candidate.version, url: url)
+    static func findUpdate(currentVersion: String, wifiOnly: Bool) async throws -> SettingsIosUpdate? {
+        let runs = try await github("actions/workflows/ios-native-testflight.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=5",
+                                    wifiOnly: wifiOnly)
+        guard let candidate = try trustedRun(runs) else { return nil }
+        // 该工作流在构建前校验 MARKETING_VERSION 和仓库 VERSION，按构建提交读取，避免误报主分支未构建的版本。
+        let data = try await github("contents/VERSION?ref=\(candidate.sha)", wifiOnly: wifiOnly)
+        return try newerBuild(currentVersion: currentVersion, candidate: candidate, data: data)
+    }
+
+    static func trustedRun(_ data: Data) throws -> Candidate? {
+        struct Runs: Decodable { let workflow_runs: [SettingsIosRun] }
+        let response = try JSONDecoder().decode(Runs.self, from: data)
+        let paths = [workflowPath, workflowPath + "@main", workflowPath + "@refs/heads/main"]
+        for run in response.workflow_runs {
+            guard let id = run.id, id > 0, run.headBranch == "main",
+                  run.repository?.fullName == repo, run.headRepository?.fullName == repo,
+                  run.event == "workflow_dispatch", run.status == "completed", run.conclusion == "success",
+                  let path = run.path, paths.contains(path), let sha = run.headSha,
+                  sha.range(of: #"^[a-f0-9]{40}\z"#, options: .regularExpression) != nil,
+                  let url = URL(string: "https://github.com/\(repo)/actions/runs/\(id)") else { continue }
+            return Candidate(sha: sha, url: url)
         }
         return nil
+    }
+
+    static func newerBuild(currentVersion: String, candidate: Candidate, data: Data) throws -> SettingsIosUpdate? {
+        struct VersionFile: Decodable { let content: String; let encoding: String }
+        let file = try JSONDecoder().decode(VersionFile.self, from: data)
+        guard file.encoding == "base64", file.content.count < 100,
+              let bytes = Data(base64Encoded: file.content.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let value = String(data: bytes, encoding: .utf8), let version = normalize(value),
+              let installed = normalize(currentVersion), let comparison = compareVersion(version, installed) else {
+            throw SettingsClientUpdateError.unavailable
+        }
+        return comparison > 0 ? SettingsIosUpdate(version: version, url: candidate.url) : nil
     }
 
     private static func normalize(_ raw: String) -> String? {
@@ -712,81 +751,16 @@ enum SettingsClientUpdateChecker {
         return 0
     }
 
-    private struct SettingsIosCandidate {
-        let version: String
-        let number: Int
-        let ref: SettingsIosWorkflowRun
-    }
-
-    private static func candidates(
-        from artifacts: [SettingsIosArtifact],
-        installed: String,
-        now: Date
-    ) -> [SettingsIosCandidate] {
-        guard let regex = try? NSRegularExpression(pattern: "^ihomy-ios-(V\\d{1,4}\\.\\d{1,4})-([1-9]\\d*)-(?:resign|unsigned)$") else {
-            return []
-        }
-        var out: [SettingsIosCandidate] = []
-        for artifact in artifacts {
-            guard let name = artifact.name else { continue }
-            let ns = name as NSString
-            guard let match = regex.firstMatch(in: name, range: NSRange(location: 0, length: ns.length)),
-                  match.numberOfRanges == 3,
-                  let versionRange = Range(match.range(at: 1), in: name),
-                  let numberRange = Range(match.range(at: 2), in: name),
-                  let number = Int(name[numberRange]) else { continue }
-            let version = String(name[versionRange])
-            guard let compared = compareVersion(version, installed), compared == 1 else { continue }
-            guard artifact.expired == false,
-                  let expiresRaw = artifact.expiresAt,
-                  let expires = ISO8601DateFormatter().date(from: expiresRaw),
-                  expires > now else { continue }
-            guard let ref = artifact.workflowRun,
-                  let refId = ref.id, refId > 0,
-                  let branch = ref.headBranch,
-                  allowedBranches.contains(branch),
-                  let repositoryId = ref.repositoryId,
-                  let headRepositoryId = ref.headRepositoryId,
-                  repositoryId == headRepositoryId,
-                  repositoryId > 0,
-                  let headSha = ref.headSha,
-                  headSha.range(of: "^[a-f0-9]{40}$", options: .regularExpression) != nil else { continue }
-            out.append(SettingsIosCandidate(version: version, number: number, ref: ref))
-        }
-        return out.sorted { left, right in
-            let compared = compareVersion(left.version, right.version) ?? 0
-            if compared != 0 { return compared > 0 }
-            return left.number > right.number
-        }
-    }
-
-    private static func buildURL(candidate: SettingsIosCandidate, run: SettingsIosRun) -> URL? {
-        let ref = candidate.ref
-        guard let refId = ref.id,
-              run.id == refId,
-              run.runNumber == candidate.number,
-              let headSha = ref.headSha, run.headSha == headSha,
-              let branch = ref.headBranch, run.headBranch == branch,
-              run.repository?.fullName == repo,
-              run.headRepository?.fullName == repo,
-              run.event == "push",
-              run.status == "completed",
-              run.conclusion == "success",
-              let path = run.path else {
-            return nil
-        }
-        let allowedPaths = [workflowPath, workflowPath + "@" + branch, workflowPath + "@refs/heads/" + branch]
-        guard allowedPaths.contains(path) else { return nil }
-        return URL(string: "https://github.com/\(repo)/actions/runs/\(refId)")
-    }
-
-    private static func github(_ path: String) async throws -> Data {
-        guard let url = URL(string: "https://api.github.com/repos/\(repo)/actions/\(path)") else {
+    private static func github(_ path: String, wifiOnly: Bool) async throws -> Data {
+        guard let url = URL(string: "https://api.github.com/repos/\(repo)/\(path)") else {
             throw SettingsClientUpdateError.unavailable
         }
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 10
         config.timeoutIntervalForResource = 10
+        config.allowsCellularAccess = !wifiOnly
+        config.waitsForConnectivity = false
+        config.urlCredentialStorage = nil
         config.httpShouldSetCookies = false
         config.httpCookieStorage = nil
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -798,50 +772,16 @@ enum SettingsClientUpdateChecker {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("ihomy-ios", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+        guard let http = response as? HTTPURLResponse, http.url == url,
+              (200..<300).contains(http.statusCode) else {
             throw SettingsClientUpdateError.unavailable
         }
         return data
     }
 }
 
-private struct SettingsIosArtifactsResponse: Decodable {
-    let artifacts: [SettingsIosArtifact]
-}
-
-private struct SettingsIosArtifact: Decodable {
-    let name: String?
-    let expired: Bool?
-    let expiresAt: String?
-    let workflowRun: SettingsIosWorkflowRun?
-
-    enum CodingKeys: String, CodingKey {
-        case name
-        case expired
-        case expiresAt = "expires_at"
-        case workflowRun = "workflow_run"
-    }
-}
-
-private struct SettingsIosWorkflowRun: Decodable {
-    let id: Int64?
-    let repositoryId: Int64?
-    let headRepositoryId: Int64?
-    let headBranch: String?
-    let headSha: String?
-
-    enum CodingKeys: String, CodingKey {
-        case id
-        case repositoryId = "repository_id"
-        case headRepositoryId = "head_repository_id"
-        case headBranch = "head_branch"
-        case headSha = "head_sha"
-    }
-}
-
 private struct SettingsIosRun: Decodable {
     let id: Int64?
-    let runNumber: Int?
     let headSha: String?
     let headBranch: String?
     let repository: SettingsIosRepoRef?
@@ -853,7 +793,6 @@ private struct SettingsIosRun: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case id
-        case runNumber = "run_number"
         case headSha = "head_sha"
         case headBranch = "head_branch"
         case repository

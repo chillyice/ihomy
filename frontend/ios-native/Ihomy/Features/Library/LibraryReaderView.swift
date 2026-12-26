@@ -17,6 +17,7 @@ struct LibraryReaderView: View {
     @State private var toc: [LibraryEpubTOCItem] = []
     @State private var pages: [LibraryTextPage] = []
     @State private var pageIndex = 0
+    @State private var restoredPosition: String?
     @State private var pdfDocument: PDFDocument?
     @State private var pdfPageIndex = 0
     @State private var pdfPageCount = 0
@@ -624,6 +625,7 @@ struct LibraryReaderView: View {
             break
         }
         await loadBorrowAndBookmarks()
+        restoredPosition = currentCFI()
         contentLoading = false
     }
 
@@ -720,6 +722,10 @@ struct LibraryReaderView: View {
     }
 
     private func applyBorrowPosition(_ value: LibraryBorrow) {
+        if format == "EPUB" {
+            pageIndex = LibraryEpubPosition.restore(value.cfi, progress: value.progress, pages: pages) ?? 0
+            return
+        }
         guard let raw = value.cfi, let target = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
         if format == "PDF" {
             if target >= 1 && target <= pdfPageCount {
@@ -741,6 +747,7 @@ struct LibraryReaderView: View {
         }
         if supportsPaged {
             guard !pages.isEmpty else { return nil }
+            if format == "EPUB" { return LibraryEpubPosition.encode(pages: pages, page: pageIndex) }
             return String(pageIndex)
         }
         return nil
@@ -769,8 +776,11 @@ struct LibraryReaderView: View {
     }
 
     private func saveProgress() async {
-        guard env.session.isLoggedIn, let cfi = currentCFI(), let progress = currentProgress() else { return }
+        // 打开即关闭时保留原始 Web CFI，不让近似页码覆盖更精确的位置。
+        guard !contentLoading, env.session.isLoggedIn, let cfi = currentCFI(), cfi != restoredPosition,
+              let progress = currentProgress() else { return }
         if let updated: LibraryBorrow = try? await env.api.put("/library/\(book.id)/borrow", body: LibraryBorrowRequest(progress: progress, cfi: cfi)) {
+            restoredPosition = cfi
             borrow = updated
         }
     }
@@ -821,6 +831,13 @@ struct LibraryReaderView: View {
     }
 
     private func goToBookmark(_ bookmark: LibraryBookmark) {
+        if format == "EPUB" {
+            if let target = LibraryEpubPosition.restore(bookmark.cfi, progress: nil, pages: pages) {
+                pageIndex = target
+                showSidebar = false
+            }
+            return
+        }
         guard let raw = bookmark.cfi, let target = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
         if format == "PDF" {
             if target >= 1 && target <= pdfPageCount {

@@ -7026,8 +7026,4 @@ fun AppearanceSettingsPanel(initialAnchor: String? = null) {
         WallpaperSettingsCard(env = env)
     }
 
-    // 主题变化后自动刷新晨暮,和 Web 端水合时一致
-    LaunchedEffect(theme) {
-        env.themeStore.refreshAutoMode()
-    }
 }

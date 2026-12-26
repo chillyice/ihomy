@@ -49,6 +49,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageShader
@@ -56,6 +58,8 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -101,20 +105,39 @@ private fun rememberTiledBrush(@DrawableRes resId: Int): Brush? {
 
 /**
  * 页面大底,对应 web 暖居的纸纹承托面(`--home-paper-ground`):
- * 底色上叠 128dp 纤维纸纹,再盖一层卡片色薄纱(默认 76%)。
+ * 首页在 128dp 纤维上铺背景色薄纱。业务页使用书页色洗和右上角椭圆提亮。
  * 光尘用纯色 bg;流动玻璃用柔和渐变近似极光底。
  */
 @Composable
 fun Modifier.paperGround(
     palette: Palette = LocalPalette.current,
-    wash: Float = 0.76f,
+    home: Boolean = false,
 ): Modifier {
     val grain = rememberTiledBrush(R.drawable.paper_grain)
     return when {
         palette.isWarm && grain != null -> drawBehind {
             drawRect(palette.bg)
             drawRect(brush = grain)
-            drawRect(palette.card.copy(alpha = wash))
+            if (home) {
+                drawRect(palette.bg.copy(alpha = 0.76f))
+            } else {
+                val wash = palette.card.copy(alpha = if (palette.isDark) 0.91f else 0.78f)
+                drawRect(wash)
+                if (!size.isEmpty()) {
+                    // CSS radial-gradient(ellipse at 68% 12%, wash, transparent 80%)
+                    val center = Offset(size.width * 0.68f, size.height * 0.12f)
+                    val radius = center.x * kotlin.math.sqrt(2f) * 0.8f
+                    clipRect {
+                        scale(scaleX = 1f, scaleY = (size.height - center.y) / center.x, pivot = center) {
+                            drawCircle(
+                                brush = Brush.radialGradient(listOf(wash, wash.copy(alpha = 0f)), center, radius),
+                                radius = radius,
+                                center = center,
+                            )
+                        }
+                    }
+                }
+            }
         }
         palette.isLiquid -> background(
             Brush.linearGradient(
@@ -135,7 +158,7 @@ fun Modifier.clothBackground(palette: Palette = LocalPalette.current): Modifier 
     return when {
         palette.isWarm && cloth != null -> drawBehind {
             drawRect(palette.card2)
-            drawRect(brush = cloth, alpha = 0.34f)
+            drawRect(brush = cloth, blendMode = BlendMode.Softlight)
         }
         palette.isWarm -> background(palette.card2)
         palette.isLiquid -> background(palette.card.copy(alpha = 0.72f))
@@ -259,13 +282,13 @@ fun SecondaryButton(
     val shape = RoundedCornerShape(12.dp)
     val interaction = remember { MutableInteractionSource() }
     val bg = when {
-        palette.isWarm && !palette.isDark -> Color(0xFFF3EEE6)
+        palette.isWarm -> palette.line
         palette.isDark -> Color.White.copy(alpha = 0.12f)
         else -> palette.card2
     }
     val fg = when {
+        palette.isWarm -> palette.text
         palette.isDark -> Color(0xFFE8DCC8)
-        palette.isWarm -> Color(0xFF5C4C3D)
         else -> palette.text
     }
     Box(
@@ -274,6 +297,7 @@ fun SecondaryButton(
             .height(44.dp)
             .clip(shape)
             .background(if (enabled) bg else palette.card2)
+            .then(if (palette.isWarm) Modifier.border(1.dp, palette.line, shape) else Modifier)
             .clickable(
                 interactionSource = interaction,
                 indication = null,

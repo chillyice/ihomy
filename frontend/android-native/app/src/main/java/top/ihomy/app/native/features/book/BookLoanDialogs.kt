@@ -54,6 +54,7 @@ private fun numericFilter(input: String, decimal: Boolean, digitsOnly: Boolean =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LoanEditorDialog(
+    canBind: Boolean,
     initial: LoanView?,
     groupNames: List<String>,
     accounts: List<BookAccount>,
@@ -90,7 +91,7 @@ internal fun LoanEditorDialog(
     val events = remember(initial?.key) { loan?.events ?: emptyList() }
     var saving by remember { mutableStateOf(false) }
 
-    val showAccount = accountId != null || accounts.isNotEmpty()
+    val showAccount = canBind && (accountId != null || accounts.isNotEmpty())
     val previewDays = loanDaysBetween(loanDate, firstPayDate).toInt().takeIf { it > 0 } ?: 0
     val previewPayment = remember(amountWan, years, method, rate, previewDays) {
         val a = amountWan.toDoubleOrNull() ?: 0.0

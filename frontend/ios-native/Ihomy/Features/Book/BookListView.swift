@@ -216,26 +216,10 @@ struct BookListView: View {
         }
     }
 
-    /// 贷款绑定还款账户后，已到期月供由前端按流水补记（后端按贷款+期次幂等）；只读档位不写。
+    /// 打开账本时请求服务端按保存的贷款对账，失败留待下次重试。
     private func syncDueRepays() async {
-        guard env.session.isLoggedIn, access.canWrite else { return }
-        do {
-            let loans: [LoanView] = try await env.api.get("/loan/list")
-            let items = LoanEngine.loanRepayItems(loans)
-            guard !items.isEmpty else { return }
-            let chunkSize = 200
-            var index = 0
-            while index < items.count {
-                let end = min(index + chunkSize, items.count)
-                let chunk = Array(items[index..<end])
-                let _: LoanRepaySyncResponse = try await env.api.post(
-                    "/loan/repay/sync",
-                    body: LoanRepaySyncRequest(items: chunk)
-                )
-                index = end
-            }
-        } catch {
-            // 补记失败不阻塞账本打开，下次进入或打开贷款记录页时会再同步
-        }
+        guard env.session.isLoggedIn, access.canWrite,
+              env.session.isOwner || (env.session.user?.permissions?.contains("loan:view") ?? false) else { return }
+        _ = try? await env.api.syncLoanRepays()
     }
 }

@@ -112,6 +112,28 @@ enum IhomyL10n {
     }
 }
 
+/// 本地只检查类型、归属和有效期，签名与成员权限由服务端验证。
+struct IhomyTokenScope: Decodable {
+    let sub: String
+    let familyId: Int64
+    let type: String
+    let exp: TimeInterval
+
+    var scope: String { "\(familyId):\(sub)" }
+
+    static func matches(_ token: String, type: String, scope: String, skew: TimeInterval = 30) -> Bool {
+        let segments = token.split(separator: ".", omittingEmptySubsequences: false)
+        guard segments.count == 3 else { return false }
+        var body = String(segments[1])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        body += String(repeating: "=", count: (4 - body.count % 4) % 4)
+        guard let data = Data(base64Encoded: body),
+              let claims = try? JSONDecoder().decode(Self.self, from: data) else { return false }
+        return claims.type == type && claims.scope == scope && claims.exp > Date().timeIntervalSince1970 + skew
+    }
+}
+
 // MARK: - 偏好
 
 /// 键名是跨端契约(Android `WidgetPrefs`、旧 Capacitor 壳 `IhomyPrefs`),改名会让老用户的卡片和提醒全部失效。
@@ -134,27 +156,41 @@ enum IhomyPrefs {
     private static var defaults: UserDefaults { IhomyAppGroup.defaults }
 
     static var token: String {
-        get { defaults.string(forKey: tokenKey) ?? "" }
-        set { defaults.set(newValue, forKey: tokenKey) }
+        guard let value = defaults.string(forKey: tokenKey),
+              IhomyTokenScope.matches(value, type: "WIDGET", scope: scope) else { return "" }
+        return value
     }
 
-    static var scope: String {
-        get { defaults.string(forKey: "widget_scope") ?? "" }
-        set { defaults.set(newValue, forKey: "widget_scope") }
+    static var scope: String { defaults.string(forKey: "widget_scope") ?? "" }
+
+    static func setWidgetToken(_ value: String, scope: String) {
+        guard IhomyTokenScope.matches(value, type: "WIDGET", scope: scope) else { return }
+        if scope != self.scope { clearToken() }
+        defaults.set(scope, forKey: "widget_scope")
+        defaults.set(value, forKey: tokenKey)
     }
 
     static func clearToken() {
-        scope = ""
+        defaults.removeObject(forKey: tokenKey)
+        defaults.removeObject(forKey: "widget_scope")
+        defaults.removeObject(forKey: todayInfoKey)
+        for id in ["today", "reminder", "countdown", "book"] {
+            defaults.removeObject(forKey: "owner_" + id)
+            defaults.removeObject(forKey: cachePrefix + id)
+            defaults.removeObject(forKey: updatedAtPrefix + id)
+        }
         lastUnreadNotice = 0
         lastUnreadChat = 0
         reminderSyncAt = 0
-        defaults.removeObject(forKey: tokenKey)
+        lastNudgeDate = ""
+        lastWeatherDate = ""
+        IhomyNotify.cancelUnread()
     }
 
     static func cache(_ widgetId: String) -> String {
         let age = Date().timeIntervalSince1970 * 1000 - updatedAt(widgetId)
         guard age >= 0, age < 86400000 else { return "" }
-        guard !scope.isEmpty, defaults.string(forKey: "owner_" + widgetId) == scope else { return "" }
+        guard !token.isEmpty, defaults.string(forKey: "owner_" + widgetId) == scope else { return "" }
         return defaults.string(forKey: cachePrefix + widgetId) ?? ""
     }
 
@@ -169,7 +205,7 @@ enum IhomyPrefs {
     }
 
     static var todayInfo: String {
-        get { defaults.string(forKey: todayInfoKey) ?? "" }
+        get { token.isEmpty ? "" : (defaults.string(forKey: todayInfoKey) ?? "") }
         set { defaults.set(newValue, forKey: todayInfoKey) }
     }
 
@@ -308,6 +344,7 @@ enum IhomyAPI {
         }
         var request = URLRequest(url: url)
         request.httpMethod = method
+        request.httpShouldHandleCookies = false
         request.timeoutInterval = 20
         if !token.isEmpty {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -321,6 +358,9 @@ enum IhomyAPI {
         guard let http = response as? HTTPURLResponse else {
             throw IhomyAPIError(code: -1, message: "no response")
         }
+        if http.statusCode == 401 {
+            await IhomyWidgetStore.invalidate(token: token)
+        }
         guard (200..<300).contains(http.statusCode) else {
             throw IhomyAPIError(code: http.statusCode, message: "HTTP \(http.statusCode)")
         }
@@ -328,6 +368,9 @@ enum IhomyAPI {
             throw IhomyAPIError(code: -1, message: "bad json")
         }
         let code = (root["code"] as? NSNumber)?.intValue ?? -1
+        if code == 401 {
+            await IhomyWidgetStore.invalidate(token: token)
+        }
         guard code == 0 else {
             throw IhomyAPIError(code: code, message: (root["message"] as? String) ?? "bad code")
         }
@@ -510,7 +553,11 @@ enum IhomyWidgetStore {
     }
 
     static func toggleReminderDone(id: Int, date: String, token: String) async throws {
+        let scope = IhomyPrefs.scope
+        guard !scope.isEmpty, !token.isEmpty, token == IhomyPrefs.token else { throw CancellationError() }
         try await IhomyAPI.post("/reminder/\(id)/toggle-done?date=\(date)&done=true", token: token)
+        // 小组件操作成功时，立即撤回同一事项的本机提醒，无需等主程序下次刷新。
+        IhomyNotify.remove(["REMINDER", "TASK"].map { "ihomy.schedule.\(scope).\($0):\(id):\(date)" })
     }
 
     // MARK: 缓存读写
@@ -559,7 +606,15 @@ enum IhomyWidgetStore {
         return IhomyBookSummary(json: root)
     }
 
-    /// 主 App 在前台登录 / 改数据后刷新卡片缓存(不依赖扩展自己拉网)。
+    @MainActor
+    static func invalidate(token: String) {
+        guard !token.isEmpty, token == IhomyPrefs.token else { return }
+        IhomyPrefs.clearToken()
+        reloadWidgets()
+    }
+
+    /// 网络返回后在主线程复核令牌，防止切家与缓存写入交错。
+    @MainActor
     static func syncAll() async {
         let token = IhomyPrefs.token
         guard !token.isEmpty else { return }
@@ -568,9 +623,11 @@ enum IhomyWidgetStore {
             cache(items: items, for: "reminder")
             cache(items: items, for: "countdown")
         }
+        guard token == IhomyPrefs.token else { return }
         if let info = try? await fetchTodayInfo(token: token), token == IhomyPrefs.token {
             cacheTodayInfo(info)
         }
+        guard token == IhomyPrefs.token else { return }
         if let book = try? await fetchBookSummary(token: token), token == IhomyPrefs.token {
             cacheBook(book)
         }

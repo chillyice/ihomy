@@ -19,7 +19,21 @@ final class ScheduleHubModel {
     var sourcePrefs: [String: Bool] = ScheduleLogic.loadSourcePrefs()
 
     var calendarDays: [String: ScheduleCalendarDay] = [:]
-    var eventsDays: [String: [ScheduleItem]] = [:]
+    private var serverDays: [String: [ScheduleItem]] = [:]
+    private var phoneDays: [String: [ScheduleItem]] = [:]
+    private var phoneScope = ""
+
+    var eventsDays: [String: [ScheduleItem]] {
+        guard DeviceCalendar.shared.showDevice, isLoggedIn, phoneScope == env?.session.familyScopeKey else {
+            return serverDays
+        }
+        return serverDays.merging(phoneDays, uniquingKeysWith: +)
+    }
+
+    private func loadPhoneCalendar(from: String, to: String) {
+        phoneScope = env?.session.familyScopeKey ?? ""
+        phoneDays = isLoggedIn ? DeviceCalendar.shared.deviceDays(from: from, to: to) : [:]
+    }
     var undated: [UndatedItem] = []
 
     var upcoming: [ScheduleItem] = []
@@ -155,6 +169,7 @@ final class ScheduleHubModel {
         loadingPrimary = true
         errorText = nil
         let fromTo = ScheduleLogic.monthRange(year: cursor.year, month: cursor.month)
+        loadPhoneCalendar(from: fromTo.from, to: fromTo.to)
         let key = ScheduleLogic.monthKey(cursor.year, cursor.month)
 
         var calendarError: String?
@@ -179,7 +194,7 @@ final class ScheduleHubModel {
                 ]
             )
             guard seq == monthSeq else { return }
-            eventsDays = ev.days
+            serverDays = ev.days
             undated = isLoggedIn ? (ev.undated ?? []) : []
         } catch {
             eventsError = apiMessage(error)
@@ -199,6 +214,7 @@ final class ScheduleHubModel {
         attach(env)
         listSeq += 1
         let seq = listSeq
+        phoneDays = [:]
         loadingPrimary = true
         errorText = nil
         do {
@@ -208,6 +224,7 @@ final class ScheduleHubModel {
                 let year = Int(today.prefix(4)) ?? cursor.year
                 let month = Int(today.dropFirst(5).prefix(2)) ?? cursor.month
                 let range = ScheduleLogic.monthSpanRange(year: year, month: month, span: 2)
+                loadPhoneCalendar(from: range.from, to: range.to)
                 ev = try await env.api.get(
                     "/schedule/events",
                     query: [
@@ -222,7 +239,7 @@ final class ScheduleHubModel {
                 )
             }
             guard seq == listSeq else { return }
-            eventsDays = ev.days
+            serverDays = ev.days
             undated = isLoggedIn ? (ev.undated ?? []) : []
         } catch {
             guard seq == listSeq else { return }

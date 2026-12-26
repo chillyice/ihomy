@@ -99,10 +99,6 @@ fun MeScreen(
     var refreshKey by remember { mutableIntStateOf(0) }
     var locale by remember { mutableStateOf(settingsPrefs(context).getString("locale", "zh-CN") ?: "zh-CN") }
 
-    LaunchedEffect(Unit) {
-        env.themeStore.refreshAutoMode()
-    }
-
     LaunchedEffect(refreshKey) {
         if (user == null) return@LaunchedEffect
         runCatching { env.api.get<List<FamilySummary>>("/auth/families") }
@@ -142,16 +138,10 @@ fun MeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .then(
-                if (device.isPhone) {
-                    Modifier
-                        .statusBarsPadding()
-                        .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 80.dp)
-                } else {
-                    Modifier.webPageInset()
-                },
-            )
-            .verticalScroll(rememberScrollState()),
+            .then(if (device.isPhone) Modifier.statusBarsPadding() else Modifier.webPageInset())
+            .verticalScroll(rememberScrollState())
+            // Web 的 80px 含浮动底栏。MainShell 已给底栏单独分配 56dp，余白跟内容一起滚动。
+            .then(if (device.isPhone) Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp) else Modifier),
     ) {
         // 家庭封面(仅在有封面时占位;无封面不留空框)
         if (coverUrl != null) {

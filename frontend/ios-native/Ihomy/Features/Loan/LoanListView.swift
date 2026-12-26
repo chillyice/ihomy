@@ -143,6 +143,7 @@ struct LoanListView: View {
         .sheet(item: $editorRequest) { request in
             LoanEditorView(
                 existing: request.loan,
+                canBind: canWriteBook,
                 accounts: accounts,
                 groupNames: groupNames
             ) { newId in
@@ -684,7 +685,7 @@ struct LoanListView: View {
                 timelineHeader(
                     title: "事件时间轴",
                     canAdd: canManage,
-                    showAccount: !accounts.isEmpty || loan.accountId != nil,
+                    showAccount: canWriteBook && (!accounts.isEmpty || loan.accountId != nil),
                     palette: palette
                 ) { type in
                     openEvent(type: type, event: nil, loan: loan, presetPeriod: nil)
@@ -836,7 +837,7 @@ struct LoanListView: View {
                 }
             }
             Spacer(minLength: 0)
-            if canManage {
+            if canManage && (canWriteBook || event.type != LoanEngine.eventAccount) {
                 HStack(spacing: 4) {
                     Button {
                         openEvent(type: event.type ?? LoanEngine.eventRate, event: event, loan: loan, presetPeriod: nil)
@@ -1024,7 +1025,7 @@ struct LoanListView: View {
                         timelineAddButton("提前还款", palette: palette) {
                             openEvent(type: LoanEngine.eventPrepay, event: nil, loan: loan, presetPeriod: max(1, paidPeriods))
                         }
-                        if !accounts.isEmpty || loan.accountId != nil {
+                        if canWriteBook && (!accounts.isEmpty || loan.accountId != nil) {
                             timelineAddButton("换账户", palette: palette) {
                                 openEvent(type: LoanEngine.eventAccount, event: nil, loan: loan, presetPeriod: max(1, paidPeriods))
                             }
@@ -1062,7 +1063,7 @@ struct LoanListView: View {
                                         Button("在第 \(row.period) 期后提前还款") {
                                             openEvent(type: LoanEngine.eventPrepay, event: nil, loan: loan, presetPeriod: row.period)
                                         }
-                                        if !accounts.isEmpty || loan.accountId != nil {
+                                        if canWriteBook && (!accounts.isEmpty || loan.accountId != nil) {
                                             Button("在第 \(row.period) 期后换账户") {
                                                 openEvent(type: LoanEngine.eventAccount, event: nil, loan: loan, presetPeriod: row.period)
                                             }
@@ -1374,7 +1375,7 @@ struct LoanListView: View {
         loadError = nil
         defer { loading = false }
         do {
-            async let loansTask: [LoanView] = env.api.get("/loan/list")
+            async let loansTask: [LoanView] = env.api.get("/loan/list", query: [URLQueryItem(name: "ledger", value: "true")])
             async let accountsTask: [LoanAccountOption] = fetchAccounts()
             let list = try await loansTask
             let acc = await accountsTask
@@ -1401,28 +1402,10 @@ struct LoanListView: View {
     }
 
     private func syncDueRepays() async {
-        let items = LoanEngine.loanRepayItems(loans, today: today)
-        guard !items.isEmpty else { return }
-        var created = 0
-        var moved = 0
-        var adjusted = 0
-        do {
-            var index = 0
-            while index < items.count {
-                let end = min(items.count, index + 200)
-                let chunk = Array(items[index..<end])
-                let response: LoanRepaySyncResponse = try await env.api.post(
-                    "/loan/repay/sync",
-                    body: LoanRepaySyncRequest(items: chunk)
-                )
-                created += response.created ?? 0
-                moved += response.moved ?? 0
-                adjusted += response.adjusted ?? 0
-                index = end
-            }
-        } catch {
-            return
-        }
+        guard let response = try? await env.api.syncLoanRepays(loans: loans, today: today) else { return }
+        let created = response.created ?? 0
+        let moved = response.moved ?? 0
+        let adjusted = response.adjusted ?? 0
         if moved > 0 {
             env.showMobileToast("已按新的还款账户调整 \(moved) 期账目", style: .success)
         }

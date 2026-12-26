@@ -11,6 +11,10 @@ final class AppEnvironment {
     let session: SessionStore
     let api: APIClient
     let theme: ThemeStore
+    let appLock = DeviceAppLock()
+    // WebView 内的 pushState 也应驱动手机外壳收起页头与底栏。
+    var hostedPath: String?
+    var hostedBack: (() -> Bool)?
     let layout = DeviceLayoutStore()
     let router = RoutingStore()
     let mobileTabs: MobileTabsStore
@@ -114,6 +118,7 @@ final class AppEnvironment {
     /// 进入已登录主壳 / 回到前台时调用:挂通知点击回调并消费待处理深链。
     func activateAuthenticatedSession() {
         wireDeepLinks()
+        NativeUpdateCenter.shared.checkIfDue(in: self)
         if let link = NotificationRouter.shared.consumePendingLink() {
             handle(link: link)
         }

@@ -61,8 +61,8 @@ import top.ihomy.app.nativeclient.core.models.PointsStats
 import top.ihomy.app.nativeclient.core.models.TaskItem
 import top.ihomy.app.nativeclient.core.models.WishItem
 import top.ihomy.app.nativeclient.core.theme.Palette
-import top.ihomy.app.nativeclient.features.book.BookAccount
-import top.ihomy.app.nativeclient.features.book.LoanItem
+import top.ihomy.app.nativeclient.features.book.LoanNetWorth
+import top.ihomy.app.nativeclient.features.book.loadLoanNetWorth
 import top.ihomy.app.nativeclient.features.book.FinanceProduct
 import top.ihomy.app.nativeclient.features.book.syncLoanRepays
 import top.ihomy.app.nativeclient.features.item.AiFindResponse
@@ -206,8 +206,7 @@ internal fun DesktopHomeScreen(
     var reminders by remember { mutableStateOf<List<AgendaRow>>(emptyList()) }
     var bookSummary by remember { mutableStateOf<BookSummary?>(null) }
     var financeList by remember { mutableStateOf<List<FinanceProduct>>(emptyList()) }
-    var assetAccounts by remember { mutableStateOf<List<BookAccount>>(emptyList()) }
-    var assetLoans by remember { mutableStateOf<List<LoanItem>?>(null) }
+    var assetCard by remember(env.session.currentUserSnapshot()?.familyId) { mutableStateOf<LoanNetWorth?>(null) }
     var wishes by remember { mutableStateOf<List<WishItem>>(emptyList()) }
     var recipes by remember { mutableStateOf<List<RecipeRecommend>>(emptyList()) }
     var healthSummary by remember { mutableStateOf<DesktopHealthResp?>(null) }
@@ -277,25 +276,19 @@ internal fun DesktopHomeScreen(
             }
             launch {
                 if (!loggedIn || !canReadBook) return@launch
-                val loans = if (canViewLoan) {
-                    runCatching { env.api.get<List<LoanItem>>("/loan/list") }.getOrNull()
-                } else null
-                val accounts = runCatching { env.api.get<List<BookAccount>>("/book/accounts") }
-                    .getOrDefault(emptyList())
-                assetLoans = loans
-                assetAccounts = accounts
-                // web loadAssets:有贷款时顺手幂等补记到期月供(只读档位不写),变化后重取账户/摘要
-                if (!loans.isNullOrEmpty() && canWriteBook) {
-                    val sync = runCatching { syncLoanRepays(env.api, loans) }.getOrNull()
+                assetCard = null
+                if (!canViewLoan) {
+                    assetCard = LoanNetWorth(false, reason = "FORBIDDEN")
+                    return@launch
+                }
+                if (canWriteBook) {
+                    val sync = runCatching { syncLoanRepays(env.api) }.getOrNull()
                     if (sync != null && (sync.created > 0 || sync.moved > 0 || sync.adjusted > 0)) {
-                        runCatching { env.api.get<List<BookAccount>>("/book/accounts") }
-                            .getOrNull()?.let { assetAccounts = it }
                         runCatching { env.api.get<BookSummary>("/book/summary") }
                             .getOrNull()?.let { bookSummary = it }
-                        runCatching { env.api.get<List<FinanceProduct>>("/finance/list") }
-                            .getOrNull()?.let { financeList = it }
                     }
                 }
+                assetCard = runCatching { loadLoanNetWorth(env.api) }.getOrNull()
             }
             launch {
                 wishes = runCatching { env.api.get<List<WishItem>>("/wish/list") }
@@ -575,14 +568,6 @@ internal fun DesktopHomeScreen(
     // ---------- 资产 / 健康派生 ----------
     val financeHolding = remember(financeList) {
         homeSummarizeHoldings(financeList.map { FinanceHolding(it.id, it.principal, it.status) })
-    }
-    val assetCard = remember(assetAccounts, financeList, assetLoans, canViewLoan) {
-        homeResolveAssetCard(
-            accounts = assetAccounts.map { HomeAccount(it.id, it.name, it.balance) },
-            products = financeList.map { FinanceHolding(it.id, it.principal, it.status) },
-            loans = assetLoans,
-            canViewLoan = canViewLoan,
-        )
     }
     val healthSleepRow = remember(healthSummary) {
         healthSummary?.items?.lastOrNull { homeJsonInt(it.sleepMin) != null }
@@ -1760,7 +1745,7 @@ private fun DesktopWishContent(
 @Composable
 private fun DesktopAssetContent(
     tier: String,
-    asset: HomeAssetCard,
+    asset: LoanNetWorth?,
     tiny: Boolean,
     editMode: Boolean,
     onOpenBook: () -> Unit,
@@ -1769,6 +1754,15 @@ private fun DesktopAssetContent(
     Column(modifier = Modifier.fillMaxSize()) {
         if (!tiny) DesktopTextHead("资产")
         Column(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+            if (asset?.available != true || asset.fund == null || asset.invest == null || asset.net == null || asset.debt == null) {
+                val reason = when (asset?.reason) {
+                    "FORBIDDEN" -> "查看净资产需要贷款查看权限。"
+                    "INVALID_LOAN" -> "请核对贷款分期数据。"
+                    else -> "净资产暂不可用。"
+                }
+                Text(reason, color = palette.text3, fontSize = 11.sp)
+                return@Column
+            }
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                 Text("净资产", color = palette.text3, fontSize = 11.sp)
                 Text(
@@ -1784,21 +1778,8 @@ private fun DesktopAssetContent(
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     DesktopAssetRow("账户资金", "¥${homeFormatYuan(asset.fund)}")
                     DesktopAssetRow("理财持仓", "¥${homeFormatYuan(asset.invest)}")
-                    DesktopAssetRow(
-                        "贷款剩余",
-                        if (asset.debtMissing) "—" else "−¥${homeFormatYuan(asset.debt)}",
-                        muted = asset.debtMissing,
-                    )
+                    DesktopAssetRow("贷款剩余", "−¥${homeFormatYuan(asset.debt)}")
                 }
-            }
-            if (asset.debtMissing) {
-                Text(
-                    text = "未含贷款剩余（无查看权限或取数失败）",
-                    color = palette.text3,
-                    fontSize = 9.5.sp,
-                    lineHeight = 13.sp,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
             }
         }
         DesktopMoreLink("查看总账 →", onClick = onOpenBook)

@@ -12,12 +12,22 @@
 
 ## 构建与测试（macOS）
 
+在仓库根执行以下命令。
+
+```bash
+bash frontend/ios-native/verify.sh
+```
+
+脚本检查 iOS SDK 与仓库版本，用 XcodeGen 生成工程，在已启动或首个可用的 iPhone 模拟器上运行 `IhomyTests`，再做无签名真机 Release 编译并检查主程序内的 `IhomyWidgets` 和 `IhomyShare` 扩展。测试宿主使用本机回环地址，避免启动时请求线上 API。不会签名或上传。可通过 `IHOMY_SIMULATOR_UDID` 指定设备，用 `IHOMY_DERIVED_DATA` 指定构建目录。
+
+单独执行模拟器测试时使用以下命令。
+
 ```bash
 cd frontend/ios-native
 xcodegen generate
 xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
   -destination 'platform=iOS Simulator,name=iPhone 17' \
-  test CODE_SIGNING_ALLOWED=NO
+  'IHOMY_API_BASE=https://127.0.0.1:1/api' test CODE_SIGNING_ALLOWED=NO
 ```
 
 真机架构无签名编译：
@@ -29,6 +39,17 @@ xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
 ```
 
 Windows 开发机不能编译 Swift，推分支后在 GitHub Actions 手动触发 **iOS Native compile check**（`.github/workflows/ios-native-check.yml`）。
+
+## 真机验收
+
+模拟器测试和无签名编译无法验证签名、扩展共享容器、后台调度和真实权限弹窗。用签名匹配的 iPhone、测试服务、两户测试账号和非私人样本执行。先在 `Config/Local.xcconfig` 指向测试后端，检查扩展的请求也使用测试地址。
+
+- 主程序打开站内 Web 页面，验证短期凭证过期后自动续期、站外跳转和切家。切家时延迟返回的请求不能覆盖新家庭。开启应用锁后检查冷启动、返回前台、取消验证及退出登录。检查跟随太阳的明暗切换和手动模式。
+- 在设置中验证 Wi-Fi 自动检查开关、24 小时内抑制重复成功查询以及断网启动。仅查询本仓库主分支成功的原生构建，构建成功不能证明已上架。导出诊断文本并检查其中仅有版本、后台刷新状态与分类计数，清空后再导出核对。没有采集完整崩溃堆栈或网页报错。
+- 从桌面添加小组件，在应用内切换家庭，再点旧提醒。小组件只能操作当前家庭当日未完成的提醒。退出或凭证失效后旧内容应消失。用系统分享扩展传入一项测试内容，回到应用核对接收结果。
+- 在设置中打开日程通知，检查未来 30 天内的事项、重复提醒、23 点至次日 6 点的顺延、已完成和他人分享的过滤。撤回权限、关闭通知、切家后核对待投递列表。当前使用本地通知，未接入服务端 APNs 绑定。
+- 分别测试手机日历只读展示与未来 90 天导出。打开同步前确认目标账户，系统没有本地日历源时会使用默认日历账户。重复同步不应增加副本。切家或清空导出时保留用户手动新建的同名事项。撤回完整访问后无法清理已有条目，恢复权限后再清空。
+- 用完整和有限照片权限各测一轮。检查近 90 天原图的发现、Wi-Fi 与充电限制、重复内容跳过、断网重试、锁屏续传、切家取消及手动上传进度。前台扫描并提交队列，后台 URLSession 只负责已提交的传输，系统决定调度时间。强制退出后重新打开应用核对恢复情况。
 
 ## TestFlight 签名与上传
 
@@ -58,7 +79,7 @@ base64 -w0 ihomy_dist.p12
 
 ```
 Config/App.xcconfig          # MARKETING_VERSION、Bundle ID、API 基址、App Group
-project.yml                  # 工程描述（App + 单测）
+project.yml                  # 工程描述（App、Widget、分享扩展及单测）
 Ihomy/
   App/                       # IhomyApp、AppEnvironment、RootView
   Core/
@@ -83,6 +104,6 @@ IhomyTests/                  # JWT / 响应包 / 会话与 401 重放单测
 - 版本号唯一来源是仓库根 `VERSION`；迭代时同步 `Config/App.xcconfig` 的 `MARKETING_VERSION`（不带 `V` 前缀），CI 会校验一致。
 - 本地覆盖配置写在 `Config/Local.xcconfig`（已忽略），例如换调试后端：
   `IHOMY_API_BASE = https:/$()/192.168.1.10:8080/api`（`//` 在 xcconfig 中是注释，用 `$()` 拆开）。
-- 令牌只存 Keychain；密码、令牌不进 UserDefaults 与日志。
+- 主会话凭证只存 Keychain。App Group 的 `widget_token` 仅保存受限的 WIDGET 凭证，按账号和家庭验证。禁止将主会话、密码或令牌写入日志。
 - 后端契约沿用现有 REST 接口：成功码 0，业务失败 HTTP 200 + 非 0 业务码，鉴权 401 才清会话。
 - iOS 26 的 `glassEffect` 必须放在 `if #available(iOS 26.0, *)` 里，旧系统走 `ultraThinMaterial` 降级。

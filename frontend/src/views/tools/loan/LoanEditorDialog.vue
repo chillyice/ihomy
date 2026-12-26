@@ -118,6 +118,7 @@ import { firstPaymentPreview, daysBetween, formatYuan, REPAY_METHOD } from '@/ut
 import { toNum } from './loanShared'
 
 const props = defineProps({
+  canBind: { type: Boolean, default: false },
   groupNames: { type: Array, default: () => [] },
   accounts: { type: Array, default: () => [] },
 })
@@ -135,7 +136,9 @@ const editor = reactive({
 })
 
 /** 没有可绑账户(无账本权限或还没建账户)时不显示这一栏 */
-const showAccount = computed(() => (editor.form.accountId != null && editor.form.accountId !== '') || props.accounts.length > 0)
+const showAccount = computed(
+  () => props.canBind && ((editor.form.accountId != null && editor.form.accountId !== '') || props.accounts.length > 0),
+)
 
 /** 编辑器预览:填了放款日 + 首期还款日即回显首期天数与参考还款额 */
 const editorPreviewDays = computed(() => {

@@ -84,11 +84,9 @@ fun BookScreen(
         val resolved = if (env.session.isOwner) "MANAGE" else bookLevel ?: user?.bookLevel ?: "WRITE"
         // 对应 Web Book.vue syncDueRepays:贷款绑定还款账户后，已到期月供在进入记账本时补记(后端幂等)。
         // 只读档位不写;无贷款权限或接口失败静默跳过,不阻塞页签展示。
-        if (resolved == "WRITE" || resolved == "MANAGE") {
-            runCatching {
-                val loans = env.api.get<List<LoanItem>>("/loan/list")
-                syncLoanRepays(env.api, loans)
-            }
+        val canView = isOwner || "loan:view" in user?.permissions.orEmpty()
+        if (canView && tab != "loan" && (resolved == "WRITE" || resolved == "MANAGE")) {
+            runCatching { syncLoanRepays(env.api) }
         }
         booted = true
     }

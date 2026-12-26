@@ -839,14 +839,15 @@ export const financeApi = {
   remove: (id) => request.delete(`/finance/${id}`),
 }
 
-// 家庭贷款记录(真实贷款登记 + 事件时间轴,还款流水由前端按事件重算)
+// 已保存的贷款按服务端业务日返回分期和已还期数。试算与未保存的编辑仍在本地计算。
 export const loanApi = {
-  list: () => request.get('/loan/list'),
+  list: () => request.get('/loan/list', { params: { ledger: true } }),
+  netWorth: () => request.get('/loan/net-worth', { isBackgroundRead: () => true }),
+  reconcile: () => request.post('/loan/repay/reconcile', null, { isBackgroundRead: () => true }),
+  syncRepay: (items) => request.post('/loan/repay/sync', { items }),
   create: (data) => request.post('/loan', data),
   update: (id, data) => request.put(`/loan/${id}`, data),
   remove: (id) => request.delete(`/loan/${id}`),
-  // 已到期期次补记成记账本支出(按 (贷款, 期次) 幂等,重复调用不会重复记账)
-  syncRepay: (items) => request.post('/loan/repay/sync', { items }),
 }
 
 // 运维管理(仅 OPS 角色)

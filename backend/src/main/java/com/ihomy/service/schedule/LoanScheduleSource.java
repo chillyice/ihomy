@@ -1,9 +1,9 @@
 package com.ihomy.service.schedule;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.ihomy.common.LoanLedger;
 import com.ihomy.entity.FamilyLoan;
-import com.ihomy.mapper.FamilyLoanMapper;
 import com.ihomy.security.SecurityHelper;
+import com.ihomy.service.LoanRecordService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -13,9 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 贷款还款日只读来源:按首期还款日逐期推算每期还款日(第 n 期 = 首期 + (n-1) 个月,
- * 日号超出当月天数取月末),期限满即停。与前端 utils/loan.js 的 periodDate 同一口径;
- * 提前还款/利率调整事件只改金额与期数年限,不影响每月还款日,故不参与推算。
+ * 贷款还款日只读来源。按已保存的分期计划展开，提前结清或缩期后移除多余的还款提醒。
  * 展示需 {@code loan:view}(与 /loan/list 一致),无权限时整段跳过。
  */
 @Component
@@ -23,7 +21,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class LoanScheduleSource implements ScheduleSourceProvider {
 
-    private final FamilyLoanMapper loanMapper;
+    private final LoanRecordService loanRecordService;
     private final SecurityHelper securityHelper;
 
     @Override
@@ -38,29 +36,20 @@ public class LoanScheduleSource implements ScheduleSourceProvider {
 
     @Override
     public void append(Long familyId, LocalDate from, LocalDate to, List<Map<String, Object>> items) {
-        List<FamilyLoan> loans = loanMapper.selectList(new LambdaQueryWrapper<FamilyLoan>()
-                .eq(FamilyLoan::getFamilyId, familyId)
-                .isNotNull(FamilyLoan::getFirstPayDate)
-                .isNotNull(FamilyLoan::getMonths)
-                .gt(FamilyLoan::getMonths, 0));
-        for (FamilyLoan loan : loans) {
-            for (int period = 1; period <= loan.getMonths(); period++) {
-                LocalDate due = periodDate(loan.getFirstPayDate(), period);
+        for (LoanRecordService.SavedPlan plan : loanRecordService.plans(familyId)) {
+            FamilyLoan loan = plan.loan();
+            if (loan.getFirstPayDate() == null || !plan.ledger().valid()) continue;
+            for (LoanLedger.Row row : plan.ledger().rows()) {
+                LocalDate due = row.dueDate();
                 if (due.isBefore(from)) continue;
                 if (due.isAfter(to)) break;
                 Map<String, Object> item = ScheduleSourceProvider.readOnlyItem(
                         source(), loan.getId(), loan.getName(), due, "/book?tab=loan");
-                item.put("period", period);
-                item.put("periods", loan.getMonths());
+                item.put("period", row.period());
+                item.put("periods", plan.ledger().rows().size());
                 items.add(item);
             }
         }
     }
 
-    /** 第 n 期还款日:首期所在年月 + (n-1) 个月,日号取首期日号与当月天数较小值 */
-    static LocalDate periodDate(LocalDate firstPayDate, int period) {
-        LocalDate month = firstPayDate.plusMonths(period - 1L);
-        int day = Math.min(firstPayDate.getDayOfMonth(), month.lengthOfMonth());
-        return month.withDayOfMonth(day);
-    }
 }

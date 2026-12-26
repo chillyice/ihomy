@@ -123,8 +123,9 @@ struct RouteDestination: View {
             // 瓦舍炊烟是服务端裁决的 Web 游戏运行时,保留 WKWebView 边界。
             WebModuleView(path: "/games/homestead", title: "瓦舍炊烟")
         case .garden:
-            // 家圃时光为独立 Web 游戏工程,保留 WKWebView 边界。
-            WebModuleView(path: "/games/garden", title: "家圃时光")
+            // 旧深链仍可打开，正式站没有可嵌入的独立花园路由。
+            ContentUnavailableView("家圃时光暂未开放", systemImage: "leaf",
+                                   description: Text("开放后可从家庭首页进入。"))
         case .tools:
             ToolsHomeView()
         case .tool(let id):
@@ -182,7 +183,7 @@ private struct MobileDestinationChrome: ViewModifier {
         if env.layout.isMobileLayout {
             let palette = env.theme.palette
             let isDark = env.theme.mode == .dusk
-            if MobileNavigation.isMobileGamePath(route.mobileWebPath) || route == .wallpaper {
+            if MobileNavigation.isMobileGamePath(env.hostedPath ?? route.mobileWebPath) || route == .wallpaper {
                 content.toolbar(.hidden, for: .navigationBar)
             } else {
                 let headerTint = isDark ? Color(hex: 0xE8DCC8) : palette.text
@@ -191,7 +192,7 @@ private struct MobileDestinationChrome: ViewModifier {
                     return isDark ? palette.card.opacity(0.92) : Color.white.opacity(0.92)
                 }()
                 let title = MobileNavigation.mobileHeaderTitle(for: route)
-                let path = route.mobileWebPath
+                let path = env.hostedPath ?? route.mobileWebPath
                 let showTabBar = !MobileNavigation.isMobileGamePath(path)
                     && path != "/login"
                     && path != "/reset-password"

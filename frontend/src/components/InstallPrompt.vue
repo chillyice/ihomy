@@ -1,36 +1,36 @@
 <!-- PWA 安装引导:Android/Chrome 弹原生安装条;iOS Safari 显示"添加到主屏幕"提示;已安装/已关闭不再出现 -->
 <template>
-  <div v-if="visible" class="install-prompt paper-surface">
+  <div v-if="visible && !(mac && $route.name === 'AppDownload')" class="install-prompt paper-surface">
     <div class="install-inner">
       <div class="install-text">
-        <div class="install-title">{{ $t('pwa.title') }}</div>
-        <div class="install-desc">{{ $t(ios ? 'pwa.iosHint' : 'pwa.desc') }}</div>
+        <div class="install-title">{{ $t(mac ? 'pwa.macTitle' : 'pwa.title') }}</div>
+        <div class="install-desc">{{ $t(mac ? 'pwa.macHint' : ios ? 'pwa.iosHint' : 'pwa.desc') }}</div>
       </div>
-      <el-button v-if="!ios" type="primary" size="small" round @click="install">{{ $t('pwa.install') }}</el-button>
-      <el-button v-else size="small" round @click="iosHint">{{ $t('pwa.gotIt') }}</el-button>
+      <el-button v-if="!ios && !mac" type="primary" size="small" round @click="install">{{ $t('pwa.install') }}</el-button>
+      <el-button v-else size="small" round @click="dismiss">{{ $t('pwa.gotIt') }}</el-button>
       <span v-a11y-click class="install-close" @click="dismiss"></span>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { isIOS } from '@/utils/platform'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { isHostedPage } from '@/native/hostSession'
+import { isIOS, isMacSafari, isNativeApp } from '@/utils/platform'
 
 const DISMISS_KEY = 'ihomy-install-dismissed'
 const visible = ref(false)
-const ios = ref(false)
+const ios = isIOS()
+const mac = isMacSafari(navigator.userAgent, navigator.maxTouchPoints)
+let timer
 let deferredPrompt = null
 
 // 已安装(PWA standalone 模式)或用户关闭过 → 不再弹
 const alreadyInstalled = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
 
-// Android/Chrome:捕获安装事件并显示引导(iOS 不触发,只在 4s 后兜底显示 iOS 提示)
 const show = () => {
   if (localStorage.getItem(DISMISS_KEY) || alreadyInstalled()) return
-  ios.value = isIOS()
-  // 非 iOS 又没有安装事件(如桌面 Safari)则不打扰
-  if (ios.value || deferredPrompt) visible.value = true
+  if (ios || mac || deferredPrompt) visible.value = true
 }
 
 // 安装按钮:触发浏览器原生安装面板(无事件时按钮不出现,仅提示)
@@ -42,24 +42,25 @@ const install = async () => {
   visible.value = false
 }
 
-// iOS 无安装 API,点击"知道了"直接收起;提示文案已说明手动步骤
-const iosHint = () => {
-  visible.value = false
-  localStorage.setItem(DISMISS_KEY, '1')
-}
 const dismiss = () => {
   visible.value = false
   localStorage.setItem(DISMISS_KEY, '1')
 }
 
+const onInstallPrompt = (event) => {
+  event.preventDefault()
+  deferredPrompt = event
+  show()
+}
+
 onMounted(() => {
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault()
-    deferredPrompt = e
-    show()
-  })
-  // iOS 无 beforeinstallprompt,进入后稍候给出"添加到主屏幕"提示
-  setTimeout(show, 4000)
+  if (isNativeApp() || isHostedPage || alreadyInstalled()) return
+  window.addEventListener('beforeinstallprompt', onInstallPrompt)
+  if (ios || mac) timer = window.setTimeout(show, 4000)
+})
+onUnmounted(() => {
+  window.removeEventListener('beforeinstallprompt', onInstallPrompt)
+  window.clearTimeout(timer)
 })
 </script>
 

@@ -52,17 +52,20 @@ class ApiClient(
     internal suspend inline fun <reified T> authorized(
         crossinline operation: suspend (String) -> JsonElement?,
     ): T {
+        val generation = session.sessionGeneration
         val sent = session.validAccessToken()
             ?: throw ApiError.Business(401, "登录状态已失效，请重新登录")
         return try {
             decodeEnvelopeData<T>(operation(sent))
         } catch (e: ApiError) {
             if (!e.isUnauthorized) throw e
+            if (session.sessionGeneration != generation) throw e
             val renewed = session.refreshAfterUnauthorized(sent) ?: throw e
+            if (session.sessionGeneration != generation) throw e
             val data = try {
                 operation(renewed)
             } catch (e2: ApiError) {
-                if (e2.isUnauthorized) session.clearLocalSession()
+                if (e2.isUnauthorized && generation == session.sessionGeneration && session.accessTokenSnapshot() == renewed) session.clearLocalSession()
                 throw e2
             }
             decodeEnvelopeData<T>(data)

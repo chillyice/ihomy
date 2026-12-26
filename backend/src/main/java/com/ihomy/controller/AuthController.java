@@ -124,10 +124,10 @@ public class AuthController {
     }
 
     /**
-     * 获取桌面卡片令牌(Android 卡片 WorkManager 专用):原生侧存本地,凭它只读拉日程/天气。
+     * 获取桌面卡片令牌:原生侧只访问卡片白名单和今天的提醒完成操作。
      * 与壁纸令牌不同:不给 cookie(卡片走 Bearer,不该拿到 /files 读权),登出不吊销(§7.2)。
      */
-    @Operation(summary = "获取桌面卡片令牌(Android 卡片专用)")
+    @Operation(summary = "获取桌面卡片令牌")
     @OperationLog(module = "AUTH", operationType = "CREATE", description = "获取桌面卡片令牌", saveArgs = false)
     @PostMapping("/widget-token")
     public Result<Map<String, String>> widgetToken() {
@@ -138,7 +138,8 @@ public class AuthController {
 
     /** 登录/注册/刷新后把访问令牌放进 cookie:图片等静态资源请求带不了 Authorization 头,登录态靠它读 /files */
     private void attachAccessToken(HttpServletRequest request, HttpServletResponse response, Map<String, Object> data) {
-        Object token = data == null ? null : data.get("accessToken");
+        if (data == null || "WIDGET".equals(data.get("tokenType"))) return;
+        Object token = data.get("accessToken");
         if (token instanceof String s && !s.isBlank()) authCookie.attach(request, response, s);
     }
 

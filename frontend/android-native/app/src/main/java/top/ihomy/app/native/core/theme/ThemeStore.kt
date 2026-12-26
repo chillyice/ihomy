@@ -42,7 +42,7 @@ class InMemoryThemePreferences : ThemePreferences {
 
 /**
  * 主题状态:theme(warm / guangchen / liquid)× mode(dawn / dusk)+ autoMode。
- * 自动模式按本地时间 06:00–18:00 为晨,其余为暮(后续可换 /public/sun-info 的日出日落)。
+ * 自动模式使用 /public/sun-info 日表。日表不可用时按设备时间 06:00–18:00 兜底。
  */
 class ThemeStore(
     private val prefs: ThemePreferences,
@@ -92,10 +92,14 @@ class ThemeStore(
         }
     }
 
-    /** 页面恢复时调用:自动模式下按当前时间刷新晨暮 */
-    fun refreshAutoMode() {
+    /** 手动切换优先，晚到的日表不能覆盖用户刚选的模式。 */
+    fun refreshAutoMode(isNight: Boolean? = null) {
         if (!_autoMode.value) return
-        val derived = autoModeForHour(hourOf(clock()))
+        val derived = when (isNight) {
+            true -> ThemePalettes.DUSK
+            false -> ThemePalettes.DAWN
+            null -> autoModeForHour(hourOf(clock()))
+        }
         if (derived != _mode.value) {
             _mode.value = derived
         }

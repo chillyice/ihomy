@@ -15,7 +15,8 @@ import 'element-plus/es/components/loading/style/css'
 import { initTheme } from './theme'
 import { a11yClick } from './utils/a11y'
 import { isNativeApp } from './utils/platform'
-import { applyBootTokens, setBootTokens } from './stores/user'
+import { hostSession, isHostedPage } from './native/hostSession'
+import { applyBootTokens, setBootTokens, useUserStore } from './stores/user'
 import { useAppIconStore } from './stores/appIcon'
 import { watchServiceWorkerUpdates } from './utils/chunkHeal'
 
@@ -58,6 +59,28 @@ async function boot() {
   await preloadNativeSession()
   const app = createApp(App)
   app.use(createPinia())
+  if (isHostedPage) {
+    // 老版容器注入的资料不能带进新账号。凭证只保留在内存中。
+    for (const key of ['token', 'refreshToken', 'userInfo']) localStorage.removeItem(key)
+    const snapshot = await hostSession('open').catch(() => null)
+    if (!snapshot) {
+      const retry = document.createElement('button')
+      retry.textContent = i18n.global.t('common.retry')
+      retry.onclick = () => window.location.reload()
+      document.getElementById('app')?.replaceChildren(retry)
+      return
+    }
+    // 账号、家庭和强制改密由宿主维护，不在 WebView 再创建另一份身份。
+    router.beforeEach((to) => !['Login', 'ResetPassword', 'Settings'].includes(to.name))
+    useUserStore().$patch({ token: snapshot.accessToken, userInfo: snapshot.user })
+    if (snapshot.appearance) {
+      const { useThemeStore } = await import('./stores/theme')
+      useThemeStore().setPreference(snapshot.appearance, { sweep: false, persist: false })
+      window.addEventListener('ihomy-appearance', ({ detail }) => {
+        if (detail) useThemeStore().setPreference(detail, { sweep: false, persist: false })
+      })
+    }
+  }
   useAppIconStore().initialize()
   // 在权限守卫之后、游戏模块求值之前准备本机文件，直达链接和房间跳转走同一条路径。
   if (import.meta.env.MODE === 'app') {

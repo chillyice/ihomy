@@ -7,8 +7,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import top.ihomy.app.nativeclient.core.theme.Palette
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
@@ -26,43 +28,45 @@ private val IhomyShapes = Shapes(
 
 @Composable
 fun IhomyTheme(palette: Palette, content: @Composable () -> Unit) {
-    val colorScheme = if (palette.isDark) {
-        darkColorScheme(
+    val colorScheme = remember(palette) {
+        val base = if (palette.isDark) darkColorScheme() else lightColorScheme()
+        // 弹窗、底部面板、菜单和选中项也要使用站内纸色，避免套用 Material 的默认紫灰容器。
+        base.copy(
             primary = palette.brand,
             onPrimary = palette.brandText,
             primaryContainer = palette.card2,
             onPrimaryContainer = palette.text,
+            inversePrimary = palette.card,
             secondary = palette.leaf,
             onSecondary = palette.brandText,
+            secondaryContainer = palette.leafWash.compositeOver(palette.card),
+            onSecondaryContainer = palette.leafInk,
+            tertiary = palette.accent,
+            onTertiary = palette.brandText,
+            tertiaryContainer = palette.accent.copy(alpha = 0.12f).compositeOver(palette.card),
+            onTertiaryContainer = palette.accent,
             background = palette.bg,
             onBackground = palette.text,
             surface = palette.card,
             onSurface = palette.text,
             surfaceVariant = palette.card2,
             onSurfaceVariant = palette.text2,
+            surfaceTint = Color.Transparent,
+            surfaceBright = if (palette.isDark) palette.card2 else palette.card,
+            surfaceDim = if (palette.isDark) palette.bg else palette.bg2,
+            surfaceContainerLowest = palette.bg,
+            surfaceContainerLow = palette.card,
+            surfaceContainer = palette.card,
+            surfaceContainerHigh = palette.card,
+            surfaceContainerHighest = palette.card2,
+            inverseSurface = palette.text,
+            inverseOnSurface = palette.card,
             outline = palette.border,
             outlineVariant = palette.border,
             error = palette.danger,
-            onError = Color.White,
-        )
-    } else {
-        lightColorScheme(
-            primary = palette.brand,
-            onPrimary = palette.brandText,
-            primaryContainer = palette.card2,
-            onPrimaryContainer = palette.text,
-            secondary = palette.leaf,
-            onSecondary = palette.brandText,
-            background = palette.bg,
-            onBackground = palette.text,
-            surface = palette.card,
-            onSurface = palette.text,
-            surfaceVariant = palette.card2,
-            onSurfaceVariant = palette.text2,
-            outline = palette.border,
-            outlineVariant = palette.border,
-            error = palette.danger,
-            onError = Color.White,
+            onError = if (palette.isDark) palette.bg else Color.White,
+            errorContainer = palette.danger.copy(alpha = 0.12f).compositeOver(palette.card),
+            onErrorContainer = palette.danger,
         )
     }
     MaterialTheme(colorScheme = colorScheme, shapes = IhomyShapes) {

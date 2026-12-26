@@ -205,7 +205,7 @@ final class RoutingStore {
                 pendingScheduleDetailKind = kind.uppercased()
                 pendingScheduleDetailId = id
             }
-            open(.plan)
+            self.open(.plan)
         case "anniversary":
             open(.anniversary)
         case "book":
@@ -224,7 +224,7 @@ final class RoutingStore {
             open(.reminder)
         case "chat":
             pendingChatTarget = query.first(where: { $0.name == "target" })?.value
-            open(.chat)
+            self.open(.chat)
         case "health":
             open(.health)
         case "member":

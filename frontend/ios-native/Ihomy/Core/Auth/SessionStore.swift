@@ -23,6 +23,8 @@ final class SessionStore {
     private let http: HTTPClient
     private let storage: SessionStoring
     @ObservationIgnored private var refreshTask: Task<String, Error>?
+    @ObservationIgnored private var previousAccessToken: String?
+    private(set) var sessionGeneration = 0
 
     init(http: HTTPClient, storage: SessionStoring = KeychainStore.shared) {
         self.http = http
@@ -58,6 +60,7 @@ final class SessionStore {
         } else {
             state = .authenticated
         }
+        WidgetCredentials.synchronize(stored, http: http)
     }
 
     // MARK: - 登录 / 验证码
@@ -137,7 +140,9 @@ final class SessionStore {
 
     /// 业务 401 后调用:别的请求已续期则复用新令牌,否则发起单飞续期。
     func refreshAfterUnauthorized(sentToken: String) async -> String? {
-        if !accessToken.isEmpty && accessToken != sentToken && !JWT.isExpired(accessToken) {
+        // 只有同一次登录、同一家庭的上轮请求可复用刚刚续期的令牌。
+        guard sentToken == accessToken || sentToken == previousAccessToken else { return nil }
+        if sentToken != accessToken && !accessToken.isEmpty && !JWT.isExpired(accessToken) {
             return accessToken
         }
         if !refreshToken.isEmpty && !JWT.isExpired(refreshToken) {
@@ -151,16 +156,19 @@ final class SessionStore {
         if let existing = refreshTask {
             return try await existing.value
         }
+        let generation = sessionGeneration
         let task = Task { [weak self] () -> String in
-            guard let self else { throw CancellationError() }
-            return try await self.performRefresh()
+            guard let self, generation == self.sessionGeneration else { throw CancellationError() }
+            return try await self.performRefresh(generation: generation)
         }
         refreshTask = task
-        defer { refreshTask = nil }
+        defer {
+            if generation == sessionGeneration { refreshTask = nil }
+        }
         return try await task.value
     }
 
-    private func performRefresh() async throws -> String {
+    private func performRefresh(generation: Int) async throws -> String {
         let currentRefresh = refreshToken
         guard !currentRefresh.isEmpty else {
             clearLocalSession()
@@ -168,6 +176,9 @@ final class SessionStore {
         }
         do {
             let response: TokenResponse = try await http.post("/auth/refresh", body: RefreshRequest(refreshToken: currentRefresh))
+            guard generation == sessionGeneration else { throw CancellationError() }
+            let oldScope = familyScopeKey
+            previousAccessToken = accessToken
             accessToken = response.accessToken
             if let rotated = response.refreshToken, !rotated.isEmpty {
                 refreshToken = rotated
@@ -175,9 +186,18 @@ final class SessionStore {
             if let newUser = response.user {
                 user = newUser
             }
+            // 成员被移除时后端可切到备用家庭。保存新会话，终止旧家庭发出的请求。
+            let changed = familyScopeKey != oldScope || mustChangePassword
+            if changed {
+                invalidatePendingRequests()
+                LocalSchedules.shared.reset()
+            }
+            state = mustChangePassword ? .mustChangePassword : .authenticated
             persistSession()
+            if changed { throw CancellationError() }
             return accessToken
         } catch let error as APIError where error.isUnauthorized {
+            guard generation == sessionGeneration else { throw CancellationError() }
             clearLocalSession()
             throw error
         }
@@ -185,12 +205,23 @@ final class SessionStore {
 
     // MARK: - 本地会话
 
+    private func invalidatePendingRequests() {
+        PhotoBackupManager.shared.detach()
+        sessionGeneration += 1
+        previousAccessToken = nil
+        refreshTask?.cancel()
+        refreshTask = nil
+    }
+
     private func apply(_ response: TokenResponse) {
+        let oldScope = familyScopeKey
+        invalidatePendingRequests()
         accessToken = response.accessToken
         refreshToken = response.refreshToken ?? ""
         if let newUser = response.user {
             user = newUser
         }
+        if familyScopeKey != oldScope || mustChangePassword { LocalSchedules.shared.reset() }
         persistSession()
         state = (user?.mustChangePassword == true) ? .mustChangePassword : .authenticated
     }
@@ -200,29 +231,18 @@ final class SessionStore {
         if let data = try? JSONEncoder().encode(stored) {
             storage.save(data)
         }
-        syncWidgetCredentials()
+        WidgetCredentials.synchronize(stored, http: http)
     }
 
     func clearLocalSession() {
+        invalidatePendingRequests()
         accessToken = ""
         refreshToken = ""
         user = nil
         storage.delete()
         state = .loggedOut
-        syncWidgetCredentials()
-    }
-
-    // MARK: - 扩展与 Web 容器凭证同步
-
-    /// 卡片 / 锁屏 / 实时活动靠 App Group 里的 `widget_token` 调接口,随会话令牌一起维护。
-    private func syncWidgetCredentials() {
-        if accessToken.isEmpty {
-            IhomyPrefs.clearToken()
-        } else {
-            IhomyPrefs.token = accessToken
-            IhomyPrefs.scope = "\(user?.familyId ?? 0):\(user?.id ?? 0)"
-        }
-        IhomyWidgetStore.reloadWidgets()
+        LocalSchedules.shared.reset()
+        WidgetCredentials.clear()
     }
 
     /// 切换家庭 / 资料更新后整体替换服务端重签的会话。
@@ -235,19 +255,65 @@ final class SessionStore {
         user = newUser
         persistSession()
     }
+}
 
-    /// Web 容器内刷新 / 轮换令牌后回写原生会话,避免两边 refresh token 不一致互相踢下线。
-    func adoptWebTokens(accessToken newAccess: String, refreshToken newRefresh: String, userInfoJSON: String?) {
-        guard state == .authenticated else { return }
-        let access = newAccess.trimmingCharacters(in: .whitespacesAndNewlines)
-        let refresh = newRefresh.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !access.isEmpty, access != accessToken else { return }
-        accessToken = access
-        if !refresh.isEmpty { refreshToken = refresh }
-        if let userInfoJSON, let data = userInfoJSON.data(using: .utf8),
-           let decoded = try? JSONDecoder().decode(AuthUser.self, from: data) {
-            user = decoded
+/// 前台会话与后台任务共用签发入口。主凭证只用于申请卡片凭证，扩展仅读取 WIDGET。
+@MainActor
+enum WidgetCredentials {
+    private struct Grant: Decodable {
+        let refreshToken: String
+    }
+
+    private static var pending: Task<Void, Never>?
+
+    static func clear() {
+        pending?.cancel()
+        pending = nil
+        IhomyPrefs.clearToken()
+        IhomyWidgetStore.reloadWidgets()
+    }
+
+    @discardableResult
+    static func synchronize(_ stored: StoredSession?, http: HTTPClient) -> Task<Void, Never>? {
+        pending?.cancel()
+        pending = nil
+        guard let stored, let user = stored.user, let id = user.id, let family = user.familyId,
+              user.mustChangePassword != true,
+              (!stored.accessToken.isEmpty && !JWT.isExpired(stored.accessToken)) ||
+                (!stored.refreshToken.isEmpty && !JWT.isExpired(stored.refreshToken)) else {
+            clear()
+            return nil
         }
-        persistSession()
+        let scope = "\(family):\(id)"
+        let existing = IhomyPrefs.token
+        if scope != IhomyPrefs.scope || existing.isEmpty {
+            // 移除旧版写入共享偏好的 ACCESS、过期凭证及旧家庭卡片。
+            clear()
+        } else if IhomyTokenScope.matches(existing, type: "WIDGET", scope: scope, skew: 86400) {
+            return nil
+        }
+        guard IhomyTokenScope.matches(stored.accessToken, type: "ACCESS", scope: scope) else { return nil }
+
+        let task = Task {
+            defer {
+                if !Task.isCancelled { pending = nil }
+            }
+            do {
+                let grant: Grant = try await http.post("/auth/widget-token", body: [String: String](), token: stored.accessToken)
+                try Task.checkCancellation()
+                guard IhomyTokenScope.matches(grant.refreshToken, type: "WIDGET", scope: scope) else {
+                    clear()
+                    return
+                }
+                IhomyPrefs.setWidgetToken(grant.refreshToken, scope: scope)
+                await IhomyWidgetStore.syncAll()
+            } catch let error as APIError where error.isUnauthorized {
+                if !Task.isCancelled { clear() }
+            } catch {
+                // 弱网时保留同一家庭还有效的卡片，下一轮前后台同步再试。
+            }
+        }
+        pending = task
+        return task
     }
 }

@@ -138,6 +138,21 @@ enum WarmPaintedSurface {
     }
 }
 
+private extension View {
+    @ViewBuilder
+    func warmCardTone(dusk: Bool) -> some View {
+        // CSS brightness 是乘法，SwiftUI brightness 是加法。
+        if dusk {
+            self.colorMultiply(Color(white: 0.6))
+                .contrast(2.4)
+                .colorMultiply(Color(white: 0.44))
+                .saturation(0.72)
+        } else {
+            self.saturation(0.78)
+        }
+    }
+}
+
 struct WarmPaintedCardBackground: View {
     let palette: ThemePalette
     var surface: WarmPaintedSurface = .normal
@@ -146,9 +161,7 @@ struct WarmPaintedCardBackground: View {
         if palette.isWarm {
             Image(surface.imageName)
                 .resizable(capInsets: surface.capInsets, resizingMode: .stretch)
-                .saturation(palette.isWarmDusk ? 0.72 : 0.78)
-                .contrast(palette.isWarmDusk ? 2.4 : 1)
-                .brightness(palette.isWarmDusk ? -0.42 : 0)
+                .warmCardTone(dusk: palette.isWarmDusk)
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
         } else {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -170,9 +183,7 @@ struct WarmPaperHeaderBackground: View {
         if palette.isWarm {
             Image(surface.imageName)
                 .resizable(capInsets: surface.capInsets, resizingMode: .stretch)
-                .saturation(palette.isWarmDusk ? 0.72 : 0.78)
-                .contrast(palette.isWarmDusk ? 2.4 : 1)
-                .brightness(palette.isWarmDusk ? -0.42 : 0)
+                .warmCardTone(dusk: palette.isWarmDusk)
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
         } else {
             RoundedRectangle(cornerRadius: 16, style: .continuous)

@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import Combine
 import CryptoKit
 import Security
@@ -310,6 +311,226 @@ struct SettingsLightCard: View {
     }
 }
 
+// MARK: - 前台早安与屏保
+
+struct AutomaticDisplayRootKey: PreferenceKey {
+    static let defaultValue = "home"
+    static func reduce(value: inout String, nextValue: () -> String) { value = nextValue() }
+}
+
+enum AutomaticDisplayRules {
+    enum Surface: Equatable { case home, standby, blocked }
+    enum Phase: Equatable { case day, dim, night }
+
+    static func surface(route: NativeRoute?, home: Bool, active: Bool, loggedIn: Bool,
+                        role: String?, childMode: Bool, busy: Bool) -> Surface {
+        guard active, loggedIn, !busy, !childMode, role != "OPS", role != "CHILD" else { return .blocked }
+        guard let route else { return home ? .home : .standby }
+        // 仅允许常规浏览页，新接入的阅读、编辑、播放、通话、游戏与 Web 容器默认避让。
+        switch route {
+        case .album, .schedule, .task, .plan, .reminder, .anniversary, .member, .points,
+             .achievements, .notifications, .weather, .shareInbox, .recycle, .book, .item, .wish:
+            return .standby
+        default: return .blocked
+        }
+    }
+
+    static func morning(surface: Surface, enabled: Bool, today: String, last: String?) -> Bool {
+        surface == .home && enabled && !today.isEmpty && today != last
+    }
+
+    static func deadline(last: ContinuousClock.Instant, prefs: SettingsScreensaverPrefs) -> ContinuousClock.Instant? {
+        guard prefs.enabled else { return nil }
+        return last.advanced(by: .seconds(min(30, max(1, prefs.idleMinutes)) * 60))
+    }
+
+    static func phase(entered: Date, now: Date, calendar: Calendar = .current) -> Phase {
+        let hour = calendar.component(.hour, from: now)
+        if hour < 7 || hour >= 22 { return .night }
+        let sunrise = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: now) ?? entered
+        return now.timeIntervalSince(max(entered, sunrise)) >= 1800 ? .dim : .day
+    }
+}
+
+/// 只记录交互时间，不识别具体按键、不接管触摸，避免干扰列表滚动和边缘返回。
+private final class DisplayInputRecognizer: UIGestureRecognizer {
+    var activity: (() -> Void)?
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { activity?() }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { activity?() }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        activity?()
+        state = .failed
+    }
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent) {
+        activity?()
+        state = .failed
+    }
+}
+
+private struct DisplayInputMonitor: UIViewRepresentable {
+    let activity: () -> Void
+    var attach: (UIWindow?) -> Void = { _ in }
+
+    final class Host: UIView {
+        let input = DisplayInputRecognizer()
+        var attach: ((UIWindow?) -> Void)?
+        lazy var hover = UIHoverGestureRecognizer(target: self, action: #selector(pointerMoved(_:)))
+
+        @objc private func pointerMoved(_ recognizer: UIHoverGestureRecognizer) {
+            if recognizer.state == .changed { input.activity?() }
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            input.view?.removeGestureRecognizer(input)
+            hover.view?.removeGestureRecognizer(hover)
+            window?.addGestureRecognizer(input)
+            window?.addGestureRecognizer(hover)
+            attach?(window)
+        }
+    }
+
+    func makeUIView(context: Context) -> Host {
+        let host = Host()
+        host.isUserInteractionEnabled = false
+        host.input.cancelsTouchesInView = false
+        host.input.delaysTouchesBegan = false
+        host.input.delaysTouchesEnded = false
+        host.hover.cancelsTouchesInView = false
+        host.input.activity = activity
+        host.attach = attach
+        return host
+    }
+
+    func updateUIView(_ host: Host, context: Context) {
+        host.input.activity = activity
+        host.attach = attach
+    }
+
+    static func dismantleUIView(_ host: Host, coordinator: ()) {
+        host.input.activity = nil
+        host.attach = nil
+        host.input.view?.removeGestureRecognizer(host.input)
+        host.hover.view?.removeGestureRecognizer(host.hover)
+    }
+}
+
+/// 挂在已登录、已解锁的主壳。切换账号或家庭时随主壳销毁，不复用旧日程与照片。
+struct AutomaticDisplayModifier: ViewModifier {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var mobileRoot = "home"
+    @State private var keyboard = false
+    @State private var showing: Cover?
+    @State private var meter = Meter()
+
+    private enum Cover: String, Identifiable {
+        case morning, saver
+        var id: String { rawValue }
+    }
+
+    // 不让触摸移动引起整个主壳的 SwiftUI 重绘。只在到达原定截止时间后检查是否需要顺延。
+    private final class Meter {
+        weak var window: UIWindow?
+        var last = ContinuousClock.now
+        func reset() { last = .now }
+    }
+
+    private var location: (NativeRoute?, Bool) {
+        let router = env.router
+        if env.layout.isMobileLayout { return (router.mobilePath.last, mobileRoot == "home") }
+        if env.theme.theme == .warm { return (router.desktopPath.last, true) }
+        switch router.tab {
+        case .home: return (router.homePath.last, true)
+        case .album: return (router.albumPath.last, false)
+        case .schedule: return (router.schedulePath.last, false)
+        case .chat: return (.chat, false)
+        case .me: return (router.mePath.last, false)
+        }
+    }
+
+    private var surface: AutomaticDisplayRules.Surface {
+        let (route, home) = location
+        let session = env.session
+        let busy = keyboard || env.hostedPath != nil || env.mobileTabs.editorOpen || session.mustChangePassword
+            || env.router.pendingURL != nil || env.appLock.requiresLock(for: session.user?.id)
+        return AutomaticDisplayRules.surface(
+            route: route, home: home, active: scenePhase == .active, loggedIn: session.isLoggedIn,
+            role: session.user?.role, childMode: WarmFeatureGateVisibility.displayMode(userId: session.user?.id) == "child",
+            busy: busy
+        )
+    }
+
+    private var canPresent: Bool {
+        guard let window = meter.window, window.isKeyWindow,
+              window.rootViewController?.presentedViewController == nil,
+              showing == nil, surface != .blocked, !hasTextInput(window) else { return false }
+        let audio = AVAudioSession.sharedInstance()
+        return audio.mode != .voiceChat && audio.mode != .videoChat && !audio.isOtherAudioPlaying
+    }
+
+    private func hasTextInput(_ view: UIView) -> Bool {
+        if view.isFirstResponder && view is UITextInput { return true }
+        return view.subviews.contains(where: hasTextInput)
+    }
+
+    private var dayKey: String { "ihomy:morning:last:\(env.session.familyScopeKey)" }
+
+    func body(content: Content) -> some View {
+        content
+            .background(DisplayInputMonitor(activity: { meter.reset() }, attach: { meter.window = $0 }))
+            .onPreferenceChange(AutomaticDisplayRootKey.self) { mobileRoot = $0 }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
+            .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in
+                showing = nil
+                meter.reset()
+            }
+            .onChange(of: surface) { _, _ in showing = nil }
+            .task(id: surface) { await monitor() }
+            .fullScreenCover(item: $showing, onDismiss: { meter.reset() }) { cover in
+                switch cover {
+                case .morning:
+                    SettingsMorningPreviewView(
+                        prefs: .load(), sceneCondition: "auto", scenePeriod: "auto", automatic: true
+                    )
+                    .onAppear { SettingsLocalStore.setString(IhomyFormat.todayISO(), key: dayKey) }
+                case .saver:
+                    SettingsScreensaverPreviewView(prefs: .load(), automatic: true)
+                        .background(DisplayInputMonitor(activity: { showing = nil }))
+                        .statusBarHidden()
+                }
+            }
+    }
+
+    private func monitor() async {
+        guard surface != .blocked else { return }
+        meter.reset()
+        do {
+            // 等待冷启动导航和通知跳转完成。用户已开始操作时不抢占页面。
+            let started = meter.last
+            try await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled, started == meter.last, canPresent, AutomaticDisplayRules.morning(
+                surface: surface, enabled: SettingsMorningPrefs.load().enabled,
+                today: IhomyFormat.todayISO(), last: SettingsLocalStore.string(dayKey)
+            ) {
+                showing = .morning
+            }
+            while !Task.isCancelled {
+                let prefs = SettingsScreensaverPrefs.load()
+                guard let deadline = AutomaticDisplayRules.deadline(last: meter.last, prefs: prefs) else { return }
+                try await Task.sleep(until: deadline, clock: .continuous)
+                guard !Task.isCancelled else { return }
+                if AutomaticDisplayRules.deadline(last: meter.last, prefs: prefs) != deadline { continue }
+                if canPresent, SettingsScreensaverPrefs.load() == prefs { showing = .saver }
+                meter.reset()
+            }
+        } catch { /* 进入后台、锁定、退出或切换页面时取消此次计时。 */ }
+    }
+}
+
 // MARK: - 每日早安
 
 struct SettingsMorningPrefs: Equatable {
@@ -433,7 +654,7 @@ struct SettingsMorningCard: View {
                     .buttonStyle(WarmGhostButtonStyle(palette: palette))
                 }
 
-                SettingsTipText(text: "原生端暂未自动弹出每日早安；偏好保存在本机，可在这里真实预览。")
+                SettingsTipText(text: "开启后，每天首次在前台打开首页时显示一次。预览不计入当天次数。")
             }
         }
         .onChange(of: prefs) { _, newValue in
@@ -636,6 +857,7 @@ private struct SettingsMorningPreviewView: View {
     let prefs: SettingsMorningPrefs
     let sceneCondition: String
     let scenePeriod: String
+    var automatic = false
 
     @State private var weather: WarmWeather?
     @State private var todos: [ScheduleItem] = []
@@ -718,7 +940,7 @@ private struct SettingsMorningPreviewView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        TagChip(text: "预览 · \(sceneLabel)", tint: palette.brandText, wash: Color.white.opacity(0.18))
+                        TagChip(text: automatic ? sceneLabel : "预览 · \(sceneLabel)", tint: palette.brandText, wash: Color.white.opacity(0.18))
                         Spacer()
                         Button("关闭") { dismiss() }
                             .font(.system(size: 13, weight: .semibold))
@@ -1104,7 +1326,7 @@ struct SettingsScreensaverCard: View {
                 .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
 
                 SettingsTipText(text: "立即全屏展示一次,轻点即可退出。")
-                SettingsTipText(text: "原生端暂未自动触发全屏屏保；偏好会保存在本机，可在此真实预览。")
+                SettingsTipText(text: "仅在应用前台空闲时进入屏保。阅读、播放、通话、编辑和游戏时暂停计时，切到后台后重新计时。")
             }
         }
         .onChange(of: prefs) { _, newValue in
@@ -1131,6 +1353,8 @@ private struct SettingsScreensaverPreviewView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
     let prefs: SettingsScreensaverPrefs
+    var automatic = false
+    @State private var entered = Date()
 
     @State private var weather: WarmWeather?
     @State private var todos: [ScheduleItem] = []
@@ -1172,6 +1396,11 @@ private struct SettingsScreensaverPreviewView: View {
 
     private var visibleCards: [String] {
         SettingsScreensaverPrefs.cardOrder.filter { prefs.cards[$0] ?? true }
+    }
+
+    private var phase: AutomaticDisplayRules.Phase {
+        guard automatic, prefs.bg == "DEFAULT" else { return .day }
+        return AutomaticDisplayRules.phase(entered: entered, now: now)
     }
 
     var body: some View {
@@ -1304,10 +1533,18 @@ private struct SettingsScreensaverPreviewView: View {
                     .frame(maxWidth: .infinity)
             }
             .padding(20)
+            .opacity(phase == .day ? 1 : 0)
+            .accessibilityHidden(phase != .day)
+            Color.black.opacity(phase == .night ? 1 : (phase == .dim ? 0.65 : 0))
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
         }
+        .animation(.easeInOut(duration: 1.2), value: phase)
         .contentShape(Rectangle())
         .onTapGesture { dismiss() }
-        .task { await load() }
+        .task(id: phase) {
+            if phase == .day && !loaded { await load() }
+        }
         .onReceive(timer) { date in
             now = date
         }

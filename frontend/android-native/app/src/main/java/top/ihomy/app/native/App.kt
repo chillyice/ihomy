@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
@@ -53,6 +54,12 @@ import top.ihomy.app.nativeclient.features.health.HealthDataManager
 import top.ihomy.app.nativeclient.features.health.HealthPrefs
 import top.ihomy.app.nativeclient.features.health.HealthSharedScreen
 import top.ihomy.app.nativeclient.features.main.MainShell
+import top.ihomy.app.nativeclient.features.weather.SunInfo
+import top.ihomy.app.nativeclient.features.weather.isNightAt
+import top.ihomy.app.nativeclient.core.net.decodeEnvelopeData
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import top.ihomy.app.nativeclient.features.settings.AppUpdateDialogHost
 import top.ihomy.app.nativeclient.platform.AppUpdateManager
 import top.ihomy.app.nativeclient.platform.LiveController
@@ -68,6 +75,33 @@ fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = n
     val mode by env.themeStore.mode.collectAsState()
     val palette = remember(theme, mode) { ThemePalettes.palette(theme, mode) }
     val sessionState by env.session.state.collectAsState()
+    val autoMode by env.themeStore.autoMode.collectAsState()
+    val user = (sessionState as? SessionState.Authenticated)?.user
+    val focused = LocalWindowInfo.current.isWindowFocused
+    var sunInfo by remember(user?.id, user?.familyId) { mutableStateOf<SunInfo?>(null) }
+    LaunchedEffect(autoMode, focused, user?.id, user?.familyId) {
+        if (!autoMode || !focused) return@LaunchedEffect
+        var retryAfter = 0L
+        while (isActive) {
+            val now = System.currentTimeMillis()
+            if (sunInfo?.isNightAt(now) == null && now >= retryAfter) {
+                retryAfter = now + 5 * 60_000
+                try {
+                    sunInfo = if (user != null) {
+                        env.api.get<SunInfo>("/public/sun-info")
+                    } else {
+                        decodeEnvelopeData<SunInfo>(env.http.get("/public/sun-info"))
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // 无日表时用本地时钟，弱网下避免持续请求。
+                }
+            }
+            env.themeStore.refreshAutoMode(sunInfo?.isNightAt(System.currentTimeMillis()))
+            delay(60_000)
+        }
+    }
 
     val appContext = LocalContext.current.applicationContext
     val readingVersion by LocalPrefs.readingVersion.collectAsState()
@@ -149,12 +183,15 @@ fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = n
                         SessionState.Booting -> SplashScreen()
                         SessionState.LoggedOut -> key(authLinkKey) { LoginScreen() }
                         is SessionState.MustChangePassword -> ForcePasswordChangeScreen(user = state.user)
-                        is SessionState.Authenticated -> MainShell(
+                    is SessionState.Authenticated -> key(state.user?.id, state.user?.familyId) {
+                        // 切换家庭时清空返回栈、动态与旧家庭页面的异步任务。
+                        MainShell(
                             user = state.user,
                             deepLinkRaw = deepLinkRaw,
                             deepLinkTick = authLinkKey,
                             shareTick = shareTick,
                         )
+                    }
                     }
                 }
                 AppUpdateDialogHost()

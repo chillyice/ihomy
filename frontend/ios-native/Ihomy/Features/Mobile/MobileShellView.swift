@@ -21,7 +21,7 @@ struct MobileShellView: View {
     }
 
     private var currentWebPath: String {
-        currentRoute?.mobileWebPath ?? "/home"
+        env.hostedPath ?? currentRoute?.mobileWebPath ?? "/home"
     }
 
     private var isGameRoute: Bool {
@@ -140,7 +140,7 @@ struct MobileShellView: View {
             if isGameRoute {
                 // Web MobileGameChrome:游戏沉浸态页头/底栏全收起,只留左上角浮动返回。
                 Button {
-                    env.router.popMobile()
+                    if env.hostedBack?() != true { env.router.popMobile() }
                 } label: {
                     Image(systemName: "arrow.left")
                         .font(.system(size: 18, weight: .medium))
@@ -192,6 +192,7 @@ struct MobileShellView: View {
                 .zIndex(30)
         }
         .environment(\.locale, Locale(identifier: activeLocaleIdentifier))
+        .preference(key: AutomaticDisplayRootKey.self, value: activeRoot)
         .sheet(isPresented: $mobileTabs.editorOpen) {
             MobileTabEditorView()
                 .presentationDetents([.fraction(0.72)])

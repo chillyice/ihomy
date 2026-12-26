@@ -32,7 +32,7 @@ struct ScheduleItem: Decodable, Hashable, Identifiable {
     let appNotify: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case kind, title, date, time, days, calendar, done, doneToday, status, planId, itemKey, link
+        case kind, title, date, time, days, calendar, done, doneToday, status, planId, itemKey, key, link
         case memberNames, readOnly, shared, sharedFrom, source, period, content, lunarMonth, lunarDay, isLeap, appNotify
         case rawId = "id"
         case repeatType = "repeat"
@@ -52,7 +52,8 @@ struct ScheduleItem: Decodable, Hashable, Identifiable {
         doneToday = try? container.decode(Bool.self, forKey: .doneToday)
         status = try? container.decode(String.self, forKey: .status)
         planId = try? container.decode(Int64.self, forKey: .planId)
-        itemKey = try? container.decode(String.self, forKey: .itemKey)
+        itemKey = (try? container.decode(String.self, forKey: .itemKey))
+            ?? (try? container.decode(String.self, forKey: .key))
         link = try? container.decode(String.self, forKey: .link)
         memberNames = try? container.decode([String].self, forKey: .memberNames)
         readOnly = try? container.decode(Bool.self, forKey: .readOnly)
@@ -65,6 +66,34 @@ struct ScheduleItem: Decodable, Hashable, Identifiable {
         lunarDay = try? container.decode(Int.self, forKey: .lunarDay)
         isLeap = try? container.decode(Int.self, forKey: .isLeap)
         appNotify = try? container.decode(Bool.self, forKey: .appNotify)
+    }
+
+    init(deviceID: Int64, title: String, date: String, time: String?) {
+        kind = "DEVICE_CALENDAR"
+        rawId = deviceID
+        self.title = title
+        self.date = date
+        self.time = time
+        source = "DEVICE_CALENDAR"
+        readOnly = true
+        appNotify = false
+        days = nil
+        calendar = nil
+        repeatType = nil
+        done = nil
+        doneToday = nil
+        status = nil
+        planId = nil
+        itemKey = nil
+        link = nil
+        memberNames = nil
+        shared = nil
+        sharedFrom = nil
+        period = nil
+        content = nil
+        lunarMonth = nil
+        lunarDay = nil
+        isLeap = nil
     }
 
     var identity: String { "\(kind)-\(rawId ?? 0)-\(date ?? "")-\(time ?? "")" }

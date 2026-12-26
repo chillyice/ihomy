@@ -110,7 +110,8 @@ export function periodsPaid(firstPayDate, today = new Date()) {
   if (!f || !t) return 0
   let n = t.y * 12 + t.m - (f.y * 12 + f.m)
   if (n < 0) return 0
-  if (t.d < f.d) n -= 1 // 当月还款日还没到
+  const dueDay = Math.min(f.d, new Date(Date.UTC(t.y, t.m, 0)).getUTCDate())
+  if (t.d < dueDay) n -= 1 // 31 日还款在短月取月末，与 periodDate 一致
   return Math.max(0, n + 1)
 }
 
@@ -1050,7 +1051,7 @@ function runLedgerC({ amountC, months, method, rate0, firstDays, firstPaymentC, 
       transition: Boolean(transition),
       prepayInterest: 0,
       prepayDays: 0,
-      events: flags,
+      events: [], // 本期结束后发生的事件在下一轮处理，避免上期标记重复出现
     })
   }
   if (remain <= 0 && !settledAt) settledAt = rows.length ? rows[rows.length - 1].period : 0
@@ -1260,11 +1261,12 @@ export function ledgerSnapshot(ledger, paidPeriods) {
   const paidRows = ledger.rows.slice(0, paid)
   const settled = Boolean(ledger.settled) && paid >= ledger.settledAt
   // 已还 0 期时的「剩余本金」就是贷款本金(第 1 期还没扣)
-  const balance = paid === 0 ? ledger.rows[0].principal + ledger.rows[0].balance : paidRows[paidRows.length - 1].balance
+  const balance = paid === 0 ? round2(ledger.summary.totalPrincipal + ledger.summary.prepaidTotal) : paidRows[paidRows.length - 1].balance
   const next = ledger.rows[paid]
   return {
     paidPeriods: paid,
     settled,
+    settledAt: ledger.settledAt,
     balance,
     remainingPeriods: settled ? 0 : Math.max(0, ledger.rows.length - paid),
     currentPayment: settled ? 0 : next ? next.payment : 0,

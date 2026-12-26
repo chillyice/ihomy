@@ -40,6 +40,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -122,16 +124,33 @@ private fun rememberPaintedBitmap(@DrawableRes resId: Int): ImageBitmap? {
     }
 }
 
-/**
- * 把 9 宫格卡纸铺在当前绘制区域内(CSS `border-image ... fill / widths stretch`)。
- * 暗色暖居的 CSS filter 用一层卡色半透明压暗近似(brightness .6 contrast 2.4 brightness .44)。
- */
+// main.css 的卡纸色调只处理图像 RGB，保留纸边的透明度。
+// 暮色顺序为 brightness(.6) contrast(2.4) brightness(.44) saturate(.72)。
+private fun paperTone(dark: Boolean): ColorFilter {
+    val saturation = if (dark) 0.72f else 0.78f
+    val gain = if (dark) 0.6f * 2.4f * 0.44f else 1f
+    val offset = if (dark) 255f * (1f - 2.4f) * 0.5f * 0.44f else 0f
+    val channel = saturation * gain
+    val gray = (1f - saturation) * gain
+    val red = 0.213f * gray
+    val green = 0.715f * gray
+    val blue = 0.072f * gray
+    return ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+        red + channel, green, blue, 0f, offset,
+        red, green + channel, blue, 0f, offset,
+        red, green, blue + channel, 0f, offset,
+        0f, 0f, 0f, 1f, 0f,
+    )))
+}
+
+/** 把 9 宫格卡纸铺在当前绘制区域内(CSS `border-image ... fill / widths stretch`)。 */
 @Composable
 fun Modifier.paintedPaper(
     paper: PaintedPaper = PaintedPaper.Card,
     palette: Palette = LocalPalette.current,
 ): Modifier {
     val bitmap = rememberPaintedBitmap(paper.resId)
+    val tone = remember(palette.isDark) { paperTone(palette.isDark) }
     val density = LocalDensity.current.density
     if (bitmap == null) {
         return background(palette.card)
@@ -162,6 +181,7 @@ fun Modifier.paintedPaper(
                 if (swPart > 0f && shPart > 0f && dwPart > 0f && dhPart > 0f) {
                     drawImage(
                         image = bitmap,
+                        colorFilter = tone,
                         srcOffset = IntOffset(sx.toInt(), sy.toInt()),
                         srcSize = IntSize(swPart.toInt(), shPart.toInt()),
                         dstOffset = IntOffset(dx.toInt(), dy.toInt()),
@@ -169,9 +189,6 @@ fun Modifier.paintedPaper(
                     )
                 }
             }
-        }
-        if (palette.isDark) {
-            drawRect(palette.card.copy(alpha = 0.5f), size = size)
         }
     }
 }

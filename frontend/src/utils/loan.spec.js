@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import ledgerCases from '../../../backend/src/test/resources/loan-ledger-cases.json'
 import {
   calculateLoan,
   prepaymentComparison,
@@ -279,6 +280,21 @@ describe('提前还款过渡期按日计息', () => {
 })
 
 describe('日期工具', () => {
+  it('与服务端共用逐期样例，核对月末、利率、还款账户与提前还款', () => {
+    for (const { name, loan, rows } of ledgerCases) {
+      const ledger = loanLedger(loanEngineInput(loan))
+      expect(ledger.valid, name).toBe(true)
+      expect(ledgerSnapshot(ledger, 0).balance, name).toBe(loan.amount)
+      expect(ledger.rows.length, name).toBe(rows.length)
+      for (const { period, dueDate, accountId, ...amounts } of rows) {
+        expect(ledger.rows[period - 1], name).toMatchObject({ period, ...amounts })
+        expect(periodDate(loan.firstPayDate, period), name).toBe(dueDate)
+        expect(periodsPaid(loan.firstPayDate, dueDate), name).toBe(period)
+        expect(loanAccountOfPeriod(loan, period), name).toBe(accountId)
+      }
+    }
+  })
+
   it('periodsPaid 首期还款日当天即算已还 1 期', () => {
     expect(periodsPaid('2026-01-31', '2026-01-31')).toBe(1)
     expect(periodsPaid('2026-01-31', '2026-01-30')).toBe(0)

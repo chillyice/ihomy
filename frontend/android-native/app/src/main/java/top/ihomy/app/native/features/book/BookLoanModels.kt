@@ -63,8 +63,8 @@ internal fun loanPercent2(value: Double): String = String.format(Locale.US, "%.2
 
 internal fun loanCardViews(loans: List<LoanItem>, today: LocalDate = LocalDate.now()): List<LoanView> =
     loans.map { loan ->
-        val ledger = loanLedger(loanEngineInput(loan))
-        val paid = if (!loan.firstPayDate.isNullOrBlank()) periodsPaid(loan.firstPayDate, today) else 0
+        val ledger = loan.ledger ?: loanLedger(loanEngineInput(loan))
+        val paid = loan.paidPeriods ?: periodsPaid(loan.firstPayDate, today)
         val snapshot = ledgerSnapshot(ledger, paid)
         LoanView(
             key = loan.id.toString(),

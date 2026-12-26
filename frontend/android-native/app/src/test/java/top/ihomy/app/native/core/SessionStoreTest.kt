@@ -300,31 +300,24 @@ class SessionStoreTest {
     }
 
     @Test
-    fun applyFromWebUpdatesTokensUserAndPersists() = runTest {
-        seed(validToken(), "r1")
+    fun lateRefreshCannotRestoreLoggedOutSession() = runTest {
+        val token = validToken()
+        seed(token, jwt(now / 1000 + 86_400))
         val session = newSession()
         session.bootstrap()
-        val newAccess = validToken()
-
-        val changed = session.applyFromWeb(
-            accessToken = newAccess,
-            refreshToken = "r-web",
-            userInfoJson = """{"id":9,"username":"webuser","nickname":"网页登录","role":"MEMBER"}""",
+        server.enqueue(
+            json("""{"code":0,"data":{"accessToken":"late","refreshToken":"r-late"}}""")
+                .setBodyDelay(200, TimeUnit.MILLISECONDS),
         )
-        assertTrue(changed)
-        assertEquals(newAccess, session.accessTokenSnapshot())
-        assertEquals("r-web", session.refreshTokenSnapshot())
-        assertEquals("网页登录", session.currentUserSnapshot()?.nickname)
-        assertEquals("MEMBER", session.currentUserSnapshot()?.role)
-        assertTrue(storage.read()!!.contains("r-web"))
-
-        // 相同令牌不再重复覆盖
-        assertFalse(session.applyFromWeb(newAccess, "r-web", null))
-        // 空白 access 直接忽略
-        assertFalse(session.applyFromWeb("", "r-x", null))
-        // 不识别的 userInfo 不影响令牌同步
-        assertTrue(session.applyFromWeb(validToken(), "r2", "not-json"))
-        assertEquals("r2", session.refreshTokenSnapshot())
+        val pending = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            session.refreshAfterUnauthorized(token)
+        }
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS))
+        session.clearLocalSession()
+        assertNull(pending.await())
+        assertNull(storage.read())
+        assertEquals("", session.accessTokenSnapshot())
+        assertEquals(SessionState.LoggedOut, session.state.value)
     }
 
     @Test

@@ -2,13 +2,19 @@
      文案只讲用户能做什么,不写内部机制;支持项改 i18n androidApp.*。 -->
 <template>
   <div class="page">
-    <Breadcrumb :items="[{ label: $t('androidApp.title') }]" />
+    <Breadcrumb :items="[{ label: $t(mac ? 'settings.health.appDownload' : 'androidApp.title') }]" />
 
     <PageToolbar>
       <div class="tb-left">
-        <span class="section-label">{{ $t('androidApp.title') }}</span>
+        <span class="section-label">{{ $t(mac ? 'settings.health.appDownload' : 'androidApp.title') }}</span>
       </div>
     </PageToolbar>
+
+    <section v-if="mac" class="card app-sec">
+      <h3 class="app-h paper-heading">{{ $t('pwa.macTitle') }}</h3>
+      <p class="app-p">{{ $t('pwa.macHint') }}</p>
+      <router-link to="/home">{{ $t('pwa.macHome') }}</router-link>
+    </section>
 
     <section class="card app-hero paper-surface">
       <div class="app-hero-text">
@@ -76,6 +82,7 @@ import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import { serverUrl } from '@/utils/assetUrl'
 
+const mac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2
 const info = ref(null)
 
 const version = computed(() => info.value?.version || '')

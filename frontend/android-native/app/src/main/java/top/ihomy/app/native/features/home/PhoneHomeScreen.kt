@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +28,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -162,7 +164,7 @@ internal fun PhoneHomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = if (warm) 12.dp else 80.dp),
+            contentPadding = PaddingValues(bottom = if (warm) 12.dp else 24.dp),
         ) {
             val doorFamily = family
             val showDoorSign = doorFamily != null && !doorFamily.coverImage.isNullOrBlank() &&
@@ -408,23 +410,22 @@ private fun PhoneFeedCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 10f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .horizontalScroll(rememberScrollState()),
+                            .clip(RoundedCornerShape(10.dp)),
                     ) {
-                        val imageWidth = maxWidth * 0.94f
-                        Row(
+                        // 先按卡片的有限宽度取 94%，让下一张照片露边并在滑动后吸附。
+                        HorizontalPager(
+                            state = rememberPagerState(pageCount = { item.urls.size }),
+                            pageSize = PageSize.Fixed(maxWidth * 0.94f),
+                            pageSpacing = 6.dp,
                             modifier = Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            item.urls.forEachIndexed { idx, url ->
-                                AsyncImage(
-                                    model = AppConfig.fileUrl(url),
-                                    contentDescription = item.descriptions.getOrNull(idx)
-                                        ?.takeIf { it.isNotBlank() } ?: "照片",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.width(imageWidth).fillMaxHeight(),
-                                )
-                            }
+                        ) { idx ->
+                            AsyncImage(
+                                model = AppConfig.fileUrl(item.urls[idx]),
+                                contentDescription = item.descriptions.getOrNull(idx)
+                                    ?.takeIf { it.isNotBlank() } ?: "照片",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
                 } else if (cover != null) {

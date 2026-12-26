@@ -225,6 +225,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { usePlaybackLighting } from '@/utils/useSunLight'
 import { recordDoing } from '@/utils/lastDoing'
+import { epubProgress, epubTarget } from '@/utils/epubLocation'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 const props = defineProps({ book: Object })
@@ -253,6 +254,13 @@ const charsPerPage = 3000
 
 // EPUB reader state
 let epubRendition = null
+let restoredEpubCfi
+let epubReady = false
+
+async function displayEpubPosition(cfi, progress) {
+  const target = await epubTarget(epubBook, cfi, progress)
+  if (target !== undefined && epubRendition) await epubRendition.display(target)
+}
 let epubBook = null
 
 // PDF reader state(pdf.js 动态加载,worker 为 ?url 资源,仅打开 PDF 时拉取)
@@ -313,9 +321,9 @@ onMounted(async () => {
     try {
       borrow.value = await libraryApi.getBorrow(props.book.id)
       // Restore reading position
-      if (borrow.value?.cfi) {
+      if (borrow.value?.cfi || (props.book.fileFormat === 'EPUB' && borrow.value?.progress)) {
         if (props.book.fileFormat === 'EPUB' && epubRendition) {
-          epubRendition.display(borrow.value.cfi)
+          await displayEpubPosition(borrow.value.cfi, borrow.value.progress)
         } else if (props.book.fileFormat === 'TXT') {
           const page = parseInt(borrow.value.cfi)
           if (!isNaN(page) && page < totalPages.value) txtPage.value = page
@@ -335,6 +343,9 @@ onMounted(async () => {
     }
   }
 
+  restoredEpubCfi = epubRendition?.location?.start?.cfi
+  epubReady = true
+
   // Observe dark mode changes
   darkObserver = new MutationObserver(() => {
     isDark.value = document.documentElement.classList.contains('dark')
@@ -349,6 +360,7 @@ onMounted(async () => {
 let darkObserver = null
 onBeforeUnmount(() => {
   saveProgress()
+  epubReady = false
   if (epubRendition) epubRendition.destroy()
   if (darkObserver) darkObserver.disconnect()
   if (pdfObserver) pdfObserver.disconnect()
@@ -379,7 +391,7 @@ const initEpub = async () => {
   try {
     const ePub = (await import('epubjs')).default
     epubBook = ePub(props.book.fileUrl)
-    epubRendition = epubBook.renderTo(epubRef.value, { width: '100%', height: '100%', allowScriptedContent: true })
+    epubRendition = epubBook.renderTo(epubRef.value, { width: '100%', height: '100%', allowScriptedContent: false })
     await epubRendition.display()
     applyEpubTheme()
 
@@ -390,11 +402,15 @@ const initEpub = async () => {
     // Track location changes
     epubRendition.on('relocated', (location) => {
       const cfi = location.start.cfi
-      const percentage = location.start.percentage
-      // Update progress
-      if (userStore.isLoggedIn) {
-        libraryApi.updateBorrow(props.book.id, { progress: Math.round(percentage * 100), cfi }).catch(() => {})
-      }
+      // 初始化与恢复位置时，不用首屏覆盖另一台设备保存的位置。
+      if (!epubReady || !cfi || !userStore.isLoggedIn) return
+      if (restoredEpubCfi === undefined) restoredEpubCfi = cfi
+      if (cfi === restoredEpubCfi) return
+      const progress = epubProgress(epubBook, location.start)
+      restoredEpubCfi = cfi
+      libraryApi.updateBorrow(props.book.id, { progress, cfi }).catch(() => {
+        if (restoredEpubCfi === cfi) restoredEpubCfi = null
+      })
     })
   } catch (e) {
     ElMessage.error(t('library.loadFailed'))
@@ -686,7 +702,7 @@ const deleteBookmark = async (id) => {
 
 const goToBookmark = (bm) => {
   if (props.book.fileFormat === 'EPUB' && epubRendition) {
-    epubRendition.display(bm.cfi)
+    displayEpubPosition(bm.cfi).catch(() => ElMessage.warning(t('library.loadFailed')))
   } else if (props.book.fileFormat === 'TXT') {
     const page = parseInt(bm.cfi)
     if (!isNaN(page)) txtPage.value = page
@@ -761,8 +777,9 @@ const saveProgress = async () => {
   let cfi = null
   let progress = null
   if (props.book.fileFormat === 'EPUB' && epubRendition?.location) {
-    cfi = epubRendition.location.start?.cfi
-    progress = Math.round((epubRendition.location.start?.percentage || 0) * 100)
+    const start = epubRendition.location.start
+    if (epubReady && restoredEpubCfi !== undefined && start?.cfi !== restoredEpubCfi) cfi = start?.cfi
+    progress = start && epubProgress(epubBook, start)
   } else if (props.book.fileFormat === 'TXT') {
     cfi = String(txtPage.value)
     progress = Math.round((txtPage.value / totalPages.value) * 100)

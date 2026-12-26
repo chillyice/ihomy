@@ -73,9 +73,9 @@ internal fun BookLedgerTab(
     var expandedYear by remember { mutableStateOf<Int?>(null) }
     var retryTick by remember { mutableStateOf(0) }
 
-    // 净资产三项:账户资金(随总账加载)+ 理财持仓本金 + 贷款剩余本金;null = 未取到 → 整张卡不渲染
-    var investPrincipal by remember { mutableStateOf(0.0) }
-    var loanRemaining by remember { mutableStateOf<Double?>(null) }
+    val familyId = env.session.currentUserSnapshot()?.familyId
+    var netSnapshot by remember(familyId, canSeeNetWorth) { mutableStateOf<LoanNetWorth?>(null) }
+    var netError by remember(familyId, canSeeNetWorth) { mutableStateOf("") }
     var pendingCsvText by remember { mutableStateOf<String?>(null) }
 
     val csvSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -115,21 +115,18 @@ internal fun BookLedgerTab(
     }
 
     // 净资产与总账范围无关,只在进入页签/整页刷新时取一次(与 Web loadNetWorth 同口径)
-    LaunchedEffect(reloadKey, canSeeNetWorth) {
+    LaunchedEffect(reloadKey, canSeeNetWorth, familyId, retryTick) {
+        netSnapshot = null
+        netError = ""
         if (!canSeeNetWorth) {
-            loanRemaining = null
+            netError = "查看净资产需要贷款查看权限。"
             return@LaunchedEffect
         }
-        try {
-            val result = coroutineScope {
-                val financeDeferred = async { env.api.get<List<FinanceProduct>>("/finance/list") }
-                val loanDeferred = async { env.api.get<List<LoanItem>>("/loan/list") }
-                financeDeferred.await() to loanDeferred.await()
-            }
-            investPrincipal = summarizePortfolio(result.first).holdingPrincipal
-            loanRemaining = totalRemainingPrincipal(result.second)
-        } catch (_: Throwable) {
-            loanRemaining = null
+        val snapshot = runCatching { loadLoanNetWorth(env.api) }.getOrNull()
+        if (snapshot?.available == true) {
+            netSnapshot = snapshot
+        } else {
+            netError = if (snapshot?.reason == "INVALID_LOAN") "请核对贷款分期数据后查看净资产。" else "净资产暂时加载失败。"
         }
     }
 
@@ -471,18 +468,18 @@ internal fun BookLedgerTab(
         }
 
         // 净资产:账户资金 + 理财持仓 − 贷款剩余本金(只有取到贷款剩余本金才渲染)
-        val netDebt = loanRemaining
-        if (netDebt != null) {
+        val snapshot = netSnapshot
+        if (netError.isNotEmpty()) Text(netError, color = palette.text3)
+        if (snapshot?.net != null && snapshot.fund != null && snapshot.invest != null && snapshot.debt != null) {
             Spacer(Modifier.height(14.dp))
-            val netWorthValue = netWorth(fundTotal, investPrincipal, netDebt)
             EpCard(padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp), radius = 12.dp) {
                 SectionLabel(text = "净资产")
                 val cols = if (isTablet) 4 else 2
                 val items = listOf(
-                    NetWorthData("账户资金", "¥${money(fundTotal)}", false, false),
-                    NetWorthData("理财持仓", "¥${money(investPrincipal)}", false, false),
-                    NetWorthData("贷款剩余本金", "−¥${money(netDebt)}", netDebt > 0, false),
-                    NetWorthData("净资产", "¥${money(netWorthValue)}", false, true),
+                    NetWorthData("账户资金", "¥${money(snapshot.fund)}", false, false),
+                    NetWorthData("理财持仓", "¥${money(snapshot.invest)}", false, false),
+                    NetWorthData("贷款剩余本金", "−¥${money(snapshot.debt)}", snapshot.debt > 0, false),
+                    NetWorthData("净资产", "¥${money(snapshot.net)}", false, true),
                 )
                 items.chunked(cols).forEachIndexed { chunkIndex, chunk ->
                     if (chunkIndex > 0) Spacer(Modifier.height(10.dp))

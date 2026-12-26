@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
 import com.ihomy.common.ResultCode;
+import com.ihomy.dto.AlbumBackupDTO;
 import com.ihomy.dto.AlbumDTO;
 import com.ihomy.dto.PhotoBackupResult;
 import com.ihomy.dto.PhotoDTO;
@@ -52,8 +53,8 @@ public class AlbumService {
     /** 天气生图落库相册:与前端 useWeatherBg 的 ALBUM_NAME 一致(天气图回退时从这里取最新一张) */
     private static final String AI_IMAGE_ALBUM = "AI 生图";
 
-    /** 备份相册标识:android:&lt;设备标识&gt;(与前端约定的稳定键,服务端只校验形状) */
-    private static final Pattern BACKUP_KEY = Pattern.compile("android:[A-Za-z0-9_-]{1,56}");
+    /** 备份相册标识:沿用已分配的稳定键，不从历史前缀推断设备平台 */
+    private static final Pattern BACKUP_KEY = Pattern.compile(AlbumBackupDTO.KEY_PATTERN);
     /** 客户端算的 SHA-256(小写十六进制) */
     private static final Pattern CHECKSUM = Pattern.compile("[a-f0-9]{64}");
 

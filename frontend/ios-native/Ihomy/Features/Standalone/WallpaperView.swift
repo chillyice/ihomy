@@ -134,10 +134,7 @@ struct WallpaperView: View {
     }
 
     private var activeMode: IhomyMode {
-        if pref.autoMode {
-            let hour = Calendar.current.component(.hour, from: Date())
-            return (hour >= 6 && hour < 18) ? .dawn : .dusk
-        }
+        if pref.autoMode, let solarMode = env.theme.sunlightMode { return solarMode }
         return pref.mode == "dusk" ? .dusk : .dawn
     }
 

@@ -5,10 +5,6 @@
 
 package top.ihomy.app.nativeclient.features.album
 
-import android.app.Activity
-import android.content.Intent
-import android.graphics.Bitmap
-import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -310,49 +306,20 @@ internal fun AlbumDetailContent(
         }
     }
 
-    val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode != Activity.RESULT_OK) {
-            // 用户取消拍照属正常操作,不提示(对齐 Web capturePhoto 的 cancel 分支)
-            capturing = false
-            return@rememberLauncherForActivityResult
-        }
-        @Suppress("DEPRECATION")
-        val bitmap = result.data?.extras?.get("data") as? Bitmap
-        if (bitmap == null) {
-            capturing = false
-            toast(context, AlbumText.CAPTURE_FAILED)
-            return@rememberLauncherForActivityResult
-        }
-        scope.launch {
-            try {
-                uploadAlbumBitmap(env, context, albumId, bitmap)
-                toast(context, AlbumText.UPLOAD_SUCCESS)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                toast(context, errorText(e, AlbumText.CAPTURE_FAILED))
-            } finally {
-                capturing = false
-                reload()
-                onAlbumChanged()
-            }
-        }
-    }
-
-    val canCapture = remember {
-        runCatching {
-            Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity(context.packageManager) != null
-        }.getOrDefault(false)
-    }
-
-    fun launchCapture() {
-        if (capturing) return
+    val canCapture = remember(context) { hasCameraApp(context) }
+    val launchCapture = rememberCameraCapture { file ->
         capturing = true
         try {
-            captureLauncher.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
-        } catch (_: Exception) {
+            uploadCameraPhoto(env, albumId, file)
+            toast(context, AlbumText.UPLOAD_SUCCESS)
+            reload()
+            onAlbumChanged()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            toast(context, errorText(e, AlbumText.CAPTURE_FAILED))
+        } finally {
             capturing = false
-            toast(context, AlbumText.CAPTURE_FAILED)
         }
     }
 

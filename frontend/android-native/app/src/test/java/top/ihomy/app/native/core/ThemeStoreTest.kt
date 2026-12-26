@@ -7,10 +7,31 @@ import org.junit.Test
 import top.ihomy.app.nativeclient.core.theme.InMemoryThemePreferences
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 import top.ihomy.app.nativeclient.core.theme.ThemeStore
+import top.ihomy.app.nativeclient.features.weather.SolarSlot
+import top.ihomy.app.nativeclient.features.weather.SunInfo
+import top.ihomy.app.nativeclient.features.weather.isNightAt
 import java.time.LocalDate
 import java.time.ZoneId
 
 class ThemeStoreTest {
+    @Test
+    fun usesSolarTimelineAndIgnoresLateSamplesAfterManualSwitch() {
+        val now = millisAtHour(18)
+        val info = SunInfo(
+            timeline = listOf(SolarSlot(epochMillis = now, altitude = 0.0)),
+            nextMidnight = SolarSlot(epochMillis = now + 300_000, altitude = -2.0),
+        )
+        val store = ThemeStore(InMemoryThemePreferences()) { now }
+        store.refreshAutoMode(info.isNightAt(now + 60_000))
+        assertEquals(ThemePalettes.DAWN, store.mode.value)
+        store.refreshAutoMode(info.isNightAt(now + 240_000))
+        assertEquals(ThemePalettes.DUSK, store.mode.value)
+        assertEquals(null, info.isNightAt(now + 300_000))
+        store.setMode(ThemePalettes.DAWN)
+        store.refreshAutoMode(isNight = true)
+        assertEquals(ThemePalettes.DAWN, store.mode.value)
+    }
+
     private fun millisAtHour(hour: Int): Long =
         LocalDate.of(2026, 12, 25)
             .atTime(hour, 30)

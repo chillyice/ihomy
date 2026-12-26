@@ -62,6 +62,10 @@ class SessionStore(
 
     fun currentUserSnapshot(): AuthUser? = user
 
+    @Volatile
+    var sessionGeneration = 0L
+        private set
+
     // MARK: - 启动恢复
 
     suspend fun bootstrap() {
@@ -207,6 +211,7 @@ class SessionStore(
     }
 
     private suspend fun performRefresh(): String {
+        val started = sessionGeneration
         val currentRefresh = refreshToken
         if (currentRefresh.isEmpty()) {
             clearLocalSession()
@@ -218,6 +223,7 @@ class SessionStore(
                 json.encodeToString(RefreshRequest(currentRefresh)),
             )
             val response = decodeEnvelopeData<TokenResponse>(element)
+            if (started != sessionGeneration) throw ApiError.Business(409, "登录状态已变化")
             accessToken = response.accessToken
             if (!response.refreshToken.isNullOrEmpty()) {
                 refreshToken = response.refreshToken
@@ -234,7 +240,7 @@ class SessionStore(
             }
             return accessToken
         } catch (e: ApiError) {
-            if (e.isUnauthorized) clearLocalSession()
+            if (e.isUnauthorized && started == sessionGeneration) clearLocalSession()
             throw e
         }
     }
@@ -242,6 +248,7 @@ class SessionStore(
     // MARK: - 家庭切换(返回新令牌)
 
     suspend fun switchFamily(familyId: Long, setDefault: Boolean): AuthUser? {
+        val started = sessionGeneration
         val token = validAccessToken() ?: throw ApiError.Business(401, "登录状态已失效，请重新登录")
         val element = http.postJson(
             "/auth/family/switch",
@@ -249,43 +256,15 @@ class SessionStore(
             token = token,
         )
         val response = decodeEnvelopeData<TokenResponse>(element)
+        if (started != sessionGeneration) throw ApiError.Business(409, "登录状态已变化")
         applyTokenResponse(response)
         return user
-    }
-
-    // MARK: - WebView 容器令牌回写
-
-    /**
-     * Web 页面内续期/切家庭后把 localStorage 里的新令牌同步回原生会话。
-     * 仅在令牌确实变化时覆盖,返回是否发生了同步。
-     */
-    fun applyFromWeb(accessToken: String, refreshToken: String, userInfoJson: String?): Boolean {
-        if (accessToken.isEmpty()) return false
-        val sameTokens = accessToken == this.accessToken &&
-            (refreshToken.isEmpty() || refreshToken == this.refreshToken)
-        if (sameTokens) return false
-        this.accessToken = accessToken
-        if (refreshToken.isNotEmpty()) this.refreshToken = refreshToken
-        if (!userInfoJson.isNullOrBlank()) {
-            try {
-                val parsed = json.decodeFromString<AuthUser>(userInfoJson)
-                if (parsed.id != 0L || parsed.username.isNotEmpty()) {
-                    user = parsed
-                }
-            } catch (_: Exception) {
-                // userInfo 结构不认识时保留原用户,令牌已是最新
-            }
-        }
-        persist()
-        if (_state.value is SessionState.Authenticated) {
-            _state.value = SessionState.Authenticated(user)
-        }
-        return true
     }
 
     // MARK: - 本地会话
 
     fun clearLocalSession() {
+        sessionGeneration++
         accessToken = ""
         refreshToken = ""
         user = null
@@ -295,6 +274,7 @@ class SessionStore(
     }
 
     private fun applyTokenResponse(response: TokenResponse) {
+        sessionGeneration++
         accessToken = response.accessToken
         refreshToken = response.refreshToken.orEmpty()
         if (response.user != null) {

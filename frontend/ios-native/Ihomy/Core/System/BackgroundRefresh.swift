@@ -3,7 +3,7 @@ import Foundation
 import UIKit
 
 /// 后台刷新:卡片缓存、未读计数、每日天气通知与日程校准提示。
-/// 只读 Keychain 里已有的访问令牌;令牌过期时静默跳过,等用户回到 App 前台的会话流程续期。
+/// 使用专用卡片凭证。主访问令牌有效时可重新申请，后台不参与主会话轮换。
 enum BackgroundRefresh {
     static let taskIdentifier = "top.ihomy.app.refresh"
 
@@ -39,32 +39,28 @@ enum BackgroundRefresh {
         }
     }
 
-    /// 后台一轮:卡片 + 未读 + 每日天气 + 日程校准提示;任何一步失败都继续下一步。
+    @MainActor
     static func runBackgroundSync() async {
-        await syncWidgetTokenFromKeychain()
-        guard !IhomyPrefs.token.isEmpty else { return }
-        await IhomyWidgetStore.syncAll()
-        await syncUnread()
-        await syncDailyWeather()
-        await syncStaleCheck()
-        IhomyWidgetStore.reloadWidgets()
-    }
-
-    /// 冷启动后 Keychain 里可能已经续期,把 App Group 的 `widget_token` 对齐。
-    private static func syncWidgetTokenFromKeychain() async {
-        guard let data = KeychainStore.shared.read(),
-              let stored = try? JSONDecoder().decode(StoredSession.self, from: data),
-              !stored.accessToken.isEmpty,
-              !JWT.isExpired(stored.accessToken) else {
-            return
+        let stored = KeychainStore.shared.read().flatMap { try? JSONDecoder().decode(StoredSession.self, from: $0) }
+        if let issue = WidgetCredentials.synchronize(stored, http: HTTPClient()) {
+            await issue.value
+        } else {
+            await IhomyWidgetStore.syncAll()
         }
-        IhomyPrefs.token = stored.accessToken
-        IhomyPrefs.scope = "\(stored.user?.familyId ?? 0):\(stored.user?.id ?? 0)"
+        let token = IhomyPrefs.token
+        guard !Task.isCancelled, !token.isEmpty else { return }
+        await LocalSchedules.shared.syncBackground(token: token)
+        guard !Task.isCancelled, token == IhomyPrefs.token else { return }
+        await syncUnread(token: token)
+        guard !Task.isCancelled, token == IhomyPrefs.token else { return }
+        await syncDailyWeather(token: token)
+        guard !Task.isCancelled, token == IhomyPrefs.token else { return }
+        await syncStaleCheck(token: token)
     }
 
-    private static func syncUnread() async {
+    @MainActor
+    private static func syncUnread(token: String) async {
         guard IhomyPrefs.unreadNotifyEnabled else { return }
-        let token = IhomyPrefs.token
         guard let unread = try? await IhomyWidgetStore.fetchUnread(token: token) else { return }
         let allowed = await IhomyNotify.authorizationStatus() == .authorized
         guard !token.isEmpty, token == IhomyPrefs.token else { return }
@@ -78,7 +74,8 @@ enum BackgroundRefresh {
         IhomyPrefs.lastUnreadChat = Double(unread.chat)
     }
 
-    private static func syncDailyWeather() async {
+    @MainActor
+    private static func syncDailyWeather(token: String) async {
         guard IhomyPrefs.dailyWeatherEnabled else { return }
         let today = IhomyDate.string(Date())
         let now = Date()
@@ -89,15 +86,15 @@ enum BackgroundRefresh {
         let distance = min(diff, 24 * 60 - diff)
         guard distance <= 180 else { return }
         if today == IhomyPrefs.lastWeatherDate {
-            if let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token) {
+            if let snapshot = try? await IhomyWeather.fetch(token: token), token == IhomyPrefs.token {
                 IhomyNotify.scheduleDailyWeather(
                     title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot), iconCode: snapshot.iconDay)
             }
             return
         }
-        guard let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token) else { return }
+        guard let snapshot = try? await IhomyWeather.fetch(token: token) else { return }
         let allowed = await IhomyNotify.ensureAuthorization()
-        guard allowed else { return }
+        guard allowed, token == IhomyPrefs.token else { return }
         IhomyNotify.scheduleDailyWeather(
             title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot), iconCode: snapshot.iconDay)
         if distance <= 30 {
@@ -107,21 +104,24 @@ enum BackgroundRefresh {
         IhomyPrefs.lastWeatherDate = today
     }
 
-    private static func syncStaleCheck() async {
+    @MainActor
+    private static func syncStaleCheck(token: String) async {
+        guard LocalSchedules.shared.notificationsEnabled else { return }
         let now = Date().timeIntervalSince1970 * 1000
         let lastSync = IhomyPrefs.reminderSyncAt
         let staleWindow = 7.0 * 24 * 60 * 60 * 1000
         if lastSync > 0, now - lastSync <= staleWindow { return }
         let today = IhomyDate.string(Date())
         if today == IhomyPrefs.lastNudgeDate { return }
-        guard let items = try? await IhomyWidgetStore.fetchOccurrences(token: IhomyPrefs.token) else { return }
+        guard let items = try? await IhomyWidgetStore.fetchOccurrences(token: token) else { return }
         let limit = Calendar.current.date(byAdding: .day, value: 2, to: Date()) ?? Date()
         let count = items.filter { item in
             guard !item.done, let date = IhomyDate.date(item.date) else { return false }
             return date >= Calendar.current.startOfDay(for: Date()) && date <= limit
         }.count
         guard count > 0 else { return }
-        guard await IhomyNotify.ensureAuthorization() else { return }
+        guard await IhomyNotify.authorizationStatus() == .authorized, token == IhomyPrefs.token,
+              LocalSchedules.shared.notificationsEnabled else { return }
         IhomyNotify.postStale(count: count)
         IhomyPrefs.lastNudgeDate = today
     }
@@ -138,6 +138,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         NotificationRouter.shared.install()
         BackgroundRefresh.register()
         return true
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        guard identifier == PhotoBackupTransport.identifier else {
+            completionHandler()
+            return
+        }
+        PhotoBackupManager.shared.reconnect(completion: completionHandler)
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

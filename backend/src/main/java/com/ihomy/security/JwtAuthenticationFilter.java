@@ -36,6 +36,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtils jwtUtils;
     private final com.ihomy.mapper.SysUserMapper sysUserMapper;
+    private final com.ihomy.mapper.SysRoleMapper sysRoleMapper;
     private final AuthCookie authCookie;
     private final ObjectMapper objectMapper;
 
@@ -48,21 +49,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 Claims claims = jwtUtils.parse(token);
                 if ("WIDGET".equals(claims.get("type", String.class))) {
-                    // 桌面卡片令牌:最小权限白名单——仅放行只读日程/天气/纪念日/公开接口,写接口一律 401。
-                    // 宁可白名单不要黑名单(§7.2);禁用账号按库校验,签发时的角色/家庭快照随令牌走。
                     if (!widgetAllowed(request)) {
                         denyWidget(response);
                         return;
                     }
                     Long userId = Long.valueOf(claims.getSubject());
                     var u = sysUserMapper.selectById(userId);
-                    if (u == null || com.ihomy.common.DictConst.USER_DISABLED.equals(u.getStatus())) {
-                        chain.doFilter(request, response);
+                    if (u == null || com.ihomy.common.DictConst.USER_DISABLED.equals(u.getStatus())
+                            || Integer.valueOf(1).equals(u.getMustChangePassword())) {
+                        denyWidget(response);
                         return;
                     }
-                    String role = claims.get("role", String.class);
+                    // 卡片令牌有效期长。家庭由令牌固定，成员关系与角色以当前库为准。
                     Long familyId = claims.get("familyId", Long.class);
                     if (familyId == null) familyId = u.getFamilyId();
+                    String role = familyId == null ? null : sysRoleMapper.selectRoleCodeByUserAndFamily(userId, familyId);
+                    if (!StringUtils.hasText(role)) {
+                        denyWidget(response);
+                        return;
+                    }
                     LoginUser loginUser = new LoginUser(userId, u.getUsername(), role, familyId);
                     var auth = new UsernamePasswordAuthenticationToken(
                             loginUser, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));

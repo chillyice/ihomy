@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
@@ -535,30 +534,13 @@ internal suspend fun uploadAlbumCover(
     }
 }
 
-/** 整机拍照上传:无 CAMERA 权限时用 TakePicturePreview 返回缩略 Bitmap,压缩成 JPEG 后按文件上传 */
-internal suspend fun uploadAlbumBitmap(
-    env: AppEnvironment,
-    context: Context,
-    albumId: Long,
-    bitmap: Bitmap,
-) {
-    val file = withContext(Dispatchers.IO) {
-        val target = File(context.cacheDir, "album_capture_${System.currentTimeMillis()}.jpg")
-        target.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out) }
-        target
-    }
-    try {
-        withContext(Dispatchers.IO) {
-            val part = MultipartBody.Part.createFormData(
-                "files",
-                "capture_${System.currentTimeMillis()}.jpg",
-                file.asRequestBody("image/jpeg".toMediaTypeOrNull()),
-            )
-            env.api.postMultipart<Unit>("/album/$albumId/photos", listOf(part))
-        }
-    } finally {
-        withContext(Dispatchers.IO) { runCatching { file.delete() } }
-    }
+internal suspend fun uploadCameraPhoto(env: AppEnvironment, albumId: Long, file: File) {
+    val part = MultipartBody.Part.createFormData(
+        "files",
+        file.name,
+        file.asRequestBody("image/jpeg".toMediaTypeOrNull()),
+    )
+    env.api.postMultipart<Unit>("/album/$albumId/photos", listOf(part))
 }
 
 // ---------- 后台同步 store(对齐 frontend/src/stores/sync.js) ----------

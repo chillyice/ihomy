@@ -1,37 +1,87 @@
-/**
- * 贷款还款自动记账的提交侧(纯函数在 utils/loanRepay.js)。
- *
- * 绑定还款账户后,已到期期次会自动补记成该账户的支出;后端按 (贷款, 期次) 幂等,
- * 所以这里可以在每次打开记账本/贷款记录/首页资产卡时放心调用:没缺的期次不会重复记账。
- */
-import { loanApi } from '@/api'
-import { loanRepayItems } from '@/utils/loanRepay'
+import { ref } from 'vue'
+import { bookApi, financeApi, loanApi } from '@/api'
+import { useUserStore } from '@/stores/user'
 
-/** 单批期次上限:后端 @Size(max=600),这里留足余量,30 年房贷一笔也只需两批 */
-const CHUNK = 200
+const pending = new Map()
+const keyOf = (user) => `${user.userInfo?.id}:${user.userInfo?.familyId}`
+const canSync = (user) => user.isLoggedIn && user.canWriteBook && (user.isOwner || user.hasPerm('loan:view'))
+const missingEndpoint = (error) => error?.response?.status === 404 || error?.code === 404
 
-/**
- * 提交待同步期次。
- * @returns {Promise<{created:number, moved:number, adjusted:number}>} created=新生成的记账笔数,
- *   moved=换账户后迁到新账户的笔数,adjusted=按最新贷款信息重算金额/日期的已记账笔数
- */
-export async function syncLoanRepays(loans, today = new Date()) {
-  const items = loanRepayItems(loans, today)
-  if (!items.length) return { created: 0, moved: 0, adjusted: 0 }
-  let created = 0
-  let moved = 0
-  let adjusted = 0
-  for (let i = 0; i < items.length; i += CHUNK) {
-    const res = await loanApi.syncRepay(items.slice(i, i + CHUNK))
-    created += Number(res?.created) || 0
-    moved += Number(res?.moved) || 0
-    adjusted += Number(res?.adjusted) || 0
+// 旧服务器没有对账接口。只有明确的 404 才降级，超时、拒绝及其他错误不能触发第二条写路径。
+async function reconcile(user, key) {
+  try {
+    return await loanApi.reconcile()
+  } catch (error) {
+    if (!missingEndpoint(error)) throw error
   }
-  return { created, moved, adjusted }
+  const [loans, { loanRepayItems }] = await Promise.all([loanApi.list(), import('@/utils/loanRepay')])
+  const items = loanRepayItems(loans)
+  const counts = { created: 0, moved: 0, adjusted: 0 }
+  for (let i = 0; i < items.length; i += 200) {
+    if (!canSync(user) || keyOf(user) !== key) return null
+    const result = await loanApi.syncRepay(items.slice(i, i + 200))
+    for (const name of Object.keys(counts)) counts[name] += Number(result?.[name]) || 0
+  }
+  return counts
 }
 
-/** 自己取贷款列表再同步(记账本页/贷款记录页用),返回新生成/迁移/重算的笔数 */
-export async function syncLoanRepaysFromServer(today = new Date()) {
-  const loans = await loanApi.list()
-  return syncLoanRepays(Array.isArray(loans) ? loans : [], today)
+async function fetchNetWorth() {
+  try {
+    return await loanApi.netWorth()
+  } catch (error) {
+    if (!missingEndpoint(error)) throw error
+  }
+  const [accounts, products, loans, { resolveAssetCard }, { loanLedger, loanEngineInput }] = await Promise.all([
+    bookApi.accounts(),
+    financeApi.list(),
+    loanApi.list(),
+    import('@/utils/assetCard'),
+    import('@/utils/loan'),
+  ])
+  if (![accounts, products, loans].every(Array.isArray)) return null
+  if (loans.some((loan) => !loanLedger(loanEngineInput(loan)).valid)) return { available: false, reason: 'INVALID_LOAN' }
+  return { available: true, ...resolveAssetCard({ accounts, products, loans, canViewLoan: true }) }
+}
+
+// 同一家庭、同一账号的首页和账本并发打开时共用一次对账。
+export async function syncLoanRepays() {
+  const user = useUserStore()
+  if (!canSync(user)) return null
+  const key = keyOf(user)
+  if (!pending.has(key)) {
+    pending.set(
+      key,
+      reconcile(user, key).finally(() => pending.delete(key)),
+    )
+  }
+  return pending.get(key)
+}
+
+// 账本和首页使用同一份服务端资产快照，权限变化、切家庭或旧请求迟到时清空旧值。
+export function useNetWorth() {
+  const user = useUserStore()
+  const assetCard = ref(null)
+  const assetError = ref('')
+  let revision = 0
+
+  const clearAssets = () => {
+    revision++
+    assetCard.value = null
+    assetError.value = ''
+  }
+  const loadAssets = async () => {
+    clearAssets()
+    if (!user.isLoggedIn || !user.canReadBook) return
+    if (!user.isOwner && !user.hasPerm('loan:view')) {
+      assetError.value = 'book.ledger.netForbidden'
+      return
+    }
+    const current = revision
+    const key = keyOf(user)
+    const result = await fetchNetWorth().catch(() => null)
+    if (current !== revision || keyOf(user) !== key || !user.canReadBook || !user.isLoggedIn) return
+    if (result?.available && [result.fund, result.invest, result.debt, result.net].every(Number.isFinite)) assetCard.value = result
+    else assetError.value = result?.reason === 'INVALID_LOAN' ? 'book.ledger.netInvalid' : 'book.ledger.netUnavailable'
+  }
+  return { assetCard, assetError, loadAssets, clearAssets }
 }

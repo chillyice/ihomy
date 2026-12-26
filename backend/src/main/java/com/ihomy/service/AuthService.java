@@ -111,7 +111,7 @@ public class AuthService {
         if (roleCode == null) {
             roleCode = "GUEST";
         }
-        if (Boolean.TRUE.equals(user.getMustChangePassword())) {
+        if (Integer.valueOf(1).equals(user.getMustChangePassword())) {
             // 首登强制改密:不签发长期刷新令牌——否则改密后旧刷新令牌仍能换出不受限的访问令牌,
             // 等于默认密码登录者可在家长改密后继续使用。改密成功时再补发完整令牌。
             return buildTokens(user, roleCode, familyId, null);
@@ -241,13 +241,25 @@ public class AuthService {
 
     /** 签发壁纸令牌(供桌面壁纸首次接入,之后由 /auth/refresh 滑动续期);家庭随令牌携带,续期不跟随其他设备 */
     public Map<String, String> wallpaperToken(SysUser user) {
-        return Map.of("refreshToken", jwtUtils.generateWallpaperToken(user.getId(), user.getUsername(), familyOf(user)));
+        requireMediaRole(user, user.getFamilyId());
+        return Map.of("refreshToken", jwtUtils.generateWallpaperToken(user.getId(), user.getUsername(), user.getFamilyId()));
     }
 
-    /** 签发桌面卡片令牌(供 Android 卡片 WorkManager 使用,之后由 /auth/refresh 滑动续期);角色与家庭是签发时快照 */
+    /** currentUser() 已携带发起请求的会话家庭，不能用账号级的最近家庭替换。 */
     public Map<String, String> widgetToken(SysUser user) {
-        return Map.of("refreshToken",
-                jwtUtils.generateWidgetToken(user.getId(), user.getUsername(), roleOf(user), familyOf(user)));
+        Long familyId = user.getFamilyId();
+        String role = requireMediaRole(user, familyId);
+        return Map.of("refreshToken", jwtUtils.generateWidgetToken(user.getId(), user.getUsername(), role, familyId));
+    }
+
+    private String requireMediaRole(SysUser user, Long familyId) {
+        if (familyId == null || DictConst.USER_DISABLED.equals(user.getStatus())
+                || Integer.valueOf(1).equals(user.getMustChangePassword())) {
+            throw new BizException(ResultCode.UNAUTHORIZED);
+        }
+        String role = sysRoleMapper.selectRoleCodeByUserAndFamily(user.getId(), familyId);
+        if (!StringUtils.hasText(role)) throw new BizException(ResultCode.UNAUTHORIZED);
+        return role;
     }
 
     /**
@@ -268,6 +280,7 @@ public class AuthService {
         }
         String black = redisTemplate.opsForValue().get(BLACKLIST_PREFIX + refreshToken);
         if (black != null) {
+            if (wallpaper || widget) throw new BizException(ResultCode.UNAUTHORIZED);
             // 轮换宽限:60s 内重复提交同一令牌(多标签/多端并发续期)返回首次轮换出的同一份新令牌,
             // 避免并发把某一端踢下线;登出标记 out 与超出宽限的轮换一律拒绝
             String reused = replayWithinGrace(black);
@@ -282,17 +295,22 @@ public class AuthService {
         if (user == null) {
             throw new BizException(ResultCode.USER_NOT_FOUND);
         }
-        // 续期家庭优先取本设备刷新令牌自带的家庭快照:其他设备切换家庭只影响它自己的会话
-        Long familyId = refreshFamily(user, familyClaim(claims));
+        Long snapshot = familyClaim(claims);
+        if (wallpaper || widget) {
+            // 历史介质没有快照时沿用主家庭。已撤销的家庭禁止自动转到另一家庭。
+            Long familyId = snapshot != null ? snapshot : user.getFamilyId();
+            String role = requireMediaRole(user, familyId);
+            if (widget) {
+                // 两个旧字段都只返回受白名单约束的卡片令牌，不附主会话资料。
+                String token = jwtUtils.generateWidgetToken(userId, user.getUsername(), role, familyId);
+                return Map.of("accessToken", token, "refreshToken", token,
+                        "tokenType", "WIDGET", "expiresIn", jwtUtils.getWidgetExpire());
+            }
+            return buildTokens(user, role, familyId,
+                    jwtUtils.generateWallpaperToken(userId, user.getUsername(), familyId));
+        }
+        Long familyId = refreshFamily(user, snapshot);
         String roleCode = roleCodeOf(user, familyId);
-        if (wallpaper) {
-            return buildTokens(user, roleCode, familyId,
-                    jwtUtils.generateWallpaperToken(user.getId(), user.getUsername(), familyId));
-        }
-        if (widget) {
-            return buildTokens(user, roleCode, familyId,
-                    jwtUtils.generateWidgetToken(user.getId(), user.getUsername(), roleCode, familyId));
-        }
         Map<String, Object> out = buildTokens(user, roleCode, familyId);
         blacklist(refreshToken, "rot:" + System.currentTimeMillis() + ":" + out.get("refreshToken"));
         return out;
@@ -489,7 +507,7 @@ public class AuthService {
 
     /** 组装令牌响应:access token + 指定 refresh token(壁纸令牌/轮换复用)+ 用户信息 + 分享 token + 权限码 */
     private Map<String, Object> buildTokens(SysUser user, String roleCode, Long familyId, String refresh) {
-        boolean mustChange = Boolean.TRUE.equals(user.getMustChangePassword());
+        boolean mustChange = Integer.valueOf(1).equals(user.getMustChangePassword());
         String access = jwtUtils.generateAccessToken(user.getId(), user.getUsername(), roleCode, familyId, mustChange);
         Map<String, Object> data = new HashMap<>();
         data.put("accessToken", access);

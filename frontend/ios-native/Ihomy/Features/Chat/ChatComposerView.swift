@@ -86,8 +86,16 @@ struct ChatComposerView: View {
                 pendingCard = nil
             }
         }
-        .sheet(isPresented: $showCall) {
-            ChatCallPickerView()
+        .sheet(isPresented: $showCall, onDismiss: {
+            if env.session.isLoggedIn { store.start(api: env.api, session: env.session) }
+        }) {
+            NavigationStack {
+                WebModuleView(path: "/chat", title: "通话",
+                              query: [URLQueryItem(name: "target", value: "conversation"),
+                                      URLQueryItem(name: "callPicker", value: "1")],
+                              onCloseCall: { showCall = false })
+            }
+            .interactiveDismissDisabled()
         }
     }
 
@@ -110,7 +118,11 @@ struct ChatComposerView: View {
             toolButton("photo", "发图片", enabled: connected && !uploading) { showImagePicker = true }
             toolButton("folder", "分享站内内容", enabled: connected) { showPicker = true }
             toolButton("trophy", "游戏邀请", enabled: connected) { showGame = true }
-            toolButton("phone", "通话", enabled: connected) { showCall = true }
+            toolButton("phone", "通话", enabled: connected) {
+                // 通话期间只由网页持有聊天 WS，退出后原生恢复并补拉消息。
+                store.shutdown()
+                showCall = true
+            }
             toolButton("link", "站外链接", enabled: connected) { showLink = true }
             Spacer(minLength: 0)
             if uploading {
@@ -866,119 +878,6 @@ private struct ChatLinkDialogView: View {
         } else {
             notice = "发送失败，连接可能已断开"
         }
-    }
-}
-
-// MARK: - 发起通话(成员选择;原生媒体通道限制见告警)
-
-private struct ChatCallPickerView: View {
-    @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
-
-    @State private var members: [MemberItem] = []
-    @State private var selected: Set<Int64> = []
-    @State private var loading = true
-    @State private var loadError: String?
-    @State private var limitationShown = false
-
-    private let maxPick = ChatRules.callMaxParticipants - 1
-
-    var body: some View {
-        let palette = env.theme.palette
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("发起通话")
-                    .font(.headline)
-                    .foregroundStyle(palette.text)
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .foregroundStyle(palette.textSecondary)
-                }
-                .buttonStyle(.plain)
-            }
-            if loading {
-                LoadingBlock()
-            } else if let loadError {
-                ErrorBanner(message: loadError) { Task { await load() } }
-            } else if members.isEmpty {
-                EmptyStateView(icon: "person.2", title: "家里还没有其他成员")
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(members) { member in
-                            Button {
-                                toggle(member.id)
-                            } label: {
-                                HStack(spacing: 10) {
-                                    Image(systemName: selected.contains(member.id) ? "checkmark.square.fill" : "square")
-                                        .foregroundStyle(selected.contains(member.id) ? palette.brand : palette.textTertiary)
-                                    ChatAvatarView(path: member.avatar, name: member.displayName, size: 34)
-                                    Text(member.displayName)
-                                        .font(.system(size: 13.5))
-                                        .foregroundStyle(palette.text)
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(.vertical, 8)
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(!selected.contains(member.id) && selected.count >= maxPick)
-                            .opacity(!selected.contains(member.id) && selected.count >= maxPick ? 0.45 : 1)
-                        }
-                    }
-                }
-            }
-            HStack {
-                Text("可多选，最多 \(maxPick) 人")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textTertiary)
-                Spacer()
-                Button("语音通话") { startCall("AUDIO") }
-                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                    .disabled(selected.isEmpty)
-                Button("视频通话") { startCall("VIDEO") }
-                    .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
-                    .disabled(selected.isEmpty)
-            }
-        }
-        .padding(20)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .background(palette.card)
-        .task { await load() }
-        .alert("原生端暂不支持通话", isPresented: $limitationShown) {
-            Button("知道了", role: .cancel) {}
-        } message: {
-            Text("语音/视频通话依赖 WebRTC 信令与系统媒体通道，当前 iOS 原生端尚未接入；请在 Web 端发起通话。")
-        }
-    }
-
-    private func toggle(_ id: Int64) {
-        if selected.contains(id) {
-            selected.remove(id)
-        } else if selected.count < maxPick {
-            selected.insert(id)
-        }
-    }
-
-    private func load() async {
-        loading = true
-        loadError = nil
-        do {
-            let list: [MemberItem] = try await env.api.get("/member/list")
-            let myId = env.session.user?.id
-            members = list.filter { $0.id != myId }
-        } catch {
-            loadError = apiMessage(error)
-        }
-        loading = false
-    }
-
-    private func startCall(_ media: String) {
-        guard !selected.isEmpty else { return }
-        limitationShown = true
     }
 }
 

@@ -74,6 +74,7 @@ struct LoanEditorView: View {
     @Environment(\.dismiss) private var dismiss
 
     let existing: LoanView?
+    let canBind: Bool
     let accounts: [LoanAccountOption]
     let groupNames: [String]
     let onSaved: (Int64?) -> Void
@@ -98,11 +99,13 @@ struct LoanEditorView: View {
 
     init(
         existing: LoanView?,
+        canBind: Bool,
         accounts: [LoanAccountOption],
         groupNames: [String],
         onSaved: @escaping (Int64?) -> Void
     ) {
         self.existing = existing
+        self.canBind = canBind
         self.accounts = accounts
         self.groupNames = groupNames
         self.onSaved = onSaved
@@ -128,7 +131,7 @@ struct LoanEditorView: View {
     }
 
     private var showAccount: Bool {
-        accountId != nil || !accounts.isEmpty
+        canBind && (accountId != nil || !accounts.isEmpty)
     }
 
     private var previewDays: Int {

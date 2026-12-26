@@ -487,6 +487,7 @@ internal fun LoanTimelineCard(
     view: LoanView,
     canManage: Boolean,
     hasAccounts: Boolean,
+    canBind: Boolean,
     onAddRate: () -> Unit,
     onAddPrepay: () -> Unit,
     onAddAccount: () -> Unit,
@@ -503,7 +504,7 @@ internal fun LoanTimelineCard(
                 ) {
                     EpButton(text = "调整利率", onClick = onAddRate, small = true)
                     EpButton(text = "提前还款", onClick = onAddPrepay, small = true)
-                    if (hasAccounts) {
+                    if (canBind && hasAccounts) {
                         EpButton(
                             text = if (view.accountId != null) "换账户" else "绑定还款账户",
                             onClick = onAddAccount,
@@ -550,7 +551,9 @@ internal fun LoanTimelineCard(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .epClickable { onEventClick(ve) }
+                                .epClickable {
+                                    if (canBind || ev.type != LOAN_EVENT_ACCOUNT_CHANGE) onEventClick(ve)
+                                }
                                 .padding(vertical = 10.dp),
                         ) {
                             FlowRow(
@@ -582,7 +585,7 @@ internal fun LoanTimelineCard(
                                 lineHeight = 17.sp,
                             )
                         }
-                        if (canManage) {
+                        if (canManage && (canBind || ev.type != LOAN_EVENT_ACCOUNT_CHANGE)) {
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)

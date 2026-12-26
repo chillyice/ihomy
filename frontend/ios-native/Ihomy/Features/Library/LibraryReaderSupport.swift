@@ -90,6 +90,41 @@ func libraryPaginate(text: String, chapterIndex: Int?, charsPerPage: Int = 3000)
     return result
 }
 
+/// Web 的 CFI 含 DOM 路径；纯文本阅读器只能按章节近似恢复。
+/// 原生端之间使用统一的章节和 UTF-16 偏移，兼容两种旧页码。
+enum LibraryEpubPosition {
+    static func encode(pages: [LibraryTextPage], page: Int) -> String? {
+        guard pages.indices.contains(page), let chapter = pages[page].chapterIndex else { return nil }
+        let offset = pages[..<page].reversed().prefix { $0.chapterIndex == chapter }
+            .reduce(0) { $0 + $1.text.utf16.count }
+        return "epubcfi(/6/\((chapter + 1) * 2)!/4/1:\(offset))"
+    }
+
+    static func restore(_ raw: String?, progress: Int?, pages: [LibraryTextPage]) -> Int? {
+        guard !pages.isEmpty else { return nil }
+        let value = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let legacy = value.lowercased().hasPrefix("epub:") ? String(value.dropFirst(5)) : value
+        if let page = Int(legacy), pages.indices.contains(page) { return page }
+        let pattern = #"^epubcfi\(\s*/\d+/(\d+)(?:\[[^\]]*\])?!(.+)\)$"#
+        if let regex = try? NSRegularExpression(pattern: pattern),
+           let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
+           let step = Int((value as NSString).substring(with: match.range(at: 1))), step >= 2, step.isMultiple(of: 2),
+           let first = pages.firstIndex(where: { $0.chapterIndex == step / 2 - 1 }) {
+            let path = (value as NSString).substring(with: match.range(at: 2))
+            var offset = path.hasPrefix("/4/1:") ? Int(path.dropFirst(5)) ?? 0 : 0
+            var page = first
+            while page + 1 < pages.count, pages[page + 1].chapterIndex == pages[first].chapterIndex,
+                  offset >= pages[page].text.utf16.count {
+                offset -= pages[page].text.utf16.count
+                page += 1
+            }
+            return page
+        }
+        guard let progress, (0...100).contains(progress) else { return nil }
+        return (pages.count - 1) * progress / 100
+    }
+}
+
 // MARK: - PDFKit 包装
 
 struct LibraryPDFKitView: UIViewRepresentable {

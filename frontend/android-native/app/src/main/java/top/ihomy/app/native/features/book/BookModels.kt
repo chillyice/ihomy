@@ -302,6 +302,9 @@ data class LoanItem(
     val updatedAt: String? = null,
     val events: List<LoanEvent> = emptyList(),
     val bookedPeriods: List<Int> = emptyList(),
+    val ledger: LoanLedger? = null,
+    val paidPeriods: Int? = null,
+    val asOf: String? = null,
 )
 
 @Serializable

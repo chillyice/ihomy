@@ -14,6 +14,7 @@ import android.webkit.WebResourceResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
@@ -78,6 +79,7 @@ internal data class EpubReaderColors(
 
 internal data class EpubBridgeMessage(
     val type: String,
+    val userNavigation: Boolean = false,
     val chapter: Int = 0,
     val page: Int = 0,
     val pageCount: Int = 1,
@@ -793,9 +795,10 @@ internal fun parseEpubCfiChapterOffset(
         val offset = legacy.charOffset.coerceIn(0, info.chapters[chapter].textLength)
         return chapter to offset
     }
-    val spineStep = Regex("""epubcfi\(\s*/6/(\d+)""").find(raw)?.groupValues?.get(1)?.toIntOrNull()
+    val spineStep = Regex("""^epubcfi\(\s*/\d+/(\d+)(?:\[[^]]*])?!""").find(raw)?.groupValues?.get(1)?.toIntOrNull()
     if (spineStep != null) {
-        val chapter = ((spineStep / 2) - 1).coerceIn(0, info.chapters.lastIndex)
+        val chapter = spineStep / 2 - 1
+        if (spineStep % 2 != 0 || chapter !in info.chapters.indices || !raw.endsWith(')')) return null
         val offset = Regex(""":(\d+)\s*\)\s*$""").find(raw)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         return chapter to offset.coerceIn(0, info.chapters[chapter].textLength)
     }
@@ -845,6 +848,7 @@ internal fun parseEpubBridgeMessage(raw: String): EpubBridgeMessage? {
         val type = obj["type"]?.jsonPrimitive?.contentOrNull ?: return null
         EpubBridgeMessage(
             type = type,
+            userNavigation = obj["userNavigation"]?.jsonPrimitive?.booleanOrNull == true,
             chapter = obj["chapter"]?.jsonPrimitive?.intOrNull ?: 0,
             page = obj["page"]?.jsonPrimitive?.intOrNull ?: 0,
             pageCount = obj["pageCount"]?.jsonPrimitive?.intOrNull ?: 1,
@@ -984,6 +988,7 @@ window.__IHOMY_CONFIG__ = $safeConfig;
     ready: false,
     settings: cfg.settings || {},
     loadToken: 0,
+    userNavigation: false,
     pendingOffset: 0,
     pendingFragment: '',
     pendingEnd: false
@@ -1105,6 +1110,7 @@ window.__IHOMY_CONFIG__ = $safeConfig;
     var fraction = clamp((beforeChars(state.chapter) + charOff) / total, 0, 1);
     var payload = {
       type: 'relocate',
+      userNavigation: state.userNavigation,
       chapter: state.chapter,
       page: state.page,
       pageCount: count,
@@ -1113,6 +1119,7 @@ window.__IHOMY_CONFIG__ = $safeConfig;
       progress: Math.round(fraction * 100),
       cfi: makeCfi(state.chapter, charOff)
     };
+    state.userNavigation = false;
     try {
       if (window.IhomyEpub && window.IhomyEpub.onMessage) {
         window.IhomyEpub.onMessage(JSON.stringify(payload));
@@ -1162,7 +1169,7 @@ window.__IHOMY_CONFIG__ = $safeConfig;
     if (state.pendingFragment) {
       var frag = state.pendingFragment;
       state.pendingFragment = '';
-      goFragment(frag, true);
+      if (!goFragment(frag, false)) applyPage(0, true);
     } else if (state.pendingEnd) {
       state.pendingEnd = false;
       applyPage(state.pageCount - 1, true);
@@ -1215,7 +1222,8 @@ window.__IHOMY_CONFIG__ = $safeConfig;
         return;
       }
       if (frag) {
-        goFragment(frag, false);
+        state.userNavigation = true;
+        if (!goFragment(frag, false)) state.userNavigation = false;
       }
       return;
     }
@@ -1315,6 +1323,7 @@ window.__IHOMY_CONFIG__ = $safeConfig;
   }
   function goChapter(idx, fragment, offset) {
     if (!chapters.length) return;
+    state.userNavigation = true;
     idx = clamp(idx, 0, chapters.length - 1);
     if (idx === state.chapter && state.ready) {
       if (fragment) {
@@ -1330,6 +1339,8 @@ window.__IHOMY_CONFIG__ = $safeConfig;
   }
   function prev() {
     if (!state.ready) return;
+    if (state.page === 0 && state.chapter === 0) return;
+    state.userNavigation = true;
     if (state.page > 0) {
       applyPage(state.page - 1, true);
       return;
@@ -1338,6 +1349,8 @@ window.__IHOMY_CONFIG__ = $safeConfig;
   }
   function next() {
     if (!state.ready) return;
+    if (state.page >= state.pageCount - 1 && state.chapter >= chapters.length - 1) return;
+    state.userNavigation = true;
     if (state.page < Math.max(1, state.pageCount) - 1) {
       applyPage(state.page + 1, true);
       return;
@@ -1355,6 +1368,7 @@ window.__IHOMY_CONFIG__ = $safeConfig;
     goChapter(Number(chapter) || 0, fragment || '', Number(offset) || 0);
   };
   window.ihomyGoCfi = function (chapter, charOffset) {
+    state.userNavigation = true;
     var target = clamp(Number(chapter) || 0, 0, Math.max(0, chapters.length - 1));
     var off = Number(charOffset) || 0;
     if (target === state.chapter && state.ready) goToOffset(off);

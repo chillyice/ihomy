@@ -1,6 +1,9 @@
 package top.ihomy.app.nativeclient.features.book
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.put
+import top.ihomy.app.nativeclient.core.net.ApiClient
+import top.ihomy.app.nativeclient.core.net.ApiError
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -56,7 +59,7 @@ internal fun periodsPaid(firstPayDate: String?, today: LocalDate = LocalDate.now
     val f = loanParseDate(firstPayDate) ?: return 0
     var n = today.year * 12 + today.monthValue - (f.year * 12 + f.monthValue)
     if (n < 0) return 0
-    if (today.dayOfMonth < f.dayOfMonth) n -= 1
+    if (today.dayOfMonth < min(f.dayOfMonth, today.lengthOfMonth())) n -= 1
     return max(0, n + 1)
 }
 
@@ -224,14 +227,16 @@ private fun planByPrincipalC(balanceC: Long, ratePct: Double, perPrincipalC: Lon
 
 // ---------- 对外流水模型 ----------
 
-internal data class LoanLedgerFlag(
+@Serializable
+data class LoanLedgerFlag(
     val type: String,
     val rate: Double? = null,
     val amount: Double? = null,
     val strategy: String? = null,
 )
 
-internal data class LoanLedgerRow(
+@Serializable
+data class LoanLedgerRow(
     val period: Int,
     val rate: Double,
     val payment: Double,
@@ -245,9 +250,12 @@ internal data class LoanLedgerRow(
     val events: List<LoanLedgerFlag>,
     val rateChanged: Boolean,
     val prepaid: Boolean,
+    val dueDate: String? = null,
+    val accountId: Long? = null,
 )
 
-internal data class LoanSegment(
+@Serializable
+data class LoanSegment(
     val fromPeriod: Int,
     val toPeriod: Int,
     val rate: Double,
@@ -259,7 +267,8 @@ internal data class LoanSegment(
     val principal: Double,
 )
 
-internal data class LoanLedgerSummary(
+@Serializable
+data class LoanLedgerSummary(
     val months: Int = 0,
     val periods: Int = 0,
     val settled: Boolean = false,
@@ -275,20 +284,23 @@ internal data class LoanLedgerSummary(
     val currentRate: Double = 0.0,
 )
 
-internal data class LoanBaseline(
+@Serializable
+data class LoanBaseline(
     val periods: Int = 0,
     val settledAt: Int = 0,
     val totalPayment: Double = 0.0,
     val totalInterest: Double = 0.0,
 )
 
-internal data class LoanDelta(
+@Serializable
+data class LoanDelta(
     val rateImpact: Double = 0.0,
     val prepaySaved: Double = 0.0,
     val totalDiff: Double = 0.0,
 )
 
-internal data class LoanLedger(
+@Serializable
+data class LoanLedger(
     val valid: Boolean = false,
     val error: String = "",
     val method: String = "",
@@ -565,7 +577,7 @@ private fun runLedgerC(
                 transition = transition != null,
                 prepayInterest = 0L,
                 prepayDays = 0,
-                events = flags.toList(),
+                events = emptyList(),
             ),
         )
         k++
@@ -769,7 +781,7 @@ internal fun ledgerSnapshot(ledger: LoanLedger, paidPeriods: Int): LedgerSnapsho
     val paid = min(max(0, paidPeriods), ledger.rows.size)
     val paidRows = ledger.rows.take(paid)
     val settled = ledger.settled && paid >= ledger.settledAt
-    val balance = if (paid == 0) ledger.rows[0].principal + ledger.rows[0].balance else paidRows.last().balance
+    val balance = if (paid == 0) ledger.summary.totalPrincipal + ledger.summary.prepaidTotal else paidRows.last().balance
     val next = ledger.rows.getOrNull(paid)
     return LedgerSnapshot(
         paidPeriods = paid,
@@ -918,8 +930,49 @@ internal fun loanRepayItems(loans: List<LoanItem>, today: LocalDate = LocalDate.
 
 internal data class LoanSyncResult(val created: Int = 0, val moved: Int = 0, val adjusted: Int = 0)
 
-internal suspend fun syncLoanRepays(api: top.ihomy.app.nativeclient.core.net.ApiClient, loans: List<LoanItem>, today: LocalDate = LocalDate.now()): LoanSyncResult {
-    val items = loanRepayItems(loans, today)
+internal suspend fun loadLoanPlans(api: ApiClient): List<LoanItem> =
+    api.get("/loan/list", mapOf("ledger" to "true"))
+
+@Serializable
+internal data class LoanNetWorth(
+    val available: Boolean,
+    val fund: Double? = null,
+    val invest: Double? = null,
+    val debt: Double? = null,
+    val net: Double? = null,
+    val reason: String? = null,
+    val asOf: String? = null,
+)
+
+private fun ApiError.missingEndpoint(): Boolean =
+    (this is ApiError.Http && status == 404) || (this is ApiError.Business && code == 404)
+
+internal suspend fun loadLoanNetWorth(api: ApiClient): LoanNetWorth {
+    try {
+        return api.get("/loan/net-worth")
+    } catch (error: ApiError) {
+        if (!error.missingEndpoint()) throw error
+    }
+    // 仅确认旧服务缺少接口时退回三项汇总，禁止以 0 补全读取失败的项目。
+    val fund = sumBalances(api.get<List<BookAccount>>("/book/accounts"))
+    val invest = summarizePortfolio(api.get<List<FinanceProduct>>("/finance/list")).holdingPrincipal
+    val loans = api.get<List<LoanItem>>("/loan/list")
+    if (loans.any { !loanLedger(loanEngineInput(it)).valid }) return LoanNetWorth(false, reason = "INVALID_LOAN")
+    val debt = totalRemainingPrincipal(loans)
+    return LoanNetWorth(true, fund, invest, debt, netWorth(fund, invest, debt))
+}
+
+internal suspend fun syncLoanRepays(api: ApiClient, loans: List<LoanItem>? = null, today: LocalDate = LocalDate.now()): LoanSyncResult {
+    if (loans != null && loans.isEmpty()) return LoanSyncResult()
+    if (loans == null || loans.any { it.ledger != null }) {
+        try {
+            val result = api.post<LoanSyncResponse>("/loan/repay/reconcile")
+            return LoanSyncResult(result.created, result.moved, result.adjusted)
+        } catch (error: ApiError) {
+            if (!error.missingEndpoint()) throw error
+        }
+    }
+    val items = loanRepayItems(loans ?: api.get<List<LoanItem>>("/loan/list"), today)
     if (items.isEmpty()) return LoanSyncResult()
     var created = 0
     var moved = 0

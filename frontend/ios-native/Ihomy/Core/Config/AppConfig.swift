@@ -39,10 +39,17 @@ enum AppConfig {
     static func webURL(_ path: String, query: [URLQueryItem] = []) -> URL? {
         var raw = path
         if !raw.hasPrefix("/") { raw = "/" + raw }
-        guard var components = URLComponents(url: serverOrigin.appendingPathComponent(String(raw.dropFirst())), resolvingAgainstBaseURL: false) else {
+        guard !raw.hasPrefix("//"), let relative = URLComponents(string: raw),
+              var components = URLComponents(url: serverOrigin, resolvingAgainstBaseURL: false) else {
             return nil
         }
-        if !query.isEmpty { components.queryItems = query }
+        components.percentEncodedPath = relative.percentEncodedPath
+        components.percentEncodedFragment = relative.percentEncodedFragment
+        components.percentEncodedQuery = relative.percentEncodedQuery
+        if !query.isEmpty {
+            let replaced = Set(query.map { $0.name })
+            components.queryItems = (relative.queryItems ?? []).filter { !replaced.contains($0.name) } + query
+        }
         return components.url
     }
 

@@ -70,7 +70,7 @@ struct LoanEngineRowEvent: Codable, Hashable {
     var accountId: Int64?
 }
 
-struct LoanLedgerRow: Identifiable {
+struct LoanLedgerRow: Identifiable, Decodable {
     let period: Int
     let rate: Double
     let payment: Double
@@ -84,10 +84,12 @@ struct LoanLedgerRow: Identifiable {
     let events: [LoanEngineRowEvent]
     let rateChanged: Bool
     let prepaid: Bool
+    var dueDate: String? = nil
+    var accountId: Int64? = nil
     var id: Int { period }
 }
 
-struct LoanLedgerSegment: Identifiable {
+struct LoanLedgerSegment: Identifiable, Decodable {
     let fromPeriod: Int
     let toPeriod: Int
     let rate: Double
@@ -100,7 +102,7 @@ struct LoanLedgerSegment: Identifiable {
     var id: Int { fromPeriod }
 }
 
-struct LoanLedgerSummary {
+struct LoanLedgerSummary: Decodable {
     var months: Int = 0
     var periods: Int = 0
     var settled: Bool = false
@@ -116,20 +118,20 @@ struct LoanLedgerSummary {
     var currentRate: Double = 0
 }
 
-struct LoanLedgerBaseline {
+struct LoanLedgerBaseline: Decodable {
     let periods: Int
     let settledAt: Int
     let totalPayment: Double
     let totalInterest: Double
 }
 
-struct LoanLedgerDelta {
+struct LoanLedgerDelta: Decodable {
     let rateImpact: Double
     let prepaySaved: Double
     let totalDiff: Double
 }
 
-struct LoanLedgerResult {
+struct LoanLedgerResult: Decodable {
     let valid: Bool
     let error: String
     let method: String
@@ -166,14 +168,14 @@ struct LoanLedgerResult {
 
     /// 当前状态快照：按「已还到第几期」截取，供进度条与净资产口径使用。
     func snapshot(paidPeriods: Int) -> LoanSnapshot {
-        guard valid, let first = rows.first else {
+        guard valid, !rows.isEmpty else {
             return LoanSnapshot()
         }
         let paid = min(max(0, paidPeriods), rows.count)
         let paidRows = Array(rows.prefix(paid))
         let isSettled = settled && paid >= settledAt
         let balance: Double = {
-            if paid == 0 { return first.principal + first.balance }
+            if paid == 0 { return summary.totalPrincipal + summary.prepaidTotal }
             return paidRows.last?.balance ?? 0
         }()
         let next = paid < rows.count ? rows[paid] : nil
@@ -563,7 +565,7 @@ enum LoanEngine {
         guard let f = parseDate(firstPayDate), let t = parseDate(today) else { return 0 }
         var n = t.y * 12 + t.m - (f.y * 12 + f.m)
         if n < 0 { return 0 }
-        if t.d < f.d { n -= 1 }
+        if t.d < min(f.d, daysInMonth(t.y, t.m)) { n -= 1 }
         return max(0, n + 1)
     }
 
@@ -1343,7 +1345,7 @@ enum LoanEngine {
                 transition: transition != nil,
                 prepayInterest: 0,
                 prepayDays: 0,
-                events: flags
+                events: []
             ))
             k += 1
         }

@@ -640,6 +640,21 @@ private const val RAD = Math.PI / 180.0
 
 internal data class SunPos(val altitude: Double, val azimuth: Double)
 
+/** 对齐 Web solarSamples.js 的日表取样与 windowLight.js 的晨暮阈值。 */
+internal fun SunInfo.isNightAt(epochMillis: Long): Boolean? {
+    val samples = timeline.ifEmpty { slots }
+    val start = samples.firstOrNull()?.epochMillis ?: return null
+    val slotMs = 300_000L
+    val elapsed = epochMillis - start
+    if (elapsed < 0 || elapsed >= samples.size * slotMs) return null
+    val index = (elapsed / slotMs).toInt()
+    val first = samples[index]
+    val second = samples.getOrNull(index + 1) ?: nextMidnight ?: return first.altitude < -0.833
+    val t = (elapsed % slotMs).toDouble() / slotMs
+    val altitude = first.altitude + (second.altitude - first.altitude) * t
+    return altitude < -0.833
+}
+
 internal fun solarPosition(lat: Double, lng: Double, subsolar: SolarSubsolar): SunPos {
     val latR = lat * RAD
     val decR = subsolar.lat * RAD

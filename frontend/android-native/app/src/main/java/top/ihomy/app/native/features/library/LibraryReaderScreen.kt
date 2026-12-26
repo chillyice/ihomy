@@ -232,6 +232,8 @@ fun LibraryReaderScreen(
     var epubCfi by remember { mutableStateOf("") }
     var epubProgress by remember { mutableIntStateOf(0) }
     var epubRelocated by remember { mutableStateOf(false) }
+    // 初次排版、字体变化和旋转都可能产生近似位置，只有主动翻页、目录或书签跳转才更新云端。
+    var epubUserPosition by remember(bookId, contentKey) { mutableStateOf<EpubBridgeMessage?>(null) }
     val epubController = remember { EpubWebController() }
 
     var restored by remember { mutableStateOf(false) }
@@ -297,16 +299,22 @@ fun LibraryReaderScreen(
         else -> null
     }
 
+    fun progressPayload(): BorrowPayload? {
+        if (format == "EPUB") {
+            val position = epubUserPosition ?: return null
+            return BorrowPayload(cfi = position.cfi, progress = position.progress.coerceIn(0, 100))
+        }
+        return BorrowPayload(cfi = currentCfi() ?: return null, progress = currentProgress())
+    }
+
     fun saveProgressNow() {
         if (!loggedIn || !restored || contentLoading || contentError || !contentSettled) return
-        if (format == "EPUB" && !epubRelocated) return
-        val cfi = currentCfi() ?: return
-        val progress = currentProgress()
+        val payload = progressPayload() ?: return
         env.scope.launch {
             try {
                 env.api.put<Unit, BorrowPayload>(
                     "/library/$bookId/borrow",
-                    BorrowPayload(cfi = cfi, progress = progress),
+                    payload,
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -453,6 +461,8 @@ fun LibraryReaderScreen(
                     val parsed = parseEpubCfiChapterOffset(info, cfi)
                     if (parsed != null) {
                         epubController.evaluate("window.ihomyGoCfi && window.ihomyGoCfi(${parsed.first}, ${parsed.second});")
+                    } else {
+                        toast("无法定位这条书签，已保留原位置")
                     }
                 }
             }
@@ -740,7 +750,7 @@ fun LibraryReaderScreen(
 
     val positionKey = when (format) {
         "TXT" -> txtPage.toString()
-        "EPUB" -> if (epubRelocated) "$epubCfi|$epubProgress" else ""
+        "EPUB" -> epubUserPosition?.cfi.orEmpty()
         "PDF" -> if (pdfPageCount > 0) "$pdfPage/$pdfPageCount" else ""
         else -> ""
     }
@@ -764,13 +774,12 @@ fun LibraryReaderScreen(
         ) {
             return@LaunchedEffect
         }
-        if (format == "EPUB" && !epubRelocated) return@LaunchedEffect
-        val cfi = currentCfi() ?: return@LaunchedEffect
-        val progress = currentProgress()
+        val payload = progressPayload() ?: return@LaunchedEffect
+        if (format == "EPUB") delay(500)
         try {
             env.api.put<Unit, BorrowPayload>(
                 "/library/$bookId/borrow",
-                BorrowPayload(cfi = cfi, progress = progress),
+                payload,
             )
         } catch (e: CancellationException) {
             throw e
@@ -1099,6 +1108,9 @@ fun LibraryReaderScreen(
                                                     epubCfi = message.cfi
                                                     epubProgress = message.progress.coerceIn(0, 100)
                                                     epubRelocated = true
+                                                    if (message.userNavigation && message.cfi.isNotBlank()) {
+                                                        epubUserPosition = message
+                                                    }
                                                 }
                                             },
                                         )

@@ -33,7 +33,8 @@
             <LoanTimeline
               :view="current"
               :can-manage="canManage"
-              :has-accounts="accounts.length > 0"
+              :has-accounts="userStore.canWriteBook && accounts.length > 0"
+              :can-bind="userStore.canWriteBook"
               @add-rate="openEvent(LOAN_EVENT.RATE_CHANGE)"
               @add-prepay="openEvent(LOAN_EVENT.PREPAY)"
               @add-account="openEvent(LOAN_EVENT.ACCOUNT_CHANGE)"
@@ -62,7 +63,13 @@
       <LoanDetailTable v-if="current && current.ledger.rows.length" :view="current" />
     </template>
 
-    <LoanEditorDialog ref="editorRef" :group-names="groupNames" :accounts="accounts" @saved="onEditorSaved" />
+    <LoanEditorDialog
+      ref="editorRef"
+      :group-names="groupNames"
+      :accounts="accounts"
+      :can-bind="userStore.canWriteBook"
+      @saved="onEditorSaved"
+    />
     <LoanEventDialog ref="eventRef" :accounts="accounts" @saved="reload" />
   </div>
 </template>
@@ -107,16 +114,16 @@ const loans = ref([])
 const accounts = ref([]) // 可绑定的记账账户(无账本读权限时为空,编辑器不显示账户栏)
 const selectedKey = ref('') // 'g:<组名>' 看合计,或 '<贷款id>' 看单笔
 
-// 已还期数/还款进度依赖「今天」;公用 tick 只在跨天时换新 Date,跨还款日自动重算
+// 跨天重新读取服务端业务日和分期。旧版后端不带分期时才使用本地试算。
 const { now } = useDayTick()
 
 const canManage = computed(() => userStore.isOwner || userStore.hasPerm('loan:manage'))
 
-/** 卡片/详情用的逐笔视图:流水 + 进度快照(列表量级小,直接全算) */
+/** 卡片和详情复用同一份已保存的分期。 */
 const cardViews = computed(() =>
   loans.value.map((loan) => {
-    const ledger = loanLedger(loanEngineInput(loan))
-    const paidPeriods = loan.firstPayDate ? periodsPaid(loan.firstPayDate, now.value) : 0
+    const ledger = loan.ledger ?? loanLedger(loanEngineInput(loan))
+    const paidPeriods = loan.paidPeriods ?? (loan.firstPayDate ? periodsPaid(loan.firstPayDate, now.value) : 0)
     const snapshot = ledgerSnapshot(ledger, paidPeriods)
     return { ...loan, ledger, snapshot, paidPeriods, valid: ledger.valid }
   }),
@@ -229,7 +236,9 @@ const ledgerError = computed(() => {
  * @param {{ sync?: boolean }} [opts] sync=true 时顺带把「已到期 + 该期有还款账户」的期次补记进记账本
  *   (后端按 (贷款, 期次) 幂等);补记出新流水后重取一次列表刷新已记账期次,不再重复同步。
  */
+let loadRevision = 0
 const load = async ({ sync = true } = {}) => {
+  const revision = ++loadRevision
   loading.value = true
   loadError.value = false
   try {
@@ -238,22 +247,22 @@ const load = async ({ sync = true } = {}) => {
       loanApi.list(),
       userStore.canReadBook ? bookApi.accounts().catch(() => []) : Promise.resolve([]),
     ])
+    if (revision !== loadRevision) return
     loans.value = Array.isArray(list) ? list : []
     accounts.value = Array.isArray(acc) ? acc : []
     const keys = new Set(listRows.value.map((r) => (r.type === 'group' ? r.view.id : String(r.view.id))))
     if (!keys.has(selectedKey.value)) selectedKey.value = firstListKey()
   } catch (e) {
-    loadError.value = true
+    if (revision === loadRevision) loadError.value = true
+    return
   } finally {
-    loading.value = false
+    if (revision === loadRevision) loading.value = false
   }
   // 自动记账 = 写家庭账本:只读档位不补记(后端同口径拒绝),失败也不影响贷款页展示
   if (sync && userStore.canReadBook && userStore.canWriteBook) {
-    const { created, moved, adjusted } = await syncLoanRepays(loans.value, now.value).catch(() => ({
-      created: 0,
-      moved: 0,
-      adjusted: 0,
-    }))
+    const result = await syncLoanRepays().catch(() => null)
+    if (!result || revision !== loadRevision) return
+    const { created, moved, adjusted } = result
     // 换过还款账户:后端已把这段时间的既有账目迁到新账户,提示一下免得以为没生效
     if (moved > 0) ElMessage.success(t('tools.loan.rec.movedAccounts', { n: moved }))
     // 改过贷款信息(利率/期限/首期还款日/事件):历史月供已按最新流水重算,金额变了才提示
@@ -265,12 +274,19 @@ const load = async ({ sync = true } = {}) => {
 const reload = () => load()
 
 watch(
-  () => userStore.isLoggedIn,
-  (on) => {
+  [() => userStore.isLoggedIn, () => userStore.userInfo?.familyId, () => userStore.userInfo?.id, () => userStore.canReadBook],
+  ([on]) => {
+    loadRevision++
+    loading.value = false
+    loans.value = []
+    accounts.value = []
     if (on) load()
   },
   { immediate: true },
 )
+watch(now, () => {
+  if (userStore.isLoggedIn) load()
+})
 
 /** ==================== 弹窗桥接 ==================== */
 
@@ -286,12 +302,13 @@ const onEditorSaved = (id) => {
 }
 
 const onEventClick = (ev) => {
-  if (!canManage.value) return
+  if (!canManage.value || (ev.type === LOAN_EVENT.ACCOUNT_CHANGE && !userStore.canWriteBook)) return
   const target = current.value.isGroup ? (current.value.groupLoans || []).find((x) => x.id === ev.loanId) : current.value
   openEvent(ev.type, ev, target)
 }
 
 const onEventDelete = (ev) => {
+  if (!canManage.value || (ev.type === LOAN_EVENT.ACCOUNT_CHANGE && !userStore.canWriteBook)) return
   const target = current.value.isGroup ? (current.value.groupLoans || []).find((x) => x.id === ev.loanId) : current.value
   if (!target) return
   onDeleteEvent(target, ev)

@@ -109,7 +109,7 @@ internal fun BookLoanTab(
         var loadedAccounts: List<BookAccount> = emptyList()
         try {
             coroutineScope {
-                val loansDeferred = async { env.api.get<List<LoanItem>>("/loan/list") }
+                val loansDeferred = async { loadLoanPlans(env.api) }
                 val accountsDeferred = async {
                     if (canReadBook) {
                         runCatching { env.api.get<List<BookAccount>>("/book/accounts") }.getOrDefault(emptyList())
@@ -141,7 +141,7 @@ internal fun BookLoanTab(
                 if (sync.moved > 0) showToast(context, "已按新的还款账户调整 ${sync.moved} 期账目")
                 if (sync.adjusted > 0) showToast(context, "已按最新贷款信息调整 ${sync.adjusted} 期账目")
                 if (sync.created > 0 || sync.adjusted > 0) {
-                    runCatching { env.api.get<List<LoanItem>>("/loan/list") }.getOrNull()?.let { fresh ->
+                    runCatching { loadLoanPlans(env.api) }.getOrNull()?.let { fresh ->
                         loans = fresh
                         today = LocalDate.now()
                         val c2 = loanCardViews(fresh, today)
@@ -261,6 +261,7 @@ internal fun BookLoanTab(
                         view = cur,
                         canManage = canManage,
                         hasAccounts = accounts.isNotEmpty(),
+                        canBind = canWriteBook,
                         onAddRate = { openEvent(LOAN_EVENT_RATE_CHANGE, null, cur, null) },
                         onAddPrepay = { openEvent(LOAN_EVENT_PREPAY, null, cur, null) },
                         onAddAccount = { openEvent(LOAN_EVENT_ACCOUNT_CHANGE, null, cur, null) },
@@ -352,6 +353,7 @@ internal fun BookLoanTab(
 
     if (editorOpen) {
         LoanEditorDialog(
+            canBind = canWriteBook,
             initial = editingLoan,
             groupNames = groupNames,
             accounts = accounts,

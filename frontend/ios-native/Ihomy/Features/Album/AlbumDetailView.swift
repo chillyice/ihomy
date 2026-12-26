@@ -39,6 +39,7 @@ struct AlbumDetailView: View {
     @State private var loadSequence = 0
     @State private var refreshing = false
     @State private var uploading = false
+    @State private var uploadedCount = 0
     @State private var capturing = false
     @State private var coverUploading = false
     @State private var pickerMode: AlbumPickerMode = .photos
@@ -497,7 +498,7 @@ struct AlbumDetailView: View {
                 }
 
                 if canUpload {
-                    hButton("上传照片", kind: .primary, loading: uploading, palette: palette, disabled: uploading) {
+                    hButton(uploading ? "已上传 \(uploadedCount)/\(pickedItems.count)" : "上传照片", kind: .primary, loading: uploading, palette: palette, disabled: uploading) {
                         openPhotoPicker()
                     }
                 }
@@ -1580,27 +1581,31 @@ struct AlbumDetailView: View {
             return
         }
         uploading = true
-        var files: [MultipartFile] = []
-        for item in items {
-            if let file = await multipartFile(from: item, field: "files", prefix: "photo") {
-                files.append(file)
-            }
-        }
-        if files.isEmpty {
+        let generation = env.session.sessionGeneration
+        uploadedCount = 0
+        defer {
             uploading = false
             pickedItems = []
-            toast.show("上传失败", style: .error)
-            await load()
-            return
         }
-        do {
-            try await env.api.uploadVoid("/album/\(id)/photos", files: files)
-            toast.show("上传成功", style: .success)
-        } catch {
-            toast.show(apiMessage(error), style: .error)
+        // 普通上传没有按内容去重契约。逐张确认，结果不明时停止并由用户核对。
+        for item in items {
+            guard generation == env.session.sessionGeneration, id == currentAlbumId else { return }
+            guard let file = await multipartFile(from: item, field: "files", prefix: "photo") else {
+                toast.show("已上传 \(uploadedCount) 张，下一张无法读取，请重新选择。", style: .error)
+                break
+            }
+            guard generation == env.session.sessionGeneration, id == currentAlbumId else { return }
+            do {
+                try await env.api.uploadVoid("/album/\(id)/photos", files: [file])
+                guard generation == env.session.sessionGeneration else { return }
+                uploadedCount += 1
+            } catch {
+                guard generation == env.session.sessionGeneration else { return }
+                toast.show("已确认 \(uploadedCount) 张，请核对相册后再上传剩余照片。\(apiMessage(error))", style: .error)
+                break
+            }
         }
-        uploading = false
-        pickedItems = []
+        if uploadedCount == items.count { toast.show("上传成功", style: .success) }
         await load()
     }
 

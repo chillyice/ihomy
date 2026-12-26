@@ -1,0 +1,331 @@
+[
+  {
+    "name": "month-end-zero-rate",
+    "loan": {
+      "amount": 1000,
+      "months": 3,
+      "method": "EQUAL_INSTALLMENT",
+      "rate": 0,
+      "firstPayDate": "2024-01-31",
+      "accountId": 7,
+      "events": []
+    },
+    "rows": [
+      {
+        "period": 1,
+        "dueDate": "2024-01-31",
+        "accountId": 7,
+        "payment": 333.33,
+        "principal": 333.33,
+        "interest": 0,
+        "balance": 666.67
+      },
+      {
+        "period": 2,
+        "dueDate": "2024-02-29",
+        "accountId": 7,
+        "payment": 333.33,
+        "principal": 333.33,
+        "interest": 0,
+        "balance": 333.34
+      },
+      {
+        "period": 3,
+        "dueDate": "2024-03-31",
+        "accountId": 7,
+        "payment": 333.34,
+        "principal": 333.34,
+        "interest": 0,
+        "balance": 0
+      }
+    ]
+  },
+  {
+    "name": "first-period-rate-and-account",
+    "loan": {
+      "amount": 12000.23,
+      "months": 6,
+      "method": "EQUAL_INSTALLMENT",
+      "rate": 3.2,
+      "firstPayDate": "2025-01-05",
+      "accountId": 7,
+      "events": [
+        {
+          "type": "ACCOUNT_CHANGE",
+          "effectivePeriod": 2,
+          "accountId": 12
+        },
+        {
+          "type": "RATE_CHANGE",
+          "effectivePeriod": 2,
+          "triggerDate": "2025-03-01",
+          "rate": 2.85
+        },
+        {
+          "type": "ACCOUNT_CHANGE",
+          "effectivePeriod": 4,
+          "accountId": null
+        }
+      ],
+      "loanDate": "2024-12-19",
+      "firstPayment": 2011.28
+    },
+    "rows": [
+      {
+        "period": 1,
+        "dueDate": "2025-01-05",
+        "accountId": 7,
+        "payment": 2011.28,
+        "principal": 1993.15,
+        "interest": 18.13,
+        "balance": 10007.08
+      },
+      {
+        "period": 2,
+        "dueDate": "2025-02-05",
+        "accountId": 7,
+        "payment": 2018.75,
+        "principal": 1992.06,
+        "interest": 26.69,
+        "balance": 8015.02
+      },
+      {
+        "period": 3,
+        "dueDate": "2025-03-05",
+        "accountId": 12,
+        "payment": 2018.44,
+        "principal": 1997.38,
+        "interest": 21.06,
+        "balance": 6017.64
+      },
+      {
+        "period": 4,
+        "dueDate": "2025-04-05",
+        "accountId": 12,
+        "payment": 2015.42,
+        "principal": 2001.13,
+        "interest": 14.29,
+        "balance": 4016.51
+      },
+      {
+        "period": 5,
+        "dueDate": "2025-05-05",
+        "accountId": null,
+        "payment": 2015.42,
+        "principal": 2005.88,
+        "interest": 9.54,
+        "balance": 2010.63
+      },
+      {
+        "period": 6,
+        "dueDate": "2025-06-05",
+        "accountId": null,
+        "payment": 2015.41,
+        "principal": 2010.63,
+        "interest": 4.78,
+        "balance": 0
+      }
+    ]
+  },
+  {
+    "name": "equal-principal-shorten",
+    "loan": {
+      "amount": 12000.23,
+      "months": 6,
+      "method": "EQUAL_PRINCIPAL",
+      "rate": 3.2,
+      "firstPayDate": "2025-01-05",
+      "accountId": 7,
+      "events": [
+        {
+          "type": "PREPAY",
+          "effectivePeriod": 2,
+          "amount": 4500.32,
+          "strategy": "SHORTEN",
+          "triggerDate": "2025-02-13"
+        }
+      ]
+    },
+    "rows": [
+      {
+        "period": 1,
+        "dueDate": "2025-01-05",
+        "accountId": 7,
+        "payment": 2032.04,
+        "principal": 2000.04,
+        "interest": 32,
+        "balance": 10000.19
+      },
+      {
+        "period": 2,
+        "dueDate": "2025-02-05",
+        "accountId": 7,
+        "payment": 2029.91,
+        "principal": 2000.04,
+        "interest": 29.87,
+        "balance": 3499.83
+      },
+      {
+        "period": 3,
+        "dueDate": "2025-03-05",
+        "accountId": 7,
+        "payment": 2009.37,
+        "principal": 2000.04,
+        "interest": 9.33,
+        "balance": 1499.79
+      },
+      {
+        "period": 4,
+        "dueDate": "2025-04-05",
+        "accountId": 7,
+        "payment": 1503.79,
+        "principal": 1499.79,
+        "interest": 4,
+        "balance": 0
+      }
+    ]
+  },
+  {
+    "name": "reduce-and-settle",
+    "loan": {
+      "amount": 12000.23,
+      "months": 6,
+      "method": "EQUAL_INSTALLMENT",
+      "rate": 3.2,
+      "firstPayDate": "2025-01-05",
+      "accountId": 7,
+      "events": [
+        {
+          "type": "PREPAY",
+          "effectivePeriod": 1,
+          "amount": 1800,
+          "strategy": "REDUCE"
+        },
+        {
+          "type": "PREPAY",
+          "effectivePeriod": 4,
+          "amount": 10000,
+          "strategy": "SHORTEN",
+          "triggerDate": "2025-04-15"
+        }
+      ]
+    },
+    "rows": [
+      {
+        "period": 1,
+        "dueDate": "2025-01-05",
+        "accountId": 7,
+        "payment": 2018.75,
+        "principal": 1986.75,
+        "interest": 32,
+        "balance": 8213.48
+      },
+      {
+        "period": 2,
+        "dueDate": "2025-02-05",
+        "accountId": 7,
+        "payment": 1655.86,
+        "principal": 1633.96,
+        "interest": 21.9,
+        "balance": 6579.52
+      },
+      {
+        "period": 3,
+        "dueDate": "2025-03-05",
+        "accountId": 7,
+        "payment": 1655.86,
+        "principal": 1638.31,
+        "interest": 17.55,
+        "balance": 4941.21
+      },
+      {
+        "period": 4,
+        "dueDate": "2025-04-05",
+        "accountId": 7,
+        "payment": 1658.79,
+        "principal": 1642.68,
+        "interest": 16.11,
+        "balance": 0
+      }
+    ]
+  },
+  {
+    "name": "multiple-events",
+    "loan": {
+      "amount": 12000.23,
+      "months": 6,
+      "method": "EQUAL_INSTALLMENT",
+      "rate": 3.2,
+      "firstPayDate": "2025-01-05",
+      "accountId": 7,
+      "events": [
+        {
+          "type": "PREPAY",
+          "effectivePeriod": 2,
+          "amount": 1200,
+          "strategy": "REDUCE",
+          "triggerDate": "2025-02-12"
+        },
+        {
+          "type": "RATE_CHANGE",
+          "effectivePeriod": 2,
+          "rate": 2.55
+        },
+        {
+          "type": "PREPAY",
+          "effectivePeriod": 2,
+          "amount": 1000,
+          "strategy": "SHORTEN",
+          "triggerDate": "2025-02-19"
+        }
+      ]
+    },
+    "rows": [
+      {
+        "period": 1,
+        "dueDate": "2025-01-05",
+        "accountId": 7,
+        "payment": 2018.75,
+        "principal": 1986.75,
+        "interest": 32,
+        "balance": 10013.48
+      },
+      {
+        "period": 2,
+        "dueDate": "2025-02-05",
+        "accountId": 7,
+        "payment": 2019.85,
+        "principal": 1992.05,
+        "interest": 27.8,
+        "balance": 5821.43
+      },
+      {
+        "period": 3,
+        "dueDate": "2025-03-05",
+        "accountId": 7,
+        "payment": 1948.73,
+        "principal": 1936.36,
+        "interest": 12.37,
+        "balance": 3885.07
+      },
+      {
+        "period": 4,
+        "dueDate": "2025-04-05",
+        "accountId": 7,
+        "payment": 1948.73,
+        "principal": 1940.47,
+        "interest": 8.26,
+        "balance": 1944.6
+      },
+      {
+        "period": 5,
+        "dueDate": "2025-05-05",
+        "accountId": 7,
+        "payment": 1948.73,
+        "principal": 1944.6,
+        "interest": 4.13,
+        "balance": 0
+      }
+    ]
+  }
+]
