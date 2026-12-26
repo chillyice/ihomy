@@ -353,6 +353,8 @@
     >
       <SceneAtlas
         :skill-name="skillName"
+        v-bind="{ inventory, itemName, bazaarMarkets, regionRows, activeTrip, tripRemaining, questSlotRows }"
+        :recipes="content?.actions || []"
         ref="atlasView"
         :buildings="buildingRows"
         :skills="skillRows"
@@ -1810,6 +1812,16 @@ const mapBuilding = ref('')
 const marketFocus = ref('')
 function visitAtlas(target) {
   const [kind, code, tier] = target.split(':')
+  if (kind === 'chain') return openChain(code)
+  if (kind === 'item') return inspectWorkItem(code)
+  if (kind === 'WEEKLY') return openWeekly()
+  if (kind === 'slot') return goQuest(questSlotRows.value.find((row) => row.slot === Number(code)))
+  if (kind === 'recipe') return openWorkAction(code, tier)
+  if (kind === 'dock') {
+    navigate('RIVER')
+    if (pane.value === 'RIVER') riverFocus.value = { tab: code }
+    return
+  }
   if (kind === 'site') {
     openSite(code)
     return

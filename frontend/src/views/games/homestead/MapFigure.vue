@@ -23,8 +23,6 @@
   </svg>
 </template>
 <script>
-import construction from '../../../assets/games/homestead/atlas/construction.webp'
-import places from '../../../assets/games/homestead/atlas/places.webp'
 import worker from '../../../assets/games/homestead/yard-carpenter.webp'
 import { yardLayers } from './yardLandmark'
 import { isTraining, practiceDepth } from './trainingPeak'
@@ -66,11 +64,6 @@ function snapshot(canvas, ctx) {
   return { d, transform: 'scale(' + 192 / size + ')', src: canvas.toDataURL() }
 }
 const propsLayout = { stock: [5, 186, 60], rail: [117, 186, 64], side: [2, 148, 42], cart: [126, 163, 64] }
-async function drawSite(ctx, fenced) {
-  const img = await load(construction)
-  if (fenced) ctx.drawImage(img, 905, 135, 846, 601, 1, 57, 190, 135)
-  else ctx.drawImage(img, 10, 180, 860, 595, 4, 56, 184, 127)
-}
 // 将同一幅器具的剪影从接地点投向画面右下方，投影不参与命中。
 function shadowProjection(code) {
   const low = code === 'QI' || code === 'MAGIC' || code === 'VITALITY'
@@ -83,56 +76,33 @@ function practiceSize(code, level = 0) {
 
   return code === 'VITALITY' ? 85 + level * 9 : 132 + level * 5
 }
-async function compose(code, level, icon, phase) {
+async function compose(code, level, phase) {
   const canvas = document.createElement('canvas')
-  const training = isTraining(code)
-  canvas.width = canvas.height = training ? 320 : 192
+  canvas.width = canvas.height = 320
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (training) ctx.scale(320 / 192, 320 / 192)
-  if (!code) {
-    const img = await load(places),
-      n = icon ?? 15,
-      row = Math.floor(n / 4),
-      bounds = [0, 0.227, 0.482, 0.745, 1]
-    const w = img.width / 4,
-      h = (bounds[row + 1] - bounds[row]) * img.height,
-      scale = 184 / Math.max(w, h)
+  ctx.scale(320 / 192, 320 / 192)
+  for (const { position, style } of yardLayers(code, level || 0)) {
+    const img = await load(style.backgroundImage.slice(5, -2))
+    const [cols, rows] = style.backgroundSize.split(' ').map((n) => parseFloat(n) / 100)
+    const [x, y] = style.backgroundPosition.split(' ').map(parseFloat)
+    const w = img.width / cols,
+      h = img.height / rows
+    const size = practiceSize(code, level)
+    const [left, bottom, width] = propsLayout[position] || [96 - size / 2, 181, size]
+    const height = (width * h * practiceDepth(code, level)) / w
     ctx.drawImage(
       img,
-      (n % 4) * w + 1,
-      bounds[row] * img.height + 1,
+      Math.round((x * (cols - 1)) / 100) * w + 1,
+      Math.round((y * (rows - 1)) / 100) * h + 1,
       w - 2,
       h - 2,
-      96 - (w * scale) / 2,
-      188 - h * scale,
-      w * scale,
-      h * scale,
+      left,
+      bottom - height,
+      width,
+      height,
     )
-  } else if (!level && !training) await drawSite(ctx, false)
-  else
-    for (const { position, style } of yardLayers(code, level || 0)) {
-      const img = await load(style.backgroundImage.slice(5, -2))
-      const [cols, rows] = style.backgroundSize.split(' ').map((n) => parseFloat(n) / 100)
-      const [x, y] = style.backgroundPosition.split(' ').map(parseFloat)
-      const w = img.width / cols,
-        h = img.height / rows
-      const size = training ? practiceSize(code, level) : 120 + level * 6
-      const [left, bottom, width] = propsLayout[position] || [96 - size / 2, 181, size]
-      const height = (width * h * practiceDepth(code, level)) / w
-      ctx.drawImage(
-        img,
-        Math.round((x * (cols - 1)) / 100) * w + 1,
-        Math.round((y * (rows - 1)) / 100) * h + 1,
-        w - 2,
-        h - 2,
-        left,
-        bottom - height,
-        width,
-        height,
-      )
-    }
+  }
   if (!phase) return [snapshot(canvas, ctx)]
-  if (!training) await drawSite(ctx, true)
   if (phase === 'confirming') return [snapshot(canvas, ctx)]
   const base = ctx.getImageData(0, 0, canvas.width, canvas.height),
     img = await load(worker),
@@ -147,12 +117,12 @@ async function compose(code, level, icon, phase) {
 </script>
 <script setup>
 import { shallowRef, watchEffect } from 'vue'
-const props = defineProps({ code: String, level: Number, icon: Number, phase: String, lit: Boolean })
+const props = defineProps({ code: String, level: Number, phase: String, lit: Boolean })
 const frames = shallowRef([])
 watchEffect((onCleanup) => {
   let active = true
   onCleanup(() => (active = false))
-  const args = [props.code, props.level, props.icon, props.phase],
+  const args = [props.code, props.level, props.phase],
     key = args.join('|')
   if (!cache.has(key)) {
     if (cache.size >= 80) cache.delete(cache.keys().next().value)

@@ -565,33 +565,6 @@ nav :is(svg, img) {
   pointer-events: none;
   filter: drop-shadow(0 10px 5px #27190066);
 }
-.atlas .sites {
-  inset: clamp(12px, 5cqh, 60px) max(13px, 3%) 88px;
-  width: min(1120px, 94%);
-  box-sizing: border-box;
-  margin-inline: auto;
-  max-height: none;
-  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
-  grid-auto-rows: max-content;
-  align-content: start;
-  gap: 10px;
-  padding: 14px;
-  background: #1a302cea;
-  border-radius: 20px;
-  overscroll-behavior: contain;
-}
-.atlas .sites button {
-  border-radius: 14px;
-}
-.sites .preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.preview .yard-landmark {
-  width: 43%;
-}
-
 .land .scene-site {
   position: absolute;
   width: 20%;
@@ -660,61 +633,11 @@ nav :is(svg, img) {
   }
 }
 
-.site-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  grid-column: 1/-1;
-}
-.atlas .site-filters button {
-  font-size: 14px;
-  min-height: 36px;
-  padding: 7px 12px;
-}
-
-.atlas .sites.compact {
-  height: fit-content;
-  max-height: calc(100% - 88px - clamp(12px, 5cqh, 60px));
-  margin-block: auto;
-  grid-template-columns: repeat(auto-fill, minmax(min(185px, 100%), 1fr));
-}
-
 .land .place-art {
   position: absolute;
   width: 15%;
   transform: translate(-50%, -99%);
 }
-.land .place-art.dense {
-  width: 12.4%;
-}
-.atlas .pin.plotted {
-  transform: translate(-50%, -12%);
-  font-size: clamp(12px, 1.15vw, 18px);
-  padding: 4px 11px;
-  min-height: 27px;
-}
-.pin.plotted:after {
-  display: none;
-}
-
-.land .place-art.portrait {
-  width: min(32%, 17cqh);
-}
-.land .place-art.dense.portrait {
-  width: min(26%, 16cqh);
-}
-@container (aspect-ratio < 1) {
-  .atlas .pin.plotted {
-    font: 600 clamp(10px, 3cqw, 14px)/1.3 var(--hs-font);
-    min-height: 26px;
-    padding: 4px 6px;
-    max-width: 28cqw;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    letter-spacing: 0;
-  }
-}
-
 .region-level {
   display: block;
   font-size: 12px;

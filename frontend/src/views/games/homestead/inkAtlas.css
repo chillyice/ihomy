@@ -10,8 +10,8 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-height: 34px;
-  min-width: 36px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0;
   border: none;
   background: none;
@@ -50,7 +50,7 @@
   position: absolute;
   z-index: -1;
   inset: -15px -17px;
-  background: #fff5d993;
+  background: #fff5d9c9;
   mask: var(--hs-ink-spot);
 }
 .atlas .land .inscription .stamp {
@@ -422,9 +422,41 @@
   background: linear-gradient(#1d251b52, transparent 16% 82%, #102722a6);
   box-shadow: inset 0 0 4cqw #35150b38;
 }
+.atlas .view .look {
+  position: absolute;
+  top: clamp(72px, 11cqh, 105px);
+  max-width: 42%;
+  padding: 0 12px;
+  background: none;
+  color: #fff5d5;
+  border: none;
+  box-shadow: none;
+  text-shadow: 0 1px 3px #0e201c;
+  isolation: isolate;
+  font-size: 14px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.look:before {
+  content: '';
+  position: absolute;
+  inset: 1px -6px;
+  background: #14352ee8;
+  mask: var(--hs-ink-ribbon);
+  z-index: -1;
+}
+.atlas .look:focus-visible {
+  outline: 2px solid #ffedbb;
+}
+.look.west {
+  left: 6px;
+}
+.look.east {
+  right: 6px;
+}
 
 /* 地点、营建与更多均在快捷栏上方的可用空间内居中。 */
-.atlas :is(.place-list, .sites, .extras-pane) {
+.atlas :is(.place-list, .extras-pane) {
   inset: var(--hs-dialog-gap) 0 var(--hs-dock-space);
   margin: auto;
   max-height: calc(100% - var(--hs-dialog-gap) - var(--hs-dock-space));

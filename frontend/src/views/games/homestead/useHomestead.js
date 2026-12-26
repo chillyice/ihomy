@@ -1017,6 +1017,7 @@ export function useHomestead(onSettlement) {
 
   /** 加成效果文案(工具/装备/场地/词缀/套装共用):基点转百分比,带目标时前置「采集·」或技能名 */
   const targetLabel = (target) => {
+    if (PROFESSION_CODES.includes(target)) return skillName(target)
     if (skillMap.value[target]) return pickName(skillMap.value[target], locale.value)
     const key = 'games.homestead.effectTarget.' + target
     return te(key) ? t(key) : target
