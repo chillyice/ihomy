@@ -102,6 +102,23 @@ describe('mobileHeaderTitleKey', () => {
     expect(mobileHeaderTitleKey('/diary/edit/2')).toBe('mobile.title.diaryWrite')
   })
 
+  it.each([
+    ['/notification', 'nav.notifications'],
+    ['/shared', 'shared.title'],
+    ['/share', 'shareInbox.title'],
+    ['/health', 'settings.cat.health'],
+    ['/health/shared/example', 'settings.cat.health'],
+    ['/storage/baidu/callback', 'storage.baidu.cbTitle'],
+    ['/tools/pdf', 'tools.pdf.title'],
+    ['/tools/world-time', 'tools.worldTime.title'],
+    ['/tools/almanac', 'tools.almanac.title'],
+    ['/tools/markdown', 'tools.markdown.title'],
+    ['/games/match/7', 'games.title'],
+    ['/games/room/7', 'games.title'],
+  ])('%s 的手机页头使用现有双语标题', (path, title) => {
+    expect(mobileHeaderTitleKey(path)).toBe(title)
+  })
+
   it('独立产品页与未知路径返回空串(页头只留返回按钮)', () => {
     for (const p of ['/kada', '/wallpaper', '/nope', '']) {
       expect(mobileHeaderTitleKey(p)).toBe('')

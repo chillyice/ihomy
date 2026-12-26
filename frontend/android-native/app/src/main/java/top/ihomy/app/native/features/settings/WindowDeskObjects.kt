@@ -139,6 +139,7 @@ internal data class DeskSeat(
     fun shift(): Float {
         if (!cropped) return 0f
         val (upright, tilted) = when (item.art) {
+            "bookmark" -> 12 to 30
             "coffee" -> 41 to 41
             "tea" -> 37 to 37
             "envelope" -> 40 to 46
@@ -171,6 +172,26 @@ internal data class DeskSeat(
             if (left) navRight + half else width - half
         } else x.coerceIn(navRight + half, width - half)
         return copy(centerX = center, centerY = y.coerceIn(size / 2, height - size / 2), leftEdge = left)
+    }
+}
+
+// 只在有固定页边的浏览页摆放。地图、输入、编辑、播放和私密页面不占用触控区。
+internal fun phoneDeskAllowed(path: String): Boolean {
+    val page = path.substringBefore('#').substringBefore('?').trimEnd('/')
+    return page in setOf(
+        "/home", "/more", "/me", "/plan", "/task", "/wish", "/points", "/achievements",
+        "/weather", "/announcement", "/member", "/shared", "/notification", "/recycle",
+        "/health", "/book", "/iot", "/kitchen", "/kitchen/ingredients", "/album", "/blog",
+        "/diary", "/library", "/music", "/cinema", "/tools", "/help",
+    )
+}
+
+/** 手机用 Web edgePeek 的边缘露出宽度，防止平板的整块点击区域遮住列表操作。 */
+internal fun phoneDeskSeats(items: List<DeskObject>, plan: List<DeskSlot>, width: Float, height: Float): List<DeskSeat> {
+    if (width > height || height < 360f) return emptyList()
+    val edge = (width * .045f).roundToInt().coerceIn(28, 44).toFloat()
+    return deskSeats(items, plan, width, height, 0f, 0f).map { seat ->
+        seat.copy(hitWidth = edge, centerX = if (seat.leftEdge) edge / 2 else width - edge / 2)
     }
 }
 

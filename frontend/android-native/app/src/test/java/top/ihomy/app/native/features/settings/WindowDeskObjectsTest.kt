@@ -85,6 +85,29 @@ class WindowDeskObjectsTest {
     }
 
     @Test
+    fun phoneOnlyPeeksFromTheEdgeOnBrowsingPages() {
+        val items = deskObjects(prefs, modules, gates, false, 5, morning, 42L)
+        val plan = sampleDeskSlots(Random(42), minimumCount = 1)
+        assertTrue(phoneDeskAllowed("/home"))
+        assertTrue(phoneDeskAllowed("/plan?date=2026-12-20"))
+        for (path in listOf("/album/3", "/blog/edit/12", "/chat", "/games/play/1", "/vault", "/item", "/ops")) {
+            assertTrue(!phoneDeskAllowed(path))
+        }
+        assertTrue(phoneDeskSeats(items, plan, 750f, 320f).isEmpty())
+        for (width in listOf(320f, 393f, 440f)) {
+            val seats = phoneDeskSeats(items, plan, width, 560f)
+            assertTrue(seats.isNotEmpty())
+            for (seat in seats) {
+                assertEquals(28f, seat.hitWidth, .01f)
+                assertTrue(seat.centerX == 14f || seat.centerX == width - 14)
+                val moved = seat.moved(if (seat.leftEdge) width else 0f, 290f, 0f, width, 560f)
+                assertNotEquals(seat.leftEdge, moved.leftEdge)
+                assertTrue(moved.shift().isFinite())
+            }
+        }
+    }
+
+    @Test
     fun tabletSlotsStayInsideRailsAndKeepVisibleDragTargets() {
         val items = deskObjects(prefs, modules, gates, false, 5, morning, 42L)
         assertTrue(deskSeats(items, sampleDeskSlots(minimumCount = 1), 289f, 600f, 0f, 20f).isEmpty())

@@ -202,6 +202,29 @@ internal fun WindowDeskLayer(
     }
 }
 
+/** 和手机内容共用底栏之上的可用空间。页头和浮窗上方留出完整的操作范围。 */
+@Composable
+internal fun PhoneWindowDesk(user: AuthUser, modules: List<HomeModule>, path: String, open: (String, String) -> Unit) {
+    val scene = LocalWindowDesk.current ?: return
+    if (!phoneDeskAllowed(path) || scene.editing || scene.plan.isEmpty()) return
+    val prefs = rememberSettingsValue("ihomy:window-desk:v1", read = ::loadWindowDeskPrefs)
+    if (!prefs.enabled) return
+    val gates = LocalNavGates.current
+    val items = scene.visibleObjects(prefs, modules, gates, user.role == "CHILD" || gates.displayMode == "child", user.familyId)
+    BoxWithConstraints(Modifier.fillMaxSize().padding(top = 102.dp, bottom = 76.dp).clipToBounds()) {
+        val width = maxWidth.value
+        val height = maxHeight.value
+        val seats = remember(items, scene.plan, width, height) {
+            phoneDeskSeats(items, scene.plan, width, height)
+        }
+        for (seat in seats) {
+            key(path, scene.seed, seat.item.key, width, height) {
+                DeskHandle(seat, width, height) { open(seat.item.path, seat.item.label.substringAfter("打开")) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun DeskHandle(original: DeskSeat, width: Float, height: Float, open: () -> Unit) {
     var point by remember { mutableStateOf<Offset?>(null) }

@@ -180,6 +180,7 @@ import top.ihomy.app.nativeclient.features.settings.isPathEnabled
 import top.ihomy.app.nativeclient.features.settings.LocalWindowDesk
 import top.ihomy.app.nativeclient.features.settings.WindowDeskScene
 import top.ihomy.app.nativeclient.features.settings.WindowDeskLayer
+import top.ihomy.app.nativeclient.features.settings.PhoneWindowDesk
 import top.ihomy.app.nativeclient.features.settings.rememberFeatureGates
 import top.ihomy.app.nativeclient.features.settings.SettingsScreen
 import top.ihomy.app.nativeclient.features.shared.SharedScreen
@@ -401,6 +402,12 @@ fun MainShell(
                             openWeb = openWeb,
                             onOpenTabEditor = { mobileTabsState.editorOpen = true },
                         )
+                        if (user != null && user.role != "OPS" && !hideTabBar && webPath == null &&
+                            !mobileTabsState.editorOpen && !capturing && !ChatNavState.floatPanelOpen &&
+                            LocalChatController.current?.callInCall != true
+                        ) {
+                            PhoneWindowDesk(user, modules, if (top == null) "/$shellTab" else routePath, openWeb)
+                        }
                         if (!immersive) MusicGlobalMiniPlayer(
                             onOpenMusic = {
                                 pushRoute(NativeRoute.Music)
