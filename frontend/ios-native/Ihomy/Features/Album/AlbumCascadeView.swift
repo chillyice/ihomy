@@ -403,7 +403,7 @@ struct AlbumCascadeView: View {
 }
 
 private struct AlbumCascadeCard: Identifiable {
-    let id: Int
+    var id: Int { key }
     let key: Int
     let photo: PhotoItem
     let x: CGFloat

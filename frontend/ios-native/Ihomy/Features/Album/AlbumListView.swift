@@ -665,7 +665,7 @@ struct AlbumListView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
 
-        row
+        return row
     }
 
     // MARK: - 工具栏

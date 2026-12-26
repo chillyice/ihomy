@@ -600,7 +600,6 @@ private final class HealthAppleXMLCollector: NSObject, XMLParserDelegate {
         guard let type = attrs["type"] else { return }
         let start = cleanDate(attrs["startDate"])
         let end = cleanDate(attrs["endDate"])
-        let sourceName = attrs["sourceName"] ?? "Apple 健康"
 
         if type == "HKCategoryTypeIdentifierSleepAnalysis" {
             let value = attrs["value"] ?? ""

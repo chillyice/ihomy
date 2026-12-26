@@ -20,7 +20,7 @@ struct ScheduleHubView: View {
 
     /// 无参初始化供日程 Tab / 路由直接使用;独立分类页传入预设清单筛选与标题,
     /// 与 Web `/plan?tab=anniversary`、`?tab=plan&type=REMINDER` 展示同一页面口径。
-    init(initialFilter: String? = nil, initialViewMode: String = "calendar", pageTitle: String = "日程",
+    init(initialFilter: String? = nil, initialViewMode: String = "calendar", pageTitle: String = "日程提醒",
          initialDate: String? = nil, initialCreate: Bool = false, initialFocus: String? = nil) {
         self.initialFilter = initialFilter?.uppercased()
         self.initialViewMode = initialViewMode

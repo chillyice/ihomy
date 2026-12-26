@@ -39,7 +39,7 @@ private enum ItemCanvasDrag {
     case furniture(id: Int64, startWorld: CGPoint, original: CGRect, roomId: Int64?, mode: ItemCanvasResizeMode)
     case item(id: Int64, startWorld: CGPoint, anchor: CGPoint)
     case image(startWorld: CGPoint, original: ItemImgTransform)
-    case imageScale(corner: Int, startRect: CGRect, startWorld: CGPoint, original: ItemImgTransform)
+    case imageScale(corner: Int, startRect: CGRect, original: ItemImgTransform)
     case drawRect(startWorld: CGPoint)
 }
 
@@ -374,7 +374,7 @@ struct ItemFloorPlanCanvas: View {
                 y: original.y + Double(delta.y),
                 k: original.k
             )
-        case .imageScale(let corner, let startRect, let startWorld, let original):
+        case .imageScale(let corner, let startRect, let original):
             panMoved = true
             let p = curWorld
             let anchor: CGPoint
@@ -543,7 +543,7 @@ struct ItemFloorPlanCanvas: View {
                         CGPoint(x: ir.maxX, y: ir.maxY), CGPoint(x: ir.minX, y: ir.maxY)
                     ]
                     if let idx = corners.firstIndex(where: { hypot($0.x - world.x, $0.y - world.y) < th }) {
-                        dragMode = .imageScale(corner: idx, startRect: ir, startWorld: world, original: store.floorImg)
+                        dragMode = .imageScale(corner: idx, startRect: ir, original: store.floorImg)
                         dragImg = store.floorImg
                         return
                     }

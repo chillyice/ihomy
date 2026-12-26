@@ -88,7 +88,9 @@ jobs:
           done
           for device in phone tablet; do
             for mode in dawn dusk; do
-              for page in login diary blog tools loan tools-color tools-unit; do
+              screenshots=("$target/$device-$mode-"*.png)
+              test "${#screenshots[@]}" -eq 78
+              for page in login register join forgot reset privacy home diary blog tools loan tools-color tools-unit settings plan book; do
                 test -s "$target/$device-$mode-$page.png"
               done
             done

@@ -31,7 +31,7 @@ struct AlmanacToolView: View {
         .background { background(palette) }
         .navigationTitle("老黄历")
         .sheet(isPresented: $showPicker) {
-            pickerSheet(palette: palette)
+            pickerSheet(palette)
         }
     }
 
