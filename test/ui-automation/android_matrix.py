@@ -249,11 +249,12 @@ FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/
 VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash"}
 CARD_LOBBIES = {"/games/guandan", "/games/baohuang", "/games/gouji"}
 CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES},
-                 "/games/web/73004": " frame", "/games/play/73002": " movie"}
+                 "/games/web/73004": " frame", "/games/play/73002": " movie",
+                 "/games/mahjong3d": " rules", "/games/embed/bubble": " menu"}
 # 仅列入 WebView 中检查了具体内容的页面。普通页面仍以无障碍文字检测误跳转。
 CONTENT_VERIFIED = {
     "tools-light-lab", "games-homestead",
-    "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku",
+    "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku", "games-mahjong3d",
     "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
     "games-guandan", "games-baohuang", "games-gouji",
 }
@@ -269,7 +270,7 @@ def confirmed_render(log, path, mode, started):
                 "/games/spider": "/games/cards/spider"}.get(path, path)
     if path in FORMAT_LINKS:
         expected = "/bit-pouch/tools/format"
-    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie)?\s*$", log)
+    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie| rules| menu)?\s*$", log)
     if not rows:
         return False
     timestamp, appearance, current, proof = rows[-1]
@@ -492,7 +493,8 @@ class ReviewDevice:
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
                 if "morning" not in flags and label in CONTENT_VERIFIED and label != "games-sudoku":
                     # 图片解码、WASM 和子窗口可能晚于 WebView 外壳。只观察当前 PID，不重复启动。
-                    deadline = started + (90 if label in ("tools-light-lab", "games-play", "games-flash", "games-web") else 48)
+                    # 对齐宿主 75 秒上限，允许最后一次绘制或明确的错误状态被取到。
+                    deadline = started + 90
                     while not confirmed_render(status, path, mode, launch_ms) and time.monotonic() < deadline:
                         time.sleep(1)
                         status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
@@ -521,7 +523,7 @@ class ReviewDevice:
         if launch:
             raise RuntimeError("目标路由仍被早安页遮挡")
         if "missing-viewport" in flags:
-            states = [state for tick, state in re.findall(r"(?m)^(\d+) waiting (frame|editor|theme|viewport)\s*$", status)
+            states = [state for tick, state in re.findall(r"(?m)^(\d+) waiting (frame|editor|theme|viewport|session|document|paint)\s*$", status)
                       if int(tick) >= launch_ms]
             print(mode, label, "waiting", states[-1] if states else "no-current-marker", flush=True)
         if animated or format_link:

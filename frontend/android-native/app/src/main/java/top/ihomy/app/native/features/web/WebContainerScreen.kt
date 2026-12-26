@@ -46,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.doOnLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -58,6 +59,8 @@ import top.ihomy.app.nativeclient.AppEnvironment
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.config.AppConfig
+import top.ihomy.app.nativeclient.core.design.EpButton
+import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
@@ -94,6 +97,9 @@ fun WebContainerScreen(
     var progress by remember(url) { mutableIntStateOf(0) }
     var rendererLost by remember(url) { mutableStateOf(false) }
     var navigation by remember(url) { mutableIntStateOf(0) }
+    var retryCount by remember(url) { mutableIntStateOf(0) }
+    var slow by remember(url, navigation, loading) { mutableStateOf(false) }
+    var prepare by remember(url) { mutableStateOf<Job?>(null) }
     var initialized by remember(url) { mutableStateOf(false) }
     var supportsHost by remember(url) { mutableStateOf(false) }
     var errorText by remember(url) { mutableStateOf<String?>(null) }
@@ -125,17 +131,53 @@ fun WebContainerScreen(
         callback.onReceiveValue(uris)
     }
 
-    fun isCurrent(view: WebView): Boolean = !rendererLost && webView === view
+    fun isCurrent(view: WebView?): Boolean = view != null && !rendererLost && webView === view
 
-    fun reload() {
+    // 重试创建新实例。失效的 Cookie 回调、上一页以及旧渲染进程的回调都不能操作新页面。
+    fun retry() {
+        prepare?.cancel()
+        fileChooserCallback?.onReceiveValue(null)
+        fileChooserCallback = null
+        webView = null
+        retryCount++
+        navigation++
         rendererLost = false
+        errorText = null
+        loading = true
+        progress = 0
+    }
+
+    LaunchedEffect(webView, navigation, loading) {
+        val view = webView ?: return@LaunchedEffect
+        val attempt = navigation
+        if (!loading) return@LaunchedEffect
+        watchHostedPage(
+            active = { isCurrent(view) && attempt == navigation && loading && errorText == null },
+            onSlow = {
+                slow = true
+                if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "top.ihomy.app.reviews26" &&
+                    origin == "http://127.0.0.1:19482"
+                ) {
+                    val stage = when {
+                        view.url == null -> "session"
+                        progress < 100 -> "document"
+                        else -> "paint"
+                    }
+                    android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} waiting $stage")
+                }
+            },
+            onTimeout = {
+                prepare?.cancel()
+                navigation++
+                rendererLost = true
+                loading = false
+                errorText = "页面加载失败，请检查网络后重试"
+            },
+        )
+    }
+
+    fun load(view: WebView) {
         val attempt = ++navigation
-        val view = webView
-        if (view == null) {
-            errorText = null
-            loading = true
-            return
-        }
         errorText = null
         loading = true
         progress = 0
@@ -145,10 +187,11 @@ fun WebContainerScreen(
             return
         }
         val generation = env.session.sessionGeneration
-        scope.launch {
+        prepare?.cancel()
+        prepare = scope.launch {
             val applied = applySession(env)
-            if (webView !== view || navigation != attempt || generation != env.session.sessionGeneration) return@launch
-            if (applied) {
+            if (!isCurrent(view) || navigation != attempt) return@launch
+            if (applied && generation == env.session.sessionGeneration) {
                 view.loadUrl(url)
             } else {
                 loading = false
@@ -193,7 +236,7 @@ fun WebContainerScreen(
             onBack = { handleBack() },
         )
         Box(modifier = Modifier.fillMaxSize()) {
-            if (initialized && !rendererLost) key(url) {
+            if (initialized && !rendererLost) key(url, retryCount) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
@@ -223,11 +266,11 @@ fun WebContainerScreen(
                         if (supportsHost) {
                             WebViewCompat.addWebMessageListener(view, "ihomyHost", setOf(origin)) {
                                 _, message, _, mainFrame, reply ->
-                                if (mainFrame) {
+                                if (mainFrame && isCurrent(view)) {
                                     val request = runCatching { JSONObject(message.data.orEmpty()) }.getOrNull()
                                     if (request != null) scope.launch {
                                         val result = respondToHost(env, generation, request, locale)
-                                        if (webView === view) reply.postMessage(result.toString())
+                                        if (isCurrent(view)) reply.postMessage(result.toString())
                                     }
                                 }
                             }
@@ -235,7 +278,7 @@ fun WebContainerScreen(
 
                         view.webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(webView: WebView?, newProgress: Int) {
-                                progress = newProgress
+                                if (isCurrent(view)) progress = newProgress
                             }
 
                             override fun onShowFileChooser(
@@ -243,6 +286,7 @@ fun WebContainerScreen(
                                 filePathCallback: ValueCallback<Array<Uri>>?,
                                 fileChooserParams: FileChooserParams?,
                             ): Boolean {
+                                if (!isCurrent(view)) return false
                                 fileChooserCallback?.onReceiveValue(null)
                                 fileChooserCallback = filePathCallback
                                 val multiple = fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE
@@ -264,15 +308,24 @@ fun WebContainerScreen(
 
                         view.webViewClient = object : WebViewClient() {
                             override fun onPageStarted(webView: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                if (!isCurrent(view)) return
                                 navigation++
                                 loading = true
                                 errorText = null
                             }
 
-                            override fun onPageFinished(webView: WebView?, url: String?) {
+                            private var checking = -1
+
+                            // 子资源缓慢时主文档可能已可见。两个回调都只启动一次当前导航的双帧检查。
+                            override fun onPageCommitVisible(webView: WebView?, url: String?) = awaitContent(url)
+
+                            override fun onPageFinished(webView: WebView?, url: String?) = awaitContent(url)
+
+                            private fun awaitContent(url: String?) {
                                 if (!isCurrent(view) || !loading || errorText != null || url?.startsWith("$origin/") != true) return
-                                // onPageFinished 早于 Vue 懒加载路由。使用 Web 原有的双帧信号，保留失败页重试入口。
                                 val attempt = navigation
+                                if (checking == attempt || !view.isAttachedToWindow) return
+                                checking = attempt
                                 waitForWebPaint(view, active = { isCurrent(view) && navigation == attempt && loading && errorText == null }) { painted ->
                                     loading = false
                                     if (!painted) {
@@ -286,7 +339,7 @@ fun WebContainerScreen(
                             }
 
                             override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
-                                if (url != null && url.startsWith("$origin/")) {
+                                if (isCurrent(view) && url != null && url.startsWith("$origin/")) {
                                     currentPath = url.removePrefix(origin).substringBefore('#')
                                     onPathChanged(currentPath)
                                 }
@@ -297,7 +350,7 @@ fun WebContainerScreen(
                                 request: WebResourceRequest?,
                                 error: WebResourceError?,
                             ) {
-                                if (request?.isForMainFrame == true) {
+                                if (isCurrent(view) && request?.isForMainFrame == true) {
                                     loading = false
                                     errorText = "页面加载失败，请检查网络后重试"
                                 }
@@ -318,6 +371,7 @@ fun WebContainerScreen(
                                 webView: WebView?,
                                 request: WebResourceRequest?,
                             ): Boolean {
+                                if (!isCurrent(view)) return true
                                 val target = request?.url ?: return false
                                 if (!request.isForMainFrame || target.toString().startsWith("$origin/")) return false
                                 if (target.scheme !in setOf("https", "http", "mailto", "tel")) return true
@@ -331,6 +385,7 @@ fun WebContainerScreen(
                         }
 
                         view.setDownloadListener { downloadUrl, _, _, _, _ ->
+                            if (!isCurrent(view)) return@setDownloadListener
                             val target = Uri.parse(downloadUrl)
                             if (target.scheme !in setOf("https", "http")) return@setDownloadListener
                             runCatching {
@@ -339,7 +394,7 @@ fun WebContainerScreen(
                         }
 
                         webView = view
-                        view.doOnLayout { if (webView === view) reload() }
+                        view.doOnLayout { if (isCurrent(view)) load(view) }
                         view
                     },
                     onReset = null,
@@ -350,7 +405,15 @@ fun WebContainerScreen(
                 )
             }
             if (loading) {
-                LoadingState(modifier = Modifier.align(androidx.compose.ui.Alignment.Center))
+                Column(
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.Center),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                ) {
+                    LoadingState()
+                    if (slow) {
+                        EpButton(text = "重新加载", kind = EpButtonKind.Primary, onClick = { retry() })
+                    }
+                }
                 if (progress in 1..99) {
                     // 不占 WebView 布局高度，避免 100vh 在首屏来回变化。
                     LinearProgressIndicator(
@@ -370,7 +433,7 @@ fun WebContainerScreen(
                 ) {
                     ErrorState(
                         message = message,
-                        onRetry = { reload() },
+                        onRetry = { retry() },
                         modifier = Modifier.align(androidx.compose.ui.Alignment.Center),
                     )
                 }
@@ -390,6 +453,7 @@ fun WebContainerScreen(
 
     DisposableEffect(url) {
         onDispose {
+            prepare?.cancel()
             fileChooserCallback?.onReceiveValue(null)
             fileChooserCallback = null
             navigation++
@@ -465,6 +529,12 @@ private fun confirmHostedLayout(
                     if (!canvas || canvas.width < 120 || canvas.height < 120 || canvas.clientHeight < 120 ||
                         !root.querySelector('.light-lab .hud-title')?.offsetWidth) return null;
                 }
+                if (location.pathname === '/games/mahjong3d') {
+                  const cover = root.querySelector('.m3-shell .m3-cover');
+                  const start = cover?.querySelector('button.m3-start');
+                  if (!start || start.disabled || start.offsetWidth < 40 || start.offsetHeight < 20 ||
+                      !cover.querySelector('.rules-option[aria-checked="true"]')?.offsetWidth) return null;
+                }
                 if (location.pathname === '/games/ludo' && !(() => {
                     const doc = document.querySelector('.runway-table')?.contentDocument;
                     return doc?.location.pathname === '/runway-52.html' && doc.getElementById('chart')?.offsetWidth > 100 &&
@@ -532,6 +602,8 @@ private fun confirmHostedLayout(
             if (mode == expectedMode && mode == previousMode && mode in setOf("dawn", "dusk")) {
                 val proof = when (route) {
                     "/games/guandan", "/games/baohuang", "/games/gouji" -> " card"
+                    "/games/mahjong3d" -> " rules"
+                    "/games/embed/bubble" -> " menu"
                     "/games/web/73004" -> " frame"
                     "/games/play/73002" -> " movie"
                     else -> ""

@@ -148,7 +148,7 @@ class MatrixTests(unittest.TestCase):
             self.assertNotIn("private", record)
 
     def test_animated_frame_requires_current_process_route_time_and_appearance(self):
-        proof = "73218 dawn /games/mahjong3d visible"
+        proof = "73218 dawn /games/mahjong3d visible rules"
         self.assertFalse(matrix.confirmed_render("73218 dawn /games/mahjong3d", "/games/mahjong3d", "tablet-dawn", 73108))
         self.assertTrue(matrix.confirmed_render("24 dawn /tools/gba visible", "/tools/gba", "phone-dawn", 20))
         self.assertTrue(matrix.confirmed_render(proof, "/games/mahjong3d", "tablet-dawn", 73108))
@@ -184,6 +184,13 @@ class MatrixTests(unittest.TestCase):
             self.assertFalse(matrix.confirmed_render(row + " " + kind, path, "phone-dawn", 1180))
             self.assertFalse(matrix.confirmed_render(row + " " + kind, path, "phone-dusk", 1220))
             self.assertTrue(matrix.confirmed_render(row + " " + kind, path, "phone-dusk", 1180))
+
+    def test_game_shell_alone_does_not_confirm_the_setup_or_menu(self):
+        for path, kind in [("/games/mahjong3d", "rules"), ("/games/embed/bubble", "menu")]:
+            row = f"1210 dusk {path} visible"
+            self.assertFalse(matrix.confirmed_render(row, path, "tablet-dusk", 1170))
+            self.assertFalse(matrix.confirmed_render(row + " frame", path, "tablet-dusk", 1170))
+            self.assertTrue(matrix.confirmed_render(row + " " + kind, path, "tablet-dusk", 1170))
 
     def test_phone_epub_requires_a_visible_text_layer(self):
         path = matrix.PAGES["more"]["library-reader"]
