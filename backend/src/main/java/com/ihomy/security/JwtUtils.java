@@ -69,7 +69,7 @@ public class JwtUtils {
     /**
      * 签发桌面卡片令牌(type=WIDGET):卡片数据由原生 WorkManager 拉取,不经 WebView、无法复用会话令牌;
      * 默认 30 天,不轮换拉黑(卡片可能与 App 各持一份、各自滑动续期)。角色与家庭随令牌携带(签发时快照)。
-     * 过滤器对 WIDGET 令牌做最小权限白名单:仅放行只读日程/天气/公开接口,写接口一律 401。
+     * 过滤器对 WIDGET 令牌做最小权限白名单:允许卡片读取及当天提醒完成，使用时复核家庭角色。
      */
     public String generateWidgetToken(Long userId, String username, String role, Long familyId) {
         return build(userId, username, role, familyId, widgetExpire, "WIDGET", false);
@@ -115,6 +115,10 @@ public class JwtUtils {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    public long getWidgetExpire() {
+        return widgetExpire;
     }
 
     public long getAccessExpire() {

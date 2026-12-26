@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest'
-import { classifyViewport, isIOSUA, isWideViewport, TABLET_MIN_SHORT_SIDE, NARROW_MAX_WIDTH, WIDE_MIN_WIDTH } from './platform'
+import { isMacSafari, classifyViewport, isIOSUA, isWideViewport, TABLET_MIN_SHORT_SIDE, NARROW_MAX_WIDTH, WIDE_MIN_WIDTH } from './platform'
+
+describe('桌面 Safari 安装提示', () => {
+  const agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.2 Safari/605.1.15'
+  it('区分桌面 Safari、移动端、旧版本和其他浏览器', () => {
+    expect(isMacSafari(agent, 0)).toBe(true)
+    expect(isMacSafari(agent.replace('17.2', '26.1'), 0)).toBe(true)
+    expect(isMacSafari(agent, 5)).toBe(false)
+    expect(isMacSafari(agent.replace('17.2', '16.5'))).toBe(false)
+    expect(isMacSafari(agent.replace('Version/17.2', 'Chrome/134.0'))).toBe(false)
+  })
+})
 
 describe('isIOSUA 平台识别', () => {
   it('iPhone / iPod 原生 UA', () => {

@@ -61,6 +61,8 @@ import { computed, ref, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { navigateBack } from '@/utils/appBack'
 import { useChatStore } from '@/stores/chat'
+import { useCallStore } from '@/stores/call'
+import { isHostedPage } from '@/native/hostSession'
 import { useThemeStore } from '@/stores/theme'
 import { useUserStore } from '@/stores/user'
 import { useDevice } from '@/composables/useDevice'
@@ -144,7 +146,13 @@ const chatFloatOn = computed({
   set: (v) => floatsStore.setChat(v),
 })
 
+function closeHostedCall() {
+  const calls = useCallStore()
+  if (calls.inCall) calls.hangup()
+}
+
 onMounted(() => {
+  if (isHostedPage) window.addEventListener('ihomy-close-call', closeHostedCall)
   fitKeyboard()
   window.addEventListener('resize', fitKeyboard)
   window.visualViewport?.addEventListener('resize', fitKeyboard)
@@ -157,6 +165,10 @@ onMounted(() => {
   chatStore.loadHistory({ force: true, markRead: chatStore.viewing && chatStore.activeKey == null })
 })
 onBeforeUnmount(() => {
+  if (isHostedPage) {
+    closeHostedCall()
+    window.removeEventListener('ihomy-close-call', closeHostedCall)
+  }
   window.removeEventListener('resize', fitKeyboard)
   window.visualViewport?.removeEventListener('resize', fitKeyboard)
   window.visualViewport?.removeEventListener('scroll', fitKeyboard)

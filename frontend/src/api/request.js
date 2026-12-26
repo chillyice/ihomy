@@ -2,6 +2,7 @@
 import axios from 'axios'
 import { useUserStore } from '@/stores/user'
 import { privacyRoute, isPrivacyPanel } from '@/utils/privacyRoute'
+import { isHostedPage } from '@/native/hostSession'
 import { isTokenExpired } from '@/utils/jwt'
 import { ElMessage } from '@/utils/overlayFeedback'
 import router from '@/router'
@@ -42,8 +43,8 @@ const renewToken = (userStore) => {
  */
 export async function ensureFreshToken() {
   const userStore = useUserStore()
-  if (!userStore.token || !userStore.refreshToken) return false
-  if (!isTokenExpired(userStore.token) || isTokenExpired(userStore.refreshToken, 0)) return false
+  if (!userStore.token || !isTokenExpired(userStore.token)) return false
+  if (!isHostedPage && (!userStore.refreshToken || isTokenExpired(userStore.refreshToken, 0))) return false
   try {
     await renewToken(userStore)
     return true
@@ -66,9 +67,8 @@ request.interceptors.request.use(async (config) => {
   if (
     !isSessionAuthCall(config.url) &&
     userStore.token &&
-    userStore.refreshToken &&
     isTokenExpired(userStore.token) &&
-    !isTokenExpired(userStore.refreshToken, 0)
+    (isHostedPage || (userStore.refreshToken && !isTokenExpired(userStore.refreshToken, 0)))
   ) {
     // 过期令牌对公开接口表现为"未登录"且照常返回 200,不会触发下面的 401 续期 →
     // 家庭天气位置、日出日落等会静默退回游客口径(按 IP 定位),故这里先就地续期
@@ -124,6 +124,7 @@ const handleUnauthorized = async (config, rejection) => {
       config.headers.Authorization = `Bearer ${userStore.token}`
       return request(config)
     } catch (e) {
+      if (isHostedPage) return Promise.reject(e)
       userStore.logout()
       if (config.method !== 'get') redirectToLogin()
       return Promise.reject(e)
@@ -131,6 +132,7 @@ const handleUnauthorized = async (config, rejection) => {
   }
   // 登录/注册/找回密码等失败不是会话失效;只有刷新令牌被拒才清登录态
   if (isSession && !/(^|\/)auth\/refresh(?:[/?#]|$)/.test(url)) return Promise.reject(rejection)
+  if (isHostedPage) return Promise.reject(rejection)
   userStore.logout()
   if (config?.method !== 'get') redirectToLogin()
   return Promise.reject(rejection)

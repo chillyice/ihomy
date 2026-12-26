@@ -8,7 +8,9 @@ from scenarios import add_scenarios
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--output", required=True, type=Path)
-out = parser.parse_args().output
+parser.add_argument("--core-only", action="store_true", help="Check ihomy without the separately managed garden schema")
+args = parser.parse_args()
+out = args.output
 password = os.environ["IHOMY_AUTOMATION_PASSWORD_HASH"]
 if not re.fullmatch(r"\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}", password):
     raise ValueError("Expected bcrypt password hash")
@@ -46,6 +48,23 @@ sql.append("INSERT INTO sys_user_role(user_id,role_id,family_id) SELECT 73005,id
            "WHERE role_code='OPS' AND NOT EXISTS (SELECT 1 FROM sys_user_role WHERE user_id=73005 AND family_id=73004);")
 sql.append("INSERT INTO sys_user_role(user_id,role_id,family_id) SELECT 73008,id,73002 FROM sys_role "
            "WHERE role_code='GUEST' AND NOT EXISTS (SELECT 1 FROM sys_user_role WHERE user_id=73008 AND family_id=73002);")
+# 只为带有 isolated-v1 标记的虚构家庭准备监护关系。协议确认仍通过 HTTP 用例完成。
+service_source = Path(__file__).resolve().parents[3] / "backend/src/main/java/com/ihomy/service/StoreService.java"
+policy_match = re.search(r'public static final String VERSION\s*=\s*"([0-9.-]+)"', service_source.read_text("utf-8"))
+if not policy_match:
+    raise RuntimeError("Missing family safety version")
+for kind, actor, subject, state in [
+    ("VERIFIED", 73001, 0, "ADULT"), ("CONSENT", 73003, 0, "ACTIVE"), ("GUARDIAN", 73001, 73003, "APPROVED")
+]:
+    sql.append("INSERT INTO sys_store_case(kind,family_id,actor_id,subject_id,state,note) "
+               f"SELECT '{kind}',73001,{actor},{subject},'{state}','{policy_match[1]}' FROM sys_user "
+               "WHERE id=73001 AND email='qa-owner@automation.invalid' "
+               "AND EXISTS(SELECT 1 FROM sys_user WHERE id=73003 AND email='qa-child@automation.invalid') "
+               f"ON DUPLICATE KEY UPDATE sys_store_case.state='{state}',sys_store_case.note='{policy_match[1]}';")
+    checks.append("INSERT INTO fixture_guard SELECT COUNT(*) FROM sys_store_case "
+                  f"WHERE kind='{kind}' AND family_id=73001 AND actor_id={actor} AND subject_id={subject} "
+                  f"AND state='{state}' AND note='{policy_match[1]}';")
+
 insert("family_circle", "id,name,owner_family_id,created_by", "73001,'QA Circle',73001,73001")
 for family in (73001, 73002):
     insert("family_circle_member", "id,circle_id,family_id", f"{family},73001,{family}")
@@ -100,11 +119,13 @@ sql.append("UPDATE sys_storage_device SET root_path='/opt/ihomy/uploads/qa-mount
 sql.extend(checks[1:])
 sql.append("COMMIT;")
 (out / "seed.sql").write_text("\n".join(sql), encoding="utf-8")
+if not args.core_only:
+    checks.append("INSERT INTO fixture_guard SELECT COUNT(*)=11 FROM information_schema.tables "
+                  "WHERE table_schema='games' AND table_name LIKE 'garden_%';")
 (out / "verify.sql").write_text("\n".join(checks) + """
 INSERT INTO fixture_guard SELECT COUNT(*)=9 FROM sys_user WHERE email LIKE 'qa-%@automation.invalid';
 INSERT INTO fixture_guard SELECT COUNT(*)=4 FROM content_diary WHERE id BETWEEN 73001 AND 73004 AND family_id=73001;
-INSERT INTO fixture_guard SELECT COUNT(*)=11 FROM information_schema.tables WHERE table_schema='games' AND table_name LIKE 'garden_%';
-INSERT INTO fixture_guard SELECT COUNT(*)=134 FROM information_schema.tables WHERE table_schema='ihomy' AND table_type='BASE TABLE';
+INSERT INTO fixture_guard SELECT COUNT(*)=137 FROM information_schema.tables WHERE table_schema='ihomy' AND table_type='BASE TABLE';
 INSERT INTO fixture_guard SELECT COUNT(*)=1 FROM sys_user_role u JOIN sys_role r ON r.id=u.role_id WHERE u.user_id=73005 AND u.family_id IS NULL AND r.role_code='OPS';
 INSERT INTO fixture_guard SELECT COUNT(*)=1 FROM family_apply WHERE id=73001 AND user_id=73009 AND status='PENDING';
 SELECT COUNT(*) AS passed_sql_checks FROM fixture_guard;

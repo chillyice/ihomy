@@ -6,6 +6,6 @@ import org.apache.ibatis.annotations.Param;
 
 public interface FamilyLoanEventMapper extends BaseMapper<FamilyLoanEvent> {
 
-    /** 物理删除某笔贷款的全部事件(编辑贷款时事件整体重写;逻辑删会留幽灵事件,故物理删) */
-    int deleteByLoanId(@Param("loanId") Long loanId);
+    /** 编辑贷款时物理替换事件，账本只读或不可见的成员保留既有还款账户事件。 */
+    int deleteByLoanId(@Param("loanId") Long loanId, @Param("includeAccounts") boolean includeAccounts);
 }

@@ -23,6 +23,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ArrowLeft, FullScreen } from '@element-plus/icons-vue'
 import { isNativeApp } from '@/utils/platform'
+import { isHostedPage } from '@/native/hostSession'
 
 defineEmits(['back'])
 
@@ -44,7 +45,7 @@ const toggleFullscreen = async () => {
 }
 
 onMounted(() => {
-  canFullscreen.value = !isNativeApp() && typeof document.documentElement.requestFullscreen === 'function'
+  canFullscreen.value = !isHostedPage && !isNativeApp() && typeof document.documentElement.requestFullscreen === 'function'
   syncFullscreen()
   document.addEventListener('fullscreenchange', syncFullscreen)
 })

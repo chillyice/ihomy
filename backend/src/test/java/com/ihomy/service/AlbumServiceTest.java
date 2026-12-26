@@ -1,6 +1,8 @@
 package com.ihomy.service;
 
 import com.ihomy.common.BizException;
+import com.ihomy.dto.AlbumBackupDTO;
+import com.ihomy.entity.Album;
 import com.ihomy.entity.Photo;
 import com.ihomy.entity.SysUser;
 import com.ihomy.mapper.AlbumMapper;
@@ -9,8 +11,10 @@ import com.ihomy.mapper.PhotoMapper;
 import com.ihomy.mapper.StorageDeviceMapper;
 import com.ihomy.service.access.ContentAccessService;
 import com.ihomy.service.access.ContentKind;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -59,6 +63,33 @@ class AlbumServiceTest {
 
         verify(photoMapper, never()).softDeleteById(PHOTO);
         verify(audienceService, never()).revokeContent(ContentKind.PHOTO, PHOTO);
+    }
+
+    @Test
+    void backupKeyIsSharedAcrossValidationAndService() {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            var form = new AlbumBackupDTO();
+            form.setName("手机备份");
+            for (String prefix : new String[]{"android:", "ios:", "mac:"}) {
+                String key = prefix + "a_9-" + "x".repeat(52);
+                form.setKey(key);
+                assertThat(validator.validate(form)).isEmpty();
+                Album created = service.backupAlbum(user(USER), FAMILY, key, form.getName());
+                assertThat(created.getFamilyId()).isEqualTo(FAMILY);
+                assertThat(created.getBackupKey()).isEqualTo(key);
+                assertThat(created.getType()).isEqualTo("private");
+                when(albumMapper.selectByBackupKeyAny(FAMILY, key)).thenReturn(created);
+                assertThat(service.backupAlbum(user(USER), FAMILY, key, "改名")).isSameAs(created);
+                verify(albumMapper).insert(created);
+            }
+            for (String key : new String[]{"android:", "mac:/path", "ios:" + "x".repeat(57), "windows:abc"}) {
+                form.setKey(key);
+                assertThat(validator.validate(form)).isNotEmpty();
+                assertThatThrownBy(() -> service.backupAlbum(user(USER), FAMILY, key, form.getName()))
+                        .isInstanceOf(BizException.class);
+            }
+        }
     }
 
     private Photo photo() {

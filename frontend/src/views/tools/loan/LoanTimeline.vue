@@ -34,7 +34,13 @@
             <span v-if="ev.note" class="lr-event-note">· {{ ev.note }}</span>
           </div>
         </div>
-        <el-icon v-a11y-click v-if="canManage" class="lr-event-del" @click.stop="emit('event-delete', ev)"><Close /></el-icon>
+        <el-icon
+          v-a11y-click
+          v-if="canManage && (canBind || ev.type !== LOAN_EVENT.ACCOUNT_CHANGE)"
+          class="lr-event-del"
+          @click.stop="emit('event-delete', ev)"
+          ><Close
+        /></el-icon>
       </div>
     </div>
     <p v-else class="lc-hint lc-hint-block">{{ $t('tools.loan.rec.timelineEmpty') }}</p>
@@ -49,6 +55,7 @@ import { formatYuan, periodYearMonth, LOAN_EVENT } from '@/utils/loan'
 defineProps({
   view: { type: Object, required: true },
   canManage: { type: Boolean, default: false },
+  canBind: { type: Boolean, default: false },
   /** 有可绑账户才显示「换账户」入口 */
   hasAccounts: { type: Boolean, default: false },
 })

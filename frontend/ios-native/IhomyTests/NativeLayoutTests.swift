@@ -7,6 +7,19 @@ import XCTest
 final class NativeLayoutTests: XCTestCase {
     @MainActor
     func testNativePagesInBothModes() async throws {
+        try await comparePages(hosted: [])
+    }
+
+    @MainActor
+    func testHostedPagesInBothModes() async throws {
+        try XCTSkipUnless(AppConfig.apiBaseURL.absoluteString == HostedLayoutPage.replay + "/api",
+                          "只在本机回环模拟器任务中验证网页")
+        let pages = try await HostedLayoutPage.manifest()
+        try await comparePages(hosted: pages)
+    }
+
+    @MainActor
+    private func comparePages(hosted: [HostedLayoutPage]) async throws {
         let suite = "ihomy.layout.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let oldLocale = UserDefaults.standard.object(forKey: MobileLocale.storageKey)
@@ -267,6 +280,24 @@ final class NativeLayoutTests: XCTestCase {
             XCTAssertEqual(env.layout.isMobileLayout, !tablet)
             window.overrideUserInterfaceStyle = mode == .dusk ? .dark : .light
             let prefix = "\(device)-\(mode == .dawn ? "dawn" : "dusk")"
+            if !hosted.isEmpty {
+                _ = try await env.session.login(email: "owner@example.invalid", password: "fixture",
+                                                captchaId: "layout", captchaCode: "1234")
+                await env.session.accountGate.reload(in: env)
+                let version = try XCTUnwrap(env.session.accountGate.policy?.agreement?.version)
+                await env.session.accountGate.accept(in: env, checked: true, version: version)
+                XCTAssertEqual(env.session.accountGate.phase, .ready)
+                XCTAssertFalse(env.api.usesSiteOrigin)
+                for page in hosted {
+                    let route = try XCTUnwrap(WebRouteResolver.route(for: page.path), page.name)
+                    if tablet { env.router.desktopPath = [route] } else { env.router.mobilePath = [route] }
+                    let name = prefix + "-" + page.name
+                    try await render(NativeMemberShell(), env: env, in: window, to: directory,
+                                     name: name, hosted: page)
+                    XCTAssertEqual(tablet ? env.router.desktopPath : env.router.mobilePath, [route], name)
+                }
+                continue
+            }
             // 登录页会消费并清空查询参数。每个未登录深链独立开一个会话，防止前一张图的控制器抢先消费。
             for (name, query) in [("login", [String: String]()), ("register", ["register": "1"]),
                                   ("join", ["invite": "ABC234"]), ("privacy", ["privacy": "1"])] {
@@ -313,7 +344,7 @@ final class NativeLayoutTests: XCTestCase {
 
     @MainActor
     private func render<Content: View>(_ content: Content, env: AppEnvironment, in window: UIWindow,
-                                       to folder: URL, name: String) async throws {
+                                       to folder: URL, name: String, hosted: HostedLayoutPage? = nil) async throws {
         var appeared = false
         let host = UIHostingController(rootView: content.environment(env).tint(env.theme.palette.brand)
             .environment(\.locale, Locale(identifier: "zh_CN"))
@@ -332,6 +363,9 @@ final class NativeLayoutTests: XCTestCase {
         }
         XCTAssertTrue(appeared, name)
         try await Task.sleep(for: .milliseconds(900))
+        if let hosted {
+            try await hosted.waitForContent(in: window, dark: env.theme.mode == .dusk, label: name)
+        }
         var settled = 0
         for _ in 0..<26 {
             try await Task.sleep(for: .milliseconds(220))

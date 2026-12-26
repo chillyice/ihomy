@@ -6,6 +6,16 @@ export function isIOSUA(ua = '', maxTouchPoints = 0) {
   return /Mac/i.test(agent) && maxTouchPoints > 1
 }
 
+/** 桌面 Safari 支持从“文件”菜单添加到程序坞。iPadOS 也会自报 Macintosh。 */
+export function isMacSafari(ua = '', maxTouchPoints = 0) {
+  return (
+    /Macintosh/i.test(ua) &&
+    !isIOSUA(ua, maxTouchPoints) &&
+    /Version\/(?:17|18|19|[2-9]\d)\.[\d.]+.*Safari\//i.test(ua) &&
+    !/Chrome|Chromium|Edg\/|OPR\//i.test(ua)
+  )
+}
+
 export function isIOS() {
   if (typeof navigator === 'undefined') return false
   return isIOSUA(navigator.userAgent, navigator.maxTouchPoints)

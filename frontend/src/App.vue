@@ -2,7 +2,9 @@
 <template>
   <el-config-provider :locale="elLocale">
     <AgreementDialog v-if="gate.locked" :gate="gate" @leave="declineAgreement" />
-    <router-view v-else-if="standalone" v-slot="{ Component, route }">
+    <!-- 宿主已绘制普通导航。游戏仍需共用移动端的满屏容器、退出前保存和退房处理。 -->
+    <MobileLayout v-else-if="isHostedPage && routeReady && isMobile && isMobileGamePath(route.path)" window-host />
+    <router-view v-else-if="standalone || (isHostedPage && routeReady)" v-slot="{ Component, route }">
       <component :is="Component" :key="route.path" />
     </router-view>
     <template v-else-if="routeReady">
@@ -40,6 +42,7 @@
     <WindowDesk
       v-if="
         routeReady &&
+        !isHostedPage &&
         desk.enabled &&
         !standalone &&
         !userStore.isPureOps &&
@@ -52,7 +55,9 @@
       :arrangement="desk.arrangement"
       :plan="desk.plan"
     />
-    <PawTrail v-if="!gate.locked && routeReady && desk.enabled && route.name !== 'Wallpaper' && route.name !== 'Homestead'" />
+    <PawTrail
+      v-if="!isHostedPage && !gate.locked && routeReady && desk.enabled && route.name !== 'Wallpaper' && route.name !== 'Homestead'"
+    />
     <div
       v-if="!gate.locked && route.name === 'Home' && appStore.loadFailed && !userStore.mustChangePassword"
       class="home-load-error"
@@ -63,15 +68,17 @@
     </div>
     <!-- 每日首屏早安页(手机/桌面同一份):每天第一次进站时盖一层全屏,内部自守卫登录态/
          纯 OPS/首登改密/儿童模式/通话/独立页/沉浸页/弹窗,并自带「今天看过」记账 -->
-    <MorningOverlay v-if="routeReady && !standalone && userStore.isLoggedIn && !(gardenAvailable && route.query.garden === 'window')" />
+    <MorningOverlay
+      v-if="!isHostedPage && routeReady && !standalone && userStore.isLoggedIn && !(gardenAvailable && route.query.garden === 'window')"
+    />
     <!-- 首登强制改密(种子账号):全局弹窗,由 store 标记驱动 -->
     <ChangePasswordDialog v-if="userStore.mustChangePassword" />
     <!-- 网页端新版本提示(仅 Web):线上 dist 已更新就提示刷新,别让 PWA 预缓存拖着跑旧 bundle -->
-    <WebUpdateBanner v-if="!isNative && routeReady" />
+    <WebUpdateBanner v-if="!isHostedPage && !isNative && routeReady" />
     <!-- 全局聊天浮窗(懒加载,内部自守卫:登录且非独立页);儿童模式不显示 -->
-    <ChatFloat v-if="!gate.locked && userStore.isLoggedIn && !userStore.isPureOps && !isChild" />
+    <ChatFloat v-if="!isHostedPage && !gate.locked && userStore.isLoggedIn && !userStore.isPureOps && !isChild" />
     <!-- 上次在做:窄窗口电脑的续做浮卡 -->
-    <LastDoingFloat v-if="showDoingFloat" />
+    <LastDoingFloat v-if="!isHostedPage && showDoingFloat" />
     <!-- 1:1 通话覆盖层(懒加载,内部自守卫登录态) -->
     <CallOverlay v-if="!gate.locked && userStore.isLoggedIn && !userStore.isPureOps" />
     <!-- 应用内更新弹窗(仅原生壳):懒加载,Web 端永不加载 Capacitor 运行时 -->
@@ -99,6 +106,7 @@ import { useWindowDeskStore } from '@/stores/windowDesk'
 import { useSunLight, SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { quietContentRoute } from '@/utils/screensaver'
 import { isNativeApp } from '@/utils/platform'
+import { isHostedPage } from '@/native/hostSession'
 import { startSceneRotation } from '@/utils/sceneRotation'
 import { initPrefSync } from '@/utils/userPref'
 import { useDevice } from '@/composables/useDevice'

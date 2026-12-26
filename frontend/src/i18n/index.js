@@ -90,14 +90,20 @@ export async function ensureLocale(locale) {
   loadedLocales.add(locale)
 }
 
+// 宿主首次打开时走 main.js 原有的文案预加载逻辑，不持久化到 Web。
+export function selectLocale(locale) {
+  if (!SUPPORTED_LOCALES.includes(locale)) return
+  i18n.global.locale.value = locale
+  if (typeof document !== 'undefined') document.documentElement.lang = locale
+}
+
 export async function applyLocale(locale) {
   localStorage.setItem('ihomy-lang', locale)
   try {
     await ensureLocale(locale)
   } finally {
     // 文案加载失败也切过去:fallbackLocale(zh-CN)仍能显示中文,不至于卡在旧语言
-    i18n.global.locale.value = locale
-    document.documentElement.lang = locale
+    selectLocale(locale)
   }
 }
 
