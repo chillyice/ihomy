@@ -8,15 +8,15 @@ const plants = [
   [433, 201],
 ]
 const seams = [
-  [126, 155],
-  [233, 108],
-  [304, 204],
-  [416, 157],
+  [112, 195],
+  [218, 209],
+  [320, 160],
+  [421, 131],
 ]
 const furrows = [
-  [149, 115],
-  [377, 128],
-  [262, 219],
+  [187, 111],
+  [379, 114],
+  [285, 200],
 ]
 
 function shuffle(list, seed) {
@@ -30,7 +30,7 @@ function shuffle(list, seed) {
   return values
 }
 
-export const penPoint = (id) => [70 + 100 * (id % 5), 80 + 86 * Math.floor(id / 5)]
+export const penPoint = (id) => [74 + 96 * (id % 5), 121 + 71 * Math.floor(id / 5)]
 export const adjacent = (from, to) => Math.abs((from % 5) - (to % 5)) + Math.abs(Math.floor(from / 5) - Math.floor(to / 5)) === 1
 
 export function createField(skill, tier, round) {
@@ -42,7 +42,8 @@ export function createField(skill, tier, round) {
     const order = shuffle([0, 1, 2], seed * 7)
     return { ...base, kinds, order: [...order, order[0]], picked: [] }
   }
-  if (skill === 'STONE') return { ...base, vein: seams.map(([x, y]) => [seed % 2 ? x : 540 - x, y + ((seed % 5) - 2) * 5]) }
+  if (skill === 'STONE')
+    return { ...base, mirror: seed % 2 === 0, vein: seams.map(([x, y]) => [seed % 2 ? x : 540 - x, y + ((seed % 5) - 2) * 4]) }
   if (skill === 'RANCH') {
     // 两排石障各留一个缺口，左右缺口相反，始终有路可走。
     const blocks = seed % 2 ? [1, 6, 8, 13] : [6, 11, 3, 8]

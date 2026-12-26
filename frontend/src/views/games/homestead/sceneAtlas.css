@@ -8,13 +8,13 @@
   isolation: isolate;
 }
 .view,
-.canvas,
+.pan-surface,
 .mist {
   position: absolute;
   inset: 0;
   overflow: hidden;
 }
-.canvas.yard-portrait .land {
+.pan-surface.yard-portrait .land {
   mask-image: linear-gradient(transparent, black 5%, black 95%, transparent);
 }
 .view {
@@ -419,7 +419,7 @@ nav {
   box-shadow: none;
   padding: 4px 21px;
 }
-nav :is(svg, img) {
+nav :is(.extra-grid, img) {
   display: block;
   width: 25px;
   height: 25px;
@@ -647,4 +647,12 @@ nav :is(svg, img) {
   .atlas nav.playing {
     display: none;
   }
+}
+
+.atlas nav.playing {
+  --hs-ink-ribbon: linear-gradient(90deg, transparent, #132d29db 12%, #112c28eb 50%, #132d29db 88%, transparent);
+  --hs-ink-spot: radial-gradient(ellipse, #000 48%, transparent 72%);
+}
+nav .extra-grid {
+  background: radial-gradient(circle, currentColor 46%, transparent 50%) center/33.333% 33.333%;
 }

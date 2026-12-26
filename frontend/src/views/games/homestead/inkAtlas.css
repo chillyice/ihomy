@@ -500,7 +500,7 @@
     min-height: 40px;
     padding-block: 3px;
   }
-  .atlas:has(.journal-mask) nav :is(img, svg) {
+  .atlas:has(.journal-mask) nav :is(img, .extra-grid) {
     display: none;
   }
 }

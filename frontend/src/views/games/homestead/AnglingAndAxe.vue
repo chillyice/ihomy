@@ -11,7 +11,7 @@
       @contextmenu.prevent
       @dragstart.prevent
     >
-      <AxeFishingArt ref="art" />
+      <AxeFishingArt ref="art" :wood="skill === 'WOOD'" />
       <span class="hands">
         <span class="info" role="status">
           <span v-if="skill === 'WOOD'" class="count">{{ t('shots', { n: hits, total: game.cuts }) }}</span>
@@ -191,7 +191,7 @@ onMounted(() => {
   motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   setMotion()
   motion.addEventListener('change', setMotion)
-  observer = new ResizeObserver(() => art.value?.paint(game))
+  observer = new ResizeObserver(() => art.value?.paint(game, true))
   observer.observe(field.value)
   Object.entries(events).forEach(([type, fn]) => window.addEventListener(type, fn))
   document.addEventListener('visibilitychange', visibility)
@@ -261,9 +261,31 @@ onBeforeUnmount(() => {
 .seal:before {
   content: '';
   position: absolute;
-  inset: -14px -24px;
+  inset: -5px -12px;
   background: #102f28f2;
-  mask: var(--hs-ink-ribbon);
+  clip-path: polygon(
+    0 10%,
+    4% 5%,
+    2% 2%,
+    23% 4%,
+    78% 1%,
+    98% 5%,
+    97% 10%,
+    100% 11%,
+    99% 38%,
+    100% 65%,
+    98% 79%,
+    100% 90%,
+    93% 94%,
+    97% 97%,
+    72% 95%,
+    42% 100%,
+    2% 95%,
+    3% 82%,
+    0 80%,
+    1% 43%
+  );
+  box-shadow: inset 0 0 12px #fff4bf3d;
   z-index: -1;
 }
 .info {
@@ -289,7 +311,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .seal:before {
-  inset: -4px -6px;
+  inset: -1px -2px;
   background: #a53621;
 }
 .seal.held:before {

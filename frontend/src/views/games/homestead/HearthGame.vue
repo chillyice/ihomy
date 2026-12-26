@@ -50,10 +50,8 @@
           @keyup.enter.prevent="release"
           @blur="release"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path v-if="!state.brew" d="M12 1C14 9 2 10 5 18Q8 23 12 23Q22 21 20 12L17 15Q19 7 12 1Z" />
-            <path v-else d="M12 1C10 6 4 11 4 15A8 8 0 0 0 20 15Q20 11 12 1ZM8 14Q8 18 12 19L10 20Q5 18 8 14Z" />
-          </svg>
+          <img v-if="!state.brew" src="@/assets/games/homestead/hands/hearth/flame.webp" alt="" />
+          <img v-else src="@/assets/games/homestead/hands/hearth/pipe.webp" alt="" />
           {{ t(!state.brew ? 'heat' : state.stage < 2 ? 'pour' : 'vent') }}
         </button>
         <button type="button" class="tend" :disabled="!ready || !active" @click="act">{{ action }}</button>
@@ -281,10 +279,11 @@ onBeforeUnmount(() => {
   -webkit-touch-callout: none;
   user-select: none;
 }
-.playbar svg {
+.playbar img {
   width: 22px;
   vertical-align: middle;
-  fill: #ffd274;
+  height: 23px;
+  object-fit: contain;
   margin-right: 6px;
 }
 .playbar .hold[aria-pressed='true'] {

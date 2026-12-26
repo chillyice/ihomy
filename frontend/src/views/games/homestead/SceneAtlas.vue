@@ -20,7 +20,7 @@
       @lostpointercapture.self="up"
     >
       <img v-if="art && (z < 1 || (training && (h < height || w < width)))" class="ink-backdrop" alt="" :src="art" />
-      <div ref="canvas" class="canvas" :class="{ 'yard-portrait': width < height && z < 1 }">
+      <div ref="panSurface" class="pan-surface" :class="{ 'yard-portrait': width < height && z < 1 }">
         <PracticeGround
           v-if="room?.practice && building"
           :key="building.code"
@@ -108,7 +108,7 @@
           />
           <button
             v-show="showStops"
-            v-for="[a, b, key, to] of floor.length ? [] : entries"
+            v-for="[a, b, key, to] of play || floor.length ? [] : entries"
             :key="key"
             class="pin"
             @pointerenter="pointAt(key, $event)"
@@ -275,7 +275,9 @@
         >
           <img :src="yardPageArt[key.toUpperCase()]" alt="" />{{ t(key) }}
         </button>
-        <button type="button" class="extras" :aria-expanded="!!menu" @click="toggleMenu"><Grid />{{ t('more') }}</button>
+        <button type="button" class="extras" :aria-expanded="!!menu" @click="toggleMenu">
+          <span aria-hidden="true" class="extra-grid"></span>{{ t('more') }}
+        </button>
       </nav>
       <aside v-if="menu" class="extras-pane">
         <div class="panel-heading">
@@ -335,7 +337,6 @@ import { terrainEdge, mapSite } from './villages'
 import { climateAt, gateFor, routePin, workLocation } from './atlasJourney'
 import { yardPageArt } from './yardPageArt'
 import { vitalBars } from './currentWorkBattle'
-import { Grid } from '@element-plus/icons-vue'
 import { gsap } from 'gsap'
 import { atlasMessages } from './atlasMessages'
 import StatusShortcuts from './StatusShortcuts.vue'
@@ -575,6 +576,7 @@ const immersed = computed(
 const mapMode = computed(() => maps.includes(id.value))
 const hasTerrain = computed(
   () =>
+    !play.value &&
     (mapMode.value || room.value || yardScenes.includes(id.value)) &&
     !training.value &&
     !room.value?.practice &&
@@ -630,7 +632,7 @@ const art = computed(() => {
 })
 const root = ref(),
   viewport = ref(),
-  canvas = ref(),
+  panSurface = ref(),
   mist = ref()
 const width = ref(0),
   height = ref(0),
@@ -680,6 +682,8 @@ function clamp() {
   y.value = limit(y.value, (h.value - height.value) / 2)
 }
 function focusPoint() {
+  // 桑树坡左侧是梯子和竹篮，竖屏把树根留在右侧的草坡。
+  if (play.value && id.value === 'mulberry') return 0.81
   if (play.value?.skill === 'FISHING') return 0.36
   if (workingScene.value) return 0.5
   if (floor.value.length) return floor.value[0].x / 100
@@ -929,15 +933,15 @@ watch(workingScene, (working) => {
 })
 watch(id, async () => {
   await nextTick()
-  if (!canvas.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  gsap.fromTo(canvas.value, { scale: mapMode.value ? 0.8 : 1.06 }, { scale: 1, duration: 0.68, overwrite: true })
+  if (!panSurface.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  gsap.fromTo(panSurface.value, { scale: mapMode.value ? 0.8 : 1.06 }, { scale: 1, duration: 0.68, overwrite: true })
   gsap.fromTo(mist.value, { opacity: 1 }, { opacity: 0, duration: 0.8, overwrite: true })
 })
 onBeforeUnmount(() => {
   clearInterval(clock)
   observer.disconnect()
   window.removeEventListener('keydown', escape)
-  gsap.killTweensOf([canvas.value, mist.value])
+  gsap.killTweensOf([panSurface.value, mist.value])
 })
 </script>
 <style scoped src="./sceneAtlas.css"></style>

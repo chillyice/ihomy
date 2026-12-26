@@ -264,7 +264,10 @@ function up(e) {
   inset: -3px -7px;
   z-index: -1;
   background: #102f28f2;
-  mask: var(--hs-ink-ribbon);
+  mask: linear-gradient(90deg, transparent, black 7% 93%, transparent);
+  border-top: 1px solid #e6ba7185;
+  border-bottom: 1px solid #e6ba7185;
+  border-radius: 12% / 32%;
 }
 .guidance span {
   white-space: nowrap;

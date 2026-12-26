@@ -3,9 +3,7 @@
     <div class="space">
       <div class="layout">
         <div class="cue" role="status">
-          <svg v-if="sample != null" class="sample" viewBox="-58 -60 116 118" aria-hidden="true">
-            <FieldSprig :kind="sample" />
-          </svg>
+          <FieldSprig v-if="sample != null" :kind="sample" class="sample" />
           <div class="instruction">
             <strong :class="{ warning: warning }">{{ instruction }}</strong>
             <div v-if="skill === 'STONE' && !state.done" class="gauge" aria-hidden="true">
@@ -227,6 +225,10 @@ onUnmounted(() => {
 }
 .sample {
   width: clamp(43px, 9cqw, 63px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  padding: 3px;
+  box-sizing: border-box;
   flex: none;
   border-radius: 50%;
   background: #ffe5a9;
@@ -271,7 +273,7 @@ onUnmounted(() => {
 }
 [data-field='FARM'] .spot:not([data-spot='3']) {
   width: 32%;
-  height: 33%;
+  height: 26%;
 }
 [data-field='STONE'] .spot {
   width: 23%;
