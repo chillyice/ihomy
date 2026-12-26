@@ -145,6 +145,48 @@ def wait_for_cold_start(timeout=600):
         time.sleep(10)
 
 
+def desktop_load(snapshot):
+    """换尺寸时 SystemUI 和桌面要重绘。检查本分钟负载、当前可运行线程与实际窗口。"""
+    lines = [row.strip() for row in snapshot.splitlines() if row.strip()]
+    if len(lines) != 3 or not lines[0].isdigit():
+        return False
+    load = re.match(r"^(\d+(?:\.\d+)?)\s+\S+\s+\S+\s+(\d+)/\d+\s", lines[1])
+    cores = int(lines[0])
+    home = re.search(r"mCurrentFocus=Window\{[^}]*\s[\w.]*launcher[\w.]*/", lines[2], re.I)
+    return bool(cores and home and load and float(load[1]) < cores * 0.75 and int(load[2]) <= cores)
+
+
+def wait_for_desktop(device, resized, timeout=600):
+    if sys.platform != "win32":
+        if resized:
+            time.sleep(5)
+        return
+    # 不能只看 wm 的命令已经返回。负载在约 5 秒之后才反映到 loadavg。
+    if resized:
+        time.sleep(8)
+    deadline = time.monotonic() + timeout
+    streak = 0
+    while time.monotonic() < deadline:
+        start = time.monotonic()
+        try:
+            snapshot = device.call("shell", "nproc; cat /proc/loadavg; dumpsys window displays | grep mCurrentFocus",
+                                   timeout=8).decode("utf-8", "replace")
+        except subprocess.SubprocessError:
+            snapshot = ""
+        if "Application Not Responding:" in snapshot or "has stopped" in snapshot:
+            raise RuntimeError("切换尺寸后出现系统或应用异常，请检查当前窗口")
+        free = windows_available_mib()
+        ready = (free is not None and free >= 2048 and time.monotonic() - start <= 2.5 and desktop_load(snapshot))
+        streak = streak + 1 if ready else 0
+        if streak >= 3:
+            return
+        if streak == 0:
+            load = re.search(r"(?m)^\s*(\d+\.\d+)\s", snapshot)
+            print("等待桌面重绘完成，模拟器负载", load[1] if load else "未知", "可用 MiB", free, flush=True)
+        time.sleep(5)
+    raise RuntimeError("桌面焦点、模拟器负载或宿主内存仍不稳定，未启动应用，可用 --resume 继续")
+
+
 def display_override(text, kind):
     match = re.search(rf"Override {kind}: (\d+x\d+|\d+)", text)
     return match[1] if match else "reset"
@@ -200,15 +242,18 @@ def inspect_tree(tree, label, package):
 FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/tools/format"}
 
 
+VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash"}
+
+
 def confirmed_render(log, path, mode, started):
     """只接受同进程、打开页面之后、最终路由和明暗都匹配的绘制记录。"""
-    if path not in FORMAT_LINKS and path != "/tools/light-lab" and not re.fullmatch(r"/games/[a-z0-9/-]+", path):
+    if path not in FORMAT_LINKS and path not in VIEWPORT_TOOLS and not re.fullmatch(r"/games/[a-z0-9/-]+", path):
         return False
     expected = {"/games/pool": "/games/eight-ball", "/games/solitaire": "/games/cards/klondike",
                 "/games/spider": "/games/cards/spider"}.get(path, path)
     if path in FORMAT_LINKS:
         expected = "/bit-pouch/tools/format"
-    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+)\s*$", log)
+    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible\s*$", log)
     if not rows:
         return False
     timestamp, appearance, current = rows[-1]
@@ -322,9 +367,9 @@ class ReviewDevice:
         self.shell("am force-stop " + self.pkg)
         state = self.shell("wm size; wm density")
         size = f"{width}x{height}"
-        if display_override(state, "size") != size or display_override(state, "density") != str(density):
+        resized = display_override(state, "size") != size or display_override(state, "density") != str(density)
+        if resized:
             self.shell(f"wm density {density}; wm size {size}; input keyevent KEYCODE_WAKEUP")
-            time.sleep(5)
         # 只写一次性调试包。正式环境手机默认关闭光影，平板开启。
         theme_xml = (
             f'<map><string name="ihomy.theme">{theme}</string><string name="ihomy.mode">{light}</string>'
@@ -336,6 +381,7 @@ class ReviewDevice:
         for key, data in [("ihomy.theme", theme_xml), ("ihomy_settings", prefs)]:
             write = shlex.quote(f"cat > shared_prefs/{key}.xml")
             self.shell(f"echo {shlex.quote(data)} | run-as {self.pkg} sh -c {write}")
+        wait_for_desktop(self, resized)
         startup = self.shell(self.intent("/login" if logged_out else "/home"))
         self.confirm_startup(startup)
         print(mode, " ".join(re.findall(r"(?:LaunchState|TotalTime|WaitTime): \w+", startup)), flush=True)
@@ -407,24 +453,24 @@ class ReviewDevice:
         hosted = any(label in PAGES[key] for key in ("game-pages", "standalone", "embedded", "players", "matches"))
         launch = True
         animated = self.pkg == "top.ihomy.app.reviews26" and (
-            path == "/tools/light-lab" or path.startswith("/games/"))
+            path in VIEWPORT_TOOLS or path.startswith("/games/"))
         format_link = self.pkg == "top.ihomy.app.reviews26" and path in FORMAT_LINKS
         if animated or format_link:
             launch_ms = int(float(self.shell("cat /proc/uptime").split()[0]) * 1000)
         for attempt in range(1, 4):
             wait = (3.4 if hosted else 2) if attempt == 1 else attempt + 0.6
             words, png, flags = self.capture(label, path, launch, wait)
-            if format_link or (animated and flags in (["no-xml"], ["empty"])):
+            if format_link or animated:
                 status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
                 if confirmed_render(status, path, mode, launch_ms):
                     if format_link:
                         # 两个旧书签都转至同一格式化页。确认新导航和编辑器后，才允许内容与上一页相同。
                         words = "format " + path + " " + words
-                    else:
+                    elif flags in (["no-xml"], ["empty"]):
                         words, flags = "rendered " + path, []
-                elif format_link:
-                    flags.append("missing-redirect")
+                else:
+                    flags.append("missing-redirect" if format_link else "missing-viewport")
             launch = "morning" in flags
             if words == previous and label not in ("settings", "settings-profile"):
                 flags.append("unchanged")

@@ -66,6 +66,29 @@ class MatrixTests(unittest.TestCase):
             matrix.wait_for_cold_start()
             self.assertEqual(pause.call_count, 2)
 
+    def test_desktop_load_requires_actual_home_and_idle_rendering(self):
+        idle = "4\n0.33 1.10 2.60 1/100 123\nmCurrentFocus=Window{1 u0 com.google.android.apps.nexuslauncher/.Main}"
+        self.assertTrue(matrix.desktop_load(idle))
+        for bad in (idle.replace("0.33", "7.89"), idle.replace("1/100", "8/100"),
+                    idle.replace("nexuslauncher", "settings"), idle.replace("4\n", ""), ""):
+            self.assertFalse(matrix.desktop_load(bad))
+
+    def test_desktop_load_requires_three_consecutive_probes(self):
+        idle = b"4\n0.33 1.10 2.60 1/100 123\nmCurrentFocus=Window{1 u0 com.android.launcher3/.Main}"
+        with patch.object(matrix.sys, "platform", "win32"), patch.object(matrix.time, "sleep"), \
+                patch.object(matrix, "windows_available_mib", side_effect=[3120, 1700, 2250, 2220, 2410]), \
+                patch.object(self.device, "call", return_value=idle) as probe:
+            matrix.wait_for_desktop(self.device, resized=True)
+            self.assertEqual(probe.call_count, 5)
+
+    def test_desktop_wait_does_not_press_system_dialog(self):
+        with patch.object(matrix.sys, "platform", "win32"), patch.object(matrix.time, "sleep"), \
+                patch.object(self.device, "call", return_value=b"Application Not Responding: android"), \
+                patch.object(self.device, "shell") as shell:
+            with self.assertRaisesRegex(RuntimeError, "出现系统"):
+                matrix.wait_for_desktop(self.device, resized=False)
+            shell.assert_not_called()
+
     def test_isolated_app_only(self):
         for serial, app in [("emulator-5554", "top.ihomy.app"), ("ABCD", self.pkg), ("emulator-5554", "top.ihomy.app.qa;id")]:
             with self.assertRaises(ValueError):
@@ -108,22 +131,35 @@ class MatrixTests(unittest.TestCase):
             self.assertNotIn("private", record)
 
     def test_animated_frame_requires_current_process_route_time_and_appearance(self):
-        proof = "73218 dawn /games/mahjong3d"
+        proof = "73218 dawn /games/mahjong3d visible"
+        self.assertFalse(matrix.confirmed_render("73218 dawn /games/mahjong3d", "/games/mahjong3d", "tablet-dawn", 73108))
+        self.assertTrue(matrix.confirmed_render("24 dawn /tools/gba visible", "/tools/gba", "phone-dawn", 20))
         self.assertTrue(matrix.confirmed_render(proof, "/games/mahjong3d", "tablet-dawn", 73108))
         self.assertFalse(matrix.confirmed_render(proof, "/games/mahjong3d", "phone-dusk", 73108))
         self.assertFalse(matrix.confirmed_render(proof, "/games/mahjong3d", "tablet-dawn", 73512))
         self.assertFalse(matrix.confirmed_render(proof, "/games/mahjong", "phone-dawn", 70121))
-        self.assertFalse(matrix.confirmed_render(proof + "\n73225 dawn /games/cards", "/games/mahjong3d", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + "\n73225 dawn /games/cards visible", "/games/mahjong3d", "tablet-dawn", 73108))
         self.assertFalse(matrix.confirmed_render("24 dawn /vault", "/vault", "phone-dawn", 20))
-        self.assertTrue(matrix.confirmed_render("24 dusk /tools/light-lab", "/tools/light-lab", "tablet-dusk", 20))
+        self.assertTrue(matrix.confirmed_render("24 dusk /tools/light-lab visible", "/tools/light-lab", "tablet-dusk", 20))
 
     def test_format_bookmarks_require_a_new_canonical_render(self):
         for path in ("/bit-pouch/tools/json", "/bit-pouch/tools/markup", "/bit-pouch/tools/format"):
-            proof = "931 dawn /bit-pouch/tools/format"
+            proof = "931 dawn /bit-pouch/tools/format visible"
             self.assertTrue(matrix.confirmed_render(proof, path, "phone-dawn", 930))
             self.assertFalse(matrix.confirmed_render(proof, path, "phone-dusk", 930))
             self.assertFalse(matrix.confirmed_render(proof, path, "phone-dawn", 932))
-            self.assertFalse(matrix.confirmed_render("931 dawn /bit-pouch/tools/json", path, "phone-dawn", 930))
+            self.assertFalse(matrix.confirmed_render("931 dawn /bit-pouch/tools/json visible", path, "phone-dawn", 930))
+
+    def test_text_or_route_alone_cannot_pass_hidden_game(self):
+        self.device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
+        with patch.object(self.device, "capture", side_effect=lambda *args: ("设置", None, [])), \
+             patch.object(self.device, "shell", side_effect=["1"] + ["1200 dawn /games/sudoku"] * 3), \
+             tempfile.TemporaryDirectory() as folder:
+            target = Path(folder)
+            _, flagged = self.device.review("phone-dawn", "games-sudoku", "/games/sudoku", None, target)
+            self.assertTrue(flagged)
+            record = json.loads((target / "games-sudoku.json").read_text("utf-8"))
+            self.assertEqual(record["flags"], ["missing-viewport"])
 
     def test_tablet_can_identify_panels_without_phone_header(self):
         for page, marker in (("settings-capabilities", "系统权限"), ("iot", "搜索设备或房间"), ("vault", "新增保密文本")):

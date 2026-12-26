@@ -44,7 +44,6 @@ import top.ihomy.app.nativeclient.core.auth.SessionState
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.IhomyTheme
 import top.ihomy.app.nativeclient.core.design.LocalPalette
-import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.parsePublicShareLink
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 import top.ihomy.app.nativeclient.features.album.AlbumSharedScreen
@@ -226,7 +225,7 @@ internal fun StartupSplash() {
 private fun SplashScreen() {
     val palette = LocalPalette.current
     Box(
-        modifier = Modifier.fillMaxSize().paperGround(palette),
+        modifier = Modifier.fillMaxSize().background(palette.bg),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

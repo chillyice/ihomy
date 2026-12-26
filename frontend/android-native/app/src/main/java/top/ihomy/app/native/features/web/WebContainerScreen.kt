@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.view.ContextThemeWrapper
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.doOnLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.launch
@@ -180,6 +182,12 @@ fun WebContainerScreen(
                         val style = if (palette.isDark) android.R.style.Theme_Material_NoActionBar
                             else android.R.style.Theme_Material_Light_NoActionBar
                         val view = WebView(ContextThemeWrapper(context, style))
+                        // 只给 AndroidView 设置 fillMaxSize 时，WebView 仍可能按 WRAP_CONTENT
+                        // 计算 CSS 视口。此时 innerHeight 非零，100vh / 100dvh 和对话框正文却塌成零高。
+                        view.layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
                         view.settings.javaScriptEnabled = true
                         view.settings.domStorageEnabled = true
                         view.settings.databaseEnabled = true
@@ -293,7 +301,7 @@ fun WebContainerScreen(
                         }
 
                         webView = view
-                        reload()
+                        view.doOnLayout { if (webView === view) reload() }
                         view
                     },
                 )
@@ -352,7 +360,7 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 10
             if (retries > 0) confirmHostedLayout(view, origin, retries - 1)
             return@postDelayed
         }
-        if (route != "/tools/light-lab" && route != "/bit-pouch/tools/format" &&
+        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format") &&
             !Regex("/games/[a-z0-9/-]+").matches(route)
         ) return@postDelayed
         view.evaluateJavascript(
@@ -361,7 +369,25 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 10
                 const root = document.getElementById('app');
                 const busy = document.querySelectorAll('.el-loading-mask, [aria-busy="true"]');
                 if (!root || document.readyState !== 'complete' || [...busy].some(el => el.offsetHeight)) return null;
-                if (!root.innerText.trim() && !root.querySelector('canvas, video')) return null;
+                if (!root.innerText.trim() && !root.querySelector('canvas, video, iframe')) return null;
+                if (innerHeight < 120 || innerWidth < 200) return null;
+                const meter = document.createElement('div');
+                meter.style.cssText = 'position:fixed;inset:0 auto auto 0;width:1px;visibility:hidden;pointer-events:none';
+                document.body.appendChild(meter);
+                try {
+                    for (const height of ['100vh','100dvh']) {
+                        if (!CSS.supports('height', height)) continue;
+                        meter.style.height = height;
+                        if (meter.offsetHeight < innerHeight * 0.9) return null;
+                    }
+                } finally {
+                    meter.remove();
+                }
+                const stage = root.querySelector('.mobile-sub-content.is-game-stage');
+                if (stage && (!stage.firstElementChild || stage.clientHeight < innerHeight * 0.9)) return null;
+                for (const body of document.querySelectorAll('.el-dialog__body')) {
+                    if (body.offsetWidth && body.scrollHeight > 90 && body.clientHeight < 60) return null;
+                }
                 if (location.pathname === '/bit-pouch/tools/format' && !root.querySelector('textarea')) return null;
                 return document.documentElement.classList.contains('dark') ? 'dusk' : 'dawn';
             })()""".trimIndent(),
@@ -369,7 +395,7 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 10
             if (!view.isAttachedToWindow || view.url != current) return@evaluateJavascript
             val mode = result?.trim('"')
             if (mode == "dawn" || mode == "dusk") {
-                android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} $mode $route")
+                android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} $mode $route visible")
             } else if (retries > 0) {
                 confirmHostedLayout(view, origin, retries - 1)
             }

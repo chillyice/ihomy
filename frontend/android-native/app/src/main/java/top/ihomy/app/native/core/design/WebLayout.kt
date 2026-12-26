@@ -1,6 +1,5 @@
 package top.ihomy.app.nativeclient.core.design
 
-import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -44,11 +43,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -116,16 +112,6 @@ enum class PaintedPaper(
     ),
 }
 
-@Composable
-private fun rememberPaintedBitmap(@DrawableRes resId: Int): ImageBitmap? {
-    val context = LocalContext.current
-    return remember(resId) {
-        runCatching {
-            BitmapFactory.decodeResource(context.resources, resId)?.asImageBitmap()
-        }.getOrNull()
-    }
-}
-
 // main.css 的卡纸色调只处理图像 RGB，保留纸边的透明度。
 // 暮色顺序为 brightness(.6) contrast(2.4) brightness(.44) saturate(.72)。
 private fun paperTone(dark: Boolean): ColorFilter {
@@ -152,7 +138,7 @@ fun Modifier.paintedPaper(
     palette: Palette = LocalPalette.current,
     toolbar: Boolean = false,
 ): Modifier {
-    val bitmap = rememberPaintedBitmap(paper.resId)
+    val bitmap = rememberPaperBitmap(paper.resId)
     val tone = remember(palette.isDark) { paperTone(palette.isDark) }
     val density = LocalDensity.current.density
     if (bitmap == null) {

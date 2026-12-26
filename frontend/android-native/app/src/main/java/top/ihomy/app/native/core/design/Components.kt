@@ -1,7 +1,5 @@
 package top.ihomy.app.nativeclient.core.design
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -60,12 +58,10 @@ import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -86,23 +82,10 @@ import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 /** 对齐 Web background-size，默认纸纹为 128dp，日记本布纹为 96/110dp。 */
 @Composable
 internal fun rememberTiledBrush(@DrawableRes resId: Int, tileDp: Int = 128): Brush? {
-    val context = LocalContext.current
-    val density = LocalDensity.current.density
-    return remember(resId, density, tileDp) {
-        runCatching {
-            val raw = BitmapFactory.decodeResource(context.resources, resId)
-            if (raw == null) {
-                null
-            } else {
-                val target = (tileDp * density).toInt().coerceAtLeast(64)
-                val scaled = if (raw.width == target && raw.height == target) {
-                    raw
-                } else {
-                    Bitmap.createScaledBitmap(raw, target, target, true)
-                }
-                ShaderBrush(ImageShader(scaled.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
-            }
-        }.getOrNull()
+    val size = (tileDp * LocalDensity.current.density).toInt().coerceAtLeast(64)
+    val bitmap = rememberPaperBitmap(resId, size) ?: return null
+    return remember(bitmap) {
+        ShaderBrush(ImageShader(bitmap, TileMode.Repeated, TileMode.Repeated))
     }
 }
 
@@ -116,7 +99,7 @@ fun Modifier.paperGround(
     palette: Palette = LocalPalette.current,
     home: Boolean = false,
 ): Modifier {
-    val grain = rememberTiledBrush(R.drawable.paper_grain)
+    val grain = if (palette.isWarm) rememberTiledBrush(R.drawable.paper_grain) else null
     return when {
         palette.isWarm && grain != null -> drawBehind {
             drawRect(palette.bg)
@@ -157,7 +140,7 @@ fun Modifier.paperGround(
  */
 @Composable
 fun Modifier.clothBackground(palette: Palette = LocalPalette.current): Modifier {
-    val cloth = rememberTiledBrush(R.drawable.album_bookcloth)
+    val cloth = if (palette.isWarm) rememberTiledBrush(R.drawable.album_bookcloth) else null
     return when {
         palette.isWarm && cloth != null -> drawBehind {
             drawRect(palette.card2)

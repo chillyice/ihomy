@@ -39,7 +39,9 @@ if [[ "$TARGET" != web ]]; then python ci_android_login.py; fi
 if [[ "$GROUPS_TO_CHECK" != "$hosted" ]]; then collect "$native" || status=1; fi
 if [[ "$TARGET" == web || "$GROUPS_TO_CHECK" == "$hosted" ]]; then
   collect standalone,embedded || status=1
+  if [[ "$TARGET" == android-tablet-* ]]; then bash ci_avd.sh restart; fi
   collect game-pages || status=1
+  if [[ "$TARGET" == android-tablet-* ]]; then bash ci_avd.sh restart; fi
   collect matches,players,links || status=1
 fi
 python - "$out" <<'PY'

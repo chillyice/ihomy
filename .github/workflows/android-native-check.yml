@@ -212,22 +212,8 @@ jobs:
           adb start-server
           # KVM hosts have no hardware graphics. Keep WebView on GLES, without the Vulkan swapchain.
           grep '^Pkg.Revision' "$ANDROID_HOME/emulator/source.properties" || true
-          nohup emulator -avd ihomy_ci -port 5554 -accel on -gpu swiftshader -feature -Vulkan -no-window -no-snapshot \
-            -no-boot-anim -no-audio -no-metrics -camera-back none -camera-front none -timezone Asia/Shanghai \
-            -cores 2 -memory 3072 -netdelay none -netspeed full > "$RUNNER_TEMP/avd.log" 2>&1 </dev/null &
-          emulator_pid=$!
-          echo "$emulator_pid" > "$RUNNER_TEMP/avd.pid"
-          for attempt in {1..75}; do
-            kill -0 "$emulator_pid" 2>/dev/null || { tail -35 "$RUNNER_TEMP/avd.log"; exit 1; }
-            if adb -s emulator-5554 get-state 2>/dev/null | grep -qx device; then break; fi
-            sleep 2
-          done
-          adb -s emulator-5554 get-state | grep -qx device || { tail -35 "$RUNNER_TEMP/avd.log"; exit 1; }
-          python test/ui-automation/emulator_ready.py --recover-system
-          adb -s emulator-5554 shell 'input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; input keyevent KEYCODE_HOME'
-          adb -s emulator-5554 reverse --no-rebind tcp:19482 tcp:19482
-          adb -s emulator-5554 install -t "$RUNNER_TEMP/apk/app-debug.apk"
-          adb -s emulator-5554 shell cmd package compile -m speed -f top.ihomy.app.reviews26
+          printf '%s\n' "$ANDROID_AVD_HOME" > "$RUNNER_TEMP/ihomy-avd-home"
+          bash test/ui-automation/ci_avd.sh start
       - name: Compare registered routes without storing form fields or vault contents
         run: bash test/ui-automation/ci_layouts.sh
       - name: Diagnose the isolated device on failure
