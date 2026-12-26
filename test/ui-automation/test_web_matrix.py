@@ -2,11 +2,29 @@
 import unittest
 
 from android_matrix import PAGES, select
-from web_matrix import destination, error_group, viewport, open_browser_context
+from web_matrix import destination, error_group, viewport, open_browser_context, response_kind
 from matrix_fixture import health_link, instance_origin
 
 
 class WebMatrixTests(unittest.TestCase):
+    def test_login_restores_local_file_cookie_only_for_authenticated_sessions(self):
+        from unittest.mock import Mock
+        browser = Mock()
+        origin = "http://127.0.0.1:19482"
+        ctx = open_browser_context(browser, origin, "ipad-dawn", "warm", {})
+        ctx.add_cookies.assert_not_called()
+        open_browser_context(browser, origin, "ipad-dawn", "warm", {"token": "test", "refreshToken": "other"})
+        ctx.add_cookies.assert_called_once_with([{"name": "ihomy_at", "url": origin + "/", "value": "test",
+                                                   "httpOnly": True, "secure": False, "sameSite": "Lax"}])
+        with self.assertRaises(ValueError):
+            open_browser_context(browser, "https://example.invalid", "mac-dawn", "warm", {"token": "test"})
+
+    def test_http_diagnostics_do_not_collect_names_or_secrets(self):
+        from types import SimpleNamespace
+        for path, group in [("/api/photo/42?sig=example", "api/photo"), ("/files/private/a.jpg", "files"),
+                            ("/api/example/secret", "api/other"), ("/private", "page")]:
+            self.assertEqual(group, response_kind(SimpleNamespace(url="http://127.0.0.1:19482" + path)))
+
     def test_error_groups_use_only_fixed_labels(self):
         from types import SimpleNamespace
         script = SimpleNamespace(name="ReferenceError", message="MediaRecorder missing at /url?q=sample")
@@ -55,6 +73,16 @@ class WebMatrixTests(unittest.TestCase):
         self.assertEqual(options["desktop"]["viewport"], options["mac"]["viewport"])
         self.assertNotEqual(options["desktop"]["user_agent"], options["mac"]["user_agent"])
         self.assertFalse(options["desktop"]["has_touch"] or options["desktop"]["is_mobile"])
+
+    def test_appearance_screens_do_not_issue_wallpaper_tokens(self):
+        from unittest.mock import Mock
+        browser, request = Mock(), Mock()
+        context = open_browser_context(browser, "http://127.0.0.1:19482", "phone-dusk", "warm", {})
+        endpoint, handler = context.route.call_args.args
+        self.assertEqual(endpoint, "http://127.0.0.1:19482/api/auth/wallpaper-token")
+        handler(request)
+        request.continue_.assert_not_called()
+        self.assertEqual(request.fulfill.call_args.kwargs["json"]["data"], {"refreshToken": "layout-example"})
 
     def test_redirects_resolve_without_auth(self):
         self.assertEqual("/login", destination("/privacy"))

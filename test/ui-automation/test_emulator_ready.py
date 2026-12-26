@@ -56,6 +56,23 @@ class StartupTests(unittest.TestCase):
         wait.assert_called_once_with(self.device, self.dialog)
         self.device.shell.assert_not_called()
 
+    def test_back_off_mid_boot_and_restart_health_interval(self):
+        timeline = [(self.launcher, ""), (self.launcher, ""), (self.launcher, "")]
+        self.device.call.return_value = b"ihomy34\r\nOK\r\n"
+        with patch.object(ready.time, "sleep"), patch.object(ready, "snapshot", side_effect=timeline) as probe, \
+                patch.object(ready, "windows_available_mib", side_effect=[3200, 750, 1050, 2400, 2450]):
+            ready.wait_ready(self.device, 10, 0, True, 2048, "ihomy34")
+        self.assertEqual(probe.call_count, 3)
+        self.assertEqual(self.device.call.call_count, 3)
+        self.device.shell.assert_not_called()
+
+    def test_reject_reused_port_before_probing_or_tapping(self):
+        self.device.call.return_value = b"another_device\r\nOK\r\n"
+        with patch.object(ready, "snapshot") as probe, self.assertRaisesRegex(RuntimeError, "changed"):
+            ready.wait_ready(self.device, 10, 0, True, avd_name="ihomy34")
+        probe.assert_not_called()
+        self.device.shell.assert_not_called()
+
     def test_official_emulator_only(self):
         self.device.call.return_value = b"0\n1\n"
         with self.assertRaisesRegex(RuntimeError, "not an emulator"):

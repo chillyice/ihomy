@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import top.ihomy.app.nativeclient.core.design.parseComposeHexColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -291,7 +292,7 @@ internal fun SettingsProfilePanel(
                         )
                         EpButton(text = t("+ 新建标签", "+ New label"), onClick = { showLabelDialog = true })
                     }
-                    val preview = runCatching { Color(android.graphics.Color.parseColor(labelColor)) }.getOrDefault(Color(0xFFC9807A))
+                    val preview = parseComposeHexColor(labelColor) ?: Color(0xFFC9807A)
                     Box(
                         Modifier.size(36.dp).clip(RoundedCornerShape(6.dp))
                             .border(1.dp, palette.border, RoundedCornerShape(6.dp))
@@ -303,7 +304,7 @@ internal fun SettingsProfilePanel(
                     if (pickingColor) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             labelColors.forEach { color ->
-                                val parsed = Color(android.graphics.Color.parseColor(color))
+                                val parsed = parseComposeHexColor(color) ?: Color(0xFFC9807A)
                                 Box(
                                     modifier = Modifier
                                         .size(30.dp)
@@ -322,7 +323,7 @@ internal fun SettingsProfilePanel(
                     }
                     if (label.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            EpTag(text = label, kind = EpTagKind.Label, color = runCatching { Color(android.graphics.Color.parseColor(labelColor)) }.getOrNull())
+                            EpTag(text = label, kind = EpTagKind.Label, color = parseComposeHexColor(labelColor))
                             EpButton(text = t("取消", "Cancel"), onClick = { clearLabel() }, kind = EpButtonKind.DangerText, small = true)
                         }
                     }

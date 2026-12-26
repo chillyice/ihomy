@@ -16,6 +16,22 @@ class MatrixTests(unittest.TestCase):
         self.pkg = "top.ihomy.app.qa"
         self.device = matrix.ReviewDevice("adb", "emulator-5554", self.pkg)
 
+    def test_wait_for_launcher_after_restoring_resolution(self):
+        launcher = "mCurrentFocus=Window{80a u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}"
+        with patch.object(self.device, "shell", return_value="1"), \
+                patch.object(self.device, "focus", side_effect=["mCurrentFocus=null", "", launcher]), \
+                patch.object(matrix.time, "sleep") as pause:
+            self.device.check(capture=True)
+        self.assertEqual(pause.call_count, 2)
+
+    def test_do_not_resume_over_an_unrelated_window_or_lookalike(self):
+        for focus in ["mCurrentFocus=Window{80a u0 other.launcher/.Main}", "mCurrentFocus=null",
+                      "mCurrentFocus=Window{80a u0 Application Not Responding: com.android.systemui}"]:
+            with patch.object(self.device, "shell", return_value="1"), \
+                    patch.object(self.device, "focus", return_value=focus), \
+                    patch.object(matrix.time, "sleep"), self.assertRaisesRegex(RuntimeError, "先回到模拟器桌面"):
+                self.device.check(capture=True)
+
     def test_masked_input_regression_is_detected_without_password_access(self):
         def dump(toggle=False, focus=False, visible=False):
             action = "隐藏" if visible else "显示"

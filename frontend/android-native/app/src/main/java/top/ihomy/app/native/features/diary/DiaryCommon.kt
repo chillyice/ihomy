@@ -6,6 +6,7 @@ import top.ihomy.app.nativeclient.core.design.warmMaterialSeed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import top.ihomy.app.nativeclient.core.design.parseComposeHexColor
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -174,11 +175,8 @@ fun diaryEraseObject(strokes: List<DoodleStroke>, x: Float, y: Float, r: Float):
     return if (out.size == strokes.size) strokes else out
 }
 
-fun diaryHexColor(hex: String, fallback: Color = Color(0xFF1A1A1A)): Color = try {
-    Color(android.graphics.Color.parseColor(hex))
-} catch (_: Exception) {
-    fallback
-}
+fun diaryHexColor(hex: String, fallback: Color = Color(0xFF3A2E22)): Color =
+    parseComposeHexColor(hex) ?: runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(fallback)
 
 private fun dist(x1: Float, y1: Float, x2: Float, y2: Float): Float {
     val dx = x1 - x2

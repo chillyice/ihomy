@@ -66,11 +66,35 @@ def open_browser_context(browser, base, mode, theme, session):
                               locale="zh-CN", timezone_id="Asia/Shanghai", device_scale_factor=1,
                               color_scheme="dark" if shade == "dusk" else "light", storage_state={"cookies": [], "origins": [origin]},
                               service_workers="block", accept_downloads=False)
+    # 登录由 urllib 完成，浏览器要拿到与 AuthCookie.attach 一致的文件访问凭据。
+    # 只允许当前回环实例，匿名批次不写。图片请求本身没有 Bearer 头。
+    if session.get("token"):
+        if urlsplit(base).hostname != "127.0.0.1":
+            raise ValueError("仅允许本地测试实例")
+        ctx.add_cookies([{"name": "ihomy_at", "url": base + "/", "value": session["token"],
+                          "httpOnly": True, "secure": False, "sameSite": "Lax"}])
     ctx.route("**/*", lambda route: route.continue_()
               if route.request.url.startswith((base + "/", "data:", "blob:")) else route.abort())
+    # 外观设置的多个锚点都可能露出壁纸卡片。截图不需要创建长期令牌。
+    ctx.route(base + "/api/auth/wallpaper-token", lambda route: route.fulfill(
+        json={"code": 0, "data": {"refreshToken": "layout-example"}}))
     ctx.route_web_socket("**/*", lambda ws: ws.connect_to_server()
                          if ws.url.startswith("ws" + base[4:] + "/") else ws.close())
     return ctx
+
+
+def response_kind(response):
+    # 记录固定类别，禁止写入真实地址、签名参数、文件名、房间号或响应正文。
+    path = urlsplit(response.url).path
+    group = path.split("/", 3)[2] if path.startswith("/api/") else ""
+    if group in {"photo", "album", "recycle", "store", "auth", "storage", "home", "health", "schedule",
+                 "family", "member", "item", "chat", "game", "notice", "notification", "public", "weather"}:
+        return "api/" + group
+    if path.startswith("/api/"):
+        return "api/other"
+    if path.startswith("/files/"):
+        return "files"
+    return "assets" if path.startswith("/assets/") else "page"
 
 
 def error_group(error):
@@ -123,7 +147,14 @@ def review(context, base, mode, label, path, output):
     started = time.monotonic()
     status, errors, flags = Counter(), [], []
     page.on("pageerror", lambda e: errors.append(error_group(e)))
-    page.on("response", lambda r: status.update([r.status]) if r.status >= 400 and r.url.startswith(base + "/") else None)
+    response_kinds = Counter()
+
+    def track_response(response):
+        if response.status >= 400 and response.url.startswith(base + "/"):
+            status[response.status] += 1
+            response_kinds[str(response.status) + " " + response_kind(response)] += 1
+
+    page.on("response", track_response)
     try:
         page.goto(base + path, wait_until="domcontentloaded", timeout=35000)
         page.wait_for_function("""() => {
@@ -169,7 +200,7 @@ def review(context, base, mode, label, path, output):
             flags.append("javascript")
         if path != "/vault" and page.url.startswith(base + "/"):
             page.screenshot(path=str(output / (label + ".png")), animations="disabled")
-        info.update(page=label, mode=mode, flags=flags, protected=path == "/vault", http=status,
+        info.update(page=label, mode=mode, flags=flags, protected=path == "/vault", http=status, responseKinds=response_kinds,
                     errors=len(errors), errorGroups=Counter(errors), seconds=round(time.monotonic() - started, 1))
         (output / (label + ".json")).write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
         print(mode, label, flags or "captured", *sorted(set(errors)), info["seconds"], flush=True)

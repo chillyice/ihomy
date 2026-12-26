@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import top.ihomy.app.nativeclient.core.design.parseComposeHexColor
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -1902,15 +1903,7 @@ private fun presenceColor(status: String, dark: Boolean): Color = when (status) 
     else -> if (dark) Color(0xFF8D8A86) else Color(0xFF9A9088)
 }
 
-private fun parseHexColor(hex: String?): Color? {
-    val raw = hex?.trim().orEmpty()
-    if (raw.isEmpty()) return null
-    return try {
-        Color(android.graphics.Color.parseColor(if (raw.startsWith("#")) raw else "#$raw"))
-    } catch (e: Exception) {
-        null
-    }
-}
+private fun parseHexColor(hex: String?): Color? = parseComposeHexColor(hex)
 
 private fun formatDateSlash(value: String?): String {
     if (value.isNullOrBlank()) return ""

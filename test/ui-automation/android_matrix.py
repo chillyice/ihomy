@@ -329,12 +329,20 @@ class ReviewDevice:
             raise RuntimeError("模拟器尚未完成启动")
         before = self.incidents()
         focus = self.focus()
+        if capture:
+            # 平板恢复分辨率会短暂清空焦点。只读等待，不能向其他应用发送 Home 或点击。
+            for _ in range(24):
+                if focus.strip() not in ("", "mCurrentFocus=null"):
+                    break
+                time.sleep(0.5)
+                focus = self.focus()
         match = re.search(r"([a-zA-Z0-9._]+)/", focus)
         print("当前窗口", match[1] if match else "未就绪", "测试包历史事件数", sum(before.values()))
         if capture:
             if not self.shell("run-as " + self.pkg + " id -u").isdigit():
                 raise RuntimeError("测试包尚未安装或不可调试")
-            if self.pkg + "/" not in focus and "launcher" not in focus:
+            if not match or (match[1] != self.pkg and match[1] not in (
+                    "com.android.launcher", "com.android.launcher3", "com.google.android.apps.nexuslauncher")):
                 raise RuntimeError("先回到模拟器桌面或指定测试包，避免打断其他操作")
         return before
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import top.ihomy.app.nativeclient.core.design.parseComposeHexColor
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -582,18 +583,6 @@ internal fun ToolDecimalInput(
             Text("+", color = palette.text2, fontSize = 14.sp)
         }
     }
-}
-
-/** HEX 颜色输入/展示组件(替代 HTML `<input type=color>`) */
-internal fun parseComposeHexColor(hex: String): Color? {
-    var raw = hex.trim().removePrefix("#")
-    if (raw.length == 3 || raw.length == 4) {
-        raw = raw.map { "$it$it" }.joinToString("")
-    }
-    if (raw.length == 6) raw += "FF"
-    if (raw.length != 8) return null
-    val value = raw.toLongOrNull(16) ?: return null
-    return Color(value.toInt())
 }
 
 internal fun composeColorToHex(color: Color, withAlpha: Boolean = false): String {
