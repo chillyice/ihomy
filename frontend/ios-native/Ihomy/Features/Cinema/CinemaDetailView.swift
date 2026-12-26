@@ -375,7 +375,7 @@ struct CinemaDetailView: View {
             } else {
                 VStack(spacing: 8) {
                     ForEach(currentEpisodes) { episode in
-                        episodeRow(episode, seriesName: detail.name)
+                        episodeRow(episode, seriesName: detail.name ?? "放映厅")
                     }
                 }
             }

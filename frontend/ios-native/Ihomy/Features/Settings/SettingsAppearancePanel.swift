@@ -6,12 +6,10 @@ import UIKit
 struct SettingsAppearancePanel: View {
     @Environment(AppEnvironment.self) private var env
 
-    private static let warmBgLocalKey = "ihomy:warm-bg:v1"
-    private static let warmBgServerKey = "home.warm.bg.v1"
-
-    @State private var warmBg = SettingsWarmBg(rawString: SettingsLocalStore.string("ihomy:warm-bg:v1"))
-    @State private var warmBgTouched = false
-    @State private var prefSync: WarmPrefSync?
+    private var warmBg: Binding<SettingsWarmBg> {
+        Binding(get: { env.warmBackground.value(in: env) },
+                set: { env.warmBackground.set($0, in: env) })
+    }
 
     private var lightAvailable: Bool {
         MobileLightEffects.isAvailable
@@ -20,7 +18,7 @@ struct SettingsAppearancePanel: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 14) {
             SettingsThemeCard().id("theme")
-            SettingsWarmBackgroundCard(warmBg: $warmBg)
+            SettingsWarmBackgroundCard(warmBg: warmBg)
             if lightAvailable {
                 SettingsLightCard().id("light")
             }
@@ -29,21 +27,10 @@ struct SettingsAppearancePanel: View {
             SettingsDisplayModeCard().id("display")
             SettingsWallpaperCard()
         }
-        .onChange(of: warmBg) { _, newValue in
-            warmBgTouched = true
-            let text = newValue.jsonString
-            SettingsLocalStore.setString(text, key: Self.warmBgLocalKey)
-            prefSync?.writePref(localKey: Self.warmBgLocalKey, serverKey: Self.warmBgServerKey, value: text)
+        .task(id: env.session.sessionGeneration) {
+            if !env.layout.isMobileLayout { await env.warmBackground.load(in: env) }
         }
-        .task {
-            let sync = prefSync ?? WarmPrefSync()
-            if prefSync == nil { prefSync = sync }
-            guard env.session.isLoggedIn else { return }
-            let remote = await sync.syncPref(localKey: Self.warmBgLocalKey, serverKey: Self.warmBgServerKey, env: env)
-            if let remote, !warmBgTouched {
-                warmBg = SettingsWarmBg(rawString: remote)
-            }
-        }
+        .onDisappear { env.warmBackground.flush() }
     }
 }
 
@@ -324,39 +311,59 @@ struct SettingsWarmBg: Equatable {
         return text
     }
 
-    static func load(defaultPreset: String = "linen") -> SettingsWarmBg {
-        SettingsWarmBg(rawString: SettingsLocalStore.string("ihomy:warm-bg:v1"), defaultPreset: defaultPreset)
-    }
 }
 
-/// 内置氛围色块(暖阳/林影/亚麻/暮色/素色),跟随当前主题晨暮色板。
+/// 内置氛围色块与 Web utils/warmBackground.js 采用相同的方向、色板、顺序及浓度。
 struct SettingsBackgroundSwatch: View {
     @Environment(AppEnvironment.self) private var env
     let preset: String
 
     var body: some View {
         let palette = env.theme.palette
-        ZStack {
-            switch preset {
-            case "amber":
-                LinearGradient(colors: [palette.background, palette.backgroundSecondary], startPoint: .topLeading, endPoint: .bottomTrailing)
-                RadialGradient(colors: [palette.blob2.opacity(0.55), .clear], center: .init(x: 0.22, y: 0.16), startRadius: 0, endRadius: 190)
-                RadialGradient(colors: [palette.blob1.opacity(0.42), .clear], center: .init(x: 0.82, y: 0.06), startRadius: 0, endRadius: 170)
-            case "sage":
-                LinearGradient(colors: [palette.background, palette.backgroundSecondary], startPoint: .topTrailing, endPoint: .bottomLeading)
-                RadialGradient(colors: [palette.blob3.opacity(0.5), .clear], center: .init(x: 0.14, y: 0.76), startRadius: 0, endRadius: 190)
-                RadialGradient(colors: [palette.blob5.opacity(0.4), .clear], center: .init(x: 0.78, y: 0.2), startRadius: 0, endRadius: 180)
-            case "dusk":
-                LinearGradient(colors: [palette.backgroundSecondary, palette.background], startPoint: .top, endPoint: .bottom)
-                RadialGradient(colors: [palette.blob1.opacity(0.5), .clear], center: .init(x: 0.76, y: 0.82), startRadius: 0, endRadius: 200)
-                RadialGradient(colors: [palette.blob2.opacity(0.36), .clear], center: .init(x: 0.2, y: 0.08), startRadius: 0, endRadius: 170)
-            case "plain":
-                LinearGradient(colors: [palette.background, palette.backgroundSecondary], startPoint: .top, endPoint: .bottom)
-            default:
-                palette.background
-                palette.card.opacity(0.42)
+        GeometryReader { proxy in
+            let size = proxy.size
+            ZStack {
+                switch preset {
+                case "amber":
+                    base(palette.background, palette.backgroundSecondary, degrees: 155, size: size)
+                    glow(palette.blob1, 0.42, 0.82, 0.06, 0.55, size)
+                    glow(palette.blob2, 0.55, 0.22, 0.16, 0.58, size)
+                case "sage":
+                    base(palette.background, palette.backgroundSecondary, degrees: 200, size: size)
+                    glow(palette.blob5, 0.4, 0.78, 0.2, 0.58, size)
+                    glow(palette.blob3, 0.5, 0.14, 0.76, 0.60, size)
+                case "dusk":
+                    base(palette.backgroundSecondary, palette.background, degrees: 170, size: size)
+                    glow(palette.blob2, 0.36, 0.2, 0.08, 0.56, size)
+                    glow(palette.blob1, 0.5, 0.76, 0.82, 0.62, size)
+                case "plain":
+                    LinearGradient(colors: [palette.background, palette.backgroundSecondary], startPoint: .top, endPoint: .bottom)
+                default:
+                    Image("PaperGrain").resizable(resizingMode: .tile)
+                    palette.card.opacity(0.42)
+                }
             }
+            .frame(width: size.width, height: size.height)
         }
+    }
+
+    // CSS circle 的百分比相对最远角，linear-gradient 的方向按实际容器宽高计算。
+    private func glow(_ color: Color, _ alpha: Double, _ x: CGFloat, _ y: CGFloat,
+                      _ radius: CGFloat, _ size: CGSize) -> some View {
+        let distance = hypot(max(x, 1 - x) * size.width, max(y, 1 - y) * size.height)
+        return RadialGradient(colors: [color.opacity(alpha), color.opacity(0)], center: .init(x: x, y: y),
+                              startRadius: 0, endRadius: max(1, distance * radius))
+    }
+
+    private func base(_ first: Color, _ last: Color, degrees: CGFloat, size: CGSize) -> some View {
+        let angle = degrees * .pi / 180
+        let dx = sin(angle)
+        let dy = -cos(angle)
+        let length = (abs(dx) * size.width + abs(dy) * size.height) / 2
+        let x = dx * length / max(1, size.width)
+        let y = dy * length / max(1, size.height)
+        return LinearGradient(colors: [first, last], startPoint: .init(x: 0.5 - x, y: 0.5 - y),
+                              endPoint: .init(x: 0.5 + x, y: 0.5 + y))
     }
 }
 

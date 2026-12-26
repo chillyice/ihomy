@@ -143,7 +143,7 @@ struct DiaryBookView: View {
             .accessibilityLabel("上一页")
 
             Button {
-                goNext(single: single)
+                goNext(single: single, total: total)
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))

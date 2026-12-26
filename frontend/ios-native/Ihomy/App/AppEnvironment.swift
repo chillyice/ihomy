@@ -12,6 +12,7 @@ final class AppEnvironment {
     let api: APIClient
     let theme: ThemeStore
     let appLock = DeviceAppLock()
+    let warmBackground = WarmBackgroundStore()
     // WebView 内的 pushState 也应驱动手机外壳收起页头与底栏。
     var hostedPath: String?
     var hostedBack: (() -> Bool)?

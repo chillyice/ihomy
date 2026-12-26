@@ -569,18 +569,12 @@ private struct ChatMessageRow: View {
             topTrailingRadius: tr,
             style: .continuous
         )
-        let bg: Color
-        if palette.isWarm {
-            bg = mine ? palette.cardSecondary : palette.card
-        } else {
-            bg = mine ? palette.brand.opacity(0.16) : palette.cardSecondary
-        }
-        let fg: Color
-        if mine, !textColor.isEmpty {
-            fg = chatColorFromHex(textColor, fallback: palette.text)
-        } else {
-            fg = palette.text
-        }
+        let bg = palette.isWarm
+            ? (mine ? palette.cardSecondary : palette.card)
+            : (mine ? palette.brand.opacity(0.16) : palette.cardSecondary)
+        let fg = mine && !textColor.isEmpty
+            ? chatColorFromHex(textColor, fallback: palette.text)
+            : palette.text
         Text(message.content ?? "")
             .font(.system(size: CGFloat(fontSize)))
             .lineSpacing(max(2, CGFloat(fontSize) * 0.45))

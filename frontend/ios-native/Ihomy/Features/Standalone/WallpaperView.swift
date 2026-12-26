@@ -49,8 +49,8 @@ private func wpLoadThemePref() -> WpThemePref {
     return next
 }
 
-private func wpLoadWidgets() -> [String] {
-    guard let raw = UserDefaults.standard.string(forKey: wpWidgetsKey),
+private func wpLoadWidgets(_ raw: String?) -> [String] {
+    guard let raw,
           let data = raw.data(using: .utf8),
           let arr = try? JSONDecoder().decode([String].self, from: data) else {
         return wpDefaultWidgets
@@ -86,7 +86,7 @@ struct WallpaperView: View {
     @State private var pref = wpLoadThemePref()
 
     // 小组件启停与位置
-    @State private var enabledWidgets: [String] = wpLoadWidgets()
+    @State private var enabledWidgets: [String] = wpDefaultWidgets
     @State private var widgetPositions: [String: CGPoint] = wpLoadPositions()
     @State private var prefSync = WarmPrefSync()
 
@@ -1347,6 +1347,8 @@ struct WallpaperView: View {
     }
 
     private func syncWidgets() async {
+        prefSync.environment = env
+        enabledWidgets = wpLoadWidgets(prefSync.readPref(wpWidgetsKey))
         guard let remote = await prefSync.syncPref(localKey: wpWidgetsKey, serverKey: wpWidgetsPref, env: env),
               let data = remote.data(using: .utf8),
               let arr = try? JSONDecoder().decode([String].self, from: data) else { return }

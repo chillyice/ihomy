@@ -137,7 +137,7 @@ struct WarmDesktopShellView: View {
     var body: some View {
         let palette = env.theme.palette
         ZStack(alignment: .top) {
-            WarmPaperBackground(palette: palette, washOpacity: 0.88)
+            WarmDesktopBackground()
             VStack(spacing: 0) {
                 topbar(palette: palette)
                     .frame(height: 44)

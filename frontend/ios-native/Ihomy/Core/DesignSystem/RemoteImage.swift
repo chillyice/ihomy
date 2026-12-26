@@ -15,10 +15,13 @@ struct RemoteImage: View {
     private static let cache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         cache.countLimit = 240
+        cache.totalCostLimit = 80 * 1024 * 1024
         return cache
     }()
 
-    private var cacheKey: String { thumbnail ? "\(path)|thumb" : path }
+    private var cacheKey: String {
+        "\(env.session.familyScopeKey):\(env.session.sessionGeneration):\(thumbnail):\(path)"
+    }
 
     var body: some View {
         Group {
@@ -46,7 +49,10 @@ struct RemoteImage: View {
 
     @MainActor
     private func load() async {
-        if let cached = Self.cache.object(forKey: cacheKey as NSString) {
+        let expected = cacheKey
+        image = nil
+        failed = false
+        if let cached = Self.cache.object(forKey: expected as NSString) {
             image = cached
             failed = false
             return
@@ -75,8 +81,10 @@ struct RemoteImage: View {
             } else {
                 data = try await env.api.rawFileData(url: target)
             }
+            guard !Task.isCancelled, expected == cacheKey else { return }
             if let decoded = UIImage(data: data) {
-                Self.cache.setObject(decoded, forKey: cacheKey as NSString)
+                let cost = decoded.cgImage.map { $0.height * $0.bytesPerRow } ?? data.count
+                Self.cache.setObject(decoded, forKey: expected as NSString, cost: cost)
                 image = decoded
                 failed = false
             } else {
@@ -85,7 +93,7 @@ struct RemoteImage: View {
         } catch is CancellationError {
             // 视图离开取消加载,保留占位态
         } catch {
-            failed = true
+            if !Task.isCancelled && expected == cacheKey { failed = true }
         }
     }
 }

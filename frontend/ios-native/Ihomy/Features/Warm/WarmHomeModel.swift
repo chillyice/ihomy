@@ -15,8 +15,36 @@ final class WarmPrefSync {
     private static let saveDebounce: UInt64 = 400_000_000
     private static let unsyncedPrefix = "ihomy:pref:unsynced:"
 
-    private let defaults = UserDefaults.standard
-    weak var environment: AppEnvironment?
+    private let defaults: UserDefaults
+    private var boundSession: Int?
+    private var userID: Int64?
+    weak var environment: AppEnvironment? {
+        didSet {
+            let session = environment?.session
+            if oldValue !== environment || boundSession != session?.sessionGeneration || userID != session?.user?.id {
+                resetPrefCache()
+                boundSession = session?.sessionGeneration
+                userID = session?.user?.id
+            }
+        }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    static func localKey(_ key: String, userID: Int64?, origin: URL = AppConfig.serverOrigin) -> String {
+        "\(key):\(origin.absoluteString):\(userID.map(String.init) ?? "guest")"
+    }
+
+    private func key(_ name: String) -> String {
+        Self.localKey(name, userID: userID)
+    }
+
+    private func current(_ env: AppEnvironment, _ run: Int) -> Bool {
+        run == generation && environment === env && boundSession == env.session.sessionGeneration &&
+        userID != nil && userID == env.session.user?.id && env.session.isLoggedIn
+    }
 
     private var remoteMap: [String: String]?
     private var remoteTask: Task<[String: String]?, Never>?
@@ -41,15 +69,15 @@ final class WarmPrefSync {
     }
 
     func readPref(_ localKey: String) -> String? {
-        defaults.string(forKey: localKey)
+        defaults.string(forKey: key(localKey))
     }
 
     private func writeLocal(_ localKey: String, _ value: String) {
-        defaults.set(value, forKey: localKey)
+        defaults.set(value, forKey: key(localKey))
     }
 
     private func readUnsynced(_ localKey: String) -> Bool {
-        let key = Self.unsyncedPrefix + localKey
+        let key = Self.unsyncedPrefix + self.key(localKey)
         if let raw = defaults.string(forKey: key) {
             let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             return value == "1" || value == "true"
@@ -58,7 +86,7 @@ final class WarmPrefSync {
     }
 
     private func markUnsynced(_ localKey: String, _ on: Bool) {
-        let key = Self.unsyncedPrefix + localKey
+        let key = Self.unsyncedPrefix + self.key(localKey)
         if on {
             defaults.set("1", forKey: key)
         } else {
@@ -70,7 +98,7 @@ final class WarmPrefSync {
         if let remoteMap { return remoteMap }
         if let remoteTask {
             let map = await remoteTask.value
-            guard generation == self.generation else { return nil }
+            guard current(env, generation) else { return nil }
             if let map {
                 remoteMap = map
                 self.remoteTask = nil
@@ -79,7 +107,8 @@ final class WarmPrefSync {
             self.remoteTask = nil
             return nil
         }
-        let task = Task<[String: String]?, Never> { @MainActor [env] in
+        let task = Task<[String: String]?, Never> { @MainActor [weak self, env] in
+            guard self?.current(env, generation) == true, !Task.isCancelled else { return nil }
             do {
                 let map: [String: String] = try await env.api.get("/user-pref")
                 return map
@@ -89,7 +118,7 @@ final class WarmPrefSync {
         }
         remoteTask = task
         let map = await task.value
-        guard generation == self.generation else { return nil }
+        guard current(env, generation) else { return nil }
         remoteTask = nil
         if let map {
             remoteMap = map
@@ -106,18 +135,18 @@ final class WarmPrefSync {
         env: AppEnvironment,
         generation: Int
     ) async -> Bool {
-        guard !value.isEmpty else { return false }
-        guard env.session.isLoggedIn else { return false }
+        guard !value.isEmpty, current(env, generation), !Task.isCancelled,
+              value == readPref(localKey) else { return false }
         do {
             let body = WarmPrefBody(key: serverKey, value: value)
             try await env.api.putVoid("/user-pref", body: body)
-            guard generation == self.generation else { return false }
+            guard current(env, generation), value == readPref(localKey) else { return false }
             uploaded[serverKey] = value
             if remoteMap != nil { remoteMap?[serverKey] = value }
             markUnsynced(localKey, false)
             return true
         } catch {
-            if generation == self.generation { markUnsynced(localKey, true) }
+            if current(env, generation), value == readPref(localKey) { markUnsynced(localKey, true) }
             return false
         }
     }
@@ -127,7 +156,7 @@ final class WarmPrefSync {
         environment = env
         let gen = generation
         guard let map = await loadRemote(env: env, generation: gen) else { return nil }
-        guard gen == generation else { return nil }
+        guard current(env, gen), !Task.isCancelled else { return nil }
         let remote = Self.normalized(map[serverKey])
         let local = Self.normalized(readPref(localKey))
         let unsynced = readUnsynced(localKey)
@@ -153,10 +182,15 @@ final class WarmPrefSync {
     }
 
     func writePref(localKey: String, serverKey: String, value: String) {
+        guard let env = environment, current(env, generation) else { return }
         writeLocal(localKey, value)
-        if value == uploaded[serverKey] { return }
-        pending[serverKey] = (localKey, value)
         timers[serverKey]?.cancel()
+        timers[serverKey] = nil
+        pending[serverKey] = nil
+        let changed = value != uploaded[serverKey]
+        markUnsynced(localKey, changed)
+        if !changed { return }
+        pending[serverKey] = (localKey, value)
         let gen = generation
         timers[serverKey] = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: Self.saveDebounce)
@@ -172,7 +206,7 @@ final class WarmPrefSync {
             timers[key]?.cancel()
             timers[key] = nil
             pending[key] = nil
-            guard let env = environment else { continue }
+            guard let env = environment, current(env, generation) else { continue }
             let gen = generation
             let localKey = item.localKey
             let value = item.value
@@ -244,7 +278,7 @@ final class WarmHomeModel {
     }
 
     init() {
-        layout = Self.loadLocalLayout()
+        layout = WarmWidgetCatalog.defaultLayout
         dailyPrefs = WarmDailyPrefs.load()
     }
 
@@ -254,6 +288,7 @@ final class WarmHomeModel {
         self.store = store
         prefSync.environment = env
         if !started {
+            layout = localLayout()
             started = true
             syncAddedCodes()
         }
@@ -272,6 +307,9 @@ final class WarmHomeModel {
             if previous != current {
                 sessionScope = current
                 prefSync.resetPrefCache()
+                prefSync.environment = env
+                layout = localLayout()
+                syncAddedCodes()
                 layoutTouched = false
                 homeScope = nil
                 snapshot.home = nil
@@ -287,15 +325,8 @@ final class WarmHomeModel {
         prefSync.flushPref()
     }
 
-    private static func loadLocalLayout() -> [WarmWidgetLayout] {
-        let defaults = UserDefaults.standard
-        if let parsed = WarmWidgetCatalog.parse(defaults.string(forKey: WarmWidgetCatalog.storageKey)) {
-            return parsed
-        }
-        if let parsed = WarmWidgetCatalog.parse(defaults.string(forKey: WarmWidgetCatalog.legacyStorageKey)) {
-            return parsed
-        }
-        return WarmWidgetCatalog.defaultLayout
+    private func localLayout() -> [WarmWidgetLayout] {
+        WarmWidgetCatalog.parse(prefSync.readPref(WarmWidgetCatalog.storageKey)) ?? WarmWidgetCatalog.defaultLayout
     }
 
     private func saveLayout() {

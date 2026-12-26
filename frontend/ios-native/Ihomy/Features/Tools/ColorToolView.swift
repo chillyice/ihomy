@@ -641,7 +641,7 @@ enum ToolsColorEngine {
         let x = c * (1 - abs(((hue / 60).truncatingRemainder(dividingBy: 2)) - 1))
         let m = light - c / 2
         let sector = Int(floor(hue / 60)) % 6
-        let table: [(Double, Double, Double)]
+        let table: (Double, Double, Double)
         switch sector {
         case 0: table = (c, x, 0)
         case 1: table = (x, c, 0)
@@ -752,7 +752,10 @@ enum ToolsColorEngine {
         let ui = UIColor(color)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         guard ui.getRed(&r, green: &g, blue: &b, alpha: &a) else { return nil }
-        return String(format: "#%02x%02x%02x", Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
+        func channel(_ component: CGFloat) -> Int {
+            Int(jsRound(clamp(Double(component), 0, 1) * 255))
+        }
+        return String(format: "#%02x%02x%02x", channel(r), channel(g), channel(b))
     }
 
     /// 解析结果转 SwiftUI Color。

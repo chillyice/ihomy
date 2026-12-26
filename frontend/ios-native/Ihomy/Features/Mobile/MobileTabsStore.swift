@@ -17,9 +17,7 @@ final class MobileTabsStore {
     @ObservationIgnored private var syncing = false
     @ObservationIgnored private var loadedModuleScope: String?
 
-    init() {
-        stored = MobileNavigation.parseMobileTabs(UserDefaults.standard.string(forKey: MobileNavigation.localTabsKey))
-    }
+    @ObservationIgnored private var currentGeneration: Int?
 
     private func scopeKey(_ env: AppEnvironment) -> String {
         "\(env.session.user?.id ?? 0)|\(env.session.familyScopeKey)"
@@ -85,14 +83,22 @@ final class MobileTabsStore {
 
     func ensureSynced(env: AppEnvironment) async {
         guard env.session.isLoggedIn else { return }
+        let generation = env.session.sessionGeneration
+        if currentGeneration != generation {
+            resetSync()
+            prefSync.environment = env
+            stored = MobileNavigation.parseMobileTabs(prefSync.readPref(MobileNavigation.localTabsKey))
+            currentGeneration = generation
+        }
         if synced || syncing { return }
         syncing = true
-        defer { syncing = false }
+        defer { if currentGeneration == generation { syncing = false } }
         let remote = await prefSync.syncPref(
             localKey: MobileNavigation.localTabsKey,
             serverKey: MobileNavigation.serverTabsKey,
             env: env
         )
+        guard currentGeneration == generation, env.session.sessionGeneration == generation else { return }
         if let remote, let parsed = MobileNavigation.parseMobileTabs(remote) {
             stored = parsed
         }
@@ -126,7 +132,8 @@ final class MobileTabsStore {
     func resetSync() {
         synced = false
         syncing = false
-        stored = MobileNavigation.parseMobileTabs(UserDefaults.standard.string(forKey: MobileNavigation.localTabsKey))
+        currentGeneration = nil
+        stored = nil
     }
 
     func resetPrefCache() {
