@@ -300,7 +300,7 @@ struct HealthSettingsSheet: View {
                         .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
                         .disabled(importing)
                         Button("取消") {
-                            parsed = nil
+                            self.parsed = nil
                             importFileName = ""
                             importResult = nil
                         }

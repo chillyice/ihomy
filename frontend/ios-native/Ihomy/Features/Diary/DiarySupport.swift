@@ -257,6 +257,7 @@ enum DiaryLayout {
 }
 
 enum DiaryFormat {
+    @MainActor
     static func canEdit(_ item: DiaryItem, session: SessionStore) -> Bool {
         guard session.isLoggedIn, item.readOnly != true else { return false }
         return session.isOwner || item.authorId == session.user?.id

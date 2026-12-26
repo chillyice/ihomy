@@ -244,11 +244,13 @@ enum BlogFormat {
         return "来自 \(name)"
     }
 
+    @MainActor
     static func canEdit(_ post: BlogPost, session: SessionStore) -> Bool {
         guard session.isLoggedIn, post.readOnly != true else { return false }
         return session.isOwner || post.authorId == session.user?.id
     }
 
+    @MainActor
     static func canDeleteComment(_ comment: BlogComment, session: SessionStore) -> Bool {
         guard session.isLoggedIn else { return false }
         return session.isOwner || comment.authorId == session.user?.id

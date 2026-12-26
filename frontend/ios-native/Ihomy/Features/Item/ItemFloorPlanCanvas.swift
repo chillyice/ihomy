@@ -556,7 +556,7 @@ struct ItemFloorPlanCanvas: View {
                 dragMode = .pan(startOffset: viewOffset)
                 return
             case .select:
-                if let hit = hitTest(world) {
+                if let hit = hitTest(at: world) {
                     switch hit {
                     case .roomVertex(let id, _):
                         dragMode = .vertex(roomId: id, startWorld: world, originals: baseRoomPolys)
@@ -723,7 +723,7 @@ struct ItemFloorPlanCanvas: View {
                 }
                 return
             case .select:
-                guard let hit = hitTest(world) else {
+                guard let hit = hitTest(at: world) else {
                     store.selectedRoomId = nil
                     store.selectedFurnitureId = nil
                     store.selectedFloorItemId = nil
@@ -766,7 +766,7 @@ struct ItemFloorPlanCanvas: View {
             }
         } else {
             // 视图模式:可点选房间/家具/物品查看
-            if let hit = hitTest(world) {
+            if let hit = hitTest(at: world) {
                 switch hit {
                 case .item(let id):
                     store.selectedFloorItemId = id
@@ -1099,7 +1099,7 @@ struct ItemFloorPlanCanvas: View {
                 var pts = polyPoints.map { toScreen($0) }
                 if let h = polyHover { pts.append(toScreen(h)) }
                 let p = screenPath(pts, close: false)
-                ctx.stroke(p, with: .color(pal.brand), style: StrokeStyle(lineWidth: 2, dash: [6, 4], lineJoin: .round))
+                ctx.stroke(p, with: .color(pal.brand), style: StrokeStyle(lineWidth: 2, lineJoin: .round, dash: [6, 4]))
                 for pt in polyPoints.map({ toScreen($0) }) {
                     let r: CGFloat = 4
                     ctx.fill(Path(ellipseIn: CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)), with: .color(pal.brand))

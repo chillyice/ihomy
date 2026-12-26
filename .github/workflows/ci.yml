@@ -60,6 +60,7 @@ jobs:
           CI_PWD="ci-smoke-${RANDOM}"
           HASH=$(/tmp/ci-venv/bin/python -c "import bcrypt; print(bcrypt.hashpw('${CI_PWD}'.encode(), bcrypt.gensalt(10, prefix=b'2a')).decode())")
           docker exec ihomy-mysql mysql -uroot -proot -e "UPDATE ihomy.sys_user SET password='${HASH}', must_change_password=0 WHERE username='admin';"
+          echo "::add-mask::${CI_PWD}"
           echo "CI_PWD=${CI_PWD}" >> "$GITHUB_ENV"
 
       - name: Prepare external config
@@ -112,7 +113,18 @@ jobs:
             -d "{\"email\":\"admin@ihomy.local\",\"password\":\"${CI_PWD}\",\"captchaId\":\"${CAPTCHA_ID}\",\"captchaCode\":\"qwer\"}")
           echo "$LOGIN" | jq -e '.code == 0' > /dev/null \
             || { echo "::error::登录冒烟失败: $LOGIN"; exit 1; }
-          echo "login smoke passed"
+          # 仅为本次全新实例中的冒烟账号确认协议。已登录的普通业务接口要求当前版本。
+          TOKEN=$(jq -er '.data.accessToken | select(type=="string" and length>0)' <<< "$LOGIN")
+          echo "::add-mask::$TOKEN"
+          URL=http://localhost:8080/api/store/agreement
+          POLICY=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$URL")
+          VERSION_ID=$(jq -er 'select(.code==0) | .data.policy.agreement.version | select(type=="string" and length>0)' <<< "$POLICY")
+          if ! jq -e '.data.accepted == true' <<< "$POLICY" >/dev/null; then
+            curl -fsS -X POST "$URL" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+              -d "$(jq -cn --arg v "$VERSION_ID" '{accepted:true,version:$v}')" | jq -e '.code == 0' >/dev/null
+          fi
+          curl -fsS -H "Authorization: Bearer $TOKEN" "$URL" | jq -e '.code==0 and .data.accepted==true' >/dev/null
+          echo "login and privacy smoke passed"
 
       - name: Start Jellyfin media engine
         # 复用已构建的后端与已起的 MySQL/Redis;海外 runner 用官方镜像覆盖国内源
@@ -128,11 +140,12 @@ jobs:
       - name: Configure media engine
         run: |
           CAPTCHA_ID=$(curl -sf http://localhost:8080/api/auth/captcha | jq -r '.data.captchaId')
-          TOKEN=$(curl -sf -X POST http://localhost:8080/api/auth/login \
+          TOKEN=$(curl -fsS -X POST http://localhost:8080/api/auth/login \
             -H 'Content-Type: application/json' \
             -d "{\"email\":\"admin@ihomy.local\",\"password\":\"${CI_PWD}\",\"captchaId\":\"${CAPTCHA_ID}\",\"captchaCode\":\"qwer\"}" \
-            | jq -r '.data.accessToken')
-          RESP=$(curl -sf -X PUT http://localhost:8080/api/media/config \
+            | jq -er 'select(.code==0) | .data.accessToken | select(type=="string" and length>0)')
+          echo "::add-mask::$TOKEN"
+          RESP=$(curl -fsS -X PUT http://localhost:8080/api/media/config \
             -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' \
             -d "{\"serverType\":\"JELLYFIN\",\"serverUrl\":\"http://localhost:8096\",\"publicUrl\":\"http://localhost:8096\",\"username\":\"${JELLYFIN_USER}\",\"password\":\"${JELLYFIN_PASS}\",\"enabled\":true}")
           echo "$RESP" | jq -e '.code == 0' > /dev/null \

@@ -159,8 +159,8 @@ struct DiaryPageView: View {
                             y: 8 - CGFloat(pageIndex) * pageHeight
                         )
                 }
-                if let shared = entry.sharedFrom {
-                    Text(DiaryFormat.sharedFromText(shared))
+                if entry.sharedFrom != nil {
+                    Text(DiaryFormat.sharedFromText(entry))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(palette.accent)
                         .padding(.horizontal, 6)

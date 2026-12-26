@@ -526,7 +526,7 @@ enum HealthChartGeometry {
     static func axisMax(_ values: [Double], floor: Double = 1) -> Double {
         let maxValue = max(floor, values.filter { $0.isFinite }.max() ?? floor)
         guard maxValue > 0 else { return floor }
-        let pow10 = pow(10, floor(log10(maxValue)))
+        let pow10 = pow(10, log10(maxValue).rounded(.down))
         let n = maxValue / pow10
         let step: Double = n <= 1 ? 1 : (n <= 2 ? 2 : (n <= 5 ? 5 : 10))
         return (step * pow10 * 100).rounded() / 100

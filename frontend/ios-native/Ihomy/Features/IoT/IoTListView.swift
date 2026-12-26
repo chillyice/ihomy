@@ -391,8 +391,9 @@ private struct IoTDashboard: View {
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(palette.border, lineWidth: 1))
     }
 
+    @ViewBuilder
     private func refreshButton(compact: Bool) -> some View {
-        Button {
+        let refresh = Button {
             Task { await load() }
         } label: {
             Group {
@@ -413,9 +414,13 @@ private struct IoTDashboard: View {
                     .strokeBorder(compact ? palette.border : Color.clear, lineWidth: 1)
             )
         }
-        .buttonStyle(compact ? AnyLocalButtonStyle(PlainButtonStyle()) : AnyLocalButtonStyle(WarmGhostButtonStyle(palette: palette, compact: true)))
         .disabled(loading)
         .accessibilityLabel("刷新")
+        if compact {
+            refresh.buttonStyle(.plain)
+        } else {
+            refresh.buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+        }
     }
 
     private func errorBannerCard(_ text: String) -> some View {
@@ -570,18 +575,6 @@ private struct IoTDashboard: View {
                 withAnimation(.easeIn(duration: 0.2)) { toastText = nil }
             }
         }
-    }
-}
-
-private struct AnyLocalButtonStyle: ButtonStyle {
-    private let makeBodyClosure: (Configuration) -> AnyView
-
-    init<S: ButtonStyle>(_ style: S) {
-        makeBodyClosure = { configuration in AnyView(style.makeBody(configuration: configuration)) }
-    }
-
-    func makeBody(configuration: Configuration) -> some View {
-        makeBodyClosure(configuration)
     }
 }
 
