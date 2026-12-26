@@ -1,6 +1,6 @@
 <!-- Based on litegame-hub (MIT © 2026 DongGuoTao), localized as a Vue component.
      泡泡龙:六边形错位网格 + 同色三连消除 + 断开掉落 + 天花下压;瞄准/发射/难度/最高分
-     逐字保留原实现(仍是命令式 canvas 渲染 + requestAnimationFrame 循环),本组件只换外壳、i18n 与 DOM 绑定。
+     沿用原版玩法(仍是命令式 canvas 渲染 + requestAnimationFrame 循环),断连掉落和整盘下压按时间插值。
      规范见 docs/UI设计提示词.md §43;配色取自原版深蓝面板,收在 --bb-* 令牌里 -->
 <template>
   <GameShell
@@ -90,6 +90,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isShifted, neighbors, fallDistance, pushOffset } from '@/utils/games/bubbleClassicMotion'
 import GameShell from '@/components/games/GameShell.vue'
 
 const { t, locale } = useI18n()
@@ -136,10 +137,14 @@ const progress = ref(0)
 const best = ref(0)
 const resultKind = ref('gameover')
 const resultVisible = ref(false)
+let resultPending = false
 let curColor = 0 // 炮口里的颜色
 let nextColor = 0 // NEXT 预览的颜色
 let flying = null // 飞行中的泡泡 / null
 let aimAngle = -Math.PI / 2 // 默认朝上
+let topShifted = false
+let falling = []
+let pushStarted = null
 let particles = [] // 爆泡泡的碎屑
 
 const newDisabled = computed(() => state.value === 'ready')
@@ -172,39 +177,10 @@ function onResize() {
 
 /* ================= 网格工具 ================= */
 function centerX(r, c) {
-  return r % 2 === 0 ? c * CELL + R : c * CELL + 2 * R
+  return c * CELL + (isShifted(r, topShifted) ? 2 * R : R)
 }
 function centerY(r) {
   return CEIL_Y + R + r * ROW_H
-}
-
-/** (r,c) 的六个邻居:奇数行整体右移一列,所以上下三邻居的列号要 +1 */
-function neighbors(r, c) {
-  const even = r % 2 === 0
-  const raw = even
-    ? [
-        [r, c - 1],
-        [r, c + 1],
-        [r - 1, c - 1],
-        [r - 1, c],
-        [r + 1, c - 1],
-        [r + 1, c],
-      ]
-    : [
-        [r, c - 1],
-        [r, c + 1],
-        [r - 1, c],
-        [r - 1, c + 1],
-        [r + 1, c],
-        [r + 1, c + 1],
-      ]
-  const out = []
-  for (let i = 0; i < raw.length; i++) {
-    const nr = raw[i][0]
-    const nc = raw[i][1]
-    if (nr >= 0 && nc >= 0 && nc < COLS) out.push([nr, nc])
-  }
-  return out
 }
 
 function getColor(r, c) {
@@ -231,7 +207,7 @@ function totalFilled() {
 }
 
 /* ================= 消除 / 掉落规则 ================= */
-/** 从 (r,c) 出发,同色四连通泛洪 */
+/** 从 (r,c) 出发,同色六邻域泛洪 */
 function findGroup(r, c) {
   const color = getColor(r, c)
   if (color < 0) return []
@@ -244,7 +220,7 @@ function findGroup(r, c) {
     if (visited[key]) continue
     visited[key] = true
     out.push(p)
-    const ns = neighbors(p[0], p[1])
+    const ns = neighbors(p[0], p[1], topShifted, COLS)
     for (let i = 0; i < ns.length; i++) {
       const nr = ns[i][0]
       const nc = ns[i][1]
@@ -267,7 +243,7 @@ function findFloating() {
   }
   while (stack.length) {
     const p = stack.pop()
-    const ns = neighbors(p[0], p[1])
+    const ns = neighbors(p[0], p[1], topShifted, COLS)
     for (let i = 0; i < ns.length; i++) {
       const nr = ns[i][0]
       const nc = ns[i][1]
@@ -294,13 +270,13 @@ function resolveCell(x, y) {
   if (r < 0) r = 0
   const maxR = Math.floor((WARN_Y - CEIL_Y - R) / ROW_H)
   if (r > maxR) r = maxR
-  let c = Math.round((x - (r % 2 === 0 ? R : 2 * R)) / CELL)
+  let c = Math.round((x - centerX(r, 0)) / CELL)
   if (c < 0) c = 0
   if (c > COLS - 1) c = COLS - 1
   if (getColor(r, c) >= 0) {
     let bestCell = null
     let bestD = Infinity
-    const cands = [[r, c]].concat(neighbors(r, c))
+    const cands = [[r, c]].concat(neighbors(r, c, topShifted, COLS))
     for (let i = 0; i < cands.length; i++) {
       const nr = cands[i][0]
       const nc = cands[i][1]
@@ -331,9 +307,17 @@ function applyMatches(r, c) {
     }
     removed = group.length
     const floating = findFloating()
-    for (let j = 0; j < floating.length; j++) {
-      spawnParticles(centerX(floating[j][0], floating[j][1]), centerY(floating[j][0]), getColor(floating[j][0], floating[j][1]))
-      setColor(floating[j][0], floating[j][1], -1)
+    // 立即移出碰撞网格，保留原色和断开时的位置。下层先走，避免挤在一起。
+    const now = performance.now()
+    const bottom = floating.at(-1)?.[0]
+    for (const [row, col] of floating) {
+      falling.push({
+        x: centerX(row, col),
+        y: centerY(row),
+        color: getColor(row, col),
+        start: now + Math.min(90, (bottom - row) * 12),
+      })
+      setColor(row, col, -1)
     }
     dropped = floating.length
   }
@@ -354,6 +338,10 @@ function setupBoard() {
   score.value = 0
   shots.value = 0
   flying = null
+  resultPending = false
+  topShifted = false
+  falling = []
+  pushStarted = null
   particles = []
   curColor = randColor()
   nextColor = randColor()
@@ -377,7 +365,7 @@ function restart() {
 }
 
 function fire() {
-  if (state.value !== 'playing' || flying) return
+  if (state.value !== 'playing' || flying || pushStarted !== null) return
   const vx = Math.cos(aimAngle) * SPEED
   const vy = Math.sin(aimAngle) * SPEED
   flying = { x: SHOOTER_X, y: SHOOTER_Y, vx: vx, vy: vy, color: curColor }
@@ -438,14 +426,15 @@ function attach() {
   }
 
   // 每发射 N 次天花下压一行
-  if (shots.value % config.pushEvery === 0) pushRow()
+  const cleared = totalFilled() === 0
+  if (!cleared && shots.value % config.pushEvery === 0) pushRow()
 
   if (score.value > best.value) {
     best.value = score.value
     saveBest()
   }
 
-  if (totalFilled() === 0) endGame('cleared')
+  if (cleared) endGame('cleared')
   else checkGameOver()
   updateHud()
 }
@@ -453,7 +442,10 @@ function attach() {
 function pushRow() {
   const row = []
   for (let c = 0; c < COLS; c++) row[c] = randColor()
-  grid.unshift(row) // 所有已有行的奇偶随之翻转,正是要的效果
+  grid.unshift(row)
+  // 新顶行与旧顶行交错，旧球的 x 坐标和六邻域保持不变。
+  topShifted = !topShifted
+  pushStarted = performance.now()
 }
 
 function checkGameOver() {
@@ -472,7 +464,8 @@ function checkGameOver() {
 function endGame(kind) {
   state.value = 'over'
   resultKind.value = kind === 'cleared' ? 'cleared' : 'gameover'
-  resultVisible.value = true
+  resultPending = falling.length > 0 || pushStarted !== null
+  resultVisible.value = !resultPending
   updateHud()
 }
 
@@ -523,7 +516,7 @@ function drawBubble(cx, cy, colorIdx, scale) {
   ctx.fill()
 }
 
-function render() {
+function render(now = performance.now()) {
   if (!ctx) return
   ctx.clearRect(0, 0, FIELD_W, FIELD_H)
 
@@ -540,12 +533,35 @@ function render() {
   ctx.stroke()
   ctx.setLineDash([])
 
+  const offset = pushStarted === null ? 0 : pushOffset(now - pushStarted, ROW_H)
+  if (offset === 0) pushStarted = null
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, CEIL_Y, FIELD_W, FIELD_H - CEIL_Y)
+  ctx.clip()
   // 已落位的泡泡
   for (let r = 0; r < grid.length; r++) {
     if (!grid[r]) continue
     for (let c = 0; c < COLS; c++) {
-      if (grid[r][c] >= 0) drawBubble(centerX(r, c), centerY(r), grid[r][c], 1)
+      if (grid[r][c] >= 0) drawBubble(centerX(r, c), centerY(r) + offset, grid[r][c], 1)
     }
+  }
+
+  ctx.restore()
+  for (let i = falling.length - 1; i >= 0; i--) {
+    const ball = falling[i]
+    const y = ball.y + fallDistance(now - ball.start)
+    if (y - R >= FIELD_H) {
+      falling.splice(i, 1)
+      continue
+    }
+    ctx.globalAlpha = Math.min(1, (FIELD_H + R - y) / 100)
+    drawBubble(ball.x, y, ball.color, 1)
+  }
+  ctx.globalAlpha = 1
+  if (resultPending && !falling.length && pushStarted === null) {
+    resultPending = false
+    resultVisible.value = true
   }
 
   // 碎屑
@@ -677,10 +693,12 @@ function onKeydown(ev) {
   // 焦点在表单控件里时不抢键(难度下拉/规则弹窗)
   if (ev.target instanceof HTMLElement && ev.target.closest('input, textarea, select, [contenteditable="true"]')) return
   const k = ev.key
+  if (resultPending) return
   if (state.value === 'ready' || state.value === 'over') {
     if (k === ' ' || k === 'Enter') {
       ev.preventDefault()
-      startGame()
+      if (state.value === 'over') restart()
+      else startGame()
     }
     return
   }
