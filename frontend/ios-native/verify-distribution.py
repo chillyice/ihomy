@@ -46,7 +46,7 @@ def verify(export, team, version, build):
             profile = plistlib.loads(subprocess.check_output(
                 ["security", "cms", "-D", "-i", bundle / "embedded.mobileprovision"]
             ))
-            signed = plistlib.loads(subprocess.check_output(["codesign", "-d", "--entitlements", "-", bundle]))
+            signed = plistlib.loads(subprocess.check_output(["codesign", "--display", "--entitlements", "-", "--xml", bundle]))
             check_bundle(info, signed, profile, team, bundle_id, version, build)
             print(f"{bundle_id} {version} ({build}) distribution signature and app group verified")
         if expected:

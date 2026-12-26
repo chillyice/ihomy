@@ -135,7 +135,8 @@ struct WarmDesktopShellView: View {
     @State private var dataRevision = 0
 
     private var standalone: Bool {
-        WebRouteResolver.isStandalone(env.hostedPath ?? env.router.desktopPath.last?.mobileWebPath ?? "/home")
+        let path = env.hostedPath ?? env.router.desktopPath.last?.mobileWebPath ?? "/home"
+        return WebRouteResolver.isStandalone(path) || WebRouteResolver.cleanPath(path) == "/tools/light-lab"
     }
 
     var body: some View {

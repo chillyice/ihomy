@@ -25,6 +25,8 @@ final class WallpaperLayoutTests: XCTestCase {
         XCTAssertFalse(layout.portrait)
         XCTAssertNil(layout.listLimit)
         XCTAssertEqual(layout.photoWidth, 401.2, accuracy: 0.01)
+        let wide = WallpaperLayout(size: CGSize(width: 1440, height: 900))
+        XCTAssertEqual(wide.photoWidth, 540, accuracy: 0.01)
         let card = CGSize(width: 264, height: 104)
         XCTAssertEqual(layout.bounded(CGPoint(x: -10, y: 1200), widget: card), CGPoint(x: 0, y: 716))
         XCTAssertEqual(layout.bounded(CGPoint(x: 1150, y: -7), widget: card), CGPoint(x: 916, y: 0))

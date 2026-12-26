@@ -18,7 +18,7 @@ import { isNativeApp } from './utils/platform'
 import { hostSession, isHostedPage } from './native/hostSession'
 import { applyBootTokens, setBootTokens, useUserStore } from './stores/user'
 import { useAppIconStore } from './stores/appIcon'
-import { initialRouteStatus, watchServiceWorkerUpdates } from './utils/chunkHeal'
+import { initialRouteStatus, retireHostedWorker, watchServiceWorkerUpdates } from './utils/chunkHeal'
 
 // 天气图标字体仅在天气面板/光照测试台用,异步加载不阻塞首屏
 import('qweather-icons/font/qweather-icons.css')
@@ -55,6 +55,16 @@ async function preloadNativeSession() {
 }
 
 async function boot() {
+  // 旧版 WebView 也装过站点的离线壳。只在首次挂载前切换到网络入口，避免刷新正在编辑的页面。
+  if (isHostedPage && (await retireHostedWorker(navigator.serviceWorker, location.origin))) {
+    window.location.reload()
+    return
+  }
+  if (import.meta.env.PROD && import.meta.env.MODE !== 'app' && !isHostedPage && window === window.top && 'serviceWorker' in navigator) {
+    const install = () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {})
+    if (document.readyState === 'complete') install()
+    else window.addEventListener('load', install, { once: true })
+  }
   // 预读失败也必须继续启动(否则整页空白,比游客态更糟)
   await preloadNativeSession()
   const app = createApp(App, { initialRoute: initialRouteStatus(router) })
@@ -108,7 +118,7 @@ async function boot() {
     app.mount('#app')
     // 常开页面(壁纸大屏/桌面壁纸)不会自己发现部署:SW 就绪后、回到前台、每半小时各要一次新清单,
     // 否则预缓存里的旧 index.html 会一直指向已删除的 chunk(自愈见 utils/chunkHeal.js)
-    watchServiceWorkerUpdates({ sw: navigator.serviceWorker, doc: document })
+    if (!isHostedPage && window === window.top) watchServiceWorkerUpdates({ sw: navigator.serviceWorker, doc: document })
   }
   if (i18n.global.locale.value === 'en') {
     const timeout = new Promise((resolve) => setTimeout(resolve, 1500))

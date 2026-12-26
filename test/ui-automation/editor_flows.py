@@ -13,10 +13,10 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade")
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
-DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004"}
+DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004", "cascade": "/api/photo/cascade"}
 
 
 def reply(route, data=None):
@@ -269,6 +269,52 @@ def share(page, sandbox, expect):
     assert ("POST", "/api/file/upload") not in sandbox.actions
 
 
+def cascade(page, sandbox, expect):
+    overlay = page.locator(".pc-overlay")
+    alert = overlay.locator(".cascade-empty[role=alert]")
+    expect(alert).to_be_visible()
+    expect(overlay.locator(".leaf-card")).to_have_count(0)
+    with page.expect_response(lambda r: urlsplit(r.url).path == DETAILS["cascade"] and r.request.method == "GET") as result:
+        alert.get_by_role("button", name="重试").click()
+    assert result.value.ok and len(result.value.json()["data"]) == 4
+    page.wait_for_function(CONTENT_PROBES["cascade"])
+    # 飘动的卡片不会停在同一坐标，按可见图片中心命中，不能用脚本直接调用组件事件。
+    point = page.wait_for_function("""() => {
+        for (const image of document.querySelectorAll('.pc-overlay .leaf-card img')) {
+            if (!image.complete || !image.naturalWidth) continue;
+            const r = image.getBoundingClientRect();
+            const x = r.left + r.width / 2, y = r.top + r.height / 2;
+            if (y > 65 && y < innerHeight - 20 && document.elementFromPoint(x, y)?.closest('.leaf-card')
+                === image.closest('.leaf-card')) return { x, y };
+        }
+    }""").json_value()
+    page.mouse.click(point["x"], point["y"])
+    viewer = page.locator(".photo-viewer")
+    expect(viewer).to_be_visible()
+    expect(viewer.locator(".pv-total")).to_have_text("4")
+    page.wait_for_function("""() => {
+        const image = document.querySelector('.photo-viewer .pv-photo-frame img');
+        return image?.complete && image.naturalWidth > 0 && image.offsetWidth > 0;
+    }""")
+    viewer.locator("button[title='关闭']").click()
+    expect(viewer).to_be_hidden()
+    page.wait_for_function(CONTENT_PROBES["cascade"])
+    page.emulate_media(reduced_motion="reduce")
+    still = overlay.locator(".cascade-stage.still .leaf-card")
+    expect(still).to_have_count(4)
+    page.wait_for_function(CONTENT_PROBES["cascade"])
+    expect(still.first).to_have_css("animation-name", "none")
+    still.last.click()
+    expect(viewer.locator(".pv-cur")).to_have_text("4")
+    viewer.locator("button[title='关闭']").click()
+    expect(viewer).to_be_hidden()
+    page.emulate_media(reduced_motion="no-preference")
+    expect(overlay.locator(".cascade-stage.still")).to_have_count(0)
+    page.wait_for_function(CONTENT_PROBES["cascade"])
+    overlay.locator(".pc-close").click()
+    expect(overlay).to_be_hidden()
+
+
 def light_lab(page, sandbox, expect):
     page.wait_for_function(CONTENT_PROBES["tools-light-lab"], timeout=80000)
     hud = page.locator(".light-lab .hud")
@@ -291,6 +337,9 @@ def light_lab(page, sandbox, expect):
     expect(hud.locator("input[max='90']")).to_have_value("28")
     hud.locator(".hud-seg").first.locator("button").last.click()
     expect(hud.locator(".hud-coords")).to_be_visible()
+    hud.locator("button.hud-back").click()
+    page.wait_for_function("""() => location.pathname === '/settings' &&
+        new URLSearchParams(location.search).get('tab') === 'appearance' && !document.querySelector('.light-lab')""")
     print("Light Lab context recovery", "driver" if driver else "event", flush=True)
 
 
@@ -383,7 +432,7 @@ def run(args):
         raise ValueError("未知设备")
     checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
-              "tools-light-lab": light_lab}
+              "tools-light-lab": light_lab, "cascade": cascade}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")

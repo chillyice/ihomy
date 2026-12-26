@@ -41,7 +41,8 @@ struct HostedLayoutPage: Decodable {
             // 跑道有效内容在最左侧，排除顶部按钮和底部提示。
             area = CGRect(x: 0, y: height * 0.23, width: width * 0.20, height: height * 0.54)
         case "tools-light-lab":
-            // 检查窗和书桌，避开左上角的控制面板。
+            // 先确认 HUD 已合成，再从右侧独立检查窗和书桌，避免只画出其中一层也通过。
+            guard hasLightControls(source) else { return false }
             area = CGRect(x: width * 0.48, y: height * 0.33, width: width * 0.48, height: height * 0.47)
         default:
             area = CGRect(x: width * 0.05, y: height * 0.17, width: width * 0.90, height: height * 0.70)
@@ -60,6 +61,30 @@ struct HostedLayoutPage: Decodable {
         }
         let sorted = pixels.sorted()
         return drew && Int(sorted[sorted.count - 9]) - Int(sorted[8]) >= 24
+    }
+
+    private func hasLightControls(_ source: CGImage) -> Bool {
+        let area = CGRect(x: 0, y: 0, width: CGFloat(source.width) * 0.62, height: CGFloat(source.height) * 0.62)
+        guard let panel = source.cropping(to: area.integral), let rgb = CGColorSpace(name: CGColorSpace.sRGB) else { return false }
+        let side = 96
+        var bytes = [UInt8](repeating: 0, count: side * side * 4)
+        let drew = bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                                          bytesPerRow: side * 4, space: rgb,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue |
+                                              CGBitmapInfo.byteOrder32Big.rawValue) else { return false }
+            context.interpolationQuality = .none
+            context.draw(panel, in: CGRect(x: 0, y: 0, width: CGFloat(side), height: CGFloat(side)))
+            return true
+        }
+        guard drew else { return false }
+        // LightLab.vue 在触屏上使用 rgba(20, 28, 45, 0.94)，小范围容忍窗口色彩空间的差别。
+        var matched = 0
+        for offset in stride(from: 0, to: bytes.count, by: 4) {
+            let red = Int(bytes[offset]), green = Int(bytes[offset + 1]), blue = Int(bytes[offset + 2])
+            if (12...50).contains(red), green >= red + 3, blue >= green + 10, blue <= 80 { matched += 1 }
+        }
+        return matched * 30 >= side * side
     }
 
     private func hasSampleFrame(_ image: CGImage) -> Bool {
@@ -83,6 +108,19 @@ struct HostedLayoutPage: Decodable {
         return matched >= side * side / 10
     }
 
+    @MainActor func pressLightLabBack(in window: UIWindow) async throws {
+        let view = try XCTUnwrap(visibleWebView(in: window))
+        let result = try await view.evaluateJavaScript("""
+        (() => {
+            const button = document.querySelector('.light-lab .hud button.hud-back');
+            if (!button || location.pathname !== '/tools/light-lab') return false;
+            button.click();
+            return true;
+        })()
+        """)
+        XCTAssertTrue(result as? Bool == true)
+    }
+
     @MainActor private func visibleWebView(in view: UIView) -> WKWebView? {
         guard !view.isHidden, view.alpha > 0.01 else { return nil }
         if let page = view as? WKWebView, page.bounds.width > 200, page.bounds.height > 120 { return page }
@@ -98,6 +136,28 @@ struct HostedLayoutPage: Decodable {
         (() => {
           const app = document.getElementById('app'), doc = document.documentElement;
           if (!app || document.readyState !== 'complete') return 'document';
+          if (app.querySelector('.route-unavailable, :scope > button:only-child')) return 'unavailable';
+          if (location.pathname === '/games/eight-ball' && !(() => {
+            const canvas = document.querySelector('.pool-table canvas.pool-surface');
+            return canvas?.width >= 120 && canvas.height >= 120 && canvas.offsetWidth >= 120 && canvas.offsetHeight >= 120 &&
+              document.querySelector('.pool-table canvas.pool-cloth')?.width >= 120;
+          })()) return 'board';
+          if (location.pathname === '/games/chinese-checkers' && !(() => {
+            const board = document.querySelector('.cc-board');
+            return board?.offsetWidth >= 120 && board.offsetHeight >= 120 && board.querySelector('svg.cc-drawing') &&
+              board.querySelectorAll('button.cc-cell').length === 121 && board.querySelector('.cc-cell')?.offsetWidth > 0;
+          })()) return 'board';
+          if (location.pathname === '/games/gomoku' && !(() => {
+            const board = document.querySelector('.gm-board');
+            return board?.offsetWidth >= 120 && board.offsetHeight >= 120 &&
+              board.querySelectorAll('button.gm-point').length === 225 && board.querySelector('.gm-point')?.offsetWidth > 0;
+          })()) return 'board';
+          if (location.pathname === '/games/mahjong' && !(() => {
+            const cover = document.querySelector('.mj-shell .cover');
+            const start = cover?.querySelector('button.start-btn');
+            return start?.offsetWidth > 0 && !start.disabled &&
+              cover.querySelector('button.rules-option[aria-checked="true"]')?.offsetWidth > 0;
+          })()) return 'board';
           if (!app.innerText.trim() && !app.querySelector('canvas, iframe, video')) return 'empty';
           if (innerHeight < 120 || innerWidth < 200) return 'viewport';
           if (doc.scrollWidth > innerWidth + 2) return 'overflow';
@@ -145,6 +205,11 @@ struct HostedLayoutPage: Decodable {
           }
           if (location.pathname === '/tools/light-lab') {
               const canvas = app.querySelector('.light-lab-canvas canvas');
+              for (const selector of ['.hud-back', '.hud-seg button:last-child']) {
+                  const control = app.querySelector('.light-lab .hud ' + selector);
+                  const box = control?.getBoundingClientRect();
+                  if (!box?.width || !control.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2))) return 'hud-covered';
+              }
               if (!canvas || canvas.width < 120 || canvas.height < 120 || canvas.clientHeight < 120 ||
                   canvas.getContext('webgl2')?.isContextLost() !== false ||
                   !app.querySelector('.light-lab .hud-title')?.offsetWidth) return 'light-lab';

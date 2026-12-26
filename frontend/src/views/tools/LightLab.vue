@@ -12,12 +12,12 @@
     <div ref="canvasRef" class="light-lab-canvas"></div>
 
     <div v-if="!ready" class="hud">
-      <button class="hud-back" @click="navigateBack(router)" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
+      <button class="hud-back" @click="goBack" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
       <span role="status">{{ failed ? $t('common.loadFailed') : $t('common.loading') }}</span>
       <button v-if="failed" class="hud-btn" @click="start">{{ $t('common.retry') }}</button>
     </div>
     <div v-else class="hud">
-      <button class="hud-back" @click="navigateBack(router)" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
+      <button class="hud-back" @click="goBack" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
       <div class="hud-title">{{ $t('lightLab.title') }}</div>
 
       <div class="hud-row">
@@ -124,6 +124,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { navigateBack } from '@/utils/appBack'
+import { hostSession, isHostedPage } from '@/native/hostSession'
 import { useDevice } from '@/composables/useDevice'
 import { useI18n } from 'vue-i18n'
 import * as THREE from 'three'
@@ -290,6 +291,19 @@ const SUN_BASE_INTENSITY = 6
 const { t } = useI18n()
 const canvasRef = ref(null)
 const router = useRouter()
+
+// 原生上一页由宿主持有。在 WebView 内尝试进入设置会被宿主的路由守卫拦截。
+let leaving = false
+async function goBack() {
+  if (leaving) return
+  leaving = true
+  try {
+    if (isHostedPage && (await hostSession('back').catch(() => false))) return
+    await navigateBack(router)
+  } finally {
+    leaving = false
+  }
+}
 const mode = ref('sun')
 const lightType = ref('directional')
 const shadowOn = ref(true)

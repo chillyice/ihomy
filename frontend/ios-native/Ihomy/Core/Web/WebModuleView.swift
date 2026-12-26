@@ -7,6 +7,7 @@ import Combine
 /// 普通续期凭证由宿主持有。只向站内主框架响应短期访问状态。
 struct WebModuleView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.dismiss) private var dismiss
     let path: String
     let title: String
     var query: [URLQueryItem] = []
@@ -143,6 +144,9 @@ struct WebModuleView: View {
                 .ihomyToolbarBackground(hidden: palette.isWarm)
             }
         }
+        .onReceive(model.returnFromLab) { _ in
+            if model.webView?.window != nil { dismiss() }
+        }
         .onDisappear { model.cancelPreparation() }
         .task(id: "\(AppConfig.webURL(path, query: query)?.absoluteString ?? path)|\(env.session.familyScopeKey)|\(env.session.sessionGeneration)|\(env.theme.theme.rawValue)|\(env.theme.mode.rawValue)|\(env.theme.autoMode)|\(storedLocale)") {
             guard let url = AppConfig.webURL(path, query: query) else {
@@ -167,6 +171,7 @@ private struct WebViewRepresentable: UIViewRepresentable {
 private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithReply {
     weak var session: SessionStore?
     weak var theme: ThemeStore?
+    weak var owner: WebContainerModel?
 
     static func appearance(_ theme: ThemeStore, defaults: UserDefaults = .standard) -> [String: Any] {
         let locale = MobileLocale.resolve(defaults.string(forKey: MobileLocale.storageKey) ?? "")
@@ -176,7 +181,8 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
     let scope: String
     let generation: Int
 
-    init(session: SessionStore, theme: ThemeStore) {
+    init(session: SessionStore, theme: ThemeStore, owner: WebContainerModel) {
+        self.owner = owner
         self.session = session
         self.theme = theme
         self.scope = session.familyScopeKey
@@ -196,6 +202,18 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
               let action = request["action"] as? String,
               let session, let theme, session.isLoggedIn, session.sessionGeneration == generation, session.familyScopeKey == scope else {
             replyHandler(nil, "Session unavailable")
+            return
+        }
+        // 仅当前主框架的实验台可以请求退出。回复不包含凭据，也不接受 JS 指定的跳转地址。
+        if action == "back" {
+            guard let owner, let view = message.webView, view === owner.webView, view.window != nil,
+                  let current = view.url, Self.trusted(current),
+                  WebRouteResolver.cleanPath(current.path) == "/tools/light-lab" else {
+                replyHandler(["handled": false], nil)
+                return
+            }
+            replyHandler(["handled": true], nil)
+            owner.returnFromLab.send()
             return
         }
         let sentToken = request["sentToken"] as? String ?? ""
@@ -239,6 +257,7 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
 
 @MainActor
 final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+    let returnFromLab = PassthroughSubject<Void, Never>()
     @Published var isLoading = false
     @Published private(set) var isPreparingSlowly = false
     @Published var canGoBack = false
@@ -296,7 +315,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.userContentController.addScriptMessageHandler(
-            HostSessionHandler(session: session, theme: theme), contentWorld: .page, name: "ihomyHost"
+            HostSessionHandler(session: session, theme: theme, owner: self), contentWorld: .page, name: "ihomyHost"
         )
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.overrideUserInterfaceStyle = theme.mode == .dusk ? .dark : .light

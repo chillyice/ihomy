@@ -14,6 +14,36 @@ export async function initialRouteStatus(router, online = () => navigator.onLine
   }
 }
 
+// 既有的独立 WebView 可能仍以旧首页的 hash 请求已下线的懒加载脚本。
+// 只退订本站根作用域的 sw.js，不删除任何用户数据或其他作用域的缓存。
+// 只有正在被旧入口接管的文档才需重载。卡住的系统服务不能挡住登录和首帧。
+export async function retireHostedWorker(sw, origin) {
+  if (typeof sw?.getRegistration !== 'function') return false
+  let timer
+  const script = origin + '/sw.js'
+  const retire = async () => {
+    const registration = await sw.getRegistration('/')
+    if (!registration || registration.scope !== origin + '/') return false
+    const workers = [registration.active, registration.waiting, registration.installing].filter(Boolean)
+    if (!workers.length || workers.some((worker) => worker.scriptURL !== script)) return false
+    const controlled = sw.controller?.scriptURL === script
+    const removed = await registration.unregister()
+    return controlled && removed === true
+  }
+  try {
+    return await Promise.race([
+      retire(),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(false), 1500)
+      }),
+    ])
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** 同一轮故障的自愈窗口:窗口内最多走到「注销 SW」这一级,过期重新从第一步开始 */
 export const HEAL_WINDOW_MS = 60_000
 

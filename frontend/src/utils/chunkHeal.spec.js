@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   HEAL_WINDOW_MS,
   initialRouteStatus,
+  retireHostedWorker,
   isChunkLoadError,
   nextHealStep,
   purgeOfflineCaches,
@@ -11,6 +12,50 @@ import {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+describe('retireHostedWorker', () => {
+  const origin = 'https://example.test'
+  const active = { scriptURL: origin + '/sw.js' }
+  const registry = (changes = {}) => {
+    const registration = { active, scope: origin + '/', unregister: vi.fn().mockResolvedValue(true), ...changes }
+    return { registration, sw: { getRegistration: vi.fn().mockResolvedValue(registration), controller: active } }
+  }
+
+  it('内嵌首屏被旧离线壳接管时只退出自己的根作用域', async () => {
+    const { registration, sw } = registry()
+    expect(await retireHostedWorker(sw, origin)).toBe(true)
+    expect(sw.getRegistration).toHaveBeenCalledWith('/')
+    expect(registration.unregister).toHaveBeenCalledOnce()
+    sw.getRegistration.mockResolvedValue(undefined)
+    expect(await retireHostedWorker(sw, origin)).toBe(false)
+  })
+
+  it('未接管的文档不刷新，其他应用和新旧工作线程混用的作用域保持不变', async () => {
+    const { registration, sw } = registry()
+    expect(await retireHostedWorker({ ...sw, controller: null }, origin)).toBe(false)
+    expect(registration.unregister).toHaveBeenCalledOnce()
+    for (const change of [{ scope: origin + '/sub/' }, { active: null }, { waiting: { scriptURL: origin + '/other.js' } }]) {
+      const other = registry(change)
+      expect(await retireHostedWorker(other.sw, origin)).toBe(false)
+      expect(other.registration.unregister).not.toHaveBeenCalled()
+    }
+  })
+
+  it('不支持、拒绝、超时或被另一个窗口先移除时不阻塞启动', async () => {
+    expect(await retireHostedWorker(undefined, origin)).toBe(false)
+    const { registration, sw } = registry()
+    registration.unregister.mockResolvedValueOnce(false)
+    expect(await retireHostedWorker(sw, origin)).toBe(false)
+    sw.getRegistration.mockRejectedValueOnce(new Error('not supported'))
+    expect(await retireHostedWorker(sw, origin)).toBe(false)
+    vi.useFakeTimers()
+    sw.getRegistration.mockReturnValue(new Promise(() => {}))
+    const result = retireHostedWorker(sw, origin)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(await result).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })
 
 describe('initialRouteStatus', () => {

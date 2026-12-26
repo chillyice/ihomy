@@ -60,7 +60,7 @@ struct WallpaperLayout {
         } else {
             top = min(max(h * 0.04, 20), 48)
             bottom = min(max(h * 0.13, 88), 150)
-            photoWidth = h <= 840 ? min(w * 0.34, 460) : min(w * 0.46, 640)
+            photoWidth = h <= 840 ? min(w * 0.34, 460) : min(w * 0.46, h * 0.60, 640)
             photoCenterY = h * 0.45
             listLimit = nil
         }

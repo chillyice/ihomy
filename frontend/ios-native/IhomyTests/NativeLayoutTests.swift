@@ -21,6 +21,40 @@ private final class LayoutAgreementState: @unchecked Sendable {
 
 /// 用模拟器本身的窗口和安全区，分别渲染 iPhone 与 iPad。仅使用内存会话和固定测试数据。
 final class NativeLayoutTests: XCTestCase {
+    private static let swatches: [(String, Int, Int, Int)] = [
+        ("public", 42, 132, 84), ("circle", 149, 77, 146),
+        ("family", 49, 103, 169), ("private", 147, 91, 52), ("trash", 88, 88, 88)
+    ]
+
+    // 确认至少一张测试照片的两种棋盘颜色已真正绘入窗口，不接受纯标题、空封面或加载状态。
+    private func hasCascadePhoto(_ image: UIImage) -> Bool {
+        guard let source = image.cgImage, let rgb = CGColorSpace(name: CGColorSpace.sRGB) else { return false }
+        let side = 160
+        var bytes = [UInt8](repeating: 0, count: side * side * 4)
+        let drew = bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                                          bytesPerRow: side * 4, space: rgb,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue |
+                                              CGBitmapInfo.byteOrder32Big.rawValue) else { return false }
+            context.interpolationQuality = .none
+            context.draw(source, in: CGRect(x: 0, y: 0, width: CGFloat(side), height: CGFloat(side)))
+            return true
+        }
+        guard drew else { return false }
+        for (_, red, green, blue) in Self.swatches.prefix(4) {
+            var low = 0, high = 0
+            for offset in stride(from: side * 4 * 16, to: side * 4 * (side - 16), by: 4) {
+                let dr = Int(bytes[offset]) - red
+                let dg = Int(bytes[offset + 1]) - green
+                let db = Int(bytes[offset + 2]) - blue
+                if max(abs(dr), abs(dg), abs(db)) <= 12 { low += 1 }
+                if max(abs(dr - 48), abs(dg - 48), abs(db - 48)) <= 12 { high += 1 }
+                if min(low, high) >= 10 { return true }
+            }
+        }
+        return false
+    }
+
     @MainActor
     func testSettingsIconSheetContainsBothAppearances() throws {
         XCTAssertEqual(SettingsPanelID.allCases.count, 14)
@@ -68,6 +102,29 @@ final class NativeLayoutTests: XCTestCase {
     }
 
     @MainActor
+    func testLightLabNeedsControlsAndRoomInOneFrame() {
+        let page = HostedLayoutPage(name: "tools-light-lab", path: "/tools/light-lab", finalPath: "/tools/light-lab")
+        let bounds = CGRect(x: 0, y: 0, width: 360, height: 640)
+        func frame(_ controls: Bool, _ room: Bool) -> UIImage {
+            UIGraphicsImageRenderer(bounds: bounds).image { renderer in
+                UIColor.black.setFill()
+                renderer.fill(bounds)
+                if controls {
+                    UIColor(red: 20/255, green: 28/255, blue: 45/255, alpha: 1).setFill()
+                    renderer.fill(CGRect(x: 16, y: 44, width: 140, height: 260))
+                }
+                if room {
+                    UIColor.white.setFill()
+                    renderer.fill(CGRect(x: 188, y: 280, width: 88, height: 90))
+                }
+            }
+        }
+        XCTAssertFalse(page.hasPaintedBody(frame(true, false)))
+        XCTAssertFalse(page.hasPaintedBody(frame(false, true)))
+        XCTAssertTrue(page.hasPaintedBody(frame(true, true)))
+    }
+
+    @MainActor
     func testNativePagesInBothModes() async throws {
         try await comparePages(hosted: [])
     }
@@ -112,6 +169,12 @@ final class NativeLayoutTests: XCTestCase {
         let fixtures = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any])
         // 在主线程预先生成不可变的响应，URLProtocol 可以在不同线程处理并发请求。
         var samples = fixtures
+        // 瀑布接口只返回轻量照片，标题和描述可能不存在。
+        let albums = try XCTUnwrap(samples["/album/list"] as? [[String: Any]])
+        samples["/photo/cascade"] = try albums.map { album -> [String: Any] in
+            ["id": try XCTUnwrap(album["id"]), "url": try XCTUnwrap(album["coverPhotoUrl"]),
+             "uploaderName": "QA owner", "takenAt": "2026-03-01T10:00:00"]
+        }
         // 日历接口按日期展开周期，分类清单只列一次，二者的返回口径不同。
         let taskList = try XCTUnwrap(samples["/schedule/category-events?type=TASK"] as? [String: Any])
         XCTAssertEqual((taskList["days"] as? [String: Any])?.count, 1)
@@ -160,16 +223,12 @@ final class NativeLayoutTests: XCTestCase {
         samples["/member-home"] = household
 
         // 与 test/automation/fixtures/media.py 的测试小图一致，专属 URL 不会访问真实站点。
-        let swatches: [(String, Int, Int, Int)] = [
-            ("public", 42, 132, 84), ("circle", 149, 77, 146),
-            ("family", 49, 103, 169), ("private", 147, 91, 52), ("trash", 88, 88, 88)
-        ]
         let photoFormat = UIGraphicsImageRendererFormat()
         photoFormat.scale = 1
         photoFormat.opaque = true
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 40), format: photoFormat)
         var images = [String: Data]()
-        for (name, red, green, blue) in swatches {
+        for (name, red, green, blue) in Self.swatches {
             images["/files/automation/\(name).png"] = renderer.pngData { context in
                 for y in 0..<5 {
                     for x in 0..<8 {
@@ -231,6 +290,9 @@ final class NativeLayoutTests: XCTestCase {
         let parsed = try LibraryEpubParser.parse(data: epub)
         XCTAssertEqual(parsed.chapters.count, 3)
         XCTAssertTrue(parsed.chapters.allSatisfy { $0.text.hasPrefix($0.title) && $0.text.count > $0.title.count })
+        let cascade = try decode("/photo/cascade", [PhotoItem].self)
+        XCTAssertEqual(cascade.count, 4)
+        for photo in cascade { XCTAssertNotNil(photoSamples[photo.url]) }
         let sharedAlbum = try decode("/album/shared/d3m0seasons2026v", AlbumDetailResponse.self)
         XCTAssertEqual(sharedAlbum.photos.count, 4)
         for photo in sharedAlbum.photos {
@@ -452,7 +514,8 @@ final class NativeLayoutTests: XCTestCase {
                     let name = prefix + "-" + page.name
                     try await render(NativeMemberShell(), env: env, in: window, to: directory,
                                      name: name, hosted: page)
-                    XCTAssertEqual(tablet ? env.router.desktopPath : env.router.mobilePath, [route], name)
+                    let expected: [NativeRoute] = page.name == "tools-light-lab" ? [] : [route]
+                    XCTAssertEqual(tablet ? env.router.desktopPath : env.router.mobilePath, expected, name)
                 }
                 continue
             }
@@ -573,7 +636,7 @@ final class NativeLayoutTests: XCTestCase {
         }
         var image = snapshot()
         if let hosted {
-            for _ in 0..<12 {
+            for _ in 0..<(hosted.name == "tools-light-lab" ? 45 : 12) {
                 if hosted.hasPaintedBody(image) { break }
                 try await Task.sleep(for: .milliseconds(350))
                 window.layoutIfNeeded()
@@ -582,8 +645,27 @@ final class NativeLayoutTests: XCTestCase {
             }
             XCTAssertTrue(hosted.hasPaintedBody(image), "页面主体仍为空白 " + name)
         }
+        if name.hasSuffix("-cascade") {
+            for _ in 0..<18 {
+                if hasCascadePhoto(image) { break }
+                try await Task.sleep(for: .milliseconds(260))
+                window.layoutIfNeeded()
+                CATransaction.flush()
+                image = snapshot()
+            }
+            XCTAssertTrue(hasCascadePhoto(image), "瀑布照片未绘制 " + name)
+        }
         let bytes = try XCTUnwrap(image.pngData())
         try bytes.write(to: folder.appendingPathComponent(name + ".png"), options: .atomic)
+        if let hosted, hosted.name == "tools-light-lab" {
+            let mobile = env.layout.isMobileLayout
+            XCTAssertEqual((mobile ? env.router.mobilePath : env.router.desktopPath).count, 1, name)
+            try await hosted.pressLightLabBack(in: window)
+            for _ in 0..<50 {
+                if (mobile ? env.router.mobilePath : env.router.desktopPath).isEmpty { break }
+                try await Task.sleep(for: .milliseconds(200))
+            }
+        }
         host.dismiss(animated: false)
         window.rootViewController = nil
         await Task.yield()
