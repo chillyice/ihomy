@@ -143,7 +143,27 @@ METRICS = """() => {
 
 
 # 不能将启动壳、场景骨架或嵌入窗口的登录提示视为已加载。
+def card_entry(shell, zh, en):
+    return f"""() => {{
+        const title = document.querySelector('.gs-head .gs-title');
+        const start = document.querySelector('.{shell}-shell .fight-overlay-actions button.el-button--primary');
+        return title?.offsetWidth > 0 && ['{zh}', '{en}'].includes(title.textContent.trim()) &&
+            start?.offsetWidth > 0 && !start.disabled;
+    }}"""
+
+
 CONTENT_PROBES = {
+    "games-guandan": card_entry("gu", "掼蛋", "Guandan"),
+    "games-baohuang": card_entry("bh", "保皇", "Bao Huang"),
+    "games-gouji": card_entry("gj", "够级", "Gou Ji"),
+    "tools-mindmap": """() => {
+        const title = document.querySelector('.mm-card .mm-card-title');
+        return title?.offsetWidth > 0 && !!title.textContent.trim();
+    }""",
+    "mindmap-edit": """() => {
+        const svg = document.querySelector('.mm-canvas svg');
+        return document.querySelector('.mm-title-text')?.offsetWidth > 0 && svg?.getBoundingClientRect().height >= 80;
+    }""",
     "tools-light-lab": """() => {
         const canvas = document.querySelector('.light-lab-canvas canvas');
         return canvas?.width >= 120 && canvas.height >= 120 && canvas.clientHeight >= 120 &&

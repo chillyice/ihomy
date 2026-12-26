@@ -53,7 +53,10 @@
       </template>
 
       <div v-if="loading" class="flash-status">{{ $t('tools.flash.loading') }}</div>
-      <div v-if="error" class="flash-status error">{{ error }}</div>
+      <div v-if="error" class="flash-status error" role="alert">
+        <span>{{ error }}</span>
+        <el-button size="small" @click="retry">{{ $t('common.retry') }}</el-button>
+      </div>
 
       <input v-if="!src" ref="fileInput" type="file" accept=".swf" class="hidden-input" @change="onPick" />
     </div>
@@ -94,6 +97,7 @@ const isFullscreen = ref(false)
 
 let player = null
 let objectUrl = null
+let loadId = 0
 
 const pick = () => fileInput.value?.click()
 
@@ -116,6 +120,8 @@ const revokeObjectUrl = () => {
 }
 
 const destroyPlayer = () => {
+  loadId++
+  loading.value = false
   removePlayerElement()
   revokeObjectUrl()
 }
@@ -129,30 +135,37 @@ const syncVirtualKeyboardGuard = () => {
   kb.disabled = isIOS() && !!document.fullscreenElement
 }
 
-/** 创建 Ruffle 播放器并调用 loadFn 加载(loadFn 接收 player api) */
-const mountAndLoad = async (loadFn) => {
+/** 只显示最近一次选择。关闭、离开、换文件时，先前异步完成的加载不得复活播放器。 */
+const mountAndLoad = async (url) => {
+  const request = ++loadId
   loading.value = true
   error.value = ''
+  removePlayerElement()
   try {
     const RufflePlayer = await loadRuffle()
-    // 只卸载旧播放器元素,不动 blob URL(URL 生命周期由 playFile/close 管理,避免把待加载的新 URL 误 revoke)
-    removePlayerElement()
+    if (request !== loadId) return
+    await nextTick()
+    if (request !== loadId || !container.value) return
     const p = RufflePlayer.newest().createPlayer()
     p.style.width = '100%'
     p.style.height = '100%'
     player = p
-    await nextTick()
     container.value.appendChild(p)
-    // 播放器创建完成时可能已在全屏态(先点全屏再加载),补一次守卫
     syncVirtualKeyboardGuard()
     const api = typeof p.ruffle === 'function' ? p.ruffle() : p
-    await loadFn(api)
-  } catch (e) {
+    await api.load(ruffleLoadOptions(url))
+  } catch {
+    if (request !== loadId) return
+    removePlayerElement()
     error.value = t('tools.flash.loadFailed')
-    ElMessage.error(t('tools.flash.loadFailed'))
   } finally {
-    loading.value = false
+    if (request === loadId) loading.value = false
   }
+}
+
+const retry = () => {
+  const url = props.src || objectUrl
+  if (url && !loading.value) mountAndLoad(url)
 }
 
 const playFile = async (file) => {
@@ -166,13 +179,13 @@ const playFile = async (file) => {
   revokeObjectUrl()
   const url = URL.createObjectURL(file)
   objectUrl = url
-  await mountAndLoad((api) => api.load(ruffleLoadOptions(url)))
+  await mountAndLoad(url)
 }
 
 const loadUrl = (url) => {
   revokeObjectUrl()
   fileName.value = props.title || url.split('/').pop() || ''
-  mountAndLoad((api) => api.load(ruffleLoadOptions(url)))
+  mountAndLoad(url)
 }
 
 const onPick = (e) => {
@@ -291,6 +304,11 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 .flash-status.error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
   color: var(--color-danger);
 }
 .hidden-input {

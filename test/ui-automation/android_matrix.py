@@ -244,7 +244,15 @@ def inspect_tree(tree, label, package):
 FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/tools/format"}
 
 
-VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash"}
+VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash", "/tools/mindmap", "/tools/mindmap/73001"}
+CARD_LOBBIES = {"/games/guandan", "/games/baohuang", "/games/gouji"}
+# 仅列入 WebView 中检查了具体内容的页面。普通页面仍以无障碍文字检测误跳转。
+CONTENT_VERIFIED = {
+    "tools-mindmap", "mindmap-edit", "tools-light-lab", "games-homestead",
+    "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku",
+    "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
+    "games-guandan", "games-baohuang", "games-gouji",
+}
 
 
 def confirmed_render(log, path, mode, started):
@@ -257,10 +265,12 @@ def confirmed_render(log, path, mode, started):
                 "/games/spider": "/games/cards/spider"}.get(path, path)
     if path in FORMAT_LINKS:
         expected = "/bit-pouch/tools/format"
-    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible\s*$", log)
+    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card)?\s*$", log)
     if not rows:
         return False
-    timestamp, appearance, current = rows[-1]
+    timestamp, appearance, current, card = rows[-1]
+    if bool(card) != (expected in CARD_LOBBIES):
+        return False
     return int(timestamp) >= started and current == expected and mode.endswith("-" + appearance)
 
 
@@ -476,12 +486,9 @@ class ReviewDevice:
             if format_link or animated:
                 status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
-                if "morning" not in flags and label in {
-                    "tools-light-lab", "games-homestead", "games-play", "games-web", "games-flash", "games-ludo",
-                    "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
-                }:
+                if "morning" not in flags and label in CONTENT_VERIFIED and label != "games-sudoku":
                     # 图片解码、WASM 和子窗口可能晚于 WebView 外壳。只观察当前 PID，不重复启动。
-                    deadline = started + 48
+                    deadline = started + (90 if label in ("tools-light-lab", "games-play", "games-flash") else 48)
                     while not confirmed_render(status, path, mode, launch_ms) and time.monotonic() < deadline:
                         time.sleep(1)
                         status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
@@ -493,6 +500,11 @@ class ReviewDevice:
                     if format_link:
                         # 两个旧书签都转至同一格式化页。确认新导航和编辑器后，才允许内容与上一页相同。
                         words = "format " + path + " " + words
+                    elif label in CONTENT_VERIFIED:
+                        # 多页可能只向无障碍树暴露同一组聊天入口。此时由当前进程的路由、主题与页面主体共同区分。
+                        words = "rendered " + path + " " + words
+                        if flags in (["no-xml"], ["empty"]):
+                            flags = []
                     elif flags in (["no-xml"], ["empty"]):
                         words, flags = "rendered " + path, []
                 else:

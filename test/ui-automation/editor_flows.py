@@ -8,11 +8,11 @@ from urllib.parse import urlsplit
 
 from android_matrix import MODES, select
 from matrix_fixture import DEFAULT_INSTANCE, instance_origin, owner_session
-from web_matrix import APPLE_MODES, DESKTOP_MODES, error_group, open_browser_context
+from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, open_browser_context
 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
-ROUTES = select("blog-edit,diary-edit,book-new,cinema-item")
+ROUTES = select("blog-edit,diary-edit,book-new,cinema-item,share,games-flash")
 DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004"}
 
 
@@ -23,7 +23,7 @@ def reply(route, data=None):
 class Sandbox:
     def __init__(self, base, label):
         self.base = base
-        self.fail_once = DETAILS.get(label)
+        self.fail_once = "/ruffle/ruffle.js" if label == "games-flash" else DETAILS.get(label)
         self.pending = {}
         self.actions = []
         self.errors = []
@@ -36,6 +36,8 @@ class Sandbox:
         if request.method in ("GET", "HEAD"):
             if path == self.fail_once:
                 self.fail_once = None
+                if path == "/ruffle/ruffle.js":
+                    return route.fulfill(status=503, content_type="application/javascript", body="")
                 # 验证加载失败后必须重试，不能把空表单保存到原记录。
                 return route.fulfill(json={"code": 500, "message": "QA unavailable", "data": None})
             if path == COVER:
@@ -195,6 +197,42 @@ def cinema(page, sandbox, expect):
     expect(player).not_to_be_visible()
 
 
+def share(page, sandbox, expect):
+    # 该入口是系统分享和网页手动选图的共同落点。只选图、预览，不保存。
+    picker = page.locator(".photo-drop input[type=file]")
+    picker.wait_for(state="attached")
+    picker.focus()
+    expect(picker).to_be_focused()
+    assert picker.evaluate("el => getComputedStyle(el).opacity === '0' && el.clientHeight >= 44")
+    assert page.locator(".photo-drop").evaluate(
+        "el => getComputedStyle(el).outlineStyle !== 'none' && el.scrollWidth <= el.clientWidth + 1")
+    picker.set_input_files([{"name": f"sample-{n}.png", "mimeType": "image/png", "buffer": b"x"} for n in range(11)])
+    expect(page.locator(".el-message--warning").first).to_be_visible()
+    expect(picker).to_have_value("")
+    expect(page.locator(".share-thumbs")).to_have_count(0)
+    with page.expect_file_chooser() as picker_opened:
+        picker.click()
+    chooser = picker_opened.value
+    assert chooser.is_multiple()
+    chooser.set_files(IMAGE)
+    image = page.locator(".share-thumbs img")
+    expect(image).to_be_visible()
+    expect(image).to_have_attribute("alt", IMAGE.name)
+    page.wait_for_function("() => document.querySelector('.share-thumbs img')?.naturalWidth > 0")
+    assert ("POST", "/api/file/upload") not in sandbox.actions
+
+
+def flash(page, sandbox, expect):
+    retry = page.locator(".flash-status.error button")
+    expect(retry).to_be_visible()
+    assert sandbox.fail_once is None
+    expect(page.locator(".flash-stage-inner > *")).to_have_count(0)
+    retry.click()
+    page.wait_for_function(CONTENT_PROBES["games-flash"], timeout=80000)
+    expect(page.locator(".flash-stage-inner > *")).to_have_count(1)
+    expect(retry).to_have_count(0)
+
+
 def run(args):
     from playwright.sync_api import expect, sync_playwright
     credentials = json.loads((args.instance / "accounts.json").read_text(encoding="utf-8"))
@@ -204,7 +242,8 @@ def run(args):
     modes = args.modes.split(",")
     if not set(modes) <= set(allowed):
         raise ValueError("未知设备")
-    checks = {"blog-edit": blog, "diary-edit": diary, "book-new": entry, "cinema-item": cinema}
+    checks = {"blog-edit": blog, "diary-edit": diary, "book-new": entry, "cinema-item": cinema,
+              "share": share, "games-flash": flash}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")

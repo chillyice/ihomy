@@ -12,9 +12,12 @@
     <div v-if="!payload" class="card share-empty">
       <div class="section-label">{{ $t('shareInbox.title') }}</div>
       <p class="share-tip">{{ $t('shareInbox.empty') }}</p>
-      <label class="photo-drop"
-        >{{ t('device.drop') }}<input type="file" accept="image/*" multiple @change="pick($event.target.files)"
-      /></label>
+      <label class="photo-drop">
+        <el-icon aria-hidden="true" :size="26"><Picture /></el-icon>
+        <span>{{ t('device.drop') }}</span>
+        <span class="share-tip">{{ t('device.limit') }}</span>
+        <input type="file" accept="image/*" multiple @change="onPhotoInput" />
+      </label>
       <el-button @click="goHome">{{ $t('shareInbox.backHome') }}</el-button>
     </div>
 
@@ -148,6 +151,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
+import { Picture } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import { albumApi, diaryApi, familyFileApi, libraryApi, photoApi, videoApi, wishApi } from '@/api'
 
@@ -167,10 +171,17 @@ function release() {
 function shortcut() {
   if (images.value.length && !savingText.value && !savingFiles.value) saveImages()
 }
+function onPhotoInput(event) {
+  const input = event.target
+  if (input.files?.length) pick(input.files)
+  // 过量或格式有误时允许修正后再次选择同一批文件。
+  input.value = ''
+}
 function pick(files) {
   if (payload.value || savingFiles.value || !owner.value) return
   const selected = Array.from(files).filter((f) => f.type.startsWith('image/'))
-  if (!selected.length || selected.length > 10) return ElMessage.warning(t('device.limit'))
+  if (!selected.length) return ElMessage.warning(t('device.imagesOnly'))
+  if (selected.length > 10) return ElMessage.warning(t('device.limit'))
   applyPayload({
     local: true,
     receivedAt: Date.now(),
@@ -514,8 +525,12 @@ function nowText() {
 
 <style scoped>
 .photo-drop {
+  position: relative;
   display: grid;
-  gap: 12px;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  color: var(--color-text-secondary);
   border: 1px dashed var(--el-color-primary-light-5);
   border-radius: 16px;
   padding: 24px;
@@ -523,9 +538,20 @@ function nowText() {
   cursor: pointer;
   background: var(--el-fill-color-lighter);
 }
+.photo-drop .el-icon {
+  color: var(--el-color-primary);
+}
+.photo-drop:focus-within {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 3px;
+}
 .photo-drop input {
-  max-width: 100%;
-  margin: auto;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 .photo-grid .el-checkbox {
   height: auto;
@@ -657,11 +683,8 @@ function nowText() {
   padding: 18px;
 }
 .share-tip {
-  color: #776e62;
+  color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.5;
-}
-html.dark .share-tip {
-  color: #9a9088;
 }
 </style>

@@ -159,6 +159,23 @@ class MatrixTests(unittest.TestCase):
         self.assertFalse(matrix.confirmed_render("24 dawn /vault", "/vault", "phone-dawn", 20))
         self.assertTrue(matrix.confirmed_render("24 dusk /tools/light-lab visible", "/tools/light-lab", "tablet-dusk", 20))
 
+    def test_matching_entry_buttons_also_need_correct_lobby_and_action(self):
+        for path in matrix.CARD_LOBBIES:
+            good = "1200 dawn " + path + " visible card"
+            self.assertTrue(matrix.confirmed_render(good, path, "phone-dawn", 1000))
+            self.assertFalse(matrix.confirmed_render(good[:-5], path, "phone-dawn", 1000))
+            self.assertFalse(matrix.confirmed_render(good, path, "phone-dusk", 1000))
+            self.assertFalse(matrix.confirmed_render(good, path, "phone-dawn", 1201))
+            for other in matrix.CARD_LOBBIES - {path}:
+                self.assertFalse(matrix.confirmed_render(good, other, "phone-dawn", 1000))
+        device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
+        with patch.object(device, "call", return_value=self.sample_phone_frame()), \
+             patch.object(device, "capture", return_value=("开始牌局", None, [])), \
+             patch.object(device, "shell", side_effect=["1", "1200 dawn /games/gouji visible card"]), \
+             tempfile.TemporaryDirectory() as folder:
+            _, flagged = device.review("phone-dawn", "games-gouji", "/games/gouji", "开始牌局", Path(folder))
+            self.assertFalse(flagged)
+
     def test_phone_epub_requires_a_visible_text_layer(self):
         path = matrix.PAGES["more"]["library-reader"]
         self.assertTrue(matrix.confirmed_render("731 dawn /library/reader visible", path, "phone-dawn", 650))
@@ -199,6 +216,19 @@ class MatrixTests(unittest.TestCase):
             self.assertFalse(flagged)
             self.assertEqual(steps, ["tree", "layout", "screenshot"])
             self.assertEqual((Path(folder) / "games-sudoku.png").read_bytes(), self.sample_phone_frame())
+
+    def test_duplicate_accessibility_chrome_still_needs_two_distinct_rendered_pages(self):
+        device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
+        with patch.object(device, "call", return_value=self.sample_phone_frame()), \
+             patch.object(device, "capture", return_value=("聊天", None, [])), \
+             patch.object(device, "shell", side_effect=["1", "1200 dawn /games/ludo visible",
+                                                       "2", "2400 dawn /games/sudoku visible"]), \
+             tempfile.TemporaryDirectory() as folder:
+            text, flagged = device.review("phone-dawn", "games-ludo", "/games/ludo", "聊天", Path(folder))
+            self.assertFalse(flagged)
+            later, flagged = device.review("phone-dawn", "games-sudoku", "/games/sudoku", text, Path(folder))
+            self.assertNotEqual(text, later)
+            self.assertFalse(flagged)
 
     def test_text_or_route_alone_cannot_pass_hidden_game(self):
         self.device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")

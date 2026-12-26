@@ -15,7 +15,7 @@ export function ruffleLoadOptions(url, ios = isIOS()) {
 }
 
 export function loadRuffle() {
-  if (window.RufflePlayer) return Promise.resolve(window.RufflePlayer)
+  if (typeof window.RufflePlayer?.newest === 'function') return Promise.resolve(window.RufflePlayer)
   if (!rufflePromise) {
     rufflePromise = new Promise((resolve, reject) => {
       const s = document.createElement('script')
@@ -23,18 +23,31 @@ export function loadRuffle() {
       // 升级 Ruffle 后旧脚本会去请求新构建已删掉的旧 wasm 而报错,故用版本号破缓存。
       // 壳内不打包运行时(省 28MB):wasm 从生产域名取(需服务端给 /ruffle/ 放 CORS);Web 端 serverUrl 原样返回
       s.src = `${serverUrl('/ruffle/ruffle.js')}?v=${__APP_VERSION__}`
-      s.onload = resolve
-      s.onerror = () => reject(new Error('Ruffle runtime load failed'))
-      document.head.appendChild(s)
-    }).then(() => {
-      try {
-        const cfg = window.RufflePlayer.config || (window.RufflePlayer.config = {})
-        cfg.publicPath = serverUrl('/ruffle')
-      } catch (e) {
-        // 脚本按自身 src 自动推导 publicPath,显式设置失败也不致命
+      const fail = () => {
+        s.remove()
+        reject(new Error('Ruffle runtime load failed'))
       }
-      return window.RufflePlayer
+      s.onload = () => {
+        if (typeof window.RufflePlayer?.newest === 'function') resolve()
+        else fail()
+      }
+      s.onerror = fail
+      document.head.appendChild(s)
     })
+      .then(() => {
+        try {
+          const cfg = window.RufflePlayer.config || (window.RufflePlayer.config = {})
+          cfg.publicPath = serverUrl('/ruffle')
+        } catch (e) {
+          // 脚本按自身 src 自动推导 publicPath,显式设置失败也不致命
+        }
+        return window.RufflePlayer
+      })
+      .catch((error) => {
+        // 网络恢复后可重新加载，不让单例永久停在第一次失败。
+        rufflePromise = null
+        throw error
+      })
   }
   return rufflePromise
 }

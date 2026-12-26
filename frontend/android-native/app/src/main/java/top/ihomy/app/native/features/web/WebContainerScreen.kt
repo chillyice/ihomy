@@ -403,9 +403,13 @@ fun WebContainerScreen(
  * 仅本机隔离调试包。持续绘制的 Canvas 可能让 UIAutomator 始终等不到空闲。
  * 仅记录受控测试路由、配色与单调时间，不记录查询参数、页面文字或会话。
  */
-private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 88, previousMode: String? = null) {
+private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 180, previousMode: String? = null) {
     view.postDelayed({
-        if (!view.isAttachedToWindow || !view.isShown) return@postDelayed
+        if (!view.isAttachedToWindow) return@postDelayed
+        if (!view.isShown) {
+            if (retries > 0) confirmHostedLayout(view, origin, retries - 1)
+            return@postDelayed
+        }
         val current = view.url ?: return@postDelayed
         if (!current.startsWith("$origin/")) return@postDelayed
         val route = Uri.parse(current).path ?: return@postDelayed
@@ -413,7 +417,8 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 88
             if (retries > 0) confirmHostedLayout(view, origin, retries - 1)
             return@postDelayed
         }
-        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format") &&
+        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format",
+                "/tools/mindmap", "/tools/mindmap/73001") &&
             !Regex("/games/[a-z0-9/-]+").matches(route)
         ) return@postDelayed
         view.evaluateJavascript(
@@ -438,6 +443,26 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 88
                 }
                 const stage = root.querySelector('.mobile-sub-content.is-game-stage');
                 if (stage && (!stage.firstElementChild || stage.clientHeight < innerHeight * 0.9)) return null;
+                const table = {
+                  '/games/guandan': ['gu-shell', '掼蛋', 'Guandan'],
+                  '/games/baohuang': ['bh-shell', '保皇', 'Bao Huang'],
+                  '/games/gouji': ['gj-shell', '够级', 'Gou Ji']
+                }[location.pathname];
+                if (table) {
+                  const title = document.querySelector('.gs-head .gs-title');
+                  const start = document.querySelector('.' + table[0] + ' .fight-overlay-actions button.el-button--primary');
+                  if (!title?.offsetWidth || !table.slice(1).includes(title.textContent.trim()) ||
+                      !start?.offsetWidth || start.disabled) return null;
+                }
+                if (location.pathname === '/tools/mindmap') {
+                    const title = root.querySelector('.mm-card .mm-card-title');
+                    if (!title?.offsetWidth || !title.textContent.trim()) return null;
+                }
+                if (location.pathname === '/tools/mindmap/73001') {
+                    const svg = root.querySelector('.mm-canvas svg');
+                    if (!root.querySelector('.mm-title-text')?.offsetWidth ||
+                        !svg || svg.getBoundingClientRect().height < 80) return null;
+                }
                 if (location.pathname === '/tools/light-lab') {
                     const canvas = root.querySelector('.light-lab-canvas canvas');
                     if (!canvas || canvas.width < 120 || canvas.height < 120 || canvas.clientHeight < 120 ||
@@ -499,7 +524,8 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 88
             val mode = result?.trim('"')
             // 加载结束可能早于 Vue 的异步挂载和弹层过渡。等相邻两次探测都能实际显示后再抓图。
             if ((mode == "dawn" || mode == "dusk") && mode == previousMode) {
-                android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} $mode $route visible")
+                val proof = if (route in setOf("/games/guandan", "/games/baohuang", "/games/gouji")) " card" else ""
+                android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} $mode $route visible$proof")
             } else if (retries > 0) {
                 confirmHostedLayout(view, origin, retries - 1, mode)
             }

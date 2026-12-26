@@ -1,4 +1,5 @@
 """Loopback-only checks for the WKWebView replay, using no real account or database."""
+import gzip
 import http.client
 import json
 from pathlib import Path
@@ -17,7 +18,9 @@ class ReplayTests(unittest.TestCase):
         root = Path(directory.name)
         (root / "web").mkdir()
         (root / "web" / "index.html").write_bytes(b"fixture")
-        (root / "responses.json").write_text(json.dumps({key: [73] for key in replay.API}), encoding="utf-8")
+        samples = {key: [73] for key in replay.API}
+        samples["/game/homestead/content"] = ["场景" * 8000]
+        (root / "responses.json").write_text(json.dumps(samples), encoding="utf-8")
         with patch.object(replay, "ADDRESS", ("127.0.0.1", 0)):
             server = replay.build_server(root)
         self.port = server.server_port
@@ -43,6 +46,20 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(json.loads(self.request("GET", "/api/game")[1])["data"], [73])
         self.assertEqual(self.request("GET", "/games/homestead"), (200, b"fixture"))
         self.assertEqual(self.request("POST", "/games/homestead")[0], 405)
+
+    def test_large_scene_encoding_is_negotiated(self):
+        path = "/api/game/homestead/content"
+        status, original = self.request("GET", path)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(original)["data"], ["场景" * 8000])
+        client = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(client.close)
+        for codecs, encoding in (("br, gzip, deflate", "gzip"), ("gzip;q=0", None)):
+            client.request("GET", path, headers={"Host": "127.0.0.1:19492", "Accept-Encoding": codecs})
+            response = client.getresponse()
+            self.assertEqual(response.getheader("Content-Encoding"), encoding)
+            data = response.read()
+            self.assertEqual(gzip.decompress(data) if encoding else data, original)
 
     def test_scope_and_redirect_targets(self):
         self.assertEqual(self.request("GET", "/", host="test.invalid")[0], 403)
