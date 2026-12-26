@@ -872,7 +872,7 @@ fun LoginScreen(
 
     BackHandler(enabled = screen != AuthScreen.Login) { returnToLogin() }
     VisitorAuthFrame(
-        resetting = screen == AuthScreen.ResetPassword,
+        resetting = screen == AuthScreen.Forgot || screen == AuthScreen.ResetPassword,
         onReturnToLogin = if (screen == AuthScreen.Login) null else ({ returnToLogin() }),
     ) {
         when (screen) {

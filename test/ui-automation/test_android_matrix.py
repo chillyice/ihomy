@@ -107,6 +107,22 @@ class MatrixTests(unittest.TestCase):
             self.assertNotIn("解锁", record)
             self.assertNotIn("private", record)
 
+    def test_animated_frame_requires_current_process_route_time_and_appearance(self):
+        proof = "73218 dawn /games/mahjong3d"
+        self.assertTrue(matrix.confirmed_animation(proof, "/games/mahjong3d", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_animation(proof, "/games/mahjong3d", "phone-dusk", 73108))
+        self.assertFalse(matrix.confirmed_animation(proof, "/games/mahjong3d", "tablet-dawn", 73512))
+        self.assertFalse(matrix.confirmed_animation(proof, "/games/mahjong", "phone-dawn", 70121))
+        self.assertFalse(matrix.confirmed_animation(proof + "\n73225 dawn /games/cards", "/games/mahjong3d", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_animation("24 dawn /vault", "/vault", "phone-dawn", 20))
+        self.assertTrue(matrix.confirmed_animation("24 dusk /tools/light-lab", "/tools/light-lab", "tablet-dusk", 20))
+
+    def test_tablet_can_identify_panels_without_phone_header(self):
+        for page, marker in (("settings-capabilities", "系统权限"), ("iot", "搜索设备或房间"), ("vault", "新增保密文本")):
+            tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{marker}"/></hierarchy>')
+            self.assertEqual(matrix.inspect_tree(tree, page, self.pkg)[1], [])
+            self.assertIn("unexpected-page", matrix.inspect_tree(tree, "weather", self.pkg)[1])
+
     def test_loading_stale_and_truncated_frames(self):
         tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="加载中…" class="android.widget.ProgressBar"/></hierarchy>')
         _, flags = matrix.inspect_tree(tree, "anniversary", self.pkg)

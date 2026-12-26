@@ -41,6 +41,7 @@ import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import org.json.JSONObject
+import top.ihomy.app.nativeclient.BuildConfig
 import top.ihomy.app.nativeclient.features.main.NativeRoutes
 import top.ihomy.app.nativeclient.AppEnvironment
 import top.ihomy.app.nativeclient.LocalEnvironment
@@ -229,6 +230,11 @@ fun WebContainerScreen(
 
                             override fun onPageFinished(webView: WebView?, url: String?) {
                                 loading = false
+                                if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "top.ihomy.app.reviews26" &&
+                                    origin == "http://127.0.0.1:19482" && webView != null
+                                ) {
+                                    confirmAnimatedLayout(webView, origin)
+                                }
                             }
 
                             override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
@@ -307,6 +313,38 @@ fun WebContainerScreen(
             webView = null
         }
     }
+}
+
+/**
+ * 仅本机隔离调试包。持续绘制的 Canvas 可能让 UIAutomator 始终等不到空闲。
+ * 仅记录受控测试路由、配色与单调时间，不记录查询参数、页面文字或会话。
+ */
+private fun confirmAnimatedLayout(view: WebView, origin: String, retries: Int = 10) {
+    view.postDelayed({
+        if (!view.isAttachedToWindow || !view.isShown) return@postDelayed
+        val current = view.url ?: return@postDelayed
+        if (!current.startsWith("$origin/")) return@postDelayed
+        val route = Uri.parse(current).path ?: return@postDelayed
+        if (route != "/tools/light-lab" && !Regex("/games/[a-z0-9/-]+").matches(route)) return@postDelayed
+        view.evaluateJavascript(
+            """(() => {
+                if (location.origin !== '$origin' || location.pathname !== '$route') return null;
+                const root = document.getElementById('app');
+                const busy = document.querySelectorAll('.el-loading-mask, [aria-busy="true"]');
+                if (!root || document.readyState !== 'complete' || [...busy].some(el => el.offsetHeight)) return null;
+                if (!root.innerText.trim() && !root.querySelector('canvas, video')) return null;
+                return document.documentElement.classList.contains('dark') ? 'dusk' : 'dawn';
+            })()""".trimIndent(),
+        ) { result ->
+            if (!view.isAttachedToWindow || view.url != current) return@evaluateJavascript
+            val mode = result?.trim('"')
+            if (mode == "dawn" || mode == "dusk") {
+                android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} $mode $route")
+            } else if (retries > 0) {
+                confirmAnimatedLayout(view, origin, retries - 1)
+            }
+        }
+    }, 500)
 }
 
 private fun applySession(env: AppEnvironment) {

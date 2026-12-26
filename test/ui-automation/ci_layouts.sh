@@ -7,35 +7,55 @@ cd test/ui-automation
 out="$RUNNER_TEMP/pages"
 mkdir -p "$out"
 status=0
+native="primary,family,content,toolkit,panels,more"
+hosted="standalone,embedded,game-pages,matches,players,links"
+android=(python android_matrix.py --package top.ihomy.app.reviews26)
 case "$TARGET" in
-  web) runner=(python web_matrix.py) ;;
-  android-phone|android-tablet) runner=(python android_matrix.py --package top.ihomy.app.reviews26) ;;
+  web) runner=(python web_matrix.py); export GROUPS_TO_CHECK="auth,$native,$hosted" ;;
+  android-phone|android-tablet)
+    runner=("${android[@]}")
+    export GROUPS_TO_CHECK="auth,$native" ;;
+  android-phone-dawn|android-phone-dusk|android-tablet-dawn|android-tablet-dusk)
+    runner=("${android[@]}")
+    export GROUPS_TO_CHECK="$hosted" MODES="${TARGET#android-}" ;;
   *) exit 2 ;;
 esac
+[[ -n "$MODES" ]]
 collect() {
   "${runner[@]}" --modes "$MODES" --output "$out" --resume --pages "$@"
 }
 if [[ "$TARGET" == web ]]; then
   collect auth || status=1
-else
+elif [[ "$GROUPS_TO_CHECK" != "$hosted" ]]; then
   collect auth --password-probe || {
     status=1
     # Keep visual evidence even if the interaction itself failed. Preserve the failure status.
     collect auth || status=1
   }
-  python ci_android_login.py
 fi
+if [[ "$TARGET" != web ]]; then python ci_android_login.py; fi
 
 # Persist all findings. A missing page or a flagged route must never count as a successful run.
-collect primary,family,content,toolkit,panels,more || status=1
-collect standalone,embedded,game-pages,matches,players,links || status=1
+if [[ "$GROUPS_TO_CHECK" != "$hosted" ]]; then collect "$native" || status=1; fi
+if [[ "$TARGET" == web || "$GROUPS_TO_CHECK" == "$hosted" ]]; then
+  collect standalone,embedded || status=1
+  collect game-pages || status=1
+  collect matches,players,links || status=1
+fi
 python - "$out" <<'PY'
 import json, os, sys
 from pathlib import Path
-from android_matrix import PAGES
+from android_matrix import PAGES, select
 
 output = Path(sys.argv[1])
-expected = {name for group in PAGES.values() for name in group}
+expected = set(select(os.environ["GROUPS_TO_CHECK"]))
+if os.environ["TARGET"] == "web":
+    assert expected == {name for group in PAGES.values() for name in group}
+    assert len(expected) >= 165
+elif os.environ["TARGET"] in ("android-phone", "android-tablet"):
+    assert len(expected) >= 98 and set(PAGES["auth"]) <= expected
+else:
+    assert len(expected) >= 67 and set(PAGES["game-pages"]) <= expected
 missing, flagged = [], []
 for mode in os.environ["MODES"].split(","):
     directory = output / mode

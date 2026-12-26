@@ -49,8 +49,8 @@ TARGET = {
     "notification": "通知|全部已读|标为已读",
     "recycle": "回收站|彻底删除|清空",
     "health": "运动|健康|睡眠",
-    "vault": "保险箱|解锁|密码管理|加密",
-    "iot": "智能家居|设备配置|设备列表|智能设备",
+    "vault": "保险箱|解锁|密码管理|加密|新增条目|新增保密文本|保密文本",
+    "iot": "智能家居|设备配置|设备列表|智能设备|搜索设备或房间|接入配置|还没接入家里的设备",
     "item": "物品|盘点|收纳",
     "storage-files": "存储|文件|上传",
     "kitchen": "厨房|菜谱|食谱",
@@ -96,7 +96,7 @@ SETTINGS = {
     "family": "家庭设置|家庭名称|家庭资料", "pointsRule": "积分规则", "ai": "AI 配置|AI 功能|模型",
     "backup": "备份|数据导出", "content": "首页内容|内容展示|首页模块", "media": "放映厅|媒体引擎",
     "storage": "存储管理|存储设备", "appearance": "外观|主题", "features": "功能开关|入口",
-    "capabilities": "设备能力|设备功能|本机能力", "client": "客户端|原生",
+    "capabilities": "设备能力|设备功能|本机能力|系统权限|权限与设备", "client": "客户端|原生",
     "daily": "每日|早安|内容", "weather": "天气", "theme": "主题", "light": "光影", "display": "显示|屏保",
 }
 TARGET.update({"settings-" + key: value for key, value in SETTINGS.items()})
@@ -195,6 +195,19 @@ def inspect_tree(tree, label, package):
         raise AccountNotReady("测试账号需要重新登录")
     flags.extend(fragment for fragment in ERROR if fragment in words)
     return words, sorted(set(flags))
+
+
+def confirmed_animation(log, path, mode, started):
+    """XML 不可用时，只接受同进程、打开页面之后、路由和明暗都匹配的绘制记录。"""
+    if path != "/tools/light-lab" and not re.fullmatch(r"/games/[a-z0-9/-]+", path):
+        return False
+    expected = {"/games/pool": "/games/eight-ball", "/games/solitaire": "/games/cards/klondike",
+                "/games/spider": "/games/cards/spider"}.get(path, path)
+    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+)\s*$", log)
+    if not rows:
+        return False
+    timestamp, appearance, current = rows[-1]
+    return int(timestamp) >= started and current == expected and mode.endswith("-" + appearance)
 
 
 def password_field(tree, package):
@@ -388,9 +401,18 @@ class ReviewDevice:
         started = time.monotonic()
         hosted = any(label in PAGES[key] for key in ("game-pages", "standalone", "embedded", "players", "matches"))
         launch = True
+        animated = self.pkg == "top.ihomy.app.reviews26" and (
+            path == "/tools/light-lab" or path.startswith("/games/"))
+        if animated:
+            launch_ms = int(float(self.shell("cat /proc/uptime").split()[0]) * 1000)
         for attempt in range(1, 4):
             wait = (3.4 if hosted else 2) if attempt == 1 else attempt + 0.6
             words, png, flags = self.capture(label, path, launch, wait)
+            if animated and flags in (["no-xml"], ["empty"]):
+                status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
+                                    'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
+                if confirmed_animation(status, path, mode, launch_ms):
+                    words, flags = "rendered " + path, []
             launch = "morning" in flags
             if words == previous and label not in ("settings", "settings-profile"):
                 flags.append("unchanged")
@@ -437,10 +459,18 @@ def run(device, pages, modes, theme, output, resume):
                 continue
             device.prepare(mode, theme, auth)
             last = None
+            hosted_batch = any(name in PAGES["embedded"] or name in PAGES["game-pages"] or
+                               name in PAGES["players"] or name in PAGES["matches"] for name, _ in plan)
             for index, (name, path) in enumerate(plan):
                 if (output / "stop").exists():
                     raise RuntimeError("已按停止标记中断")
-                if not auth and index and index % 7 == 0:
+                if hosted_batch and index and index % 6 == 0:
+                    # 一次运行可以包含数十个独立 WebGL 应用。释放上一批渲染进程和图形上下文后再采集。
+                    if device.incidents() - before:
+                        raise RuntimeError("测试包有新的 ANR 或崩溃")
+                    device.prepare(mode, theme, auth)
+                    last = None
+                elif not hosted_batch and not auth and index and index % 7 == 0:
                     device.shell(device.intent("/home"))
                     time.sleep(2)
                 for attempt in range(2):
@@ -461,10 +491,16 @@ def run(device, pages, modes, theme, output, resume):
             if device.incidents() - before:
                 raise RuntimeError("测试包有新的 ANR 或崩溃")
     finally:
-        device.shell(f"am force-stop {device.pkg}; wm density {old_density}; wm size {old_size}")
-        after = device.shell("wm size; wm density")
-        if (display_override(after, "size"), display_override(after, "density")) != (old_size, old_density):
-            raise RuntimeError("模拟器尺寸或密度未恢复")
+        prior = sys.exc_info()[1]
+        try:
+            device.shell(f"am force-stop {device.pkg}; wm density {old_density}; wm size {old_size}")
+            after = device.shell("wm size; wm density")
+            if (display_override(after, "size"), display_override(after, "density")) != (old_size, old_density):
+                raise RuntimeError("模拟器尺寸或密度未恢复")
+        except (subprocess.SubprocessError, RuntimeError) as error:
+            if prior is None:
+                raise
+            print("无法确认设备尺寸已恢复", type(error).__name__, file=sys.stderr)
     print("捕获数", captured, "需复核", len(flagged), *flagged)
     return 1 if flagged else 0
 

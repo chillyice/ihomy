@@ -120,9 +120,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON(contains(github.event.head_commit.message, '[avds]') && '["android-phone","android-tablet"]' || '["web","android-phone","android-tablet"]') }}
+        # 原生页按设备串行切换明暗。连续绘制的网页另开 AVD，避免共享渲染资源。
+        target: ${{ fromJSON(contains(github.event.head_commit.message, '[avds]') && '["android-phone","android-tablet","android-phone-dawn","android-phone-dusk","android-tablet-dawn","android-tablet-dusk"]' || '["web","android-phone","android-tablet","android-phone-dawn","android-phone-dusk","android-tablet-dawn","android-tablet-dusk"]') }}
     env:
-      MODES: ${{ matrix.target == 'web' && 'phone-dawn,phone-dusk,tablet-dawn,tablet-dusk' || matrix.target == 'android-phone' && 'phone-dawn,phone-dusk' || 'tablet-dawn,tablet-dusk' }}
+      MODES: ${{ matrix.target == 'web' && 'phone-dawn,phone-dusk,tablet-dawn,tablet-dusk' || matrix.target == 'android-phone' && 'phone-dawn,phone-dusk' || matrix.target == 'android-tablet' && 'tablet-dawn,tablet-dusk' || '' }}
       TARGET: ${{ matrix.target }}
       TZ: Asia/Shanghai
       PYTHONUNBUFFERED: 1
@@ -226,6 +227,14 @@ jobs:
           adb -s emulator-5554 shell cmd package compile -m speed -f top.ihomy.app.reviews26
       - name: Compare registered routes without storing form fields or vault contents
         run: bash test/ui-automation/ci_layouts.sh
+      - name: Diagnose the isolated device on failure
+        if: failure() && matrix.target != 'web'
+        run: |
+          free -m
+          df -h /
+          timeout 10 adb -s emulator-5554 get-state || true
+          timeout 15 adb -s emulator-5554 shell 'dumpsys window displays | grep mCurrentFocus; logcat -b events -d -s am_anr am_crash | tail -n 8' || true
+          grep -Ei 'PANIC|FATAL|emulator: ERROR|out of memory|VK_ERROR|segmentation fault' "$RUNNER_TEMP/avd.log" | tail -20 || true
       - name: Upload only synthetic screenshots and page metrics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

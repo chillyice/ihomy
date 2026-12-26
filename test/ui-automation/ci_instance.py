@@ -63,7 +63,12 @@ WHERE family_id=73001 AND id=73004 AND user_id=73001 AND link_url='http://127.0.
         "captchaId": verify.success("/auth/captcha")["captchaId"], "captchaCode": accounts["captcha"],
     })
     verify.fixture_agreement("owner", accounts, result)
-    prepare_private_samples(partial(verify.success, token=result["accessToken"]))
+    get = partial(verify.success, token=result["accessToken"])
+    # The first household message is id 73001. Id gaps across families are not unread messages.
+    home = get("/chat/unread")
+    own_room = next(r for r in get("/chat/rooms") if r["self"])
+    assert home["lastMsgId"] == 73001 and home["unread"] == own_room["unread"] == 1
+    prepare_private_samples(get)
     print("Isolated layout service and synthetic account ready")
 
 
