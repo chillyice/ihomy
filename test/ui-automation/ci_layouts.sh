@@ -12,6 +12,9 @@ hosted="standalone,embedded,game-pages,matches,players,links"
 android=(python android_matrix.py --package top.ihomy.app.reviews26)
 case "$TARGET" in
   web) runner=(python web_matrix.py); export GROUPS_TO_CHECK="auth,$native,$hosted" ;;
+  web-desktop)
+    runner=(python web_matrix.py)
+    export GROUPS_TO_CHECK="auth,$native,$hosted" MODES="desktop-dawn,desktop-dusk" ;;
   web-iphone|web-ipad|web-mac)
     runner=(python web_matrix.py --engine webkit)
     profile="${TARGET#web-}"
@@ -25,8 +28,17 @@ case "$TARGET" in
   *) exit 2 ;;
 esac
 [[ -n "$MODES" ]]
+recoveries=0
 collect() {
-  "${runner[@]}" --modes "$MODES" --output "$out" --resume --pages "$@"
+  local rc
+  while true; do
+    if "${runner[@]}" --modes "$MODES" --output "$out" --resume --pages "$@"; then return 0; else rc=$?; fi
+    if [[ "$TARGET" != android-* || "$GROUPS_TO_CHECK" != "$hosted" || "$rc" != 86 || "$recoveries" -ge 3 ]]; then
+      return "$rc"
+    fi
+    recoveries=$((recoveries + 1))
+    RECOVERY="$recoveries" bash ci_avd.sh recover || return "$rc"
+  done
 }
 if [[ "$TARGET" == web* ]]; then
   collect auth || status=1
@@ -48,6 +60,7 @@ if [[ "$TARGET" == web* || "$GROUPS_TO_CHECK" == "$hosted" ]]; then
   if [[ "$TARGET" == android-tablet-* ]]; then bash ci_avd.sh restart; fi
   collect matches,players,links || status=1
 fi
+[[ ! -e "$RUNNER_TEMP/ihomy-app-incident" ]] || { echo "An app incident was detected"; exit 1; }
 python - "$out" <<'PY'
 import json, os, sys
 from pathlib import Path

@@ -63,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -811,14 +813,21 @@ fun LibraryListScreen(
 
         val readingId = readerBookId
         if (readingId != null) {
-            LibraryReaderScreen(
-                bookId = readingId,
-                onBack = {
-                    readerBookId = null
-                    loadKey += 1
-                },
-                onOpenWeb = onOpenWeb,
-            )
+            // 阅读时保留底层书架及筛选，不让导航、桌沿或聊天浮窗占用正文区域。
+            val close = {
+                readerBookId = null
+                loadKey += 1
+            }
+            Dialog(
+                onDismissRequest = close,
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false,
+                    dismissOnClickOutside = false,
+                ),
+            ) {
+                LibraryReaderScreen(bookId = readingId, onBack = close, onOpenWeb = onOpenWeb)
+            }
         }
 
         // ---- 筛选弹窗 ----

@@ -50,9 +50,7 @@ public class VideoController {
     @Operation(summary = "获取视频播放地址")
     @GetMapping("/{id}/play-url")
     public Result<Map<String, String>> playUrl(@PathVariable Long id) {
-        SysUser user = securityHelper.currentUser();
-        Long familyId = user == null ? null : user.getFamilyId();
-        return Result.success(videoService.playUrl(id, familyId));
+        return Result.success(videoService.playUrl(id, viewerScopeResolver.resolve()));
     }
 
     @Operation(summary = "从设备同步视频:勾选目录映射为影子视频记录(不拷贝文件)")

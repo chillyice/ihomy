@@ -12,7 +12,8 @@ from android_matrix import ERROR, MODES, PAGES
 
 
 REVIEW_FLAGS = {"empty", "no-xml", "progress", "loading", "unexpected-page", "unchanged", "morning",
-                "overflow", "redirect", "theme", "consent", "http", "javascript", *ERROR}
+                "overflow", "redirect", "theme", "consent", "http", "javascript",
+                "missing-redirect", "missing-viewport", *ERROR}
 
 
 GROUPS = {
@@ -80,19 +81,37 @@ def cell(folder, report_dir, mode, name, ios=False):
     return {"flags": flags, "url": url}
 
 
-def generate(web, android, ios, output):
+def comparison_grid(web, android, ios, webkit, parent, key):
+    groups = []
+    for mode in MODES:
+        apple = mode.replace("phone-", "iphone-").replace("tablet-", "ipad-")
+        row = [cell(web, parent, mode, key), cell(android, parent, mode, key)]
+        if webkit:
+            row.append(cell(webkit, parent, apple, key))
+        if ios:
+            # 保险箱不进 iOS 截图库，不能把这个例外标为检查通过。
+            row.append({"excluded": True, "flags": []} if key == "vault" else cell(ios, parent, mode, key, True))
+        groups.append(row)
+    if webkit:
+        for shade in ("dawn", "dusk"):
+            groups.append([cell(web, parent, "desktop-" + shade, key), cell(webkit, parent, "mac-" + shade, key)])
+    return groups
+
+
+def generate(web, android, ios, output, webkit=None):
     output.parent.mkdir(exist_ok=True, parents=True)
     rows = []
     for group, pages in PAGES.items():
         for key in pages:
             if not re.fullmatch(r"[a-zA-Z0-9-]+", key):
                 raise ValueError("页面代号无效")
-            grid = [[cell(root, output.parent, mode, key, ix == 2) for ix, root in enumerate((web, android, ios))]
-                    for mode in MODES]
+            grid = comparison_grid(web, android, ios, webkit, output.parent, key)
             rows.append({"title": TITLES.get(key, key), "id": key, "group": GROUPS[group], "grid": grid})
     stamp = html.escape(datetime.now().strftime("%Y-%m-%d %H:%M"))
     payload = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
-    output.write_text(TEMPLATE.replace("__STAMP__", stamp).replace("__ROWS__", payload), encoding="utf-8")
+    page = TEMPLATE.replace("__STAMP__", stamp).replace("__IOS__", json.dumps(ios is not None))
+    page = page.replace("__WEBKIT__", json.dumps(webkit is not None)).replace("__ROWS__", payload)
+    output.write_text(page, encoding="utf-8")
     print("本机对照索引", output, len(rows), "页")
 
 
@@ -123,24 +142,27 @@ figure{margin:0}figcaption{font-weight:620;font-size:15px;height:auto;min-height
 figure .note{color:var(--mark)}figure img{display:block;width:100%;height:auto;border-radius:10px;box-shadow:0 1px 5px #34200016}
 figure a{display:block}figure div{border:1px dashed var(--line);text-align:center;min-height:180px;padding:58px 9px 12px;border-radius:10px;color:var(--muted)}
 main>p{margin-top:22px;max-width:980px;line-height:1.8}aside>small{margin:13px 10px 0}p b{font-weight:610;color:var(--ink)}
-@media(max-width:980px){aside{width:192px}main{margin-left:192px}.tablet{grid-template-columns:1fr}}
-@media(max-width:690px){aside{position:relative;width:auto;padding:12px 14px}nav{max-height:155px}aside input{margin-top:9px}main{margin-left:0;padding:14px}section{grid-template-columns:1fr}figure img{max-width:560px}}
+@media(max-width:980px){aside{width:192px}main{margin-left:192px}.tablet{grid-template-columns:1fr}section:not(.tablet){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:690px){aside{position:relative;width:auto;padding:12px 14px}nav{max-height:155px}aside input{margin-top:9px}main{margin-left:0;padding:14px}section,section:not(.tablet){grid-template-columns:1fr}figure img{max-width:560px}}
 @media(prefers-color-scheme:dark){:root{--base:#1a1d1b;--card:#242825;--ink:#ece8dd;--muted:#b7b4ab;--line:#404840;--leaf:#b8d6a5;--wash:#344331;--mark:#f2bd78}}
 </style></head>
 <body><aside><strong>ihomy<span>页面对照</span></strong>
 <input type="search" aria-label="搜索页面" placeholder="查页面或代号" id="search">
 <select id="group" aria-label="页面分组"><option value="">全部分组</option></select>
 <label><input type="checkbox" id="pending">只看需复核项</label><nav aria-label="页面清单"></nav>
-<small>本机采集 · __STAMP__</small></aside>
+<small>报告生成 · __STAMP__</small></aside>
 <main><header><div class="title"><h1></h1><code></code></div><div class="modes" aria-label="设备与配色"></div></header>
 <div class="controls"><output aria-live="polite"></output><button id="prev">上一页</button><button id="next">下一页</button></div>
-<section></section><p><b>检查范围</b>　Web 和 Android 使用本机虚构家庭。iPhone、iPad 使用原生模拟器和固定响应，支持的原生页面按实际产物显示。页面高度包含各自的系统栏和安全区。保险箱不留图。采集成功仅表示取得画面或检查状态，实际功能结果以操作记录为准。点击图片可打开原图，用左右方向键切换页面。</p>
+<section></section><p><b>检查范围</b>　浏览器与 Android 使用隔离测试家庭。iPhone、iPad 应用在 Apple 模拟器中运行，采用固定响应。WebKit 列使用相应设备的视口和输入方式，不代表真机 Safari。各端包含各自的系统栏和安全区，平板方向可能不同。保险箱不留图。采集状态不代表已完成全部交互测试。点击图片打开原图，用左右方向键翻页。</p>
 </main><script>
-const data=__ROWS__;
+const data=__ROWS__, hasWebKit=__WEBKIT__, hasIos=__IOS__;
 const $=s=>document.querySelector(s), modes=['手机 · 浅色','手机 · 深色','平板 · 浅色','平板 · 深色'];
-let mode=0, selected=data.find(d=>d.id==='home'), list=[];
+if(hasWebKit)modes.push('桌面 · 浅色','桌面 · 深色');
+const saved=location.hash.slice(1).split('/');
+let mode=Math.max(0,Math.min(modes.length-1,Number.parseInt(saved[0],10)||0)),
+    selected=data.find(d=>d.id===saved[1])||data.find(d=>d.id==='home'), list=[];
 const el=(type,text)=>{const a=document.createElement(type);a.textContent=text;return a};
-const flagged=row=>row.grid[mode].some(record=>record?.flags.length);
+const flagged=row=>row.grid[mode].some(record=>!record||record.flags.length);
 for(const s of new Set(data.map(d=>d.group)))$('#group').add(new Option(s,s));
 modes.forEach((s,i)=>{const b=el('button',s);b.onclick=()=>{mode=i;render(true)};$('.modes').append(b)});
 function render(scroll){
@@ -167,18 +189,24 @@ function render(scroll){
   $('output').textContent=(index+1)+' / '+list.length+'　当前列表需复核 '+list.filter(flagged).length+' 项';
   if(!selected)return;
   const device=mode<2?'iPhone':'iPad',rows=selected.grid[mode];
-  const cols=rows[2]?3:2;
+  const names=mode>=4?['PC · Chromium','Mac · WebKit']:['Web · Chromium','Android'];
+  if(mode<4&&hasWebKit)names.push(device+' · WebKit');
+  if(mode<4&&hasIos)names.push(device+' · 应用');
   section.className=mode>=2?'tablet':'';
-  section.style.setProperty('--cols',cols);
-  ['Web','Android',device].slice(0,cols).forEach((s,i)=>{
+  section.style.setProperty('--cols',mode>=2?2:names.length);
+  const mark='#'+mode+'/'+selected.id;
+  if(location.hash!==mark){
+    try{history.replaceState(null,'',mark)}catch{/* 某些本机文件浏览器禁止修改地址。 */}
+  }
+  names.forEach((s,i)=>{
     const rec=rows[i],fig=el('figure',''),caption=el('figcaption',s);
-    const status=el('small',rec?.flags.length?rec.flags.join(' · '):rec?(rec.protected?'仅检查状态':'已采集'):'未采集');
-    if(rec?.flags.length)status.className='note';caption.append(status);fig.append(caption);
+    const status=el('small',rec?.flags.length?rec.flags.join(' · '):rec?.excluded?'不采集':rec?(rec.protected?'仅检查状态':'已采集'):'未采集');
+    if(!rec||rec.flags.length)status.className='note';caption.append(status);fig.append(caption);
     if(rec?.url){
       const a=el('a','');a.href=rec.url;a.target='_blank';a.rel='noopener';
       const img=el('img','');img.alt=s+' '+modes[mode]+' '+selected.title;img.src=rec.url;
       img.onerror=()=>a.replaceWith(el('div','本机截图已移走'));a.append(img);fig.append(a);
-    }else fig.append(el('div',rec?.protected?'受保护页面，不保存截图':'暂无对应截图'));
+    }else fig.append(el('div',rec?.protected||rec?.excluded?'受保护页面，不保存截图':'暂无对应截图'));
     section.append(fig);
   });
 }
@@ -197,6 +225,7 @@ if __name__ == "__main__":
     parser.add_argument("--web", type=Path, required=True)
     parser.add_argument("--android", type=Path, required=True)
     parser.add_argument("--ios", type=Path, help="可选，按 phone-dawn 等模式整理的 iOS 截图目录")
+    parser.add_argument("--webkit", type=Path, help="可选，WebKit 手机、平板与桌面目录，配合 Web 下的 desktop-dawn 和 desktop-dusk")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    generate(args.web, args.android, args.ios, args.output)
+    generate(args.web, args.android, args.ios, args.output, args.webkit)

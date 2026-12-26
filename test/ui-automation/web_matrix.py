@@ -30,11 +30,12 @@ def destination(path):
 # 与 CI 的 SwiftUI 窗口使用同一逻辑宽高，桌面为无触控的常见笔电尺寸。
 APPLE_PROFILES = {"iphone": (402, 874), "ipad": (1032, 1376), "mac": (1440, 900)}
 APPLE_MODES = tuple(key + "-" + shade for key in APPLE_PROFILES for shade in ("dawn", "dusk"))
+DESKTOP_MODES = ("desktop-dawn", "desktop-dusk")
 
 
 def viewport(form):
-    if form in APPLE_PROFILES:
-        width, height = APPLE_PROFILES[form]
+    if form in APPLE_PROFILES or form == "desktop":
+        width, height = APPLE_PROFILES["mac" if form == "desktop" else form]
         return {"width": width, "height": height}
     width, height, dpi = PROFILES[form]
     return {"width": round(width * 160 / dpi), "height": round(height * 160 / dpi)}
@@ -51,13 +52,17 @@ def open_browser_context(browser, base, mode, theme, session):
                   else "Macintosh; Intel Mac OS X 10_15_7")
         user_agent = (f"Mozilla/5.0 ({device}) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 "
                       + ("Mobile/15E148 " if form == "iphone" else "") + "Safari/605.1.15")
+    if form == "desktop":
+        user_agent = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36")
+    touch = form not in ("desktop", "mac")
     prefs = {
         "ihomy:morning:v1": json.dumps({"enabled": False}),
         "ihomy-theme": json.dumps({"mode": shade, "theme": theme, "autoMode": False}), **session,
     }
     origin = {"origin": base, "localStorage": [{"name": k, "value": v} for k, v in prefs.items()]}
     ctx = browser.new_context(viewport=view, screen=view, user_agent=user_agent,
-                              is_mobile=form != "mac", has_touch=form != "mac",
+                              is_mobile=touch, has_touch=touch,
                               locale="zh-CN", timezone_id="Asia/Shanghai", device_scale_factor=1,
                               color_scheme="dark" if shade == "dusk" else "light", storage_state={"cookies": [], "origins": [origin]},
                               service_workers="block", accept_downloads=False)
@@ -72,6 +77,18 @@ def open_browser_context(browser, base, mode, theme, session):
 METRICS = """() => {
     const doc = document.documentElement, root = document.getElementById("app")
     const style = getComputedStyle(doc)
+  const dialogReady = (() => {
+    if (location.pathname === '/games/sudoku') {
+      const dialog = document.querySelector('.el-dialog.gs-setup');
+      const body = dialog?.querySelector('.el-dialog__body');
+      if (!body || body.offsetHeight < 60 || !dialog.querySelector('button.el-button--primary')?.offsetWidth) return false;
+      for (let el = dialog; el; el = el.parentElement) {
+        const style = getComputedStyle(el);
+        if (style.visibility !== 'visible' || Number(style.opacity) < 0.99) return false;
+      }
+    }
+    return true
+  })()
     const variables = ['--color-bg', '--color-bg-2', '--color-card', '--color-card-2',
         '--color-text', '--color-text-secondary', '--color-text-tertiary', '--color-border', '--color-line',
         '--color-brand', '--color-brand-text', '--color-danger', '--color-warning', '--color-green',
@@ -81,7 +98,7 @@ METRICS = """() => {
         dark: doc.classList.contains('dark'), painted: !!root?.innerText.trim() || !!root?.querySelector('canvas, video'),
         palette: Object.fromEntries(variables.map(k => [k, style.getPropertyValue(k).trim()])),
         blocked: !!document.querySelector('.agreement-dialog[open] .actions'),
-        busy: Array.from(document.querySelectorAll('.el-loading-mask, [aria-busy="true"]')).some(el => el.offsetHeight > 0),
+        busy: !dialogReady || Array.from(document.querySelectorAll('.el-loading-mask, [aria-busy="true"]')).some(el => el.offsetHeight > 0),
     }
 }"""
 
@@ -122,6 +139,8 @@ def review(context, base, mode, label, path, output):
             flags.append("loading")
         if info["blocked"]:
             flags.append("consent")
+        if label == "cinema-item" and page.get_by_role("heading", name="QA Film", exact=True).count() != 1:
+            flags.append("unexpected-page")
         if status:
             flags.append("http")
         if errors:
@@ -143,7 +162,7 @@ def run(args, sync_playwright):
     if auth and auth != set(pages):
         raise ValueError("登录前后的页面必须分批运行")
     modes = args.modes.split(",")
-    allowed = APPLE_MODES if args.engine == "webkit" else MODES
+    allowed = APPLE_MODES if args.engine == "webkit" else (*MODES, *DESKTOP_MODES)
     if not set(modes) <= set(allowed):
         raise ValueError("未知屏幕配置")
     credentials = json.loads((args.instance / "accounts.json").read_text(encoding="utf-8"))

@@ -2,26 +2,48 @@
 <template>
   <div class="page">
     <Breadcrumb :items="[{ label: $t('blog.title'), to: '/blog' }, { label: isEdit ? $t('blog.editPost') : $t('blog.newPost') }]" />
-    <div class="card">
-      <el-form :model="form" label-position="top">
+    <div v-loading="fetching" class="card">
+      <div v-if="loadError" class="editor-retry" role="alert">
+        <span>{{ $t('common.loadFailed') }}</span>
+        <el-button @click="loadEditor">{{ $t('common.retry') }}</el-button>
+      </div>
+      <el-form v-else :model="form" :disabled="loading || fetching" label-position="top">
         <el-form-item :label="$t('common.title')">
           <el-input v-model="form.title" :placeholder="$t('blog.titlePlaceholder')" />
         </el-form-item>
         <el-form-item :label="$t('blog.coverImage')">
           <div class="cover-uploader">
-            <div class="cover-box" v-loading="aiCoverLoading" :element-loading-text="$t('blog.aiCoverGenerating')">
-              <el-upload :show-file-list="false" :before-upload="onUpload" accept="image/*">
+            <div
+              class="cover-box"
+              v-loading="coverBusy"
+              :element-loading-text="aiCoverLoading ? $t('blog.aiCoverGenerating') : $t('common.loading')"
+            >
+              <el-upload :disabled="coverBusy || fetching || loading" :show-file-list="false" :before-upload="onUpload" accept="image/*">
                 <img v-if="form.coverImage" :src="form.coverImage" class="cover-preview" :alt="$t('blog.coverImage')" />
                 <div v-else class="cover-uploader-btn">{{ $t('blog.uploadCover') }}</div>
               </el-upload>
             </div>
             <!-- AI 生图:按标题+正文出横版封面,生成期间上传区显示加载态 -->
             <el-tooltip v-if="aiCover.available" :content="$t('blog.aiCover')" placement="top" :show-after="300">
-              <el-button class="ai-cover-btn" :loading="aiCoverLoading" :aria-label="$t('blog.aiCover')" circle @click="generateCover">
+              <el-button
+                class="ai-cover-btn"
+                :disabled="uploadingCover || fetching || loading"
+                :loading="aiCoverLoading"
+                :aria-label="$t('blog.aiCover')"
+                circle
+                @click="generateCover"
+              >
                 <el-icon v-if="!aiCoverLoading"><MagicStick /></el-icon>
               </el-button>
             </el-tooltip>
-            <el-button v-if="form.coverImage" link type="danger" @click="form.coverImage = ''">{{ $t('common.remove') }}</el-button>
+            <el-button
+              v-if="form.coverImage"
+              :disabled="coverBusy || fetching || loading"
+              link
+              type="danger"
+              @click="form.coverImage = ''"
+              >{{ $t('common.remove') }}</el-button
+            >
           </div>
         </el-form-item>
         <el-form-item :label="$t('blog.contentMarkdown')">
@@ -55,7 +77,13 @@
           <p v-else class="audience-tip">{{ $t('audience.canShareFalse') }}</p>
         </div>
         <div class="form-footer">
-          <el-button type="primary" :loading="loading" @click="onSave">{{ $t('common.save') }}</el-button>
+          <el-button
+            type="primary"
+            :disabled="coverBusy || fetching || savingCategory || !audience.loaded"
+            :loading="loading"
+            @click="onSave"
+            >{{ $t('common.save') }}</el-button
+          >
         </div>
       </el-form>
     </div>
@@ -108,6 +136,8 @@ const router = useRouter()
 // 路由带 id 即为编辑模式,否则是新增
 const isEdit = computed(() => !!route.params.id)
 const loading = ref(false)
+const fetching = ref(isEdit.value)
+const loadError = ref(false)
 // 分享范围:仅已发布内容可分享(草稿在接收方列表里也不会出现)
 const { state: audience, load: loadAudience } = useAudience('blog')
 
@@ -123,6 +153,8 @@ const savingCategory = ref(false)
 // AI 封面:家庭开关开启且图片模型可用时才显示生图入口
 const aiCover = reactive({ enabled: false, available: false })
 const aiCoverLoading = ref(false)
+const uploadingCover = ref(false)
+const coverBusy = computed(() => aiCoverLoading.value || uploadingCover.value)
 
 const categoryChoices = computed(() => blogCategoryChoices(categories.value, legacyCategory.value))
 
@@ -159,8 +191,16 @@ const addCategory = async () => {
 
 // 封面图片上传:回填 URL 到表单,返回 false 阻止 el-upload 默认提交
 const onUpload = async (file) => {
-  const data = await fileApi.upload(file)
-  form.coverImage = data.url
+  if (coverBusy.value || loading.value || fetching.value || loadError.value) return false
+  uploadingCover.value = true
+  try {
+    const data = await fileApi.upload(file)
+    if (data?.url) form.coverImage = data.url
+  } catch {
+    // 上传失败保留原封面，错误由请求拦截器提示。
+  } finally {
+    uploadingCover.value = false
+  }
   return false
 }
 
@@ -173,7 +213,7 @@ const loadAiCover = async () => {
 
 // 按标题与正文生成封面,成功回填;标题为空先提示(提示词主要靠标题定主题)
 const generateCover = async () => {
-  if (aiCoverLoading.value) return
+  if (!aiCover.available || coverBusy.value || loading.value || fetching.value || loadError.value) return
   if (!form.title.trim()) return ElMessage.warning(t('blog.inputTitle'))
   aiCoverLoading.value = true
   try {
@@ -192,10 +232,11 @@ const generateCover = async () => {
 // 保存:编辑走 update,新增走 create,成功后回列表页
 // 分类归一:清空选择(undefined/null)转空串,后端把空分类落"未分类"
 const onSave = async () => {
-  if (!form.title) return ElMessage.warning(t('blog.inputTitle'))
+  if (loading.value || fetching.value || loadError.value || coverBusy.value || savingCategory.value || !audience.loaded) return
+  if (!form.title.trim()) return ElMessage.warning(t('blog.inputTitle'))
   loading.value = true
   try {
-    const payload = { ...form, category: form.category || '' }
+    const payload = { ...form, title: form.title.trim(), coverImage: form.coverImage || '', category: form.category || '' }
     const picked =
       audience.loaded && audience.canShare && form.status === 'PUBLISHED'
         ? needsAudience(form.visibility)
@@ -224,26 +265,48 @@ const onSave = async () => {
   }
 }
 
-onMounted(async () => {
-  // 编辑模式下拉取详情回填表单(后端 status/visibility 为字符串枚举,直接用)
+const loadEditor = async () => {
   if (isEdit.value) {
-    const b = await blogApi.detail(route.params.id)
-    Object.assign(form, {
-      title: b.title,
-      content: b.content,
-      coverImage: b.coverImage,
-      category: b.category || '',
-      status: b.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
-      visibility: b.visibility || 'FAMILY',
-    })
+    // 编辑时只有成功读取原文后才允许操作，避免用空白表单覆盖已有内容。
+    fetching.value = true
+    loadError.value = false
+    try {
+      const b = await blogApi.detail(route.params.id)
+      if (!b?.id || String(b.id) !== String(route.params.id)) throw new Error('Invalid blog detail')
+      Object.assign(form, {
+        title: b.title || '',
+        content: b.content || '',
+        coverImage: b.coverImage || '',
+        category: b.category || '',
+        status: b.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+        visibility: b.visibility || 'FAMILY',
+      })
+    } catch {
+      loadError.value = true
+      return
+    } finally {
+      fetching.value = false
+    }
   }
-  loadCategories()
-  loadAiCover()
-  loadAudience(isEdit.value ? route.params.id : null, 'blog', { applyDefaults: !isEdit.value })
-})
+  await Promise.all([
+    loadCategories(),
+    loadAiCover(),
+    loadAudience(isEdit.value ? route.params.id : null, 'blog', { applyDefaults: !isEdit.value }),
+  ])
+}
+
+onMounted(loadEditor)
 </script>
 
 <style scoped>
+.editor-retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 120px;
+  color: var(--color-text-secondary);
+}
 .editor-audience {
   margin: 4px 0 16px;
   padding: 12px 14px;

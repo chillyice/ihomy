@@ -1,5 +1,6 @@
 """对页面检查工具进行离线测试，无需安装 Android SDK。"""
 import json
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -142,6 +143,13 @@ class MatrixTests(unittest.TestCase):
         self.assertFalse(matrix.confirmed_render("24 dawn /vault", "/vault", "phone-dawn", 20))
         self.assertTrue(matrix.confirmed_render("24 dusk /tools/light-lab visible", "/tools/light-lab", "tablet-dusk", 20))
 
+    def test_phone_epub_requires_a_visible_text_layer(self):
+        path = matrix.PAGES["more"]["library-reader"]
+        self.assertTrue(matrix.confirmed_render("731 dawn /library/reader visible", path, "phone-dawn", 650))
+        self.assertFalse(matrix.confirmed_render("731 dawn /library visible", path, "phone-dawn", 650))
+        self.assertFalse(matrix.confirmed_render("731 dawn /library/reader visible", path, "tablet-dawn", 650))
+        self.assertFalse(matrix.confirmed_render("731 dawn /library/reader visible", path, "phone-dusk", 650))
+
     def test_format_bookmarks_require_a_new_canonical_render(self):
         for path in ("/bit-pouch/tools/json", "/bit-pouch/tools/markup", "/bit-pouch/tools/format"):
             proof = "931 dawn /bit-pouch/tools/format visible"
@@ -150,9 +158,36 @@ class MatrixTests(unittest.TestCase):
             self.assertFalse(matrix.confirmed_render(proof, path, "phone-dawn", 932))
             self.assertFalse(matrix.confirmed_render("931 dawn /bit-pouch/tools/json visible", path, "phone-dawn", 930))
 
+    def sample_phone_frame(self):
+        size = struct.pack(">II", *matrix.PROFILES["phone"][:2])
+        return matrix.PNG + b"\0" * 8 + size + b"\0" * 10 + b"IEND\xaeB\x60\x82"
+
+    def test_game_screenshot_follows_layout_confirmation(self):
+        device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
+        steps = []
+
+        def observe(*args, **kwargs):
+            if "screencap" in args[-1]:
+                steps.append("screenshot")
+                return self.sample_phone_frame()
+            if "logcat" in args[-1]:
+                steps.append("layout")
+                return b"1200 dawn /games/sudoku visible"
+            if "uptime" in args[-1]:
+                return b"1"
+            steps.append("tree")
+            return b"<hierarchy></hierarchy>"
+
+        with patch.object(device, "call", side_effect=observe), tempfile.TemporaryDirectory() as folder:
+            _, flagged = device.review("phone-dawn", "games-sudoku", "/games/sudoku", None, Path(folder))
+            self.assertFalse(flagged)
+            self.assertEqual(steps, ["tree", "layout", "screenshot"])
+            self.assertEqual((Path(folder) / "games-sudoku.png").read_bytes(), self.sample_phone_frame())
+
     def test_text_or_route_alone_cannot_pass_hidden_game(self):
         self.device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
-        with patch.object(self.device, "capture", side_effect=lambda *args: ("设置", None, [])), \
+        with patch.object(self.device, "call", return_value=self.sample_phone_frame()), \
+             patch.object(self.device, "capture", side_effect=lambda *args: ("设置", None, [])), \
              patch.object(self.device, "shell", side_effect=["1"] + ["1200 dawn /games/sudoku"] * 3), \
              tempfile.TemporaryDirectory() as folder:
             target = Path(folder)

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -71,66 +72,10 @@ import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
 import java.util.Locale
 
-/**
- * 放映厅详情入口(对应 Web /cinema/:itemId -> CinemaDetail.vue)。
- * 媒体服务器作品使用字符串 ID,展示媒体库详情与播放;为兼容旧数据/本地视频深链,
- * 数字 ID 先探测媒体作品,不存在时退回本地视频详情。
- */
-@Composable
-fun CinemaDetailScreen(
-    itemId: Long,
-    onBack: () -> Unit,
-    onOpenWeb: (String, String) -> Unit,
-) {
-    val env = LocalEnvironment.current
-    val loggedIn = env.session.isLoggedIn
-    var mode by remember(itemId, loggedIn) {
-        mutableStateOf<String?>(if (!loggedIn) "media" else null)
-    }
-    LaunchedEffect(itemId, loggedIn) {
-        if (!loggedIn) {
-            mode = "media"
-            return@LaunchedEffect
-        }
-        val found = try {
-            env.api.get<CinemaMediaWork>("/media/works/$itemId")
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
-        mode = if (found) "media" else "video"
-    }
-    when (mode) {
-        "media" -> CinemaMediaDetailDialog(
-            itemId = itemId.toString(),
-            onBack = onBack,
-            onOpenWeb = onOpenWeb,
-        )
-        "video" -> LegacyCinemaVideoDetailScreen(
-            itemId = itemId,
-            onBack = onBack,
-            onOpenWeb = onOpenWeb,
-        )
-        else -> EpScaffold(
-            title = "作品详情",
-            onBack = onBack,
-            onOpenWeb = onOpenWeb,
-            webPath = "/cinema/$itemId",
-        ) {
-            LoadingState()
-        }
-    }
-}
-
-/**
- * 本地视频详情(兼容旧深链与 /video/{id}/play-url 直链):
- * 读取 /video/list 定位影片,展示元数据并播放。
- */
+/** 数字主键只属于家庭视频。媒体库 GUID 由 CinemaMediaDetailDialog 处理。 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LegacyCinemaVideoDetailScreen(
+fun CinemaDetailScreen(
     itemId: Long,
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
@@ -162,6 +107,8 @@ private fun LegacyCinemaVideoDetailScreen(
         try {
             val list = env.api.get<List<VideoItem>>("/video/list")
             item = list.firstOrNull { it.id == itemId }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             item = null
             loadError = true
@@ -270,9 +217,9 @@ private fun LegacyCinemaVideoDetailScreen(
                             PosterBox(
                                 poster = poster,
                                 title = v.title,
-                                modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).aspectRatio(2f / 3f),
                             )
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(24.dp))
                             DetailMeta(
                                 video = v,
                                 genres = genres,

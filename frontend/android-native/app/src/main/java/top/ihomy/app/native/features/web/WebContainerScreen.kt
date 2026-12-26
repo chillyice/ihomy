@@ -350,7 +350,7 @@ fun WebContainerScreen(
  * 仅本机隔离调试包。持续绘制的 Canvas 可能让 UIAutomator 始终等不到空闲。
  * 仅记录受控测试路由、配色与单调时间，不记录查询参数、页面文字或会话。
  */
-private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 10) {
+private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 18, previousMode: String? = null) {
     view.postDelayed({
         if (!view.isAttachedToWindow || !view.isShown) return@postDelayed
         val current = view.url ?: return@postDelayed
@@ -385,6 +385,15 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 10
                 }
                 const stage = root.querySelector('.mobile-sub-content.is-game-stage');
                 if (stage && (!stage.firstElementChild || stage.clientHeight < innerHeight * 0.9)) return null;
+                if (location.pathname === '/games/sudoku') {
+                    const dialog = document.querySelector('.el-dialog.gs-setup');
+                    const body = dialog?.querySelector('.el-dialog__body');
+                    if (!body || body.offsetHeight < 60 || !dialog.querySelector('button.el-button--primary')?.offsetWidth) return null;
+                    for (let el = dialog; el; el = el.parentElement) {
+                        const style = getComputedStyle(el);
+                        if (style.visibility !== 'visible' || Number(style.opacity) < 0.99) return null;
+                    }
+                }
                 for (const body of document.querySelectorAll('.el-dialog__body')) {
                     if (body.offsetWidth && body.scrollHeight > 90 && body.clientHeight < 60) return null;
                 }
@@ -394,10 +403,11 @@ private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 10
         ) { result ->
             if (!view.isAttachedToWindow || view.url != current) return@evaluateJavascript
             val mode = result?.trim('"')
-            if (mode == "dawn" || mode == "dusk") {
+            // 加载结束可能早于 Vue 的异步挂载和弹层过渡。等相邻两次探测都能实际显示后再抓图。
+            if ((mode == "dawn" || mode == "dusk") && mode == previousMode) {
                 android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} $mode $route visible")
             } else if (retries > 0) {
-                confirmHostedLayout(view, origin, retries - 1)
+                confirmHostedLayout(view, origin, retries - 1, mode)
             }
         }
     }, 500)

@@ -27,7 +27,7 @@ import java.util.Map;
 
 /**
  * 放映厅业务:家庭视频库(豆瓣式元数据,软删)与"想看"清单,
- * 改删视频校验上传者或家长,可见性固定为家庭可见。
+ * 改删视频校验上传者或家长，列表和播放地址共用内容可见性规则。
  * 设备映射的影子视频(video_url=storage:// 逻辑地址)出接口时换签名中转 URL。
  */
 @Service
@@ -123,16 +123,20 @@ public class VideoService {
     }
 
     /** 播放地址:storage:// 逻辑地址现签(列表返回的签名 URL 10 分钟过期,点击播放时取新的) */
-    public Map<String, String> playUrl(Long id, Long familyId) {
+    public Map<String, String> playUrl(Long id, ViewerScope viewer) {
         Video v = videoMapper.selectById(id);
         if (v == null || (v.getDeleted() != null && v.getDeleted() == 1)) {
             throw new BizException(ResultCode.NOT_FOUND);
         }
-        // 本家庭或亲友圈分享过来的影片都能播;其余一律当不存在
-        if (familyId != null && !familyId.equals(v.getFamilyId())
-                && !audienceService.sharedTo(ContentKind.VIDEO, id, familyId)) {
-            throw new BizException(ResultCode.FORBIDDEN);
-        }
+        // 与视频列表使用同一家庭范围。登录成员仅在命中受众时读取别家的作品，
+        // 同家庭仍要检查 PRIVATE，游客只读演示家庭的公开内容。
+        Long familyId = viewer.familyId();
+        if (familyId == null) throw new BizException(ResultCode.NOT_FOUND);
+        boolean sameFamily = familyId.equals(v.getFamilyId());
+        boolean shared = !sameFamily && !viewer.guest() && audienceService.sharedTo(ContentKind.VIDEO, id, familyId);
+        if (!sameFamily && !shared) throw new BizException(ResultCode.NOT_FOUND);
+        contentAccess.assertViewable(ContentKind.VIDEO, v.getFamilyId(), v.getUploaderId(), v.getVisibility(),
+                viewer, shared);
         return Map.of("url", signedUrlService.resolve(v.getVideoUrl()));
     }
 

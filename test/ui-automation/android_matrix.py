@@ -24,6 +24,8 @@ PNG = b"\x89PNG\r\n\x1a\n"
 # 标题和内容至少有一处能识别目标页。不能仅靠底部导航的「相册」「日程提醒」判断。
 TARGET = {
     "login": "欢迎回家|登录到",
+    "cinema-item": "QA Film",
+    "library-reader": "QA Guide",
     "register": "家庭名称|创建家庭",
     "join": "邀请码",
     "forgot": "找回密码|发送重置",
@@ -247,7 +249,9 @@ VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash"}
 
 def confirmed_render(log, path, mode, started):
     """只接受同进程、打开页面之后、最终路由和明暗都匹配的绘制记录。"""
-    if path not in FORMAT_LINKS and path not in VIEWPORT_TOOLS and not re.fullmatch(r"/games/[a-z0-9/-]+", path):
+    if path == PAGES["more"]["library-reader"] and mode.startswith("phone-"):
+        path = "/library/reader"
+    elif path not in FORMAT_LINKS and path not in VIEWPORT_TOOLS and not re.fullmatch(r"/games/[a-z0-9/-]+", path):
         return False
     expected = {"/games/pool": "/games/eight-ball", "/games/solitaire": "/games/cards/klondike",
                 "/games/spider": "/games/cards/spider"}.get(path, path)
@@ -389,14 +393,14 @@ class ReviewDevice:
         if self.pkg + "/" not in self.focus():
             raise RuntimeError("冷启动后未停留在测试包")
 
-    def capture(self, label, path, launch, wait):
-        protected = path == "/vault"
+    def capture(self, label, path, launch, wait, defer_capture=False):
+        skip_image = path == "/vault" or defer_capture
         commands = [self.intent(path) + " >/dev/null 2>&1"] if launch else []
         commands.extend([f"sleep {wait}", self.guard, "uiautomator dump --compressed /dev/tty 2>/dev/null", self.guard])
-        if not protected:
+        if not skip_image:
             commands.append("screencap -p")
         data = self.call("exec-out", "sh", "-c", ";".join(commands), timeout=125)
-        tree, png = split_dump(data, protected)
+        tree, png = split_dump(data, skip_image)
         words, flags = inspect_tree(tree, label, self.pkg)
         # 早安页会盖住深链，必须由可访问控件确认后再检查。
         if tree is not None and "开始今天" in words and "早" in words:
@@ -453,13 +457,14 @@ class ReviewDevice:
         hosted = any(label in PAGES[key] for key in ("game-pages", "standalone", "embedded", "players", "matches"))
         launch = True
         animated = self.pkg == "top.ihomy.app.reviews26" and (
-            path in VIEWPORT_TOOLS or path.startswith("/games/"))
+            path in VIEWPORT_TOOLS or path.startswith("/games/") or
+            (label == "library-reader" and mode.startswith("phone-")))
         format_link = self.pkg == "top.ihomy.app.reviews26" and path in FORMAT_LINKS
         if animated or format_link:
             launch_ms = int(float(self.shell("cat /proc/uptime").split()[0]) * 1000)
         for attempt in range(1, 4):
             wait = (3.4 if hosted else 2) if attempt == 1 else attempt + 0.6
-            words, png, flags = self.capture(label, path, launch, wait)
+            words, png, flags = self.capture(label, path, launch, wait, animated or format_link)
             if format_link or animated:
                 status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
@@ -478,6 +483,10 @@ class ReviewDevice:
                 break
         if launch:
             raise RuntimeError("目标路由仍被早安页遮挡")
+        if animated or format_link:
+            # 先核对当前渲染状态再保存画面，避免将仍处于淡入过程的画面记为已通过。
+            data = self.call("exec-out", "sh", "-c", f"sleep .3; {self.guard}; screencap -p", timeout=60)
+            _, png = split_dump(data, False)
         probed = label in ("login", "register") and not flags and self.password_probe
         if probed:
             self.probe_password()
@@ -591,7 +600,14 @@ def main():
     if "health-shared" in pages:
         credentials = json.loads((args.instance / "accounts.json").read_text(encoding="utf-8"))
         owner_session(instance_origin(credentials), credentials, pages)
-    return run(device, pages, modes, args.theme, args.output, args.resume)
+    try:
+        return run(device, pages, modes, args.theme, args.output, args.resume)
+    except subprocess.SubprocessError:
+        if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+            # 只向受控的 CI 外层脚本报告 ADB 异常。外层还须确认 QEMU 确实已退出。
+            print("ADB 失去响应，检查模拟器进程", file=sys.stderr)
+            return 86
+        raise
 
 
 if __name__ == "__main__":

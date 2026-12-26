@@ -71,7 +71,7 @@ jobs:
               return os.environ.get(key) == "true"
           targets = []
           if enabled("WK"):
-              targets.extend(["web-iphone", "web-ipad", "web-mac"])
+              targets.extend(["web-iphone", "web-ipad", "web-mac", "web-desktop"])
           if not enabled("HOSTED") and not enabled("AVDS"):
               targets.append("web")
           if not enabled("ONLY_WEB"):
@@ -206,7 +206,7 @@ jobs:
         if: startsWith(matrix.target, 'web')
         run: |
           python -m pip install --quiet playwright==1.66.1
-          if [[ "$TARGET" == web ]]; then
+          if [[ "$TARGET" == web || "$TARGET" == web-desktop ]]; then
             python -m playwright install --with-deps chromium --only-shell
           else
             python -m playwright install --with-deps webkit

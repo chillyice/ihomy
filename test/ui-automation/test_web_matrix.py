@@ -34,7 +34,7 @@ class WebMatrixTests(unittest.TestCase):
         from unittest.mock import Mock
         browser = Mock()
         options = {}
-        for profile in ("iphone", "ipad", "mac"):
+        for profile in ("iphone", "ipad", "mac", "desktop"):
             open_browser_context(browser, "http://127.0.0.1:19482", profile + "-dusk", "warm", {})
             options[profile] = browser.new_context.call_args.kwargs
         self.assertEqual(options["iphone"]["viewport"], {"width": 402, "height": 874})
@@ -44,6 +44,9 @@ class WebMatrixTests(unittest.TestCase):
         self.assertTrue(options["ipad"]["has_touch"] and options["iphone"]["is_mobile"])
         self.assertFalse(options["mac"]["has_touch"] or options["mac"]["is_mobile"])
         self.assertEqual(options["mac"]["color_scheme"], "dark")
+        self.assertEqual(options["desktop"]["viewport"], options["mac"]["viewport"])
+        self.assertNotEqual(options["desktop"]["user_agent"], options["mac"]["user_agent"])
+        self.assertFalse(options["desktop"]["has_touch"] or options["desktop"]["is_mobile"])
 
     def test_redirects_resolve_without_auth(self):
         self.assertEqual("/login", destination("/privacy"))
