@@ -73,6 +73,17 @@ jobs:
               for resource in ['assets/hd/coffee.webp', 'assets/hd/journal.webp', 'assets/window-aperture.png']:
                   assert apk.getinfo(resource).file_size > 0, resource
           PY
+      - name: Show test names and source line numbers on failure
+        if: ${{ failure() }}
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, xml.etree.ElementTree as ET
+          for report in pathlib.Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
+              for case in ET.parse(report).iter('testcase'):
+                  for failure in case.findall('failure') + case.findall('error'):
+                      print(case.get('name'), failure.get('type'),
+                            re.findall(r'[(]([\w]+\.kt:[0-9]+)[)]', failure.text or '')[:5])
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ihomy-android-loopback-${{ github.run_number }}

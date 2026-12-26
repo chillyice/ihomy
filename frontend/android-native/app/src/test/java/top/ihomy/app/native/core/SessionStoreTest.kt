@@ -26,6 +26,7 @@ import top.ihomy.app.nativeclient.core.net.ApiClient
 import top.ihomy.app.nativeclient.core.net.ApiEnvelopeParser
 import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.core.net.HttpClient
+import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
@@ -85,12 +86,21 @@ class SessionStoreTest {
 
     @Test
     fun interruptedRefreshKeepsSessionAndRecoversToAgreement() = runTest {
+        // 这里只模拟两次明确的断网，不让主机 TCP FIN/RST 的先后顺序改变下一次重试。
+        // 真正的 401 后复用连接和服务端中途断开由下一个测试独立覆盖。
+        val paths = mutableListOf<String>()
+        val client = OkHttpClient.Builder().retryOnConnectionFailure(false).addInterceptor { chain ->
+            val request = chain.request()
+            paths.add(request.url.encodedPath)
+            if (paths.size == 1 || paths.size == 4) throw IOException("offline")
+            chain.proceed(request)
+        }.build()
+        http = HttpClient(baseUrl = server.url("/api").toString(), okHttp = client)
         seed(validToken(), jwt(now / 1000 + 86_400))
         val session = newSession()
         session.bootstrap()
         val gate = AccountGate(ApiClient(http, session), session)
         now += 3_700_000
-        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
         gate.reload(allowOffline = true)
         assertTrue(session.isLoggedIn)
         assertEquals(AccountGate.Phase.Offline, gate.phase)
@@ -99,10 +109,14 @@ class SessionStoreTest {
         gate.reload(allowOffline = true)
         assertEquals(AccountGate.Phase.Review, gate.phase)
         assertFalse(gate.showPages)
-        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
         gate.reload(allowOffline = true)
         assertFalse(gate.showPages)
         assertEquals(AccountGate.Phase.Failed, gate.phase)
+        assertEquals(
+            listOf("/api/auth/refresh", "/api/auth/refresh", "/api/store/agreement", "/api/store/agreement"),
+            paths,
+        )
+        assertTrue(session.isLoggedIn)
     }
 
     @Test
