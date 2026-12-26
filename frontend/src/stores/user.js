@@ -3,6 +3,7 @@
 // localStorage 只保留非敏感的 userInfo。
 import { defineStore } from 'pinia'
 import request from '@/api/request'
+import { hostSession, isHostedPage } from '@/native/hostSession'
 import { isNativeApp } from '@/utils/platform'
 import { writeTokens, clearTokens } from '@/native/secureStore'
 
@@ -76,6 +77,7 @@ export const useUserStore = defineStore('user', {
   },
   actions: {
     async login(payload) {
+      if (isHostedPage) throw new Error('Session is managed by the host')
       // 登录成功后保存 token 与用户信息,并同步 localStorage
       const data = await request.post('/auth/login', payload)
       await this.setToken(data.accessToken, data.refreshToken)
@@ -99,6 +101,15 @@ export const useUserStore = defineStore('user', {
       return await request.post('/auth/register', payload)
     },
     async refresh() {
+      if (isHostedPage) {
+        const sentToken = this.token
+        const { accessToken, user } = await hostSession('refresh', sentToken)
+        if (this.token !== sentToken || this.userInfo?.id !== user.id || this.userInfo?.familyId !== user.familyId) {
+          throw new Error('Host session changed')
+        }
+        this.$patch({ token: accessToken, userInfo: user })
+        return
+      }
       if (!this.refreshToken) throw new Error('no refresh token')
       // 用 refresh token 换取新 access token(由请求拦截器 401 流程调用)
       const data = await request.post('/auth/refresh', { refreshToken: this.refreshToken })
@@ -109,6 +120,7 @@ export const useUserStore = defineStore('user', {
       localStorage.setItem('userInfo', JSON.stringify(data.user))
     },
     async switchFamily(familyId, setDefault = false) {
+      if (isHostedPage) throw new Error('Session is managed by the host')
       // 切换当前家庭:后端按新家庭重签 token,前端整体替换本地凭证
       const data = await request.post('/auth/family/switch', { familyId, setDefault })
       await this.setToken(data.accessToken, data.refreshToken)
@@ -117,6 +129,7 @@ export const useUserStore = defineStore('user', {
       return data
     },
     async changePassword(payload) {
+      if (isHostedPage) throw new Error('Session is managed by the host')
       // 修改密码:后端重签令牌并清除强制改密标记,整体替换本地凭证
       const data = await request.put('/profile/password', payload)
       await this.setToken(data.accessToken, data.refreshToken)
@@ -128,15 +141,16 @@ export const useUserStore = defineStore('user', {
     setBookLevel(level) {
       if (!this.userInfo || !level) return
       this.userInfo = { ...this.userInfo, bookLevel: level }
-      localStorage.setItem('userInfo', JSON.stringify(this.userInfo))
+      if (!isHostedPage) localStorage.setItem('userInfo', JSON.stringify(this.userInfo))
     },
     // 同步本人在线状态偏好(个人设置切换后立即生效,刷新/换设备由登录响应恢复)
     setPresence(status) {
       if (!this.userInfo || !status) return
       this.userInfo = { ...this.userInfo, presenceStatus: status }
-      localStorage.setItem('userInfo', JSON.stringify(this.userInfo))
+      if (!isHostedPage) localStorage.setItem('userInfo', JSON.stringify(this.userInfo))
     },
     setToken(token, refreshToken) {
+      if (isHostedPage) throw new Error('Session is managed by the host')
       tokensTouched = true
       this.token = token
       // 首登强制改密时后端不签发刷新令牌(refreshToken 为 null),归一为空串避免存成 "null"
@@ -156,7 +170,8 @@ export const useUserStore = defineStore('user', {
     logout() {
       tokensTouched = true
       // 通知后端登出(access 与本次会话的 refresh token 一并吊销),再清空本地登录态
-      if (this.token || this.refreshToken) request.post('/auth/logout', { refreshToken: this.refreshToken }).catch(() => {})
+      if (isHostedPage) hostSession('logout', this.token).catch(() => {})
+      else if (this.token || this.refreshToken) request.post('/auth/logout', { refreshToken: this.refreshToken }).catch(() => {})
       this.token = ''
       this.refreshToken = ''
       this.userInfo = null
@@ -173,7 +188,7 @@ export const useUserStore = defineStore('user', {
 
 // 多标签共享登录态:refresh token 每次续期即轮换(旧值作废),另一标签轮换后必须同步到本标签,
 // 否则本标签仍拿旧令牌续期会被判失效、把自己(乃至整个浏览器)登出。storage 事件只在其他标签发写时触发。
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && !isHostedPage) {
   window.addEventListener('storage', (e) => {
     if (e.key !== 'token' && e.key !== 'refreshToken' && e.key !== 'userInfo') return
     const store = useUserStore()

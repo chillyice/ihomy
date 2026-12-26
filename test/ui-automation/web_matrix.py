@@ -1,0 +1,180 @@
+"""按与 Android 相同的页面清单、逻辑尺寸和配色采集 Web 基准。只允许本机虚构实例。"""
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import time
+from urllib.parse import urlsplit
+from matrix_fixture import DEFAULT_INSTANCE, instance_origin, owner_session
+
+from android_matrix import MODES, PAGES, PROFILES, select
+
+REDIRECTS = {
+    "/privacy": "/login", "/anniversary": "/plan", "/reminder": "/plan", "/tree": "/member",
+    "/cascade": "/album", "/games/pool": "/games/eight-ball", "/games/solitaire": "/games/cards/klondike",
+    "/games/spider": "/games/cards/spider", "/tools/bit-pouch": "/bit-pouch/tools",
+    "/bit-pouch/tools/json": "/bit-pouch/tools/format", "/bit-pouch/tools/markup": "/bit-pouch/tools/format",
+    "/bit-pouch/tools/time": "/bit-pouch/tools/timestamp", "/bit-pouch/tools/markdown": "/bit-pouch/tools",
+}
+for code in ("json", "codec", "base", "packet", "subnet", "hash", "generator", "time", "regex", "text", "ops", "jwt"):
+    REDIRECTS["/tools/" + code] = "/bit-pouch/tools/" + code
+
+
+def destination(path):
+    route = urlsplit(path).path
+    for _ in range(2):
+        route = REDIRECTS.get(route, route)
+    return route
+
+
+def viewport(form):
+    width, height, dpi = PROFILES[form]
+    return {"width": round(width * 160 / dpi), "height": round(height * 160 / dpi)}
+
+
+def open_browser_context(browser, base, mode, theme, session):
+    form, shade = mode.split("-")
+    view = viewport(form)
+    user_agent = ("Mozilla/5.0 (Linux; Android 14; " + ("Pixel 5" if form == "phone" else "Pixel Tablet")
+                  + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 "
+                  + ("Mobile " if form == "phone" else "") + "Safari/537.36")
+    prefs = {
+        "ihomy:morning:v1": json.dumps({"enabled": False}),
+        "ihomy-theme": json.dumps({"mode": shade, "theme": theme, "autoMode": False}), **session,
+    }
+    origin = {"origin": base, "localStorage": [{"name": k, "value": v} for k, v in prefs.items()]}
+    ctx = browser.new_context(viewport=view, screen=view, user_agent=user_agent, is_mobile=True, has_touch=True,
+                              locale="zh-CN", timezone_id="Asia/Shanghai", device_scale_factor=1,
+                              color_scheme="dark" if shade == "dusk" else "light", storage_state={"cookies": [], "origins": [origin]},
+                              service_workers="block", accept_downloads=False)
+    ctx.route("**/*", lambda route: route.continue_()
+              if route.request.url.startswith((base + "/", "data:", "blob:")) else route.abort())
+    ctx.route_web_socket("**/*", lambda ws: ws.connect_to_server()
+                         if ws.url.startswith("ws" + base[4:] + "/") else ws.close())
+    return ctx
+
+
+# 不写出正文、用户输入、网址参数、控制台文本、响应内容或任何凭证。
+METRICS = """() => {
+    const doc = document.documentElement, root = document.getElementById("app")
+    const style = getComputedStyle(doc)
+    const variables = ['--color-bg', '--color-bg-2', '--color-card', '--color-card-2',
+        '--color-text', '--color-text-secondary', '--color-text-tertiary', '--color-border', '--color-line',
+        '--color-brand', '--color-brand-text', '--color-danger', '--color-warning', '--color-green',
+        '--color-income', '--color-expense', '--leaf-accent', '--leaf-ink', '--leaf-wash']
+    return {
+        width: innerWidth, height: innerHeight, scrollWidth: doc.scrollWidth,
+        dark: doc.classList.contains('dark'), painted: !!root?.innerText.trim() || !!root?.querySelector('canvas, video'),
+        palette: Object.fromEntries(variables.map(k => [k, style.getPropertyValue(k).trim()])),
+        blocked: !!document.querySelector('.agreement-dialog[open] .actions'),
+        busy: Array.from(document.querySelectorAll('.el-loading-mask, [aria-busy="true"]')).some(el => el.offsetHeight > 0),
+    }
+}"""
+
+
+def review(context, base, mode, label, path, output):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    page = context.new_page()
+    page.set_default_timeout(20000)
+    started = time.monotonic()
+    status, errors, flags = Counter(), [], []
+    page.on("pageerror", lambda _: errors.append(True))
+    page.on("response", lambda r: status.update([r.status]) if r.status >= 400 and r.url.startswith(base + "/") else None)
+    try:
+        page.goto(base + path, wait_until="domcontentloaded", timeout=35000)
+        page.wait_for_function("""() => {
+            const root = document.getElementById('app')
+            return root?.innerText.trim().length > 0 || !!root?.querySelector('canvas, video')
+        }""")
+        try:
+            page.wait_for_load_state("networkidle", timeout=5000)
+        except PlaywrightTimeout:
+            pass
+        page.wait_for_timeout(650)
+        page.evaluate("document.fonts.ready")
+        info = page.evaluate(METRICS)
+        for _ in range(3):
+            if not info["busy"]:
+                break
+            page.wait_for_timeout(1000)
+            info = page.evaluate(METRICS)
+        if not page.url.startswith(base + "/") or urlsplit(page.url).path != destination(path):
+            flags.append("redirect")
+        if info["scrollWidth"] > info["width"] + 1:
+            flags.append("overflow")
+        if info["dark"] != mode.endswith("-dusk") and not destination(path).startswith(("/bit-pouch", "/kada", "/wallpaper")):
+            flags.append("theme")
+        if not info["painted"] or info["busy"]:
+            flags.append("loading")
+        if info["blocked"]:
+            flags.append("consent")
+        if status:
+            flags.append("http")
+        if errors:
+            flags.append("javascript")
+        if path != "/vault" and page.url.startswith(base + "/"):
+            page.screenshot(path=str(output / (label + ".png")), animations="disabled")
+        info.update(page=label, mode=mode, flags=flags, protected=path == "/vault", http=status,
+                    errors=len(errors), seconds=round(time.monotonic() - started, 1))
+        (output / (label + ".json")).write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+        print(mode, label, flags or "captured", info["seconds"], flush=True)
+        return bool(flags)
+    finally:
+        page.close()
+
+
+def run(args, sync_playwright):
+    pages = select(args.pages)
+    auth = set(pages) & set(PAGES["auth"])
+    if auth and auth != set(pages):
+        raise ValueError("登录前后的页面必须分批运行")
+    modes = args.modes.split(",")
+    if not set(modes) <= set(MODES):
+        raise ValueError("未知屏幕配置")
+    credentials = json.loads((args.instance / "accounts.json").read_text(encoding="utf-8"))
+    base = instance_origin(credentials)
+    pending, count = [], 0
+    session = {} if auth else owner_session(base, credentials, pages)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=[
+            "--disable-background-networking", "--mute-audio", "--no-first-run",
+            "--disable-sync", "--disable-component-update", "--disable-features=Translate",
+        ])
+        for mode in modes:
+            directory = args.output / mode
+            directory.mkdir(parents=True, exist_ok=True)
+            ctx = open_browser_context(browser, base, mode, args.theme, session)
+            for label, path in pages.items():
+                if (args.output / "stop").exists():
+                    raise RuntimeError("已按停止标记中断")
+                if args.resume and (directory / (label + ".json")).is_file():
+                    continue
+                try:
+                    needs_review = review(ctx, base, mode, label, path, directory)
+                    count += 1
+                except Exception as error:
+                    print(mode, label, type(error).__name__, flush=True)
+                    needs_review = True
+                if needs_review:
+                    pending.append(mode + "/" + label)
+            ctx.close()
+        browser.close()
+    print("捕获数", count, "需复核", len(pending), *pending)
+    return 1 if pending else 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--instance", type=Path, default=DEFAULT_INSTANCE)
+    parser.add_argument("--pages", required=True, help="分组或页面代号，逗号分隔")
+    parser.add_argument("--modes", default=",".join(MODES))
+    parser.add_argument("--theme", choices=["warm", "guangchen", "liquid"], default="warm")
+    parser.add_argument("--output", type=Path, required=True, help="脱敏截图输出目录")
+    parser.add_argument("--resume", action="store_true", help="仅补采缺失的页面")
+    args = parser.parse_args()
+    from playwright.sync_api import sync_playwright
+    return run(args, sync_playwright)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

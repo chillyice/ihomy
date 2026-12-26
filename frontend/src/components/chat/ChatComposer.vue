@@ -141,21 +141,20 @@
       <div v-loading="callLoading" class="call-members">
         <el-empty v-if="!callLoading && !members.length" :description="$t('chat.call.noMember')" :image-size="60" />
         <el-checkbox-group v-model="callSelected" :max="MAX_PARTICIPANTS - 1" class="call-picks">
-          <div v-for="m in members" :key="m.id" class="call-member-row">
-            <el-checkbox :value="m.id" :aria-label="m.nickname || m.username" />
+          <el-checkbox v-for="m in members" :key="m.id" :value="m.id" :aria-label="m.nickname || m.username" class="call-member-row">
             <el-avatar :size="34">{{ (m.nickname || m.username || 'U').charAt(0) }}</el-avatar>
             <span class="call-member-name">{{ m.nickname || m.username }}</span>
-          </div>
+          </el-checkbox>
         </el-checkbox-group>
       </div>
       <template #footer>
         <div class="call-footer">
           <span class="call-count">{{ $t('chat.call.pickHint', { n: MAX_PARTICIPANTS - 1 }) }}</span>
           <span class="call-footer-btns">
-            <el-button type="primary" :disabled="!callSelected.length" @click="startGroupCall('AUDIO')">
+            <el-button type="primary" :disabled="!connected || !callSelected.length" @click="startGroupCall('AUDIO')">
               {{ $t('chat.call.audio') }}
             </el-button>
-            <el-button type="primary" plain :disabled="!callSelected.length" @click="startGroupCall('VIDEO')">
+            <el-button type="primary" plain :disabled="!connected || !callSelected.length" @click="startGroupCall('VIDEO')">
               {{ $t('chat.call.video') }}
             </el-button>
           </span>
@@ -175,6 +174,7 @@ import { useI18n } from 'vue-i18n'
 import { chatApi, fileApi, memberApi } from '@/api'
 import { useChatStore } from '@/stores/chat'
 import { useCallStore } from '@/stores/call'
+import { isHostedPage } from '@/native/hostSession'
 import { useUserStore } from '@/stores/user'
 import { useChatTextStyle } from '@/composables/useChatTextStyle'
 import { mediaErrorKey } from '@/composables/useWebRTC'
@@ -224,6 +224,10 @@ const linkUrlOk = computed(() => /^https?:\/\//.test(linkUrl.value.trim()) && li
 
 // 分享注入的草稿(其他页面 share() 进来)→ 变待发送卡片
 onMounted(() => {
+  // 宿主只请求显示选择框。必须由本人选成员并点语音或视频才会拨号。
+  if (isHostedPage && new URLSearchParams(window.location.search).get('callPicker') === '1') {
+    openCall()
+  }
   const shared = chatStore.consumeShareCard()
   if (shared) setPending(shared)
 })
@@ -488,18 +492,27 @@ const pickGame = (g) => {
   flex-direction: column;
   gap: 4px;
 }
-.call-member-row {
+.call-picks .call-member-row {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  height: auto;
+  margin-right: 0;
   padding: 6px 8px;
   border-radius: 10px;
+}
+.call-member-row :deep(.el-checkbox__label) {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
 }
 .call-member-row:hover {
   background: var(--color-bg-2);
 }
 .call-member-name {
   flex: 1;
+  font-size: 14px;
+  line-height: 1.5;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -507,6 +520,7 @@ const pickGame = (g) => {
 }
 .call-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -517,7 +531,12 @@ const pickGame = (g) => {
 }
 .call-footer-btns {
   display: flex;
+  margin-left: auto;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.call-footer-btns :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 .game-grid {
   display: grid;

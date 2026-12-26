@@ -3,6 +3,10 @@ name: Android Native build
 on:
   workflow_dispatch:
     inputs:
+      layouts:
+        description: Check Android and Web pages on phone and tablet, light and dark
+        type: boolean
+        default: false
       release:
         description: Build an additional unsigned device APK for offline signing
         type: boolean
@@ -12,6 +16,8 @@ on:
     paths:
       - '.github/workflows/android-native-check.yml'
       - 'frontend/android-native/**'
+      - 'test/ui-automation/**'
+      - 'test/automation/fixtures/**'
       - 'frontend/src/assets/lighting/**'
       - 'frontend/src/assets/morning/**'
       - 'frontend/src/assets/windowdesk/**'
@@ -92,16 +98,136 @@ jobs:
           compression-level: 0
           retention-days: 7
       - name: Build unsigned device APK without test overrides
-        if: ${{ inputs.release == true }}
+        if: ${{ inputs.release == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[unsigned-apk]')) }}
         run: |
           bash gradlew --no-daemon --no-parallel --max-workers=2 --console=plain \
             '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' '-Pkotlin.compiler.execution.strategy=in-process' \
             :app:assembleRelease
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ inputs.release == true }}
+        if: ${{ inputs.release == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[unsigned-apk]')) }}
         with:
           name: ihomy-android-unsigned-${{ github.run_number }}
           path: frontend/android-native/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  layouts:
+    if: inputs.layouts == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[layouts]'))
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: web
+            modes: phone-dawn,phone-dusk,tablet-dawn,tablet-dusk
+          - target: android-phone
+            modes: phone-dawn,phone-dusk
+          - target: android-tablet
+            modes: tablet-dawn,tablet-dusk
+    env:
+      MODES: ${{ matrix.modes }}
+      TARGET: ${{ matrix.target }}
+      TZ: Asia/Shanghai
+      PYTHONUNBUFFERED: 1
+      PYTHONDONTWRITEBYTECODE: 1
+      PYTHONUTF8: 1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ runner.os }}-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build matching API and Web
+        run: |
+          cd backend
+          for backoff in 0 15 45; do
+            sleep "$backoff"
+            if sh ./mvnw --version; then break; fi
+          done
+          sh ./mvnw -q -B -Dmaven.test.skip=true package
+          cd ../frontend
+          npm ci --no-fund --no-audit
+          npm run build -- --mode test > "$RUNNER_TEMP/web-build.log" 2>&1 || {
+            tail -35 "$RUNNER_TEMP/web-build.log"
+            exit 1
+          }
+      - name: Set up disposable family and isolated services
+        run: |
+          python3 -m venv "$RUNNER_TEMP/layout-env"
+          source "$RUNNER_TEMP/layout-env/bin/activate"
+          echo "$RUNNER_TEMP/layout-env/bin" >> "$GITHUB_PATH"
+          python -m pip install --quiet bcrypt==5.1.0 PyYAML==6.0.5
+          python -m unittest discover -s test/ui-automation
+          python test/ui-automation/ci_instance.py
+      - name: Install Chromium and CJK fonts
+        if: matrix.target == 'web'
+        run: |
+          python -m pip install --quiet playwright==1.66.1
+          python -m playwright install --with-deps chromium --only-shell
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: Get this run's test-only APK
+        if: matrix.target != 'web'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ihomy-android-loopback-${{ github.run_number }}
+          path: ${{ runner.temp }}/apk
+      - name: Boot a fresh API 34 AVD and wait for a responsive desktop
+        if: matrix.target != 'web'
+        run: |
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          image='system-images;android-34;google_apis;x86_64'
+          sdkmanager --install 'emulator' 'platform-tools' "$image" > "$RUNNER_TEMP/sdk.log"
+          avdmanager create avd --name ihomy_ci --package "$image" --device pixel_5 <<< no
+          adb start-server
+          nohup emulator -avd ihomy_ci -port 5554 -accel on -gpu software -no-window -no-snapshot \
+            -no-boot-anim -no-audio -no-metrics -camera-back none -camera-front none -timezone Asia/Shanghai \
+            -cores 2 -memory 3072 -netdelay none -netspeed full > "$RUNNER_TEMP/avd.log" 2>&1 </dev/null &
+          timeout 150 adb -s emulator-5554 wait-for-device || { tail -35 "$RUNNER_TEMP/avd.log"; exit 1; }
+          python test/ui-automation/emulator_ready.py --recover-system
+          adb -s emulator-5554 shell 'input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; input keyevent KEYCODE_HOME'
+          adb -s emulator-5554 reverse --no-rebind tcp:19482 tcp:19482
+          adb -s emulator-5554 install -t "$RUNNER_TEMP/apk/app-debug.apk"
+          adb -s emulator-5554 shell cmd package compile -m speed -f top.ihomy.app.reviews26
+      - name: Compare registered routes without storing form fields or vault contents
+        run: bash test/ui-automation/ci_layouts.sh
+      - name: Upload only synthetic screenshots and page metrics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ihomy-layout-${{ matrix.target }}-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/pages/*/*.png
+            ${{ runner.temp }}/pages/*/*.json
+          if-no-files-found: warn
+          compression-level: 1
+          retention-days: 7
+      - name: Stop disposable services
+        if: always()
+        run: |
+          if [[ "$TARGET" != web ]]; then adb -s emulator-5554 emu kill || true; fi
+          if [[ -f data/automation/compose.yml ]]; then
+            docker compose -p ihomy-layout -f data/automation/compose.yml down --volumes
+          fi

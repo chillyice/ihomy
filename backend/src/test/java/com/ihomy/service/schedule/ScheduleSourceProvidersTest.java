@@ -2,21 +2,24 @@ package com.ihomy.service.schedule;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.ihomy.common.LoanLedger;
 import com.ihomy.entity.FamilyFinanceProduct;
 import com.ihomy.entity.FamilyLoan;
 import com.ihomy.entity.Item;
 import com.ihomy.mapper.FamilyFinanceProductMapper;
-import com.ihomy.mapper.FamilyLoanMapper;
+import com.ihomy.entity.FamilyLoanEvent;
 import com.ihomy.mapper.ItemMapper;
 import com.ihomy.mapper.NotificationMapper;
 import com.ihomy.mapper.SysUserMapper;
 import com.ihomy.service.ItemExpiryService;
+import com.ihomy.service.LoanRecordService;
 import com.ihomy.service.NotificationService;
 import com.ihomy.security.SecurityHelper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -36,9 +39,9 @@ class ScheduleSourceProvidersTest {
 
     private static final Long FAMILY = 2L;
 
-    private final FamilyLoanMapper loanMapper = mock(FamilyLoanMapper.class);
+    private final LoanRecordService loanService = mock(LoanRecordService.class);
     private final SecurityHelper securityHelper = mock(SecurityHelper.class);
-    private final LoanScheduleSource loanSource = new LoanScheduleSource(loanMapper, securityHelper);
+    private final LoanScheduleSource loanSource = new LoanScheduleSource(loanService, securityHelper);
 
     private final FamilyFinanceProductMapper financeMapper = mock(FamilyFinanceProductMapper.class);
     private final FinanceScheduleSource financeSource = new FinanceScheduleSource(financeMapper);
@@ -64,6 +67,8 @@ class ScheduleSourceProvidersTest {
         l.setName(name);
         l.setFirstPayDate(firstPayDate);
         l.setMonths(months);
+        l.setAmount(new BigDecimal("12500"));
+        l.setRate(new BigDecimal("3.3"));
         return l;
     }
 
@@ -94,17 +99,19 @@ class ScheduleSourceProvidersTest {
     @Test
     void loanPeriodDateKeepsAnchorDayAndClampsToMonthEnd() {
         LocalDate first = LocalDate.of(2026, 1, 31);
-        assertThat(LoanScheduleSource.periodDate(first, 1)).isEqualTo(LocalDate.of(2026, 1, 31));
-        assertThat(LoanScheduleSource.periodDate(first, 2)).isEqualTo(LocalDate.of(2026, 2, 28));
-        assertThat(LoanScheduleSource.periodDate(first, 3)).isEqualTo(LocalDate.of(2026, 3, 31));
+        var periods = LoanLedger.calculate(loan(1L, "商贷", first, 14), List.of()).rows();
+        assertThat(periods.get(0).dueDate()).isEqualTo(LocalDate.of(2026, 1, 31));
+        assertThat(periods.get(1).dueDate()).isEqualTo(LocalDate.of(2026, 2, 28));
+        assertThat(periods.get(2).dueDate()).isEqualTo(LocalDate.of(2026, 3, 31));
         // 跨年后 2 月仍按首期日号取月末
-        assertThat(LoanScheduleSource.periodDate(first, 14)).isEqualTo(LocalDate.of(2027, 2, 28));
+        assertThat(periods.get(13).dueDate()).isEqualTo(LocalDate.of(2027, 2, 28));
     }
 
     @Test
     void loanPaymentsExpandedOnlyWithinRangeAndTerm() {
         when(securityHelper.hasPermission("loan:view")).thenReturn(true);
-        when(loanMapper.selectList(any())).thenReturn(List.of(loan(1L, "建行房贷", LocalDate.of(2026, 10, 15), 3)));
+        FamilyLoan loan = loan(1L, "建行房贷", LocalDate.of(2026, 10, 15), 3);
+        when(loanService.plans(FAMILY)).thenReturn(List.of(new LoanRecordService.SavedPlan(loan, LoanLedger.calculate(loan, List.of()))));
 
         List<Map<String, Object>> items = new ArrayList<>();
         assertThat(loanSource.available(FAMILY)).isTrue();
@@ -124,7 +131,13 @@ class ScheduleSourceProvidersTest {
     @Test
     void loanStopsAfterTermAndSkipsOutsideRange() {
         when(securityHelper.hasPermission("loan:view")).thenReturn(true);
-        when(loanMapper.selectList(any())).thenReturn(List.of(loan(1L, "车贷", LocalDate.of(2026, 10, 15), 2)));
+        FamilyLoan loan = loan(1L, "车贷", LocalDate.of(2026, 10, 15), 36);
+        FamilyLoanEvent prepay = new FamilyLoanEvent();
+        prepay.setType("PREPAY");
+        prepay.setEffectivePeriod(2);
+        prepay.setAmount(loan.getAmount());
+        when(loanService.plans(FAMILY)).thenReturn(List.of(
+                new LoanRecordService.SavedPlan(loan, LoanLedger.calculate(loan, List.of(prepay)))));
 
         List<Map<String, Object>> onlyNovember = new ArrayList<>();
         loanSource.append(FAMILY, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), onlyNovember);

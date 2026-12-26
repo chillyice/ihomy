@@ -49,7 +49,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { bookApi } from '@/api'
 import { useUserStore } from '@/stores/user'
-import { syncLoanRepaysFromServer } from '@/composables/useLoanRepays'
+import { syncLoanRepays } from '@/composables/useLoanRepays'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import BookDaily from '@/views/book/BookDaily.vue'
@@ -127,15 +127,10 @@ const syncLevel = async () => {
   if (data?.level) userStore.setBookLevel(data.level)
 }
 
-// 贷款绑定还款账户后,已到期月供由前端按流水补记(后端幂等);只读档位不写
-const syncDueRepays = async () => {
-  if (!userStore.isLoggedIn || !userStore.canWriteBook) return
-  await syncLoanRepaysFromServer().catch(() => 0)
-}
-
 const boot = async () => {
   await syncLevel()
-  await syncDueRepays()
+  // 直接进入贷款页时，该页负责对账。
+  if (tab.value !== 'loan') await syncLoanRepays().catch(() => null)
   ready.value = true
 }
 

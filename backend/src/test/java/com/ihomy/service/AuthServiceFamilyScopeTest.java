@@ -1,5 +1,7 @@
 package com.ihomy.service;
 
+import com.ihomy.common.BizException;
+import com.ihomy.controller.AuthController;
 import com.ihomy.entity.Family;
 import com.ihomy.entity.SysUser;
 import com.ihomy.entity.SysUserRole;
@@ -8,6 +10,7 @@ import com.ihomy.mapper.InvitationCodeMapper;
 import com.ihomy.mapper.SysRoleMapper;
 import com.ihomy.mapper.SysUserMapper;
 import com.ihomy.mapper.SysUserRoleMapper;
+import com.ihomy.security.AuthCookie;
 import com.ihomy.security.JwtUtils;
 import com.ihomy.security.SecurityHelper;
 import io.jsonwebtoken.Claims;
@@ -15,6 +18,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.lang.reflect.Field;
@@ -22,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -56,6 +62,7 @@ class AuthServiceFamilyScopeTest {
         set("secret", SECRET);
         set("accessExpire", 7200L);
         set("refreshExpire", 604800L);
+        set("widgetExpire", 2592000L);
         jwtUtils.init();
         sysUserMapper = mock(SysUserMapper.class);
         sysRoleMapper = mock(SysRoleMapper.class);
@@ -94,6 +101,55 @@ class AuthServiceFamilyScopeTest {
 
     private void stubMember(Long familyId, String role) {
         when(sysRoleMapper.selectRoleCodeByUserAndFamily(6L, familyId)).thenReturn(role);
+    }
+
+    @Test
+    void 介质签发取已验证的请求家庭且复核角色() {
+        SysUser session = user();
+        session.setFamilyId(2L);
+        when(valueOps.get(CUR_FAMILY_PREFIX + 6L)).thenReturn("1");
+        stubMember(2L, "MEMBER");
+        Claims widget = jwtUtils.parse(service.widgetToken(session).get("refreshToken"));
+        Claims wallpaper = jwtUtils.parse(service.wallpaperToken(session).get("refreshToken"));
+        assertThat(widget.get("role", String.class)).isEqualTo("MEMBER");
+        assertThat(widget.get("familyId", Long.class)).isEqualTo(2L);
+        assertThat(wallpaper.get("familyId", Long.class)).isEqualTo(2L);
+
+        stubMember(2L, null);
+        assertThatThrownBy(() -> service.widgetToken(session)).isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> service.wallpaperToken(session)).isInstanceOf(BizException.class);
+    }
+
+    @Test
+    void 卡片续期不产生主会话或文件凭证_移出后拒绝介质续期() {
+        when(sysUserMapper.selectById(6L)).thenReturn(user());
+        stubMember(1L, "OWNER");
+        stubMember(2L, "MEMBER");
+        String token = jwtUtils.generateWidgetToken(6L, "multi", "OWNER", 2L);
+        var controller = new AuthController(service, securityHelper, null, null, new AuthCookie(), null);
+        var response = new MockHttpServletResponse();
+        var result = controller.refresh(Map.of("refreshToken", token), new MockHttpServletRequest(), response);
+        Map<String, Object> data = result.getData();
+        assertThat(response.getHeader("Set-Cookie")).isNull();
+        assertThat(data).doesNotContainKeys("user", "shareToken");
+        assertThat(data.get("accessToken")).isEqualTo(data.get("refreshToken"));
+        Claims renewed = jwtUtils.parse((String) data.get("refreshToken"));
+        assertThat(renewed.get("type", String.class)).isEqualTo("WIDGET");
+        assertThat(renewed.get("role", String.class)).isEqualTo("MEMBER");
+        assertThat(renewed.get("familyId", Long.class)).isEqualTo(2L);
+        stubMember(2L, null);
+        assertThatThrownBy(() -> service.refresh(token)).isInstanceOf(BizException.class);
+        String wallpaper = jwtUtils.generateWallpaperToken(6L, "multi", 2L);
+        assertThatThrownBy(() -> service.refresh(wallpaper)).isInstanceOf(BizException.class);
+    }
+
+    @Test
+    void 旧普通令牌无快照沿用最近家庭() {
+        when(sysUserMapper.selectById(6L)).thenReturn(user());
+        when(valueOps.get(CUR_FAMILY_PREFIX + 6L)).thenReturn("2");
+        stubMember(2L, "MEMBER");
+        var data = service.refresh(jwtUtils.generateRefreshToken(6L, "multi", null));
+        assertThat(jwtUtils.parse((String) data.get("accessToken")).get("familyId", Long.class)).isEqualTo(2L);
     }
 
     @Test

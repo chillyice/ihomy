@@ -21,7 +21,7 @@ def weather():
     return {f'ihomy:weather:now:{coords}': current, f'ihomy:weather:detail:{coords}': detail}
 
 
-def prepare_services(request):
+def prepare_private_samples(request):
     entries = {item['name'] for item in request('/vault/list')}
     for visibility in ['FAMILY', 'PRIVATE']:
         name = 'QA ' + visibility
@@ -30,6 +30,10 @@ def prepare_services(request):
                                     'visibility': visibility, 'password': 'QA-sample-' + visibility})
     if not any(item['cards'] == ['steps_7d'] for item in request('/health/share')):
         request('/health/share', body={'cards': ['steps_7d'], 'includeSensitive': False})
+
+
+def prepare_services(request):
+    prepare_private_samples(request)
     if not request('/ai/assistant/conversation')['messages']:
         request('/ai/assistant/chat', body={'text': 'QA 早餐安排'})
     garden = request('/garden')

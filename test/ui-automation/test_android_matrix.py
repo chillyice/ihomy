@@ -1,0 +1,142 @@
+"""对页面检查工具进行离线测试，无需安装 Android SDK。"""
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+import android_matrix as matrix
+
+
+class MatrixTests(unittest.TestCase):
+    def setUp(self):
+        self.pkg = "top.ihomy.app.qa"
+        self.device = matrix.ReviewDevice("adb", "emulator-5554", self.pkg)
+
+    def test_masked_input_regression_is_detected_without_password_access(self):
+        def dump(toggle=False, focus=False, visible=False):
+            action = "隐藏" if visible else "显示"
+            label = f'<node package="{self.pkg}" text="{action}" bounds="[195,4][220,69]"/>' if toggle else ""
+            mask, value = ("false", "Probe83") if visible else ("true", "")
+            return (f'<hierarchy><node package="{self.pkg}" class="android.widget.EditText" password="{mask}" '
+                    f'enabled="true" focused="{str(focus).lower()}" text="{value}" bounds="[11,5][210,69]"/>'
+                    f'{label}<node package="other" text="显示"/></hierarchy>').encode()
+
+        with patch.object(self.device, "call", side_effect=[
+            dump(), dump(focus=True), dump(True), dump(True, True, True), dump(True, True), dump(),
+        ]), \
+                patch.object(self.device, "shell") as shell:
+            self.device.probe_password()
+            self.assertIn("input text Probe83", shell.call_args_list[1].args[0])
+            self.assertTrue(all(self.device.guard in call.args[0] for call in shell.call_args_list))
+            self.assertEqual(2, sum("input tap 207 36" in c.args[0] for c in shell.call_args_list))
+        with patch.object(self.device, "call", side_effect=[dump(), dump(focus=True), dump(True), dump(True)]), \
+                patch.object(self.device, "shell"):
+            with self.assertRaisesRegex(RuntimeError, "未正确显示"):
+                self.device.probe_password()
+        with patch.object(self.device, "call", side_effect=[dump(), dump(focus=True), dump(focus=True)]), \
+                patch.object(self.device, "shell"):
+            with self.assertRaisesRegex(RuntimeError, "输入后仍为空"):
+                self.device.probe_password()
+
+    def test_adb_failure_stays_retryable_without_recording_arguments(self):
+        failure = subprocess.CalledProcessError(1, ["adb", "shell", "temporary-fixture-link"])
+        with patch("android_matrix.subprocess.check_output", side_effect=failure):
+            with self.assertRaises(subprocess.SubprocessError) as caught:
+                self.device.call("shell", "temporary-fixture-link")
+        self.assertNotIn("temporary-fixture-link", str(caught.exception))
+
+    def test_late_cold_start_requires_a_live_focused_application(self):
+        launcher = "mCurrentFocus=Window{1 u0 com.android.launcher/com.android.launcher.Main}"
+        with patch.object(matrix.time, "sleep"), patch.object(self.device, "shell", return_value="107") as shell, \
+                patch.object(self.device, "focus", side_effect=[launcher, self.pkg + "/.MainActivity"]):
+            self.device.confirm_startup("Status: timeout")
+            shell.assert_called_once_with(f"pidof {self.pkg} || true")
+        with patch.object(self.device, "focus", return_value=launcher), patch.object(self.device, "shell", return_value=""):
+            with self.assertRaises(RuntimeError):
+                self.device.confirm_startup("Status: timeout")
+        with self.assertRaises(RuntimeError):
+            self.device.confirm_startup("Error: not found")
+
+    def test_do_not_cold_start_during_severe_memory_pressure(self):
+        with patch.object(matrix, "windows_available_mib", side_effect=[340, 1070, 1700]), \
+                patch.object(matrix.time, "sleep") as pause:
+            matrix.wait_for_cold_start()
+            self.assertEqual(pause.call_count, 2)
+
+    def test_isolated_app_only(self):
+        for serial, app in [("emulator-5554", "top.ihomy.app"), ("ABCD", self.pkg), ("emulator-5554", "top.ihomy.app.qa;id")]:
+            with self.assertRaises(ValueError):
+                matrix.ReviewDevice("adb", serial, app)
+
+    def test_known_paths_are_local_and_labels_unique(self):
+        names = [name for group in matrix.PAGES.values() for name in group]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertFalse(set(names) & set(matrix.PAGES))
+        for name, path in matrix.select(",".join(matrix.PAGES)).items():
+            self.assertRegex(name, r"^[A-Za-z0-9-]+$")
+            self.assertRegex(path, r"^/[^/]")
+        with self.assertRaises(ValueError):
+            matrix.select("../../home")
+        with self.assertRaises(ValueError):
+            self.device.intent("//example.org")
+
+    def test_display_state(self):
+        self.assertEqual(matrix.display_override("Physical size: 1080x2340", "size"), "reset")
+        custom = "Physical size: 1080x2340\nOverride size: 800x600\nOverride density: 230"
+        self.assertEqual(matrix.display_override(custom, "size"), "800x600")
+        self.assertEqual(matrix.display_override(custom, "density"), "230")
+
+    def test_protected_and_password_content_is_not_persisted(self):
+        xml = f"""<hierarchy rotation="0">
+          <node package="{self.pkg}" text="解锁" />
+          <node package="{self.pkg}" password="true" text="example-private" />
+          <node package="example" text="external" />
+        </hierarchy>""".encode()
+        with patch.object(self.device, "call", return_value=xml) as adb, tempfile.TemporaryDirectory() as folder:
+            target = Path(folder)
+            words, flagged = self.device.review("phone-dawn", "vault", "/vault", None, target)
+            self.assertNotIn("screencap", adb.call_args.args[-1])
+            self.assertEqual(words, "解锁")
+            self.assertFalse(flagged)
+            self.assertEqual([x.name for x in target.iterdir()], ["vault.json"])
+            record = (target / "vault.json").read_text("utf-8")
+            self.assertTrue(json.loads(record)["protected"])
+            self.assertNotIn("解锁", record)
+            self.assertNotIn("private", record)
+
+    def test_loading_stale_and_truncated_frames(self):
+        tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="加载中…" class="android.widget.ProgressBar"/></hierarchy>')
+        _, flags = matrix.inspect_tree(tree, "anniversary", self.pkg)
+        self.assertEqual(flags, ["loading", "progress", "unexpected-page"])
+        with self.assertRaises(RuntimeError):
+            matrix.split_dump(b"<hierarchy/>" + matrix.PNG + b"incomplete", False)
+
+    def test_detect_blocked_access_before_writing_credentials_or_screenshots(self):
+        for label in ["暂时无法确认协议版本，请检查网络后重试。", "不同意，退出登录", "欢迎回家 注册"]:
+            tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{label}"/></hierarchy>')
+            with self.assertRaises(matrix.AccountNotReady):
+                matrix.inspect_tree(tree, "home", self.pkg)
+
+    def test_restore_even_when_capture_fails(self):
+        screen = "Physical size: 1080x2340\nPhysical density: 440\nOverride density: 384"
+        with patch.object(self.device, "shell", return_value=screen) as shell, \
+                patch.object(self.device, "check", return_value={}), \
+                patch.object(self.device, "prepare", side_effect=RuntimeError("test")), \
+                tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(RuntimeError, "test"):
+                matrix.run(self.device, {"home": "/home"}, ["phone-dawn"], "warm", Path(folder), False)
+            self.assertIn("wm density 384; wm size reset", shell.call_args_list[-2].args[0])
+
+    def test_incident_delta_excludes_history(self):
+        old = f"01:20 am_anr: [3,0,{self.pkg}]"
+        new = f"02:10 am_crash: [4,0,{self.pkg}]"
+        with patch.object(self.device, "shell", side_effect=[old, old + "\n" + new + "\n02:20 am_anr: [5,0,other]"]):
+            before = self.device.incidents()
+            self.assertEqual(list(self.device.incidents() - before), [new])
+
+
+if __name__ == "__main__":
+    unittest.main()
