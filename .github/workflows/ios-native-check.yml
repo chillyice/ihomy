@@ -187,7 +187,7 @@ jobs:
           xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
             -resultBundlePath "$RUNNER_TEMP/layout-test.xcresult" \
             -destination "platform=iOS Simulator,id=$PHONE_ID" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
-            -parallel-testing-enabled NO test-without-building CODE_SIGNING_ALLOWED=NO
+            -parallel-testing-enabled NO -only-testing:IhomyTests test-without-building CODE_SIGNING_ALLOWED=NO
       - name: Collect synthetic phone layout screenshots
         id: phone_layouts
         if: ${{ !cancelled() && matrix.device == 'phone' && steps.sim.outcome == 'success' }}
@@ -223,6 +223,16 @@ jobs:
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
+      - name: Tap all settings entries and return
+        if: ${{ !cancelled() && !inputs.hosted && steps.sim.outcome == 'success' }}
+        working-directory: frontend/ios-native
+        run: |
+          id="$PHONE_ID"
+          if [[ "${{ matrix.device }}" == tablet ]]; then id="$PAD_ID"; fi
+          xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
+            -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/ihomy-sim" \
+            -parallel-testing-enabled NO -only-testing:IhomyUITests \
+            test-without-building CODE_SIGNING_ALLOWED=NO
       - name: Show failing page and assertion
         if: ${{ failure() && !cancelled() }}
         run: |

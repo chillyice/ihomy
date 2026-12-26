@@ -3,8 +3,34 @@ import UIKit
 import XCTest
 @testable import Ihomy
 
+/// 模拟一次登录的协议状态。URLProtocol 回调可在不同队列并行触发。
+private final class LayoutAgreementState: @unchecked Sendable {
+    private let lock = NSLock()
+    private var accepted = false
+
+    func setAccepted(_ value: Bool) {
+        lock.withLock { accepted = value }
+    }
+
+    var isAccepted: Bool { lock.withLock { accepted } }
+}
+
 /// 用模拟器本身的窗口和安全区，分别渲染 iPhone 与 iPad。仅使用内存会话和固定测试数据。
 final class NativeLayoutTests: XCTestCase {
+    @MainActor
+    func testSettingsIconSheetContainsBothAppearances() throws {
+        XCTAssertEqual(SettingsPanelID.allCases.count, 14)
+        func image(_ style: UIUserInterfaceStyle) throws -> Data {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            let sheet = try XCTUnwrap(UIImage(named: "SettingsSymbols", in: .main, compatibleWith: traits))
+            XCTAssertEqual(sheet.size.width, sheet.size.height)
+            return try XCTUnwrap(sheet.pngData())
+        }
+        let light = try image(.light)
+        let dark = try image(.dark)
+        XCTAssertNotEqual(light, dark)
+    }
+
     @MainActor
     func testNativePagesInBothModes() async throws {
         try await comparePages(hosted: [])
@@ -64,6 +90,8 @@ final class NativeLayoutTests: XCTestCase {
         }
         samples["/store/agreement"] = ["userId": 73001, "accepted": false,
                                         "policy": try XCTUnwrap(fixtures["/public/store/policy"])]
+        samples["/accepted-agreement"] = ["userId": 73001, "accepted": true,
+                                           "policy": try XCTUnwrap(fixtures["/public/store/policy"])]
         var visitor = try XCTUnwrap(samples["/public/home"] as? [String: Any])
         visitor["modules"] = fixtures["/home/modules"]
         var household = visitor
@@ -122,6 +150,16 @@ final class NativeLayoutTests: XCTestCase {
         XCTAssertFalse(try decode("/file/family/list", [StorageFamilyFile].self).isEmpty)
         let plan = try decode("/item/floor-plan", ItemFloorPlanResponse.self)
         XCTAssertEqual(plan.safeRooms.count, 1)
+        let policyResponse = try decode("/store/agreement", AgreementResponse.self)
+        let policy = try XCTUnwrap(policyResponse.policy)
+        let profile = try decode("/store/profile", StoreProfile.self)
+        XCTAssertTrue(StoreAccountContent.matchesScope(policy: policy, profile: profile, userID: 73001, familyID: 73001))
+        XCTAssertFalse(StoreAccountContent.matchesScope(policy: policy, profile: profile, userID: 73001, familyID: 73002))
+        XCTAssertEqual(try decode("/points/rules", [SettingsPointsRule].self).count, 22)
+        XCTAssertFalse(try decode("/ai/models", [SettingsAiModel].self).isEmpty)
+        XCTAssertFalse(try decode("/ai/features", [SettingsAiFeature].self).isEmpty)
+        XCTAssertTrue(try decode("/weather/credentials", [SettingsWeatherCredential].self).contains { $0.status == 1 })
+        let consent = LayoutAgreementState()
         StubURLProtocol.handler = { request in
             if request.url?.path == "/files/automation/reading.txt" {
                 return .init(status: 200, body: Data("第一章 早餐\n牛奶与燕麦。\n第二章 散步\n公园见。".utf8))
@@ -134,12 +172,17 @@ final class NativeLayoutTests: XCTestCase {
             }
             let data: String
             if url.path == "/api/auth/login" {
+                consent.setAccepted(false)
                 data = """
                 {"accessToken":"\(access)","refreshToken":"\(refresh)","expiresIn":3600,
                  "user":{"id":73001,"username":"owner","nickname":"QA owner","role":"OWNER","familyId":73001,"bookLevel":"MANAGE"}}
                 """
             } else {
                 var key = String(url.path.dropFirst(4))
+                if key == "/store/agreement" {
+                    if request.httpMethod == "POST" { consent.setAccepted(true) }
+                    if consent.isAccepted { key = "/accepted-agreement" }
+                }
                 if key == "/public/home" {
                     key = request.value(forHTTPHeaderField: "Authorization") == nil ? "/visitor-home" : "/member-home"
                 }
@@ -321,6 +364,7 @@ final class NativeLayoutTests: XCTestCase {
             await env.session.accountGate.accept(in: env, checked: true, version: version)
             XCTAssertEqual(env.session.accountGate.phase, .ready)
             XCTAssertFalse(env.api.usesSiteOrigin)
+            XCTAssertTrue(consent.isAccepted)
             try await render(NativeMemberShell(), env: env, in: window, to: directory, name: prefix + "-home")
             // 通过真实路由解析和手机/平板外壳验证导航、底栏、安全区，避免单独渲染子视图漏掉这些差异。
             for (name, path) in pages {

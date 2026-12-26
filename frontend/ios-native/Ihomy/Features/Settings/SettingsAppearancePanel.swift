@@ -16,7 +16,7 @@ struct SettingsAppearancePanel: View {
     }
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 14) {
             SettingsThemeCard().id("theme")
             SettingsWarmBackgroundCard(warmBg: warmBg)
             if lightAvailable {

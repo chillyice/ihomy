@@ -35,15 +35,11 @@ struct DiaryBookView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let available = max(1, geo.size.width - (mobile ? 16 : 48))
-            let single = mobile || available < (DiaryConstants.paperWidth * 2 + 10) * 0.8
-            let spreadWidth = DiaryConstants.paperWidth * 2
-            let baseWidth = single ? DiaryConstants.paperWidth : spreadWidth
+            let available = max(1, geo.size.width - (mobile ? 40 : 64))
+            let single = mobile || available < DiaryConstants.spreadWidth * 0.8
+            let baseWidth = single ? DiaryConstants.paperWidth : DiaryConstants.spreadWidth
             let scale = min(1, available / baseWidth)
             VStack(spacing: 10) {
-                if !entries.isEmpty && !loading {
-                    bookToolbar(single: single, frameWidth: single ? DiaryConstants.paperWidth * scale : spreadWidth * scale)
-                }
                 if let errorText {
                     ErrorBanner(message: errorText) { refreshToken += 1 }
                         .padding(.horizontal, 16)
@@ -60,8 +56,15 @@ struct DiaryBookView: View {
                     }
                     Spacer()
                 } else if !pages.isEmpty {
-                    bookStage(single: single, scale: scale)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ScrollView {
+                        VStack(spacing: 18) {
+                            bookStage(single: single, scale: scale)
+                            bookToolbar(single: single, frameWidth: baseWidth * scale)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, mobile ? 8 : 16)
+                        .padding(.bottom, 24)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -124,64 +127,27 @@ struct DiaryBookView: View {
         let total = pages.count
         let (start, end) = pageRange(single: single, total: total)
         let indicator: String
-        if single {
-            indicator = "第 \(min(pos + 1, total)) 页 / 共 \(total) 页"
+        if start == end {
+            indicator = "第 \(start + 1) 页 / 共 \(total) 页"
         } else {
-            indicator = "第 \(start + 1)-\(end) 页 / 共 \(total) 页"
+            indicator = "第 \(start + 1)-\(end + 1) 页 / 共 \(total) 页"
         }
-        return HStack(spacing: 8) {
-            Button {
-                goPrev(single: single)
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 32, height: 30)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: mobile ? 6 : 14) {
+                previousButton(single)
+                contentsButton(single)
+                pageIndicator(indicator)
+                nextButton(single, total)
             }
-            .buttonStyle(DiaryPaperButtonStyle(palette: palette))
-            .disabled(!canPrev(single: single))
-            .opacity(canPrev(single: single) ? 1 : 0.4)
-            .accessibilityLabel("上一页")
-
-            Button {
-                goNext(single: single, total: total)
-            } label: {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 32, height: 30)
-            }
-            .buttonStyle(DiaryPaperButtonStyle(palette: palette))
-            .disabled(!canNext(single: single, total: total))
-            .opacity(canNext(single: single, total: total) ? 1 : 0.4)
-            .accessibilityLabel("下一页")
-
-            Menu {
-                ForEach(entries.indices, id: \.self) { index in
-                    let entry = entries[index]
-                    let startPage = DiaryLayout.startPage(of: index, in: entries)
-                    Button("\(DiaryFormat.dateLabel(entry)) · \(DiaryLayout.pageCount(for: entry)) P") {
-                        jump(to: startPage, single: single)
-                    }
+            .fixedSize(horizontal: true, vertical: false)
+            VStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    previousButton(single)
+                    contentsButton(single)
+                    nextButton(single, total)
                 }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "list.bullet")
-                        .font(.system(size: 12))
-                    Text("目录")
-                        .font(.system(size: 12))
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-                }
-                .foregroundStyle(palette.textSecondary)
-                .padding(.horizontal, 10)
-                .frame(height: 30)
+                pageIndicator(indicator)
             }
-            .buttonStyle(DiaryPaperButtonStyle(palette: palette))
-
-            Spacer(minLength: 4)
-            Text(indicator)
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -195,30 +161,78 @@ struct DiaryBookView: View {
             }
         }
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(palette.border, lineWidth: 1))
-        .padding(.top, 8)
+    }
+
+    private func previousButton(_ single: Bool) -> some View {
+        Button { goPrev(single: single) } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.left")
+                Text("上一页")
+            }
+            .font(.system(size: 12))
+            .padding(.horizontal, 9)
+            .frame(minHeight: mobile ? 44 : 32)
+        }
+        .buttonStyle(DiaryPaperButtonStyle(palette: palette))
+        .disabled(!canPrev(single: single))
+        .opacity(canPrev(single: single) ? 1 : 0.4)
+    }
+
+    private func nextButton(_ single: Bool, _ total: Int) -> some View {
+        Button { goNext(single: single, total: total) } label: {
+            HStack(spacing: 4) {
+                Text("下一页")
+                Image(systemName: "chevron.right")
+            }
+            .font(.system(size: 12))
+            .padding(.horizontal, 9)
+            .frame(minHeight: mobile ? 44 : 32)
+        }
+        .buttonStyle(DiaryPaperButtonStyle(palette: palette))
+        .disabled(!canNext(single: single, total: total))
+        .opacity(canNext(single: single, total: total) ? 1 : 0.4)
+    }
+
+    private func contentsButton(_ single: Bool) -> some View {
+        Menu {
+            ForEach(entries.indices, id: \.self) { index in
+                let entry = entries[index]
+                Button("\(DiaryFormat.dateLabel(entry)) · \(DiaryLayout.pageCount(for: entry)) 页") {
+                    jump(to: DiaryLayout.startPage(of: index, in: entries), single: single)
+                }
+            }
+        } label: {
+            Label("目录", systemImage: "book")
+                .font(.system(size: 12))
+                .padding(.horizontal, 8)
+                .frame(minHeight: mobile ? 44 : 32)
+        }
+        .buttonStyle(DiaryPaperButtonStyle(palette: palette))
+    }
+
+    private func pageIndicator(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: mobile ? 12 : 13))
+            .monospacedDigit()
+            .foregroundStyle(palette.textSecondary)
+            .lineLimit(1)
     }
 
     // MARK: - 书页
 
     private func bookStage(single: Bool, scale: CGFloat) -> some View {
-        ScrollView([.horizontal, .vertical]) {
-            Group {
-                if single {
-                    singlePageView(scale: scale)
-                } else {
-                    spreadView(scale: scale)
-                }
+        Group {
+            if single {
+                singlePageView(scale: scale)
+            } else {
+                spreadView(scale: scale)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity)
-            .id(stageKey(single: single))
-            .transition(.asymmetric(
-                insertion: .offset(x: CGFloat(flipDirection >= 0 ? 28 : -28)).combined(with: .opacity),
-                removal: .offset(x: CGFloat(flipDirection >= 0 ? -28 : 28)).combined(with: .opacity)
-            ))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .id(stageKey(single: single))
+        .transition(.asymmetric(
+            insertion: .offset(x: CGFloat(flipDirection >= 0 ? 28 : -28)).combined(with: .opacity),
+            removal: .offset(x: CGFloat(flipDirection >= 0 ? -28 : 28)).combined(with: .opacity)
+        ))
     }
 
     private func stageKey(single: Bool) -> String {
@@ -235,7 +249,7 @@ struct DiaryBookView: View {
     private func spreadView(scale: CGFloat) -> some View {
         let leftIndex = (pos / 2) * 2
         let rightIndex = leftIndex + 1
-        HStack(spacing: 2) {
+        HStack(spacing: 10 * scale) {
             if leftIndex < pages.count {
                 scaledPage(pages[leftIndex], isLeft: true, scale: scale, single: false)
             } else {
@@ -256,10 +270,12 @@ struct DiaryBookView: View {
             let canEdit = DiaryFormat.canEdit(entry, session: env.session)
             DiaryPageView(
                 entry: entry,
-                entryIndex: page.entryIndex,
+                pageNumber: single ? min(pos + 1, pages.count) : (pos / 2) * 2 + (isLeft ? 1 : 2),
                 pageIndex: page.pageIndex,
                 isLeft: isLeft && !single,
+                single: single,
                 canEdit: canEdit,
+                canDelete: DiaryFormat.canDelete(entry, session: env.session),
                 loggedIn: loggedIn,
                 onEdit: { editingId = String(entry.id) },
                 onDelete: { deleteTarget = entry },
@@ -293,7 +309,7 @@ struct DiaryBookView: View {
             ? UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 14, bottomTrailingRadius: 3, topTrailingRadius: 3, style: .continuous)
             : UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: 14, topTrailingRadius: 14, style: .continuous)
         return shape
-            .fill(palette.isWarmDusk ? Color(hex: 0x3A332B) : (palette.isWarm ? Color(hex: 0xF3EAD6) : palette.cardSecondary))
+            .fill(palette.card)
             .frame(width: DiaryConstants.paperWidth * scale, height: (56 + DiaryConstants.pageHeight + 36) * scale)
             .overlay(shape.strokeBorder(Color.black.opacity(0.06), lineWidth: 1))
     }
@@ -371,7 +387,8 @@ struct DiaryBookView: View {
                 }
             }
             guard !Task.isCancelled, target == targetKey else { return }
-            filtered.sort { ($0.createdAt ?? "") < ($1.createdAt ?? "") }
+            // 服务端按最新优先返回，与 Web 一致。另查的旧日记按时间插回原位。
+            filtered.sort { ($0.createdAt ?? "") > ($1.createdAt ?? "") }
             entries = filtered
             pages = DiaryLayout.bookPages(filtered)
             if loadedTarget != target, let entryId, let requested = Int64(entryId),

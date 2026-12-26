@@ -20,7 +20,16 @@ struct IhomyApp: App {
                 // XCTest 独立挂载内存会话，测试宿主不发起生产登录、自动备份或天气请求。
                 Color.clear
             } else {
+                #if DEBUG && targetEnvironment(simulator)
+                if ProcessInfo.processInfo.arguments.contains("--test-settings-directory") {
+                    SettingsDirectoryProbe().environment(env)
+                        .preferredColorScheme(env.theme.preferredColorScheme)
+                } else {
+                    appContent
+                }
+                #else
                 appContent
+                #endif
             }
         }
     }

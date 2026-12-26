@@ -123,15 +123,29 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: top.ihomy.app.tests
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Ihomy.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Ihomy
         BUNDLE_LOADER: $(TEST_HOST)
+  IhomyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: IhomyUITests
+    dependencies:
+      - target: Ihomy
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: top.ihomy.app.directorytests
+        TEST_TARGET_NAME: Ihomy
 schemes:
   Ihomy:
     build:
       targets:
         Ihomy: all
         IhomyTests: [test]
+        IhomyUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - name: IhomyTests
+        - name: IhomyUITests

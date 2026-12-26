@@ -70,6 +70,54 @@ enum DiaryConstants {
     static let spreadWidth: CGFloat = 1002
 }
 
+/// 与 diaryPaper.css 的纸纹洗色、页边印线和 28 点横线保持一致。
+struct DiaryPaperBackground: View {
+    let palette: ThemePalette
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            palette.card
+            if palette.isWarm {
+                Image("PaperGrain").resizable(resizingMode: .tile).opacity(0.09)
+                HStack(spacing: 3) {
+                    Rectangle().frame(width: 1)
+                    Rectangle().frame(width: 1)
+                }
+                .foregroundStyle(palette.danger.opacity(0.3))
+                .padding(.leading, 13)
+            } else {
+                Rectangle().fill(palette.brand.opacity(0.29)).frame(width: 1).padding(.leading, 16)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+struct DiaryPaperLines: View {
+    let palette: ThemePalette
+    var breaks = false
+
+    var body: some View {
+        Canvas { context, size in
+            var y = DiaryConstants.lineHeight
+            while y <= size.height {
+                let rect = CGRect(x: 24, y: y - 1, width: max(0, size.width - 48), height: 1)
+                context.fill(Path(rect), with: .color(palette.brand.opacity(0.21)))
+                y += DiaryConstants.lineHeight
+            }
+            if breaks {
+                var boundary = DiaryConstants.pageHeight
+                while boundary <= size.height {
+                    let rect = CGRect(x: 12, y: boundary - 2, width: max(0, size.width - 24), height: 2)
+                    context.fill(Path(rect), with: .color(palette.brand.opacity(0.42)))
+                    boundary += DiaryConstants.pageHeight
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 struct DiaryMood: Hashable {
     let emoji: String
     let label: String
@@ -213,15 +261,21 @@ enum DiaryLayout {
         return count == 0 ? 0 : Int(ceil(Double(count) / 4.0))
     }
 
-    static func pageCount(for entry: DiaryItem) -> Int {
-        let linePages = textPageCount(for: entry)
-        let strokes = DiaryDoodleData.parse(entry.doodle).strokes
-        let extent = DiaryDoodleDrawing.extent(strokes)
-        let doodlePages = extent > 0 ? Int(ceil(extent / Double(DiaryConstants.pageHeight))) : 0
-        return max(1, linePages + imagePageCount(for: entry), doodlePages)
+    static func paperCount(content: String, strokes: [DiaryDoodleStroke]) -> Int {
+        let text = (wrappedLineCount(content) + DiaryConstants.linesPerPage - 1) / DiaryConstants.linesPerPage
+        let drawn = Int(ceil(DiaryDoodleDrawing.extent(strokes) / DiaryConstants.pageHeight))
+        return max(1, text, drawn)
     }
 
-    /// 拼接所有条目的页面；条目之间不插空白页，仅总页数为奇数时末尾补一张空白页。
+    static func paperCount(for entry: DiaryItem) -> Int {
+        paperCount(content: entry.content ?? "", strokes: DiaryDoodleData.parse(entry.doodle).strokes)
+    }
+
+    static func pageCount(for entry: DiaryItem) -> Int {
+        paperCount(for: entry) + imagePageCount(for: entry)
+    }
+
+    /// 双页模式只在排版时留白，手机不会多出没有内容的一页。
     static func bookPages(_ entries: [DiaryItem]) -> [DiaryBookPage] {
         var pages: [DiaryBookPage] = []
         for (index, entry) in entries.enumerated() {
@@ -229,9 +283,6 @@ enum DiaryLayout {
             for p in 0..<count {
                 pages.append(DiaryBookPage(entryIndex: index, pageIndex: p, first: p == 0))
             }
-        }
-        if pages.count % 2 == 1 {
-            pages.append(DiaryBookPage(entryIndex: -1, pageIndex: 0, first: false))
         }
         return pages
     }
@@ -260,7 +311,14 @@ enum DiaryFormat {
     @MainActor
     static func canEdit(_ item: DiaryItem, session: SessionStore) -> Bool {
         guard session.isLoggedIn, item.readOnly != true else { return false }
-        return session.isOwner || item.authorId == session.user?.id
+        guard let userId = session.user?.id else { return false }
+        return item.authorId == userId
+    }
+
+    @MainActor
+    static func canDelete(_ item: DiaryItem, session: SessionStore) -> Bool {
+        guard session.isLoggedIn, item.readOnly != true else { return false }
+        return session.isOwner || canEdit(item, session: session)
     }
 
     static func dateLabel(_ item: DiaryItem) -> String {
@@ -307,9 +365,10 @@ struct DiaryDraft: Codable {
     var t: String
     var v: String
     var s: [DiaryDoodleStroke]?
+    var images: [String]? = nil
 
     var hasContent: Bool {
-        !c.isEmpty || !m.isEmpty || !w.isEmpty || !(s?.isEmpty ?? true)
+        !c.isEmpty || !m.isEmpty || !w.isEmpty || !(s?.isEmpty ?? true) || !(images?.isEmpty ?? true)
     }
 }
 

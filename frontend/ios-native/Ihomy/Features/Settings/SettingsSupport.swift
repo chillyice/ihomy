@@ -246,11 +246,15 @@ struct SettingsSectionCard<Content: View>: View {
 
     var body: some View {
         let palette = env.theme.palette
-        CardBox(padding: 14) {
+        CardBox(padding: 20) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: .center, spacing: 8) {
+                    Capsule()
+                        .fill(palette.leaf)
+                        .frame(width: 3, height: 18)
+                        .accessibilityHidden(true)
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(palette.text)
                     Spacer(minLength: 6)
                     if let trailing, !trailing.isEmpty {
@@ -267,12 +271,19 @@ struct SettingsSectionCard<Content: View>: View {
 
 struct SettingsPanelBar: View {
     @Environment(AppEnvironment.self) private var env
-    let title: String
+    let panel: SettingsPanelID
     let onBack: () -> Void
 
     var body: some View {
         let palette = env.theme.palette
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
+            SettingsGlyph(panel: panel, size: 32)
+            Text(panel.title)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(palette.text)
+                .lineLimit(2)
+                .layoutPriority(1)
+            Spacer(minLength: 4)
             Button(action: onBack) {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
@@ -283,17 +294,11 @@ struct SettingsPanelBar: View {
                 .frame(minHeight: 44)
             }
             .buttonStyle(.plain)
-            Spacer(minLength: 4)
-            Text(title)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(palette.text)
-                .lineLimit(1)
-            Spacer(minLength: 4)
-            Color.clear.frame(width: 64, height: 1)
+            .accessibilityIdentifier("settings.back")
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 14)
         .padding(.vertical, 4)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(WarmPaperSurfaceBackground(palette: palette).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
     }
 }
