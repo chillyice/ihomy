@@ -197,12 +197,17 @@ def inspect_tree(tree, label, package):
     return words, sorted(set(flags))
 
 
-def confirmed_animation(log, path, mode, started):
-    """XML 不可用时，只接受同进程、打开页面之后、路由和明暗都匹配的绘制记录。"""
-    if path != "/tools/light-lab" and not re.fullmatch(r"/games/[a-z0-9/-]+", path):
+FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/tools/format"}
+
+
+def confirmed_render(log, path, mode, started):
+    """只接受同进程、打开页面之后、最终路由和明暗都匹配的绘制记录。"""
+    if path not in FORMAT_LINKS and path != "/tools/light-lab" and not re.fullmatch(r"/games/[a-z0-9/-]+", path):
         return False
     expected = {"/games/pool": "/games/eight-ball", "/games/solitaire": "/games/cards/klondike",
                 "/games/spider": "/games/cards/spider"}.get(path, path)
+    if path in FORMAT_LINKS:
+        expected = "/bit-pouch/tools/format"
     rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+)\s*$", log)
     if not rows:
         return False
@@ -403,16 +408,23 @@ class ReviewDevice:
         launch = True
         animated = self.pkg == "top.ihomy.app.reviews26" and (
             path == "/tools/light-lab" or path.startswith("/games/"))
-        if animated:
+        format_link = self.pkg == "top.ihomy.app.reviews26" and path in FORMAT_LINKS
+        if animated or format_link:
             launch_ms = int(float(self.shell("cat /proc/uptime").split()[0]) * 1000)
         for attempt in range(1, 4):
             wait = (3.4 if hosted else 2) if attempt == 1 else attempt + 0.6
             words, png, flags = self.capture(label, path, launch, wait)
-            if animated and flags in (["no-xml"], ["empty"]):
+            if format_link or (animated and flags in (["no-xml"], ["empty"])):
                 status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
-                if confirmed_animation(status, path, mode, launch_ms):
-                    words, flags = "rendered " + path, []
+                if confirmed_render(status, path, mode, launch_ms):
+                    if format_link:
+                        # 两个旧书签都转至同一格式化页。确认新导航和编辑器后，才允许内容与上一页相同。
+                        words = "format " + path + " " + words
+                    else:
+                        words, flags = "rendered " + path, []
+                elif format_link:
+                    flags.append("missing-redirect")
             launch = "morning" in flags
             if words == previous and label not in ("settings", "settings-profile"):
                 flags.append("unchanged")

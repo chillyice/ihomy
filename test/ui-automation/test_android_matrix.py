@@ -109,13 +109,21 @@ class MatrixTests(unittest.TestCase):
 
     def test_animated_frame_requires_current_process_route_time_and_appearance(self):
         proof = "73218 dawn /games/mahjong3d"
-        self.assertTrue(matrix.confirmed_animation(proof, "/games/mahjong3d", "tablet-dawn", 73108))
-        self.assertFalse(matrix.confirmed_animation(proof, "/games/mahjong3d", "phone-dusk", 73108))
-        self.assertFalse(matrix.confirmed_animation(proof, "/games/mahjong3d", "tablet-dawn", 73512))
-        self.assertFalse(matrix.confirmed_animation(proof, "/games/mahjong", "phone-dawn", 70121))
-        self.assertFalse(matrix.confirmed_animation(proof + "\n73225 dawn /games/cards", "/games/mahjong3d", "tablet-dawn", 73108))
-        self.assertFalse(matrix.confirmed_animation("24 dawn /vault", "/vault", "phone-dawn", 20))
-        self.assertTrue(matrix.confirmed_animation("24 dusk /tools/light-lab", "/tools/light-lab", "tablet-dusk", 20))
+        self.assertTrue(matrix.confirmed_render(proof, "/games/mahjong3d", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render(proof, "/games/mahjong3d", "phone-dusk", 73108))
+        self.assertFalse(matrix.confirmed_render(proof, "/games/mahjong3d", "tablet-dawn", 73512))
+        self.assertFalse(matrix.confirmed_render(proof, "/games/mahjong", "phone-dawn", 70121))
+        self.assertFalse(matrix.confirmed_render(proof + "\n73225 dawn /games/cards", "/games/mahjong3d", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render("24 dawn /vault", "/vault", "phone-dawn", 20))
+        self.assertTrue(matrix.confirmed_render("24 dusk /tools/light-lab", "/tools/light-lab", "tablet-dusk", 20))
+
+    def test_format_bookmarks_require_a_new_canonical_render(self):
+        for path in ("/bit-pouch/tools/json", "/bit-pouch/tools/markup", "/bit-pouch/tools/format"):
+            proof = "931 dawn /bit-pouch/tools/format"
+            self.assertTrue(matrix.confirmed_render(proof, path, "phone-dawn", 930))
+            self.assertFalse(matrix.confirmed_render(proof, path, "phone-dusk", 930))
+            self.assertFalse(matrix.confirmed_render(proof, path, "phone-dawn", 932))
+            self.assertFalse(matrix.confirmed_render("931 dawn /bit-pouch/tools/json", path, "phone-dawn", 930))
 
     def test_tablet_can_identify_panels_without_phone_header(self):
         for page, marker in (("settings-capabilities", "系统权限"), ("iot", "搜索设备或房间"), ("vault", "新增保密文本")):

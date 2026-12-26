@@ -211,7 +211,7 @@ jobs:
           emulator -list-avds | grep -Fx ihomy_ci
           adb start-server
           # KVM hosts have no hardware graphics. Keep WebView on GLES, without the Vulkan swapchain.
-          emulator -version | head -n 2
+          grep '^Pkg.Revision' "$ANDROID_HOME/emulator/source.properties" || true
           nohup emulator -avd ihomy_ci -port 5554 -accel on -gpu swiftshader -feature -Vulkan -no-window -no-snapshot \
             -no-boot-anim -no-audio -no-metrics -camera-back none -camera-front none -timezone Asia/Shanghai \
             -cores 2 -memory 3072 -netdelay none -netspeed full > "$RUNNER_TEMP/avd.log" 2>&1 </dev/null &

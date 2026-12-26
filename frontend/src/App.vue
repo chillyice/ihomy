@@ -2,6 +2,8 @@
 <template>
   <el-config-provider :locale="elLocale">
     <AgreementDialog v-if="gate.locked" :gate="gate" @leave="declineAgreement" />
+    <!-- 宿主已绘制普通导航。游戏仍需共用移动端的满屏容器、退出前保存和退房处理。 -->
+    <MobileLayout v-else-if="isHostedPage && routeReady && isMobile && isMobileGamePath(route.path)" window-host />
     <router-view v-else-if="standalone || (isHostedPage && routeReady)" v-slot="{ Component, route }">
       <component :is="Component" :key="route.path" />
     </router-view>

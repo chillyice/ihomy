@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.view.ContextThemeWrapper
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -25,6 +26,9 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,6 +47,7 @@ import kotlinx.serialization.encodeToString
 import org.json.JSONObject
 import top.ihomy.app.nativeclient.BuildConfig
 import top.ihomy.app.nativeclient.features.main.NativeRoutes
+import top.ihomy.app.nativeclient.features.settings.rememberSettingsLanguage
 import top.ihomy.app.nativeclient.AppEnvironment
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.auth.AuthUser
@@ -70,6 +75,10 @@ fun WebContainerScreen(
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
+    val locale by rememberUpdatedState(rememberSettingsLanguage().locale)
+    val theme by env.themeStore.theme.collectAsState()
+    val mode by env.themeStore.mode.collectAsState()
+    val automatic by env.themeStore.autoMode.collectAsState()
     val url = remember(path) { AppConfig.webUrl(path) }
     val origin = remember { AppConfig.webOrigin }
 
@@ -166,7 +175,11 @@ fun WebContainerScreen(
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
-                        val view = WebView(context)
+                        // WebView 根据宿主的 isLightTheme 决定 prefers-color-scheme。
+                        // 独立产品页也跟随应用的晨暮，不能被系统默认亮色覆盖。
+                        val style = if (palette.isDark) android.R.style.Theme_Material_NoActionBar
+                            else android.R.style.Theme_Material_Light_NoActionBar
+                        val view = WebView(ContextThemeWrapper(context, style))
                         view.settings.javaScriptEnabled = true
                         view.settings.domStorageEnabled = true
                         view.settings.databaseEnabled = true
@@ -185,7 +198,7 @@ fun WebContainerScreen(
                                 if (mainFrame) {
                                     val request = runCatching { JSONObject(message.data.orEmpty()) }.getOrNull()
                                     if (request != null) scope.launch {
-                                        val result = respondToHost(env, generation, request)
+                                        val result = respondToHost(env, generation, request, locale)
                                         if (webView === view) reply.postMessage(result.toString())
                                     }
                                 }
@@ -233,7 +246,7 @@ fun WebContainerScreen(
                                 if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "top.ihomy.app.reviews26" &&
                                     origin == "http://127.0.0.1:19482" && webView != null
                                 ) {
-                                    confirmAnimatedLayout(webView, origin)
+                                    confirmHostedLayout(webView, origin)
                                 }
                             }
 
@@ -302,6 +315,16 @@ fun WebContainerScreen(
         }
     }
 
+    // 切换设置或自动跨过日落时更新当前文档。保留正在编辑的内容、历史和滚动位置。
+    LaunchedEffect(webView, theme, mode, automatic, locale) {
+        val view = webView ?: return@LaunchedEffect
+        if (view.url?.startsWith("$origin/") != true) return@LaunchedEffect
+        val preference = hostAppearance(env, locale)
+        view.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('ihomy-appearance',{detail:$preference}))", null,
+        )
+    }
+
     DisposableEffect(url) {
         onDispose {
             fileChooserCallback?.onReceiveValue(null)
@@ -319,13 +342,19 @@ fun WebContainerScreen(
  * 仅本机隔离调试包。持续绘制的 Canvas 可能让 UIAutomator 始终等不到空闲。
  * 仅记录受控测试路由、配色与单调时间，不记录查询参数、页面文字或会话。
  */
-private fun confirmAnimatedLayout(view: WebView, origin: String, retries: Int = 10) {
+private fun confirmHostedLayout(view: WebView, origin: String, retries: Int = 10) {
     view.postDelayed({
         if (!view.isAttachedToWindow || !view.isShown) return@postDelayed
         val current = view.url ?: return@postDelayed
         if (!current.startsWith("$origin/")) return@postDelayed
         val route = Uri.parse(current).path ?: return@postDelayed
-        if (route != "/tools/light-lab" && !Regex("/games/[a-z0-9/-]+").matches(route)) return@postDelayed
+        if (route == "/bit-pouch/tools/json" || route == "/bit-pouch/tools/markup") {
+            if (retries > 0) confirmHostedLayout(view, origin, retries - 1)
+            return@postDelayed
+        }
+        if (route != "/tools/light-lab" && route != "/bit-pouch/tools/format" &&
+            !Regex("/games/[a-z0-9/-]+").matches(route)
+        ) return@postDelayed
         view.evaluateJavascript(
             """(() => {
                 if (location.origin !== '$origin' || location.pathname !== '$route') return null;
@@ -333,6 +362,7 @@ private fun confirmAnimatedLayout(view: WebView, origin: String, retries: Int = 
                 const busy = document.querySelectorAll('.el-loading-mask, [aria-busy="true"]');
                 if (!root || document.readyState !== 'complete' || [...busy].some(el => el.offsetHeight)) return null;
                 if (!root.innerText.trim() && !root.querySelector('canvas, video')) return null;
+                if (location.pathname === '/bit-pouch/tools/format' && !root.querySelector('textarea')) return null;
                 return document.documentElement.classList.contains('dark') ? 'dusk' : 'dawn';
             })()""".trimIndent(),
         ) { result ->
@@ -341,7 +371,7 @@ private fun confirmAnimatedLayout(view: WebView, origin: String, retries: Int = 
             if (mode == "dawn" || mode == "dusk") {
                 android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} $mode $route")
             } else if (retries > 0) {
-                confirmAnimatedLayout(view, origin, retries - 1)
+                confirmHostedLayout(view, origin, retries - 1)
             }
         }
     }, 500)
@@ -357,7 +387,18 @@ private fun applySession(env: AppEnvironment) {
     }
 }
 
-private suspend fun respondToHost(env: AppEnvironment, generation: Long, request: JSONObject): JSONObject {
+private fun hostAppearance(env: AppEnvironment, locale: String): JSONObject = JSONObject()
+    .put("theme", env.themeStore.theme.value)
+    .put("mode", env.themeStore.mode.value)
+    .put("autoMode", env.themeStore.autoMode.value)
+    .put("locale", if (locale == "en") "en" else "zh-CN")
+
+private suspend fun respondToHost(
+    env: AppEnvironment,
+    generation: Long,
+    request: JSONObject,
+    locale: String,
+): JSONObject {
     val reply = JSONObject().put("id", request.optLong("id"))
     val session = env.session
     if (session.sessionGeneration != generation || !session.isLoggedIn) return reply
@@ -376,8 +417,5 @@ private suspend fun respondToHost(env: AppEnvironment, generation: Long, request
     applySession(env)
     return reply.put("accessToken", token)
         .put("user", JSONObject(ApiEnvelopeParser.json.encodeToString<AuthUser>(user)))
-        .put("appearance", JSONObject()
-            .put("theme", env.themeStore.theme.value)
-            .put("mode", env.themeStore.mode.value)
-            .put("autoMode", env.themeStore.autoMode.value))
+        .put("appearance", hostAppearance(env, locale))
 }

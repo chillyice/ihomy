@@ -3,7 +3,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
-import i18n, { ensureLocale } from './i18n'
+import i18n, { ensureLocale, selectLocale } from './i18n'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/main.css'
 // 命令式 API(ElMessage/ElMessageBox/ElNotification/ElLoading)不经过模板按需加载,
@@ -75,9 +75,16 @@ async function boot() {
     useUserStore().$patch({ token: snapshot.accessToken, userInfo: snapshot.user })
     if (snapshot.appearance) {
       const { useThemeStore } = await import('./stores/theme')
-      useThemeStore().setPreference(snapshot.appearance, { sweep: false, persist: false })
+      // 语言和晨暮都以当前原生设置为准，不能把它们写入另一个浏览器会话。
+      const applyAppearance = ({ locale, ...appearance }) => {
+        useThemeStore().setPreference(appearance, { sweep: false, persist: false })
+        selectLocale(locale)
+      }
+      applyAppearance(snapshot.appearance)
       window.addEventListener('ihomy-appearance', ({ detail }) => {
-        if (detail) useThemeStore().setPreference(detail, { sweep: false, persist: false })
+        if (!detail) return
+        if (detail.locale === 'en') ensureLocale('en').catch(() => {})
+        applyAppearance(detail)
       })
     }
   }
