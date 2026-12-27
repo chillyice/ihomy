@@ -323,10 +323,15 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     private var preparation: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
     private var editorPaint: Task<Void, Never>?
+    private var opening: (navigation: WKNavigation, session: SessionStore, retryTheme: ThemeStore?)?
+    private var sessionCheck: Task<Void, Never>?
     private var firstNavigation: WKNavigation?
 
     func cancelPreparation() {
         firstNavigation = nil
+        opening = nil
+        sessionCheck?.cancel()
+        sessionCheck = nil
         editorPaint?.cancel()
         editorPaint = nil
         isPreparingSlowly = false
@@ -374,8 +379,9 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         configuration.userContentController.addScriptMessageHandler(
             HostSessionHandler(session: session, theme: theme, owner: self), contentWorld: .page, name: "ihomyHost"
         )
-        if !recovering, EditorFirstPaint.applies(to: url) {
-            configuration.userContentController.addUserScript(EditorFirstPaint.interactionGuard())
+        if WebStartupPolicy.canRecover(requested: url, current: nil, canGoBack: false,
+                                       loggedIn: session.isLoggedIn, retried: recovering) {
+            configuration.userContentController.addUserScript(HostedSessionStart.interactionGuard())
         }
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.overrideUserInterfaceStyle = theme.mode == .dusk ? .dark : .light
@@ -422,12 +428,10 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
                 self.errorMessage = "页面加载失败，请检查网络后重试。"
                 return
             }
-            if reload && view.url != nil {
-                view.reload()
-                return
-            }
-            let navigation = view.load(URLRequest(url: url))
-            guard let initialTheme, let navigation, session.isLoggedIn else { return }
+            let navigation = reload && view.url != nil ? view.reload() : view.load(URLRequest(url: url))
+            guard let navigation, session.isLoggedIn else { return }
+            self.opening = (navigation, session, recovering || reload ? nil : initialTheme)
+            guard let initialTheme else { return }
             self.watchFirstNavigation(navigation, in: view, url: url, session: session,
                                       theme: initialTheme, recovering: recovering)
             if !recovering, EditorFirstPaint.applies(to: url) {
@@ -488,6 +492,30 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
                     await self.start(url: url, session: session, theme: theme, recovering: true)
                     return
                 }
+            }
+        }
+    }
+
+    // 当文档已加载但 Web 等待原生会话失败时，保留原有来源、登录和家庭约束。
+    // 自动恢复与首次导航、首帧检查共享一次重建机会；手动刷新或触摸后只给重试入口。
+    private func checkSessionStart(_ view: WKWebView, navigation: WKNavigation?) {
+        guard let opening, opening.navigation === navigation else { return }
+        self.opening = nil
+        let session = opening.session
+        guard let url = initialURL, view.url == url,
+              WebStartupPolicy.canRecover(requested: url, current: view.url, canGoBack: view.canGoBack,
+                                          loggedIn: session.isLoggedIn, retried: false) else { return }
+        sessionCheck = Task { [weak self, weak view] in
+            guard let view else { return }
+            let result = await HostedSessionStart.inspect(view)
+            guard !Task.isCancelled, result != .stop, let self, self.webView === view, view.window != nil,
+                  self.currentScope == session.familyScopeKey, self.currentGeneration == session.sessionGeneration,
+                  session.isLoggedIn, view.url == url, !view.canGoBack, !view.isLoading else { return }
+            self.sessionCheck = nil
+            if result == .retry, let theme = opening.retryTheme {
+                await self.start(url: url, session: session, theme: theme, recovering: true)
+            } else {
+                self.errorMessage = "页面加载失败，请检查网络后重试。"
             }
         }
     }
@@ -563,6 +591,10 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        guard self.webView === webView else { return }
+        sessionCheck?.cancel()
+        sessionCheck = nil
+        if opening?.navigation !== navigation { opening = nil }
         isLoading = true
         errorMessage = nil
         refreshNavigationState(webView)
@@ -573,23 +605,26 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         if firstNavigation === navigation { didOpenHostSession(webView) }
         isLoading = false
         refreshNavigationState(webView)
+        checkSessionStart(webView, navigation: navigation)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         guard self.webView === webView else { return }
         if firstNavigation === navigation { didOpenHostSession(webView) }
+        if opening?.navigation === navigation { opening = nil }
         handle(error)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard self.webView === webView else { return }
         if firstNavigation === navigation { didOpenHostSession(webView) }
+        if opening?.navigation === navigation { opening = nil }
         handle(error)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard self.webView === webView else { return }
-        didOpenHostSession(webView)
+        cancelPreparation()
         if let initialURL { webView.load(URLRequest(url: initialURL)) }
     }
 
