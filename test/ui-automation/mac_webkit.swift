@@ -83,11 +83,25 @@ struct MacWebKit {
                 }
                 guard view.url == url, !view.isLoading else { throw Failure("Could not load " + path) }
             }
-            let result = try await view.callAsyncJavaScript(
-                tests + "\nreturn await checkMacPage(step, mode)",
-                arguments: ["mode": mode, "step": step], in: nil, in: .page
-            )
-            guard (result as? String) == step else { throw Failure(step) }
+            // 显式等待回调。部分 SDK 在省略回调时选择返回 Void 的重载。
+            let completed: String = try await withCheckedThrowingContinuation { continuation in
+                view.callAsyncJavaScript(
+                    tests + "\nreturn await checkMacPage(step, mode)",
+                    arguments: ["mode": mode, "step": step], in: nil, in: .page
+                ) { result in
+                    switch result {
+                    case let .success(value):
+                        guard let name = value as? String else {
+                            continuation.resume(throwing: Failure("Unexpected result for " + step))
+                            return
+                        }
+                        continuation.resume(returning: name)
+                    case let .failure(error):
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+            guard completed == step else { throw Failure(step) }
             if step == "commands" { continue }
             let image = try await view.takeSnapshot(configuration: nil)
             guard image.size.width >= 960, image.size.height >= 600,
