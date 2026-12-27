@@ -37,3 +37,22 @@ def huarong_screenshot_ok(png):
         size = (max(1, round(source.width * scale)), max(1, round(source.height * scale)))
         image = source.convert("RGB").resize(size, Image.Resampling.BOX)
     return huarong_painted([image.getpixel((x, y)) for x in range(image.width)] for y in range(image.height))
+
+
+def bubble_screenshot_ok(png):
+    """避开页面边缘的导航。游戏菜单应同时画出蓝绿色场景和黄色操作区。"""
+    from io import BytesIO
+    from PIL import Image
+
+    with Image.open(BytesIO(png)) as source:
+        w, h = source.size
+        center = source.crop((w // 20, h // 10, w - w // 20, h - h // 10))
+        image = center.convert("RGB").resize((100, 100), Image.Resampling.BOX)
+    sea = warm = 0
+    for count, (red, green, blue) in image.getcolors(10000):
+        if blue > 99 and green > 84 and blue - red > 55 and green - red > 50:
+            sea += count
+        if red > 200 and green >= 115 and green - blue >= 65 and red - blue >= 95:
+            warm += count
+    # 缩到一万像素后，给横竖屏和不同宽度的侧栏留出余量。
+    return sea >= 1000 and warm >= 100
