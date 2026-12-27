@@ -113,7 +113,8 @@ def add_life(insert):
 def add_finance(insert):
     for uid, level in [(73002, 'WRITE'), (73003, 'READ'), (73004, 'NONE'), (73008, 'READ')]:
         insert('family_book_permission', 'id,family_id,user_id,perm_level,created_by', f"{uid},73001,{uid},'{level}',73001")
-    insert('family_book_account', 'id,family_id,name,initial_balance,created_by', "73001,73001,'工资卡',20000,73001")
+    insert('family_book_account', 'id,family_id,name,institution,card_tail,initial_balance,note,created_by',
+           "73001,73001,'工资卡','测试银行','0028',20000,'日常收支',73001")
     insert('family_book_account', 'id,family_id,name,account_type,initial_balance,created_by', "73002,73001,'零钱','CASH',200,73001")
     for row, kind, amount, category, account, origin, target in [
         (73001, 'INCOME', 8000, '工资', 73001, 'NULL', 'NULL'),
@@ -122,9 +123,9 @@ def add_finance(insert):
     ]:
         insert('family_book_record', 'id,family_id,type,amount,category,record_date,created_by,account_id,from_account_id,to_account_id',
                f"{row},73001,'{kind}',{amount},'{category}',CURDATE(),73001,{account},{origin},{target}")
-    insert('family_book_budget', 'id,family_id,category,amount,created_by', "73001,73001,'餐饮',1500,73001")
-    insert('family_book_recurring', 'id,family_id,amount,category,account_id,start_date,created_by',
-           "73001,73001,68,'通信',73001,CURDATE()+INTERVAL 7 DAY,73001")
+    insert('family_book_budget', 'id,family_id,category,amount,note,created_by', "73001,73001,'餐饮',1500,'工作日午餐',73001")
+    insert('family_book_recurring', 'id,family_id,amount,category,account_id,start_date,end_date,remark,created_by',
+           "73001,73001,68,'通信',73001,CURDATE()+INTERVAL 7 DAY,CURDATE()+INTERVAL 1 YEAR,'套餐',73001")
     insert('family_finance_product', 'id,family_id,name,principal,annual_rate,term_months,start_date,end_date,created_by',
            "73001,73001,'一年定期',3000,1.8,12,CURDATE(),CURDATE()+INTERVAL 1 YEAR,73001")
     insert('family_loan', 'id,family_id,name,amount,months,rate,loan_date,first_pay_date,account_id,created_by',

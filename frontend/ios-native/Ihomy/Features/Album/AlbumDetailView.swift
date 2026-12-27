@@ -244,6 +244,9 @@ struct AlbumDetailView: View {
                 .scrollDismissesKeyboard(.immediately)
                 .refreshable { await load() }
                 .ihomyPageBackground(palette)
+                // 双栏右侧的相册名只在卡片内展示，保留列表页的导航标题。
+                .navigationTitle(navTitle)
+                .navigationBarTitleDisplayMode(.inline)
             }
         }
         .overlay(alignment: .top) {
@@ -253,8 +256,6 @@ struct AlbumDetailView: View {
                     .allowsHitTesting(false)
             }
         }
-        .navigationTitle(navTitle)
-        .navigationBarTitleDisplayMode(.inline)
         .task(id: taskKey) {
             refreshTask?.cancel()
             refreshTask = nil
@@ -394,7 +395,7 @@ struct AlbumDetailView: View {
     private func header(_ album: AlbumEntity, palette: ThemePalette) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let base = Group {
-            if mobile {
+            if mobile || inline {
                 VStack(alignment: .leading, spacing: 10) {
                     headerInfo(album, palette: palette)
                     headerActions(album, palette: palette)
@@ -431,16 +432,18 @@ struct AlbumDetailView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(palette.brand)
                     .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("album-detail-name")
 
                 AlbumVisibilityBadge(code: album.normalizedVisibility)
 
                 if sharedFrom != nil {
                     Text(sharedFromText)
                         .font(.system(size: 12))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(palette.brandText)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 3)
-                        .background(palette.brand.opacity(0.85), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(palette.brand, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
 
                 if isMapped {
@@ -590,8 +593,8 @@ struct AlbumDetailView: View {
                 Text("更多")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(palette.text)
-                    .padding(.vertical, 6)
                     .padding(.horizontal, 10)
+                    .frame(minHeight: 44)
                     .background(palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -611,11 +614,12 @@ struct AlbumDetailView: View {
                     Image(systemName: "pencil")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
-                        .frame(width: 28, height: 26)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("编辑")
+                .accessibilityIdentifier("album-embedded-edit")
             }
             if let onDeleteAlbum {
                 Button {
@@ -624,11 +628,12 @@ struct AlbumDetailView: View {
                     Image(systemName: "trash")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.danger)
-                        .frame(width: 28, height: 26)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("删除")
+                .accessibilityIdentifier("album-embedded-delete")
             }
             if let onClose {
                 Button {
@@ -637,11 +642,12 @@ struct AlbumDetailView: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
-                        .frame(width: 28, height: 26)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("关闭")
+                .accessibilityIdentifier("album-embedded-close")
             }
         }
     }
@@ -660,7 +666,7 @@ struct AlbumDetailView: View {
                 if loading {
                     ProgressView()
                         .controlSize(.small)
-                        .tint(kind == .primary || kind == .danger ? Color.white : palette.brand)
+                        .tint(kind == .primary || kind == .danger ? palette.brandText : palette.brand)
                         .scaleEffect(0.72)
                         .frame(width: 12, height: 12)
                 } else if let symbol {
@@ -669,6 +675,7 @@ struct AlbumDetailView: View {
                 }
                 Text(title)
             }
+            .frame(minHeight: 32)
         }
         .buttonStyle(AlbumButtonStyle(palette: palette, kind: kind, compact: true))
         .disabled(disabled || loading)

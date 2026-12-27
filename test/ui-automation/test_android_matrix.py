@@ -9,6 +9,7 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 import android_matrix as matrix
+from board_pixels import huarong_painted
 
 
 class MatrixTests(unittest.TestCase):
@@ -106,6 +107,26 @@ class MatrixTests(unittest.TestCase):
                 matrix.wait_for_desktop(self.device, resized=False)
             shell.assert_not_called()
 
+    def test_editor_routes_require_the_actual_editor_with_shopping_selection(self):
+        for label, wrong, valid in (("wish-shopping", "愿望单 添加愿望", "添加愿望 购物清单 可见范围 保存"),
+                                    ("book-new", "记一笔 收入", "记一笔 金额 日期 转账 保存")):
+            for text in (wrong, valid):
+                tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{text}" /></hierarchy>')
+                _, flags = matrix.inspect_tree(tree, label, self.pkg)
+                self.assertEqual("unexpected-page" in flags, text == wrong)
+
+    def test_editor_clicks_never_tap_save_or_clear_the_original_category(self):
+        def tree(values):
+            parts = [f'<node package="{self.pkg}" text="{name}" bounds="[{i*10},40][{i*10+8},60]" />'
+                     for i, name in enumerate(["保存", "移除分类购物清单", *values])]
+            return ("<hierarchy>" + "".join(parts) + "</hierarchy>").encode()
+        states = [tree(row) for row in [["展开分类"], ["旅行", "收起分类"], ["移除分类旅行", "收起分类"],
+                                        ["移除分类旅行", "展开分类"], ["展开分类"]]]
+        with patch.object(self.device, "call", side_effect=states), patch.object(self.device, "shell") as shell:
+            self.device.probe_editor("wish-shopping")
+            events = [entry.args[0].split("input ")[-1].split(";")[0] for entry in shell.call_args_list]
+            self.assertEqual(events, ["tap 24 50", "tap 24 50", "tap 34 50", "tap 24 50", "keyevent 4"])
+
     def test_isolated_app_only(self):
         for serial, app in [("emulator-5554", "top.ihomy.app"), ("ABCD", self.pkg), ("emulator-5554", "top.ihomy.app.qa;id")]:
             with self.assertRaises(ValueError):
@@ -147,8 +168,99 @@ class MatrixTests(unittest.TestCase):
             self.assertNotIn("解锁", record)
             self.assertNotIn("private", record)
 
+    def test_runway_requires_one_complete_board_on_the_dark_table(self):
+        def frame(rows, ink=True, paper=True, buttons=range(140, 148)):
+            bg = (23, 37, 34) if ink else (243, 235, 206)
+            for y in range(160):
+                row = [bg] * 160
+                if paper and 49 <= y < 118:
+                    row[30:130] = [(240, 237, 218)] * 100
+                if y in rows:
+                    row[74:86] = [(35, 60, 50)] * 12
+                if y in buttons:
+                    row[132:152] = [(223, 239, 134)] * 20
+                yield row
+
+        center = list(range(77, 85))
+        self.assertTrue(matrix.runway_painted(frame(center)))
+        self.assertFalse(matrix.runway_painted(frame(center, ink=False)))
+        self.assertFalse(matrix.runway_painted(frame(center, paper=False)))
+        self.assertFalse(matrix.runway_painted(frame([])))
+        self.assertFalse(matrix.runway_painted(frame(center + list(range(116, 124)))))
+        self.assertFalse(matrix.runway_painted(frame(center, buttons=())))
+        self.assertTrue(matrix.runway_painted(frame(center, buttons=range(63, 73))))
+
+    def test_runway_rejects_repeated_tablet_sidebar_even_with_one_center(self):
+        def tablet():
+            for y in range(160):
+                row = [(23, 37, 34)] * 160
+                row[33:100] = [(240, 237, 218)] * 67
+                if 86 <= y <= 95:
+                    row[61:71] = [(35, 60, 50)] * 10
+                if y % 41 in range(22, 32):
+                    row[126:152] = [(223, 239, 134)] * 26
+                yield row
+
+        self.assertFalse(matrix.runway_painted(tablet()))
+
+    def test_huarong_has_one_frame_and_exposed_pieces(self):
+        def frame(start, end, extra=()):
+            wood, piece, paper = (118, 65, 38), (44, 80, 122), (240, 237, 218)
+            for y in range(220):
+                row = [paper] * 156
+                if start <= y < end:
+                    row[28:128] = [wood] * 100
+                if 46 <= y < 158 and y not in extra:
+                    row[33:123] = [piece] * 90
+                    if 65 <= y < 143:
+                        row[43:57] = [wood] * 14
+                yield row
+
+        self.assertTrue(huarong_painted(frame(40, 168)))
+        self.assertFalse(huarong_painted(frame(4, 213)))
+        self.assertFalse(huarong_painted(frame(40, 168, range(53, 101))))
+        self.assertFalse(huarong_painted(frame(53, 95)))
+        self.assertFalse(huarong_painted([]))
+
+    def test_huarong_and_2048_do_not_reuse_the_same_chat_accessibility_text(self):
+        for name in ("2048", "huarong"):
+            path, label = "/games/" + name, "games-" + name
+            self.assertIn(label, matrix.CONTENT_VERIFIED)
+            record = f"1220 dusk {path} visible"
+            self.assertFalse(matrix.confirmed_render(record, path, "phone-dusk", 1100))
+            self.assertFalse(matrix.confirmed_render(record + " board", path, "phone-dawn", 1100))
+            self.assertFalse(matrix.confirmed_render(record + " board", path, "phone-dusk", 1250))
+            self.assertFalse(matrix.confirmed_render(record + " board", "/games/mahjong", "phone-dusk", 1100))
+            self.assertTrue(matrix.confirmed_render(record + " board", path, "phone-dusk", 1100))
+
+    def test_games_needs_current_categories_not_a_previous_page_or_retry(self):
+        proof = "73218 dawn /games visible"
+        self.assertIn("games", matrix.CONTENT_VERIFIED)
+        self.assertFalse(matrix.confirmed_render(proof, "/games", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + " product", "/games", "tablet-dawn", 73108))
+        self.assertTrue(matrix.confirmed_render(proof + " categories", "/games", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + " categories", "/games", "tablet-dusk", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + " categories", "/games", "tablet-dawn", 73300))
+        self.assertFalse(matrix.confirmed_render(proof + " categories", "/games/ludo", "tablet-dawn", 73108))
+
+    def test_product_requires_visible_controls_and_requested_appearance(self):
+        proof = "73218 dawn /kada visible"
+        self.assertFalse(matrix.confirmed_render(proof, "/kada", "phone-dawn", 73108))
+        self.assertTrue(matrix.confirmed_render(proof + " product", "/kada", "phone-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + " product", "/kada", "phone-dusk", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + " product", "/kada", "phone-dawn", 73512))
+
+    def test_rejects_loader_or_error_page_for_board_routes(self):
+        for path in [*matrix.BOARDS, "/games/pool"]:
+            with self.subTest(path=path):
+                final = "/games/eight-ball" if path == "/games/pool" else path
+                record = f"73218 dawn {final} visible"
+                self.assertFalse(matrix.confirmed_render(record, path, "tablet-dawn", 73100))
+                self.assertTrue(matrix.confirmed_render(record + " board", path, "tablet-dawn", 73100))
+                self.assertFalse(matrix.confirmed_render(record + " board", path, "tablet-dawn", 74000))
+
     def test_animated_frame_requires_current_process_route_time_and_appearance(self):
-        proof = "73218 dawn /games/mahjong3d visible"
+        proof = "73218 dawn /games/mahjong3d visible rules"
         self.assertFalse(matrix.confirmed_render("73218 dawn /games/mahjong3d", "/games/mahjong3d", "tablet-dawn", 73108))
         self.assertTrue(matrix.confirmed_render("24 dawn /tools/gba visible", "/tools/gba", "phone-dawn", 20))
         self.assertTrue(matrix.confirmed_render(proof, "/games/mahjong3d", "tablet-dawn", 73108))
@@ -184,6 +296,26 @@ class MatrixTests(unittest.TestCase):
             self.assertFalse(matrix.confirmed_render(row + " " + kind, path, "phone-dawn", 1180))
             self.assertFalse(matrix.confirmed_render(row + " " + kind, path, "phone-dusk", 1220))
             self.assertTrue(matrix.confirmed_render(row + " " + kind, path, "phone-dusk", 1180))
+
+    def test_game_shell_alone_does_not_confirm_the_setup_or_menu(self):
+        for path, kind in [("/games/mahjong3d", "rules"), ("/games/embed/bubble", "menu")]:
+            row = f"1210 dusk {path} visible"
+            self.assertFalse(matrix.confirmed_render(row, path, "tablet-dusk", 1170))
+            self.assertFalse(matrix.confirmed_render(row + " frame", path, "tablet-dusk", 1170))
+            self.assertTrue(matrix.confirmed_render(row + " " + kind, path, "tablet-dusk", 1170))
+
+    def test_wallpaper_requires_clock_and_a_live_non_overlapping_scene(self):
+        row = "1188 dawn /wallpaper visible"
+        self.assertFalse(matrix.confirmed_render(row, "/wallpaper", "phone-dawn", 1000))
+        self.assertFalse(matrix.confirmed_render(row + " clock", "/wallpaper", "phone-dusk", 1000))
+        self.assertTrue(matrix.confirmed_render(row + " clock", "/wallpaper", "phone-dawn", 1000))
+
+    def test_member_share_keeps_the_navigation_and_storage_callback_title(self):
+        for label, title in [("health-shared", "健康数据"), ("album-shared", "相册详情")]:
+            self.assertFalse(matrix.member_share_ready("phone-dusk", label, title))
+            self.assertTrue(matrix.member_share_ready("phone-dusk", label, title + " 首页 我的"))
+        self.assertFalse(matrix.member_share_ready("phone-dawn", "storage-callback", "ihomy 返回存储设置"))
+        self.assertTrue(matrix.member_share_ready("phone-dawn", "storage-callback", "百度网盘授权 返回存储设置"))
 
     def test_phone_epub_requires_a_visible_text_layer(self):
         path = matrix.PAGES["more"]["library-reader"]
@@ -230,14 +362,29 @@ class MatrixTests(unittest.TestCase):
         device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
         with patch.object(device, "call", return_value=self.sample_phone_frame()), \
              patch.object(device, "capture", return_value=("聊天", None, [])), \
+             patch.object(matrix, "runway_screenshot_ok", return_value=True) as painted, \
              patch.object(device, "shell", side_effect=["1", "1200 dawn /games/ludo visible",
                                                        "2", "2400 dawn /games/sudoku visible"]), \
              tempfile.TemporaryDirectory() as folder:
             text, flagged = device.review("phone-dawn", "games-ludo", "/games/ludo", "聊天", Path(folder))
+            painted.assert_called_once_with(self.sample_phone_frame())
             self.assertFalse(flagged)
             later, flagged = device.review("phone-dawn", "games-sudoku", "/games/sudoku", text, Path(folder))
             self.assertNotEqual(text, later)
             self.assertFalse(flagged)
+
+    def test_runway_bad_paint_overrides_valid_dom_signal_and_preserves_frame(self):
+        device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
+        with patch.object(device, "call", return_value=self.sample_phone_frame()), \
+             patch.object(device, "capture", return_value=("聊天", None, [])), \
+             patch.object(device, "shell", side_effect=["1", "1200 dawn /games/ludo visible"]), \
+             patch.object(matrix, "runway_screenshot_ok", return_value=False), \
+             tempfile.TemporaryDirectory() as folder:
+            _, flagged = device.review("phone-dawn", "games-ludo", "/games/ludo", "聊天", Path(folder))
+            self.assertTrue(flagged)
+            self.assertEqual((Path(folder) / "games-ludo.png").read_bytes(), self.sample_phone_frame())
+            status = json.loads((Path(folder) / "games-ludo.json").read_text(encoding="utf-8"))
+            self.assertEqual(status["flags"], ["incomplete-board"])
 
     def test_text_or_route_alone_cannot_pass_hidden_game(self):
         self.device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
@@ -250,6 +397,14 @@ class MatrixTests(unittest.TestCase):
             self.assertTrue(flagged)
             record = json.loads((target / "games-sudoku.json").read_text("utf-8"))
             self.assertEqual(record["flags"], ["missing-viewport"])
+
+    def test_floor_plan_needs_real_geometry_and_centering(self):
+        for label in ("item", "item-map"):
+            for count, suffix, ready in ((0, "，已居中适配", False), (1, "", False), (1, "，已居中适配", True)):
+                desc = f"户型图，已绘制 {count} 个房间{suffix}"
+                tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="物品定位"/>'
+                                     f'<node package="{self.pkg}" content-desc="{desc}"/></hierarchy>')
+                self.assertEqual(not matrix.inspect_tree(tree, label, self.pkg)[1], ready)
 
     def test_native_mindmap_needs_a_populated_canvas_and_visible_controls(self):
         def flags(label, header, canvas=""):

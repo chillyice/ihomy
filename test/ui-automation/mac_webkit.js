@@ -100,6 +100,24 @@ async function checkMacPage(step, mode) {
     key('Escape', false)
     await until(() => !find('.cmd-scrim'), 'Escape failed')
     check(clickable(toggle), 'dismissed panel captures clicks')
+  } else if (step === 'games-huarong') {
+    await until(() => location.pathname === '/games/huarong' && boardReady(), 'puzzle not ready')
+    const steps = () => find('.hr-stats dd')?.innerText.trim()
+    find('.hr-piece.free').click()
+    await until(() => clickable('.hr-target'), 'no reachable destination')
+    find('.hr-target').click()
+    await until(() => steps() === '1', 'piece did not move')
+    find('.hr-actions button').click()
+    await until(() => steps() === '0' && boardReady(), 'piece did not return')
+  } else if (step === 'games-2048') {
+    await until(() => location.pathname === '/games/2048' && boardReady(), 'tiles not ready')
+    const score = () => Number(find('.bf-chip-score b')?.innerText)
+    const key = (key, metaKey) => document.dispatchEvent(new KeyboardEvent('keydown', { key, metaKey, bubbles: true, cancelable: true }))
+    check(score() === 1600, 'saved game was not restored')
+    key('ArrowLeft', false)
+    await until(() => score() === 1604, 'keyboard move failed')
+    key('z', true)
+    await until(() => score() === 1600 && boardReady(), 'command undo failed')
   } else if (step === 'help') {
     await until(() => find('.help-list')?.getClientRects().length && find('.help-health'), 'missing help')
   } else if (step === 'wallpaper') {
@@ -115,6 +133,8 @@ async function checkMacPage(step, mode) {
     commands: toggle,
     help: '.help-list',
     wallpaper: '.wp-login-card',
+    'games-huarong': '.hr-grid',
+    'games-2048': '.bf-playfield',
   }[step]
   await until(() => opaque(target), 'page body did not appear')
   await wait(600)

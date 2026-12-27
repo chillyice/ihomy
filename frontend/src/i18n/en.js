@@ -5880,6 +5880,11 @@ export default {
     remark: 'Remark',
     remarkPlaceholder: 'e.g. weekend groceries (optional)',
     fillAmount: 'Please enter an amount',
+    amountRange: 'Enter 0.01 to 99,999,999.99 with up to two decimal places',
+    openingRange: 'Use up to 12 whole digits and 2 decimal places. Negative balances are allowed.',
+    increaseAmount: 'Add ¥{step}',
+    decreaseAmount: 'Subtract ¥{step}',
+    toggleBalanceSign: 'Change the sign of the opening balance',
     // Voice record (Android app only)
     voice: {
       entry: 'Speak',

@@ -1,12 +1,16 @@
 <!-- 预算管理弹窗:按支出分类维护月度额度;分类可自由输入,重名由后端拒绝并原样提示 -->
 <template>
-  <el-dialog v-model="dialogVisible" append-to-body width="560px" :title="$t('book.budget.manageTitle')">
+  <el-dialog v-model="dialogVisible" append-to-body width="min(560px, 94vw)" :title="$t('book.budget.manageTitle')">
     <div class="bdg-bar">
       <span class="bdg-count">{{ $t('book.budget.count', { n: rows.length }) }}</span>
       <el-button type="primary" size="small" @click="openEditor()">{{ $t('book.budget.add') }}</el-button>
     </div>
 
-    <el-table v-if="rows.length" v-loading="loading" :data="rows" size="small" max-height="380">
+    <BookManagerRows v-if="isMobile && rows.length" v-loading="loading" :rows="rows" @edit="openEditor" @delete="onDel">
+      <template #title="{ row }">{{ row.category }}</template>
+      <template #amount="{ row }">¥{{ money(row.amount) }}</template>
+    </BookManagerRows>
+    <el-table v-else-if="rows.length" v-loading="loading" :data="rows" size="small" max-height="380">
       <el-table-column prop="category" :label="$t('book.budget.category')" min-width="110" show-overflow-tooltip />
       <el-table-column :label="$t('book.budget.amount')" width="120" align="right">
         <template #default="{ row }">¥{{ money(row.amount) }}</template>
@@ -15,12 +19,12 @@
       <el-table-column :label="$t('common.actions')" width="84" fixed="right">
         <template #default="{ row }">
           <el-tooltip :content="$t('common.edit')" placement="top" :show-after="300">
-            <el-button size="small" text @click="openEditor(row)"
+            <el-button size="small" text :aria-label="$t('common.edit')" @click="openEditor(row)"
               ><el-icon><Edit /></el-icon
             ></el-button>
           </el-tooltip>
           <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
-            <el-button size="small" text type="danger" @click="onDel(row)"
+            <el-button size="small" text type="danger" :aria-label="$t('common.delete')" @click="onDel(row)"
               ><el-icon><Delete /></el-icon
             ></el-button>
           </el-tooltip>
@@ -40,10 +44,13 @@
     <el-dialog
       v-model="editor.visible"
       append-to-body
-      width="420px"
+      width="min(420px, 94vw)"
+      :close-on-click-modal="!saving"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
       :title="editor.form.id ? $t('book.budget.edit') : $t('book.budget.add')"
     >
-      <el-form :model="editor.form" label-position="top">
+      <el-form :model="editor.form" label-position="top" :disabled="saving">
         <el-form-item :label="$t('book.budget.category')" required>
           <el-select
             v-model="editor.form.category"
@@ -57,14 +64,14 @@
           </el-select>
         </el-form-item>
         <el-form-item :label="$t('book.budget.amount')" required>
-          <el-input-number v-model="editor.form.amount" :min="0.01" :precision="2" :step="100" style="width: 100%" />
+          <BookMoneyInput v-model="editor.form.amount" :step="100" :label="$t('book.budget.amount')" />
         </el-form-item>
         <el-form-item :label="$t('book.budget.note')">
           <el-input v-model="editor.form.note" maxlength="200" :placeholder="$t('book.budget.notePlaceholder')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
+        <el-button :disabled="saving" @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
         <el-button type="primary" :loading="saving" @click="onSave">{{ $t('common.save') }}</el-button>
       </template>
     </el-dialog>
@@ -79,8 +86,12 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Edit, Delete } from '@element-plus/icons-vue'
 
 import { bookApi } from '@/api'
+import { bookAmount } from '@/utils/bookMoney'
+import BookMoneyInput from '../BookMoneyInput.vue'
+import { useDevice } from '@/composables/useDevice'
+import BookManagerRows from '../BookManagerRows.vue'
 import { formatYuan } from '@/utils/money'
-import { BOOK_CATEGORIES } from '@/utils/bookLedger'
+import { BOOK_CATEGORIES, bookFormText } from '@/utils/bookLedger'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -88,6 +99,7 @@ const props = defineProps({
 const emit = defineEmits(['update:visible', 'saved'])
 
 const { t } = useI18n()
+const { isMobile } = useDevice()
 const loading = ref(false)
 const saving = ref(false)
 const rows = ref([])
@@ -115,14 +127,16 @@ const openEditor = (row) => {
   editor.visible = true
   editor.form = row
     ? { id: row.id, category: row.category, amount: Number(row.amount ?? 0), note: row.note || '' }
-    : { id: null, category: '', amount: 0, note: '' }
+    : { id: null, category: '', amount: undefined, note: '' }
 }
 
 const onSave = async () => {
+  if (saving.value) return
   const f = editor.form
   if (!f.category?.trim()) return ElMessage.warning(t('book.budget.fillCategory'))
-  if (!f.amount || f.amount <= 0) return ElMessage.warning(t('book.budget.fillAmount'))
-  const data = { category: f.category.trim(), amount: f.amount, note: f.note || null }
+  const amount = bookAmount(f.amount)
+  if (amount == null) return ElMessage.warning(t(f.amount == null || f.amount === '' ? 'book.budget.fillAmount' : 'book.amountRange'))
+  const data = { category: f.category.trim(), amount, note: bookFormText(f.note, f.id != null) }
   saving.value = true
   try {
     if (f.id) await bookApi.updateBudget(f.id, data)
@@ -165,6 +179,7 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 10px;
 }

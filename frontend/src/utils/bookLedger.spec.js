@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   accountTypeLabel,
+  bookFormText,
   sumBalances,
   unassignedCount,
   accountRecords,
@@ -26,6 +27,20 @@ const fakeT = (key) => {
   }
   return map[key] ?? key
 }
+
+describe('账本选填文本', () => {
+  it('编辑时显式清空，新增时不写空字段', () => {
+    for (const raw of ['', ' \t ', null, undefined]) {
+      expect(JSON.stringify({ note: bookFormText(raw, true) })).toBe('{"note":""}')
+      expect(JSON.stringify({ note: bookFormText(raw, false) })).toBe('{}')
+    }
+  })
+
+  it('保留尾号前导零和备注中间的空格', () => {
+    expect(bookFormText('  0028  ', false)).toBe('0028')
+    expect(bookFormText(' 电费  12月 ', true)).toBe('电费  12月')
+  })
+})
 
 describe('accountTypeLabel', () => {
   it('已知类型取 i18n 文案', () => {

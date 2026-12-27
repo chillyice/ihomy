@@ -270,7 +270,9 @@ html.dark .hr-shell {
   --gap: clamp(24px, 4cqw, 72px);
   --board: min(calc(100cqw - var(--rail) - var(--gap) - 16px), 74cqh);
   display: grid;
-  grid-template-areas: 'board heading' 'board stats' 'board objective' 'board actions';
+  /* 左侧棋盘按真实高度参与排版，右侧留白分给上下两端。WebView 不再从零高度的格子向外绘制。 */
+  grid-template-areas: 'board .' 'board heading' 'board stats' 'board objective' 'board actions' 'board .';
+  grid-template-rows: 1fr auto auto auto auto 1fr;
   grid-template-columns: var(--board) var(--rail);
   column-gap: var(--gap);
   row-gap: clamp(16px, 3.8cqh, 34px);
@@ -278,13 +280,19 @@ html.dark .hr-shell {
   color: var(--hr-ink);
   font-variant-numeric: tabular-nums;
   margin: auto;
+  /* 单独合成关卡与操作区，避免棋盘动画让 WebView 重复平铺右栏。 */
+  will-change: transform;
 }
 .hr-playfield {
   grid-area: board;
   min-width: 0;
   display: flex;
   align-items: center;
-  height: 0;
+  aspect-ratio: 436 / 560;
+}
+/* 尺寸在棋盘上取，方向在外壳上判断。短屏的棋盘槽本身可能比高更宽。 */
+.hr-playfield :deep(.hr-rim) {
+  width: var(--rim-width, 100%);
 }
 .hr-heading {
   grid-area: heading;
@@ -555,11 +563,10 @@ html.dark .hr-objective.is-hint {
   .hr-playfield {
     width: 100%;
     height: 100%;
+    aspect-ratio: auto;
     container-type: size;
     justify-content: center;
-  }
-  .hr-playfield :deep(.hr-rim) {
-    width: min(calc(100cqw - 6px), 76cqh);
+    --rim-width: min(calc(100cqw - 6px), 76cqh);
   }
   .hr-chapter,
   :lang(en) .hr-chapter {
@@ -641,6 +648,26 @@ html.dark .hr-objective.is-hint {
   }
   .hr-stage :deep(.el-button .el-icon + span) {
     margin: 0;
+  }
+}
+/* 默认聊天浮球离屏幕底部 68px。在它旁边放居中的目标文字，把操作留在它下方。
+   只在有浮球的页面预留位置，内嵌页面和已关闭聊天的家庭不占空位。 */
+@media (max-width: 768px) and (orientation: portrait) {
+  :global(body:has(.chat-float-ball) .hr-shell .hr-stage) {
+    height: 100%;
+  }
+  :global(body:has(.chat-float-ball) .hr-objective) {
+    min-height: 62px;
+    padding-inline: 56px;
+  }
+  :global(body:has(.chat-float-ball) .hr-demo) {
+    padding-inline-end: 60px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  :global(body:has(.chat-float-ball) .hr-shell .hr-stage) {
+    --board: min(calc(100cqw - var(--rail) - var(--gap) - 74px), 74cqh);
+    margin-inline-end: max(64px, calc((100% - var(--board) - var(--rail) - var(--gap)) / 2));
   }
 }
 .hr-progress {

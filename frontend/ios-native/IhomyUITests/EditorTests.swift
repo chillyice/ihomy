@@ -30,6 +30,43 @@ final class EditorTests: XCTestCase {
     }
 
     @MainActor
+    func testToolsCardOpensUnitTableAndSelectsANewTarget() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["--test-native-editors", "--tools-editor"]
+        app.launch()
+        let scroll = app.scrollViews.firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout: 20))
+        let card = app.descendants(matching: .any)["tools-open-unit"].firstMatch
+        for _ in 0..<8 {
+            if card.exists && card.isHittable { break }
+            scroll.swipeUp()
+        }
+        XCTAssertTrue(card.isHittable)
+        card.tap()
+        let reset = app.buttons["重置"].firstMatch
+        XCTAssertTrue(reset.waitForExistence(timeout: 15))
+        let bar = app.navigationBars.firstMatch
+        XCTAssertTrue(bar.exists)
+        XCTAssertLessThanOrEqual(bar.frame.maxY, reset.frame.minY + 1)
+        let result = app.buttons["unit-result-cm"].firstMatch
+        let copy = app.buttons["unit-copy-cm"].firstMatch
+        for _ in 0..<4 {
+            if result.exists && result.isHittable && copy.exists && copy.isHittable { break }
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(copy.isHittable)
+        XCTAssertTrue(result.isHittable)
+        XCTAssertTrue(result.label.contains("100") && result.label.contains("厘米"))
+        XCTAssertFalse(copy.frame.intersects(result.frame))
+        XCTAssertGreaterThanOrEqual(copy.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(copy.frame.height, 44)
+        result.tap()
+        XCTAssertTrue(result.isSelected)
+        XCTAssertFalse(app.buttons["unit-result-km"].firstMatch.isSelected)
+    }
+
+    @MainActor
     func testColorEditorKeepsHSLInputAndAlpha() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -27,7 +27,7 @@ struct UnitToolView: View {
                 }
                 .padding(.horizontal, inset)
                 .padding(.top, 10)
-                .padding(.bottom, 30)
+                .padding(.bottom, env.layout.isMobileLayout ? MobileChromeMetrics.pageBottomInset : 30)
                 .frame(maxWidth: 1120)
                 .frame(maxWidth: .infinity)
             }
@@ -156,7 +156,13 @@ struct UnitToolView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(selection.category.units.enumerated()), id: \.element.id) { index, unit in
                             if let value = result.values[unit.id] {
-                                comparisonRow(index: index, unit: unit, value: value)
+                                UnitComparisonRow(
+                                    unit: unit, value: value, selected: unit.id == selection.to,
+                                    mobile: env.layout.isMobileLayout, palette: palette,
+                                    onSelect: { selection.to = unit.id },
+                                    onCopy: { ToolsUI.copy($0, env: env) }
+                                )
+                                .background(index.isMultiple(of: 2) ? palette.backgroundSecondary : palette.card)
                             }
                         }
                     }
@@ -164,46 +170,6 @@ struct UnitToolView: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.border, lineWidth: 1))
                 }
             }
-        }
-    }
-
-    private func comparisonRow(index: Int, unit: ToolsUnitDef, value: String) -> some View {
-        let palette = env.theme.palette
-        let text = "\(value) \(unit.label)"
-        let active = unit.id == selection.to
-        return HStack(spacing: 4) {
-            Button {
-                selection.to = unit.id
-            } label: {
-                HStack(spacing: 8) {
-                    Text(unit.label)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(palette.textSecondary)
-                        .frame(maxWidth: 100, alignment: .leading)
-                    Text(text)
-                        .font(ToolsUI.mono(12.5))
-                        .foregroundStyle(palette.text)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .layoutPriority(1)
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .accessibilityAddTraits(active ? .isSelected : [])
-            Button("复制") { ToolsUI.copy(text, env: env) }
-                .font(.system(size: 13))
-                .foregroundStyle(palette.brand)
-                .frame(minWidth: 44, minHeight: 44)
-                .accessibilityLabel("复制\(text)")
-        }
-        .buttonStyle(.plain)
-        .padding(.leading, 12)
-        .padding(.trailing, 6)
-        .background(index.isMultiple(of: 2) ? palette.backgroundSecondary : palette.card)
-        .overlay(alignment: .leading) {
-            if active { Rectangle().fill(palette.accent).frame(width: 3) }
         }
     }
 
@@ -247,6 +213,64 @@ struct UnitToolView: View {
         .frame(maxWidth: .infinity, minHeight: 44)
         .background(palette.card, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.border, lineWidth: 1))
+    }
+}
+
+/// 值列和单位名都按理想宽度量取，窄屏、长数值或大字时分行显示。
+struct UnitComparisonRow: View {
+    let unit: ToolsUnitDef
+    let value: String
+    let selected: Bool
+    let mobile: Bool
+    let palette: ThemePalette
+    let onSelect: () -> Void
+    let onCopy: (String) -> Void
+
+    var body: some View {
+        let text = "\(value) \(unit.label)"
+        let name = Text(unit.label).font(.footnote).foregroundStyle(palette.textSecondary)
+        let result = Text(text).font(.system(.footnote, design: .monospaced)).foregroundStyle(palette.text)
+        HStack(spacing: 4) {
+            Button(action: onSelect) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        name.fixedSize()
+                        Spacer(minLength: 0)
+                        result.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        name.fixedSize(horizontal: false, vertical: true)
+                        result.fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, 6)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(text)
+            .accessibilityHint("设为目标单位")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("unit-result-\(unit.id)")
+            Button {
+                onCopy(text)
+            } label: {
+                Text("复制")
+                    .font(.footnote)
+                    .foregroundStyle(palette.brand)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .fixedSize()
+            .accessibilityLabel("复制\(text)")
+            .accessibilityIdentifier("unit-copy-\(unit.id)")
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 12)
+        // 手机外边距 12 + 卡片内边距 20 + 28，避开默认贴右的 48pt 聊天浮钮。
+        .padding(.trailing, mobile ? 28 : 6)
+        .overlay(alignment: .leading) {
+            if selected { Rectangle().fill(palette.accent).frame(width: 3) }
+        }
     }
 }
 

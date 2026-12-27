@@ -110,7 +110,7 @@
         </el-form-item>
         <div class="form-row">
           <el-form-item :label="$t('book.amount')" style="flex: 1">
-            <el-input-number v-model="editor.form.amount" :min="0.01" :precision="2" :step="100" placeholder="0.00" style="width: 100%" />
+            <BookMoneyInput v-model="editor.form.amount" :step="100" :label="$t('book.amount')" />
           </el-form-item>
           <el-form-item :label="$t('book.recurring.periodLabel')" style="flex: 1">
             <el-select v-model="editor.form.period" style="width: 100%">
@@ -163,9 +163,11 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Edit, Delete, VideoPlay, VideoPause } from '@element-plus/icons-vue'
 
 import { bookApi } from '@/api'
+import { bookAmount } from '@/utils/bookMoney'
+import BookMoneyInput from '../BookMoneyInput.vue'
 import { useDevice } from '@/composables/useDevice'
 import { formatYuan } from '@/utils/money'
-import { BOOK_CATEGORIES } from '@/utils/bookLedger'
+import { BOOK_CATEGORIES, bookFormText } from '@/utils/bookLedger'
 import { todayString } from '@/utils/scheduleCalendar'
 
 const props = defineProps({
@@ -237,18 +239,19 @@ const openEditor = (row) => {
 const onSave = async () => {
   if (saving.value) return
   const f = editor.form
-  if (!Number.isFinite(f.amount) || f.amount <= 0) return ElMessage.warning(t('book.fillAmount'))
+  const amount = bookAmount(f.amount)
+  if (amount == null) return ElMessage.warning(t(f.amount == null || f.amount === '' ? 'book.fillAmount' : 'book.amountRange'))
   if (!f.startDate) return ElMessage.warning(t('book.recurring.fillStart'))
   if (f.endDate && f.endDate < f.startDate) return ElMessage.warning(t('book.recurring.endBeforeStart'))
   const data = {
     type: f.type,
-    amount: f.amount,
+    amount,
     category: f.category,
     accountId: f.accountId || null,
-    remark: f.remark || null,
+    remark: bookFormText(f.remark, f.id != null),
     period: f.period,
     startDate: f.startDate,
-    endDate: f.endDate || null,
+    endDate: f.endDate || (f.id != null ? null : undefined),
     enabled: f.enabled,
   }
   saving.value = true

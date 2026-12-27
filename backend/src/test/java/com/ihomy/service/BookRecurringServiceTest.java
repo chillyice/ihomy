@@ -2,9 +2,11 @@ package com.ihomy.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
+import com.ihomy.common.ResultCode;
 import com.ihomy.dto.BookRecurringDTO;
 import com.ihomy.entity.BookAccount;
 import com.ihomy.entity.BookRecord;
@@ -19,13 +21,16 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionOperations;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -41,6 +46,7 @@ import static org.mockito.Mockito.when;
  */
 class BookRecurringServiceTest {
 
+    private static final JsonMapper JSON = new JsonMapper();
     private static final Long FAMILY = 3L;
     private static final Long USER = 7L;
     private static final Long ACCOUNT = 9L;
@@ -189,6 +195,115 @@ class BookRecurringServiceTest {
 
         row.setLastGeneratedDate(LocalDate.now().minusMonths(1));
         assertThat(service.update(11L, FAMILY, USER, true, dto)).isZero();
+    }
+
+    private BookRecurring existingTemplate() {
+        BookRecurring row = dailyTemplate();
+        row.setStartDate(LocalDate.of(2026, 1, 1));
+        row.setEndDate(LocalDate.of(2026, 6, 30));
+        row.setLastGeneratedDate(row.getStartDate());
+        when(recurringMapper.selectById(row.getId())).thenReturn(row);
+        return row;
+    }
+
+    /** 检查实际更新列，避免仅在加载的实体上改了值，却未将空值写进数据库。 */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private LambdaUpdateWrapper<BookRecurring> edit(BookRecurringDTO dto, String... columns) {
+        assertThat(service.update(11L, FAMILY, USER, false, dto)).isZero();
+        ArgumentCaptor<LambdaUpdateWrapper<BookRecurring>> captor =
+                ArgumentCaptor.forClass((Class) LambdaUpdateWrapper.class);
+        verify(recurringMapper).update(isNull(BookRecurring.class), captor.capture());
+        verify(recurringMapper, never()).updateById(any(BookRecurring.class));
+        verify(bookMapper, never()).insert(any(BookRecord.class));
+        var change = captor.getValue();
+        assertThat(Arrays.stream(change.getSqlSet().split(","))
+                .map(item -> item.split("=")[0].trim()).toList()).containsExactly(columns);
+        assertThat(change.getSqlSegment()).contains("id = ", "family_id = ");
+        assertThat(change.getParamNameValuePairs()).containsValues(11L, FAMILY);
+        return change;
+    }
+
+    @Test
+    void omittedEndDatePreservesLimitAndLegacyOmittedAccountStillDetaches() {
+        BookRecurring row = existingTemplate();
+        var dto = JSON.readValue("""
+                {"amount":1500,"startDate":"2026-01-01","endDateSubmitted":true}
+                """, BookRecurringDTO.class);
+        assertThat(dto.isEndDateSubmitted()).isFalse();
+        assertThat(JSON.writeValueAsString(dto)).doesNotContain("endDateSubmitted");
+
+        var change = edit(dto, "amount", "account_id", "start_date");
+        assertThat(change.getParamNameValuePairs().containsValue(null)).isTrue();
+        assertThat(row.getAccountId()).isNull();
+        assertThat(row.getEndDate()).isEqualTo(LocalDate.of(2026, 6, 30));
+        assertThat(row.getRemark()).isEqualTo("房租");
+    }
+
+    @Test
+    void explicitNullClearsEndDateWithoutReplayingGeneratedHistory() {
+        BookRecurring row = existingTemplate();
+        BookAccount account = new BookAccount();
+        account.setId(ACCOUNT);
+        account.setFamilyId(FAMILY);
+        when(accountMapper.selectById(ACCOUNT)).thenReturn(account);
+        var dto = JSON.readValue("""
+                {"amount":1500,"startDate":"2026-01-01","accountId":9,"endDate":null}
+                """, BookRecurringDTO.class);
+
+        var change = edit(dto, "amount", "account_id", "start_date", "end_date");
+        assertThat(change.getParamNameValuePairs().containsValue(null)).isTrue();
+        assertThat(row.getEndDate()).isNull();
+        assertThat(row.getAccountId()).isEqualTo(ACCOUNT);
+        assertThat(row.getLastGeneratedDate()).isEqualTo(row.getStartDate());
+    }
+
+    @Test
+    void submittedDateReplacesLimitAndPausedTemplateStaysPaused() {
+        BookRecurring row = existingTemplate();
+        row.setEnabled(0);
+        row.setLastGeneratedDate(null);
+        var dto = JSON.readValue("""
+                {"amount":1500,"startDate":"2026-01-01","endDate":"2028-02-29","remark":""}
+                """, BookRecurringDTO.class);
+
+        var change = edit(dto, "amount", "account_id", "remark", "start_date", "end_date");
+        assertThat(row.getEndDate()).isEqualTo(LocalDate.of(2028, 2, 29));
+        assertThat(change.getParamNameValuePairs()).containsValues(row.getEndDate(), "");
+        assertThat(row.getLastGeneratedDate()).isNull();
+    }
+
+    @Test
+    void clearingEndDateBackfillsOnlyNeverGeneratedTemplate() {
+        BookRecurring row = dailyTemplate();
+        row.setPeriod("WEEKLY");
+        row.setStartDate(LocalDate.now().minusWeeks(1));
+        row.setEndDate(row.getStartDate());
+        when(recurringMapper.selectById(row.getId())).thenReturn(row);
+        var dto = new BookRecurringDTO();
+        dto.setAmount(row.getAmount());
+        dto.setStartDate(row.getStartDate());
+        dto.setEndDate(null);
+
+        assertThat(service.update(row.getId(), FAMILY, USER, false, dto)).isEqualTo(2);
+        assertThat(service.update(row.getId(), FAMILY, USER, false, dto)).isZero();
+        verify(bookMapper, times(2)).insert(any(BookRecord.class));
+    }
+
+    @Test
+    void clearingEndDateStillRequiresSameFamilyAndOwnerOrManager() {
+        BookRecurring row = existingTemplate();
+        var dto = JSON.readValue("""
+                {"amount":1500,"startDate":"2026-01-01","endDate":null}
+                """, BookRecurringDTO.class);
+
+        assertThat(assertThrows(BizException.class,
+                () -> service.update(row.getId(), 99L, USER, true, dto)).getCode())
+                .isEqualTo(ResultCode.NOT_FOUND.getCode());
+        assertThat(assertThrows(BizException.class,
+                () -> service.update(row.getId(), FAMILY, 99L, false, dto)).getCode())
+                .isEqualTo(ResultCode.FORBIDDEN.getCode());
+        verify(recurringMapper, never()).update(isNull(), any());
+        verify(bookMapper, never()).insert(any(BookRecord.class));
     }
 
     @Test

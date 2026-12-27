@@ -13,6 +13,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from board_pixels import huarong_screenshot_ok
 from matrix_fixture import DEFAULT_INSTANCE, instance_origin, owner_session
 
 
@@ -34,12 +35,14 @@ TARGET = {
     "home": "家人动态|家庭动态|家庭首页|QA Family",
     "weather": "湿度|预报|气温|体感温度",
     "book": "账本|本月|收入|支出",
+    "book-new": r"(?=.*记一笔)(?=.*金额)(?=.*转账)(?=.*日期)(?=.*保存)",
     "plan": "日历|清单",
     "agenda": "近期|清单",
     "anniversary": "纪念日",
     "reminder": "日历|今天",
     "task": "悬赏|发布任务|我发布的",
     "wish": "愿望|心愿|购物",
+    "wish-shopping": r"(?=.*添加愿望)(?=.*购物清单)(?=.*可见范围)(?=.*保存)",
     "points": "签到|积分商城",
     "achievements": "成就|勋章",
     "loan": "利率|贷款金额|还款",
@@ -53,7 +56,8 @@ TARGET = {
     "health": "运动|健康|睡眠",
     "vault": "保险箱|解锁|密码管理|加密|新增条目|新增保密文本|保密文本",
     "iot": "智能家居|设备配置|设备列表|智能设备|搜索设备或房间|接入配置|还没接入家里的设备",
-    "item": "物品|盘点|收纳",
+    "item": r"户型图，已绘制 [1-9]\d* 个房间，已居中适配",
+    "item-map": r"户型图，已绘制 [1-9]\d* 个房间，已居中适配",
     "storage-files": "存储|文件|上传",
     "kitchen": "厨房|菜谱|食谱",
     "kitchen-ingredients": "食材|保质期",
@@ -62,7 +66,7 @@ TARGET = {
     "recipe-view": "食材|用料|步骤|做法|菜谱",
     "album": "新建相册|上传照片|QA PUBLIC|所有相册",
     "album-view": "公开|照片|上传|QA PUBLIC",
-    "cascade": "瀑布流|飘落|照片|暂停",
+    "cascade": "查看照片",
     "blog": "写博客|分类|发布|早餐计划",
     "blog-view": "早餐计划|评论|阅读",
     "blog-new": "封面图片|正文|Markdown",
@@ -149,15 +153,21 @@ def wait_for_cold_start(timeout=600):
         time.sleep(10)
 
 
+def guest_load_ready(cores, stats):
+    """Android 开机和屏幕重绘共用负载要求，避免正在启动系统服务时再拉起测试包。"""
+    if not cores.isdigit():
+        return False
+    load = re.match(r"^(\d+(?:\.\d+)?)\s+\S+\s+\S+\s+(\d+)/\d+\s", stats)
+    count = int(cores)
+    return bool(count and load and float(load[1]) < count * 0.75 and int(load[2]) <= count)
+
+
 def desktop_load(snapshot):
     """换尺寸时 SystemUI 和桌面要重绘。检查本分钟负载、当前可运行线程与实际窗口。"""
     lines = [row.strip() for row in snapshot.splitlines() if row.strip()]
-    if len(lines) != 3 or not lines[0].isdigit():
+    if len(lines) != 3 or not guest_load_ready(*lines[:2]):
         return False
-    load = re.match(r"^(\d+(?:\.\d+)?)\s+\S+\s+\S+\s+(\d+)/\d+\s", lines[1])
-    cores = int(lines[0])
-    home = re.search(r"mCurrentFocus=Window\{[^}]*\s[\w.]*launcher[\w.]*/", lines[2], re.I)
-    return bool(cores and home and load and float(load[1]) < cores * 0.75 and int(load[2]) <= cores)
+    return bool(re.search(r"mCurrentFocus=Window\{[^}]*\s[\w.]*launcher[\w.]*/", lines[2], re.I))
 
 
 def wait_for_desktop(device, resized, timeout=600):
@@ -246,17 +256,66 @@ def inspect_tree(tree, label, package):
 FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/tools/format"}
 
 
-VIEWPORT_TOOLS = {"/tools/light-lab", "/tools/gba", "/tools/flash"}
+VIEWPORT_TOOLS = {"/games", "/kada", "/tools/light-lab", "/tools/gba", "/tools/flash", "/wallpaper"}
 CARD_LOBBIES = {"/games/guandan", "/games/baohuang", "/games/gouji"}
-CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES},
-                 "/games/web/73004": " frame", "/games/play/73002": " movie"}
+BOARDS = {"/games/2048", "/games/huarong", "/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong"}
+CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES}, **{path: " board" for path in BOARDS},
+                 "/games": " categories", "/games/web/73004": " frame", "/games/play/73002": " movie",
+                 "/games/mahjong3d": " rules", "/games/embed/bubble": " menu", "/wallpaper": " clock", "/kada": " product"}
 # 仅列入 WebView 中检查了具体内容的页面。普通页面仍以无障碍文字检测误跳转。
 CONTENT_VERIFIED = {
-    "tools-light-lab", "games-homestead",
-    "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku",
+    "tools-light-lab", "games-homestead", "wallpaper", "kada", "games",
+    "games-2048", "games-huarong", "games-pool", "games-eight-ball", "games-chinese-checkers", "games-gomoku", "games-mahjong",
+    "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku", "games-mahjong3d",
     "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
     "games-guandan", "games-baohuang", "games-gouji",
 }
+
+
+def member_share_ready(mode, label, words):
+    if not mode.startswith("phone-"):
+        return True
+    if label == "storage-callback":
+        return "百度网盘授权" in words and ("返回存储设置" in words or "授权失败" in words)
+    title = {"album-shared": "相册详情", "health-shared": "健康数据"}.get(label)
+    return not title or (title in words and "首页" in words and "我的" in words)
+
+
+def runway_painted(points):
+    """核对设备截图缩略图中的墨绿底、米白棋盘、唯一圆心与掷骰按钮。"""
+    ink, paper, centers, buttons = 0, 0, [], []
+    for y, row in enumerate(points):
+        center = button = 0
+        for r, g, b in row:
+            if abs(r - 35) <= 3 and abs(g - 60) <= 3 and abs(b - 50) <= 3:
+                center += 1
+            if abs(r - 223) <= 3 and abs(g - 239) <= 3 and abs(b - 134) <= 3:
+                button += 1
+            if 18 <= y < 134:
+                if abs(r - 23) <= 3 and abs(g - 37) <= 3 and abs(b - 34) <= 3:
+                    ink += 1
+                elif abs(r - 240) <= 3 and abs(g - 237) <= 3 and abs(b - 218) <= 3:
+                    paper += 1
+        if center >= 5:
+            centers.append(y)
+        if button >= 7:
+            buttons.append(y)
+    # 正常圆心和按钮各跨约 5–11 行。平板上有时只重复了棋盘上下边和右栏，
+    # 圆心仍为一个，必须独立检查按钮是否存在且仅占一小段高度。
+    def single_band(rows):
+        return len(rows) >= 3 and rows[-1] - rows[0] <= 20
+
+    return ink >= 1000 and paper >= 900 and single_band(centers) and single_band(buttons)
+
+
+def runway_screenshot_ok(png):
+    # 只在采集飞行棋时解码当前画面，不接触保险箱等其他页面。
+    from io import BytesIO
+    from PIL import Image
+
+    with Image.open(BytesIO(png)) as source:
+        image = source.convert("RGB").resize((160, 160), Image.Resampling.NEAREST)
+    return runway_painted((image.getpixel((x, y)) for x in range(160)) for y in range(160))
 
 
 def confirmed_render(log, path, mode, started):
@@ -269,7 +328,7 @@ def confirmed_render(log, path, mode, started):
                 "/games/spider": "/games/cards/spider"}.get(path, path)
     if path in FORMAT_LINKS:
         expected = "/bit-pouch/tools/format"
-    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie)?\s*$", log)
+    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie| rules| menu| clock| board| product| categories)?\s*$", log)
     if not rows:
         return False
     timestamp, appearance, current, proof = rows[-1]
@@ -310,6 +369,7 @@ class ReviewDevice:
         self.adb = [adb_path, "-s", serial]
         self.pkg = package
         self.password_probe = False
+        self.editor_probe = False
         self.activity = package + "/top.ihomy.app.nativeclient.MainActivity"
         self.guard = (
             "dumpsys window displays | grep mCurrentFocus | grep -qF "
@@ -435,6 +495,59 @@ class ReviewDevice:
                     return words, png, ["morning"]
         return words, png, flags
 
+    def probe_editor(self, label):
+        """对真实弹窗做无写入的点击检查。只在已确认的控件中心点按，不提交或保存输入值。"""
+        def read():
+            command = f"{self.guard}; uiautomator dump --compressed /dev/tty 2>/dev/null; {self.guard}"
+            tree, _ = split_dump(self.call("exec-out", "sh", "-c", command), True)
+            if tree is None:
+                return []
+            return [n for n in tree.iter("node") if n.get("package") == self.pkg and n.get("password") != "true"]
+
+        def labels(nodes):
+            return {v for n in nodes for v in (n.get("text"), n.get("content-desc")) if v}
+
+        def wait_for(*values, absent=()):
+            end = time.monotonic() + 16
+            while True:
+                nodes = read()
+                words = labels(nodes)
+                if set(values) <= words and not words.intersection(absent):
+                    return nodes
+                if time.monotonic() >= end:
+                    raise RuntimeError(label + " 原生编辑操作没有产生预期状态 " + values[0])
+                time.sleep(0.4)
+
+        def tap(nodes, name):
+            matches = [n for n in nodes if name in (n.get("text"), n.get("content-desc")) and n.get("enabled") != "false"]
+            if len(matches) != 1:
+                raise RuntimeError(label + " 原生按钮不可点击或不唯一 " + name)
+            self.shell(f"{self.guard}; input tap {tap_position(matches[0])}; sleep .4")
+
+        if label == "book-new":
+            start = wait_for("增加10 元", "转账", "保存")
+            tap(start, "增加10 元")
+            added = wait_for("10.00", "减少10 元")
+            tap(added, "减少10 元")
+            changed = wait_for("0.01", "转账")
+            tap(changed, "转账")
+            moved = wait_for("转出账户", "转入账户", "支出")
+            tap(moved, "支出")
+            wait_for("账户", "0.01", absent=("转出账户", "转入账户"))
+        elif label == "wish-shopping":
+            start = wait_for("展开分类", "移除分类购物清单", absent=("旅行",))
+            tap(start, "展开分类")
+            options = wait_for("旅行", "收起分类")
+            tap(options, "旅行")
+            chosen = wait_for("移除分类旅行", "收起分类")
+            tap(chosen, "收起分类")
+            closed = wait_for("移除分类旅行", "展开分类", absent=("旅行",))
+            tap(closed, "移除分类旅行")
+            wait_for("移除分类购物清单", "展开分类", absent=("移除分类旅行",))
+        else:
+            raise ValueError("未知编辑弹窗")
+        self.shell(f"{self.guard}; input keyevent 4; sleep .4")
+
     def probe_password(self):
         def read():
             command = f"{self.guard}; uiautomator dump --compressed /dev/tty 2>/dev/null; {self.guard}"
@@ -484,15 +597,20 @@ class ReviewDevice:
         format_link = self.pkg == "top.ihomy.app.reviews26" and path in FORMAT_LINKS
         if animated or format_link:
             launch_ms = int(float(self.shell("cat /proc/uptime").split()[0]) * 1000)
+        # 壁纸有自己的太阳自动模式。测试时显式传入该页支持的晨暮参数，保持站点偏好不变。
+        entry = f"{path}?mode={mode.split('-')[1]}" if path == "/wallpaper" else path
         for attempt in range(1, 4):
             wait = (3.4 if hosted else 2) if attempt == 1 else attempt + 0.6
-            words, png, flags = self.capture(label, path, launch, wait, animated or format_link)
+            words, png, flags = self.capture(label, entry, launch, wait, animated or format_link)
+            if not member_share_ready(mode, label, words):
+                flags.append("missing-navigation")
             if format_link or animated:
                 status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
                                     'logcat -d --pid="$p" -v raw -s IhomyLayout:I | tail -n 4')
                 if "morning" not in flags and label in CONTENT_VERIFIED and label != "games-sudoku":
                     # 图片解码、WASM 和子窗口可能晚于 WebView 外壳。只观察当前 PID，不重复启动。
-                    deadline = started + (90 if label in ("tools-light-lab", "games-play", "games-flash", "games-web") else 48)
+                    # 对齐宿主 75 秒上限，允许最后一次绘制或明确的错误状态被取到。
+                    deadline = started + 90
                     while not confirmed_render(status, path, mode, launch_ms) and time.monotonic() < deadline:
                         time.sleep(1)
                         status = self.shell(f"{self.guard}; p=$(pidof -s {self.pkg}); test -n \"$p\" || exit 52; "
@@ -521,7 +639,7 @@ class ReviewDevice:
         if launch:
             raise RuntimeError("目标路由仍被早安页遮挡")
         if "missing-viewport" in flags:
-            states = [state for tick, state in re.findall(r"(?m)^(\d+) waiting (frame|editor|theme|viewport)\s*$", status)
+            states = [state for tick, state in re.findall(r"(?m)^(\d+) waiting (frame|editor|theme|viewport|session|document|paint)\s*$", status)
                       if int(tick) >= launch_ms]
             print(mode, label, "waiting", states[-1] if states else "no-current-marker", flush=True)
         if animated or format_link:
@@ -531,14 +649,21 @@ class ReviewDevice:
         probed = label in ("login", "register") and not flags and self.password_probe
         if probed:
             self.probe_password()
+        editor = label in ("wish-shopping", "book-new") and not flags and self.editor_probe
+        if editor:
+            self.probe_editor(label)
         if png is not None:
             if struct.unpack_from(">II", png, 16) != PROFILES[mode.split("-")[0]][:2]:
                 raise RuntimeError("设备分辨率已变化")
+            if label == "games-huarong" and not huarong_screenshot_ok(png):
+                flags.append("incomplete-board")
+            if label == "games-ludo" and not runway_screenshot_ok(png):
+                flags.append("incomplete-board")
             (directory / (label + ".png")).write_bytes(png)
         # 绝不持久化输入值、无障碍树、受保护页面内容或账号信息。
         summary = {
             "page": label, "mode": mode, "flags": flags, "protected": png is None,
-            "attempts": attempt, "passwordProbe": probed, "seconds": round(time.monotonic() - started, 1),
+            "attempts": attempt, "passwordProbe": probed, "editorProbe": editor, "seconds": round(time.monotonic() - started, 1),
         }
         (directory / (label + ".json")).write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
         print(mode, label, flags or "captured", summary["seconds"], flush=True)
@@ -627,6 +752,7 @@ def main():
     parser.add_argument("--theme", choices=["warm", "guangchen", "liquid"], default="warm")
     parser.add_argument("--pages", help="分组或页面代号，逗号分隔。省略时只检查模拟器。")
     parser.add_argument("--output", type=Path, help="仅保存脱敏截图和状态的本机目录")
+    parser.add_argument("--editor-probe", action="store_true", help="点按愿望分类和记账金额、转账控件，只操作临时草稿，不提交")
     parser.add_argument("--password-probe", action="store_true", help="在空白登录、注册表单检查样例输入、显示、隐藏及清空，不提交")
     parser.add_argument("--resume", action="store_true", help="仅补采缺失的页面")
     args = parser.parse_args()
@@ -635,6 +761,7 @@ def main():
         parser.error("未知屏幕配置")
     device = ReviewDevice(args.adb, args.serial, args.package)
     device.password_probe = args.password_probe
+    device.editor_probe = args.editor_probe
     if not args.pages:
         device.check()
         return 0

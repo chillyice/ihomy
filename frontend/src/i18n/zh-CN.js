@@ -5788,6 +5788,11 @@ export default {
     remark: '备注',
     remarkPlaceholder: '如：周末买菜（可选）',
     fillAmount: '请填写金额',
+    amountRange: '请输入 0.01 至 99,999,999.99 之间的金额，最多两位小数',
+    openingRange: '期初余额最多 12 位整数和 2 位小数，可为负数',
+    increaseAmount: '增加 {step} 元',
+    decreaseAmount: '减少 {step} 元',
+    toggleBalanceSign: '切换期初余额正负号',
     // 语音记账(仅安卓客户端)
     voice: {
       entry: '说一句',

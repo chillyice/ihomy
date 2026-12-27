@@ -135,6 +135,12 @@ struct HostedLayoutPage: Decodable {
 
     @MainActor func waitForContent(in window: UIWindow, dark: Bool, label: String) async throws {
         // 屏幕内容和系统明暗均在真正的 WKWebView 内检查。只输出固定原因，不输出页面文字或参数。
+        var boardCheck = ""
+        if finalPath == "/games/2048" || finalPath == "/games/huarong" {
+            let resource = try XCTUnwrap(Bundle(for: NativeLayoutTests.self).url(forResource: "board-ready", withExtension: "js"))
+            let check = try String(contentsOf: resource, encoding: .utf8)
+            boardCheck = "if (!(\n\(check)\n)()) return 'board';"
+        }
         let probe = """
         (() => {
           const app = document.getElementById('app'), doc = document.documentElement;
@@ -149,6 +155,7 @@ struct HostedLayoutPage: Decodable {
                 localStorage.token || localStorage.refreshToken) return 'health-import';
           }
           if (app.querySelector('.route-unavailable, :scope > button:only-child')) return 'unavailable';
+          \(boardCheck)
           if (location.pathname === '/games/eight-ball' && !(() => {
             const canvas = document.querySelector('.pool-table canvas.pool-surface');
             return canvas?.width >= 120 && canvas.height >= 120 && canvas.offsetWidth >= 120 && canvas.offsetHeight >= 120 &&

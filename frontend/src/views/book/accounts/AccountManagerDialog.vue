@@ -1,12 +1,20 @@
 <!-- 账户管理弹窗:现金/银行卡/支付宝等账户的列表、行内编辑删除与新增;删除被拦时后端消息由请求层原样提示 -->
 <template>
-  <el-dialog v-model="dialogVisible" append-to-body width="620px" :title="$t('book.account.manageTitle')">
+  <el-dialog v-model="dialogVisible" append-to-body width="min(620px, 94vw)" :title="$t('book.account.manageTitle')">
     <div class="acct-bar">
       <span class="acct-count">{{ $t('book.account.count', { n: rows.length }) }}</span>
       <el-button type="primary" size="small" @click="openEditor()">{{ $t('book.account.add') }}</el-button>
     </div>
 
-    <el-table v-if="rows.length" v-loading="loading" :data="rows" size="small" max-height="380">
+    <BookManagerRows v-if="isMobile && rows.length" v-loading="loading" :rows="rows" @edit="openEditor" @delete="onDel">
+      <template #title="{ row }">{{ row.name }}</template>
+      <template #amount="{ row }">¥{{ money(row.balance) }}</template>
+      <template #default="{ row }">
+        <div>{{ [accountTypeLabel(row.accountType, t), row.institution, row.cardTail].filter(Boolean).join(' · ') }}</div>
+        <div>{{ $t('book.account.initialBalance') }} ¥{{ money(row.initialBalance) }}</div>
+      </template>
+    </BookManagerRows>
+    <el-table v-else-if="rows.length" v-loading="loading" :data="rows" size="small" max-height="380">
       <el-table-column prop="name" :label="$t('book.account.name')" min-width="110" show-overflow-tooltip />
       <el-table-column :label="$t('book.account.typeLabel')" width="90">
         <template #default="{ row }">{{ accountTypeLabel(row.accountType, t) }}</template>
@@ -22,12 +30,12 @@
       <el-table-column :label="$t('common.actions')" width="84" fixed="right">
         <template #default="{ row }">
           <el-tooltip :content="$t('common.edit')" placement="top" :show-after="300">
-            <el-button size="small" text @click="openEditor(row)"
+            <el-button size="small" text :aria-label="$t('common.edit')" @click="openEditor(row)"
               ><el-icon><Edit /></el-icon
             ></el-button>
           </el-tooltip>
           <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
-            <el-button size="small" text type="danger" @click="onDel(row)"
+            <el-button size="small" text type="danger" :aria-label="$t('common.delete')" @click="onDel(row)"
               ><el-icon><Delete /></el-icon
             ></el-button>
           </el-tooltip>
@@ -47,10 +55,13 @@
     <el-dialog
       v-model="editor.visible"
       append-to-body
-      width="460px"
+      width="min(460px, 94vw)"
+      :close-on-click-modal="!saving"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
       :title="editor.form.id ? $t('book.account.edit') : $t('book.account.add')"
     >
-      <el-form :model="editor.form" label-position="top">
+      <el-form :model="editor.form" label-position="top" :disabled="saving">
         <el-form-item :label="$t('book.account.name')" required>
           <el-input v-model="editor.form.name" maxlength="50" :placeholder="$t('book.account.namePlaceholder')" />
         </el-form-item>
@@ -68,14 +79,14 @@
           <el-input v-model="editor.form.institution" maxlength="60" :placeholder="$t('book.account.institutionPlaceholder')" />
         </el-form-item>
         <el-form-item :label="$t('book.account.initialBalance')">
-          <el-input-number v-model="editor.form.initialBalance" :precision="2" :step="100" :controls="false" style="width: 100%" />
+          <BookMoneyInput v-model="editor.form.initialBalance" signed :label="$t('book.account.initialBalance')" />
         </el-form-item>
         <el-form-item :label="$t('book.account.note')">
           <el-input v-model="editor.form.note" maxlength="200" :placeholder="$t('book.account.notePlaceholder')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
+        <el-button :disabled="saving" @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
         <el-button type="primary" :loading="saving" @click="onSave">{{ $t('common.save') }}</el-button>
       </template>
     </el-dialog>
@@ -90,8 +101,12 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Edit, Delete } from '@element-plus/icons-vue'
 
 import { bookApi } from '@/api'
+import { openingBalance } from '@/utils/bookMoney'
+import BookMoneyInput from '../BookMoneyInput.vue'
+import { useDevice } from '@/composables/useDevice'
+import BookManagerRows from '../BookManagerRows.vue'
 import { formatYuan } from '@/utils/money'
-import { ACCOUNT_TYPES, accountTypeLabel } from '@/utils/bookLedger'
+import { ACCOUNT_TYPES, accountTypeLabel, bookFormText } from '@/utils/bookLedger'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -99,6 +114,7 @@ const props = defineProps({
 const emit = defineEmits(['update:visible', 'saved'])
 
 const { t } = useI18n()
+const { isMobile } = useDevice()
 const loading = ref(false)
 const saving = ref(false)
 const rows = ref([])
@@ -136,15 +152,18 @@ const openEditor = (row) => {
 }
 
 const onSave = async () => {
+  if (saving.value) return
   const f = editor.form
   if (!f.name?.trim()) return ElMessage.warning(t('book.account.fillName'))
+  const initialBalance = openingBalance(f.initialBalance)
+  if (initialBalance == null) return ElMessage.warning(t('book.openingRange'))
   const data = {
     name: f.name.trim(),
     accountType: f.accountType,
-    institution: f.institution || null,
-    cardTail: f.cardTail || null,
-    initialBalance: f.initialBalance ?? 0,
-    note: f.note || null,
+    institution: bookFormText(f.institution, f.id != null),
+    cardTail: bookFormText(f.cardTail, f.id != null),
+    initialBalance,
+    note: bookFormText(f.note, f.id != null),
   }
   saving.value = true
   try {
@@ -190,6 +209,7 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 10px;
 }

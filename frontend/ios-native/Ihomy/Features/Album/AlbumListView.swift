@@ -803,6 +803,8 @@ struct AlbumListView: View {
                     desktopActions(palette: palette)
                 }
             }
+            // 平板窄分屏和带侧栏的竖屏按卡片实际可用宽度回退，保留「更多」里的完整操作。
+            mobileToolbar(palette: palette)
         }
     }
 
@@ -857,7 +859,7 @@ struct AlbumListView: View {
                 Image(systemName: "trash")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(palette.text)
-                    .frame(width: 30, height: 26)
+                    .frame(width: 44, height: 44)
                     .background(palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -901,7 +903,7 @@ struct AlbumListView: View {
             Image(systemName: "ellipsis")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(palette.text)
-                .frame(width: 30, height: 26)
+                .frame(width: 44, height: 44)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -1015,6 +1017,7 @@ struct AlbumListView: View {
     ) -> some View {
         Button(action: action) {
             Text(title)
+                .frame(minHeight: 32)
         }
         .buttonStyle(AlbumButtonStyle(palette: palette, kind: kind, compact: true))
         .disabled(disabled)

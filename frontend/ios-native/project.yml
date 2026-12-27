@@ -118,6 +118,8 @@ targets:
     platform: iOS
     sources:
       - path: IhomyTests
+      - path: ../../test/ui-automation/probes/board-ready.js
+        buildPhase: resources
       - path: ../public/demo/books/home-kitchen.epub
         buildPhase: resources
     dependencies:
