@@ -168,7 +168,7 @@ class MatrixTests(unittest.TestCase):
             self.assertNotIn("private", record)
 
     def test_runway_requires_one_complete_board_on_the_dark_table(self):
-        def frame(rows, ink=True, paper=True):
+        def frame(rows, ink=True, paper=True, buttons=range(140, 148)):
             bg = (23, 37, 34) if ink else (243, 235, 206)
             for y in range(160):
                 row = [bg] * 160
@@ -176,6 +176,8 @@ class MatrixTests(unittest.TestCase):
                     row[30:130] = [(240, 237, 218)] * 100
                 if y in rows:
                     row[74:86] = [(35, 60, 50)] * 12
+                if y in buttons:
+                    row[132:152] = [(223, 239, 134)] * 20
                 yield row
 
         center = list(range(77, 85))
@@ -184,6 +186,21 @@ class MatrixTests(unittest.TestCase):
         self.assertFalse(matrix.runway_painted(frame(center, paper=False)))
         self.assertFalse(matrix.runway_painted(frame([])))
         self.assertFalse(matrix.runway_painted(frame(center + list(range(116, 124)))))
+        self.assertFalse(matrix.runway_painted(frame(center, buttons=())))
+        self.assertTrue(matrix.runway_painted(frame(center, buttons=range(63, 73))))
+
+    def test_runway_rejects_repeated_tablet_sidebar_even_with_one_center(self):
+        def tablet():
+            for y in range(160):
+                row = [(23, 37, 34)] * 160
+                row[33:100] = [(240, 237, 218)] * 67
+                if 86 <= y <= 95:
+                    row[61:71] = [(35, 60, 50)] * 10
+                if y % 41 in range(22, 32):
+                    row[126:152] = [(223, 239, 134)] * 26
+                yield row
+
+        self.assertFalse(matrix.runway_painted(tablet()))
 
     def test_games_needs_current_categories_not_a_previous_page_or_retry(self):
         proof = "73218 dawn /games visible"

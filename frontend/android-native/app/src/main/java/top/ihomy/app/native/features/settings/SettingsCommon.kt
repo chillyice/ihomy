@@ -277,10 +277,11 @@ internal fun SettingsCard(
 /** 让窄屏表单的输入与操作按钮分行，宽屏仍保留单行。 */
 @Composable
 internal fun SettingsActionLayout(
+    minimumRowWidth: Dp = 440.dp,
     content: @Composable (textModifier: Modifier, buttonModifier: Modifier) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth < 440.dp) {
+        if (maxWidth < minimumRowWidth) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 content(Modifier.fillMaxWidth(), Modifier.fillMaxWidth())
             }

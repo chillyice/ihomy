@@ -891,6 +891,7 @@ internal fun ScheduleDialog(
                             ScheduleFormFieldButton(
                                 value = form.time,
                                 placeholder = "选择时间",
+                                time = true,
                                 enabled = !saving,
                                 onClick = { showTimePicker = true },
                             )

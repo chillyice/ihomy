@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
+import top.ihomy.app.nativeclient.core.design.EpDateTimeField
 import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import java.time.LocalDate
@@ -187,7 +188,7 @@ internal fun ScheduleCheckbox(
     }
 }
 
-/** 日期/时间等弹窗选择器的只读触发框,外观与下拉框一致。 */
+/** 在日程和快捷记录中使用相同的日期、时间输入样式。 */
 @Composable
 internal fun ScheduleFormFieldButton(
     value: String,
@@ -195,35 +196,16 @@ internal fun ScheduleFormFieldButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    time: Boolean = false,
 ) {
-    val palette = LocalPalette.current
-    val shape = RoundedCornerShape(10.dp)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 38.dp)
-            .clip(shape)
-            .background(selectBg(palette), shape)
-            .border(1.dp, selectBorder(palette), shape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = value.ifBlank { placeholder },
-            color = if (value.isNotBlank()) palette.text else placeholderColor(palette),
-            fontSize = 14.sp,
-            lineHeight = 22.sp,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-        )
-        Text(text = "▾", color = palette.text3, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
-    }
+    EpDateTimeField(
+        value = value,
+        placeholder = placeholder,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        time = time,
+    )
 }
 
 /** 对齐 el-date-picker(type=date),支持可选清空与最大日期限制。 */

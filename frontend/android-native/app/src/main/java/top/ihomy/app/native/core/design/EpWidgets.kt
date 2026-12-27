@@ -932,6 +932,44 @@ internal fun epFieldBorder(): Color {
     }
 }
 
+/** 与 Web 的日期、时间输入框一致。触发系统选择器，不弹出软键盘。 */
+@Composable
+internal fun EpDateTimeField(
+    value: String,
+    placeholder: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    time: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(shape)
+            .background(epFieldBackground(), shape)
+            .border(1.dp, epFieldBorder(), shape)
+            .epClickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        EpGlyphIcon(if (time) EpGlyph.AlarmClock else EpGlyph.Calendar, palette.text3, size = 16.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = value.ifBlank { placeholder },
+            color = if (enabled && value.isNotBlank()) palette.text else palette.text3,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        trailing?.invoke()
+    }
+}
+
 @Composable
 fun EpInput(
     value: String,

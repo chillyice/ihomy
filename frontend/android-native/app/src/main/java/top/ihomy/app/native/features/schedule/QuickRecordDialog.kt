@@ -798,6 +798,7 @@ internal fun QuickRecordDialog(
                                 ) {
                                     ScheduleFormFieldButton(
                                         value = quickEditTimeDisplay(editingTime),
+                                        time = true,
                                         placeholder = "选择时间",
                                         onClick = { if (!savingTime) showTimePicker = true },
                                         modifier = Modifier.width(148.dp),

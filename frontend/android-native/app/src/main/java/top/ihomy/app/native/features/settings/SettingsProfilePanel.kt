@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import top.ihomy.app.nativeclient.core.auth.SessionState
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
+import top.ihomy.app.nativeclient.core.design.EpDateTimeField
 import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.EpField
 import top.ihomy.app.nativeclient.core.design.EpGlyph
@@ -396,9 +398,9 @@ private fun SettingsProfileForm(
             }
             EpField(label = t("生日", "Birthday")) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    top.ihomy.app.nativeclient.features.health.HealthDatePickerField(
+                    EpDateTimeField(
                         value = birthday,
-                        onOpen = { pickingBirthday = true },
+                        onClick = { pickingBirthday = true },
                         modifier = Modifier.weight(1f).semantics { contentDescription = t("选择生日", "Choose birthday") },
                         placeholder = "",
                         enabled = editable,
@@ -437,7 +439,9 @@ private fun SettingsProfileForm(
                     return@EpField
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsActionLayout { textModifier, buttonModifier ->
+                    // 常规字号的手机也能并排选择和新建标签。放大字体时给长文案留足空间。
+                    val rowWidth = 292.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                    SettingsActionLayout(minimumRowWidth = rowWidth) { textModifier, buttonModifier ->
                         SettingsSelect(
                             value = label,
                             options = presets.map { it to it },

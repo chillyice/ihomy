@@ -281,13 +281,15 @@ def member_share_ready(mode, label, words):
 
 
 def runway_painted(points):
-    """核对设备截图缩略图中的深绿底、米白棋盘与唯一的航线圆心。"""
-    ink, paper, centers = 0, 0, []
+    """核对设备截图缩略图中的墨绿底、米白棋盘、唯一圆心与掷骰按钮。"""
+    ink, paper, centers, buttons = 0, 0, [], []
     for y, row in enumerate(points):
-        center = 0
+        center = button = 0
         for r, g, b in row:
             if abs(r - 35) <= 3 and abs(g - 60) <= 3 and abs(b - 50) <= 3:
                 center += 1
+            if abs(r - 223) <= 3 and abs(g - 239) <= 3 and abs(b - 134) <= 3:
+                button += 1
             if 18 <= y < 134:
                 if abs(r - 23) <= 3 and abs(g - 37) <= 3 and abs(b - 34) <= 3:
                     ink += 1
@@ -295,8 +297,14 @@ def runway_painted(points):
                     paper += 1
         if center >= 5:
             centers.append(y)
-    # 160×160 中正常圆心跨 7–11 行，保留抗锯齿与字体缩放的余量。
-    return ink >= 1000 and paper >= 900 and len(centers) >= 3 and centers[-1] - centers[0] <= 20
+        if button >= 7:
+            buttons.append(y)
+    # 正常圆心和按钮各跨约 5–11 行。平板上有时只重复了棋盘上下边和右栏，
+    # 圆心仍为一个，必须独立检查按钮是否存在且仅占一小段高度。
+    def single_band(rows):
+        return len(rows) >= 3 and rows[-1] - rows[0] <= 20
+
+    return ink >= 1000 and paper >= 900 and single_band(centers) and single_band(buttons)
 
 
 def runway_screenshot_ok(png):
