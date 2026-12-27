@@ -5,6 +5,13 @@ import { EMBEDDED_GAMES } from './embeddedGames'
 /** 固定入口(不依赖后端数据):小院/连连看/数独…;path 为站内路由 */
 export const BUILTIN_GAMES = [
   {
+    key: 'embermoon',
+    titleKey: 'games.embermoon.title',
+    descKey: 'games.embermoon.desc',
+    path: '/games/embermoon',
+    category: 'ACTION',
+  },
+  {
     key: 'homestead',
     titleKey: 'games.homestead.title',
     descKey: 'games.homestead.desc',

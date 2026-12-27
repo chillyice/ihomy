@@ -162,7 +162,7 @@
     <div v-if="$slots.stats" class="gs-stats"><slot name="stats" /></div>
 
     <div ref="bodyEl" class="gs-body game-surface" :class="[`is-${bodyAlign}`, bodyClass]">
-      <slot />
+      <slot :rulesOpen="rulesOpen" />
     </div>
 
     <div v-if="$slots.footer" class="gs-footer"><slot name="footer" /></div>

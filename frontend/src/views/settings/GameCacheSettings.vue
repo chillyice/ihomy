@@ -82,7 +82,7 @@ function groupName(group) {
   if (group === 'arrow-escape') return t('games.arrowEscape.title')
   if (group === 'garden') return t('gardenEntry.name')
   if (['bubble', 'space-cadet', 'trex'].includes(group)) return t(`games.embedded.${group}.title`)
-  if (['homestead', 'huarong', 'mahjong', 'petlink'].includes(group)) return t(`games.${group}.title`)
+  if (['homestead', 'huarong', 'mahjong', 'petlink', 'embermoon'].includes(group)) return t(`games.${group}.title`)
   if (['emulator', 'poker', 'other'].includes(group)) return text(group)
   return group
 }

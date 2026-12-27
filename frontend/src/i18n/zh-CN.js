@@ -4595,6 +4595,10 @@ export default {
         ctrl4: '屏幕小的时候点右上角的全屏键，棋盘会自动铺满可用空间。',
       },
     },
+    embermoon: {
+      title: '烬月',
+      desc: '踏过月下废墟，唤醒双翼与疾风，挑战守夜人。',
+    },
     arrowEscape: {
       easy: '轻松',
       hard: '挑战',

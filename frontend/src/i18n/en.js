@@ -4674,6 +4674,10 @@ export default {
         ctrl4: 'On a small screen tap the fullscreen button at the top right and the board fills the available space.',
       },
     },
+    embermoon: {
+      title: 'Embermoon',
+      desc: 'Cross the moonlit ruins, awaken your wings, harness the wind and face the Night Watcher.',
+    },
     arrowEscape: {
       easy: 'Easy',
       hard: 'Hard',

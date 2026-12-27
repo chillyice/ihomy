@@ -236,6 +236,12 @@ const routes = [
   { path: '/games/petlink', name: 'PetLinkLink', component: () => import('@/views/games/PetLinkLink.vue'), meta: { requiresAuth: true } },
   // 数独 H5(唯一解生成、笔记/提示/撤销,通关发积分),需登录
   { path: '/games/sudoku', name: 'Sudoku', component: () => import('@/views/games/Sudoku.vue'), meta: { requiresAuth: true } },
+  {
+    path: '/games/embermoon',
+    name: 'Embermoon',
+    component: () => import('@/views/games/Embermoon.vue'),
+    meta: { requiresAuth: true },
+  },
   // 箭头出逃：平面折线与立体积木，按成员在本机保存关数
   {
     path: '/games/arrow-escape',

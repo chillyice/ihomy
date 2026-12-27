@@ -23,6 +23,7 @@ const MIGRATED = [
   'ChineseCheckers.vue',
   'Doudizhu.vue',
   'EightBall.vue',
+  'Embermoon.vue',
   'EmbedGame.vue',
   'Game2048.vue',
   'Gomoku.vue',

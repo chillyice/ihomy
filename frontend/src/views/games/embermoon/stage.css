@@ -1,0 +1,514 @@
+.em-stage {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  position: relative;
+  container-type: size;
+  background: #030814;
+  color: #fff5da;
+  font:
+    500 16px/1.5 system-ui,
+    'Microsoft Yahei',
+    sans-serif;
+  isolation: isolate;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+.em-stage * {
+  box-sizing: border-box;
+}
+.em-surround {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #030814;
+}
+.em-surround img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.22;
+  mask-image: linear-gradient(black, transparent 90%);
+}
+.em-heading {
+  display: none;
+}
+.em-frame {
+  position: relative;
+  width: min(100cqw, 177.77778cqh);
+  aspect-ratio: 16/9;
+  container-type: inline-size;
+  background: #051224;
+}
+.em-frame canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+.em-stage button {
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+  touch-action: none;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    box-shadow 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.em-stage button:focus-visible {
+  outline: 2px solid #fff4bf;
+  outline-offset: 3px;
+}
+.em-stage svg {
+  display: block;
+}
+.em-area,
+.em-guide,
+.em-notice,
+.em-prompt {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-shadow:
+    0 2px 6px #000,
+    0 1px 14px #000;
+}
+.em-area {
+  top: 4.15%;
+  pointer-events: none;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  filter: drop-shadow(0 1px 5px #050d21);
+}
+.em-area span {
+  font:
+    600 2.19cqw/1.22 'Kaiti SC',
+    'STKaiti',
+    KaiTi,
+    system-ui,
+    sans-serif;
+  padding-left: 0.28em;
+  letter-spacing: 0.28em;
+  color: #fff5df;
+}
+.em-area svg {
+  width: 17cqw;
+  fill: #edd5a0;
+  margin-top: 0.32cqw;
+}
+.em-boss {
+  width: 34%;
+}
+.em-bar {
+  width: 100%;
+  height: 0.8cqw;
+  margin-top: 0.8cqw;
+  background: #17071e;
+  border: 1px solid #e6bf8c;
+}
+.em-bar i {
+  display: block;
+  background: linear-gradient(#ff876a, #c31538);
+  height: 100%;
+  transition: width 0.15s;
+}
+.em-tools {
+  position: absolute;
+  right: 2.55%;
+  top: 4.8%;
+  display: flex;
+  gap: 0.95cqw;
+}
+.em-tools button,
+.em-touch button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff1cf;
+  border: 1px solid #fbe0ad90;
+  box-shadow:
+    inset 0 0 0 2px #0c19309e,
+    0 2px 12px #080b2066;
+  background: #041427a8;
+  width: clamp(24px, 3.55cqw, 66px);
+  aspect-ratio: 1;
+}
+.em-tools svg,
+.em-touch svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 48%;
+}
+.em-tools button:last-child svg {
+  fill: currentColor;
+  stroke-width: 1;
+}
+.em-tools button:hover,
+.em-touch button:active,
+.em-buttons button:hover,
+.em-prompt:hover {
+  background: #5b4332;
+  color: #fff2b6;
+  box-shadow: 0 0 20px #ffc27761;
+}
+.em-notice,
+.em-stage .em-prompt {
+  padding: 0.42em 1.9em;
+  background: linear-gradient(90deg, transparent, #040e22e3 13%, #040e22e3 87%, transparent);
+  color: #ffeece;
+  font-size: clamp(12px, 1.45cqw, 28px);
+  letter-spacing: 0.1em;
+}
+.em-notice {
+  top: 18%;
+  pointer-events: none;
+}
+.em-stage .em-prompt {
+  bottom: 13%;
+}
+.em-guide,
+.em-keys {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.28cqw;
+  font-size: 1.29cqw;
+  letter-spacing: 0.08em;
+  color: #f6e8cd;
+}
+.em-guide {
+  bottom: 3.75%;
+  pointer-events: none;
+}
+.em-guide span,
+.em-keys span {
+  display: flex;
+  align-items: center;
+}
+.em-guide::before,
+.em-guide::after {
+  content: '';
+  width: 6.4cqw;
+  height: 0.7cqw;
+  background: linear-gradient(90deg, #fbd89800, #e6bc7e);
+  clip-path: polygon(0 42%, 87% 42%, 93% 5%, 100% 50%, 93% 95%, 87% 58%, 0 58%);
+}
+.em-guide::after {
+  transform: rotate(180deg);
+}
+.em-stage kbd {
+  display: inline-grid;
+  place-items: center;
+  font:
+    600 0.94em/1.5 system-ui,
+    sans-serif;
+  color: #fff1cc;
+  min-width: 1.77em;
+  margin-right: 0.48em;
+  border: 1px solid #eed39ea3;
+  box-shadow: 0 2px 0 #c6b38366;
+  border-radius: 0.3em;
+  padding: 0 0.4em;
+  background: #0b1528b8;
+  letter-spacing: 0;
+}
+.em-stage kbd:has(+ kbd) {
+  margin-right: 0.22em;
+}
+.em-veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--overlay-scrim, rgba(1, 7, 18, 0.66));
+}
+.em-panel {
+  position: relative;
+  width: min(52cqw, 780px);
+  background: radial-gradient(ellipse at 50% 0%, #143248f7, #081327fa 66%);
+  box-shadow:
+    0 12px 70px #020617db,
+    inset 0 0 40px #020716;
+  text-align: center;
+  color: #ffecca;
+  border: 1px solid #c9ab7f;
+  outline: 1px solid #fad79369;
+  outline-offset: -0.5cqw;
+  font-size: clamp(12px, 1.44cqw, 24px);
+}
+.em-scroll {
+  padding: 1.3em 2.2em 1.8em;
+  max-height: 51cqw;
+  overflow: auto;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+.em-ornament svg {
+  margin: 0 auto;
+  width: 8em;
+  fill: #f2d297;
+}
+.em-panel h2 {
+  margin: 0.28em 0 0.7em;
+  font:
+    600 1.9em/1.34 'Kaiti SC',
+    'STKaiti',
+    KaiTi,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.14em;
+  text-wrap: balance;
+}
+.em-panel p {
+  margin: 0.94em 0;
+  font-size: 1em;
+  line-height: 1.7;
+  color: #edebdf;
+  text-wrap: pretty;
+}
+.em-panel .em-legend {
+  font-size: 0.87em;
+  color: #9ebecb;
+}
+.em-keys {
+  font-size: 0.89em;
+  gap: 0.88em 1.4em;
+  flex-wrap: wrap;
+  margin: 1.55em auto;
+}
+.em-map {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2em 1.15em;
+  margin: 1.4em auto;
+}
+.em-room {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 3.6em;
+  border: 1px solid #485d70;
+  color: #7f9ab6;
+  font-size: 0.88em;
+}
+.em-known {
+  background: #1b344c;
+  color: #b9dbe9;
+  border-color: #94b1c6;
+}
+.em-current {
+  background: #335359;
+  color: #fff4bc;
+  border-color: #f6d395;
+  box-shadow: 0 0 22px #ffc68029;
+}
+.em-room::after,
+.em-room:first-child::before {
+  content: '';
+  position: absolute;
+  height: 1px;
+  width: 1.34em;
+  left: 100%;
+  background: #98a6a7;
+}
+.em-room:nth-child(3n)::after {
+  display: none;
+}
+.em-room:first-child::before {
+  width: 1px;
+  height: 2.4em;
+  bottom: 100%;
+  left: 50%;
+}
+.em-room i,
+.em-room b {
+  position: absolute;
+  color: #ffdd96;
+  bottom: -1.55em;
+  font-style: normal;
+  text-shadow: 0 1px 4px #071525;
+}
+.em-room i {
+  right: 0.1em;
+}
+.em-room b {
+  left: calc(50% - 0.5em);
+}
+.em-buttons {
+  margin-top: 1.4em;
+  display: flex;
+  gap: 0.8em;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.em-buttons button {
+  border: 1px solid #e7c0849c;
+  border-radius: 2px;
+  padding: 0.45em 1.32em;
+  background: #07162296;
+}
+.em-buttons .em-primary {
+  background: #f9d99f;
+  color: #172135;
+  font-weight: 700;
+}
+.em-touch,
+.em-rotate {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .em-guide {
+    display: none;
+  }
+  .em-touch {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+  }
+  .em-touch button {
+    position: absolute;
+    pointer-events: auto;
+    width: clamp(43px, min(8.3cqw, 17cqh), 90px);
+    bottom: max(3%, env(safe-area-inset-bottom));
+    background: #06142a80;
+    border-color: #fff0c790;
+    opacity: 0.86;
+  }
+  .em-touch .em-left {
+    left: 3%;
+  }
+  .em-touch .em-right {
+    left: max(15%, 64px);
+  }
+  .em-touch .em-attack {
+    right: max(15%, 64px);
+  }
+  .em-touch .em-jump {
+    right: 3%;
+  }
+  .em-touch .em-dash {
+    right: 3%;
+    bottom: 25%;
+  }
+  .em-touch .em-interact {
+    right: max(27%, 116px);
+  }
+  .em-frame .em-tools button {
+    min-width: 28px;
+  }
+  .em-tools {
+    gap: 1.4cqw;
+  }
+  .em-panel {
+    width: 76cqw;
+  }
+  .em-scroll {
+    padding: 0.8em 1.45em 1em;
+  }
+  .em-ornament {
+    display: none;
+  }
+  .em-panel h2 {
+    font-size: 1.5em;
+  }
+}
+@container (aspect-ratio < 1/1) {
+  .em-heading {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    position: absolute;
+    top: 0;
+    height: calc(50cqh - 28.125cqw);
+    text-align: center;
+    gap: 1.6cqh;
+    padding: 0 6%;
+    text-shadow: 0 2px 6px #021227;
+  }
+  .em-heading strong {
+    font:
+      600 min(8.7cqw, 5.2cqh)/1.4 'Kaiti SC',
+      'STKaiti',
+      KaiTi,
+      system-ui,
+      sans-serif;
+    letter-spacing: 0.25em;
+    padding-left: 0.25em;
+    color: #ffe7b0;
+  }
+  .em-heading strong::after {
+    content: '';
+    display: block;
+    width: 34cqw;
+    height: 1.7cqw;
+    margin: 0.2em auto 0;
+    background: linear-gradient(90deg, transparent, #ffe1a3, transparent);
+    clip-path: polygon(0 42%, 45% 42%, 50% 0, 55% 42%, 100% 42%, 100% 58%, 55% 58%, 50% 100%, 45% 58%, 0 58%);
+  }
+  .em-heading p {
+    margin: 0;
+    font-size: clamp(12px, min(3.9cqw, 2.4cqh), 21px);
+    text-wrap: balance;
+  }
+  .em-touch button {
+    bottom: max(8%, calc(23cqh - 13cqw));
+    width: min(14cqw, 10cqh);
+  }
+  .em-touch .em-right {
+    left: 20%;
+  }
+  .em-touch .em-attack {
+    right: 20%;
+  }
+  .em-touch .em-dash {
+    right: 37%;
+    bottom: max(8%, calc(23cqh - 13cqw));
+  }
+  .em-touch .em-interact {
+    right: 52%;
+  }
+  .em-rotate {
+    display: block;
+    position: absolute;
+    bottom: 3%;
+    color: #aac9d3;
+    letter-spacing: 0.1em;
+    font-size: 13px;
+  }
+}
+@media (max-width: 600px) {
+  .em-frame .em-area span {
+    font-size: 3cqw;
+  }
+  .em-panel {
+    width: 93cqw;
+  }
+  .em-veil {
+    inset: -40% 0;
+  }
+  .em-scroll {
+    max-height: min(90cqw, 80dvh);
+  }
+  .em-frame .em-tools button {
+    min-width: 25px;
+  }
+  .em-stage .em-prompt {
+    bottom: 5%;
+  }
+}

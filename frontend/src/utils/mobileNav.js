@@ -17,6 +17,7 @@ export function isMobileHomePath(path) {
 const MOBILE_GAME_PREFIXES = [
   '/games/petlink',
   '/games/sudoku',
+  '/games/embermoon',
   '/games/arrow-escape',
   '/games/huarong',
   '/games/2048',
@@ -133,6 +134,7 @@ const PREFIX_TITLE_RULES = [
   { prefix: '/games/gomoku', key: () => 'games.gomoku.title' },
   { prefix: '/games/eight-ball', key: () => 'games.eightBall.title' },
   { prefix: '/games/sudoku', key: () => 'games.sudoku.title' },
+  { prefix: '/games/embermoon', key: () => 'games.embermoon.title' },
   { prefix: '/games/arrow-escape', key: () => 'games.arrowEscape.title' },
   { prefix: '/games/huarong', key: () => 'games.huarong.title' },
   { prefix: '/games/2048', key: () => 'games.g2048.title' },

@@ -20,6 +20,7 @@ describe('isMobileGamePath', () => {
     for (const p of [
       '/games/petlink',
       '/games/sudoku',
+      '/games/embermoon',
       '/games/arrow-escape',
       '/games/huarong',
       '/games/2048',
@@ -72,6 +73,7 @@ describe('mobileHeaderTitleKey', () => {
       '/tools/gba',
       '/games',
       '/games/petlink',
+      '/games/embermoon',
       '/games/arrow-escape',
       '/games/huarong',
       '/games/eight-ball',
