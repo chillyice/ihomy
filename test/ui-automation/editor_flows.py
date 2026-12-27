@@ -15,7 +15,7 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet,settings-health,games-huarong,games-2048,games-tetris,games-minesweeper")
+ROUTES = select("blog-edit,diary-edit,diary-book,album-view,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet,settings-health,games-huarong,games-2048,games-tetris,games-minesweeper")
 ROUTES["settings-health"] = "/settings/health/import"
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
@@ -105,7 +105,7 @@ class Sandbox:
         self.actions.append(action)
         editing_book = request.method == "PUT" and path in (
             "/api/book/accounts/73001", "/api/book/budget/73001", "/api/book/recurring/73001")
-        if editing_book or path in (*DETAILS.values(), MAP_PATH, "/api/health/ingest", "/api/profile", "/api/profile/label", "/api/member/presence", "/api/wish", "/api/wish/73009/audience", "/api/book", "/api/book/recurring", "/api/file/upload"):
+        if editing_book or path in ("/api/album/73001/photos", *DETAILS.values(), MAP_PATH, "/api/health/ingest", "/api/profile", "/api/profile/label", "/api/member/presence", "/api/wish", "/api/wish/73009/audience", "/api/book", "/api/book/recurring", "/api/file/upload"):
             if path in self.pending:
                 self.errors.append("duplicate write")
                 return reply(route)
@@ -119,6 +119,58 @@ class Sandbox:
             page.wait_for_timeout(50)
         assert self.actions.count((method, path)) == count and path in self.pending, "missing or duplicate write"
         return self.pending.pop(path)
+
+
+def album_upload(page, sandbox, expect):
+    button = page.get_by_role("button", name="上传照片", exact=True)
+    expect(button).to_be_visible()
+    photo = page.locator(".photo-wrap, .photo-list .rl-thumb").first
+    expect(photo).to_be_visible()
+    path = "/api/album/73001/photos"
+    still = {"name": "weekend.png", "mimeType": "image/png", "buffer": IMAGE.read_bytes()}
+    clip = {"name": "weekend.MOV", "mimeType": "video/quicktime", "buffer": b"synthetic"}
+    saved = {"id": 73992, "albumId": 73001}
+
+    def choose(files):
+        with page.expect_file_chooser() as picker:
+            button.click()
+        assert picker.value.is_multiple()
+        picker.value.set_files(files)
+
+    # 没有静态图的短片不可提交。选回同名照片后，用后端实际返回的归属和 ID 判断成功。
+    choose([clip])
+    expect(page.locator(".el-message--warning").filter(has_text="同名照片").last).to_be_visible()
+    assert ("POST", path) not in sandbox.actions
+    other = {**still, "name": "another.png"}
+    for index, (files, rows, message) in enumerate((
+        ([still], [], "已确认 0 张，共选中 1 张"),
+        ([still], [{**saved, "albumId": 73002}], "已确认 0 张，共选中 1 张"),
+        ([still, other], [saved, saved], "已确认 1 张，共选中 2 张"),
+        ([still, clip], [saved], "上传成功"),
+    ), start=1):
+        choose(files)
+        route = sandbox.held(page, "POST", path, index)
+        body = route.request.post_data_buffer
+        assert body.count(b'name="files"') == len(files)
+        assert all(f["name"].encode() in body for f in files)
+        with page.expect_response(lambda r: r.request.method == "GET" and urlsplit(r.url).path == "/api/album/73001"):
+            reply(route, rows)
+        expected = ".el-message--success" if index == 4 else ".el-message--error"
+        expect(page.locator(expected).filter(has_text=message).last).to_be_visible()
+        if index < 4:
+            expect(page.locator(".el-message--success")).to_have_count(0)
+        expect(button).to_be_enabled()
+    assert sandbox.actions.count(("POST", path)) == 4
+    # 即使登录的是所有者，共享只读详情也不能显示上传入口。
+    def shared(route):
+        reply(route, {"readOnly": True, "sharedFrom": {"familyName": "QA shared"},
+                      "album": {"id": 73001, "name": "QA shared", "visibility": "CIRCLE"},
+                      "photos": [{"id": 73001, "albumId": 73001, "url": COVER, "title": "QA photo"}]})
+    page.route("**/api/album/73001", shared)
+    page.reload(wait_until="domcontentloaded")
+    expect(photo).to_be_visible()
+    expect(button).to_have_count(0)
+    assert sandbox.actions.count(("POST", path)) == 4
 
 
 def retry_editor(page, label):
@@ -658,15 +710,29 @@ def compact_game_header(browser, mode, label, session, sandbox):
         page.route("**/*", sandbox.handle)
         page.on("pageerror", lambda e: sandbox.errors.append(error_group(e)))
         page.goto(sandbox.base + ROUTES[label], wait_until="domcontentloaded")
-        page.wait_for_function("""() => {
-            const parts = ['.gs-back', '.gs-title-extra .el-select', '.gs-new-game', '.gs-rules']
-                .map(s => document.querySelector('.gs-head ' + s))
-            if (innerWidth !== 320 || !parts.every(e => e?.offsetWidth)) return false
-            const rects = parts.map(e => e.getBoundingClientRect())
-            return rects.every((r, i) => r.left >= 0 && r.right <= innerWidth &&
-                Math.abs(r.y - rects[0].y) <= 3 && (!i || r.left >= rects[i - 1].right) &&
-                parts[i].contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
-        }""", timeout=6000)
+        geometry = """() => {
+            const names = ['.gs-back', '.gs-title', '.gs-title-extra .el-select', '.gs-new-game', '.gs-rules', '.chat-float-ball.in-toolbar']
+            const parts = names.map(s => document.querySelector('.gs-head ' + s))
+            const rects = parts.map(e => e?.getBoundingClientRect())
+            const boxes = rects.map((r, i) => {
+                if (!r?.width || !r.height) return null
+                const e = parts[i]
+                const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+                return {x:r.x, y:r.y, w:r.width, h:r.height, hit:e.contains(hit),
+                    fits:i !== 1 || e.scrollWidth <= e.clientWidth + 1}
+            })
+            // 标题本身比按钮矮，对齐按中心线比较。其余控件仍检查实际点击落点。
+            const ok = innerWidth === 320 && boxes.every((b, i) => b && b.fits && (i === 1 || b.hit)
+                && b.x >= 0 && b.x + b.w <= innerWidth
+                && Math.abs(b.y + b.h / 2 - boxes[0].y - boxes[0].h / 2) <= 3
+                && (!i || b.x >= boxes[i - 1].x + boxes[i - 1].w))
+            return {ok, width:innerWidth, boxes}
+        }"""
+        try:
+            page.wait_for_function("() => (" + geometry + ")().ok", timeout=6000)
+        except Exception:
+            print(mode, label, "compact header", page.evaluate(geometry), flush=True)
+            raise
     finally:
         ctx.close()
 
@@ -1189,7 +1255,8 @@ def run(args):
     modes = args.modes.split(",")
     if not set(modes) <= set(allowed):
         raise ValueError("未知设备")
-    checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "wish-shopping": wish, "cinema-item": cinema,
+    checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "album-view": album_upload,
+              "book-new": entry, "wish-shopping": wish, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
               "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d, "app": install, "settings-profile": profile,
               "games-embed-space-cadet": embedded_display, "settings-health": health_import,
