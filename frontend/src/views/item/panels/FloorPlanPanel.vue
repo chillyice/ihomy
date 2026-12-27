@@ -50,9 +50,14 @@
         $t(mapOpen ? 'windowTools.backResults' : 'windowTools.browseMap')
       }}</el-button>
       <el-button v-else @click="listMode = !listMode">{{ listMode ? $t('item.done') : $t('item.listView') }}</el-button>
-      <el-button v-if="!focusedSearch && !listMode && houses.length" type="primary" class="fp-edit-btn" @click="toggleEdit">{{
-        mode === 'edit' ? $t('item.done') : $t('item.editFloorPlan')
-      }}</el-button>
+      <el-button
+        v-if="!focusedSearch && !listMode && houses.length"
+        type="primary"
+        class="fp-edit-btn"
+        :disabled="!planReady"
+        @click="toggleEdit"
+        >{{ mode === 'edit' ? $t('item.done') : $t('item.editFloorPlan') }}</el-button
+      >
     </div>
   </PageToolbar>
 
@@ -77,7 +82,14 @@
   <!-- 户型图主视图 -->
   <div v-if="!listMode" class="fp-main" :class="{ 'search-map-preview': focusedSearch && !mapOpen }">
     <!-- 空态(游客:只提示登录,不给「+ 新建」入口,免得点进一个存不下的表单) -->
-    <div v-a11y-click v-if="!houses.length" class="fp-empty" @click="userStore.isLoggedIn && openHouse()">
+    <div v-if="housesFailed || failedPlan === planKey" class="fp-empty fp-status" role="alert">
+      <span>{{ $t('common.loadFailed') }}</span>
+      <el-button type="primary" @click="housesFailed ? loadHouses() : loadFloorPlan()">{{ $t('common.retry') }}</el-button>
+    </div>
+    <div v-else-if="housesLoading || (houses.length && !planReady)" class="fp-empty fp-status" role="status">
+      {{ $t('common.loading') }}
+    </div>
+    <div v-a11y-click v-else-if="!houses.length" class="fp-empty" @click="userStore.isLoggedIn && openHouse()">
       <div v-if="userStore.isLoggedIn" class="fp-empty-plus">+</div>
       <div class="fp-empty-text">{{ userStore.isGuest ? $t('item.guestEmpty') : $t('item.emptyFloorPlan') }}</div>
     </div>
@@ -620,6 +632,14 @@ const searchResults = ref([])
 const selectedFurnitureId = ref(null)
 const canvasRef = ref(null)
 const fitKey = ref(0)
+// 首次打开和换层先等真实几何数据，再挂载画布。保存同层几何时保留缩放、选中与撤销状态。
+const housesLoading = ref(userStore.isLoggedIn)
+const housesFailed = ref(false)
+const planKey = computed(() => `${currentHouseId.value}:${currentFloor.value}`)
+const loadedPlan = ref(null)
+const failedPlan = ref(null)
+const planReady = computed(() => !!currentHouseId.value && loadedPlan.value === planKey.value)
+let switchSeq = 0
 const floorTransition = ref({ direction: 'down', phase: '' })
 // 侧栏提示随当前工具切换:裁剪/粘合/标定/底图显示各自操作说明,其余回退画图提示
 const toolHintKey = computed(
@@ -676,6 +696,10 @@ const floorPlansOf = (house) => {
 
 const floors = computed(() => {
   const set = new Set()
+  // 没上传底图的楼层也要能从其他楼层切入。
+  for (const room of rooms.value) {
+    if (room.houseId === currentHouseId.value && room.floor != null) set.add(room.floor)
+  }
   floorPlan.value.rooms.forEach((r) => set.add(r.floor))
   const house = currentHouse.value
   if (house && house.floorPlans) {
@@ -750,18 +774,30 @@ const onSaveImageTransform = async (img) => {
 /** 房子显示名:协作共享来的房子追一句「共享自 X」,免得和自家房子同名混在一起 */
 const houseLabel = (house) =>
   house?.shared ? `${house.name} · ${t('item.sharedFrom', { family: house.ownerFamilyName || '-' })}` : house?.name || ''
+let housesSeq = 0
 const loadHouses = async () => {
-  // 物品定位是私有内容:游客不打注定 401 的请求,直接走空态
   if (!userStore.isLoggedIn) return
-  houses.value = await itemApi.houses()
-  if (!currentHouseId.value && houses.value.length) {
-    currentHouseId.value = houses.value[0].id
+  const seq = ++housesSeq
+  housesLoading.value = !houses.value.length
+  housesFailed.value = false
+  let data
+  try {
+    data = await itemApi.houses()
+  } catch {
+    if (alive && seq === housesSeq) housesFailed.value = !houses.value.length
+    return
+  } finally {
+    if (alive && seq === housesSeq) housesLoading.value = false
+  }
+  if (!alive || seq !== housesSeq) return
+  houses.value = data
+  if (!houses.value.some((h) => h.id === currentHouseId.value)) {
+    currentHouseId.value = houses.value[0]?.id ?? null
     currentFloor.value = defaultFloorOf(houses.value[0])
     loadFloorPlan()
   }
   loadRooms()
 }
-
 // 默认楼层:有 1 楼选 1 楼;没有 1 楼(纯地下/跳层编号)选最高层。
 // 楼层来源 = floorPlans JSON 键 ∪ 房间 floor(房间可能未进楼层配置)。
 const defaultFloorOf = (house) =>
@@ -793,17 +829,29 @@ const loadItems = async () => {
   items.value = await itemApi.list({ keyword: props.keyword || undefined })
 }
 
-let floorPlanSeq = 0 // 楼层数据加载序号:快速切层/切房时丢弃过期响应,避免旧楼层晚到覆盖新楼层造成闪烁
+let floorPlanSeq = 0
 const loadFloorPlan = async () => {
   const seq = ++floorPlanSeq
+  const key = planKey.value
+  failedPlan.value = null
   if (!currentHouseId.value) {
+    loadedPlan.value = null
     floorPlan.value = { rooms: [], furnitures: [], items: [], imageUrl: null, scale: 100 }
-    return
+    return false
   }
-  const data = await itemApi.floorPlan(currentHouseId.value, currentFloor.value)
-  if (seq !== floorPlanSeq) return // 过期响应丢弃
-  floorPlan.value = data
+  try {
+    const data = await itemApi.floorPlan(currentHouseId.value, currentFloor.value)
+    if (!alive || seq !== floorPlanSeq || key !== planKey.value) return false
+    floorPlan.value = data
+    loadedPlan.value = key
+    return true
+  } catch {
+    // 同层刷新失败时由请求拦截器提示，保留已经打开的图；跨层失败绝不展示其他房间。
+    if (alive && seq === floorPlanSeq && key === planKey.value && !planReady.value) failedPlan.value = key
+    return false
+  }
 }
+
 // 当前楼层是否已设计户型图:有底图,或任一房间画了形状(≥3 点)。
 // 只录了房间/家具数据、没画形状时画布展示为空 + 引导编辑,而不是把无形状房间
 // 的标签堆叠在原点;家具/物品一并隐藏(摆放按钮同步拦截),画完第一个房间即恢复展示。
@@ -873,7 +921,7 @@ const jumpToRuler = async (r) => {
   floorTouched.value = true
   if (currentHouseId.value !== r.houseId) currentHouseId.value = r.houseId
   if (currentFloor.value !== r.floor) currentFloor.value = r.floor
-  await loadFloorPlan()
+  if (!(await loadFloorPlan())) return
   await nextTick()
   canvasRef.value?.focusRuler(r.id)
 }
@@ -893,9 +941,11 @@ const deleteRuler = async (r) => {
   if (!savedRulers.value.length) rulerPopVisible.value = false
 }
 const onHouseChange = async () => {
+  ++switchSeq
+  floorTransition.value = { direction: 'down', phase: '' }
+  floorTouched.value = true
   currentFloor.value = defaultFloorOf(currentHouse.value)
   await loadFloorPlan()
-  fitKey.value++
 }
 // PDF 底图:渲染第一页为 PNG 再上传(SVG image 不支持 PDF)
 const pdfToImage = async (file) => {
@@ -1043,17 +1093,27 @@ const onDuplicateRoom = (roomId) => {
 }
 const switchFloor = async (f) => {
   floorTouched.value = true
-  if (f === currentFloor.value) return
+  const seq = ++switchSeq
+  const from = planKey.value
+  if (f === currentFloor.value) {
+    floorTransition.value = { direction: 'down', phase: '' }
+    return
+  }
   const direction = f > currentFloor.value ? 'up' : 'down'
   // Phase 1: exit animation (old content visible, 400ms)
   floorTransition.value = { direction, phase: 'exit' }
   await new Promise((r) => setTimeout(r, 420))
-  // Phase 2: swap data + enter animation (new content fades in from opacity 0)
-  currentFloor.value = f
-  await loadFloorPlan()
-  floorTransition.value = { direction, phase: 'enter' }
-  setTimeout(() => {
+  if (!alive || seq !== switchSeq) return
+  if (from !== planKey.value) {
     floorTransition.value = { direction, phase: '' }
+    return
+  }
+  currentFloor.value = f
+  const loaded = await loadFloorPlan()
+  if (!alive || seq !== switchSeq) return
+  floorTransition.value = { direction, phase: loaded ? 'enter' : '' }
+  setTimeout(() => {
+    if (alive && seq === switchSeq) floorTransition.value = { direction, phase: '' }
   }, 550)
 }
 const addFloor = async () => {
@@ -1533,7 +1593,7 @@ const locateItem = async (it) => {
   }
   if (it.floor != null) currentFloor.value = Number(it.floor)
   selectedFurnitureId.value = it.furniture_id || null
-  await loadFloorPlan()
+  if (!(await loadFloorPlan())) return
   await nextTick() // 等 floorPlan.items 传入画布再定位,避免读到旧楼层数据
   // 放大居中到命中物品(物品无锚点时画布内回退家具/房间中心)
   canvasRef.value?.focusItem(it.id)
@@ -1951,6 +2011,11 @@ defineExpose({
   justify-content: center;
   cursor: pointer;
   color: var(--color-text);
+}
+.fp-status {
+  gap: 12px;
+  cursor: default;
+  color: var(--color-text-secondary);
 }
 .fp-empty-plus {
   width: 96px;

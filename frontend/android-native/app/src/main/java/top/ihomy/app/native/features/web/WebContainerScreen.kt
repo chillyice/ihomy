@@ -209,6 +209,7 @@ fun WebContainerScreen(
         }
     }
 
+    val hostedBack by rememberUpdatedState(newValue = { handleBack() })
     BackHandler { handleBack() }
     val immersive = NativeRoutes.isImmersive(currentPath)
 
@@ -269,8 +270,20 @@ fun WebContainerScreen(
                                 if (mainFrame && isCurrent(view)) {
                                     val request = runCatching { JSONObject(message.data.orEmpty()) }.getOrNull()
                                     if (request != null) scope.launch {
-                                        val result = respondToHost(env, generation, request, locale)
-                                        if (isCurrent(view)) reply.postMessage(result.toString())
+                                        if (!isCurrent(view)) return@launch
+                                        if (request.optString("action") == "back") {
+                                            // 只允许当前主框架退出光影实验台，不能指定落点或读取账号。
+                                            val current = view.url.orEmpty()
+                                            val handled = view.isShown && current.startsWith("$origin/") &&
+                                                Uri.parse(current).path?.trimEnd('/') == "/tools/light-lab" &&
+                                                generation == env.session.sessionGeneration && env.session.isLoggedIn
+                                            val result = JSONObject().put("id", request.optLong("id")).put("handled", handled)
+                                            reply.postMessage(result.toString())
+                                            if (handled) hostedBack()
+                                        } else {
+                                            val result = respondToHost(env, generation, request, locale)
+                                            if (isCurrent(view)) reply.postMessage(result.toString())
+                                        }
                                     }
                                 }
                             }
@@ -566,6 +579,11 @@ private fun confirmHostedLayout(
                 })()) return null;
                 if (location.pathname === '/tools/light-lab') {
                     const canvas = root.querySelector('.light-lab-canvas canvas');
+                    for (const selector of ['.hud-back', '.hud-seg button:last-child']) {
+                        const control = root.querySelector('.light-lab .hud ' + selector);
+                        const box = control?.getBoundingClientRect();
+                        if (!box?.width || !control.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2))) return null;
+                    }
                     if (!canvas || canvas.width < 120 || canvas.height < 120 || canvas.clientHeight < 120 ||
                         canvas.getContext('webgl2')?.isContextLost() !== false ||
                         !root.querySelector('.light-lab .hud-title')?.offsetWidth) return null;

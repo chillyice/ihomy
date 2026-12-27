@@ -3,6 +3,7 @@ package top.ihomy.app.nativeclient.features.album
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -11,11 +12,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -28,10 +33,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -67,7 +74,7 @@ import kotlin.random.Random
 
 /**
  * 照片瀑布:1:1 移植 frontend/src/views/album/PhotoCascade.vue。
- * 全屏 overlay、/photo/cascade?limit=60、初始 5 张(每秒 1 张)后每 3s 飘落,最多 20 张,
+ * 首批最多 3 张直接可见，之后每秒补至 5 张，再每 3 秒增加一张，最多 20 张。
  * 超出最旧淡出 1.5s 移除;窄屏 90–150dp、宽屏 130–220dp;按住查看信息并暂停,点击进全屏查看器。
  */
 @Composable
@@ -121,7 +128,9 @@ internal fun AlbumPhotoCascade(
             val stageW = with(density) { maxWidth.toPx() }
             val stageH = with(density) { maxHeight.toPx() }
             val narrow = maxWidth < 768.dp
-            val active = LocalWindowInfo.current.isWindowFocused && viewerIndex == null && photos.isNotEmpty()
+            val motion = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+            val still = motion <= 0f
+            val active = !still && LocalWindowInfo.current.isWindowFocused && viewerIndex == null && photos.isNotEmpty()
 
             fun swingDistance(limit: Float): Float = limit * (0.4f + Random.nextFloat() * 0.4f)
 
@@ -170,7 +179,7 @@ internal fun AlbumPhotoCascade(
             }
 
             // 旋转或分屏后按新宽度重新生成照片，避免旧坐标落在屏幕外。
-            LaunchedEffect(photos, stageW, stageH) { cards.clear() }
+            LaunchedEffect(photos, stageW, stageH, still) { cards.clear() }
             LaunchedEffect(active, photos, stageW, stageH) {
                 if (!active || stageW <= 0f || stageH <= 0f) return@LaunchedEffect
                 // 与 Web 一致，首批直接出现在屏幕内，返回大图后从原位置继续。
@@ -214,8 +223,22 @@ internal fun AlbumPhotoCascade(
                 }
             }
 
-            // 飘落卡片舞台
-            cards.forEach { card ->
+            if (still) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(150.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, top = 72.dp, bottom = 16.dp),
+                ) {
+                    itemsIndexed(photos, key = { _, photo -> photo.id }) { index, photo ->
+                        Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(8.dp))
+                            .epClickable { viewerIndex = index }) {
+                            CascadeImage(photo)
+                        }
+                    }
+                }
+            } else cards.forEach { card ->
                 key(card.key) {
                     CascadeLeafCard(
                         card = card,
@@ -271,7 +294,7 @@ internal fun AlbumPhotoCascade(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )
-                if (!narrow) {
+                if (!narrow && !still) {
                     Text(
                         text = "照片随风飘落，按住查看信息，点击进入全屏浏览",
                         color = palette.text2,
@@ -285,7 +308,7 @@ internal fun AlbumPhotoCascade(
                 }
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(palette.card)
                         .border(1.dp, palette.border, CircleShape)
@@ -337,6 +360,33 @@ private class CascadeCard(
 }
 
 @Composable
+private fun CascadeImage(photo: PhotoRow, onRatio: (Float) -> Unit = {}) {
+    var original by remember(photo.url) { mutableStateOf(false) }
+    var ready by remember(photo.url) { mutableStateOf(false) }
+    var unavailable by remember(photo.url) { mutableStateOf(false) }
+    AsyncImage(
+        model = if (original) originalPhotoUrl(photo.url) else albumThumbnailUrl(photo.url),
+        contentDescription = when {
+            ready -> photo.description?.takeIf { it.isNotBlank() }
+                ?: photo.title?.takeIf { it.isNotBlank() } ?: "查看照片"
+            unavailable -> "照片加载失败"
+            else -> "正在加载照片"
+        },
+        onError = {
+            if (!original && albumThumbnailUrl(photo.url) != originalPhotoUrl(photo.url)) original = true
+            else unavailable = true
+        },
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+        onSuccess = { state ->
+            ready = true
+            val size = state.painter.intrinsicSize
+            if (size.width > 0f && size.height > 0f) onRatio(size.width / size.height)
+        },
+    )
+}
+
+@Composable
 private fun CascadeLeafCard(
     card: CascadeCard,
     stageHeightPx: Float,
@@ -345,9 +395,6 @@ private fun CascadeLeafCard(
     modifier: Modifier = Modifier,
 ) {
     var ratio by remember(card.photo.url) { mutableFloatStateOf(1f) }
-    var original by remember(card.photo.url) { mutableStateOf(false) }
-    var ready by remember(card.photo.url) { mutableStateOf(false) }
-    var unavailable by remember(card.photo.url) { mutableStateOf(false) }
     val shape = RoundedCornerShape(if (narrow) 6.dp else 8.dp)
     val hovered = card.hovered.value
     val photo = card.photo
@@ -408,28 +455,7 @@ private fun CascadeLeafCard(
                 .clip(shape)
                 .background(Color.Black.copy(alpha = 0.18f)),
         ) {
-            AsyncImage(
-                model = if (original) originalPhotoUrl(photo.url) else albumThumbnailUrl(photo.url),
-                contentDescription = when {
-                    ready -> photo.description?.takeIf { it.isNotBlank() }
-                        ?: photo.title?.takeIf { it.isNotBlank() } ?: "查看照片"
-                    unavailable -> "照片加载失败"
-                    else -> "正在加载照片"
-                },
-                onError = {
-                    if (!original && albumThumbnailUrl(photo.url) != originalPhotoUrl(photo.url)) original = true
-                    else unavailable = true
-                },
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-                onSuccess = { state ->
-                    ready = true
-                    val sz = state.painter.intrinsicSize
-                    if (sz.width > 0f && sz.height > 0f) {
-                        ratio = sz.width / sz.height
-                    }
-                },
-            )
+            CascadeImage(photo) { ratio = it }
             if (showInfo) {
                 Column(
                     modifier = Modifier

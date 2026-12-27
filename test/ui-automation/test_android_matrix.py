@@ -280,6 +280,14 @@ class MatrixTests(unittest.TestCase):
             record = json.loads((target / "games-sudoku.json").read_text("utf-8"))
             self.assertEqual(record["flags"], ["missing-viewport"])
 
+    def test_floor_plan_needs_real_geometry_and_centering(self):
+        for label in ("item", "item-map"):
+            for count, suffix, ready in ((0, "，已居中适配", False), (1, "", False), (1, "，已居中适配", True)):
+                desc = f"户型图，已绘制 {count} 个房间{suffix}"
+                tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="物品定位"/>'
+                                     f'<node package="{self.pkg}" content-desc="{desc}"/></hierarchy>')
+                self.assertEqual(not matrix.inspect_tree(tree, label, self.pkg)[1], ready)
+
     def test_native_mindmap_needs_a_populated_canvas_and_visible_controls(self):
         def flags(label, header, canvas=""):
             tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{header}"/>'

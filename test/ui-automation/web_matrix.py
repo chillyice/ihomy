@@ -155,6 +155,17 @@ def card_entry(shell, zh, en):
 
 
 CONTENT_PROBES = {
+    # 虚构家庭每层一间房，家具位于房间内部。测量实际 SVG 布局，避免工具栏先出现就算通过。
+    "item": """() => {
+      const svg = document.querySelector('.fp-canvas svg.fp-svg')
+      const room = svg?.querySelector('polygon.fp-room')?.getBoundingClientRect()
+      if (!room || !svg.querySelector('.fp-room-label')) return false
+      const box = svg.getBoundingClientRect()
+      const coverage = Math.max(room.width / box.width, room.height / box.height)
+      return box.width > 100 && box.height > 100 && coverage > .81 && coverage < .89
+        && Math.abs(room.left + room.width / 2 - box.left - box.width / 2) < box.width * .03
+        && Math.abs(room.top + room.height / 2 - box.top - box.height / 2) < box.height * .03
+    }""",
     "cascade": """() => [...document.querySelectorAll('.pc-overlay .leaf-card img')].some(image => {
         if (!image.complete || image.naturalWidth < 1) return false;
         const r = image.getBoundingClientRect();
@@ -222,9 +233,11 @@ CONTENT_PROBES = {
     "tools-light-lab": """() => {
         const canvas = document.querySelector('.light-lab-canvas canvas');
         const panel = document.querySelector('.light-lab .hud');
-        const button = panel?.querySelector('.hud-seg button:last-child');
-        const box = button?.getBoundingClientRect();
-        if (!box?.width || !button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return false;
+        for (const selector of ['.hud-back', '.hud-seg button:last-child']) {
+            const button = panel?.querySelector(selector);
+            const box = button?.getBoundingClientRect();
+            if (!box?.width || !button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return false;
+        }
         return canvas?.width >= 120 && canvas.height >= 120 && canvas.clientHeight >= 120 &&
             canvas.getContext('webgl2')?.isContextLost() === false &&
             document.querySelector('.light-lab .hud-title')?.offsetWidth > 0;
@@ -276,6 +289,7 @@ CONTENT_PROBES = {
 }
 
 
+CONTENT_PROBES["item-map"] = CONTENT_PROBES["item"]
 CONTENT_PROBES["games-pool"] = CONTENT_PROBES["games-eight-ball"]
 
 
@@ -336,7 +350,8 @@ def review(context, base, mode, label, path, output):
         if errors:
             flags.append("javascript")
         if path != "/vault" and page.url.startswith(base + "/"):
-            page.screenshot(path=str(output / (label + ".png")), animations="disabled")
+            # Playwright 停用无限动画时会把元素复位到初始坐标。瀑布照片位于负坐标，须采集正在显示的帧。
+            page.screenshot(path=str(output / (label + ".png")), animations="allow" if label == "cascade" else "disabled")
         info.update(page=label, mode=mode, flags=flags, protected=path == "/vault", http=status, responseKinds=response_kinds,
                     errors=len(errors), errorGroups=Counter(errors), seconds=round(time.monotonic() - started, 1))
         (output / (label + ".json")).write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")

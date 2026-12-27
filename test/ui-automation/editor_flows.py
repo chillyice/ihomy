@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import time
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from android_matrix import MODES, select
 from matrix_fixture import DEFAULT_INSTANCE, instance_origin, owner_session
@@ -13,10 +13,11 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item")
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
-DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004", "cascade": "/api/photo/cascade"}
+DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004", "cascade": "/api/photo/cascade",
+           "item": "/api/item/floor-plan"}
 
 
 def reply(route, data=None):
@@ -26,6 +27,7 @@ def reply(route, data=None):
 class Sandbox:
     def __init__(self, base, label):
         self.base = base
+        self.plan_test = label == "item"
         self.fail_once = "/ruffle/ruffle.js" if label == "games-flash" else DETAILS.get(label)
         self.health_loads = 0
         self.pending = {}
@@ -45,6 +47,17 @@ class Sandbox:
                 if self.health_loads == 3:
                     return route.fulfill(json={"code": 404, "message": "QA expired", "data": None})
                 return route.fallback()
+            if self.plan_test and path == "/api/item/room/list":
+                rooms = route.fetch().json()["data"]
+                # 地下室有房间，但房子的 floorPlans 尚未录入该层。
+                basement = dict(rooms[0], id=73990, name="QA Cellar", floor=-1,
+                                geometry=json.dumps([{"x": x, "y": y} for x, y in
+                                                    [(-300, 180), (-110, 180), (-110, 800), (-300, 800)]]))
+                self.basement = basement
+                return reply(route, [*rooms, basement])
+            if (self.plan_test and path == DETAILS["item"]
+                    and parse_qs(urlsplit(request.url).query).get("floor") == ["-1"]):
+                return reply(route, {"rooms": [self.basement], "furnitures": [], "items": [], "scale": 100})
             if path == MAP_PATH:
                 family = self.actions.count(("PUT", MAP_PATH)) >= 3
                 tree = {"root": {"data": {"text": "早餐"}, "children": [{"data": {"text": "燕麦"}}]}}
@@ -269,6 +282,24 @@ def share(page, sandbox, expect):
     assert ("POST", "/api/file/upload") not in sandbox.actions
 
 
+def floor_plan(page, sandbox, expect):
+    alert = page.locator(".fp-main [role=alert]")
+    expect(alert).to_be_visible()
+    expect(page.locator(".fp-edit-btn")).to_be_disabled()
+    expect(page.locator(".fp-canvas, .fp-guide")).to_have_count(0)
+    with page.expect_response(lambda r: urlsplit(r.url).path == DETAILS["item"] and r.request.method == "GET"):
+        alert.get_by_role("button").click()
+    expect(page.locator(".fp-edit-btn")).to_be_enabled()
+    page.wait_for_function(CONTENT_PROBES["item"])
+    for floor in ("-1F", "1F"):
+        page.locator(".fp-floors").get_by_text(floor, exact=True).click()
+        expect(page.locator(".fp-floor.on")).to_have_text(floor)
+        page.wait_for_function(CONTENT_PROBES["item"])
+        bounds = page.locator("svg.fp-svg polygon.fp-room").first.bounding_box()
+        assert (bounds["height"] > bounds["width"]) == (floor == "-1F")
+    assert not sandbox.actions
+
+
 def cascade(page, sandbox, expect):
     overlay = page.locator(".pc-overlay")
     alert = overlay.locator(".cascade-empty[role=alert]")
@@ -299,6 +330,18 @@ def cascade(page, sandbox, expect):
     viewer.locator("button[title='关闭']").click()
     expect(viewer).to_be_hidden()
     page.wait_for_function(CONTENT_PROBES["cascade"])
+    page.emulate_media(reduced_motion="reduce")
+    still = overlay.locator(".cascade-stage.still .leaf-card")
+    expect(still).to_have_count(4)
+    page.wait_for_function(CONTENT_PROBES["cascade"])
+    expect(still.first).to_have_css("animation-name", "none")
+    still.last.click()
+    expect(viewer.locator(".pv-cur")).to_have_text("4")
+    viewer.locator("button[title='关闭']").click()
+    expect(viewer).to_be_hidden()
+    page.emulate_media(reduced_motion="no-preference")
+    expect(overlay.locator(".cascade-stage.still")).to_have_count(0)
+    page.wait_for_function(CONTENT_PROBES["cascade"])
     overlay.locator(".pc-close").click()
     expect(overlay).to_be_hidden()
 
@@ -325,6 +368,9 @@ def light_lab(page, sandbox, expect):
     expect(hud.locator("input[max='90']")).to_have_value("28")
     hud.locator(".hud-seg").first.locator("button").last.click()
     expect(hud.locator(".hud-coords")).to_be_visible()
+    hud.locator("button.hud-back").click()
+    page.wait_for_function("""() => location.pathname === '/settings' &&
+        new URLSearchParams(location.search).get('tab') === 'appearance' && !document.querySelector('.light-lab')""")
     print("Light Lab context recovery", "driver" if driver else "event", flush=True)
 
 
@@ -417,7 +463,7 @@ def run(args):
         raise ValueError("未知设备")
     checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
-              "tools-light-lab": light_lab, "cascade": cascade}
+              "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")

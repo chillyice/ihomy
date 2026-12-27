@@ -4,14 +4,14 @@
   <div v-if="visible" class="pc-overlay">
     <div class="pc-head">
       <span class="pc-title paper-surface">{{ $t('cascade.title') }}</span>
-      <span class="pc-hint">{{ $t('cascade.hint') }}</span>
+      <span v-if="!still" class="pc-hint">{{ $t('cascade.hint') }}</span>
       <span class="pc-close" v-a11y-click :title="$t('common.close')" @click="close">
         <el-icon><Close /></el-icon>
       </span>
     </div>
 
-    <div ref="stage" class="cascade-stage">
-      <div v-for="c in cards" :key="c.key" class="leaf-wrap" :class="{ fading: c.fading }" :style="cardStyle(c)">
+    <div ref="stage" class="cascade-stage" :class="{ still }">
+      <div v-for="c in cards" :key="c.key" class="leaf-wrap" :class="{ fading: c.fading }" :style="still ? undefined : cardStyle(c)">
         <div class="leaf-swing" @animationiteration.self="turnCard(c)">
           <div
             v-a11y-click
@@ -24,7 +24,7 @@
             @touchcancel="resumeCard(c)"
             @click.stop="openViewer(c)"
           >
-            <AlbumThumbnail :url="c.photo.url" :alt="c.photo.description || ''" />
+            <AlbumThumbnail :url="c.photo.url" :alt="c.photo.description || c.photo.title || $t('device.photos')" />
             <div v-if="c.hovered" class="photo-info">
               <div v-if="c.photo.description" class="info-desc">{{ c.photo.description }}</div>
               <div class="info-meta">
@@ -68,6 +68,12 @@ usePlaybackLighting(() => props.visible)
 const emit = defineEmits(['update:visible'])
 
 const stage = ref(null)
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+const still = ref(motionPreference.matches)
+const syncMotion = () => {
+  still.value = motionPreference.matches
+}
+motionPreference.addEventListener('change', syncMotion)
 const photos = ref([])
 const cards = ref([])
 const loading = ref(true)
@@ -187,6 +193,29 @@ const formatDate = (d) => {
 
 const close = () => emit('update:visible', false)
 
+// 系统关闭动态效果时不能把卡片留在动画起点（屏幕上方）。改用可滚动的完整照片网格。
+const arrange = () => {
+  const count = photos.value.length
+  if (!count) return
+  if (still.value) {
+    cards.value = photos.value.map((photo) => ({ key: ++cardSeq, photo, hovered: false, fading: false }))
+    return
+  }
+  cards.value = []
+  const initial = Math.min(3, count)
+  for (let i = 0; i < initial; i++) spawnCard(i)
+  for (let i = initial; i < 5; i++) {
+    fadeTimers.push(setTimeout(() => spawnCard(), (i - initial + 1) * 1000))
+  }
+  spawnTimer = setInterval(() => spawnCard(), 3000)
+}
+
+watch(still, () => {
+  if (!props.visible || loading.value) return
+  clearTimers()
+  arrange()
+})
+
 const load = async () => {
   clearTimers()
   const request = loadId
@@ -198,13 +227,7 @@ const load = async () => {
     const list = (await photoApi.cascade()) || []
     if (request !== loadId || !props.visible) return
     photos.value = list
-    if (!list.length) return
-    const initial = Math.min(3, list.length)
-    for (let i = 0; i < initial; i++) spawnCard(i)
-    for (let i = initial; i < 5; i++) {
-      fadeTimers.push(setTimeout(() => spawnCard(), (i - initial + 1) * 1000))
-    }
-    spawnTimer = setInterval(() => spawnCard(), 3000)
+    arrange()
   } catch {
     if (request === loadId) failed.value = true
   } finally {
@@ -226,7 +249,10 @@ watch(
   { immediate: true },
 )
 
-onBeforeUnmount(clearTimers)
+onBeforeUnmount(() => {
+  clearTimers()
+  motionPreference.removeEventListener('change', syncMotion)
+})
 </script>
 
 <style scoped>
@@ -242,7 +268,7 @@ onBeforeUnmount(clearTimers)
   top: 0;
   left: 0;
   right: 0;
-  z-index: 10;
+  z-index: var(--z-content);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -270,6 +296,7 @@ html.warm-paper-page .pc-title {
   white-space: nowrap;
 }
 .pc-close {
+  margin-left: auto;
   pointer-events: auto;
   flex: none;
   width: 32px;
@@ -404,10 +431,38 @@ html.warm-paper-page .pc-title {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  z-index: 10;
+  z-index: var(--z-content);
+}
+
+.cascade-stage.still {
+  inset: 64px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  align-content: start;
+  gap: 12px;
+  padding: 8px 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.still .leaf-wrap {
+  position: static;
+  will-change: auto;
+}
+.still .leaf-wrap,
+.still .leaf-swing,
+.still .leaf-card {
+  animation: none;
+  scale: 1;
+}
+.still .leaf-card {
+  position: relative;
 }
 
 @media (max-width: 768px) {
+  .pc-close {
+    width: 44px;
+    height: 44px;
+  }
   .leaf-card {
     border-radius: 6px;
   }

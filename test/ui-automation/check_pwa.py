@@ -145,9 +145,13 @@ def hosted_updates(instance):
                 page.add_init_script("""(() => {
                     if (window.top !== window || location.origin !== """ + json.dumps(base) + """) return;
                     const snapshot = """ + json.dumps(identity) + """;
-                    window.ihomyHost = {postMessage: s => queueMicrotask(() => window.ihomyHost.onmessage({
-                        data: JSON.stringify({...snapshot, id: JSON.parse(s).id})
-                    }))};
+                    window.backRequests = 0;
+                    window.ihomyHost = {postMessage: s => queueMicrotask(() => {
+                        const {id, action, sentToken} = JSON.parse(s);
+                        if (action === 'back' && !sentToken) window.backRequests++;
+                        const result = action === 'back' ? {handled: true} : snapshot;
+                        window.ihomyHost.onmessage({data: JSON.stringify({...result, id})});
+                    })};
                 })()""")
                 page.goto(base + "/games/pool?via=qa", wait_until="commit")
                 page.wait_for_function(CONTENT_PROBES["games-pool"])
@@ -157,6 +161,12 @@ def hosted_updates(instance):
                     location.search === '?via=qa' && !document.querySelector('.route-unavailable')""")
                 if case == "stale":
                     assert len(scripts) == 2, "旧脚本应仅自动重试一次"
+                if case == "fresh":
+                    page.goto(base + "/tools/light-lab", wait_until="domcontentloaded")
+                    page.wait_for_function(CONTENT_PROBES["tools-light-lab"], timeout=80000)
+                    page.locator(".hud button.hud-back").click()
+                    page.wait_for_function("() => window.backRequests === 1")
+                    assert urlsplit(page.url).path == "/tools/light-lab"
                 print("Hosted page", case, "ok", flush=True)
                 context.close()
         finally:
