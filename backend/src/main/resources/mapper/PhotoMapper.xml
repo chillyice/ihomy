@@ -4,9 +4,10 @@
 
     <!-- 照片可见性条件(单点判定在 ContentAccessService.visibleFilter,这里只机械套用):
          all=true(家长)=本家庭全部;否则 家庭 + (本人授权的 OR 可见档位);
-         shared=true 时并上「别人家分享给我家」的照片(content_audience 命中)。
+         相册和照片须同时在可读范围。跨家庭仅并入明确分享且双方仍非私密的照片。
          照片自身 deleted 由调用处各自声明,XML 不走 @TableLogic。 -->
     <sql id="photoVisible">
+        AND a.family_id = p.family_id
         AND (
             p.family_id = #{visible.familyId}
             <if test="!visible.all">
@@ -16,11 +17,23 @@
                      <foreach item="v" collection="visible.visibilities" open="(" separator="," close=")">#{v}</foreach>
                 </if>
                 )
+                AND (a.created_by = #{visible.authorId}
+                <if test="visible.visibilities != null and visible.visibilities.size() > 0">
+                     OR a.visibility IN
+                     <foreach item="v" collection="visible.visibilities" open="(" separator="," close=")">#{v}</foreach>
+                </if>
+                )
+                <if test="visible.authorId == null">
+                    AND EXISTS (SELECT 1 FROM sys_family_info f
+                                WHERE f.id = a.family_id AND f.is_public = 1 AND f.deleted = 0)
+                </if>
             </if>
             <if test="visible.shared">
-                OR EXISTS (SELECT 1 FROM content_audience ca
-                            WHERE ca.content_type = 'photo' AND ca.content_id = p.id
-                              AND ca.target_type = 'FAMILY' AND ca.target_id = #{visible.familyId})
+                OR (a.visibility != 'PRIVATE' AND p.visibility != 'PRIVATE'
+                    AND EXISTS (SELECT 1 FROM content_audience ca
+                                WHERE ca.content_type = 'photo' AND ca.content_id = p.id
+                                  AND ca.owner_family_id = p.family_id
+                                  AND ca.target_type = 'FAMILY' AND ca.target_id = #{visible.familyId}))
             </if>
         )
     </sql>
@@ -36,10 +49,11 @@
 
     <select id="selectLatestPublicByFamily" resultType="com.ihomy.entity.Photo">
         SELECT p.* FROM content_photo p
-        JOIN content_photo_album a ON p.album_id = a.id
+        JOIN content_photo_album a ON p.album_id = a.id AND p.family_id = a.family_id
+        JOIN sys_family_info f ON f.id = a.family_id AND f.is_public = 1 AND f.deleted = 0
         WHERE p.family_id = #{familyId}
         AND p.visibility = 'PUBLIC'
-        AND a.type = 'public'
+        AND a.visibility = 'PUBLIC'
         AND p.deleted = 0 AND a.deleted = 0
         ORDER BY p.created_at DESC
         LIMIT #{limit}

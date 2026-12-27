@@ -80,6 +80,8 @@ public class AlbumService {
         Map<Long, Map<String, Object>> sharedSources = Map.of();
         if (viewer.guest()) {
             // 游客只看演示家庭的公开相册(不能跨家庭取 PUBLIC)
+            Family family = familyMapper.selectById(familyId);
+            if (family == null || !Integer.valueOf(1).equals(family.getIsPublic())) return result;
             qw.eq(Album::getFamilyId, familyId);
             qw.eq(Album::getVisibility, DictConst.VIS_PUBLIC);
         } else {
@@ -106,7 +108,7 @@ public class AlbumService {
             m.put("id", a.getId());
             m.put("name", a.getName());
             m.put("type", a.getType());
-            m.put("visibility", albumVisibility(a));
+            m.put("visibility", AlbumVisibility.of(a));
             m.put("coverPhotoUrl", a.getCoverPhotoUrl());
             m.put("cover", signedUrlService.resolve(resolveCover(a)));
             m.put("photoCount", photoCounts.getOrDefault(a.getId(), 0L));
@@ -143,21 +145,24 @@ public class AlbumService {
         boolean shared = false;
         Family family = null;
         if (user == null) {
-            if (!DictConst.VIS_PUBLIC.equals(albumVisibility(a))) throw new BizException(ResultCode.FORBIDDEN);
+            if (!DictConst.VIS_PUBLIC.equals(AlbumVisibility.of(a))) throw new BizException(ResultCode.FORBIDDEN);
             family = familyMapper.selectDefault();
-            if (family == null || !family.getId().equals(a.getFamilyId())) throw new BizException(ResultCode.FORBIDDEN);
+            if (family == null || !family.getId().equals(a.getFamilyId()) || !Integer.valueOf(1).equals(family.getIsPublic())) {
+                throw new BizException(ResultCode.FORBIDDEN);
+            }
         } else if (!a.getFamilyId().equals(viewer.familyId())) {
             shared = viewer.familyId() != null && audienceService.sharedTo(ContentKind.ALBUM, albumId, viewer.familyId());
             if (!shared || !contentAccess.canView(ContentKind.ALBUM, a.getFamilyId(), a.getCreatedBy(),
-                    albumVisibility(a), viewer, true)) throw new BizException(ResultCode.NOT_FOUND);
+                    AlbumVisibility.of(a), viewer, true)) throw new BizException(ResultCode.NOT_FOUND);
         } else if (!contentAccess.canView(ContentKind.ALBUM, a.getFamilyId(), a.getCreatedBy(),
-                albumVisibility(a), viewer)) {
+                AlbumVisibility.of(a), viewer)) {
             throw new BizException(ResultCode.NOT_FOUND);
         }
 
         LambdaQueryWrapper<Photo> qw = new LambdaQueryWrapper<>();
-        qw.eq(Photo::getAlbumId, albumId);
-        if (shared) qw.ne(Photo::getVisibility, DictConst.VIS_PRIVATE);
+        qw.eq(Photo::getAlbumId, albumId).eq(Photo::getFamilyId, a.getFamilyId());
+        if (user == null) qw.eq(Photo::getVisibility, DictConst.VIS_PUBLIC);
+        else if (shared) qw.ne(Photo::getVisibility, DictConst.VIS_PRIVATE);
         qw.orderByDesc(Photo::getCreatedAt);
         List<Photo> photos = photoMapper.selectList(qw);
         for (Photo p : photos) {
@@ -165,8 +170,9 @@ public class AlbumService {
         }
 
         // 子相册(层级映射):卡片式入口,含各自照片数与状态
-        List<Album> children = albumMapper.selectList(new LambdaQueryWrapper<Album>()
-                .eq(Album::getParentId, albumId).orderByAsc(Album::getName));
+        List<Album> children = shared ? List.of() : albumMapper.selectList(new LambdaQueryWrapper<Album>()
+                .eq(Album::getParentId, albumId).eq(Album::getFamilyId, a.getFamilyId()).orderByAsc(Album::getName))
+                .stream().filter(c -> visibleRelative(c, a, viewer)).toList();
         Map<Long, Long> childCounts = batchPhotoCounts(children);
         Map<Long, List<Album>> childByParent = children.stream()
                 .filter(c -> c.getParentId() != null)
@@ -188,9 +194,7 @@ public class AlbumService {
         }
 
         // 映射相册还会用原实体异步刷新。只在响应副本上签名和裁剪，重新公开后原链接仍有效。
-        Album response = new Album();
-        BeanUtils.copyProperties(a, response);
-        if (!publicLinkAvailable(a, family)) response.setShareToken(null);
+        Album response = albumResponse(a, family);
         if (a.getCoverPhotoUrl() != null) {
             response.setCoverPhotoUrl(signedUrlService.resolve(a.getCoverPhotoUrl()));
         }
@@ -202,9 +206,9 @@ public class AlbumService {
         List<Map<String, Object>> parents = new ArrayList<>();
         Long pid = a.getParentId();
         int depth = 0;
-        while (pid != null && depth++ < 10) {
+        while (!shared && pid != null && depth++ < 10) {
             Album p = albumMapper.selectById(pid);
-            if (p == null) break;
+            if (p == null || !visibleRelative(p, a, viewer)) break;
             Map<String, Object> pm = new HashMap<>();
             pm.put("id", p.getId());
             pm.put("name", p.getName());
@@ -230,18 +234,30 @@ public class AlbumService {
     public Album create(SysUser user, Long currentFamilyId, AlbumDTO dto) {
         Album a = new Album();
         a.setName(dto.getName());
-        String type = dto.getType() == null || dto.getType().isBlank() ? "public" : dto.getType();
-        a.setType(type);
-        a.setVisibility(resolveAlbumVisibility(dto.getVisibility(), type));
+        AlbumVisibility.apply(a, dto.getVisibility(), dto.getType());
         a.setShareToken(java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16));
         a.setFamilyId(currentFamilyId);
         a.setCreatedBy(user.getId());
         albumMapper.insert(a);
-        return a;
+        return albumResponse(a, null);
+    }
+
+    /** 所有相册读写回执只向可公开的相册返回分享令牌。保留持久化对象供后续同步。 */
+    private Album albumResponse(Album source, Family family) {
+        Album response = new Album();
+        BeanUtils.copyProperties(source, response);
+        if (!publicLinkAvailable(source, family)) response.setShareToken(null);
+        return response;
+    }
+
+    private boolean visibleRelative(Album candidate, Album current, ViewerScope viewer) {
+        return current.getFamilyId().equals(candidate.getFamilyId())
+                && contentAccess.canView(ContentKind.ALBUM, candidate.getFamilyId(), candidate.getCreatedBy(),
+                        AlbumVisibility.of(candidate), viewer);
     }
 
     private boolean publicLinkAvailable(Album album, Family knownFamily) {
-        if (!DictConst.VIS_PUBLIC.equals(albumVisibility(album))
+        if (!DictConst.VIS_PUBLIC.equals(AlbumVisibility.of(album))
                 || album.getShareToken() == null || album.getShareToken().isBlank()) return false;
         Family family = knownFamily != null ? knownFamily : familyMapper.selectById(album.getFamilyId());
         return family != null && Integer.valueOf(1).equals(family.getIsPublic());
@@ -253,7 +269,7 @@ public class AlbumService {
         if (a == null || !publicLinkAvailable(a, null)) throw new BizException(ResultCode.NOT_FOUND);
 
         LambdaQueryWrapper<Photo> qw = new LambdaQueryWrapper<>();
-        qw.eq(Photo::getAlbumId, a.getId())
+        qw.eq(Photo::getAlbumId, a.getId()).eq(Photo::getFamilyId, a.getFamilyId())
                 .eq(Photo::getVisibility, DictConst.VIS_PUBLIC)
                 .orderByDesc(Photo::getCreatedAt);
         List<Map<String, Object>> photos = new ArrayList<>();
@@ -272,7 +288,7 @@ public class AlbumService {
         album.put("id", a.getId());
         album.put("name", a.getName());
         album.put("type", a.getType());
-        album.put("visibility", albumVisibility(a));
+        album.put("visibility", AlbumVisibility.of(a));
         album.put("shareToken", a.getShareToken());
         album.put("createdAt", a.getCreatedAt());
 
@@ -286,19 +302,14 @@ public class AlbumService {
     @Transactional
     public Album update(Long id, SysUser user, boolean isOwner, AlbumDTO dto) {
         Album a = requireOwn(id, user, isOwner);
-        boolean wasPrivate = DictConst.VIS_PRIVATE.equals(albumVisibility(a));
+        boolean wasPrivate = DictConst.VIS_PRIVATE.equals(AlbumVisibility.of(a));
         a.setName(dto.getName());
-        if (dto.getType() != null && !dto.getType().isBlank()) a.setType(dto.getType());
-        if (dto.getVisibility() != null && !dto.getVisibility().isBlank()) {
-            a.setVisibility(resolveAlbumVisibility(dto.getVisibility(), a.getType()));
-            // type 同步成旧口径,老客户端与游客分享链接判定不受影响
-            a.setType(DictConst.VIS_PRIVATE.equals(a.getVisibility()) ? "private" : "public");
-        }
+        AlbumVisibility.apply(a, dto.getVisibility(), dto.getType());
         albumMapper.updateById(a);
-        if (wasPrivate || DictConst.VIS_PRIVATE.equals(albumVisibility(a))) {
+        if (wasPrivate || DictConst.VIS_PRIVATE.equals(AlbumVisibility.of(a))) {
             audienceService.revokeContent(ContentKind.ALBUM, id);
         }
-        return a;
+        return albumResponse(a, null);
     }
 
     /** 设置/清除自定义封面:仅创建者或家长;url 传 null 清除(回退照片封面)。注意 updateById 忽略 null,须显式 SET */
@@ -342,7 +353,7 @@ public class AlbumService {
         p.setLiveVideoUrl(liveVideoUrl);
         p.setAuthorId(user.getId());
         p.setFamilyId(a.getFamilyId());
-        p.setVisibility(photoVisibilityFor(albumVisibility(a)));
+        p.setVisibility(AlbumVisibility.forPhoto(a));
         photoMapper.insert(p);
 
         if (a.getCoverPhotoUrl() == null || a.getCoverPhotoUrl().isBlank()) {
@@ -364,23 +375,23 @@ public class AlbumService {
         if (albumName.isEmpty() || albumName.length() > 100) throw new BizException(ResultCode.BAD_REQUEST);
 
         Album found = albumMapper.selectByBackupKeyAny(currentFamilyId, key);
-        if (found != null) return restoreIfTrashed(found);
+        if (found != null) return albumResponse(restoreIfTrashed(found), null);
 
         Album a = new Album();
         a.setName(albumName);
         // 私有相册:照片可见性落 FAMILY;备份照片不该因为相册被建成 public 而变成 PUBLIC
-        a.setType("private");
+        AlbumVisibility.apply(a, DictConst.VIS_PRIVATE, null);
         a.setShareToken(java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16));
         a.setFamilyId(currentFamilyId);
         a.setBackupKey(key);
         a.setCreatedBy(user.getId());
         try {
             albumMapper.insert(a);
-            return a;
+            return albumResponse(a, null);
         } catch (DuplicateKeyException e) {
             Album existing = albumMapper.selectByBackupKeyAny(currentFamilyId, key);
             if (existing == null) throw e;
-            return restoreIfTrashed(existing);
+            return albumResponse(restoreIfTrashed(existing), null);
         }
     }
 
@@ -594,26 +605,6 @@ public class AlbumService {
         pq.eq(Photo::getAlbumId, album.getId()).orderByDesc(Photo::getCreatedAt).last("LIMIT 1");
         Photo p = photoMapper.selectOne(pq);
         return p == null ? null : signedUrlService.resolve(p.getUrl());
-    }
-
-    /** 相册可见范围:新列优先,老数据按 type 推导(public→PUBLIC, private→PRIVATE) */
-    private String albumVisibility(Album a) {
-        if (a.getVisibility() != null && !a.getVisibility().isBlank()) return a.getVisibility();
-        return "private".equals(a.getType()) ? DictConst.VIS_PRIVATE : DictConst.VIS_PUBLIC;
-    }
-
-    /** 提交值优先;没给就按 type 推导,保证老客户端行为不变 */
-    private String resolveAlbumVisibility(String raw, String type) {
-        if (raw != null && !raw.isBlank()) return DictConst.visibility(raw);
-        return "private".equals(type) ? DictConst.VIS_PRIVATE : DictConst.VIS_PUBLIC;
-    }
-
-    /** 相册内新照片的可见范围:与相册同档(私密相册的照片也标私密,避免被家庭相册流看到) */
-    private String photoVisibilityFor(String albumVisibility) {
-        if (DictConst.VIS_PUBLIC.equals(albumVisibility)) return DictConst.VIS_PUBLIC;
-        if (DictConst.VIS_CIRCLE.equals(albumVisibility)) return DictConst.VIS_CIRCLE;
-        if (DictConst.VIS_PRIVATE.equals(albumVisibility)) return DictConst.VIS_PRIVATE;
-        return DictConst.VIS_FAMILY;
     }
 
     /** 校验相册归属:存在、属于当前家庭,且是创建者(或家长),否则 404/403。

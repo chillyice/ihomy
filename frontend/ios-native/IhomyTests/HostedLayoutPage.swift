@@ -246,17 +246,21 @@ struct HostedLayoutPage: Decodable {
               return doc?.location.pathname === '/runway-52.html' && doc.getElementById('chart')?.offsetWidth > 100 &&
                   doc.getElementById('roll')?.offsetWidth > 0 && doc.querySelectorAll('#chart svg > *').length > 0;
           })()) return 'games-ludo';
-          if (location.pathname === '/games/embed/space-cadet' && !(() => {
+          if (location.pathname === '/games/embed/space-cadet') {
               const doc = document.querySelector('.wg-frame')?.contentDocument;
-              if (document.querySelector('.wg-cover')) return false;
-              const canvas = doc?.getElementById('canvas');
-              if (!canvas?.hasAttribute('width') || !canvas.hasAttribute('height') || canvas.offsetWidth <= 40 ||
-                  !doc.getElementById('status')?.hidden || doc.defaultView?.Module?.calledRun !== true) return false;
+              if (!doc || doc.URL === 'about:blank') return 'embed-document';
+              const canvas = doc.getElementById('canvas'), status = doc.getElementById('status');
+              if (!canvas || !status) return 'embed-elements';
+              if (!status.hidden) return 'embed-starting';
+              if (doc.defaultView?.Module?.calledRun !== true) return 'embed-engine';
+              if (!canvas.hasAttribute('width') || !canvas.hasAttribute('height') || canvas.offsetWidth <= 40)
+                  return 'embed-size';
+              if (document.querySelector('.wg-cover')) return 'embed-cover';
               const sample = doc.createElement('canvas');
               sample.width = 16;
               sample.height = 12;
               const ctx = sample.getContext('2d');
-              if (!ctx) return false;
+              if (!ctx) return 'embed-context';
               ctx.drawImage(canvas, 0, 0, 16, 12);
               const rgba = ctx.getImageData(0, 0, 16, 12).data;
               let bright = 0, dark = 0;
@@ -265,8 +269,8 @@ struct HostedLayoutPage: Decodable {
                   if (value >= 70) bright++;
                   if (value <= 45) dark++;
               }
-              return bright >= 4 && dark >= 4;
-          })()) return 'games-embed-space-cadet';
+              if (bright < 4 || dark < 4) return 'embed-pixels';
+          }
           if (location.pathname === '/games/embed/trex' && !(() => {
               const canvas = document.querySelector('.tx-stage .runner-canvas');
               return canvas?.width > 0 && canvas.height > 0 && canvas.getBoundingClientRect().width > 120 &&

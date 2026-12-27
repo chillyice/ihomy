@@ -42,9 +42,9 @@ def viewport(form):
     return {"width": round(width * 160 / dpi), "height": round(height * 160 / dpi)}
 
 
-def open_browser_context(browser, base, mode, theme, session):
+def open_browser_context(browser, base, mode, theme, session, *, view=None):
     form, shade = mode.split("-")
-    view = viewport(form)
+    view = view or viewport(form)
     user_agent = ("Mozilla/5.0 (Linux; Android 14; " + ("Pixel 5" if form == "phone" else "Pixel Tablet")
                   + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 "
                   + ("Mobile " if form == "phone" else "") + "Safari/537.36")

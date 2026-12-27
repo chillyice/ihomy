@@ -17,6 +17,9 @@ import com.ihomy.service.access.ContentKind;
 import com.ihomy.service.access.ViewerScope;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -87,10 +90,17 @@ class AlbumServiceTest {
                 assertThat(created.getFamilyId()).isEqualTo(FAMILY);
                 assertThat(created.getBackupKey()).isEqualTo(key);
                 assertThat(created.getType()).isEqualTo("private");
+                assertThat(created.getVisibility()).isEqualTo("PRIVATE");
+                assertThat(created.getShareToken()).isNull();
                 when(albumMapper.selectByBackupKeyAny(FAMILY, key)).thenReturn(created);
-                assertThat(service.backupAlbum(user(USER), FAMILY, key, "改名")).isSameAs(created);
-                verify(albumMapper).insert(created);
+                assertThat(service.backupAlbum(user(USER), FAMILY, key, "改名")).isEqualTo(created);
             }
+            var stored = ArgumentCaptor.forClass(Album.class);
+            verify(albumMapper, times(3)).insert(stored.capture());
+            assertThat(stored.getAllValues()).allSatisfy(a -> {
+                assertThat(a.getShareToken()).hasSize(16);
+                assertThat(a.getVisibility()).isEqualTo("PRIVATE");
+            });
             for (String key : new String[]{"android:", "mac:/path", "ios:" + "x".repeat(57), "windows:abc"}) {
                 form.setKey(key);
                 assertThat(validator.validate(form)).isNotEmpty();
@@ -98,6 +108,90 @@ class AlbumServiceTest {
                         .isInstanceOf(BizException.class);
             }
         }
+    }
+
+    @Test
+    void writesHideInactiveLinksWithoutChangingPersistedTokens() {
+        var family = new Family();
+        family.setId(FAMILY);
+        family.setIsPublic(0);
+        when(familyMapper.selectById(FAMILY)).thenReturn(family);
+        var form = new AlbumDTO();
+        form.setName("相册");
+        form.setVisibility("PUBLIC");
+        Album created = service.create(user(USER), FAMILY, form);
+        assertThat(created.getShareToken()).isNull();
+        var saved = ArgumentCaptor.forClass(Album.class);
+        verify(albumMapper).insert(saved.capture());
+        Album stored = saved.getValue();
+        assertThat(stored.getShareToken()).hasSize(16);
+        stored.setId(ALBUM);
+        when(albumMapper.selectById(ALBUM)).thenReturn(stored);
+        assertThat(service.update(ALBUM, user(USER), false, form).getShareToken()).isNull();
+        family.setIsPublic(1);
+        assertThat(service.update(ALBUM, user(USER), false, form).getShareToken()).isEqualTo(stored.getShareToken());
+        for (String level : List.of("FAMILY", "CIRCLE", "PRIVATE")) {
+            form.setVisibility(level);
+            assertThat(service.update(ALBUM, user(USER), false, form).getShareToken()).isNull();
+            assertThat(stored.getShareToken()).hasSize(16);
+        }
+    }
+
+    @Test
+    void legacyTypeCannotPublishARestrictedAlbumByRenamingIt() {
+        Album a = album("CIRCLE");
+        var form = new AlbumDTO();
+        form.setName("改名");
+        form.setType("public");
+        Album result = service.update(ALBUM, user(USER), false, form);
+        assertThat(result.getVisibility()).isEqualTo("CIRCLE");
+        assertThat(AlbumVisibility.forPhoto(a)).isEqualTo("CIRCLE");
+        assertThat(result.getShareToken()).isNull();
+        form.setType("private");
+        result = service.update(ALBUM, user(USER), false, form);
+        assertThat(result.getVisibility()).isEqualTo("PRIVATE");
+        assertThat(AlbumVisibility.forPhoto(a)).isEqualTo("PRIVATE");
+        assertThat(a.getShareToken()).isEqualTo("album-link");
+        verify(audienceService).revokeContent(ContentKind.ALBUM, ALBUM);
+        verifyNoInteractions(familyMapper);
+    }
+
+    @Test
+    void guestCannotBrowseAClosedDemoFamilyOrHiddenRelatives() {
+        Album source = album("PUBLIC");
+        var family = new Family();
+        family.setId(FAMILY);
+        family.setIsPublic(0);
+        when(familyMapper.selectDefault()).thenReturn(family);
+        when(familyMapper.selectById(FAMILY)).thenReturn(family);
+        var visitor = ViewerScope.guest(FAMILY);
+        assertThat(service.list(visitor)).isEmpty();
+        assertThatThrownBy(() -> service.detail(ALBUM, null, visitor)).isInstanceOf(BizException.class);
+        family.setIsPublic(1);
+        Album relative = new Album();
+        relative.setFamilyId(FAMILY);
+        relative.setId(15L);
+        relative.setVisibility("FAMILY");
+        relative.setCreatedBy(USER);
+        source.setParentId(15L);
+        when(albumMapper.selectById(15L)).thenReturn(relative);
+        when(albumMapper.selectList(any())).thenReturn(List.of(relative));
+        var data = service.detail(ALBUM, null, visitor);
+        assertThat((List<?>) data.get("children")).isEmpty();
+        assertThat((List<?>) data.get("parents")).isEmpty();
+    }
+
+    @Test
+    void restoredBackupKeepsItsVisibilityAndDoesNotExposeTheStoredLink() {
+        Album stored = album("FAMILY");
+        stored.setDeleted(1);
+        when(albumMapper.selectByBackupKeyAny(FAMILY, "ios:device1")).thenReturn(stored);
+        Album result = service.backupAlbum(user(USER), FAMILY, "ios:device1", "手机备份");
+        verify(albumMapper).restoreByIds(List.of(ALBUM));
+        assertThat(result.getDeleted()).isZero();
+        assertThat(result.getVisibility()).isEqualTo("FAMILY");
+        assertThat(result.getShareToken()).isNull();
+        assertThat(stored.getShareToken()).isEqualTo("album-link");
     }
 
     @Test

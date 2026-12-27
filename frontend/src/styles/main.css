@@ -1298,6 +1298,12 @@ html.theme-warm .game-shell .gs-title {
   }
 }
 
+@media (max-width: 360px) {
+  .gs-head {
+    column-gap: 4px;
+  }
+}
+
 /* --- 矮档:手机横屏/矮窗口(优先让出高度给棋盘)--- */
 @media (max-height: 520px) {
   .page.game-shell {

@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * /files/** 读取鉴权(SecurityConfig 的 access 判定入口):
  * <ol>
  *   <li>登录态放行:SecurityContext(Bearer 头)或 ihomy_at cookie(图片请求带不了 Authorization 头);</li>
- *   <li>游客只放行 PUBLIC 内容:按 URL 反查内容表(FileAccessMapper),带 60s 内存缓存。</li>
+ *   <li>游客只放行 PUBLIC 内容:按 URL 反查内容表(FileAccessMapper),仅缓存拒绝结果 60s。</li>
  * </ol>
  * 查不到/查询失败一律拒绝(fail-closed)。反查结果缓存 ⇒ 内容从非公开改公开后,游客最多 60s 才能看到图。
  */
@@ -38,7 +38,7 @@ public class FileAccessService {
     private final AuthCookie authCookie;
     private final com.ihomy.service.PrivacyAgreement privacy;
 
-    private final Map<String, Entry> cache = new ConcurrentHashMap<>();
+    private final Map<String, Long> deniedUntil = new ConcurrentHashMap<>();
 
     /** 请求是否可读该文件 */
     public boolean allowed(HttpServletRequest request) {
@@ -80,11 +80,11 @@ public class FileAccessService {
         }
     }
 
-    /** 游客可见:URL 反查内容表(60s 缓存) */
+    /** 仅缓存拒绝结果，避免家庭关闭公开或内容改为私密后继续使用旧授权。 */
     private boolean publicPath(String path) {
         long now = System.currentTimeMillis();
-        Entry hit = cache.get(path);
-        if (hit != null && hit.expireAt > now) return hit.allowed;
+        Long expiry = deniedUntil.get(path);
+        if (expiry != null && expiry > now) return false;
 
         boolean allowed;
         try {
@@ -93,12 +93,12 @@ public class FileAccessService {
             log.warn("public file lookup failed, path={}", path, e);
             return false;
         }
-        // ponytail:容量到顶整表清空,不写逐条淘汰;路径枚举风险靠 60s TTL 收敛
-        if (cache.size() >= MAX_ENTRIES) cache.clear();
-        cache.put(path, new Entry(now + TTL_MS, allowed));
-        return allowed;
-    }
-
-    private record Entry(long expireAt, boolean allowed) {
+        if (allowed) {
+            deniedUntil.remove(path);
+            return true;
+        }
+        if (deniedUntil.size() >= MAX_ENTRIES) deniedUntil.clear();
+        deniedUntil.put(path, now + TTL_MS);
+        return false;
     }
 }
