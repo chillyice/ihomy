@@ -1109,7 +1109,7 @@ export const iotApi = {
 // 健康数据(iOS 快捷指令 / Android 健康连接上报):令牌管理、隐私同意、查看审计与读侧趋势
 export const healthApi = {
   // 上报与自检(令牌或本人登录态均可)
-  ingest: (data) => request.post('/health/ingest', data),
+  ingest: (data, config) => request.post('/health/ingest', data, config),
   ping: () => request.get('/health/ping'),
   // 上报令牌:明文只在生成时返回一次
   tokens: () => request.get('/health/token'),

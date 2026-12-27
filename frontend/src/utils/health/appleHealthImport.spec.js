@@ -10,6 +10,7 @@ import {
   parseAppleTs,
   sleepPayload,
   sourceAppOf,
+  streamExportText,
   vendorOf,
 } from './appleHealthImport'
 
@@ -97,6 +98,84 @@ const SAMPLE_XML =
     'HKCategoryValueSleepAnalysisAsleepDeep',
   ) +
   FOOT
+
+describe('streamExportText', () => {
+  it('跨块解码中文和表情，进度按真实字节统计', async () => {
+    const xml = '<HealthData>张🍎</HealthData>'
+    const bytes = new TextEncoder().encode(xml)
+    const file = new Blob([bytes])
+    const parts = []
+    const stream = new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += 2) controller.enqueue(bytes.slice(i, i + 2))
+        controller.close()
+      },
+    })
+    let text = ''
+    for await (const chunk of streamExportText(
+      { name: 'export.xml', size: file.size, stream: () => stream },
+      { onProgress: (p) => parts.push(p) },
+    ))
+      text += chunk
+    expect(text).toBe(xml)
+    expect(parts[0]).toBe(2 / file.size)
+    expect(parts.at(-1)).toBe(1)
+    expect(stream.locked).toBe(false)
+  })
+
+  it('关闭正在等待的读取，释放文件并上报中止', async () => {
+    let cancelled = 0
+    const stream = new ReadableStream({
+      cancel() {
+        cancelled++
+      },
+    })
+    const op = new AbortController()
+    const iterator = streamExportText({ name: 'export.xml', stream: () => stream }, { signal: op.signal })
+    const pending = iterator.next()
+    expect(stream.locked).toBe(true)
+    op.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    expect(cancelled).toBe(1)
+    expect(stream.locked).toBe(false)
+  })
+
+  it('调用者提前结束也会取消底层读取', async () => {
+    let cancelled = 0
+    const stream = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('abc'))
+      },
+      cancel() {
+        cancelled++
+      },
+    })
+    const iterator = streamExportText({ name: 'export.xml', stream: () => stream })
+    expect((await iterator.next()).value).toBe('abc')
+    await iterator.return()
+    expect(cancelled).toBe(1)
+    expect(stream.locked).toBe(false)
+  })
+
+  it('已取消的导入不会打开文件', async () => {
+    const op = new AbortController()
+    op.abort()
+    const file = {
+      name: 'export.xml',
+      stream() {
+        throw new Error('opened')
+      },
+    }
+    await expect(streamExportText(file, { signal: op.signal }).next()).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('ZIP 缺失 XML 时拒绝导入', async () => {
+    const data = new Uint8Array(22)
+    data.set([80, 75, 5, 6])
+    const file = Object.assign(new Blob([data]), { name: 'empty.ZIP' })
+    await expect(streamExportText(file).next()).rejects.toThrow('ZIP_NO_XML')
+  })
+})
 
 describe('parseAppleTs', () => {
   it('保留设备当地墙钟与偏移,不转成本机时区', () => {

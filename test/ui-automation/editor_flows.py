@@ -1,5 +1,7 @@
 """验证易丢数据的交互。只读本机虚构账号的真实数据，截获页面的所有写请求。"""
 import argparse
+import io
+import zipfile
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -13,7 +15,8 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet,settings-health")
+ROUTES["settings-health"] = "/settings/health/import"
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
 DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004", "cascade": "/api/photo/cascade",
@@ -100,7 +103,7 @@ class Sandbox:
             return route.fallback()
         action = (request.method, path)
         self.actions.append(action)
-        if path in (*DETAILS.values(), MAP_PATH, "/api/profile", "/api/profile/label", "/api/member/presence", "/api/wish", "/api/wish/73009/audience", "/api/book", "/api/book/recurring", "/api/file/upload"):
+        if path in (*DETAILS.values(), MAP_PATH, "/api/health/ingest", "/api/profile", "/api/profile/label", "/api/member/presence", "/api/wish", "/api/wish/73009/audience", "/api/book", "/api/book/recurring", "/api/file/upload"):
             if path in self.pending:
                 self.errors.append("duplicate write")
                 return reply(route)
@@ -521,6 +524,88 @@ def light_lab(page, sandbox, expect):
     print("Light Lab context recovery", "driver" if driver else "event", flush=True)
 
 
+def health_import(page, sandbox, expect):
+    # 虚构 2001 天的步数，预览 / 暂停 / 失败 / 重试均不向实例写入。
+    body = ['<HealthData locale="zh_CN">']
+    for index in range(2001):
+        day = (datetime(2019, 1, 1) + timedelta(days=index)).date().isoformat()
+        body.append(f'<Record type="HKQuantityTypeIdentifierStepCount" sourceName="我的手表" unit="count" '
+                    f'startDate="{day} 08:00:00 +0800" endDate="{day} 09:00:00 +0800" value="{index+1}"/>')
+    xml = ("\n".join(body) + "\n</HealthData>").encode("utf-8")
+    compressed = io.BytesIO()
+    with zipfile.ZipFile(compressed, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("apple_health_export/other.xml", "<unrelated/>")
+        archive.writestr("apple_health_export/导出.xml", xml)
+    card = page.locator(".health-import")
+    choose = card.get_by_role("button", name="选择导出包", exact=True)
+    start = card.get_by_role("button", name="开始导入", exact=True)
+    retry = card.get_by_role("button", name="重试", exact=True)
+    path = "/api/health/ingest"
+
+    def select_file(data, name):
+        with page.expect_file_chooser() as picker:
+            choose.click()
+        picker.value.set_files({"name": name, "mimeType": "application/zip" if name.endswith(".zip") else "text/xml",
+                                "buffer": data})
+
+    expect(choose).to_be_enabled()
+    expect(card.locator("input[type=file]")).to_have_attribute("accept", ".zip,.xml")
+    expect(card.locator(".shortcut-hint")).to_have_count(0)
+    select_file(xml[:-13], "incomplete.xml")
+    expect(page.get_by_text("文件内容不完整", exact=False)).to_be_visible()
+    expect(start).to_have_count(0)
+    select_file(xml, "导出文件.xml")
+    expect(card).to_have_attribute("data-import-phase", "plan")
+    expect(card).to_contain_text("样本 2001 行")
+    card.get_by_role("button", name="取消", exact=True).click()
+    expect(start).to_have_count(0)
+    select_file(compressed.getvalue(), "导出文件.zip")
+    expect(card).to_have_attribute("data-import-phase", "plan")
+    expect(card).to_contain_text("样本 2001 行")
+    assert not sandbox.actions
+    assert card.evaluate("(e) => e.scrollWidth <= e.clientWidth+1")
+    start.click()
+    batch1 = sandbox.held(page, "POST", path)
+    first = batch1.request.post_data_json
+    assert first["provider"] == "SHORTCUT" and len(first["samples"]) == 1000
+    card.get_by_role("button", name="暂停后续批次").click()
+    reply(batch1, {"accepted": 1000})
+    expect(card).to_contain_text("已暂停")
+    expect(card).to_contain_text("剩余 2 批")
+    assert sandbox.actions == [("POST", path)]
+    retry.click()
+    batch2 = sandbox.held(page, "POST", path, 2)
+    second = batch2.request.post_data_json
+    assert len(second["samples"]) == 1000 and first["samples"] != second["samples"]
+    batch2.fulfill(json={"code": 500, "message": "QA unavailable", "data": None})
+    expect(retry).to_be_visible()
+    retry.click()
+    repeat = sandbox.held(page, "POST", path, 3)
+    assert repeat.request.post_data_json == second
+    reply(repeat, {"accepted": 1000})
+    batch3 = sandbox.held(page, "POST", path, 4)
+    last = batch3.request.post_data_json
+    assert len(last["samples"]) == 1
+    assert len({s["date"] for b in (first, second, last) for s in b["samples"]}) == 2001
+    reply(batch3, {"accepted": 1})
+    expect(card).to_contain_text("接收 2001")
+    expect(card).to_contain_text("导入完成")
+    expect(card.locator(".el-alert")).to_have_count(0)
+    expect(page.locator(".el-message--error")).to_have_count(0)
+    expect(card.get_by_role("link")).to_have_count(0)
+    select_file(xml, "export.xml")
+    expect(card).to_have_attribute("data-import-phase", "plan")
+    start.click()
+    cancelled = sandbox.held(page, "POST", path, 5)
+    page.evaluate("window.dispatchEvent(new Event('ihomy-close-health-import'))")
+    expect(card).to_have_attribute("data-import-phase", "idle")
+    reply(cancelled, {"accepted": 1000})
+    expect(card.locator(".import-file, .result-row")).to_have_count(0)
+    expect(choose).to_be_enabled()
+    assert sandbox.actions == [("POST", path)] * 5 and not sandbox.pending
+    assert page.evaluate("() => !localStorage.token && !localStorage.refreshToken")
+
+
 def health_share(page, sandbox, expect):
     alert = page.locator(".shared-page [role=alert]")
     expect(alert).to_contain_text("暂时无法打开健康报表")
@@ -783,7 +868,7 @@ def run(args):
     checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "wish-shopping": wish, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
               "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d, "app": install, "settings-profile": profile,
-              "games-embed-space-cadet": embedded_display}
+              "games-embed-space-cadet": embedded_display, "settings-health": health_import}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")
@@ -806,6 +891,16 @@ def run(args):
                         # 服务器端令牌仍以真实时间计算，浏览器固定到上海本地凌晨以覆盖 UTC 跨日。
                         now = datetime.now(timezone(timedelta(hours=8))).replace(hour=0, minute=5)
                         page.clock.set_fixed_time(now)
+                    if label == "settings-health":
+                        identity = {"accessToken": session["token"], "user": json.loads(session["userInfo"])}
+                        page.add_init_script("""(() => {
+                            if (window.top !== window || location.origin !== """ + json.dumps(base) + """) return;
+                            const snapshot = """ + json.dumps(identity) + """;
+                            const bridge = { postMessage: async ({action}) => action === 'open' ? snapshot : null };
+                            window.webkit ??= {};
+                            window.webkit.messageHandlers ??= {};
+                            window.webkit.messageHandlers.ihomyHost = bridge;
+                        })()""")
                     if label == "games-embed-space-cadet":
                         page.route("**/mini-games/space-cadet/index.html*", lambda route: route.fulfill(
                             content_type="text/html", body="""<!DOCTYPE html><div id="status" hidden></div>
