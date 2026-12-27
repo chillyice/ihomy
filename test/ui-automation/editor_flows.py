@@ -710,15 +710,29 @@ def compact_game_header(browser, mode, label, session, sandbox):
         page.route("**/*", sandbox.handle)
         page.on("pageerror", lambda e: sandbox.errors.append(error_group(e)))
         page.goto(sandbox.base + ROUTES[label], wait_until="domcontentloaded")
-        page.wait_for_function("""() => {
-            const parts = ['.gs-back', '.gs-title-extra .el-select', '.gs-new-game', '.gs-rules']
-                .map(s => document.querySelector('.gs-head ' + s))
-            if (innerWidth !== 320 || !parts.every(e => e?.offsetWidth)) return false
-            const rects = parts.map(e => e.getBoundingClientRect())
-            return rects.every((r, i) => r.left >= 0 && r.right <= innerWidth &&
-                Math.abs(r.y - rects[0].y) <= 3 && (!i || r.left >= rects[i - 1].right) &&
-                parts[i].contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
-        }""", timeout=6000)
+        geometry = """() => {
+            const names = ['.gs-back', '.gs-title', '.gs-title-extra .el-select', '.gs-new-game', '.gs-rules', '.chat-float-ball.in-toolbar']
+            const parts = names.map(s => document.querySelector('.gs-head ' + s))
+            const rects = parts.map(e => e?.getBoundingClientRect())
+            const boxes = rects.map((r, i) => {
+                if (!r?.width || !r.height) return null
+                const e = parts[i]
+                const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+                return {x:r.x, y:r.y, w:r.width, h:r.height, hit:e.contains(hit),
+                    fits:i !== 1 || e.scrollWidth <= e.clientWidth + 1}
+            })
+            // 标题本身比按钮矮，对齐按中心线比较。其余控件仍检查实际点击落点。
+            const ok = innerWidth === 320 && boxes.every((b, i) => b && b.fits && (i === 1 || b.hit)
+                && b.x >= 0 && b.x + b.w <= innerWidth
+                && Math.abs(b.y + b.h / 2 - boxes[0].y - boxes[0].h / 2) <= 3
+                && (!i || b.x >= boxes[i - 1].x + boxes[i - 1].w))
+            return {ok, width:innerWidth, boxes}
+        }"""
+        try:
+            page.wait_for_function("() => (" + geometry + ")().ok", timeout=6000)
+        except Exception:
+            print(mode, label, "compact header", page.evaluate(geometry), flush=True)
+            raise
     finally:
         ctx.close()
 
