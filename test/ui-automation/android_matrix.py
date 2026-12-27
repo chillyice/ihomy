@@ -280,6 +280,35 @@ def member_share_ready(mode, label, words):
     return not title or (title in words and "首页" in words and "我的" in words)
 
 
+def runway_painted(points):
+    """核对设备截图缩略图中的深绿底、米白棋盘与唯一的航线圆心。"""
+    ink, paper, centers = 0, 0, []
+    for y, row in enumerate(points):
+        center = 0
+        for r, g, b in row:
+            if abs(r - 35) <= 3 and abs(g - 60) <= 3 and abs(b - 50) <= 3:
+                center += 1
+            if 18 <= y < 134:
+                if abs(r - 23) <= 3 and abs(g - 37) <= 3 and abs(b - 34) <= 3:
+                    ink += 1
+                elif abs(r - 240) <= 3 and abs(g - 237) <= 3 and abs(b - 218) <= 3:
+                    paper += 1
+        if center >= 5:
+            centers.append(y)
+    # 160×160 中正常圆心跨 7–11 行，保留抗锯齿与字体缩放的余量。
+    return ink >= 1000 and paper >= 900 and len(centers) >= 3 and centers[-1] - centers[0] <= 20
+
+
+def runway_screenshot_ok(png):
+    # 只在采集飞行棋时解码当前画面，不接触保险箱等其他页面。
+    from io import BytesIO
+    from PIL import Image
+
+    with Image.open(BytesIO(png)) as source:
+        image = source.convert("RGB").resize((160, 160), Image.Resampling.NEAREST)
+    return runway_painted((image.getpixel((x, y)) for x in range(160)) for y in range(160))
+
+
 def confirmed_render(log, path, mode, started):
     """只接受同进程、打开页面之后、最终路由和明暗都匹配的绘制记录。"""
     if path == PAGES["more"]["library-reader"] and mode.startswith("phone-"):
@@ -617,6 +646,8 @@ class ReviewDevice:
         if png is not None:
             if struct.unpack_from(">II", png, 16) != PROFILES[mode.split("-")[0]][:2]:
                 raise RuntimeError("设备分辨率已变化")
+            if label == "games-ludo" and not runway_screenshot_ok(png):
+                flags.append("incomplete-board")
             (directory / (label + ".png")).write_bytes(png)
         # 绝不持久化输入值、无障碍树、受保护页面内容或账号信息。
         summary = {

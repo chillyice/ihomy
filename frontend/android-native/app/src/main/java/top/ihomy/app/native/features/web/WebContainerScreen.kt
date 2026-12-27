@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.view.ContextThemeWrapper
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -416,6 +417,19 @@ fun WebContainerScreen(
                         view.doOnLayout { if (isCurrent(view)) load(view) }
                         view
                     },
+                    update = { view ->
+                        // 单机航线页的可滚动子框架同时包含 SVG 和固定回合栏。透明层合成时，
+                        // 部分 Android WebView 会漏画桌面并在下方留下第二块棋盘。
+                        val runway = needsRunwayLayer(currentPath, device.isPhone)
+                        val layer = if (runway) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
+                        if (view.layerType != layer) {
+                            view.setLayerType(layer, null)
+                            view.setBackgroundColor(
+                                if (runway) android.graphics.Color.rgb(23, 37, 34)
+                                else android.graphics.Color.TRANSPARENT,
+                            )
+                        }
+                    },
                     onReset = null,
                     onRelease = { released ->
                         if (webView === released) webView = null
@@ -483,6 +497,14 @@ fun WebContainerScreen(
             }
         }
     }
+}
+
+// 房间局使用独立的 Vue 棋盘。切页时还原宿主默认配置，不影响其他 WebGL 页面。
+internal fun needsRunwayLayer(path: String, phone: Boolean): Boolean {
+    if (!phone) return false
+    val current = path.substringBefore('#')
+    if (current.substringBefore('?').trimEnd('/') != "/games/ludo") return false
+    return current.substringAfter('?', "").split('&').none { it.substringBefore('=') == "room" }
 }
 
 /**

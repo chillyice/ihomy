@@ -167,6 +167,24 @@ class MatrixTests(unittest.TestCase):
             self.assertNotIn("解锁", record)
             self.assertNotIn("private", record)
 
+    def test_runway_requires_one_complete_board_on_the_dark_table(self):
+        def frame(rows, ink=True, paper=True):
+            bg = (23, 37, 34) if ink else (243, 235, 206)
+            for y in range(160):
+                row = [bg] * 160
+                if paper and 49 <= y < 118:
+                    row[30:130] = [(240, 237, 218)] * 100
+                if y in rows:
+                    row[74:86] = [(35, 60, 50)] * 12
+                yield row
+
+        center = list(range(77, 85))
+        self.assertTrue(matrix.runway_painted(frame(center)))
+        self.assertFalse(matrix.runway_painted(frame(center, ink=False)))
+        self.assertFalse(matrix.runway_painted(frame(center, paper=False)))
+        self.assertFalse(matrix.runway_painted(frame([])))
+        self.assertFalse(matrix.runway_painted(frame(center + list(range(116, 124)))))
+
     def test_games_needs_current_categories_not_a_previous_page_or_retry(self):
         proof = "73218 dawn /games visible"
         self.assertIn("games", matrix.CONTENT_VERIFIED)
@@ -296,14 +314,29 @@ class MatrixTests(unittest.TestCase):
         device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
         with patch.object(device, "call", return_value=self.sample_phone_frame()), \
              patch.object(device, "capture", return_value=("聊天", None, [])), \
+             patch.object(matrix, "runway_screenshot_ok", return_value=True) as painted, \
              patch.object(device, "shell", side_effect=["1", "1200 dawn /games/ludo visible",
                                                        "2", "2400 dawn /games/sudoku visible"]), \
              tempfile.TemporaryDirectory() as folder:
             text, flagged = device.review("phone-dawn", "games-ludo", "/games/ludo", "聊天", Path(folder))
+            painted.assert_called_once_with(self.sample_phone_frame())
             self.assertFalse(flagged)
             later, flagged = device.review("phone-dawn", "games-sudoku", "/games/sudoku", text, Path(folder))
             self.assertNotEqual(text, later)
             self.assertFalse(flagged)
+
+    def test_runway_bad_paint_overrides_valid_dom_signal_and_preserves_frame(self):
+        device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")
+        with patch.object(device, "call", return_value=self.sample_phone_frame()), \
+             patch.object(device, "capture", return_value=("聊天", None, [])), \
+             patch.object(device, "shell", side_effect=["1", "1200 dawn /games/ludo visible"]), \
+             patch.object(matrix, "runway_screenshot_ok", return_value=False), \
+             tempfile.TemporaryDirectory() as folder:
+            _, flagged = device.review("phone-dawn", "games-ludo", "/games/ludo", "聊天", Path(folder))
+            self.assertTrue(flagged)
+            self.assertEqual((Path(folder) / "games-ludo.png").read_bytes(), self.sample_phone_frame())
+            status = json.loads((Path(folder) / "games-ludo.json").read_text(encoding="utf-8"))
+            self.assertEqual(status["flags"], ["incomplete-board"])
 
     def test_text_or_route_alone_cannot_pass_hidden_game(self):
         self.device = matrix.ReviewDevice("adb", "emulator-5554", "top.ihomy.app.reviews26")

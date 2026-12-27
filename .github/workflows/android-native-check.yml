@@ -199,7 +199,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/layout-env"
           source "$RUNNER_TEMP/layout-env/bin/activate"
           echo "$RUNNER_TEMP/layout-env/bin" >> "$GITHUB_PATH"
-          python -m pip install --quiet bcrypt==5.1.0 PyYAML==6.0.5
+          python -m pip install --quiet bcrypt==5.1.0 PyYAML==6.0.5 Pillow==12.3.0
           python -m unittest discover -s test/ui-automation
           python test/ui-automation/ci_instance.py
       - name: Install browser and CJK fonts
