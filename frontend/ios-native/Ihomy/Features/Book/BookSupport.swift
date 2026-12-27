@@ -170,16 +170,8 @@ struct BookFormField<Content: View>: View {
 }
 
 extension View {
-    /// 记账本弹窗内输入框的统一外观（10×8 内边距、圆角 9、细描边）。
-    func bookEditorInput(_ palette: ThemePalette) -> some View {
-        self
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(palette.backgroundSecondary.opacity(0.5), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(palette.border, lineWidth: 1)
-            )
+    func bookEditorInput(_ palette: ThemePalette, filled: Bool = true) -> some View {
+        editorInput(palette, filled: filled)
     }
 
     /// 页面根滚动内容：桌面 1152 居中，手机 14 边距。
@@ -225,7 +217,7 @@ struct BookChoiceMenu<T: Hashable>: View {
                     .foregroundStyle(currentLabel == nil ? palette.textTertiary : palette.text)
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.up.chevron.down")
+                Image(systemName: "chevron.down")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(palette.textTertiary)
             }
@@ -276,7 +268,7 @@ struct BookCategoryInput: View {
             }
             .accessibilityLabel("选择分类")
         }
-        .bookEditorInput(palette)
+        .bookEditorInput(palette, filled: false)
     }
 }
 
@@ -326,6 +318,8 @@ struct BookNumberField: View {
                 if let entryStep { stepButton(-entryStep) }
                 TextField(placeholder, text: $text)
                     .keyboardType(.decimalPad)
+                    .multilineTextAlignment(entryStep == nil ? .leading : .center)
+                    .accessibilityIdentifier(entryStep == nil ? "book.number" : "book.amount")
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .foregroundStyle(palette.text)

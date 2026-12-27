@@ -211,6 +211,8 @@ struct HostedLayoutPage: Decodable {
           }
           if (location.pathname === '/tools/light-lab') {
               const canvas = app.querySelector('.light-lab-canvas canvas');
+              const loading = app.querySelector('.light-lab .hud[data-scene-state]');
+              if (loading) return loading.dataset.sceneState === 'failed' ? 'scene-failed' : 'scene-loading';
               for (const selector of ['.hud-back', '.hud-seg button:last-child']) {
                   const control = app.querySelector('.light-lab .hud ' + selector);
                   const box = control?.getBoundingClientRect();

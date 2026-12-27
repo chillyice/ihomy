@@ -15,55 +15,64 @@ import { useUserStore } from '@/stores/user'
  * 入圈/退圈等圈关系变化由家庭设置页调用 invalidateFamilies() 清缓存,面板下次 load 时重新取数。
  */
 let familyCache = null
-let familyCacheFamilyId = null
+let familyCacheScope = null
+let familyRevision = 0
 
 /** 清空可选家庭缓存(圈关系或默认分享变化后调用,所有面板实例下次取数时重新拉) */
 export function invalidateFamilies() {
   familyCache = null
-  familyCacheFamilyId = null
+  familyCacheScope = null
+  familyRevision++
 }
 
 export function useAudience(defaultType) {
   const userStore = useUserStore()
   const state = reactive({ loaded: false, canShare: true, selected: [], families: [], defaults: [], hasCircles: false })
 
-  async function loadFamilies() {
-    const familyId = userStore.userInfo?.familyId ?? null
-    if (!familyCache || familyCacheFamilyId !== familyId) {
-      familyCache = (await familyApi.shareDefaults()) || {}
-      familyCacheFamilyId = familyId
-    }
-    state.families = familyCache.families || []
-    state.defaults = familyCache.targetFamilyIds || []
+  let request = 0
+  const scope = () => JSON.stringify([userStore.userInfo?.id, userStore.userInfo?.familyId])
+  function applyFamilies(data) {
+    state.families = data?.families || []
+    state.defaults = data?.targetFamilyIds || []
     state.hasCircles = state.families.length > 0
-    return familyCache
   }
 
-  /** 打开面板前调用:重置并载入可选家庭(传内容 id 时再读已选家庭与可分享性) */
+  /** 同一面板可连续切换内容。旧请求不能替换后来选中的家庭，也不能把新请求提前标为完成。 */
   async function load(contentId, type = defaultType, { applyDefaults = false } = {}) {
+    const sequence = ++request
+    const owner = scope()
+    const revision = familyRevision
+    const current = () => sequence === request && userStore.isLoggedIn && owner === scope() && revision === familyRevision
+    state.loaded = false
     state.selected = []
     state.canShare = true
-    state.families = []
-    state.defaults = []
-    state.hasCircles = false
+    applyFamilies(null)
     if (!userStore.isLoggedIn) {
       state.loaded = true
       return
     }
     try {
-      await loadFamilies()
+      const families = familyCache && familyCacheScope === owner ? familyCache : (await familyApi.shareDefaults()) || {}
+      if (!current()) return
+      familyCache = families
+      familyCacheScope = owner
+      const data = contentId ? await audienceApi.get(type, contentId) : null
+      if (!current()) return
+      applyFamilies(families)
       if (contentId) {
-        const data = await audienceApi.get(type, contentId)
-        state.selected = data.selectedFamilyIds || []
-        state.canShare = !!data.canShare
+        state.selected = data?.selectedFamilyIds || []
+        state.canShare = !!data?.canShare
       } else if (applyDefaults) {
         state.selected = [...state.defaults]
       }
     } catch {
-      // 面板加载失败按「不能分享」处理,不阻断内容本身的保存
-      state.canShare = false
+      // 面板加载失败按「不能分享」处理，不阻断内容本身的保存。
+      if (current()) state.canShare = false
     } finally {
-      state.loaded = true
+      if (sequence === request) {
+        if (!current()) state.canShare = false
+        state.loaded = true
+      }
     }
   }
 
@@ -73,11 +82,10 @@ export function useAudience(defaultType) {
 
   /** 保存后把默认值/可选清单同步到本地缓存(家庭设置页改完后调用) */
   function setFamilies(data) {
+    familyRevision++
     familyCache = data || null
-    familyCacheFamilyId = userStore.userInfo?.familyId ?? null
-    state.families = (data && data.families) || []
-    state.defaults = (data && data.targetFamilyIds) || []
-    state.hasCircles = state.families.length > 0
+    familyCacheScope = scope()
+    applyFamilies(data)
   }
 
   return { state, load, save, setFamilies }

@@ -88,6 +88,8 @@ final class FamilyFeaturesParityTests: XCTestCase {
     }
 
     func testShoppingCategoriesKeepOrderWithoutDuplicates() {
+        XCTAssertEqual(wishCategories("购物清单,茶叶", pending: " 茶叶， 春游 ,购物清单 "), ["购物清单", "茶叶", "春游"])
+        XCTAssertEqual(wishCategories("购物清单", pending: ",， "), ["购物清单"])
         XCTAssertEqual(wishCategories("购物清单, 茶叶，茶叶, , 购物清单"), ["购物清单", "茶叶"])
     }
 

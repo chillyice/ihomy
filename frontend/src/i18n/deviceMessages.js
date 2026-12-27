@@ -54,6 +54,10 @@ const pairs = {
   close: ['关闭', 'Close'],
   input: ['计时时长（分钟）', 'Duration (minutes)'],
   shopping: ['购物清单', 'Shopping list'],
+  wishLimits: [
+    '愿望限 100 字、理由限 500 字、分类合计限 50 字',
+    'Use up to 100 characters for the wish, 500 for the reason and 50 for all categories combined.',
+  ],
   drop: ['选择照片，或拖放照片到这里', 'Choose photos or drop them here'],
   imagesOnly: ['请先选择图片文件。', 'Choose an image file.'],
   strip: ['移除定位等元数据（静态照片将重新编码）', 'Remove location and other metadata (re-encodes still images)'],

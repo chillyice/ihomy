@@ -993,7 +993,8 @@ private struct BookMonthPickerSheet: View {
 
 // MARK: - 记一笔弹窗（对应 BookDaily 内部 el-dialog）
 
-private struct BookRecordEditorSheet: View {
+struct BookRecordEditorSheet: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
 
@@ -1053,7 +1054,7 @@ private struct BookRecordEditorSheet: View {
 
     var body: some View {
         let palette = env.theme.palette
-        let compact = env.layout.isMobileLayout
+        let compact = env.layout.isMobileLayout || dynamicTypeSize.isAccessibilitySize
         let fields = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         NavigationStack {
@@ -1072,12 +1073,10 @@ private struct BookRecordEditorSheet: View {
                         }
                     }
                     BookFormField(label: "类型") {
-                        Picker("类型", selection: $type) {
-                            Text("支出").tag("EXPENSE")
-                            Text("收入").tag("INCOME")
-                            Text("转账").tag("TRANSFER")
-                        }
-                        .pickerStyle(.segmented)
+                        EditorRadioGroup(
+                            selection: $type,
+                            options: [("EXPENSE", "支出"), ("INCOME", "收入"), ("TRANSFER", "转账")]
+                        )
                     }
                     fields {
                         BookNumberField(
@@ -1100,17 +1099,17 @@ private struct BookRecordEditorSheet: View {
                         fields {
                             BookFormField(label: "转出账户") {
                                 BookChoiceMenu(selection: $fromAccountId, items: fromItems, placeholder: "账户外")
-                                    .bookEditorInput(palette)
+                                    .bookEditorInput(palette, filled: false)
                             }
                             BookFormField(label: "转入账户") {
                                 BookChoiceMenu(selection: $toAccountId, items: fromItems, placeholder: "账户外")
-                                    .bookEditorInput(palette)
+                                    .bookEditorInput(palette, filled: false)
                             }
                         }
                     } else {
                         BookFormField(label: "账户") {
                             BookChoiceMenu(selection: $accountId, items: accountItems, placeholder: "不挂账户")
-                                .bookEditorInput(palette)
+                                .bookEditorInput(palette, filled: false)
                         }
                     }
                     BookFormField(label: "分类") {
@@ -1127,26 +1126,9 @@ private struct BookRecordEditorSheet: View {
                 .padding(16)
             }
             .disabled(saving)
-            .ihomyPageBackground(palette)
-            .navigationTitle(record == nil ? "记一笔" : "编辑账目")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }.disabled(saving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task { await save() }
-                    } label: {
-                        if saving {
-                            ProgressView()
-                        } else {
-                            Text("保存").fontWeight(.semibold)
-                        }
-                    }
-                    .disabled(saving)
-                }
-            }
+            .modifier(EditorSheetStyle(title: record == nil ? "记一笔" : "编辑账目", saving: saving) {
+                Task { await save() }
+            })
         }
         .interactiveDismissDisabled(saving)
     }

@@ -80,17 +80,32 @@
       <el-empty v-else :description="$t('wish.noData')" />
     </div>
 
-    <el-dialog v-model="editor.visible" append-to-body :title="editor.form.id ? $t('wish.edit') : $t('wish.add')" width="440px">
-      <el-form :model="editor.form" label-position="top">
+    <el-dialog
+      v-model="editor.visible"
+      append-to-body
+      :title="editor.form.id ? $t('wish.edit') : $t('wish.add')"
+      width="440px"
+      :close-on-click-modal="!saving"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
+    >
+      <el-form :model="editor.form" label-position="top" :disabled="saving">
         <el-form-item :label="$t('wish.name')">
-          <el-input v-model="editor.form.title" :placeholder="$t('wish.titlePlaceholder')" />
+          <el-input v-model="editor.form.title" :maxlength="100" :placeholder="$t('wish.titlePlaceholder')" />
         </el-form-item>
         <el-form-item :label="$t('wish.reason')">
-          <el-input v-model="editor.form.reason" type="textarea" :rows="2" :placeholder="$t('wish.reasonPlaceholder')" />
+          <el-input v-model="editor.form.reason" :maxlength="500" type="textarea" :rows="2" :placeholder="$t('wish.reasonPlaceholder')" />
         </el-form-item>
-        <el-form-item :label="$t('wish.category')">
+        <el-form-item
+          :label="$t('wish.category')"
+          @input.capture="editor.pending = $event.target.value"
+          @keydown.esc.capture="editor.pending = ''"
+        >
           <el-select
-            v-model="editor.cats"
+            :model-value="editor.cats"
+            :reserve-keyword="false"
+            @update:model-value="updateCategories"
+            @blur="acceptCategory"
             multiple
             filterable
             allow-create
@@ -104,14 +119,19 @@
         <el-form-item :label="$t('visibility.label')">
           <VisibilityPicker v-model="editor.form.visibility" :options="visibilityOptions" />
         </el-form-item>
-        <div v-if="needsAudience(editor.form.visibility)" class="editor-audience">
-          <AudiencePicker v-if="editorAudience.canShare" v-model="editorAudience.selected" :families="editorAudience.families" />
+        <div v-if="needsAudience(editor.form.visibility)" v-loading="!editorAudience.loaded" class="editor-audience">
+          <AudiencePicker
+            v-if="editorAudience.canShare"
+            v-model="editorAudience.selected"
+            :families="editorAudience.families"
+            :disabled="saving"
+          />
           <p v-else class="audience-tip">{{ $t('audience.canShareFalse') }}</p>
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">{{ $t('common.save') }}</el-button>
+        <el-button :disabled="saving" @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="saving" :disabled="awaitingAudience" @click="onSave">{{ $t('common.save') }}</el-button>
       </template>
     </el-dialog>
 
@@ -123,7 +143,9 @@
       </div>
       <template #footer>
         <el-button @click="share.visible = false">{{ $t('common.cancel') }}</el-button>
-        <el-button type="primary" :disabled="!audience.canShare" @click="onShareSave">{{ $t('common.save') }}</el-button>
+        <el-button type="primary" :disabled="!audience.loaded || !audience.canShare" @click="onShareSave">{{
+          $t('common.save')
+        }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -139,9 +161,10 @@ import { Edit, Delete, Share } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { wishApi, audienceApi } from '@/api'
 import { useUserStore } from '@/stores/user'
+import { useAppStore } from '@/stores/app'
 import { useAudience } from '@/composables/useAudience'
 import { dictText } from '@/utils/dict'
-import { WISH_CATEGORIES, wishSourceRoute } from '@/utils/wish'
+import { WISH_CATEGORIES, wishCategories, wishSourceRoute } from '@/utils/wish'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import AudiencePicker from '@/components/common/AudiencePicker.vue'
@@ -151,6 +174,7 @@ import { visibilityOptions as buildVisibilityOptions, needsAudience } from '@/ut
 const { t } = useI18n()
 const router = useRouter()
 const userStore = useUserStore()
+const appStore = useAppStore()
 
 const CATEGORIES = WISH_CATEGORIES
 
@@ -159,7 +183,14 @@ const loadError = ref(false)
 const saving = ref(false)
 const list = ref([])
 const filter = ref('all')
-const editor = reactive({ visible: false, form: {}, cats: [] })
+const editor = reactive({ visible: false, form: {}, cats: [], pending: '' })
+function updateCategories(values) {
+  editor.cats = wishCategories(values)
+  editor.pending = ''
+}
+function acceptCategory() {
+  if (editor.pending) updateCategories([...editor.cats, editor.pending])
+}
 // 可见范围四档(顺序:公开 > 亲友圈 > 家庭 > 私密)
 const visibilityOptions = computed(() => buildVisibilityOptions(t))
 
@@ -174,6 +205,7 @@ const share = reactive({ visible: false, id: null, loading: false })
 const { state: audience, load: loadAudience } = useAudience('wish')
 // 编辑弹窗里的「亲友圈」家庭选择(与分享弹窗分开,避免互相覆盖)
 const { state: editorAudience, load: loadEditorAudience } = useAudience('wish')
+const awaitingAudience = computed(() => needsAudience(editor.form.visibility) && !editorAudience.loaded)
 const openShare = async (w) => {
   share.id = w.id
   share.visible = true
@@ -181,10 +213,11 @@ const openShare = async (w) => {
   try {
     await loadAudience(w.id)
   } finally {
-    share.loading = false
+    share.loading = !audience.loaded
   }
 }
 const onShareSave = async () => {
+  if (!audience.loaded || !audience.canShare) return
   share.visible = false
   if (!share.id) return
   try {
@@ -220,46 +253,58 @@ const load = async () => {
 }
 
 const openEditor = (w) => {
+  if (saving.value) return
   editor.visible = true
   editor.form = w
     ? { id: w.id, title: w.title, reason: w.reason || '', category: w.category || '', visibility: w.visibility || 'FAMILY' }
     : { id: null, title: '', reason: '', category: '', visibility: 'FAMILY' }
-  editor.cats = editor.form.category ? editor.form.category.split(',') : []
+  updateCategories([editor.form.category])
   // 新建套家庭默认分享家庭;编辑读已有的分享家庭
   loadEditorAudience(w?.id ?? null, 'wish', { applyDefaults: !w })
 }
 
 const onSave = async () => {
-  if (!editor.form.title?.trim()) return ElMessage.warning(t('wish.titleRequired'))
+  if (saving.value || awaitingAudience.value) return
+  const title = editor.form.title?.trim()
+  if (!title) return ElMessage.warning(t('wish.titleRequired'))
+  acceptCategory()
+  const { id, ...data } = editor.form
+  data.title = title
+  data.reason = data.reason.trim()
+  data.category = editor.cats.join(',')
+  if (title.length > 100 || data.reason.length > 500 || data.category.length > 50) return ElMessage.warning(t('device.wishLimits'))
+
+  // 内容保存和分享范围是两次请求，按点击时的同一个账号、愿望和选择提交。
+  const generation = appStore.generation
+  const picked =
+    editorAudience.loaded && editorAudience.canShare ? (needsAudience(data.visibility) ? [...editorAudience.selected] : []) : null
   saving.value = true
   try {
-    const { id, ...data } = editor.form
-    data.category = editor.cats.join(',')
     let wishId = id
     if (id) await wishApi.update(id, data)
     else {
       const created = await wishApi.create(data)
       wishId = created?.id
     }
-    // 亲友圈:保存勾选的家庭;其余档位清空受众(取消分享)
-    const picked =
-      editorAudience.loaded && editorAudience.canShare ? (needsAudience(editor.form.visibility) ? [...editorAudience.selected] : []) : null
+    if (generation !== appStore.generation) return
+    let notice = null
     if (wishId && picked !== null) {
       try {
         const res = await audienceApi.save('wish', wishId, picked)
-        if (picked.length && res?.targetCount === 0) ElMessage.info(t('audience.noTarget'))
+        if (picked.length && res?.targetCount === 0) notice = 'audience.noTarget'
       } catch {
-        ElMessage.warning(t('audience.saveFailed'))
+        notice = 'audience.saveFailed'
       }
     }
-    ElMessage.success(t('common.success'))
+    if (generation !== appStore.generation) return
+    if (notice) ElMessage.warning(t(notice))
+    else ElMessage.success(t('common.success'))
     editor.visible = false
     await load()
   } finally {
     saving.value = false
   }
 }
-
 const onSetStatus = async (w, status) => {
   await wishApi.update(w.id, { status })
   ElMessage.success(status === 'ACHIEVED' ? t('wish.achievedMsg') : status === 'ABANDONED' ? t('wish.abandonedMsg') : t('wish.restoredMsg'))

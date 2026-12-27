@@ -24,6 +24,8 @@ struct IhomyApp: App {
                 if ProcessInfo.processInfo.arguments.contains("--test-settings-directory") {
                     SettingsDirectoryProbe().environment(env)
                         .preferredColorScheme(env.theme.preferredColorScheme)
+                } else if ProcessInfo.processInfo.arguments.contains("--test-native-editors") {
+                    EditorProbe()
                 } else {
                     appContent
                 }

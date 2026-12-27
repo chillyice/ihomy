@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { WISH_CATEGORIES, wishSourceRoute } from './wish'
+import { WISH_CATEGORIES, wishCategories, wishSourceRoute } from './wish'
 
 describe('愿望单来源回跳', () => {
   it('放映厅带条目ID回作品详情,无ID回列表', () => {
@@ -14,6 +14,12 @@ describe('愿望单来源回跳', () => {
     expect(wishSourceRoute('PLAN', '3')).toBe('/plan')
     expect(wishSourceRoute(null, null)).toBe('')
     expect(wishSourceRoute('UNKNOWN', '1')).toBe('')
+  })
+
+  it('直接保存未按回车的输入时不丢购物清单，也不重复已有分类', () => {
+    expect(wishCategories(['购物清单', '茶叶'], ' 茶叶， 春游 ,购物清单 ')).toEqual(['购物清单', '茶叶', '春游'])
+    expect(wishCategories(['购物清单'], ',， ')).toEqual(['购物清单'])
+    expect(wishCategories(['数码设备,茶叶，数码设备', null])).toEqual(['数码设备', '茶叶'])
   })
 
   it('分类候选项包含影视且无重复', () => {
