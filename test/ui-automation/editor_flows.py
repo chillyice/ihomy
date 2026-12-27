@@ -574,11 +574,44 @@ def floor_plan(page, sandbox, expect):
     page.mouse.move(x - 30, y + 60, steps=6)
     page.mouse.up()
     expect(overview).to_be_visible()
-    assert grip.bounding_box()["y"] > start["y"] + 20
+    end = grip.bounding_box()
+    # 矮画布中缩略图可能已经到达纵向下界，水平方向应跟手，纵向不得越过底边。
+    assert end["x"] < start["x"] - 20
+    canvas = page.locator(".fp-canvas").bounding_box()
+    frame = page.locator(".fp-thumb").bounding_box()
+    assert frame["y"] + frame["height"] <= canvas["y"] + canvas["height"] + 1
+    if canvas["height"] > frame["height"] + 116:
+        assert end["y"] > start["y"] + 20
     grip.press("Enter")
     expect(overview).to_have_count(0)
     grip.press("Enter")
     expect(overview).to_be_visible()
+    if sandbox.form in ("phone", "iphone"):
+        # 手机横向超过 768px 仍有顶栏、底部导航和聊天入口。验证切层、复位不会触发页面滚动。
+        portrait = page.viewport_size
+        page.set_viewport_size({"width": 844, "height": 390})
+        page.wait_for_function(CONTENT_PROBES["item"])
+        page.wait_for_function("""() => {
+            const box = selector => document.querySelector(selector)?.getBoundingClientRect()
+            const top = box('.mobile-header'), bottom = box('.mobile-tabbar'), map = box('.fp-main')
+            if (!top || !bottom || !map || map.top < top.bottom - 1 || map.bottom > bottom.top + 1) return false
+            const buttons = [...document.querySelectorAll('.fp-fit, .fp-floor-row .fp-floor')]
+            return buttons.length === 3 && buttons.every(button => {
+                const b = button.getBoundingClientRect()
+                return button.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))
+            })
+        }""")
+        for floor in ("-1F", "1F"):
+            page.locator(".fp-floors").get_by_text(floor, exact=True).tap()
+            expect(page.locator(".fp-floor.on")).to_have_text(floor)
+            page.wait_for_function(CONTENT_PROBES["item"])
+        overview.tap(position={"x": 20, "y": 15})
+        page.wait_for_function("() => !(" + CONTENT_PROBES["item"] + ")()")
+        fit.tap()
+        page.wait_for_function(CONTENT_PROBES["item"])
+        assert abs(page.evaluate("window.scrollY")) < 2
+        page.set_viewport_size(portrait)
+        page.wait_for_function(CONTENT_PROBES["item"])
     assert not sandbox.actions
 
 

@@ -2327,7 +2327,7 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: 4px;
-  z-index: 5;
+  z-index: var(--z-content);
 }
 .fp-floors.with-side {
   left: 227px;
@@ -2538,21 +2538,63 @@ defineExpose({
 .fp-side-check :deep(.el-checkbox__label) {
   padding-left: 0;
 }
+/* 手机横屏可能宽于 768px，浮动操作始终跟随实际外壳避让聊天和底部导航。 */
+.mobile-sub-content .fp-house {
+  width: clamp(74px, 24vw, 180px);
+}
+.mobile-sub-content .fp-search {
+  flex: 1;
+  min-width: 0;
+}
+.mobile-sub-content .fp-voice {
+  padding: 0;
+  width: 44px;
+}
+.mobile-sub-content .fp-top-actions :deep(.el-button) {
+  margin-left: 0;
+  padding-inline: 10px;
+}
+.mobile-sub-content .fp-fit {
+  top: 12px;
+  left: 12px;
+  right: auto;
+  bottom: auto;
+  width: 44px;
+  height: 44px;
+}
+.mobile-sub-content .fp-results {
+  right: 12px;
+  bottom: 72px;
+  max-width: calc(100% - 76px);
+}
+.mobile-sub-content .fp-floors {
+  max-height: calc(100% - 76px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.mobile-sub-content .fp-floor-row,
+.mobile-sub-content .fp-floors > .fp-floor {
+  flex-shrink: 0;
+}
+.mobile-sub-content .fp-floors:not(.with-side) .fp-floor {
+  width: 44px;
+  height: 44px;
+}
+@media (min-width: 769px) {
+  .mobile-sub-content .fp-sidebar ~ .fp-fit {
+    left: 232px;
+  }
+}
+@media (max-height: 380px) {
+  .mobile-sub-content .fp-floors:not(.with-side) {
+    flex-direction: row;
+    max-width: calc(100% - 94px);
+    max-height: none;
+    overflow: auto hidden;
+  }
+}
 @media (max-width: 768px) {
-  /* 聊天浮窗默认在右下角。复位键和小地图各占画布上方的一侧。 */
-  .fp-fit {
-    top: 12px;
-    left: 12px;
-    right: auto;
-    bottom: auto;
-    width: 44px;
-    height: 44px;
-  }
-  .fp-results {
-    right: 12px;
-    bottom: 72px;
-    max-width: calc(100% - 76px);
-  }
   .fp-search {
     width: 140px;
   }

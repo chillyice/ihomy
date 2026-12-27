@@ -58,7 +58,7 @@ import { useDragResize } from '@/utils/useDragResize'
 import { pts } from './floorPlanCanvasUtil'
 
 // 缩略图(迷你地图):右上角悬浮,可折叠成横条;拖拽手柄单击切换折叠/展开,拖动移动位置。
-// 自 FloorPlanCanvas.vue 逐字抽取,行为保持不变;平移画板经 pan 事件回传父组件(改 view.tx/ty)。
+// 平移画板经 pan 事件回传父组件(改 view.tx/ty)。
 const props = defineProps({
   rooms: { type: Array, default: () => [] },
   furnitures: { type: Array, default: () => [] },
@@ -128,14 +128,22 @@ const thumbViewport = computed(() => {
 const thumbFrame = computed(() => {
   const w = props.wrapWidth || THUMB_W + 24
   const h = props.wrapHeight || THUMB_H + 128
-  const grip = w <= 768 ? 44 : 24
-  const width = Math.min(thumbCollapsed.value ? 80 : THUMB_W, Math.max(1, w - 24))
-  const mapHeight = thumbCollapsed.value ? 0 : Math.min(THUMB_H, Math.max(1, h - grip - 78))
+  // 横屏高度不足时把聊天入口的预留区移到右边，避免缩略图只剩几像素高。
+  const grip = w <= 768 || h < 320 ? 44 : 24
+  const wideShort = h < 190 && w >= 380
+  const bottom = wideShort ? 12 : 64
+  const right = wideShort ? 64 : 0
+  // 沿用图纸的 3:2 比例。矮屏按剩余高度缩窄，窄屏让出左侧操作和房间名称。
+  const availableHeight = Math.max(1, h - grip - bottom - 14)
+  const reservedWidth = 3 * 44 + 24 + 10 // 与原生端一致，预留三个触控位和内外间距
+  const mapWidth = Math.min(THUMB_W, Math.max(80, w - reservedWidth), Math.max(80, (availableHeight * THUMB_W) / THUMB_H))
+  const width = Math.min(thumbCollapsed.value ? 80 : mapWidth, Math.max(1, w - right - 24))
+  const mapHeight = thumbCollapsed.value ? 0 : Math.min(availableHeight, (width * THUMB_H) / THUMB_W)
   const height = mapHeight + grip + 2
-  const left = thumbMoved.value ? thumbPos.value.x : w - width - 12
+  const left = thumbMoved.value ? thumbPos.value.x : w - width - right - 12
   const top = thumbMoved.value ? thumbPos.value.y : 12
-  const y = Math.max(0, Math.min(h - height - 64, top))
-  const x = Math.max(0, Math.min(w - width, Math.max(y < 64 ? 64 : 0, left)))
+  const y = Math.max(0, Math.min(h - height - bottom, top))
+  const x = Math.max(0, Math.min(w - width - right, Math.max(y < 64 ? 64 : 0, left)))
   return { x, y, width, grip, mapHeight }
 })
 const thumbStyle = computed(() => {
