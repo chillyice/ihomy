@@ -48,7 +48,7 @@
         class="gc-card"
         :data-wid="w.id"
         :data-paper="cardPaper(w.id)"
-        :data-xmas="ornaments?.get(w)"
+        :data-ornament="ornaments?.get(w)"
         :inert="w.kind === 'preview'"
         :class="[
           `gc-c${w.span}`,
@@ -420,7 +420,7 @@ import { useWarmCardReorder } from '@/composables/useWarmCardReorder'
 import { pickInsertIndex } from '@/utils/dragInsert'
 import { addedCodes } from '@/utils/warmHomeShared'
 import { cardPaper } from '@/utils/warmMaterials'
-import { useChristmasOrnaments } from '@/composables/useChristmasOrnaments'
+import { useWarmOrnaments } from '@/composables/useWarmOrnaments'
 import { bookApi, financeApi, itemApi, taskApi, wishApi, planApi, aiApi, notificationApi } from '@/api'
 import { useVoiceRecorder } from '@/composables/useVoiceRecorder'
 import { useDaily } from '@/composables/useDaily'
@@ -796,7 +796,7 @@ const displayWidgets = computed(() => {
     (w) => (userStore.canReadBook || baseOf(w) !== 'finance') && !(guest && GUEST_HIDDEN_WIDGETS.includes(baseOf(w))) && !gatedOut(w),
   )
 })
-const ornaments = useChristmasOrnaments(
+const ornaments = useWarmOrnaments(
   computed(() => (editMode.value ? [] : displayWidgets.value.filter((w) => !compact(w)))),
   'home',
 )
@@ -1381,7 +1381,7 @@ const taskIcon = (type) => TASK_REWARD_ICON[type] || '⭕'
 const now = ref(new Date())
 let clockTimer = null
 const greeting = computed(() => {
-  if (props.holiday === 'christmas') return t('warm.christmasGreeting')
+  if (props.holiday) return t('warm.holiday.' + props.holiday)
   const h = now.value.getHours()
   if (h < 6) return t('warm.greeting.lateNight')
   if (h < 12) return t('warm.greeting.morning')

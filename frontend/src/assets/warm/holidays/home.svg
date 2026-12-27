@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="64" viewBox="0 0 256 64" fill="none" stroke="#79492f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 陶瓦屋顶和亮着的窗 -->
+  <path fill="#fbe1a2" d="M11 28 31 9l21 19 1 26-41 1Z"/>
+  <path fill="#d18455" d="m41 21 1-12 7 1-1 16Z"/>
+  <path fill="#d96447" d="M5 29 28 7q3-3 6 0l24 21-4 5L31 14 9 35Z"/>
+  <path stroke="#ffb57b" d="m10 28 20-19 20 17"/>
+  <path fill="#81a48c" d="M18 54V39q5-10 12 0l1 15Z"/>
+  <path fill="#ffb53b" d="m37 34 10-1v11H37Z"/>
+  <path d="M42 34v9m-4-4h8M27 45h-1" stroke-width="1.4"/>
+  <path fill="#748a4e" d="M11 56q-12-2-2-10 7-1 6 5 5-2 4 5Zm33 0q-4-9 5-7 4-13 10-3 4 9-4 10Z"/>
+  <!-- 黄铜钥匙 -->
+  <g transform="translate(64) rotate(34 32 32)">
+    <path fill="#e5a545" d="M28 29a13 13 0 1 1 8 0v15h9v6h-5v7H28Z"/>
+    <circle cx="32" cy="17" r="6.5" fill="#fff1d2"/>
+    <path d="M24 13q3-7 10-6m-3 23v23" stroke="#fff1b1" stroke-width="2.8"/>
+    <path d="M28 34h8"/>
+  </g>
+  <!-- 新芽 -->
+  <g transform="translate(128)">
+    <path d="M31 38q3-13-10-19m10 17q2-9 12-15" stroke="#476842" stroke-width="3"/>
+    <path fill="#89ad65" stroke="#476842" d="M30 25Q4 27 9 8q18 1 21 17Z"/>
+    <path fill="#507f60" stroke="#325f4a" d="M35 27q1-21 20-19 1 20-20 19Z"/>
+    <path d="m16 14 13 10m18-9L36 26" stroke="#cee98d"/>
+    <path fill="#ce7250" d="m16 36 33-1-5 21q-12 4-23 0Z"/>
+    <path fill="#f5a46f" d="m14 33 37-1v7l-37 1Z"/>
+    <path d="m23 44 2 9" stroke="#ffcb8f" stroke-width="3"/>
+  </g>
+  <!-- 热茶 -->
+  <g transform="translate(192)">
+    <path stroke="#a57f59" d="M17 16q-5-3 0-9m11 10q5-4 0-11m10 10q-4-3 0-8"/>
+    <path fill="#e7aa65" d="M6 48h51q-5 10-26 9T6 48Z"/>
+    <path fill="#ffdda0" d="M43 26c21-6 21 21-2 17l2-5c13 2 13-13 1-7Z"/>
+    <path fill="#719786" d="M10 24q-2 26 19 26 18 2 18-25Z"/>
+    <ellipse cx="28.5" cy="25" rx="18.5" ry="5" fill="#a55332" stroke="#ffe0a5" stroke-width="3"/>
+    <path stroke="#c6dba3" stroke-width="3" d="M16 33q1 7 7 10"/>
+    <path stroke="#ffb86b" d="M20 24q6-2 12-1"/>
+  </g>
+</svg>

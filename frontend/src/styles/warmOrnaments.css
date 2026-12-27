@@ -1,0 +1,76 @@
+/* 桌面卡片有副标题或操作时让出右侧，改用标题前的色条位置。 */
+[data-warm-holiday] .gc-card[data-ornament] > .gc-card-h3:has(> *)::before,
+[data-warm-holiday] .gc-card[data-ornament] > .gc-card-h3:not(:has(> *))::after,
+[data-warm-holiday] :is(.gc-group-label, .feed-card, .more-section-title, .nb-band, .album-info)[data-ornament]::after,
+[data-warm-holiday] .blog-title-row[data-ornament]::before {
+  content: '';
+  display: block;
+  pointer-events: none;
+  flex: none;
+  width: var(--ornament-size, 30px);
+  height: var(--ornament-size, 30px);
+  background: var(--ornament-sheet) var(--ornament-cell) / var(--ornament-grid) no-repeat;
+  transform: rotate(var(--ornament-lean));
+  filter: var(--ornament-shadow);
+}
+[data-warm-holiday] .gc-card[data-ornament] > .gc-card-h3:has(> *)::before {
+  margin: -8px 0 -7px -6px;
+}
+[data-warm-holiday] .gc-card[data-ornament] > .gc-card-h3:not(:has(> *))::after {
+  --ornament-size: 34px;
+  margin: -13px -4px -6px auto;
+}
+
+/* 侧栏书布和手机目录。图案贴在空余一端，不改变分组按钮高度。 */
+[data-warm-holiday] :is(.gc-group-label, .more-section-title)[data-ornament] {
+  position: relative;
+}
+[data-warm-holiday] :is(.gc-group-label, .more-section-title)[data-ornament]::after {
+  --ornament-size: 23px;
+  position: absolute;
+  top: calc(50% - 12px);
+  right: 4px;
+}
+
+/* 纸角留给小物，头像、日期、相册封面和多选角标使用原有空间。 */
+[data-warm-holiday] .feed-card[data-ornament]::after {
+  --ornament-size: 28px;
+  position: absolute;
+  top: -10px;
+  right: -9px;
+}
+[data-warm-holiday]
+  .feed-card:is([data-ornament='tree'], [data-ornament='pine'], [data-ornament='gingerbread'], [data-ornament='cane'])::after {
+  right: auto;
+  left: -9px;
+}
+[data-warm-holiday] .blog-title-row[data-ornament]::before {
+  --ornament-size: 25px;
+  margin: -3px -1px -2px -3px;
+}
+[data-warm-holiday] .album-info[data-ornament] {
+  position: relative;
+}
+[data-warm-holiday] .album-info[data-ornament]::after {
+  --ornament-size: 24px;
+  position: absolute;
+  bottom: 3px;
+  right: 8px;
+}
+[data-warm-holiday] .album-info[data-ornament] .album-meta {
+  padding-right: 22px;
+}
+[data-warm-holiday] .nb-band[data-ornament]::after {
+  position: absolute;
+  bottom: -13px;
+  left: -13px;
+}
+
+/* 手机仍保留动态标题与搜索入口，祝福在下一行自然折行。 */
+[data-warm-holiday] .warm-feed .feed-greeting {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 550;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

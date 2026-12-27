@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="64" viewBox="0 0 256 64" fill="none" stroke="#995123" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Golden star and ribbon -->
+  <g transform="translate(1 1) scale(.94) rotate(-7 32 32)">
+    <path fill="#d43b32" stroke="#9e3124" d="M22 33Q17 46 4 46l7 5-2 7q16 0 23-19 7 19 23 19l-2-7 7-5Q46 45 42 33Z"/>
+    <path d="M12 48q8-1 13-9m14 0q5 8 13 9" stroke="#ff9665" stroke-width="2.5"/>
+    <path fill="#ffce46" d="m32 5 8 16 17 2-12 13 2 17-15-8-16 8 3-17L7 23l17-2Z"/>
+    <path fill="#f09625" stroke="none" d="M32 9v22l7-9Zm0 22 21-7-9 12 2 15-14-20-15 20 3-16Z"/>
+    <path fill="#ffed87" stroke="none" d="M11 24l21 7-7-9Zm21 7 11 5 3 14ZM32 9l-7 13 7 9Z"/>
+    <path d="M16 25h5m5-4 4-9" stroke="#fffee0" stroke-width="2.5"/>
+  </g>
+  <!-- Fireworks -->
+  <g transform="translate(64)">
+    <path d="M25 35q2 11-8 22M43 40q0 8 9 14" stroke="#c79339" stroke-width="2.5"/>
+    <path d="M25 16q-1-8 2-10m6 12q5-7 13-6m-12 13q6-3 10 0M16 24q-7-2-10 2m10-9q-5-7-8-6m11 20q-7 0-9 7" stroke="#e45836" stroke-width="3.5"/>
+    <path d="M31 13q1-3 5-5M20 14l-2-5m-6 10-5-1m6 13-6 2m9 10 2-4m13-8 3 6M39 20l5-3" stroke="#ffae25" stroke-width="3.5"/>
+    <path fill="#ffdc58" stroke="#c46623" d="m25 15 3 6 6 1-5 5 1 6-5-3-7 3 2-6-5-5 7-1Z"/>
+    <path d="m43 35-5-5m10 3 2-6m2 9 6-3m-6 9 5 2m-18-1-5 3m4 3-1 5" stroke="#e45836" stroke-width="3.2"/>
+    <circle cx="46" cy="39" r="4.3" fill="#ffd751" stroke="#bd6b23"/>
+  </g>
+  <!-- Peace dove -->
+  <g transform="translate(128)" stroke="#776148">
+    <path fill="#e1cfb1" d="M34 30Q48 12 46 6q11 6 4 21l-9 11Z"/>
+    <path fill="#fff5da" d="M10 28q4-11 13-5l7 6q14-6 22 11l6 8-10 1-5 8-6-11q-15 2-20-12Z"/>
+    <path fill="#e8d7b8" stroke="none" d="M17 33q11 9 23 3l8 11-6 5-4-7Q24 47 17 33Z"/>
+    <path fill="#fffcef" d="M27 34Q18 20 16 7q5 0 12 9l1-8q6 2 9 15l4-5q4 13-6 21"/>
+    <path d="M25 21q2 6 6 10m2-11 2 8" stroke="#dbba83" stroke-width="2.4"/>
+    <path fill="#f8b347" stroke="#ad6428" d="m11 27-6 5 9-1Z"/>
+    <circle cx="17" cy="27" r="1.8" fill="#633e30" stroke="none"/>
+    <path d="M8 32q0 12 18 21" stroke="#517046"/>
+    <path fill="#84a455" stroke="#517046" d="M12 41Q2 41 6 35Zm5 5q-4-7 0-9 5 4 0 9Zm4 5q-9-5-10 1 6 4 10-1Z"/>
+  </g>
+  <!-- Wheat -->
+  <g transform="translate(192)">
+    <path d="M13 57q12-19 32-42m-23 27Q17 24 11 20m20 12q5-18 2-24m0 29q12-7 22-6" stroke="#b9762b" stroke-width="2.5"/>
+    <path fill="#ffd05c" d="M39 23Q36 9 52 5q2 12-13 18ZM31 32q-13-7-6-21 11 6 6 21Zm2 2q8-13 24-9-7 13-24 9ZM21 45Q6 39 9 24q16 5 12 21Zm2 1q10-13 28-8-11 15-28 8Z"/>
+    <path d="m46 11-4 5m-16 3 2 7m22 2-8 3m-29 0 4 8m25 2-8 3" stroke="#ffef9f" stroke-width="2.8"/>
+    <path fill="#de4e35" stroke="#a73b25" d="m19 45 7 5-4 5-7-5Z"/>
+  </g>
+</svg>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="44" viewBox="0 0 270 44">
+  <defs>
+    <g id="sprig" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M3 5q34 29 68 13t64-10" fill="none" stroke="#956936" stroke-width="1.8"/>
+      <path d="M4 4q33 28 67 13t64-10" fill="none" stroke="#fdd88b" stroke-width="1.1"/>
+      <g fill="#e1ae55" stroke="#a06632" stroke-width=".8">
+        <path d="M17 15Q4 13 7 26q7 1 10-11ZM32 21Q19 30 33 35q4-7-1-14ZM95 10q6-12 18-6-4 5-18 6Z"/>
+        <path d="M84 14q-1 15 13 10 1-8-13-10ZM106 8l2 11 5-10Z"/>
+      </g>
+      <g fill="#7e9d72" stroke="#536849" stroke-width=".85">
+        <path d="M24 17q3-14 16-10-1 8-16 10ZM42 23q7-15 18-11-3 9-18 11ZM67 20q11-3 14 10-8 3-14-10ZM110 8q10-2 17 10-12 0-17-10Z"/>
+      </g>
+      <g fill="#ffe2a0" stroke="#a36d31" stroke-width="1">
+        <circle cx="23" cy="18" r="3"/><circle cx="69" cy="19" r="2.7"/><circle cx="116" cy="8" r="2.8"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#sprig"/><use href="#sprig" transform="translate(270) scale(-1 1)"/>
+  <path fill="#ffc863" stroke="#9e6124" stroke-linejoin="round" d="M135 6q0 11 8 12-7 1-8 12-1-11-8-12 8-1 8-12Z"/>
+  <circle cx="135" cy="34" r="2" fill="#f3b35b"/>
+</svg>

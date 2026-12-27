@@ -1,0 +1,196 @@
+@import './warmOrnaments.css';
+
+/* 每套四枚贴纸。强制外链，节日命中才下载对应的图，不影响平日和圣诞节。 */
+[data-warm-holiday='spring'],
+[data-warm-holiday='lantern'],
+[data-warm-holiday='littleYear'],
+[data-warm-holiday='reunion'],
+[data-warm-holiday='dragon'] {
+  --ornament-sheet: url('@/assets/warm/holidays/spring.svg?no-inline');
+  --festival-dye: #9b312a;
+  --festival-light: #ffb18a;
+}
+[data-warm-holiday='boat'] {
+  --ornament-sheet: url('@/assets/warm/holidays/boat.svg?no-inline');
+  --festival-dye: #266553;
+  --festival-light: #a4e1be;
+}
+[data-warm-holiday='moon'] {
+  --ornament-sheet: url('@/assets/warm/holidays/moon.svg?no-inline');
+  --festival-dye: #485787;
+  --festival-light: #ffd987;
+}
+[data-warm-holiday='mother'],
+[data-warm-holiday='flowers'],
+[data-warm-holiday='women'] {
+  --ornament-sheet: url('@/assets/warm/holidays/blossom.svg?no-inline');
+  --festival-dye: #9b405d;
+  --festival-light: #ffb6c1;
+}
+[data-warm-holiday='doubleNinth'],
+[data-warm-holiday='thanks'] {
+  --ornament-sheet: url('@/assets/warm/holidays/harvest.svg?no-inline');
+  --festival-dye: #8d4a20;
+  --festival-light: #ffc88a;
+}
+[data-warm-holiday='qingming'],
+[data-warm-holiday='coldFood'],
+[data-warm-holiday='ghost'],
+[data-warm-holiday='lowerYuan'],
+[data-warm-holiday='trees'],
+[data-warm-holiday='harmony'],
+[data-warm-holiday='outing'] {
+  --ornament-sheet: url('@/assets/warm/holidays/willow.svg?no-inline');
+  --festival-dye: #3b6452;
+  --festival-light: #b9d8bd;
+}
+[data-warm-holiday='newYear'],
+[data-warm-holiday='april'],
+[data-warm-holiday='youth'],
+[data-warm-holiday='children'],
+[data-warm-holiday='anniversary'] {
+  --ornament-sheet: url('@/assets/warm/holidays/party.svg?no-inline');
+  --festival-dye: #a13e26;
+  --festival-light: #ffb393;
+}
+[data-warm-holiday='qixi'],
+[data-warm-holiday='valentine'],
+[data-warm-holiday='love'] {
+  --ornament-sheet: url('@/assets/warm/holidays/love.svg?no-inline');
+  --festival-dye: #99365a;
+  --festival-light: #ffb6bd;
+}
+[data-warm-holiday='laba'],
+[data-warm-holiday='solstice'],
+[data-warm-holiday='eve'] {
+  --ornament-sheet: url('@/assets/warm/holidays/winter.svg?no-inline');
+  --festival-dye: #455d79;
+  --festival-light: #bad8fc;
+}
+[data-warm-holiday='national'],
+[data-warm-holiday='army'],
+[data-warm-holiday='july'] {
+  --ornament-sheet: url('@/assets/warm/holidays/star.svg?no-inline');
+  --festival-dye: #a32f26;
+  --festival-light: #ffba7e;
+}
+[data-warm-holiday='father'],
+[data-warm-holiday='labor'],
+[data-warm-holiday='home'] {
+  --ornament-sheet: url('@/assets/warm/holidays/home.svg?no-inline');
+  --festival-dye: #72523a;
+  --festival-light: #ebce9d;
+}
+[data-warm-holiday='birthday'] {
+  --ornament-sheet: url('@/assets/warm/holidays/birthday.svg?no-inline');
+  --festival-dye: #a03957;
+  --festival-light: #ffb6ce;
+}
+[data-warm-holiday='wedding'] {
+  --ornament-sheet: url('@/assets/warm/holidays/wedding.svg?no-inline');
+  --festival-dye: #993b3f;
+  --festival-light: #ffb4a0;
+}
+[data-warm-holiday='graduation'],
+[data-warm-holiday='teachers'] {
+  --ornament-sheet: url('@/assets/warm/holidays/graduation.svg?no-inline');
+  --festival-dye: #305887;
+  --festival-light: #a8d7ff;
+}
+
+[data-warm-holiday]:not([data-warm-holiday='christmas']) {
+  --ornament-grid: 400% 100%;
+  --ornament-shadow: drop-shadow(0 1px 1.5px rgb(75 42 17 / 25%));
+  --festival-ink: var(--festival-dye);
+}
+html.dark [data-warm-holiday]:not([data-warm-holiday='christmas']) {
+  --festival-ink: var(--festival-light);
+  --ornament-shadow: drop-shadow(0 2px 2px rgb(28 9 2 / 55%));
+}
+[data-ornament='main'] {
+  --ornament-cell: 0 0;
+  --ornament-lean: -7deg;
+}
+[data-ornament='second'] {
+  --ornament-cell: 33.333% 0;
+  --ornament-lean: 8deg;
+}
+[data-ornament='third'] {
+  --ornament-cell: 66.667% 0;
+  --ornament-lean: -10deg;
+}
+[data-ornament='fourth'] {
+  --ornament-cell: 100% 0;
+  --ornament-lean: 11deg;
+}
+
+/* 只给纸张边缘染色，不盖住家人的照片或天气。 */
+[data-warm-holiday]:not([data-warm-holiday='christmas']) :is(.gc-app, .warm-feed, .mobile-more) {
+  background-image:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--festival-ink) 12%, transparent), transparent 49%),
+    radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--festival-light) 14%, transparent), transparent 48%);
+}
+
+/* 顶栏空位悬一小段金枝，吸顶工具栏进来便收起；仅限这一个空槽，不占控件空间。 */
+[data-warm-holiday]:not([data-warm-holiday='christmas']) .gc-pin:empty {
+  background: url('@/assets/warm/holidays/vine.svg') center / min(95%, 270px) auto no-repeat;
+}
+[data-warm-holiday]:not([data-warm-holiday='christmas']) :is(.gc-h2, .warm-feed .feed-heading) {
+  color: var(--festival-ink);
+  white-space: normal;
+}
+[data-warm-holiday]:not([data-warm-holiday='christmas']) .gc-h2::before,
+[data-warm-holiday]:not([data-warm-holiday='christmas']) .warm-feed .feed-heading::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 40px;
+  height: 40px;
+  margin: -8px 7px -5px 0;
+  background: var(--ornament-sheet) 0 0 / var(--ornament-grid) no-repeat;
+  filter: var(--ornament-shadow);
+  pointer-events: none;
+}
+[data-warm-holiday]:not([data-warm-holiday='christmas']) .warm-feed .feed-heading {
+  position: relative;
+  padding-left: 42px;
+  min-width: 0;
+  flex: 1 1 0;
+}
+[data-warm-holiday]:not([data-warm-holiday='christmas']) .warm-feed .feed-heading::before {
+  position: absolute;
+  top: 50%;
+  left: -4px;
+  margin: -20px 0 0;
+}
+
+/* 染色的书签和纸角小物；长按、拍摄、工具栏融合仍由原组件控制。 */
+[data-warm-holiday]:not([data-warm-holiday='christmas']) :is(.gc-btn.gc-post, .mobile-tabbar .capture-btn) {
+  position: relative;
+  color: #fffaf0;
+  border-color: var(--festival-dye);
+  background: var(--festival-dye);
+}
+[data-warm-holiday]:not([data-warm-holiday='christmas']) .gc-btn.gc-post:hover {
+  background: color-mix(in srgb, var(--festival-dye) 86%, black);
+}
+[data-warm-holiday]:not([data-warm-holiday='christmas']) :is(.gc-post, .mobile-tabbar .capture-btn)::after,
+[data-warm-holiday]:not([data-warm-holiday='christmas']) :is(.gc-main, .mobile-sub-content) .page-toolbar.card:not(.fused)::after {
+  content: '';
+  position: absolute;
+  width: 23px;
+  height: 23px;
+  top: -10px;
+  right: -9px;
+  background: var(--ornament-sheet) 100% 0 / var(--ornament-grid) no-repeat;
+  transform: rotate(12deg);
+  filter: var(--ornament-shadow);
+  pointer-events: none;
+}
+[data-warm-holiday]:not([data-warm-holiday='christmas']) :is(.gc-main, .mobile-sub-content) .page-toolbar.card:not(.fused)::after {
+  top: -6px;
+  left: -7px;
+  right: auto;
+  transform: rotate(-12deg);
+  background-position: 66.667% 0;
+}

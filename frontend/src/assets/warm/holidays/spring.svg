@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="64" viewBox="0 0 256 64" fill="none" stroke="#923b27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Lantern -->
+  <g transform="rotate(-6 32 32)">
+    <path d="M25 12q6-15 14 0M32 43v11"/>
+    <path fill="#f3a032" d="M31 49q-4 3-4 10l10 1q-1-10-6-11Z"/>
+    <path d="m31 53-1 6m3-5 1 5" stroke="#ffe59a" stroke-width="1.5"/>
+    <circle cx="32" cy="48" r="3" fill="#df3c23"/>
+    <path fill="#ee4930" d="M31 11C17 11 7 17 7 27c0 12 11 17 25 17 14 0 25-6 25-17S46 11 31 11Z"/>
+    <path fill="#b92327" stroke="none" d="M8 28c6 11 39 15 47-6 5 13-7 21-23 21-14 0-22-5-24-15Z"/>
+    <path d="M27 12c-15 6-16 24 0 30m11-30c14 6 14 24 0 30M29 12c-5 4-6 23 0 30m6-30c5 7 5 22 0 30" stroke="#aa3022" stroke-width="1.5"/>
+    <path d="M20 17q-4 2-6 6m16-6-1 4" stroke="#ffc17a" stroke-width="3"/>
+    <path fill="#ffc352" d="M21 15v-5q10-2 22 0v5q-11-2-22 0Zm1 25q9 2 20 0v5q-11 2-20 0Z"/>
+    <path d="M25 11.5h11m-10 32h6" stroke="#fff1a7" stroke-width="1.5"/>
+  </g>
+  <!-- Firecrackers -->
+  <g transform="translate(64)">
+    <path d="M32 6c-4 8 6 12 0 22s4 14 1 22M17 16l15-3 15 10M17 36l15-4 14 10"/>
+    <g id="crackers">
+      <g transform="rotate(32 20 22)">
+        <path fill="#ec4433" d="M14 13h12v17q-6 3-12 0Z"/>
+        <path fill="#ffbe47" stroke-width="1.4" d="M14 25q6 2 12 0v4q-5 2-12 0Z"/>
+        <ellipse cx="20" cy="13" rx="6" ry="2.5" fill="#ffdf81"/>
+        <path d="M17 18v4" stroke="#ffac7b" stroke-width="2.5"/>
+      </g>
+      <g transform="rotate(-29 45 26)">
+        <path fill="#d73025" d="M39 18h12v16q-5 3-12 0Z"/>
+        <path fill="#ffbf3e" stroke-width="1.4" d="M39 29q5 2 12 0v4q-5 2-12 0Z"/>
+        <ellipse cx="45" cy="18" rx="6" ry="2.5" fill="#ffdf81"/>
+        <path d="M42 22v4" stroke="#ffac7b" stroke-width="2.5"/>
+      </g>
+    </g>
+    <use href="#crackers" y="20"/>
+    <path fill="#ffc441" stroke="#bf6625" d="m31 43 2 6 6-2-4 5 4 5-6-2-3 5-1-6-6 1 5-4-3-6Z"/>
+    <path d="m47 9 2-4m3 8 5-2M7 34l-3 3" stroke="#e88a21" stroke-width="3"/>
+  </g>
+  <!-- Lucky envelope -->
+  <g transform="translate(128) rotate(12 32 32)">
+    <rect x="14" y="9" width="36" height="48" rx="4" fill="#e8392e"/>
+    <path fill="#ba2427" stroke="none" d="M15 19q17 28 34 0v-4H15Zm0 33q25 4 34-15v15q0 4-4 4H19q-4 0-4-4Z"/>
+    <path fill="#fa6343" d="M14 18v-5q0-5 5-5h26q5 0 5 5v5Q32 38 14 18Z"/>
+    <path d="M16 16q17 17 32 0m-28 33v3h5m14 0h5v-3" stroke="#ffd76a" stroke-width="2"/>
+    <circle cx="32" cy="28" r="9" fill="#ffcc58"/>
+    <path d="M26 27q1-5 7-5" stroke="#fff5b0" stroke-width="2.5"/>
+    <path fill="#bc3925" stroke="none" d="m32 24 4 4-4 4-4-4Z"/>
+  </g>
+  <!-- Plum blossom -->
+  <g transform="translate(192)">
+    <path fill="#845033" stroke="#6b4026" d="M6 54q15-9 24-19l2-18 2 14q10-10 13-20l-1 10 11-2-13 6Q29 47 9 59Z"/>
+    <path fill="#d84337" d="M44 16C38 5 51 3 52 9q1 7-8 7ZM14 43c9-11-3-16-6-10q-2 6 6 10Z"/>
+    <path d="m10 36 2-2m33-23 2-2" stroke="#ffb5a2"/>
+    <path fill="#fd948a" d="M30 19C21 3 8 16 17 25 3 28 10 44 24 37c-1 14 16 14 15 0 13 6 19-9 6-13 6-13-10-18-15-5Z"/>
+    <path fill="#ed493e" stroke="none" d="m31 27 9-6-4 8 8 3-10 1-3 9-3-9-10-1 7-4-5-8Z"/>
+    <circle cx="31" cy="30" r="4" fill="#ffda64" stroke="#b65c21"/>
+    <path d="m15 19 2-2m21-1 3 1M14 31v2" stroke="#ffded6" stroke-width="2.5"/>
+  </g>
+</svg>

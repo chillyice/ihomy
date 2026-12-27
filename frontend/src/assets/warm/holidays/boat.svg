@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="64" viewBox="0 0 256 64" fill="none" stroke="#375e46" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Zongzi -->
+  <g transform="rotate(-8 32 32)">
+    <path fill="#fff3cd" stroke="#9e7539" d="M7 39 28 10q5-6 10 1l17 31-26 7Z"/>
+    <path d="m31 15-2 3m7 1 1 2m-11 3-2 3m7-2 2 2" stroke="#eac280" stroke-width="2.5"/>
+    <path fill="#76a955" d="M6 38q4-7 12-14c10 6 24 11 39 15L44 53H20Q9 48 6 38Z"/>
+    <path fill="#438360" d="M16 50q21-10 30-28l11 16q2 5-9 13c-5 5-21 7-32-1Z"/>
+    <path d="M15 31q9 5 17 7M10 38l13 6m5 7q13-8 22-21m-9 20q4-2 13-13" stroke="#add276" stroke-width="1.6"/>
+    <g stroke="#986130">
+      <path fill="#ffce6b" d="m27 27 4 1 5 27-4 1Z"/>
+      <path fill="#ffce6b" d="M7 36q21 4 48-2l2 4Q29 44 6 40Z"/>
+      <path d="m31 39-9 10m10-10 10 7" stroke-width="3"/>
+      <path d="m31 39-9 10m10-10 10 7" stroke="#ffcd75" stroke-width="1.6"/>
+      <path fill="#f3a043" d="M32 38c-16 7-18-15-1-3 3-13 18-8 8 0Z"/>
+      <circle cx="31" cy="37" r="3" fill="#ffe090"/>
+    </g>
+  </g>
+  <!-- Dragon boat -->
+  <g transform="translate(64)">
+    <path fill="#f69836" stroke="#985323" d="M14 18Q20 4 28 8l-5 6 8-1-6 9 5 3-8 5Z"/>
+    <path fill="#7baa4c" d="M12 17q4-5 10 1 5 5 3 14c9 5 22 3 31-5-2 14-9 20-23 21-12 0-19-9-18-20H6l-1-7q1-3 7-4Z"/>
+    <path fill="#ffd66d" stroke="#ae632e" d="M14 28q5-3 5 3c1 10 23 14 35 1-3 11-11 16-22 16-10 0-17-7-18-20Z"/>
+    <path fill="#e85735" stroke="#983f28" d="M13 25q3-1 6 2l-3 4H8l-2-5Z"/>
+    <circle cx="16" cy="20" r="3.6" fill="#fffae5"/>
+    <circle cx="15" cy="20" r="1.7" fill="#303f2a" stroke="none"/>
+    <path d="M8 22h1m17 14 2 3 3-2 2 3 4-2"/>
+    <path d="m32 27 10 19m2-21 9 15" stroke="#88542c" stroke-width="3.5"/>
+    <path d="m32 27 10 19m2-21 9 15" stroke="#ffc660" stroke-width="1.7"/>
+    <path d="M7 46q5 4 10 0 6 5 11 1 6 4 11 0 7 4 12-1l6 1m-45 6q6 4 11 0 6 4 11 0 6 4 12 0" stroke="#4aa5a7" stroke-width="3"/>
+  </g>
+  <!-- Mugwort -->
+  <g transform="translate(128)">
+    <path fill="#9abb6d" d="M27 44Q14 42 13 32l5 1Q7 30 6 15q14 2 16 13l1-6q9 7 4 22Z"/>
+    <path fill="#578f67" d="M25 47q-1-12 14-20v6q5-11 19-9-4 12-12 15h5q-7 11-26 8Z"/>
+    <path fill="#78a75a" d="M29 36q-9-9-4-20l4 4Q29 9 39 5l1 13 6-4q1 10-10 13l6 1-13 8Z"/>
+    <path d="M17 56Q30 42 36 14M14 24l16 30m-7-7 26-18" stroke="#56704a" stroke-width="2.2"/>
+    <g stroke="#923b27">
+      <path fill="#d9472f" d="m25 42-16 6 4 1-1 5 14-9 11 12 1-5 6-1Z"/>
+      <path fill="#fe7350" d="M25 42c-21 2-10-16 1-3 10-13 18 2 2 4Z"/>
+      <circle cx="26" cy="42" r="3.3" fill="#ffc863"/>
+    </g>
+  </g>
+  <!-- Fragrant sachet -->
+  <g transform="translate(192) rotate(8 32 32)" stroke="#754632">
+    <path d="M31 16C17 3 47 0 32 16m0 31v9" stroke="#be4f37" stroke-width="2.5"/>
+    <path fill="#ee6146" d="M30 50q-3 2-3 9h10q0-7-4-9Z"/>
+    <path fill="#58aa9a" d="M21 13q3-6 10-1 7-5 12 0l-5 8Q62 38 41 45l-9 5-12-5Q3 37 25 20Z"/>
+    <path fill="#31776d" stroke="none" d="M15 38q21 8 31-8 7 11-14 19l-11-5Z"/>
+    <path d="m18 39 14 7 14-8m-19-17q-7 6-8 11" stroke="#ffe185" stroke-width="2"/>
+    <path fill="#ffdc72" d="M32 27c6-11 13 2 5 4 8 7-3 11-5 4-6 8-13-3-5-5-7-5 3-12 5-3Z" stroke="#ae632e" stroke-width="1.4"/>
+    <circle cx="32" cy="31" r="2.5" fill="#e86138" stroke="none"/>
+    <path fill="#fa6641" d="M24 16q9 2 16-1l1 5q-9 2-18 1Z"/>
+    <circle cx="32" cy="50" r="3.2" fill="#ffca59"/>
+  </g>
+</svg>

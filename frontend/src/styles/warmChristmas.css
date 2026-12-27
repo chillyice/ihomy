@@ -1,17 +1,20 @@
+@import './warmOrnaments.css';
+
 /* 装饰跟随外壳，跨日撤掉属性即可复原。保留用户的照片、天气、书布和纸面。 */
 [data-warm-holiday='christmas'] {
   --xmas-ink: #913332;
   --xmas-berry: #9c3432;
-  --xmas-ornaments: url('@/assets/warm/christmas/ornaments.webp?no-inline');
+  --ornament-grid: 400% 300%;
+  --ornament-sheet: url('@/assets/warm/christmas/ornaments.webp?no-inline');
   --xmas-cap: url('@/assets/warm/christmas/hat.webp?no-inline');
   --xmas-holly: url('@/assets/warm/christmas/holly.webp?no-inline');
   --xmas-snow: url('@/assets/warm/christmas/snow.svg');
-  --xmas-shadow: drop-shadow(0 2px 2px rgb(65 41 23 / 22%));
+  --ornament-shadow: drop-shadow(0 2px 2px rgb(65 41 23 / 22%));
 }
 html.dark [data-warm-holiday='christmas'] {
   --xmas-ink: #ffba99;
   --xmas-berry: #ad4139;
-  --xmas-shadow: drop-shadow(0 2px 3px rgb(20 9 2 / 55%));
+  --ornament-shadow: drop-shadow(0 2px 3px rgb(20 9 2 / 55%));
 }
 
 .gc-root[data-warm-holiday='christmas']::after {
@@ -80,7 +83,7 @@ html.dark [data-warm-holiday='christmas'] :is(.gc-topbar, .mobile-tabbar)::after
   top: -19px;
   left: -14px;
   background: var(--xmas-cap) center / contain no-repeat;
-  filter: var(--xmas-shadow);
+  filter: var(--ornament-shadow);
 }
 
 [data-warm-holiday='christmas'] :is(.gc-h2, .warm-feed .feed-heading) {
@@ -107,7 +110,7 @@ html.dark [data-warm-holiday='christmas'] :is(.gc-topbar, .mobile-tabbar)::after
   width: 28px;
   height: 20px;
   background: var(--xmas-holly) center / contain no-repeat;
-  filter: var(--xmas-shadow);
+  filter: var(--ornament-shadow);
 }
 
 /* 手机给标题保留足够宽度，底栏的指示条、长按和拍摄状态都保留。 */
@@ -135,121 +138,53 @@ html.dark [data-warm-holiday='christmas'] :is(.gc-topbar, .mobile-tabbar)::after
 }
 
 /* 一张透明图里有十二件手绘小物，坐标以格子的可移动距离为基准。 */
-[data-xmas='stocking'] {
-  --xmas-cell: 0 0;
-  --xmas-lean: 12deg;
+[data-ornament='stocking'] {
+  --ornament-cell: 0 0;
+  --ornament-lean: 12deg;
 }
-[data-xmas='cane'] {
-  --xmas-cell: 33.333% 0;
-  --xmas-lean: -9deg;
+[data-ornament='cane'] {
+  --ornament-cell: 33.333% 0;
+  --ornament-lean: -9deg;
 }
-[data-xmas='star'] {
-  --xmas-cell: 66.667% 0;
-  --xmas-lean: 13deg;
+[data-ornament='star'] {
+  --ornament-cell: 66.667% 0;
+  --ornament-lean: 13deg;
 }
-[data-xmas='pine'] {
-  --xmas-cell: 100% 0;
-  --xmas-lean: 22deg;
+[data-ornament='pine'] {
+  --ornament-cell: 100% 0;
+  --ornament-lean: 22deg;
 }
-[data-xmas='gingerbread'] {
-  --xmas-cell: 0 50%;
-  --xmas-lean: -13deg;
+[data-ornament='gingerbread'] {
+  --ornament-cell: 0 50%;
+  --ornament-lean: -13deg;
 }
-[data-xmas='green'] {
-  --xmas-cell: 33.333% 50%;
-  --xmas-lean: 9deg;
+[data-ornament='green'] {
+  --ornament-cell: 33.333% 50%;
+  --ornament-lean: 9deg;
 }
-[data-xmas='parcel'] {
-  --xmas-cell: 66.667% 50%;
-  --xmas-lean: -8deg;
+[data-ornament='parcel'] {
+  --ornament-cell: 66.667% 50%;
+  --ornament-lean: -8deg;
 }
-[data-xmas='mitten'] {
-  --xmas-cell: 100% 50%;
-  --xmas-lean: 16deg;
+[data-ornament='mitten'] {
+  --ornament-cell: 100% 50%;
+  --ornament-lean: 16deg;
 }
-[data-xmas='tree'] {
-  --xmas-cell: 0 100%;
-  --xmas-lean: -4deg;
+[data-ornament='tree'] {
+  --ornament-cell: 0 100%;
+  --ornament-lean: -4deg;
 }
-[data-xmas='red'] {
-  --xmas-cell: 33.333% 100%;
-  --xmas-lean: -10deg;
+[data-ornament='red'] {
+  --ornament-cell: 33.333% 100%;
+  --ornament-lean: -10deg;
 }
-[data-xmas='horse'] {
-  --xmas-cell: 66.667% 100%;
-  --xmas-lean: 5deg;
+[data-ornament='horse'] {
+  --ornament-cell: 66.667% 100%;
+  --ornament-lean: 5deg;
 }
-[data-xmas='cocoa'] {
-  --xmas-cell: 100% 100%;
-  --xmas-lean: 7deg;
-}
-
-/* 桌面卡片有副标题或操作时让出右侧，改用标题前的色条位置。 */
-[data-warm-holiday='christmas'] .gc-card[data-xmas] > .gc-card-h3:has(> *)::before,
-[data-warm-holiday='christmas'] .gc-card[data-xmas] > .gc-card-h3:not(:has(> *))::after,
-[data-warm-holiday='christmas'] :is(.gc-group-label, .feed-card, .more-section-title, .nb-band, .album-info)[data-xmas]::after,
-[data-warm-holiday='christmas'] .blog-title-row[data-xmas]::before {
-  content: '';
-  display: block;
-  pointer-events: none;
-  flex: none;
-  width: var(--xmas-size, 30px);
-  height: var(--xmas-size, 30px);
-  background: var(--xmas-ornaments) var(--xmas-cell) / 400% 300% no-repeat;
-  transform: rotate(var(--xmas-lean));
-  filter: var(--xmas-shadow);
-}
-[data-warm-holiday='christmas'] .gc-card[data-xmas] > .gc-card-h3:has(> *)::before {
-  margin: -8px 0 -7px -6px;
-}
-[data-warm-holiday='christmas'] .gc-card[data-xmas] > .gc-card-h3:not(:has(> *))::after {
-  --xmas-size: 34px;
-  margin: -13px -4px -6px auto;
-}
-
-/* 侧栏书布和手机目录。图案贴在空余一端，不改变分组按钮高度。 */
-[data-warm-holiday='christmas'] :is(.gc-group-label, .more-section-title)[data-xmas] {
-  position: relative;
-}
-[data-warm-holiday='christmas'] :is(.gc-group-label, .more-section-title)[data-xmas]::after {
-  --xmas-size: 23px;
-  position: absolute;
-  top: calc(50% - 12px);
-  right: 4px;
-}
-
-/* 纸角留给小物，头像、日期、相册封面和多选角标使用原有空间。 */
-[data-warm-holiday='christmas'] .feed-card[data-xmas]::after {
-  --xmas-size: 28px;
-  position: absolute;
-  top: -10px;
-  right: -9px;
-}
-[data-warm-holiday='christmas']
-  .feed-card:is([data-xmas='tree'], [data-xmas='pine'], [data-xmas='gingerbread'], [data-xmas='cane'])::after {
-  right: auto;
-  left: -9px;
-}
-[data-warm-holiday='christmas'] .blog-title-row[data-xmas]::before {
-  --xmas-size: 25px;
-  margin: -3px -1px -2px -3px;
-}
-[data-warm-holiday='christmas'] .album-info[data-xmas] {
-  position: relative;
-}
-[data-warm-holiday='christmas'] .album-info[data-xmas]::after {
-  --xmas-size: 24px;
-  position: absolute;
-  bottom: 3px;
-  right: 8px;
-}
-[data-warm-holiday='christmas'] .album-info[data-xmas] .album-meta {
-  padding-right: 22px;
-}
-[data-warm-holiday='christmas'] .nb-band[data-xmas]::after {
-  position: absolute;
-  bottom: -13px;
-  left: -13px;
+[data-ornament='cocoa'] {
+  --ornament-cell: 100% 100%;
+  --ornament-lean: 7deg;
 }
 
 /* 工具栏只在纸签的缝边别一枚小松枝，移入固定顶栏后撤掉。 */
@@ -262,6 +197,6 @@ html.dark [data-warm-holiday='christmas'] :is(.gc-topbar, .mobile-tabbar)::after
   width: 23px;
   height: 23px;
   transform: rotate(-12deg);
-  background: var(--xmas-ornaments) 100% 0 / 400% 300% no-repeat;
-  filter: var(--xmas-shadow);
+  background: var(--ornament-sheet) 100% 0 / 400% 300% no-repeat;
+  filter: var(--ornament-shadow);
 }

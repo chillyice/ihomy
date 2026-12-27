@@ -27,8 +27,14 @@ it('invalidates only affected summaries on writes', () => {
   recordActivityWrite({ method: 'delete', url: '/not-a-domain/1' })
   expect(activityRevision).toEqual(before)
   recordActivityWrite({ method: 'put', url: '/notification/1/read' })
+  recordActivityWrite({ method: 'delete', url: '/anniversary/8' })
   recordActivityWrite({ method: 'post', url: '/reminder/2/toggle-done' })
   recordActivityWrite({ method: 'put', url: '/album/3/audience' })
   recordActivityWrite({ method: 'post', url: '/recycle/restore', params: { type: 'PHOTO' } })
-  expect(activityRevision).toEqual({ notifications: before.notifications + 1, agenda: before.agenda + 1, photos: before.photos + 2 })
+  expect(activityRevision).toEqual({
+    notifications: before.notifications + 1,
+    agenda: before.agenda + 1,
+    photos: before.photos + 2,
+    anniversaries: before.anniversaries + 1,
+  })
 })

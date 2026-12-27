@@ -1,12 +1,13 @@
 import { reactive } from 'vue'
 
 // Only successful writes invalidate the corresponding read models. No personal data is retained here.
-export const activityRevision = reactive({ notifications: 0, agenda: 0, photos: 0 })
+export const activityRevision = reactive({ notifications: 0, agenda: 0, photos: 0, anniversaries: 0 })
 
 export function recordActivityWrite({ method, url, params } = {}) {
   if (!['post', 'put', 'patch', 'delete'].includes(method)) return
   const domain = url?.split('/')[1]
   if (domain === 'notification') activityRevision.notifications++
+  if (domain === 'anniversary') activityRevision.anniversaries++
   if (domain === 'plan' || domain === 'reminder') activityRevision.agenda++
   if (
     domain === 'album' ||

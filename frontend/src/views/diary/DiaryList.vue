@@ -38,7 +38,7 @@
                 <div>{{ b.count > 1 ? $t('diary.endDate', { date: fmtShort(b.latest) }) : fmtShort(b.latest) }}</div>
               </div>
             </div>
-            <div class="nb-band" :data-xmas="ornaments?.get(b)"></div>
+            <div class="nb-band" :data-ornament="ornaments?.get(b)"></div>
           </div>
         </div>
       </div>
@@ -62,7 +62,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { diaryApi } from '@/api'
 import { journalArt } from '@/utils/warmMaterials'
-import { useChristmasOrnaments } from '@/composables/useChristmasOrnaments'
+import { useWarmOrnaments } from '@/composables/useWarmOrnaments'
 import { useUserStore } from '@/stores/user'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
@@ -71,7 +71,7 @@ const { t } = useI18n()
 const router = useRouter()
 const userStore = useUserStore()
 const books = ref([])
-const ornaments = useChristmasOrnaments(books, 'diary')
+const ornaments = useWarmOrnaments(books, 'diary')
 const loading = ref(false)
 const loadError = ref(false)
 

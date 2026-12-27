@@ -4,7 +4,10 @@
     <div v-if="showDoorSign" class="m-door-sign">
       <FamilyCoverBanner :family="appStore.family" />
     </div>
-    <h2 v-if="isWarm" class="feed-heading">{{ $t('home.familyFeed') }}</h2>
+    <h2 v-if="isWarm" class="feed-heading">
+      {{ $t('home.familyFeed') }}
+      <span v-if="holiday" class="feed-greeting">{{ $t('warm.holiday.' + holiday) }}</span>
+    </h2>
     <!-- 顶部筛选栏 -->
     <div class="filter-bar">
       <div v-horizontal-wheel class="filter-scroll">
@@ -36,7 +39,7 @@
             :key="f.type + '-' + (f.id ?? i)"
             class="feed-card anim-rise"
             :data-paper="isWarm ? cardPaper(f.type + '-' + (f.id ?? f.createdAt)) : undefined"
-            :data-xmas="ornaments?.get(f)"
+            :data-ornament="ornaments?.get(f)"
             :style="{ '--i': Math.min(i, 12) }"
             v-a11y-click
             @click="goFeed(f)"
@@ -80,7 +83,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, inject, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@/stores/user'
@@ -94,7 +97,8 @@ import { showCoverBanner } from '@/utils/shareLanding'
 import { usePullRefresh } from '@/composables/usePullRefresh'
 import { bindHorizontalWheel } from '@/utils/horizontalWheel'
 import { cardPaper } from '@/utils/warmMaterials'
-import { useChristmasOrnaments } from '@/composables/useChristmasOrnaments'
+import { WARM_HOLIDAY_KEY } from '@/composables/useWarmHoliday'
+import { useWarmOrnaments } from '@/composables/useWarmOrnaments'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -112,7 +116,8 @@ const vHorizontalWheel = {
 const { t } = useI18n()
 const root = ref(null)
 const feeds = ref([])
-const ornaments = useChristmasOrnaments(feeds, 'feed', true)
+const holiday = inject(WARM_HOLIDAY_KEY, null)
+const ornaments = useWarmOrnaments(feeds, 'feed', true)
 const loading = ref(true)
 const loadError = ref(false)
 const { scope, fetchFeed } = useHomeFeed()

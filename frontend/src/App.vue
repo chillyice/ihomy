@@ -120,7 +120,7 @@ import { isHostedPage } from '@/native/hostSession'
 import { startSceneRotation } from '@/utils/sceneRotation'
 import { initPrefSync } from '@/utils/userPref'
 import { useDevice } from '@/composables/useDevice'
-import { useWarmHoliday, WARM_HOLIDAY_KEY } from '@/composables/useWarmHoliday'
+import { ownEvents, useWarmHoliday, WARM_HOLIDAY_KEY } from '@/composables/useWarmHoliday'
 import { isMobileGamePath } from '@/utils/mobileNav'
 import { initLastDoing, lastDoingMode, resetLastDoing } from '@/utils/lastDoing'
 import { useHotkeys } from '@/composables/useHotkeys'
@@ -284,11 +284,17 @@ const warmPaperPage = computed(
 watch(warmPaperPage, (active) => document.documentElement.classList.toggle('warm-paper-page', active), { immediate: true })
 onBeforeUnmount(() => document.documentElement.classList.remove('warm-paper-page'))
 
-const warmHoliday = useWarmHoliday(warmPaperPage)
+const familyEvents = computed(() => ownEvents(appStore, userStore, route.query))
+const warmHoliday = useWarmHoliday(warmPaperPage, familyEvents)
 provide(WARM_HOLIDAY_KEY, warmHoliday)
-watch(warmHoliday, (holiday) => {
-  if (holiday === 'christmas') return import('@/styles/warmChristmas.css')
-})
+watch(
+  warmHoliday,
+  (holiday) => {
+    if (holiday === 'christmas') return import('@/styles/warmChristmas.css')
+    if (holiday) return import('@/styles/warmFestivals.css')
+  },
+  { immediate: true },
+)
 
 const doingMode = computed(() => lastDoingMode({ isMobile: isMobile.value, isWide: isWide.value }))
 const canResume = computed(
