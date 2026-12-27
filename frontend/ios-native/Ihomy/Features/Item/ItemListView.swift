@@ -944,7 +944,8 @@ private struct ItemPageBody: View {
                     }
                     .frame(minHeight: 32)
                 }
-                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true, ghost: true))
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 Button {
                     store.editMode = false
                 } label: {
@@ -968,7 +969,8 @@ private struct ItemPageBody: View {
                 }
                 .frame(minHeight: 32)
             }
-            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true, ghost: true))
+            .background(palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .accessibilityIdentifier("item.floor.edit")
         }
     }
