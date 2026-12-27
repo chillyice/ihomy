@@ -64,7 +64,7 @@ struct KitchenRecipeEditView: View {
 
     private var form: some View {
         let palette = self.palette
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if isEdit && (loading || !didLoad) {
                     LoadingBlock()
