@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -30,7 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +80,136 @@ private val WISH_CATEGORIES = listOf("生日礼物", "家庭用品", "旅行", "
 
 internal fun wishCategories(raw: String?): List<String> =
     raw.orEmpty().split(',', '，').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+/** 折叠时保留已选项，输入尚未按下“添加”也可直接保存。 */
+internal fun mergeWishCategories(selected: List<String>, draft: String): List<String> =
+    (selected + wishCategories(draft)).distinct()
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WishCategoryField(
+    selected: List<String>,
+    draft: String,
+    enabled: Boolean,
+    onDraftChange: (String) -> Unit,
+    onChange: (List<String>) -> Unit,
+) {
+    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(10.dp)
+    var expanded by remember { mutableStateOf(false) }
+    fun acceptDraft() {
+        onChange(mergeWishCategories(selected, draft))
+        onDraftChange("")
+    }
+    fun toggleExpanded() {
+        if (expanded) acceptDraft()
+        expanded = !expanded
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .border(1.dp, palette.border, shape)
+                .heightIn(min = 44.dp)
+                .semantics {
+                    stateDescription = if (expanded) "已展开" else "已收起"
+                }
+                .epClickable(enabled = enabled) { toggleExpanded() }
+                .padding(start = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (selected.isEmpty()) {
+                Text(
+                    text = "选择或输入分类",
+                    color = palette.text3,
+                    fontSize = 14.sp,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                )
+            } else {
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    selected.forEach { value ->
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .semantics { contentDescription = "移除分类$value" }
+                                .epClickable(enabled = enabled) { onChange(selected - value) },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = "$value  ×",
+                                fontSize = 12.sp,
+                                color = palette.text,
+                                modifier = Modifier
+                                    .background(palette.text.copy(alpha = 0.06f), RoundedCornerShape(7.dp))
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .semantics { contentDescription = if (expanded) "收起分类" else "展开分类" }
+                    .epClickable(enabled = enabled) { toggleExpanded() },
+                contentAlignment = Alignment.Center,
+            ) {
+                WebGlyphIcon(
+                    glyph = WebGlyph.ChevronDown,
+                    tint = palette.text3,
+                    size = 16.dp,
+                    modifier = Modifier.rotate(if (expanded) 180f else 0f),
+                )
+            }
+        }
+        if (expanded) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EpInput(
+                    value = draft,
+                    onValueChange = onDraftChange,
+                    modifier = Modifier.weight(1f),
+                    placeholder = "选择或输入分类",
+                    clearable = true,
+                    enabled = enabled,
+                    onSubmit = { acceptDraft() },
+                )
+                EpButton(
+                    text = "添加",
+                    onClick = { acceptDraft() },
+                    enabled = enabled && draft.isNotBlank(),
+                    small = true,
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                WISH_CATEGORIES.filter { it.contains(draft.trim(), ignoreCase = true) }.forEach { value ->
+                    val active = value in selected
+                    EpButton(
+                        text = value,
+                        onClick = {
+                            onChange(if (active) selected - value else selected + value)
+                            onDraftChange("")
+                        },
+                        kind = if (active) EpButtonKind.Primary else EpButtonKind.Default,
+                        enabled = enabled,
+                        small = true,
+                        plain = active,
+                    )
+                }
+            }
+        }
+    }
+}
 
 private val VISIBILITY_OPTIONS = listOf(
     "PUBLIC" to "公开",
@@ -232,17 +368,6 @@ fun WishScreen(
         edSelected = if (id in edSelected) edSelected - id else edSelected + id
     }
 
-    fun addCustomCat() {
-        val value = customCat.trim()
-        if (value.isEmpty()) return
-        cats = (cats + wishCategories(value)).distinct()
-        customCat = ""
-    }
-
-    fun toggleCat(value: String) {
-        cats = if (value in cats) cats - value else cats + value
-    }
-
     fun saveWish() {
         if (saving || !loggedIn || (visibility == "CIRCLE" && edLoading)) return
         val cleanTitle = title.trim()
@@ -250,31 +375,36 @@ fun WishScreen(
             toast("请填写愿望内容")
             return
         }
-        if (cats.joinToString(",").length > 50) {
+        val categories = mergeWishCategories(cats, customCat).joinToString(",")
+        if (categories.length > 50) {
             toast("分类合计最多 50 字")
             return
+        }
+        val generation = env.session.sessionGeneration
+        val target = editId
+        val payload = WishPayload(
+            title = cleanTitle,
+            reason = reason.trim(),
+            category = categories,
+            visibility = visibility,
+        )
+        val picked = if (edLoaded && edCanShare) {
+            if (visibility == "CIRCLE") edSelected else emptyList()
+        } else {
+            null
         }
         saving = true
         scope.launch {
             try {
-                val payload = WishPayload(
-                    title = cleanTitle,
-                    reason = reason.trim(),
-                    category = cats.joinToString(","),
-                    visibility = visibility,
-                )
-                var wishId = editId
-                if (editId != null) {
-                    env.api.put<Unit, WishPayload>("/wish/${editId}", payload)
+                if (generation != env.session.sessionGeneration) return@launch
+                val wishId = if (target != null) {
+                    env.api.put<Unit, WishPayload>("/wish/$target", payload)
+                    target
                 } else {
-                    val created = env.api.post<WishItem, WishPayload>("/wish", payload)
-                    wishId = created.id
+                    env.api.post<WishItem, WishPayload>("/wish", payload).id
                 }
-                val picked = if (edLoaded && edCanShare) {
-                    if (visibility == "CIRCLE") edSelected else emptyList()
-                } else {
-                    null
-                }
+                if (generation != env.session.sessionGeneration) return@launch
+                var notice = "操作成功"
                 if (wishId != null && picked != null) {
                     try {
                         val res = env.api.put<AudienceSaveResponse, AudiencePayload>(
@@ -282,17 +412,22 @@ fun WishScreen(
                             AudiencePayload(picked),
                         )
                         if (picked.isNotEmpty() && res.targetCount == 0) {
-                            toast("还没有勾选具体家庭，保存后仍然只有自家人能看到。")
+                            notice = "还没有勾选具体家庭，保存后仍然只有自家人能看到。"
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
-                        toast("内容已保存，但分享没有设置成功")
+                        notice = "内容已保存，但分享没有设置成功"
                     }
                 }
-                toast("操作成功")
+                if (generation != env.session.sessionGeneration) return@launch
+                toast(notice)
                 editorVisible = false
                 refreshKey++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                toast((e as? ApiError)?.userMessage ?: "保存失败")
+                if (generation == env.session.sessionGeneration) toast((e as? ApiError)?.userMessage ?: "保存失败")
             } finally {
                 saving = false
             }
@@ -484,6 +619,7 @@ fun WishScreen(
                 EpInput(
                     value = title,
                     onValueChange = { title = it },
+                    enabled = !saving,
                     maxLength = 100,
                     placeholder = "如：全家去看一场极光",
                     clearable = true,
@@ -493,6 +629,7 @@ fun WishScreen(
                 EpInput(
                     value = reason,
                     onValueChange = { reason = it },
+                    enabled = !saving,
                     maxLength = 500,
                     placeholder = "为什么想实现它（可选）",
                     singleLine = false,
@@ -501,47 +638,17 @@ fun WishScreen(
                 )
             }
             EpField("分类") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        (WISH_CATEGORIES + cats).distinct().forEach { c ->
-                            val active = c in cats
-                            EpButton(
-                                text = c,
-                                onClick = { toggleCat(c) },
-                                kind = if (active) EpButtonKind.Primary else EpButtonKind.Default,
-                                small = true,
-                                plain = active,
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            EpInput(
-                                value = customCat,
-                                onValueChange = { customCat = it },
-                                placeholder = "选择或输入分类",
-                                clearable = true,
-                                onSubmit = { addCustomCat() },
-                            )
-                        }
-                        EpButton(
-                            text = "添加",
-                            onClick = { addCustomCat() },
-                            small = true,
-                        )
-                    }
-                }
+                WishCategoryField(
+                    selected = cats,
+                    draft = customCat,
+                    enabled = !saving,
+                    onDraftChange = { customCat = it },
+                    onChange = { cats = it },
+                )
             }
             EpField("可见范围") {
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     VISIBILITY_OPTIONS.forEach { (value, label) ->
@@ -549,6 +656,9 @@ fun WishScreen(
                             label = label,
                             selected = visibility == value,
                             onClick = { visibility = value },
+                            enabled = !saving,
+                            minHeight = 44.dp,
+                            trailingGap = 0.dp,
                         )
                     }
                 }
@@ -568,7 +678,7 @@ fun WishScreen(
                         AudiencePickerView(
                             selected = edSelected,
                             families = edFamilies,
-                            onToggle = { toggleEditorFamily(it) },
+                            onToggle = { if (!saving) toggleEditorFamily(it) },
                         )
                     } else {
                         Text(

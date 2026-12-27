@@ -165,7 +165,7 @@ internal fun BookRecordEditorDialog(
         onDismiss = { if (!saving) onDismiss() },
         width = 420.dp,
         footer = {
-            EpButton("取消", onClick = onDismiss, kind = EpButtonKind.Text, dialog = true, enabled = !saving)
+            EpButton("取消", onClick = onDismiss, kind = EpButtonKind.Default, dialog = true, enabled = !saving)
             EpButton("保存", onClick = save, kind = EpButtonKind.Primary, dialog = true, loading = saving)
         },
     ) {
@@ -457,7 +457,7 @@ private fun AccountEditorDialog(
         onDismiss = { if (!saving) onDismiss() },
         width = 460.dp,
         footer = {
-            EpButton("取消", onClick = onDismiss, kind = EpButtonKind.Text, dialog = true, enabled = !saving)
+            EpButton("取消", onClick = onDismiss, kind = EpButtonKind.Default, dialog = true, enabled = !saving)
             EpButton("保存", onClick = save, kind = EpButtonKind.Primary, dialog = true, loading = saving)
         },
     ) {
@@ -764,7 +764,7 @@ private fun BudgetEditorDialog(
         onDismiss = { if (!saving) onDismiss() },
         width = 420.dp,
         footer = {
-            EpButton("取消", onClick = onDismiss, kind = EpButtonKind.Text, dialog = true, enabled = !saving)
+            EpButton("取消", onClick = onDismiss, kind = EpButtonKind.Default, dialog = true, enabled = !saving)
             EpButton("保存", onClick = save, kind = EpButtonKind.Primary, dialog = true, loading = saving)
         },
     ) {
@@ -1187,7 +1187,7 @@ private fun RecurringEditorDialog(
         onDismiss = { if (!saving) onDismiss() },
         width = 460.dp,
         footer = {
-            EpButton("取消", onClick = onDismiss, kind = EpButtonKind.Text, dialog = true, enabled = !saving)
+            EpButton("取消", onClick = onDismiss, kind = EpButtonKind.Default, dialog = true, enabled = !saving)
             EpButton("保存", onClick = save, kind = EpButtonKind.Primary, dialog = true, loading = saving)
         },
     ) {
@@ -1319,7 +1319,7 @@ internal fun BookPermissionDialog(
         onDismiss = { if (!saving) onDismiss() },
         width = 520.dp,
         footer = {
-            EpButton("取消", onClick = onDismiss, kind = EpButtonKind.Text, dialog = true, enabled = !saving)
+            EpButton("取消", onClick = onDismiss, kind = EpButtonKind.Default, dialog = true, enabled = !saving)
             EpButton(
                 "保存",
                 onClick = save,

@@ -2,7 +2,6 @@ package top.ihomy.app.nativeclient.features.book
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,11 +27,14 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.ihomy.app.nativeclient.core.design.EpInput
 import top.ihomy.app.nativeclient.core.design.LocalPalette
+import top.ihomy.app.nativeclient.core.design.WebGlyph
+import top.ihomy.app.nativeclient.core.design.WebGlyphIcon
 import top.ihomy.app.nativeclient.core.design.epClickable
 import java.math.BigDecimal
 
@@ -60,19 +62,17 @@ internal object BookEntryMoney {
 
 @Composable
 internal fun BookAmountInput(value: String, step: Int, onChange: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        MoneyStep(value, -step, onChange)
-        EpInput(
-            value = value,
-            onValueChange = { onChange(it.replace('。', '.').replace('．', '.')) },
-            modifier = Modifier.weight(1f),
-            placeholder = "0.00",
-            keyboardType = KeyboardType.Decimal,
-            minHeight = 44.dp,
-            isError = value.isNotBlank() && value != "." && value != "0" && BookEntryMoney.parse(value) == null,
-        )
-        MoneyStep(value, step, onChange)
-    }
+    EpInput(
+        value = value,
+        onValueChange = { onChange(it.replace('。', '.').replace('．', '.')) },
+        placeholder = "0.00",
+        keyboardType = KeyboardType.Decimal,
+        minHeight = 44.dp,
+        isError = value.isNotBlank() && value != "." && value != "0" && BookEntryMoney.parse(value) == null,
+        textAlign = TextAlign.Center,
+        leading = { MoneyStep(value, -step, onChange) },
+        trailing = { MoneyStep(value, step, onChange) },
+    )
 }
 
 @Composable
@@ -83,8 +83,7 @@ private fun MoneyStep(value: String, delta: Int, onChange: (String) -> Unit) {
     Box(
         modifier = Modifier
             .size(44.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(palette.bg2)
+            .background(palette.text.copy(alpha = 0.055f))
             .semantics {
                 role = Role.Button
                 contentDescription = label + kotlin.math.abs(delta) + " 元"
@@ -117,7 +116,7 @@ internal fun BookAccountChoice(
         ) {
             Text(label, color = if (value == null) palette.text3 else palette.text,
                 fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text("⌄", color = palette.text2, fontSize = 15.sp)
+            WebGlyphIcon(WebGlyph.ChevronDown, palette.text3, size = 16.dp)
         }
         DropdownMenu(
             expanded = expanded, onDismissRequest = { expanded = false },
@@ -136,30 +135,35 @@ internal fun BookAccountChoice(
 internal fun BookCategoryChoice(value: String, onChange: (String) -> Unit) {
     val palette = LocalPalette.current
     var expanded by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        EpInput(
-            value = value, onValueChange = onChange, maxLength = 30, placeholder = "选择或输入",
-            modifier = Modifier.weight(1f), minHeight = 44.dp, clearable = true,
-        )
-        Box {
-            Box(
-                Modifier.size(44.dp).semantics {
-                    role = Role.Button
-                    contentDescription = "选择分类"
-                }.epClickable { expanded = true },
-                contentAlignment = Alignment.Center,
-            ) { Text("⌄", color = palette.text2, fontSize = 16.sp) }
-            DropdownMenu(
-                expanded = expanded, onDismissRequest = { expanded = false },
-                modifier = Modifier.widthIn(min = 170.dp).heightIn(max = 320.dp),
-                containerColor = palette.card,
-            ) {
-                BOOK_CATEGORIES.forEach { name ->
-                    BookMenuRow(name, value == name) { expanded = false; onChange(name) }
+    EpInput(
+        value = value,
+        onValueChange = onChange,
+        maxLength = 30,
+        placeholder = "选择或输入",
+        minHeight = 44.dp,
+        clearable = true,
+        selectStyle = true,
+        trailing = {
+            Box {
+                Box(
+                    Modifier.size(44.dp).semantics {
+                        role = Role.Button
+                        contentDescription = "选择分类"
+                    }.epClickable { expanded = true },
+                    contentAlignment = Alignment.Center,
+                ) { WebGlyphIcon(WebGlyph.ChevronDown, palette.text3, size = 16.dp) }
+                DropdownMenu(
+                    expanded = expanded, onDismissRequest = { expanded = false },
+                    modifier = Modifier.widthIn(min = 170.dp).heightIn(max = 320.dp),
+                    containerColor = palette.card,
+                ) {
+                    BOOK_CATEGORIES.forEach { name ->
+                        BookMenuRow(name, value == name) { expanded = false; onChange(name) }
+                    }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable

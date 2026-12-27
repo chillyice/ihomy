@@ -62,6 +62,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.core.design.DialogSystemBars
 import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
@@ -119,6 +120,7 @@ internal fun AlbumPhotoCascade(
             decorFitsSystemWindows = false,
         ),
     ) {
+        DialogSystemBars()
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()

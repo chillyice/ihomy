@@ -20,7 +20,7 @@ case "$TARGET" in
     profile="${TARGET#web-}"
     export GROUPS_TO_CHECK="auth,$native,$hosted" MODES="$profile-dawn,$profile-dusk" ;;
   android-phone|android-tablet)
-    runner=("${android[@]}")
+    runner=("${android[@]}" --editor-probe)
     export GROUPS_TO_CHECK="auth,$native" ;;
   android-phone-dawn|android-phone-dusk|android-tablet-dawn|android-tablet-dusk)
     runner=("${android[@]}")

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import kotlin.math.floor
 
 // ---------- 页面脚手架(手机页头 + 平板居中主区 + 可选面包屑) ----------
@@ -667,13 +669,25 @@ fun EpBreadcrumb(label: String, onHome: () -> Unit) {
     }
 }
 
-// 与 Web 的 --overlay-scrim 共用六档色值。替换系统黑色遮罩，避免再次叠加一层。
+// Dialog 拥有独立的窗口。跟随应用主题，避免在浅色弹窗和照片页上绘制白色状态栏文字。
+@Composable
+internal fun DialogSystemBars(replaceDim: Boolean = false) {
+    val view = LocalView.current
+    val window = (view.parent as? DialogWindowProvider)?.window ?: return
+    val light = !LocalPalette.current.isDark
+    SideEffect {
+        if (replaceDim && window.attributes.dimAmount != 0f) window.setDimAmount(0f)
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = light
+        controller.isAppearanceLightNavigationBars = light
+    }
+}
+
+// 与 Web 的 --overlay-scrim 共用六档色值，避免再叠一层系统黑色遮罩。
 @Composable
 private fun dialogBackdrop(): Color {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return Color.Transparent
-    SideEffect {
-        if (window.attributes.dimAmount != 0f) window.setDimAmount(0f)
-    }
+    if (LocalView.current.parent !is DialogWindowProvider) return Color.Transparent
+    DialogSystemBars(replaceDim = true)
     return LocalPalette.current.dialogScrim
 }
 
@@ -691,9 +705,11 @@ fun EpDialog(
     val bg = if (palette.isWarm) palette.card else if (palette.isDark) palette.card else Color(0xFFFCF8F0)
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(dialogBackdrop()).padding(horizontal = 16.dp)) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().background(dialogBackdrop()).safeDrawingPadding().padding(horizontal = 16.dp),
+        ) {
             val top = maxHeight * 0.14f
             // 常规表单只滚动内容，保存和取消保持可见。极矮的键盘视口允许整窗滚动。
             val pinFooter = footer != null && maxHeight - top >= 240.dp
@@ -789,9 +805,11 @@ fun EpConfirmDialog(
     val amber = if (palette.isDark) Color(0xFFFFC107) else Color(0xFFE09800)
     Dialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(dialogBackdrop()).padding(horizontal = 16.dp)) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().background(dialogBackdrop()).safeDrawingPadding().padding(horizontal = 16.dp),
+        ) {
             val top = maxHeight * 0.18f
             Box(
                 modifier = Modifier.fillMaxSize().padding(top = top),
@@ -895,6 +913,26 @@ fun EpField(label: String, content: @Composable () -> Unit) {
 private val LocalFieldInDialog = staticCompositionLocalOf { false }
 
 @Composable
+internal fun epFieldBackground(): Color {
+    val palette = LocalPalette.current
+    return when {
+        !LocalFieldInDialog.current || palette.isLiquid -> palette.card
+        palette.isDark -> Color.White.copy(alpha = 0.04f)
+        else -> Color(0xFFFFFDF8)
+    }
+}
+
+@Composable
+internal fun epFieldBorder(): Color {
+    val palette = LocalPalette.current
+    return when {
+        !LocalFieldInDialog.current || palette.isLiquid -> palette.border
+        palette.isDark -> Color(0xFFE8DCC8).copy(alpha = 0.12f)
+        else -> Color(0xFFE4DDD0)
+    }
+}
+
+@Composable
 fun EpInput(
     value: String,
     onValueChange: (String) -> Unit,
@@ -916,6 +954,9 @@ fun EpInput(
     enabled: Boolean = true,
     showCount: Boolean = false,
     readOnly: Boolean = false,
+    textAlign: TextAlign = TextAlign.Start,
+    trailing: (@Composable () -> Unit)? = null,
+    selectStyle: Boolean = false,
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
@@ -924,16 +965,11 @@ fun EpInput(
     val borderColor = when {
         isError -> palette.danger
         focused -> palette.leaf
-        !dialog -> palette.border
-        palette.isDark -> Color(0xFFE8DCC8).copy(alpha = 0.12f)
-        else -> Color(0xFFE4DDD0)
+        selectStyle -> palette.border
+        else -> epFieldBorder()
     }
     val borderWidth = if (focused || isError) 2.dp else 1.dp
-    val inputBg = when {
-        !dialog -> palette.card
-        palette.isDark -> Color.White.copy(alpha = 0.04f)
-        else -> Color(0xFFFFFDF8)
-    }
+    val inputBg = if (selectStyle) palette.card else epFieldBackground()
     val placeholderColor = when {
         !dialog -> palette.text3
         palette.isDark -> Color(0xFFE8DCC8).copy(alpha = 0.35f)
@@ -964,6 +1000,7 @@ fun EpInput(
             color = palette.text,
             fontSize = 14.sp,
             lineHeight = 22.sp,
+            textAlign = textAlign,
             fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
         ),
         cursorBrush = SolidColor(palette.brand),
@@ -977,14 +1014,22 @@ fun EpInput(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = minHeight)
-                    .padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 8.dp),
+                    .padding(
+                        start = if (trailing != null && leading != null) 0.dp else 12.dp,
+                        end = if (trailing != null) 0.dp else 12.dp,
+                        top = if (singleLine) 0.dp else 8.dp,
+                        bottom = if (singleLine) 0.dp else 8.dp,
+                    ),
                 verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
             ) {
                 if (leading != null) {
                     leading()
                     Spacer(modifier = Modifier.width(6.dp))
                 }
-                Box(modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.TopStart,
+                ) {
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
@@ -1015,6 +1060,10 @@ fun EpInput(
                             .padding(start = 6.dp)
                             .epClickable { onValueChange("") },
                     )
+                }
+                if (trailing != null) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    trailing()
                 }
             }
         },
@@ -1099,6 +1148,7 @@ fun EpRadio(
     onClick: () -> Unit,
     enabled: Boolean = true,
     minHeight: Dp = 32.dp,
+    trailingGap: Dp = 30.dp,
 ) {
     val palette = LocalPalette.current
     val radioColor = if (palette.isDark) {
@@ -1108,7 +1158,7 @@ fun EpRadio(
     }
     Row(
         modifier = Modifier
-            .padding(end = 30.dp)
+            .padding(end = trailingGap)
             .heightIn(min = minHeight)
             .semantics {
                 role = Role.RadioButton
@@ -1137,7 +1187,7 @@ fun EpRadio(
         }
         Text(
             text = label,
-            color = if (enabled) palette.text else palette.text3,
+            color = if (!enabled) palette.text3 else if (selected) palette.brand else palette.text,
             fontSize = 14.sp,
             maxLines = 1,
         )

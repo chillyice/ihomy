@@ -30,8 +30,12 @@ import androidx.compose.ui.unit.sp
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpDialog
+import top.ihomy.app.nativeclient.core.design.EpGlyph
+import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
+import top.ihomy.app.nativeclient.core.design.epFieldBackground
+import top.ihomy.app.nativeclient.core.design.epFieldBorder
 import java.time.YearMonth
 import java.util.Calendar
 import java.util.Locale
@@ -86,8 +90,8 @@ internal fun BookDateField(
     val palette = LocalPalette.current
     val context = LocalContext.current
     val shape = RoundedCornerShape(10.dp)
-    val inputBg = palette.card
-    val borderColor = palette.border
+    val inputBg = epFieldBackground()
+    val borderColor = epFieldBorder()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -99,6 +103,8 @@ internal fun BookDateField(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        EpGlyphIcon(EpGlyph.Calendar, palette.text3, size = 16.dp)
+        Spacer(Modifier.width(6.dp))
         Text(
             text = value.takeIf { it.isNotBlank() } ?: placeholder,
             color = if (value.isNotBlank()) palette.text else palette.text3,
@@ -118,7 +124,6 @@ internal fun BookDateField(
             }
             Spacer(Modifier.width(4.dp))
         }
-        Text(text = "选择", color = palette.primary, fontSize = 13.sp)
     }
 }
 

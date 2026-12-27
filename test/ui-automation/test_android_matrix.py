@@ -106,6 +106,26 @@ class MatrixTests(unittest.TestCase):
                 matrix.wait_for_desktop(self.device, resized=False)
             shell.assert_not_called()
 
+    def test_editor_routes_require_the_actual_editor_with_shopping_selection(self):
+        for label, wrong, valid in (("wish-shopping", "愿望单 添加愿望", "添加愿望 购物清单 可见范围 保存"),
+                                    ("book-new", "记一笔 收入", "记一笔 金额 日期 转账 保存")):
+            for text in (wrong, valid):
+                tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{text}" /></hierarchy>')
+                _, flags = matrix.inspect_tree(tree, label, self.pkg)
+                self.assertEqual("unexpected-page" in flags, text == wrong)
+
+    def test_editor_clicks_never_tap_save_or_clear_the_original_category(self):
+        def tree(values):
+            parts = [f'<node package="{self.pkg}" text="{name}" bounds="[{i*10},40][{i*10+8},60]" />'
+                     for i, name in enumerate(["保存", "移除分类购物清单", *values])]
+            return ("<hierarchy>" + "".join(parts) + "</hierarchy>").encode()
+        states = [tree(row) for row in [["展开分类"], ["旅行", "收起分类"], ["移除分类旅行", "收起分类"],
+                                        ["移除分类旅行", "展开分类"], ["展开分类"]]]
+        with patch.object(self.device, "call", side_effect=states), patch.object(self.device, "shell") as shell:
+            self.device.probe_editor("wish-shopping")
+            events = [entry.args[0].split("input ")[-1].split(";")[0] for entry in shell.call_args_list]
+            self.assertEqual(events, ["tap 24 50", "tap 24 50", "tap 34 50", "tap 24 50", "keyevent 4"])
+
     def test_isolated_app_only(self):
         for serial, app in [("emulator-5554", "top.ihomy.app"), ("ABCD", self.pkg), ("emulator-5554", "top.ihomy.app.qa;id")]:
             with self.assertRaises(ValueError):

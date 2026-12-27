@@ -24,6 +24,7 @@ import top.ihomy.app.nativeclient.features.schedule.scheduleClassify
 import top.ihomy.app.nativeclient.features.schedule.scheduleInitialFilter
 import top.ihomy.app.nativeclient.features.schedule.scheduleListFilter
 import top.ihomy.app.nativeclient.features.tasks.taskActions
+import top.ihomy.app.nativeclient.features.wish.mergeWishCategories
 import top.ihomy.app.nativeclient.features.wish.wishCategories
 
 class FamilyToolsParityTest {
@@ -128,6 +129,11 @@ class FamilyToolsParityTest {
 
     @Test
     fun shoppingAndCustomCategoriesSurviveEditingWithoutDuplicates() {
+        assertEquals(
+            listOf("购物清单", "茶叶", "春游"),
+            mergeWishCategories(listOf("购物清单", "茶叶"), " 茶叶， 春游 ,购物清单 "),
+        )
+        assertEquals(listOf("购物清单"), mergeWishCategories(listOf("购物清单"), ",， "))
         assertTrue(wishCategories(null).isEmpty())
         assertEquals(listOf("购物清单", "自定义"), wishCategories(" 购物清单, 自定义，购物清单,, "))
     }

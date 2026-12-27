@@ -13,7 +13,7 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d")
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
 DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004", "cascade": "/api/photo/cascade",
@@ -28,6 +28,7 @@ class Sandbox:
     def __init__(self, base, label):
         self.base = base
         self.plan_test = label == "item"
+        self.wish_test = label == "wish-shopping"
         self.fail_once = "/ruffle/ruffle.js" if label == "games-flash" else DETAILS.get(label)
         self.health_loads = 0
         self.pending = {}
@@ -40,6 +41,10 @@ class Sandbox:
             return route.fallback()
         path = urlsplit(request.url).path
         if request.method in ("GET", "HEAD"):
+            if self.wish_test and path == "/api/family/share-default":
+                assert path not in self.pending
+                self.pending[path] = route
+                return
             if path.startswith("/api/public/health/share/"):
                 self.health_loads += 1
                 if self.health_loads == 1:
@@ -75,7 +80,7 @@ class Sandbox:
             return route.fallback()
         action = (request.method, path)
         self.actions.append(action)
-        if path in (*DETAILS.values(), MAP_PATH, "/api/book", "/api/book/recurring", "/api/file/upload"):
+        if path in (*DETAILS.values(), MAP_PATH, "/api/wish", "/api/wish/73009/audience", "/api/book", "/api/book/recurring", "/api/file/upload"):
             if path in self.pending:
                 self.errors.append("duplicate write")
                 return reply(route)
@@ -245,6 +250,68 @@ def entry(page, sandbox, expect, today, recurring):
         assert sandbox.actions.count(("DELETE", template)) == 1
 
 
+def wish(page, sandbox, expect):
+    dialog = page.locator(".el-dialog:visible").filter(has=page.locator(".el-select")).last
+    title = dialog.locator(".el-input__inner").first
+    tags = dialog.locator(".el-select .el-tag")
+    category = dialog.locator(".el-select input").first
+    save = dialog.locator(".el-dialog__footer .el-button--primary")
+    expect(tags).to_have_count(1)
+    expect(tags.first).to_contain_text("购物清单")
+    expect(page.locator(".el-select-dropdown:visible")).to_have_count(0)
+    title.fill("  周末  ")
+    dialog.locator("textarea").fill("  备好行李  ")
+    dialog.locator(".el-select__wrapper").click()
+    page.locator(".el-select-dropdown__item:visible").get_by_text("数码设备", exact=True).click()
+    expect(tags).to_have_count(2)
+    tags.last.locator(".el-tag__close").click()
+    expect(tags).to_have_count(1)
+    if category.get_attribute("aria-expanded") != "true":
+        dialog.locator(".el-select__wrapper").click()
+    category.fill("旅行")
+    page.locator(".el-select-dropdown__item:visible").get_by_text("旅行", exact=True).click()
+    title.click()
+    expect(tags).to_have_count(2)
+    expect(tags.last).to_contain_text("旅行")
+    # 验证默认家庭还在加载时不能把空清单保存成亲友圈，也不能替换另一个选项。
+    visibility = dialog.locator(".el-radio")
+    expect(visibility).to_have_count(4)
+    visibility.nth(1).click()
+    expect(save).to_be_disabled()
+    defaults = sandbox.pending.pop("/api/family/share-default")
+    reply(defaults, {"families": [{"familyId": 81, "familyName": "家庭甲"}, {"familyId": 82, "familyName": "家庭乙"}],
+                     "targetFamilyIds": [81]})
+    families = dialog.locator(".ap-families .el-checkbox")
+    expect(families).to_have_count(2)
+    expect(families.first.locator("input")).to_be_checked()
+    families.first.click()
+    families.last.click()
+    expect(families.last.locator("input")).to_be_checked()
+    # 长分类不可写入。去掉超长项，再直接保存尚未按下回车的输入。
+    dialog.locator(".el-select__wrapper").click()
+    category.fill("长" * 51)
+    category.press("Enter")
+    expect(tags).to_have_count(3)
+    title.click()
+    save.click()
+    expect(page.locator(".el-message--warning").last).to_be_visible()
+    assert ("POST", "/api/wish") not in sandbox.actions
+    tags.last.locator(".el-tag__close").click()
+    category.fill("春游，旅行, 春游")
+    save.dblclick()
+    write = sandbox.held(page, "POST", "/api/wish")
+    data = write.request.post_data_json
+    assert data["category"] == "购物清单,旅行,春游" and data["visibility"] == "CIRCLE"
+    assert data["title"] == "周末" and data["reason"] == "备好行李"
+    assert save.is_disabled() and title.is_disabled() and families.last.locator("input").is_disabled()
+    reply(write, {"id": 73009})
+    audience = sandbox.held(page, "PUT", "/api/wish/73009/audience")
+    assert audience.request.post_data_json == {"targetFamilyIds": [82]}
+    reply(audience, {"targetCount": 1})
+    expect(title).not_to_be_visible()
+    assert sandbox.actions.count(("POST", "/api/wish")) == 1
+
+
 def cinema(page, sandbox, expect):
     play = page.locator(".actions .el-button--primary").first
     with page.expect_response(lambda r: urlsplit(r.url).path == "/api/video/73001/play-url") as response:
@@ -384,8 +451,26 @@ def mahjong3d(page, sandbox, expect):
     }""", arg=previous)
 
 
+def delay_webgl(page):
+    # WKWebView 首次进入页面时可能不止一次拿不到渲染上下文。只模拟图形资源尚未就绪，不替代真实绘制。
+    page.add_init_script("""(() => {
+        const proto = HTMLCanvasElement.prototype
+        const original = proto.getContext
+        let rejected = 0
+        proto.getContext = function(kind, ...args) {
+            if (kind === 'webgl2' && this.classList.contains('lab-renderer') && rejected < 2) {
+                window.rejectedScenes = ++rejected
+                if (rejected === 2) proto.getContext = original
+                return null
+            }
+            return original.call(this, kind, ...args)
+        }
+    })()""")
+
+
 def light_lab(page, sandbox, expect):
     page.wait_for_function(CONTENT_PROBES["tools-light-lab"], timeout=80000)
+    assert page.evaluate("window.rejectedScenes") == 2
     hud = page.locator(".light-lab .hud")
     hud.locator("input[max='90']").fill("28")
     canvas = page.locator(".light-lab-canvas canvas")
@@ -499,7 +584,7 @@ def run(args):
     modes = args.modes.split(",")
     if not set(modes) <= set(allowed):
         raise ValueError("未知设备")
-    checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "cinema-item": cinema,
+    checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "wish-shopping": wish, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
               "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d}
     labels = args.pages.split(",") if args.pages else list(checks)
@@ -523,6 +608,8 @@ def run(args):
                         # 服务器端令牌仍以真实时间计算，浏览器固定到上海本地凌晨以覆盖 UTC 跨日。
                         now = datetime.now(timezone(timedelta(hours=8))).replace(hour=0, minute=5)
                         page.clock.set_fixed_time(now)
+                    if label == "tools-light-lab":
+                        delay_webgl(page)
                     page.goto(base + ROUTES[label], wait_until="domcontentloaded")
                     if label == "book-new":
                         for recurring in (False, True):

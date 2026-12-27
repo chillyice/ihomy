@@ -11,7 +11,7 @@
   <div class="light-lab">
     <div ref="canvasRef" class="light-lab-canvas"></div>
 
-    <div v-if="!ready" class="hud">
+    <div v-if="!ready" class="hud" :data-scene-state="failed ? 'failed' : 'loading'">
       <button class="hud-back" @click="goBack" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
       <span role="status">{{ failed ? $t('common.loadFailed') : $t('common.loading') }}</span>
       <button v-if="failed" class="hud-btn" @click="start">{{ $t('common.retry') }}</button>
@@ -330,6 +330,9 @@ const failed = ref(false)
 let compactRenderer = false
 let startupTimer = null
 let recovering = false
+let retryCount = 0
+let readySince = 0
+const retryDelays = [900, 2400, 4800]
 let savedView = null
 let shadowSize = 2048
 
@@ -435,9 +438,14 @@ function init() {
   const w = container.clientWidth || window.innerWidth
   const h = container.clientHeight || window.innerHeight
 
-  compactRenderer = recovering || isMobile.value || isTablet.value
+  compactRenderer = recovering || isHostedPage || isMobile.value || isTablet.value
   shadowSize = recovering ? 512 : compactRenderer ? 1024 : 2048
-  renderer = new THREE.WebGLRenderer({ antialias: !compactRenderer })
+  const canvas = document.createElement('canvas')
+  canvas.className = 'lab-renderer'
+  // 首次建图时 WebKit 的 GPU 进程可能仍在恢复。每次只申请一个上下文，拿不到时不创建半成品场景。
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: !compactRenderer })
+  if (!context || context.isContextLost()) return false
+  renderer = new THREE.WebGLRenderer({ canvas, context, antialias: !compactRenderer })
   renderer.domElement.addEventListener('webglcontextlost', onContextLost)
   resizeRenderer(w, h)
   renderer.shadowMap.enabled = shadowOn.value
@@ -533,6 +541,7 @@ function init() {
   }
 
   loop()
+  return true
 }
 
 // 墙面极淡肌理:程序化噪点 bump 贴图(一次性生成,共享)
@@ -543,6 +552,7 @@ function getWallBumpTex() {
   const c = document.createElement('canvas')
   c.width = c.height = size
   const ctx = c.getContext('2d')
+  if (!ctx) return null
   const img = ctx.createImageData(size, size)
   for (let i = 0; i < img.data.length; i += 4) {
     const n = 128 + (Math.random() - 0.5) * 18
@@ -1246,6 +1256,7 @@ function onVisibility() {
 }
 
 function loop(now) {
+  if (!renderer) return
   rafId = requestAnimationFrame(loop)
   const nowMs = now || performance.now()
   const dt = lastFrameMs == null ? 0 : (nowMs - lastFrameMs) / 1000
@@ -1296,7 +1307,11 @@ function dispose() {
       mats.forEach((m) => m.dispose())
     }
   })
-  renderer?.dispose()
+  if (renderer) {
+    const gl = renderer.getContext()
+    renderer.dispose()
+    if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
   renderer?.domElement.removeEventListener('pointerdown', onPointerDown)
   renderer?.domElement.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('resize', onResize)
@@ -1361,15 +1376,16 @@ function onContextLost(event) {
 }
 
 function recoverRenderer() {
+  // 用户已正常操作过的场景再次中断时也有恢复机会。连续启动失败则有明确上限。
+  if (ready.value && performance.now() - readySince >= 5000) retryCount = 0
   ready.value = false
   dispose()
-  if (recovering || typeof WebGL2RenderingContext === 'undefined') {
+  if (retryCount >= retryDelays.length || typeof WebGL2RenderingContext === 'undefined') {
     failed.value = true
     return
   }
-  // 给 WebKit 的图形进程留出重启时间。自动降低一次缓冲区开销，仍失败时交由用户重试。
   recovering = true
-  startupTimer = setTimeout(prepareScene, 1500)
+  startupTimer = setTimeout(prepareScene, retryDelays[retryCount++])
 }
 
 function prepareScene() {
@@ -1381,8 +1397,10 @@ function prepareScene() {
     rafId = null
     if (!canvasRef.value) return
     try {
-      init()
+      if (!init()) return recoverRenderer()
+      if (!renderer) return
       if (renderer.getContext().isContextLost()) return recoverRenderer()
+      readySince = performance.now()
       ready.value = true
     } catch (error) {
       console.warn('[light-lab] renderer unavailable', error?.name)
@@ -1397,8 +1415,9 @@ function prepareScene() {
 
 function start() {
   if (startupTimer !== null || renderer) return
+  recovering = failed.value || savedView !== null
   failed.value = false
-  recovering = false
+  retryCount = 0
   prepareScene()
 }
 

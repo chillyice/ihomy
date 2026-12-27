@@ -34,12 +34,14 @@ TARGET = {
     "home": "家人动态|家庭动态|家庭首页|QA Family",
     "weather": "湿度|预报|气温|体感温度",
     "book": "账本|本月|收入|支出",
+    "book-new": r"(?=.*记一笔)(?=.*金额)(?=.*转账)(?=.*日期)(?=.*保存)",
     "plan": "日历|清单",
     "agenda": "近期|清单",
     "anniversary": "纪念日",
     "reminder": "日历|今天",
     "task": "悬赏|发布任务|我发布的",
     "wish": "愿望|心愿|购物",
+    "wish-shopping": r"(?=.*添加愿望)(?=.*购物清单)(?=.*可见范围)(?=.*保存)",
     "points": "签到|积分商城",
     "achievements": "成就|勋章",
     "loan": "利率|贷款金额|还款",
@@ -329,6 +331,7 @@ class ReviewDevice:
         self.adb = [adb_path, "-s", serial]
         self.pkg = package
         self.password_probe = False
+        self.editor_probe = False
         self.activity = package + "/top.ihomy.app.nativeclient.MainActivity"
         self.guard = (
             "dumpsys window displays | grep mCurrentFocus | grep -qF "
@@ -454,6 +457,59 @@ class ReviewDevice:
                     return words, png, ["morning"]
         return words, png, flags
 
+    def probe_editor(self, label):
+        """对真实弹窗做无写入的点击检查。只在已确认的控件中心点按，不提交或保存输入值。"""
+        def read():
+            command = f"{self.guard}; uiautomator dump --compressed /dev/tty 2>/dev/null; {self.guard}"
+            tree, _ = split_dump(self.call("exec-out", "sh", "-c", command), True)
+            if tree is None:
+                return []
+            return [n for n in tree.iter("node") if n.get("package") == self.pkg and n.get("password") != "true"]
+
+        def labels(nodes):
+            return {v for n in nodes for v in (n.get("text"), n.get("content-desc")) if v}
+
+        def wait_for(*values, absent=()):
+            end = time.monotonic() + 16
+            while True:
+                nodes = read()
+                words = labels(nodes)
+                if set(values) <= words and not words.intersection(absent):
+                    return nodes
+                if time.monotonic() >= end:
+                    raise RuntimeError(label + " 原生编辑操作没有产生预期状态 " + values[0])
+                time.sleep(0.4)
+
+        def tap(nodes, name):
+            matches = [n for n in nodes if name in (n.get("text"), n.get("content-desc")) and n.get("enabled") != "false"]
+            if len(matches) != 1:
+                raise RuntimeError(label + " 原生按钮不可点击或不唯一 " + name)
+            self.shell(f"{self.guard}; input tap {tap_position(matches[0])}; sleep .4")
+
+        if label == "book-new":
+            start = wait_for("增加10 元", "转账", "保存")
+            tap(start, "增加10 元")
+            added = wait_for("10.00", "减少10 元")
+            tap(added, "减少10 元")
+            changed = wait_for("0.01", "转账")
+            tap(changed, "转账")
+            moved = wait_for("转出账户", "转入账户", "支出")
+            tap(moved, "支出")
+            wait_for("账户", "0.01", absent=("转出账户", "转入账户"))
+        elif label == "wish-shopping":
+            start = wait_for("展开分类", "移除分类购物清单", absent=("旅行",))
+            tap(start, "展开分类")
+            options = wait_for("旅行", "收起分类")
+            tap(options, "旅行")
+            chosen = wait_for("移除分类旅行", "收起分类")
+            tap(chosen, "收起分类")
+            closed = wait_for("移除分类旅行", "展开分类", absent=("旅行",))
+            tap(closed, "移除分类旅行")
+            wait_for("移除分类购物清单", "展开分类", absent=("移除分类旅行",))
+        else:
+            raise ValueError("未知编辑弹窗")
+        self.shell(f"{self.guard}; input keyevent 4; sleep .4")
+
     def probe_password(self):
         def read():
             command = f"{self.guard}; uiautomator dump --compressed /dev/tty 2>/dev/null; {self.guard}"
@@ -555,6 +611,9 @@ class ReviewDevice:
         probed = label in ("login", "register") and not flags and self.password_probe
         if probed:
             self.probe_password()
+        editor = label in ("wish-shopping", "book-new") and not flags and self.editor_probe
+        if editor:
+            self.probe_editor(label)
         if png is not None:
             if struct.unpack_from(">II", png, 16) != PROFILES[mode.split("-")[0]][:2]:
                 raise RuntimeError("设备分辨率已变化")
@@ -562,7 +621,7 @@ class ReviewDevice:
         # 绝不持久化输入值、无障碍树、受保护页面内容或账号信息。
         summary = {
             "page": label, "mode": mode, "flags": flags, "protected": png is None,
-            "attempts": attempt, "passwordProbe": probed, "seconds": round(time.monotonic() - started, 1),
+            "attempts": attempt, "passwordProbe": probed, "editorProbe": editor, "seconds": round(time.monotonic() - started, 1),
         }
         (directory / (label + ".json")).write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
         print(mode, label, flags or "captured", summary["seconds"], flush=True)
@@ -651,6 +710,7 @@ def main():
     parser.add_argument("--theme", choices=["warm", "guangchen", "liquid"], default="warm")
     parser.add_argument("--pages", help="分组或页面代号，逗号分隔。省略时只检查模拟器。")
     parser.add_argument("--output", type=Path, help="仅保存脱敏截图和状态的本机目录")
+    parser.add_argument("--editor-probe", action="store_true", help="点按愿望分类和记账金额、转账控件，只操作临时草稿，不提交")
     parser.add_argument("--password-probe", action="store_true", help="在空白登录、注册表单检查样例输入、显示、隐藏及清空，不提交")
     parser.add_argument("--resume", action="store_true", help="仅补采缺失的页面")
     args = parser.parse_args()
@@ -659,6 +719,7 @@ def main():
         parser.error("未知屏幕配置")
     device = ReviewDevice(args.adb, args.serial, args.package)
     device.password_probe = args.password_probe
+    device.editor_probe = args.editor_probe
     if not args.pages:
         device.check()
         return 0
