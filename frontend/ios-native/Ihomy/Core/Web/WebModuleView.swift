@@ -354,7 +354,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
                 let preference = HostSessionHandler.appearance(theme)
                 _ = try? await webView.callAsyncJavaScript(
                     "window.dispatchEvent(new CustomEvent('ihomy-appearance', { detail: preference }))",
-                    arguments: ["preference": preference], in: nil, in: .page
+                    arguments: ["preference": preference], in: nil, contentWorld: .page
                 )
             }
             return

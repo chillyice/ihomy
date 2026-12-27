@@ -7,13 +7,21 @@ enum HostedSessionStart {
     enum Result: String { case stop, retry, manual }
 
     // 隔离的脚本世界不与页面共享变量，编辑器首帧和登录态检查共用同一份交互记录。
+    // WebKit 可把宿主执行的脚本当作激活手势。用文档启动时注册的实际交互与焦点判断。
     static func interactionGuard() -> WKUserScript {
         WKUserScript(source: """
-            window.ihomyStartupUntouched = true
-            for (const name of ['pointerdown', 'touchstart', 'keydown', 'beforeinput', 'input', 'compositionstart', 'paste', 'drop', 'wheel']) {
-                document.addEventListener(name, () => { window.ihomyStartupUntouched = false },
+            (() => {
+                let untouched = true
+                const stop = () => { untouched = false }
+                const events = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown', 'keyup',
+                                'beforeinput', 'input', 'compositionstart', 'paste', 'drop', 'wheel']
+                for (const name of events) document.addEventListener(name, stop,
                     { capture: true, once: true, passive: true })
-            }
+                window.ihomyStartupUntouched = () => {
+                    const focused = document.activeElement
+                    return untouched && !focused?.isContentEditable && !focused?.matches('input,textarea,select,iframe')
+                }
+            })()
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient)
     }
 
@@ -34,13 +42,13 @@ enum HostedSessionStart {
             })
         }
         if (!pending() || !root.querySelector(':scope > button:only-child')) return 'stop'
-        return window.ihomyStartupUntouched === true && !navigator.userActivation?.hasBeenActive &&
-            !document.activeElement?.matches('input,textarea,[contenteditable=true]') ? 'retry' : 'manual'
+        return window.ihomyStartupUntouched?.() === true ? 'retry' : 'manual'
         """
 
     static func inspect(_ view: WKWebView) async -> Result {
-        guard let value = try? await view.callAsyncJavaScript(check, arguments: [:], in: nil,
-                                                               in: .defaultClient) as? String else { return .stop }
+        // contentWorld: 选择带返回值的异步重载。省略回调的 in:in: 重载只返回 Void。
+        let result = try? await view.callAsyncJavaScript(check, arguments: [:], in: nil, contentWorld: .defaultClient)
+        guard let value = result as? String else { return .stop }
         return Result(rawValue: value) ?? .stop
     }
 }

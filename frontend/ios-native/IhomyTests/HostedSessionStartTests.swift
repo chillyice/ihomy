@@ -46,59 +46,36 @@ final class HostedSessionStartTests: XCTestCase {
         let view = try await document()
         try await check(view, """
             document.dispatchEvent(new Event('touchstart'))
-            window.ihomyStartupUntouched = true
+            window.ihomyStartupUntouched = () => true
             root.innerHTML = '<button>重试</button>'
             """, expect: .manual)
     }
 
-
-    // Verification branch only. Each view is a synthetic about:blank document.
-    func testReadSyntheticDocumentState() async throws {
+    func testEditorAndHostKeepInputWhenScriptsRunOrPageOverridesGuard() async throws {
         let view = try await document()
-        let rootJS = "document.getElementById('app').innerHTML = '<button>retry</button>'; true"
-        _ = try await view.evaluateJavaScript(rootJS)
-        let state = """
-            (() => {
-                const r = document.getElementById('app')
-                return JSON.stringify([document.readyState,!!r, r?.isConnected, r?.hasAttribute('data-v-app'),
-                    r?.childElementCount, r?.firstElementChild?.localName, r?.matches('#app'),
-                    !!r?.querySelector(':scope > button:only-child'), window.ihomyStartupUntouched,
-                    navigator.userActivation?.hasBeenActive, document.activeElement?.tagName])
-            })()
-            """
-        for world in [WKContentWorld.defaultClient, WKContentWorld.page] {
-            let name = world === WKContentWorld.page ? "page" : "client"
-            let kind = "SyntheticDOM " + name
-            do {
-                let v = try await view.evaluateJavaScript(state, in: nil, in: world)
-                print(kind, "eval", String(describing: v))
-            } catch { print(kind, "eval-error", error as NSError) }
-            for (index, script) in ["return 'retry'", "return " + state, """
-                        const root = document.getElementById('app')
-                        const pending = () => root?.isConnected && !root.hasAttribute('data-v-app')
-                        if (!pending()) return 'stop'
-                        if (!root.childElementCount) {
-                            await new Promise(resolve => {
-                                const done = () => { observer.disconnect(); clearTimeout(timer); resolve() }
-                                const observer = new MutationObserver(() => {
-                                    if (!pending() || root.childElementCount) done()
-                                })
-                                const timer = setTimeout(done, 30000)
-                                observer.observe(root, {childList:true, attributes:true, attributeFilter:['data-v-app']})
-                            })
-                        }
-                        if (!pending() || !root.querySelector(':scope > button:only-child')) return 'stop'
-                        return window.ihomyStartupUntouched === true && !navigator.userActivation?.hasBeenActive &&
-                            !document.activeElement?.matches('input,textarea,[contenteditable=true]') ? 'retry' : 'manual'
-                """].enumerated() {
-                do {
-                    let result = try await view.callAsyncJavaScript(script, arguments: [:], in: nil, in: world)
-                    print(kind, index, "async", String(describing: result), String(describing: result as? String))
-                } catch { print(kind, index, "async-error", error as NSError) }
-            }
-        }
-        let result = await HostedSessionStart.inspect(view)
-        print("SyntheticDOM Swift result", result.rawValue)
+        // 从真实脚本读到空数组，表示尚在等待画布。无返回值和交互后的停止判据都是 nil。
+        let before = await EditorFirstPaint.toolbar(in: view)
+        XCTAssertEqual(before, CGRect.zero)
+        try await check(view, "root.innerHTML = '<button>重试</button>'", expect: .retry)
+        try await check(view, """
+            const input = document.createElement('input')
+            document.body.append(input)
+            input.dispatchEvent(new Event('beforeinput', { bubbles: true }))
+            input.remove()
+            window.ihomyStartupUntouched = () => true
+            """, expect: .manual)
+        let after = await EditorFirstPaint.toolbar(in: view)
+        XCTAssertNil(after)
+    }
+
+    func testInteractionWhileWaitingForHostPreventsAutomaticReload() async throws {
+        let view = try await document()
+        try await check(view, """
+            setTimeout(() => {
+                document.dispatchEvent(new Event('keydown'))
+                root.append(document.createElement('button'))
+            }, 100)
+            """, expect: .manual)
     }
 
     func testGameCanRetryOnlyOnItsOriginalFirstNavigation() throws {
