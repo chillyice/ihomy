@@ -1,8 +1,22 @@
 import SwiftUI
 
+/// 桌面 Web 的两栏比例为 5:4。iPad 扣去侧栏后，按实际可用宽度判断。
+enum UnitToolLayout {
+    static let spacing: CGFloat = 16
+    static let cardPadding: CGFloat = 20
+
+    static func entryWidth(content: CGFloat, mobile: Bool, accessibility: Bool) -> CGFloat? {
+        let usable = content - spacing
+        // 对照表至少保留 320 点手机可用的 256 点行宽，长数值在行内换行。
+        guard !mobile, !accessibility, usable * 4 / 9 >= 256 + 2 * cardPadding else { return nil }
+        return usable * 5 / 9
+    }
+}
+
 /// 单位、初始选择和结果精度与 Web 的 UnitTool 保持一致。
 struct UnitToolView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selection = ToolsUnitSelection()
     @State private var input = "1"
 
@@ -15,9 +29,11 @@ struct UnitToolView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     toolbar
-                    if !env.layout.isMobileLayout && width > 780 {
-                        HStack(alignment: .top, spacing: 16) {
-                            entryPane(result).frame(width: (width - 2 * inset - 16) * 5 / 9)
+                    if let entryWidth = UnitToolLayout.entryWidth(content: width - 2 * inset,
+                                                                  mobile: env.layout.isMobileLayout,
+                                                                  accessibility: dynamicTypeSize.isAccessibilitySize) {
+                        HStack(alignment: .top, spacing: UnitToolLayout.spacing) {
+                            entryPane(result).frame(width: entryWidth)
                             comparisonPane(result)
                         }
                     } else {
@@ -80,7 +96,7 @@ struct UnitToolView: View {
 
     private func entryPane(_ result: ToolsUnitEngine.Result) -> some View {
         let palette = env.theme.palette
-        return CardBox(padding: 20) {
+        return CardBox(padding: UnitToolLayout.cardPadding) {
             VStack(alignment: .leading, spacing: 12) {
                 SectionTitle(title: "数值")
                 TextField("输入数字", text: $input)
@@ -147,7 +163,7 @@ struct UnitToolView: View {
 
     private func comparisonPane(_ result: ToolsUnitEngine.Result) -> some View {
         let palette = env.theme.palette
-        return CardBox(padding: 20) {
+        return CardBox(padding: UnitToolLayout.cardPadding) {
             VStack(alignment: .leading, spacing: 12) {
                 SectionTitle(title: "换算对照")
                 if result.values.isEmpty {
