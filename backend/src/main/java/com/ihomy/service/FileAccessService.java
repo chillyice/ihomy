@@ -1,5 +1,6 @@
 package com.ihomy.service;
 
+import com.ihomy.common.RecipeSteps;
 import com.ihomy.mapper.FileAccessMapper;
 import com.ihomy.security.AuthCookie;
 import com.ihomy.security.JwtUtils;
@@ -42,29 +43,38 @@ public class FileAccessService {
 
     /** 请求是否可读该文件 */
     public boolean allowed(HttpServletRequest request) {
-        if (authenticated(request)) return true;
         String path = pathOf(request);
-        return path != null && publicPath(path);
+        if (path == null) return false;
+        // 步骤媒体只供当前家庭预览和播放。即使被填作公开头像也不能走游客放行。
+        boolean recipe = RecipeSteps.isMediaPath(path);
+        if (authenticated(request, recipe ? path : null)) return true;
+        return !recipe && publicPath(path);
     }
 
     /** 登录态:SecurityContext(Bearer)或有效 cookie 令牌 */
-    private boolean authenticated(HttpServletRequest request) {
+    private boolean authenticated(HttpServletRequest request, String recipePath) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof LoginUser user)
-            return "ACTIVE".equals(privacy.accessState(user.getUserId(),user.getFamilyId()));
+            return matchesFamily(recipePath, user.getFamilyId())
+                    && "ACTIVE".equals(privacy.accessState(user.getUserId(),user.getFamilyId()));
 
         String token = authCookie.read(request);
         if (token == null) return false;
         try {
             Claims claims = jwtUtils.parse(token);
             String type = claims.get("type", String.class);
+            Long familyId = claims.get("familyId", Long.class);
             return ("ACCESS".equals(type) || "WALLPAPER".equals(type))
                     && !Boolean.TRUE.equals(claims.get("pwdChange"))
-                    && "ACTIVE".equals(privacy.accessState(Long.valueOf(claims.getSubject()),
-                            claims.get("familyId", Long.class)));
+                    && matchesFamily(recipePath, familyId)
+                    && "ACTIVE".equals(privacy.accessState(Long.valueOf(claims.getSubject()), familyId));
         } catch (Exception e) {
             return false; // 过期/篡改 → 游客
         }
+    }
+
+    private boolean matchesFamily(String recipePath, Long familyId) {
+        return recipePath == null || RecipeSteps.belongsToFamily(recipePath, familyId);
     }
 
     /** 请求路径(去 context-path、URL 解码)→ 与库里存的 /files/... 直接比对 */

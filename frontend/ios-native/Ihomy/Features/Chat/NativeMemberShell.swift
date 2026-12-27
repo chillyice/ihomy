@@ -39,6 +39,7 @@ struct NativeMemberShell: View {
             case .me: route = router.mePath.last
             }
         }
+        if case .some(.kitchenRecipeEdit(_)) = route { return false }
         guard let path = route?.mobileWebPath else { return true }
         return !WebRouteResolver.isStandalone(path)
             && !MobileNavigation.isMobileGamePath(path)

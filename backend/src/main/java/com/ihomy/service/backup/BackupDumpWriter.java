@@ -1,5 +1,6 @@
 package com.ihomy.service.backup;
 
+import com.ihomy.common.RecipeSteps;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -178,10 +179,13 @@ public class BackupDumpWriter {
             try (ResultSet rs = ps.executeQuery()) {
                 ResultSetMetaData meta = rs.getMetaData();
                 int n = meta.getColumnCount();
+                int recipeSteps = -1;
                 StringBuilder cols = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) cols.append(',');
-                    cols.append('`').append(meta.getColumnLabel(i)).append('`');
+                    String column = meta.getColumnLabel(i);
+                    cols.append('`').append(column).append('`');
+                    if ("family_recipe".equals(table) && "steps".equals(column)) recipeSteps = i;
                 }
 
                 List<String> batch = new ArrayList<>(BATCH_ROWS);
@@ -193,7 +197,7 @@ public class BackupDumpWriter {
                         int type = meta.getColumnType(i);
                         Object value = rs.getObject(i);
                         row.append(BackupSql.literal(value, type));
-                        if (value instanceof String s) collectFileRef(s, fileRefs);
+                        if (value instanceof String s) collectFileRefs(s, i == recipeSteps, familyId, fileRefs);
                     }
                     row.append(')');
                     batch.add(row.toString());
@@ -217,7 +221,11 @@ public class BackupDumpWriter {
         }
     }
 
-    private static void collectFileRef(String value, Set<String> out) {
+    static void collectFileRefs(String value, boolean recipeSteps, Long familyId, Set<String> out) {
+        if (recipeSteps) {
+            for (String path : RecipeSteps.familyMedia(value, familyId)) out.add(path.substring("/files/".length()));
+            return;
+        }
         if (value == null || value.length() < 8) return;
         int idx = value.indexOf("/files/");
         if (idx != 0) return;
@@ -226,7 +234,12 @@ public class BackupDumpWriter {
         if (cut >= 0) ref = ref.substring(0, cut);
         cut = ref.indexOf('#');
         if (cut >= 0) ref = ref.substring(0, cut);
-        if (ref.length() > 7) out.add(ref.substring(7));
+        if (ref.length() <= 7) return;
+        if (familyId != null) {
+            if (ref.contains("\\") || ref.contains("//") || ref.contains("/../") || ref.contains("/./")) return;
+            if (RecipeSteps.isMediaPath(ref) && !RecipeSteps.belongsToFamily(ref, familyId)) return;
+        }
+        out.add(ref.substring(7));
     }
 
     /** 统计实际写入的压缩字节(关闭后 count 才完整,调用方在 try 外读取) */

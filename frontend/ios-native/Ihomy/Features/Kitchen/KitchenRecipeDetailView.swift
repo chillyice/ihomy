@@ -1,7 +1,6 @@
 import SwiftUI
-import AVKit
 
-/// 菜谱详情:封面与基础信息、素材/设备/步骤、计时与作者/家长编辑删除。
+/// 菜谱详情、计时与分步跟做。
 /// 对应 Web `RecipeDetail.vue`。
 struct KitchenRecipeDetailView: View {
     @Environment(AppEnvironment.self) private var env
@@ -16,6 +15,7 @@ struct KitchenRecipeDetailView: View {
     @State private var showDeleteConfirm = false
     @State private var didLoad = false
     @State private var revision = 0
+    @State private var guide: KitchenGuideStart?
 
     private var palette: ThemePalette { env.theme.palette }
     private var isCompact: Bool { env.layout.size.width <= 700 }
@@ -23,7 +23,7 @@ struct KitchenRecipeDetailView: View {
 
     private var ingredients: [KitchenRecipeIngredient] { recipe?.ingredientList ?? [] }
     private var equipment: [KitchenRecipeEquipment] { recipe?.equipmentList ?? [] }
-    private var steps: [KitchenRecipeStep] { recipe?.stepList ?? [] }
+    private var steps: [KitchenRecipeStep] { recipe?.stepList.filter(\.hasContent) ?? [] }
 
     private var canEdit: Bool {
         guard isLoggedIn, let recipe else { return false }
@@ -46,6 +46,14 @@ struct KitchenRecipeDetailView: View {
                 } else if let recipe {
                     headerCard(recipe, palette: palette)
                         .padding(.top, isCompact ? 14 : 20)
+                    if !steps.isEmpty {
+                        Button { guide = KitchenGuideStart(index: 0) } label: {
+                            Label("开始做菜", systemImage: "play.fill")
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                        }
+                        .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
+                        .padding(.top, 14)
+                    }
                     if isLoggedIn {
                         KitchenTimerView(recipe: timerText)
                             .padding(.top, 16)
@@ -79,6 +87,11 @@ struct KitchenRecipeDetailView: View {
         }
         .refreshable {
             await load()
+        }
+        .fullScreenCover(item: $guide) { start in
+            if let recipe, !steps.isEmpty {
+                KitchenRecipeFollow(name: recipe.name, steps: steps, ingredients: ingredients, equipment: equipment, start: start)
+            }
         }
         .confirmationDialog("确定删除这道菜谱吗？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("删除", role: .destructive) {
@@ -167,6 +180,7 @@ struct KitchenRecipeDetailView: View {
             if canEdit {
                 CinemaAudienceFlowLayout(spacing: 8) {
                     Button {
+                        didLoad = false
                         kitchenPush(env: env, route: .kitchenRecipeEdit(String(recipe.id)))
                     } label: {
                         HStack(spacing: 4) {
@@ -202,7 +216,7 @@ struct KitchenRecipeDetailView: View {
         .font(.system(size: 14))
     }
 
-    // MARK: - 素材 / 设备 / 步骤
+    // MARK: - 用料 / 厨具 / 步骤
 
     @ViewBuilder
     private func sections(_ recipe: KitchenRecipeDetail, palette: ThemePalette) -> some View {
@@ -262,7 +276,7 @@ struct KitchenRecipeDetailView: View {
 
     private func ingredientsBlock(_ palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            blockTitle(icon: "fork.knife", title: "素材", palette: palette)
+            blockTitle(icon: "fork.knife", title: "用料", palette: palette)
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: isCompact ? 140 : 180), spacing: 10)],
                 spacing: 10
@@ -290,7 +304,7 @@ struct KitchenRecipeDetailView: View {
 
     private func equipmentBlock(_ palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            blockTitle(icon: "cpu", title: "设备", palette: palette)
+            blockTitle(icon: "frying.pan", title: "厨具", palette: palette)
             CinemaAudienceFlowLayout(spacing: 10) {
                 ForEach(Array(equipment.enumerated()), id: \.offset) { _, eq in
                     HStack(spacing: 6) {
@@ -322,6 +336,7 @@ struct KitchenRecipeDetailView: View {
                             .frame(width: 32, height: 32)
                             .background(palette.brand, in: Circle())
                         VStack(alignment: .leading, spacing: 8) {
+                            KitchenStepNotes(step: step)
                             if !step.content.isEmpty {
                                 Text(step.content)
                                     .font(.system(size: 14))
@@ -337,8 +352,12 @@ struct KitchenRecipeDetailView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             }
                             if !step.video_url.isEmpty {
-                                KitchenStepVideoView(path: step.video_url)
+                                guideButton("播放视频", icon: "play.rectangle", index: index, media: step.video_url)
                             }
+                            if !step.audio_url.isEmpty {
+                                guideButton("播放语音", icon: "waveform", index: index, media: step.audio_url)
+                            }
+                            guideButton("从这一步跟做", icon: "arrow.right.circle", index: index)
                         }
                         .padding(.horizontal, 18)
                         .padding(.vertical, 14)
@@ -349,6 +368,17 @@ struct KitchenRecipeDetailView: View {
             }
         }
         .padding(.bottom, 30)
+    }
+
+    private func guideButton(_ title: String, icon: String, index: Int, media: String? = nil) -> some View {
+        Button { guide = KitchenGuideStart(index: index, media: media) } label: {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.leafInk)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .background(palette.leafWash, in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 数据与操作
@@ -386,112 +416,6 @@ struct KitchenRecipeDetailView: View {
             }
         } catch {
             env.showMobileToast(apiMessage(error), style: .error)
-        }
-    }
-}
-
-// MARK: - 步骤视频
-
-/// 步骤视频播放器:站内受保护 `/files/...` 视频先用令牌流式下载到临时文件再交由系统 AVPlayer 播放。
-private struct KitchenStepVideoView: View {
-    @Environment(AppEnvironment.self) private var env
-    let path: String
-
-    @State private var player: AVPlayer?
-    @State private var loading = true
-    @State private var failed = false
-    @State private var tempURL: URL?
-
-    private var palette: ThemePalette { env.theme.palette }
-
-    var body: some View {
-        Group {
-            if let player {
-                VideoPlayer(player: player)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 230)
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            } else if loading {
-                ZStack {
-                    palette.backgroundSecondary.opacity(0.45)
-                    ProgressView()
-                        .tint(palette.brand)
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 200)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            } else {
-                ZStack {
-                    palette.backgroundSecondary.opacity(0.45)
-                    VStack(spacing: 6) {
-                        Image(systemName: "video.slash")
-                            .font(.system(size: 22))
-                            .foregroundStyle(palette.textSecondary)
-                        Text("视频加载失败")
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 180)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-        }
-        .task(id: path) {
-            await prepare()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime)) { note in
-            guard let current = player?.currentItem, (note.object as? AVPlayerItem) === current else { return }
-            failed = true
-        }
-        .onDisappear {
-            player?.pause()
-            player = nil
-            if let tempURL {
-                try? FileManager.default.removeItem(at: tempURL)
-                self.tempURL = nil
-            }
-        }
-    }
-
-    @MainActor
-    private func prepare() async {
-        loading = true
-        failed = false
-        guard let url = AppConfig.fileURL(path) else {
-            failed = true
-            loading = false
-            return
-        }
-            let isExternal = !AppConfig.isSameOrigin(url)
-        if isExternal || !env.session.isLoggedIn {
-            player = AVPlayer(url: url)
-            loading = false
-            return
-        }
-        do {
-            guard let token = await env.session.validAccessToken() else {
-                throw APIError.business(code: 401, message: "登录状态已失效，请重新登录")
-            }
-            var request = URLRequest(url: url)
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            let (tmp, response) = try await env.http.urlSession.download(for: request)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                failed = true
-                loading = false
-                return
-            }
-            let ext = (path as NSString).pathExtension.isEmpty ? "mp4" : (path as NSString).pathExtension
-            let dest = FileManager.default.temporaryDirectory.appendingPathComponent("kitchen-step-\(UUID().uuidString).\(ext)")
-            try? FileManager.default.removeItem(at: dest)
-            try FileManager.default.moveItem(at: tmp, to: dest)
-            if let old = tempURL { try? FileManager.default.removeItem(at: old) }
-            tempURL = dest
-            player = AVPlayer(url: dest)
-            loading = false
-        } catch {
-            failed = true
-            loading = false
         }
     }
 }

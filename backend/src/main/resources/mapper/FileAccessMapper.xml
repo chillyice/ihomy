@@ -47,6 +47,8 @@
              FROM family_announcement a JOIN sys_family_info f ON a.family_id = f.id
              WHERE a.image_url = #{path} AND a.enabled = 1 AND f.is_public = 1 AND a.deleted = 0
         ) t
+        <!-- family_recipe.steps 的 image_url / video_url / audio_url 仅本家庭可读。 -->
+        WHERE #{path} NOT LIKE '/files/recipes/%'
     </select>
 
 </mapper>

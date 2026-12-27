@@ -71,6 +71,7 @@ import top.ihomy.app.nativeclient.core.design.mobileBar
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -383,12 +384,14 @@ fun MainShell(
         LocalOpenWebVersion provides { path, title -> pushRoute(NativeRoute.Web(path, title)) },
         LocalMorningSchedule provides { openWeb("/plan", "日程提醒") },
         LocalWebPathChanged provides { path -> webPath = path },
+        // 跨手机/平板断点时迁移同一个菜谱页面，保留系统相机回调、步骤草稿和跟做计时。
+        LocalRecipeHost provides remember(top) { movableContentOf<@Composable () -> Unit> { it() } },
         LocalMobileTabHasActive provides (hideTabBar || activeCode.isNotEmpty()),
     ) {
         ChatGlobalHost(
             onOpenWeb = openWeb,
             modifier = Modifier.fillMaxSize(),
-            standalone = NativeRoutes.isStandalone(routePath) || !isModuleEnabled(gates, "chat"),
+            standalone = top is NativeRoute.RecipeEdit || NativeRoutes.isStandalone(routePath) || !isModuleEnabled(gates, "chat"),
             immersive = immersive,
             routePath = routePath,
             routeName = routeName,
@@ -537,6 +540,7 @@ private fun PhoneContent(
 internal val LocalNavGates = staticCompositionLocalOf { FeatureGates(emptyMap(), "normal") }
 private val LocalOpenTabEditor = staticCompositionLocalOf<(() -> Unit)?> { null }
 private val LocalWebPathChanged = staticCompositionLocalOf<(String) -> Unit> { {} }
+private val LocalRecipeHost = staticCompositionLocalOf<@Composable (@Composable () -> Unit) -> Unit> { { it() } }
 
 @Composable
 private fun RouteScreen(
@@ -742,17 +746,21 @@ private fun RouteScreen(
             onOpenEdit = { id -> onPush(NativeRoute.RecipeEdit(id)) },
         )
         NativeRoute.KitchenIngredients -> KitchenIngredientsScreen(onBack = onBack, onOpenWeb = openWeb)
-        is NativeRoute.RecipeDetail -> RecipeDetailScreen(
-            recipeId = route.recipeId,
-            onBack = onBack,
-            onOpenWeb = openWeb,
-            onEdit = { onPush(NativeRoute.RecipeEdit(route.recipeId)) },
-        )
-        is NativeRoute.RecipeEdit -> RecipeEditScreen(
-            recipeId = route.recipeId,
-            onBack = onBack,
-            onOpenWeb = openWeb,
-        )
+        is NativeRoute.RecipeDetail -> LocalRecipeHost.current.invoke {
+            RecipeDetailScreen(
+                recipeId = route.recipeId,
+                onBack = onBack,
+                onOpenWeb = openWeb,
+                onEdit = { onPush(NativeRoute.RecipeEdit(route.recipeId)) },
+            )
+        }
+        is NativeRoute.RecipeEdit -> LocalRecipeHost.current.invoke {
+            RecipeEditScreen(
+                recipeId = route.recipeId,
+                onBack = onBack,
+                onOpenWeb = openWeb,
+            )
+        }
         is NativeRoute.Health -> HealthScreen(
             onBack = onBack,
             onOpenWeb = openWeb,

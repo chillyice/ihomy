@@ -3,6 +3,7 @@ import assistant from './assistant/en'
 import windowHome from './windowHome/en'
 import windowTools from './windowTools/en'
 import windowDisplay from './windowDisplay/en'
+import guide from './kitchenGuide/en'
 
 export default {
   gardenEntry: {
@@ -7502,6 +7503,7 @@ export default {
     gotIt: 'Got it',
   },
   kitchen: {
+    guide,
     title: 'Kitchen',
     placeholder: 'Recipes & tutorials (coming soon)',
     menu: 'Menu',

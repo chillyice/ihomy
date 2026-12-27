@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 菜谱表单:基础字段 + 三个 JSON 字段(素材/设备/步骤)。
+ * 菜谱表单，含用料、厨具和步骤三个 JSON 字段。
  * JSON 字段前端传 JSON 字符串,后端原样存库。
  */
 @Data
@@ -25,5 +25,8 @@ public class RecipeDTO {
     private String description;
     private String ingredients;
     private String equipment;
+    /** 每步可以包含 content、image_url、video_url、audio_url、ingredients、heat、timer_seconds。 */
     private String steps;
+    /** 支持原声、用料、火候及计时的编辑器传 2，旧版只读这类菜谱。 */
+    private Integer stepVersion;
 }

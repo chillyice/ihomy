@@ -3,6 +3,7 @@ package com.ihomy.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
+import com.ihomy.common.RecipeSteps;
 import com.ihomy.common.ResultCode;
 import com.ihomy.common.UserNames;
 import com.ihomy.dto.RecipeDTO;
@@ -115,8 +116,13 @@ public class RecipeService {
 
     /** 菜谱详情(含全部字段) */
     public Map<String, Object> detail(Long id, Long familyId) {
+        return detail(id, familyId, false);
+    }
+
+    public Map<String, Object> detail(Long id, Long familyId, boolean guest) {
         Recipe r = requireOwn(id, familyId);
         Map<String, Object> m = full(r);
+        if (guest) m.put("steps", RecipeSteps.guestView(r.getSteps()));
         SysUser author = r.getAuthorId() == null ? null : sysUserMapper.selectById(r.getAuthorId());
         m.put("authorName", UserNames.of(author));
         return m;
@@ -124,9 +130,10 @@ public class RecipeService {
 
     /** 新增菜谱 */
     public Recipe create(Long userId, Long familyId, RecipeDTO dto) {
+        if (familyId == null) throw new BizException(ResultCode.FORBIDDEN);
         Recipe r = new Recipe();
-        apply(r, dto);
         r.setFamilyId(familyId);
+        apply(r, dto);
         r.setAuthorId(userId);
         recipeMapper.insert(r);
         return r;
@@ -155,13 +162,14 @@ public class RecipeService {
     private Recipe requireOwn(Long id, Long familyId) {
         Recipe r = recipeMapper.selectById(id);
         if (r == null) throw new BizException(ResultCode.NOT_FOUND);
-        if (familyId != null && !familyId.equals(r.getFamilyId())) {
+        if (familyId == null || !familyId.equals(r.getFamilyId())) {
             throw new BizException(ResultCode.NOT_FOUND);
         }
         return r;
     }
 
     private void apply(Recipe r, RecipeDTO dto) {
+        RecipeSteps.validate(dto.getSteps(), r.getSteps(), dto.getStepVersion(), r.getFamilyId());
         r.setName(dto.getName());
         r.setCoverImage(dto.getCoverImage());
         r.setCuisine(dto.getCuisine() == null ? "OTHER" : dto.getCuisine());

@@ -86,9 +86,9 @@
     <!-- 网页端新版本提示(仅 Web):线上 dist 已更新就提示刷新,别让 PWA 预缓存拖着跑旧 bundle -->
     <WebUpdateBanner v-if="!isHostedPage && !isNative && routeReady" />
     <!-- 全局聊天浮窗(懒加载,内部自守卫:登录且非独立页);儿童模式不显示 -->
-    <ChatFloat v-if="!isHostedPage && !gate.locked && userStore.isLoggedIn && !userStore.isPureOps && !isChild" />
+    <ChatFloat v-if="!recipeShell && !isHostedPage && !gate.locked && userStore.isLoggedIn && !userStore.isPureOps && !isChild" />
     <!-- 上次在做:窄窗口电脑的续做浮卡 -->
-    <LastDoingFloat v-if="!isHostedPage && showDoingFloat" />
+    <LastDoingFloat v-if="!recipeShell && !isHostedPage && showDoingFloat" />
     <!-- 1:1 通话覆盖层(懒加载,内部自守卫登录态) -->
     <CallOverlay v-if="!gate.locked && userStore.isLoggedIn && !userStore.isPureOps" />
     <!-- 应用内更新弹窗(仅原生壳):懒加载,Web 端永不加载 Capacitor 运行时 -->
@@ -162,7 +162,17 @@ const isNative = isNativeApp()
 const localGardenReview = !isNative && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
 const devGardenReview = import.meta.env.DEV
 
-const { lightAvailable, isMobile, isWide } = useDevice()
+const { lightAvailable, isMobile: viewportMobile, isWide } = useDevice()
+// 录制或跟做时旋转设备只重排页内内容，替换外壳会销毁相机、草稿和倒计时。
+const recipeShell = ref(null)
+const isMobile = computed(() => recipeShell.value?.mobile ?? viewportMobile.value)
+provide('holdRecipeShell', () => {
+  const session = Symbol()
+  recipeShell.value = { session, mobile: isMobile.value }
+  return () => {
+    if (recipeShell.value?.session === session) recipeShell.value = null
+  }
+})
 const appStore = useAppStore()
 const userStore = useUserStore()
 const gate = useAgreement(userStore)

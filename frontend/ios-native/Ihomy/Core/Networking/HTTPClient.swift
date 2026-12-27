@@ -150,11 +150,41 @@ struct HTTPClient: Sendable {
         return try await execute(request)
     }
 
-    private func execute<T: Decodable>(_ request: URLRequest) async throws -> T {
+    /// 以固定大小的缓冲构建 multipart 文件，录制长视频时避免在内存中同时保留原片和请求体。
+    func uploadFile<T: Decodable>(_ path: String, source: URL, filename: String, mimeType: String, token: String) async throws -> T {
+        let boundary = "ihomy-\(UUID().uuidString)"
+        let body = FileManager.default.temporaryDirectory.appendingPathComponent(boundary)
+        guard source.isFileURL, filename.rangeOfCharacter(from: .newlines) == nil,
+              !filename.contains("\""), mimeType.rangeOfCharacter(from: .newlines) == nil,
+              FileManager.default.createFile(atPath: body.path, contents: nil) else { throw APIError.invalidURL }
+        defer { try? FileManager.default.removeItem(at: body) }
+        do {
+            let input = try FileHandle(forReadingFrom: source)
+            defer { try? input.close() }
+            let output = try FileHandle(forWritingTo: body)
+            defer { try? output.close() }
+            let header = "--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\nContent-Type: \(mimeType)\r\n\r\n"
+            try output.write(contentsOf: Data(header.utf8))
+            while let chunk = try input.read(upToCount: 256 * 1024), !chunk.isEmpty {
+                try Task.checkCancellation()
+                try output.write(contentsOf: chunk)
+            }
+            try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
+        }
+        var request = try makeRequest(method: "POST", path: path, query: [], body: nil, token: token)
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        return try await execute(request, upload: body)
+    }
+
+    private func execute<T: Decodable>(_ request: URLRequest, upload: URL? = nil) async throws -> T {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await urlSession.data(for: request)
+            if let upload {
+                (data, response) = try await urlSession.upload(for: request, fromFile: upload)
+            } else {
+                (data, response) = try await urlSession.data(for: request)
+            }
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch {

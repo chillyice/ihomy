@@ -76,6 +76,14 @@ final class APIClient {
         }
     }
 
+    /// 大文件单独从磁盘上传，仍由统一的会话续期和家庭切换保护包裹。
+    func uploadFile<T: Decodable>(_ path: String, source: URL, filename: String, mimeType: String) async throws -> T {
+        let http = self.http
+        return try await authorized { token in
+            try await http.uploadFile(path, source: source, filename: filename, mimeType: mimeType, token: token)
+        }
+    }
+
     func uploadVoid(
         _ path: String,
         query: [URLQueryItem] = [],
