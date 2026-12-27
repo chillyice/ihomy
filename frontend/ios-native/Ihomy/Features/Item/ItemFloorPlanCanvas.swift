@@ -53,7 +53,9 @@ struct ItemFloorPlanCanvas: View {
 
     @State private var viewScale: CGFloat = 1
     @State private var viewOffset: CGPoint = .zero
-    @State private var viewSize: CGSize = .zero
+    @State private var minimapOrigin: CGPoint?
+    @State private var minimapFolded = false
+    @GestureState private var minimapDrag: CGSize = .zero
     @State private var dragMode: ItemCanvasDrag = .none
     @State private var panMoved = false
     @State private var dragPolys: [Int64: [CGPoint]] = [:]
@@ -84,9 +86,8 @@ struct ItemFloorPlanCanvas: View {
 
     private var palette: ThemePalette { env.theme.palette }
 
-    private var canvasBackground: Color {
-        palette.isWarm ? Color(hex: 0xF6EFE4) : palette.backgroundSecondary
-    }
+    // Web 户型纸张在两种明暗模式下都保留暖底，按钮和小地图跟随主题。
+    private let canvasBackground = Color(hex: 0xF6EFE4)
 
     // 同层新增房间或家具后保留手动缩放，只在切换楼层或底图就绪时重新适配。
     private var fitKey: String {
@@ -95,7 +96,7 @@ struct ItemFloorPlanCanvas: View {
 
     var body: some View {
         GeometryReader { geo in
-            ZStack {
+            ZStack(alignment: .topLeading) {
                 Canvas { context, size in
                     drawCanvas(&context, size: size)
                 }
@@ -111,38 +112,25 @@ struct ItemFloorPlanCanvas: View {
                         .onEnded { _ in magStart = nil }
                 )
 
-                VStack {
-                    Spacer()
-                    HStack(alignment: .bottom) {
-                        minimap(size: geo.size)
-                        Spacer()
-                        zoomControls(size: geo.size)
-                    }
+                zoomControls(size: geo.size)
                     .padding(10)
-                }
+                minimap(size: geo.size)
             }
             .clipped()
             .onAppear {
-                viewSize = geo.size
-                fitToContent()
-                if let id = store.focusedItemId, itemAnchor(id) != nil { focusItem(id) }
                 if !pulse {
                     withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) { pulse = true }
                 }
             }
-            .onChange(of: geo.size) { _, newSize in
-                viewSize = newSize
-                fitToContent()
+            // 首帧直接用 GeometryReader 的尺寸，不回读本次回调中刚写入的 @State。
+            .onChange(of: geo.size, initial: true) { _, size in
+                restoreViewport(in: size)
             }
             .onChange(of: fitKey) { _, _ in
-                if store.focusToken > 0, let id = store.focusedItemId, itemAnchor(id) != nil {
-                    focusItem(id)
-                } else {
-                    fitToContent()
-                }
+                restoreViewport(in: geo.size)
             }
             .onChange(of: store.focusToken) { _, _ in
-                if let id = store.focusedItemId { focusItem(id) }
+                if let id = store.focusedItemId { focusItem(id, in: geo.size) }
             }
             .onChange(of: store.polyFinishToken) { _, _ in finishPoly() }
             .onChange(of: store.editMode) { _, editing in
@@ -256,7 +244,15 @@ struct ItemFloorPlanCanvas: View {
         return rect
     }
 
-    private func fitToContent() {
+    private func restoreViewport(in size: CGSize) {
+        if let id = store.focusedItemId, itemAnchor(id) != nil {
+            focusItem(id, in: size)
+        } else {
+            fitToContent(in: size)
+        }
+    }
+
+    private func fitToContent(in viewSize: CGSize) {
         guard viewSize.width > 0, viewSize.height > 0 else { return }
         guard let bounds = contentBounds(), bounds.width > 1, bounds.height > 1 else {
             withAnimation(.easeInOut(duration: 0.2)) {
@@ -272,7 +268,7 @@ struct ItemFloorPlanCanvas: View {
         }
     }
 
-    private func focusItem(_ id: Int64) {
+    private func focusItem(_ id: Int64, in viewSize: CGSize) {
         guard let anchor = itemAnchor(id), viewSize.width > 0 else { return }
         let targetScale = max(viewScale, 1.6)
         withAnimation(.easeInOut(duration: 0.28)) {
@@ -1208,63 +1204,121 @@ struct ItemFloorPlanCanvas: View {
 
     @ViewBuilder
     private func minimap(size: CGSize) -> some View {
-        if let bounds = contentBounds(), bounds.width > 1, bounds.height > 1 {
-            let box = CGSize(width: 120, height: 84)
-            Canvas { ctx, sz in
-                ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: sz), cornerRadius: 8), with: .color(palette.card.opacity(0.92)))
-                let k = min((sz.width - 12) / bounds.width, (sz.height - 12) / bounds.height)
-                let ox = (sz.width - bounds.width * k) / 2 - bounds.minX * k
-                let oy = (sz.height - bounds.height * k) / 2 - bounds.minY * k
-                let map = { (p: CGPoint) in CGPoint(x: p.x * k + ox, y: p.y * k + oy) }
-                for (_, poly) in baseRoomPolys where poly.count >= 3 {
-                    let p = screenPath(poly.map(map))
-                    ctx.fill(p, with: .color(Color(hex: 0xB88C6E, opacity: 0.25)))
-                    ctx.stroke(p, with: .color(Color(hex: 0x866448, opacity: 0.75)), lineWidth: 1)
+        if let bounds = contentBounds(),
+           let layout = ItemMinimapLayout(bounds: bounds, viewport: size, editing: store.editMode) {
+            let origin = layout.origin(minimapOrigin, folded: minimapFolded)
+            let proposed = CGPoint(x: origin.x + minimapDrag.width, y: origin.y + minimapDrag.height)
+            let position = layout.origin(proposed, folded: minimapFolded)
+            let panel = layout.panelSize(folded: minimapFolded)
+            VStack(spacing: 0) {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: panel.width, height: ItemMinimapLayout.buttonSize)
+                    .background(Color(hex: 0xB88C6E, opacity: 0.12))
+                    .contentShape(Rectangle())
+                    .gesture(minimapHandle(layout, origin: origin))
+                    .accessibilityElement()
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel(minimapFolded ? "展开小地图" : "收起小地图")
+                    .accessibilityHint("拖动可移动小地图")
+                    .accessibilityAction { minimapFolded.toggle() }
+                    .accessibilityIdentifier("item.minimap.toggle")
+                if !minimapFolded {
+                    minimapDrawing(layout)
                 }
-                for (_, rect) in furnitureRects {
-                    let r = CGRect(x: rect.minX * k + ox, y: rect.minY * k + oy, width: rect.width * k, height: rect.height * k)
-                    ctx.fill(Path(r), with: .color(Color(hex: 0x609080, opacity: 0.4)))
-                }
-                let vs = viewportWorldRect(size: size)
-                let vr = CGRect(x: vs.minX * k + ox, y: vs.minY * k + oy, width: vs.width * k, height: vs.height * k)
-                ctx.stroke(Path(vr), with: .color(palette.brand), lineWidth: 1.2)
             }
-            .frame(width: box.width, height: box.height)
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.border, lineWidth: 1))
+            .background(palette.card.opacity(0.96))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(palette.border, lineWidth: 1))
+            .shadow(color: .black.opacity(0.1), radius: 5, y: 2)
+            .offset(x: position.x, y: position.y)
         }
     }
 
+    private func minimapHandle(_ layout: ItemMinimapLayout, origin: CGPoint) -> some Gesture {
+        DragGesture(minimumDistance: 5, coordinateSpace: .global)
+            .updating($minimapDrag) { value, state, _ in state = value.translation }
+            .onEnded { value in
+                let moved = CGPoint(x: origin.x + value.translation.width, y: origin.y + value.translation.height)
+                minimapOrigin = layout.origin(moved, folded: minimapFolded)
+            }
+            .exclusively(before: TapGesture().onEnded { minimapFolded.toggle() })
+    }
+
+    private func minimapDrawing(_ layout: ItemMinimapLayout) -> some View {
+        let viewport = layout.rect(viewportWorldRect(size: layout.viewport))
+        return Canvas { ctx, size in
+            for (_, poly) in baseRoomPolys where poly.count >= 3 {
+                let p = screenPath(poly.map { layout.point($0) })
+                ctx.fill(p, with: .color(Color(hex: 0xB88C6E, opacity: 0.15)))
+                ctx.stroke(p, with: .color(Color(hex: 0x8B7355, opacity: 0.5)), lineWidth: 1)
+            }
+            for (_, rect) in furnitureRects {
+                let p = Path(layout.rect(rect))
+                ctx.fill(p, with: .color(Color(hex: 0xB04A3A, opacity: 0.2)))
+                ctx.stroke(p, with: .color(Color(hex: 0xB04A3A, opacity: 0.5)), lineWidth: 0.8)
+            }
+            for item in store.visibleFloorItems {
+                guard let anchor = anchor(for: item) else { continue }
+                let p = layout.point(anchor)
+                let dot = Path(ellipseIn: CGRect(x: p.x - 3, y: p.y - 3, width: 6, height: 6))
+                ctx.fill(dot, with: .color(Color(hex: 0xE0A030)))
+                ctx.stroke(dot, with: .color(.white), lineWidth: 1)
+            }
+            let visible = viewport.intersection(CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1))
+            if !visible.isNull {
+                ctx.fill(Path(visible), with: .color(palette.brand.opacity(0.08)))
+                ctx.stroke(Path(visible), with: .color(palette.brand), lineWidth: 2)
+            }
+        }
+        .frame(width: layout.mapSize.width, height: layout.mapSize.height)
+        .clipped()
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                .onChanged { value in
+                    viewOffset = layout.centeredOffset(at: value.location, viewScale: viewScale)
+                }
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("点按或拖动小地图定位")
+        .accessibilityIdentifier("item.minimap.map")
+    }
+
     private func zoomControls(size: CGSize) -> some View {
-        HStack(spacing: 6) {
-            canvasIconButton("minus.magnifyingglass") {
+        HStack(spacing: 0) {
+            canvasIconButton("minus.magnifyingglass", "缩小户型图") {
                 zoomBy(0.82, size: size)
             }
-            canvasIconButton("plus.magnifyingglass") {
+            canvasIconButton("plus.magnifyingglass", "放大户型图") {
                 zoomBy(1.22, size: size)
             }
-            canvasIconButton("arrow.up.left.and.arrow.down.right") {
-                fitToContent()
+            canvasIconButton("arrow.up.left.and.arrow.down.right", "显示完整户型") {
+                fitToContent(in: size)
             }
+            .accessibilityValue(String(format: "%.1f%%", viewScale * 100))
             if store.editMode {
-                canvasIconButton("arrow.uturn.backward") {
+                canvasIconButton("arrow.uturn.backward", "撤销编辑") {
                     Task { await store.undo() }
                 }
             }
         }
-        .padding(4)
+        .padding(2)
         .background(palette.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
     }
 
-    private func canvasIconButton(_ icon: String, action: @escaping () -> Void) -> some View {
+    private func canvasIconButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(palette.text)
-                .frame(width: 32, height: 32)
+                .frame(width: ItemMinimapLayout.buttonSize, height: ItemMinimapLayout.buttonSize)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private func zoomBy(_ factor: CGFloat, size: CGSize) {

@@ -50,6 +50,41 @@ struct ItemListView: View {
     }
 }
 
+#if DEBUG && targetEnvironment(simulator)
+struct ItemMapProbe: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var store: ItemStore?
+
+    var body: some View {
+        GeometryReader { geo in
+            Group {
+                if let store {
+                    ItemPageBody(store: store, initialSearch: false)
+                        .overlay(alignment: .bottom) {
+                            if env.layout.isMobileLayout {
+                                Color.gray.frame(height: MobileChromeMetrics.tabBarHeight)
+                            }
+                        }
+                } else {
+                    Text("准备测试户型")
+                }
+            }
+            .onChange(of: geo.size, initial: true) { _, size in
+                env.layout.update(size: size, idiom: UIDevice.current.userInterfaceIdiom)
+                guard store == nil else { return }
+                let fixture = ItemStore(env: env)
+                do {
+                    try fixture.loadMapFixture()
+                    store = fixture
+                } catch {
+                    assertionFailure(error.localizedDescription)
+                }
+            }
+        }
+    }
+}
+#endif
+
 // MARK: - 弹层目标
 
 private struct ItemHouseSheetTarget: Identifiable {
@@ -387,6 +422,7 @@ private struct ItemPageBody: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!store.floorReady && !store.editMode)
+                .accessibilityIdentifier(store.editMode ? "item.floor.done" : "item.floor.edit")
             }
         }
         .padding(.horizontal, mobile ? 10 : 16)
@@ -772,13 +808,18 @@ private struct ItemPageBody: View {
                     )
                     floorOverlays
                 }
+                .clipShape(RoundedRectangle(cornerRadius: mobile ? 12 : 0, style: .continuous))
+                .padding(.horizontal, mobile ? 12 : 0)
+                .padding(.top, mobile ? 8 : 0)
+                .padding(.bottom, mobile ? MobileChromeMetrics.pageBottomInset : 0)
             }
         }
     }
 
     private var floorOverlays: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack {
             VStack(spacing: 8) {
+                Spacer()
                 if store.floorLoading {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small).tint(palette.brand)
@@ -804,25 +845,25 @@ private struct ItemPageBody: View {
                     pendingBanner(text: "点击房间放置「\(f.displayName)」")
                 }
             }
-            .padding(.top, 10)
+            .padding(.bottom, 72)
             .frame(maxWidth: .infinity)
 
             if !store.floorDesigned && !store.editMode {
                 guideOverlay
             }
 
-            VStack {
-                Spacer()
-                HStack(alignment: .center) {
-                    floorsBar
+            if mobile || store.editMode || store.floors.count > 1 {
+                VStack {
                     Spacer()
-                    if mobile {
-                        mobileEditButton
+                    HStack(spacing: 6) {
+                        if store.editMode || store.floors.count > 1 { floorsBar }
+                        if mobile { mobileEditButton.fixedSize() }
+                        Spacer(minLength: 0)
                     }
+                    .padding(.leading, 8)
+                    .padding(.trailing, mobile ? 58 : 12)
+                    .padding(.bottom, 10)
                 }
-                .padding(.leading, mobile ? 8 : (store.editMode ? 10 : 12))
-                .padding(.trailing, 12)
-                .padding(.bottom, 10)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -901,6 +942,7 @@ private struct ItemPageBody: View {
                         Image(systemName: "slider.horizontal.3")
                         Text("工具")
                     }
+                    .frame(minHeight: 32)
                 }
                 .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                 Button {
@@ -910,8 +952,10 @@ private struct ItemPageBody: View {
                         Image(systemName: "checkmark")
                         Text("完成")
                     }
+                    .frame(minHeight: 32)
                 }
                 .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+                .accessibilityIdentifier("item.floor.done")
             }
         } else {
             Button {
@@ -922,8 +966,10 @@ private struct ItemPageBody: View {
                     Image(systemName: "pencil")
                     Text("编辑")
                 }
+                .frame(minHeight: 32)
             }
             .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+            .accessibilityIdentifier("item.floor.edit")
         }
     }
 
@@ -936,7 +982,7 @@ private struct ItemPageBody: View {
             Text("\(floor)F")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(selected ? palette.brandText : palette.textSecondary)
-                .frame(minWidth: 36, minHeight: 36)
+                .frame(minWidth: 36, minHeight: 44)
                 .padding(.horizontal, 4)
                 .background(selected ? palette.brand : palette.card, in: shape)
                 .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
@@ -946,45 +992,43 @@ private struct ItemPageBody: View {
     }
 
     private var floorsBar: some View {
-        HStack(spacing: 4) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 5) {
-                    ForEach(store.floors, id: \.self) { floor in
-                        floorButton(floor)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                ForEach(store.floors, id: \.self) { floor in
+                    floorButton(floor)
+                }
+                if store.editMode {
+                    floorIconButton("chevron.up", label: "上移", disabled: nextFloor(up: true) == nil) {
+                        if let target = nextFloor(up: true) {
+                            let current = store.currentFloor
+                            Task { await store.swapFloor(current, target) }
+                        }
                     }
-                }
-            }
-            .frame(maxWidth: mobile ? 150 : 240)
-
-            if store.editMode {
-                floorIconButton("chevron.up", label: "上移", disabled: nextFloor(up: true) == nil) {
-                    if let target = nextFloor(up: true) {
-                        let current = store.currentFloor
-                        Task { await store.swapFloor(current, target) }
+                    floorIconButton("chevron.down", label: "下移", disabled: nextFloor(up: false) == nil) {
+                        if let target = nextFloor(up: false) {
+                            let current = store.currentFloor
+                            Task { await store.swapFloor(current, target) }
+                        }
                     }
-                }
-                floorIconButton("chevron.down", label: "下移", disabled: nextFloor(up: false) == nil) {
-                    if let target = nextFloor(up: false) {
-                        let current = store.currentFloor
-                        Task { await store.swapFloor(current, target) }
+                    floorIconButton("pencil", label: "改楼层号", disabled: false) {
+                        renameFloorText = "\(store.currentFloor)"
+                        renameFloorTarget = store.currentFloor
                     }
-                }
-                floorIconButton("pencil", label: "改楼层号", disabled: false) {
-                    renameFloorText = "\(store.currentFloor)"
-                    renameFloorTarget = store.currentFloor
-                }
-                if store.floors.count > 1 {
-                    floorIconButton("trash", label: "删除楼层", disabled: false) {
-                        let count = store.roomsInHouse.filter { $0.floorValue == store.currentFloor }.count
-                        confirm = .deleteFloor(floor: store.currentFloor, roomCount: count)
+                    if store.floors.count > 1 {
+                        floorIconButton("trash", label: "删除楼层", disabled: false) {
+                            let count = store.roomsInHouse.filter { $0.floorValue == store.currentFloor }.count
+                            confirm = .deleteFloor(floor: store.currentFloor, roomCount: count)
+                        }
                     }
-                }
-                floorIconButton("plus", label: "添加楼层", disabled: false) {
-                    Task { await store.addFloor() }
+                    floorIconButton("plus", label: "添加楼层", disabled: false) {
+                        Task { await store.addFloor() }
+                    }
                 }
             }
         }
-        .padding(5)
+        .frame(maxWidth: store.editMode ? 440 : 240)
+        .frame(height: 44)
+        .padding(4)
         .background(palette.card.opacity(palette.isWarm ? 0.94 : 1), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(palette.border, lineWidth: 1))
         .shadow(color: Color.black.opacity(palette.isWarm ? 0.06 : 0.15), radius: 10, y: 4)
@@ -1003,7 +1047,7 @@ private struct ItemPageBody: View {
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(palette.textSecondary)
-                .frame(width: 30, height: 30)
+                .frame(width: 44, height: 44)
                 .background(palette.backgroundSecondary.opacity(0.8), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -1022,6 +1066,7 @@ private struct ItemPageBody: View {
                 Button("完成") {
                     showMobileTools = false
                 }
+                .accessibilityIdentifier("item.floor.closeTools")
                 .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
             }
             .padding(.horizontal, 14)

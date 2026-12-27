@@ -257,3 +257,59 @@ enum ItemGeometry {
         return String(format: "%.2f m", meters)
     }
 }
+
+/// 缩略图的绘制和手指定位使用同一变换，避免长条户型留白造成偏移。
+struct ItemMinimapLayout {
+    static let buttonSize: CGFloat = 44
+    let viewport: CGSize
+    let mapSize: CGSize
+    let scale: CGFloat
+    let offset: CGPoint
+    let bounds: CGRect
+    private let zoomRight: CGFloat
+
+    init?(bounds: CGRect, viewport: CGSize, editing: Bool) {
+        guard bounds.width > 1, bounds.height > 1 else { return nil }
+        // 左上留给缩放和撤销，底部留给楼层、编辑和聊天入口。
+        let right = (editing ? 4 : 3) * Self.buttonSize + 24
+        let width = min(168, viewport.width - right - 10, (viewport.height - 132) * 1.5)
+        guard width >= 60 else { return nil }
+        self.viewport = viewport
+        self.bounds = bounds
+        zoomRight = right
+        let size = CGSize(width: width, height: width * 2 / 3)
+        mapSize = size
+        let fit = ItemGeometry.fitTransform(content: bounds, viewSize: size)
+        scale = fit.scale
+        offset = fit.offset
+    }
+
+    func point(_ world: CGPoint) -> CGPoint {
+        ItemGeometry.screen(world, scale: scale, offset: offset)
+    }
+
+    func rect(_ world: CGRect) -> CGRect {
+        CGRect(origin: point(world.origin), size: CGSize(width: world.width * scale, height: world.height * scale))
+    }
+
+    func centeredOffset(at touch: CGPoint, viewScale: CGFloat) -> CGPoint {
+        let world = ItemGeometry.world(touch, scale: scale, offset: offset)
+        let x = min(max(world.x, bounds.minX), bounds.maxX)
+        let y = min(max(world.y, bounds.minY), bounds.maxY)
+        return CGPoint(x: viewport.width / 2 - x * viewScale, y: viewport.height / 2 - y * viewScale)
+    }
+
+    func panelSize(folded: Bool) -> CGSize {
+        CGSize(width: folded ? min(80, mapSize.width) : mapSize.width,
+               height: Self.buttonSize + (folded ? 0 : mapSize.height))
+    }
+
+    func origin(_ saved: CGPoint?, folded: Bool) -> CGPoint {
+        let size = panelSize(folded: folded)
+        let end = viewport.width - size.width - 10
+        let bottom = viewport.height - size.height - 78
+        let y = min(max(10, saved?.y ?? 10), bottom)
+        let x = min(max(y < 64 ? zoomRight : 10, saved?.x ?? end), end)
+        return CGPoint(x: x, y: y)
+    }
+}

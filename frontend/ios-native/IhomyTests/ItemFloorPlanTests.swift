@@ -67,6 +67,50 @@ final class ItemFloorPlanTests: XCTestCase {
         XCTAssertEqual(store.floorPlan?.safeRooms.first?.id, 23)
     }
 
+    func testMinimapTapCentersTheSamePointAtEveryZoomAndClampsLetterboxing() throws {
+        for room in [CGRect(x: -310, y: 120, width: 820, height: 95),
+                     CGRect(x: 70, y: -90, width: 95, height: 620)] {
+            let size = CGSize(width: 366, height: 540)
+            let map = try XCTUnwrap(ItemMinimapLayout(bounds: room, viewport: size, editing: false))
+            let target = CGPoint(x: room.minX + 30, y: room.maxY - 5)
+            for scale: CGFloat in [0.08, 1, 2.4, 12] {
+                let offset = map.centeredOffset(at: map.point(target), viewScale: scale)
+                let screen = ItemGeometry.screen(target, scale: scale, offset: offset)
+                XCTAssertEqual(screen.x, size.width / 2, accuracy: 0.001)
+                XCTAssertEqual(screen.y, size.height / 2, accuracy: 0.001)
+                let corner = map.centeredOffset(at: .zero, viewScale: scale)
+                XCTAssertEqual(corner.x, size.width / 2 - room.minX * scale, accuracy: 0.001)
+                XCTAssertEqual(corner.y, size.height / 2 - room.minY * scale, accuracy: 0.001)
+            }
+        }
+    }
+
+    func testMinimapStaysClearOfControlsAfterDragFoldAndResize() throws {
+        let room = CGRect(x: 20, y: 40, width: 500, height: 250)
+        for size in [CGSize(width: 296, height: 312), CGSize(width: 366, height: 596),
+                     CGSize(width: 902, height: 580), CGSize(width: 692, height: 192)] {
+            for editing in [false, true] {
+                let map = try XCTUnwrap(ItemMinimapLayout(bounds: room, viewport: size, editing: editing))
+                let zoom = CGRect(x: 10, y: 10, width: editing ? 180 : 136, height: 48)
+                let bottom = CGRect(x: 0, y: size.height - 70, width: size.width, height: 70)
+                for folded in [true, false] {
+                    let panel = map.panelSize(folded: folded)
+                    let initial = map.origin(nil, folded: folded)
+                    XCTAssertEqual(initial.x + panel.width, size.width - 10, accuracy: 0.001)
+                    XCTAssertEqual(initial.y, 10)
+                    for saved in [initial, .zero, CGPoint(x: -200, y: 74), CGPoint(x: 1340, y: 880)] {
+                        let frame = CGRect(origin: map.origin(saved, folded: folded), size: panel)
+                        XCTAssertTrue(CGRect(origin: .zero, size: size).contains(frame))
+                        XCTAssertFalse(frame.intersects(zoom))
+                        XCTAssertFalse(frame.intersects(bottom))
+                    }
+                }
+            }
+        }
+        XCTAssertNil(ItemMinimapLayout(bounds: room, viewport: CGSize(width: 210, height: 110), editing: true))
+        XCTAssertNil(ItemMinimapLayout(bounds: .zero, viewport: CGSize(width: 320, height: 490), editing: false))
+    }
+
     func testFirstFitUsesEightyFivePercentOnPhoneAndTablet() {
         let room = CGRect(x: -30, y: 120, width: 420, height: 310)
         for size in [CGSize(width: 350, height: 650), CGSize(width: 900, height: 530)] {
