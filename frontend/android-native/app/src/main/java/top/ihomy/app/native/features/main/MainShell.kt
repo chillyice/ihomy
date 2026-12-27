@@ -993,14 +993,13 @@ private fun PhoneTabBar(
 ) {
     val palette = LocalPalette.current
     val captureBorder = captureRingColor(palette)
-    val liquid = palette.isLiquid
     val activeIndex = tabs.indexOfFirst { it.code == activeCode }
     val currentPick by rememberUpdatedState(onPick)
     Column(modifier = Modifier.fillMaxWidth().mobileBar(palette, top = false)) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (liquid) 62.dp else 56.dp),
+                .height(56.dp),
         ) {
             val slotWidth = maxWidth / tabs.size.coerceAtLeast(1)
             val indicatorX by animateDpAsState(
@@ -1010,18 +1009,18 @@ private fun PhoneTabBar(
             if (activeIndex in tabs.indices && !tabs[activeIndex].capture) {
                 Box(
                     modifier = Modifier
-                        .offset(x = indicatorX, y = if (liquid) 8.dp else 0.dp)
+                        .offset(x = indicatorX)
                         .width(slotWidth)
-                        .height(if (liquid) 46.dp else 3.dp)
+                        .height(3.dp)
                         .align(Alignment.TopStart),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(if (liquid) slotWidth * 0.56f else 28.dp)
+                            .width(28.dp)
                             .fillMaxHeight()
-                            .clip(if (liquid) RoundedCornerShape(22.dp) else RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
-                            .background(if (liquid) palette.brand.copy(alpha = 0.16f) else palette.leaf),
+                            .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
+                            .background(palette.leaf),
                     )
                 }
             }
@@ -1074,7 +1073,7 @@ private fun PhoneTabBar(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .offset(y = if (liquid) (-5).dp else (-14).dp)
+                                        .offset(y = (-14).dp)
                                         .size(50.dp)
                                         .shadow(
                                             elevation = 8.dp,

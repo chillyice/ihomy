@@ -73,23 +73,45 @@ struct WallpaperLayout {
 }
 
 /// 独立产品页自己的主题偏好(不跟随站点 `ihomy-theme`,缺省暖居 + 自动晨暮)。
-private struct WpThemePref: Codable {
+struct WpThemePref: Codable {
     var theme: String = "warm"
     var mode: String = "dawn"
     var autoMode: Bool = true
+
+    static func load(defaults: UserDefaults = .standard) -> Self {
+        guard let raw = defaults.string(forKey: wpThemeKey),
+              var pref = try? JSONDecoder().decode(Self.self, from: Data(raw.utf8)) else {
+            return Self()
+        }
+        let resolved = IhomyThemeID.resolve(pref.theme).rawValue
+        if pref.mode != "dawn" && pref.mode != "dusk" { pref.mode = "dawn" }
+        if resolved != pref.theme {
+            pref.theme = resolved
+            pref.save(defaults: defaults)
+        }
+        return pref
+    }
+
+    func save(defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(self) {
+            defaults.set(String(decoding: data, as: UTF8.self), forKey: wpThemeKey)
+        }
+    }
 }
 
-private func wpLoadThemePref() -> WpThemePref {
-    guard let raw = UserDefaults.standard.string(forKey: wpThemeKey),
-          let data = raw.data(using: .utf8),
-          let pref = try? JSONDecoder().decode(WpThemePref.self, from: data) else {
-        return WpThemePref()
+private struct WallpaperControlSurface: ViewModifier {
+    let palette: ThemePalette
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        if palette.isLiquid {
+            content.liquidSurface(in: shape, fallback: palette.card)
+        } else {
+            content
+                .background(palette.isWarm ? palette.cardSecondary : palette.card.opacity(0.74), in: shape)
+                .overlay(shape.stroke(palette.border, lineWidth: 1))
+        }
     }
-    var next = WpThemePref()
-    if IhomyThemeID(rawValue: pref.theme) != nil { next.theme = pref.theme }
-    if pref.mode == "dawn" || pref.mode == "dusk" { next.mode = pref.mode }
-    next.autoMode = pref.autoMode
-    return next
 }
 
 private func wpLoadWidgets(_ raw: String?) -> [String] {
@@ -126,7 +148,7 @@ struct WallpaperView: View {
     @Environment(\.dismiss) private var dismiss
 
     // 主题与晨暮(本页独立偏好,不改站点主题)
-    @State private var pref = wpLoadThemePref()
+    @State private var pref = WpThemePref.load()
 
     // 小组件启停与位置
     @State private var enabledWidgets: [String] = wpDefaultWidgets
@@ -174,7 +196,7 @@ struct WallpaperView: View {
     @State private var loginError = ""
 
     private var activeTheme: IhomyThemeID {
-        IhomyThemeID(rawValue: pref.theme) ?? .warm
+        IhomyThemeID.resolve(pref.theme)
     }
 
     private var activeMode: IhomyMode {
@@ -234,6 +256,7 @@ struct WallpaperView: View {
             .frame(width: geo.size.width, height: geo.size.height)
             .clipped()
         }
+        .environment(\.colorScheme, activeMode == .dusk ? .dark : .light)
         .ignoresSafeArea()
         .statusBarHidden(true)
         .toolbar(.hidden, for: .navigationBar)
@@ -1053,43 +1076,40 @@ struct WallpaperView: View {
                             .foregroundStyle(pal.textSecondary)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
-                            .background(segmentBackground(pal: pal), in: RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(pal.border, lineWidth: 1))
+                            .modifier(WallpaperControlSurface(palette: pal))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("返回")
                 }
                 HStack(spacing: 2) {
-                    ForEach(IhomyThemeID.allCases) { theme in
+                    ForEach(IhomyThemeID.available) { theme in
                         segButton(theme.title, on: activeTheme == theme) {
                             pref.theme = theme.rawValue
-                            saveThemePref()
+                            pref.save()
                         }
                     }
                 }
                 .padding(3)
-                .background(segmentBackground(pal: pal), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(pal.border, lineWidth: 1))
+                .modifier(WallpaperControlSurface(palette: pal))
 
                 HStack(spacing: 2) {
                     segButton("自动", on: pref.autoMode) {
                         pref.autoMode = true
-                        saveThemePref()
+                        pref.save()
                     }
                     segButton("晨", on: !pref.autoMode && pref.mode == "dawn") {
                         pref.autoMode = false
                         pref.mode = "dawn"
-                        saveThemePref()
+                        pref.save()
                     }
                     segButton("暮", on: !pref.autoMode && pref.mode == "dusk") {
                         pref.autoMode = false
                         pref.mode = "dusk"
-                        saveThemePref()
+                        pref.save()
                     }
                 }
                 .padding(3)
-                .background(segmentBackground(pal: pal), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(pal.border, lineWidth: 1))
+                .modifier(WallpaperControlSurface(palette: pal))
 
                 Button {
                     panelOpen.toggle()
@@ -1104,9 +1124,9 @@ struct WallpaperView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(3)
-                .background(segmentBackground(pal: pal), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(pal.border, lineWidth: 1))
+                .modifier(WallpaperControlSurface(palette: pal))
             }
+            .liquidControlGroup(pal.isLiquid)
         }
         .padding(narrow ? EdgeInsets(top: layout.controlsTop, leading: pad, bottom: 0, trailing: pad) : EdgeInsets(top: 0, leading: pad, bottom: pad, trailing: pad))
         .frame(
@@ -1118,13 +1138,6 @@ struct WallpaperView: View {
         .offset(y: controlsVisible ? 0 : 6)
         .animation(.easeInOut(duration: 0.45), value: controlsVisible)
         .allowsHitTesting(controlsVisible)
-    }
-
-    private func segmentBackground(pal: ThemePalette) -> AnyShapeStyle {
-        if pal.isWarm {
-            return AnyShapeStyle(pal.cardSecondary)
-        }
-        return AnyShapeStyle(pal.card.opacity(0.74))
     }
 
     private func segButton(_ label: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -1215,14 +1228,6 @@ struct WallpaperView: View {
 
     private var canGoBack: Bool {
         !env.router.mobilePath.isEmpty || !env.router.desktopPath.isEmpty
-    }
-
-    private func saveThemePref() {
-        let prefValue = WpThemePref(theme: pref.theme, mode: pref.mode, autoMode: pref.autoMode)
-        if let data = try? JSONEncoder().encode(prefValue),
-           let raw = String(data: data, encoding: .utf8) {
-            UserDefaults.standard.set(raw, forKey: wpThemeKey)
-        }
     }
 
     // MARK: - 未登录登录卡

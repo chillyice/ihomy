@@ -987,7 +987,7 @@ private data class LatLng(val lat: Double, val lng: Double)
 private val BAND_ALPHA = mapOf("civil" to 0.12f, "nautical" to 0.30f, "astronomical" to 0.48f, "night" to 0.66f)
 private val BAND_ALPHA_DARK = mapOf("civil" to 0.18f, "nautical" to 0.38f, "astronomical" to 0.56f, "night" to 0.74f)
 
-private fun bandRgb(isWarm: Boolean, isLiquid: Boolean, key: String): IntArray {
+private fun bandRgb(isWarm: Boolean, key: String): IntArray {
     val warm = mapOf(
         "civil" to intArrayOf(124, 108, 88),
         "nautical" to intArrayOf(86, 98, 126),
@@ -1000,28 +1000,18 @@ private fun bandRgb(isWarm: Boolean, isLiquid: Boolean, key: String): IntArray {
         "astronomical" to intArrayOf(40, 60, 104),
         "night" to intArrayOf(16, 26, 52),
     )
-    val liquid = mapOf(
-        "civil" to intArrayOf(96, 140, 210),
-        "nautical" to intArrayOf(64, 104, 176),
-        "astronomical" to intArrayOf(36, 62, 118),
-        "night" to intArrayOf(12, 22, 42),
-    )
-    val table = when {
-        isWarm -> warm
-        isLiquid -> liquid
-        else -> guangchen
-    }
+    val table = if (isWarm) warm else guangchen
     return table[key] ?: warm.getValue("civil")
 }
 
 private fun bandColor(key: String, palette: Palette): Color {
     if (key == "day") return Color.Transparent
-    val rgb = bandRgb(palette.isWarm, palette.isLiquid, key)
+    val rgb = bandRgb(palette.isWarm, key)
     val alpha = (if (palette.isDark) BAND_ALPHA_DARK else BAND_ALPHA)[key] ?: 0.2f
     return Color(rgb[0] / 255f, rgb[1] / 255f, rgb[2] / 255f, alpha)
 }
 
-private fun buildBandBitmap(ss: SolarSubsolar, isWarm: Boolean, isLiquid: Boolean, isDark: Boolean): Bitmap {
+private fun buildBandBitmap(ss: SolarSubsolar, isWarm: Boolean, isDark: Boolean): Bitmap {
     val w = MAP_W.toInt()
     val h = MAP_H.toInt()
     val pixels = IntArray(w * h)
@@ -1034,7 +1024,7 @@ private fun buildBandBitmap(ss: SolarSubsolar, isWarm: Boolean, isLiquid: Boolea
         cos(Math.toRadians(lng - ss.lng))
     }
     val keys = arrayOf("civil", "nautical", "astronomical", "night")
-    val cols = keys.map { bandRgb(isWarm, isLiquid, it) }
+    val cols = keys.map { bandRgb(isWarm, it) }
     val alphas = keys.map { key ->
         ((if (isDark) BAND_ALPHA_DARK else BAND_ALPHA)[key] ?: 0f) * 255f
     }
@@ -1143,8 +1133,8 @@ internal fun WeatherTerminatorMap(
     val focusPos = focus?.let { solarPosition(it.lat, it.lng, ss) } ?: SunPos(0.0, 0.0)
     val stage = twilightStage(focusPos.altitude)
     val stageTint = stageColor(stage)
-    val bandImage: ImageBitmap = remember(ss.lat, ss.lng, palette.isWarm, palette.isLiquid, palette.isDark) {
-        buildBandBitmap(ss, palette.isWarm, palette.isLiquid, palette.isDark).asImageBitmap()
+    val bandImage: ImageBitmap = remember(ss.lat, ss.lng, palette.isWarm, palette.isDark) {
+        buildBandBitmap(ss, palette.isWarm, palette.isDark).asImageBitmap()
     }
 
     val nowMin = localNowMinutes(astro.timezone, now)

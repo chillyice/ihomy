@@ -615,7 +615,7 @@ struct AuthLoginBackground: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            if !palette.isWarm {
+            if !palette.isWarm && !palette.isLiquid {
                 AuthLoginBlobs(dark: dark)
             }
         }
@@ -624,7 +624,7 @@ struct AuthLoginBackground: View {
     }
 
     private func gradientColors(palette: ThemePalette, dark: Bool) -> [Color] {
-        if dark || env.theme.theme == .liquid {
+        if dark || palette.isLiquid {
             return [palette.background, palette.backgroundSecondary, palette.card]
         }
         return [Color(hex: 0xEDE4D3), Color(hex: 0xE2D8C4), Color(hex: 0xD6CBB4)]
@@ -715,7 +715,7 @@ struct AuthLoginCardModifier: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        let radius = env.theme.theme == .liquid ? 30 : cornerRadius
+        let radius = palette.isLiquid ? 24 : cornerRadius
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         if palette.isWarm {
             content
@@ -726,9 +726,11 @@ struct AuthLoginCardModifier: ViewModifier {
                 .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
                 .shadow(color: WarmPaper.shadow(palette), radius: 20, x: 0, y: 12)
                 .shadow(color: WarmPaper.softShadow(palette), radius: 3, x: 0, y: 2)
+        } else if palette.isLiquid {
+            content.background(palette.card, in: shape)
         } else {
             content
-                .glassSurface(cornerRadius: radius, fill: palette.card)
+                .background(palette.card, in: shape)
                 .overlay(
                     shape.strokeBorder(
                         env.theme.mode == .dusk ? Color.white.opacity(0.12) : Color.white.opacity(0.5),

@@ -23,11 +23,6 @@ export const THEMES = {
     label: { zh: '光尘', en: 'Light & Dust' },
     meta: { dawn: '#EDE4D3', dusk: '#0F1A2E' },
   },
-  liquid: {
-    id: 'liquid',
-    label: { zh: '流动玻璃', en: 'Liquid Glass' },
-    meta: { dawn: '#DCE8FA', dusk: '#0B1424' },
-  },
   // 窗边主题已下线:只留条目给遗留样式(html.theme-window)与旧偏好识别,不再出现在主题选择里
   window: {
     id: 'window',
@@ -39,7 +34,7 @@ export const THEMES = {
 export const THEME_IDS = Object.keys(THEMES)
 
 // 可选主题(主题卡与壁纸页主题栏都只列这份);窗边已下线,旧偏好加载时回落到暖居
-export const SELECTABLE_THEME_IDS = ['warm', 'guangchen', 'liquid']
+export const SELECTABLE_THEME_IDS = ['warm', 'guangchen']
 
 export const DEFAULT_THEME = { theme: 'warm', mode: 'dawn', autoMode: true }
 
@@ -192,6 +187,7 @@ function beginModeSweep(root, prevDusk) {
 // sweep=false:首次接管时不做晨暮扫光(此时页面还没铺好,幕布只会白闪一下)
 export function applyTheme(state, { persist = true, sweep = true } = {}) {
   const t = { ...DEFAULT_THEME, ...state }
+  if (!SELECTABLE_THEME_IDS.includes(t.theme)) t.theme = DEFAULT_THEME.theme
   const root = document.documentElement
   const nextDusk = t.mode === 'dusk'
   const prevDusk = _current ? _current.mode === 'dusk' : null

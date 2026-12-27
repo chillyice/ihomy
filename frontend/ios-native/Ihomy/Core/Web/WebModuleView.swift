@@ -61,7 +61,7 @@ struct WebModuleView: View {
                     .frame(width: 160)
                 }
                 .padding(24)
-                .glassSurface(cornerRadius: 22, fill: palette.card)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .frame(maxHeight: .infinity)
             }
 
@@ -82,7 +82,7 @@ struct WebModuleView: View {
                     .frame(width: 160)
                 }
                 .padding(24)
-                .glassSurface(cornerRadius: 22, fill: palette.card)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .padding(.horizontal, 24)
                 .frame(maxHeight: .infinity)
             }
@@ -213,7 +213,7 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
 
     static func appearance(_ theme: ThemeStore, defaults: UserDefaults = .standard) -> [String: Any] {
         let locale = MobileLocale.resolve(defaults.string(forKey: MobileLocale.storageKey) ?? "")
-        return ["theme": theme.theme.rawValue, "mode": theme.mode.rawValue,
+        return ["theme": theme.theme.webTheme.rawValue, "mode": theme.mode.rawValue,
                 "autoMode": theme.autoMode, "locale": locale]
     }
     let scope: String

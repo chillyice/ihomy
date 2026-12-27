@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPinia } from 'pinia'
 import { useThemeStore } from '@/stores/theme'
-import { loadTheme, SELECTABLE_THEME_IDS, THEMES, THEME_STORAGE_KEY } from './index'
+import { applyTheme, loadTheme, SELECTABLE_THEME_IDS, THEMES, THEME_STORAGE_KEY } from './index'
 
-// 窗边主题已下线:可选集只列暖居/光尘/流动玻璃,旧偏好加载时要回落暖居(不能留着不可选的 theme-id)
 function stubStorage(raw) {
   const map = new Map()
   if (raw != null) map.set(THEME_STORAGE_KEY, raw)
@@ -30,20 +29,34 @@ it('光影预览跨越日落和日出时直接切换主题', () => {
 })
 
 describe('主题可选集', () => {
-  it('只列暖居/光尘/流动玻璃,窗边条目仍留给遗留样式', () => {
-    expect(SELECTABLE_THEME_IDS).toEqual(['warm', 'guangchen', 'liquid'])
+  it('只列暖居/光尘,窗边条目仍留给遗留样式', () => {
+    expect(SELECTABLE_THEME_IDS).toEqual(['warm', 'guangchen'])
     expect(THEMES.window).toBeTruthy()
+    expect(THEMES.liquid).toBeUndefined()
   })
 
-  it('旧偏好里的窗边在加载时回落暖居,晨暮与自动开关保留', () => {
-    stubStorage(JSON.stringify({ theme: 'window', mode: 'dusk', autoMode: false }))
+  it.each(['window', 'liquid'])('旧偏好里的 %s 在加载时回落暖居,晨暮与自动开关保留', (theme) => {
+    stubStorage(JSON.stringify({ theme, mode: 'dusk', autoMode: false }))
     expect(loadTheme()).toMatchObject({ theme: 'warm', mode: 'dusk', autoMode: false })
   })
 
   it('可选主题照常读回', () => {
     stubStorage(JSON.stringify({ theme: 'guangchen', mode: 'dawn', autoMode: true }))
     expect(loadTheme().theme).toBe('guangchen')
-    stubStorage(JSON.stringify({ theme: 'liquid', mode: 'dusk', autoMode: true }))
-    expect(loadTheme()).toMatchObject({ theme: 'liquid', mode: 'dusk' })
+  })
+
+  it('外部传入旧玻璃主题也不能激活或写回该主题', () => {
+    stubStorage()
+    const classList = { add: vi.fn(), remove: vi.fn(), toggle: vi.fn() }
+    const meta = { setAttribute: vi.fn() }
+    vi.stubGlobal('document', { documentElement: { classList }, querySelector: () => meta })
+    applyTheme({ theme: 'liquid', mode: 'dusk', autoMode: true }, { sweep: false })
+    expect(classList.add).toHaveBeenCalledWith('theme-warm')
+    expect(meta.setAttribute).toHaveBeenCalledWith('content', THEMES.warm.meta.dusk)
+    expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY))).toEqual({ theme: 'warm', mode: 'dusk', autoMode: true })
+    const store = useThemeStore(createPinia())
+    store.setTheme('guangchen')
+    store.setTheme('liquid')
+    expect(store.theme).toBe('guangchen')
   })
 })

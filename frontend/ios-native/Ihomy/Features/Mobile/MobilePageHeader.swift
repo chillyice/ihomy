@@ -39,7 +39,7 @@ struct MobilePageHeader<Right: View>: View {
     }
 
     private func headerContent(palette: ThemePalette, isDark: Bool) -> some View {
-        let titleColor: Color = isDark ? Color(hex: 0xE8DCC8) : palette.text
+        let titleColor: Color = isDark && !palette.isLiquid ? Color(hex: 0xE8DCC8) : palette.text
         return HStack(spacing: 4) {
             if showsBack {
                 Button(action: onBack) {
@@ -87,7 +87,24 @@ struct MobilePageHeader<Right: View>: View {
         .padding(.trailing, 12)
         .frame(height: MobileChromeMetrics.headerHeight)
         .frame(maxWidth: .infinity)
-        .background {
+        .modifier(MobileHeaderSurface(palette: palette, isDark: isDark))
+    }
+
+    private struct MobileHeaderSurface: ViewModifier {
+        let palette: ThemePalette
+        let isDark: Bool
+
+        func body(content: Content) -> some View {
+            if palette.isLiquid {
+                content
+                    .liquidSurface(in: Capsule(), fallback: palette.card)
+                    .padding(.horizontal, 12)
+            } else {
+                content.background { classicBackground }
+            }
+        }
+
+        private var classicBackground: some View {
             ZStack(alignment: .bottom) {
                 if palette.isWarm {
                     WarmClothBackground(palette: palette)
@@ -151,7 +168,7 @@ private struct MobilePageHeaderIconButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(isDark ? Color(hex: 0xE8DCC8) : palette.text)
+            .foregroundStyle(isDark && !palette.isLiquid ? Color(hex: 0xE8DCC8) : palette.text)
             .frame(width: 44, height: 44)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)

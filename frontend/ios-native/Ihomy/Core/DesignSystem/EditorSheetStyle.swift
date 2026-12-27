@@ -44,7 +44,7 @@ struct EditorSheetStyle: ViewModifier {
                 HStack(spacing: 12) {
                     Spacer(minLength: 0)
                     Button(cancelTitle) { dismiss() }
-                        .buttonStyle(WarmGhostButtonStyle(palette: palette))
+                        .modifier(EditorActionStyle(palette: palette, prominent: false))
                         .keyboardShortcut(.cancelAction)
                         .disabled(saving)
                     Button(action: save) {
@@ -54,19 +54,41 @@ struct EditorSheetStyle: ViewModifier {
                             Text(saveTitle)
                         }
                     }
-                    .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
+                    .modifier(EditorActionStyle(palette: palette, prominent: true))
                     .accessibilityLabel(saving ? "正在保存" : saveTitle)
                     .disabled(saving || !canSave)
                     .opacity(canSave || saving ? 1 : 0.6)
                 }
+                .liquidControlGroup(palette.isLiquid)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(palette.card)
+                .background(palette.isLiquid ? Color.clear : palette.card)
             }
             .background(palette.card.ignoresSafeArea())
             .tint(palette.brand)
             .toolbar(.hidden, for: .navigationBar)
             .interactiveDismissDisabled(saving)
+    }
+}
+
+private struct EditorActionStyle: ViewModifier {
+    let palette: ThemePalette
+    let prominent: Bool
+    @Environment(\.ihomyGlassEnabled) private var glassEnabled
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), palette.isLiquid && glassEnabled && !reduceTransparency {
+            if prominent {
+                content.buttonStyle(.glassProminent).controlSize(.large)
+            } else {
+                content.buttonStyle(.glass).controlSize(.large)
+            }
+        } else if prominent {
+            content.buttonStyle(WarmPrimaryButtonStyle(palette: palette))
+        } else {
+            content.buttonStyle(WarmGhostButtonStyle(palette: palette))
+        }
     }
 }
 
@@ -77,7 +99,7 @@ private struct EditorInputStyle: ViewModifier {
 
     func body(content: Content) -> some View {
         let dark = env.theme.mode == .dusk
-        let paper = env.theme.theme != .liquid
+        let paper = !palette.isLiquid
         let fill = dark ? Color.white.opacity(0.04) : Color(hex: 0xFFFDF8)
         let stroke = dark ? Color(hex: 0xE8DCC8, opacity: 0.12) : Color(hex: 0xE4DDD0)
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)

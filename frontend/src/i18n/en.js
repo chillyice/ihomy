@@ -597,7 +597,6 @@ export default {
   theme: {
     warm: 'Warm Dwelling',
     guangchen: 'Light & Dust',
-    liquid: 'Liquid Glass',
     window: 'By the Window',
     dawn: 'Dawn',
     dusk: 'Dusk',
@@ -11594,7 +11593,6 @@ export default {
     action: {
       themeWarm: 'Switch to Warm Dwelling theme',
       themeGuangchen: 'Switch to Light & Dust theme',
-      themeLiquid: 'Switch to Liquid Glass theme',
       themeWindow: 'Switch to By the Window theme',
       focusSearch: 'Focus page search',
     },

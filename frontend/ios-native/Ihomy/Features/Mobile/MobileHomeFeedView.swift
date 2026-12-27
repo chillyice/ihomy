@@ -145,7 +145,43 @@ struct MobileHomeFeedView: View {
 
     // MARK: - 吸顶筛选条
 
+    @ViewBuilder
     private func filterBar(_ palette: ThemePalette) -> some View {
+        if palette.isLiquid {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(filters) { entry in
+                        let selected = filter == entry.code
+                        Button {
+                            filter = entry.code
+                        } label: {
+                            Text(entry.label)
+                                .font(.subheadline.weight(selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? palette.brand : palette.text)
+                                .fixedSize()
+                                .padding(.horizontal, 12)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .background(selected ? palette.leafWash : Color.clear, in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 4)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+            .clipShape(Capsule())
+            .liquidSurface(in: Capsule(), fallback: palette.card)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+        } else {
+            classicFilterBar(palette)
+        }
+    }
+
+    private func classicFilterBar(_ palette: ThemePalette) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: palette.isWarm ? 8 : 22) {
                 ForEach(filters) { entry in

@@ -89,7 +89,7 @@ Ihomy/
     Config/AppConfig.swift
     Networking/              # HTTPClient、APIClient、APIEnvelope、APIError
     Auth/                    # SessionStore、KeychainStore、JWT、AuthModels
-    Theme/                   # ThemeStore、三主题六套色板
+    Theme/                   # ThemeStore、跨平台色板与 iOS 原生语义色
     DesignSystem/            # GlassSurface、表单与主按钮样式
     Models/                  # 各模块 DTO（随阶段补充）
   Features/
@@ -109,4 +109,4 @@ IhomyTests/                  # JWT / 响应包 / 会话与 401 重放单测
   `IHOMY_API_BASE = https:/$()/192.168.1.10:8080/api`（`//` 在 xcconfig 中是注释，用 `$()` 拆开）。
 - 主会话凭证只存 Keychain。App Group 的 `widget_token` 仅保存受限的 WIDGET 凭证，按账号和家庭验证。禁止将主会话、密码或令牌写入日志。
 - 后端契约沿用现有 REST 接口：成功码 0，业务失败 HTTP 200 + 非 0 业务码，鉴权 401 才清会话。
-- iOS 26 的 `glassEffect` 必须放在 `if #available(iOS 26.0, *)` 里，旧系统走 `ultraThinMaterial` 降级。
+- 仅 iOS / iPadOS 26 及以上原生客户端提供流动玻璃。设置和壁纸共用 `IhomyThemeID.available`，旧系统将历史选择迁移到暖居并保留晨暮偏好。系统降低透明度或关闭毛玻璃时使用实色控件，网页始终使用跨平台主题。

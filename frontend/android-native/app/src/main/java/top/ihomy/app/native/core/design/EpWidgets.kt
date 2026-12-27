@@ -916,7 +916,7 @@ private val LocalFieldInDialog = staticCompositionLocalOf { false }
 internal fun epFieldBackground(): Color {
     val palette = LocalPalette.current
     return when {
-        !LocalFieldInDialog.current || palette.isLiquid -> palette.card
+        !LocalFieldInDialog.current -> palette.card
         palette.isDark -> Color.White.copy(alpha = 0.04f)
         else -> Color(0xFFFFFDF8)
     }
@@ -926,7 +926,7 @@ internal fun epFieldBackground(): Color {
 internal fun epFieldBorder(): Color {
     val palette = LocalPalette.current
     return when {
-        !LocalFieldInDialog.current || palette.isLiquid -> palette.border
+        !LocalFieldInDialog.current -> palette.border
         palette.isDark -> Color(0xFFE8DCC8).copy(alpha = 0.12f)
         else -> Color(0xFFE4DDD0)
     }
@@ -999,7 +999,7 @@ fun EpInput(
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
     var focused by remember { mutableStateOf(false) }
-    val dialog = LocalFieldInDialog.current && !palette.isLiquid
+    val dialog = LocalFieldInDialog.current
     val borderColor = when {
         isError -> palette.danger
         focused -> palette.leaf

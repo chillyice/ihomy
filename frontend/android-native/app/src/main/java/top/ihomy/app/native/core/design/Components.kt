@@ -92,7 +92,7 @@ internal fun rememberTiledBrush(@DrawableRes resId: Int, tileDp: Int = 128): Bru
 /**
  * 页面大底,对应 web 暖居的纸纹承托面(`--home-paper-ground`):
  * 首页在 128dp 纤维上铺背景色薄纱。业务页使用书页色洗和右上角椭圆提亮。
- * 光尘用纯色 bg;流动玻璃用柔和渐变近似极光底。
+ * 光尘用纯色 bg。
  */
 @Composable
 fun Modifier.paperGround(
@@ -125,11 +125,6 @@ fun Modifier.paperGround(
                 }
             }
         }
-        palette.isLiquid -> background(
-            Brush.linearGradient(
-                listOf(palette.bg, palette.bg2, palette.card.copy(alpha = 0.9f)),
-            ),
-        )
         else -> background(palette.bg)
     }
 }
@@ -147,7 +142,6 @@ fun Modifier.clothBackground(palette: Palette = LocalPalette.current): Modifier 
             drawRect(brush = cloth, blendMode = BlendMode.Softlight)
         }
         palette.isWarm -> background(palette.card2)
-        palette.isLiquid -> background(palette.card.copy(alpha = 0.72f))
         palette.isDark -> background(palette.card.copy(alpha = 0.92f))
         else -> background(Color.White.copy(alpha = 0.92f))
     }
@@ -161,35 +155,11 @@ fun IhomyCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(
-        when {
-            palette.isWarm -> 16.dp
-            palette.isLiquid -> 18.dp
-            else -> 10.dp
-        },
-    )
+    val shape = RoundedCornerShape(if (palette.isWarm) 16.dp else 10.dp)
     val shadowColor = when {
         palette.isWarm && !palette.isDark -> Color(0x247A5A3C)
         palette.isDark -> Color(0x66000000)
-        palette.isLiquid -> Color(0x24183460)
         else -> Color(0x143A2E22)
-    }
-    val background = if (palette.isLiquid) {
-        Brush.verticalGradient(
-            listOf(palette.card.copy(alpha = 0.94f), palette.card2.copy(alpha = 0.88f)),
-        )
-    } else {
-        Brush.verticalGradient(listOf(palette.card, palette.card))
-    }
-    val borderBrush = if (palette.isLiquid) {
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (palette.isDark) 0.20f else 0.75f),
-                palette.border,
-            ),
-        )
-    } else {
-        Brush.verticalGradient(listOf(palette.border, palette.border))
     }
     val interaction = remember { MutableInteractionSource() }
     Column(
@@ -202,8 +172,8 @@ fun IhomyCard(
                 clip = false,
             )
             .clip(shape)
-            .background(background, shape)
-            .border(1.dp, borderBrush, shape)
+            .background(palette.card, shape)
+            .border(1.dp, palette.border, shape)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
@@ -411,14 +381,14 @@ private fun HeaderGlyphButton(glyph: EpGlyph, label: String, onClick: () -> Unit
     Box(
         modifier = Modifier
             .size(44.dp)
-            .clip(if (palette.isLiquid) CircleShape else RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp))
             .semantics { contentDescription = label }
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         EpGlyphIcon(
             glyph = glyph,
-            tint = if (palette.isDark && !palette.isLiquid) Color(0xFFE8DCC8) else palette.text,
+            tint = if (palette.isDark) Color(0xFFE8DCC8) else palette.text,
             size = 18.dp,
         )
     }
@@ -491,7 +461,7 @@ fun PageHeader(
     }
 
     val goHome = LocalGoHome.current
-    val headerOnDark = palette.isDark && !palette.isLiquid
+    val headerOnDark = palette.isDark
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -501,7 +471,7 @@ fun PageHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .then(if (palette.isLiquid) Modifier else Modifier.padding(start = 8.dp, end = 12.dp)),
+                .padding(start = 8.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {

@@ -376,13 +376,6 @@ fun WarmBlobColor(index: Int, palette: Palette): Color {
             4 -> Triple(154, 122, 92)
             else -> Triple(176, 140, 110)
         }
-        palette.isDark && palette.id == ThemePalettes.LIQUID -> when (index) {
-            1 -> Triple(50, 100, 220)
-            2 -> Triple(110, 80, 210)
-            3 -> Triple(30, 150, 160)
-            4 -> Triple(150, 70, 140)
-            else -> Triple(60, 120, 220)
-        }
         palette.isDark -> when (index) {
             1 -> Triple(201, 128, 122)
             2 -> Triple(201, 161, 110)
@@ -396,13 +389,6 @@ fun WarmBlobColor(index: Int, palette: Palette): Color {
             3 -> Triple(236, 192, 172)
             4 -> Triple(168, 201, 222)
             else -> Triple(192, 216, 168)
-        }
-        palette.id == ThemePalettes.LIQUID -> when (index) {
-            1 -> Triple(130, 180, 255)
-            2 -> Triple(190, 160, 255)
-            3 -> Triple(110, 215, 200)
-            4 -> Triple(255, 200, 220)
-            else -> Triple(160, 210, 255)
         }
         else -> when (index) {
             1 -> Triple(182, 199, 177)

@@ -54,7 +54,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -369,22 +368,10 @@ private fun PhoneFeedCard(
     val warm = palette.isWarm
     val dark = palette.isDark
     val paperKey = if (item.id != 0L) "${item.type}-${item.id}" else "${item.type}-${item.createdAt}"
-    val shape = RoundedCornerShape(if (palette.isLiquid) 20.dp else 14.dp)
+    val shape = RoundedCornerShape(14.dp)
 
     val surfaceModifier = when {
         warm -> Modifier.paintedPaper(paperFor(paperKey), palette)
-        palette.isLiquid -> Modifier
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (dark) 0.12f else 0.62f),
-                        palette.card.copy(alpha = if (dark) 0.34f else 0.56f),
-                    ),
-                ),
-                shape,
-            )
-            .border(1.dp, palette.border, shape)
         else -> Modifier
             .clip(shape)
             .background(if (dark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.6f))

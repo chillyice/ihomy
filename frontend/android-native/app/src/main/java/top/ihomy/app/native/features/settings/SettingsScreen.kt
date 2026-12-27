@@ -702,11 +702,7 @@ private fun SettingsSidebar(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
-    val radius = when {
-        palette.isWarm -> 16
-        palette.isLiquid -> 18
-        else -> 10
-    }
+    val radius = if (palette.isWarm) 16 else 10
     val shape = RoundedCornerShape(radius.dp)
     val shadowColor = if (palette.isDark) Color(0x66000000) else Color(0x1A3A2E22)
     Column(

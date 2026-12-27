@@ -1,7 +1,24 @@
+import Foundation
 import XCTest
 @testable import Ihomy
 
 final class WallpaperLayoutTests: XCTestCase {
+    func testWallpaperGlassPreferenceIsIndependentAndUsesAvailableThemes() {
+        let suite = "ihomy.tests.wallpaper.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("guangchen", forKey: "ihomy.theme")
+        WpThemePref(theme: "liquid", mode: "dusk", autoMode: false).save(defaults: defaults)
+        let pref = WpThemePref.load(defaults: defaults)
+        XCTAssertEqual(pref.theme, IhomyThemeID.resolve("liquid").rawValue)
+        XCTAssertEqual(pref.mode, "dusk")
+        XCTAssertFalse(pref.autoMode)
+        XCTAssertEqual(defaults.string(forKey: "ihomy.theme"), "guangchen")
+        let raw = defaults.string(forKey: wpThemeKey) ?? ""
+        let persisted = try? JSONDecoder().decode(WpThemePref.self, from: Data(raw.utf8))
+        XCTAssertEqual(persisted?.theme, pref.theme)
+    }
+
     func testPortraitWidgetsLeaveSpaceForClockAndControls() {
         for size in [
             CGSize(width: 320, height: 568), CGSize(width: 375, height: 667),

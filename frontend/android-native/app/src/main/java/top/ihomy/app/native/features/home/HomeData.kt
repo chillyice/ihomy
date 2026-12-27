@@ -33,7 +33,7 @@ import java.time.YearMonth
 import kotlin.math.max
 import kotlin.math.min
 
-/** 首页三套视图(暖居 / 光尘流动玻璃 / 手机动态)共用的数据、偏好与格式口径。 */
+/** 首页三套视图(暖居 / 光尘 / 手机动态)共用的数据、偏好与格式口径。 */
 
 internal sealed interface HomeLoad<out T> {
     data object Loading : HomeLoad<Nothing>
