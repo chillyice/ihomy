@@ -85,7 +85,10 @@ struct MacWebKit {
         window.makeFirstResponder(view)
         defer { window.close() }
 
-        let pages = [("login", "/login"), ("app", ""), ("commands", ""), ("help", "/help"), ("wallpaper", "/wallpaper")]
+        let pages = [
+            ("login", "/login"), ("app", ""), ("commands", ""), ("help", "/help"),
+            ("wallpaper", "/wallpaper"), ("graphics", "/mini-games/space-cadet/index.html")
+        ]
         for (step, path) in pages {
             print("Mac WebKit", mode, step)
             if !path.isEmpty {
@@ -116,7 +119,7 @@ struct MacWebKit {
                 }
             }
             guard completed == step else { throw Failure(step) }
-            if step == "commands" { continue }
+            if step == "commands" || step == "graphics" { continue }
             var capture: Data?
             for attempt in 0..<4 {
                 if attempt > 0 { try await Task.sleep(nanoseconds: 600_000_000) }

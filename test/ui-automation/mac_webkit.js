@@ -29,6 +29,32 @@ async function checkMacPage(step, mode) {
     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
     return hit && el.contains(hit)
   }
+  // 用系统 WebKit 区分文档加载和真实图形输出，不写入画布像素或创建账号。
+  if (step === 'graphics') {
+    check(location.pathname === '/mini-games/space-cadet/index.html', 'wrong local page')
+    check(window.AudioContext || window.webkitAudioContext, 'Web Audio unavailable')
+    await until(() => {
+      const doc = document
+      const canvas = doc?.getElementById('canvas')
+      if (!canvas?.hasAttribute('width') || !canvas.hasAttribute('height') || canvas.offsetWidth <= 40 ||
+          !doc.getElementById('status')?.hidden || doc.defaultView?.Module?.calledRun !== true) return false
+      const sample = doc.createElement('canvas')
+      sample.width = 16
+      sample.height = 12
+      const ctx = sample.getContext('2d')
+      if (!ctx) return false
+      ctx.drawImage(canvas, 0, 0, 16, 12)
+      const rgba = ctx.getImageData(0, 0, 16, 12).data
+      let bright = 0, dark = 0
+      for (let i = 0; i < rgba.length; i += 4) {
+          const value = Math.max(rgba[i], rgba[i + 1], rgba[i + 2])
+          if (value >= 70) bright++
+          if (value <= 45) dark++
+      }
+      return bright >= 4 && dark >= 4
+    }, 'graphics not painted')
+    return step
+  }
   const link = '.login-links a[href="/app"]'
   const toggle = 'details.app-android > summary'
   if (step === 'login') {

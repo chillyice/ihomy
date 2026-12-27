@@ -6,6 +6,7 @@ export function useFrameRecovery(frameEl, onReady) {
   const frameKey = ref(0)
   const frameLoaded = ref(false)
   const frameFailed = ref(false)
+  const needsAudio = ref(false)
   const delays = [1500, 5500]
   let attempts = 0
   let used = false
@@ -20,6 +21,7 @@ export function useFrameRecovery(frameEl, onReady) {
     dispose()
     frameLoaded.value = false
     frameFailed.value = false
+    needsAudio.value = false
     frameKey.value++
   }
 
@@ -74,14 +76,22 @@ export function useFrameRecovery(frameEl, onReady) {
           frameFailed.value = true
           return
         }
+        // HTML 默认的 300 × 150 画布可能一直是空的。初始化成功时引擎会主动设置绘图区大小。
+        const host = doc.defaultView
+        const startedEngine = status.hidden && host?.Module?.calledRun
+        const sized = canvas.hasAttribute('width') && canvas.hasAttribute('height') && canvas.width && canvas.height
         if (!status.hidden && /上下文丢失/.test(status.textContent)) {
           onLost()
-        } else if (status.hidden && doc.defaultView?.Module?.calledRun && canvas.width && canvas.height) {
+        } else if (startedEngine && sized) {
           clearTimeout(timeout)
           frameFailed.value = false
+          needsAudio.value = false
           frameLoaded.value = true
           readySince = performance.now()
           onReady()
+        } else if (startedEngine && !sized && !host.AudioContext && !host.webkitAudioContext && performance.now() - started > 1200) {
+          needsAudio.value = true
+          frameFailed.value = true
         } else if (!status.hidden && /载入失败/.test(status.textContent)) {
           frameFailed.value = true
         } else if (performance.now() - started < 120000) {
@@ -111,5 +121,5 @@ export function useFrameRecovery(frameEl, onReady) {
     { flush: 'post' },
   )
   onBeforeUnmount(() => dispose())
-  return { frameKey, frameLoaded, frameFailed, reloadFrame, markUsed }
+  return { frameKey, frameLoaded, frameFailed, needsAudio, reloadFrame, markUsed }
 }

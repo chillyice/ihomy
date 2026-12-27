@@ -1,4 +1,9 @@
 const pairs = {
+  frameNeedsAudio: [
+    '这个浏览器不支持 Web Audio，无法启动。请复制链接到支持音频的浏览器中打开。',
+    'This browser lacks Web Audio. Copy the link and open it in a browser with audio support.',
+  ],
+  frameCopyLink: ['复制链接', 'Copy link'],
   frameInterrupted: [
     '画面未能正常显示，重新加载会重置当前进度。',
     'The display was interrupted. Reloading will reset your current progress.',
