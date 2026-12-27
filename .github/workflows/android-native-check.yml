@@ -63,6 +63,7 @@ jobs:
           WK: ${{ inputs.webkit || contains(github.event.head_commit.message, '[webkit]') }}
           HOSTED: ${{ contains(github.event.head_commit.message, '[hosted]') }}
           AVDS: ${{ contains(github.event.head_commit.message, '[avds]') }}
+          PAINT_COMPARE: ${{ contains(github.event.head_commit.message, '[paint-probe]') }}
           ONLY_WEB: ${{ contains(github.event.head_commit.message, '[browsers]') }}
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
@@ -78,6 +79,8 @@ jobs:
               if not enabled("HOSTED"):
                   targets.extend(["android-phone", "android-tablet"])
               targets.extend(f"android-{device}-{mode}" for device in ("phone", "tablet") for mode in ("dawn", "dusk"))
+          if enabled("PAINT_COMPARE"):
+              targets=["android-phone-dawn","android-phone-dusk"]
           print("targets=" + json.dumps(targets))
           PY
       - name: Validate wrapper and use the original Gradle distribution on GitHub
@@ -153,6 +156,7 @@ jobs:
         target: ${{ fromJSON(needs.verify.outputs.targets) }}
     env:
       MODES: ${{ matrix.target == 'web' && 'phone-dawn,phone-dusk,tablet-dawn,tablet-dusk' || matrix.target == 'android-phone' && 'phone-dawn,phone-dusk' || matrix.target == 'android-tablet' && 'tablet-dawn,tablet-dusk' || '' }}
+      PAINT_COMPARE: ${{ contains(github.event.head_commit.message, '[paint-probe]') }}
       TARGET: ${{ matrix.target }}
       TZ: Asia/Shanghai
       PYTHONUNBUFFERED: 1
