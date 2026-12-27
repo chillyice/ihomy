@@ -8,6 +8,10 @@ private final class LayoutAgreementState: @unchecked Sendable {
     private let lock = NSLock()
     private var accepted = false
     private var listRequests = 0
+    private var sunRequests = 0
+
+    func recordSun() { lock.withLock { sunRequests += 1 } }
+    var sunReads: Int { lock.withLock { sunRequests } }
 
     func recordList() { lock.withLock { listRequests += 1 } }
     var vaultReads: Int { lock.withLock { listRequests } }
@@ -171,6 +175,14 @@ final class NativeLayoutTests: XCTestCase {
         let fixtures = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any])
         // 在主线程预先生成不可变的响应，URLProtocol 可以在不同线程处理并发请求。
         var samples = fixtures
+        // 固定测试家庭的午后场景。时间锚定本次运行，避免日期变化后整张日表过期。
+        let clock = Date().timeIntervalSince1970 * 1000
+        let peak: [String: Any] = ["time": "12:00", "epochMillis": clock - 8_400_000,
+                                  "altitude": 30.0, "azimuth": 180.0]
+        let current: [String: Any] = ["time": "14:20", "epochMillis": clock - 30_000,
+                                     "altitude": 22.8, "azimuth": 212.0]
+        samples["/public/sun-info"] = ["date": today, "timezone": "Asia/Shanghai",
+                                       "current": current, "timeline": [peak, current]] as [String: Any]
         // 瀑布接口只返回轻量照片，标题和描述可能不存在。
         let albums = try XCTUnwrap(samples["/album/list"] as? [[String: Any]])
         samples["/photo/cascade"] = try albums.map { album -> [String: Any] in
@@ -264,6 +276,8 @@ final class NativeLayoutTests: XCTestCase {
             let value = try XCTUnwrap(replies[path], path)
             return try decoder.decode(type, from: Data(value.utf8))
         }
+        let solar = try decode("/public/sun-info", WeatherSunInfo.self)
+        XCTAssertEqual(solar.lightingSlot(at: Date())?.altitude, 22.8)
         XCTAssertEqual(try decode("/vault/list", [VaultItem].self).first?.passwordMasked, "********")
         XCTAssertEqual(try decode("/diary/73004", DiaryItem.self).imagePaths.count, 4)
         XCTAssertFalse(try decode("/member/invite", [InviteCodeItem].self).isEmpty)
@@ -331,6 +345,7 @@ final class NativeLayoutTests: XCTestCase {
                 """
             } else {
                 var key = String(url.path.dropFirst(4))
+                if key == "/public/sun-info" { consent.recordSun() }
                 if key.hasPrefix("/vault/") {
                     guard key == "/vault/list", request.httpMethod == "GET" else {
                         XCTFail("保险箱入口只能读取脱敏列表")
@@ -552,7 +567,13 @@ final class NativeLayoutTests: XCTestCase {
             XCTAssertEqual(env.session.accountGate.phase, .ready)
             XCTAssertFalse(env.api.usesSiteOrigin)
             XCTAssertTrue(consent.isAccepted)
-            try await render(NativeMemberShell(), env: env, in: window, to: directory, name: prefix + "-home")
+            // 与 RootView 一样挂载全局光影。仅在该测试家庭跳过早安，离开时还原。
+            let dayKey = "ihomy:morning:last:\(env.session.familyScopeKey)"
+            let lastDay = UserDefaults.standard.object(forKey: dayKey)
+            SettingsLocalStore.setString(IhomyFormat.todayISO(), key: dayKey)
+            defer { UserDefaults.standard.set(lastDay, forKey: dayKey) }
+            try await render(NativeMemberShell().modifier(AutomaticDisplayModifier()),
+                             env: env, in: window, to: directory, name: prefix + "-home")
             // 通过真实路由解析和手机/平板外壳验证导航、底栏、安全区，避免单独渲染子视图漏掉这些差异。
             for (name, path) in pages {
                 let before = consent.vaultReads
@@ -564,7 +585,14 @@ final class NativeLayoutTests: XCTestCase {
                 if case .web = route { XCTFail("原生入口退回网页 " + path); continue }
                 env.router.pendingBaiduCallbackURL = route == .baiduCallback ? URL(string: "https://stub.invalid" + path) : nil
                 if tablet { env.router.desktopPath = [route] } else { env.router.mobilePath = [route] }
-                try await render(NativeMemberShell(), env: env, in: window, to: directory, name: "\(prefix)-\(name)")
+                let sunBefore = consent.sunReads
+                try await render(NativeMemberShell().modifier(AutomaticDisplayModifier()),
+                                 env: env, in: window, to: directory, name: "\(prefix)-\(name)")
+                if name == "tools-unit" && tablet {
+                    XCTAssertGreaterThan(consent.sunReads, sunBefore, "平板工具页没有加载日表")
+                } else if name == "tools-color" || name == "tools-unit" {
+                    XCTAssertEqual(consent.sunReads, sunBefore, "手机工具页和取色页不应加载光影")
+                }
                 let actual = tablet ? env.router.desktopPath : env.router.mobilePath
                 XCTAssertEqual(actual, [route], "\(prefix)-\(name) \(path)")
                 if name == "vault" {
