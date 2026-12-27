@@ -1,13 +1,18 @@
 import SwiftUI
 
-/// 安卓客户端下载页(对应 Web `views/AppDownload.vue`)。
+/// 在当前设备显示已安装的 iOS 版本，按需展开安卓安装说明和分享链接。
 /// 版本与安装包地址来自公开接口 `/public/app/latest`,下载走计数接口 `/public/product/download`。
 struct AppDownloadView: View {
     @Environment(AppEnvironment.self) private var env
 
     @State private var info: ToolsAppLatest?
     @State private var sizeBytes: Int64 = 0
+    @State private var showAndroid = false
+    @State private var loading = false
     @State private var didLoad = false
+    @State private var loadFailed = false
+    @State private var recorded = false
+    @State private var retry = 0
 
     private var version: String { info?.version ?? "" }
     private var notes: String { info?.notes ?? "" }
@@ -25,7 +30,7 @@ struct AppDownloadView: View {
     }
 
     private let installSteps = [
-        "点上面的按钮下载安装包（APK）。",
+        "将下载链接发到安卓设备，在那台设备上下载安装包（APK）。",
         "下载完成后打开，如果系统提示「未知来源」，允许这一次安装。",
         "装好打开应用，用家里的账号登录。",
         "第一次进入时允许通知，提醒才能到点响起。"
@@ -48,56 +53,13 @@ struct AppDownloadView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 toolbar(palette: palette)
-                heroCard(palette: palette)
-                sectionCard(title: "怎么装", palette: palette) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(Array(installSteps.enumerated()), id: \.offset) { index, step in
-                            HStack(alignment: .top, spacing: 6) {
-                                Text("\(index + 1).")
-                                    .font(.system(size: 13.5))
-                                    .foregroundStyle(palette.textSecondary)
-                                Text(step)
-                                    .font(.system(size: 13.5))
-                                    .lineSpacing(5)
-                                    .foregroundStyle(palette.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
+                installedCard(palette: palette)
+                androidToggle(palette: palette)
+                    .task(id: retry) {
+                        if retry > 0 { await loadAndroid() }
                     }
-                }
-                sectionCard(title: "让提醒准时响", palette: palette) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("各品牌手机对后台的限制不一样，下面几项建议都打开，否则提醒可能晚到或者不响。")
-                            .font(.system(size: 13.5))
-                            .lineSpacing(6)
-                            .foregroundStyle(palette.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        bulletList(permissions, palette: palette)
-                    }
-                }
-                sectionCard(title: "桌面卡片", palette: palette) {
-                    Text("长按桌面空白处进入「小部件」，找到 ihomy，可以添加三张卡片：今日概览、今日提醒、纪念日倒计时。卡片会跟着家里的数据自己更新。")
-                        .font(.system(size: 13.5))
-                        .lineSpacing(6)
-                        .foregroundStyle(palette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                sectionCard(title: "常见问题", palette: palette) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(faqs.enumerated()), id: \.offset) { index, item in
-                            Text(item.0)
-                                .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundStyle(palette.text)
-                                .padding(.top, index == 0 ? 0 : 10)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text(item.1)
-                                .font(.system(size: 13.5))
-                                .lineSpacing(6)
-                                .foregroundStyle(palette.textSecondary)
-                                .padding(.top, 2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+                if showAndroid {
+                    androidCards(palette: palette)
                 }
             }
             .padding(.horizontal, env.layout.isMobileLayout ? 14 : 22)
@@ -106,9 +68,113 @@ struct AppDownloadView: View {
             .frame(maxWidth: .infinity)
         }
         .background { pageBackground(palette) }
-        .navigationTitle("安卓客户端")
+        .navigationTitle("获取 App")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task { await recordVisit() }
+    }
+
+    private func installedCard(palette: ThemePalette) -> some View {
+        sectionCard(title: "已安装 ihomy", palette: palette) {
+            Text("iOS 版 · \(AppConfig.appVersion) · 构建号 \(AppConfig.buildNumber)")
+                .font(.system(size: 13.5))
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityIdentifier("app.installed")
+            if let url = AppConfig.webURL("/app") {
+                Text("将安装指南发给家人，他们可以在自己的设备上查看。")
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ShareLink(item: url) {
+                    Label("分享安装指南", systemImage: "square.and.arrow.up")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette.brandText)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .background(palette.brand, in: RoundedRectangle(cornerRadius: palette.isWarm ? 8 : 10))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func androidToggle(palette: ThemePalette) -> some View {
+        Button {
+            showAndroid.toggle()
+            if showAndroid && retry == 0 { retry = 1 }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: showAndroid ? "chevron.down" : "chevron.right")
+                    .font(.system(size: 12, weight: .medium))
+                Text("获取安卓版安装包")
+                    .font(.system(size: 14))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(palette.text)
+            .padding(.horizontal, env.layout.isMobileLayout ? 16 : 20)
+            .frame(minHeight: 48)
+            .background(cardBackground(palette))
+            .clipShape(RoundedRectangle(cornerRadius: palette.isWarm ? 12 : 14, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(showAndroid ? "已展开" : "已收起")
+        .accessibilityIdentifier("app.android")
+    }
+
+    private func androidCards(palette: ThemePalette) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            heroCard(palette: palette)
+            sectionCard(title: "怎么装", palette: palette) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(installSteps.enumerated()), id: \.offset) { index, step in
+                        HStack(alignment: .top, spacing: 6) {
+                            Text("\(index + 1).")
+                                .font(.system(size: 13.5))
+                                .foregroundStyle(palette.textSecondary)
+                            Text(step)
+                                .font(.system(size: 13.5))
+                                .lineSpacing(5)
+                                .foregroundStyle(palette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+            sectionCard(title: "让提醒准时响", palette: palette) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("各品牌手机对后台的限制不一样，下面几项建议都打开，否则提醒可能晚到或者不响。")
+                        .font(.system(size: 13.5))
+                        .lineSpacing(6)
+                        .foregroundStyle(palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    bulletList(permissions, palette: palette)
+                }
+            }
+            sectionCard(title: "桌面卡片", palette: palette) {
+                Text("长按桌面空白处进入「小部件」，找到 ihomy，可以添加三张卡片：今日概览、今日提醒、纪念日倒计时。卡片会跟着家里的数据自己更新。")
+                    .font(.system(size: 13.5))
+                    .lineSpacing(6)
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            sectionCard(title: "常见问题", palette: palette) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(faqs.enumerated()), id: \.offset) { index, item in
+                        Text(item.0)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(palette.text)
+                            .padding(.top, index == 0 ? 0 : 10)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(item.1)
+                            .font(.system(size: 13.5))
+                            .lineSpacing(6)
+                            .foregroundStyle(palette.textSecondary)
+                            .padding(.top, 2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -126,7 +192,7 @@ struct AppDownloadView: View {
 
     private func toolbar(palette: ThemePalette) -> some View {
         HStack(spacing: 8) {
-            Text("安卓客户端")
+            Text("获取 App")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(palette.textSecondary)
             Spacer(minLength: 0)
@@ -153,41 +219,51 @@ struct AppDownloadView: View {
                 .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            ToolsFlowLayout(spacing: 6, lineSpacing: 6) {
-                metaItem("当前版本", version.isEmpty ? "尚未发布" : version, palette: palette)
-                metaItem("系统要求", "Android 10 及以上", palette: palette)
-                if !sizeText.isEmpty {
-                    metaItem("安装包", sizeText, palette: palette)
-                }
-            }
-            .padding(.top, 12)
-
-            Group {
-                if let downloadURL {
-                    Link(destination: downloadURL) {
-                        Text("下载安装包")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(palette.brandText)
-                            .padding(.horizontal, 18)
-                            .frame(height: 38)
-                            .background(palette.brand, in: RoundedRectangle(cornerRadius: palette.isWarm ? 8 : 10, style: .continuous))
+            if loading || !didLoad && !loadFailed {
+                ProgressView("加载中…")
+                    .padding(.top, 12)
+            } else if loadFailed {
+                Text("暂时无法获取安装包信息").foregroundStyle(palette.textSecondary).padding(.top, 12)
+                Button("重试") { retry += 1 }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("app.retry")
+            } else {
+                ToolsFlowLayout(spacing: 6, lineSpacing: 6) {
+                    metaItem("当前版本", version.isEmpty ? "尚未发布" : version, palette: palette)
+                    metaItem("系统要求", "Android 10 及以上", palette: palette)
+                    if !sizeText.isEmpty {
+                        metaItem("安装包", sizeText, palette: palette)
                     }
-                    .buttonStyle(.plain)
-                } else {
-                    Text("安装包还在准备中，稍后再来看看。")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(palette.textSecondary)
                 }
-            }
-            .padding(.top, 14)
+                .padding(.top, 12)
 
-            if !notes.isEmpty {
-                Text("这一版：\(notes)")
-                    .font(.system(size: 12.5))
-                    .lineSpacing(4)
-                    .foregroundStyle(palette.textSecondary)
-                    .padding(.top, 10)
-                    .fixedSize(horizontal: false, vertical: true)
+                Group {
+                    if let downloadURL {
+                        ShareLink(item: downloadURL) {
+                            Label("分享安卓下载链接", systemImage: "square.and.arrow.up")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(palette.brandText)
+                                .padding(.horizontal, 18)
+                                .frame(minHeight: 44)
+                                .background(palette.brand, in: RoundedRectangle(cornerRadius: palette.isWarm ? 8 : 10, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text("安装包还在准备中，稍后再来看看。")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(palette.textSecondary)
+                    }
+                }
+                .padding(.top, 14)
+
+                if !notes.isEmpty {
+                    Text("这一版：\(notes)")
+                        .font(.system(size: 12.5))
+                        .lineSpacing(4)
+                        .foregroundStyle(palette.textSecondary)
+                        .padding(.top, 10)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(.horizontal, env.layout.isMobileLayout ? 16 : 24)
@@ -258,22 +334,30 @@ struct AppDownloadView: View {
 
     // MARK: - 数据
 
-    private func load() async {
-        guard !didLoad else { return }
-        didLoad = true
-        Task {
-            try? await env.http.postVoid(
-                "/public/page-view",
-                query: [URLQueryItem(name: "page", value: "app")],
-                body: EmptyBody()
-            )
-        }
+    private func recordVisit() async {
+        guard !recorded else { return }
+        recorded = true
+        try? await env.http.postVoid(
+            "/public/page-view",
+            query: [URLQueryItem(name: "page", value: "app")],
+            body: EmptyBody()
+        )
+    }
+
+    private func loadAndroid() async {
+        guard !didLoad, !loading else { return }
+        loading = true
+        loadFailed = false
         do {
             let data: ToolsAppLatest = try await env.http.get("/public/app/latest")
             info = data
+            didLoad = true
         } catch {
-            info = nil
+            loading = false
+            loadFailed = true
+            return
         }
+        loading = false
         await loadSize()
     }
 

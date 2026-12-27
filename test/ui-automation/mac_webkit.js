@@ -1,0 +1,61 @@
+// 在系统 WebKit 中检查桌面操作，主进程提供隔离的回环站点和访客存储。
+async function checkMacPage(step, mode) {
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const find = (selector) => document.querySelector(selector)
+  const check = (ok, message) => {
+    if (!ok) throw new Error(step + ' ' + message)
+  }
+  async function until(fn, message) {
+    for (let i = 0; i < 200; i++) {
+      if (fn()) return
+      await wait(100)
+    }
+    check(false, message)
+  }
+  function clickable(selector) {
+    const el = find(selector)
+    if (!el) return false
+    const box = el.getBoundingClientRect()
+    if (!box.width || !box.height) return false
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+    return hit && el.contains(hit)
+  }
+  const link = '.login-links a[href="/app"]'
+  const toggle = 'details.app-android > summary'
+  if (step === 'login') {
+    await until(() => clickable(link), 'missing install link')
+    check(find(link).innerText.trim() === '获取 App', 'wrong platform')
+    check(clickable('.login-card input[type="password"]'), 'password field covered')
+  } else if (step === 'app') {
+    find(link).click()
+    await until(() => clickable(toggle) && clickable('.app-apple button'), 'missing controls')
+    const intro = find('.app-apple[data-platform="mac"]')
+    check(intro && intro.innerText.includes('添加到程序坞'), 'missing Dock instructions')
+    check(!find('.app-android').open, 'unexpected Android installer')
+    find(toggle).click()
+    await until(() => find('.app-meta')?.getClientRects().length, 'Android metadata not visible')
+    find(toggle).click()
+    await until(() => !find('.app-android').open && !clickable('.app-meta'), 'disclosure not closed')
+  } else if (step === 'commands') {
+    const key = (key, metaKey) => document.dispatchEvent(new KeyboardEvent('keydown', { key, metaKey, bubbles: true, cancelable: true }))
+    key('k', true)
+    await until(() => clickable('.cmd-input') && document.activeElement === find('.cmd-input'), 'command focus')
+    key('Escape', false)
+    await until(() => !find('.cmd-scrim'), 'Escape failed')
+    check(clickable(toggle), 'dismissed panel captures clicks')
+  } else if (step === 'help') {
+    await until(() => find('.help-list')?.getClientRects().length && find('.help-health'), 'missing help')
+  } else if (step === 'wallpaper') {
+    await until(() => clickable('.wp-login-card input[type="password"]'), 'wallpaper login')
+    check(!find('.cmd-panel') && !find('.login-card'), 'standalone page covered')
+  } else {
+    check(false, 'unknown step')
+  }
+  await document.fonts.ready
+  await wait(600)
+  const root = document.documentElement
+  check(root.classList.contains('dark') === (mode === 'dusk'), 'wrong theme')
+  check(root.scrollWidth <= root.clientWidth + 2, 'horizontal overflow')
+  check(!find('.route-unavailable'), 'route unavailable')
+  return step
+}

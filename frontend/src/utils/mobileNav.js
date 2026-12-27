@@ -4,6 +4,8 @@
 // ⚠ 首页判据必须同时认 '/' 与 '/home':路由把 '/' 重定向到 /home(router/index.js),
 // 只判 '/' 会让三 Tab 分支永远不命中——2026-09-12 经典首页由 '/' 迁到 '/home' 时判据未同步,
 // 移动端因此长时间落在子页面模式(渲染桌面首页、无底部 TabBar),V10.26 修复并加回归。
+import { appleInstallPlatform } from './platform'
+
 export const MOBILE_HOME_PATHS = ['/', '/home']
 
 export function isMobileHomePath(path) {
@@ -78,7 +80,7 @@ const PAGE_TITLE_KEYS = {
   '/ops': 'mobile.title.ops',
   '/vault': 'vault.title',
   '/login': 'mobile.title.login',
-  '/app': 'androidApp.title',
+  '/app': appleInstallPlatform() ? 'settings.health.appDownload' : 'androidApp.title',
   '/recycle': 'recycle.title',
   '/iot': 'iot.title',
   '/weather': 'weatherPage.title',

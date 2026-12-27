@@ -27,6 +27,7 @@ struct LoginView: View {
     @State private var agreementReloadToken = 0
 
     @State private var showPrivacy = false
+    @State private var showAppDownload = false
     @State private var showResetPassword = false
     @State private var resetToken: String?
 
@@ -60,6 +61,16 @@ struct LoginView: View {
             }
         }
         .task { await loadCaptcha() }
+        .sheet(isPresented: $showAppDownload) {
+            NavigationStack {
+                AppDownloadView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("完成") { showAppDownload = false }
+                        }
+                    }
+            }
+        }
         .sheet(isPresented: $showPrivacy) {
             LoginPrivacyView()
         }
@@ -384,8 +395,8 @@ struct LoginView: View {
                 showPrivacy = true
             }
             linkSeparator(palette: palette)
-            linkButton("安卓客户端下载", palette: palette) {
-                openAndroidDownload()
+            linkButton("获取 App", palette: palette) {
+                showAppDownload = true
             }
         }
         .frame(maxWidth: .infinity)
@@ -411,11 +422,6 @@ struct LoginView: View {
         Rectangle()
             .fill(palette.border)
             .frame(width: 1, height: 14)
-    }
-
-    private func openAndroidDownload() {
-        guard let url = AppConfig.webURL("/app") else { return }
-        UIApplication.shared.open(url)
     }
 
     // MARK: - 提交

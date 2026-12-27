@@ -1,0 +1,102 @@
+import AppKit
+import WebKit
+
+/// 在 macOS 系统 WebKit 中打开同一份公开页面。只给临时数据仓库注入本地外观，不设置 UA、令牌或触摸能力。
+@main
+struct MacWebKit {
+    struct Failure: Error, CustomStringConvertible {
+        let description: String
+        init(_ value: String) { description = value }
+    }
+
+    @MainActor
+    static func main() {
+        let application = NSApplication.shared
+        application.setActivationPolicy(.accessory)
+        Task { @MainActor in
+            do {
+                guard CommandLine.arguments.count == 2 else { throw Failure("Expected an output directory") }
+                let output = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+                let tests = try String(contentsOfFile: "test/ui-automation/mac_webkit.js", encoding: .utf8)
+                for mode in ["dawn", "dusk"] {
+                    try await check(mode, tests: tests, output: output)
+                }
+                exit(0)
+            } catch {
+                print("Mac WebKit failed", error)
+                exit(1)
+            }
+        }
+        application.run()
+    }
+
+    @MainActor
+    static func check(_ mode: String, tests: String, output: URL) async throws {
+        let initScript = #"""
+        if (location.origin === 'http://127.0.0.1:19492') {
+          localStorage.setItem('ihomy-lang', 'zh-CN')
+          localStorage.setItem('ihomy:morning:v1', '{"enabled":false}')
+          const theme = JSON.stringify({ theme: 'warm', mode: '\#(mode)', autoMode: false })
+          localStorage.setItem('ihomy-theme', theme)
+          localStorage.setItem('ihomy:wallpaper:theme:v1', theme)
+        }
+        """#
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let scripts = config.userContentController
+        scripts.addUserScript(WKUserScript(source: initScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let rules = #"""
+        [
+          {"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},
+          {"trigger":{"url-filter":"^http://127\\.0\\.0\\.1:19492/"},"action":{"type":"ignore-previous-rules"}}
+        ]
+        """#
+        let filter: WKContentRuleList = try await withCheckedThrowingContinuation { continuation in
+            WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "ihomy-mac-local", encodedContentRuleList: rules) { result, _ in
+                guard let result else {
+                    continuation.resume(throwing: Failure("Cannot isolate network"))
+                    return
+                }
+                continuation.resume(returning: result)
+            }
+        }
+        scripts.add(filter)
+        let frame = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let view = WKWebView(frame: frame, configuration: config)
+        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        window.appearance = NSAppearance(named: mode == "dusk" ? .darkAqua : .aqua)
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(view)
+        defer { window.close() }
+
+        let pages = [("login", "/login"), ("app", ""), ("commands", ""), ("help", "/help"), ("wallpaper", "/wallpaper")]
+        for (step, path) in pages {
+            print("Mac WebKit", mode, step)
+            if !path.isEmpty {
+                guard let url = URL(string: "http://127.0.0.1:19492" + path) else { throw Failure(path) }
+                view.load(URLRequest(url: url))
+                for _ in 0..<300 {
+                    try await Task.sleep(nanoseconds: 100_000_000)
+                    if view.url == url && !view.isLoading { break }
+                }
+                guard view.url == url, !view.isLoading else { throw Failure("Could not load " + path) }
+            }
+            let result = try await view.callAsyncJavaScript(
+                tests + "\nreturn await checkMacPage(step, mode)",
+                arguments: ["mode": mode, "step": step], in: nil, in: .page
+            )
+            guard (result as? String) == step else { throw Failure(step) }
+            if step == "commands" { continue }
+            let image = try await view.takeSnapshot(configuration: nil)
+            guard image.size.width >= 960, image.size.height >= 600,
+                  let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+                  let data = rep.representation(using: .png, properties: [:]), data.count > 16_384 else {
+                throw Failure("Empty snapshot " + step)
+            }
+            let destination = output.appendingPathComponent("mac-\(mode)-\(step).png")
+            try data.write(to: destination, options: .atomic)
+        }
+    }
+}

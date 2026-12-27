@@ -5,6 +5,10 @@ name: iOS Native compile check
 on:
   workflow_dispatch:
     inputs:
+      macOnly:
+        description: Run desktop WebKit checks without iOS simulators
+        type: boolean
+        default: false
       hosted:
         description: Run WKWebView checks using Web and fixtures from this commit
         type: boolean
@@ -14,12 +18,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-native-layouts-${{ github.ref }}-${{ inputs.hosted && 'hosted' || 'native' }}
+  group: ios-native-layouts-${{ github.ref }}-${{ inputs.macOnly && 'mac' || inputs.hosted && 'hosted' || 'native' }}
   cancel-in-progress: false
 
 jobs:
   web-fixture:
-    if: inputs.hosted
+    if: inputs.hosted || inputs.macOnly
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -74,9 +78,42 @@ jobs:
             docker compose -p ihomy-layout -f data/automation/compose.yml down --volumes
           fi
 
+  mac-webkit:
+    if: inputs.hosted || inputs.macOnly
+    needs: web-fixture
+    runs-on: macos-26-intel
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ihomy-simulator-web
+          path: ${{ runner.temp }}
+      - name: Exercise Mac desktop controls with system WebKit
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/replay" "$RUNNER_TEMP/mac-webkit"
+          tar -xf "$RUNNER_TEMP/replay.tar" -C "$RUNNER_TEMP/replay"
+          xcrun swiftc -parse-as-library test/ui-automation/mac_webkit.swift -o "$RUNNER_TEMP/mac-check"
+          python3 test/ui-automation/ci_web_snapshot.py serve "$RUNNER_TEMP/replay" &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:19492/_layout/pages >/dev/null
+          "$RUNNER_TEMP/mac-check" "$RUNNER_TEMP/mac-webkit"
+      - name: Save synthetic Mac desktop screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ihomy-mac-webkit
+          path: ${{ runner.temp }}/mac-webkit/*.png
+          retention-days: 7
+          if-no-files-found: error
+
   verify:
     needs: web-fixture
-    if: ${{ !cancelled() && (!inputs.hosted || needs.web-fixture.result == 'success') }}
+    if: ${{ !cancelled() && !inputs.macOnly && (!inputs.hosted || needs.web-fixture.result == 'success') }}
     env:
       HOSTED_LAYOUT: ${{ inputs.hosted }}
     # Standard Intel runner avoids the arm64 capacity queue. The device build still targets arm64.

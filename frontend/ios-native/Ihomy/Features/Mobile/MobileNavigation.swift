@@ -506,7 +506,7 @@ enum MobileNavigation {
         case "/ops": return "运维管理"
         case "/vault": return "家庭保险箱"
         case "/login": return "登录"
-        case "/app": return "安卓客户端"
+        case "/app": return "获取 App"
         case "/recycle": return "回收站"
         case "/iot": return "智能家居"
         case "/weather": return "天气"

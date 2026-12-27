@@ -6,18 +6,16 @@ struct SettingsDirectoryProbe: View {
     @State private var selected: SettingsPanelID?
 
     var body: some View {
-        if let selected {
+        SettingsDirectoryStack(panel: selected) {
+            SettingsDirectoryView(
+                family: nil, loading: false, panels: SettingsPanelID.allCases, isMobile: true,
+                onOpen: { selected = $0 }, onOpenFamilySettings: { selected = .family }
+            )
+            .padding(12)
+        } detail: { panel in
             VStack {
-                SettingsPanelBar(panel: selected) { self.selected = nil }
-                Text(selected.rawValue).accessibilityIdentifier("settings.selection")
-            }
-        } else {
-            ScrollView {
-                SettingsDirectoryView(
-                    family: nil, loading: false, panels: SettingsPanelID.allCases, isMobile: true,
-                    onOpen: { selected = $0 }, onOpenFamilySettings: { selected = .family }
-                )
-                .padding(12)
+                SettingsPanelBar(panel: panel) { selected = nil }
+                Text(panel.rawValue).accessibilityIdentifier("settings.selection")
             }
         }
     }

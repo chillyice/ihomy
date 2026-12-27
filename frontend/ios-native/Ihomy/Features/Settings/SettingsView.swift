@@ -82,36 +82,33 @@ struct SettingsView: View {
 
     // MARK: - 手机布局
 
-    @ViewBuilder
     private func mobileBody(palette: ThemePalette) -> some View {
-        if let panel = activePanel {
+        SettingsDirectoryStack(panel: activePanel) {
+            LazyVStack(alignment: .leading, spacing: 22) {
+                SettingsDirectoryView(
+                    family: family,
+                    loading: familyLoading,
+                    panels: panels,
+                    isMobile: true,
+                    onOpen: { panel in
+                        withAnimation(.easeOut(duration: 0.18)) { openPanel(panel) }
+                    },
+                    onOpenFamilySettings: { openPanel(.family) }
+                )
+                logoutCard(palette: palette)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 20)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+        } detail: { panel in
             panelScroll {
                 VStack(alignment: .leading, spacing: 12) {
                     SettingsPanelBar(panel: panel) {
                         withAnimation(.easeOut(duration: 0.18)) { openPanel(returnPanel) }
                     }
                     panelContent(panel)
-                }
-                .padding(.horizontal, 12)
-                .padding(.top, 20)
-                .padding(.bottom, 32)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
-            }
-        } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
-                    SettingsDirectoryView(
-                        family: family,
-                        loading: familyLoading,
-                        panels: panels,
-                        isMobile: true,
-                        onOpen: { panel in
-                            withAnimation(.easeOut(duration: 0.18)) { openPanel(panel) }
-                        },
-                        onOpenFamilySettings: { openPanel(.family) }
-                    )
-                    logoutCard(palette: palette)
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 20)
@@ -414,6 +411,23 @@ enum SettingsPanelID: String, CaseIterable, Identifiable, Hashable {
 }
 
 // MARK: - 目录(手机列表 / 桌面概览)
+
+/// 保持目录在原来的滚动位置。详情打开后，隐藏的目录不再参与触摸和旁白导航。
+struct SettingsDirectoryStack<Directory: View, Detail: View>: View {
+    let panel: SettingsPanelID?
+    @ViewBuilder let directory: () -> Directory
+    @ViewBuilder let detail: (SettingsPanelID) -> Detail
+
+    var body: some View {
+        ZStack {
+            ScrollView { directory() }
+                .opacity(panel == nil ? 1 : 0)
+                .allowsHitTesting(panel == nil)
+                .accessibilityHidden(panel != nil)
+            if let panel { detail(panel) }
+        }
+    }
+}
 
 struct SettingsDirectoryView: View {
     @Environment(AppEnvironment.self) private var env
