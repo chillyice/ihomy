@@ -60,6 +60,7 @@ struct SettingsHealthPanel: View {
     @State private var clearing = false
     @State private var loadingViewLog = false
     @State private var exporting = false
+    @State private var showHealthImport = false
     @State private var tokenName = ""
     @State private var plainToken = ""
     @State private var reproductive = false
@@ -95,6 +96,16 @@ struct SettingsHealthPanel: View {
         }
         .task { await loadAll() }
         .refreshable { await loadAll() }
+        .sheet(isPresented: $showHealthImport, onDismiss: {
+            if env.session.isLoggedIn { Task { await loadAll() } }
+        }) {
+            NavigationStack {
+                WebModuleView(path: HealthImportPage.path, title: "导入健康数据")
+            }
+            .interactiveDismissDisabled()
+        }
+        .onChange(of: env.session.sessionGeneration) { _, _ in showHealthImport = false }
+        .onChange(of: env.session.familyScopeKey) { _, _ in showHealthImport = false }
         .confirmationDialog("吊销令牌「\(pendingRevoke?.name ?? "")」？吊销后使用该令牌的上报会立即失败。", isPresented: Binding(get: { pendingRevoke != nil }, set: { if !$0 { pendingRevoke = nil } }), titleVisibility: .visible) {
             Button("吊销", role: .destructive) {
                 if let token = pendingRevoke { Task { await revoke(token) } }
@@ -119,8 +130,15 @@ struct SettingsHealthPanel: View {
             Text("连接「Apple 健康」")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.text)
-            SettingsTipText(text: "也可以用「快捷指令」定时上报，或在下方导入「健康」导出包。")
-            SettingsInfoBanner(text: "当前签名未包含 HealthKit 权限。直连需要支持这项权限的签名，仍可使用快捷指令或导入健康数据。")
+            SettingsTipText(text: "此版本未开启 Apple 健康直连。可在下方导入导出包，或给快捷指令配置上报令牌。")
+            if let url = AppConfig.webURL("/shortcuts/ihomy-health.shortcut") {
+                Link(destination: url) {
+                    Label("获取健康上报快捷指令", systemImage: "square.and.arrow.down")
+                        .font(.footnote.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .foregroundStyle(palette.brand)
+                }
+            }
             if let last = lastResult?.at, !last.isEmpty {
                 Text("最近上报:\(IhomyFormat.dateTime(last))")
                     .font(.caption)
@@ -250,7 +268,11 @@ struct SettingsHealthPanel: View {
             Text("Apple 健康导出包导入")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.text)
-            SettingsTipText(text: "Web 端支持选择「健康」导出的 .zip/.xml 文件并分批解析导入。iOS 原生端未集成流式 XML/ZIP 聚合解析器,完整导入请使用快捷指令或 Web 端；原生端保留上报令牌、清除、访问记录和 CSV 导出能力。")
+            SettingsTipText(text: "从「健康」导出所有健康数据并保存到「文件」。选择 ZIP 或 XML，在本机预览记录数量和日期范围，确认后再导入。")
+            SettingsActionButton(title: "选择导出包", busy: false) {
+                showHealthImport = true
+            }
+            .accessibilityIdentifier("settings.health.import")
         }
     }
 

@@ -49,63 +49,41 @@ struct AlmanacToolView: View {
     }
 
     private func navBar(_ palette: ThemePalette) -> some View {
-        ToolsToolbarBar {
-            HStack(spacing: 6) {
-                Button {
-                    step(-1)
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                .accessibilityLabel("前一天")
-
-                Button {
-                    showPicker = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "calendar")
-                            .font(.system(size: 12))
-                        Text(dateText)
-                            .font(.system(size: 13, weight: .medium))
-                            .monospacedDigit()
-                    }
-                    .foregroundStyle(palette.text)
-                    .padding(.horizontal, 10)
-                    .frame(height: 30)
-                    .background(palette.backgroundSecondary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("选择日期")
-
-                Button {
-                    step(1)
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                .accessibilityLabel("后一天")
-
-                Button {
-                    dateText = ToolsAlmanacEngine.todayDate()
-                } label: {
-                    Text("回到今天")
-                }
-                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                .disabled(dateText == ToolsAlmanacEngine.todayDate())
-                .opacity(dateText == ToolsAlmanacEngine.todayDate() ? 0.45 : 1)
+        HStack(spacing: 4) {
+            Button { step(-1) } label: {
+                Image(systemName: "chevron.left").frame(width: 44, height: 44)
             }
-        } trailing: {
-            Text("纯本地推算，不联网")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+            .disabled(dateText == ToolsAlmanacEngine.minDateText)
+            .accessibilityLabel("前一天")
+            Button { showPicker = true } label: {
+                ViewThatFits(in: .horizontal) {
+                    Label(dateText, systemImage: "calendar")
+                        .labelStyle(.titleAndIcon)
+                        .fixedSize()
+                    Text(dateText).lineLimit(1).minimumScaleFactor(0.72)
+                }
+                .font(.subheadline.monospacedDigit())
+                .frame(minHeight: 44)
+            }
+            .accessibilityLabel("选择日期，\(dateText)")
+            Button { step(1) } label: {
+                Image(systemName: "chevron.right").frame(width: 44, height: 44)
+            }
+            .disabled(dateText == ToolsAlmanacEngine.maxDateText)
+            .accessibilityLabel("后一天")
+            Spacer(minLength: 0)
+            if !env.layout.isMobileLayout && env.layout.isWide {
+                Text("本地推算，可离线查阅").font(.caption).foregroundStyle(palette.textSecondary)
+                Spacer(minLength: 8)
+            }
+            Button("今天") { dateText = ToolsAlmanacEngine.todayDate() }
+                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 44, minHeight: 44)
+                .disabled(dateText == ToolsAlmanacEngine.todayDate())
         }
+        .tint(palette.leafInk)
+        .warmPageToolbar(palette)
         .padding(.horizontal, env.layout.isMobileLayout ? 14 : 22)
         .padding(.top, 10)
     }

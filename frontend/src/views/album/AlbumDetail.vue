@@ -77,7 +77,7 @@
               </svg>
             </button>
           </div>
-          <el-button v-if="isMapped && userStore.isOwner" class="ghost-btn" :loading="refreshing" @click="onRefresh">{{
+          <el-button v-if="isMapped && !readOnly && userStore.isOwner" class="ghost-btn" :loading="refreshing" @click="onRefresh">{{
             t('album.refreshMap')
           }}</el-button>
           <template v-if="!isMobile">
@@ -85,12 +85,10 @@
             <el-button v-if="canManageAlbum && ((photos.length && !isMapped) || children.length)" class="ghost-btn" @click="toggleSelect">{{
               t('album.select')
             }}</el-button>
-            <el-button v-if="albumVisibility === 'PUBLIC' && album.shareToken" class="ghost-btn" @click="copyAlbumShare">{{
-              t('album.share')
-            }}</el-button>
+            <el-button v-if="shareBase" class="ghost-btn" @click="copyAlbumShare">{{ t('album.share') }}</el-button>
           </template>
           <!-- 手机:改名/封面/多选/分享链接收进「更多」,标题行不再被按钮挤成多行 -->
-          <el-dropdown v-else trigger="click" @command="onHeaderCommand">
+          <el-dropdown v-else-if="canManageAlbum || shareBase" trigger="click" @command="onHeaderCommand">
             <el-button class="ghost-btn">{{ t('album.moreActions') }}</el-button>
             <template #dropdown>
               <el-dropdown-menu>
@@ -98,9 +96,7 @@
                 <el-dropdown-item v-if="canManageAlbum && ((photos.length && !isMapped) || children.length)" command="select">{{
                   t('album.select')
                 }}</el-dropdown-item>
-                <el-dropdown-item v-if="albumVisibility === 'PUBLIC' && album.shareToken" command="share">{{
-                  t('album.share')
-                }}</el-dropdown-item>
+                <el-dropdown-item v-if="shareBase" command="share">{{ t('album.share') }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -108,7 +104,7 @@
             v-if="userStore.isLoggedIn && !currentShareToken && !isMapped && !readOnly"
             type="primary"
             :loading="uploading"
-            @click="photoInput?.click()"
+            @click="pickPhotos"
             >{{ t('album.uploadPhotos') }}</el-button
           >
           <!-- 相机直传:只在原生壳里出现(系统相机拍完直接进当前相册) -->
@@ -290,7 +286,7 @@
               <span v-a11y-click v-if="canManagePhoto(p) && aiCaption.available" @click.stop="openAiCaption(p)"
                 ><el-icon><MagicStick /></el-icon>{{ t('album.aiCaption') }}</span
               >
-              <span v-a11y-click v-if="canManagePhoto(p) && canSharePhotos" @click.stop="openPhotoAudience(p)"
+              <span v-a11y-click v-if="canEditPhotoAudience(p)" @click.stop="openPhotoAudience(p)"
                 ><el-icon><Share /></el-icon>{{ t('album.share') }}</span
               >
               <span v-a11y-click v-if="canManagePhoto(p)" class="danger" @click.stop="onDelPhoto(p)"
@@ -366,7 +362,7 @@
       v-model:visible="viewer.visible"
       :photos="photos"
       :initial-index="viewer.index"
-      :share-base="shareBase"
+      :share-of="shareOf"
       :can-delete-of="canManagePhoto"
       @delete="onViewerDelete"
       @close="clearPhotoQuery"
@@ -391,6 +387,7 @@ import AlbumThumbnail from '@/components/AlbumThumbnail.vue'
 import { albumMemoryKey } from '@/utils/albumImages'
 import AudiencePicker from '@/components/common/AudiencePicker.vue'
 import { shareId } from '@/utils/shareId'
+import { albumReadOnly, albumUploadPlan, confirmedAlbumPhotos, photoShareDestination, publicAlbumPath } from '@/utils/albumPhotos'
 import { isNativeApp } from '@/utils/platform'
 import { VISIBILITY, visibilityLabel } from '@/utils/visibility'
 import { formatRelativeTime, formatDateTime } from '@/utils/datetime'
@@ -433,9 +430,10 @@ const isMapped = computed(() => !!album.value.sourceDeviceId)
 const albumVisibility = computed(() => album.value.visibility || (album.value.type === 'private' ? VISIBILITY.PRIVATE : VISIBILITY.PUBLIC))
 const visTagType = computed(() => (albumVisibility.value === VISIBILITY.PUBLIC ? 'primary' : 'warning'))
 // 单张照片分享只在「亲友圈」相册里有意义(照片本身跟随相册可见范围)
-const canSharePhotos = computed(() => albumVisibility.value === VISIBILITY.CIRCLE)
+const canEditPhotoAudience = (photo) =>
+  canManagePhoto(photo) && albumVisibility.value === VISIBILITY.CIRCLE && photo.visibility !== VISIBILITY.PRIVATE
 const sharedFrom = ref(null)
-const readOnly = ref(false)
+const readOnly = ref(true)
 const sharedFromText = computed(() => {
   const s = sharedFrom.value
   if (!s) return ''
@@ -459,7 +457,11 @@ const canManagePhoto = (p) =>
   !isMapped.value && !readOnly.value && userStore.isLoggedIn && (userStore.isOwner || p.authorId === userStore.userInfo?.id)
 
 // 相册分享链接基准(公开相册才有):游客凭链接查看,家庭需已公开
-const shareBase = computed(() => (album.value.shareToken ? `${location.origin}/album/shared/${album.value.shareToken}` : ''))
+const shareBase = computed(() => {
+  const path = publicAlbumPath(album.value)
+  return path ? location.origin + path : ''
+})
+const shareOf = (photo) => photoShareDestination(album.value, photo, !!currentShareToken.value)
 
 function openPhotoQuery() {
   const token = route.query.p
@@ -496,7 +498,7 @@ const load = async () => {
     children.value = data.children || []
     parents.value = data.parents || []
     sharedFrom.value = data.sharedFrom || null
-    readOnly.value = !!data.readOnly
+    readOnly.value = albumReadOnly(data, currentShareToken.value, userStore.isLoggedIn)
     if (album.value.id && !currentShareToken.value) localStorage.setItem(albumMemoryKey(userStore.userInfo), String(album.value.id))
     // 分享链接带 ?p= 混淆照片ID时,定位到该照片并打开播放页(仅整页分享模式;右栏嵌入不受 URL 旧参数影响)
     openPhotoQuery()
@@ -518,6 +520,7 @@ const breadcrumbItems = computed(() => [
 
 // 手动刷新映射相册(递归子树,后台执行)
 const onRefresh = async () => {
+  if (readOnly.value || !isMapped.value || !userStore.isOwner || refreshing.value) return
   refreshing.value = true
   try {
     await albumApi.refresh(currentAlbumId.value)
@@ -530,23 +533,46 @@ const onRefresh = async () => {
 // 批量上传照片(含实况照片:静态图 + 同名 MOV 一并提交,后端按同名配对)
 const photoInput = ref(null)
 const uploading = ref(false)
-// 文件选择与拖拽上传共用这一条上传路径:接口调用 / 成功提示 / 刷新都从这里收口
-const uploadFiles = async (files) => {
+// 系统选片/拍照期间可能切换右栏相册或家庭。只允许提交到发起操作时的目标。
+const uploadTarget = computed(() => {
+  if (readOnly.value || !userStore.isLoggedIn || currentShareToken.value || String(album.value.id) !== String(currentAlbumId.value))
+    return ''
+  return [userStore.userInfo?.id, userStore.userInfo?.familyId, currentAlbumId.value].join(':')
+})
+let pickerTarget = ''
+const pickPhotos = () => {
+  pickerTarget = uploadTarget.value
+  photoInput.value?.click()
+}
+const uploadFiles = async (files, target = uploadTarget.value) => {
   const list = Array.from(files || [])
   if (!list.length || uploading.value) return
+  if (!target || target !== uploadTarget.value || isMapped.value) return ElMessage.warning(t('album.uploadTargetChanged'))
+  const { expected, error } = albumUploadPlan(list)
+  if (error) return ElMessage.warning(t(error))
+  const id = currentAlbumId.value
   uploading.value = true
   try {
-    await photoApi.upload(currentAlbumId.value, list)
+    const rows = await photoApi.upload(id, list)
+    if (target !== uploadTarget.value) return
+    const actual = confirmedAlbumPhotos(rows, id)
+    if (actual !== expected || rows?.length !== expected) {
+      ElMessage.error(t('album.uploadMismatch', { actual, expected }))
+      return
+    }
     ElMessage.success(t('album.uploadSuccess'))
+  } catch {
+    // 请求层已报告网络/业务错误。批量写入可能部分成功，刷新后再决定补传哪些照片。
+    if (list.length > 1 && target === uploadTarget.value) ElMessage.warning(t('album.uploadCheck'))
   } finally {
     uploading.value = false
-    load()
+    if (target === uploadTarget.value) load()
   }
 }
 const onPhotosPicked = async (e) => {
   const input = e.target
   try {
-    await uploadFiles(input.files)
+    await uploadFiles(input.files, pickerTarget)
   } finally {
     input.value = ''
   }
@@ -565,14 +591,13 @@ if (isNativeApp()) {
 }
 
 const onCapture = async () => {
-  if (capturing.value) return
+  if (capturing.value || uploading.value || !uploadTarget.value || isMapped.value) return
+  const target = uploadTarget.value
   capturing.value = true
   try {
     const m = await import('@/native/camera')
     const file = await m.capturePhoto()
-    await photoApi.upload(currentAlbumId.value, [file])
-    ElMessage.success(t('album.uploadSuccess'))
-    load()
+    await uploadFiles([file], target)
   } catch (e) {
     // 用户点取消是正常操作,不弹错
     if (e && e.code !== 'cancel') {
@@ -586,6 +611,7 @@ const onCapture = async () => {
 
 // 复制相册分享链接(仅家庭已公开时外人可打开,否则 404)
 const copyAlbumShare = async () => {
+  if (!shareBase.value) return
   try {
     await navigator.clipboard.writeText(shareBase.value)
     ElMessage.success(t('photoViewer.linkCopied'))
@@ -679,7 +705,9 @@ const onAiCaptionSelected = async () => {
 }
 
 const onDelPhoto = async (p) => {
+  if (!canManagePhoto(p)) return
   await ElMessageBox.confirm(t('album.photoDeleteConfirm'), t('common.tip'), { type: 'warning', closeOnClickModal: true })
+  if (!canManagePhoto(p) || !photos.value.some((photo) => photo.id === p.id)) return
   await photoApi.remove(p.id)
   ElMessage.success(t('common.deleted'))
   load()
@@ -697,18 +725,20 @@ const onViewerDelete = async ({ photo }) => {
 
 // 照片分享范围:打开时读当前设置(可选圈随家庭缓存一次)
 const openPhotoAudience = async (p) => {
+  if (!canEditPhotoAudience(p)) return
   photoAudience.visible = true
   photoAudience.loading = true
   photoAudience.photoId = p.id
   try {
     await loadPhotoAudience(p.id)
   } finally {
-    photoAudience.loading = false
+    if (photoAudience.photoId === p.id) photoAudience.loading = false
   }
 }
 
 const savePhotoAudience = async () => {
-  if (!photoAudience.photoId) return
+  const photo = photos.value.find((p) => p.id === photoAudience.photoId)
+  if (!photo || !canEditPhotoAudience(photo) || photoAudience.loading || !photoShare.canShare) return
   try {
     const picked = [...photoShare.selected]
     const res = await audienceApi.save('photo', photoAudience.photoId, picked)
@@ -743,10 +773,18 @@ const canManageAlbum = computed(
     userStore.isLoggedIn &&
     (userStore.isOwner || album.value.createdBy === userStore.userInfo?.id),
 )
-const pickCover = () => coverInput.value?.click()
+let coverTarget = ''
+const pickCover = () => {
+  coverTarget = uploadTarget.value
+  coverInput.value?.click()
+}
 const onCoverPicked = async (e) => {
   const file = e.target.files?.[0]
   if (!file) return
+  if (!coverTarget || coverTarget !== uploadTarget.value || !canManageAlbum.value) {
+    e.target.value = ''
+    return ElMessage.warning(t('album.uploadTargetChanged'))
+  }
   await albumApi.setCover(currentAlbumId.value, file)
   ElMessage.success(t('common.saved'))
   e.target.value = ''
@@ -776,7 +814,7 @@ const {
   swallowClick,
   dispose,
 } = usePickSelect({
-  enabled: () => isMobile.value && !readOnly.value,
+  enabled: () => isMobile.value && !isMapped.value && !readOnly.value,
   onLongPress: () => {
     selectedChildIds.value = []
   },
@@ -828,8 +866,8 @@ const onDrop = async (e) => {
     ElMessage.warning(t('album.dropNoFile'))
     return
   }
-  const accepted = files.filter((f) => f.type?.startsWith('image/') || f.type?.startsWith('video/'))
-  if (!accepted.length) {
+  const accepted = files.filter((f) => /^(image|video)\//i.test(f.type) || /\.(heif|heic|jpe?g|png|webp|mov|mp4|m4v)$/i.test(f.name))
+  if (!accepted.length || accepted.length !== files.length) {
     ElMessage.warning(t('album.dropWrongType'))
     return
   }
@@ -919,6 +957,8 @@ watch([currentAlbumId, currentShareToken], () => {
   children.value = []
   parents.value = []
   readOnly.value = true
+  photoAudience.visible = false
+  photoAudience.photoId = null
   exit()
   selectedChildIds.value = []
   viewer.visible = false
@@ -949,6 +989,7 @@ const onHeaderCommand = (cmd) => {
 }
 
 onBeforeUnmount(() => {
+  readOnly.value = true
   loadSequence++
   dispose()
   window.removeEventListener('blur', clearDrop)

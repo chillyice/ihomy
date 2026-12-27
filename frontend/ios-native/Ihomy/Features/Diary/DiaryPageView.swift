@@ -5,10 +5,12 @@ struct DiaryPageView: View {
     @Environment(AppEnvironment.self) private var env
 
     let entry: DiaryItem
-    let entryIndex: Int
+    let pageNumber: Int
     let pageIndex: Int
     let isLeft: Bool
+    var single: Bool = false
     var canEdit: Bool = false
+    var canDelete: Bool = false
     var loggedIn: Bool = false
     var onEdit: () -> Void = {}
     var onDelete: () -> Void = {}
@@ -23,30 +25,20 @@ struct DiaryPageView: View {
 
     private var palette: ThemePalette { env.theme.palette }
     private var isFirst: Bool { pageIndex == 0 }
-    private var textPages: Int { DiaryLayout.textPageCount(for: entry) }
+    private var textPages: Int { DiaryLayout.paperCount(for: entry) }
     private var isImagePage: Bool { pageIndex >= textPages && !entry.imagePaths.isEmpty }
 
-    private var paperColor: Color {
-        if palette.isWarmDusk { return Color(hex: 0x3A332B) }
-        if palette.isWarm { return Color(hex: 0xF7F0DF) }
-        return palette.card
-    }
-
-    private var inkColor: Color {
-        if palette.isWarmDusk { return Color(hex: 0xEFE6D6) }
-        if palette.isWarm { return Color(hex: 0x3A2E22) }
-        return palette.text
-    }
-
-    private var subtleInk: Color {
-        inkColor.opacity(0.62)
-    }
+    private var inkColor: Color { palette.text }
+    private var subtleInk: Color { palette.textSecondary }
 
     private var strokes: [DiaryDoodleStroke] {
         DiaryDoodleData.parse(entry.doodle).strokes
     }
 
     private var shape: UnevenRoundedRectangle {
+        if single {
+            return UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 14, bottomTrailingRadius: 14, topTrailingRadius: 14)
+        }
         if isLeft {
             return UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 14, bottomTrailingRadius: 3, topTrailingRadius: 3, style: .continuous)
         }
@@ -58,16 +50,16 @@ struct DiaryPageView: View {
             header
                 .frame(height: headerHeight)
             bodyArea
-                .frame(width: paperWidth, height: pageHeight)
+                .frame(width: paperWidth, height: pageHeight, alignment: .topLeading)
                 .clipped()
             footer
                 .frame(height: footerHeight)
         }
         .frame(width: paperWidth, height: headerHeight + pageHeight + footerHeight)
-        .background(paperBackground)
+        .background(DiaryPaperBackground(palette: palette))
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.black.opacity(palette.isWarmDusk ? 0.35 : 0.08), lineWidth: 1))
-        .overlay(alignment: isLeft ? .trailing : .leading) { spineShadow }
+        .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
+        .overlay(alignment: isLeft ? .trailing : .leading) { if !single { spineShadow } }
         .shadow(color: Color.black.opacity(palette.isWarmDusk ? 0.45 : 0.16), radius: 18, x: 0, y: 8)
     }
 
@@ -84,17 +76,12 @@ struct DiaryPageView: View {
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(subtleInk)
                 }
-                if let mood = DiaryCatalog.mood(entry.mood) {
-                    HStack(spacing: 3) {
-                        Text(mood.emoji).font(.system(size: 14))
-                        Text(mood.label).font(.system(size: 11)).foregroundStyle(subtleInk)
-                    }
-                }
-                if let weather = DiaryCatalog.weather(entry.weather) {
-                    HStack(spacing: 3) {
-                        Text(weather.emoji).font(.system(size: 14))
-                        Text(weather.label).font(.system(size: 11)).foregroundStyle(subtleInk)
-                    }
+                Spacer(minLength: 4)
+                VStack(alignment: .leading, spacing: 2) {
+                    let mood = DiaryCatalog.mood(entry.mood)
+                    let weather = DiaryCatalog.weather(entry.weather)
+                    detailLine(mood?.emoji ?? "😊", mood?.label ?? "心情")
+                    detailLine(weather?.emoji ?? "☀️", weather?.label ?? "天气")
                 }
             }
             Spacer(minLength: 0)
@@ -102,6 +89,8 @@ struct DiaryPageView: View {
                 HStack(spacing: 4) {
                     if canEdit {
                         pageIconButton("pencil", label: "编辑", action: onEdit)
+                    }
+                    if canDelete {
                         pageIconButton("trash", label: "删除", tint: palette.danger, action: onDelete)
                     }
                     if loggedIn {
@@ -116,6 +105,17 @@ struct DiaryPageView: View {
         .padding(.horizontal, 24)
         .padding(.top, 8)
         .frame(maxHeight: .infinity, alignment: .center)
+    }
+
+    private func detailLine(_ icon: String, _ label: String) -> some View {
+        HStack(spacing: 4) {
+            Text(icon).font(.system(size: 16))
+            Text(label).font(.system(size: 12)).foregroundStyle(inkColor)
+        }
+        .frame(width: 80, height: 23, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(palette.brand.opacity(0.21)).frame(height: 1)
+        }
     }
 
     private func pageIconButton(_ icon: String, label: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
@@ -138,10 +138,8 @@ struct DiaryPageView: View {
             imagePageBody
         } else {
             ZStack(alignment: .topLeading) {
-                paperColor
-                rulingLines
-                marginLine
-                if !isBlankOverflow {
+                DiaryPaperLines(palette: palette)
+                if pageIndex < DiaryLayout.textPageCount(for: entry) {
                     Text(entry.content ?? "")
                         .font(.system(size: 16, design: .monospaced))
                         .lineSpacing(lineHeight - 19)
@@ -150,14 +148,11 @@ struct DiaryPageView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .offset(y: -CGFloat(pageIndex) * pageHeight)
                         .padding(.leading, 24)
-                        .padding(.top, 8)
+                        .padding(.top, 4)
                 }
-                if !strokes.isEmpty && !isBlankOverflow {
-                    DiaryDoodleCanvas(strokes: strokes, width: DiaryConstants.contentWidth)
-                        .offset(
-                            x: 24,
-                            y: 8 - CGFloat(pageIndex) * pageHeight
-                        )
+                if !strokes.isEmpty {
+                    DiaryDoodleCanvas(strokes: strokes, width: paperWidth)
+                        .offset(y: -CGFloat(pageIndex) * pageHeight)
                 }
                 if entry.sharedFrom != nil {
                     Text(DiaryFormat.sharedFromText(entry))
@@ -183,42 +178,11 @@ struct DiaryPageView: View {
         }
     }
 
-    private var isBlankOverflow: Bool {
-        // 该条目所有文本/涂鸦页用完后，doodle 页数超出的空白页
-        let usedPages = max(DiaryLayout.textPageCount(for: entry), Int(ceil(DiaryDoodleDrawing.extent(strokes) / pageHeight)))
-        return pageIndex >= usedPages
-    }
-
-    private var rulingLines: some View {
-        Canvas { context, size in
-            let color = inkColor.opacity(0.06)
-            var y: CGFloat = 8 + lineHeight
-            while y < size.height {
-                var path = Path()
-                path.move(to: CGPoint(x: 0, y: y))
-                path.addLine(to: CGPoint(x: size.width, y: y))
-                context.stroke(path, with: .color(color), lineWidth: 1)
-                y += lineHeight
-            }
-        }
-        .allowsHitTesting(false)
-    }
-
-    private var marginLine: some View {
-        Rectangle()
-            .fill(palette.isWarm ? Color(hex: 0xB5533C).opacity(palette.isWarmDusk ? 0.35 : 0.22) : palette.border)
-            .frame(width: 1)
-            .padding(.leading, 16)
-            .frame(maxHeight: .infinity, alignment: .leading)
-            .allowsHitTesting(false)
-    }
-
     private var imagePageBody: some View {
         let images = entry.imagePaths
         let pageStart = (pageIndex - textPages) * 4
         let slice = Array(images.dropFirst(pageStart).prefix(4))
         return ZStack {
-            paperColor
             if slice.isEmpty {
                 EmptyView()
             } else {
@@ -249,19 +213,20 @@ struct DiaryPageView: View {
                 } else if entry.visibility == "PUBLIC" {
                     Text("公开")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(palette.accent)
-                        .padding(.horizontal, 6)
+                        .foregroundStyle(publicInk)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 2)
-                        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(palette.accent.opacity(0.45), lineWidth: 1))
+                        .background(publicInk.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(publicInk.opacity(0.15), lineWidth: 1))
                 }
             }
             Spacer(minLength: 0)
-            Text(isFirst ? "· \(entryIndex + 1) ·" : "· ·")
+            Text("· \(pageNumber) ·")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(subtleInk.opacity(0.8))
             Spacer(minLength: 0)
             if isFirst {
-                Text("\((entry.content ?? "").count) 字")
+                Text("\((entry.content ?? "").utf16.count) 字")
                     .font(.system(size: 11))
                     .foregroundStyle(subtleInk.opacity(0.8))
             } else {
@@ -273,21 +238,13 @@ struct DiaryPageView: View {
 
     // MARK: - 纸面 / 书脊
 
-    private var paperBackground: some View {
-        ZStack {
-            paperColor
-            if palette.isWarm {
-                Image("PaperGrain")
-                    .resizable(resizingMode: .tile)
-                    .opacity(palette.isWarmDusk ? 0.12 : 0.28)
-                    .blendMode(palette.isWarmDusk ? .softLight : .multiply)
-            }
-        }
+    private var publicInk: Color {
+        env.theme.mode == .dusk ? Color(hex: 0x7DBA7D) : Color(hex: 0x6B9B6B)
     }
 
     private var spineShadow: some View {
         LinearGradient(
-            colors: [Color.black.opacity(0), Color.black.opacity(palette.isWarmDusk ? 0.28 : 0.12), Color.black.opacity(palette.isWarmDusk ? 0.4 : 0.18)],
+            colors: [.clear, env.theme.mode == .dusk ? Color.black.opacity(0.2) : Color(hex: 0x3A2E22).opacity(0.08)],
             startPoint: isLeft ? .leading : .trailing,
             endPoint: isLeft ? .trailing : .leading
         )

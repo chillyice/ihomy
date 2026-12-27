@@ -7,6 +7,12 @@ struct HealthMetricRange {
     var key: String
     var from: String
     var to: String
+
+    // 体征、活动、身体与 Web 共用 14 天初始区间。睡眠有独立的 30 天预设。
+    static func initialMetric(today: String? = nil) -> HealthMetricRange {
+        let span = HealthRangeUtil.presetRange(days: 14, today: today)
+        return HealthMetricRange(key: "d14", from: span.from, to: span.to)
+    }
 }
 
 struct HealthSeriesData {
@@ -17,36 +23,32 @@ struct HealthSeriesData {
     static let empty = HealthSeriesData(labels: [], values: [], points: [])
 }
 
-enum HealthTab: String, CaseIterable, Identifiable {
-    case report, sleep, vitals, activity, body
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .report: return "报表"
-        case .sleep: return "睡眠"
-        case .vitals: return "体征"
-        case .activity: return "活动"
-        case .body: return "身体"
-        }
-    }
-}
-
 // MARK: - 健康页(对应 Web views/health/Health.vue)
 
 struct HealthView: View {
     @Environment(AppEnvironment.self) private var env
 
+    var initialTab: HealthTab = .report
+    var initialMetric: String? = nil
+
     var body: some View {
-        HealthContentView().id(env.session.familyScopeKey)
+        HealthContentView(initialTab: initialTab, initialMetric: initialMetric)
+            .id("\(env.session.familyScopeKey):\(initialTab.rawValue):\(initialMetric ?? "")")
     }
 }
 
 private struct HealthContentView: View {
     @Environment(AppEnvironment.self) private var env
 
-    @State private var tab: HealthTab = .report
+    @State private var tab: HealthTab
+    @State private var selectedMetric: [HealthTab: String]
+
+    init(initialTab: HealthTab, initialMetric: String?) {
+        _tab = State(initialValue: initialTab)
+        var selection: [HealthTab: String] = [:]
+        if let code = initialTab.validMetric(initialMetric) { selection[initialTab] = code }
+        _selectedMetric = State(initialValue: selection)
+    }
     @State private var loading = false
     @State private var errorText: String?
     @State private var didLoad = false
@@ -75,9 +77,6 @@ private struct HealthContentView: View {
     @State private var sleepDetailLoading = false
 
     // 体征 / 活动 / 身体
-    @State private var selectedMetric: [HealthTab: String] = [
-        .vitals: "HEART_RATE", .activity: "STEPS", .body: "WEIGHT"
-    ]
     @State private var metricRanges: [HealthTab: HealthMetricRange] = [:]
     @State private var seriesCache: [String: HealthSeriesData] = [:]
     @State private var metricLoading = false
@@ -590,12 +589,10 @@ private struct HealthContentView: View {
             ("night", "最近一晚"), ("d7", "近 7 天"), ("d30", "近 30 天"), ("d90", "近 90 天"), ("d365", "近 365 天")
         ]
         return VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(presets, id: \.key) { preset in
-                        chip(preset.title, active: sleepRange.key == preset.key, palette: palette) {
-                            selectSleepKey(preset.key)
-                        }
+            WarmFlowLayout(spacing: 8) {
+                ForEach(presets, id: \.key) { preset in
+                    chip(preset.title, active: sleepRange.key == preset.key, palette: palette) {
+                        selectSleepKey(preset.key)
                     }
                 }
             }
@@ -691,7 +688,7 @@ private struct HealthContentView: View {
 
     @ViewBuilder
     private func metricTab(_ pane: HealthTab, palette: ThemePalette) -> some View {
-        let metric = selectedMetric[pane] ?? defaultMetric(for: pane)
+        let metric = selectedMetric[pane] ?? pane.defaultMetric
         let range = metricRange(for: pane)
         let series = currentSeries(metric: metric, range: range)
 
@@ -742,15 +739,13 @@ private struct HealthContentView: View {
     }
 
     private func metricChips(_ pane: HealthTab, palette: ThemePalette) -> some View {
-        let codes = metricsFor(pane)
-        let current = selectedMetric[pane] ?? defaultMetric(for: pane)
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(codes, id: \.self) { code in
-                    chip(HealthCatalog.metricName(code), active: current == code, palette: palette) {
-                        selectedMetric[pane] = code
-                        Task { await loadMetric(pane: pane, force: false) }
-                    }
+        let codes = pane.metrics
+        let current = selectedMetric[pane] ?? pane.defaultMetric
+        return WarmFlowLayout(spacing: 8) {
+            ForEach(codes, id: \.self) { code in
+                chip(HealthCatalog.metricName(code), active: current == code, palette: palette) {
+                    selectedMetric[pane] = code
+                    Task { await loadMetric(pane: pane, force: false) }
                 }
             }
         }
@@ -758,12 +753,10 @@ private struct HealthContentView: View {
 
     private func rangeChips(_ pane: HealthTab, range: HealthMetricRange, palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(HealthRangeUtil.rangePresets, id: \.key) { preset in
-                        chip(preset.days == 1 ? "今天" : "近 \(preset.days) 天", active: range.key == preset.key, palette: palette, compact: true) {
-                            selectMetricRange(pane, preset.key)
-                        }
+            WarmFlowLayout(spacing: 8) {
+                ForEach(HealthRangeUtil.rangePresets, id: \.key) { preset in
+                    chip(preset.days == 1 ? "今天" : "近 \(preset.days) 天", active: range.key == preset.key, palette: palette, compact: true) {
+                        selectMetricRange(pane, preset.key)
                     }
                 }
             }
@@ -862,6 +855,7 @@ private struct HealthContentView: View {
                 .overlay(Capsule().strokeBorder(active ? barColor : palette.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private func statInline(_ label: String, _ value: String, palette: ThemePalette) -> some View {
@@ -898,28 +892,9 @@ private struct HealthContentView: View {
         .padding(.top, 2)
     }
 
-    private func metricsFor(_ pane: HealthTab) -> [String] {
-        switch pane {
-        case .vitals: return HealthCatalog.vitalMetrics
-        case .activity: return HealthCatalog.activityMetrics
-        case .body: return HealthCatalog.bodyMetrics
-        default: return []
-        }
-    }
-
-    private func defaultMetric(for pane: HealthTab) -> String {
-        switch pane {
-        case .vitals: return "HEART_RATE"
-        case .activity: return "STEPS"
-        case .body: return "WEIGHT"
-        default: return "STEPS"
-        }
-    }
-
     private func metricRange(for pane: HealthTab) -> HealthMetricRange {
         if let existing = metricRanges[pane] { return existing }
-        let preset = HealthRangeUtil.presetRange(days: 30)
-        return HealthMetricRange(key: "d30", from: preset.from, to: preset.to)
+        return .initialMetric()
     }
 
     private func currentSeries(metric: String, range: HealthMetricRange) -> HealthSeriesData {
@@ -1013,9 +988,7 @@ private struct HealthContentView: View {
     private func goDetail(targetTab: String, metric: String?) {
         guard let next = HealthTab(rawValue: targetTab) else { return }
         tab = next
-        if let metric, !metric.isEmpty {
-            selectedMetric[next] = metric
-        }
+        if let code = next.validMetric(metric) { selectedMetric[next] = code }
         Task { await onTabChange(next) }
     }
 
@@ -1027,8 +1000,7 @@ private struct HealthContentView: View {
         await loadCardPref()
         guard !Task.isCancelled else { return }
         cardDraft = reportCards
-        await loadConsent()
-        await loadReport(date: nil)
+        await reloadAll()
     }
 
     private func reloadAll() async {
@@ -1036,7 +1008,9 @@ private struct HealthContentView: View {
         errorText = nil
         defer { loading = false }
         await loadConsent()
+        guard !Task.isCancelled else { return }
         await loadReport(date: reportPick.isEmpty ? nil : reportPick)
+        guard !Task.isCancelled else { return }
         switch tab {
         case .report:
             break
@@ -1186,7 +1160,7 @@ private struct HealthContentView: View {
 
     private func loadMetric(pane: HealthTab, force: Bool) async {
         guard env.session.isLoggedIn else { return }
-        let metric = selectedMetric[pane] ?? defaultMetric(for: pane)
+        let metric = selectedMetric[pane] ?? pane.defaultMetric
         let range = metricRange(for: pane)
         let bucket = HealthRangeUtil.bucketFor(period: HealthCatalog.periodOf(metric), from: range.from, to: range.to)
         let key = "\(metric)|\(range.from)|\(range.to)|\(bucket)"

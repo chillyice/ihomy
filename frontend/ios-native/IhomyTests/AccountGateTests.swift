@@ -2,6 +2,13 @@ import XCTest
 @testable import Ihomy
 
 final class AccountGateTests: XCTestCase {
+    func testAgreementFollowsSelectedAppLanguage() throws {
+        let json = #"{"agreement":{"version":"1","edition":"test","sections":{"zh-CN":[{"title":"正文"}],"en":[{"title":"Terms"}]}}}"#
+        let policy = try JSONDecoder().decode(AuthStorePolicy.self, from: Data(json.utf8))
+        XCTAssertEqual(AuthPolicyValidator.sections(policy, locale: "zh-CN").first?.title, "正文")
+        XCTAssertEqual(AuthPolicyValidator.sections(policy, locale: "en").first?.title, "Terms")
+    }
+
     @MainActor private func makeEnvironment() async throws -> AppEnvironment {
         let env = AppEnvironment(http: makeStubHTTPClient(), storage: MemorySessionStorage())
         let token = makeTestToken(expOffset: 7200)

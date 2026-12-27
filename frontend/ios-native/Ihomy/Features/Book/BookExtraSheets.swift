@@ -88,6 +88,7 @@ struct BookRecurringManagerSheet: View {
             .refreshable { await load() }
             .sheet(item: $editorTarget) { target in
                 BookRecurringEditorSheet(item: target.item, accounts: accounts) {
+                    onSaved()
                     Task { await load() }
                 }
             }
@@ -244,8 +245,8 @@ struct BookRecurringManagerSheet: View {
                 body: EmptyBody()
             )
             env.showMobileToast("保存成功", style: .success)
-            await load()
             onSaved()
+            await load()
         } catch {
             env.showMobileToast(apiMessage(error), style: .error)
         }
@@ -256,8 +257,8 @@ struct BookRecurringManagerSheet: View {
         do {
             try await env.api.deleteVoid("/book/recurring/\(row.id)")
             env.showMobileToast("已删除", style: .success)
-            await load()
             onSaved()
+            await load()
         } catch {
             env.showMobileToast(apiMessage(error), style: .error)
         }
@@ -269,8 +270,8 @@ struct BookRecurringManagerSheet: View {
         do {
             let res: BookRecurringRunResponse = try await env.api.post("/book/recurring/run", body: EmptyBody())
             env.showMobileToast("本次补齐 \(res.generated ?? 0) 条账目", style: .success)
-            await load()
             onSaved()
+            await load()
         } catch {
             env.showMobileToast(apiMessage(error), style: .error)
         }
@@ -315,7 +316,7 @@ private struct BookRecurringEditorSheet: View {
         _hasEnd = State(initialValue: !endString.isEmpty)
         _endDate = State(initialValue: IhomyDate.date(endString) ?? Date())
         _accountId = State(initialValue: item?.accountId)
-        _category = State(initialValue: item?.category ?? "")
+        _category = State(initialValue: item?.category ?? "其他")
         _remark = State(initialValue: item?.remark ?? "")
     }
 
@@ -333,6 +334,9 @@ private struct BookRecurringEditorSheet: View {
 
     var body: some View {
         let palette = env.theme.palette
+        let compact = env.layout.isMobileLayout
+        let fields = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -343,22 +347,21 @@ private struct BookRecurringEditorSheet: View {
                         }
                         .pickerStyle(.segmented)
                     }
-                    HStack(alignment: .top, spacing: 10) {
+                    fields {
                         BookNumberField(
                             label: "金额",
                             required: true,
                             placeholder: "0.00",
-                            step: 100,
-                            minimum: 0.01,
+                            entryStep: 100,
                             text: $amountText
                         )
                         BookFormField(label: "周期", required: true) {
                             BookChoiceMenu(selection: $period, items: periodItems)
                                 .bookEditorInput(palette)
                         }
-                        .frame(maxWidth: 150)
+                        .frame(maxWidth: compact ? .infinity : 150)
                     }
-                    HStack(alignment: .top, spacing: 10) {
+                    fields {
                         BookFormField(label: "起始日期", required: true) {
                             if hasStart {
                                 HStack(spacing: 6) {
@@ -426,25 +429,19 @@ private struct BookRecurringEditorSheet: View {
                 }
                 .padding(16)
             }
-            .ihomyPageBackground(palette)
-            .navigationTitle(item == nil ? "新增周期账目" : "编辑周期账目")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving)
-                }
-            }
+            .modifier(EditorSheetStyle(title: item == nil ? "新增周期账目" : "编辑周期账目", saving: saving) {
+                Task { await save() }
+            })
         }
+        .interactiveDismissDisabled(saving)
         .presentationDetents([.large])
     }
 
     private func save() async {
-        guard let amount = bookParseNumber(amountText), amount > 0 else {
-            env.showMobileToast("请填写金额", style: .warning)
+        guard !saving else { return }
+        let generation = env.session.sessionGeneration
+        guard let amount = BookEntryMoney.parse(amountText) else {
+            env.showMobileToast("请填写正确金额，整数最多 8 位，小数最多 2 位", style: .warning)
             return
         }
         guard hasStart else {
@@ -457,16 +454,23 @@ private struct BookRecurringEditorSheet: View {
             env.showMobileToast("结束日期不能早于起始日期", style: .warning)
             return
         }
+        let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedRemark = remark.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let message = BookEntryMoney.fieldError(category: trimmedCategory, remark: trimmedRemark) {
+            env.showMobileToast(message, style: .warning)
+            return
+        }
         let payload = BookRecurringRequest(
             type: type,
-            amount: BookLedgerUtil.round2(amount),
-            category: category.trimmingCharacters(in: .whitespacesAndNewlines),
+            amount: amount,
+            category: trimmedCategory.isEmpty ? "其他" : trimmedCategory,
             accountId: accountId,
-            remark: remark.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : remark.trimmingCharacters(in: .whitespacesAndNewlines),
+            remark: bookFormText(trimmedRemark, editing: item != nil),
             period: period,
             startDate: startStr,
             endDate: endStr,
-            enabled: item?.enabled ?? 1
+            enabled: item?.enabled ?? 1,
+            editing: item != nil
         )
         saving = true
         defer { saving = false }
@@ -479,6 +483,7 @@ private struct BookRecurringEditorSheet: View {
                 let res: BookRecurringCreateResponse = try await env.api.post("/book/recurring", body: payload)
                 generated = res.generated ?? 0
             }
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             if generated > 0 {
                 env.showMobileToast("已保存，并按起始日补记 \(generated) 笔历史账目", style: .success)
             } else {
@@ -487,6 +492,7 @@ private struct BookRecurringEditorSheet: View {
             dismiss()
             onDone()
         } catch {
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             env.showMobileToast(apiMessage(error), style: .error)
         }
     }

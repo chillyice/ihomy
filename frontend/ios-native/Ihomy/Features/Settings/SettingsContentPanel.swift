@@ -146,7 +146,7 @@ struct SettingsContentPanel: View {
 
     var body: some View {
         let palette = env.theme.palette
-        LazyVStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 14) {
             dailyCard(palette: palette).id("daily")
             layoutCard(palette: palette)
             if canManageFamily {

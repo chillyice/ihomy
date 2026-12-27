@@ -5,6 +5,16 @@ import XCTest
 final class ClientParityTests: XCTestCase {
     private let origin = URL(string: "https://home.example")!
 
+    @MainActor
+    func testPhonePageTitlesAndNotificationRoute() {
+        XCTAssertEqual(NativeRoute.notifications.mobileWebPath, "/notification")
+        XCTAssertEqual(MobileNavigation.mobileHeaderTitle(for: .notifications), "通知")
+        XCTAssertEqual(MobileNavigation.mobileHeaderTitle(forPath: "/notifications"), "通知")
+        XCTAssertEqual(MobileNavigation.mobileHeaderTitle(for: .shareInbox), "分享到家庭")
+        XCTAssertEqual(MobileNavigation.mobileHeaderTitle(forPath: "/health?tab=report"), "健康数据")
+        XCTAssertEqual(MobileNavigation.mobileHeaderTitle(forPath: "/reset-password"), "设置新密码")
+    }
+
     func testPasswordLengthMatchesUTF16Limits() {
         XCTAssertFalse(AuthInputRules.validNewPassword("     \t"))
         XCTAssertTrue(AuthInputRules.validNewPassword("🙂🙂🙂"))
@@ -83,10 +93,10 @@ final class ClientParityTests: XCTestCase {
     }
 
     func testLightingQuietRoutesAndLocalPreferences() {
-        for path in ["/games/abc", "/cinema/18?ep=12", "/diary/book/1", "/tools/gba", "/blog/2", "/kitchen/recipe/9"] {
+        for path in ["/games/abc", "/cinema/18?ep=12", "/diary/book/1", "/tools/gba", "/tools/color", "/tools/color/?value=red", "/blog/2", "/kitchen/recipe/9"] {
             XCTAssertFalse(NativeLighting.visible(on: path), path)
         }
-        for path in ["/", "/blog", "/weather", "/settings?tab=light", "/kitchen/recipe/new"] {
+        for path in ["/", "/blog", "/weather", "/settings?tab=light", "/tools/unit", "/kitchen/recipe/new"] {
             XCTAssertTrue(NativeLighting.visible(on: path), path)
         }
         let prefs = SettingsLightPrefs(dictionary: ["lampIdleMinutes": 500, "lampBrightness": -10, "glassEnabled": false])

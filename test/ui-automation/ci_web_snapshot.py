@@ -71,7 +71,7 @@ def capture(target, instance):
     print("Synthetic API fixtures", len(samples), "WKWebView routes", len(pages()))
 
 
-def build_server(target):
+def build_server(target, *, mac_desktop=False):
     samples = json.loads((target / "responses.json").read_text("utf-8"))
     if set(samples) != set(API):
         raise ValueError("Unexpected snapshot routes")
@@ -88,6 +88,10 @@ def build_server(target):
                           ensure_ascii=False, separators=(",", ":")).encode()
 
     replies = {path: encode(data) for path, data in samples.items()}
+    # 独立的 Mac 桌面回放只使用本地虚构身份。保留真实浏览器路由、协议检查和 iframe 恢复。
+    if mac_desktop:
+        agreement = {"version": "layout", "edition": "test", "sections": {"zh-CN": ["测试"], "en": ["Test"]}}
+        replies["/store/agreement"] = encode({"userId": 73001, "accepted": True, "policy": {"agreement": agreement}})
     compressed = {path: gzip.compress(body, compresslevel=5, mtime=0)
                   for path, body in replies.items() if len(body) >= 32768}
     empty = encode([])
@@ -175,9 +179,10 @@ if __name__ == "__main__":
     parser.add_argument("command", choices=["capture", "serve"])
     parser.add_argument("target", type=Path)
     parser.add_argument("--instance", type=Path, default=DEFAULT_INSTANCE)
+    parser.add_argument("--mac-desktop", action="store_true")
     args = parser.parse_args()
     if args.command == "capture":
         capture(args.target, args.instance)
     else:
-        with build_server(args.target) as server:
+        with build_server(args.target, mac_desktop=args.mac_desktop) as server:
             server.serve_forever()

@@ -215,6 +215,8 @@ onBeforeUnmount(() => {
   aspect-ratio: 436 / 560;
   container-type: inline-size;
   isolation: isolate;
+  /* 将木纹、黄铜角饰和出口限制在同一合成层，保留外阴影和棋子拖动。 */
+  will-change: transform;
   border-radius: 4.2% / 3.3%;
   background:
     repeating-linear-gradient(3deg, transparent 0 3px, #f6a0440c 4px, #17060512 5px, transparent 7px 10px),

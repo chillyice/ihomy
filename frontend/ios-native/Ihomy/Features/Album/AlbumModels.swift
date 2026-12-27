@@ -56,7 +56,7 @@ struct AlbumSummary: Decodable, Identifiable {
 
     /// 管理权限:已登录 && 非只读 && (家长 || 创建者本人)。
     func canManage(user: AuthUser?, isLoggedIn: Bool, isOwner: Bool) -> Bool {
-        guard isLoggedIn, readOnly != true else { return false }
+        guard isLoggedIn, readOnly != true, sharedFrom == nil else { return false }
         if isOwner { return true }
         return createdBy != nil && createdBy == user?.id
     }
@@ -130,6 +130,7 @@ struct AlbumParent: Decodable, Identifiable {
 
 struct PhotoItem: Decodable, Identifiable, Hashable {
     let id: Int64
+    var familyId: Int64? = nil
     let albumId: Int64?
     let url: String
     let title: String?
@@ -143,6 +144,24 @@ struct PhotoItem: Decodable, Identifiable, Hashable {
     let uploaderName: String?
     let sharedFrom: SharedFromInfo?
     let readOnly: Bool?
+}
+
+/// 普通选片/拍照一张一请求。带 shareId 的收件重试允许返回 []，不使用这里的校验。
+struct AlbumUploadReceipt: Decodable {
+    let id: Int64
+    let albumId: Int64
+
+    static func verifyOne(_ saved: [Self], albumId: Int64) throws {
+        guard saved.count == 1, saved[0].id > 0, saved[0].albumId == albumId else {
+            throw APIError.business(code: -1, message: "未确认照片已保存到目标相册")
+        }
+    }
+
+    @MainActor
+    static func upload(_ file: MultipartFile, albumId: Int64, api: APIClient) async throws {
+        let saved: [Self] = try await api.upload("/album/\(albumId)/photos", files: [file])
+        try verifyOne(saved, albumId: albumId)
+    }
 }
 
 struct AlbumRequest: Encodable {
@@ -387,6 +406,32 @@ enum AlbumDate {
 }
 
 enum AlbumShareLink {
+    struct Destination {
+        let path: String
+        let publicLink: String?
+        let cover: String
+    }
+
+    /// 改可见范围或移动照片后，只有相册和照片均公开时才能发公开链接。
+    /// /album/shared 的精简响应只含公开照片，省略照片 visibility。
+    static func destination(album: AlbumEntity?, photo: PhotoItem, sharedLink: Bool) -> Destination? {
+        guard let album, album.id > 0, photo.id > 0,
+              photo.albumId == nil || photo.albumId == album.id,
+              ["PUBLIC", "FAMILY", "CIRCLE"].contains(album.normalizedVisibility),
+              photo.visibility?.uppercased() != "PRIVATE" else { return nil }
+
+        let query = "?p=" + shareId(photo.id)
+        if album.normalizedVisibility == "PUBLIC",
+           photo.visibility?.uppercased() == "PUBLIC" || (sharedLink && photo.visibility == nil),
+           let token = album.shareToken, !base(token: token).isEmpty {
+            // 避免将临时签名地址保存到消息里。
+            let safeCover = photo.url.hasPrefix("/files/") && !photo.url.contains("?") && !photo.url.contains("#")
+            return Destination(path: "/album/shared/" + token + query,
+                               publicLink: base(token: token) + query, cover: safeCover ? photo.url : "")
+        }
+        return Destination(path: "/album/\(album.id)" + query, publicLink: nil, cover: "")
+    }
+
     /// 与 Web `shareId` 相同的 Knuth 乘散列 + base36(仅混淆照片 id)。
     static func shareId(_ id: Int64) -> String {
         let value = UInt64(truncatingIfNeeded: id) &* 2_654_435_761
@@ -396,7 +441,8 @@ enum AlbumShareLink {
 
     /// 相册分享链接基准:`{location.origin}/album/shared/{shareToken}`。
     static func base(token: String?) -> String {
-        guard let token, !token.isEmpty else { return "" }
+        guard let token, !token.isEmpty,
+              token.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return "" }
         var origin = AppConfig.serverOrigin.absoluteString
         while origin.hasSuffix("/") { origin.removeLast() }
         return origin + "/album/shared/\(token)"

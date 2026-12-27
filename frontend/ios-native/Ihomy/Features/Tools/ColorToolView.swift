@@ -12,7 +12,7 @@ struct ColorToolView: View {
 
     private var palette: ThemePalette { env.theme.palette }
     private var color: ToolsRGBAColor? { ToolsColorEngine.parse(input) }
-    private var hex: String { color.map { ToolsColorEngine.rgbToHex($0) } ?? "" }
+    private var hex: String { color.flatMap { ToolsColorEngine.hex(from: $0) } ?? "" }
 
     var body: some View {
         ScrollView {
@@ -49,11 +49,6 @@ struct ColorToolView: View {
                 pickerColor = target
             }
         }
-        .onChange(of: pickerColor) { _, newValue in
-            if let hex = ToolsColorEngine.hex(from: newValue) {
-                if input.lowercased() != hex.lowercased() { input = hex }
-            }
-        }
     }
 
     @ViewBuilder
@@ -73,6 +68,9 @@ struct ColorToolView: View {
         ToolsToolbarBar {
             HStack(spacing: 8) {
                 TextField("#4f8cff 或 rgb(79, 140, 255)", text: $input)
+                    .accessibilityLabel("颜色值")
+                    .accessibilityIdentifier("color.input")
+                    .keyboardType(.asciiCapable)
                     .font(ToolsUI.mono(12.5))
                     .foregroundStyle(palette.text)
                     .textInputAutocapitalization(.never)
@@ -83,9 +81,15 @@ struct ColorToolView: View {
                     .background(palette.backgroundSecondary.opacity(0.6), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
 
-                ColorPicker("", selection: $pickerColor, supportsOpacity: false)
+                // 文本同步只更新预览。显式操作取色器才用六位 HEX 替换输入，保留用户的 HSL 和透明度。
+                ColorPicker("", selection: Binding(
+                    get: { pickerColor },
+                    set: { chosen in
+                        if let value = ToolsColorEngine.hex(from: chosen) { input = value }
+                    }
+                ), supportsOpacity: false)
                     .labelsHidden()
-                    .frame(width: 38, height: 30)
+                    .frame(width: 44, height: 44)
                     .accessibilityLabel("选取颜色")
 
                 if color != nil {
@@ -116,7 +120,7 @@ struct ColorToolView: View {
 
     @ViewBuilder
     private func content(_ color: ToolsRGBAColor) -> some View {
-        let twoColumns = !env.layout.isMobileLayout && UIScreen.main.bounds.width > 900
+        let twoColumns = !env.layout.isMobileLayout && env.layout.size.width > 900
         let columns = twoColumns
             ? [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)]
             : [GridItem(.flexible(), spacing: 16, alignment: .top)]
@@ -156,6 +160,7 @@ struct ColorToolView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
+                .accessibilityIdentifier(label.isEmpty ? "" : "color.value." + label)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -214,7 +219,7 @@ struct ColorToolView: View {
                             .font(.system(size: 12))
                             .foregroundStyle(palette.textSecondary)
                         HStack(spacing: 6) {
-                            ForEach(group.colors, id: \.self) { value in
+                            ForEach(Array(group.colors.enumerated()), id: \.offset) { _, value in
                                 Button {
                                     ToolsUI.copy(value, env: env)
                                 } label: {
@@ -277,7 +282,7 @@ struct ColorToolView: View {
             .foregroundStyle(on ? Color(hex: 0x2E9A5A) : palette.textSecondary)
             .padding(.horizontal, 6)
             .padding(.vertical, 1.5)
-            .background(on ? Color(hex: 0x2E9A5A).opacity(0.16) : Color.clear, in: Capsule())
+            .background(on ? Color(hex: 0x2EA05A).opacity(0.16) : Color.clear, in: Capsule())
             .overlay(Capsule().strokeBorder(on ? Color.clear : palette.border, lineWidth: 1))
     }
 
@@ -326,16 +331,16 @@ struct ColorToolView: View {
                     set: { gradient.angle = min(360, max(0, $0)) }
                 ), range: 0...360, step: 1, digits: 0)
             }
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(
-                    LinearGradient(
+            GeometryReader { proxy in
+                let line = gradient.line(in: proxy.size)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(LinearGradient(
                         colors: [Color(hexString: gradient.from) ?? .clear, Color(hexString: gradient.to) ?? .clear],
-                        startPoint: gradientStart,
-                        endPoint: gradientEnd
-                    )
-                )
-                .frame(height: 64)
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+                        startPoint: line.start, endPoint: line.end
+                    ))
+            }
+            .frame(height: 64)
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
             rowValue(label: "", value: gradientCss, labelWidth: 0)
 
             sectionLabel("缓动曲线")
@@ -356,24 +361,22 @@ struct ColorToolView: View {
                     )
                 }
             }
-            Canvas { context, size in
-                let scale = min(size.width, size.height) / 120
-                func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * scale, y: y * scale) }
-                var box = Path()
-                box.move(to: pt(10, 110))
-                box.addLine(to: pt(10, 10))
-                box.addLine(to: pt(110, 10))
-                box.addLine(to: pt(110, 110))
-                context.stroke(box, with: .color(palette.border), lineWidth: 1.5 * scale)
-
-                var curve = Path()
-                curve.move(to: pt(10, 110))
-                curve.addCurve(
-                    to: pt(110, 10),
-                    control1: pt(10 + CGFloat(bezier[0]) * 100, 110 - CGFloat(bezier[1]) * 50),
-                    control2: pt(10 + CGFloat(bezier[2]) * 100, 110 - CGFloat(bezier[3]) * 50)
-                )
-                context.stroke(curve, with: .color(palette.isWarm ? palette.accent : palette.brand), lineWidth: 2.5 * scale)
+            // 曲线与 Web 预览共用 120 × 120 的坐标，不需要离屏画布。
+            ZStack {
+                Path { box in
+                    box.move(to: CGPoint(x: 10, y: 110))
+                    box.addLine(to: CGPoint(x: 10, y: 10))
+                    box.addLine(to: CGPoint(x: 110, y: 10))
+                    box.addLine(to: CGPoint(x: 110, y: 110))
+                }
+                .stroke(palette.border, lineWidth: 1.5)
+                Path { curve in
+                    curve.move(to: CGPoint(x: 10, y: 110))
+                    curve.addCurve(to: CGPoint(x: 110, y: 10),
+                                   control1: CGPoint(x: 10 + bezier[0] * 100, y: 110 - bezier[1] * 50),
+                                   control2: CGPoint(x: 10 + bezier[2] * 100, y: 110 - bezier[3] * 50))
+                }
+                .stroke(palette.accent, lineWidth: 2.5)
             }
             .frame(width: 120, height: 120)
             .frame(maxWidth: .infinity)
@@ -383,20 +386,6 @@ struct ColorToolView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(palette.textSecondary)
         }
-    }
-
-    private var gradientStart: UnitPoint {
-        let radians = (gradient.angle - 90) * .pi / 180
-        let x = 0.5 + cos(radians) * 0.5
-        let y = 0.5 + sin(radians) * 0.5
-        return UnitPoint(x: x, y: y)
-    }
-
-    private var gradientEnd: UnitPoint {
-        let radians = (gradient.angle - 90) * .pi / 180
-        let x = 0.5 - cos(radians) * 0.5
-        let y = 0.5 - sin(radians) * 0.5
-        return UnitPoint(x: x, y: y)
     }
 
     private var gradientCss: String {
@@ -430,6 +419,24 @@ struct ColorToolView: View {
     }
 
     private func numberField(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double, digits: Int) -> some View {
+        ColorToolNumberField(title: title, value: value, range: range, step: step, digits: digits, palette: palette)
+    }
+}
+
+/// 输入负号或小数点时保留正在编辑的文本，预览只采用最后一个有效数值。
+private struct ColorToolNumberField: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let digits: Int
+    let palette: ThemePalette
+    @State private var draft: String?
+    @FocusState private var editing: Bool
+
+    private var formatted: String { ToolsColorEngine.trim(value, digits) }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.system(size: 12))
@@ -437,13 +444,28 @@ struct ColorToolView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             TextField("", text: Binding(
-                get: { ToolsColorEngine.trim(value.wrappedValue, digits) },
+                get: { draft ?? formatted },
                 set: { text in
-                    if let parsed = Double(text.trimmingCharacters(in: .whitespaces)) {
-                        value.wrappedValue = min(range.upperBound, max(range.lowerBound, parsed))
+                    draft = text
+                    if let next = ToolsColorEngine.numericInput(text, range: range, digits: digits) {
+                        value = next
                     }
                 }
             ))
+            .focused($editing)
+            .onChange(of: editing) { _, active in
+                if !active { draft = nil }
+            }
+            .onSubmit { draft = nil }
+            .accessibilityLabel(title)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: value = min(range.upperBound, value + step)
+                case .decrement: value = max(range.lowerBound, value - step)
+                @unknown default: return
+                }
+                draft = nil
+            }
             .keyboardType(.numbersAndPunctuation)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -472,6 +494,17 @@ struct ToolsGradientParams {
     var from: String = "#4f8cff"
     var to: String = "#a855f7"
     var angle: Double = 135
+
+    /// CSS 0° 指向上方，90° 指向右方。先按实际像素投影四角，再归一化到 SwiftUI 的单位坐标。
+    func line(in size: CGSize) -> (start: UnitPoint, end: UnitPoint) {
+        guard size.width > 0, size.height > 0, size.width.isFinite, size.height.isFinite,
+              angle.isFinite else { return (.leading, .trailing) }
+        let theta = CGFloat(angle * .pi / 180)
+        let dx = sin(theta), dy = -cos(theta)
+        let half = (abs(dx) * size.width + abs(dy) * size.height) / 2
+        let x = half * dx / size.width, y = half * dy / size.height
+        return (UnitPoint(x: 0.5 - x, y: 0.5 - y), UnitPoint(x: 0.5 + x, y: 0.5 + y))
+    }
 }
 
 // MARK: - 颜色算法
@@ -499,6 +532,14 @@ struct ToolsColorHarmony: Identifiable, Hashable {
 enum ToolsColorEngine {
     static func clamp(_ value: Double, _ minValue: Double, _ maxValue: Double) -> Double {
         Swift.min(maxValue, Swift.max(minValue, value))
+    }
+
+    static func numericInput(_ raw: String, range: ClosedRange<Double>, digits: Int) -> Double? {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "−", with: "-")
+            .replacingOccurrences(of: ",", with: ".")
+        guard let input = Double(text), input.isFinite else { return nil }
+        return round(clamp(input, range.lowerBound, range.upperBound), digits)
     }
 
     /// JS Math.round:半数向 +∞ 取整。
@@ -583,8 +624,14 @@ enum ToolsColorEngine {
         if let range = functionBody(text, name: "hsl") ?? functionBody(text, name: "hsla") {
             let parts = splitComponents(range)
             guard parts.count >= 3 else { return nil }
-            guard let hue = Double(parts[0]), let sat = Double(parts[1]), let light = Double(parts[2]),
-                  hue.isFinite, sat.isFinite, light.isFinite else { return nil }
+            func component(_ token: String, suffix: String) -> Double? {
+                let digits = token.hasSuffix(suffix) ? String(token.dropLast(suffix.count)) : token
+                guard let value = Double(digits), value.isFinite else { return nil }
+                return value
+            }
+            guard let hue = component(parts[0], suffix: "deg"),
+                  let sat = component(parts[1], suffix: "%"),
+                  let light = component(parts[2], suffix: "%") else { return nil }
             let rgb = hslToRgb(h: hue, s: clamp(sat, 0, 100), l: clamp(light, 0, 100))
             let alpha: Double? = parts.count >= 4 ? Double(parts[3]) : 1
             return ToolsRGBAColor(

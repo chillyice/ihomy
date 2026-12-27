@@ -13,6 +13,12 @@ export const ACCOUNT_TYPES = ['CASH', 'BANK', 'ALIPAY', 'WECHAT', 'CREDIT', 'OTH
  */
 export const BOOK_CATEGORIES = ['餐饮', '交通', '购物', '家居', '水电燃气', '医疗', '教育', '娱乐', '工资', '红包', '其他']
 
+/** 编辑时用空串清除选填文本，传 null 会让旧值保留。新增时省略空字段。 */
+export function bookFormText(raw, editing) {
+  const value = raw?.trim() ?? ''
+  return value || (editing ? '' : undefined)
+}
+
 /** 账户类型文案(走 i18n book.account.type.*;缺键回落原始枚举,不显示空白) */
 export function accountTypeLabel(type, t) {
   if (!type) return ''

@@ -88,13 +88,9 @@ struct ItemFloorPlanCanvas: View {
         palette.isWarm ? Color(hex: 0xF6EFE4) : palette.backgroundSecondary
     }
 
+    // 同层新增房间或家具后保留手动缩放，只在切换楼层或底图就绪时重新适配。
     private var fitKey: String {
-        let fp = store.floorPlan
-        let rc = fp?.safeRooms.count ?? 0
-        let fc = fp?.safeFurnitures.count ?? 0
-        let ic = fp?.safeItems.count ?? 0
-        let img = store.floorImage != nil ? "1" : "0"
-        return "\(store.currentHouseId ?? 0)|\(store.currentFloor)|\(store.fitToken)|\(rc)|\(fc)|\(ic)|\(img)"
+        "\(store.currentHouseId ?? 0)|\(store.currentFloor)|\(store.fitToken)|\(store.floorImage != nil)"
     }
 
     var body: some View {
@@ -129,6 +125,7 @@ struct ItemFloorPlanCanvas: View {
             .onAppear {
                 viewSize = geo.size
                 fitToContent()
+                if let id = store.focusedItemId, itemAnchor(id) != nil { focusItem(id) }
                 if !pulse {
                     withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) { pulse = true }
                 }
@@ -779,6 +776,8 @@ struct ItemFloorPlanCanvas: View {
                     if isDouble { onEditFurnitureItems(id) }
                 case .room(let id):
                     store.selectedRoomId = id
+                    store.selectedFurnitureId = nil
+                    store.selectedFloorItemId = nil
                 default:
                     break
                 }
@@ -851,7 +850,7 @@ struct ItemFloorPlanCanvas: View {
         }
         // 物品优先(在房间/家具之上)
         if designed {
-            for it in store.floorPlan?.safeItems ?? [] {
+            for it in store.visibleFloorItems {
                 if let a = anchor(for: it), hypot(a.x - p.x, a.y - p.y) < max(th, 14 / max(viewScale, 0.01)) {
                     return .item(it.id)
                 }
@@ -933,7 +932,6 @@ struct ItemFloorPlanCanvas: View {
 
     private func drawCanvas(_ ctx: inout GraphicsContext, size: CGSize) {
         let pal = palette
-        let warm = pal.isWarm
         let worldRect = viewportWorldRect(size: size)
         let polys = baseRoomPolys
         let rects = furnitureRects
@@ -988,23 +986,24 @@ struct ItemFloorPlanCanvas: View {
             }
         }
 
+        let hitIds = Set(store.searchResults.map { $0.id })
+        let hitRooms = Set((store.floorPlan?.safeItems ?? []).filter { hitIds.contains($0.id) }.compactMap { $0.roomId })
         // 房间填充(编辑)与蜡笔描边(视图)
         for room in store.floorPlan?.safeRooms ?? [] {
             guard let poly = polys[room.id], poly.count >= 3 else { continue }
             let sp = poly.map { toScreen($0) }
             let path = screenPath(sp)
             let selected = store.selectedRoomId == room.id
+            ctx.fill(path, with: .color(Color(hex: 0xB88C6E, opacity: hitRooms.contains(room.id) ? 0.28 : 0.14)))
             if edit {
-                ctx.fill(path, with: .color(Color(hex: 0xB88C6E, opacity: 0.14)))
                 ctx.stroke(path, with: .color(selected ? pal.brand : Color(hex: 0xB88C6E, opacity: 0.65)), style: StrokeStyle(lineWidth: selected ? 2.5 : 2, lineJoin: .round))
             } else {
                 let isGlue = glueFirstRoom == room.id
-                let baseStroke: Color = warm ? pal.brand : pal.brand
-                let crayonAlpha: Double = selected || isGlue ? 0.95 : 0.62
+                let crayonAlpha: Double = selected || isGlue ? 0.46 : 0.28
                 for s in 0..<3 {
                     let jittered = jitteredPolygon(sp, seed: Double(room.id) * 7.3 + Double(s) * 31.7, amp: 1.6)
                     let p = screenPath(jittered)
-                    ctx.stroke(p, with: .color((isGlue ? pal.leaf : baseStroke).opacity(crayonAlpha * (s == 1 ? 0.55 : 0.32))), style: StrokeStyle(lineWidth: selected || isGlue ? 4 : 3.4, lineCap: .round, lineJoin: .round))
+                    ctx.stroke(p, with: .color((isGlue ? pal.leaf : pal.brand).opacity(crayonAlpha)), style: StrokeStyle(lineWidth: selected || isGlue ? 4.5 : 4, lineCap: .round, lineJoin: .round))
                 }
             }
             if selected && edit {
@@ -1034,9 +1033,9 @@ struct ItemFloorPlanCanvas: View {
             let path = Path(roundedRect: sr, cornerRadius: 4)
             let selected = store.selectedFurnitureId == f.id
             let fill = Color(hex: 0x609080, opacity: 0.28)
-            let stroke = Color(hex: 0x4F806F)
+            let stroke = edit ? Color(hex: 0x4F806F) : Color(hex: 0x5F9380, opacity: 0.62)
             ctx.fill(path, with: .color(fill))
-            ctx.stroke(path, with: .color(selected ? pal.brand : stroke), style: StrokeStyle(lineWidth: selected ? 3 : (edit ? 2 : 3), lineJoin: .round))
+            ctx.stroke(path, with: .color(selected ? pal.brand : stroke), style: StrokeStyle(lineWidth: selected ? 3 : (edit ? 1.6 : 3), lineJoin: .round))
             if selected && edit {
                 let corners = [
                     CGPoint(x: sr.minX, y: sr.minY), CGPoint(x: sr.maxX, y: sr.minY),
@@ -1056,8 +1055,7 @@ struct ItemFloorPlanCanvas: View {
         }
 
         // 物品
-        let hitIds = Set(store.searchResults.map { $0.id })
-        for it in store.floorPlan?.safeItems ?? [] {
+        for it in store.visibleFloorItems {
             guard let a = anchor(for: it) else { continue }
             let p = toScreen(a)
             let highlighted = store.focusedItemId == it.id || hitIds.contains(it.id)

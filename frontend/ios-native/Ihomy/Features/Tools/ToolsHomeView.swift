@@ -156,35 +156,11 @@ struct ToolsHomeView: View {
     }
 
     private func toolCard(_ tool: ToolsHomeTool) -> some View {
-        ToolHomeCardLink(tool: tool, sorting: sorting, order: $order, palette: env.theme.palette) {
-            destination(for: tool.id)
-        }
-    }
-
-    @ViewBuilder
-    private func destination(for id: String) -> some View {
-        switch id {
-        case "image": ImageToolView()
-        case "file": FileToolView()
-        case "color": ColorToolView()
-        case "unit": UnitToolView()
-        case "world-time": WorldTimeToolView()
-        case "almanac": AlmanacToolView()
-        case "markdown": MarkdownReaderToolView()
-        case "loan": LoanCalculatorToolView()
-        default:
-            WebModuleView(path: "/tools/\(id)", title: ToolsToolCatalog.title(for: id))
-        }
+        ToolHomeCardLink(tool: tool, sorting: sorting, order: $order, palette: env.theme.palette)
     }
 
     private func entryCard(_ entry: ToolsHomeEntry) -> some View {
-        ToolHomeEntryCard(entry: entry, palette: env.theme.palette) {
-            switch entry.id {
-            case "bit-pouch": BitPouchToolsView()
-            case "kada": KadaView()
-            default: EmptyView()
-            }
-        }
+        ToolHomeEntryCard(entry: entry, palette: env.theme.palette)
     }
 
     private func moreCard(palette: ThemePalette) -> some View {
@@ -214,24 +190,23 @@ struct ToolsHomeView: View {
 
 // MARK: - 卡片
 
-private struct ToolHomeCardLink<Destination: View>: View {
+private struct ToolHomeCardLink: View {
     let tool: ToolsHomeTool
     let sorting: Bool
     @Binding var order: [String]
     let palette: ThemePalette
-    @ViewBuilder let destination: () -> Destination
 
     var body: some View {
         if sorting {
             cardBody
                 .overlay(alignment: .topTrailing) { sortControls }
         } else {
-            NavigationLink {
-                destination()
-            } label: {
+            // 由 RouteDestination 统一设置手机页头、平板行内标题和返回路径。
+            NavigationLink(value: tool.route) {
                 cardBody
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("tools-open-\(tool.id)")
         }
     }
 
@@ -336,22 +311,20 @@ private struct ToolHomeCardLink<Destination: View>: View {
     }
 }
 
-private struct ToolHomeEntryCard<Destination: View>: View {
+private struct ToolHomeEntryCard: View {
     let entry: ToolsHomeEntry
     let palette: ThemePalette
-    @ViewBuilder let destination: () -> Destination
 
     var body: some View {
-        NavigationLink {
-            destination()
-        } label: {
+        let tint = entry.id == "kada" ? palette.accent : palette.leafInk
+        NavigationLink(value: entry.route) {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill((entry.id == "kada" ? Color(hex: 0xE06040) : Color(hex: 0x3F6B00)).opacity(0.13))
+                        .fill(tint.opacity(0.13))
                     Image(systemName: entry.icon)
                         .font(.system(size: 25, weight: .medium))
-                        .foregroundStyle(entry.id == "kada" ? Color(hex: 0xE06040) : Color(hex: 0x4E7A12))
+                        .foregroundStyle(tint)
                 }
                 .frame(width: 56, height: 56)
                 .padding(.bottom, 14)
@@ -394,6 +367,7 @@ private struct ToolHomeEntryCard<Destination: View>: View {
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("tools-entry-\(entry.id)")
     }
 }
 
@@ -406,6 +380,8 @@ struct ToolsHomeTool: Identifiable, Hashable {
     let tag: String
     let category: String
     let icon: String
+
+    var route: NativeRoute { .tool(id) }
 }
 
 struct ToolsHomeEntry: Identifiable, Hashable {
@@ -414,6 +390,7 @@ struct ToolsHomeEntry: Identifiable, Hashable {
     let desc: String
     let tag: String
     let icon: String
+    let route: NativeRoute
 }
 
 enum ToolsToolCatalog {
@@ -446,8 +423,8 @@ enum ToolsToolCatalog {
     static let defaultIds: [String] = tools.map(\.id)
 
     static let entries: [ToolsHomeEntry] = [
-        ToolsHomeEntry(id: "bit-pouch", title: "比特口袋 · 在线工具", desc: "24 个工具：开发调试、格式化（JSON / XML / HTML）、格式与协议、配色、PDF、图片、文件、单位换算", tag: "在线工具", icon: "shippingbox"),
-        ToolsHomeEntry(id: "kada", title: "咔哒", desc: "跨平台快捷键工具，查看下载与更新", tag: "独立产品", icon: "keyboard"),
+        ToolsHomeEntry(id: "bit-pouch", title: "比特口袋 · 在线工具", desc: "24 个工具：开发调试、格式化（JSON / XML / HTML）、格式与协议、配色、PDF、图片、文件、单位换算", tag: "在线工具", icon: "shippingbox", route: .bitPouchTools),
+        ToolsHomeEntry(id: "kada", title: "咔哒", desc: "跨平台快捷键工具，查看下载与更新", tag: "独立产品", icon: "keyboard", route: .kada),
     ]
 
     static func title(for id: String) -> String {

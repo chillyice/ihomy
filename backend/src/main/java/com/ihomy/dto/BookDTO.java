@@ -1,8 +1,14 @@
 package com.ihomy.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Size;
+import lombok.AccessLevel;
 import lombok.Data;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -27,4 +33,38 @@ public class BookDTO {
     private Long fromAccountId;
     /** 转账转入账户(可空=从账户外转入,如赎回/存现) */
     private Long toAccountId;
+
+    // 编辑时省略的列沿用原值，显式 null 解除绑定。仅由对应字段的 setter 记录提交状态。
+    @JsonIgnore
+    @Schema(hidden = true)
+    @Setter(AccessLevel.NONE)
+    private boolean accountIdSubmitted;
+
+    @JsonIgnore
+    @Schema(hidden = true)
+    @Setter(AccessLevel.NONE)
+    private boolean fromAccountIdSubmitted;
+
+    @JsonIgnore
+    @Schema(hidden = true)
+    @Setter(AccessLevel.NONE)
+    private boolean toAccountIdSubmitted;
+
+    @JsonSetter(value = "accountId", nulls = Nulls.SET)
+    public void setAccountId(Long accountId) {
+        this.accountIdSubmitted = true;
+        this.accountId = accountId;
+    }
+
+    @JsonSetter(value = "fromAccountId", nulls = Nulls.SET)
+    public void setFromAccountId(Long fromAccountId) {
+        this.fromAccountIdSubmitted = true;
+        this.fromAccountId = fromAccountId;
+    }
+
+    @JsonSetter(value = "toAccountId", nulls = Nulls.SET)
+    public void setToAccountId(Long toAccountId) {
+        this.toAccountIdSubmitted = true;
+        this.toAccountId = toAccountId;
+    }
 }

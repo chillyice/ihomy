@@ -133,10 +133,11 @@ enum AlbumImageLoader {
     }
 
     static func cached(_ url: URL, publicAccess: Bool, env: AppEnvironment) -> UIImage? {
-        cache.object(forKey: key(url, publicAccess: publicAccess, env: env))
+        DemoArtwork.image(url) ?? cache.object(forKey: key(url, publicAccess: publicAccess, env: env))
     }
 
     static func load(url: URL, publicAccess: Bool, env: AppEnvironment) async throws -> UIImage {
+        if let example = DemoArtwork.image(url) { return example }
         let cacheKey = key(url, publicAccess: publicAccess, env: env)
         if let hit = cache.object(forKey: cacheKey) { return hit }
         let data: Data
@@ -337,7 +338,7 @@ struct AlbumButtonStyle: ButtonStyle {
             bg = configuration.isPressed ? palette.backgroundSecondary : palette.card
             border = palette.border
         case .danger:
-            fg = Color.white
+            fg = palette.brandText
             bg = palette.danger.opacity(configuration.isPressed ? 0.84 : 1)
             border = palette.danger
         case .dangerPlain:
@@ -388,11 +389,13 @@ struct AlbumViewToggle: View {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(mode == target ? palette.leafInk : palette.textSecondary)
-                .frame(width: 28, height: 28)
+                .frame(width: 44, height: 44)
                 .background(mode == target ? palette.leafWash : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
+        .accessibilityAddTraits(mode == target ? .isSelected : [])
     }
 }
 
@@ -411,7 +414,7 @@ struct AlbumPickBadge: View {
             if on {
                 Image(systemName: "checkmark")
                     .font(.system(size: size * 0.46, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(palette.brandText)
             }
         }
         .frame(width: size, height: size)
@@ -458,13 +461,22 @@ struct AlbumVisibilityBadge: View {
     let code: String
 
     var body: some View {
-        let palette = env.theme.palette
         let upper = code.uppercased()
+        let colors = Self.colors(for: upper, palette: env.theme.palette)
+        Text(AlbumVisibility.label(upper))
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(colors.foreground)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 2)
+            .background(colors.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    static func colors(for upper: String, palette: ThemePalette) -> (background: Color, foreground: Color) {
         let background: Color
         let foreground: Color
         if palette.isWarm {
             background = upper == "PRIVATE" ? palette.accent : palette.brand
-            foreground = upper == "PRIVATE" ? Color(hex: 0xFFF7F0) : palette.card
+            foreground = palette.brandText
         } else {
             switch upper {
             case "CIRCLE": background = Color(red: 126 / 255, green: 87 / 255, blue: 194 / 255).opacity(0.88)
@@ -474,12 +486,7 @@ struct AlbumVisibilityBadge: View {
             }
             foreground = .white
         }
-        return Text(AlbumVisibility.label(upper))
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(foreground)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 2)
-            .background(background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        return (background, foreground)
     }
 }
 
@@ -493,10 +500,10 @@ struct AlbumSharedFromBadge: View {
         if !name.isEmpty {
             Text("来自 \(name)")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(palette.brandText)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 2)
-                .background(palette.brand.opacity(0.85), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(palette.brand, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .lineLimit(1)
         }
     }
@@ -506,6 +513,13 @@ struct AlbumSharedFromBadge: View {
 struct AlbumFlowLayout: Layout {
     var spacing: CGFloat = 8
 
+    // 长相册名和设备名可能单独就超过右栏宽度。测量与摆放都用折行后的尺寸。
+    private func itemSize(_ subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal = subview.sizeThatFits(.unspecified)
+        guard ideal.width > width else { return ideal }
+        return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = max(proposal.width ?? 320, 1)
         var x: CGFloat = 0
@@ -513,7 +527,7 @@ struct AlbumFlowLayout: Layout {
         var rowHeight: CGFloat = 0
         var maxX: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = itemSize(subview, width: width)
             if x > 0 && x + size.width > width {
                 x = 0
                 y += rowHeight + spacing
@@ -532,7 +546,7 @@ struct AlbumFlowLayout: Layout {
         var y: CGFloat = 0
         var rowHeight: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = itemSize(subview, width: width)
             if x > 0 && x + size.width > width {
                 x = 0
                 y += rowHeight + spacing

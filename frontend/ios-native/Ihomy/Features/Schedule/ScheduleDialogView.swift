@@ -134,7 +134,6 @@ struct ScheduleDialogView: View {
     // MARK: - 视图
 
     var body: some View {
-        let palette = env.theme.palette
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -154,21 +153,20 @@ struct ScheduleDialogView: View {
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(palette.background.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) {
-                footer
-            }
-            .navigationTitle(isEdit ? "编辑日程" : "新增日程")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(isEdit ? "编辑日程" : "新增日程")
-                        .font(.headline)
-                        .foregroundStyle(palette.text)
+            .modifier(EditorSheetStyle(
+                title: isEdit ? "编辑日程" : "新增日程",
+                saving: saving,
+                canSave: !missingRecord || pendingShare != nil,
+                cancelTitle: pendingShare != nil ? "关闭" : "取消",
+                saveTitle: pendingShare != nil ? "重试" : "保存"
+            ) {
+                if let pending = pendingShare {
+                    Task { await retryAudience(pending) }
+                } else {
+                    Task { await save() }
                 }
-            }
+            })
         }
-        .interactiveDismissDisabled(saving)
         .task {
             await loadAudience()
         }
@@ -260,10 +258,7 @@ struct ScheduleDialogView: View {
                 .autocorrectionDisabled()
                 .font(.system(size: 14))
                 .foregroundStyle(palette.text)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 9)
-                .background(palette.backgroundSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+                .editorInput(palette)
                 .onChange(of: form.title) { _, newValue in
                     if newValue.count > 100 { form.title = String(newValue.prefix(100)) }
                 }
@@ -333,11 +328,12 @@ struct ScheduleDialogView: View {
                     .disabled(saving)
             }
             if form.withDate {
-                DatePicker("", selection: dateBinding, displayedComponents: .date)
+                DatePicker("日期", selection: dateBinding, displayedComponents: .date)
                     .labelsHidden()
                     .datePickerStyle(.compact)
                     .environment(\.locale, Locale(identifier: "zh_CN"))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .editorInput(palette)
                     .disabled(saving)
             }
             fieldHint("不选日期会先放进「待安排」")
@@ -440,7 +436,7 @@ struct ScheduleDialogView: View {
         let palette = env.theme.palette
         return VStack(alignment: .leading, spacing: 5) {
             fieldLabel("循环")
-            Picker("", selection: Binding(
+            Picker("循环", selection: Binding(
                 get: { form.repeatType },
                 set: { newValue in handleRepeatChange(newValue) }
             )) {
@@ -449,12 +445,10 @@ struct ScheduleDialogView: View {
                 }
             }
             .pickerStyle(.menu)
+            .labelsHidden()
             .tint(palette.text)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(palette.backgroundSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+            .editorInput(palette)
             if form.repeatType != "NONE" {
                 fieldHint(lunar ? "农历每年 / 农历每月按农历日期推算；农历每月按农历日号重复，遇闰月不触发；纪念日与循环提醒都适用" : "每天 / 每周 / 每月按所选日期推算")
             }
@@ -504,7 +498,7 @@ struct ScheduleDialogView: View {
         let palette = env.theme.palette
         return VStack(alignment: .leading, spacing: 5) {
             fieldLabel("提醒")
-            Picker("", selection: Binding(
+            Picker("提醒", selection: Binding(
                 get: { form.remind },
                 set: { newValue in handleRemindChange(newValue) }
             )) {
@@ -513,12 +507,10 @@ struct ScheduleDialogView: View {
                 }
             }
             .pickerStyle(.menu)
+            .labelsHidden()
             .tint(palette.text)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(palette.backgroundSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+            .editorInput(palette)
         }
         .disabled(saving)
     }
@@ -531,15 +523,12 @@ struct ScheduleDialogView: View {
             }
             VStack(alignment: .leading, spacing: 5) {
                 fieldLabel("提醒时刻")
-                DatePicker("", selection: timeBinding, displayedComponents: .hourAndMinute)
+                DatePicker("提醒时刻", selection: timeBinding, displayedComponents: .hourAndMinute)
                     .labelsHidden()
                     .datePickerStyle(.compact)
                     .environment(\.locale, Locale(identifier: "zh_CN"))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(palette.backgroundSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+                    .editorInput(palette)
             }
         }
         .disabled(saving)
@@ -627,49 +616,6 @@ struct ScheduleDialogView: View {
         .disabled(saving)
     }
 
-    // MARK: - 底栏
-
-    private var footer: some View {
-        let palette = env.theme.palette
-        return HStack(spacing: 10) {
-            Button {
-                dismiss()
-            } label: {
-                Text(pendingShare != nil ? "关闭" : "取消")
-                    .font(.system(size: 15, weight: .medium))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-            }
-            .buttonStyle(WarmGhostButtonStyle(palette: palette))
-            .disabled(saving)
-
-            Button {
-                if let pending = pendingShare {
-                    Task { await retryAudience(pending) }
-                } else {
-                    Task { await save() }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    if saving { ProgressView().controlSize(.small).tint(.white) }
-                    Text(pendingShare != nil ? "重试" : "保存")
-                        .font(.system(size: 15, weight: .semibold))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-            }
-            .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
-            .disabled(saving || (missingRecord && pendingShare == nil))
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, max(10, env.layout.isMobileLayout ? 8 : 12))
-        .background(palette.card.opacity(0.98))
-        .overlay(alignment: .top) {
-            Rectangle().fill(palette.border).frame(height: 1)
-        }
-    }
-
     // MARK: - 通用字段样式
 
     private func fieldLabel(_ text: String) -> some View {
@@ -690,18 +636,16 @@ struct ScheduleDialogView: View {
         let palette = env.theme.palette
         return VStack(alignment: .leading, spacing: 5) {
             fieldLabel(label)
-            Picker("", selection: selection) {
+            Picker(label, selection: selection) {
                 ForEach(options, id: \.self) { option in
                     Text(optionLabel(option)).tag(option)
                 }
             }
             .pickerStyle(.menu)
+            .labelsHidden()
             .tint(palette.text)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(palette.backgroundSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+            .editorInput(palette)
         }
     }
 

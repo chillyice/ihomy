@@ -152,6 +152,7 @@ struct ShareInboxView: View {
     @State private var photoBatch: SharePhotoBatchRecord?
     @State private var localPicked: [PhotosPickerItem] = []
     @State private var loadingLocalPick = false
+    @State private var dropTarget = false
 
     // 文档
     @State private var savingDocIndex: Int?
@@ -212,7 +213,13 @@ struct ShareInboxView: View {
         }
         .onChange(of: localPicked) { _, items in
             guard !items.isEmpty else { return }
-            Task { await pickLocal(items) }
+            let owner = currentOwner
+            Task {
+                await pickLocal(count: items.count, owner: owner) { index in
+                    try? await items[index].loadTransferable(type: Data.self)
+                }
+                localPicked = []
+            }
         }
         .task(id: noticeText) {
             guard noticeText != nil else { return }
@@ -235,24 +242,51 @@ struct ShareInboxView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 12)
                 PhotosPicker(selection: $localPicked, maxSelectionCount: 10, matching: .images, photoLibrary: .shared()) {
-                    HStack(spacing: 10) {
+                    VStack(spacing: 8) {
                         if loadingLocalPick {
-                            ProgressView().controlSize(.small).tint(palette.brand)
+                            ProgressView().tint(palette.brand).frame(height: 26)
+                        } else {
+                            Image(systemName: "photo")
+                                .font(.system(size: 24))
+                                .foregroundStyle(palette.brand)
+                                .frame(height: 26)
+                                .accessibilityHidden(true)
                         }
                         Text("选择照片，或拖放照片到这里")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(palette.brand)
+                            .font(.system(size: 14))
+                            .foregroundStyle(palette.textSecondary)
                             .multilineTextAlignment(.center)
+                        Text("最多选择 10 张照片。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
                     .padding(.horizontal, 12)
-                    .background(palette.backgroundSecondary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(dropTarget ? palette.brand.opacity(0.15) : palette.line, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(palette.brand.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
+                            .strokeBorder(palette.brand.opacity(dropTarget ? 1 : 0.52), style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
                     )
                     .contentShape(Rectangle())
+                }
+                .onDrop(of: [UTType.image], isTargeted: $dropTarget) { providers in
+                    let owner = currentOwner
+                    guard !providers.isEmpty, !owner.isEmpty, !loadingLocalPick, payload == nil else { return false }
+                    Task {
+                        await pickLocal(count: providers.count, owner: owner) { index in
+                            let provider = providers[index]
+                            guard let identifier = provider.registeredTypeIdentifiers.first(where: {
+                                UTType($0)?.conforms(to: .image) == true
+                            }) else { return nil }
+                            return await withCheckedContinuation { continuation in
+                                _ = provider.loadDataRepresentation(forTypeIdentifier: identifier) { data, _ in
+                                    continuation.resume(returning: data)
+                                }
+                            }
+                        }
+                    }
+                    return true
                 }
                 .disabled(loadingLocalPick || currentOwner.isEmpty)
                 .opacity((loadingLocalPick || currentOwner.isEmpty) ? 0.55 : 1)
@@ -1133,22 +1167,29 @@ struct ShareInboxView: View {
         }
     }
 
-    private func pickLocal(_ items: [PhotosPickerItem]) async {
-        defer { localPicked = [] }
-        guard payload == nil, !savingFiles, !savingText, !currentOwner.isEmpty else { return }
-        guard !items.isEmpty else { return }
-        guard items.count <= 10 else {
+    private func pickLocal(count: Int, owner: String, load: (Int) async -> Data?) async {
+        guard payload == nil, !loadingLocalPick, !savingFiles, !savingText, !owner.isEmpty, currentOwner == owner else { return }
+        guard count > 0 else { return }
+        guard count <= 10 else {
             showToast("最多选择 10 张照片。", style: .warning)
             return
         }
         loadingLocalPick = true
         defer { loadingLocalPick = false }
         var files: [ShareInboxFile] = []
-        for (offset, item) in items.enumerated() {
-            guard let data = try? await item.loadTransferable(type: Data.self), !data.isEmpty else { continue }
-            let type = item.supportedContentTypes.first(where: { $0.conforms(to: .image) })
-            let mime = (type?.preferredMIMEType ?? "image/jpeg").lowercased()
-            let ext = type?.preferredFilenameExtension ?? "jpg"
+        for offset in 0..<count {
+            let bytes = await load(offset)
+            guard !Task.isCancelled, currentOwner == owner, payload == nil else { return }
+            guard let data = bytes, !data.isEmpty,
+                  let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0,
+                  let identifier = CGImageSourceGetType(source),
+                  let type = UTType(identifier as String), type.conforms(to: .image) else {
+                showToast("读取图片失败", style: .error)
+                return
+            }
+            // 按实际编码识别照片，避免系统转换后的 JPEG 仍带原 HEIC 类型。
+            let mime = (type.preferredMIMEType ?? "image/jpeg").lowercased()
+            let ext = type.preferredFilenameExtension ?? "jpg"
             files.append(
                 ShareInboxFile(
                     index: offset,
@@ -1162,11 +1203,7 @@ struct ShareInboxView: View {
                 )
             )
         }
-        guard !files.isEmpty else {
-            showToast("读取图片失败", style: .error)
-            return
-        }
-        guard payload == nil, !currentOwner.isEmpty else { return }
+        guard isVisible, payload == nil, currentOwner == owner else { return }
         let now = Date().timeIntervalSince1970 * 1000
         let next = ShareInboxPayload(
             receivedAt: now,

@@ -35,11 +35,13 @@
   if (location.pathname === '/games/huarong') {
     const board = query('.hr-rim')
     const pieces = list('.hr-grid button.hr-piece')
+    const faces = list('.hr-grid .hr-face')
     const portraits = list('.hr-grid .hr-face img')
     const stats = list('.hr-stats dd')
     const actions = list('.hr-actions button')
     return box(board) && board.offsetWidth >= 120 && readable(query('.hr-gate')) &&
       pieces.length === 10 && pieces.every(box) && pieces.some((piece) => piece.matches('.free') && reachable(piece)) &&
+      faces.length === 10 && faces.every((face) => box(face) && Number(getComputedStyle(face).opacity) === 1) &&
       portraits.length === 6 && portraits.every((img) => img.complete && img.naturalWidth > 0 && box(img)) &&
       readable(query('.hr-chapter h2')) && reachable(query('.hr-choose')) && readable(query('.hr-objective')) &&
       stats.length === 4 && stats.every(readable) && actions.length === 4 && actions.every(readable) &&

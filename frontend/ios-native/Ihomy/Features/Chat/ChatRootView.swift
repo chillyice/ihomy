@@ -12,7 +12,9 @@ private enum ChatRailTarget {
 struct ChatRootView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.mobileChatRouteLocked) private var mobileChatRouteLocked
-    @State private var store = ChatStore()
+    @Environment(ChatStore.self) private var store
+    private let compactOverlay: Bool
+    @AppStorage("ihomy:float:chat") private var dockEnabled = true
     @State private var assistant = AssistantStore()
     @State private var assistantSelected = false
     @State private var mobileConversationOpen = false
@@ -21,7 +23,8 @@ struct ChatRootView: View {
     @State private var railWidth: CGFloat
     @State private var railDragStart: CGFloat?
 
-    init() {
+    init(compactOverlay: Bool = false) {
+        self.compactOverlay = compactOverlay
         let defaults = UserDefaults.standard
         let open = defaults.string(forKey: "ihomy:chat:rail:v1") ?? "1"
         _railOpen = State(initialValue: open != "0")
@@ -33,7 +36,7 @@ struct ChatRootView: View {
         GeometryReader { geo in
             let palette = env.theme.palette
             let locked = mobileChatRouteLocked && env.layout.isMobileLayout
-            let portrait = env.layout.isMobileLayout && !env.layout.isLandscape
+            let portrait = compactOverlay || (env.layout.isMobileLayout && !env.layout.isLandscape)
             let defaultRail: CGFloat = env.layout.isMobileLayout ? 132 : 168
             let rawRail = railWidth > 0 ? railWidth : defaultRail
             let maxRail = max(40, min(280, geo.size.width - 200))
@@ -44,6 +47,12 @@ struct ChatRootView: View {
                     desktopTitleBar(palette: palette)
                 }
                 if portrait && !mobileConversationOpen {
+                    if !compactOverlay && !dockEnabled {
+                        Button("显示聊天浮窗") { dockEnabled = true }
+                            .font(.subheadline)
+                            .foregroundStyle(palette.brand)
+                            .frame(minHeight: 44)
+                    }
                     ChatContactRailView(
                         store: store,
                         assistantSelected: assistantSelected,
@@ -95,8 +104,8 @@ struct ChatRootView: View {
             .ihomyPageBackground(palette)
         }
         .task {
-            let portrait = env.layout.isMobileLayout && !env.layout.isLandscape
-            store.start(api: env.api, session: env.session, pageActive: !portrait)
+            let portrait = compactOverlay || (env.layout.isMobileLayout && !env.layout.isLandscape)
+            store.setPageActive(!portrait)
             assistant.configure(env: env)
             Task { await assistant.refreshPending() }
             openTarget(env.router.pendingChatTarget)
@@ -106,12 +115,12 @@ struct ChatRootView: View {
         }
         .onChange(of: env.session.sessionGeneration) { _, _ in pendingCard = nil }
         .onChange(of: store.activePeer) { _, newValue in
-            if newValue != nil, mobileConversationOpen, env.layout.isMobileLayout {
+            if newValue != nil, mobileConversationOpen, compactOverlay || env.layout.isMobileLayout {
                 store.setPageActive(true)
             }
         }
         .onChange(of: store.activeRoomId) { _, newValue in
-            if newValue != nil, mobileConversationOpen, env.layout.isMobileLayout {
+            if newValue != nil, mobileConversationOpen, compactOverlay || env.layout.isMobileLayout {
                 store.setPageActive(true)
             }
         }
@@ -119,7 +128,7 @@ struct ChatRootView: View {
         .onChange(of: env.layout.isLandscape) { _, _ in syncPageActive() }
         .onDisappear {
             assistant.leave()
-            store.shutdown()
+            store.setPageActive(false)
         }
     }
 
@@ -147,7 +156,7 @@ struct ChatRootView: View {
             return
         }
         leaveAssistantIfNeeded()
-        if env.layout.isMobileLayout {
+        if compactOverlay || env.layout.isMobileLayout {
             mobileConversationOpen = true
             if target == .home {
                 store.setPageActive(true)
@@ -162,7 +171,7 @@ struct ChatRootView: View {
         guard assistant.eligible else { return }
         store.closeDM()
         assistantSelected = true
-        if env.layout.isMobileLayout { mobileConversationOpen = true }
+        if compactOverlay || env.layout.isMobileLayout { mobileConversationOpen = true }
         store.setPageActive(false)
     }
 
@@ -178,7 +187,7 @@ struct ChatRootView: View {
             store.setPageActive(false)
             return
         }
-        let portrait = env.layout.isMobileLayout && !env.layout.isLandscape
+        let portrait = compactOverlay || (env.layout.isMobileLayout && !env.layout.isLandscape)
         store.setPageActive(!portrait || mobileConversationOpen)
     }
 
@@ -209,6 +218,11 @@ struct ChatRootView: View {
                 .foregroundStyle(palette.textSecondary)
                 .lineLimit(1)
             Spacer(minLength: 0)
+            Button { dockEnabled.toggle() } label: {
+                Image(systemName: dockEnabled ? "bubble.left.fill" : "bubble.left")
+                    .foregroundStyle(dockEnabled ? palette.brand : palette.textSecondary)
+                    .frame(width: 44, height: 44)
+            }.accessibilityLabel(dockEnabled ? "关闭聊天浮窗" : "显示聊天浮窗")
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 48)

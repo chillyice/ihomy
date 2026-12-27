@@ -14,8 +14,24 @@ final class AppEnvironment {
     let appLock = DeviceAppLock()
     let warmBackground = WarmBackgroundStore()
     // WebView 内的 pushState 也应驱动手机外壳收起页头与底栏。
-    var hostedPath: String?
-    var hostedBack: (() -> Bool)?
+    private(set) var hostedPath: String?
+    private(set) var hostedBack: (() -> Bool)?
+    @ObservationIgnored private var hostedOwner: ObjectIdentifier?
+
+    func registerHost(_ owner: ObjectIdentifier, path: String, back: @escaping () -> Bool) {
+        if hostedOwner != owner {
+            hostedOwner = owner
+            hostedBack = back
+        }
+        if hostedPath != path { hostedPath = path }
+    }
+
+    func clearHost(_ owner: ObjectIdentifier) {
+        guard hostedOwner == owner else { return }
+        hostedOwner = nil
+        hostedBack = nil
+        hostedPath = nil
+    }
     let layout = DeviceLayoutStore()
     let router = RoutingStore()
     let mobileTabs: MobileTabsStore

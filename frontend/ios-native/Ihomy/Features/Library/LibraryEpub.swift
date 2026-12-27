@@ -224,7 +224,8 @@ enum LibraryHTMLText {
         text = decodeEntities(text)
 
         let lines = text.components(separatedBy: .newlines).map { line -> String in
-            let cleaned = line.replacingOccurrences(of: "[\\t \\u{00A0}]+", with: " ", options: .regularExpression)
+            // Unicode 转义由 Swift 处理。把 \u{00A0} 传给 ICU 会使整段替换失败，丢失正文。
+            let cleaned = line.replacingOccurrences(of: "[\t \u{00A0}]+", with: " ", options: .regularExpression)
             return cleaned.trimmingCharacters(in: .whitespaces)
         }
         var result: [String] = []
@@ -440,7 +441,7 @@ enum LibraryEpubParser {
         let containerParser = LibraryContainerXMLParser()
         let containerXML = XMLParser(data: Data(containerText.utf8))
         containerXML.delegate = containerParser
-        containerXML.parse()
+        _ = containerXML.parse()
         guard let rawRootPath = containerParser.rootPath, !rawRootPath.isEmpty else {
             throw LibraryEpubError.missingContainer
         }
@@ -451,7 +452,7 @@ enum LibraryEpubParser {
         let opfParser = LibraryOPFXMLParser()
         let opfXML = XMLParser(data: Data(opfText.utf8))
         opfXML.delegate = opfParser
-        opfXML.parse()
+        _ = opfXML.parse()
 
         let opfDir = directory(of: opfPath)
 
@@ -463,7 +464,7 @@ enum LibraryEpubParser {
                 let ncxParser = LibraryNCXXMLParser()
                 let ncxXML = XMLParser(data: Data(ncxText.utf8))
                 ncxXML.delegate = ncxParser
-                ncxXML.parse()
+                _ = ncxXML.parse()
                 navPoints = ncxParser.points.sorted { $0.order < $1.order }
             }
         }

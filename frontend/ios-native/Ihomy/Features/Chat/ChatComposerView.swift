@@ -666,13 +666,14 @@ private struct ChatObjectPickerView: View {
             )
             next[.diary] = (page.records ?? [])
                 .filter { ($0.visibility ?? "").uppercased() != "PRIVATE" }
-                .map {
-                    ChatObjectItem(
+                .compactMap {
+                    guard let authorId = $0.authorId else { return nil }
+                    return ChatObjectItem(
                         objType: "DIARY",
                         objId: String($0.id),
                         title: chatClip($0.content ?? "未命名日记", 40),
                         sub: "",
-                        url: "/diary/book/\($0.authorId ?? 0)",
+                        url: "/diary/book/\(authorId)?entry=\($0.id)",
                         cover: "",
                         kindLabel: "日记"
                     )

@@ -97,6 +97,7 @@ final class ChatStore {
     @ObservationIgnored private var shouldRun = false
     @ObservationIgnored private var configured = false
     @ObservationIgnored private var pageActive = false
+    @ObservationIgnored private var viewingRequested = false
     @ObservationIgnored private var historyGeneration = 0
     @ObservationIgnored private var historyInFlight = false
 
@@ -189,9 +190,21 @@ final class ChatStore {
 
     // MARK: 生命周期
 
+    func resume(api: APIClient, session: SessionStore) {
+        guard !shouldRun else { return }
+        start(api: api, session: session, pageActive: viewingRequested)
+    }
+
+    func pauseForBackground() {
+        let visible = viewingRequested
+        shutdown()
+        viewingRequested = visible
+    }
+
     func start(api: APIClient, session: SessionStore, pageActive initialActive: Bool = true) {
         self.api = api
         self.session = session
+        viewingRequested = initialActive
         pageActive = initialActive
         if configured {
             if !shouldRun {
@@ -213,8 +226,9 @@ final class ChatStore {
 
     /// 页面前台/离开:离开后仍在收消息但不再自动推进已读,重进时补拉。
     func setPageActive(_ active: Bool) {
-        pageActive = active
-        if active {
+        viewingRequested = active
+        pageActive = active && shouldRun
+        if pageActive {
             Task { [weak self] in
                 guard let self else { return }
                 if self.isViewingHome {
@@ -224,12 +238,14 @@ final class ChatStore {
                 } else if let peer = self.activePeer {
                     let before = self.dmUnread[peer] ?? 0
                     await self.loadDmHistory(peer)
+                    guard self.pageActive, self.activePeer == peer else { return }
                     self.markDmRead(peer)
                     self.dmUnread[peer] = 0
                     if before > 0 { self.setUnreadAnchor(peerId: peer, roomId: nil, count: before) }
                 } else if let room = self.activeRoomId {
                     let before = self.roomUnread[room] ?? 0
                     await self.loadRoomHistory(room)
+                    guard self.pageActive, self.activeRoomId == room else { return }
                     self.postRead(msgId: nil, familyId: room)
                     self.roomUnread[room] = 0
                     if before > 0 { self.setUnreadAnchor(peerId: nil, roomId: room, count: before) }
@@ -238,9 +254,12 @@ final class ChatStore {
         }
     }
 
-    /// 离开聊天页时断开连接(原生无全局浮窗宿主,避免后台僵死连接继续占资源)。
+    /// 主壳销毁、退到后台或交给 Web 通话页时断开。离开聊天页仅停止自动推进已读。
     func shutdown() {
+        viewingRequested = false
         pageActive = false
+        historyInFlight = false
+        historyLoading = false
         shouldRun = false
         reconnectTask?.cancel()
         reconnectTask = nil
@@ -268,7 +287,7 @@ final class ChatStore {
     // MARK: WebSocket 连接
 
     private func connectNow() {
-        guard shouldRun else { return }
+        guard shouldRun, api?.usesSiteOrigin == true else { return }
         if socketStatus == .open || socketStatus == .connecting { return }
         reconnectTask?.cancel()
         reconnectTask = nil
@@ -604,7 +623,7 @@ final class ChatStore {
         unreadAnchor = nil
         let before = dmUnread[peerId] ?? 0
         await loadDmHistory(peerId, force: false)
-        guard gen == historyGeneration, activePeer == peerId else { return }
+        guard gen == historyGeneration, pageActive, activePeer == peerId else { return }
         markDmRead(peerId)
         dmUnread[peerId] = 0
         if before > 0 { setUnreadAnchor(peerId: peerId, roomId: nil, count: before) }
@@ -620,7 +639,7 @@ final class ChatStore {
         unreadAnchor = nil
         let before = roomUnread[familyId] ?? 0
         await loadRoomHistory(familyId, force: false)
-        guard gen == historyGeneration, activeRoomId == familyId else { return }
+        guard gen == historyGeneration, pageActive, activeRoomId == familyId else { return }
         postRead(msgId: nil, familyId: familyId)
         roomUnread[familyId] = 0
         if before > 0 { setUnreadAnchor(peerId: nil, roomId: familyId, count: before) }
@@ -656,7 +675,7 @@ final class ChatStore {
 
         do {
             let history: [ChatMessage] = try await api.get("/chat/history")
-            guard gen == historyGeneration else { historyInFlight = false; return }
+            guard gen == historyGeneration else { return }
             messages = chatMergeMessages(messages, history)
         } catch {
             failure = error
@@ -664,7 +683,7 @@ final class ChatStore {
 
         do {
             let info: ChatUnreadResult = try await api.get("/chat/unread")
-            guard gen == historyGeneration else { historyInFlight = false; return }
+            guard gen == historyGeneration else { return }
             let count = max(0, info.unread ?? 0)
             if markRead && isViewingHome {
                 setUnreadAnchor(peerId: nil, roomId: nil, count: count)
@@ -677,7 +696,7 @@ final class ChatStore {
             if failure == nil { failure = error }
         }
 
-        guard gen == historyGeneration else { historyInFlight = false; return }
+        guard gen == historyGeneration else { return }
         hydrated = true
         historyLoading = false
         historyInFlight = false

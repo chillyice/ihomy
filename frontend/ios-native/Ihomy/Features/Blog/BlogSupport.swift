@@ -44,8 +44,9 @@ struct BlogCategoryItem: Decodable, Identifiable {
 struct BlogRequest: Encodable {
     let title: String
     let content: String?
-    let coverImage: String?
-    let tags: String?
+    // 编辑时必须明确提交空串。缺省字段在后端代表保留原值，无法清空旧封面、旧标签。
+    let coverImage: String
+    let tags: String
     let category: String
     let status: String?
     let visibility: String?

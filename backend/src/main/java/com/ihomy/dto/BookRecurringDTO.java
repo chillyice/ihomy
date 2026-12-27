@@ -1,10 +1,15 @@
 package com.ihomy.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.AccessLevel;
 import lombok.Data;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -42,8 +47,19 @@ public class BookRecurringDTO {
     @NotNull(message = "请选择起始日期")
     private LocalDate startDate;
 
-    /** 结束日期(含当天,选填) */
+    /** 结束日期含当天。编辑省略时保留，显式 null 表示长期有效。 */
     private LocalDate endDate;
+
+    @JsonIgnore
+    @Schema(hidden = true)
+    @Setter(AccessLevel.NONE)
+    private boolean endDateSubmitted;
+
+    @JsonSetter(value = "endDate", nulls = Nulls.SET)
+    public void setEndDate(LocalDate endDate) {
+        this.endDateSubmitted = true;
+        this.endDate = endDate;
+    }
 
     /** 是否启用(新建缺省启用;编辑时不传表示不改) */
     private Integer enabled;

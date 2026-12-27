@@ -47,6 +47,29 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/games/homestead"), (200, b"fixture"))
         self.assertEqual(self.request("POST", "/games/homestead")[0], 405)
 
+    def test_desktop_agreement_is_limited_to_explicit_mock_mode(self):
+        path = "/api/store/agreement"
+        self.assertEqual(json.loads(self.request("GET", path)[1])["data"], [])
+        with tempfile.TemporaryDirectory() as folder, patch.object(replay, "ADDRESS", ("127.0.0.1", 0)):
+            root = Path(folder)
+            (root / "web").mkdir()
+            (root / "web" / "index.html").write_bytes(b"fixture")
+            (root / "responses.json").write_text(json.dumps({key: [] for key in replay.API}), encoding="utf-8")
+            with replay.build_server(root, mac_desktop=True) as server:
+                worker = threading.Thread(target=server.handle_request, daemon=True)
+                worker.start()
+                client = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                try:
+                    client.request("GET", path, headers={"Host": "127.0.0.1:19492", "Connection": "close"})
+                    data = json.loads(client.getresponse().read())["data"]
+                    self.assertEqual(data["userId"], 73001)
+                    self.assertIs(data["accepted"], True)
+                    self.assertEqual(set(data["policy"]["agreement"]["sections"]), {"zh-CN", "en"})
+                finally:
+                    client.close()
+                    worker.join(2)
+        self.assertEqual(json.loads(self.request("GET", path)[1])["data"], [])
+
     def test_large_scene_encoding_is_negotiated(self):
         path = "/api/game/homestead/content"
         status, original = self.request("GET", path)

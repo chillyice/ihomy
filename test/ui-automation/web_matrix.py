@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from matrix_fixture import DEFAULT_INSTANCE, instance_origin, owner_session
 
 from android_matrix import MODES, PAGES, PROFILES, select
+from board_pixels import huarong_screenshot_ok
 
 REDIRECTS = {
     "/privacy": "/login", "/anniversary": "/plan", "/reminder": "/plan", "/tree": "/member",
@@ -323,6 +324,10 @@ CONTENT_PROBES = {
 }
 
 
+BOARD_PROBE = (Path(__file__).parent / "probes" / "board-ready.js").read_text(encoding="utf-8")
+for game in ("2048", "huarong"):
+    CONTENT_PROBES["games-" + game] = f"() => location.pathname === '/games/{game}' && (\n{BOARD_PROBE}\n)()"
+
 CONTENT_PROBES["item-map"] = CONTENT_PROBES["item"]
 CONTENT_PROBES["games-pool"] = CONTENT_PROBES["games-eight-ball"]
 
@@ -398,7 +403,9 @@ def review(context, base, mode, label, path, output):
             flags.append("javascript")
         if path != "/vault" and page.url.startswith(base + "/"):
             # Playwright 停用无限动画时会把元素复位到初始坐标。瀑布照片位于负坐标，须采集正在显示的帧。
-            page.screenshot(path=str(output / (label + ".png")), animations="allow" if label == "cascade" else "disabled")
+            png = page.screenshot(path=str(output / (label + ".png")), animations="allow" if label == "cascade" else "disabled")
+            if label == "games-huarong" and not huarong_screenshot_ok(png):
+                flags.append("incomplete-board")
         info.update(page=label, mode=mode, flags=flags, protected=path == "/vault", http=status, responseKinds=response_kinds,
                     errors=len(errors), errorGroups=Counter(errors), seconds=round(time.monotonic() - started, 1))
         (output / (label + ".json")).write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")

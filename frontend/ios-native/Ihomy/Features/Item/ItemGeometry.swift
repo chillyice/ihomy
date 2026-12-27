@@ -228,14 +228,14 @@ enum ItemGeometry {
     }
 
     /// 画布视口适配:返回缩放与偏移,让世界内容落在画布中央 85%。
-    static func fitTransform(content: CGRect, viewSize: CGSize, padding: CGFloat = 24) -> (scale: CGFloat, offset: CGPoint) {
+    static func fitTransform(content: CGRect, viewSize: CGSize, padding: CGFloat = 0) -> (scale: CGFloat, offset: CGPoint) {
         guard content.width > 0, content.height > 0, viewSize.width > 0, viewSize.height > 0 else {
             return (1, .zero)
         }
-        let availW = max(viewSize.width - padding * 2, 100)
-        let availH = max(viewSize.height - padding * 2, 100)
+        let availW = max(viewSize.width - padding * 2, 1)
+        let availH = max(viewSize.height - padding * 2, 1)
         let k = min(availW / content.width, availH / content.height) * 0.85
-        let scale = max(0.05, min(8, k))
+        let scale = max(0.0001, k)
         let offset = CGPoint(
             x: viewSize.width / 2 - content.midX * scale,
             y: viewSize.height / 2 - content.midY * scale

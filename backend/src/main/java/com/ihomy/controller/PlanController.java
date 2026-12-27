@@ -9,6 +9,7 @@ import com.ihomy.entity.PlanTask;
 import com.ihomy.security.LoginUser;
 import com.ihomy.security.SecurityHelper;
 import com.ihomy.service.FamilyPlanService;
+import com.ihomy.service.FamilyVisibility;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class PlanController {
 
     private final FamilyPlanService planService;
     private final SecurityHelper securityHelper;
+    private final FamilyVisibility visibility;
 
     private LoginUser current() {
         return securityHelper.current();
@@ -36,13 +38,13 @@ public class PlanController {
     @Operation(summary = "家庭计划列表(含子任务与进度)")
     @GetMapping("/list")
     public Result<List<Map<String, Object>>> list() {
-        return Result.success(planService.list(current().getFamilyId()));
+        return Result.success(visibility.plans(planService.list(current().getFamilyId())));
     }
 
     @Operation(summary = "今日视图:今天到期/逾期的计划 + 今天应触发的提醒")
     @GetMapping("/today")
     public Result<Map<String, Object>> today() {
-        return Result.success(planService.today(current().getFamilyId()));
+        return Result.success(visibility.today(planService.today(current().getFamilyId())));
     }
 
     @Operation(summary = "创建计划")

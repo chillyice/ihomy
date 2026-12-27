@@ -16,6 +16,8 @@ struct TreeView: View {
     @Environment(AppEnvironment.self) private var env
 
     @State private var members: [TreeMemberRow] = []
+    @State private var importAccounts: [TreeAccount]?
+    @State private var loadSequence = 0
     @State private var loading = true
     @State private var errorText: String?
     @State private var actionError: String?
@@ -68,12 +70,13 @@ struct TreeView: View {
                         if orphanCount > 0 {
                             orphanBanner
                         }
+                        treeActions
+                        legendCard
                         if connectFrom != nil {
                             connectBanner
                         }
                         graphCard(screenHeight: geo.size.height)
                         kinshipCard
-                        legendCard
                     }
                 }
                 .padding(.horizontal, mobile ? 12 : 22)
@@ -87,31 +90,15 @@ struct TreeView: View {
         .navigationTitle("家谱")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
-        .task(id: refreshToken) { await load() }
+        .task(id: "\(env.session.sessionGeneration):\(refreshToken)") { await load() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 12) {
-                    if loggedIn {
-                        Button {
-                            editorContext = TreeEditorContext(member: nil)
-                        } label: {
-                            Image(systemName: "person.badge.plus")
-                        }
-                        .accessibilityLabel("添加成员")
-                        Button {
-                            showImport = true
-                        } label: {
-                            Image(systemName: "person.2.badge.plus")
-                        }
-                        .accessibilityLabel("从家庭成员导入")
-                    }
-                    Button {
-                        refreshToken += 1
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    .accessibilityLabel("刷新")
+                Button {
+                    refreshToken += 1
+                } label: {
+                    Image(systemName: "arrow.clockwise")
                 }
+                .accessibilityLabel("刷新")
             }
         }
         .sheet(item: $editorContext) { context in
@@ -134,7 +121,7 @@ struct TreeView: View {
         }
         .sheet(isPresented: $showImport) {
             NavigationStack {
-                TreeImportSheet(members: members) { count in
+                TreeImportSheet(members: members, initialAccounts: importAccounts) { count in
                     env.showMobileToast("已导入 \(count) 位成员", style: .success)
                     refreshToken += 1
                 }
@@ -245,17 +232,33 @@ struct TreeView: View {
         .accessibilityLabel("已选择「\(name)」，点另一位成员完成连线")
     }
 
+    private var canImport: Bool {
+        // 成员列表请求失败时保留重试入口，不影响已加载的家谱。
+        guard let importAccounts else { return true }
+        return !TreeSupport.unlinkedAccounts(importAccounts, in: members).isEmpty
+    }
+
+    @ViewBuilder private var actionButtons: some View {
+        if canImport {
+            BlogActionButton(title: "从家庭成员导入") { showImport = true }
+        }
+        BlogActionButton(title: "添加成员", primary: true) {
+            editorContext = TreeEditorContext(member: nil)
+        }
+    }
+
+    private var treeActions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { actionButtons }
+            VStack(alignment: .trailing, spacing: 10) { actionButtons }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
     private var emptyState: some View {
         VStack(spacing: 14) {
             EmptyStateView(icon: "person.3", title: "还没有家谱成员，点击「添加成员」录入第一位家人吧")
-            HStack(spacing: 10) {
-                BlogActionButton(title: "添加成员", icon: "person.badge.plus", primary: true) {
-                    editorContext = TreeEditorContext(member: nil)
-                }
-                BlogActionButton(title: "从家庭成员导入", icon: "person.2.badge.plus") {
-                    showImport = true
-                }
-            }
+            treeActions
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 40)
@@ -408,20 +411,28 @@ struct TreeView: View {
     // MARK: - 数据
 
     private func load() async {
+        loadSequence += 1
+        let sequence = loadSequence
+        let generation = env.session.sessionGeneration
         guard loggedIn else {
             members = []
+            importAccounts = nil
             loading = false
             errorText = nil
             return
         }
         if members.isEmpty { loading = true }
         errorText = nil
+        let api = env.api
         do {
-            let list: [TreeMemberRow] = try await env.api.get("/tree/list")
-            guard !Task.isCancelled else { return }
+            async let accounts: [TreeAccount]? = try? api.get("/member/list")
+            let list: [TreeMemberRow] = try await api.get("/tree/list")
+            let available = await accounts
+            guard !Task.isCancelled, sequence == loadSequence, generation == env.session.sessionGeneration else { return }
             members = list.sorted { $0.id < $1.id }
+            importAccounts = available
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, sequence == loadSequence, generation == env.session.sessionGeneration else { return }
             errorText = apiMessage(error)
         }
         loading = false

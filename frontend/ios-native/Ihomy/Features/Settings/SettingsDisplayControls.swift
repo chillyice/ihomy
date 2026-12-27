@@ -536,7 +536,8 @@ struct AutomaticDisplayModifier: ViewModifier {
             }
             .overlay {
                 if showLight {
-                    NativeLighting(prefs: lightPrefs, idle: $lightIdle, lastActivity: { meter.last })
+                    NativeLighting(prefs: lightPrefs, idle: $lightIdle, lastActivity: { meter.last },
+                               routePath: location.0?.mobileWebPath ?? "/")
                         .id(env.session.familyScopeKey)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)

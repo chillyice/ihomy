@@ -69,6 +69,22 @@ final class RouteParityTests: XCTestCase {
         XCTAssertNotNil(AppConfig.fileURL("/files/1"))
     }
 
+    func testHealthLinksSelectOnlyTheRequestedMetricGroup() {
+        XCTAssertEqual(WebRouteResolver.route(for: "/health?tab=activity&metric=distance"),
+                       .healthPane(.activity, metric: "DISTANCE"))
+        XCTAssertEqual(WebRouteResolver.route(for: "/health?tab=vitals&metric=RESTING_HR"),
+                       .healthPane(.vitals, metric: "RESTING_HR"))
+        XCTAssertEqual(WebRouteResolver.route(for: "/health?tab=body&metric=STEPS"),
+                       .healthPane(.body, metric: nil))
+        XCTAssertEqual(WebRouteResolver.route(for: "/health?tab=sleep&metric=HEART_RATE"),
+                       .healthPane(.sleep, metric: nil))
+        XCTAssertEqual(WebRouteResolver.route(for: "/health?tab=overview"), .health)
+        XCTAssertEqual(WebRouteResolver.route(for: "/health?tab=unknown"), .health)
+        XCTAssertEqual(HealthTab.activity.defaultMetric, "STEPS")
+        XCTAssertEqual(HealthTab.vitals.defaultMetric, "HEART_RATE")
+        XCTAssertEqual(HealthTab.body.defaultMetric, "WEIGHT")
+    }
+
     func testHomeShortcutsAndLists() {
         XCTAssertEqual(WebRouteResolver.route(for: "/book?tab=book&new=1&voice=1"), .bookAction(tab: "book", intent: "new"))
         XCTAssertEqual(WebRouteResolver.route(for: "/book?voice=1"), .bookAction(tab: nil, intent: "voice"))
@@ -78,6 +94,24 @@ final class RouteParityTests: XCTestCase {
         XCTAssertEqual(WebRouteResolver.route(for: "/member?tab=tree"), .tree)
         XCTAssertEqual(WebRouteResolver.route(for: "/plan?tab=plan&date=2026-10-19&focus=15&new=1"),
                        .schedulePage(filter: "RECENT", viewMode: "list", date: "2026-10-19", create: true, focus: "15"))
+    }
+
+    func testStandaloneMatchesWebWithoutHidingOtherPages() {
+        for path in ["/kada", "/bit-pouch/", "/bit-pouch/tools/format?lang=json", "/wallpaper#today", "/games/homestead"] {
+            XCTAssertTrue(WebRouteResolver.isStandalone(path), path)
+        }
+        for path in ["/bit-pouch-other", "/app", "/games", "/games/room/7", "/home", "/tools/markdown"] {
+            XCTAssertFalse(WebRouteResolver.isStandalone(path), path)
+        }
+    }
+
+    func testProductAndToolDirectoryOpenDifferentScreens() {
+        XCTAssertEqual(WebRouteResolver.route(for: "/bit-pouch"), .bitPouch)
+        for link in ["/bit-pouch/tools", "/tools/bit-pouch", "/bit-pouch/tools/markdown"] {
+            XCTAssertEqual(WebRouteResolver.route(for: link), .bitPouchTools, link)
+        }
+        XCTAssertEqual(WebRouteResolver.route(for: "/bit-pouch/tools/format?lang=json#value"),
+                       .web(path: "/bit-pouch/tools/format?lang=json#value", title: ""))
     }
 
     func testEditRoutesAndHostedQuery() {

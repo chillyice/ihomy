@@ -122,6 +122,7 @@ public class BookRecurringService {
      *
      * @return 本次补记的流水笔数(通常 0)
      */
+    @Transactional
     public int update(Long id, Long familyId, Long userId, boolean canManage, BookRecurringDTO dto) {
         BookRecurring r = require(id, familyId);
         if (!r.getCreatedBy().equals(userId) && !canManage) {
@@ -131,12 +132,19 @@ public class BookRecurringService {
         if (dto.getEnabled() != null) {
             r.setEnabled(normalizeEnabled(dto.getEnabled()));
         }
-        recurringMapper.updateById(r);
-        // endDate / accountId 可为空(清除结束日、改成不挂账户):updateById 默认跳过 null,必须显式 SET
+        // 只写本次提交的字段，不回写定时任务维护的已生成日。旧客户端取消账户时会省略 accountId。
         recurringMapper.update(null, new LambdaUpdateWrapper<BookRecurring>()
                 .eq(BookRecurring::getId, id)
-                .set(BookRecurring::getEndDate, r.getEndDate())
-                .set(BookRecurring::getAccountId, r.getAccountId()));
+                .eq(BookRecurring::getFamilyId, familyId)
+                .set(dto.getType() != null && !dto.getType().isBlank(), BookRecurring::getType, r.getType())
+                .set(dto.getAmount() != null, BookRecurring::getAmount, r.getAmount())
+                .set(dto.getCategory() != null, BookRecurring::getCategory, r.getCategory())
+                .set(BookRecurring::getAccountId, r.getAccountId())
+                .set(dto.getRemark() != null, BookRecurring::getRemark, r.getRemark())
+                .set(dto.getPeriod() != null, BookRecurring::getPeriod, r.getPeriod())
+                .set(dto.getStartDate() != null, BookRecurring::getStartDate, r.getStartDate())
+                .set(dto.isEndDateSubmitted(), BookRecurring::getEndDate, r.getEndDate())
+                .set(dto.getEnabled() != null, BookRecurring::getEnabled, r.getEnabled()));
         // 只有「从未生成过」才回补:已生成中的模板改金额只影响后续期次,不拿新金额重写历史
         if (r.getEnabled() != null && r.getEnabled() == 1 && r.getLastGeneratedDate() == null) {
             return backfillOne(r, LocalDate.now());
@@ -366,7 +374,7 @@ public class BookRecurringService {
         if (dto.getStartDate() != null) {
             r.setStartDate(dto.getStartDate());
         }
-        if (dto.getEndDate() != null) {
+        if (dto.isEndDateSubmitted()) {
             r.setEndDate(dto.getEndDate());
         }
         if (r.getStartDate() == null) {

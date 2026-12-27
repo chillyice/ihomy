@@ -94,7 +94,9 @@ struct ScheduleDetailView: View {
     private var memberText: String {
         guard let anniversary else { return "" }
         if let names = anniversary.memberNames, !names.isEmpty { return names.joined(separator: "、") }
-        return readOnly ? "" : "家庭纪念日"
+        if readOnly { return "" }
+        if let names = target.event?.memberNames, !names.isEmpty { return names.joined(separator: "、") }
+        return "家庭纪念日"
     }
 
     private var detailDate: String {

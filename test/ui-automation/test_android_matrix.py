@@ -9,6 +9,7 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 import android_matrix as matrix
+from board_pixels import huarong_painted
 
 
 class MatrixTests(unittest.TestCase):
@@ -201,6 +202,36 @@ class MatrixTests(unittest.TestCase):
                 yield row
 
         self.assertFalse(matrix.runway_painted(tablet()))
+
+    def test_huarong_has_one_frame_and_exposed_pieces(self):
+        def frame(start, end, extra=()):
+            wood, piece, paper = (118, 65, 38), (44, 80, 122), (240, 237, 218)
+            for y in range(220):
+                row = [paper] * 156
+                if start <= y < end:
+                    row[28:128] = [wood] * 100
+                if 46 <= y < 158 and y not in extra:
+                    row[33:123] = [piece] * 90
+                    if 65 <= y < 143:
+                        row[43:57] = [wood] * 14
+                yield row
+
+        self.assertTrue(huarong_painted(frame(40, 168)))
+        self.assertFalse(huarong_painted(frame(4, 213)))
+        self.assertFalse(huarong_painted(frame(40, 168, range(53, 101))))
+        self.assertFalse(huarong_painted(frame(53, 95)))
+        self.assertFalse(huarong_painted([]))
+
+    def test_huarong_and_2048_do_not_reuse_the_same_chat_accessibility_text(self):
+        for name in ("2048", "huarong"):
+            path, label = "/games/" + name, "games-" + name
+            self.assertIn(label, matrix.CONTENT_VERIFIED)
+            record = f"1220 dusk {path} visible"
+            self.assertFalse(matrix.confirmed_render(record, path, "phone-dusk", 1100))
+            self.assertFalse(matrix.confirmed_render(record + " board", path, "phone-dawn", 1100))
+            self.assertFalse(matrix.confirmed_render(record + " board", path, "phone-dusk", 1250))
+            self.assertFalse(matrix.confirmed_render(record + " board", "/games/mahjong", "phone-dusk", 1100))
+            self.assertTrue(matrix.confirmed_render(record + " board", path, "phone-dusk", 1100))
 
     def test_games_needs_current_categories_not_a_previous_page_or_retry(self):
         proof = "73218 dawn /games visible"

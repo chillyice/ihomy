@@ -1,6 +1,15 @@
 import SwiftUI
 import UIKit
 
+/// 站点自带的公开 SVG 由 Xcode 编译为矢量资源。外站同名 URL 与用户上传文件仍走原有图片管道。
+enum DemoArtwork {
+    static func image(_ url: URL) -> UIImage? {
+        guard AppConfig.isSameOrigin(url),
+              url.path.range(of: #"^/demo/[a-z0-9-]+\.svg$"#, options: .regularExpression) != nil else { return nil }
+        return UIImage(named: "Demo-" + url.deletingPathExtension().lastPathComponent)
+    }
+}
+
 /// 带登录令牌的站内图片(数据库存 `/files/...`,后端认 Bearer 或 Cookie)。
 /// 缩略图在图片路径后追加 `thumb=1`(相册列表统一走该口径),结果进内存缓存。
 struct RemoteImage: View {
@@ -59,6 +68,10 @@ struct RemoteImage: View {
         }
         guard let base = AppConfig.fileURL(path) else {
             failed = true
+            return
+        }
+        if let example = DemoArtwork.image(base) {
+            image = example
             return
         }
         var target = base
