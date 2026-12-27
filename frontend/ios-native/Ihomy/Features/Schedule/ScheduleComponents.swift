@@ -312,50 +312,23 @@ struct ScheduleRowView: View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let badgeColor = ScheduleLogic.badgeColor(item.kind, sourceKey: item.isReadOnlySource ? item.sourceKey : "", palette: palette)
 
-        Group {
-            if env.layout.isMobileLayout {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        badge(badgeColor, palette)
-                        timeLabel(palette)
-                        titleLabel(palette)
-                    }
-                    if checkable || editable || deletable {
-                        HStack(spacing: 4) {
-                            Spacer(minLength: 0)
-                            actions(palette)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
+        // 即使是 iPad，日历右栏也可能比手机更窄。先按文字和操作的实际宽度试排。
+        ViewThatFits(in: .horizontal) {
+            if !env.layout.isMobileLayout {
+                HStack(spacing: 8) {
+                    openButton(badgeColor, palette: palette, compact: false)
+                    if checkable || editable || deletable { actions(palette) }
                 }
-            } else {
-                HStack(spacing: 10) {
-                    badge(badgeColor, palette)
-                    timeLabel(palette)
-                    titleLabel(palette)
-                    if !hint.isEmpty {
-                        Text(hint)
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textSecondary)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                    }
-                    if !doneTag.isEmpty {
-                        Text(doneTag)
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.brand)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                    }
-                    Spacer(minLength: 4)
-                    if checkable || editable || deletable {
-                        actions(palette)
-                    }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                openButton(badgeColor, palette: palette, compact: true)
+                if checkable || editable || deletable {
+                    actions(palette).frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.card, in: shape)
         .overlay(
@@ -366,10 +339,9 @@ struct ScheduleRowView: View {
         )
         .opacity(done ? 0.6 : 1)
         .contentShape(Rectangle())
-        .onTapGesture { onOpen() }
         .contextMenu {
             if checkable, let onToggle {
-                Button(done ? "取消完成" : "完成", action: onToggle)
+                Button(done ? "取消完成" : "完成", action: onToggle).disabled(busy)
             }
             if editable, let onEdit {
                 Button("编辑", systemImage: "pencil", action: onEdit)
@@ -400,27 +372,41 @@ struct ScheduleRowView: View {
             .fixedSize(horizontal: true, vertical: false)
     }
 
-    private func titleLabel(_ palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(item.displayTitle)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(palette.text)
-                .strikethrough(done)
-                .lineLimit(1)
-            if env.layout.isMobileLayout {
-                if !hint.isEmpty || !doneTag.isEmpty {
-                    HStack(spacing: 8) {
-                        if !hint.isEmpty {
-                            Text(hint).font(.system(size: 12)).foregroundStyle(palette.textSecondary).lineLimit(1)
-                        }
-                        if !doneTag.isEmpty {
-                            Text(doneTag).font(.system(size: 12)).foregroundStyle(palette.brand).lineLimit(1)
-                        }
-                    }
+    private func openButton(_ color: Color, palette: ThemePalette, compact: Bool) -> some View {
+        Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    badge(color, palette)
+                    timeLabel(palette)
+                    Text(item.displayTitle)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette.text)
+                        .strikethrough(done)
+                        .lineLimit(compact ? 2 : 1)
+                    if !compact { annotations(palette) }
+                }
+                if compact && (!hint.isEmpty || !doneTag.isEmpty) {
+                    HStack(spacing: 8) { annotations(palette) }
                 }
             }
+            .fixedSize(horizontal: !compact, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: env.layout.isMobileLayout ? .infinity : nil, alignment: .leading)
+        .buttonStyle(.plain)
+        .accessibilityLabel([badgeText, timeText, item.displayTitle, hint, doneTag].filter { !$0.isEmpty }.joined(separator: "，"))
+        .accessibilityIdentifier("schedule-row-open-\(item.identity)")
+    }
+
+    @ViewBuilder
+    private func annotations(_ palette: ThemePalette) -> some View {
+        if !hint.isEmpty {
+            Text(hint).font(.system(size: 12)).foregroundStyle(palette.textSecondary).lineLimit(2)
+        }
+        if !doneTag.isEmpty {
+            Text(doneTag).font(.system(size: 12)).foregroundStyle(palette.brand)
+                .fixedSize(horizontal: true, vertical: false)
+        }
     }
 
     @ViewBuilder
@@ -433,11 +419,14 @@ struct ScheduleRowView: View {
                     Image(systemName: done ? "checkmark.square.fill" : "square")
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(done ? palette.brand : palette.textSecondary)
-                        .frame(width: 32, height: 30)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(busy)
                 .accessibilityLabel(done ? "取消完成" : "完成")
+                .accessibilityHint(item.displayTitle)
+                .accessibilityIdentifier("schedule-row-toggle-\(item.identity)")
             }
             if editable {
                 Button {
@@ -446,10 +435,13 @@ struct ScheduleRowView: View {
                     Image(systemName: "pencil")
                         .font(.system(size: 14))
                         .foregroundStyle(palette.textSecondary)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("编辑")
+                .accessibilityHint(item.displayTitle)
+                .accessibilityIdentifier("schedule-row-edit-\(item.identity)")
             }
             if deletable {
                 Button {
@@ -458,10 +450,13 @@ struct ScheduleRowView: View {
                     Image(systemName: "trash")
                         .font(.system(size: 14))
                         .foregroundStyle(palette.danger)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("删除")
+                .accessibilityHint(item.displayTitle)
+                .accessibilityIdentifier("schedule-row-delete-\(item.identity)")
             }
         }
         .fixedSize(horizontal: true, vertical: false)
@@ -489,8 +484,8 @@ struct ScheduleCalendarView: View {
         let mobile = env.layout.isMobileLayout
         CardBox(padding: mobile ? 12 : 16) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 12) {
-                    HStack(spacing: 8) {
+                HStack(spacing: mobile ? 4 : 12) {
+                    HStack(spacing: mobile ? 4 : 8) {
                         arrowButton("chevron.left", label: "上一月", palette: palette) { onShift(-1) }
                         Text(title)
                             .font(.system(size: mobile ? 15 : 16, weight: .semibold))
@@ -499,11 +494,11 @@ struct ScheduleCalendarView: View {
                             .lineLimit(1)
                         arrowButton("chevron.right", label: "下一月", palette: palette) { onShift(1) }
                     }
-                    Spacer(minLength: 4)
-                    Button("今天", action: onToday)
+                    Spacer(minLength: 0)
+                    Button(action: onToday) { Text("今天").frame(minHeight: 32) }
                         .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                 }
-                .padding(.bottom, 12)
+                .padding(.bottom, 4)
 
                 HStack(spacing: 4) {
                     ForEach(weekdays, id: \.self) { day in
@@ -534,6 +529,8 @@ struct ScheduleCalendarView: View {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(palette.border, lineWidth: 1)
                 )
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -698,7 +695,20 @@ struct ScheduleDayPanelView: View {
 
     private var lunarText: String {
         guard let info else { return "" }
-        return "农历\(info.lunarMonthText ?? "")\(info.lunarText ?? "")"
+        let text = (info.lunarMonthText ?? "") + (info.lunarText ?? "")
+        return text.isEmpty ? "" : "农历" + text
+    }
+
+    @ViewBuilder
+    private func heading(_ palette: ThemePalette) -> some View {
+        Text(titleText)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(palette.text)
+        if !lunarText.isEmpty {
+            Text(lunarText)
+                .font(.system(size: 13))
+                .foregroundStyle(palette.textSecondary)
+        }
     }
 
     private struct CalendarNote: Identifiable {
@@ -732,16 +742,10 @@ struct ScheduleDayPanelView: View {
         let palette = env.theme.palette
         CardBox(padding: 16) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(titleText)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(palette.text)
-                    if !lunarText.isEmpty {
-                        Text(lunarText)
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                    Spacer(minLength: 0)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) { heading(palette) }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 4) { heading(palette) }
                 }
                 .padding(.bottom, 14)
 
@@ -844,30 +848,26 @@ struct ScheduleUndatedView: View {
     private func undatedRow(_ item: UndatedItem, palette: ThemePalette) -> some View {
         let isTask = item.kind == "PLAN_TASK"
         let done = item.done == true
-        let mobile = env.layout.isMobileLayout
-        return Group {
-            if mobile {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 10) {
-                        toggle(item, done: done, palette: palette)
-                        rowText(item, isTask: isTask, done: done, palette: palette)
-                    }
-                    HStack(spacing: 4) {
-                        Spacer(minLength: 0)
-                        rowActions(item, isTask: isTask, palette: palette)
-                    }
-                }
-            } else {
-                HStack(spacing: 10) {
+        return ViewThatFits(in: .horizontal) {
+            if !env.layout.isMobileLayout {
+                HStack(spacing: 8) {
                     toggle(item, done: done, palette: palette)
-                    rowText(item, isTask: isTask, done: done, palette: palette)
-                    Spacer(minLength: 4)
+                    rowText(item, isTask: isTask, done: done, palette: palette, compact: false)
                     rowActions(item, isTask: isTask, palette: palette)
                 }
             }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    toggle(item, done: done, palette: palette)
+                    rowText(item, isTask: isTask, done: done, palette: palette, compact: true)
+                }
+                rowActions(item, isTask: isTask, palette: palette)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
     }
@@ -879,40 +879,45 @@ struct ScheduleUndatedView: View {
             Image(systemName: done ? "checkmark.square.fill" : "square")
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(done ? palette.brand : palette.textSecondary)
-                .frame(width: 28, height: 28)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(done ? "取消完成" : "完成")
+        .accessibilityHint(item.title ?? "")
+        .accessibilityIdentifier("schedule-undated-toggle-\(item.id)")
     }
 
-    private func rowText(_ item: UndatedItem, isTask: Bool, done: Bool, palette: ThemePalette) -> some View {
-        HStack(spacing: 8) {
+    private func rowText(_ item: UndatedItem, isTask: Bool, done: Bool, palette: ThemePalette, compact: Bool) -> some View {
+        let layout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                             : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Text(item.title ?? "")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.text)
                 .strikethrough(done)
-                .lineLimit(1)
+                .lineLimit(compact ? 2 : 1)
                 .opacity(done ? 0.6 : 1)
-            if isTask {
-                Text("属于「\(item.planTitle ?? "")」")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
-            } else {
-                Text("创建于 \(item.createdAt ?? "—")")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
-            }
+            Text(isTask ? "属于「\(item.planTitle ?? "")」" : "创建于 \(item.createdAt ?? "—")")
+                .font(.system(size: 12))
+                .foregroundStyle(palette.textSecondary)
+                .lineLimit(compact ? 2 : 1)
         }
+        .fixedSize(horizontal: !compact, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func rowActions(_ item: UndatedItem, isTask: Bool, palette: ThemePalette) -> some View {
         HStack(spacing: 2) {
             if !isTask {
-                Button("安排日期") { onArrange(item) }
-                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                Button {
+                    onArrange(item)
+                } label: {
+                    Text("安排日期").frame(minHeight: 32).contentShape(Rectangle())
+                }
+                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                .accessibilityHint(item.title ?? "")
+                .accessibilityIdentifier("schedule-undated-arrange-\(item.id)")
             }
             if isTask {
                 Button {
@@ -921,10 +926,13 @@ struct ScheduleUndatedView: View {
                     Image(systemName: "eye")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
-                        .frame(width: 30, height: 28)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("查看计划")
+                .accessibilityHint(item.title ?? "")
+                .accessibilityIdentifier("schedule-undated-open-\(item.id)")
             } else {
                 Button {
                     onEdit(item)
@@ -932,10 +940,13 @@ struct ScheduleUndatedView: View {
                     Image(systemName: "pencil")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
-                        .frame(width: 30, height: 28)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("编辑")
+                .accessibilityHint(item.title ?? "")
+                .accessibilityIdentifier("schedule-undated-edit-\(item.id)")
             }
             Button {
                 onDelete(item)
@@ -943,11 +954,15 @@ struct ScheduleUndatedView: View {
                 Image(systemName: "trash")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.danger)
-                    .frame(width: 30, height: 28)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("删除")
+            .accessibilityHint(item.title ?? "")
+            .accessibilityIdentifier("schedule-undated-delete-\(item.id)")
         }
+        .fixedSize(horizontal: true, vertical: false)
     }
 }
 

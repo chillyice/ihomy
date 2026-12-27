@@ -282,6 +282,7 @@ struct BookNumberField: View {
     var step: Double?
     var minimum: Double?
     var entryStep: Int?
+    var signed = false
     @Binding var text: String
 
     private func stepButton(_ delta: Int) -> some View {
@@ -317,7 +318,7 @@ struct BookNumberField: View {
             HStack(spacing: entryStep == nil ? 8 : 4) {
                 if let entryStep { stepButton(-entryStep) }
                 TextField(placeholder, text: $text)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(signed ? .numbersAndPunctuation : .decimalPad)
                     .multilineTextAlignment(entryStep == nil ? .leading : .center)
                     .accessibilityIdentifier(entryStep == nil ? "book.number" : "book.amount")
                     .textFieldStyle(.plain)
@@ -388,6 +389,19 @@ enum BookEntryMoney {
         let whole = Int(parts[0]) ?? 0
         let fraction = parts.count == 2 ? Int((String(parts[1]) + "00").prefix(2)) ?? 0 : 0
         return whole * 100 + fraction
+    }
+
+    /// 账户期初余额允许负数，按 DECIMAL(14,2) 校验。非法内容不能静默改写为零。
+    static func openingBalance(_ text: String) -> Double? {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "−", with: "-")
+            .replacingOccurrences(of: "－", with: "-")
+            .replacingOccurrences(of: "。", with: ".")
+            .replacingOccurrences(of: "．", with: ".")
+        if value.isEmpty { return 0 }
+        let pattern = #"^[¥￥]?[+-]?(?:(?:[0-9]{1,12}|[0-9]{1,3}(?:[,，][0-9]{3}){1,3})(?:\.[0-9]{0,2})?|\.[0-9]{1,2})$"#
+        guard value.utf16.count <= 20, value.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        return bookParseNumber(value)
     }
 
     static func parse(_ text: String) -> Double? {

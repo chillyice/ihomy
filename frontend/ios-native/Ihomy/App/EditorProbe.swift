@@ -16,12 +16,32 @@ struct EditorProbe: View {
     )
     @State private var wish = false
     @State private var book = false
+    @State private var scheduleReceipt = "idle"
+    private let testingSchedule = ProcessInfo.processInfo.arguments.contains("--schedule-editor")
     private let testingColor = ProcessInfo.processInfo.arguments.contains("--color-editor")
 
     var body: some View {
         GeometryReader { area in
             Group {
-                if testingColor {
+                if testingSchedule {
+                    let json = #"{"kind":"TASK","id":73002,"title":"阅读","date":"2026-12-27","time":"19:00","repeat":"DAILY"}"#
+                    if let task = try? JSONDecoder().decode(ScheduleItem.self, from: Data(json.utf8)) {
+                        VStack(spacing: 16) {
+                            ScheduleWideColumnsLayout(spacing: 16, leftRatio: 0.62) {
+                                Color.clear.frame(height: 120)
+                                ScheduleRowView(item: task, hint: "每天",
+                                                onOpen: { scheduleReceipt = "open" },
+                                                onEdit: { scheduleReceipt = "edit" },
+                                                onDelete: { scheduleReceipt = "delete" },
+                                                onToggle: { scheduleReceipt = "toggle" })
+                                    .padding(16)
+                            }
+                            .frame(maxWidth: 728)
+                            Text(scheduleReceipt)
+                                .accessibilityIdentifier("schedule.probe." + scheduleReceipt)
+                        }
+                    }
+                } else if testingColor {
                     NavigationStack { ColorToolView() }
                 } else {
                     VStack(spacing: 28) {

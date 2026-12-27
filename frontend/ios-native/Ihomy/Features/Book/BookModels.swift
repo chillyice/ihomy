@@ -102,6 +102,12 @@ struct BookRequest: Encodable {
     var toAccountId: Int64?
 }
 
+/// 空值省略时服务端保留旧文本，编辑清空必须显式传空串。
+func bookFormText(_ value: String, editing: Bool) -> String? {
+    let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    return editing || !text.isEmpty ? text : nil
+}
+
 struct BookAccountRequest: Encodable {
     var name: String?
     var accountType: String?
@@ -242,6 +248,30 @@ struct BookRecurringRequest: Encodable {
     var startDate: String?
     var endDate: String?
     var enabled: Int?
+    var editing = false
+
+    private enum CodingKeys: String, CodingKey {
+        case type, amount, category, accountId, remark, period, startDate, endDate, enabled
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: CodingKeys.self)
+        try fields.encodeIfPresent(type, forKey: .type)
+        try fields.encodeIfPresent(amount, forKey: .amount)
+        try fields.encodeIfPresent(category, forKey: .category)
+        try fields.encodeIfPresent(remark, forKey: .remark)
+        try fields.encodeIfPresent(period, forKey: .period)
+        try fields.encodeIfPresent(startDate, forKey: .startDate)
+        try fields.encodeIfPresent(enabled, forKey: .enabled)
+        // 新建未选择时省略，编辑时明确告知后端取消账户或截止日期。
+        if editing {
+            try fields.encode(accountId, forKey: .accountId)
+            try fields.encode(endDate, forKey: .endDate)
+        } else {
+            try fields.encodeIfPresent(accountId, forKey: .accountId)
+            try fields.encodeIfPresent(endDate, forKey: .endDate)
+        }
+    }
 }
 
 struct BookRecurringCreateResponse: Decodable {

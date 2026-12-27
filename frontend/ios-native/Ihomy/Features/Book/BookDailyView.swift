@@ -36,7 +36,7 @@ struct BookDailyView: View {
     private var isFilterActive: Bool { activeAccountId != nil }
     private var isUnassignedFilter: Bool { activeAccountId == BookLedgerUtil.unassignedId }
     private var activeFilterName: String {
-        if isUnassignedFilter { return "只看未归属" }
+        if isUnassignedFilter { return "未归属" }
         return accounts.first(where: { String($0.id) == activeAccountId })?.name ?? ""
     }
     private var groupedRecords: [BookRecordDayGroup] {
@@ -1436,7 +1436,7 @@ private struct BookAccountEditorSheet: View {
                             .foregroundStyle(palette.text)
                             .bookEditorInput(palette)
                     }
-                    BookNumberField(label: "期初余额", placeholder: "0.00", text: $initialBalanceText)
+                    BookNumberField(label: "期初余额", placeholder: "0.00", signed: true, text: $initialBalanceText)
                     BookFormField(label: "备注") {
                         TextField("如：家庭日常开销（可选）", text: $note)
                             .textFieldStyle(.plain)
@@ -1473,13 +1473,18 @@ private struct BookAccountEditorSheet: View {
             env.showMobileToast("请填写账户名称", style: .warning)
             return
         }
+        guard let balance = BookEntryMoney.openingBalance(initialBalanceText) else {
+            formError = "请填写正确的期初余额，整数最多 12 位，小数最多 2 位"
+            return
+        }
+        let editing = account != nil
         let payload = BookAccountRequest(
             name: trimmed,
             accountType: accountType,
-            institution: institution.isEmpty ? nil : institution,
-            cardTail: cardTail.isEmpty ? nil : cardTail,
-            initialBalance: bookParseNumber(initialBalanceText) ?? 0,
-            note: note.isEmpty ? nil : note
+            institution: bookFormText(institution, editing: editing),
+            cardTail: bookFormText(cardTail, editing: editing),
+            initialBalance: balance,
+            note: bookFormText(note, editing: editing)
         )
         saving = true
         formError = nil
@@ -1737,15 +1742,18 @@ private struct BookBudgetEditorSheet: View {
             env.showMobileToast("请选择支出分类", style: .warning)
             return
         }
-        guard let amount = bookParseNumber(amountText), amount > 0 else {
-            formError = "请填写预算金额"
-            env.showMobileToast("请填写预算金额", style: .warning)
+        guard let amount = BookEntryMoney.parse(amountText) else {
+            formError = "请填写正确的预算金额，整数最多 8 位，小数最多 2 位"
+            return
+        }
+        if let message = BookEntryMoney.fieldError(category: trimmedCategory, remark: note) {
+            formError = message
             return
         }
         let payload = BookBudgetRequest(
             category: trimmedCategory,
-            amount: BookLedgerUtil.round2(amount),
-            note: note.isEmpty ? nil : note
+            amount: amount,
+            note: bookFormText(note, editing: item != nil)
         )
         saving = true
         formError = nil

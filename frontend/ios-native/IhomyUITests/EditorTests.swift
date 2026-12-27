@@ -2,6 +2,34 @@ import XCTest
 
 final class EditorTests: XCTestCase {
     @MainActor
+    func testNarrowScheduleRowKeepsEachActionReachable() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["--test-native-editors", "--schedule-editor"]
+        app.launch()
+        var frames: [CGRect] = []
+        for action in ["open", "toggle", "edit", "delete"] {
+            let prefix = "schedule-row-\(action)-TASK-73002-"
+            let button = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 20), prefix)
+            XCTAssertTrue(button.isHittable, prefix)
+            if action == "open" {
+                for part in ["阅读", "19:00", "每天"] {
+                    XCTAssertTrue(button.label.contains(part), button.label)
+                }
+            }
+            let frame = button.frame
+            XCTAssertGreaterThanOrEqual(frame.width, 44, prefix)
+            XCTAssertGreaterThanOrEqual(frame.height, 44, prefix)
+            XCTAssertTrue(app.frame.contains(frame), prefix)
+            XCTAssertFalse(frames.contains { $0.intersects(frame) }, prefix)
+            frames.append(frame)
+            button.tap()
+            XCTAssertTrue(app.staticTexts["schedule.probe." + action].waitForExistence(timeout: 5), prefix)
+        }
+    }
+
+    @MainActor
     func testColorEditorKeepsHSLInputAndAlpha() {
         continueAfterFailure = false
         let app = XCUIApplication()

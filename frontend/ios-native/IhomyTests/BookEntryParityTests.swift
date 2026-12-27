@@ -26,6 +26,53 @@ final class BookEntryParityTests: XCTestCase {
         XCTAssertNil(BookEntryMoney.step("99999990.00", delta: 10))
     }
 
+    func testOpeningBalanceAllowsDebtAndRejectsInvalidInput() {
+        XCTAssertEqual(BookEntryMoney.openingBalance(""), 0)
+        XCTAssertEqual(BookEntryMoney.openingBalance("－12。30"), -12.3)
+        XCTAssertEqual(BookEntryMoney.openingBalance("¥1,234.50"), 1_234.50)
+        XCTAssertEqual(BookEntryMoney.openingBalance("-999999999999.99"), -999_999_999_999.99)
+        for text in ["-", "1,23", "1.2.3", "1000000000000", "0.005", "1e2", "NaN", "inf"] {
+            XCTAssertNil(BookEntryMoney.openingBalance(text), text)
+        }
+    }
+
+    func testEmptyTextClearsOnlyWhenEditing() throws {
+        let empty = bookFormText("  ", editing: true)
+        XCTAssertEqual(bookFormText(" 0012 ", editing: false), "0012")
+        XCTAssertNil(bookFormText("", editing: false))
+        let account = BookAccountRequest(institution: empty, cardTail: empty, note: empty)
+        let budget = BookBudgetRequest(note: empty)
+        XCTAssertEqual(try encoded(account)["cardTail"] as? String, "")
+        XCTAssertEqual(try encoded(account)["institution"] as? String, "")
+        XCTAssertEqual(try encoded(account)["note"] as? String, "")
+        XCTAssertEqual(try encoded(budget)["note"] as? String, "")
+    }
+
+    func testRecurringEditClearsOptionalFieldsButCreationOmitsThem() throws {
+        var form = BookRecurringRequest(amount: 68, startDate: "2026-02-01")
+        let create = try encoded(form)
+        XCTAssertNil(create["accountId"])
+        XCTAssertNil(create["endDate"])
+        form.editing = true
+        form.remark = bookFormText(" ", editing: true)
+        let edit = try encoded(form)
+        XCTAssertTrue(edit["endDate"] is NSNull)
+        XCTAssertTrue(edit["accountId"] is NSNull)
+        XCTAssertEqual(edit["remark"] as? String, "")
+        XCTAssertNil(edit["editing"])
+        form.endDate = "2028-02-29"
+        form.accountId = 9
+        let dated = try encoded(form)
+        XCTAssertEqual(dated["endDate"] as? String, "2028-02-29")
+        XCTAssertEqual(dated["accountId"] as? Int, 9)
+        XCTAssertEqual(dated["amount"] as? Int, 68)
+    }
+
+    private func encoded<T: Encodable>(_ value: T) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(value)
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
     func testTextLimitsUseSameUnitsAsBackend() {
         let category = String(repeating: "🌿", count: 15)
         let remark = String(repeating: "记", count: 200)

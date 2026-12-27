@@ -474,11 +474,12 @@ private struct BookRecurringEditorSheet: View {
             amount: amount,
             category: trimmedCategory.isEmpty ? "其他" : trimmedCategory,
             accountId: accountId,
-            remark: trimmedRemark,
+            remark: bookFormText(trimmedRemark, editing: item != nil),
             period: period,
             startDate: startStr,
             endDate: endStr,
-            enabled: item?.enabled ?? 1
+            enabled: item?.enabled ?? 1,
+            editing: item != nil
         )
         saving = true
         defer { saving = false }
