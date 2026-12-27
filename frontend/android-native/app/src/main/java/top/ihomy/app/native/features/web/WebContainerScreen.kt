@@ -501,7 +501,7 @@ private fun confirmHostedLayout(
             if (retries > 0) confirmHostedLayout(view, origin, expectedMode, retries - 1)
             return@postDelayed
         }
-        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format", "/wallpaper") &&
+        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format", "/wallpaper", "/kada") &&
             !Regex("/games/[a-z0-9/-]+").matches(route)
         ) return@postDelayed
         view.evaluateJavascript(
@@ -512,6 +512,22 @@ private fun confirmHostedLayout(
                 if (!root || document.readyState !== 'complete' || [...busy].some(el => el.offsetHeight)) return null;
                 if (root.querySelector('.route-unavailable, :scope > button:only-child')) return null;
                 if (!root.innerText.trim() && !root.querySelector('canvas, video, iframe')) return null;
+                if (location.pathname === '/kada') {
+                    const page = root.querySelector('.kada');
+                    const toggle = page?.querySelector('.kicon-btn[aria-pressed]');
+                    const wanted = '${if (expectedMode == "dawn") "light" else "dark"}';
+                    if (!toggle?.offsetWidth || !page.querySelector('.khero-title')?.offsetWidth ||
+                        !page.querySelector('.khero a.kbtn-primary[download]')?.offsetWidth ||
+                        page.querySelectorAll('.kstat').length !== 4) return null;
+                    if (page.dataset.crt !== wanted) {
+                        if (page.dataset.qaShade !== wanted) {
+                            page.dataset.qaShade = wanted;
+                            toggle.click();
+                        }
+                        return null;
+                    }
+                    if (toggle.getAttribute('aria-pressed') !== String(wanted === 'light')) return null;
+                }
                 if (location.pathname === '/games/eight-ball' && !(() => {
                   const canvas = document.querySelector('.pool-table canvas.pool-surface');
                   return canvas?.width >= 120 && canvas.height >= 120 && canvas.offsetWidth >= 120 && canvas.offsetHeight >= 120 &&
@@ -602,7 +618,8 @@ private fun confirmHostedLayout(
                 })()) return null;
                 if (location.pathname === '/games/embed/space-cadet' && !(() => {
                     const doc = document.querySelector('.wg-frame')?.contentDocument;
-                    return doc?.defaultView?.Module?.calledRun === true && doc.getElementById('status')?.hidden === true &&
+                    return !document.querySelector('.wg-cover') && doc?.defaultView?.Module?.calledRun === true &&
+                        doc.getElementById('status')?.hidden === true &&
                         doc.getElementById('canvas')?.width > 0 && doc.getElementById('canvas')?.offsetWidth > 40;
                 })()) return null;
                 if (location.pathname === '/games/embed/bubble' && !(() => {
@@ -663,6 +680,7 @@ private fun confirmHostedLayout(
                 val proof = when (route) {
                     "/games/guandan", "/games/baohuang", "/games/gouji" -> " card"
                     "/wallpaper" -> " clock"
+                    "/kada" -> " product"
                     "/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong" -> " board"
                     "/games/mahjong3d" -> " rules"
                     "/games/embed/bubble" -> " menu"

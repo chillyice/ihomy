@@ -167,6 +167,13 @@ class MatrixTests(unittest.TestCase):
             self.assertNotIn("解锁", record)
             self.assertNotIn("private", record)
 
+    def test_product_requires_visible_controls_and_requested_appearance(self):
+        proof = "73218 dawn /kada visible"
+        self.assertFalse(matrix.confirmed_render(proof, "/kada", "phone-dawn", 73108))
+        self.assertTrue(matrix.confirmed_render(proof + " product", "/kada", "phone-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + " product", "/kada", "phone-dusk", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + " product", "/kada", "phone-dawn", 73512))
+
     def test_rejects_loader_or_error_page_for_board_routes(self):
         for path in [*matrix.BOARDS, "/games/pool"]:
             with self.subTest(path=path):

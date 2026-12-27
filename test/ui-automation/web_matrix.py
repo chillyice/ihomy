@@ -258,7 +258,8 @@ CONTENT_PROBES = {
     }""",
     "games-embed-space-cadet": """() => {
         const doc = document.querySelector('.wg-frame')?.contentDocument;
-        return doc?.defaultView?.Module?.calledRun === true && doc.getElementById('status')?.hidden === true &&
+        return !document.querySelector('.wg-cover') && doc?.defaultView?.Module?.calledRun === true &&
+            doc.getElementById('status')?.hidden === true &&
             doc.getElementById('canvas')?.width > 0 && doc.getElementById('canvas')?.offsetWidth > 40;
     }""",
     "games-embed-bubble": """() => {
@@ -329,6 +330,19 @@ def review(context, base, mode, label, path, output):
             pass
         page.wait_for_timeout(650)
         page.evaluate("document.fonts.ready")
+        if label == "kada":
+            # 该产品独立记忆颜色，使用真实开关校验主题，而非靠切换系统偏好。
+            target = "light" if mode.endswith("-dawn") else "dark"
+            toggle = page.locator(".kada .kicon-btn[aria-pressed]")
+            if page.locator(".kada").get_attribute("data-crt") != target:
+                toggle.click()
+            page.wait_for_function(
+                """target => document.querySelector('.kada')?.dataset.crt === target &&
+                document.querySelector('.kada .kicon-btn')?.getAttribute('aria-pressed') === String(target === 'light') &&
+                document.querySelector('.khero-title')?.offsetWidth &&
+                document.querySelector('.khero a.kbtn-primary[download]')?.offsetWidth &&
+                document.querySelectorAll('.kstat').length === 4""", arg=target)
+            page.wait_for_timeout(400)
         if label in CONTENT_PROBES:
             try:
                 page.wait_for_function(CONTENT_PROBES[label], timeout=45000)

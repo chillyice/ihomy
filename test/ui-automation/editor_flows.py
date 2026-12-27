@@ -13,7 +13,7 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet")
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
 DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004", "cascade": "/api/photo/cascade",
@@ -599,6 +599,30 @@ def mindmap(page, sandbox, expect):
     assert sandbox.actions.count(action) == 4
 
 
+def embedded_display(page, sandbox, expect):
+    # 仅验证页面容器和重建策略。独立的逐页用例加载实际引擎，此处用同源静态画布精确注入丢失事件。
+    probe = CONTENT_PROBES["games-embed-space-cadet"]
+    page.wait_for_function(probe)
+    frame = page.frame_locator(".wg-frame")
+    canvas = frame.locator("canvas")
+    counter = lambda: int(canvas.get_attribute("data-instance"))
+    lose = """e => e.dispatchEvent(new Event('webglcontextlost', {cancelable: true}))"""
+    assert counter() == 1
+    canvas.evaluate(lose)
+    page.wait_for_function("""() =>
+        document.querySelector('.wg-frame')?.contentDocument?.querySelector('canvas')?.dataset.instance === '2'""")
+    page.wait_for_function(probe)
+    canvas.click()
+    canvas.evaluate(lose)
+    expect(page.locator(".wg-cover [role=alert]")).to_contain_text("重置")
+    # 已经有真实点击，等待超过首次重试延迟后仍须保持原实例。
+    page.wait_for_timeout(1750)
+    assert counter() == 2
+    page.locator(".wg-cover").get_by_role("button", name="重试").click()
+    page.wait_for_function(probe)
+    assert counter() == 3
+
+
 def profile(page, sandbox, expect):
     form = page.locator(".profile-form")
     save = form.locator(".form-footer .el-button--primary")
@@ -622,6 +646,16 @@ def profile(page, sandbox, expect):
     expect(form.locator(".el-radio.is-checked").filter(has_text="在线")).to_be_visible()
 
     # 本机构造横图，验证窄屏展示、取消不上传与确认仅上传方形 PNG。
+    # WebKit 对拦截的 multipart 请求不一定回传文件内容。直接核对浏览器实际提交的 File。
+    page.evaluate("""() => {
+        const original = FormData.prototype.append
+        window.qaAvatarFiles = []
+        FormData.prototype.append = function(...args) {
+            const result = original.apply(this, args)
+            if (args[0] === 'file' && args[1] instanceof File) window.qaAvatarFiles.push(args[1])
+            return result
+        }
+    }""")
     picker = form.locator(".upload-row input[type=file]")
     dialog = page.locator(".el-dialog").filter(has=page.locator(".cropper-box"))
     for accept in (False, True):
@@ -648,9 +682,16 @@ def profile(page, sandbox, expect):
     dialog.locator(".el-button--primary").click()
     upload = sandbox.held(page, "POST", "/api/file/upload")
     assert save.is_disabled()
-    raw = upload.request.post_data_buffer
-    png = raw.index(b"\x89PNG\r\n\x1a\n")
-    assert [int.from_bytes(raw[png+i:png+i+4], "big") for i in [16, 20]] == [256, 256]
+    mime, header = page.evaluate("""async () => {
+        if (window.qaAvatarFiles.length !== 1) throw new Error('unexpected avatar count')
+        const file = window.qaAvatarFiles[0]
+        return [file.type, [...new Uint8Array(await file.slice(0, 24).arrayBuffer())]]
+    }""")
+    raw = bytes(header)
+    assert mime == "image/png" and raw.startswith(b"\x89PNG\r\n\x1a\n")
+    assert [int.from_bytes(raw[i:i + 4], "big") for i in [16, 20]] == [256, 256]
+    if upload.request.post_data_buffer and b"\x89PNG" in upload.request.post_data_buffer:
+        assert raw in upload.request.post_data_buffer
     reply(upload, {"url": COVER})
     expect(form.locator(".avatar-preview")).to_be_visible()
     form.locator(".upload-row .el-button").click()
@@ -729,7 +770,8 @@ def run(args):
         raise ValueError("未知设备")
     checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "wish-shopping": wish, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
-              "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d, "app": install, "settings-profile": profile}
+              "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d, "app": install, "settings-profile": profile,
+              "games-embed-space-cadet": embedded_display}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")
@@ -752,6 +794,15 @@ def run(args):
                         # 服务器端令牌仍以真实时间计算，浏览器固定到上海本地凌晨以覆盖 UTC 跨日。
                         now = datetime.now(timezone(timedelta(hours=8))).replace(hour=0, minute=5)
                         page.clock.set_fixed_time(now)
+                    if label == "games-embed-space-cadet":
+                        page.route("**/mini-games/space-cadet/index.html*", lambda route: route.fulfill(
+                            content_type="text/html", body="""<!DOCTYPE html><div id="status" hidden></div>
+                            <canvas id="canvas" width="160" height="100"></canvas>
+                            <script>
+                            window.Module={calledRun:true}
+                            parent.qaFrameCount=(parent.qaFrameCount||0)+1
+                            document.getElementById('canvas').dataset.instance=String(parent.qaFrameCount)
+                            </script>"""))
                     if label == "tools-light-lab":
                         delay_webgl(page)
                     page.goto(base + ("/login" if label == "app" else ROUTES[label]), wait_until="domcontentloaded")
