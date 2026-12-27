@@ -103,7 +103,7 @@ struct MobileShellView: View {
             }
 
             NavigationStack(path: $router.mobilePath) {
-                rootTabs(palette: palette)
+                rootWithBrand(palette: palette)
                     .ihomyRouteDestinations()
                     .toolbar(.hidden, for: .navigationBar)
             }
@@ -117,13 +117,6 @@ struct MobileShellView: View {
                     tabBarVisible: showTabBar && env.router.mobilePath.isEmpty,
                     onSwitch: { code in switchRoot(code) }
                 )
-            }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if showIslandBrand {
-                    MobileIslandBrandStrip {
-                        scrollActiveRootToTop()
-                    }
-                }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if showTabBar {
@@ -245,6 +238,19 @@ struct MobileShellView: View {
     }
 
     // MARK: - 根页三 Tab(保留状态)
+
+    // 品牌条属于根页。放在导航栈外侧的 inset 会在隐藏系统导航栏时盖住首页标题。
+    private func rootWithBrand(palette: ThemePalette) -> some View {
+        VStack(spacing: 0) {
+            if showIslandBrand {
+                MobileIslandBrandStrip {
+                    scrollActiveRootToTop()
+                }
+                .zIndex(1)
+            }
+            rootTabs(palette: palette)
+        }
+    }
 
     @ViewBuilder
     private func rootTabs(palette: ThemePalette) -> some View {
