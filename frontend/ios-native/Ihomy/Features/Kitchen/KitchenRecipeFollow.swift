@@ -1,4 +1,6 @@
 import AudioToolbox
+import AVFoundation
+import Combine
 import SwiftUI
 
 struct KitchenGuideStart: Identifiable {
@@ -18,6 +20,12 @@ struct KitchenRecipeFollow: View {
     let equipment: [KitchenRecipeEquipment]
     @State private var index: Int
     @State private var active: String?
+    @StateObject private var speech = KitchenRecipeSpeech()
+    @State private var output = false
+    @State private var playID = UUID()
+    @State private var help = false
+    @State private var explained = false
+    @State private var enableAfterHelp = false
     @State private var large = false
     @State private var showList = false
     @State private var zoom = false
@@ -37,6 +45,7 @@ struct KitchenRecipeFollow: View {
         self.equipment = equipment
         _index = State(initialValue: steps.indices.contains(start.index) ? start.index : 0)
         _active = State(initialValue: start.media)
+        _output = State(initialValue: start.media != nil)
     }
 
     private var palette: ThemePalette { env.theme.palette }
@@ -47,10 +56,17 @@ struct KitchenRecipeFollow: View {
         GeometryReader { proxy in
             let short = proxy.size.height < 500
             let wide = proxy.size.width >= 720 && !short
+            let inline = proxy.size.width >= 680 || (short && proxy.size.width >= 500)
+            let replaceTitle = short && inline && proxy.size.width < 740
             let pad: CGFloat = wide ? 22 : 12
             ZStack {
                 VStack(spacing: short ? 3 : 12) {
-                    header(wide)
+                    header(wide, inline: inline, replaceTitle: replaceTitle)
+                    if !inline { voiceControls }
+                    if !speech.notice.isEmpty {
+                        Text(speech.notice).font(.subheadline.weight(.medium)).foregroundStyle(palette.leafInk)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     HStack(alignment: .top, spacing: pad) {
                         if hasList && (wide || showList) {
                             prepList.frame(maxWidth: wide ? min(340, max(215, proxy.size.width * 0.30)) : .infinity)
@@ -59,7 +75,7 @@ struct KitchenRecipeFollow: View {
                             VStack(spacing: short ? 4 : 12) {
                                 progress
                                 content(short: short, height: proxy.size.height, wide: wide)
-                                    .id(index)
+                                    .id(playID)
                                 if let timerIndex { countdown(timerIndex) }
                                 controls
                             }
@@ -76,11 +92,14 @@ struct KitchenRecipeFollow: View {
         .background(palette.card.ignoresSafeArea())
         .foregroundStyle(palette.text)
         .onAppear {
+            if phase == .active { speech.resume() }
+            updateBlock()
             env.layout.holdRecipeShell(layoutOwner)
             if originalIdle == nil { originalIdle = UIApplication.shared.isIdleTimerDisabled }
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .onDisappear {
+            speech.release()
             active = nil
             env.layout.releaseRecipeShell(layoutOwner)
             if let originalIdle { UIApplication.shared.isIdleTimerDisabled = originalIdle }
@@ -94,25 +113,125 @@ struct KitchenRecipeFollow: View {
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }
-        .onChange(of: phase) { _, next in if next == .active { tick() } }
+        .onChange(of: phase) { _, next in
+            if next == .active { speech.resume(); tick() }
+            else { speech.leaveForeground(background: next == .background) }
+        }
+        .onChange(of: speech.event) { _, event in
+            if let event, speech.microphone, phase == .active, !output, !zoom, !help, !confirmExit { handle(event.command) }
+        }
+        .onChange(of: zoom || help || confirmExit) { _, _ in updateBlock() }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
+            if let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+               type == AVAudioSession.InterruptionType.began.rawValue {
+                speech.stopMic()
+                speech.stopSpeech()
+            }
+        }
+        .sheet(isPresented: $help, onDismiss: {
+            updateBlock()
+            if enableAfterHelp {
+                enableAfterHelp = false
+                explained = true
+                speech.startMic()
+            }
+        }) { voiceHelp }
         .alert("计时还未结束", isPresented: $confirmExit) {
             Button("继续跟做", role: .cancel) {}
             Button("结束计时并退出", role: .destructive) { dismiss() }
         }
     }
 
-    private func header(_ wide: Bool) -> some View {
+    private func header(_ wide: Bool, inline: Bool, replaceTitle: Bool) -> some View {
         HStack(spacing: 8) {
             action("退出") { close() }
-            Text(name).font(wide ? .title2.bold() : .headline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            if !replaceTitle {
+                Text(name).font(wide ? .title2.bold() : .headline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if inline { voiceControls.frame(maxWidth: replaceTitle ? .infinity : 340) }
             action(large ? "标准" : "大字", selected: large) { large.toggle() }
             if hasList && !wide {
                 action(showList ? "回到步骤" : "用料", selected: showList) {
-                    if !showList { active = nil }
+                    if !showList { play(nil) }
                     showList.toggle()
                 }
             }
         }
+    }
+
+    private var voiceControls: some View {
+        HStack(spacing: 8) {
+            let reading = speech.reading || speech.speaking
+            let readTitle = speech.speaking ? "朗读中" : speech.reading ? "朗读已开" : "朗读步骤"
+            let micTitle = speech.listening ? "正在听" : speech.microphone ? "语音已开" : speech.requesting ? "授权中" : "语音控制"
+            voiceButton(readTitle, icon: "speaker.wave.2", selected: reading) {
+                if reading {
+                    speech.reading = false
+                    speech.stopSpeech()
+                } else { handle(.read) }
+            }
+            .accessibilityLabel(reading ? "停止朗读" : "朗读步骤")
+            voiceButton(micTitle, icon: speech.microphone ? "mic.fill" : "mic", selected: speech.microphone) {
+                if speech.microphone { speech.stopMic() }
+                else {
+                    play(nil)
+                    if explained { speech.startMic() } else { help = true }
+                }
+            }
+            .disabled(speech.requesting)
+            .accessibilityLabel(speech.microphone ? "关闭麦克风" : "语音控制")
+            .accessibilityValue(micTitle)
+            action("口令") { play(nil); help = true }
+        }
+    }
+
+    private func voiceButton(_ title: String, icon: String, selected: Bool, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Label(title, systemImage: icon)
+                .font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .foregroundStyle(selected ? palette.leafInk : palette.text)
+                .background(selected ? palette.leafWash : palette.backgroundSecondary, in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var voiceHelp: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Label("语音跟做", systemImage: "mic.fill").font(.title2.bold())
+                    Text("开启后会自动朗读每一步。看到「正在听」时，直接说出一句口令。")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("上一步　下一步　跳到第三步")
+                        Text("再读一遍　读用料　全部用料")
+                        Text("播放原声　播放视频")
+                        Text("开始计时　计时三分钟　还剩多久")
+                        Text("暂停计时　继续计时　取消计时")
+                        Text("停止朗读　继续朗读　关闭语音")
+                    }
+                    .font(.body.weight(.semibold))
+                    .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(palette.leafInk)
+                    .background(palette.leafWash, in: RoundedRectangle(cornerRadius: 14))
+                    Text("朗读与语音控制可分别关闭。播放时暂停收音，切到后台或三分钟没有口令会关闭麦克风。")
+                    Text("系统语音服务可能联网处理语音。ihomy 不保存口令。只想听做法，可以直接点「朗读步骤」。")
+                        .font(.subheadline).foregroundStyle(palette.textSecondary)
+                }
+                .padding(22)
+            }
+            HStack {
+                action(speech.microphone ? "回到跟做" : "暂不开启") { help = false }
+                if !speech.microphone {
+                    action("开启语音控制", prominent: true) { enableAfterHelp = true; help = false }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing).padding(14)
+        }
+        .background(palette.card.ignoresSafeArea())
+        .foregroundStyle(palette.text)
+        .presentationDetents([.height(580), .large])
+        .presentationDragIndicator(.visible)
     }
 
     private var progress: some View {
@@ -144,9 +263,11 @@ struct KitchenRecipeFollow: View {
                         directions(wide).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 } else {
+                    let textFirst = height <= 700 && !step.visualOnly && active != step.video_url
                     VStack(alignment: .leading, spacing: 16) {
+                        if textFirst { directions(wide) }
                         if visual { visuals(imageHeight) }
-                        directions(wide)
+                        if !textFirst { directions(wide) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 8)
@@ -160,7 +281,7 @@ struct KitchenRecipeFollow: View {
         VStack(spacing: 10) {
             if !step.image_url.isEmpty {
                 Button {
-                    active = nil
+                    play(nil)
                     zoom = true
                 } label: {
                     RemoteImage(path: step.image_url, contentMode: .fit, thumbnail: false)
@@ -176,7 +297,7 @@ struct KitchenRecipeFollow: View {
                 .accessibilityLabel("放大第 \(index + 1) 步照片")
             }
             if !step.video_url.isEmpty {
-                KitchenStepPlayback(path: step.video_url, video: true, active: $active, height: height)
+                playback(path: step.video_url, video: true, height: height)
             }
         }
     }
@@ -201,7 +322,7 @@ struct KitchenRecipeFollow: View {
             }
             KitchenStepNotes(step: step, cooking: true, large: large)
             if !step.audio_url.isEmpty {
-                KitchenStepPlayback(path: step.audio_url, video: false, active: $active)
+                playback(path: step.audio_url, video: false, height: 0)
             }
         }
     }
@@ -257,9 +378,7 @@ struct KitchenRecipeFollow: View {
                 .disabled(index == 0).opacity(index == 0 ? 0.45 : 1)
             if step.timer_seconds > 0 && timerIndex == nil {
                 action("计时 " + kitchenStepClock(step.timer_seconds), selected: true, expanded: true) {
-                    timerIndex = index
-                    left = step.timer_seconds
-                    deadline = Date().addingTimeInterval(Double(left))
+                    changeTimer(.start(step.timer_seconds))
                 }
             }
             action(index + 1 < steps.count ? "下一步" : "做好了", prominent: true, expanded: true) { move(1) }
@@ -273,14 +392,11 @@ struct KitchenRecipeFollow: View {
             Spacer(minLength: 0)
             if left > 0 {
                 action((deadline == nil ? "继续 " : "暂停 ") + kitchenStepClock(left), selected: true) {
-                    if deadline == nil { deadline = Date().addingTimeInterval(Double(left)) }
-                    else { tick(); deadline = nil }
+                    changeTimer(deadline == nil ? .resume : .pause)
                 }
             }
             action(left == 0 ? "知道了" : "取消", selected: true) {
-                timerIndex = nil
-                deadline = nil
-                left = 0
+                changeTimer(.cancel)
             }
         }
         .padding(.horizontal, 8)
@@ -302,6 +418,99 @@ struct KitchenRecipeFollow: View {
         .buttonStyle(.plain)
     }
 
+    private func updateBlock() {
+        speech.block(output || zoom || help || confirmExit)
+    }
+
+    private func play(_ path: String?) {
+        if path != nil && (active == path || path == step.video_url) { playID = UUID() }
+        active = path
+        output = path != nil
+        updateBlock()
+    }
+
+    private func playback(path: String, video: Bool, height: CGFloat) -> some View {
+        KitchenStepPlayback(path: path, video: video, active: Binding(get: { active }, set: { play($0) }),
+                            height: height, onOutput: { playing in
+            guard active == path else { return }
+            output = playing
+            updateBlock()
+        })
+    }
+
+    private func readStep() {
+        showList = false
+        play(nil)
+        let current = step
+        speech.say(KitchenPrompts.step(current, index: index, total: steps.count)) {
+            if current.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !current.audio_url.isEmpty {
+                self.play(current.audio_url)
+            }
+        }
+    }
+
+    private func handle(_ command: KitchenCookCommand) {
+        switch command {
+        case .next:
+            if index == steps.count - 1 { speech.say("已经是最后一步") } else { move(1) }
+        case .previous:
+            if index == 0 { speech.say("已经是第一步") } else { move(-1) }
+        case .step(let number):
+            if (1...steps.count).contains(number) { move(number - 1 - index) }
+            else { speech.say("这道菜共有\(steps.count)步") }
+        case .read:
+            speech.reading = true
+            readStep()
+        case .repeatStep: readStep()
+        case .ingredients, .all:
+            let all = command == .all || step.ingredients.isEmpty
+            speech.say(KitchenPrompts.food(all ? ingredients : step.ingredients, all: all))
+        case .audio, .video:
+            let video = command == .video
+            let path = video ? step.video_url : step.audio_url
+            if path.isEmpty { speech.say(video ? "本步没有视频" : "本步没有录音") }
+            else {
+                showList = false
+                play(path)
+            }
+        case .mute:
+            speech.reading = false
+            speech.say("已关闭自动朗读")
+        case .micOff:
+            speech.stopMic()
+            speech.say("麦克风已关闭")
+        case .help:
+            speech.say("可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+        case .start, .pause, .resume, .cancel, .time, .acknowledge:
+            let wasRunning = deadline != nil
+            tick()
+            if wasRunning && left == 0 { return }
+            let reply = KitchenPrompts.timer(command, suggested: step.timer_seconds, owner: timerIndex,
+                                              left: left, running: deadline != nil)
+            if let change = reply.change { changeTimer(change) }
+            speech.say(reply.message)
+        }
+    }
+
+    private func changeTimer(_ command: KitchenCookCommand) {
+        switch command {
+        case .start(let seconds):
+            timerIndex = index
+            left = seconds ?? step.timer_seconds
+            deadline = Date().addingTimeInterval(Double(left))
+        case .pause:
+            tick()
+            deadline = nil
+        case .resume:
+            deadline = Date().addingTimeInterval(Double(left))
+        case .cancel:
+            timerIndex = nil
+            deadline = nil
+            left = 0
+        default: break
+        }
+    }
+
     private func tick() {
         guard let deadline else { return }
         left = kitchenStepTimeLeft(deadline, now: Date())
@@ -310,19 +519,28 @@ struct KitchenRecipeFollow: View {
             showList = false
             zoom = false
             confirmExit = false
-            active = nil
+            enableAfterHelp = false
+            help = false
+            play(nil)
             AudioServicesPlayAlertSound(1005)
+            if let timerIndex, speech.reading || speech.microphone {
+                speech.say("第\(timerIndex + 1)步，时间到")
+            }
         }
     }
 
     private func close() {
-        if timerIndex != nil && left > 0 { confirmExit = true } else { dismiss() }
+        if timerIndex != nil && left > 0 { play(nil); confirmExit = true } else { dismiss() }
     }
 
     private func move(_ by: Int) {
         if index + by == steps.count { close(); return }
         guard steps.indices.contains(index + by) else { return }
-        active = nil
+        speech.block(true)
+        showList = false
+        play(nil)
         index += by
+        playID = UUID()
+        if speech.reading { readStep() }
     }
 }

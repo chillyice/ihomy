@@ -1,0 +1,184 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
+import { useRecipeSpeech } from './useRecipeSpeech'
+
+describe('recipe speech lifecycle', () => {
+  let scope, speech, onCommand, engines, parts
+  beforeEach(() => {
+    vi.useFakeTimers()
+    engines = []
+    parts = []
+    class Recognition {
+      start() {
+        engines.push(this)
+      }
+      abort() {
+        this.aborted = true
+        this.onend()
+      }
+      result(text, final = true) {
+        this.onresult({ resultIndex: 0, results: [{ isFinal: final, 0: { transcript: text } }] })
+      }
+    }
+    vi.stubGlobal('document', { hidden: false })
+    vi.stubGlobal('window', {
+      isSecureContext: true,
+      webkitSpeechRecognition: Recognition,
+      SpeechSynthesisUtterance: class {
+        constructor(text) {
+          this.text = text
+        }
+      },
+      speechSynthesis: {
+        speak(part) {
+          parts.push(part)
+        },
+        cancel: vi.fn(() => parts.at(-1)?.onerror()),
+      },
+    })
+    scope = effectScope()
+    onCommand = vi.fn(({ action }) => {
+      if (action === 'read') {
+        speech.reading.value = true
+        speech.say('第一步，备料')
+      }
+    })
+    speech = scope.run(() =>
+      useRecipeSpeech(
+        () => 'zh-CN',
+        (k) => k,
+        onCommand,
+      ),
+    )
+  })
+  afterEach(() => {
+    scope.stop()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+  function afterIntro() {
+    speech.startMic()
+    expect(engines[0].lang).toBe('zh-CN')
+    engines[0].onstart()
+    expect(engines[0].aborted).toBe(true)
+    expect(parts[0].text).toBe('第一步，备料')
+    vi.advanceTimersByTime(900)
+    expect(engines).toHaveLength(1)
+    parts[0].onend()
+    vi.advanceTimersByTime(500)
+    engines[1].onstart()
+    expect(speech.listening.value).toBe(true)
+    onCommand.mockClear()
+    return engines[1]
+  }
+
+  it('can read without mic access and cancels stale chunks on manual navigation', () => {
+    const end = vi.fn()
+    speech.say('用料很长。'.repeat(60), end)
+    const old = parts[0]
+    expect(old.text.length).toBeLessThan(60)
+    old.onend()
+    expect(parts).toHaveLength(2)
+    speech.say('新步骤')
+    parts[1].onend()
+    expect(parts).toHaveLength(3)
+    expect(end).not.toHaveBeenCalled()
+    parts[2].onend()
+    expect(speech.speaking.value).toBe(false)
+    expect(engines).toHaveLength(0)
+    expect(speech.notice.value).toBe('')
+  })
+  it('ignores partial results, duplicate events and playback echo, resumes after playback stops', () => {
+    const sr = afterIntro()
+    sr.result('下一步', false)
+    expect(onCommand).not.toHaveBeenCalled()
+    sr.result('下一步')
+    sr.result('下一步')
+    sr.onerror({ error: 'not-allowed' })
+    expect(onCommand).toHaveBeenCalledExactlyOnceWith({ action: 'next' })
+    vi.advanceTimersByTime(600)
+    const media = engines.at(-1)
+    media.onstart()
+    speech.block(true)
+    media.result('取消计时')
+    vi.advanceTimersByTime(900)
+    expect(engines).toHaveLength(3)
+    expect(speech.listening.value).toBe(false)
+    expect(onCommand).toHaveBeenCalledTimes(1)
+    speech.block(false)
+    vi.advanceTimersByTime(500)
+    expect(engines).toHaveLength(4)
+    engines[3].result('不要下一步')
+    expect(onCommand).toHaveBeenCalledTimes(1)
+    expect(speech.notice.value).toBe('unclear')
+  })
+  it('does not request access on mount, and never loops on permission or network failures', () => {
+    expect(engines).toHaveLength(0)
+    for (const [error, message] of [
+      ['not-allowed', 'denied'],
+      ['network', 'network'],
+      ['audio-capture', 'failed'],
+    ]) {
+      speech.startMic()
+      const current = engines.at(-1)
+      current.onerror({ error })
+      current.onend()
+      expect(speech.notice.value).toBe(message)
+      vi.advanceTimersByTime(5000)
+      expect(engines.at(-1)).toBe(current)
+      expect(speech.microphone.value).toBe(false)
+      expect(speech.reading.value).toBe(false)
+    }
+    window.isSecureContext = false
+    speech.startMic()
+    expect(speech.notice.value).toBe('secure')
+    window.isSecureContext = true
+    delete window.webkitSpeechRecognition
+    speech.startMic()
+    expect(speech.notice.value).toBe('unavailable')
+    expect(engines).toHaveLength(3)
+    expect(onCommand).not.toHaveBeenCalled()
+  })
+  it('falls back to commands when narration is unsupported or has stalled', () => {
+    const sr = afterIntro()
+    speech.say('试读')
+    expect(sr.aborted).toBe(true)
+    vi.advanceTimersByTime(15000)
+    expect(speech.speaking.value).toBe(false)
+    expect(speech.reading.value).toBe(false)
+    expect(speech.notice.value).toBe('noVoice')
+    delete window.SpeechSynthesisUtterance
+    speech.say('试读')
+    vi.advanceTimersByTime(500)
+    engines.at(-1).onstart()
+    expect(speech.listening.value).toBe(true)
+  })
+  it('restarts on silence with an idle limit, never after going into the background or disposal', () => {
+    let current = afterIntro()
+    for (let i = 0; i < 17; i++) {
+      vi.advanceTimersByTime(10000)
+      current.onerror({ error: 'no-speech' })
+      vi.advanceTimersByTime(600)
+      if (speech.microphone.value) {
+        current = engines.at(-1)
+        current.onstart()
+      }
+    }
+    expect(speech.microphone.value).toBe(false)
+    expect(speech.notice.value).toBe('idle')
+    speech.startMic()
+    const pending = engines.at(-1)
+    speech.background()
+    pending.onstart()
+    pending.result('下一步')
+    expect(onCommand).not.toHaveBeenCalled()
+    speech.startMic()
+    engines.at(-1).onstart()
+    scope.stop()
+    parts.at(-1).onend()
+    vi.advanceTimersByTime(200000)
+    expect(speech.microphone.value).toBe(false)
+    expect(speech.speaking.value).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})

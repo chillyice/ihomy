@@ -16,6 +16,31 @@
         <span v-if="awake === true" class="awake"
           ><el-icon><Sunny /></el-icon>{{ t('kitchen.guide.wake') }}</span
         >
+        <div class="speech-actions">
+          <button
+            type="button"
+            class="read-step"
+            :aria-pressed="reading || speaking"
+            :aria-label="v(reading || speaking ? 'stop' : 'read')"
+            @click="toggleReading"
+          >
+            <el-icon><Headset /></el-icon>{{ v(speaking ? 'speaking' : reading ? 'reading' : 'read') }}
+          </button>
+          <button
+            type="button"
+            class="listen"
+            :class="{ listening }"
+            :aria-pressed="microphone"
+            :aria-label="v(microphone ? 'off' : 'mic')"
+            @click="toggleMic"
+          >
+            <el-icon><Microphone /></el-icon
+            ><span aria-live="polite">{{ v(listening ? 'listening' : microphone ? 'enabled' : 'mic') }}</span>
+          </button>
+          <button type="button" class="phrases" aria-haspopup="dialog" @click="help = true">
+            <el-icon><QuestionFilled /></el-icon>{{ v('phrases') }}
+          </button>
+        </div>
         <button
           type="button"
           class="square font-toggle"
@@ -29,6 +54,8 @@
           <el-icon><List /></el-icon>{{ t(showPrep ? 'kitchen.guide.back' : 'kitchen.guide.all') }}
         </button>
       </header>
+      <div v-if="notice" class="speech-notice" role="status">{{ notice }}</div>
+      <RecipeVoiceHelp v-if="help" :enabled="microphone" @close="help = false" @enable="enableMic" />
       <div class="cook-body" :class="{ alone: !hasPrep }">
         <aside v-if="hasPrep" class="prep">
           <div class="prep-title">
@@ -63,6 +90,9 @@
               :key="index"
               :class="{ visual: step.image_url || step.video_url, 'media-only': mediaOnly }"
               @play.capture="solo"
+              @pause.capture="updateOutput"
+              @ended.capture="updateOutput"
+              @error.capture="updateOutput"
             >
               <div v-if="step.image_url || step.video_url" class="media">
                 <RecipeStepVideo v-if="step.video_url" v-model="rotations[index]" :src="assetUrl(step.video_url)" @error="failed = true" />
@@ -147,13 +177,29 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch, inject } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, inject, nextTick } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeft, ArrowRight, Check, Close, List, Microphone, Sunny, Timer, VideoPause, VideoPlay } from '@element-plus/icons-vue'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Close,
+  Headset,
+  List,
+  Microphone,
+  QuestionFilled,
+  Sunny,
+  Timer,
+  VideoPause,
+  VideoPlay,
+} from '@element-plus/icons-vue'
 import { assetUrl } from '@/utils/assetUrl'
 import { clockText } from './recipeSteps'
 import { useCookingTimer } from './useCookingTimer'
+import { cookingPrompts } from './recipeCommands'
+import { useRecipeSpeech } from './useRecipeSpeech'
+import RecipeVoiceHelp from './RecipeVoiceHelp.vue'
 import RecipeStepVideo from './RecipeStepVideo.vue'
 
 const props = defineProps({
@@ -165,7 +211,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['close'])
 const releaseShell = inject('holdRecipeShell', null)?.()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const dialog = ref(null)
 const viewport = ref(null)
 const index = ref(props.start)
@@ -185,51 +231,160 @@ const mediaOnly = computed(() => {
 })
 const awake = ref(null)
 const { owner, left, running, finished, toggle, reset, tick } = useCookingTimer()
+const help = ref(false)
+const english = computed(() => locale.value.startsWith('en'))
+const prompts = computed(() => cookingPrompts(t, english.value))
+const v = (key, vars) => prompts.value.voice(key, vars)
+const speech = useRecipeSpeech(() => (english.value ? 'en-US' : 'zh-CN'), v, handleCommand)
+const { reading, microphone, listening, speaking, notice } = speech
+let explained = false
 let lock,
   disposed = false,
   oldOverflow,
   pending = false,
-  notice
+  wakeNotice
 function solo(event) {
   viewport.value?.querySelectorAll('audio,video').forEach((el) => {
     if (el !== event?.target) el.pause()
   })
+  updateOutput()
 }
-watch([showPrep, enlarged, confirmExit], () => solo())
+function updateOutput() {
+  const media = Array.from(viewport.value?.querySelectorAll('audio,video') ?? [])
+  speech.block(help.value || confirmExit.value || enlarged.value || media.some((el) => !el.paused && !el.ended && !el.error))
+}
+watch([showPrep, enlarged, confirmExit, help], () => solo(), { flush: 'sync' })
+
+function enableMic() {
+  help.value = false
+  explained = true
+  solo()
+  speech.startMic()
+}
+function toggleMic() {
+  if (microphone.value) speech.stopMic()
+  else if (explained) enableMic()
+  else help.value = true
+}
+function toggleReading() {
+  if (reading.value || speaking.value) {
+    reading.value = false
+    speech.stopSpeech()
+  } else handleCommand({ action: 'read' })
+}
+async function playClip(kind) {
+  const from = index.value
+  showPrep.value = false
+  await nextTick()
+  if (disposed || document.hidden || from !== index.value || enlarged.value || confirmExit.value || help.value) return
+  const el = viewport.value.querySelector(kind)
+  if (!el) return speech.say(v(kind === 'audio' ? 'noAudio' : 'noVideo'))
+  el.scrollIntoView({ block: 'nearest' })
+  speech.block(true)
+  try {
+    el.currentTime = 0
+    await el.play()
+  } catch (error) {
+    if (disposed || from !== index.value) return
+    updateOutput()
+    if (error.name !== 'AbortError') speech.message('manual')
+  }
+}
+function readStep() {
+  showPrep.value = false
+  solo()
+  viewport.value.scrollTop = 0
+  const item = step.value
+  speech.say(prompts.value.step(item, index.value, props.steps.length), () => {
+    if (!item.content.trim() && item.audio_url) playClip('audio')
+  })
+}
+function handleCommand(command) {
+  const { action, value } = command
+  switch (action) {
+    case 'next':
+      return index.value === props.steps.length - 1 ? speech.say(v('last')) : move(1)
+    case 'prev':
+      return index.value === 0 ? speech.say(v('first')) : move(-1)
+    case 'step':
+      return value > props.steps.length ? speech.say(v('total', { n: props.steps.length })) : move(value - 1 - index.value)
+    case 'read':
+      reading.value = true
+      return readStep()
+    case 'repeat':
+      return readStep()
+    case 'ingredients':
+    case 'all': {
+      const all = action === 'all' || !step.value.ingredients.length
+      return speech.say(prompts.value.food(all ? props.ingredients : step.value.ingredients, all))
+    }
+    case 'audio':
+    case 'video':
+      return playClip(action)
+    case 'mute':
+      reading.value = false
+      return speech.say(v('muted'))
+    case 'micOff':
+      speech.stopMic()
+      return speech.say(v('micOff'))
+    case 'help':
+      return speech.say(v('help'))
+    default: {
+      const alreadyDone = finished.value
+      tick()
+      if (!alreadyDone && finished.value) return
+      const { message, change, seconds } = prompts.value.timer(command, step.value.timer_seconds, owner.value, left.value, running.value)
+      if (change === 'cancel') reset()
+      else if (change) toggle(index.value, seconds)
+      return speech.say(message)
+    }
+  }
+}
 // 竖屏清单覆盖步骤。转为分栏后清掉覆盖状态，避免下次旋转或退出时仍需要多点一次。
 const columns = window.matchMedia('(min-width: 740px) and (min-height: 511px)')
 function onLayout() {
   if (columns.matches) showPrep.value = false
 }
 function onVisibility() {
-  if (document.hidden) solo()
+  if (document.hidden) background()
   else wake()
+}
+function background() {
+  speech.background()
+  solo()
 }
 watch(finished, (done) => {
   if (done) {
+    help.value = false
     enlarged.value = false
     showPrep.value = false
     confirmExit.value = false
     solo()
+    if (reading.value || microphone.value) speech.say(v('done', { n: owner.value + 1 }))
   }
 })
 function move(delta) {
   if (index.value + delta >= props.steps.length) return close()
   if (index.value + delta < 0) return
+  // 手动翻步也要丢掉上一步尚未返回的识别结果，避免连翻两次。
+  speech.block(true)
+  showPrep.value = false
   solo()
   failed.value = false
   index.value += delta
   viewport.value.scrollTop = 0
+  if (reading.value) readStep()
 }
 function close() {
-  if (enlarged.value) enlarged.value = false
+  if (help.value) help.value = false
+  else if (enlarged.value) enlarged.value = false
   else if (confirmExit.value) confirmExit.value = false
   else if (showPrep.value) showPrep.value = false
   else if (owner.value >= 0 && !finished.value) confirmExit.value = true
   else emit('close')
 }
 function onKey(e) {
-  if (confirmExit.value || enlarged.value || showPrep.value || ['AUDIO', 'VIDEO', 'INPUT'].includes(e.target.tagName)) return
+  if (help.value || confirmExit.value || enlarged.value || showPrep.value || ['AUDIO', 'VIDEO', 'INPUT'].includes(e.target.tagName)) return
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.stopPropagation()
     e.preventDefault()
@@ -254,8 +409,8 @@ async function wake() {
   } catch {
     if (!disposed) {
       awake.value = false
-      clearTimeout(notice)
-      notice = setTimeout(() => {
+      clearTimeout(wakeNotice)
+      wakeNotice = setTimeout(() => {
         if (awake.value === false) awake.value = null
       }, 4500)
     }
@@ -273,16 +428,18 @@ onMounted(() => {
   dialog.value.showModal()
   columns.addEventListener('change', onLayout)
   document.addEventListener('visibilitychange', onVisibility)
+  window.addEventListener('pagehide', background)
   wake()
 })
 onBeforeUnmount(() => {
   releaseShell?.()
   disposed = true
   solo()
-  clearTimeout(notice)
+  clearTimeout(wakeNotice)
   lock?.release().catch(() => {})
   columns.removeEventListener('change', onLayout)
   document.removeEventListener('visibilitychange', onVisibility)
+  window.removeEventListener('pagehide', background)
   document.body.style.overflow = oldOverflow
   dialog.value?.close()
 })
@@ -378,9 +535,39 @@ onBeforeUnmount(() => {
 .cook-top .font-toggle {
   font-size: 19px;
 }
+.speech-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.speech-actions button {
+  padding-inline: 12px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.speech-actions .el-icon {
+  font-size: 19px;
+}
+.speech-actions .phrases {
+  color: var(--color-text-secondary);
+  background: transparent;
+  padding-inline: 6px;
+}
+.speech-actions button[aria-pressed='true'],
 .font-toggle[aria-pressed='true'] {
   color: var(--leaf-ink);
   background: var(--leaf-wash);
+}
+.speech-actions .listen.listening {
+  background: var(--leaf-ink);
+  color: var(--color-card);
+}
+.speech-notice {
+  background: var(--leaf-wash);
+  color: var(--leaf-ink);
+  text-align: center;
+  padding: 7px var(--pad);
+  font-size: 15px;
 }
 .awake {
   color: var(--color-text-secondary);
@@ -510,11 +697,12 @@ onBeforeUnmount(() => {
   gap: 10px;
   justify-content: center;
   position: relative;
+  height: clamp(170px, 41dvh, 540px);
 }
 .media .step-video,
 .media img {
   width: 100%;
-  height: clamp(170px, 41dvh, 540px);
+  height: 100%;
   object-fit: contain;
   border-radius: 18px;
   background: var(--color-bg);
@@ -525,6 +713,7 @@ onBeforeUnmount(() => {
 .media button {
   padding: 0;
   width: 100%;
+  height: 100%;
   background: transparent;
 }
 .media .thumb {
@@ -532,6 +721,7 @@ onBeforeUnmount(() => {
   top: 10px;
   right: 10px;
   width: 20%;
+  height: auto;
   max-width: 110px;
   background: var(--color-card);
   padding: 3px;
@@ -549,6 +739,7 @@ onBeforeUnmount(() => {
 }
 .directions p {
   white-space: pre-wrap;
+  text-wrap: balance;
   font-size: clamp(23px, 3.2vw, 39px);
   line-height: 1.57;
   margin: 0;
@@ -716,12 +907,77 @@ onBeforeUnmount(() => {
   .step-inner.visual {
     justify-content: flex-start;
   }
-  .media img,
-  .media .step-video {
+  .media {
     height: clamp(156px, 34dvh, 400px);
   }
 }
+/* 大字、计时条和提示占用空间时让图片适度缩小。长步骤仍可从头滚到末尾。 */
+@media (min-height: 701px) {
+  .step-inner.visual:not(.media-only) {
+    height: 100%;
+    justify-content: flex-start;
+  }
+  .visual:not(.media-only) .media {
+    min-height: min(21dvh, 210px);
+  }
+  .visual .directions {
+    flex: none;
+  }
+}
+@media (min-height: 701px) and (min-width: 740px) {
+  .visual:not(.media-only) .media {
+    margin-top: auto;
+  }
+  .visual .directions {
+    margin-bottom: auto;
+  }
+}
+/* 小屏竖握时先看做法和用量。保持顺序稳定，计时条出现时不挪动正在读的文字。 */
+@media (min-height: 511px) and (max-height: 700px) {
+  .step-inner.visual:not(.media-only) .directions {
+    order: -1;
+  }
+}
+@media (max-width: 870px) {
+  .awake {
+    display: none;
+  }
+}
+@media (min-width: 680px) {
+  .speech-actions .listen,
+  .speech-actions .read-step {
+    min-width: calc(4em + 50px);
+  }
+}
+@media (max-width: 679px) {
+  .cook-top {
+    flex-wrap: wrap;
+  }
+  .speech-actions {
+    order: 1;
+    width: 100%;
+    gap: 6px;
+  }
+  .speech-actions button {
+    padding-inline: 5px;
+    font-size: 15px;
+    gap: 4px;
+  }
+  .speech-actions .listen,
+  .speech-actions .read-step {
+    flex: 1;
+  }
+  .speech-actions .phrases .el-icon {
+    display: none;
+  }
+}
 @media (max-width: 380px) {
+  .speech-actions button {
+    font-size: 14px;
+  }
+  .speech-actions .el-icon {
+    display: none;
+  }
   .cook-foot button {
     font-size: 16px;
   }
@@ -739,6 +995,23 @@ onBeforeUnmount(() => {
     font-size: 19px;
   }
 }
+@media (max-height: 510px) and (min-width: 520px) and (max-width: 739px) {
+  .cook-top {
+    flex-wrap: nowrap;
+  }
+  .speech-actions {
+    order: 0;
+    width: auto;
+  }
+  .speech-actions .el-icon,
+  .prep-toggle .el-icon {
+    display: none;
+  }
+  .speech-actions button {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+}
 @media (max-height: 510px) {
   .cook-top,
   .cook-foot,
@@ -750,8 +1023,7 @@ onBeforeUnmount(() => {
     grid-template-columns: 42% minmax(0, 1fr);
     align-items: center;
   }
-  .media img,
-  .media .step-video {
+  .media {
     height: 43dvh;
     min-height: 110px;
   }

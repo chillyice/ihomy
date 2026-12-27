@@ -87,6 +87,7 @@ internal fun RecipePlayback(
     local: Boolean = false,
     autoPlay: Boolean = true,
     height: Dp = 220.dp,
+    onOutput: (Boolean) -> Unit = {},
 ) {
     val session = LocalEnvironment.current.session
     val p = LocalPalette.current
@@ -107,16 +108,19 @@ internal fun RecipePlayback(
         }
         val auth = headers
         when {
-            failed -> RecipeAction("无法播放，点此重试", Modifier.fillMaxWidth()) { retry++ }
+            failed -> {
+                LaunchedEffect(Unit) { onOutput(false) }
+                RecipeAction("无法播放，点此重试", Modifier.fillMaxWidth()) { onOutput(true); retry++ }
+            }
             auth == null -> Text("正在加载…", color = p.text2)
-            video -> StepVideo(url, auth, height, autoPlay) { failed = true }
-            else -> StepAudio(url, auth, local, autoPlay) { failed = true }
+            video -> StepVideo(url, auth, height, autoPlay, onOutput) { failed = true }
+            else -> StepAudio(url, auth, local, autoPlay, onOutput) { failed = true }
         }
     }
 }
 
 @Composable
-private fun StepVideo(url: String, headers: Map<String, String>, height: Dp, play: Boolean, onFailure: () -> Unit) {
+private fun StepVideo(url: String, headers: Map<String, String>, height: Dp, play: Boolean, onOutput: (Boolean) -> Unit, onFailure: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var view by remember { mutableStateOf<VideoView?>(null) }
     Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(12.dp)).background(LocalPalette.current.bg),
@@ -125,11 +129,21 @@ private fun StepVideo(url: String, headers: Map<String, String>, height: Dp, pla
             factory = { context ->
                 // VideoView 会按片源比例缩窄自己，横屏看竖拍时让进度条仍横跨整块播放区。
                 val frame = FrameLayout(context)
-                val video = VideoView(context)
+                val video = object : VideoView(context) {
+                    override fun start() {
+                        onOutput(true)
+                        super.start()
+                    }
+                    override fun pause() {
+                        super.pause()
+                        onOutput(false)
+                    }
+                }
                 frame.addView(video, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER))
                 view = video
                 val controls = MediaController(context)
                 video.setMediaController(controls)
+                video.setOnCompletionListener { onOutput(false) }
                 video.setOnErrorListener { _, _, _ -> onFailure(); true }
                 video.setOnPreparedListener {
                     controls.setAnchorView(frame)
@@ -163,6 +177,7 @@ private fun StepAudio(
     headers: Map<String, String>,
     local: Boolean,
     autoPlay: Boolean,
+    onOutput: (Boolean) -> Unit,
     onFailure: () -> Unit,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -177,6 +192,7 @@ private fun StepAudio(
         runCatching {
             if (playing) player.pause() else player.start()
             playing = !playing
+            onOutput(playing)
         }.onFailure { onFailure() }
     }
     DisposableEffect(player) {
@@ -194,6 +210,7 @@ private fun StepAudio(
             player.setOnCompletionListener {
                 playing = false
                 position = 0
+                onOutput(false)
             }
             if (local) player.setDataSource(url) else player.setDataSource(context, Uri.parse(url), headers)
             player.prepareAsync()

@@ -1,8 +1,11 @@
 package top.ihomy.app.nativeclient.features.kitchen
 
+import android.Manifest
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +35,7 @@ import kotlinx.coroutines.delay
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.DialogSystemBars
 import top.ihomy.app.nativeclient.core.design.EpConfirmDialog
+import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
 
@@ -52,6 +56,12 @@ internal fun RecipeFollow(
     var zoom by remember { mutableStateOf(false) }
     var exit by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(start.play) }
+    var output by remember { mutableStateOf(start.play.isNotEmpty()) }
+    var playId by remember { mutableIntStateOf(0) }
+    var help by remember { mutableStateOf(false) }
+    var explained by remember { mutableStateOf(false) }
+    val speech = rememberRecipeSpeech()
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), speech::permission)
     var checked by rememberSaveable { mutableStateOf(listOf<Int>()) }
     var timerOwner by rememberSaveable { mutableIntStateOf(-1) }
     var deadline by rememberSaveable { mutableLongStateOf(0L) }
@@ -60,19 +70,126 @@ internal fun RecipeFollow(
     val timedOut = timerOwner >= 0 && left == 0
     val hasList = ingredients.isNotEmpty() || equipment.isNotEmpty()
     val p = LocalPalette.current
+    fun audioOutput(active: Boolean) {
+        output = active
+        speech.block(active || exit || help || zoom)
+    }
+    fun play(kind: String) {
+        if (kind == "video" || (kind.isNotEmpty() && playing == kind)) playId++
+        playing = kind
+        audioOutput(kind.isNotEmpty())
+    }
+    fun enableMic() {
+        help = false
+        explained = true
+        play("")
+        speech.requestMic { permission.launch(Manifest.permission.RECORD_AUDIO) }
+    }
+    fun readStep() {
+        showList = false
+        play("")
+        val current = steps[index]
+        speech.say(spokenStep(current, index, steps.size)) {
+            if (current.content.isBlank() && current.audioUrl.isNotBlank()) play("audio")
+        }
+    }
+    fun goTo(target: Int) {
+        if (target !in steps.indices) return
+        speech.block(true)
+        showList = false
+        play("")
+        index = target
+        if (speech.reading) readStep()
+    }
+    fun changeTimer(action: CookAction, seconds: Int = 0) {
+        val now = SystemClock.elapsedRealtime()
+        when (action) {
+            CookAction.START -> {
+                left = seconds
+                timerOwner = index
+                deadline = now + left * 1000L
+            }
+            CookAction.PAUSE -> {
+                left = stepTimeLeft(deadline, now)
+                deadline = 0
+            }
+            CookAction.RESUME -> deadline = now + left * 1000L
+            CookAction.CANCEL -> {
+                deadline = 0
+                timerOwner = -1
+                left = 0
+            }
+            else -> Unit
+        }
+    }
+    fun handle(command: CookCommand) {
+        when (command.action) {
+            CookAction.NEXT -> if (index == steps.lastIndex) speech.say("已经是最后一步") else goTo(index + 1)
+            CookAction.PREVIOUS -> if (index == 0) speech.say("已经是第一步") else goTo(index - 1)
+            CookAction.STEP -> if (command.value in 1..steps.size) goTo(command.value - 1)
+                else speech.say("这道菜共有${steps.size}步")
+            CookAction.REPEAT -> readStep()
+            CookAction.READ -> {
+                speech.reading = true
+                readStep()
+            }
+            CookAction.INGREDIENTS, CookAction.ALL -> {
+                val all = command.action == CookAction.ALL || step.ingredients.isEmpty()
+                speech.say(spokenIngredients(if (all) ingredients else step.ingredients, all))
+            }
+            CookAction.AUDIO, CookAction.VIDEO -> {
+                val video = command.action == CookAction.VIDEO
+                showList = false
+                if (video && step.videoUrl.isNotBlank()) play("video")
+                else if (!video && step.audioUrl.isNotBlank()) play("audio")
+                else speech.say(if (video) "本步没有视频" else "本步没有录音")
+            }
+            CookAction.MUTE -> {
+                speech.reading = false
+                speech.say("已关闭自动朗读")
+            }
+            CookAction.MIC_OFF -> {
+                speech.stopMic()
+                speech.say("麦克风已关闭")
+            }
+            CookAction.HELP -> speech.say("可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+            else -> {
+                if (deadline > 0) {
+                    left = stepTimeLeft(deadline, SystemClock.elapsedRealtime())
+                    if (left == 0) { deadline = 0; return }
+                }
+                val reply = timerReply(command, step.timerSeconds, timerOwner, left, deadline > 0)
+                reply.change?.let { changeTimer(it, reply.seconds) }
+                speech.say(reply.message)
+            }
+        }
+    }
+    SideEffect {
+        speech.command = ::handle
+        speech.block(output || zoom || exit || help)
+    }
+    @Composable fun voiceControls(modifier: Modifier) {
+        SpeechControls(speech, modifier, onRead = {
+            if (speech.reading || speech.speaking) {
+                speech.reading = false
+                speech.stopSpeech()
+            } else handle(CookCommand(CookAction.READ))
+        }, onMic = {
+            if (speech.microphone) speech.stopMic()
+            else if (explained) enableMic() else { play(""); help = true }
+        }, onHelp = { play(""); help = true })
+    }
     fun close() {
         when {
             zoom -> zoom = false
             showList -> showList = false
-            timerOwner >= 0 && left > 0 -> exit = true
+            timerOwner >= 0 && left > 0 -> { play(""); exit = true }
             else -> onDismiss()
         }
     }
     fun move(by: Int) {
         if (index + by >= steps.size) return close()
-        if (index + by < 0) return
-        playing = ""
-        index += by
+        goTo(index + by)
     }
     LaunchedEffect(deadline) {
         while (deadline > 0) {
@@ -89,7 +206,9 @@ internal fun RecipeFollow(
         showList = false
         zoom = false
         exit = false
-        playing = ""
+        help = false
+        play("")
+        if (speech.microphone || speech.reading) speech.say("第${timerOwner + 1}步，时间到")
         val sound = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull()
         try {
             sound?.startTone(ToneGenerator.TONE_PROP_BEEP2, 650)
@@ -108,6 +227,9 @@ internal fun RecipeFollow(
         BoxWithConstraints(Modifier.fillMaxSize().background(p.card).safeDrawingPadding()) {
             val short = maxHeight < 500.dp
             val wide = maxWidth >= 720.dp && !short
+            val inlineVoice = maxWidth >= 680.dp || (short && maxWidth >= 500.dp)
+            val textFirst = maxHeight <= 700.dp && playing != "video"
+            val replaceTitle = short && inlineVoice && maxWidth < 740.dp
             val showAside = hasList && (wide || showList)
             val prepWidth = (maxWidth * 0.3f).coerceIn(226.dp, 360.dp)
             val pad = if (wide) 24.dp else 12.dp
@@ -117,14 +239,20 @@ internal fun RecipeFollow(
                 Row(Modifier.fillMaxWidth().padding(horizontal = pad, vertical = if (short) 0.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RecipeAction("退出") { close() }
-                    Text(name, Modifier.weight(1f), fontSize = if (wide) 24.sp else 18.sp,
-                        color = p.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!replaceTitle) {
+                        Text(name, Modifier.weight(1f), fontSize = if (wide) 24.sp else 18.sp,
+                            color = p.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (inlineVoice) voiceControls(if (replaceTitle) Modifier.weight(1f) else Modifier.width(310.dp))
                     RecipeAction(if (large) "标准" else "大字", selected = large) { large = !large }
                     if (hasList && !wide) RecipeAction(if (showList) "回到步骤" else "用料") {
-                        playing = ""
+                        play("")
                         showList = !showList
                     }
                 }
+                if (!inlineVoice) voiceControls(Modifier.fillMaxWidth().padding(horizontal = pad))
+                if (speech.notice.isNotEmpty()) Text(speech.notice, Modifier.padding(horizontal = pad, vertical = 4.dp),
+                    color = p.leafInk, fontWeight = FontWeight.Medium, fontSize = 15.sp)
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     if (showAside) {
                         PrepList(
@@ -144,7 +272,7 @@ internal fun RecipeFollow(
                                 )
                                 recipeHeats[step.heat]?.let { Text(it, color = p.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                             }
-                            key(index) {
+                            key(index, playId) {
                                 val visual = step.videoUrl.isNotBlank() || step.imageUrl.isNotBlank()
                                 val mediaOnly = visual && step.content.isBlank() && step.ingredients.isEmpty() && step.audioUrl.isBlank()
                                 if (mediaOnly) {
@@ -154,21 +282,22 @@ internal fun RecipeFollow(
                                         val height = if (imageSwitch) (maxHeight - 52.dp).coerceAtLeast(92.dp) else maxHeight
                                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                             verticalArrangement = Arrangement.Center) {
-                                            StepVisual(step, height, playing, { playing = it }, { zoom = true })
+                                            StepVisual(step, height, playing, ::play, ::audioOutput) { zoom = true }
                                         }
                                     }
                                 } else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                     if (short && visual) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                            Column(Modifier.weight(0.9f)) { StepVisual(step, pictureHeight, playing, { playing = it }, { zoom = true }) }
+                                            Column(Modifier.weight(0.9f)) { StepVisual(step, pictureHeight, playing, ::play, ::audioOutput) { zoom = true } }
                                             Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                StepDirections(step, large, playing) { playing = it }
+                                                StepDirections(step, large, playing, ::play, ::audioOutput)
                                             }
                                         }
                                     } else {
-                                        if (visual) StepVisual(step, pictureHeight, playing, { playing = it }, { zoom = true })
-                                        StepDirections(step, large, playing) { playing = it }
+                                        if (visual && !textFirst) StepVisual(step, pictureHeight, playing, ::play, ::audioOutput) { zoom = true }
+                                        StepDirections(step, large, playing, ::play, ::audioOutput)
+                                        if (visual && textFirst) StepVisual(step, pictureHeight, playing, ::play, ::audioOutput) { zoom = true }
                                     }
                                 }
                             }
@@ -178,17 +307,11 @@ internal fun RecipeFollow(
                                     Text("第 ${timerOwner + 1} 步" + if (timedOut) "时间到" else "", color = p.leafInk, fontWeight = FontWeight.Bold)
                                     if (!timedOut) {
                                         RecipeAction((if (deadline > 0L) "暂停 " else "继续 ") + stepClock(left), selected = true) {
-                                            val now = SystemClock.elapsedRealtime()
-                                            if (deadline > 0) {
-                                                left = stepTimeLeft(deadline, now)
-                                                deadline = 0
-                                            } else deadline = now + left * 1000L
+                                            changeTimer(if (deadline > 0) CookAction.PAUSE else CookAction.RESUME)
                                         }
                                     }
                                     RecipeAction(if (timedOut) "知道了" else "取消", selected = true) {
-                                        deadline = 0
-                                        timerOwner = -1
-                                        left = 0
+                                        changeTimer(CookAction.CANCEL)
                                     }
                                 }
                             }
@@ -197,9 +320,7 @@ internal fun RecipeFollow(
                                 RecipeAction("上一步", Modifier.weight(1f).heightIn(min = 56.dp), enabled = index > 0) { move(-1) }
                                 if (step.timerSeconds > 0 && timerOwner == -1) {
                                     RecipeAction("计时 " + stepClock(step.timerSeconds), Modifier.weight(1.15f).heightIn(min = 56.dp), selected = true) {
-                                        left = step.timerSeconds
-                                        timerOwner = index
-                                        deadline = SystemClock.elapsedRealtime() + left * 1000L
+                                        changeTimer(CookAction.START, step.timerSeconds)
                                     }
                                 }
                                 RecipeAction(if (index < steps.lastIndex) "下一步" else "做好了", Modifier.weight(1.2f), prominent = true) { move(1) }
@@ -216,6 +337,7 @@ internal fun RecipeFollow(
             }
         }
     }
+    if (help) SpeechHelp(speech.microphone, { help = false }, ::enableMic)
     if (exit) EpConfirmDialog(
         title = "退出跟做", message = "计时还在进行，退出会结束本次计时。",
         onDismiss = { exit = false }, onConfirm = onDismiss, confirmText = "退出", cancelText = "继续跟做",
@@ -223,10 +345,46 @@ internal fun RecipeFollow(
 }
 
 @Composable
-private fun StepVisual(step: RecipeStep, height: Dp, playing: String, onPlay: (String) -> Unit, onZoom: () -> Unit) {
+private fun SpeechControls(
+    speech: RecipeSpeech, modifier: Modifier, onRead: () -> Unit, onMic: () -> Unit, onHelp: () -> Unit,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val read = if (speech.speaking) "朗读中" else if (speech.reading) "朗读已开" else "朗读步骤"
+        val mic = if (speech.listening) "正在听" else if (speech.microphone) "语音已开" else "语音控制"
+        RecipeAction(read, Modifier.weight(1f), selected = speech.reading || speech.speaking, onClick = onRead)
+        RecipeAction(mic, Modifier.weight(1f), selected = speech.microphone, onClick = onMic)
+        RecipeAction("口令", onClick = onHelp)
+    }
+}
+
+@Composable
+private fun SpeechHelp(enabled: Boolean, dismiss: () -> Unit, enable: () -> Unit) {
+    val p = LocalPalette.current
+    EpDialog("语音跟做", onDismiss = dismiss, width = 460.dp, footer = {
+        if (!enabled) RecipeAction("暂不开启", onClick = dismiss)
+        RecipeAction(if (enabled) "回到跟做" else "开启语音控制", prominent = true, onClick = if (enabled) dismiss else enable)
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("开启后会自动朗读每一步。看到「正在听」时，直接说出一句口令。", color = p.text, fontSize = 17.sp)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.leafWash).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                for (line in listOf("上一步　下一步　跳到第三步", "再读一遍　读用料　全部用料",
+                    "播放原声　播放视频", "开始计时　计时三分钟　还剩多久", "暂停计时　继续计时　取消计时",
+                    "停止朗读　继续朗读　关闭语音")) {
+                    Text(line, color = p.leafInk, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                }
+            }
+            Text("朗读与语音控制可分别关闭。播放时暂停收音，切到后台或三分钟没有口令会关闭麦克风。", color = p.text)
+            Text("系统语音服务可能联网处理语音。ihomy 不保存口令。只想听做法，可以直接点「朗读步骤」。", color = p.text2)
+        }
+    }
+}
+
+@Composable
+private fun StepVisual(step: RecipeStep, height: Dp, playing: String, onPlay: (String) -> Unit, onOutput: (Boolean) -> Unit, onZoom: () -> Unit) {
     val p = LocalPalette.current
     if (playing == "video") {
-        RecipePlayback(step.videoUrl, video = true, height = height)
+        RecipePlayback(step.videoUrl, video = true, height = height, onOutput = onOutput)
         if (step.imageUrl.isNotBlank()) RecipeAction("查看步骤图", Modifier.fillMaxWidth()) { onPlay("") }
     } else {
         Box(Modifier.fillMaxWidth().height(if (step.imageUrl.isBlank()) 76.dp else height)
@@ -243,14 +401,14 @@ private fun StepVisual(step: RecipeStep, height: Dp, playing: String, onPlay: (S
 }
 
 @Composable
-private fun StepDirections(step: RecipeStep, large: Boolean, playing: String, onPlay: (String) -> Unit) {
+private fun StepDirections(step: RecipeStep, large: Boolean, playing: String, onPlay: (String) -> Unit, onOutput: (Boolean) -> Unit) {
     RecipeGuidance(step, large, cooking = true)
     if (step.content.isNotBlank()) {
         Text(step.content, color = LocalPalette.current.text, fontSize = if (large) 32.sp else 23.sp,
             lineHeight = if (large) 46.sp else 35.sp, fontWeight = FontWeight.Medium)
     }
     if (step.audioUrl.isNotBlank()) {
-        if (playing == "audio") RecipePlayback(step.audioUrl, video = false)
+        if (playing == "audio") RecipePlayback(step.audioUrl, video = false, onOutput = onOutput)
         else RecipeAction("播放语音", Modifier.fillMaxWidth(), selected = true) { onPlay("audio") }
     }
 }

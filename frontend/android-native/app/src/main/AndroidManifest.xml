@@ -46,10 +46,13 @@
     <!-- 每日后台同步(WorkManager)读健康数据;Android 15+ 需要这条,旧系统忽略 -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
-    <!-- Android 11+ 包可见性:语音识别服务 -->
+    <!-- Android 11+ 包可见性:语音识别和菜谱朗读服务 -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />

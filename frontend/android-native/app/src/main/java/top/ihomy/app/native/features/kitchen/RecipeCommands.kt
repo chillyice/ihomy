@@ -1,0 +1,124 @@
+package top.ihomy.app.nativeclient.features.kitchen
+
+internal enum class CookAction {
+    NEXT, PREVIOUS, STEP, REPEAT, INGREDIENTS, ALL, AUDIO, VIDEO,
+    START, PAUSE, RESUME, CANCEL, TIME, ACK, READ, MUTE, MIC_OFF, HELP,
+}
+
+internal data class CookCommand(val action: CookAction, val value: Int = 0)
+
+private val spokenSteps = Regex("(?:跳到|回到|转到|读)?第(.+)步")
+private val spokenTimer = Regex("(?:开始)?(?:计时|倒计时)(.+?)(分钟|秒钟|秒)")
+private val mixedTimer = Regex("(?:开始)?(?:计时|倒计时)(.+?)分钟?(?:半|(.+?)秒钟?)")
+private val splitDigits = Regex("[0-9][\\s，,、､]+[0-9]")
+private val spokenNumber = Regex("[0-9]{1,5}|[一二两三四五六七八九]|[一二三四五六七八九]?十[一二三四五六七八九]?")
+private val spaces = Regex("[\\s，,、]+")
+private val polite = Regex("^(?:请|麻烦)?(?:帮我|给我)?")
+private fun number(text: String): Int? {
+    if (!spokenNumber.matches(text)) return null
+    text.toIntOrNull()?.let { return it }
+    fun digit(s: String) = "零一二三四五六七八九".indexOf(s.replace('两', '二')).coerceAtLeast(0)
+    val parts = text.split("十")
+    return if (parts.size == 1) digit(text) else digit(parts[0]).coerceAtLeast(1) * 10 + digit(parts[1])
+}
+
+// 只接受最终结果里的一条完整口令。不要用 contains 或从多个备选结果中挑能命中的一句。
+internal fun cookCommand(transcript: String): CookCommand? {
+    if (transcript.length > 80) return null
+    val normalized = transcript.map { if (it in '０'..'９') it - 0xfee0 else it }.joinToString("")
+    if (splitDigits.containsMatchIn(normalized)) return null
+    val text = normalized.replace(spaces, "").trim { it in "。.！!？?；;" }.replaceFirst(polite, "").removeSuffix("吧")
+    spokenSteps.matchEntire(text)?.let {
+        val n = number(it.groupValues[1])?.takeIf { value -> value > 0 } ?: return null
+        return CookCommand(CookAction.STEP, n)
+    }
+    mixedTimer.matchEntire(text)?.let {
+        val minutes = number(it.groupValues[1]) ?: return null
+        val seconds = if (it.groups[2] == null) 30 else number(it.groupValues[2]) ?: return null
+        if (minutes !in 1..1439 || seconds !in 1..59) return null
+        return CookCommand(CookAction.START, minutes * 60 + seconds)
+    }
+    spokenTimer.matchEntire(text)?.let {
+        if (it.groupValues[1] == "半" && it.groupValues[2] == "分钟") return CookCommand(CookAction.START, 30)
+        val amount = number(it.groupValues[1]) ?: return null
+        val seconds = amount * if (it.groupValues[2] == "分钟") 60 else 1
+        return if (seconds in 1..86399) CookCommand(CookAction.START, seconds) else null
+    }
+    val action = when (text) {
+        "下一步", "下1步", "下步", "继续下一步", "下一个步骤" -> CookAction.NEXT
+        "上一步", "上1步", "上步", "回到上一步", "前一步" -> CookAction.PREVIOUS
+        "再来一遍", "再读一遍", "再读1遍", "再说一遍", "再听一遍", "重复", "重复这一步", "重读", "重听", "读这一步", "朗读这一步" -> CookAction.REPEAT
+        "用料", "读用料", "本步用料", "读本步用料", "读材料", "需要什么材料", "需要哪些材料" -> CookAction.INGREDIENTS
+        "全部用料", "读全部用料", "所有用料", "全部材料", "读全部材料" -> CookAction.ALL
+        "播放原声", "播放语音", "播放录音", "播放讲解", "听原声" -> CookAction.AUDIO
+        "播放视频", "看视频" -> CookAction.VIDEO
+        "开始计时", "开始倒计时", "计时" -> CookAction.START
+        "暂停计时", "暂停倒计时" -> CookAction.PAUSE
+        "恢复计时", "继续计时", "继续倒计时" -> CookAction.RESUME
+        "取消计时", "取消倒计时", "停止计时" -> CookAction.CANCEL
+        "还剩多久", "还要多久", "还有多久", "还剩多少时间", "剩余时间" -> CookAction.TIME
+        "知道了", "收到" -> CookAction.ACK
+        "开启朗读", "继续朗读", "开始朗读", "朗读步骤" -> CookAction.READ
+        "关闭朗读", "暂停朗读", "停止朗读" -> CookAction.MUTE
+        "关闭语音", "关闭麦克风", "关闭语音控制", "停止监听" -> CookAction.MIC_OFF
+        "语音帮助", "口令帮助", "有哪些口令", "怎么说" -> CookAction.HELP
+        else -> return null
+    }
+    return CookCommand(action)
+}
+
+internal fun spokenDuration(seconds: Int) = buildString {
+    if (seconds >= 3600) append("${seconds / 3600}小时")
+    if (seconds / 60 % 60 > 0) append("${seconds / 60 % 60}分钟")
+    if (seconds % 60 > 0 || seconds == 0) append("${seconds % 60}秒")
+}
+
+internal fun spokenIngredients(items: List<RecipeIngredient>, all: Boolean): String {
+    val title = if (all) "全部用料" else "本步用料"
+    if (items.isEmpty()) return "没有填写$title"
+    return "$title，" + items.joinToString("，") { "${it.name}${it.quantity}${it.unit}" }
+}
+
+internal fun spokenStep(step: RecipeStep, index: Int, total: Int): String = buildList {
+    add("第${index + 1}步，共${total}步")
+    recipeHeats[step.heat]?.let { add(it) }
+    if (step.ingredients.isNotEmpty()) add(spokenIngredients(step.ingredients, false))
+    if (step.content.isNotBlank()) add(step.content.trim().trimEnd('。', '.'))
+    if (step.timerSeconds > 0) add("建议计时${spokenDuration(step.timerSeconds)}")
+    if (step.content.isBlank()) {
+        when {
+            step.audioUrl.isNotBlank() -> add("请听原声")
+            step.videoUrl.isNotBlank() -> add("请看步骤视频")
+            step.imageUrl.isNotBlank() -> add("请看步骤图片")
+        }
+    }
+}.joinToString("。")
+
+internal data class CookTimerReply(val message: String, val change: CookAction? = null, val seconds: Int = 0)
+
+// 口令是幂等动作，已有的计时跨步骤保留，不因重复听到「开始」而重置或暂停。
+internal fun timerReply(
+    command: CookCommand, suggested: Int, owner: Int, left: Int, running: Boolean,
+): CookTimerReply {
+    val step = "第${owner + 1}步"
+    val remaining = "还剩${spokenDuration(left)}"
+    val status = when {
+        owner < 0 -> "还没有开始计时"
+        left == 0 -> "${step}时间到"
+        !running -> "${step}计时已暂停，$remaining"
+        else -> "${step}计时$remaining"
+    }
+    return when {
+        command.action == CookAction.ACK && owner >= 0 && left == 0 -> CookTimerReply("已关闭提醒", CookAction.CANCEL)
+        command.action == CookAction.CANCEL && owner >= 0 -> CookTimerReply("计时已取消", CookAction.CANCEL)
+        command.action == CookAction.START && owner < 0 -> {
+            val seconds = command.value.takeIf { it > 0 } ?: suggested
+            if (seconds in 1..86399) CookTimerReply("开始计时${spokenDuration(seconds)}", CookAction.START, seconds)
+            else CookTimerReply("本步没有设置时间，可以说，计时三分钟")
+        }
+        command.action == CookAction.PAUSE && running -> CookTimerReply("计时已暂停，$remaining", CookAction.PAUSE)
+        command.action == CookAction.RESUME && owner >= 0 && left > 0 && !running ->
+            CookTimerReply("继续计时，$remaining", CookAction.RESUME)
+        else -> CookTimerReply(status)
+    }
+}
