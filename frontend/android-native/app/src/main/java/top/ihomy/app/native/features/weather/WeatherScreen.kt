@@ -55,7 +55,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -127,7 +129,9 @@ fun WeatherScreen(
     val config = LocalConfiguration.current
     val screenW = config.screenWidthDp
     val loggedIn = env.session.isLoggedIn
-    val canManage = loggedIn && env.session.currentUserSnapshot()?.permissions?.contains("family:manage") == true
+    val user = env.session.currentUserSnapshot()
+    val canManage = loggedIn && (user?.role == "OWNER" || user?.permissions?.contains("family:manage") == true)
+    val focused = LocalWindowInfo.current.isWindowFocused
 
     var detail by remember { mutableStateOf<WeatherDetail?>(null) }
     var astro by remember { mutableStateOf<SunInfo?>(null) }
@@ -135,6 +139,8 @@ fun WeatherScreen(
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var todayLabel by remember { mutableStateOf(fmtTodayLabel()) }
+    var lastAttempt by remember { mutableStateOf<Long?>(null) }
+    var requestId by remember { mutableStateOf(0L) }
     val prefs = remember { context.getSharedPreferences("ihomy", Context.MODE_PRIVATE) }
     var hourlyView by rememberSaveable {
         mutableStateOf(prefs.getString("ihomy:hourly-view", "chart") ?: "chart")
@@ -168,6 +174,8 @@ fun WeatherScreen(
         }
 
     suspend fun load(background: Boolean): Boolean {
+        val request = ++requestId
+        lastAttempt = System.currentTimeMillis()
         if (!background) loading = true
         var ok = false
         try {
@@ -176,6 +184,7 @@ fun WeatherScreen(
                 val sunDef = async { safeCall { fetchSun() } }
                 val dr = detailDef.await()
                 val sr = sunDef.await()
+                if (request != requestId) return@coroutineScope
                 val d = dr.getOrNull()
                 val s = sr.getOrNull()
                 if (d != null) detail = d
@@ -190,9 +199,9 @@ fun WeatherScreen(
                 }
             }
         } finally {
-            loading = false
+            if (request == requestId) loading = false
         }
-        return ok
+        return request != requestId || ok
     }
 
     fun refreshNow() {
@@ -205,22 +214,17 @@ fun WeatherScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        load(false)
+    LaunchedEffect(focused) {
+        if (!focused) return@LaunchedEffect
         while (true) {
-            delay(30 * 60 * 1000L)
-            load(true)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000L)
-            val next = fmtTodayLabel()
-            if (next != todayLabel) {
+            val now = System.currentTimeMillis()
+            val next = fmtTodayLabel(now)
+            if (weatherNeedsRefresh(now, lastAttempt, next != todayLabel)) {
                 todayLabel = next
-                load(true)
+                // 失去焦点只暂停定时器，让进行中的请求正常收尾。
+                scope.launch { load(detail != null || astro != null) }
             }
+            delay(60_000L - now % 60_000L)
         }
     }
 
@@ -357,12 +361,7 @@ private fun WeatherBody(
             NowZoneHeading(
                 refreshing = refreshing,
                 loggedIn = loggedIn,
-                canManage = canManage,
-                isTablet = isTablet,
-                onRefresh = onRefresh,
                 onOpenBackground = onOpenBackground,
-                onOpenCredentials = onOpenCredentials,
-                onOpenSettings = onOpenSettings,
             )
             HeroCard(
                 now = now,
@@ -389,7 +388,7 @@ private fun WeatherBody(
                         minutelySummary = minutelySummary,
                         view = hourlyView,
                         onViewChange = onHourlyViewChange,
-                        range = hourlyRange,
+                        has72Hours = hourly72.isNotEmpty(),
                         onRangeChange = onHourlyRangeChange,
                         narrow = narrow,
                     )
@@ -439,6 +438,19 @@ private fun WeatherBody(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
             )
         }
+        // 保留原生管理入口，窄屏不再挤占实况标题或使第一屏预报下移。
+        if (canManage || isTablet) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.End),
+            ) {
+                if (isTablet) HeadingLink(if (refreshing) "刷新中…" else "刷新", onRefresh)
+                if (canManage) {
+                    HeadingLink("天气设置", onOpenSettings)
+                    HeadingLink("天气 API 配置", onOpenCredentials)
+                }
+            }
+        }
     }
 }
 
@@ -450,6 +462,7 @@ private fun ZoneLabel(text: String) {
         color = palette.text3,
         fontSize = 12.sp,
         letterSpacing = 0.5.sp,
+        lineHeight = 16.sp,
     )
 }
 
@@ -457,12 +470,7 @@ private fun ZoneLabel(text: String) {
 private fun NowZoneHeading(
     refreshing: Boolean,
     loggedIn: Boolean,
-    canManage: Boolean,
-    isTablet: Boolean,
-    onRefresh: () -> Unit,
     onOpenBackground: () -> Unit,
-    onOpenCredentials: () -> Unit,
-    onOpenSettings: () -> Unit,
 ) {
     val palette = LocalPalette.current
     Row(
@@ -471,29 +479,9 @@ private fun NowZoneHeading(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         ZoneLabel("现在")
-        if (loggedIn && !isTablet && refreshing) {
-            Text(text = "刷新中…", color = palette.text3, fontSize = 12.sp)
-        }
+        if (refreshing) Text(text = "刷新中…", color = palette.text3, fontSize = 12.sp, lineHeight = 16.sp)
         Spacer(Modifier.weight(1f))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            if (isTablet) {
-                if (refreshing) {
-                    Text(text = "刷新中…", color = palette.text3, fontSize = 13.sp)
-                } else {
-                    HeadingLink("刷新", onRefresh)
-                }
-            }
-            if (loggedIn) {
-                HeadingLink("天气窗背景设置", onOpenBackground)
-            }
-            if (canManage) {
-                HeadingLink("天气设置", onOpenSettings)
-                HeadingLink("天气 API 配置", onOpenCredentials)
-            }
-        }
+        if (loggedIn) HeadingLink("天气窗背景设置", onOpenBackground)
     }
 }
 
@@ -504,10 +492,11 @@ private fun HeadingLink(text: String, onClick: () -> Unit) {
         text = text,
         color = palette.brand,
         fontSize = 13.sp,
+        lineHeight = 18.sp,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .epClickable(onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 2.dp),
+            .padding(horizontal = 2.dp),
     )
 }
 
@@ -584,6 +573,7 @@ private fun NowHead(
             text = "${now?.city?.takeIf { it.isNotBlank() } ?: "—"} · $todayLabel",
             color = palette.text2,
             fontSize = 14.sp,
+            lineHeight = 18.sp,
         )
         Spacer(Modifier.height(8.dp))
         FlowRow(
@@ -626,12 +616,14 @@ private fun NowHead(
                         text = "↑ $todayHigh°",
                         color = Color(0xFFC07A4A),
                         fontSize = 14.sp,
+                        lineHeight = 18.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = "↓ $todayLow°",
                         color = Color(0xFF6A8AB0),
                         fontSize = 14.sp,
+                        lineHeight = 18.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -815,36 +807,18 @@ private fun MetricsGrid(nowFull: WeatherNowFull?, screenW: Int) {
         "云量" to "${nowFull?.cloud?.toString() ?: "—"}%",
         "露点温度" to "${fmtNum(nowFull?.dew)}°",
     )
-    if (screenW <= 768) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val columns = weatherMetricColumns(screenW, maxWidth.value)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items.chunked(2).forEach { rowItems ->
+            items.chunked(columns).forEach { cells ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    rowItems.forEach { (label, value) ->
+                    cells.forEach { (label, value) ->
                         MetricCell(label = label, value = value, modifier = Modifier.weight(1f))
                     }
-                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    } else {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val cols = (((maxWidth - 10.dp) / 160.dp).toInt()).coerceAtLeast(1)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items.chunked(cols).forEach { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        rowItems.forEach { (label, value) ->
-                            MetricCell(label = label, value = value, modifier = Modifier.weight(1f))
-                        }
-                        repeat(cols - rowItems.size) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
+                    repeat(columns - cells.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -862,11 +836,12 @@ private fun MetricCell(label: String, value: String, modifier: Modifier = Modifi
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(text = label, color = palette.text2, fontSize = 12.sp)
+        Text(text = label, color = palette.text2, fontSize = 12.sp, lineHeight = 16.sp)
         Text(
             text = value,
             color = palette.text,
             fontSize = 15.sp,
+            lineHeight = 20.sp,
             fontWeight = FontWeight.SemiBold,
         )
     }
@@ -881,7 +856,7 @@ private fun HourlyCard(
     minutelySummary: String,
     view: String,
     onViewChange: (String) -> Unit,
-    range: String,
+    has72Hours: Boolean,
     onRangeChange: (String) -> Unit,
     narrow: Boolean,
 ) {
@@ -907,6 +882,7 @@ private fun HourlyCard(
                     SegTextButton(
                         text = "72 小时",
                         active = effRange == "72h",
+                        enabled = has72Hours,
                         onClick = { onRangeChange("72h") },
                     )
                 }
@@ -987,6 +963,7 @@ private fun SegTextButton(
             .height(28.dp)
             .clip(shape)
             .background(if (active) palette.leafWash else Color.Transparent, shape)
+            .semantics { selected = active }
             .epClickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
@@ -1019,7 +996,7 @@ private fun SegIconButton(
             .clip(shape)
             .background(if (active) palette.leafWash else Color.Transparent, shape)
             .epClickable(onClick = onClick)
-            .semantics { contentDescription = label },
+            .semantics { contentDescription = label; selected = active },
         contentAlignment = Alignment.Center,
     ) {
         icon(active)

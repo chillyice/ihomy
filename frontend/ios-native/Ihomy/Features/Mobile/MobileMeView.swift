@@ -570,6 +570,7 @@ struct MobileMeView: View {
 
     private func switchFamily(_ item: FamilyMembership) async {
         guard switchingFamilyId == nil else { return }
+        let generation = env.session.sessionGeneration
         switchingFamilyId = item.familyId
         defer { switchingFamilyId = nil }
         do {
@@ -577,6 +578,7 @@ struct MobileMeView: View {
                 "/auth/family/switch",
                 body: FamilySwitchRequest(familyId: item.familyId, setDefault: true)
             )
+            guard generation == env.session.sessionGeneration else { return }
             env.session.applySessionResponse(response)
             env.resetMobileSessionCaches()
             env.router.reset()

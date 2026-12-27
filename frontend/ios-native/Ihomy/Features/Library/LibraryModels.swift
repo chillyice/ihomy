@@ -72,15 +72,15 @@ struct LibraryBook: Decodable, Identifiable, Equatable {
         if let value = try? c.decodeIfPresent(Int64.self, forKey: .fileSize) {
             fileSize = value
         } else if let value = try? c.decodeIfPresent(Double.self, forKey: .fileSize) {
-            fileSize = Int64(value)
+            fileSize = Int64(exactly: value)
         } else {
             fileSize = nil
         }
         category = try? c.decodeIfPresent(String.self, forKey: .category)
         if let list = try? c.decodeIfPresent([Int64].self, forKey: .categoryIds) {
-            categoryIds = list ?? []
+            categoryIds = list
         } else if let list = try? c.decodeIfPresent([Int].self, forKey: .categoryIds) {
-            categoryIds = (list ?? []).map { Int64($0) }
+            categoryIds = list.map { Int64($0) }
         } else {
             categoryIds = []
         }
@@ -106,9 +106,9 @@ struct LibraryBook: Decodable, Identifiable, Equatable {
         createdAt = try? c.decodeIfPresent(String.self, forKey: .createdAt)
         updatedAt = try? c.decodeIfPresent(String.self, forKey: .updatedAt)
         if let boolValue = try? c.decodeIfPresent(Bool.self, forKey: .readOnly) {
-            readOnly = boolValue ?? false
+            readOnly = boolValue
         } else if let intValue = try? c.decodeIfPresent(Int.self, forKey: .readOnly) {
-            readOnly = (intValue ?? 0) != 0
+            readOnly = intValue != 0
         } else {
             readOnly = false
         }
@@ -139,6 +139,7 @@ struct LibraryBook: Decodable, Identifiable, Equatable {
         return String(createdAt.prefix(10))
     }
 
+    @MainActor
     func canEdit(env: AppEnvironment) -> Bool {
         guard env.session.isLoggedIn, !readOnly else { return false }
         if env.session.isOwner { return true }

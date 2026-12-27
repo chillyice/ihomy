@@ -16,6 +16,7 @@ import android.os.ParcelFileDescriptor
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -57,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +73,10 @@ import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -802,7 +807,12 @@ private object UUID_SUFFIX {
 }
 
 @Composable
-fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
+fun FloorPlanScreen(
+    onBack: () -> Unit,
+    onOpenList: () -> Unit,
+    focusedSearch: Boolean = false,
+    initialMap: Boolean = false,
+) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
@@ -829,7 +839,8 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     var opacity by remember { mutableFloatStateOf(1f) }
     var imageTransform by remember { mutableStateOf(ImageTransform()) }
     var fitKey by remember { mutableIntStateOf(0) }
-    var pendingFitAfterLoad by remember { mutableStateOf(false) }
+    var loadedPlan by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+    val planReady = currentHouseId != null && loadedPlan == (currentHouseId to currentFloor)
     var focusItemId by remember { mutableStateOf<Long?>(null) }
     var focusRulerId by remember { mutableStateOf<String?>(null) }
     var focusSeq by remember { mutableIntStateOf(0) }
@@ -869,6 +880,10 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     var aiSearching by remember { mutableStateOf(false) }
     var searchFailure by remember { mutableStateOf(false) }
     var searchSeq by remember { mutableIntStateOf(0) }
+    var mapOpen by remember(focusedSearch, initialMap) { mutableStateOf(focusedSearch && initialMap) }
+    val showResults = focusedSearch && !mapOpen
+    val goBack: () -> Unit = { if (mapOpen) mapOpen = false else onBack() }
+    BackHandler(enabled = mapOpen) { mapOpen = false }
 
     val currentHouse = houses.firstOrNull { it.id == currentHouseId }
     val floorRoot = parseFloorPlans(currentHouse?.floorPlans)
@@ -891,24 +906,30 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     }
     val floorDesigned = !floorPlan.imageUrl.isNullOrBlank() || floorPlan.rooms.any { parsePoly(it.geometry).size >= 3 }
 
-    suspend fun loadPlanFor(houseId: Long, floor: Int, syncMeta: Boolean = true): Boolean {
+    suspend fun loadPlanFor(houseId: Long, floor: Int): Boolean {
+        if (houseId != currentHouseId || floor != currentFloor) return false
         val seq = ++planSeq
-        val house = houses.firstOrNull { it.id == houseId } ?: return false
+        val key = houseId to floor
+        loadError = null
         return try {
             val fp = env.api.get<FloorPlanData>(
                 "/item/floor-plan",
                 mapOf("houseId" to houseId.toString(), "floor" to floor.toString()),
             )
-            if (seq != planSeq) return false
+            if (seq != planSeq || currentHouseId != houseId || currentFloor != floor) return false
+            val root = parseFloorPlans(houses.firstOrNull { it.id == houseId }?.floorPlans)
             floorPlan = fp
-            if (syncMeta) {
-                val root = parseFloorPlans(house.floorPlans)
-                opacity = floorLevelOpacity(root, floor)
-                imageTransform = floorLevelImageTransform(root, floor)
-            }
+            opacity = floorLevelOpacity(root, floor)
+            imageTransform = floorLevelImageTransform(root, floor)
+            loadedPlan = key
             true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (seq == planSeq) context.itemToast(fpErrorText(e, "加载失败"))
+            if (seq == planSeq && currentHouseId == houseId && currentFloor == floor) {
+                val reason = fpErrorText(e, "加载失败")
+                if (loadedPlan != key) loadError = reason else context.itemToast(reason)
+            }
             false
         }
     }
@@ -924,23 +945,9 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
             if (roomsToo) allRooms = env.api.get("/item/room/list")
             if (furnituresToo) allFurnitures = env.api.get("/item/furniture/list")
             val hid = currentHouseId
-            if (plan && hid != null) {
-                val floorNow = currentFloor
-                val seq = ++planSeq
-                val house = houses.firstOrNull { it.id == hid }
-                val fp = env.api.get<FloorPlanData>(
-                    "/item/floor-plan",
-                    mapOf("houseId" to hid.toString(), "floor" to floorNow.toString()),
-                )
-                if (seq == planSeq) {
-                    floorPlan = fp
-                    if (house != null) {
-                        val root = parseFloorPlans(house.floorPlans)
-                        opacity = floorLevelOpacity(root, floorNow)
-                        imageTransform = floorLevelImageTransform(root, floorNow)
-                    }
-                }
-            }
+            if (plan && hid != null) loadPlanFor(hid, currentFloor)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             context.itemToast(fpErrorText(e, "加载失败"))
         }
@@ -1257,7 +1264,7 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
         currentHouseId = targetHouse
         currentFloor = targetFloor
         selectedFurnitureId = null
-        loadPlanFor(targetHouse, targetFloor, syncMeta = true)
+        loadPlanFor(targetHouse, targetFloor)
     }
 
     fun focusFirstHit(rows: List<ItemRow>) {
@@ -1272,6 +1279,7 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
             clearSearch()
             return
         }
+        if (focusedSearch) mapOpen = false
         val seq = ++searchSeq
         searchResults = emptyList()
         searched = false
@@ -1295,7 +1303,7 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                 }
                 searchResults = rows
                 searched = true
-                if (rows.isNotEmpty()) {
+                if (rows.isNotEmpty() && !focusedSearch) {
                     autoSwitchToHits(rows)
                     if (seq != searchSeq) return@launch
                     focusFirstHit(rows)
@@ -1313,13 +1321,15 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
 
     fun locateItem(row: ItemRow) {
         val hid = row.houseId ?: return
+        if (houses.none { it.id == hid }) return
+        if (focusedSearch) mapOpen = true
         val fl = row.floor ?: currentFloor
         floorTouched = true
         currentHouseId = hid
         currentFloor = fl
         selectedFurnitureId = row.furnitureId
         scope.launch {
-            if (loadPlanFor(hid, fl, syncMeta = true)) requestFocusItem(row.id)
+            if (loadPlanFor(hid, fl)) requestFocusItem(row.id)
         }
     }
 
@@ -1662,7 +1672,7 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                                     if (currentFloor == old) currentFloor = nf
                                     allRooms = env.api.get("/item/room/list")
                                     clearHistory()
-                                    loadPlanFor(house.id, currentFloor, syncMeta = true)
+                                    loadPlanFor(house.id, currentFloor)
                                     context.itemToast("楼层号已更新，已迁移 ${moved.size} 个房间")
                                 } catch (e: Exception) {
                                     context.itemToast(fpErrorText(e, "保存失败"))
@@ -1702,10 +1712,9 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                         val nextFloor = pickDefaultFloor(raw, remaining.map { it.floor })
                         currentFloor = nextFloor
                         floorTouched = true
-                        loadPlanFor(house.id, nextFloor, syncMeta = true)
-                        fitKey++
+                        loadPlanFor(house.id, nextFloor)
                     } else {
-                        loadPlanFor(house.id, currentFloor, syncMeta = true)
+                        loadPlanFor(house.id, currentFloor)
                     }
                 } catch (e: Exception) {
                     context.itemToast(fpErrorText(e, "保存失败"))
@@ -1801,7 +1810,7 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
         currentFloor = r.floor
         selectedFurnitureId = null
         scope.launch {
-            if (loadPlanFor(r.houseId, r.floor, syncMeta = true)) requestFocusRuler(r.id)
+            if (loadPlanFor(r.houseId, r.floor)) requestFocusRuler(r.id)
         }
     }
 
@@ -2067,55 +2076,50 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     }
 
     LaunchedEffect(refreshKey, loggedIn) {
+        ++planSeq
         if (!loggedIn) {
             loading = false
+            loadedPlan = null
+            currentHouseId = null
             houses = emptyList()
+            allRooms = emptyList()
+            allFurnitures = emptyList()
             floorPlan = FloorPlanData()
             return@LaunchedEffect
         }
         loading = true
         loadError = null
         try {
-            val hList = env.api.get<List<House>>("/item/house/list")
-            val rList = env.api.get<List<Room>>("/item/room/list")
-            val fList = env.api.get<List<Furniture>>("/item/furniture/list")
+            val (hList, rList, fList) = coroutineScope {
+                val h = async { env.api.get<List<House>>("/item/house/list") }
+                val r = async { env.api.get<List<Room>>("/item/room/list") }
+                val f = async { env.api.get<List<Furniture>>("/item/furniture/list") }
+                Triple(h.await(), r.await(), f.await())
+            }
             houses = hList
             allRooms = rList
             allFurnitures = fList
-            var hid = currentHouseId
-            if (hid == null || hList.none { it.id == hid }) hid = hList.firstOrNull()?.id
-            currentHouseId = hid
-            if (hid != null) {
-                val house = hList.firstOrNull { it.id == hid }
-                if (house != null) {
-                    val roomsOfHouse = rList.filter { it.houseId == hid }
-                    val nf = if (!floorTouched) pickDefaultFloor(house.floorPlans, roomsOfHouse.map { it.floor }) else currentFloor
-                    currentFloor = nf
-                    val seq = ++planSeq
-                    val fp = env.api.get<FloorPlanData>(
-                        "/item/floor-plan",
-                        mapOf("houseId" to hid.toString(), "floor" to nf.toString()),
-                    )
-                    if (seq == planSeq) {
-                        floorPlan = fp
-                        val root = parseFloorPlans(house.floorPlans)
-                        opacity = floorLevelOpacity(root, nf)
-                        imageTransform = floorLevelImageTransform(root, nf)
-                    }
-                } else {
-                    floorPlan = FloorPlanData()
+            val house = hList.firstOrNull { it.id == currentHouseId } ?: hList.firstOrNull()
+            if (house?.id != currentHouseId) floorTouched = false
+            currentHouseId = house?.id
+            if (house != null) {
+                if (!floorTouched) {
+                    val floorsInHouse = rList.filter { it.houseId == house.id }.map { it.floor }
+                    currentFloor = pickDefaultFloor(house.floorPlans, floorsInHouse)
                 }
+                loadPlanFor(house.id, currentFloor)
             } else {
+                loadedPlan = null
                 floorPlan = FloorPlanData()
                 opacity = 1f
                 imageTransform = ImageTransform()
             }
-            if (pendingFitAfterLoad) {
-                pendingFitAfterLoad = false
-                fitKey++
-            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            loadError = fpErrorText(e, "加载失败")
+            val reason = fpErrorText(e, "加载失败")
+            if (houses.isEmpty() || loadedPlan != (currentHouseId to currentFloor)) loadError = reason
+            else context.itemToast(reason)
         } finally {
             loading = false
         }
@@ -2130,36 +2134,51 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
         clearHistory()
     }
 
+    val compactHeader: @Composable () -> Unit = {
+        PageHeader(
+            title = if (showResults) "找物品" else "物品定位",
+            onBack = goBack,
+            actions = {
+                if (loggedIn && !editMode) {
+                    if (focusedSearch) {
+                        EpHeaderTextAction(if (mapOpen) "返回结果" else "看户型图", palette.brand) { mapOpen = !mapOpen }
+                    } else {
+                        EpHeaderTextAction("列表", palette.brand) { onOpenList() }
+                    }
+                }
+                if (loggedIn && planReady && editMode) {
+                    EpHeaderTextAction(
+                        "撤销",
+                        if (undoStack.isNotEmpty() && !historyBusy) palette.brand else palette.text3,
+                    ) { if (undoStack.isNotEmpty() && !historyBusy) runHistory(false) }
+                    EpHeaderTextAction(
+                        "重做",
+                        if (redoStack.isNotEmpty() && !historyBusy) palette.brand else palette.text3,
+                    ) { if (redoStack.isNotEmpty() && !historyBusy) runHistory(true) }
+                }
+                if (loggedIn && (planReady || editMode) && !focusedSearch) {
+                    EpHeaderTextAction(if (editMode) "完成" else "编辑", palette.brand) { toggleEdit() }
+                }
+                EpHeaderIconAction { refreshKey++ }
+            },
+        )
+    }
     Column(modifier = if (isTablet) Modifier.fillMaxSize() else Modifier.fillMaxSize().paperGround(palette)) {
-        if (!isTablet) {
-            PageHeader(
-                title = "户型图",
-                onBack = onBack,
-                actions = {
-                    if (loggedIn && houses.isNotEmpty() && editMode) {
-                        EpHeaderTextAction(
-                            "撤销",
-                            if (undoStack.isNotEmpty() && !historyBusy) palette.brand else palette.text3,
-                        ) { if (undoStack.isNotEmpty() && !historyBusy) runHistory(false) }
-                        EpHeaderTextAction(
-                            "重做",
-                            if (redoStack.isNotEmpty() && !historyBusy) palette.brand else palette.text3,
-                        ) { if (redoStack.isNotEmpty() && !historyBusy) runHistory(true) }
-                    }
-                    if (loggedIn && houses.isNotEmpty()) {
-                        EpHeaderTextAction(if (editMode) "完成" else "编辑", palette.brand) { toggleEdit() }
-                    }
-                    EpHeaderIconAction { refreshKey++ }
-                },
-            )
-        }
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        if (!isTablet) compactHeader()
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val inline = isTablet && maxWidth >= 660.dp && LocalDensity.current.fontScale <= 1.25f &&
+                loggedIn && houses.isNotEmpty()
+            val houseWidth = when {
+                maxWidth >= 600.dp -> 180.dp
+                maxWidth >= 380.dp -> 116.dp
+                else -> 94.dp
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(
                         if (isTablet) {
-                            Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp)
+                            Modifier.padding(top = 4.dp, bottom = 6.dp)
                         } else {
                             Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
                         },
@@ -2168,31 +2187,10 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
             ) {
                 Column(
                     modifier = Modifier
-                        .then(if (isTablet) Modifier.widthIn(max = 1100.dp).fillMaxWidth() else Modifier.fillMaxWidth())
+                        .fillMaxWidth()
                         .fillMaxHeight(),
                 ) {
-                    if (isTablet) {
-                        PageHeader(
-                            title = "户型图",
-                            onBack = onBack,
-                            actions = {
-                                if (loggedIn && houses.isNotEmpty() && editMode) {
-                                    EpHeaderTextAction(
-                                        "撤销",
-                                        if (undoStack.isNotEmpty() && !historyBusy) palette.brand else palette.text3,
-                                    ) { if (undoStack.isNotEmpty() && !historyBusy) runHistory(false) }
-                                    EpHeaderTextAction(
-                                        "重做",
-                                        if (redoStack.isNotEmpty() && !historyBusy) palette.brand else palette.text3,
-                                    ) { if (redoStack.isNotEmpty() && !historyBusy) runHistory(true) }
-                                }
-                                if (loggedIn && houses.isNotEmpty()) {
-                                    EpHeaderTextAction(if (editMode) "完成" else "编辑", palette.brand) { toggleEdit() }
-                                }
-                                EpHeaderIconAction { refreshKey++ }
-                            },
-                        )
-                    }
+                    if (isTablet && !inline) compactHeader()
 
                     if (!loggedIn) {
                         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -2201,49 +2199,90 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                     } else {
                         if (houses.isNotEmpty()) {
                             WebToolbar {
-                                Box(modifier = Modifier.width(if (isTablet) 180.dp else 150.dp)) {
-                                    PickerField(
-                                        value = currentHouse?.let { houseDisplayName(it) }.orEmpty(),
-                                        placeholder = "请选择房子",
-                                        onClick = { if (houses.isNotEmpty()) showHousePick = true },
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(if (inline) 10.dp else 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (!showResults) {
+                                        PickerField(
+                                            value = currentHouse?.let { houseDisplayName(it) }.orEmpty(),
+                                            placeholder = "请选择房子",
+                                            onClick = { showHousePick = true },
+                                            modifier = Modifier.width(houseWidth).heightIn(min = 44.dp),
+                                        )
+                                    }
+                                    EpInput(
+                                        value = searchKeyword,
+                                        onValueChange = { v ->
+                                            searchKeyword = v.take(100)
+                                            clearSearch(keepKeyword = true)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        minHeight = 44.dp,
+                                        placeholder = "搜物品名/别名/位置/家具/房间",
+                                        clearable = true,
+                                        leading = {
+                                            if (!inline && !showResults && searchKeyword.isNotBlank()) {
+                                                Box(
+                                                    Modifier.size(32.dp).semantics { contentDescription = "搜索" }
+                                                        .epClickable(enabled = !searchBusy) { startSearch() },
+                                                    contentAlignment = Alignment.Center,
+                                                ) { EpGlyphIcon(EpGlyph.Search, palette.brand, size = 18.dp) }
+                                            } else {
+                                                EpGlyphIcon(EpGlyph.Search, palette.text3, size = 16.dp)
+                                            }
+                                        },
+                                        imeAction = ImeAction.Search,
+                                        onSubmit = { startSearch() },
                                     )
+                                    if (inline || showResults) {
+                                        EpButton(
+                                            text = "搜索",
+                                            onClick = { startSearch() },
+                                            kind = EpButtonKind.Primary,
+                                            enabled = searchKeyword.isNotBlank() && !searchBusy,
+                                            loading = searchBusy,
+                                        )
+                                    }
+                                    FpMicButton(
+                                        recording = voiceListening,
+                                        enabled = loggedIn,
+                                        onClick = { toggleVoiceSearch() },
+                                    )
+                                    if (inline) {
+                                        when {
+                                            focusedSearch -> EpButton(
+                                                if (mapOpen) "返回结果" else "看户型图",
+                                                onClick = { mapOpen = !mapOpen },
+                                            )
+                                            editMode -> {
+                                                EpButton("撤销", { runHistory(false) }, enabled = planReady && undoStack.isNotEmpty() && !historyBusy)
+                                                EpButton("重做", { runHistory(true) }, enabled = planReady && redoStack.isNotEmpty() && !historyBusy)
+                                            }
+                                            else -> EpButton("列表", onOpenList)
+                                        }
+                                        if (!focusedSearch) {
+                                            EpButton(
+                                                if (editMode) "完成" else "编辑",
+                                                onClick = { toggleEdit() },
+                                                kind = EpButtonKind.Primary,
+                                                enabled = planReady || editMode,
+                                            )
+                                        }
+                                        EpHeaderIconAction { refreshKey++ }
+                                    }
                                 }
-                                EpInput(
-                                    value = searchKeyword,
-                                    onValueChange = { v ->
-                                        searchKeyword = v.take(100)
-                                        if (searchKeyword.isBlank()) clearSearch(keepKeyword = true)
-                                    },
-                                    modifier = Modifier.width(if (isTablet) 320.dp else 170.dp),
-                                    placeholder = "搜物品名/别名/位置/家具/房间",
-                                    clearable = true,
-                                    leading = { EpGlyphIcon(EpGlyph.Search, palette.text3, size = 16.dp) },
-                                    imeAction = ImeAction.Search,
-                                    onSubmit = { startSearch() },
-                                )
-                                EpButton(
-                                    text = "搜索",
-                                    onClick = { startSearch() },
-                                    small = true,
-                                    kind = EpButtonKind.Primary,
-                                    enabled = searchKeyword.isNotBlank() && !searchBusy,
-                                    loading = searchBusy,
-                                )
-                                FpMicButton(
-                                    recording = voiceListening,
-                                    enabled = loggedIn,
-                                    onClick = { toggleVoiceSearch() },
-                                )
                             }
                         }
 
                         when {
-                            loading && houses.isEmpty() -> {
+                            (loading && houses.isEmpty()) || (!planReady && houses.isNotEmpty() && loadError == null) -> {
                                 Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                     LoadingState()
                                 }
                             }
-                            loadError != null && houses.isEmpty() -> {
+                            loadError != null && !planReady -> {
                                 Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                     ErrorState(message = loadError.orEmpty(), onRetry = { refreshKey++ })
                                 }
@@ -2269,6 +2308,24 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                                         }
                                         Spacer(Modifier.height(14.dp))
                                         Text("还没有房子，点击中间加号添加一个吧", color = palette.text2, fontSize = 14.sp)
+                                    }
+                                }
+                            }
+                            showResults -> {
+                                Column(
+                                    Modifier.fillMaxWidth().weight(1f)
+                                        .verticalScroll(rememberScrollState()).padding(14.dp),
+                                ) {
+                                    when {
+                                        !searched && !searchFailure && !searchBusy -> Text(
+                                            "输入物品名称、别名或位置，查找后点结果在户型图中定位",
+                                            color = palette.text2, fontSize = 14.sp,
+                                        )
+                                        searchBusy && !aiSearching -> LoadingState()
+                                        else -> ItemSearchResults(
+                                            searchResults, searchSource, searchFailure, aiSearching,
+                                            searched, ::startSearch, ::locateItem,
+                                        )
                                     }
                                 }
                             }
@@ -2330,11 +2387,11 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                                         finishPolyKey = finishPolyKey,
                                         floors = floors,
                                         currentFloor = currentFloor,
-                                        searchResults = searchResults,
+                                        searchResults = if (focusedSearch) emptyList() else searchResults,
                                         searchSource = searchSource,
-                                        searched = searched,
-                                        aiSearching = aiSearching,
-                                        searchFailure = searchFailure,
+                                        searched = !focusedSearch && searched,
+                                        aiSearching = !focusedSearch && aiSearching,
+                                        searchFailure = !focusedSearch && searchFailure,
                                         onRetrySearch = { startSearch() },
                                         onLocateItem = { row -> locateItem(row) },
                                         onToggleEdit = { toggleEdit() },
@@ -2342,7 +2399,7 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                                             floorTouched = true
                                             if (f != currentFloor) {
                                                 currentFloor = f
-                                                scope.launch { currentHouseId?.let { loadPlanFor(it, f, syncMeta = true) } }
+                                                scope.launch { currentHouseId?.let { loadPlanFor(it, f) } }
                                             }
                                         },
                                         onAddFloor = {
@@ -2354,8 +2411,7 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                                                     if (putFloorPlans(h.id, raw)) {
                                                         currentFloor = nf
                                                         floorTouched = true
-                                                        loadPlanFor(h.id, nf, syncMeta = true)
-                                                        fitKey++
+                                                        loadPlanFor(h.id, nf)
                                                     }
                                                 }
                                             }
@@ -2490,8 +2546,7 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                         currentHouseId = picked
                         currentFloor = nf
                         selectedFurnitureId = null
-                        scope.launch { loadPlanFor(picked, nf, syncMeta = true) }
-                        fitKey++
+                        scope.launch { loadPlanFor(picked, nf) }
                     }
                 }
             },
@@ -2503,7 +2558,6 @@ fun FloorPlanScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
             house = null,
             onDismiss = { showHouseDialog = false },
             onSaved = {
-                pendingFitAfterLoad = true
                 refreshKey++
             },
         )
@@ -2610,7 +2664,7 @@ private fun FpMicButton(recording: Boolean, enabled: Boolean, onClick: () -> Uni
     }
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(44.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(bg)
             .border(
@@ -3185,7 +3239,6 @@ private fun FpCanvas(
     var viewTy by remember { mutableFloatStateOf(0f) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var imgLocal by remember { mutableStateOf(imageTransform) }
-    var fitPending by remember { mutableStateOf(true) }
     var handledFocusSeq by remember { mutableIntStateOf(0) }
     var roomDragPolys by remember { mutableStateOf<Map<Long, List<Pt>>>(emptyMap()) }
     var furnDragMap by remember { mutableStateOf<Map<Long, Furniture>>(emptyMap()) }
@@ -3286,49 +3339,17 @@ private fun FpCanvas(
             prevTool = tool
         }
     }
-    LaunchedEffect(fitKey) { fitPending = true }
-    LaunchedEffect(fitPending, imageReady, imgSize, canvasSize) {
-        if (fitPending && canvasSize.width > 0 && canvasSize.height > 0 && imageReady) {
-            fitPending = false
-            val w = canvasSize.width.toFloat()
-            val h = canvasSize.height.toFloat()
-            var minX = Float.MAX_VALUE
-            var minY = Float.MAX_VALUE
-            var maxX = -Float.MAX_VALUE
-            var maxY = -Float.MAX_VALUE
-            var any = false
-            fun include(x: Float, y: Float) {
-                any = true
-                if (x < minX) minX = x
-                if (y < minY) minY = y
-                if (x > maxX) maxX = x
-                if (y > maxY) maxY = y
-            }
-            rooms.forEach { room ->
-                val poly = parsePoly(room.geometry)
-                if (poly.size >= 3) poly.forEach { include(it.x, it.y) }
-            }
-            furnitures.filter { it.placed() }.forEach { f ->
-                include(f.fx(), f.fy())
-                include(f.fx() + f.fw(), f.fy() + f.fh())
-            }
-            if (imgSize != null) {
-                include(imgLocal.x, imgLocal.y)
-                include(imgLocal.x + imgSize.width * imgLocal.k, imgLocal.y + imgSize.height * imgLocal.k)
-            }
-            if (!any) {
-                minX = 0f
-                minY = 0f
-                maxX = 1000f
-                maxY = 700f
-            }
-            val bw = (maxX - minX).takeIf { it > 1f } ?: 1000f
-            val bh = (maxY - minY).takeIf { it > 1f } ?: 700f
-            val k = min(w / bw, h / bh) * 0.85f
-            viewK = k
-            viewTx = (w - bw * k) / 2f - minX * k
-            viewTy = (h - bh * k) / 2f - minY * k
-        }
+    val measured = remember(rooms, furnitures) { FloorPlanBounds.measure(rooms, furnitures) }
+    val bounds = measured.withImage(imgSize?.width ?: 0, imgSize?.height ?: 0, imgLocal)
+    fun fitPlan() {
+        val fit = FloorPlanViewport.fit(canvasSize.width, canvasSize.height, bounds) ?: return
+        viewK = fit.k
+        viewTx = fit.tx
+        viewTy = fit.ty
+    }
+    // 当前楼层加载完成后才挂载画布。编辑保存同一层时保留缩放，旋转或底图就绪才重新适配。
+    LaunchedEffect(fitKey, floorKey, canvasSize, imageReady, imgSize) {
+        if (imageReady) fitPlan()
     }
     LaunchedEffect(focusSeq, focusItemId, focusRulerId, floorKey, imageReady, canvasSize) {
         if (focusSeq <= 0 || focusSeq == handledFocusSeq) return@LaunchedEffect
@@ -3366,7 +3387,7 @@ private fun FpCanvas(
             viewTx = w / 2f - target.x * nk
             viewTy = h / 2f - target.y * nk
         } else {
-            fitPending = true
+            fitPlan()
         }
     }
 
@@ -3374,7 +3395,14 @@ private fun FpCanvas(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF6EFE4))
-            .onSizeChanged { canvasSize = it },
+            .onSizeChanged { canvasSize = it }
+            .semantics {
+                val viewport = FloorPlanViewport(viewK, viewTx, viewTy)
+                val label = "户型图，已绘制 ${measured.drawnRooms} 个房间"
+                contentDescription = if (imageReady && viewport.isCentered(canvasSize.width, canvasSize.height, bounds)) {
+                    "$label，已居中适配"
+                } else label
+            },
     ) {
         Canvas(
             modifier = Modifier
@@ -4843,45 +4871,7 @@ private fun FpCanvas(
                 .clip(RoundedCornerShape(8.dp))
                 .background(palette.card.copy(alpha = 0.92f))
                 .border(1.dp, palette.border, RoundedCornerShape(8.dp))
-                .epClickable {
-                    fitPending = true
-                    val w = if (canvasSize.width > 0) canvasSize.width.toFloat() else 800f
-                    val h = if (canvasSize.height > 0) canvasSize.height.toFloat() else 500f
-                    var minX = Float.MAX_VALUE
-                    var minY = Float.MAX_VALUE
-                    var maxX = -Float.MAX_VALUE
-                    var maxY = -Float.MAX_VALUE
-                    var any = false
-                    fun inc(x: Float, y: Float) {
-                        any = true
-                        if (x < minX) minX = x
-                        if (y < minY) minY = y
-                        if (x > maxX) maxX = x
-                        if (y > maxY) maxY = y
-                    }
-                    rooms.forEach { room ->
-                        val poly = parsePoly(room.geometry)
-                        if (poly.size >= 3) poly.forEach { inc(it.x, it.y) }
-                    }
-                    furnitures.filter { it.placed() }.forEach { f ->
-                        inc(f.fx(), f.fy())
-                        inc(f.fx() + f.fw(), f.fy() + f.fh())
-                    }
-                    if (imgSize != null) {
-                        inc(imgLocal.x, imgLocal.y)
-                        inc(imgLocal.x + imgSize.width * imgLocal.k, imgLocal.y + imgSize.height * imgLocal.k)
-                    }
-                    if (!any) {
-                        minX = 0f; minY = 0f; maxX = 1000f; maxY = 700f
-                    }
-                    val bw = (maxX - minX).takeIf { it > 1f } ?: 1000f
-                    val bh = (maxY - minY).takeIf { it > 1f } ?: 700f
-                    val nk = min(w / bw, h / bh) * 0.85f
-                    viewK = nk
-                    viewTx = (w - bw * nk) / 2f - minX * nk
-                    viewTy = (h - bh * nk) / 2f - minY * nk
-                    fitPending = false
-                },
+                .epClickable { fitPlan() },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.size(16.dp)) {
@@ -5016,93 +5006,7 @@ private fun FpCanvas(
                     .verticalScroll(rememberScrollState())
                     .padding(10.dp),
             ) {
-                when {
-                    searchFailure -> {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("暂时查不到，请重试。", color = palette.text2, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                            Text(
-                                text = "重试",
-                                color = palette.brand,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onRetrySearch() }.padding(horizontal = 6.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-                    searchResults.isNotEmpty() -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "搜索命中 (${searchResults.size})",
-                                color = palette.text,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = if (searchSource == "ai") "AI 找物" else "关键词搜索",
-                                color = palette.text3,
-                                fontSize = 11.sp,
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        searchResults.forEach { row ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .epClickable { onLocateItem(row) }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                if (!row.imageUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(context)
-                                            .data(AppConfig.fileUrl(row.imageUrl))
-                                            .crossfade(false)
-                                            .build(),
-                                        contentDescription = row.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(26.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(palette.card2),
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = row.name,
-                                        color = palette.text,
-                                        fontSize = 13.sp,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val path = listOfNotNull(
-                                        row.houseName?.takeIf { it.isNotBlank() },
-                                        row.roomName?.takeIf { it.isNotBlank() },
-                                        row.furnitureName?.takeIf { it.isNotBlank() },
-                                        row.position.takeIf { it.isNotBlank() },
-                                    ).joinToString(" / ")
-                                    if (path.isNotBlank()) {
-                                        Text(
-                                            text = path,
-                                            color = palette.text3,
-                                            fontSize = 11.sp,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    aiSearching -> {
-                        Text("AI 语义找物中…", color = palette.text2, fontSize = 12.sp)
-                    }
-                    searched -> {
-                        Text("未找到相关物品,换个说法试试", color = palette.text2, fontSize = 12.sp)
-                    }
-                }
+                ItemSearchResults(searchResults, searchSource, searchFailure, aiSearching, searched, onRetrySearch, onLocateItem)
             }
         }
     }
@@ -5361,4 +5265,107 @@ private sealed interface FpDrag {
     data class DrawRect(val startWorld: Pt) : FpDrag
     data class CalibDrag(val mode: String, val startLine: Pair<Pt, Pt>, val startWorld: Pt) : FpDrag
     data class Place(val startWorld: Pt) : FpDrag
+}
+
+
+@Composable
+private fun ItemSearchResults(
+    searchResults: List<ItemRow>,
+    searchSource: String,
+    searchFailure: Boolean,
+    aiSearching: Boolean,
+    searched: Boolean,
+    onRetrySearch: () -> Unit,
+    onLocateItem: (ItemRow) -> Unit,
+) {
+    val context = LocalContext.current
+    val palette = LocalPalette.current
+    when {
+        searchFailure -> {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("暂时查不到，请重试。", color = palette.text2, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(
+                    text = "重试",
+                    color = palette.brand,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onRetrySearch() }.padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
+        }
+        searchResults.isNotEmpty() -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "搜索命中 (${searchResults.size})",
+                    color = palette.text,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (searchSource == "ai") "AI 找物" else "关键词搜索",
+                    color = palette.text3,
+                    fontSize = 11.sp,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            searchResults.forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(if (row.houseId != null) Modifier.epClickable { onLocateItem(row) } else Modifier)
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!row.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(AppConfig.fileUrl(row.imageUrl))
+                                .crossfade(false)
+                                .build(),
+                            contentDescription = row.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(palette.card2),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = row.name,
+                            color = palette.text,
+                            fontSize = 13.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val path = listOfNotNull(
+                            row.houseName?.takeIf { it.isNotBlank() },
+                            row.floor?.let { "${it} 层" },
+                            row.roomName?.takeIf { it.isNotBlank() },
+                            row.furnitureName?.takeIf { it.isNotBlank() },
+                            row.position.takeIf { it.isNotBlank() },
+                        ).joinToString(" / ")
+                        if (path.isNotBlank()) {
+                            Text(
+                                text = path,
+                                color = palette.text3,
+                                fontSize = 11.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        aiSearching -> {
+            Text("AI 语义找物中…", color = palette.text2, fontSize = 12.sp)
+        }
+        searched -> {
+            Text("未找到相关物品,换个说法试试", color = palette.text2, fontSize = 12.sp)
+        }
+    }
 }

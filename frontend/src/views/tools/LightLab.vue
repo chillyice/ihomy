@@ -11,8 +11,13 @@
   <div class="light-lab">
     <div ref="canvasRef" class="light-lab-canvas"></div>
 
-    <div class="hud">
-      <button class="hud-back" @click="navigateBack(router)" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
+    <div v-if="!ready" class="hud" :data-scene-state="failed ? 'failed' : 'loading'">
+      <button class="hud-back" @click="goBack" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
+      <span role="status">{{ failed ? $t('common.loadFailed') : $t('common.loading') }}</span>
+      <button v-if="failed" class="hud-btn" @click="start">{{ $t('common.retry') }}</button>
+    </div>
+    <div v-else class="hud">
+      <button class="hud-back" @click="goBack" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
       <div class="hud-title">{{ $t('lightLab.title') }}</div>
 
       <div class="hud-row">
@@ -119,6 +124,8 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { navigateBack } from '@/utils/appBack'
+import { hostSession, isHostedPage } from '@/native/hostSession'
+import { useDevice } from '@/composables/useDevice'
 import { useI18n } from 'vue-i18n'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -284,6 +291,19 @@ const SUN_BASE_INTENSITY = 6
 const { t } = useI18n()
 const canvasRef = ref(null)
 const router = useRouter()
+
+// 原生上一页由宿主持有。在 WebView 内尝试进入设置会被宿主的路由守卫拦截。
+let leaving = false
+async function goBack() {
+  if (leaving) return
+  leaving = true
+  try {
+    if (isHostedPage && (await hostSession('back').catch(() => false))) return
+    await navigateBack(router)
+  } finally {
+    leaving = false
+  }
+}
 const mode = ref('sun')
 const lightType = ref('directional')
 const shadowOn = ref(true)
@@ -304,6 +324,26 @@ const lightCoords = ref('')
 const windowOpen = ref(50) // 开窗角度(0° 关闭 ~ 90° 全开)
 const lampOn = ref(true) // 台灯开关(默认开)
 const reducedMotion = ref(false)
+const { isMobile, isTablet } = useDevice()
+const ready = ref(false)
+const failed = ref(false)
+let compactRenderer = false
+let startupTimer = null
+let recovering = false
+let retryCount = 0
+let readySince = 0
+const retryDelays = [900, 2400, 4800]
+let savedView = null
+let shadowSize = 2048
+
+// 保留同一套场景和 PCSS 算法，限制高密度屏幕的离屏缓冲区。旋转或分屏时重新计算。
+function resizeRenderer(w, h) {
+  const pixelBudget = recovering ? 580000 : 1050000
+  const scale = compactRenderer ? Math.min(1.5, Math.sqrt(pixelBudget / Math.max(1, w * h))) : 2
+  renderer.setDrawingBufferSize(w, h, Math.min(scale, window.devicePixelRatio || 1))
+  renderer.domElement.style.width = w + 'px'
+  renderer.domElement.style.height = h + 'px'
+}
 
 const locationLabel = computed(() =>
   Math.abs(lat.value - JINAN_LAT) < 0.5 && Math.abs(lng.value - JINAN_LNG) < 0.5 ? t('lightLab.cityJinan') : t('lightLab.cityCustom'),
@@ -398,9 +438,16 @@ function init() {
   const w = container.clientWidth || window.innerWidth
   const h = container.clientHeight || window.innerHeight
 
-  renderer = new THREE.WebGLRenderer({ antialias: true })
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
-  renderer.setSize(w, h)
+  compactRenderer = recovering || isHostedPage || isMobile.value || isTablet.value
+  shadowSize = recovering ? 512 : compactRenderer ? 1024 : 2048
+  const canvas = document.createElement('canvas')
+  canvas.className = 'lab-renderer'
+  // 首次建图时 WebKit 的 GPU 进程可能仍在恢复。每次只申请一个上下文，拿不到时不创建半成品场景。
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: !compactRenderer })
+  if (!context || context.isContextLost()) return false
+  renderer = new THREE.WebGLRenderer({ canvas, context, antialias: !compactRenderer })
+  renderer.domElement.addEventListener('webglcontextlost', onContextLost)
+  resizeRenderer(w, h)
   renderer.shadowMap.enabled = shadowOn.value
   renderer.shadowMap.type = shadowMode.value === 'pcss' ? THREE.BasicShadowMap : THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -413,10 +460,10 @@ function init() {
 
   camera = new THREE.PerspectiveCamera(CAMERA_FOV, w / h, CAMERA_NEAR, CAMERA_FAR)
   // 默认机位:房间北侧朝南拍,完整框住窗户+整张桌子+抽屉,上下留白
-  camera.position.copy(CAMERA_POS)
+  camera.position.copy(savedView?.camera ?? CAMERA_POS)
 
   controls = new OrbitControls(camera, renderer.domElement)
-  controls.target.copy(CAMERA_TARGET)
+  controls.target.copy(savedView?.target ?? CAMERA_TARGET)
   controls.enableDamping = !reducedMotion.value
   controls.dampingFactor = 0.08
   controls.minDistance = 0.6
@@ -436,7 +483,7 @@ function init() {
   // 太阳光(平行光,太阳模拟专用)
   sunLight = new THREE.DirectionalLight(0xfff2da, SUN_BASE_INTENSITY)
   sunLight.castShadow = shadowOn.value
-  sunLight.shadow.mapSize.set(2048, 2048)
+  sunLight.shadow.mapSize.set(shadowSize, shadowSize)
   sunLight.shadow.camera.near = 1
   sunLight.shadow.camera.far = 30
   sunLight.shadow.camera.left = -5
@@ -461,6 +508,10 @@ function init() {
 
   // 手动光源(初始平行光,默认隐藏;进入手动模式才显示)
   applyLightType()
+  if (savedView?.light) {
+    manualLight.position.copy(savedView.light)
+    gizmo.position.copy(savedView.light)
+  }
   syncLightVisibility()
 
   // 给所有材质注入 PCSS 软硬度 uniform(共享引用,HUD 滑杆改动即时生效)
@@ -482,12 +533,15 @@ function init() {
   window.addEventListener('resize', onResize)
   document.addEventListener('visibilitychange', onVisibility)
 
-  // 初始时间 = 济南当前时刻
-  const nowJinan = new Date(Date.now() + TZ_OFFSET_HOURS * 3600000)
-  dateStr.value = nowJinan.toISOString().slice(0, 10)
-  minutesOfDay = nowJinan.getUTCHours() * 60 + nowJinan.getUTCMinutes()
+  // 仅第一次打开使用济南当前时刻，图形上下文恢复后继续用户选中的日期与时间。
+  if (!dateStr.value) {
+    const nowJinan = new Date(Date.now() + TZ_OFFSET_HOURS * 3600000)
+    dateStr.value = nowJinan.toISOString().slice(0, 10)
+    minutesOfDay = nowJinan.getUTCHours() * 60 + nowJinan.getUTCMinutes()
+  }
 
   loop()
+  return true
 }
 
 // 墙面极淡肌理:程序化噪点 bump 贴图(一次性生成,共享)
@@ -498,6 +552,7 @@ function getWallBumpTex() {
   const c = document.createElement('canvas')
   c.width = c.height = size
   const ctx = c.getContext('2d')
+  if (!ctx) return null
   const img = ctx.createImageData(size, size)
   for (let i = 0; i < img.data.length; i += 4) {
     const n = 128 + (Math.random() - 0.5) * 18
@@ -745,7 +800,7 @@ function buildLamp() {
   // 台灯光源:聚光灯朝下打向桌面
   lampLight = new THREE.SpotLight(0xffe0b0, LAMP_INTENSITY, 8, 0.7, 0.55, 2)
   lampLight.castShadow = shadowOn.value
-  lampLight.shadow.mapSize.set(1024, 1024)
+  lampLight.shadow.mapSize.set(shadowSize / 2, shadowSize / 2)
   lampLight.shadow.bias = -0.0004
   lampLight.shadow.camera.near = 0.1
   lampLight.shadow.camera.far = 10
@@ -966,7 +1021,7 @@ function applyLightType() {
   if (type === 'directional') {
     const l = new THREE.DirectionalLight(0xfff1d6, 3)
     l.castShadow = shadowOn.value
-    l.shadow.mapSize.set(2048, 2048)
+    l.shadow.mapSize.set(shadowSize, shadowSize)
     l.shadow.camera.near = 0.5
     l.shadow.camera.far = 40
     l.shadow.camera.left = -10
@@ -984,7 +1039,7 @@ function applyLightType() {
   } else if (type === 'spot') {
     const l = new THREE.SpotLight(0xfff1d6, 120, 60, Math.PI / 5, 0.35, 1.6)
     l.castShadow = shadowOn.value
-    l.shadow.mapSize.set(2048, 2048)
+    l.shadow.mapSize.set(shadowSize, shadowSize)
     l.shadow.bias = -0.0002
     l.position.copy(pos)
     manualLightTarget = new THREE.Object3D()
@@ -996,7 +1051,7 @@ function applyLightType() {
   } else {
     const l = new THREE.PointLight(0xfff1d6, 60, 60, 1.8)
     l.castShadow = shadowOn.value
-    l.shadow.mapSize.set(1024, 1024)
+    l.shadow.mapSize.set(shadowSize / 2, shadowSize / 2)
     l.shadow.bias = -0.0003
     l.position.copy(pos)
     scene.add(l)
@@ -1182,7 +1237,7 @@ function onResize() {
   const h = container.clientHeight || window.innerHeight
   camera.aspect = w / h
   camera.updateProjectionMatrix()
-  renderer.setSize(w, h)
+  resizeRenderer(w, h)
 }
 
 function onVisibility() {
@@ -1201,6 +1256,7 @@ function onVisibility() {
 }
 
 function loop(now) {
+  if (!renderer) return
   rafId = requestAnimationFrame(loop)
   const nowMs = now || performance.now()
   const dt = lastFrameMs == null ? 0 : (nowMs - lastFrameMs) / 1000
@@ -1232,27 +1288,46 @@ function loop(now) {
 }
 
 function dispose() {
+  clearTimeout(startupTimer)
+  startupTimer = null
+  renderer?.domElement.removeEventListener('webglcontextlost', onContextLost)
   if (rafId) {
     cancelAnimationFrame(rafId)
     rafId = null
   }
-  controls.dispose()
+  controls?.dispose()
   disposeManualLight()
-  scene.traverse((obj) => {
+  wallBumpTex?.dispose()
+  wallBumpTex = null
+  scene?.traverse((obj) => {
+    if (obj.isLight) obj.dispose?.()
     if (obj.geometry) obj.geometry.dispose()
     if (obj.material) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
       mats.forEach((m) => m.dispose())
     }
   })
-  renderer.dispose()
-  renderer.domElement.removeEventListener('pointerdown', onPointerDown)
-  renderer.domElement.removeEventListener('pointermove', onPointerMove)
+  if (renderer) {
+    const gl = renderer.getContext()
+    renderer.dispose()
+    if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  renderer?.domElement.removeEventListener('pointerdown', onPointerDown)
+  renderer?.domElement.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('resize', onResize)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('pointermove', onDragMove)
   window.removeEventListener('pointerup', onDragEnd)
-  if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement)
+  renderer?.domElement.remove()
+  renderer = null
+  controls = null
+  dragging = false
+  camera = null
+  sunLight = null
+  lampLight = null
+  lampShadeMat = null
+  scene = null
+  lastFrameMs = lastTickMs = lastHudFlushMs = null
 }
 
 watch(shadowOn, (on) => {
@@ -1281,15 +1356,74 @@ watch(lampOn, (on) => {
 })
 
 watch([lat, lng, dateStr], () => {
-  if (mode.value === 'sun') {
+  if (sunLight && mode.value === 'sun') {
     applySunPosition()
     flushHud()
   }
 })
 
+function onContextLost(event) {
+  if (event.currentTarget !== renderer?.domElement) return
+  event.preventDefault()
+  if (ready.value) {
+    savedView = {
+      camera: camera.position.clone(),
+      target: controls.target.clone(),
+      light: manualLight?.position.clone(),
+    }
+  }
+  recoverRenderer()
+}
+
+function recoverRenderer() {
+  // 用户已正常操作过的场景再次中断时也有恢复机会。连续启动失败则有明确上限。
+  if (ready.value && performance.now() - readySince >= 5000) retryCount = 0
+  ready.value = false
+  dispose()
+  if (retryCount >= retryDelays.length || typeof WebGL2RenderingContext === 'undefined') {
+    failed.value = true
+    return
+  }
+  recovering = true
+  startupTimer = setTimeout(prepareScene, retryDelays[retryCount++])
+}
+
+function prepareScene() {
+  // 先让宿主和返回按钮绘制。WKWebView 刚显示时可能暂时没有动画帧。
+  const launch = () => {
+    clearTimeout(startupTimer)
+    startupTimer = null
+    if (rafId) cancelAnimationFrame(rafId)
+    rafId = null
+    if (!canvasRef.value) return
+    try {
+      if (!init()) return recoverRenderer()
+      if (!renderer) return
+      if (renderer.getContext().isContextLost()) return recoverRenderer()
+      readySince = performance.now()
+      ready.value = true
+    } catch (error) {
+      console.warn('[light-lab] renderer unavailable', error?.name)
+      recoverRenderer()
+    }
+  }
+  startupTimer = setTimeout(launch, 300)
+  rafId = requestAnimationFrame(() => {
+    rafId = requestAnimationFrame(launch)
+  })
+}
+
+function start() {
+  if (startupTimer !== null || renderer) return
+  recovering = failed.value || savedView !== null
+  failed.value = false
+  retryCount = 0
+  prepareScene()
+}
+
 onMounted(() => {
   reducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  init()
+  start()
 })
 
 onBeforeUnmount(dispose)
@@ -1314,8 +1448,13 @@ onBeforeUnmount(dispose)
   position: absolute;
   top: 18px;
   left: 18px;
-  z-index: 5;
-  min-width: 268px;
+  z-index: var(--z-sticky);
+  min-width: min(268px, calc(100% - 36px));
+  max-width: calc(100% - 36px);
+  max-height: calc(100% - 36px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -1355,6 +1494,14 @@ onBeforeUnmount(dispose)
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .hud {
+    background: rgba(20, 28, 45, 0.94);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 .hud-label {
   font-size: 12px;

@@ -14,6 +14,12 @@ import java.util.Map;
 @Mapper
 public interface ChatMessageMapper extends BaseMapper<ChatMessage> {
 
+    /** 已授权房间在本次快照内的未读区间 (afterId, lastId]。 */
+    record UnreadRange(long familyId, long afterId, long lastId) {}
+
+    /** 仅传有新消息的房间，按 (family_id, id) 索引批量计数。 */
+    List<Map<String, Object>> countUnreadByRoom(@Param("ranges") List<UnreadRange> ranges);
+
     /** 各家庭房间最新消息 id([{familyId,lastMsgId}]) */
     List<Map<String, Object>> selectLastIds(@Param("familyIds") List<Long> familyIds);
 }

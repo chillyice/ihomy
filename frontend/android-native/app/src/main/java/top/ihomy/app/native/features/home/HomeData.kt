@@ -1,7 +1,10 @@
 package top.ihomy.app.nativeclient.features.home
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
@@ -532,24 +535,85 @@ internal object HomePrefs {
     const val DESKTOP_LOCAL = "ihomy:dashboard:layout:v3"
     const val DESKTOP_SERVER = "home.layout.v3"
 
-    fun read(context: Context, key: String): String? =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null)
+    // 旧版无账号后缀的值没有可靠的归属，只允许游客读取，不能上传给下一个登录账号。
+    internal fun cacheKey(key: String, userId: Long?): String = if (userId == null) key else "$key:$userId"
 
-    fun write(context: Context, key: String, value: String?) {
-        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        if (value == null) editor.remove(key) else editor.putString(key, value)
-        editor.apply()
+    private val writes = Mutex()
+    private val reads = Mutex()
+    private data class AccountPrefs(
+        val storeId: Int,
+        val userId: Long,
+        val generation: Long,
+        val fetchedAt: Long,
+        val values: Map<String, String>,
+    )
+    @Volatile private var cached: AccountPrefs? = null
+
+    fun invalidateAccountValues() { cached = null }
+
+    /** 合并首页同一轮布局和续做读取，换账号/家庭或重新登录不复用。 */
+    internal suspend fun accountValues(env: AppEnvironment, userId: Long): Map<String, String>? {
+        val generation = env.session.sessionGeneration
+        val storeId = System.identityHashCode(env.session)
+        fun current() = env.session.sessionGeneration == generation && env.session.currentUserSnapshot()?.id == userId
+        return reads.withLock {
+            if (!current()) return@withLock null
+            cached?.takeIf {
+                it.storeId == storeId && it.userId == userId && it.generation == generation &&
+                    System.nanoTime() - it.fetchedAt in 0L..2_000_000_000L
+            }?.let { return@withLock it.values }
+            val values = try {
+                env.api.get<Map<String, String>>("/user-pref")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@withLock null
+            }
+            if (!current()) return@withLock null
+            cached = AccountPrefs(storeId, userId, generation, System.nanoTime(), values)
+            values
+        }
     }
 
-    /** 进页面与账号对齐一次:账号有就覆盖本机(未动过布局时),账号没有就上传本机。 */
-    suspend fun syncRemote(context: Context, env: AppEnvironment, localKey: String, serverKey: String, userId: Long?): String? {
+    fun read(context: Context, key: String, userId: Long?): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(cacheKey(key, userId), null)
+
+    /** 与 Web userPref.js 一致，获取失败不能视作账号无存档。离线编辑优先在下次进入时补传。 */
+    suspend fun syncRemote(
+        context: Context,
+        env: AppEnvironment,
+        localKey: String,
+        serverKey: String,
+        userId: Long?,
+        validate: ((String) -> Boolean)? = null,
+    ): String? {
         if (userId == null) return null
-        val remoteMap = runCatching { env.api.get<Map<String, String>>("/user-pref") }.getOrNull()
-        val remote = remoteMap?.get(serverKey)
-        val local = read(context, localKey)
-        if (!remote.isNullOrBlank()) return remote
-        if (!local.isNullOrBlank()) upload(env, serverKey, local)
-        return null
+        val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val key = cacheKey(localKey, userId)
+        val before = sp.getString(key, null)
+        val generation = env.session.sessionGeneration
+        val values = accountValues(env, userId) ?: return null
+        val remote = values[serverKey]?.takeIf { it.isNotBlank() }
+        if (env.session.sessionGeneration != generation || env.session.currentUserSnapshot()?.id != userId) return null
+        if (sp.getString(key, null) != before) return null
+        if (!before.isNullOrBlank() && (remote == null || sp.getBoolean("$key:pending", false))) {
+            if (remote != before) {
+                sp.edit().putBoolean("$key:pending", true).apply()
+                upload(context, env, key, serverKey, before, userId, generation)
+            } else {
+                sp.edit().remove("$key:pending").apply()
+            }
+            return null
+        }
+        if (remote == null || remote == before) return null
+        val valid = when (serverKey) {
+            WARM_SERVER -> parseWarmLayout(remote) != null
+            DESKTOP_SERVER -> parseDesktopLayout(remote) != null
+            else -> validate?.invoke(remote) == true
+        }
+        if (!valid) return null
+        sp.edit().putString(key, remote).apply()
+        return remote
     }
 
     fun saveLocalAndRemote(
@@ -560,26 +624,45 @@ internal object HomePrefs {
         serverKey: String,
         value: String,
         userId: Long?,
+        debounceMillis: Long = 0,
     ) {
-        write(context, localKey, value)
+        if (env.session.currentUserSnapshot()?.id != userId) return
+        val key = cacheKey(localKey, userId)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(key, value)
+            .putBoolean("$key:pending", userId != null)
+            .apply()
         if (userId != null) {
+            val generation = env.session.sessionGeneration
             scope.launch(Dispatchers.IO) {
-                runCatching {
-                    env.api.put<Unit, Map<String, String>>(
-                        "/user-pref",
-                        mapOf("key" to serverKey, "value" to value),
-                    )
-                }
+                if (debounceMillis > 0) kotlinx.coroutines.delay(debounceMillis)
+                upload(context, env, key, serverKey, value, userId, generation)
             }
         }
     }
 
-    private suspend fun upload(env: AppEnvironment, serverKey: String, value: String) {
-        runCatching {
-            env.api.put<Unit, Map<String, String>>(
-                "/user-pref",
-                mapOf("key" to serverKey, "value" to value),
-            )
+    private suspend fun upload(
+        context: Context,
+        env: AppEnvironment,
+        key: String,
+        serverKey: String,
+        value: String,
+        userId: Long,
+        generation: Long,
+    ) = writes.withLock {
+        val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // 账号切换或连续拖拽时，排队中的旧版本不再提交。
+        if (env.session.sessionGeneration != generation || env.session.currentUserSnapshot()?.id != userId ||
+            value != sp.getString(key, null) || !sp.getBoolean("$key:pending", false)
+        ) return@withLock
+        try {
+            env.api.put<Unit, Map<String, String>>("/user-pref", mapOf("key" to serverKey, "value" to value))
+            cached = null
+            if (value == sp.getString(key, null)) sp.edit().remove("$key:pending").apply()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 保留 pending，下次拉取成功时重试。
         }
     }
 }
@@ -786,8 +869,8 @@ internal fun parseWarmLayout(raw: String?): List<WarmLayoutEntry>? {
                 is JsonObject -> {
                     val id = (el["id"] as? JsonPrimitive)?.contentOrNull ?: return@forEach
                     val def = WARM_WIDGET_BY_ID[id]
-                    val span = (el["span"] as? JsonPrimitive)?.intOrNull ?: def?.span ?: 4
-                    val row = (el["row"] as? JsonPrimitive)?.intOrNull ?: def?.row ?: 2
+                    val span = (el["span"] as? JsonPrimitive)?.intOrNull?.takeIf { it in WARM_ALLOWED_SPANS } ?: def?.span ?: 4
+                    val row = (el["row"] as? JsonPrimitive)?.intOrNull?.takeIf { it in WARM_ALLOWED_ROWS } ?: def?.row ?: 2
                     val featured = (el["featured"] as? JsonPrimitive)?.booleanOrNull ?: false
                     val entry = WarmLayoutEntry(id, span, row, featured)
                     if (resolveWarmWidget(entry) != null) out += entry
@@ -795,7 +878,7 @@ internal fun parseWarmLayout(raw: String?): List<WarmLayoutEntry>? {
                 else -> Unit
             }
         }
-        out.takeIf { it.isNotEmpty() }
+        out.distinctBy { it.id }.takeIf { it.isNotEmpty() }
     }.getOrNull()
 }
 

@@ -101,6 +101,7 @@ struct AchievementsView: View {
         .ihomyPageBackground(palette)
         .navigationTitle("成就墙")
         .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await load() }
         .task {
             await load()
         }
@@ -154,12 +155,13 @@ struct AchievementsView: View {
     // MARK: - 数据加载
 
     private func load() async {
-        guard isLoggedIn else { return }
+        guard isLoggedIn, !loading else { return }
         loading = true
         loadError = false
         defer { loading = false }
         do {
             let data: AchievementsOverview = try await env.api.get("/achievements")
+            guard !Task.isCancelled else { return }
             if let newSummary = data.summary {
                 summary = newSummary
             }

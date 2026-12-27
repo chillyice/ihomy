@@ -105,6 +105,8 @@ struct CinemaMediaPlayerView: View {
     @State private var loadTask: Task<Void, Never>?
     @State private var subtitleTask: Task<Void, Never>?
     @State private var closing = false
+    @State private var playbackGeneration: Int?
+    @State private var didPlay = false
 
     private var palette: ThemePalette { env.theme.palette }
     private var ticksPerSecond: Double { 10_000_000 }
@@ -190,6 +192,7 @@ struct CinemaMediaPlayerView: View {
         }
         .background(palette.card.ignoresSafeArea())
         .task {
+            playbackGeneration = env.session.sessionGeneration
             configureAudioSession()
             await load(atTicks: nil, burnInIdx: nil, preferredIdx: nil)
         }
@@ -204,7 +207,18 @@ struct CinemaMediaPlayerView: View {
         .onDisappear {
             loadTask?.cancel()
             subtitleTask?.cancel()
+            if !closing { reportFinalProgress() }
             teardownPlayer()
+            if let generation = playbackGeneration, didPlay || finished {
+                let series = item.seriesName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let isEpisode = item.seriesId?.isEmpty == false || !series.isEmpty
+                let code = String(format: "S%02dE%02d", item.seasonNumber ?? 1, item.episodeNumber ?? 1)
+                RecentDoingSync.record(env, generation: generation, kind: "CINEMA",
+                                       id: workId.isEmpty ? item.workId : workId,
+                                       title: series.isEmpty ? item.displayName : series,
+                                       episodeId: isEpisode ? item.id : nil,
+                                       episodeCode: isEpisode ? code : nil)
+            }
         }
     }
 
@@ -459,6 +473,7 @@ struct CinemaMediaPlayerView: View {
         guard !closing else { return }
         let seconds = player.currentTime().seconds
         guard seconds.isFinite else { return }
+        if player.timeControlStatus == .playing && seconds > 0 { didPlay = true }
         let duration = player.currentItem?.duration.seconds ?? 0
         let durationReady = duration.isFinite && duration > 0
         if !hasSeeked, seekTargetSeconds > 0, player.currentItem?.status == .readyToPlay || durationReady {
@@ -506,6 +521,7 @@ struct CinemaMediaPlayerView: View {
         guard !itemId.isEmpty else { return }
         let body = CinemaProgressRequest(positionTicks: ticks, played: played)
         Task {
+            guard playbackGeneration == env.session.sessionGeneration else { return }
             let _: EmptyData? = try? await env.api.post("/media/works/\(itemId)/progress", body: body)
         }
     }

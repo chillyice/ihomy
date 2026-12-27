@@ -220,7 +220,7 @@ private sealed interface DecodedImage {
     data object Failed : DecodedImage
 }
 
-private const val AI_ALBUM_NAME = "AI 生图"
+internal const val AI_ALBUM_NAME = "AI 生图"
 private const val WEATHER_BG_PREFS = "ihomy.weather_bg"
 private const val WEATHER_BG_KEY = "ihomy:weather-bg-config:v1"
 
@@ -1312,8 +1312,8 @@ private fun AiSelect(
     val palette = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
-    val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
-    val inputBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
+    val borderColor = palette.border
+    val inputBg = palette.card
     val placeholderColor = if (palette.isDark) {
         Color(0xFFE8DCC8).copy(alpha = 0.35f)
     } else {
@@ -1396,8 +1396,8 @@ private fun AiStepper(
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
-    val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
-    val inputBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
+    val borderColor = palette.border
+    val inputBg = palette.card
     val buttonBg = if (palette.isDark) palette.card2 else Color(0xFFF5F7FA)
     val fg = if (enabled) palette.text else palette.text3
     Row(
@@ -1966,6 +1966,8 @@ private fun decodeBytesToBitmap(bytes: ByteArray, maxSide: Int = 1440): ImageBit
         bitmap.asImageBitmap()
     }.getOrNull()
 }
+
+internal fun weatherBackgroundEnabled(context: Context) = readWeatherBgConfig(context).enabled
 
 private fun readWeatherBgConfig(context: Context): WeatherBgConfig {
     return try {

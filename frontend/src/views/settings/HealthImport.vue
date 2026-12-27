@@ -4,21 +4,24 @@
      解析与归一全在浏览器里做(utils/health/appleHealthImport.js),只走既有的上报通道,
      数据落登录者本人,家庭成员照旧看不到。通用关联方式(上报令牌)在上面的「同步」卡。 -->
 <template>
-  <div ref="rootRef" class="card settings-card health-import" v-loading="phase === 'parse'">
-    <div class="section-label">{{ $t('settings.health.importTitle') }}</div>
+  <div ref="rootRef" class="card settings-card health-import" :data-import-phase="phase" :aria-busy="busy">
+    <div class="section-label">{{ $t(standalone ? 'device.healthImportTitle' : 'settings.health.importTitle') }}</div>
+    <p class="import-hint">{{ $t('device.healthImportLocal', { name: accountName }) }}</p>
 
     <div class="import-row">
-      <el-button type="primary" :disabled="busy" @click="fileInput?.click()">
+      <el-button type="primary" :disabled="busy || !owner" @click="fileInput?.click()">
         <el-icon><UploadFilled /></el-icon>
         <span>{{ $t('settings.health.importPick') }}</span>
       </el-button>
       <span v-if="fileName" class="import-file">{{ fileName }}</span>
-      <input ref="fileInput" type="file" accept=".zip,.xml" hidden @change="onFile" />
+      <input :key="owner" ref="fileInput" type="file" accept=".zip,.xml" hidden @change="onFile" />
     </div>
 
-    <div v-if="phase === 'parse'" class="import-progress">
+    <el-alert v-if="fileError" :title="fileError" type="error" show-icon :closable="false" />
+    <div v-if="phase === 'parse'" class="import-progress" role="status">
       <el-progress :percentage="parsePercent" :stroke-width="8" :show-text="false" />
       <span class="import-note">{{ $t('settings.health.importParsing') }}</span>
+      <el-button text @click="reset">{{ $t('common.cancel') }}</el-button>
     </div>
 
     <template v-if="plan">
@@ -32,30 +35,37 @@
           $t('settings.health.importWorkouts', { count: plan.workoutRows })
         }}</el-tag>
       </div>
+      <p v-if="!result" class="import-hint">{{ $t('settings.health.importPlanHint') }}</p>
     </template>
 
-    <div v-if="phase === 'send'" class="import-progress">
+    <div v-if="phase === 'send'" class="import-progress" role="status">
       <el-progress :percentage="sendPercent" :stroke-width="8" :show-text="false" />
       <span class="import-note">{{ $t('settings.health.importSending', { done: sent, total }) }}</span>
     </div>
 
-    <div v-if="result" class="result-row">
-      <span class="result-label">{{ $t('settings.health.importResult') }}</span>
+    <div v-if="result" class="result-row" role="status">
+      <span class="result-label">{{ $t(result.failed ? 'settings.health.importResult' : 'settings.health.importCompleted') }}</span>
       <el-tag size="small" type="success">{{ $t('settings.health.accepted') }} {{ result.accepted }}</el-tag>
       <el-tag size="small" type="info">{{ $t('settings.health.duplicated') }} {{ result.duplicated }}</el-tag>
       <el-tag size="small" type="warning">{{ $t('settings.health.rejected') }} {{ result.rejected }}</el-tag>
       <el-tag size="small" type="info">{{ $t('settings.health.skipped') }} {{ result.skipped }}</el-tag>
-      <el-tag v-if="result.failed" size="small" type="danger">{{ $t('settings.health.importFailed', { count: result.failed }) }}</el-tag>
+      <el-tag v-if="result.failed" size="small" :type="result.paused ? 'warning' : 'danger'">{{
+        $t('device.healthRemaining', { count: result.failed })
+      }}</el-tag>
     </div>
-    <div v-if="result && result.message" class="share-tip reject-tip">{{ result.message }}</div>
+    <el-alert v-if="result?.message" :type="result.paused ? 'info' : 'error'" :title="result.message" show-icon :closable="false" />
 
     <div class="import-row">
       <el-button v-if="plan && !result" type="primary" :loading="phase === 'send'" @click="startImport">{{
         $t('settings.health.importStart')
       }}</el-button>
-      <el-button v-if="plan && !result" :disabled="phase === 'send'" @click="reset">{{ $t('common.cancel') }}</el-button>
+      <el-button v-if="plan && !result && phase !== 'send'" @click="reset">{{ $t('common.cancel') }}</el-button>
+      <el-button v-if="phase === 'send' && sent + 1 < total" :disabled="stopping" @click="stopping = true">{{
+        $t(stopping ? 'device.healthStopping' : 'device.healthStop')
+      }}</el-button>
       <el-button v-if="result?.failed" type="primary" :loading="phase === 'send'" @click="startImport">{{ $t('common.retry') }}</el-button>
-      <router-link v-if="result" to="/health">
+      <el-button v-if="result?.failed" @click="reset">{{ $t('common.cancel') }}</el-button>
+      <router-link v-if="result && !isHostedPage" to="/health">
         <el-button :type="result.failed ? 'default' : 'primary'">{{ $t('settings.health.importToReport') }}</el-button>
       </router-link>
     </div>
@@ -99,7 +109,9 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, watch, onBeforeUnmount, onMounted } from 'vue'
+import { useUserStore } from '@/stores/user'
+import { isHostedPage } from '@/native/hostSession'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { ArrowDown, Download, UploadFilled } from '@element-plus/icons-vue'
@@ -118,7 +130,11 @@ import {
   streamExportText,
 } from '@/utils/health/appleHealthImport'
 
+defineProps({ standalone: Boolean })
 const { t } = useI18n()
+const user = useUserStore()
+const owner = computed(() => (user.isLoggedIn && user.userInfo?.id ? [user.userInfo.id, user.userInfo.familyId].join(':') : ''))
+const accountName = computed(() => user.userInfo?.nickname || user.userInfo?.username || t('settings.cat.profile'))
 
 // 快捷指令只有 iPhone 用得上;iPad/桌面不显示,免得整段步骤白占屏
 const entryKind = healthEntryKind({
@@ -127,7 +143,7 @@ const entryKind = healthEntryKind({
   ua: typeof navigator === 'undefined' ? '' : navigator.userAgent,
   maxTouchPoints: typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints,
 })
-const showShortcut = computed(() => entryKind === HEALTH_ENTRY.IOS)
+const showShortcut = computed(() => !isHostedPage && entryKind === HEALTH_ENTRY.IOS)
 
 // 请求体示例与帮助页共用(utils/healthShortcut.js),这里有复制按钮直接取用
 const TPL_BODY = SHORTCUT_BODY
@@ -148,13 +164,17 @@ const ZIP_HINTS = {
 
 const rootRef = ref(null)
 const fileInput = ref(null)
+const fileError = ref('')
 const fileName = ref('')
 const phase = ref('idle') // idle | parse | plan | send
 const parsePercent = ref(0)
 const sendPercent = ref(0)
 const sent = ref(0)
 const total = ref(0)
-const plan = ref(null)
+const plan = shallowRef(null)
+const stopping = ref(false)
+let operation = null
+const active = (op) => op && op === operation && !op.signal.aborted && !!owner.value
 const result = ref(null)
 const shortcutOpen = ref(false)
 // 上传进度与累计结果:失败后重试从断点继续,已送达的批次不重发;换文件时由 reset 清空
@@ -184,10 +204,14 @@ const copyText = async (text) => {
 }
 
 const reset = () => {
+  operation?.abort()
+  operation = null
+  stopping.value = false
   phase.value = 'idle'
   plan.value = null
   result.value = null
   fileName.value = ''
+  fileError.value = ''
   parsePercent.value = 0
   sendPercent.value = 0
   sent.value = 0
@@ -196,35 +220,67 @@ const reset = () => {
   batchAcc = null
 }
 
+// 已选文件和剩余批次不跟随切家、账户切换或关闭导入窗口。
+watch(owner, reset, { flush: 'sync' })
+onMounted(() => {
+  window.addEventListener('pagehide', reset)
+  window.addEventListener('ihomy-close-health-import', reset)
+})
+onBeforeUnmount(() => {
+  reset()
+  window.removeEventListener('pagehide', reset)
+  window.removeEventListener('ihomy-close-health-import', reset)
+})
+
 /** 选文件后先只解析,把「要导多少」摆给用户看,再让他点开始 */
 const onFile = async (e) => {
   const file = e.target?.files?.[0]
   // 清掉 value:同一份文件改完再选一次也能触发 change
   if (e.target) e.target.value = ''
-  if (!file) return
+  if (!file || busy.value || !owner.value || e.target !== fileInput.value) return
   reset()
+  if (!/\.(zip|xml)$/i.test(file.name)) {
+    fileError.value = t('settings.health.importNoFile')
+    return
+  }
+  const op = new AbortController()
+  operation = op
   fileName.value = file.name
   phase.value = 'parse'
   try {
     const collector = createCollector()
     const stream = streamExportText(file, {
+      signal: op.signal,
       onProgress: (p) => {
+        if (!active(op)) return
         parsePercent.value = Math.min(99, Math.round(p * 100))
       },
     })
-    for await (const text of stream) feedChunk(collector, text)
+    let end = ''
+    for await (const text of stream) {
+      if (!active(op)) return
+      feedChunk(collector, text)
+      end = (end + text).trimEnd().slice(-48)
+    }
+    if (!active(op)) return
+    if (!/<\/HealthData\s*>$/.test(end)) {
+      reset()
+      fileError.value = t('device.healthIncomplete')
+      return
+    }
     parsePercent.value = 100
     const built = buildImportPlan(collector)
     if (!built) {
-      ElMessage.error(t('settings.health.importEmpty'))
       reset()
+      fileError.value = t('settings.health.importEmpty')
       return
     }
     plan.value = built
     phase.value = 'plan'
   } catch (err) {
-    ElMessage.error(errorText(err))
+    if (!active(op)) return
     reset()
+    fileError.value = errorText(err)
   }
 }
 
@@ -238,9 +294,12 @@ const requestBodyAt = (p, index) => {
 }
 
 const startImport = async () => {
-  if (!plan.value) return
+  const op = operation
+  if (!plan.value || busy.value || !active(op)) return
+  stopping.value = false
   if (!batchAcc) batchAcc = { accepted: 0, duplicated: 0, rejected: 0, skipped: 0, failed: 0, message: '' }
   const acc = batchAcc
+  acc.paused = false
 
   phase.value = 'send'
   total.value = plan.value.requests
@@ -249,11 +308,22 @@ const startImport = async () => {
   result.value = null
   try {
     while (batchCursor < total.value) {
-      const data = await healthApi.ingest({
-        provider: IMPORT_PROVIDER,
-        timezone: tzOffset(),
-        ...requestBodyAt(plan.value, batchCursor),
-      })
+      if (!active(op)) return
+      if (stopping.value) {
+        acc.failed = total.value - batchCursor
+        acc.paused = true
+        acc.message = t('device.healthStopped')
+        return
+      }
+      const data = await healthApi.ingest(
+        {
+          provider: IMPORT_PROVIDER,
+          timezone: tzOffset(),
+          ...requestBodyAt(plan.value, batchCursor),
+        },
+        { signal: op.signal, isBackgroundRead: () => true },
+      )
+      if (!active(op)) return
       acc.accepted += data?.accepted || 0
       acc.duplicated += data?.duplicated || 0
       acc.rejected += data?.rejected || 0
@@ -264,15 +334,17 @@ const startImport = async () => {
     }
     acc.failed = 0
     acc.message = ''
-    ElMessage.success(t('settings.health.importCompleted'))
   } catch (err) {
+    if (!active(op)) return
     // 中途断了也算一次结果:已受理的批次不会回滚,点重试从断点继续剩余批次
     acc.failed = Math.max(1, total.value - batchCursor)
-    acc.message = err?.message || ''
-    ElMessage.error(t('settings.health.importInterrupted', { message: acc.message || t('common.failed') }))
+    acc.message = t('settings.health.importInterrupted', { message: err?.message || t('common.failed') })
   } finally {
-    result.value = { ...acc }
-    phase.value = 'idle'
+    if (active(op)) {
+      result.value = { ...acc }
+      stopping.value = false
+      phase.value = 'idle'
+    }
   }
 }
 
@@ -289,6 +361,34 @@ defineExpose({ openShortcut })
 <style scoped>
 .health-import {
   margin-top: 16px;
+}
+.import-hint,
+.reject-tip {
+  margin: 10px 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.result-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0;
+}
+.result-row :deep(.el-tag) {
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.result-label {
+  font-size: 13px;
+}
+.import-row :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 .import-row {
   display: flex;
@@ -391,6 +491,18 @@ defineExpose({ openShortcut })
   overflow-x: auto;
 }
 @media (max-width: 640px) {
+  .import-progress {
+    flex-wrap: wrap;
+  }
+  .import-progress :deep(.el-progress) {
+    flex-basis: 100%;
+  }
+  .import-row :deep(.el-button) {
+    min-height: 44px;
+  }
+  .import-row a .el-button {
+    width: 100%;
+  }
   .import-row {
     align-items: stretch;
     flex-direction: column;

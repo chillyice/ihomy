@@ -285,7 +285,7 @@ internal fun BookLoanTab(
                         },
                     )
                     if (!cur.isGroup && cur.ledger.segments.size > 1) {
-                        LoanSegmentsCard(cur, isTablet)
+                        LoanSegmentsCard(cur)
                     }
                     if (cur.ledger.delta != null && cur.ledger.baseline != null) {
                         LoanCompareCard(cur)
@@ -347,7 +347,7 @@ internal fun BookLoanTab(
                     if (!cur.isGroup) moveEvent(cur, ve, period)
                 },
             )
-            LoanDetailCard(view = cur, isTablet = isTablet)
+            LoanDetailCard(view = cur)
         }
     }
 

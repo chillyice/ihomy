@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 // 文案来源: frontend/src/i18n/zh-CN.js(music / common / storage)
 // 原生端当前没有 i18n 框架,这里集中维护与 Web zh-CN 完全一致的字符串,避免页面内散落硬编码。
 internal object MusicText {
-    const val pageTitle = "音乐"
+    const val pageTitle = "背景音乐"
     const val guestEmpty = "登录后即可使用家庭音乐库"
     const val uploadBtn = "选择音乐"
     const val uploaded = "音乐上传成功，请点击保存生效"

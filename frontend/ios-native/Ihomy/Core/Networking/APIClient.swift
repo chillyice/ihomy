@@ -6,6 +6,9 @@ final class APIClient {
     private let http: HTTPClient
     private let session: SessionStore
 
+    // 注入的隔离 HTTP 环境不能把演示令牌带到线上 WebSocket。
+    var usesSiteOrigin: Bool { AppConfig.isSameOrigin(http.baseURL) }
+
     init(http: HTTPClient, session: SessionStore) {
         self.http = http
         self.session = session
@@ -100,9 +103,12 @@ final class APIClient {
     }
 
     private func authorized<T>(_ operation: (String) async throws -> T) async throws -> T {
+        let generation = session.sessionGeneration
         do {
             return try await performAuthorized(operation)
         } catch let error as APIError {
+            guard generation == session.sessionGeneration else { throw CancellationError() }
+            if !Task.isCancelled { session.accountGate.report(error) }
             if !Task.isCancelled { ClientDiagnostics.shared.recordAPI(error) }
             throw error
         }
@@ -110,7 +116,7 @@ final class APIClient {
 
     private func performAuthorized<T>(_ operation: (String) async throws -> T) async throws -> T {
         let generation = session.sessionGeneration
-        guard let sentToken = await session.validAccessToken() else {
+        guard let sentToken = try await session.accessTokenForRequest() else {
             throw APIError.business(code: 401, message: "登录状态已失效，请重新登录")
         }
         guard generation == session.sessionGeneration else { throw CancellationError() }
@@ -119,7 +125,7 @@ final class APIClient {
             result = try await operation(sentToken)
         } catch let error as APIError where error.isUnauthorized {
             guard generation == session.sessionGeneration else { throw CancellationError() }
-            guard let renewed = await session.refreshAfterUnauthorized(sentToken: sentToken) else {
+            guard let renewed = try await session.refreshForRequest(sentToken: sentToken) else {
                 throw error
             }
             guard generation == session.sessionGeneration else { throw CancellationError() }

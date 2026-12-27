@@ -125,11 +125,35 @@ def check_switch(token, matrix):
                 'Failed to return to the primary household')
 
 
+def fixture_agreement(key, credentials, session):
+    """Simulate the explicit consent flow only for this test server's nine fictional users."""
+    uid = PROFILES[key][0]
+    email = f'qa-{key}@automation.invalid'
+    require(re.fullmatch(r'http://127\.0\.0\.1:[1-9]\d{3,4}', BASE) and credentials['baseUrl'] == BASE,
+            'Invalid isolated instance')
+    user = session['user']
+    require(user['id'] == uid and user.get('username') == f'qa-{key}' and
+            any(a['email'] == email for a in credentials['accounts']), 'Expected the isolated fixture user')
+    token = session['accessToken']
+    agreement = success('/store/agreement', token=token)
+    require(agreement['userId'] == uid, 'Wrong agreement subject')
+    if agreement['accepted'] is True:
+        return
+    status, result = api('/auth/me', token=token)
+    require(status == 403 and result.get('code') == 40322, 'New policy must block normal requests')
+    doc = agreement['policy']['agreement']
+    require(doc.get('edition') and doc.get('version') and all(doc['sections'].get(lang) for lang in ('zh-CN', 'en')),
+            'Incomplete test document')
+    success('/store/agreement', token=token, body={'accepted': True, 'version': doc['version']})
+    require(success('/store/agreement', token=token)['accepted'] is True, 'Missing test consent')
+
+
 def check_account(key, account, credentials, matrix):
     uid, role, family, level = PROFILES[key]
     email = account['email']
     session = success('/auth/login', body={'email': email, 'password': credentials['password'],
                       'captchaId': success('/auth/captcha')['captchaId'], 'captchaCode': credentials['captcha']})
+    fixture_agreement(key, credentials, session)
     if key == 'multi' and session['user']['familyId'] == 73002:
         session = switch(session['accessToken'], 73001)
     token, user = session['accessToken'], session['user']

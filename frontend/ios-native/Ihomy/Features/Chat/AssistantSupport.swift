@@ -430,6 +430,7 @@ enum AssistantPathGuard {
         ("recycle", "/recycle"),
     ].sorted { $0.path.count > $1.path.count }
 
+    @MainActor
     static func safePath(_ raw: String?, env: AppEnvironment) -> String {
         let userId = env.session.user?.id
         return safePath(raw, userId: userId, mode: WarmFeatureGateVisibility.displayMode(userId: userId))

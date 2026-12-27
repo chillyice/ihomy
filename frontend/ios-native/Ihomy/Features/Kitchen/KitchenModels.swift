@@ -64,6 +64,11 @@ struct KitchenMenuResponse: Decodable {
 }
 
 struct KitchenRecipeDetail: Decodable, Identifiable, Equatable {
+    func canEdit(viewer: Int64?, owner: Bool) -> Bool {
+        guard id > 0, let viewer, viewer > 0 else { return false }
+        return owner || authorId == viewer
+    }
+
     let id: Int64
     let name: String
     let coverImage: String?
@@ -250,6 +255,11 @@ enum KitchenDict {
 
 struct KitchenIngredientItem: Decodable, Identifiable, Equatable {
     let id: Int64
+    let familyId: Int64?
+    let createdBy: Int64?
+    let visibility: String?
+    let aliases: String?
+    let position: String?
     let name: String
     let imageUrl: String
     let quantity: Double?
@@ -268,6 +278,7 @@ struct KitchenIngredientItem: Decodable, Identifiable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, image_url, quantity, unit, note, stored_at
+        case family_id, created_by, visibility, aliases, position
         case shelf_life, shelf_life_unit, furniture_id, room_id, house_id
         case furniture_name, room_name, house_name, type
     }
@@ -277,6 +288,11 @@ struct KitchenIngredientItem: Decodable, Identifiable, Equatable {
         id = kitchenDecodeInt64(c, .id) ?? 0
         name = kitchenDecodeString(c, .name) ?? ""
         imageUrl = kitchenDecodeString(c, .image_url) ?? ""
+        familyId = kitchenDecodeInt64(c, .family_id)
+        createdBy = kitchenDecodeInt64(c, .created_by)
+        visibility = kitchenDecodeString(c, .visibility)
+        aliases = kitchenDecodeString(c, .aliases)
+        position = kitchenDecodeString(c, .position)
         quantity = kitchenDecodeDouble(c, .quantity)
         unit = kitchenDecodeString(c, .unit) ?? ""
         note = kitchenDecodeString(c, .note) ?? ""
@@ -330,6 +346,8 @@ struct KitchenWarnInfo: Equatable {
 
 struct KitchenItemSaveRequest: Encodable {
     let name: String
+    let aliases: String?
+    let position: String?
     let imageUrl: String
     let type: String
     let quantity: Double?
@@ -349,15 +367,17 @@ struct KitchenTakeRequest: Encodable {
 
 struct KitchenHouse: Decodable, Identifiable, Equatable {
     let id: Int64
+    let familyId: Int64?
     let name: String
 
     private enum CodingKeys: String, CodingKey {
-        case id, name
+        case id, name, familyId
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = kitchenDecodeInt64(c, .id) ?? 0
+        familyId = kitchenDecodeInt64(c, .familyId)
         name = kitchenDecodeString(c, .name) ?? ""
     }
 }
@@ -522,6 +542,7 @@ func kitchenEncodeJSONArray<T: Encodable>(_ items: [T]) -> String {
 
 // MARK: - 路由与回退辅助
 
+@MainActor
 func kitchenPush(env: AppEnvironment, route: NativeRoute) {
     if env.layout.isMobileLayout {
         env.router.pushMobile(route)

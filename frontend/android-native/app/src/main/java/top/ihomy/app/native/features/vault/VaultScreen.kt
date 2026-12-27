@@ -41,7 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,12 +67,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.design.ChoiceChip
 import top.ihomy.app.nativeclient.core.design.EmptyState
+import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.EpAdaptiveGrid
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
@@ -163,6 +167,16 @@ private data class VaultFormState(
 
 private data class ClipboardEntry(val value: String, val job: Job)
 
+internal fun vaultWebAddress(input: String): String? {
+    val value = input.trim().takeIf { it.isNotEmpty() } ?: return null
+    val target = if ("://" in value) value else "https://$value"
+    val uri = runCatching { java.net.URI(target) }.getOrNull() ?: return null
+    return target.takeIf {
+        uri.scheme?.lowercase() in setOf("https", "http") &&
+            !uri.rawAuthority.isNullOrBlank() && '@' !in uri.rawAuthority
+    }
+}
+
 /** 家庭保险箱原生页:1:1 移植 vault/Vault.vue。 */
 @Composable
 fun VaultScreen(
@@ -172,6 +186,28 @@ fun VaultScreen(
     initialName: String? = null,
     initialUrl: String? = null,
     initialCategory: String? = null,
+) {
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val activity = context.findActivity()
+        activity?.let { ScreenFlags.setSecure(it, true) }
+        onDispose { activity?.let { ScreenFlags.setSecure(it, false) } }
+    }
+    val session = LocalEnvironment.current.session
+    val state by session.state.collectAsState()
+    val user = session.currentUserSnapshot()
+    key(state::class, user?.id, user?.familyId, user?.permissions, session.isOwner) {
+        VaultContent(onBack, initialCreate, initialName, initialUrl, initialCategory)
+    }
+}
+
+@Composable
+private fun VaultContent(
+    onBack: () -> Unit,
+    initialCreate: Boolean,
+    initialName: String?,
+    initialUrl: String?,
+    initialCategory: String?,
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -229,7 +265,13 @@ fun VaultScreen(
     fun writeClipboard(text: String): Boolean {
         val cm = clipboard ?: return false
         return try {
-            cm.setPrimaryClip(ClipData.newPlainText("ihomy-vault", text))
+            val clip = ClipData.newPlainText("ihomy-vault", text)
+            if (android.os.Build.VERSION.SDK_INT >= 24) {
+                clip.description.extras = android.os.PersistableBundle().apply {
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+            }
+            cm.setPrimaryClip(clip)
             true
         } catch (_: Exception) {
             false
@@ -241,7 +283,8 @@ fun VaultScreen(
         return try {
             val clip = cm.primaryClip ?: return null
             if (clip.itemCount == 0) return null
-            clip.getItemAt(0).coerceToText(context)?.toString()
+            if (clip.description.label?.toString() != "ihomy-vault") return null
+            clip.getItemAt(0).text?.toString()
         } catch (_: Exception) {
             null
         }
@@ -303,8 +346,7 @@ fun VaultScreen(
         }
         val ok = writeClipboard(plain)
         if (!ok) {
-            showReveal(item, plain)
-            toast(if (secret) "复制失败，保密内容已显示在卡片上，可再点一次复制或长按复制" else "复制失败，密码已显示在卡片上，可再点一次复制或长按复制")
+            toast("复制失败，请重试或选择查看")
             return false
         }
         scheduleClear("${if (secret) "sec" else "pw"}-${item.id}", plain)
@@ -350,13 +392,13 @@ fun VaultScreen(
                 unlockPassword = ""
                 unlockItem = null
                 if (action == "copy") copyPlain(item, plain) else showReveal(item, plain)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                unlockPassword = ""
                 val biz = e as? ApiError.Business
                 unlockError = when {
-                    biz?.code == 1003 -> {
-                        unlockPassword = ""
-                        "登录密码错误，请重新输入"
-                    }
+                    biz?.code == 1003 -> "登录密码错误，请重新输入"
                     biz?.code == 429 -> "密码验证失败次数过多，请稍后再试"
                     else -> (e as? ApiError)?.userMessage?.takeIf { it.isNotBlank() }
                         ?: if (isSecret(item)) "查看保密内容失败" else "查看密码失败"
@@ -379,17 +421,23 @@ fun VaultScreen(
         }
     }
 
+    var pendingLoad by remember { mutableStateOf<Job?>(null) }
     fun load() {
-        scope.launch {
-            loading = true
-            loadError = false
+        if (locked) return
+        pendingLoad?.cancel()
+        loading = true
+        loadError = false
+        revealed.keys.forEach { hideReveal(it) }
+        pendingLoad = scope.launch {
             try {
                 list = env.api.get<List<VaultItem>>("/vault/list")
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
+                list = emptyList()
                 loadError = true
-            } finally {
-                loading = false
             }
+            loading = false
         }
     }
 
@@ -398,9 +446,7 @@ fun VaultScreen(
         if (verifying) return
         val activity = context.findActivity()
         if (activity == null) {
-            LocalPrefs.setVaultLockEnabled(context, false)
-            locked = false
-            load()
+            toast("当前无法验证，请返回后重试")
             return
         }
         verifying = true
@@ -414,7 +460,6 @@ fun VaultScreen(
             if (result.isSuccess) {
                 LocalPrefs.markVaultUnlocked(context)
                 locked = false
-                load()
             }
         }
     }
@@ -467,11 +512,24 @@ fun VaultScreen(
         editorVisible = true
     }
 
+    fun closeEditor() {
+        editorVisible = false
+        form = VaultFormState()
+        tags = emptyList()
+        tagInput = ""
+        resetGenerator()
+    }
+
     fun onSave() {
-        if (saving) return
+        if (saving || !canManage) return
         val f = form
         if (f.name.trim().isEmpty()) {
             toast("请填写名称")
+            return
+        }
+        val allTags = (tags + tagInput.trim()).filter { it.isNotBlank() }.distinct().joinToString(",")
+        if (allTags.length > 200) {
+            toast("标签总长度不能超过 200 个字符")
             return
         }
         val secretKind = f.kind == "SECRET"
@@ -483,7 +541,7 @@ fun VaultScreen(
             password = if (secretKind) null else f.password,
             secret = if (secretKind) f.secret else null,
             url = if (secretKind) null else f.url,
-            tags = tags.joinToString(","),
+            tags = allTags,
             note = f.note,
             visibility = f.visibility,
         )
@@ -496,7 +554,7 @@ fun VaultScreen(
                     env.api.post<Long, VaultPayload>("/vault", payload)
                 }
                 toast("操作成功")
-                editorVisible = false
+                closeEditor()
                 load()
             } catch (_: Exception) {
                 toast("保存失败")
@@ -526,7 +584,7 @@ fun VaultScreen(
     }
 
     fun openUrl(raw: String) {
-        val target = if (raw.contains("://")) raw else "https://$raw"
+        val target = vaultWebAddress(raw) ?: return toast("请填写有效的网页地址")
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
         } catch (_: Exception) {
@@ -536,12 +594,12 @@ fun VaultScreen(
 
     var queryHandled by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        context.findActivity()?.let { ScreenFlags.setSecure(it, true) }
-        if (!locked) load()
+    LaunchedEffect(locked) {
+        if (locked) return@LaunchedEffect
+        load()
         if (!queryHandled) {
             queryHandled = true
-            if (!locked && initialCreate && canManage) {
+            if (initialCreate && canManage) {
                 openEditor(
                     item = null,
                     prefillName = initialName,
@@ -561,7 +619,6 @@ fun VaultScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            context.findActivity()?.let { ScreenFlags.setSecure(it, false) }
             if (locked) BiometricPromptManager.cancel()
             revealTimers.values.forEach { it.cancel() }
             revealTimers.clear()
@@ -644,8 +701,6 @@ fun VaultScreen(
     EpScaffold(
         title = "家庭保险箱",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/vault",
         onRefresh = { load() },
     ) {
         WebToolbar {
@@ -715,8 +770,8 @@ fun VaultScreen(
             ToolbarRight {
                 EpTabletToolbarActions(
                     title = "家庭保险箱",
-                    webPath = "/vault",
-                    onOpenWeb = onOpenWeb,
+                    webPath = null,
+                    onOpenWeb = null,
                     onRefresh = { load() },
                 )
                 if (filtered.isNotEmpty()) {
@@ -758,17 +813,7 @@ fun VaultScreen(
                     )
                 }
             }
-            loadError -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("加载失败", color = palette.text2, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    EpButton(text = "重试", onClick = { load() }, kind = EpButtonKind.Text, small = true)
-                }
-            }
+            loadError -> ErrorState(message = "保险箱加载失败", onRetry = { load() })
             !loading && list.isEmpty() -> {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
@@ -800,12 +845,12 @@ fun VaultScreen(
         }
         EpDialog(
             title = title,
-            onDismiss = { if (!saving) editorVisible = false },
+            onDismiss = { if (!saving) closeEditor() },
             width = 480.dp,
             footer = {
                 EpButton(
                     text = "取消",
-                    onClick = { editorVisible = false },
+                    onClick = { closeEditor() },
                     enabled = !saving,
                     dialog = true,
                 )
@@ -821,7 +866,7 @@ fun VaultScreen(
         ) {
             EpField("条目类型") {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row {
+                    FlowRow {
                         EpRadio(
                             label = "账号密码",
                             selected = form.kind == "CREDENTIAL",
@@ -867,7 +912,7 @@ fun VaultScreen(
                 }
             }
             EpField("谁能看到") {
-                Row {
+                FlowRow {
                     EpRadio(
                         label = "家庭成员都能看到",
                         selected = form.visibility == "FAMILY",
@@ -1113,6 +1158,7 @@ fun VaultScreen(
                     },
                     modifier = Modifier.focusRequester(unlockFocus),
                     placeholder = "请输入登录密码",
+                    enabled = !unlockLoading,
                     maxLength = 128,
                     password = true,
                     onSubmit = { submitUnlock() },
@@ -1505,13 +1551,7 @@ private fun VaultDropdown(
     val shape = RoundedCornerShape(if (compact) 10.dp else 10.dp)
     val height = if (compact) 28.dp else 38.dp
     val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
-    val bg = if (compact) {
-        palette.card
-    } else if (palette.isDark) {
-        Color.White.copy(alpha = 0.04f)
-    } else {
-        Color(0xFFFDFBF8)
-    }
+    val bg = palette.card
     val label = options.firstOrNull { it.first == value }?.second ?: value
     Box(modifier = modifier) {
         Row(

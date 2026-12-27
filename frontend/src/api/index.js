@@ -26,7 +26,7 @@ export const publicApi = {
   // 公历/农历互转:传 date 查该日农历,或传 { year, month, day, leap } 查对应公历;免登录
   calendarConvert: (params) => request.get('/public/calendar/convert', { params }),
   // 健康报表分享快照:免登录,凭令牌只看那一份冻结报告(失效即 404)
-  healthShared: (token) => request.get(`/public/health/share/${encodeURIComponent(token)}`),
+  healthShared: (token) => request.get(`/public/health/share/${encodeURIComponent(token)}`, { isBackgroundRead: () => true }),
 }
 
 // 每日内容:必应每日一图(后端代理)+ 每日知识(公开接口,游客可用)
@@ -328,10 +328,10 @@ export const weatherApi = {
 
 // 个人资料
 export const profileApi = {
-  get: () => request.get('/profile'),
+  get: (config) => request.get('/profile', config),
   update: (data) => request.put('/profile', data),
   changePassword: (data) => request.put('/profile/password', data),
-  label: () => request.get('/profile/label'),
+  label: (config) => request.get('/profile/label', config),
   saveLabel: (data) => request.put('/profile/label', data),
   removeLabel: () => request.delete('/profile/label'),
 }
@@ -1109,7 +1109,7 @@ export const iotApi = {
 // 健康数据(iOS 快捷指令 / Android 健康连接上报):令牌管理、隐私同意、查看审计与读侧趋势
 export const healthApi = {
   // 上报与自检(令牌或本人登录态均可)
-  ingest: (data) => request.post('/health/ingest', data),
+  ingest: (data, config) => request.post('/health/ingest', data, config),
   ping: () => request.get('/health/ping'),
   // 上报令牌:明文只在生成时返回一次
   tokens: () => request.get('/health/token'),

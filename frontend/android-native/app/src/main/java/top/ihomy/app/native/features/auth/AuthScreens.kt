@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import android.widget.Toast
+import java.lang.ref.WeakReference
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -20,7 +21,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,18 +57,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import top.ihomy.app.nativeclient.BuildConfig
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.features.main.VisitorAuthFrame
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.IhomyCard
@@ -74,14 +80,11 @@ import top.ihomy.app.nativeclient.core.design.IhomyWordmark
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PrimaryButton
-import top.ihomy.app.nativeclient.core.design.WebField
 import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.core.net.decodeEnvelopeData
 import top.ihomy.app.nativeclient.core.theme.Palette
 import top.ihomy.app.nativeclient.findActivity
-
-private val EMAIL_REGEX = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
 
 private enum class AuthScreen { Login, Register, Forgot, ResetPassword }
 
@@ -97,12 +100,12 @@ private data class AuthLink(
 
 /** 冷启动时只消费一次 Intent data，避免退出登录后重复进入旧的注册/重置链接。 */
 private object AuthLinkGate {
-    private var consumed: String? = null
+    private var consumed: WeakReference<Uri>? = null
 
     fun take(uri: Uri?): Uri? {
-        val key = uri?.toString() ?: return null
-        if (key == consumed) return null
-        consumed = key
+        if (uri == null || uri === consumed?.get()) return null
+        // 相同链接通过新的 Intent 再次打开时仍可用，不把重置令牌另存为进程级字符串。
+        consumed = WeakReference(uri)
         return uri
     }
 }
@@ -139,13 +142,6 @@ private fun parseAuthLink(uri: Uri?): AuthLink {
             else -> AuthLink()
         }
     }.getOrDefault(AuthLink())
-}
-
-private fun normalizeResetToken(raw: String): String {
-    val value = raw.trim()
-    if (!value.contains("token=")) return value
-    val token = value.substringAfter("token=", "").substringBefore('&').substringBefore('#').trim()
-    return runCatching { Uri.decode(token) }.getOrDefault(token).trim()
 }
 
 private fun decodeCaptchaImage(image: String): ImageBitmap? {
@@ -227,7 +223,7 @@ private fun AuthPage(
         palette.isDark -> Color.White.copy(alpha = 0.12f)
         else -> Color.White.copy(alpha = 0.5f)
     }
-    val cardShadow = if (palette.isDark) Color(0x66000000) else Color(0x263A2E22)
+    val cardShadow = if (palette.isDark) Color.Black else Color(0xAA3A2E22)
     val cardPadH = if (device.isPhone) 20.dp else 28.dp
     val cardPadV = if (device.isPhone) 24.dp else 32.dp
 
@@ -235,7 +231,6 @@ private fun AuthPage(
         modifier = Modifier
             .fillMaxSize()
             .background(pageBrush)
-            .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding(),
     ) {
@@ -243,11 +238,8 @@ private fun AuthPage(
         if (!palette.isWarm && !palette.isLiquid) {
             LoginBlobs(palette)
         }
-        val cardWidth = if (device.isPhone) {
-            minOf(maxWidth * 0.92f, 400.dp)
-        } else {
-            minOf(maxWidth - 32.dp, 400.dp)
-        }
+        val cardWidth = minOf(maxWidth - 32.dp, 400.dp).coerceAtLeast(0.dp)
+        val cardPaper = if (palette.isWarm) Modifier.paperGround(palette) else Modifier.background(cardBg)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -259,11 +251,11 @@ private fun AuthPage(
             Column(
                 modifier = Modifier
                     .width(cardWidth)
-                    .shadow(18.dp, cardShape, ambientColor = cardShadow, spotColor = cardShadow)
+                    .shadow(24.dp, cardShape, ambientColor = cardShadow, spotColor = cardShadow)
                     .clip(cardShape)
-                    .background(cardBg, cardShape)
+                    .then(cardPaper)
                     .border(1.dp, cardBorder, cardShape)
-                    .padding(horizontal = cardPadH, vertical = cardPadV),
+                    .padding(horizontal = cardPadH + 1.dp, vertical = cardPadV + 1.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -275,41 +267,14 @@ private fun AuthPage(
                 Text(
                     text = subtitle,
                     color = palette.text2,
+                    lineHeight = 20.sp,
+                    letterSpacing = 0.sp,
                     fontSize = 14.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
                 Spacer(Modifier.height(24.dp))
                 content()
             }
-        }
-    }
-}
-
-@Composable
-private fun AuthField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    placeholder: String? = null,
-    error: String? = null,
-    password: Boolean = false,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    imeAction: ImeAction = ImeAction.Next,
-) {
-    val palette = LocalPalette.current
-    Column(modifier = Modifier.fillMaxWidth()) {
-        WebField(
-            value = value,
-            onValueChange = onValueChange,
-            label = label,
-            placeholder = placeholder,
-            password = password,
-            keyboardType = keyboardType,
-            imeAction = imeAction,
-        )
-        if (error != null) {
-            Spacer(Modifier.height(3.dp))
-            Text(text = error, color = palette.danger, fontSize = 12.sp)
         }
     }
 }
@@ -323,51 +288,50 @@ private fun AuthCaptchaField(
     loading: Boolean,
     failed: Boolean,
     onRefresh: () -> Unit,
+    onSubmit: () -> Unit,
 ) {
     val palette = LocalPalette.current
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "验证码",
-            color = if (palette.isWarm) palette.text else palette.text2,
-            fontSize = 14.sp,
-            lineHeight = 22.sp,
-        )
-        Spacer(Modifier.height(2.dp))
+        RequiredLabel("验证码")
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
-            WebField(
+            AuthField(
                 value = value,
                 onValueChange = onValueChange,
-                label = "",
+                label = "验证码",
                 modifier = Modifier.weight(1f),
-                placeholder = "输入右侧验证码（测试环境固定 qwer）",
-                imeAction = ImeAction.Done,
+                placeholder = if (BuildConfig.DEBUG && Uri.parse(AppConfig.webOrigin).host in setOf("localhost", "127.0.0.1", "10.0.2.2")) {
+                    "输入右侧验证码（测试环境固定 qwer）"
+                } else "输入右侧验证码",
+                kind = AuthInput.Captcha,
+                error = error,
+                onSubmit = onSubmit,
             )
             Spacer(Modifier.width(10.dp))
             val captchaShape = RoundedCornerShape(4.dp)
             Box(
                 modifier = Modifier
                     .height(32.dp)
-                    .widthIn(min = 96.dp)
+                    .width(92.dp)
                     .clip(captchaShape)
                     .border(1.dp, palette.border, captchaShape)
-                    .clickable(enabled = !loading) { onRefresh() },
+                    .clickable(enabled = !loading, role = Role.Button, onClickLabel = "刷新验证码") { onRefresh() },
                 contentAlignment = Alignment.Center,
             ) {
                 if (bitmap != null) {
                     Image(
                         bitmap = bitmap,
                         contentDescription = "图形验证码",
-                        contentScale = ContentScale.FillHeight,
-                        modifier = Modifier.height(32.dp).widthIn(min = 96.dp),
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 } else {
                     Text(
                         text = when {
                             loading -> "加载中…"
-                            failed -> "加载失败，点击重试"
+                            failed -> "点击重试"
                             else -> "点击刷新"
                         },
                         color = palette.text2,
@@ -376,10 +340,6 @@ private fun AuthCaptchaField(
                     )
                 }
             }
-        }
-        if (error != null) {
-            Spacer(Modifier.height(3.dp))
-            Text(text = error, color = palette.danger, fontSize = 12.sp)
         }
     }
 }
@@ -395,15 +355,15 @@ private fun AuthSubmitButton(
     val device = LocalDeviceLayout.current
     val submitShape = RoundedCornerShape(12.dp)
     val canSubmit = enabled && !loading
-    val bg = if (enabled) palette.brand else palette.card2
+    val bg = if (enabled) palette.brand else palette.text.copy(alpha = 0.07f)
     val fg = if (enabled) palette.brandText else palette.text3
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (device.isPhone) 44.dp else 32.dp)
+            .heightIn(min = if (device.isPhone) 44.dp else 32.dp)
             .clip(submitShape)
             .background(bg, submitShape)
-            .clickable(enabled = canSubmit) { onClick() },
+            .clickable(enabled = canSubmit, role = Role.Button) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -422,6 +382,7 @@ private fun AuthSubmitButton(
                 text = text,
                 color = fg,
                 fontSize = 14.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.Medium,
             )
         }
@@ -435,42 +396,30 @@ private fun RegisterModeSelector(
     onSelect: (RegMode) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(8.dp)
     val options = listOf(
         RegMode.Create to "创建新家庭",
         RegMode.Join to "用邀请码加入",
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(36.dp)
-            .clip(shape)
-            .border(1.dp, palette.border, shape),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
         options.forEachIndexed { index, (item, label) ->
-            if (index > 0) {
-                Box(
-                    Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(palette.border),
-                )
-            }
             val active = item == mode
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(if (active) palette.brand else Color.Transparent)
-                    .clickable(enabled = enabled && !active) { onSelect(item) },
-                contentAlignment = Alignment.Center,
-            ) {
+            val radius = 4.dp
+            val shape = if (index == 0) RoundedCornerShape(topStart = radius, bottomStart = radius)
+                else RoundedCornerShape(topEnd = radius, bottomEnd = radius)
+            Box(Modifier.weight(1f)) {
                 Text(
                     text = label,
-                    color = if (active) palette.brandText else palette.text2,
-                    fontSize = 13.sp,
-                    fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                    color = if (active) palette.brandText else palette.text,
+                    fontSize = 14.sp,
+                    letterSpacing = 0.sp,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clip(shape)
+                        .background(if (active) palette.brand else Color.Transparent)
+                        .border(1.dp, if (active) palette.brand else palette.border, shape)
+                        .selectable(selected = active, enabled = enabled, role = Role.RadioButton) { onSelect(item) }
+                        .padding(horizontal = 15.dp, vertical = 6.dp),
                 )
             }
         }
@@ -492,8 +441,7 @@ private fun AuthToggle(
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onClick() }
-            .padding(vertical = 4.dp),
+            .clickable(enabled = enabled, role = Role.Button) { onClick() },
     )
 }
 
@@ -510,6 +458,7 @@ private fun LoginLinks(
         contentAlignment = Alignment.Center,
     ) {
         FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -534,10 +483,10 @@ private fun LoginLink(text: String, onClick: () -> Unit) {
         color = palette.text2,
         fontSize = 12.sp,
         lineHeight = 16.2.sp,
-        maxLines = 1,
+        letterSpacing = 0.sp,
         modifier = Modifier
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp),
     )
 }
 
@@ -556,6 +505,7 @@ fun LoginScreen(
     val palette = LocalPalette.current
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val autofill = LocalAutofillManager.current
     val scope = rememberCoroutineScope()
 
     val launchLink = remember {
@@ -585,6 +535,8 @@ fun LoginScreen(
     var inviteCode by remember { mutableStateOf(startInvite) }
 
     var forgotEmail by remember { mutableStateOf("") }
+    var forgotSent by remember { mutableStateOf(false) }
+    var manualReset by remember { mutableStateOf(false) }
     var resetToken by remember { mutableStateOf(startResetToken) }
     var resetPassword by remember { mutableStateOf("") }
     var resetConfirm by remember { mutableStateOf("") }
@@ -619,6 +571,7 @@ fun LoginScreen(
     fun refreshCaptcha() {
         val request = ++captchaRequest
         captchaLoading = true
+        captchaId = ""
         captchaFailed = false
         captchaBitmap = null
         captchaCode = ""
@@ -626,10 +579,10 @@ fun LoginScreen(
             try {
                 val captcha = env.session.fetchCaptcha()
                 if (request != captchaRequest) return@launch
-                captchaId = captcha.captchaId
                 val bitmap = decodeCaptchaImage(captcha.image)
-                captchaBitmap = bitmap
-                captchaFailed = bitmap == null
+                captchaFailed = bitmap == null || captcha.captchaId.isBlank()
+                captchaBitmap = if (captchaFailed) null else bitmap
+                captchaId = if (captchaFailed) "" else captcha.captchaId
             } catch (_: Exception) {
                 if (request == captchaRequest) {
                     captchaId = ""
@@ -663,6 +616,7 @@ fun LoginScreen(
 
     fun switchToLogin(clearEmail: Boolean) {
         if (loading) return
+        autofill?.cancel()
         clearErrors()
         password = ""
         confirmPassword = ""
@@ -678,6 +632,7 @@ fun LoginScreen(
 
     fun openRegister() {
         if (loading) return
+        autofill?.cancel()
         clearErrors()
         email = ""
         password = ""
@@ -691,16 +646,21 @@ fun LoginScreen(
 
     fun openForgot() {
         if (loading) return
+        autofill?.cancel()
         clearErrors()
-        forgotEmail = ""
+        forgotEmail = email.trim()
+        forgotSent = false
+        password = ""
         captchaCode = ""
         screen = AuthScreen.Forgot
     }
 
-    fun openResetPassword(token: String) {
+    fun enterManualReset() {
         if (loading) return
+        autofill?.cancel()
         clearErrors()
-        resetToken = token
+        manualReset = true
+        resetToken = ""
         resetPassword = ""
         resetConfirm = ""
         screen = AuthScreen.ResetPassword
@@ -708,6 +668,7 @@ fun LoginScreen(
 
     fun backToLogin() {
         if (loading) return
+        autofill?.cancel()
         clearErrors()
         resetToken = ""
         resetPassword = ""
@@ -715,18 +676,26 @@ fun LoginScreen(
         screen = AuthScreen.Login
     }
 
+    fun validateCaptcha(code: String): String? = when {
+        captchaLoading -> "验证码正在加载，请稍候"
+        captchaId.isBlank() || captchaFailed -> "请点击右侧图片重新加载验证码"
+        else -> authInputError(AuthInput.Captcha, code)
+    }
+
+    // 登录与注册复用输入回写。清除校验错误的同时保留用户本次输入。
+    fun editPassword(value: String) {
+        password = value
+        clearFieldError("password")
+    }
+
     fun submitLogin() {
         if (loading) return
         val trimmedEmail = email.trim()
         val trimmedCode = captchaCode.trim()
         val next = mutableMapOf<String, String>()
-        if (trimmedEmail.isEmpty()) {
-            next["email"] = "请输入注册邮箱"
-        } else if (!EMAIL_REGEX.matches(trimmedEmail)) {
-            next["email"] = "邮箱格式不正确"
-        }
-        if (password.isEmpty()) next["password"] = "请输入密码"
-        if (trimmedCode.isEmpty()) next["captcha"] = "请输入验证码"
+        authInputError(AuthInput.Email, trimmedEmail)?.let { next["email"] = it }
+        authInputError(AuthInput.Password, password)?.let { next["password"] = it }
+        validateCaptcha(trimmedCode)?.let { next["captcha"] = it }
         errors = next
         formError = null
         if (next.isNotEmpty()) return
@@ -734,6 +703,7 @@ fun LoginScreen(
         scope.launch {
             try {
                 env.session.login(trimmedEmail, password, captchaId, trimmedCode)
+                autofill?.commit()
                 Toast.makeText(context, "登录成功", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 formError = (e as? ApiError)?.userMessage ?: "登录失败，请稍后重试"
@@ -746,29 +716,21 @@ fun LoginScreen(
     }
 
     fun submitRegister() {
-        if (loading || privacyVersion.isBlank()) return
+        if (loading || privacyVersion.isBlank() || privacyVersion != policy?.agreement?.version) return
         val trimmedEmail = email.trim()
         val trimmedCode = captchaCode.trim()
         val trimmedInvite = inviteCode.trim()
         val joining = regMode == RegMode.Join
         val next = mutableMapOf<String, String>()
         if (joining) {
-            if (trimmedInvite.isEmpty()) next["inviteCode"] = "请输入邀请码"
-        } else if (familyName.trim().isEmpty()) {
-            next["familyName"] = "请输入家庭名称"
+            authInputError(AuthInput.InviteCode, trimmedInvite)?.let { next["inviteCode"] = it }
+        } else {
+            authInputError(AuthInput.FamilyName, familyName)?.let { next["familyName"] = it }
         }
-        if (trimmedEmail.isEmpty()) {
-            next["email"] = "请输入注册邮箱"
-        } else if (!EMAIL_REGEX.matches(trimmedEmail)) {
-            next["email"] = "邮箱格式不正确"
-        }
-        if (password.isEmpty()) next["password"] = "请输入密码"
-        if (confirmPassword.isEmpty()) {
-            next["confirmPassword"] = "请再次输入密码"
-        } else if (confirmPassword != password) {
-            next["confirmPassword"] = "两次输入的密码不一致"
-        }
-        if (trimmedCode.isEmpty()) next["captcha"] = "请输入验证码"
+        authInputError(AuthInput.NewEmail, trimmedEmail)?.let { next["email"] = it }
+        authInputError(AuthInput.NewPassword, password)?.let { next["password"] = it }
+        authInputError(AuthInput.Confirm, confirmPassword, password)?.let { next["confirmPassword"] = it }
+        validateCaptcha(trimmedCode)?.let { next["captcha"] = it }
         errors = next
         formError = null
         if (next.isNotEmpty()) return
@@ -783,10 +745,11 @@ fun LoginScreen(
                     put("confirmPassword", confirmPassword)
                     put("captchaId", captchaId)
                     put("captchaCode", trimmedCode)
-                    put("familyName", if (joining) "" else familyName)
+                    put("familyName", if (joining) "" else familyName.trim())
                     put("inviteCode", if (joining) trimmedInvite else "")
                 }.toString()
                 decodeEnvelopeData<Unit>(env.http.postJson("/auth/register", body))
+                autofill?.commit()
                 Toast.makeText(
                     context,
                     if (joining) "已加入家庭，请登录" else "家庭创建成功，请登录",
@@ -816,12 +779,8 @@ fun LoginScreen(
         val trimmedEmail = forgotEmail.trim()
         val trimmedCode = captchaCode.trim()
         val next = mutableMapOf<String, String>()
-        if (trimmedEmail.isEmpty()) {
-            next["forgotEmail"] = "请输入注册邮箱"
-        } else if (!EMAIL_REGEX.matches(trimmedEmail)) {
-            next["forgotEmail"] = "邮箱格式不正确"
-        }
-        if (trimmedCode.isEmpty()) next["captcha"] = "请输入验证码"
+        authInputError(AuthInput.Email, trimmedEmail)?.let { next["forgotEmail"] = it }
+        validateCaptcha(trimmedCode)?.let { next["captcha"] = it }
         errors = next
         formError = null
         if (next.isNotEmpty()) return
@@ -834,7 +793,7 @@ fun LoginScreen(
                     put("captchaCode", trimmedCode)
                 }.toString()
                 decodeEnvelopeData<Unit>(env.http.postJson("/auth/forgot-password", body))
-                Toast.makeText(context, "若该邮箱已注册，重置邮件已发送，请查收（30 分钟内有效）", Toast.LENGTH_SHORT).show()
+                forgotSent = true
                 refreshCaptcha()
             } catch (e: Exception) {
                 formError = (e as? ApiError)?.userMessage ?: "发送失败，请稍后重试"
@@ -847,13 +806,11 @@ fun LoginScreen(
 
     fun submitReset() {
         if (loading) return
-        val token = normalizeResetToken(resetToken)
+        val token = if (manualReset) normalizeResetToken(resetToken, AppConfig.webOrigin) else resetToken.trim()
         val next = mutableMapOf<String, String>()
-        if (token.isEmpty()) next["token"] = "请输入重置令牌"
-        if (resetPassword.length !in 6..30) next["resetPassword"] = "密码长度 6-30 位"
-        if (resetConfirm.isEmpty() || resetConfirm != resetPassword) {
-            next["resetConfirm"] = "两次输入的密码不一致"
-        }
+        if (token.isEmpty()) next["token"] = "请粘贴有效的重置链接或令牌"
+        authInputError(AuthInput.NewPassword, resetPassword)?.let { next["resetPassword"] = it }
+        authInputError(AuthInput.Confirm, resetConfirm, resetPassword)?.let { next["resetConfirm"] = it }
         errors = next
         formError = null
         if (next.isNotEmpty()) return
@@ -865,6 +822,7 @@ fun LoginScreen(
                     put("password", resetPassword)
                 }.toString()
                 decodeEnvelopeData<Unit>(env.http.postJson("/auth/reset-password", body))
+                autofill?.commit()
                 Toast.makeText(context, "密码已重置，请用新密码登录", Toast.LENGTH_SHORT).show()
                 resetToken = ""
                 resetPassword = ""
@@ -875,7 +833,18 @@ fun LoginScreen(
                 captchaCode = ""
                 screen = AuthScreen.Login
             } catch (e: Exception) {
-                formError = (e as? ApiError)?.userMessage ?: "重置失败，请稍后重试"
+                // RESET_TOKEN_INVALID 与网络错误、密码规则错误分开。一次性链接已失效时不再重复提交。
+                if (e is ApiError.Business && e.code == 1013) {
+                    autofill?.cancel()
+                    resetToken = ""
+                    resetPassword = ""
+                    resetConfirm = ""
+                    forgotSent = false
+                    screen = AuthScreen.Forgot
+                    formError = "重置链接无效或已过期，请重新申请重置邮件。"
+                } else {
+                    formError = (e as? ApiError)?.userMessage ?: "重置失败，请稍后重试"
+                }
             } finally {
                 loading = false
             }
@@ -891,7 +860,8 @@ fun LoginScreen(
         }
     }
 
-    BackHandler(enabled = screen != AuthScreen.Login && !loading) {
+    fun returnToLogin() {
+        if (loading) return
         clearErrors()
         when (screen) {
             AuthScreen.Register -> switchToLogin(clearEmail = true)
@@ -900,7 +870,11 @@ fun LoginScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BackHandler(enabled = screen != AuthScreen.Login) { returnToLogin() }
+    VisitorAuthFrame(
+        resetting = screen == AuthScreen.Forgot || screen == AuthScreen.ResetPassword,
+        onReturnToLogin = if (screen == AuthScreen.Login) null else ({ returnToLogin() }),
+    ) {
         when (screen) {
             AuthScreen.Login -> {
                 AuthPage(subtitle = "欢迎回家") {
@@ -913,21 +887,16 @@ fun LoginScreen(
                         label = "邮箱",
                         placeholder = "邮箱即登录账号",
                         error = errors["email"],
-                        keyboardType = KeyboardType.Email,
-                        imeAction = ImeAction.Next,
+                        kind = AuthInput.Email,
                     )
                     Spacer(Modifier.height(18.dp))
                     AuthField(
                         value = password,
-                        onValueChange = {
-                            password = it
-                            clearFieldError("password")
-                        },
+                        onValueChange = ::editPassword,
                         label = "密码",
                         placeholder = "请输入密码",
                         error = errors["password"],
-                        password = true,
-                        imeAction = ImeAction.Next,
+                        kind = AuthInput.Password,
                     )
                     Spacer(Modifier.height(18.dp))
                     AuthCaptchaField(
@@ -940,7 +909,8 @@ fun LoginScreen(
                         bitmap = captchaBitmap,
                         loading = captchaLoading,
                         failed = captchaFailed,
-                        onRefresh = { refreshCaptcha() },
+                        onRefresh = { if (!loading) refreshCaptcha() },
+                        onSubmit = { submitLogin() },
                     )
                     if (formError != null) {
                         Spacer(Modifier.height(8.dp))
@@ -951,7 +921,7 @@ fun LoginScreen(
                             lineHeight = 19.sp,
                         )
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(26.dp))
                     AuthSubmitButton(
                         text = "登录",
                         loading = loading,
@@ -996,7 +966,7 @@ fun LoginScreen(
                             label = "家庭名称",
                             placeholder = "如：张家的小院",
                             error = errors["familyName"],
-                            imeAction = ImeAction.Next,
+                            kind = AuthInput.FamilyName,
                         )
                     } else {
                         AuthField(
@@ -1008,7 +978,7 @@ fun LoginScreen(
                             label = "邀请码",
                             placeholder = "输入家人分享给你的邀请码",
                             error = errors["inviteCode"],
-                            imeAction = ImeAction.Next,
+                            kind = AuthInput.InviteCode,
                         )
                     }
                     Spacer(Modifier.height(18.dp))
@@ -1021,21 +991,16 @@ fun LoginScreen(
                         label = "邮箱",
                         placeholder = "邮箱即登录账号",
                         error = errors["email"],
-                        keyboardType = KeyboardType.Email,
-                        imeAction = ImeAction.Next,
+                        kind = AuthInput.NewEmail,
                     )
                     Spacer(Modifier.height(18.dp))
                     AuthField(
                         value = password,
-                        onValueChange = {
-                            password = it
-                            clearFieldError("password")
-                        },
+                        onValueChange = ::editPassword,
                         label = "密码",
                         placeholder = "请输入密码",
                         error = errors["password"],
-                        password = true,
-                        imeAction = ImeAction.Next,
+                        kind = AuthInput.NewPassword,
                     )
                     Spacer(Modifier.height(18.dp))
                     AuthField(
@@ -1047,8 +1012,8 @@ fun LoginScreen(
                         label = "确认密码",
                         placeholder = "请再次输入密码",
                         error = errors["confirmPassword"],
-                        password = true,
-                        imeAction = ImeAction.Next,
+                        kind = AuthInput.Confirm,
+                        matchingPassword = password,
                     )
                     Spacer(Modifier.height(18.dp))
                     AuthCaptchaField(
@@ -1061,7 +1026,8 @@ fun LoginScreen(
                         bitmap = captchaBitmap,
                         loading = captchaLoading,
                         failed = captchaFailed,
-                        onRefresh = { refreshCaptcha() },
+                        onRefresh = { if (!loading) refreshCaptcha() },
+                        onSubmit = { submitRegister() },
                     )
                     if (formError != null) {
                         Spacer(Modifier.height(8.dp))
@@ -1072,7 +1038,7 @@ fun LoginScreen(
                             lineHeight = 19.sp,
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(18.dp))
                     RegistrationAgreementSection(
                         policy = currentPolicy,
                         loading = policyLoading,
@@ -1087,7 +1053,7 @@ fun LoginScreen(
                         },
                         onRetry = { loadPolicy() },
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     AuthSubmitButton(
                         text = "注册",
                         loading = loading,
@@ -1104,7 +1070,8 @@ fun LoginScreen(
             AuthScreen.Forgot -> {
                 AuthPage(subtitle = "找回密码") {
                     Text(
-                        text = "输入注册邮箱，我们会发送一封含重置链接的邮件。",
+                        text = if (forgotSent) "若该邮箱已注册，重置邮件已发送，请查收（30 分钟内有效）。"
+                            else "输入注册邮箱，我们会发送一封含重置链接的邮件。",
                         color = palette.text2,
                         fontSize = 13.sp,
                         lineHeight = 22.sp,
@@ -1115,13 +1082,13 @@ fun LoginScreen(
                         value = forgotEmail,
                         onValueChange = {
                             forgotEmail = it
+                            forgotSent = false
                             clearFieldError("forgotEmail")
                         },
                         label = "邮箱",
                         placeholder = "邮箱即登录账号",
                         error = errors["forgotEmail"],
-                        keyboardType = KeyboardType.Email,
-                        imeAction = ImeAction.Next,
+                        kind = AuthInput.Email,
                     )
                     Spacer(Modifier.height(18.dp))
                     AuthCaptchaField(
@@ -1134,7 +1101,8 @@ fun LoginScreen(
                         bitmap = captchaBitmap,
                         loading = captchaLoading,
                         failed = captchaFailed,
-                        onRefresh = { refreshCaptcha() },
+                        onRefresh = { if (!loading) refreshCaptcha() },
+                        onSubmit = { submitForgot() },
                     )
                     if (formError != null) {
                         Spacer(Modifier.height(8.dp))
@@ -1145,46 +1113,38 @@ fun LoginScreen(
                             lineHeight = 19.sp,
                         )
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(26.dp))
                     AuthSubmitButton(
                         text = "发送重置邮件",
                         loading = loading,
                         enabled = true,
                         onClick = { submitForgot() },
                     )
-                    Spacer(Modifier.height(12.dp))
-                    AuthToggle("已有重置令牌？设置新密码", enabled = !loading) {
-                        openResetPassword("")
+                    if (forgotSent) {
+                        Spacer(Modifier.height(16.dp))
+                        AuthToggle("邮件链接打不开？手动粘贴链接", enabled = !loading) { enterManualReset() }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(18.dp))
                     AuthToggle("返回登录", enabled = !loading) { backToLogin() }
                 }
             }
 
             AuthScreen.ResetPassword -> {
                 AuthPage(subtitle = "设置新密码") {
-                    AuthField(
-                        value = resetToken,
-                        onValueChange = {
-                            resetToken = it
-                            clearFieldError("token")
-                        },
-                        label = "重置令牌",
-                        placeholder = "粘贴邮件中的重置令牌或完整重置链接",
-                        error = errors["token"],
-                        imeAction = ImeAction.Next,
-                    )
-                    if (resetToken.isBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "请从重置邮件中复制重置链接或令牌；通过链接打开时会自动填入。",
-                            color = palette.text2,
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            modifier = Modifier.fillMaxWidth(),
+                    if (manualReset) {
+                        AuthField(
+                            value = resetToken,
+                            onValueChange = {
+                                resetToken = it
+                                clearFieldError("token")
+                            },
+                            label = "重置链接",
+                            placeholder = "粘贴邮件中的重置令牌或完整重置链接",
+                            kind = AuthInput.Token,
+                            error = errors["token"],
                         )
+                        Spacer(Modifier.height(18.dp))
                     }
-                    Spacer(Modifier.height(18.dp))
                     AuthField(
                         value = resetPassword,
                         onValueChange = {
@@ -1194,8 +1154,7 @@ fun LoginScreen(
                         label = "新密码",
                         placeholder = "设置 6-30 位新密码",
                         error = errors["resetPassword"],
-                        password = true,
-                        imeAction = ImeAction.Next,
+                        kind = AuthInput.NewPassword,
                     )
                     Spacer(Modifier.height(18.dp))
                     AuthField(
@@ -1207,8 +1166,9 @@ fun LoginScreen(
                         label = "确认新密码",
                         placeholder = "请再次输入新密码",
                         error = errors["resetConfirm"],
-                        password = true,
-                        imeAction = ImeAction.Done,
+                        kind = AuthInput.Confirm,
+                        matchingPassword = resetPassword,
+                        onSubmit = { submitReset() },
                     )
                     if (formError != null) {
                         Spacer(Modifier.height(8.dp))
@@ -1219,7 +1179,7 @@ fun LoginScreen(
                             lineHeight = 19.sp,
                         )
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(26.dp))
                     AuthSubmitButton(
                         text = "确定重置",
                         loading = loading,

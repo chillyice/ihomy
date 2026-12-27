@@ -26,7 +26,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
@@ -51,6 +55,7 @@ import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EpTag
 import top.ihomy.app.nativeclient.core.design.EpTagKind
 import top.ihomy.app.nativeclient.core.design.EpTabs
+import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.SectionLabel
@@ -112,6 +117,22 @@ fun HealthScreen(
     initialTab: String? = null,
     initialMetric: String? = null,
 ) {
+    val session = LocalEnvironment.current.session
+    val state by session.state.collectAsState()
+    val user = session.currentUserSnapshot()
+    key(state::class, user?.id, user?.familyId) {
+        HealthContent(onBack, onOpenWeb, initialTab, initialMetric)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HealthContent(
+    onBack: () -> Unit,
+    onOpenWeb: (String, String) -> Unit,
+    initialTab: String?,
+    initialMetric: String?,
+) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val context = LocalContext.current
@@ -139,7 +160,10 @@ fun HealthScreen(
 
     var loading by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<HealthReport?>(null) }
-    var reportLoading by remember { mutableStateOf(false) }
+    var reportLoading by remember { mutableStateOf(true) }
+    var reportRequest by remember { mutableIntStateOf(0) }
+    var reportFailed by remember { mutableStateOf(false) }
+    var requestedDate by remember { mutableStateOf<String?>(null) }
     var reportPick by remember { mutableStateOf("") }
     var reportCards by remember { mutableStateOf(DEFAULT_CARDS) }
     var cardDialog by remember { mutableStateOf(false) }
@@ -149,6 +173,7 @@ fun HealthScreen(
     var sleepRange by remember { mutableStateOf(makeSleepRange("d30", today)) }
     var nights by remember { mutableStateOf<List<HealthSleepNight>>(emptyList()) }
     var nightsKey by remember { mutableStateOf("") }
+    var sleepFailed by remember { mutableStateOf(false) }
     var statsRows by remember { mutableStateOf<List<HealthSleepBucket>>(emptyList()) }
     var statsKey by remember { mutableStateOf("") }
     var statsLoading by remember { mutableStateOf(false) }
@@ -173,8 +198,10 @@ fun HealthScreen(
         )
     }
     var series by remember { mutableStateOf<Map<String, SeriesData>>(emptyMap()) }
+    var metricErrors by remember { mutableStateOf<Set<String>>(emptySet()) }
     var workouts by remember { mutableStateOf<List<HealthWorkoutItem>>(emptyList()) }
     var workoutKey by remember { mutableStateOf("") }
+    var workoutFailed by remember { mutableStateOf(false) }
     var workoutLoading by remember { mutableStateOf(false) }
     var customTarget by remember { mutableStateOf<String?>(null) }
 
@@ -192,17 +219,28 @@ fun HealthScreen(
 
     // ===================== 报表 =====================
     suspend fun loadReport(date: String?) {
+        val requestId = ++reportRequest
+        requestedDate = date?.take(10)
+        reportFailed = false
         reportLoading = true
         try {
             val query = mutableMapOf<String, String?>()
             if (reportCards.isNotEmpty()) query["cards"] = reportCards.joinToString(",")
             val target = date?.takeIf { it.isNotBlank() }
             if (target != null) query["date"] = target
-            val data = runCatching { env.api.get<HealthReport>("/health/report", query) }.getOrNull()
+            val data = env.api.get<HealthReport>("/health/report", query)
+            if (requestId != reportRequest) return
             report = data
-            reportPick = data?.anchorDate?.take(10).orEmpty()
+            reportPick = data.anchorDate?.take(10).orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (requestId == reportRequest) {
+                reportFailed = true
+                report = null
+            }
         } finally {
-            reportLoading = false
+            if (requestId == reportRequest) reportLoading = false
         }
     }
 
@@ -218,10 +256,16 @@ fun HealthScreen(
         val to = sleepRange.to
         val key = "$from|$to"
         if (nightsKey == key) return
-        val data = runCatching {
+        val data = try {
             env.api.get<HealthSleepListResponse>("/health/sleep", mapOf("from" to from, "to" to to))
-        }.getOrNull()
-        val items = data?.items.orEmpty().sortedBy { it.sleepDate.orEmpty() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (sleepRange.from == from && sleepRange.to == to) sleepFailed = true
+            return
+        }
+        if (sleepRange.from != from || sleepRange.to != to) return
+        val items = data.items.sortedBy { it.sleepDate.orEmpty() }
         nights = items
         nightsKey = key
         if (pickedId != null && items.none { it.id == pickedId }) resetDetail()
@@ -235,16 +279,19 @@ fun HealthScreen(
         if (statsKey == key) return
         statsLoading = true
         try {
-            val data = runCatching {
-                env.api.get<HealthSleepStatsResponse>(
-                    "/health/sleep/stats",
-                    mapOf("from" to from, "to" to to, "bucket" to bucket),
-                )
-            }.getOrNull()
-            statsRows = data?.buckets.orEmpty()
+            val data = env.api.get<HealthSleepStatsResponse>(
+                "/health/sleep/stats",
+                mapOf("from" to from, "to" to to, "bucket" to bucket),
+            )
+            if (sleepRange.from != from || sleepRange.to != to) return
+            statsRows = data.buckets
             statsKey = key
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (sleepRange.from == from && sleepRange.to == to) sleepFailed = true
         } finally {
-            statsLoading = false
+            if (sleepRange.from == from && sleepRange.to == to) statsLoading = false
         }
     }
 
@@ -253,11 +300,14 @@ fun HealthScreen(
         sleepDetail = null
         detailLoading = true
         try {
-            sleepDetail = runCatching {
-                env.api.get<HealthSleepStagesResponse>("/health/sleep/${night.id}/stages")
-            }.getOrNull()
+            val data = env.api.get<HealthSleepStagesResponse>("/health/sleep/${night.id}/stages")
+            if (pickedId == night.id) sleepDetail = data
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (pickedId == night.id) sleepFailed = true
         } finally {
-            detailLoading = false
+            if (pickedId == night.id) detailLoading = false
         }
     }
 
@@ -273,6 +323,9 @@ fun HealthScreen(
     }
 
     suspend fun loadSleep(force: Boolean = false) {
+        val requestedRange = sleepRange
+        sleepFailed = false
+        statsLoading = false
         if (force) {
             nightsKey = ""
             statsKey = ""
@@ -281,15 +334,18 @@ fun HealthScreen(
         val dayMode = sleepRange.key == "night" || span == 1
         if (dayMode) {
             loadNights()
-            ensurePickedDetail()
+            if (sleepRange == requestedRange && !sleepFailed) ensurePickedDetail()
             return
         }
         val hasSessions = span <= SESSION_MAX_DAYS
-        loadStats()
-        if (hasSessions) {
-            loadNights()
-        } else {
+        coroutineScope {
+            launch { loadStats() }
+            if (hasSessions) launch { loadNights() }
+        }
+        if (sleepRange != requestedRange || sleepFailed) return
+        if (!hasSessions) {
             nights = emptyList()
+            nightsKey = ""
             resetDetail()
         }
         ensurePickedDetail()
@@ -353,10 +409,16 @@ fun HealthScreen(
             "to" to range.to,
         )
         if (period == "POINT" && bucket == "DAY") query["bucket"] = "DAY"
-        val data = runCatching {
+        val data = try {
             env.api.get<HealthMetricResponse>("/health/metric", query)
-        }.getOrNull()
-        val points = data?.points.orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            metricErrors = metricErrors + key
+            return
+        }
+        metricErrors = metricErrors - key
+        val points = data.points
         val built = if (period == "POINT" && bucket == "POINT") {
             buildPointSeries(points, range)
         } else {
@@ -371,13 +433,19 @@ fun HealthScreen(
         if (!force && workoutKey == key) return
         workoutLoading = true
         try {
-            val data = runCatching {
-                env.api.get<HealthWorkoutResponse>("/health/workout", mapOf("from" to range.from, "to" to range.to))
-            }.getOrNull()
-            workouts = data?.items.orEmpty()
+            val data = env.api.get<HealthWorkoutResponse>(
+                "/health/workout", mapOf("from" to range.from, "to" to range.to),
+            )
+            if (range != metricRanges["activity"]) return
+            workouts = data.items
             workoutKey = key
+            workoutFailed = false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (range == metricRanges["activity"]) workoutFailed = true
         } finally {
-            workoutLoading = false
+            if (range == metricRanges["activity"]) workoutLoading = false
         }
     }
 
@@ -401,14 +469,15 @@ fun HealthScreen(
     }
 
     suspend fun loadCardPref() {
-        val local = prefs.getString(CARD_PREF_LOCAL, null)
+        val localKey = "$CARD_PREF_LOCAL:${env.session.currentUserSnapshot()?.id ?: return}"
+        val local = prefs.getString(localKey, null)
         val remoteMap = runCatching { env.api.get<Map<String, String>>("/user-pref") }.getOrNull()
         val remote = remoteMap?.get(CARD_PREF_SERVER)
         val raw = remote ?: local
         reportCards = parseCardsPref(raw)
         if (remote != null) {
-            prefs.edit().putString(CARD_PREF_LOCAL, remote).apply()
-        } else if (!local.isNullOrBlank()) {
+            prefs.edit().putString(localKey, remote).apply()
+        } else if (remoteMap != null && !local.isNullOrBlank()) {
             runCatching {
                 env.api.put<Unit, Map<String, String>>(
                     "/user-pref",
@@ -422,7 +491,7 @@ fun HealthScreen(
         val picked = sanitizeCards(draft)
         reportCards = picked
         val json = ApiEnvelopeParser.json.encodeToString(picked)
-        prefs.edit().putString(CARD_PREF_LOCAL, json).apply()
+        env.session.currentUserSnapshot()?.id?.let { prefs.edit().putString("$CARD_PREF_LOCAL:$it", json).apply() }
         cardDialog = false
         scope.launch {
             runCatching {
@@ -444,13 +513,17 @@ fun HealthScreen(
             workoutKey = ""
             resetDetail()
             coroutineScope {
-                launch { loadReport(reportPick.takeIf { it.isNotBlank() }) }
+                launch { loadReport(requestedDate) }
                 launch { refreshSeries("STEPS", "activity", force = true) }
                 launch { loadWorkouts(force = true) }
                 if (tab == "sleep") {
                     launch { loadSleep(force = true) }
                 } else if (tab in PANES) {
-                    launch { refreshSeries(selected[tab].orEmpty(), tab, force = true) }
+                    val pane = tab
+                    val metric = selected[pane].orEmpty()
+                    if (pane != "activity" || metric != "STEPS") {
+                        launch { refreshSeries(metric, pane, force = true) }
+                    }
                 }
             }
         } finally {
@@ -480,8 +553,8 @@ fun HealthScreen(
     }
 
     LaunchedEffect(Unit) {
+        launch { loadConsent() }
         loadCardPref()
-        loadConsent()
         reloadAll()
     }
 
@@ -504,7 +577,7 @@ fun HealthScreen(
                     HealthButton(
                         text = "分享",
                         onClick = { shareVisible = true },
-                        enabled = report != null,
+                        enabled = report != null && !reportLoading && !reportFailed,
                         leadingIcon = { tint ->
                             HealthElementIconView(
                                 icon = HealthElementIcon.Share,
@@ -550,6 +623,8 @@ fun HealthScreen(
             "report" -> ReportTabContent(
                 report = report,
                 reportLoading = reportLoading,
+                reportFailed = reportFailed,
+                onRetry = { scope.launch { loadReport(requestedDate) } },
                 reportPick = reportPick,
                 today = today,
                 onLoadLatest = { scope.launch { loadReport(null) } },
@@ -566,7 +641,9 @@ fun HealthScreen(
                 onSetup = { onOpenWeb("/settings?tab=health", "同步设置") },
             )
 
-            "sleep" -> SleepTabContent(
+            "sleep" -> if (sleepFailed) {
+                ErrorState(message = "睡眠数据加载失败", onRetry = { scope.launch { loadSleep(force = true) } })
+            } else SleepTabContent(
                 sleepRange = sleepRange,
                 nights = nights,
                 statsRows = statsRows,
@@ -591,13 +668,22 @@ fun HealthScreen(
                 val pane = tab
                 val range = metricRanges[pane] ?: makeRange("d14", 14, today)
                 val code = selected[pane].orEmpty()
-                val data = series[cacheKeyFor(code, range)] ?: EMPTY_SERIES
+                val key = cacheKeyFor(code, range)
+                val data = series[key] ?: EMPTY_SERIES
+                if (key in metricErrors || (pane == "activity" && workoutFailed)) {
+                    ErrorState(message = "部分健康数据加载失败", onRetry = {
+                        scope.launch {
+                            if (key in metricErrors) refreshSeries(code, pane, force = true)
+                            if (pane == "activity" && workoutFailed) loadWorkouts(force = true)
+                        }
+                    })
+                }
                 MetricTabContent(
                     pane = pane,
                     selectedCode = code,
                     range = range,
                     data = data,
-                    workouts = workouts,
+                    workouts = if (workoutKey == "${range.from}|${range.to}") workouts else emptyList(),
                     workoutLoading = workoutLoading,
                     onSelectCode = { next ->
                         selected = selected + (pane to next)
@@ -651,6 +737,8 @@ fun HealthScreen(
 private fun ReportTabContent(
     report: HealthReport?,
     reportLoading: Boolean,
+    reportFailed: Boolean,
+    onRetry: () -> Unit,
     reportPick: String,
     today: String,
     onLoadLatest: () -> Unit,
@@ -663,7 +751,11 @@ private fun ReportTabContent(
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
     var datePickerVisible by remember { mutableStateOf(false) }
-    val reportHasData = report?.cards?.any { it.hasData } == true
+    if (reportFailed) {
+        ErrorState(message = "健康报表加载失败，请重试", onRetry = onRetry)
+        return
+    }
+    val reportHasData = report?.hasSyncedData() == true
     if (!reportHasData && !reportLoading) {
         EpCard(
             modifier = Modifier.fillMaxWidth(),

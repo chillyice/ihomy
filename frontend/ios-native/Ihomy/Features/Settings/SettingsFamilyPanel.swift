@@ -138,7 +138,7 @@ struct SettingsFamilyPanel: View {
     @State private var auditItems: [SettingsShareAuditRow] = []
     @State private var auditTotal = 0
     @State private var auditPage = 1
-    @State private let auditSize = 10
+    private let auditSize = 10
     @State private var auditLoading = false
     @State private var confirmRevokeAll = false
 
@@ -1092,6 +1092,8 @@ struct SettingsFamilyPanel: View {
     // MARK: - 家庭切换 / 加入 / 创建
 
     private func switchFamily(_ membership: FamilyMembership) async {
+        guard busyFamilyId == nil else { return }
+        let generation = env.session.sessionGeneration
         busyFamilyId = membership.familyId
         defer { busyFamilyId = nil }
         do {
@@ -1099,7 +1101,9 @@ struct SettingsFamilyPanel: View {
                 "/auth/family/switch",
                 body: FamilySwitchRequest(familyId: membership.familyId, setDefault: nil)
             )
+            guard generation == env.session.sessionGeneration else { return }
             env.session.applySessionResponse(response)
+            env.resetMobileSessionCaches()
             env.router.reset()
             infoMessage = "已切换到「\(membership.name ?? "家庭")」"
             await loadAll()
@@ -1131,16 +1135,28 @@ struct SettingsFamilyPanel: View {
         errorText = nil
         defer { creatingFamily = false }
         do {
+            let generation = env.session.sessionGeneration
             let created: SettingsCreatedID = try await env.api.post("/family", body: SettingsCircleCreateRequest(name: trimmed))
-            if let id = created.id {
+            guard generation == env.session.sessionGeneration else { return }
+            guard let id = created.id else {
+                infoMessage = "家庭已创建，请在家庭列表中切换"
+                await loadAll()
+                return
+            }
+            do {
                 let response: TokenResponse = try await env.api.post(
                     "/auth/family/switch",
                     body: FamilySwitchRequest(familyId: id, setDefault: true)
                 )
+                guard generation == env.session.sessionGeneration else { return }
                 env.session.applySessionResponse(response)
+                env.resetMobileSessionCaches()
                 env.router.reset()
+                env.showMobileToast("已切换到新家庭", style: .success)
+            } catch {
+                infoMessage = "家庭已创建，请在家庭列表中重新切换"
+                await loadAll()
             }
-            infoMessage = "家庭创建成功,已切换到新家庭"
         } catch {
             errorText = "创建失败:\(apiMessage(error))"
         }

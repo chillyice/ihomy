@@ -1,43 +1,106 @@
 <template>
   <div class="page mm-page">
     <div class="mm-topbar">
-      <el-tooltip :content="$t('tools.mindmap.back')" placement="bottom">
-        <el-button :icon="ArrowLeft" circle size="small" @click="navigateBack(router)" />
+      <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.back')" placement="bottom">
+        <el-button :aria-label="$t('tools.mindmap.back')" :icon="ArrowLeft" circle size="small" @click="navigateBack(router)" />
       </el-tooltip>
       <div v-a11y-click class="mm-title" @click="rename">
         <span class="mm-title-text">{{ title }}</span>
         <el-icon class="mm-title-edit"><EditPen /></el-icon>
       </div>
       <div class="mm-tools">
-        <el-tooltip :content="$t('tools.mindmap.undo')" placement="bottom">
-          <el-button :icon="RefreshLeft" circle size="small" :disabled="!inited" @click="exec('BACK')" />
+        <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.undo')" placement="bottom">
+          <el-button
+            :aria-label="$t('tools.mindmap.undo')"
+            :icon="RefreshLeft"
+            circle
+            size="small"
+            :disabled="!inited"
+            @click="exec('BACK')"
+          />
         </el-tooltip>
-        <el-tooltip :content="$t('tools.mindmap.redo')" placement="bottom">
-          <el-button :icon="RefreshRight" circle size="small" :disabled="!inited" @click="exec('FORWARD')" />
+        <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.redo')" placement="bottom">
+          <el-button
+            :aria-label="$t('tools.mindmap.redo')"
+            :icon="RefreshRight"
+            circle
+            size="small"
+            :disabled="!inited"
+            @click="exec('FORWARD')"
+          />
         </el-tooltip>
-        <el-tooltip :content="$t('tools.mindmap.addChild')" placement="bottom">
-          <el-button :icon="CirclePlus" circle size="small" :disabled="!inited" @click="exec('INSERT_CHILD_NODE')" />
+        <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.addChild')" placement="bottom">
+          <el-button
+            :aria-label="$t('tools.mindmap.addChild')"
+            :icon="CirclePlus"
+            circle
+            size="small"
+            :disabled="!inited"
+            @click="exec('INSERT_CHILD_NODE')"
+          />
         </el-tooltip>
-        <el-tooltip :content="$t('tools.mindmap.addSibling')" placement="bottom">
-          <el-button :icon="Plus" circle size="small" :disabled="!inited" @click="exec('INSERT_NODE')" />
+        <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.addSibling')" placement="bottom">
+          <el-button
+            :aria-label="$t('tools.mindmap.addSibling')"
+            :icon="Plus"
+            circle
+            size="small"
+            :disabled="!inited"
+            @click="exec('INSERT_NODE')"
+          />
         </el-tooltip>
-        <el-tooltip :content="$t('tools.mindmap.removeNode')" placement="bottom">
-          <el-button :icon="Delete" circle size="small" :disabled="!inited" @click="exec('REMOVE_NODE')" />
+        <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.removeNode')" placement="bottom">
+          <el-button
+            :aria-label="$t('tools.mindmap.removeNode')"
+            :icon="Delete"
+            circle
+            size="small"
+            :disabled="!inited"
+            @click="exec('REMOVE_NODE')"
+          />
         </el-tooltip>
-        <el-tooltip :content="$t('tools.mindmap.center')" placement="bottom">
-          <el-button :icon="Aim" circle size="small" :disabled="!inited" @click="exec('CENTER_ROOT')" />
+        <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.center')" placement="bottom">
+          <el-button
+            :aria-label="$t('tools.mindmap.center')"
+            :icon="Aim"
+            circle
+            size="small"
+            :disabled="!inited"
+            @click="exec('CENTER_ROOT')"
+          />
         </el-tooltip>
-        <el-tooltip :content="$t('tools.mindmap.style')" placement="bottom">
-          <el-button :icon="Brush" circle size="small" :disabled="!inited || !activeNodes.length" @click="toggleStylePanel" />
+        <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.style')" placement="bottom">
+          <el-button
+            :aria-label="$t('tools.mindmap.style')"
+            :icon="Brush"
+            circle
+            size="small"
+            :disabled="!inited || !activeNodes.length"
+            @click="toggleStylePanel"
+          />
         </el-tooltip>
-        <el-tooltip :content="$t('tools.mindmap.search')" placement="bottom">
-          <el-button :icon="SearchIcon" circle size="small" :disabled="!inited" @click="openSearch" />
+        <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.search')" placement="bottom">
+          <el-button
+            :aria-label="$t('tools.mindmap.search')"
+            :icon="SearchIcon"
+            circle
+            size="small"
+            :disabled="!inited"
+            @click="openSearch"
+          />
         </el-tooltip>
-        <el-tooltip :content="$t('tools.mindmap.demonstrate')" placement="bottom">
-          <el-button :icon="CaretRight" circle size="small" :disabled="!inited" @click="enterDemonstrate" />
+        <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.demonstrate')" placement="bottom">
+          <el-button
+            :aria-label="$t('tools.mindmap.demonstrate')"
+            :icon="CaretRight"
+            circle
+            size="small"
+            :disabled="!inited"
+            @click="enterDemonstrate"
+          />
         </el-tooltip>
-        <el-tooltip :content="$t('tools.mindmap.history')" placement="bottom">
-          <el-button :icon="Clock" circle size="small" :disabled="!inited" @click="openHistory" />
+        <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.history')" placement="bottom">
+          <el-button :aria-label="$t('tools.mindmap.history')" :icon="Clock" circle size="small" :disabled="!inited" @click="openHistory" />
         </el-tooltip>
       </div>
       <div class="mm-right">
@@ -48,8 +111,15 @@
           <el-option v-for="th in themeOptions" :key="th.value" :label="th.label" :value="th.value" />
         </el-select>
         <!-- 深色编辑:只切换画布观感(背景/节点配色),作为编辑偏好本地保存,不写入脑图数据 -->
-        <el-tooltip :content="darkEdit ? $t('tools.mindmap.lightEdit') : $t('tools.mindmap.darkEdit')" placement="bottom">
-          <el-button :icon="darkEdit ? Sunny : Moon" circle size="small" :disabled="!inited" @click="toggleDarkEdit" />
+        <el-tooltip v-bind="commandTip" :content="darkEdit ? $t('tools.mindmap.lightEdit') : $t('tools.mindmap.darkEdit')" placement="top">
+          <el-button
+            :aria-label="darkEdit ? $t('tools.mindmap.lightEdit') : $t('tools.mindmap.darkEdit')"
+            :icon="darkEdit ? Sunny : Moon"
+            circle
+            size="small"
+            :disabled="!inited"
+            @click="toggleDarkEdit"
+          />
         </el-tooltip>
         <el-dropdown trigger="click" @command="onImport">
           <el-button size="small">
@@ -79,10 +149,10 @@
           </template>
         </el-dropdown>
         <span class="mm-save-state" :class="saveState">{{ saveStateText }}</span>
-        <el-button type="primary" size="small" :loading="saving" @click="saveNow">{{ $t('tools.mindmap.save') }}</el-button>
+        <el-button type="primary" size="small" :loading="saving" @click="saveNow()">{{ $t('tools.mindmap.save') }}</el-button>
       </div>
     </div>
-    <div ref="elRef" class="mm-canvas" @contextmenu.prevent>
+    <div ref="elRef" class="mm-canvas" :inert="!inited || applyingDocument" @contextmenu.prevent>
       <!-- 搜索替换栏 -->
       <div v-if="search.visible" class="mm-search card">
         <el-input
@@ -331,7 +401,9 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { useAppStore } from '@/stores/app'
+import { useDevice } from '@/composables/useDevice'
 import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -389,6 +461,13 @@ MindMap.usePlugin(RichText)
 defineMindmapThemes(MindMap)
 
 const { t } = useI18n()
+const { hasPointer } = useDevice()
+const commandTip = computed(() => ({
+  disabled: !hasPointer.value,
+  enterable: false,
+  showAfter: 350,
+  popperClass: 'mindmap-command-tip',
+}))
 const route = useRoute()
 const router = useRouter()
 
@@ -399,9 +478,16 @@ const searchInputRef = ref(null)
 const ctxMenuRef = ref(null)
 let mm = null
 let saveTimer = null
-let initing = false
+let observedTree = ''
+let activeSave = null
+let revision = 0
+let disposed = false
+const appStore = useAppStore()
+const generation = appStore.generation
+const activeSession = () => !disposed && generation === appStore.generation
 
 const inited = ref(false)
+const applyingDocument = ref(false)
 const title = ref('')
 const layout = ref('logicalStructure')
 const themeTemplate = ref('default')
@@ -459,7 +545,7 @@ const darkEdit = ref(storedDark === null ? document.documentElement.classList.co
 let userThemeConfig = {}
 
 // 渲染完成信号:库的渲染是异步 SVG 重绘,靠 node_tree_render_end 等待,超时兜底
-const waitRender = () =>
+const waitRender = (timeout = 240) =>
   new Promise((resolve) => {
     if (!mm) return resolve()
     let done = false
@@ -478,7 +564,7 @@ const waitRender = () =>
     } catch (e) {
       return resolve()
     }
-    setTimeout(finish, 240)
+    setTimeout(finish, timeout)
   })
 
 const applyCanvasTheme = () => {
@@ -996,10 +1082,12 @@ const load = async () => {
   try {
     record = await mindmapApi.detail(id)
   } catch (e) {
+    if (!activeSession()) return
     ElMessage.error(t('tools.mindmap.loadFailed'))
     router.replace({ name: 'MindMapList' })
     return
   }
+  if (!activeSession()) return
   title.value = record.title
   remoteUpdatedAt = record.updatedAt || ''
   let root = { data: { text: record.title, expand: true }, children: [] }
@@ -1021,8 +1109,31 @@ const load = async () => {
     }
   }
   await nextTick()
+  if (!activeSession() || !elRef.value) return
   init(root, theme)
-  inited.value = true
+  inited.value = await acceptRenderedTree()
+  if (inited.value) revealInitialBranches()
+}
+
+// 只在文档首次完成布局后调整。空 SVG 的位置没有意义，远端更新也不能抢走浏览位置。
+const revealInitialBranches = () => {
+  const box = elRef.value?.getBoundingClientRect()
+  const content = mm?.draw?.node?.getBoundingClientRect()
+  if (!box || !content?.width || !content.height) return
+  const pad = 16
+  const scale = Math.min(1, (box.width - pad * 2) / content.width, (box.height - pad * 2) / content.height)
+  // 过大的脑图保留根节点的可读字号，仍可使用缩放与平移探索分支。
+  if (scale < 0.8) return
+  if (
+    content.left >= box.left + pad &&
+    content.top >= box.top + pad &&
+    content.right <= box.right - pad &&
+    content.bottom <= box.bottom - pad
+  )
+    return
+  if (scale < 1) mm.view.setScale(scale)
+  const bounds = mm.draw.node.getBoundingClientRect()
+  mm.view.translateXY(box.left + (box.width - bounds.width) / 2 - bounds.left, box.top + (box.height - bounds.height) / 2 - bounds.top)
 }
 
 const init = (root, theme) => {
@@ -1033,7 +1144,7 @@ const init = (root, theme) => {
     layout: layout.value,
     theme: { template: themeTemplate.value, config: deepClone(userThemeConfig) },
   })
-  mm.on('data_change', () => scheduleSave())
+  mm.on('data_change', collectTreeChange)
   mm.on('node_active', (node, list) => {
     activeNodes.value = list || []
     if (stylePanel.visible) loadStyleForm()
@@ -1042,18 +1153,12 @@ const init = (root, theme) => {
   mm.on('node_note_click', onNodeNoteClick)
   mm.on('search_info_change', onSearchInfoChange)
   mm.on('rich_text_selection_change', onRichTextSelectionChange)
-  initing = true
   if (theme) {
     themeTemplate.value = theme.template
     mm.setTheme(theme.template)
   }
   // 深色编辑覆盖最后应用(材质化于脑图自身主题之上)
   applyCanvasTheme()
-  nextTick(() => {
-    initing = false
-    // 不调用 view.fit():库的渲染是 setTimeout 异步的,fit 在空画布上会把视图平移半个画布,
-    // 导致内容双重偏移被裁出视口(画布空白);布局本身以画布中心为原点渲染,无需初始平移
-  })
 }
 
 const exec = (cmd) => {
@@ -1065,11 +1170,34 @@ const exec = (cmd) => {
   }
 }
 
+// simple-mind-map 会在延迟写入初始撤销历史、接收远端文档时发出 data_change。
+// 记住画布实际接受的节点树（含库生成的 uid），不能直接忽略第一个事件，用户可能已经输入。
+const acceptRenderedTree = async () => {
+  applyingDocument.value = true
+  try {
+    // 富文本插件在首次 SVG 渲染时才把纯文本转成段落并补齐展开状态。
+    await waitRender(1500)
+    if (!mm || !activeSession()) return false
+    observedTree = JSON.stringify(mm.getData())
+    return true
+  } finally {
+    applyingDocument.value = false
+  }
+}
+const collectTreeChange = (data) => {
+  if (!mm || !inited.value || applyingDocument.value || !activeSession() || mm.command.isPause || !data) return
+  const next = JSON.stringify(data)
+  if (next === observedTree) return
+  observedTree = next
+  scheduleSave()
+}
+
 const scheduleSave = () => {
-  if (initing) return
+  if (!mm || !activeSession()) return
+  revision++
   saveState.value = 'dirty'
   clearTimeout(saveTimer)
-  saveTimer = setTimeout(saveNow, 1500)
+  if (!saving.value) saveTimer = setTimeout(() => saveNow(), 1500)
 }
 
 // 生成列表缩略图:全图导出 PNG 后等比压到 320px 宽(失败返回 null,不阻塞保存)
@@ -1109,65 +1237,104 @@ const stripEmptyNodes = (root) => {
   return root
 }
 
-const saveNow = async (force = false) => {
-  if (!mm || saving.value) return
+// 一次只发一个 PUT。请求在途又有编辑时，下一次保存沿用刚返回的版本。
+const saveNow = (force = false) => {
+  if (activeSave) return activeSave
+  if (!mm || !inited.value || applyingDocument.value || !activeSession() || mm.command.isPause) return Promise.resolve(false)
   clearTimeout(saveTimer)
   saving.value = true
-  saveState.value = 'saving'
-  try {
-    const thumbUrl = await buildThumb()
-    // 乐观锁:带最后一次看到的 updated_at,家人先保存过则后端 409,由用户决定覆盖还是加载远端
-    const exportData = mm.getData(true)
-    stripEmptyNodes(exportData.root) // getData(true) 返回整包,节点树在 .root
-    // 深色编辑是编辑偏好而非脑图数据:落库写回用户自身的主题配置,避免把深色覆盖带去别处
-    exportData.theme.config = deepClone(userThemeConfig)
-    const saved = await mindmapApi.update(id, {
-      title: title.value,
-      data: JSON.stringify(exportData),
-      thumbUrl,
-      ...(force || !remoteUpdatedAt ? {} : { baseUpdatedAt: remoteUpdatedAt }),
-    })
-    if (saved?.updatedAt) remoteUpdatedAt = saved.updatedAt
-    savedAt.value = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    saveState.value = 'saved'
-    maybeAutoSnapshot()
-  } catch (e) {
-    if (e?.code === 409) {
+  activeSave = persistEdits(force === true).finally(() => {
+    saving.value = false
+    activeSave = null
+    if (saveState.value === 'dirty' && activeSession()) saveTimer = setTimeout(() => saveNow(), 1500)
+  })
+  return activeSave
+}
+
+const persistEdits = async (overwrite) => {
+  while (mm && activeSession()) {
+    saveState.value = 'saving'
+    try {
+      const thumbUrl = await buildThumb()
+      if (!mm || !activeSession()) return false
+      const version = revision
+      const exportData = mm.getData(true)
+      observedTree = JSON.stringify(exportData.root)
+      stripEmptyNodes(exportData.root)
+      // 深色编辑只是设备偏好，保存和导出都保留作品原始主题。
+      exportData.theme.config = deepClone(userThemeConfig)
+      const saved = await mindmapApi.update(id, {
+        title: title.value,
+        data: JSON.stringify(exportData),
+        thumbUrl,
+        ...(overwrite || !remoteUpdatedAt ? {} : { baseUpdatedAt: remoteUpdatedAt }),
+      })
+      if (!mm || !activeSession()) return false
+      overwrite = false
+      remoteUpdatedAt = saved?.updatedAt || remoteUpdatedAt
+      collectTreeChange(mm.getData())
+      if (revision !== version) continue
+      savedAt.value = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      saveState.value = 'saved'
+      maybeAutoSnapshot()
+      return true
+    } catch (e) {
       saveState.value = 'failed'
+      if (!mm || !activeSession() || (e?.code !== 409 && e?.response?.status !== 409)) return false
       try {
         await ElMessageBox.confirm(t('tools.mindmap.conflictTip'), t('tools.mindmap.conflictTitle'), {
           confirmButtonText: t('tools.mindmap.conflictOverwrite'),
           cancelButtonText: t('tools.mindmap.conflictLoadRemote'),
+          distinguishCancelAndClose: true,
           type: 'warning',
         })
-        saving.value = false
-        return saveNow(true)
+        overwrite = true
       } catch (choice) {
-        // 取消=放弃本地改动,加载家人版本
+        if (choice !== 'cancel' || !activeSession()) return false
+        const localRevision = revision
         try {
-          const fresh = await mindmapApi.get(id)
-          await applyRemoteData(fresh)
-          saveState.value = 'saved'
+          const fresh = await mindmapApi.detail(id)
+          if (localRevision !== revision || !activeSession() || !(await applyRemoteData(fresh))) return false
           ElMessage.success(t('tools.mindmap.conflictLoaded'))
-        } catch (e2) {
-          /* 拉取失败保持 failed */
+          return true
+        } catch {
+          return false
         }
       }
-    } else {
-      saveState.value = 'failed'
     }
-  } finally {
-    saving.value = false
   }
+  return false
 }
 
+const saveBeforeLeaving = async () => {
+  if (!mm || !activeSession()) return true
+  // 历史事件有节流。快速编辑后离开时主动读一次最新画布。
+  collectTreeChange(mm.getData())
+  if (saveState.value === 'saved' || (await saveNow())) return true
+  if (!activeSession()) return true
+  try {
+    await ElMessageBox.confirm(t('tools.mindmap.dirty'), t('tools.mindmap.saveFailed'), {
+      confirmButtonText: t('shareInbox.discard'),
+      cancelButtonText: t('common.cancel'),
+      type: 'warning',
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+onBeforeRouteLeave(saveBeforeLeaving)
+onBeforeRouteUpdate((to) => to.params.id === id || saveBeforeLeaving())
+
 const rename = async () => {
-  const { value } = await ElMessageBox.prompt(t('tools.mindmap.titlePrompt'), t('tools.mindmap.rename'), {
+  const result = await ElMessageBox.prompt(t('tools.mindmap.titlePrompt'), t('tools.mindmap.rename'), {
     inputValue: title.value,
     inputValidator: (v) => !!(v && v.trim()) || t('tools.mindmap.titlePrompt'),
-  })
-  title.value = value.trim()
-  saveNow()
+  }).catch(() => null)
+  if (!result || !activeSession() || title.value === result.value.trim()) return
+  title.value = result.value.trim()
+  scheduleSave()
+  await saveNow()
 }
 
 const onLayoutChange = () => {
@@ -1198,8 +1365,10 @@ const onExport = async (command) => {
   }
 }
 
-const enterDemonstrate = () => {
+const enterDemonstrate = async () => {
   if (!mm) return
+  collectTreeChange(mm.getData())
+  if (saveState.value !== 'saved' && !(await saveNow())) return
   try {
     mm.demonstrate.enter()
   } catch (e) {
@@ -1235,7 +1404,7 @@ const openHistory = async () => {
 const createSnapshot = async () => {
   history.creating = true
   try {
-    await saveNow()
+    if (!(await saveNow())) return
     await mindmapApi.snapshotCreate(id)
     lastSnapAt = Date.now()
     ElMessage.success(t('tools.mindmap.snapCreated'))
@@ -1247,10 +1416,11 @@ const createSnapshot = async () => {
 
 const restoreSnapshot = async (s) => {
   await ElMessageBox.confirm(t('tools.mindmap.rollbackConfirm'), { type: 'warning' })
+  if (activeSave && !(await activeSave)) return
+  clearTimeout(saveTimer)
   const restored = await mindmapApi.snapshotRestore(id, s.id)
+  if (!activeSession() || !(await applyRemoteData(restored))) return
   lastSnapAt = Date.now()
-  title.value = restored.title
-  await applyRemoteData(restored)
   ElMessage.success(t('tools.mindmap.rollbackDone'))
   history.list = await mindmapApi.snapshotList(id)
 }
@@ -1292,8 +1462,12 @@ const applyRemoteData = async (record, { preserveView = true } = {}) => {
     }
     if (parsed.theme) userThemeConfig = deepClone(parsed.theme.config || {})
     mm.setData(parsed.root)
+    clearTimeout(saveTimer)
+    const appliedRevision = ++revision
+    remoteUpdatedAt = record.updatedAt || ''
+    saveState.value = 'saved'
     // 必须等重排完成再还原,否则会按旧尺寸被夹取
-    await waitRender()
+    if (!(await acceptRenderedTree()) || appliedRevision !== revision) return false
     if (viewData) {
       try {
         mm.view.setTransformData(viewData)
@@ -1302,24 +1476,28 @@ const applyRemoteData = async (record, { preserveView = true } = {}) => {
       }
     }
     applyCanvasTheme()
-    remoteUpdatedAt = record.updatedAt || ''
+    return true
   } catch (e) {
     /* 数据损坏忽略 */
   }
 }
 
 const pollRemote = async () => {
-  if (document.hidden) return
-  // 本地有未保存修改时不抢刷,等本地保存后的下一次轮询再对齐
-  if (saveState.value === 'dirty' || saveState.value === 'saving') return
+  if (document.hidden || !mm || !inited.value || applyingDocument.value || !activeSession() || mm.command.isPause) return
+  const canSync = () => saveState.value === 'saved' && !saving.value && activeSession()
+  if (!canSync()) return
+  const before = revision
+  const baseline = remoteUpdatedAt
   try {
     const record = await mindmapApi.detail(id)
+    if (!mm || !canSync() || mm.command.isPause || baseline !== remoteUpdatedAt) return
+    collectTreeChange(mm.getData())
+    if (before !== revision || !canSync()) return
     if (record?.updatedAt && record.updatedAt !== remoteUpdatedAt) {
       if (!remoteUpdatedAt) {
         remoteUpdatedAt = record.updatedAt
       } else {
-        await applyRemoteData(record)
-        ElMessage.info(t('tools.mindmap.remoteUpdated'))
+        if (await applyRemoteData(record)) ElMessage.info(t('tools.mindmap.remoteUpdated'))
       }
     }
   } catch (e) {
@@ -1329,7 +1507,8 @@ const pollRemote = async () => {
 
 const onResize = () => mm && mm.resize()
 const onBeforeUnload = (e) => {
-  if (saveState.value === 'dirty' || saveState.value === 'saving') {
+  if (mm) collectTreeChange(mm.getData())
+  if (saveState.value !== 'saved') {
     e.preventDefault()
     e.returnValue = ''
   }
@@ -1345,6 +1524,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   clearTimeout(saveTimer)
   clearInterval(syncTimer)
   window.removeEventListener('resize', onResize)
@@ -1366,6 +1546,10 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 工具栏换行时，上排按钮的提示可能正好压在下一排保存键上。 */
+:global(.el-popper.mindmap-command-tip) {
+  pointer-events: none;
+}
 /* 全屏画布型编辑页:参照 Item.vue 的 .fp-page 模式覆写 .page 宽高限制 */
 .mm-page {
   display: flex;

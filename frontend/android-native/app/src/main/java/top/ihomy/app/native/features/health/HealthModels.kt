@@ -30,6 +30,9 @@ internal data class HealthReport(
     val cards: List<HealthReportCardData> = emptyList(),
 )
 
+// 所选日期或所选卡片可能没有数据。服务端 latestDate 非空时仍应保留日期切换和自定义入口。
+internal fun HealthReport.hasSyncedData(): Boolean = !latestDate.isNullOrBlank() || cards.any { it.hasData }
+
 @Serializable
 internal data class HealthReportCardData(
     val id: String = "",
@@ -107,7 +110,8 @@ internal data class HealthSleepNight(
     val lightMin: Int? = null,
     val remMin: Int? = null,
     val awakeMin: Int? = null,
-    val stageLevel: Int? = null,
+    // FamilyHealthSleep.stageLevel 是分期精度枚举，报表、睡眠列表和公开快照共用。
+    val stageLevel: String? = null,
     val source: String? = null,
     val provider: String? = null,
 )
@@ -543,6 +547,10 @@ internal fun cardMeta(id: String?): ReportCardMeta? = REPORT_CARD_BY_ID[id.orEmp
 internal fun cardTitle(id: String?): String = cardMeta(id)?.title ?: id.orEmpty()
 
 internal fun isSensitiveCard(id: String?): Boolean = cardMeta(id)?.sensitive == true
+
+// 分享不能套用报表的默认卡片，否则清空选择会意外分享其他指标。
+internal fun shareableCards(ids: List<String>, allowSensitive: Boolean): List<String> =
+    ids.distinct().filter { it in REPORT_CARD_BY_ID && (allowSensitive || !isSensitiveCard(it)) }.take(MAX_CARDS)
 
 internal fun groupLabel(group: String): String = when (group) {
     "sleep" -> "睡眠"

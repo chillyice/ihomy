@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -167,6 +168,7 @@ internal fun HomeCardTitle(
             text = title,
             color = palette.text,
             fontSize = 13.sp,
+            lineHeight = 18.sp,
             fontWeight = FontWeight(650),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -365,57 +367,82 @@ internal fun WarmWeatherContent(
     val inkSoft = palette.text.copy(alpha = 0.82f)
     val bigSize = if (strip) 24.sp else if (short) 34.sp else 54.sp
 
+    val minutes = java.time.LocalTime.now().toSecondOfDay() / 60
+    val sunrise = top.ihomy.app.nativeclient.features.weather.parseHm(today?.sunrise) ?: 360
+    val sunset = top.ihomy.app.nativeclient.features.weather.parseHm(today?.sunset) ?: 1080
+    val scene = morningScene(detail ?: current?.let { WeatherDetail(now = it) })
+    val asset = sceneAsset(scene, night = minutes !in sunrise until sunset)
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = current?.city?.takeIf { it.isNotBlank() } ?: "天气活窗",
-                color = inkSoft,
-                fontSize = 13.sp,
-                fontWeight = FontWeight(650),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (!strip) Text("↗", color = inkSoft, fontSize = 16.sp)
-        }
-        Spacer(Modifier.height(if (short) 4.dp else 10.dp))
-        if (strip) {
+        if (!strip) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                if (current?.temp != null) {
-                    Text("${current.temp}", color = palette.text, fontSize = bigSize, fontWeight = FontWeight(550))
-                    Text("°C", color = palette.text, fontSize = 12.sp, modifier = Modifier.align(Alignment.Top))
-                } else {
-                    Text("天气不可用", color = inkSoft, fontSize = 13.sp)
-                }
-                if (!current?.text.isNullOrBlank()) {
-                    WeatherGlyph(current?.iconCode, sizeSp = 14)
-                    Text(current?.text.orEmpty(), color = inkSoft, fontSize = 13.sp, fontWeight = FontWeight(600))
-                }
+                Text(
+                    text = current?.city?.takeIf { it.isNotBlank() } ?: "天气活窗",
+                    color = inkSoft,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight(650),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text("↗", color = inkSoft, fontSize = 16.sp)
             }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color.Transparent,
-                                WarmBlobColor(5, palette).copy(alpha = 0.12f),
-                                WarmBlobColor(5, palette).copy(alpha = 0.28f),
-                            ),
-                        ),
+            Spacer(Modifier.height(if (short) 4.dp else 10.dp))
+        }
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(WarmBlobColor(5, palette).copy(alpha = 0.18f)),
+        ) {
+            AsyncImage(
+                model = asset,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.horizontalGradient(
+                        0.12f to palette.card,
+                        0.32f to palette.card.copy(alpha = 0.92f),
+                        0.7f to palette.card.copy(alpha = 0f),
+                    ),
+                ),
+            )
+            if (strip) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = current?.city?.takeIf { it.isNotBlank() } ?: "天气活窗",
+                        color = inkSoft,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight(650),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(0.24f),
                     )
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else 8.dp),
+                    if (current?.temp != null) {
+                        Text("${current.temp}", color = palette.text, fontSize = bigSize, fontWeight = FontWeight(550))
+                        Text("°C", color = palette.text, fontSize = 12.sp, modifier = Modifier.align(Alignment.Top))
+                    } else {
+                        Text("天气不可用", color = inkSoft, fontSize = 13.sp)
+                    }
+                    if (!current?.text.isNullOrBlank()) {
+                        WeatherGlyph(current?.iconCode, sizeSp = 14)
+                        Text(current?.text.orEmpty(), color = inkSoft, fontSize = 13.sp, fontWeight = FontWeight(600))
+                    }
+                }
+                return@Box
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (short) 70.dp else 135.dp),
+                verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else 8.dp, Alignment.CenterVertically),
             ) {
                 if (!current?.text.isNullOrBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -460,7 +487,7 @@ internal fun WarmWeatherContent(
             }
         }
 
-        if (span == 12) {
+        if (!strip && span == 12) {
             val nowFull = detail?.nowFull
             val pm = detail?.air?.pm2p5
             val wind = listOfNotNull(
@@ -490,7 +517,7 @@ internal fun WarmWeatherContent(
                 }
             }
         }
-        if (span >= 6 && forecast.isNotEmpty()) {
+        if (!strip && span >= 6 && forecast.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

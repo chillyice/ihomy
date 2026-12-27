@@ -56,6 +56,12 @@ const routes = [
   { path: '/vault', name: 'Vault', component: () => import('@/views/vault/Vault.vue'), meta: { requiresAuth: true } },
   // 健康数据(手机上报的睡眠/体征/活动):健康数据本人独占,页面本身须登录
   { path: '/health', name: 'Health', component: () => import('@/views/health/Health.vue'), meta: { requiresAuth: true } },
+  {
+    path: '/settings/health/import',
+    name: 'HealthImport',
+    component: () => import('@/views/settings/HealthImportPage.vue'),
+    meta: { requiresAuth: true, parent: '/settings?tab=health' },
+  },
   // 健康报表分享快照:免登录公开只读页,凭令牌只看那一份冻结报告(7 天到期即失效)
   {
     path: '/health/shared/:token',

@@ -70,7 +70,7 @@ struct MusicTrackCard: View {
             Button(action: onTap) {
                 VStack(alignment: .leading, spacing: 0) {
                     ZStack(alignment: .topLeading) {
-                        MusicCoverView(path: track.coverUrl, height: 160, cornerRadius: 0, symbolSize: 34)
+                        MusicCoverView(path: track.coverUrl, height: 160, cornerRadius: 0, symbolSize: 40)
                             .frame(height: 160)
                             .clipped()
                         if selectMode || selected {
@@ -138,14 +138,21 @@ struct MusicTrackCard: View {
                         }
                         .padding(.top, 2)
                     }
-                    .padding(10)
+                    .padding(palette.isWarm ? 16 : 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
-        .background(palette.card, in: shape)
+        .padding(palette.isWarm ? 20 : 0)
+        .background {
+            if palette.isWarm {
+                WarmPaperSurfaceBackground(palette: palette)
+            } else {
+                shape.fill(palette.card)
+            }
+        }
         .clipShape(shape)
         .overlay(
             shape.strokeBorder(
@@ -174,7 +181,7 @@ struct MusicTrackCard: View {
                         .background(palette.card.opacity(0.92), in: Circle())
                         .overlay(Circle().strokeBorder(palette.border, lineWidth: 1))
                 }
-                .padding(8)
+                .padding(palette.isWarm ? 24 : 8)
                 .accessibilityLabel("曲目操作")
             }
         }

@@ -46,6 +46,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -81,6 +84,7 @@ import top.ihomy.app.nativeclient.core.design.VisibilityPickerButton
 import top.ihomy.app.nativeclient.core.design.WebGlyph
 import top.ihomy.app.nativeclient.core.design.WebGlyphIcon
 import top.ihomy.app.nativeclient.core.design.WebToolbar
+import top.ihomy.app.nativeclient.core.net.decodeEnvelopeData
 import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.core.design.needsAudience
 import top.ihomy.app.nativeclient.core.design.paperGround
@@ -103,6 +107,7 @@ import top.ihomy.app.nativeclient.core.models.ShareFamily
  */
 @Composable
 fun AlbumListScreen(
+    onBack: () -> Unit,
     onOpenAlbum: (AlbumItem) -> Unit,
     onOpenWeb: (String, String) -> Unit,
     initialCascade: Boolean = false,
@@ -195,7 +200,8 @@ fun AlbumListScreen(
         loading = true
         loadError = false
         try {
-            albums = env.api.get<List<AlbumRow>>("/album/list")
+            albums = if (loggedIn) env.api.get<List<AlbumRow>>("/album/list")
+            else decodeEnvelopeData<List<AlbumRow>>(env.http.get("/album/list"))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -797,6 +803,7 @@ fun AlbumListScreen(
         if (!device.isTablet) {
             PageHeader(
                 title = AlbumText.TITLE,
+                onBack = { if (selectMode) toggleSelect() else onBack() },
                 actions = {
                     EpHeaderTextAction(
                         text = AlbumText.RECYCLE,
@@ -1005,7 +1012,7 @@ fun AlbumListScreen(
                                 if (device.isPhone) {
                                     AlbumTwoColumnGrid(
                                         items = topAlbums,
-                                        spacing = 10.dp,
+                                        spacing = if (palette.isWarm) 18.dp else 10.dp,
                                     ) { album -> card(album) }
                                 } else {
                                     EpAdaptiveGrid(
@@ -1205,7 +1212,7 @@ private fun AlbumFilterDropdown(
     val palette = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
-    val label = options.firstOrNull { it.first == value }?.second ?: placeholder
+    val label = if (value.isBlank()) placeholder else options.firstOrNull { it.first == value }?.second ?: placeholder
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
@@ -1328,6 +1335,13 @@ private fun PaneActionButton(
         modifier = Modifier
             .size(30.dp)
             .clip(RoundedCornerShape(8.dp))
+            .semantics {
+                contentDescription = when (glyph) {
+                    EpGlyph.Edit -> AlbumText.EDIT_ALBUM
+                    EpGlyph.Delete -> "删除相册"
+                    else -> AlbumText.CLOSE
+                }
+            }
             .epClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -1457,6 +1471,7 @@ private fun AlbumGridCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (palette.isWarm) Modifier.shadow(5.dp, shape) else Modifier)
             .clip(shape)
             .background(palette.card, shape)
             .border(
@@ -1476,7 +1491,8 @@ private fun AlbumGridCard(
                 } else {
                     Modifier.epClickable(onClick = onClick)
                 },
-            ),
+            )
+            .then(if (palette.isWarm) Modifier.padding(20.dp) else Modifier),
     ) {
         Box(
             modifier = Modifier
@@ -1549,6 +1565,7 @@ private fun AlbumGridCard(
                 text = album.name,
                 color = palette.text,
                 fontSize = if (phone) 14.sp else 15.sp,
+                lineHeight = 19.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1559,6 +1576,7 @@ private fun AlbumGridCard(
                     text = date,
                     color = palette.text2,
                     fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     modifier = Modifier.padding(top = 4.dp),
                     maxLines = 1,
                 )
@@ -1576,6 +1594,7 @@ private fun AlbumGridCard(
                     modifier = Modifier
                         .size(30.dp)
                         .clip(RoundedCornerShape(8.dp))
+                        .semantics { contentDescription = AlbumText.EDIT_ALBUM }
                         .epClickable { onEdit() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1586,6 +1605,7 @@ private fun AlbumGridCard(
                     modifier = Modifier
                         .size(30.dp)
                         .clip(RoundedCornerShape(8.dp))
+                        .semantics { contentDescription = "删除相册" }
                         .epClickable { onDelete() },
                     contentAlignment = Alignment.Center,
                 ) {

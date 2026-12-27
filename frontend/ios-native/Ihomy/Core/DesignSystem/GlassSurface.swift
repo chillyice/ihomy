@@ -3,6 +3,7 @@ import SwiftUI
 /// 玻璃材质容器:优先系统 Liquid Glass(iOS 26+),旧系统用 ultraThinMaterial,
 /// 开启「降低透明度」时退回实色卡片。
 struct GlassSurfaceModifier: ViewModifier {
+    @Environment(\.ihomyGlassEnabled) private var glassEnabled
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var cornerRadius: CGFloat = 24
@@ -11,7 +12,7 @@ struct GlassSurfaceModifier: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if reduceTransparency {
+        if reduceTransparency || !glassEnabled {
             content
                 .background(fill, in: shape)
                 .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
@@ -55,6 +56,7 @@ struct PrimaryActionButtonStyle: ButtonStyle {
             .foregroundStyle(palette.brandText)
             .frame(maxWidth: .infinity)
             .padding(.vertical, palette.isWarm ? 11 : 13)
+            .frame(minHeight: 44)
             .background(
                 palette.brand.opacity(configuration.isPressed ? 0.82 : 1),
                 in: RoundedRectangle(cornerRadius: palette.isWarm ? 11 : 14, style: .continuous)

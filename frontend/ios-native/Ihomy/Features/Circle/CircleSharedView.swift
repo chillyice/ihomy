@@ -43,8 +43,10 @@ struct CircleSharedView: View {
                         if loading && !loadedOnce {
                             LoadingBlock()
                         } else if items.isEmpty {
-                            if !loading {
+                            if !loading && errorText == nil {
                                 EmptyStateView(icon: "tray", title: "还没有人分享内容给你家")
+                            } else if loading {
+                                LoadingBlock()
                             }
                         } else {
                             LazyVGrid(
@@ -282,6 +284,9 @@ struct CircleSharedView: View {
         guard type != activeType, !loading else { return }
         activeType = type
         page = 1
+        items = []
+        total = 0
+        loading = true
         Task { await loadList() }
     }
 
@@ -289,13 +294,14 @@ struct CircleSharedView: View {
         let target = min(max(1, next), pageCount)
         guard target != page, !loading else { return }
         page = target
+        items = []
+        loading = true
         Task { await loadList() }
     }
 
     private func reload(showLoading: Bool) async {
-        if showLoading {
-            loading = true
-        }
+        guard !loading || !loadedOnce else { return }
+        loading = true
         errorText = nil
         do {
             let nextSummary: [CircleSharedSummaryItem] = try await env.api.get("/share/received/summary")
@@ -303,6 +309,8 @@ struct CircleSharedView: View {
             if !summary.contains(where: { $0.type == activeType }) {
                 activeType = summary.first?.type ?? ""
                 page = 1
+                items = []
+                total = 0
             }
             await loadList()
         } catch {

@@ -77,12 +77,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
-import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import top.ihomy.app.nativeclient.AppEnvironment
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.config.AppConfig
@@ -109,9 +106,7 @@ import top.ihomy.app.nativeclient.core.design.WebGlyph
 import top.ihomy.app.nativeclient.core.design.WebGlyphIcon
 import top.ihomy.app.nativeclient.core.design.WebToolbar
 import top.ihomy.app.nativeclient.core.design.epClickable
-import top.ihomy.app.nativeclient.core.net.ApiEnvelopeParser
 import top.ihomy.app.nativeclient.core.net.ApiError
-import top.ihomy.app.nativeclient.core.net.HttpClient
 import java.io.File
 import java.net.URLEncoder
 import java.time.Instant
@@ -227,6 +222,7 @@ private fun resolveDeviceFileUrl(
 
 /** 私有文件接口需要 Bearer;签名地址与公开安装包目录不需要 */
 private fun urlNeedsAuth(url: String): Boolean {
+    if (!AppConfig.isSiteUrl(url)) return false
     val path = Uri.parse(url).encodedPath ?: return false
     return path.startsWith("/files/") || path == "/api/storage/file"
 }
@@ -291,34 +287,12 @@ private suspend fun uploadFamilyFile(context: Context, env: AppEnvironment, uri:
     }
 }
 
-/**
- * 批量删除需要 DELETE + JSON 体,ApiClient 不暴露带体删除,按同样的 401 续期重放口径直发。
- */
+/** 共用 ApiClient 的家庭会话校验，避免切换家庭后重放旧的批量操作。 */
 private suspend fun deleteStorageEntries(env: AppEnvironment, deviceId: Long, paths: List<String>) {
-    val body = ApiEnvelopeParser.json.encodeToString(StorageDeleteEntriesPayload(deviceId, paths))
-    suspend fun send(token: String) {
-        val request = Request.Builder()
-            .url("${AppConfig.apiBase}/storage/entry/batch")
-            .header("Accept", "application/json")
-            .header("Authorization", "Bearer $token")
-            .delete(body.toRequestBody(HttpClient.JSON_MEDIA))
-            .build()
-        env.http.execute(request)
-    }
-    val sent = env.session.validAccessToken()
-        ?: throw ApiError.Business(401, "登录状态已失效，请重新登录")
-    try {
-        send(sent)
-    } catch (e: ApiError) {
-        if (!e.isUnauthorized) throw e
-        val renewed = env.session.refreshAfterUnauthorized(sent) ?: throw e
-        try {
-            send(renewed)
-        } catch (e2: ApiError) {
-            if (e2.isUnauthorized) env.session.clearLocalSession()
-            throw e2
-        }
-    }
+    env.api.deleteJson<Unit, StorageDeleteEntriesPayload>(
+        "/storage/entry/batch",
+        StorageDeleteEntriesPayload(deviceId, paths),
+    )
 }
 
 // ---------- 页面 ----------
@@ -767,7 +741,7 @@ fun FileBrowseScreen(
     }
 
     EpScaffold(
-        title = "文件浏览",
+        title = "存储管理",
         onBack = onBack,
         onOpenWeb = onOpenWeb,
         webPath = "/storage/files",
@@ -803,7 +777,7 @@ fun FileBrowseScreen(
                 }
                 ToolbarRight {
                     EpTabletToolbarActions(
-                        title = "文件浏览",
+                        title = "存储管理",
                         webPath = "/storage/files",
                         onOpenWeb = onOpenWeb,
                         onRefresh = { familyReloadKey++ },
@@ -920,7 +894,7 @@ fun FileBrowseScreen(
                             ToolbarRight {
                                 if (isTablet) {
                                     EpTabletToolbarActions(
-                                        title = "文件浏览",
+                                        title = "存储管理",
                                         webPath = "/storage/files",
                                         onOpenWeb = onOpenWeb,
                                         onRefresh = {
@@ -1172,10 +1146,10 @@ private fun DeviceSelectBox(
                 .fillMaxWidth()
                 .height(28.dp)
                 .clip(shape)
-                .background(if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8))
+                .background(palette.card)
                 .border(
                     1.dp,
-                    if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0),
+                    palette.border,
                     shape,
                 )
                 .epClickable { open = true }

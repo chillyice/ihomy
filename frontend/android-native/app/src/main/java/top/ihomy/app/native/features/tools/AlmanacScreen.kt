@@ -562,7 +562,7 @@ fun AlmanacScreen(
                         .width(150.dp)
                         .height(32.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8))
+                        .background(palette.card)
                         .border(1.dp, palette.border, RoundedCornerShape(8.dp))
                         .epClickable { openPicker() }
                         .padding(horizontal = 10.dp),

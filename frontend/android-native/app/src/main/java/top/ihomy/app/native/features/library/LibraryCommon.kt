@@ -23,10 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -258,24 +257,19 @@ fun LibraryBookGlyph(modifier: Modifier = Modifier, tint: Color, size: Dp = 40.d
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val strokeWidth = w * 0.075f
+        val strokeWidth = w * 0.06f
         val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val left = w * 0.18f
-        val top = h * 0.10f
-        val right = w * 0.84f
-        val bottom = h * 0.90f
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(left, top),
-            size = Size(right - left, bottom - top),
-            cornerRadius = CornerRadius(w * 0.09f, w * 0.09f),
-            style = stroke,
-        )
-        drawLine(tint, Offset(w * 0.36f, top), Offset(w * 0.36f, bottom), strokeWidth, StrokeCap.Round)
-        drawLine(tint, Offset(left, h * 0.30f), Offset(w * 0.36f, h * 0.30f), strokeWidth, StrokeCap.Round)
-        drawLine(tint, Offset(left, h * 0.70f), Offset(w * 0.36f, h * 0.70f), strokeWidth, StrokeCap.Round)
-        drawLine(tint, Offset(w * 0.50f, h * 0.36f), Offset(w * 0.72f, h * 0.36f), strokeWidth, StrokeCap.Round)
-        drawLine(tint, Offset(w * 0.50f, h * 0.54f), Offset(w * 0.72f, h * 0.54f), strokeWidth, StrokeCap.Round)
+        val pages = Path().apply {
+            moveTo(w * 0.10f, h * 0.14f)
+            lineTo(w * 0.50f, h * 0.21f)
+            lineTo(w * 0.90f, h * 0.14f)
+            lineTo(w * 0.90f, h * 0.80f)
+            lineTo(w * 0.50f, h * 0.87f)
+            lineTo(w * 0.10f, h * 0.80f)
+            close()
+        }
+        drawPath(pages, tint, style = stroke)
+        drawLine(tint, Offset(w * 0.5f, h * 0.21f), Offset(w * 0.5f, h * 0.87f), strokeWidth)
     }
 }
 
@@ -292,13 +286,9 @@ fun LibrarySelectBox(
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
-    val bg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
-    val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
-    val placeholderColor = if (palette.isDark) {
-        Color(0xFFE8DCC8).copy(alpha = 0.35f)
-    } else {
-        Color(0xFFC4B8A8).copy(alpha = 0.70f)
-    }
+    val bg = palette.card
+    val borderColor = palette.border
+    val placeholderColor = palette.text3
     Row(
         modifier = modifier
             .height(height)

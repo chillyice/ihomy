@@ -2,6 +2,9 @@
   /* 顶部安全区:安卓壳内 SystemBars 会把真实 insets 内联成 html 的同名变量(env() 在
    * 部分 Android WebView 上恒为 0,顶栏按钮会顶进系统状态栏),壳内内联值覆盖此处兜底 */
   --safe-area-inset-top: env(safe-area-inset-top, 0px);
+  --safe-area-inset-left: env(safe-area-inset-left, 0px);
+  --safe-area-inset-right: env(safe-area-inset-right, 0px);
+  --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
   --color-primary: #3a2e22;
   --color-accent: #a8483a;
   --color-bg: #ede4d3;

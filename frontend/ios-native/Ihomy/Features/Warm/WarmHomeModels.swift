@@ -910,10 +910,10 @@ enum WarmFeed {
     static func route(_ item: FeedItem) -> NativeRoute? {
         switch item.type {
         case "blog":
-            if let id = item.rawId { return .blogDetail(blogId: String(id)) }
+            if let id = item.rawId { return .blogDetail(String(id)) }
             return .blog
         case "recipe":
-            if let id = item.rawId { return .kitchenRecipeDetail(recipeId: String(id)) }
+            if let id = item.rawId { return .kitchenRecipeDetail(String(id)) }
             return .kitchen
         case "diary": return .diary
         case "photo": return .album

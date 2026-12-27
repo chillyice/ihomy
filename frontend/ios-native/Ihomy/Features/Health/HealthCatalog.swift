@@ -62,22 +62,6 @@ enum HealthCatalog {
         return Dictionary(uniqueKeysWithValues: rows)
     }()
 
-    static let activityMetrics: [String] = [
-        "STEPS", "DISTANCE", "ACTIVE_ENERGY", "TOTAL_ENERGY", "EXERCISE_MIN", "STAND_TIME_MIN",
-        "STAND_HOUR", "MINDFUL_MIN", "FLIGHTS", "WALKING_SPEED", "WALKING_STEP_LENGTH",
-        "WALKING_DOUBLE_SUPPORT", "WALKING_ASYMMETRY", "WALKING_STEADINESS", "RUNNING_SPEED",
-        "RUNNING_POWER", "RUNNING_STRIDE_LENGTH", "RUNNING_CADENCE",
-        "RUNNING_GROUND_CONTACT_TIME", "RUNNING_VERTICAL_OSCILLATION"
-    ]
-
-    static let vitalMetrics: [String] = [
-        "HEART_RATE", "RESTING_HR", "HEART_RATE_RECOVERY", "HRV", "SPO2", "BODY_TEMP",
-        "BASAL_TEMP", "BLOOD_GLUCOSE", "BP_SYSTOLIC", "BP_DIASTOLIC", "RESP_RATE", "VO2MAX",
-        "HEADPHONE_AUDIO", "AMBIENT_AUDIO"
-    ]
-
-    static let bodyMetrics: [String] = ["WEIGHT", "BODY_FAT", "BMI", "HEIGHT", "WAIST"]
-
     static func metricDef(_ code: String?) -> HealthMetricDef? {
         guard let code else { return nil }
         return metrics[code.uppercased()]
@@ -337,13 +321,19 @@ enum HealthReportCatalog {
     }
 
     static func sanitize(_ raw: [String]?) -> [String] {
+        let out = shareableCards(raw ?? [], allowSensitive: true)
+        return out.isEmpty ? defaultCards : out
+    }
+
+    // 分享没有默认指标，过滤后为空时必须等用户明确选择。
+    static func shareableCards(_ raw: [String], allowSensitive: Bool) -> [String] {
         var out: [String] = []
-        for id in raw ?? [] {
-            if meta(id) != nil && !out.contains(id) && out.count < cards.count {
+        for id in raw {
+            if let card = meta(id), (allowSensitive || !card.sensitive), !out.contains(id) {
                 out.append(id)
             }
         }
-        return out.isEmpty ? defaultCards : out
+        return out
     }
 
     struct Section: Identifiable {
@@ -520,7 +510,7 @@ enum HealthChartGeometry {
     static func axisMax(_ values: [Double], floor: Double = 1) -> Double {
         let maxValue = max(floor, values.filter { $0.isFinite }.max() ?? floor)
         guard maxValue > 0 else { return floor }
-        let pow10 = pow(10, floor(log10(maxValue)))
+        let pow10 = pow(10, log10(maxValue).rounded(.down))
         let n = maxValue / pow10
         let step: Double = n <= 1 ? 1 : (n <= 2 ? 2 : (n <= 5 ? 5 : 10))
         return (step * pow10 * 100).rounded() / 100

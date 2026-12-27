@@ -188,8 +188,16 @@
     </template>
 
     <!-- 记账弹窗:收支挂一个账户,转账挂「转出 → 转入」,两侧都可空(空=账户外) -->
-    <el-dialog v-model="editor.visible" append-to-body :title="editor.form.id ? $t('book.editRecord') : $t('book.add')" width="420px">
-      <el-form :model="editor.form" label-position="top">
+    <el-dialog
+      v-model="editor.visible"
+      :close-on-click-modal="!saving"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
+      append-to-body
+      :title="editor.form.id ? $t('book.editRecord') : $t('book.add')"
+      width="420px"
+    >
+      <el-form :model="editor.form" label-position="top" :disabled="saving">
         <el-form-item :label="$t('book.typeLabel')">
           <el-radio-group v-model="editor.form.type">
             <el-radio value="EXPENSE">{{ $t('book.type.EXPENSE') }}</el-radio>
@@ -199,7 +207,7 @@
         </el-form-item>
         <div class="form-row">
           <el-form-item :label="$t('book.amount')" style="flex: 1">
-            <el-input-number v-model="editor.form.amount" :min="0.01" :precision="2" :step="10" style="width: 100%" />
+            <el-input-number v-model="editor.form.amount" :min="0.01" :precision="2" :step="10" placeholder="0.00" style="width: 100%" />
           </el-form-item>
           <el-form-item :label="$t('book.date')" style="flex: 1">
             <el-date-picker v-model="editor.form.recordDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
@@ -235,11 +243,11 @@
           </el-select>
         </el-form-item>
         <el-form-item :label="$t('book.remark')">
-          <el-input v-model="editor.form.remark" :placeholder="$t('book.remarkPlaceholder')" />
+          <el-input v-model="editor.form.remark" maxlength="200" :placeholder="$t('book.remarkPlaceholder')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
+        <el-button :disabled="saving" @click="editor.visible = false">{{ $t('common.cancel') }}</el-button>
         <el-button type="primary" :loading="saving" @click="onSave">{{ $t('common.save') }}</el-button>
       </template>
     </el-dialog>
@@ -463,10 +471,10 @@ const openEditor = (r) => {
     : {
         id: null,
         type: 'EXPENSE',
-        amount: 0,
+        amount: undefined,
         category: '其他',
         remark: '',
-        recordDate: new Date().toISOString().slice(0, 10),
+        recordDate: todayString(),
         accountId: null,
         fromAccountId: null,
         toAccountId: null,
@@ -557,8 +565,9 @@ watch(
 )
 
 const onSave = async () => {
+  if (saving.value || !userStore.canWriteBook) return
   const f = editor.form
-  if (!f.amount || f.amount <= 0) {
+  if (!Number.isFinite(f.amount) || f.amount <= 0) {
     haptic('error')
     return ElMessage.warning(t('book.fillAmount'))
   }

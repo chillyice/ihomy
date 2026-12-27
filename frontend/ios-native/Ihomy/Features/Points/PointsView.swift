@@ -12,6 +12,8 @@ struct PointsView: View {
 
     @State private var tab: PointsTab = .shop
     @State private var stats = PointsStats.empty
+    @State private var statsFailed = false
+    @State private var ordersFailed = false
     @State private var checkingIn = false
     @State private var products: [PointsProduct] = []
     @State private var loadingProducts = false
@@ -44,7 +46,12 @@ struct PointsView: View {
         let palette = env.theme.palette
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if isLoggedIn {
+                if isLoggedIn && statsFailed {
+                    ErrorBanner(message: "积分余额加载失败") { Task { await loadStats() } }
+                        .padding(.bottom, 12)
+                } else if isLoggedIn && stats.balance == nil {
+                    LoadingBlock()
+                } else if isLoggedIn {
                     PointsCheckinCard(
                         stats: stats,
                         checkingIn: checkingIn,
@@ -71,6 +78,14 @@ struct PointsView: View {
         .ihomyPageBackground(palette)
         .navigationTitle("积分商城")
         .navigationBarTitleDisplayMode(.inline)
+        .refreshable {
+            if tab == .orders {
+                await loadStats()
+                await loadOrders()
+            } else {
+                await initialLoad()
+            }
+        }
         .task {
             await initialLoad()
         }
@@ -158,6 +173,7 @@ struct PointsView: View {
                 PointsProductGrid(
                     products: products,
                     isOwner: isOwner,
+                    balance: statsFailed ? nil : stats.balance,
                     busyRedeemIds: busyRedeemIds,
                     onRedeem: { product in
                         confirmation = .redeem(product)
@@ -206,7 +222,9 @@ struct PointsView: View {
 
     @ViewBuilder
     private func ordersContent(palette: ThemePalette) -> some View {
-        if loadingOrders && orders.isEmpty {
+        if ordersFailed {
+            ErrorBanner(message: "兑换记录加载失败") { Task { await loadOrders() } }
+        } else if loadingOrders && orders.isEmpty {
             LoadingBlock()
         } else if orders.isEmpty {
             PointsEmptyBlock(
@@ -241,6 +259,7 @@ struct PointsView: View {
         async let productsRequest: [PointsProduct]? = try? env.api.get("/points/products")
         let (statsValue, productsValue) = await (statsRequest, productsRequest)
         loadingProducts = false
+        statsFailed = statsValue?.balance == nil
         if let statsValue {
             stats = statsValue
         }
@@ -256,8 +275,9 @@ struct PointsView: View {
         do {
             let value: PointsStats = try await env.api.get("/points/stats")
             stats = value
+            statsFailed = value.balance == nil
         } catch {
-            // 与 Web 一致:概览加载失败保留默认 0,不阻塞商品列表。
+            statsFailed = true
         }
     }
 
@@ -271,11 +291,13 @@ struct PointsView: View {
             products = value
         } catch {
             loadError = true
+            products = []
         }
     }
 
     private func loadOrders() async {
-        guard isLoggedIn else { return }
+        guard isLoggedIn, !loadingOrders else { return }
+        ordersFailed = false
         loadingOrders = true
         defer { loadingOrders = false }
         do {
@@ -287,8 +309,7 @@ struct PointsView: View {
                 orders = value
             }
         } catch {
-            // 订单刷新失败保留现有列表,仅提示错误。
-            enqueueToasts([(apiMessage(error), .error)])
+            ordersFailed = true
         }
     }
 
@@ -329,7 +350,9 @@ struct PointsView: View {
     }
 
     private func redeem(_ product: PointsProduct) async {
-        guard !busyRedeemIds.contains(product.id) else { return }
+        guard isLoggedIn, !statsFailed, busyRedeemIds.isEmpty,
+              let current = products.first(where: { $0.id == product.id }),
+              current.points == product.points, current.canRedeem(balance: stats.balance) else { return }
         busyRedeemIds.insert(product.id)
         defer { busyRedeemIds.remove(product.id) }
         do {
@@ -343,12 +366,15 @@ struct PointsView: View {
             async let ordersRequest: [PointsOrder]? = try? env.api.get(orderPath)
             let (statsValue, productsValue, ordersValue) = await (statsRequest, productsRequest, ordersRequest)
             loadingProducts = false
+            statsFailed = statsValue?.balance == nil
+            ordersFailed = ordersValue == nil
             if let statsValue {
                 stats = statsValue
             }
             if let productsValue {
                 products = productsValue
             } else {
+                products = []
                 loadError = true
             }
             if let ordersValue {

@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,8 +43,8 @@ import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.SectionLabel
+import top.ihomy.app.nativeclient.core.design.EpSegmented
 import top.ihomy.app.nativeclient.core.design.ToolbarLeft
-import top.ihomy.app.nativeclient.core.design.ToolbarRight
 import top.ihomy.app.nativeclient.core.design.WebToolbar
 import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.features.book.PREPAY_STRATEGY_REDUCE
@@ -141,9 +145,9 @@ private fun CalcField(
     unit: String? = null,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(label, color = LocalPalette.current.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(label, color = LocalPalette.current.text2, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             if (!unit.isNullOrEmpty()) {
                 Text(unit, color = LocalPalette.current.text2, fontSize = 12.sp)
             }
@@ -181,23 +185,35 @@ private fun CalcMiniBox(rows: List<Pair<String, String>>) {
 }
 
 @Composable
-private fun CalcTileGrid(tiles: List<CalcTileData>, twoPerRow: Boolean) {
-    if (tiles.size < 2) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.chunked(if (twoPerRow) 2 else 4).forEach { rowTiles ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                rowTiles.forEachIndexed { index, tile ->
-                    ToolStatTile(
-                        label = tile.label,
-                        value = tile.value,
-                        emphasized = tile.em,
-                        valueColor = tile.valueColor,
-                        modifier = Modifier.weight(1f),
-                    )
+private fun CalcTileGrid(tiles: List<CalcTileData>, wide: Boolean) {
+    val palette = LocalPalette.current
+    val columns = if (wide) 2 else 1
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(columns).forEachIndexed { row, cells ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                cells.forEachIndexed { column, tile ->
+                    val primary = row == 0 && column == 0
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(
+                                if (primary) palette.brand.copy(alpha = 0.16f) else palette.card2,
+                                RoundedCornerShape(12.dp),
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(tile.label, color = palette.text2, fontSize = 12.sp)
+                        Text(
+                            tile.value,
+                            color = if (primary) palette.accent else palette.text,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        tile.em?.let { Text(it, color = palette.text2, fontSize = 11.sp) }
+                    }
                 }
-                repeat(if (twoPerRow) 2 - rowTiles.size else 4 - rowTiles.size) {
-                    Spacer(Modifier.weight(1f))
-                }
+                repeat(columns - cells.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -207,8 +223,6 @@ private data class CalcTileData(
     val label: String,
     val value: String,
     val em: String? = null,
-    val emphasized: Boolean = false,
-    val valueColor: Color? = null,
 )
 
 private fun inputErrorText(code: String): String = when (code) {
@@ -276,7 +290,7 @@ fun LoanCalculatorScreen(
     onGoLogin: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
-    val isTablet = LocalDeviceLayout.current.isTablet
+    val wide = LocalDeviceLayout.current.isTablet && LocalConfiguration.current.screenWidthDp > 920
 
     var tab by remember { mutableStateOf(initialTab ?: "calc") }
     var type by remember { mutableStateOf(CALC_TYPE_COMMERCIAL) }
@@ -464,7 +478,8 @@ fun LoanCalculatorScreen(
     ) {
         WebToolbar {
             ToolbarLeft {
-                ToolSegmented(
+                EpSegmented(
+                    toolbar = true,
                     options = listOf(
                         "calc" to "贷款试算",
                         "prepay" to "提前还款",
@@ -475,7 +490,10 @@ fun LoanCalculatorScreen(
                     onSelect = { tab = it },
                 )
             }
-            ToolbarRight {
+            Box(
+                modifier = if (wide) Modifier.weight(1f) else Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
                 EpButton("重置", { resetForm() }, small = true)
             }
         }
@@ -507,6 +525,7 @@ fun LoanCalculatorScreen(
                             Spacer(Modifier.height(10.dp))
                             CalcField("贷款总额", unit = "（万元）") {
                                 ToolDecimalInput(
+                                    controls = false,
                                     value = solveAmount,
                                     onValueChange = { solveAmount = it },
                                     min = 0.0,
@@ -518,6 +537,7 @@ fun LoanCalculatorScreen(
                             }
                             CalcField("贷款期限", unit = "（年）") {
                                 ToolDecimalInput(
+                                    controls = false,
                                     value = solveYears,
                                     onValueChange = { solveYears = it },
                                     min = 1.0,
@@ -543,6 +563,7 @@ fun LoanCalculatorScreen(
                                 },
                             ) {
                                 ToolDecimalInput(
+                                    controls = false,
                                     value = solvePayment,
                                     onValueChange = { solvePayment = it },
                                     min = 0.0,
@@ -557,6 +578,7 @@ fun LoanCalculatorScreen(
                                 hint = "放款日到首个还款日不足或超过整月时，账单首期金额与后续不同——照账单补这两项，反推更准；不填按整月口径",
                             ) {
                                 ToolDecimalInput(
+                                    controls = false,
                                     value = solveFirstPayment,
                                     onValueChange = { solveFirstPayment = it },
                                     min = 0.0,
@@ -568,6 +590,7 @@ fun LoanCalculatorScreen(
                                 Text("首期计息天数（选填）", color = palette.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                 Spacer(Modifier.height(6.dp))
                                 ToolDecimalInput(
+                                    controls = false,
                                     value = solveFirstDays,
                                     onValueChange = { solveFirstDays = it },
                                     min = 1.0,
@@ -582,7 +605,7 @@ fun LoanCalculatorScreen(
                                 label = "还款方式",
                                 hint = "账单上每期金额一样就选等额本息，逐月减少才是等额本金",
                             ) {
-                                ToolSegmented(
+                                EpSegmented(
                                     options = listOf(
                                         REPAY_METHOD_EQUAL_INSTALLMENT to "等额本息",
                                         REPAY_METHOD_EQUAL_PRINCIPAL to "等额本金",
@@ -603,6 +626,7 @@ fun LoanCalculatorScreen(
                                 hint = "提前还款发生在该期还款之后，例如填 12 表示第 12 期还完后还款",
                             ) {
                                 ToolDecimalInput(
+                                    controls = false,
                                     value = paidMonths,
                                     onValueChange = { paidMonths = it },
                                     min = 0.0,
@@ -615,6 +639,7 @@ fun LoanCalculatorScreen(
                             }
                             CalcField(label = "提前还款金额", unit = "（元）") {
                                 ToolDecimalInput(
+                                    controls = false,
                                     value = prepayAmountText,
                                     onValueChange = { prepayAmountText = it },
                                     min = 0.0,
@@ -647,7 +672,7 @@ fun LoanCalculatorScreen(
                                     label = "提前还款分摊",
                                     hint = "组合贷款下，提前还款金额在商贷与公积金之间如何分摊",
                                 ) {
-                                    ToolSegmented(
+                                    EpSegmented(
                                         options = listOf(
                                             CALC_ALLOC_PROPORTION to "按剩余本金比例",
                                             CALC_ALLOC_HIGH_RATE to "优先偿还利率高的一方",
@@ -674,7 +699,7 @@ fun LoanCalculatorScreen(
                             SectionLabel("贷款参数")
                             Spacer(Modifier.height(10.dp))
                             CalcField(label = "贷款类型") {
-                                ToolSegmented(
+                                EpSegmented(
                                     options = listOf(
                                         CALC_TYPE_COMMERCIAL to "商业贷款",
                                         CALC_TYPE_FUND to "公积金贷款",
@@ -690,6 +715,7 @@ fun LoanCalculatorScreen(
                             if (!isCombined) {
                                 CalcField(label = "贷款总额", unit = "（万元）") {
                                     ToolDecimalInput(
+                                        controls = false,
                                         value = amount,
                                         onValueChange = { amount = it },
                                         min = 0.0,
@@ -705,6 +731,7 @@ fun LoanCalculatorScreen(
                                     hint = "利率以贷款合同或银行最新公告为准，可直接修改",
                                 ) {
                                     ToolDecimalInput(
+                                        controls = false,
                                         value = singleRateText,
                                         onValueChange = { next -> if (isFund) fundRate = next else commercialRate = next },
                                         min = 0.0,
@@ -717,6 +744,7 @@ fun LoanCalculatorScreen(
                             } else {
                                 CalcField(label = "商业贷款额度", unit = "（万元）") {
                                     ToolDecimalInput(
+                                        controls = false,
                                         value = commercialAmount,
                                         onValueChange = { commercialAmount = it },
                                         min = 0.0,
@@ -728,6 +756,7 @@ fun LoanCalculatorScreen(
                                 }
                                 CalcField(label = "商业贷款年利率", unit = "（%）") {
                                     ToolDecimalInput(
+                                        controls = false,
                                         value = commercialRate,
                                         onValueChange = { commercialRate = it },
                                         min = 0.0,
@@ -739,6 +768,7 @@ fun LoanCalculatorScreen(
                                 }
                                 CalcField(label = "公积金额度", unit = "（万元）") {
                                     ToolDecimalInput(
+                                        controls = false,
                                         value = fundAmount,
                                         onValueChange = { fundAmount = it },
                                         min = 0.0,
@@ -754,6 +784,7 @@ fun LoanCalculatorScreen(
                                     hint = "利率以贷款合同或银行最新公告为准，可直接修改",
                                 ) {
                                     ToolDecimalInput(
+                                        controls = false,
                                         value = fundRate,
                                         onValueChange = { fundRate = it },
                                         min = 0.0,
@@ -773,6 +804,7 @@ fun LoanCalculatorScreen(
                             Spacer(Modifier.height(12.dp))
                             CalcField(label = "贷款期限", unit = "（年）") {
                                 ToolDecimalInput(
+                                    controls = false,
                                     value = years,
                                     onValueChange = { years = it },
                                     min = 1.0,
@@ -792,7 +824,7 @@ fun LoanCalculatorScreen(
                                 label = "还款方式",
                                 hint = if (isEqualPrincipal) "每月归还本金固定，月供逐月递减" else "每月还款额固定，前期利息占比高于后期",
                             ) {
-                                ToolSegmented(
+                                EpSegmented(
                                     options = listOf(
                                         REPAY_METHOD_EQUAL_INSTALLMENT to "等额本息",
                                         REPAY_METHOD_EQUAL_PRINCIPAL to "等额本金",
@@ -836,7 +868,7 @@ fun LoanCalculatorScreen(
                                         em = "已还 ${toolFormatYuan(prepayResult.paidInterest)} + 剩余 ${toolFormatYuan(prepayResult.remainingInterest)}",
                                     ),
                                 )
-                                CalcTileGrid(tiles, twoPerRow = !isTablet)
+                                CalcTileGrid(tiles, wide = wide)
                                 if (prepayResult.prepayZero) {
                                     Spacer(Modifier.height(10.dp))
                                     ToolHintText("填入提前还款金额后，可以看到两种处理方式各能省下多少利息、缩短多少期数")
@@ -873,7 +905,7 @@ fun LoanCalculatorScreen(
                                         em = "占本金 ${toolFmtPercent(solveResult.summary.interestRatio)}",
                                     ),
                                 )
-                                CalcTileGrid(tiles, twoPerRow = !isTablet)
+                                CalcTileGrid(tiles, wide = wide)
                                 Spacer(Modifier.height(10.dp))
                                 CalcMiniBox(
                                     listOf(
@@ -922,7 +954,7 @@ fun LoanCalculatorScreen(
                                     )
                                 },
                             )
-                            CalcTileGrid(tiles, twoPerRow = !isTablet)
+                            CalcTileGrid(tiles, wide = wide)
                             if (isCombined && calcResult.parts.isNotEmpty()) {
                                 Spacer(Modifier.height(12.dp))
                                 CalcTable(
@@ -943,7 +975,7 @@ fun LoanCalculatorScreen(
                 }
             }
 
-            if (isTablet) {
+            if (wide) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -1018,13 +1050,14 @@ fun LoanCalculatorScreen(
                     SectionLabel(detailTitle)
                     Spacer(Modifier.height(6.dp))
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        // ToolSegmented 自带横滚，外层保持有界，让第二组在窄屏换行。
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (tab == "prepay") {
-                                ToolSegmented(
+                                EpSegmented(
                                     options = listOf(
                                         PREPAY_STRATEGY_SHORTEN to "缩短年限（月供不变）",
                                         PREPAY_STRATEGY_REDUCE to "减少月供（期限不变）",
@@ -1033,7 +1066,7 @@ fun LoanCalculatorScreen(
                                     onSelect = { prepayView = it },
                                 )
                             }
-                            ToolSegmented(
+                            EpSegmented(
                                 options = listOf("month" to "按月", "year" to "按年"),
                                 selected = detailMode,
                                 onSelect = { detailMode = it },
@@ -1142,9 +1175,23 @@ fun LoanCalculatorScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickYearChips(selected: Int, onSelect: (Int) -> Unit) {
+    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(8.dp)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         CALC_YEARS_QUICK.forEach { y ->
-            ToolCheckPill(label = "${y}年", checked = selected == y, onClick = { onSelect(y) })
+            val active = selected == y
+            Box(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(if (active) palette.brand.copy(alpha = 0.10f) else Color.Transparent)
+                    .border(1.dp, if (active) palette.brand else palette.border, shape)
+                    .selectable(selected = active, role = Role.RadioButton, onClick = { onSelect(y) })
+                    .heightIn(min = 26.dp)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("${y}年", fontSize = 12.sp, color = if (active) palette.brand else palette.text2)
+            }
         }
     }
 }

@@ -45,7 +45,8 @@ def local_engine():
 
 
 def prepare(garden_schema):
-    if not garden_schema.is_file():
+    # The hosted layout job checks the 137 ihomy tables without the separate games repository.
+    if garden_schema is not None and not garden_schema.is_file():
         sys.exit(f"Garden DDL missing: {garden_schema}. Supply --garden-schema PATH.")
     for subdir in ("init", "secrets", "uploads", "backups", "logs"):
         (RUNTIME / subdir).mkdir(parents=True, exist_ok=True)
@@ -70,7 +71,7 @@ def prepare(garden_schema):
     # MySQL's entrypoint only runs these files when its project-specific volume is empty.
     init = RUNTIME / "init"
     shutil.copyfile(ROOT / "backend/src/main/resources/schema.sql", init / "10-ihomy.sql")
-    garden = garden_schema.read_text(encoding="utf-8-sig")
+    garden = garden_schema.read_text(encoding="utf-8-sig") if garden_schema is not None else ""
     write(init / "20-garden.sql", "CREATE DATABASE games CHARACTER SET utf8mb4 "
           "COLLATE utf8mb4_unicode_ci;\nUSE games;\n" + garden)
     grants = []
@@ -92,7 +93,7 @@ def prepare(garden_schema):
         },
         "jwt": {"secret": "ihomy-secret-key-" + values["jwt"]},
         "app": {"captcha-fixed-code": accounts["captcha"], "dev-tools-enabled": True,
-                "cors-allowed-origins": BASE + ",http://localhost:15173",
+                "cors-allowed-origins": BASE + "," + BASE.replace("127.0.0.1", "localhost"),
                 "mail": {"from": "qa@automation.invalid", "reminder-from": "qa@automation.invalid",
                          "reset-url-base": BASE + "/reset-password", "reminder-url-base": BASE + "/plan"},
                 "log-alert": {"mail-to": "qa-ops@automation.invalid"}},
@@ -109,11 +110,12 @@ def run_sql(filename):
             '-uroot ihomy -e "source /tmp/' + filename + '"')
 
 
-def seed():
+def seed(*, core_only=False):
     import bcrypt
     accounts = json.loads((RUNTIME / "accounts.json").read_text(encoding="utf-8"))
     hashed = bcrypt.hashpw(accounts["password"].encode(), bcrypt.gensalt(rounds=10)).decode()
-    subprocess.run([sys.executable, str(HERE / "fixtures" / "prepare.py"), "--output", str(RUNTIME)],
+    flags = ["--core-only"] if core_only else []
+    subprocess.run([sys.executable, str(HERE / "fixtures" / "prepare.py"), "--output", str(RUNTIME), *flags],
                    env={**os.environ, "IHOMY_AUTOMATION_PASSWORD_HASH": hashed}, check=True)
     run_sql("seed.sql")
     run_sql("verify.sql")

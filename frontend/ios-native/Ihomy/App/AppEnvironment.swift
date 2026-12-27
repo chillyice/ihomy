@@ -12,9 +12,26 @@ final class AppEnvironment {
     let api: APIClient
     let theme: ThemeStore
     let appLock = DeviceAppLock()
+    let warmBackground = WarmBackgroundStore()
     // WebView 内的 pushState 也应驱动手机外壳收起页头与底栏。
-    var hostedPath: String?
-    var hostedBack: (() -> Bool)?
+    private(set) var hostedPath: String?
+    private(set) var hostedBack: (() -> Bool)?
+    @ObservationIgnored private var hostedOwner: ObjectIdentifier?
+
+    func registerHost(_ owner: ObjectIdentifier, path: String, back: @escaping () -> Bool) {
+        if hostedOwner != owner {
+            hostedOwner = owner
+            hostedBack = back
+        }
+        if hostedPath != path { hostedPath = path }
+    }
+
+    func clearHost(_ owner: ObjectIdentifier) {
+        guard hostedOwner == owner else { return }
+        hostedOwner = nil
+        hostedBack = nil
+        hostedPath = nil
+    }
     let layout = DeviceLayoutStore()
     let router = RoutingStore()
     let mobileTabs: MobileTabsStore
@@ -55,42 +72,41 @@ final class AppEnvironment {
     /// 登录后的统一深链入口;未登录时暂存,登录成功后由主壳消费。
     /// `/privacy`、`/login?...`、`/reset-password?...` 在未登录态直接交给登录页处理(对应 Web 公共路由)。
     func handle(url: URL) {
+        guard let path = WebRouteResolver.internalPath(for: url) else { return }
         if session.state == .authenticated {
-            let clean = MobileNavigation.cleanPath(url.path)
-            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            if clean == "/storage/baidu/callback" {
-                router.pendingBaiduCallbackURL = url
-            }
-            if clean == "/library", let book = query.first(where: { $0.name == "book" })?.value, !book.isEmpty {
-                router.pendingLibraryBookId = book
-            }
-            if clean.hasPrefix("/cinema/"), let ep = query.first(where: { $0.name == "ep" })?.value, !ep.isEmpty {
-                router.pendingCinemaEpisodeId = ep
-            }
-            if clean == "/plan" || clean == "/schedule" || clean == "/calendar" {
-                if let date = query.first(where: { $0.name == "date" })?.value, !date.isEmpty {
-                    router.pendingScheduleDate = date
-                }
-                if let kind = query.first(where: { $0.name == "kind" })?.value, !kind.isEmpty,
-                   let id = query.first(where: { $0.name == "id" })?.value, !id.isEmpty {
-                    router.pendingScheduleDetailKind = kind.uppercased()
-                    router.pendingScheduleDetailId = id
-                }
-            }
+            router.publicShare = nil
             router.handle(url: url)
-        } else if !handleLoggedOut(url: url) {
+        } else if session.state == .booting || !handleLoggedOut(url: url, path: path) {
             router.pendingURL = url
         }
     }
 
-    private func handleLoggedOut(url: URL) -> Bool {
-        guard url.scheme?.lowercased() != "ihomy" else { return false }
-        let path = MobileNavigation.cleanPath(url.path)
+    /// 首次启动接收链接时，先等钥匙串恢复，再选择登录后目的地或匿名分享页。
+    func activateLoggedOutSession() {
+        guard let url = router.pendingURL,
+              let path = WebRouteResolver.internalPath(for: url) else { return }
+        _ = handleLoggedOut(url: url, path: path)
+    }
+
+    private func handleLoggedOut(url: URL, path: String) -> Bool {
+        router.publicShare = nil
+        if let route = WebRouteResolver.route(for: path, query: url) {
+            switch route {
+            case .albumShared, .healthShared:
+                router.pendingURL = nil
+                router.publicShare = route
+                return true
+            default:
+                break
+            }
+        }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         var query: [String: String] = [:]
         for item in items {
             if let value = item.value { query[item.name] = value }
         }
+        guard ["/privacy", "/login", "/reset-password"].contains(path) else { return false }
+        router.pendingURL = nil
         switch path {
         case "/privacy":
             router.pendingLoginQuery["privacy"] = "1"
@@ -117,6 +133,7 @@ final class AppEnvironment {
 
     /// 进入已登录主壳 / 回到前台时调用:挂通知点击回调并消费待处理深链。
     func activateAuthenticatedSession() {
+        router.publicShare = nil
         wireDeepLinks()
         NativeUpdateCenter.shared.checkIfDue(in: self)
         if let link = NotificationRouter.shared.consumePendingLink() {

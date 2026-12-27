@@ -49,6 +49,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -143,6 +145,8 @@ fun BlogListScreen(
             if (searchKeyword.isNotEmpty()) query["keyword"] = searchKeyword
             val data = env.api.get<BlogPage>("/blog/list", query)
             list = data.records
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             toast((e as? ApiError)?.userMessage ?: "加载失败")
         } finally {
@@ -328,10 +332,10 @@ fun BlogListScreen(
                                 .width(140.dp)
                                 .height(32.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8))
+                                .background(palette.card)
                                 .border(
                                     1.dp,
-                                    if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0),
+                                    palette.border,
                                     RoundedCornerShape(10.dp),
                                 )
                                 .epClickable { tagMenuOpen = true }
@@ -342,7 +346,7 @@ fun BlogListScreen(
                             Text(
                                 text = activeTag.ifEmpty { "标签" },
                                 color = if (activeTag.isEmpty()) {
-                                    if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.35f) else Color(0xFFC4B8A8)
+                                    palette.text3
                                 } else {
                                     palette.text
                                 },
@@ -429,33 +433,18 @@ fun BlogListScreen(
                         }
                     }
                 } else if (palette.isWarm) {
-                    // 暖居:杂志式两列瀑布流(竖版卡片,封面置顶)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        val columns = listOf(
-                            filteredList.filterIndexed { i, _ -> i % 2 == 0 },
-                            filteredList.filterIndexed { i, _ -> i % 2 == 1 },
-                        )
-                        columns.forEach { colItems ->
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                colItems.forEach { blog ->
-                                    BlogCard(
-                                        blog = blog,
-                                        warm = true,
-                                        isTablet = isTablet,
-                                        canEdit = loggedIn && blogCanEdit(blog, isOwner, authUser?.id),
-                                        onClick = { onOpenBlog(blog.id) },
-                                        onEdit = { onEditBlog(blog.id) },
-                                        onDelete = { deleteBlogTarget = blog },
-                                        onTagClick = { tg -> activeTag = if (activeTag == tg) "" else tg },
-                                    )
-                                }
-                            }
+                    BlogColumns {
+                        filteredList.forEach { blog ->
+                            BlogCard(
+                                blog = blog,
+                                warm = true,
+                                isTablet = isTablet,
+                                canEdit = loggedIn && blogCanEdit(blog, isOwner, authUser?.id),
+                                onClick = { onOpenBlog(blog.id) },
+                                onEdit = { onEditBlog(blog.id) },
+                                onDelete = { deleteBlogTarget = blog },
+                                onTagClick = { tg -> activeTag = if (activeTag == tg) "" else tg },
+                            )
                         }
                     }
                 } else {
@@ -672,8 +661,8 @@ private fun BlogSearchInput(
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
-    val inputBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
-    val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
+    val inputBg = palette.card
+    val borderColor = palette.border
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -701,7 +690,7 @@ private fun BlogSearchInput(
                     if (value.isEmpty()) {
                         Text(
                             text = "搜索标题/内容",
-                            color = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.35f) else Color(0xFFC4B8A8),
+                            color = palette.text3,
                             fontSize = 14.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -731,8 +720,8 @@ private fun BlogSingleInput(
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
-    val inputBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
-    val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
+    val inputBg = palette.card
+    val borderColor = palette.border
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -761,6 +750,47 @@ private fun BlogSingleInput(
     )
 }
 
+/** 对齐 Web column-count: 2 和 break-inside: avoid。保持顺序，以两列实际高度决定断点。 */
+internal fun blogColumnSplit(heights: List<Int>, gap: Int): Int {
+    if (heights.size < 2) return heights.size
+    val total = heights.sum() + gap * (heights.size - 2)
+    var left = 0
+    var best = Int.MAX_VALUE
+    var split = 1
+    for (index in 0 until heights.lastIndex) {
+        left += heights[index] + if (index == 0) 0 else gap
+        val taller = maxOf(left, total - left)
+        if (taller <= best) {
+            best = taller
+            split = index + 1
+        }
+    }
+    return split
+}
+
+@Composable
+private fun BlogColumns(content: @Composable () -> Unit) {
+    Layout(content = content, modifier = Modifier.fillMaxWidth()) { children, constraints ->
+        val gap = 16.dp.roundToPx()
+        val width = constraints.maxWidth
+        val column = ((width - gap) / 2).coerceAtLeast(0)
+        val cells = children.map { it.measure(Constraints.fixedWidth(column)) }
+        val split = blogColumnSplit(cells.map { it.height }, gap)
+        val offsets = IntArray(cells.size)
+        val heights = IntArray(2)
+        cells.forEachIndexed { index, cell ->
+            val side = if (index < split) 0 else 1
+            offsets[index] = heights[side] + if (index == 0 || index == split) 0 else gap
+            heights[side] = offsets[index] + cell.height
+        }
+        layout(width, maxOf(heights[0], heights[1]).coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            cells.forEachIndexed { index, cell ->
+                cell.placeRelative(if (index < split) 0 else width - column, offsets[index])
+            }
+        }
+    }
+}
+
 @Composable
 private fun BlogCard(
     blog: BlogItem,
@@ -773,7 +803,10 @@ private fun BlogCard(
     onTagClick: (String) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val coverModel = AppConfig.fileUrl(blogThumbUrl(blog.coverImage) ?: blog.coverImage)
+    val original = AppConfig.fileUrl(blog.coverImage)
+    val thumb = AppConfig.fileUrl(blogThumbUrl(blog.coverImage))
+    var thumbFailed by remember(original, thumb) { mutableStateOf(false) }
+    val coverModel = if (thumbFailed || thumb.isNullOrBlank()) original else thumb
     val draftColor = if (palette.isDark) Color(0xFFD4B86A) else Color(0xFF8A6D3B)
     val cardShape = RoundedCornerShape(if (warm) 16.dp else 14.dp)
     Box(modifier = Modifier.fillMaxWidth()) {
@@ -789,6 +822,7 @@ private fun BlogCard(
                 if (!blog.coverImage.isNullOrBlank()) {
                     AsyncImage(
                         model = coverModel,
+                        onError = { if (coverModel != original) thumbFailed = true },
                         contentDescription = blog.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
@@ -869,6 +903,7 @@ private fun BlogCard(
                     if (!blog.coverImage.isNullOrBlank()) {
                         AsyncImage(
                             model = coverModel,
+                            onError = { if (coverModel != original) thumbFailed = true },
                             contentDescription = blog.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier

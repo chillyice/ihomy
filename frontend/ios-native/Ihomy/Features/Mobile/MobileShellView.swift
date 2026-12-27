@@ -30,8 +30,8 @@ struct MobileShellView: View {
 
     private var showTabBar: Bool {
         // Web MobileLayout:route.meta.immersive(当前仅 /tools/light-lab)、游戏与登录类不挂底栏。
-        if isGameRoute { return false }
-        if currentWebPath == "/tools/light-lab" { return false }
+        if isGameRoute || WebRouteResolver.isStandalone(currentWebPath) { return false }
+        if MobileNavigation.cleanPath(currentWebPath) == "/tools/light-lab" { return false }
         return currentWebPath != "/login" && currentWebPath != "/reset-password"
     }
 
@@ -103,7 +103,7 @@ struct MobileShellView: View {
             }
 
             NavigationStack(path: $router.mobilePath) {
-                rootTabs(palette: palette)
+                rootWithBrand(palette: palette)
                     .ihomyRouteDestinations()
                     .toolbar(.hidden, for: .navigationBar)
             }
@@ -118,13 +118,6 @@ struct MobileShellView: View {
                     onSwitch: { code in switchRoot(code) }
                 )
             }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if showIslandBrand {
-                    MobileIslandBrandStrip {
-                        scrollActiveRootToTop()
-                    }
-                }
-            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if showTabBar {
                     MobileTabBarView(
@@ -134,6 +127,16 @@ struct MobileShellView: View {
                         onPick: handleTabPick,
                         onEdit: { env.mobileTabs.openEditor() }
                     )
+                }
+            }
+
+            if showTabBar && !capturingQuick && !cameraPresented && !env.mobileTabs.editorOpen &&
+                env.session.isLoggedIn && env.session.user?.role != "OPS" && env.hostedPath == nil {
+                let page = currentRoute == nil ? "/" + activeRoot : currentWebPath
+                if WindowSeat.allowsMobileShelf(page) {
+                    MobileWindowDesk(path: page)
+                        .padding(.top, 102)
+                        .padding(.bottom, MobileChromeMetrics.tabBarHeight + 76)
                 }
             }
 
@@ -235,6 +238,19 @@ struct MobileShellView: View {
     }
 
     // MARK: - 根页三 Tab(保留状态)
+
+    // 品牌条属于根页。放在导航栈外侧的 inset 会在隐藏系统导航栏时盖住首页标题。
+    private func rootWithBrand(palette: ThemePalette) -> some View {
+        VStack(spacing: 0) {
+            if showIslandBrand {
+                MobileIslandBrandStrip {
+                    scrollActiveRootToTop()
+                }
+                .zIndex(1)
+            }
+            rootTabs(palette: palette)
+        }
+    }
 
     @ViewBuilder
     private func rootTabs(palette: ThemePalette) -> some View {

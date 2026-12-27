@@ -53,7 +53,7 @@ struct BlogDetailView: View {
                             ErrorBanner(message: errorText) { refreshToken += 1 }
                         }
                         if let actionError {
-                            ErrorBanner(message: actionError) { actionError = nil }
+                            ErrorBanner(message: actionError) { self.actionError = nil }
                         }
                         articleCard(post, palette: palette, proxy: proxy)
                         likeBar(post, palette: palette)
@@ -333,7 +333,7 @@ struct BlogDetailView: View {
 
             Spacer(minLength: 0)
 
-            if mobile, let post, env.session.isLoggedIn && BlogFormat.canEdit(post, session: env.session) {
+            if mobile, env.session.isLoggedIn, BlogFormat.canEdit(post, session: env.session) {
                 Button(role: .destructive) {
                     confirmDelete = true
                 } label: {
@@ -479,7 +479,7 @@ struct BlogDetailView: View {
             if let replies = comment.replies, !replies.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(replies) { reply in
-                        commentRow(reply, isReply: true, palette: palette)
+                        AnyView(commentRow(reply, isReply: true, palette: palette))
                     }
                 }
                 .padding(.leading, 12)
@@ -510,9 +510,13 @@ struct BlogDetailView: View {
         errorText = nil
         notFound = false
         let idText = blogId
+        let generation = env.session.sessionGeneration
         do {
             let loaded: BlogPost = try await env.api.get("/blog/\(idText)")
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             post = loaded
+            RecentDoingSync.record(env, generation: generation, kind: "BLOG_READ",
+                                   id: String(loaded.id), title: loaded.title ?? "")
             toc = BlogMarkdownParser.parse(loaded.content ?? "").toc
             async let commentsTask: [BlogComment] = env.api.get("/comment/list", query: [
                 URLQueryItem(name: "contentType", value: "blog"),

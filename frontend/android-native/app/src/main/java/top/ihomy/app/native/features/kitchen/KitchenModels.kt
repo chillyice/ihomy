@@ -116,6 +116,9 @@ internal data class RecipeDetail(
     val createdAt: String? = null,
 )
 
+internal fun RecipeDetail.canEditRecipe(userId: Long?, isOwner: Boolean): Boolean =
+    userId != null && userId > 0 && (isOwner || authorId == userId)
+
 @Serializable
 internal data class RecipePayload(
     val name: String,
@@ -207,6 +210,11 @@ internal fun encodeRecipeSteps(list: List<RecipeStep>): String =
 @Serializable
 internal data class IngredientItem(
     val id: Long = 0,
+    @SerialName("family_id") val familyId: Long? = null,
+    @SerialName("created_by") val createdBy: Long? = null,
+    val visibility: String? = null,
+    val aliases: String? = null,
+    val position: String? = null,
     val name: String = "",
     @SerialName("image_url") val imageUrl: String? = null,
     val quantity: JsonElement? = null,
@@ -234,6 +242,7 @@ internal fun IngredientItem.quantityValue(): Double? {
 internal data class ItemHouse(
     val id: Long = 0,
     val name: String = "",
+    val shared: Boolean = false,
 )
 
 @Serializable
@@ -254,6 +263,8 @@ internal data class ItemFurniture(
 @Serializable
 internal data class ItemPayload(
     val name: String,
+    val aliases: String? = null,
+    val position: String? = null,
     val imageUrl: String = "",
     val type: String = "INGREDIENT",
     val quantity: Double? = null,
@@ -290,7 +301,7 @@ private fun parseStoredAtMillis(raw: String?): Long? {
         val parser = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).apply {
             isLenient = false
         }
-        parser.parse(text)?.time
+        parser.parse(text.replace('T', ' '))?.time
     } catch (_: Exception) {
         null
     }

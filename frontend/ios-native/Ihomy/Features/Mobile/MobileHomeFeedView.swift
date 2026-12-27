@@ -111,7 +111,9 @@ struct MobileHomeFeedView: View {
                 }
             }
             .refreshable {
-                await load()
+                async let feed: Void = load()
+                await refreshDoing()
+                await feed
             }
         }
         .task(id: env.session.familyScopeKey) {
@@ -129,8 +131,11 @@ struct MobileHomeFeedView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
                 guard !Task.isCancelled else { return }
-                await refreshDoing()
+                readDoing()
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .ihomyRecentDoingChanged)) { _ in
+            readDoing()
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -457,25 +462,22 @@ struct MobileHomeFeedView: View {
 
     @MainActor
     private func refreshDoing(reloadModules: Bool = false) async {
-        if reloadModules {
-            await env.mobileTabs.loadModules(env: env)
-        }
+        let scope = env.session.familyScopeKey
+        if reloadModules { await env.mobileTabs.loadModules(env: env) }
+        guard !Task.isCancelled, env.session.familyScopeKey == scope else { return }
+        await RecentDoingSync.refresh(env)
+        guard !Task.isCancelled, env.session.familyScopeKey == scope else { return }
+        readDoing()
+    }
+
+    @MainActor
+    private func readDoing() {
         let now = Date()
         doingNow = now
         doingEntries = MobileLastDoingStore.visibleForHome(env: env, now: now)
     }
 
     private func goDoing(_ entry: MobileDoingEntry) {
-        switch entry.kind {
-        case "BOOK":
-            env.router.pendingLibraryBookId = entry.targetId
-        case "CINEMA":
-            if let ep = entry.episodeId, !ep.isEmpty {
-                env.router.pendingCinemaEpisodeId = ep
-            }
-        default:
-            break
-        }
         env.router.pushMobile(MobileLastDoingStore.route(for: entry))
     }
 

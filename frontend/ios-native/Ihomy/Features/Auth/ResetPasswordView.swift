@@ -9,7 +9,11 @@ struct ResetPasswordView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    let token: String?
+    private let token: String?
+    @State private var activeToken: String?
+    @State private var manualLink = ""
+    @State private var sent = false
+    @State private var refreshing = false
 
     @State private var email = ""
     @State private var password = ""
@@ -32,10 +36,11 @@ struct ResetPasswordView: View {
 
     init(token: String? = nil) {
         self.token = token
+        _activeToken = State(initialValue: token)
     }
 
     private var hasToken: Bool {
-        !(token ?? "").isEmpty
+        !(activeToken ?? "").isEmpty
     }
 
     private var compact: Bool {
@@ -44,21 +49,26 @@ struct ResetPasswordView: View {
 
     var body: some View {
         let palette = env.theme.palette
-        ZStack {
-            AuthLoginBackground()
-            GeometryReader { proxy in
-                ScrollView {
-                    card(palette: palette)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 16)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: proxy.size.height, alignment: .center)
+        AuthVisitorFrame(title: "设置新密码", returnToLogin: { if !loading { dismiss() } }) {
+            ZStack {
+                AuthLoginBackground()
+                GeometryReader { proxy in
+                    ScrollView {
+                        card(palette: palette)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 16)
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: proxy.size.height, alignment: .center)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
                 }
-                .scrollDismissesKeyboard(.interactively)
             }
         }
-        .task {
+        .task(id: hasToken) {
             if !hasToken { await loadCaptcha() }
+        }
+        .onChange(of: token) { _, value in
+            if value != activeToken { startReset(value) }
         }
     }
 
@@ -99,6 +109,7 @@ struct ResetPasswordView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(loading)
         }
         .padding(.horizontal, compact ? 20 : 28)
         .padding(.vertical, compact ? 24 : 32)
@@ -146,7 +157,7 @@ struct ResetPasswordView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+            .buttonStyle(PrimaryActionButtonStyle(palette: palette))
             .disabled(loading)
             .padding(.top, 8)
         }
@@ -209,10 +220,49 @@ struct ResetPasswordView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
-            .disabled(loading)
+            .buttonStyle(PrimaryActionButtonStyle(palette: palette))
+            .disabled(loading || refreshing || captchaId.isEmpty)
             .padding(.top, 8)
+            if sent {
+                Text("若邮箱已注册，重置邮件已发送。链接 30 分钟内有效，可在此粘贴。")
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.leafInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                SecureField("粘贴重置邮件中的链接", text: $manualLink)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { useManualLink() }
+                    .privacySensitive()
+                    .ihomyField(palette: palette)
+                Button("继续设置新密码") { useManualLink() }
+                    .buttonStyle(PrimaryActionButtonStyle(palette: palette))
+                    .disabled(loading || manualLink.isEmpty)
+            }
         }
+    }
+
+    private func useManualLink() {
+        guard !loading else { return }
+        guard let value = AuthInputRules.pastedResetToken(manualLink, origin: AppConfig.serverOrigin) else {
+            manualLink = ""
+            errorMessage = "请粘贴本服务发出的重置链接"
+            return
+        }
+        startReset(value)
+    }
+
+    private func startReset(_ value: String?) {
+        activeToken = value
+        password = ""
+        confirmPassword = ""
+        passwordError = nil
+        confirmError = nil
+        errorMessage = nil
+        manualLink = ""
+        sent = false
+        captchaCode = ""
+        focus = nil
     }
 
     private func captchaButton(palette: ThemePalette) -> some View {
@@ -242,6 +292,7 @@ struct ResetPasswordView: View {
             .clipShape(RoundedRectangle(cornerRadius: palette.isWarm ? 6 : 8, style: .continuous))
         }
         .buttonStyle(.plain)
+        .disabled(refreshing || loading)
         .accessibilityLabel("验证码，点击刷新")
         .accessibilityHint("点击图片刷新验证码")
     }
@@ -251,8 +302,7 @@ struct ResetPasswordView: View {
     }
 
     private func decodeCaptchaImage(_ dataURL: String) -> UIImage? {
-        guard let comma = dataURL.firstIndex(of: ",") else { return nil }
-        let base64 = String(dataURL[dataURL.index(after: comma)...])
+        let base64 = dataURL.split(separator: ",", maxSplits: 1).last.map(String.init) ?? ""
         guard let data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters) else { return nil }
         return UIImage(data: data)
     }
@@ -260,18 +310,26 @@ struct ResetPasswordView: View {
     // MARK: - 请求
 
     private func loadCaptcha() async {
+        guard !refreshing else { return }
+        refreshing = true
+        captchaId = ""
+        captchaImage = ""
+        captchaCode = ""
+        defer { refreshing = false }
         do {
             let data: CaptchaResponse = try await env.http.get("/auth/captcha")
+            guard !Task.isCancelled, !hasToken else { return }
             captchaId = data.captchaId
             captchaImage = data.image
-            captchaCode = ""
         } catch {
-            // Web 端加载失败静默,保持空图可点击重试
+            if !Task.isCancelled && errorMessage == nil {
+                errorMessage = "验证码加载失败，请点击刷新"
+            }
         }
     }
 
     private func submitForgot() async {
-        guard !loading else { return }
+        guard !loading, !refreshing, !hasToken, !captchaId.isEmpty else { return }
         errorMessage = nil
         emailError = nil
         captchaError = nil
@@ -279,7 +337,7 @@ struct ResetPasswordView: View {
         let trimmedCaptcha = captchaCode.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmedEmail.isEmpty {
             emailError = "请输入邮箱"
-        } else if trimmedEmail.range(of: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", options: .regularExpression) == nil {
+        } else if trimmedEmail.utf16.count > 100 || trimmedEmail.range(of: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", options: .regularExpression) == nil {
             emailError = "邮箱格式不正确"
         }
         if trimmedCaptcha.isEmpty { captchaError = "请输入验证码" }
@@ -292,7 +350,9 @@ struct ResetPasswordView: View {
                 "/auth/forgot-password",
                 body: ForgotPasswordRequest(email: trimmedEmail, captchaId: captchaId, captchaCode: trimmedCaptcha)
             )
-            env.showMobileToast("若该邮箱已注册，重置邮件已发送，请查收（30 分钟内有效）", style: .success)
+            guard !hasToken else { return }
+            sent = true
+            focus = nil
             await loadCaptcha()
         } catch {
             // 验证码一次性:失败后刷新
@@ -302,11 +362,11 @@ struct ResetPasswordView: View {
     }
 
     private func submitReset() async {
-        guard !loading, let token else { return }
+        guard !loading, let currentToken = activeToken, !currentToken.isEmpty else { return }
         errorMessage = nil
         passwordError = nil
         confirmError = nil
-        if password.count < 6 || password.count > 30 {
+        if !AuthInputRules.validNewPassword(password) {
             passwordError = "密码长度 6-30 位"
         }
         if confirmPassword.isEmpty || confirmPassword != password {
@@ -319,12 +379,19 @@ struct ResetPasswordView: View {
         do {
             try await env.http.postVoid(
                 "/auth/reset-password",
-                body: ResetPasswordRequest(token: token, password: password)
+                body: ResetPasswordRequest(token: currentToken, password: password)
             )
+            guard currentToken == activeToken else { return }
             env.showMobileToast("密码已重置，请用新密码登录", style: .success)
             dismiss()
         } catch {
-            errorMessage = apiMessage(error)
+            guard currentToken == activeToken else { return }
+            if AuthInputRules.expiredResetLink(error) {
+                startReset(nil)
+                errorMessage = "重置链接无效或已过期，请重新发送邮件"
+            } else {
+                errorMessage = apiMessage(error)
+            }
         }
     }
 }

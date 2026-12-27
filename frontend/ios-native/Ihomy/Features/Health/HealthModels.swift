@@ -35,6 +35,7 @@ struct HealthSummary: Decodable {
 struct HealthSleepItem: Decodable, Identifiable {
     let id: Int64
     let sleepDate: String?
+    let stageLevel: String?
     let totalMin: Int?
     let deepMin: Int?
     let lightMin: Int?
@@ -255,7 +256,12 @@ struct HealthReportCard: Decodable, Identifiable {
 
 struct HealthReport: Decodable {
     let anchorDate: String?
+    let latestDate: String?
     let cards: [HealthReportCard]?
+
+    var hasSyncedData: Bool {
+        !(latestDate ?? "").isEmpty || (cards ?? []).contains { $0.hasData == true }
+    }
 }
 
 struct HealthSharedShare: Decodable {
@@ -270,13 +276,18 @@ struct HealthSharedResponse: Decodable {
 }
 
 struct HealthViewLogItem: Decodable, Identifiable {
-    let id: Int64?
+    private let recordID: Int64?
     let viewerId: Int64?
     let viewerName: String?
     let viewedAt: String?
     let action: String?
 
-    var id: String { "\(id ?? 0)|\(viewedAt ?? "")|\(viewerId ?? 0)" }
+    private enum CodingKeys: String, CodingKey {
+        case recordID = "id"
+        case viewerId, viewerName, viewedAt, action
+    }
+
+    var id: String { "\(recordID ?? 0)|\(viewedAt ?? "")|\(viewerId ?? 0)" }
 }
 
 struct HealthViewLogResponse: Decodable {

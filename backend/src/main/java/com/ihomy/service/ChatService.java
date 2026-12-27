@@ -11,6 +11,7 @@ import com.ihomy.entity.SysUser;
 import com.ihomy.entity.SysUserRole;
 import com.ihomy.mapper.ChatDmMessageMapper;
 import com.ihomy.mapper.ChatMessageMapper;
+import com.ihomy.mapper.ChatMessageMapper.UnreadRange;
 import com.ihomy.mapper.ChatReadMapper;
 import com.ihomy.mapper.FamilyMapper;
 import com.ihomy.mapper.SysUserMapper;
@@ -79,13 +80,25 @@ public class ChatService {
         ChatRead read = readMapper.selectOne(new LambdaQueryWrapper<ChatRead>()
                 .eq(ChatRead::getUserId, userId).eq(ChatRead::getFamilyId, familyId));
         long readId = read == null ? 0 : read.getLastReadMsgId();
-        // 未读数按 ID 差值估算(依赖消息 ID 递增且不被清理);后退到 0,避免已读位点超前时出现负数
-        long count = Math.max(0, lastId - readId);
+        long count = lastId > readId
+                ? unreadCounts(List.of(new UnreadRange(familyId, readId, lastId))).getOrDefault(familyId, 0L)
+                : 0L;
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("unread", count);
         result.put("lastMsgId", lastId);
         result.put("lastMsg", last == null ? null : view(last));
         return result;
+    }
+
+    private Map<Long, Long> unreadCounts(List<UnreadRange> ranges) {
+        if (ranges.isEmpty()) return Map.of();
+        Map<Long, Long> counts = new LinkedHashMap<>();
+        for (Map<String, Object> row : messageMapper.countUnreadByRoom(ranges)) {
+            if (row.get("familyId") instanceof Number id && row.get("unread") instanceof Number count) {
+                counts.put(id.longValue(), count.longValue());
+            }
+        }
+        return counts;
     }
 
     /** 记录已读游标:仅当消息 ID 大于当前值才推进(防止读旧消息倒灌) */
@@ -161,13 +174,19 @@ public class ChatService {
                 .in(ChatRead::getFamilyId, ids))) {
             readIds.put(r.getFamilyId(), r.getLastReadMsgId() == null ? 0L : r.getLastReadMsgId());
         }
+        List<UnreadRange> ranges = new ArrayList<>();
+        for (long familyId : ids) {
+            long lastId = lastIds.getOrDefault(familyId, 0L);
+            long readId = readIds.getOrDefault(familyId, 0L);
+            if (lastId > readId) ranges.add(new UnreadRange(familyId, readId, lastId));
+        }
+        Map<Long, Long> counts = unreadCounts(ranges);
         List<Map<String, Object>> out = new ArrayList<>(families.size());
         for (Map<String, Object> f : families) {
             long familyId = ((Number) f.get("familyId")).longValue();
             long lastId = lastIds.getOrDefault(familyId, 0L);
-            long readId = readIds.getOrDefault(familyId, 0L);
             Map<String, Object> v = new LinkedHashMap<>(f);
-            v.put("unread", Math.max(0, lastId - readId));
+            v.put("unread", counts.getOrDefault(familyId, 0L));
             v.put("lastMsgId", lastId);
             out.add(v);
         }

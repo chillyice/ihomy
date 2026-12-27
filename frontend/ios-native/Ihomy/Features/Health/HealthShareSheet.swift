@@ -19,7 +19,11 @@ struct HealthShareSheet: View {
     @State private var pendingDelete: HealthShareItem?
 
     private var pickable: [HealthReportCardMeta] {
-        HealthReportCatalog.cards.filter { !$0.sensitive || consentOn }
+        HealthReportCatalog.cards.filter { !$0.sensitive || (consentOn && includeSensitive) }
+    }
+
+    private var selectedCards: [String] {
+        HealthReportCatalog.shareableCards(picked, allowSensitive: consentOn && includeSensitive)
     }
 
     var body: some View {
@@ -68,6 +72,12 @@ struct HealthShareSheet: View {
                                         }
                                     }
                                     .tint(palette.brand)
+                                    .disabled(creating)
+                                    .onChange(of: includeSensitive) { _, allow in
+                                        if !allow {
+                                            picked = HealthReportCatalog.shareableCards(picked, allowSensitive: false)
+                                        }
+                                    }
                                 }
                                 HStack(spacing: 10) {
                                     Button {
@@ -80,7 +90,7 @@ struct HealthShareSheet: View {
                                         }
                                     }
                                     .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
-                                    .disabled(creating || picked.isEmpty || !env.session.isLoggedIn)
+                                    .disabled(creating || selectedCards.isEmpty || !env.session.isLoggedIn)
                                     Text("有效期 7 天")
                                         .font(.system(size: 12))
                                         .foregroundStyle(palette.textSecondary)
@@ -150,7 +160,7 @@ struct HealthShareSheet: View {
     }
 
     private func pickRow(_ card: HealthReportCardMeta, palette: ThemePalette) -> some View {
-        let disabled = card.sensitive && !consentOn
+        let disabled = creating || (card.sensitive && !(consentOn && includeSensitive))
         let on = picked.contains(card.id)
         return Button {
             guard !disabled else { return }
@@ -221,8 +231,7 @@ struct HealthShareSheet: View {
         loading = true
         errorText = nil
         defer { loading = false }
-        let ids = (report?.cards ?? []).map { $0.id }.filter { !HealthReportCatalog.isSensitive($0) }
-        picked = HealthReportCatalog.sanitize(ids)
+        picked = HealthReportCatalog.shareableCards((report?.cards ?? []).map { $0.id }, allowSensitive: false)
         includeSensitive = false
         latestLink = ""
         if let consent: HealthConsent = try? await env.api.get("/health/consent") {
@@ -238,16 +247,30 @@ struct HealthShareSheet: View {
     }
 
     private func create() async {
-        guard !picked.isEmpty else { return }
+        let selection = selectedCards
+        guard !creating, !selection.isEmpty, env.session.isLoggedIn else { return }
+        let sensitive = selection.contains { HealthReportCatalog.isSensitive($0) }
+        let account = env.session.familyScopeKey
         creating = true
         errorText = nil
         defer { creating = false }
         let request = HealthShareRequest(
-            cards: picked,
-            includeSensitive: consentOn && includeSensitive,
+            cards: selection,
+            includeSensitive: sensitive,
             date: report?.anchorDate
         )
         do {
+            if sensitive {
+                let consent: HealthConsent = try await env.api.get("/health/consent")
+                guard consent.reproductive == true else {
+                    consentOn = false
+                    includeSensitive = false
+                    picked = HealthReportCatalog.shareableCards(selection, allowSensitive: false)
+                    errorText = "敏感指标授权已变更，请重新选择"
+                    return
+                }
+            }
+            guard !Task.isCancelled, account == env.session.familyScopeKey else { return }
             let created: HealthShareItem = try await env.api.post("/health/share", body: request)
             latestLink = linkOf(created)
             env.showMobileToast("已生成，7 天内有效", style: .success)

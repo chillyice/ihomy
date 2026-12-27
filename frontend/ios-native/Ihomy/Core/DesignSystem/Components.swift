@@ -259,22 +259,15 @@ extension View {
     }
 }
 
-/// 页面底色:暖居手机子页对应 Web `.mobile-sub-content`(studio 纸底:bg + 纸纹 + 全幅 wash + 椭圆晕染),
-/// 桌面暖居沿用 `home-paper-ground` 88% 纸雾,非暖居为纯 `background`。
+/// Web 在 .gc-studio 和 .mobile-sub-content 上使用同一层卡纸，导航栈内的页面也铺同一层。
 private struct IhomyPageBackgroundModifier: ViewModifier {
-    @Environment(AppEnvironment.self) private var env
     let palette: ThemePalette
 
     func body(content: Content) -> some View {
         content
             .background {
                 if palette.isWarm {
-                    if env.layout.isMobileLayout {
-                        WarmStudioPaperBackground(palette: palette)
-                            .ignoresSafeArea()
-                    } else {
-                        WarmPaperBackground(palette: palette)
-                    }
+                    WarmStudioPaperBackground(palette: palette).ignoresSafeArea()
                 } else {
                     palette.background.ignoresSafeArea()
                 }

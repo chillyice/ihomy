@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +31,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -47,9 +53,26 @@ import top.ihomy.app.nativeclient.core.design.EpTagKind
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.core.net.ApiError
+import top.ihomy.app.nativeclient.features.auth.parseReceiptStatus
+import top.ihomy.app.nativeclient.features.auth.receiptStatusLabel
 import java.security.SecureRandom
 
 internal const val POLICY_VERSION = "2026-12-21.2"
+
+internal fun privacyDataMatches(
+    policy: JsonObject?,
+    profile: JsonObject?,
+    userId: Long?,
+    familyId: Long?,
+): Boolean {
+    if (policy == null || policy.string("version") != POLICY_VERSION || policy["dedicated"] != JsonPrimitive(false)) return false
+    if (userId == null) return profile == null
+    return profile != null && profile.longOrNull("userId") == userId && profile.longOrNull("familyId") == (familyId ?: 0L)
+}
+
+// 请求结果不确定时保留新回执，避免申请已经生效却无法再查询。
+internal fun shouldRestoreReceipt(error: Exception): Boolean = error is ApiError.Business ||
+    (error is ApiError.Http && error.status in 400..499 && error.status != 408)
 
 @Composable
 internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
@@ -98,11 +121,28 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
             busy = true
             notice = ""
             try {
-                val p = env.api.get<JsonElement>("/public/store/policy").asObject
-                val me = if (env.session.isLoggedIn) env.api.get<JsonElement>("/store/profile").asObject else null
+                val (p, me) = coroutineScope {
+                    val policyTask = async { env.api.get<JsonElement>("/public/store/policy").asObject }
+                    val profileTask = async {
+                        if (user != null) env.api.get<JsonElement>("/store/profile").asObject else null
+                    }
+                    policyTask.await() to profileTask.await()
+                }
+                val current = env.session.currentUserSnapshot()
+                if (current?.id != user?.id || current?.familyId != user?.familyId) return@launch
+                if (!privacyDataMatches(p, me, user?.id, user?.familyId)) {
+                    policy = null
+                    profile = null
+                    agreed = false
+                    code = ""
+                    notice = "协议版本或当前家庭已变更，请刷新后重试。"
+                    return@launch
+                }
                 policy = p
                 profile = me
                 if (me?.bool("open") == true || me?.bool("suspended") == true) code = ""
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 notice = "暂时无法获取服务信息，可稍后刷新重试。"
             } finally {
@@ -118,7 +158,7 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
         notice = ""
         scope.launch {
             try {
-                env.api.post<JsonElement, JsonElement>(
+                env.api.post<Unit, JsonElement>(
                     "/store/actions",
                     buildJsonObject {
                         put("action", action)
@@ -147,6 +187,21 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
 
 
     LaunchedEffect(user?.id, user?.familyId) { reload() }
+    LaunchedEffect(code) {
+        if (code.isNotBlank()) {
+            delay(600_000L)
+            code = ""
+        }
+    }
+    LaunchedEffect(pairTarget) {
+        if (pairTarget == null) {
+            pairPassword = ""
+            pairCode = ""
+            pairChecked = false
+        }
+    }
+    LaunchedEffect(deletePlan) { if (deletePlan == null) deletePassword = "" }
+    LaunchedEffect(showExportDialog) { if (!showExportDialog) exportPassword = "" }
 
     fun act(action: String, target: Long? = null, note: String? = null) {
         if (action == "REVOKE") {
@@ -229,10 +284,16 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                                 options = families.map { it.long("id").toString() to (it.string("name") ?: "#${it.long("id")}") },
                                 onSelect = { next ->
                                     val previous = p.long("familyId").toString()
-                                    if (next != previous) {
+                                    if (next != previous && !busy) {
+                                        busy = true
                                         scope.launch {
-                                            runCatching { env.session.switchFamily(next.toLong(), true) }
-                                            reload()
+                                            try {
+                                                env.session.switchFamily(next.toLong(), true)
+                                            } catch (e: Exception) {
+                                                notice = (e as? ApiError)?.userMessage ?: "切换家庭失败，请重试"
+                                            } finally {
+                                                busy = false
+                                            }
                                         }
                                     }
                                 },
@@ -252,7 +313,7 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                         HintText("开启后可按年龄组建立监护关系、处理家庭成员的安全申请。")
                         Spacer(Modifier.height(8.dp))
                         Row(
-                            modifier = Modifier.fillMaxWidth().epClickable { agreed = !agreed }.padding(vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth().toggleable(agreed, enabled = !busy, role = Role.Checkbox) { agreed = it }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -262,17 +323,19 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                                     .border(1.dp, if (agreed) palette.brand else palette.border, RoundedCornerShape(4.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (agreed) Text("✓", color = palette.brandText, fontSize = 12.sp)
+                                if (agreed) Text("✓", color = palette.card2, fontSize = 12.sp)
                             }
                             Text("我同意开启当前家庭的安全与监护功能", color = palette.text, fontSize = 13.sp)
                         }
                         Spacer(Modifier.height(8.dp))
-                        EpButton(
-                            text = "开启家庭安全",
-                            onClick = { act("CONSENT", note = POLICY_VERSION) },
-                            kind = EpButtonKind.Primary,
-                            enabled = agreed && !busy,
-                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            EpButton(
+                                text = "开启家庭安全",
+                                onClick = { act("CONSENT", note = POLICY_VERSION) },
+                                kind = EpButtonKind.Primary,
+                                enabled = agreed && !busy,
+                            )
+                        }
                     } else if (p.bool("member") && !p.bool("verified")) {
                         Spacer(Modifier.height(8.dp))
                         HintText(if (pendingAge) "等待家人确认" else "选择年龄组后，系统管理员会核对申请。儿童需由监护人当面配对。")
@@ -293,14 +356,20 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                             }
                             EpButton(
                                 text = "生成配对码",
+                                enabled = !busy,
                                 onClick = {
+                                    busy = true
+                                    code = ""
                                     scope.launch {
                                         try {
                                             val next = env.api.post<JsonElement, JsonElement>("/store/code", buildJsonObject {})
                                             val raw = next.asObject?.string("code") ?: next.asObject?.string("data") ?: next.toString()
                                             code = raw.trim('"')
+                                            reload()
                                         } catch (e: Exception) {
                                             notice = (e as? ApiError)?.userMessage ?: "操作未完成，请重试"
+                                        } finally {
+                                            busy = false
                                         }
                                     }
                                 },
@@ -497,7 +566,7 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                                         if (text.isNotEmpty()) {
                                             scope.launch {
                                                 try {
-                                                    env.api.post<JsonElement, JsonElement>("/store/appeal", buildJsonObject { put("report", h.long("reference")); put("reason", text) })
+                                                    env.api.post<Unit, JsonElement>("/store/appeal", buildJsonObject { put("report", h.long("reference")); put("reason", text) })
                                                     appealText = ""
                                                     reload()
                                                 } catch (e: Exception) {
@@ -517,13 +586,14 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
 
             // --- 个人数据 / 导出 / 注销 ---
             SettingsCard(title = "个人数据") {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SettingsActionLayout { textModifier, buttonModifier ->
+                    Column(textModifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("导出个人数据与照片", color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         HintText("ZIP 含账号、家庭关系、日程、本人上传的本地原图、健康记录、个人内容和申请记录等。请妥善保管。密码、保险箱内容、家庭账本及外部存储原件不包含在内。")
                     }
                     EpButton(
                         text = "导出数据",
+                        modifier = buttonModifier,
                         onClick = {
                             dialogMessage = ""
                             exportPassword = ""
@@ -553,7 +623,9 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                             scope.launch {
                                 busy = true
                                 try {
-                                    deletePlan = env.api.get<JsonElement>("/store/preview").asObject
+                                    val plan = env.api.get<JsonElement>("/store/preview").asObject
+                                    check(!plan?.string("version").isNullOrBlank())
+                                    deletePlan = plan
                                     deletePassword = ""
                                     dialogMessage = ""
                                 } catch (e: Exception) {
@@ -574,12 +646,13 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
         if (ticket.isNotBlank()) {
             SettingsCard(title = "查询注销进度") {
                 if (receiptStatus.isNotBlank()) {
-                    EpTag(privacyText(receiptStatus), EpTagKind.Info)
+                    EpTag(receiptStatusLabel(receiptStatus), EpTagKind.Info)
                     Spacer(Modifier.height(6.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EpButton(
                         text = "移除本机回执",
+                        enabled = !busy,
                         onClick = {
                             settingsPrefs(context).edit().remove(receiptKey).apply()
                             ticket = ""
@@ -590,11 +663,14 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                     EpButton(
                         text = "查询注销进度",
                         onClick = {
+                            val receipt = ticket
+                            busy = true
+                            notice = ""
+                            receiptStatus = ""
                             scope.launch {
-                                busy = true
                                 try {
-                                    val result = env.api.post<JsonElement, JsonElement>("/public/store/receipt", buildJsonObject { put("receipt", ticket) })
-                                    receiptStatus = result.asObject?.string("status") ?: result.asObject?.string("state") ?: ""
+                                    val result = env.api.post<JsonElement, JsonElement>("/public/store/receipt", buildJsonObject { put("receipt", receipt) })
+                                    if (ticket == receipt) receiptStatus = parseReceiptStatus(result)
                                 } catch (e: Exception) {
                                     notice = (e as? ApiError)?.userMessage ?: "操作未完成，请重试"
                                 } finally {
@@ -636,7 +712,7 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                             busy = true
                             dialogMessage = ""
                             try {
-                                env.api.post<JsonElement, JsonElement>(
+                                env.api.post<Unit, JsonElement>(
                                     "/store/pair",
                                     buildJsonObject {
                                         put("child", member.long("id"))
@@ -670,7 +746,7 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
             EpInput(value = pairPassword, onValueChange = { pairPassword = it }, placeholder = "再次输入密码", password = true)
             Spacer(Modifier.height(8.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().epClickable { pairChecked = !pairChecked }.padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().toggleable(pairChecked, enabled = !busy, role = Role.Checkbox) { pairChecked = it }.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -680,7 +756,7 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                         .border(1.dp, if (pairChecked) palette.brand else palette.border, RoundedCornerShape(4.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (pairChecked) Text("✓", color = palette.brandText, fontSize = 12.sp)
+                    if (pairChecked) Text("✓", color = palette.card2, fontSize = 12.sp)
                 }
                 Text("我是其法定监护人，同意其使用并申请核验", color = palette.text, fontSize = 13.sp)
             }
@@ -710,19 +786,20 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                                 val hex = ByteArray(32).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
                                 settingsPrefs(context).edit().putString(receiptKey, hex).apply()
                                 ticket = hex
+                                receiptStatus = ""
                                 try {
-                                    env.api.post<JsonElement, JsonElement>(
+                                    env.api.post<Unit, JsonElement>(
                                         "/store/deletion",
                                         buildJsonObject {
                                             put("password", deletePassword)
-                                            put("version", plan.string("version") ?: POLICY_VERSION)
+                                            put("version", plan.string("version").orEmpty())
                                             put("receipt", hex)
                                         },
                                     )
                                     deletePlan = null
                                     reload()
                                 } catch (e: Exception) {
-                                    if (e is ApiError) {
+                                    if (shouldRestoreReceipt(e)) {
                                         settingsPrefs(context).edit().apply {
                                             if (previous.isNullOrBlank()) remove(receiptKey) else putString(receiptKey, previous)
                                         }.apply()

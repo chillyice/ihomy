@@ -7,10 +7,11 @@ import com.ihomy.common.ResultCode;
 import com.ihomy.dto.ProfileDTO;
 import com.ihomy.entity.SysUser;
 import com.ihomy.entity.UserLabel;
-import com.ihomy.mapper.SysUserMapper;
 import com.ihomy.mapper.UserLabelMapper;
 import com.ihomy.security.SecurityHelper;
 import com.ihomy.service.AuthService;
+import com.ihomy.service.ProfileService;
+import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ProfileController {
 
-    private final SysUserMapper sysUserMapper;
+    private final ProfileService profileService;
     private final UserLabelMapper userLabelMapper;
     private final SecurityHelper securityHelper;
     private final AuthService authService;
@@ -51,15 +52,8 @@ public class ProfileController {
     @Operation(summary = "更新个人资料")
     @OperationLog(module = "USER", operationType = "UPDATE", description = "更新个人资料", saveArgs = false)
     @PutMapping
-    public Result<SysUser> update(@RequestBody ProfileDTO dto) {
-        SysUser user = securityHelper.currentUser();
-        if (dto.getNickname() != null && !dto.getNickname().isBlank()) user.setNickname(dto.getNickname());
-        if (dto.getAvatar() != null) user.setAvatar(dto.getAvatar());
-        if (dto.getBirthday() != null) user.setBirthday(dto.getBirthday());
-        if (dto.getGender() != null) user.setGender(dto.getGender());
-        sysUserMapper.updateById(user);
-        securityHelper.invalidateUser(user.getId());
-        return Result.success(user);
+    public Result<SysUser> update(@Valid @RequestBody ProfileDTO dto) {
+        return Result.success(profileService.update(dto));
     }
 
     @Operation(summary = "当前家庭内的身份标签")

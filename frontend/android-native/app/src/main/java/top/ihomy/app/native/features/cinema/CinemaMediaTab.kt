@@ -1,5 +1,6 @@
 package top.ihomy.app.nativeclient.features.cinema
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -164,6 +169,34 @@ class CinemaMediaState {
 }
 
 @Composable
+private fun CinemaEmptyArtwork() {
+    val dark = LocalPalette.current.isDark
+    val body = if (dark) Color(0xFF202126) else Color(0xFFF0F1F4)
+    val side = if (dark) Color(0xFF17181C) else Color(0xFFD8DAE1)
+    val lid = if (dark) Color(0xFF2A2B33) else Color(0xFFF7F8FC)
+    val fold = if (dark) Color(0xFF33353D) else Color(0xFFE5E7ED)
+    Canvas(Modifier.size(160.dp)) {
+        val unit = size.minDimension / 160f
+        fun panel(color: Color, vararg points: Int) {
+            val path = Path().apply {
+                moveTo(points[0] * unit, points[1] * unit)
+                for (i in 2 until points.size step 2) lineTo(points[i] * unit, points[i + 1] * unit)
+                close()
+            }
+            drawPath(path, color)
+        }
+        drawOval(lid, Offset(2 * unit, 145 * unit), Size(156 * unit, 13 * unit))
+        panel(fold, 4, 72, 30, 8, 118, 38, 94, 98)
+        panel(lid, 30, 8, 91, 4, 118, 38)
+        panel(body, 4, 72, 26, 28, 118, 38, 94, 98)
+        panel(side, 6, 105, 30, 76, 136, 76, 112, 105)
+        panel(body, 30, 76, 110, 76, 110, 149, 30, 149)
+        panel(side, 110, 76, 140, 76, 140, 149, 110, 149)
+        panel(fold, 110, 76, 140, 76, 158, 105, 127, 105)
+    }
+}
+
+@Composable
 private fun CinemaMediaMessage(
     title: String,
     actionText: String? = null,
@@ -171,11 +204,14 @@ private fun CinemaMediaMessage(
     onAction: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        EmptyState(title)
+        CinemaEmptyArtwork()
+        Spacer(Modifier.height(20.dp))
+        Text(title, color = LocalPalette.current.text2, fontSize = 14.sp)
         if (actionText != null && onAction != null) {
+            Spacer(Modifier.height(20.dp))
             EpButton(
                 text = actionText,
                 onClick = onAction,

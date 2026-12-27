@@ -13,7 +13,8 @@ struct LoginPrivacyView: View {
     @State private var querying = false
     @State private var receiptError: String?
 
-    private let ticketKey = "ihomy.store.receipt"
+    private let receipts = PrivacyReceiptStore()
+    @State private var ticketKey: String?
 
     private enum Tab: Hashable {
         case policy
@@ -39,6 +40,7 @@ struct LoginPrivacyView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
                 }
+                .id(tab)
             }
             .background(palette.background.ignoresSafeArea())
             .navigationTitle("隐私协议与注销进度")
@@ -53,7 +55,8 @@ struct LoginPrivacyView: View {
             }
         }
         .task {
-            ticket = UserDefaults.standard.string(forKey: ticketKey) ?? ""
+            ticketKey = receipts.latestKey
+            ticket = receipts.read(ticketKey)
             await loadPolicy()
         }
         .presentationDetents([.large])
@@ -233,7 +236,7 @@ struct LoginPrivacyView: View {
     }
 
     private func forgetReceipt() {
-        UserDefaults.standard.removeObject(forKey: ticketKey)
+        receipts.remove(ticketKey, matching: ticket)
         ticket = ""
         receiptStatus = nil
         receiptError = nil
@@ -257,6 +260,8 @@ enum AuthReceiptStatusLabels {
         case "RESOLVED": return "已处理"
         case "SUSPENDED": return "已限制访问"
         case "COMPLETED": return "注销已完成"
+        case "RECOVERY": return "恢复家庭管理"
+        case "RETRY": return "继续清理文件"
         case "UNKNOWN": return "回执无效或已过期"
         default: return raw
         }

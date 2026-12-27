@@ -15,10 +15,16 @@ final class StorageSyncCenter {
 
     private var pollTask: Task<Void, Never>?
     private var completion: (() -> Void)?
+    private var generation: Int?
 
     private init() {}
 
-    func resetIfIdle() {
+    func resetIfIdle(env: AppEnvironment) {
+        if generation != env.session.sessionGeneration {
+            pollTask?.cancel()
+            finish()
+            generation = env.session.sessionGeneration
+        }
         guard !syncing else { return }
         progress = nil
         result = nil
@@ -28,6 +34,10 @@ final class StorageSyncCenter {
 
     /// 同步表单关闭时调用:保留轮询任务,只断开页面回调。
     func detach(env: AppEnvironment) {
+        guard generation == env.session.sessionGeneration else {
+            resetIfIdle(env: env)
+            return
+        }
         completion = nil
         if syncing {
             env.showMobileToast("同步已启动，后台执行中")
@@ -40,7 +50,9 @@ final class StorageSyncCenter {
         paths: [String],
         onDone: @escaping () -> Void
     ) async {
+        resetIfIdle(env: env)
         guard !syncing else { return }
+        let current = env.session.sessionGeneration
         syncing = true
         progress = nil
         result = nil
@@ -51,14 +63,23 @@ final class StorageSyncCenter {
                 "/storage/map",
                 body: StorageMapRequest(deviceId: deviceId, paths: paths)
             )
+            guard current == generation, current == env.session.sessionGeneration else {
+                resetIfIdle(env: env)
+                return
+            }
             let taskId = created.taskId
             pollTask = Task { [weak self] in
-                await self?.poll(taskId: taskId, env: env)
+                await self?.poll(taskId: taskId, env: env, current: current)
             }
         } catch is CancellationError {
+            guard current == generation else { return }
             syncing = false
             completion = nil
         } catch {
+            guard current == generation, current == env.session.sessionGeneration else {
+                resetIfIdle(env: env)
+                return
+            }
             syncing = false
             completion = nil
             let message = apiMessage(error)
@@ -67,11 +88,11 @@ final class StorageSyncCenter {
         }
     }
 
-    private func poll(taskId: Int64, env: AppEnvironment) async {
-        while !Task.isCancelled {
+    private func poll(taskId: Int64, env: AppEnvironment, current: Int) async {
+        while !Task.isCancelled, current == generation, current == env.session.sessionGeneration {
             do {
                 let p: StorageSyncProgress = try await env.api.get("/storage/sync/progress/\(taskId)")
-                if Task.isCancelled { break }
+                if Task.isCancelled || current != generation || current != env.session.sessionGeneration { break }
                 progress = p
                 if p.isDone || p.isFailed {
                     syncing = false
@@ -91,9 +112,9 @@ final class StorageSyncCenter {
                     return
                 }
             } catch is CancellationError {
-                finish()
-                return
+                break
             } catch {
+                if current != generation || current != env.session.sessionGeneration { break }
                 syncing = false
                 let message = apiMessage(error)
                 failureText = message
@@ -104,11 +125,13 @@ final class StorageSyncCenter {
             do {
                 try await Task.sleep(nanoseconds: 1_000_000_000)
             } catch {
-                finish()
-                return
+                break
             }
         }
-        finish()
+        if current == generation {
+            finish()
+            resetIfIdle(env: env)
+        }
     }
 
     private func finish() {
@@ -330,7 +353,7 @@ struct StorageSyncSheet: View {
         }
         .presentationDetents([.large])
         .onAppear {
-            center.resetIfIdle()
+            center.resetIfIdle(env: env)
             Task { await loadDevices() }
         }
         .onDisappear {

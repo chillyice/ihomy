@@ -9,23 +9,46 @@ struct ScheduleHubView: View {
     @State private var model = ScheduleHubModel()
     @State private var pendingDelete: ScheduleHubDeleteTarget?
     @State private var didConfigure = false
+    @State private var didApplyAction = false
+    @State private var highlightedRow: String?
     private let initialFilter: String?
     private let initialViewMode: String
+    private let initialDate: String?
+    private let initialCreate: Bool
+    private let initialFocus: String?
     private let pageTitle: String
 
     /// 无参初始化供日程 Tab / 路由直接使用;独立分类页传入预设清单筛选与标题,
     /// 与 Web `/plan?tab=anniversary`、`?tab=plan&type=REMINDER` 展示同一页面口径。
-    init(initialFilter: String? = nil, initialViewMode: String = "calendar", pageTitle: String = "日程") {
-        self.initialFilter = initialFilter
+    init(initialFilter: String? = nil, initialViewMode: String = "calendar", pageTitle: String = "日程提醒",
+         initialDate: String? = nil, initialCreate: Bool = false, initialFocus: String? = nil) {
+        self.initialFilter = initialFilter?.uppercased()
         self.initialViewMode = initialViewMode
         self.pageTitle = pageTitle
+        self.initialDate = initialDate
+        self.initialCreate = initialCreate
+        self.initialFocus = initialFocus
     }
 
     var body: some View {
+        ScrollViewReader { reader in
+            pageContent
+                .onChange(of: highlightedRow) { _, target in
+                    if let target { reader.scrollTo(target, anchor: .center) }
+                }
+                .task(id: highlightedRow) {
+                    guard let target = highlightedRow else { return }
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    if !Task.isCancelled, highlightedRow == target { highlightedRow = nil }
+                }
+        }
+    }
+
+    private var pageContent: some View {
         let palette = env.theme.palette
         let mobile = env.layout.isMobileLayout
         let wide = env.layout.isWide
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 topBar(palette: palette)
                 if let errorText = model.errorText, !errorText.isEmpty {
@@ -56,12 +79,23 @@ struct ScheduleHubView: View {
         .task {
             if !didConfigure {
                 didConfigure = true
-                if let initialFilter { model.filter = initialFilter }
-                if initialViewMode == "list" { model.viewMode = "list" }
+                if let initialDate, ScheduleLogic.isDateString(initialDate),
+                   let year = Int(initialDate.prefix(4)), let month = Int(initialDate.dropFirst(5).prefix(2)) {
+                    model.selectedDate = initialDate
+                    model.cursor = ScheduleMonthCursor(year: year, month: month)
+                    model.viewMode = "calendar"
+                } else if initialViewMode == "list" {
+                    model.viewMode = "list"
+                    if let initialFilter, ScheduleTypeName.allFilters.contains(initialFilter) {
+                        model.filter = initialFilter
+                    }
+                }
             }
             await model.loadAll(env: env)
+            guard !Task.isCancelled else { return }
             consumePendingDate()
             consumePendingDetail()
+            applyInitialAction()
         }
         .onChange(of: env.session.isLoggedIn) { _, _ in
             model.attach(env)
@@ -129,37 +163,40 @@ struct ScheduleHubView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 viewSwitcher(palette)
-                if isList && !mobile {
-                    filterMenu(palette)
-                }
-                Spacer(minLength: 4)
-                if model.isLoggedIn {
-                    sourceMenu(palette)
-                }
-                if model.isLoggedIn {
-                    Button {
-                        model.openQuickRecord(tab: "record")
-                    } label: {
-                        Label("记一笔", systemImage: "square.and.pencil")
-                    }
-                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                    .accessibilityLabel("记一笔")
-                }
-                if model.isLoggedIn {
-                    Button {
-                        model.openCreate(date: model.selectedDate)
-                    } label: {
-                        Label("新建", systemImage: "plus")
-                    }
-                    .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
-                    .accessibilityLabel("新建日程")
+                if isList { filterMenu(palette) }
+                if !mobile && model.isLoggedIn {
+                    Spacer(minLength: 4)
+                    scheduleActions(palette)
                 }
             }
-            if isList && mobile {
-                filterMenu(palette)
+            if mobile && model.isLoggedIn {
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    scheduleActions(palette)
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .warmPageToolbar(palette)
+    }
+
+    private func scheduleActions(_ palette: ThemePalette) -> some View {
+        HStack(spacing: 8) {
+            sourceMenu(palette)
+            Button {
+                model.openQuickRecord(tab: "record")
+            } label: {
+                Label("记一笔", systemImage: "square.and.pencil")
+            }
+            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+            .accessibilityLabel("记一笔")
+            Button {
+                model.openCreate(date: model.selectedDate)
+            } label: {
+                Label("新建日程", systemImage: "plus")
+            }
+            .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+            .accessibilityLabel("新建日程")
+        }
     }
 
     private func viewSwitcher(_ palette: ThemePalette) -> some View {
@@ -178,10 +215,11 @@ struct ScheduleHubView: View {
         } label: {
             Text(title)
                 .font(.system(size: 12, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? palette.brandText : palette.textSecondary)
+                .foregroundStyle(selected ? palette.leafInk : palette.textSecondary)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 5)
-                .background(selected ? palette.brand : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .frame(minHeight: env.layout.isMobileLayout ? 44 : 30)
+                .background(selected ? palette.leafWash : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -206,12 +244,13 @@ struct ScheduleHubView: View {
                 Text(ScheduleTypeName.label(model.filter))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(palette.text)
+                Spacer(minLength: 2)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(palette.textSecondary)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .frame(maxWidth: env.layout.isMobileLayout ? .infinity : 180, minHeight: env.layout.isMobileLayout ? 44 : 32)
             .background(palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
         }
@@ -238,7 +277,7 @@ struct ScheduleHubView: View {
             Image(systemName: "line.3.horizontal.decrease.circle")
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(palette.textSecondary)
-                .frame(width: 32, height: 30)
+                .frame(width: env.layout.isMobileLayout ? 44 : 32, height: env.layout.isMobileLayout ? 44 : 32)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
         }
@@ -323,6 +362,7 @@ struct ScheduleHubView: View {
     private func undatedView() -> some View {
         ScheduleUndatedView(
             items: model.undated,
+            highlightedRow: highlightedRow,
             onArrange: { item in model.openPlanEditor(undated: item) },
             onEdit: { item in model.openPlanEditor(undated: item) },
             onDelete: { item in queueDeleteUndated(item) },
@@ -350,6 +390,7 @@ struct ScheduleHubView: View {
                 }
                 ScheduleListModeView(
                     groups: model.listGroups,
+                    highlightedRow: highlightedRow,
                     loading: model.loadingPrimary,
                     isLoggedIn: model.isLoggedIn,
                     hintProvider: { item in model.hint(for: item) },
@@ -387,7 +428,7 @@ struct ScheduleHubView: View {
     }
 
     private func queueDelete(_ item: ScheduleItem) {
-        guard item.readOnly != true, !item.isReadOnlySource, let id = item.rawId else { return }
+        guard !item.blocksWrite, !recordReadOnly(item), let id = item.rawId else { return }
         let title: String
         if item.kind == "ANNIVERSARY" {
             title = model.anniversaryRecord(for: item)?.name ?? item.displayTitle
@@ -420,6 +461,19 @@ struct ScheduleHubView: View {
             _ = await model.deleteUndated(undated)
         } else {
             _ = await model.deleteItem(kind: target.kind, id: target.rawId, title: target.title)
+        }
+    }
+
+    private func applyInitialAction() {
+        guard !didApplyAction, model.detailTarget == nil else { return }
+        if initialCreate {
+            guard env.session.isLoggedIn else { return }
+            didApplyAction = true
+            model.openCreate(date: model.selectedDate)
+        } else if model.viewMode == "list", let raw = initialFocus, let id = Int64(raw), id > 0 {
+            didApplyAction = true
+            let scheduled = model.listGroups.flatMap { $0.items }.first { $0.kind == "PLAN" && $0.rawId == id }
+            highlightedRow = scheduled?.id ?? model.undated.first { $0.kind == "PLAN" && $0.rawId == id }?.id
         }
     }
 

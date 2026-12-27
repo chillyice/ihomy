@@ -33,6 +33,8 @@ final class RoutingStore {
 
     /// 登录前收到的深链,登录成功后由主壳消费。
     var pendingURL: URL?
+    /// 未登录时只展示服务端明确开放的只读分享页。
+    var publicShare: NativeRoute?
     /// 未登录深链 `/privacy`、`/login?register=1&invite=...` 带给登录页的查询参数(登录页消费后清空)。
     var pendingLoginQuery: [String: String] = [:]
     /// 未登录深链 `/reset-password?token=...` 的打开请求(登录页消费后清空)。
@@ -45,10 +47,6 @@ final class RoutingStore {
     var pendingScheduleDetailId: String?
     /// 百度网盘 OAuth 回调 URL(保留 code/state 查询参数)。
     var pendingBaiduCallbackURL: URL?
-    /// 图书 ?book= 深链待打开书籍 id。
-    var pendingLibraryBookId: String?
-    /// 放映厅 ?ep= 深链待定位的剧集 id。
-    var pendingCinemaEpisodeId: String?
     /// `/chat?target=assistant` 深链待打开的会话目标。
     var pendingChatTarget: String?
     /// 清空全部路径(退出登录 / 切换家庭时避免残留上一账号的页面)。
@@ -69,8 +67,8 @@ final class RoutingStore {
         pendingScheduleDetailKind = nil
         pendingScheduleDetailId = nil
         pendingBaiduCallbackURL = nil
-        pendingLibraryBookId = nil
-        pendingCinemaEpisodeId = nil
+        pendingURL = nil
+        publicShare = nil
         pendingChatTarget = nil
     }
 
@@ -145,11 +143,11 @@ final class RoutingStore {
         mobilePath = [Self.mobileRoute(route)]
 
         switch route {
-        case .album, .albumDetail, .albumShared:
+        case .album, .albumDetail, .albumShared, .photoCascade:
             tab = .album
             albumPath = route == .album ? [] : [route]
             mobileTab = .album
-        case .schedule, .task, .reminder, .plan, .anniversary:
+        case .schedule, .schedulePage, .task, .reminder, .plan, .anniversary:
             tab = .schedule
             mobileTab = .plan
             schedulePath = (route == .plan || route == .schedule) ? [] : [route]
@@ -158,7 +156,7 @@ final class RoutingStore {
             chatPath = route == .chat ? [] : [route]
             mobileTab = .home
             homePath = [route]
-        case .settings, .profile, .storeAccount, .family, .familySwitch, .recycle, .ops:
+        case .settings, .settingsSection, .profile, .storeAccount, .family, .familySwitch, .recycle, .ops:
             tab = .me
             mePath = [route]
             mobileTab = .me
@@ -172,74 +170,31 @@ final class RoutingStore {
 
     /// 处理 `ihomy://...` 自定义 Scheme 与站内路径 / Universal Link。
     func handle(url: URL) {
-        if url.scheme?.lowercased() == "ihomy" {
-            handleCustomScheme(url)
-            return
-        }
-        if url.path == "/" || url.path == "/home" {
+        guard let path = WebRouteResolver.internalPath(for: url) else { return }
+        if path == "/" || path == "/home" {
             goHome()
             return
         }
-        // 站内路径(通知 link、Universal Link)按 path 路由
-        if url.path == "/chat" {
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            pendingChatTarget = items.first(where: { $0.name == "target" })?.value
-        }
-        if let route = Self.route(forWebPath: url.path, query: url) {
-            open(route)
-        }
-    }
-
-    private func handleCustomScheme(_ url: URL) {
-        let host = (url.host ?? "").lowercased()
-        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        switch host {
-        case "home":
-            goHome()
-        case "share":
-            open(.shareInbox)
-        case "plan":
-            pendingScheduleDate = query.first(where: { $0.name == "date" })?.value
-            if let kind = query.first(where: { $0.name == "kind" })?.value, !kind.isEmpty,
-               let id = query.first(where: { $0.name == "id" })?.value, !id.isEmpty {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: true)?.queryItems ?? []
+        func value(_ key: String) -> String? { items.first(where: { $0.name == key })?.value }
+        switch path {
+        case "/chat":
+            pendingChatTarget = value("target")
+        case "/plan", "/schedule", "/calendar":
+            // date、focus、new 随路由进入目标页，通知单独传入的日期不应覆盖新深链。
+            pendingScheduleDate = nil
+            pendingScheduleDetailKind = nil
+            pendingScheduleDetailId = nil
+            if let kind = value("kind"), !kind.isEmpty, let id = value("id"), let number = Int64(id), number > 0 {
                 pendingScheduleDetailKind = kind.uppercased()
                 pendingScheduleDetailId = id
             }
-            self.open(.plan)
-        case "anniversary":
-            open(.anniversary)
-        case "book":
-            open(.book)
-        case "kitchen", "timer":
-            open(.kitchen)
-        case "album":
-            open(.album)
-        case "notification", "notifications":
-            open(.notifications)
-        case "schedule":
-            open(.schedule)
-        case "task":
-            open(.task)
-        case "reminder":
-            open(.reminder)
-        case "chat":
-            pendingChatTarget = query.first(where: { $0.name == "target" })?.value
-            self.open(.chat)
-        case "health":
-            open(.health)
-        case "member":
-            open(.member)
-        case "settings":
-            open(.settings)
-        case "":
-            // ihomy:///plan 这类空 host 形式
-            if let route = Self.route(forWebPath: url.path, query: url) { open(route) }
+        case "/storage/baidu/callback":
+            pendingBaiduCallbackURL = url
         default:
-            let path = url.path.isEmpty ? "/\(host)" : "/\(host)\(url.path)"
-            if let route = Self.route(forWebPath: path, query: url) {
-                open(route)
-            }
+            break
         }
+        if let route = Self.route(forWebPath: path, query: url) { open(route) }
     }
 
     /// 站内路径 → 原生页面:静态页、参数页与旧路径重定向统一由 `WebRouteResolver` 解析;

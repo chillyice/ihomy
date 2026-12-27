@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import top.ihomy.app.nativeclient.core.design.parseComposeHexColor
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -86,6 +87,7 @@ import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalGoHome
+import top.ihomy.app.nativeclient.core.design.EpTabs
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PageHeader
 import top.ihomy.app.nativeclient.core.design.ToolbarRight
@@ -369,7 +371,7 @@ fun MembersScreen(
                         }
                     }
 
-                    WebTabs(
+                    EpTabs(
                         tabs = listOf("members" to "成员列表", "tree" to "家谱"),
                         selected = activeTab,
                         onSelect = { tab ->
@@ -1445,57 +1447,6 @@ private fun WebCard(
 }
 
 @Composable
-private fun WebTabs(
-    tabs: List<Pair<String, String>>,
-    selected: String,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalPalette.current
-    Column(modifier = modifier.fillMaxWidth().padding(bottom = 15.dp)) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .background(palette.border),
-            )
-            Row {
-                tabs.forEachIndexed { index, (key, label) ->
-                    val active = key == selected
-                    Column(modifier = Modifier.webClickable { onSelect(key) }) {
-                        Box(
-                            modifier = Modifier
-                                .height(40.dp)
-                                .padding(
-                                    start = if (index == 0) 0.dp else 20.dp,
-                                    end = if (index == tabs.lastIndex) 0.dp else 20.dp,
-                                ),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (active) palette.brand else palette.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(2.dp)
-                                .background(if (active) palette.leaf else Color.Transparent),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun WebBreadcrumb(label: String, onHome: () -> Unit) {
     val palette = LocalPalette.current
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
@@ -1952,15 +1903,7 @@ private fun presenceColor(status: String, dark: Boolean): Color = when (status) 
     else -> if (dark) Color(0xFF8D8A86) else Color(0xFF9A9088)
 }
 
-private fun parseHexColor(hex: String?): Color? {
-    val raw = hex?.trim().orEmpty()
-    if (raw.isEmpty()) return null
-    return try {
-        Color(android.graphics.Color.parseColor(if (raw.startsWith("#")) raw else "#$raw"))
-    } catch (e: Exception) {
-        null
-    }
-}
+private fun parseHexColor(hex: String?): Color? = parseComposeHexColor(hex)
 
 private fun formatDateSlash(value: String?): String {
     if (value.isNullOrBlank()) return ""

@@ -15,10 +15,14 @@ sealed interface PublicShareTarget {
         override val key: String get() = "health:$token"
     }
 
-    data class Album(override val token: String) : PublicShareTarget {
-        override val key: String get() = "album:$token"
+    data class Album(override val token: String, val photoKey: String? = null) : PublicShareTarget {
+        override val key: String get() = "album:$token" + photoKey?.let { ":$it" }.orEmpty()
     }
 }
+
+/** Web 的 p 是 32 位照片定位值的 base36 表示，独立于相册访问令牌。 */
+internal fun albumPhotoKey(value: String?): String? =
+    value?.lowercase()?.takeIf { it.length in 1..7 && it.all { c -> c in '0'..'9' || c in 'a'..'z' } }
 
 fun parsePublicShareLink(raw: String?): PublicShareTarget? {
     val text = raw?.trim().orEmpty()
@@ -45,6 +49,10 @@ fun parsePublicShareLink(raw: String?): PublicShareTarget? {
     if (token.isEmpty() || token.contains('/')) return null
     return when (match) {
         is PublicShareTarget.Health -> PublicShareTarget.Health(token)
-        is PublicShareTarget.Album -> PublicShareTarget.Album(token)
+        is PublicShareTarget.Album -> {
+            val rawKey = uri.rawQuery.orEmpty().split('&').firstOrNull { it.startsWith("p=") }?.substringAfter('=')
+            val photoKey = rawKey?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+            PublicShareTarget.Album(token, albumPhotoKey(photoKey))
+        }
     }
 }

@@ -9,13 +9,18 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +59,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,11 +81,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -111,6 +121,13 @@ import kotlinx.serialization.json.put
 import top.ihomy.app.nativeclient.AppEnvironment
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.BuildConfig
+import top.ihomy.app.nativeclient.R
+import top.ihomy.app.nativeclient.core.design.rememberTiledBrush
+import top.ihomy.app.nativeclient.core.models.AlbumItem
+import top.ihomy.app.nativeclient.features.ai.AI_ALBUM_NAME
+import top.ihomy.app.nativeclient.features.ai.weatherBackgroundEnabled
+import top.ihomy.app.nativeclient.features.home.HomePrefs
+import top.ihomy.app.nativeclient.platform.AppIconManager
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.auth.SessionState
 import top.ihomy.app.nativeclient.core.design.EpButton
@@ -137,8 +154,8 @@ import top.ihomy.app.nativeclient.core.net.decodeEnvelopeData
 import top.ihomy.app.nativeclient.core.theme.Palette
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 import top.ihomy.app.nativeclient.features.home.PublicHome
-import top.ihomy.app.nativeclient.features.home.TodayResponse
-import top.ihomy.app.nativeclient.features.home.timeOf
+import top.ihomy.app.nativeclient.features.home.LocalMorningSchedule
+import top.ihomy.app.nativeclient.features.home.MorningSurface
 import top.ihomy.app.nativeclient.features.weather.WeatherCredentialForm
 import top.ihomy.app.nativeclient.features.weather.WeatherCredentialView
 import top.ihomy.app.nativeclient.features.weather.WeatherDetail
@@ -203,12 +220,6 @@ private fun JsonElement?.primitiveString(): String? = when (this) {
     null, JsonNull -> null
     is JsonPrimitive -> contentOrNull
     else -> null
-}
-
-private fun remotePrefValue(element: JsonElement?): String? = when (element) {
-    null, JsonNull -> null
-    is JsonPrimitive -> element.contentOrNull
-    else -> element.toString()
 }
 
 private fun JsonObject.boolOrNullStrict(key: String): Boolean? {
@@ -547,81 +558,50 @@ private fun PresetBackdrop(
     palette: Palette,
     modifier: Modifier = Modifier,
 ) {
+    val grain = if (preset == "linen") rememberTiledBrush(R.drawable.paper_grain) else null
     Canvas(modifier) {
         val w = size.width
         val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        // CSS 的 circle 百分比相对最远角，不是预览卡的固定像素。
         fun blob(color: Color, cx: Float, cy: Float, radius: Float, alpha: Float) {
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(color.copy(alpha = alpha), color.copy(alpha = 0f)),
-                    center = Offset(w * cx, h * cy),
-                    radius = max(w, h) * radius,
-                ),
-                size = Size(w, h),
-            )
+            val x = max(cx, 1f - cx) * w
+            val y = max(cy, 1f - cy) * h
+            drawRect(Brush.radialGradient(
+                colors = listOf(color.copy(alpha = alpha), color.copy(alpha = 0f)),
+                center = Offset(w * cx, h * cy),
+                radius = sqrt(x * x + y * y) * radius,
+            ))
+        }
+        fun base(first: Color, last: Color, degrees: Float) {
+            val radians = degrees * (Math.PI.toFloat() / 180f)
+            val direction = Offset(sin(radians), -cos(radians))
+            val halfLength = (abs(direction.x) * w + abs(direction.y) * h) * 0.5f
+            val delta = direction * halfLength
+            drawRect(Brush.linearGradient(listOf(first, last), start = center - delta, end = center + delta))
         }
         when (preset) {
             "amber" -> {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(palette.bg, palette.bg2),
-                        start = Offset(0f, 0f),
-                        end = Offset(w, h),
-                    ),
-                    size = Size(w, h),
-                )
-                blob(WarmBlobColor(2, palette), 0.22f, 0.16f, 0.62f, 0.55f)
+                base(palette.bg, palette.bg2, 155f)
                 blob(WarmBlobColor(1, palette), 0.82f, 0.06f, 0.55f, 0.42f)
+                blob(WarmBlobColor(2, palette), 0.22f, 0.16f, 0.58f, 0.55f)
             }
             "sage" -> {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(palette.bg, palette.bg2),
-                        start = Offset(w, 0f),
-                        end = Offset(0f, h),
-                    ),
-                    size = Size(w, h),
-                )
-                blob(WarmBlobColor(3, palette), 0.14f, 0.76f, 0.60f, 0.50f)
+                base(palette.bg, palette.bg2, 200f)
                 blob(WarmBlobColor(5, palette), 0.78f, 0.20f, 0.58f, 0.40f)
+                blob(WarmBlobColor(3, palette), 0.14f, 0.76f, 0.60f, 0.50f)
             }
             "linen" -> {
-                drawRect(color = palette.bg, size = Size(w, h))
-                drawRect(color = palette.card.copy(alpha = 0.42f), size = Size(w, h))
-                val step = 6.dp.toPx()
-                var y = 0f
-                while (y < h) {
-                    drawLine(
-                        color = palette.text.copy(alpha = 0.045f),
-                        start = Offset(0f, y),
-                        end = Offset(w, y),
-                        strokeWidth = 1.dp.toPx(),
-                    )
-                    y += step
-                }
+                drawRect(palette.bg)
+                if (grain != null) drawRect(grain)
+                drawRect(palette.card.copy(alpha = 0.42f))
             }
             "dusk" -> {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(palette.bg2, palette.bg),
-                        start = Offset(0f, h),
-                        end = Offset(w, 0f),
-                    ),
-                    size = Size(w, h),
-                )
-                blob(WarmBlobColor(1, palette), 0.76f, 0.82f, 0.62f, 0.50f)
+                base(palette.bg2, palette.bg, 170f)
                 blob(WarmBlobColor(2, palette), 0.20f, 0.08f, 0.56f, 0.36f)
+                blob(WarmBlobColor(1, palette), 0.76f, 0.82f, 0.62f, 0.50f)
             }
-            else -> {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(palette.bg, palette.bg2),
-                        start = Offset(0f, 0f),
-                        end = Offset(0f, h),
-                    ),
-                    size = Size(w, h),
-                )
-            }
+            else -> drawRect(Brush.verticalGradient(listOf(palette.bg, palette.bg2)))
         }
     }
 }
@@ -1843,14 +1823,6 @@ private fun WeatherCredentialDialogBody(
 // 外观:主题 + 应用图标 + 暖居背景 + 窗下桌面 + 光影
 // ============================================================================
 
-private fun decideSync(local: String?, remote: String?, unsynced: Boolean): String {
-    if (local.isNullOrEmpty()) return if (!remote.isNullOrEmpty()) "use-remote" else "none"
-    if (local == remote) return "none"
-    if (unsynced) return "push-local"
-    if (remote.isNullOrEmpty()) return "push-local"
-    return "use-remote"
-}
-
 @Composable
 private fun InlineRadioOption(
     label: String,
@@ -1907,9 +1879,66 @@ private fun SmallSectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+private fun DrawScope.drawThemeSample(themeId: String, hovering: Boolean) {
+    val w = size.width
+    val h = size.height
+    when {
+        themeId == ThemePalettes.LIQUID -> rotate(if (hovering) -3f else -8f) {
+            val scale = if (hovering) 1.12f else 1f
+            val alpha = if (hovering) 1f else 0.85f
+            val chip = Size(w * 0.60f * scale, h * 0.44f * scale)
+            val top = Offset((w - chip.width) / 2f, (h - chip.height) / 2f)
+            val radius = CornerRadius(10.dp.toPx())
+            drawRoundRect(Color(0x24142D5A), top + Offset(0f, 3.dp.toPx()), chip, radius)
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.72f * alpha), Color.White.copy(alpha = 0.18f * alpha)),
+                    start = top, end = top + Offset(chip.width * 0.5f, chip.height),
+                ),
+                topLeft = top, size = chip, cornerRadius = radius,
+            )
+            drawRoundRect(Color.White.copy(alpha = 0.75f * alpha), top, chip, radius, style = Stroke(1.dp.toPx()))
+        }
+        !hovering -> Unit
+        themeId == ThemePalettes.GUANGCHEN -> {
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color(0xF2FFD696), Color(0x00FFBC6E)),
+                    center = Offset(0.72f * w, 0.08f * h), radius = 13.dp.toPx(),
+                ),
+            )
+            rotate(31f) {
+                drawRect(
+                    brush = Brush.verticalGradient(listOf(Color(0xF2FFDA9E), Color(0x80FFBC6C), Color(0x00FFBC6C))),
+                    topLeft = Offset(center.x - 7.dp.toPx(), 0f), size = Size(14.dp.toPx(), h),
+                )
+            }
+        }
+        else -> {
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color(0xE6F5B971), Color(0x00E8A34B)),
+                    center = Offset(center.x, 0.82f * h), radius = 32.dp.toPx(),
+                ),
+            )
+            rotate(-5f) {
+                val top = Offset(0.21f * w, 0.27f * h)
+                val frame = Size(0.58f * w, 0.46f * h)
+                val radius = CornerRadius(5.dp.toPx())
+                val line = 1.5.dp.toPx()
+                drawRoundRect(Brush.linearGradient(listOf(Color(0x59FFECC8), Color(0x1AFFC88C))), top, frame, radius)
+                drawRoundRect(Color(0x80785436), top, frame, radius, style = Stroke(line))
+                drawLine(Color(0x66785436), Offset(center.x, top.y), Offset(center.x, h - top.y), line)
+                drawLine(Color(0x66785436), Offset(top.x, center.y), Offset(w - top.x, center.y), line)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ThemeSwatchCircle(
     themeId: String,
+    duskAlpha: State<Float>,
     label: String,
     active: Boolean,
     onClick: () -> Unit,
@@ -1917,102 +1946,35 @@ private fun ThemeSwatchCircle(
     val palette = LocalPalette.current
     val dawn = ThemePalettes.palette(themeId, ThemePalettes.DAWN)
     val dusk = ThemePalettes.palette(themeId, ThemePalettes.DUSK)
+    val pointer = remember { MutableInteractionSource() }
+    val hovering by pointer.collectIsHoveredAsState()
+    val scale = animateFloatAsState(if (hovering) 1.5f else 1f, tween(320), label = "swatch-scale")
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+            .hoverable(pointer)
             .epClickable { onClick() }
-            .semantics { contentDescription = label },
+            .semantics {
+                contentDescription = label
+                selected = active
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(modifier = Modifier.size(50.dp), contentAlignment = Alignment.Center) {
-            if (active) {
-                Box(Modifier.matchParentSize().border(2.dp, palette.brand, CircleShape))
-            }
             Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(dawn.bg),
-            ) {
-                Canvas(Modifier.matchParentSize()) {
-                    val w = size.width
-                    val h = size.height
-                    when (themeId) {
-                        ThemePalettes.GUANGCHEN -> {
-                            drawCircle(
-                                color = dusk.bg.copy(alpha = 0.38f),
-                                radius = w * 0.28f,
-                                center = Offset(w * 0.74f, h * 0.22f),
-                            )
-                            drawLine(
-                                color = dusk.bg.copy(alpha = 0.24f),
-                                start = Offset(w * 0.80f, h * 0.16f),
-                                end = Offset(w * 0.20f, h * 0.86f),
-                                strokeWidth = w * 0.12f,
-                                cap = StrokeCap.Round,
-                            )
-                            drawCircle(
-                                color = palette.brand.copy(alpha = 0.55f),
-                                radius = w * 0.028f,
-                                center = Offset(w * 0.34f, h * 0.42f),
-                            )
-                            drawCircle(
-                                color = palette.brand.copy(alpha = 0.38f),
-                                radius = w * 0.022f,
-                                center = Offset(w * 0.58f, h * 0.64f),
-                            )
-                        }
-                        ThemePalettes.LIQUID -> {
-                            drawCircle(
-                                color = dusk.bg.copy(alpha = 0.30f),
-                                radius = w * 0.36f,
-                                center = Offset(w * 0.20f, h * 0.80f),
-                            )
-                            drawRoundRect(
-                                color = Color.White.copy(alpha = 0.38f),
-                                topLeft = Offset(w * 0.27f, h * 0.25f),
-                                size = Size(w * 0.47f, h * 0.47f),
-                                cornerRadius = CornerRadius(w * 0.13f),
-                            )
-                            drawLine(
-                                color = Color.White.copy(alpha = 0.60f),
-                                start = Offset(w * 0.36f, h * 0.36f),
-                                end = Offset(w * 0.62f, h * 0.62f),
-                                strokeWidth = w * 0.05f,
-                            )
-                        }
-                        else -> {
-                            drawCircle(
-                                color = dusk.bg.copy(alpha = 0.30f),
-                                radius = w * 0.44f,
-                                center = Offset(w * 0.26f, h * 0.74f),
-                            )
-                            drawRoundRect(
-                                color = Color(0xCCFFF2D8),
-                                topLeft = Offset(w * 0.32f, h * 0.22f),
-                                size = Size(w * 0.36f, h * 0.44f),
-                                cornerRadius = CornerRadius(w * 0.04f),
-                            )
-                            drawLine(
-                                color = dawn.brand.copy(alpha = 0.65f),
-                                start = Offset(w * 0.5f, h * 0.24f),
-                                end = Offset(w * 0.5f, h * 0.64f),
-                                strokeWidth = w * 0.035f,
-                            )
-                            drawLine(
-                                color = dawn.brand.copy(alpha = 0.65f),
-                                start = Offset(w * 0.34f, h * 0.45f),
-                                end = Offset(w * 0.66f, h * 0.45f),
-                                strokeWidth = w * 0.035f,
-                            )
-                            drawCircle(
-                                color = dusk.brand.copy(alpha = 0.60f),
-                                radius = w * 0.035f,
-                                center = Offset(w * 0.27f, h * 0.32f),
-                            )
-                        }
+                Modifier.matchParentSize()
+                    .graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
                     }
+                    .then(if (active) Modifier.border(2.dp, palette.brand, CircleShape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.size(46.dp).clip(CircleShape).background(dawn.bg)) {
+                    drawCircle(dusk.bg, alpha = duskAlpha.value)
+                    drawThemeSample(themeId, hovering)
+                    val edge = 1.dp.toPx()
+                    drawCircle(Color(0x2E7F6E5A), radius = size.minDimension / 2 - edge / 2, style = Stroke(edge))
                 }
             }
             if (active) {
@@ -2066,57 +2028,17 @@ private fun AppIconTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Canvas(
-            Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(9.dp)),
-        ) {
-            val w = size.width
-            val h = size.height
-            val dark = id.endsWith("-dark")
-            val isLeaf = id.startsWith("leaf")
-            if (isLeaf) {
-                drawRect(color = if (dark) Color(0xFF2F3A26) else Color(0xFFE8EDD9))
-                val leafColor = if (dark) Color(0xFFB7C98B) else Color(0xFF6D7F40)
-                val stemColor = if (dark) Color(0xFF8FA080) else Color(0xFF50622F)
-                val path = Path().apply {
-                    moveTo(w * 0.20f, h * 0.80f)
-                    quadraticBezierTo(w * 0.24f, h * 0.20f, w * 0.82f, h * 0.18f)
-                    quadraticBezierTo(w * 0.80f, h * 0.76f, w * 0.20f, h * 0.80f)
-                    close()
-                }
-                drawPath(path, leafColor)
-                drawLine(
-                    color = stemColor,
-                    start = Offset(w * 0.27f, h * 0.76f),
-                    end = Offset(w * 0.66f, h * 0.36f),
-                    strokeWidth = w * 0.05f,
-                    cap = StrokeCap.Round,
-                )
-            } else {
-                drawRect(color = if (dark) Color(0xFF2E2217) else Color(0xFFEFE3CF))
-                val frame = if (dark) Color(0xFFF1E7D6) else Color(0xFF6D5A44)
-                drawRoundRect(
-                    color = frame,
-                    topLeft = Offset(w * 0.21f, h * 0.14f),
-                    size = Size(w * 0.58f, h * 0.70f),
-                    cornerRadius = CornerRadius(w * 0.04f),
-                    style = Stroke(width = w * 0.07f),
-                )
-                drawLine(
-                    color = frame,
-                    start = Offset(w * 0.5f, h * 0.16f),
-                    end = Offset(w * 0.5f, h * 0.82f),
-                    strokeWidth = w * 0.055f,
-                )
-                drawLine(
-                    color = frame,
-                    start = Offset(w * 0.23f, h * 0.49f),
-                    end = Offset(w * 0.77f, h * 0.49f),
-                    strokeWidth = w * 0.055f,
-                )
-            }
+        val image = when (id) {
+            "leaf-light" -> R.drawable.logo_leaf_light
+            "leaf-dark" -> R.drawable.logo_leaf_dark
+            "window-light" -> R.drawable.logo_window_light
+            else -> R.drawable.logo_window_dark
         }
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(image),
+            contentDescription = null,
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)),
+        )
         Text(
             text = label,
             color = if (active) palette.brand else palette.text,
@@ -2132,21 +2054,37 @@ private fun ThemeSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
     val theme by env.themeStore.theme.collectAsState()
     val autoMode by env.themeStore.autoMode.collectAsState()
     val mode by env.themeStore.mode.collectAsState()
-    val prefs = remember(context) { settingsPrefs(context) }
-    val activeIcon = remember {
-        prefs.getString("ihomy:app-icon", null)
-            ?.takeIf { id -> APP_ICON_OPTIONS.any { it.first == id } }
-            ?: "window-dark"
-    }
+    val scope = rememberCoroutineScope()
+    var activeIcon by remember(context) { mutableStateOf(AppIconManager.currentIcon(context)) }
+    var changingIcon by remember { mutableStateOf(false) }
 
     SettingsCard(title = "主题", modifier = modifier) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // 与 ThemeSwatch.vue 共用 6 秒节奏。只在 Canvas 绘制阶段读取动画值。
+            val preview = rememberInfiniteTransition(label = "theme-preview")
+            val ease = remember { CubicBezierEasing(0.42f, 0f, 0.58f, 1f) }
+            val duskAlpha = preview.animateFloat(
+                initialValue = 0f,
+                targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = 6000
+                        0f at 0
+                        0f at 2000 using ease
+                        1f at 3000
+                        1f at 5000 using ease
+                        0f at 6000
+                    },
+                ),
+                label = "theme-preview-dusk",
+            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(22.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ThemePalettes.themes.forEach { option ->
                     ThemeSwatchCircle(
+                        duskAlpha = duskAlpha,
                         themeId = option.id,
                         label = option.label,
                         active = theme == option.id,
@@ -2189,8 +2127,23 @@ private fun ThemeSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
                         label = label,
                         active = activeIcon == id,
                         onClick = {
-                            if (id != activeIcon) {
-                                context.toast("请安装新版应用后再切换桌面图标。")
+                            if (id != activeIcon && !changingIcon) {
+                                changingIcon = true
+                                scope.launch {
+                                    try {
+                                        val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                            runCatching { AppIconManager.setIcon(context, id) }.getOrDefault(false)
+                                        }
+                                        if (saved) {
+                                            activeIcon = id
+                                            context.toast("返回系统桌面后更新应用图标")
+                                        } else {
+                                            context.toast("图标切换失败，请重试")
+                                        }
+                                    } finally {
+                                        changingIcon = false
+                                    }
+                                }
                             }
                         },
                     )
@@ -2204,10 +2157,9 @@ private fun ThemeSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
 
 private const val WARM_BG_LOCAL_KEY = "ihomy:warm-bg:v1"
 private const val WARM_BG_PREF_KEY = "home.warm.bg.v1"
-private const val WARM_BG_UNSYNCED_KEY = "ihomy:pref:unsynced:ihomy:warm-bg:v1"
 private const val WARM_BG_DEBOUNCE_MS = 400L
 
-private data class WarmBgPrefs(
+internal data class WarmBgPrefs(
     val mode: String = "mine",
     val pick: String = "preset",
     val preset: String = "linen",
@@ -2223,7 +2175,7 @@ private fun warmBgToJson(prefs: WarmBgPrefs): JsonObject = buildJsonObject {
     put("opacity", prefs.opacity)
 }
 
-private fun parseWarmBg(raw: String?): WarmBgPrefs {
+internal fun parseWarmBg(raw: String?): WarmBgPrefs {
     val obj = parseJsonObject(raw) ?: return WarmBgPrefs()
     return parseWarmBg(obj)
 }
@@ -2245,26 +2197,109 @@ private fun parseWarmBg(obj: JsonObject): WarmBgPrefs {
     return WarmBgPrefs(mode = mode, pick = pick, preset = preset, url = url, opacity = opacity)
 }
 
+/** 设置与平板外壳共享状态。配置按账号落盘，旧会话的请求不能替换正在编辑的背景。 */
+internal class WarmBackgroundState {
+    private var generation by mutableStateOf(-1L)
+    private var active by mutableStateOf(WarmBgPrefs())
+    private var touched = false
+
+    fun value(env: AppEnvironment): WarmBgPrefs =
+        if (generation == env.session.sessionGeneration) active else WarmBgPrefs()
+
+    suspend fun load(context: Context, env: AppEnvironment) {
+        val uid = env.session.currentUserSnapshot()?.id ?: return
+        val stamp = env.session.sessionGeneration
+        if (generation != stamp) {
+            generation = stamp
+            active = parseWarmBg(HomePrefs.read(context, WARM_BG_LOCAL_KEY, uid))
+            touched = false
+        }
+        if (touched) return
+        val remote = HomePrefs.syncRemote(context, env, WARM_BG_LOCAL_KEY, WARM_BG_PREF_KEY, uid) {
+            parseJsonObject(it) != null
+        }
+        if (!touched && stamp == env.session.sessionGeneration && generation == stamp && remote != null) {
+            active = parseWarmBg(remote)
+        }
+    }
+
+    fun save(context: Context, env: AppEnvironment, stamp: Long, next: WarmBgPrefs) {
+        if (stamp != env.session.sessionGeneration) return
+        val uid = env.session.currentUserSnapshot()?.id ?: return
+        generation = stamp
+        touched = true
+        active = parseWarmBg(warmBgToJson(next))
+        HomePrefs.saveLocalAndRemote(
+            context.applicationContext, env.scope, env, WARM_BG_LOCAL_KEY, WARM_BG_PREF_KEY,
+            warmBgToJson(active).toString(), uid, debounceMillis = WARM_BG_DEBOUNCE_MS,
+        )
+    }
+}
+
+@Composable
+internal fun WarmDesktopBackground(modifier: Modifier = Modifier) {
+    val env = LocalEnvironment.current
+    val context = LocalContext.current
+    val palette = LocalPalette.current
+    val stamp = env.session.sessionGeneration
+    val prefs = env.warmBackground.value(env)
+    LaunchedEffect(stamp) { env.warmBackground.load(context, env) }
+    var weatherImage by remember(stamp, prefs.mode) { mutableStateOf<String?>(null) }
+    LaunchedEffect(stamp, prefs.mode) {
+        if (prefs.mode == "weather" && weatherBackgroundEnabled(context)) {
+            try {
+                // 使用当前家庭已经生成的最新封面，不因打开桌面产生额外生成请求。
+                val album = env.api.get<List<AlbumItem>>("/album/list").firstOrNull { it.name == AI_ALBUM_NAME }
+                if (stamp == env.session.sessionGeneration) {
+                    weatherImage = (album?.cover?.takeIf { it.isNotBlank() } ?: album?.coverPhotoUrl)
+                        ?.takeIf { isAllowedImageUrl(it) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 天气图不可用时保留底色。
+            }
+        }
+    }
+
+    val weather = prefs.mode == "weather"
+    val url = if (weather) weatherImage else prefs.url.takeIf { prefs.pick == "upload" && it.isNotBlank() }
+    val opacity = if (weather) 0.3f else prefs.opacity / 100f
+    Box(modifier.background(palette.bg)) {
+        if (url != null) {
+            AsyncImage(
+                model = AppConfig.fileUrl(url),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = opacity,
+                modifier = Modifier.matchParentSize(),
+            )
+        } else if (!weather) {
+            PresetBackdrop(prefs.preset, palette, Modifier.matchParentSize().alpha(opacity))
+        }
+    }
+}
+
 // ---------- 窗下桌面 ----------
 
-private data class DeskDestination(val path: String, val label: String)
+internal data class DeskDestination(val path: String, val label: String)
 
-private data class WindowDeskPrefs(
+internal data class WindowDeskPrefs(
     val enabled: Boolean = true,
     val destinations: Map<String, String> = emptyMap(),
 )
 
-private val DESK_DESTINATIONS: List<DeskDestination> = listOf(
+internal val DESK_DESTINATIONS: List<DeskDestination> = listOf(
     DeskDestination("/weather", "天气"),
     DeskDestination("/library", "书架"),
     DeskDestination("/diary", "日记本"),
     DeskDestination("/music", "背景音乐"),
     DeskDestination("/kitchen", "厨房"),
-    DeskDestination("/kitchen/ingredients", "素材"),
+    DeskDestination("/kitchen/ingredients", "食材"),
     DeskDestination("/plan", "日程提醒"),
 )
 
-private val DESK_DEFAULT_PATHS: Map<String, String> = linkedMapOf(
+internal val DESK_DEFAULT_PATHS: Map<String, String> = linkedMapOf(
     "cup" to "/weather",
     "fruit" to "/kitchen/ingredients",
     "journal" to "/diary",
@@ -2274,7 +2309,7 @@ private val DESK_DEFAULT_PATHS: Map<String, String> = linkedMapOf(
     "recipe" to "/kitchen",
 )
 
-private val DESK_OBJECT_OPTIONS: List<Pair<String, String>> = listOf(
+internal val DESK_OBJECT_OPTIONS: List<Pair<String, String>> = listOf(
     "cup" to "咖啡杯与茶杯",
     "fruit" to "时令水果",
     "journal" to "布面日记本",
@@ -2308,14 +2343,14 @@ private fun isChildAllowedPath(path: String): Boolean {
     return CHILD_ALLOWED_PATHS.any { base -> cleaned == base || cleaned.startsWith("$base/") }
 }
 
-private fun deskPathAllowed(path: String, modules: List<HomeModule>, child: Boolean): Boolean {
+internal fun deskPathAllowed(path: String, modules: List<HomeModule>, child: Boolean): Boolean {
     if (child && !isChildAllowedPath(path)) return false
     val code = path.split('/', '?').getOrNull(1).orEmpty()
     if (code == "weather" || code == "notification") return true
     return modules.any { it.code == code && it.enabled != 0 }
 }
 
-private fun loadWindowDeskPrefs(prefs: SharedPreferences): WindowDeskPrefs {
+internal fun loadWindowDeskPrefs(prefs: SharedPreferences): WindowDeskPrefs {
     val obj = parseJsonObject(prefs.getString("ihomy:window-desk:v1", null)) ?: return WindowDeskPrefs()
     val enabled = obj.boolOrNullStrict("enabled") != false
     val dest = linkedMapOf<String, String>()
@@ -2332,7 +2367,7 @@ private fun windowDeskToJson(prefs: WindowDeskPrefs): JsonObject = buildJsonObje
     })
 }
 
-private data class DeskSlot(
+internal data class DeskSlot(
     val side: Int,
     val u: Float,
     val v: Float,
@@ -2340,7 +2375,7 @@ private data class DeskSlot(
 )
 
 // 对应 web utils/deskSpace.js sampleDeskPlan:一次抽样决定这一批摆几件、落在哪条桌沿和角度。
-private fun sampleDeskSlots(random: Random = Random.Default, minimumCount: Int = 0): List<DeskSlot> {
+internal fun sampleDeskSlots(random: Random = Random.Default, minimumCount: Int = 0): List<DeskSlot> {
     val roll = random.nextFloat()
     val count = when {
         roll < 0.15f -> 0
@@ -2360,69 +2395,6 @@ private fun sampleDeskSlots(random: Random = Random.Default, minimumCount: Int =
 }
 
 @Composable
-private fun DeskPlanPreview(plan: List<DeskSlot>, arrangement: Int, modifier: Modifier = Modifier) {
-    val palette = LocalPalette.current
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(116.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.card)
-            .border(1.dp, palette.border, RoundedCornerShape(12.dp)),
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawLine(
-                color = palette.border,
-                start = Offset(14.dp.toPx(), h * 0.5f),
-                end = Offset(w - 14.dp.toPx(), h * 0.5f),
-                strokeWidth = 1.dp.toPx(),
-            )
-            plan.forEach { slot ->
-                val cx = w * (0.14f + slot.u * 0.72f)
-                val cy = h * (0.18f + slot.v * 0.64f)
-                val r = 17.dp.toPx()
-                drawCircle(color = palette.brand.copy(alpha = 0.14f), radius = r, center = Offset(cx, cy))
-                drawCircle(
-                    color = palette.brand.copy(alpha = 0.55f),
-                    radius = r,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-            }
-        }
-        plan.forEachIndexed { index, slot ->
-            val option = DESK_OBJECT_OPTIONS[(index + arrangement) % DESK_OBJECT_OPTIONS.size]
-            val x = maxWidth * (0.14f + slot.u * 0.72f) - 34.dp
-            val y = maxHeight * (0.18f + slot.v * 0.64f) - 12.dp
-            Box(
-                modifier = Modifier
-                    .offset(x = x, y = y)
-                    .widthIn(max = 74.dp),
-            ) {
-                Text(
-                    text = option.second,
-                    color = palette.text,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (plan.isEmpty()) {
-            Text(
-                text = "这一批没有桌面小物",
-                color = palette.text3,
-                fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
-    }
-}
-
-
-@Composable
 private fun WindowDeskSection(modeRevision: Int) {
     val context = LocalContext.current
     val env = LocalEnvironment.current
@@ -2432,16 +2404,14 @@ private fun WindowDeskSection(modeRevision: Int) {
     val userId = env.session.currentUserSnapshot()?.id?.takeIf {
         sessionState is SessionState.Authenticated || sessionState is SessionState.MustChangePassword
     }
-    val childMode = remember(modeRevision, userId) {
-        readDisplayRecord(sp, userId).mode == "child"
-    }
+    val gates = rememberFeatureGates(userId)
+    val member = env.session.currentUserSnapshot()
+    val childMode = gates.displayMode == "child" || member?.role == "CHILD"
+    val scene = LocalWindowDesk.current ?: remember(userId, member?.familyId) { WindowDeskScene() }
     var desk by remember { mutableStateOf(loadWindowDeskPrefs(sp)) }
     var modules by remember { mutableStateOf<List<HomeModule>>(emptyList()) }
     var kind by remember { mutableStateOf("cup") }
-    var deskPlan by remember { mutableStateOf(sampleDeskSlots()) }
-    var deskArrangement by remember { mutableStateOf(0) }
-
-    LaunchedEffect(Unit) {
+    LaunchedEffect(userId, member?.familyId, modeRevision) {
         try {
             modules = env.api.get<HomeDashboard>("/home/dashboard").modules
         } catch (e: CancellationException) {
@@ -2451,7 +2421,7 @@ private fun WindowDeskSection(modeRevision: Int) {
         }
     }
 
-    val available = DESK_DESTINATIONS.filter { deskPathAllowed(it.path, modules, childMode) }
+    val available = DESK_DESTINATIONS.filter { deskPathAllowed(it.path, modules, childMode) && isPathEnabled(gates, it.path) }
     val availablePaths = available.map { it.path }
     val defaultPath = DESK_DEFAULT_PATHS[kind] ?: ""
     val target = listOf(desk.destinations[kind], defaultPath)
@@ -2514,18 +2484,10 @@ private fun WindowDeskSection(modeRevision: Int) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            DeskPlanPreview(
-                plan = deskPlan,
-                arrangement = deskArrangement,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            EpButton(
-                text = "换一批",
-                onClick = {
-                    deskPlan = sampleDeskSlots(minimumCount = if (deskPlan.isEmpty()) 1 else 0)
-                    deskArrangement += 1
-                },
-            )
+            DeskPlanPreview(scene, desk, modules, gates, childMode, member?.familyId) { selected ->
+                kind = selected
+            }
+            EpButton(text = "换一批", onClick = { scene.rearrange() })
         }
     }
 }
@@ -2538,83 +2500,12 @@ private fun WarmBackgroundCard(
 ) {
     val context = LocalContext.current
     val device = LocalDeviceLayout.current
-    val scope = rememberCoroutineScope()
-    val sp = remember(context) { settingsPrefs(context) }
     val theme by env.themeStore.theme.collectAsState()
     val sessionState by env.session.state.collectAsState()
     val loggedIn = sessionState is SessionState.Authenticated
-
-    var prefs by remember {
-        mutableStateOf(parseWarmBg(sp.getString(WARM_BG_LOCAL_KEY, null)))
-    }
-    var touched by remember { mutableStateOf(false) }
-    var uploaded by remember { mutableStateOf<String?>(null) }
-    var debounceJob by remember { mutableStateOf<Job?>(null) }
-
-    val pushPref: suspend (String) -> Unit = { value ->
-        if (value.isNotEmpty() && env.session.isLoggedIn) {
-            try {
-                env.api.put<Unit, JsonObject>(
-                    "/user-pref",
-                    buildJsonObject {
-                        put("key", WARM_BG_PREF_KEY)
-                        put("value", value)
-                    },
-                )
-                uploaded = value
-                sp.edit().remove(WARM_BG_UNSYNCED_KEY).apply()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                sp.edit().putString(WARM_BG_UNSYNCED_KEY, "1").apply()
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        if (!env.session.isLoggedIn) return@LaunchedEffect
-        val map = try {
-            env.api.get<JsonObject>("/user-pref")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        } ?: return@LaunchedEffect
-        val remote = remotePrefValue(map[WARM_BG_PREF_KEY])?.takeIf { it.isNotEmpty() }
-        val localRaw = sp.getString(WARM_BG_LOCAL_KEY, null)?.takeIf { it.isNotEmpty() }
-        val unsynced = !sp.getString(WARM_BG_UNSYNCED_KEY, null).isNullOrEmpty()
-        when (decideSync(localRaw, remote, unsynced)) {
-            "use-remote" -> {
-                if (remote != null) {
-                    sp.edit().putString(WARM_BG_LOCAL_KEY, remote).apply()
-                    uploaded = remote
-                    if (!touched) prefs = parseWarmBg(remote)
-                }
-            }
-            "push-local" -> {
-                if (localRaw != null) pushPref(localRaw)
-            }
-        }
-    }
-
-    val updatePrefs: (WarmBgPrefs) -> Unit = { next ->
-        touched = true
-        val normalized = parseWarmBg(warmBgToJson(next))
-        prefs = normalized
-        val json = warmBgToJson(normalized).toString()
-        val editor = sp.edit().putString(WARM_BG_LOCAL_KEY, json)
-        if (json == uploaded) {
-            editor.remove(WARM_BG_UNSYNCED_KEY).apply()
-            debounceJob?.cancel()
-        } else {
-            editor.putString(WARM_BG_UNSYNCED_KEY, "1").apply()
-            debounceJob?.cancel()
-            debounceJob = scope.launch {
-                delay(WARM_BG_DEBOUNCE_MS)
-                pushPref(json)
-            }
-        }
-    }
+    val stamp = env.session.sessionGeneration
+    val prefs = env.warmBackground.value(env)
+    val updatePrefs: (WarmBgPrefs) -> Unit = { env.warmBackground.save(context, env, stamp, it) }
 
     val backgroundAvailable = theme == "warm" && device.isTablet
     val backgroundHint = if (theme == "warm") {
@@ -2699,11 +2590,12 @@ private fun WarmBackgroundCard(
 
 // ---------- 光影 ----------
 
-private data class LightPrefs(
+internal data class LightPrefs(
     val masterEnabled: Boolean = true,
     val lampMode: String = "auto",
     val lampTemp: Int = 30,
     val lampBrightness: Int = 50,
+    val lampIdleMinutes: Int = 5,
     val shadowEnabled: Boolean = true,
     val projectionStandard: String = "corrected",
     val shadowDepth: Int = 130,
@@ -2713,10 +2605,10 @@ private data class LightPrefs(
     val glassEnabled: Boolean = true,
 )
 
-private fun parseLightPrefs(raw: String?): LightPrefs {
+internal fun parseLightPrefs(raw: String?): LightPrefs {
     val obj = parseJsonObject(raw) ?: return LightPrefs()
     val base = LightPrefs()
-    val lampMode = obj.string("lampMode") ?: base.lampMode
+    val lampMode = obj.string("lampMode")?.takeIf { it == "on" || it == "off" || it == "auto" } ?: base.lampMode
     val featherRaw = obj.doubleOrNull("featherStrength")
     val feather = if (featherRaw != null && featherRaw.isFinite()) {
         featherRaw.coerceIn(0.0, 100.0).roundToInt()
@@ -2726,8 +2618,9 @@ private fun parseLightPrefs(raw: String?): LightPrefs {
     return LightPrefs(
         masterEnabled = obj.boolOrNullStrict("effectsEnabled") ?: base.masterEnabled,
         lampMode = lampMode,
-        lampTemp = obj.intOrNullRounded("lampTemp") ?: base.lampTemp,
-        lampBrightness = obj.intOrNullRounded("lampBrightness") ?: base.lampBrightness,
+        lampTemp = obj.intOrNullRounded("lampTemp")?.coerceIn(0, 100) ?: base.lampTemp,
+        lampBrightness = obj.intOrNullRounded("lampBrightness")?.coerceIn(0, 100) ?: base.lampBrightness,
+        lampIdleMinutes = obj.intOrNullRounded("lampIdleMinutes")?.coerceIn(1, 120) ?: base.lampIdleMinutes,
         shadowEnabled = obj.boolOrNullStrict("shadowEnabled") ?: base.shadowEnabled,
         projectionStandard = if (obj.string("projectionStandard") == "real") "real" else "corrected",
         shadowDepth = obj.intOrNullRounded("shadowDepth") ?: base.shadowDepth,
@@ -2738,11 +2631,12 @@ private fun parseLightPrefs(raw: String?): LightPrefs {
     )
 }
 
-private fun lightPrefsToJson(prefs: LightPrefs): JsonObject = buildJsonObject {
+internal fun lightPrefsToJson(prefs: LightPrefs): JsonObject = buildJsonObject {
     put("effectsEnabled", prefs.masterEnabled)
     put("lampMode", prefs.lampMode)
     put("lampTemp", prefs.lampTemp)
     put("lampBrightness", prefs.lampBrightness)
+    put("lampIdleMinutes", prefs.lampIdleMinutes.coerceIn(1, 120))
     put("shadowEnabled", prefs.shadowEnabled)
     put("projectionStandard", prefs.projectionStandard)
     put("shadowDepth", prefs.shadowDepth)
@@ -2782,40 +2676,19 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
     val context = LocalContext.current
     val sp = remember(context) { settingsPrefs(context) }
     val theme by env.themeStore.theme.collectAsState()
-    var prefs by remember { mutableStateOf(parseLightPrefs(sp.getString("ihomy:effects", null))) }
-    var idleText by remember { mutableStateOf("5") }
+    val prefs = rememberLightPreferences()
+    var idleText by remember(prefs.lampIdleMinutes) { mutableStateOf(prefs.lampIdleMinutes.toString()) }
     var testOpen by remember { mutableStateOf(false) }
     var labOpen by remember { mutableStateOf(false) }
 
-    val hasEffectPreference = prefs.shadowEnabled || prefs.weatherEffectEnabled ||
-        prefs.blobsEnabled || prefs.glassEnabled || prefs.lampMode != "off"
-    val effectsEnabled = prefs.masterEnabled && hasEffectPreference
-
-    val update: (LightPrefs) -> Unit = { next ->
-        prefs = next
-        sp.edit().putString("ihomy:effects", lightPrefsToJson(next).toString()).apply()
-    }
+    val effectsEnabled = prefs.enabled
+    val update: (LightPrefs) -> Unit = { next -> sp.saveLightPreferences(next) }
 
     SettingsCard(title = "光影", modifier = modifier) {
         WebSwitchRow(
             label = "开启光影效果",
             checked = effectsEnabled,
-            onCheckedChange = { enabled ->
-                if (enabled && !hasEffectPreference) {
-                    update(
-                        prefs.copy(
-                            masterEnabled = true,
-                            shadowEnabled = true,
-                            weatherEffectEnabled = true,
-                            blobsEnabled = true,
-                            glassEnabled = true,
-                            lampMode = "auto",
-                        ),
-                    )
-                } else {
-                    update(prefs.copy(masterEnabled = enabled))
-                }
-            },
+            onCheckedChange = { enabled -> update(prefs.withEffects(enabled)) },
         )
         Spacer(Modifier.height(4.dp))
         HintText("关闭后不显示氛围色块、台灯、阴影与天气光影;各项偏好会保留。")
@@ -2882,6 +2755,7 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
                                     ""
                                 } else {
                                     val number = digits.toIntOrNull()?.coerceIn(1, 120) ?: 5
+                                    update(prefs.copy(lampIdleMinutes = number))
                                     number.toString()
                                 }
                             },
@@ -2976,7 +2850,7 @@ private const val JINAN_LAT = 36.6512
 private const val JINAN_LNG = 117.1201
 
 private data class SolarAngle(val altitude: Double, val azimuth: Double, val time: String)
-private data class OverlaySky(val level: Float, val color: Color)
+internal data class OverlaySky(val level: Float, val color: Color)
 
 private fun normDeg(value: Double): Double {
     var v = value % 360.0
@@ -3156,7 +3030,7 @@ private fun mixColor(a: Color, b: Color, t: Float): Color {
     )
 }
 
-private fun skyForAltitude(alt: Double): OverlaySky {
+internal fun skyForAltitude(alt: Double): OverlaySky {
     val stops = listOf(
         Triple(-12.0, 0.0f, Color(8, 12, 28)),
         Triple(-6.0, 0.10f, Color(56, 76, 125)),
@@ -3178,7 +3052,7 @@ private fun skyForAltitude(alt: Double): OverlaySky {
     return OverlaySky(1f, Color(220, 237, 255))
 }
 
-private fun beamColorForAltitude(alt: Double): Color {
+internal fun beamColorForAltitude(alt: Double): Color {
     val stops = listOf(
         0.0 to Color(255, 146, 77),
         6.0 to Color(255, 179, 108),
@@ -3325,9 +3199,11 @@ private fun LightTestScene(
         "thunder" -> 0.38f
         else -> 1f
     }
-    val lampOn = fx && (prefs.lampMode == "on" || (prefs.lampMode == "auto" && (altitude < 8.0 || weather != "clear")))
-    val lampStrength = (prefs.lampBrightness / 100f) * (0.35f + 0.65f * (1f - sky.level))
-    val tempColor = mixColor(Color(0xFFFFB56B), Color(0xFFBFD8FF), prefs.lampTemp / 100f)
+    val lampWeather = weather.takeIf { prefs.weatherEffectEnabled }
+    val lampStrength = LampLighting.meter(altitude, azimuth, lampWeather, 0f, 1f)
+        .power(prefs.lampMode, false, lampWeather)
+    val lampOn = fx && lampStrength > 0.01f
+    val tempColor = LampLighting.color(prefs.lampTemp)
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -3514,15 +3390,16 @@ private fun LightTestScene(
         }
 
         // 台灯
-        if (lampOn && lampStrength > 0.01f) {
+        if (lampOn) {
             val lampCenter = Offset(w * 0.86f, h * 0.6f)
+            val litRadius = w * (0.25f + LampLighting.maskRadius(prefs.lampBrightness, lampStrength))
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(tempColor.copy(alpha = (0.55f * lampStrength).coerceIn(0f, 0.7f)), Color.Transparent),
                     center = lampCenter,
-                    radius = w * 0.6f,
+                    radius = litRadius,
                 ),
-                radius = w * 0.6f,
+                radius = litRadius,
                 center = lampCenter,
             )
             val shadePath = Path().apply {
@@ -3570,7 +3447,7 @@ private fun LightTestOverlay(
     var winterSummerRatio by remember { mutableStateOf(1.4f) }
     var equinoxDepth by remember { mutableStateOf(90) }
     var windowWidth by remember { mutableStateOf(95) }
-    var idleText by remember { mutableStateOf("5") }
+    var idleText by remember(prefs.lampIdleMinutes) { mutableStateOf(prefs.lampIdleMinutes.toString()) }
 
     val solar = remember(dateStr, slot) { solarPosition(JINAN_LAT, JINAN_LNG, dateStr, slot * 5.0) }
     val sunTimes = remember(dateStr) { sunTimesForDate(dateStr, JINAN_LAT, JINAN_LNG) }
@@ -3910,8 +3787,9 @@ private fun LightTestOverlay(
                     EpInput(
                         value = idleText,
                         onValueChange = { raw ->
-                            val digits = raw.filter { it in '0'..'9' }.take(3)
-                            idleText = digits.ifEmpty { "" }
+                            val minutes = raw.filter { it in '0'..'9' }.take(3).toIntOrNull()?.coerceIn(1, 120)
+                            idleText = minutes?.toString().orEmpty()
+                            if (minutes != null) onPrefsChange(prefs.copy(lampIdleMinutes = minutes))
                         },
                         keyboardType = KeyboardType.Number,
                         modifier = Modifier.width(84.dp),
@@ -4470,9 +4348,11 @@ private fun LightLabOverlay(onDismiss: () -> Unit) {
                 }
             }
 
-            // 顶部返回与标题
+            // 宽屏右侧是固定 360dp 控制栏，标题与返回按钮留在左侧画布。
             Row(
-                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp),
+                modifier = Modifier.align(Alignment.TopStart)
+                    .then(if (wide) Modifier.width(maxWidth - 360.dp) else Modifier.fillMaxWidth())
+                    .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -4740,7 +4620,7 @@ private val MORNING_PERIOD_OPTIONS = listOf(
     "night" to "夜间",
 )
 
-private data class MorningPrefs(
+internal data class MorningPrefs(
     val enabled: Boolean = true,
     val greeting: String = "",
     val animation: Boolean = true,
@@ -4756,6 +4636,9 @@ private data class MorningPrefs(
         "todo" to "md",
     ),
 )
+
+internal fun readMorningPrefs(context: Context): MorningPrefs =
+    parseMorningPrefs(settingsPrefs(context).getString(MORNING_KEY, null))
 
 private fun parseMorningPrefs(raw: String?): MorningPrefs {
     val obj = parseJsonObject(raw) ?: return MorningPrefs()
@@ -4799,7 +4682,7 @@ private fun morningPrefsToJson(prefs: MorningPrefs): JsonObject = buildJsonObjec
 private fun MorningSettingsCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val sp = remember(context) { settingsPrefs(context) }
-    var prefs by remember { mutableStateOf(parseMorningPrefs(sp.getString(MORNING_KEY, null))) }
+    var prefs by remember { mutableStateOf(readMorningPrefs(context)) }
     var editorVisible by remember { mutableStateOf(false) }
     var sceneCondition by remember { mutableStateOf("live") }
     var scenePeriod by remember { mutableStateOf("live") }
@@ -4821,13 +4704,11 @@ private fun MorningSettingsCard(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(4.dp))
         HintText("关闭后不再自动出现,仍可在这里预览。")
-        if (prefs.enabled) {
-            Spacer(Modifier.height(12.dp))
-            EpButton(
-                text = "编辑早安页内容",
-                onClick = { editorVisible = true },
-            )
-        }
+        Spacer(Modifier.height(12.dp))
+        EpButton(
+            text = "编辑早安页内容",
+            onClick = { editorVisible = true },
+        )
     }
 
     if (editorVisible) {
@@ -4931,9 +4812,9 @@ private fun MorningSettingsCard(modifier: Modifier = Modifier) {
     }
 
     if (previewOpen) {
-        MorningPreviewOverlay(
-            env = LocalEnvironment.current,
+        MorningSurface(
             prefs = prefs,
+            onOpenSchedule = LocalMorningSchedule.current,
             sceneCondition = previewCondition,
             scenePeriod = previewPeriod,
             onDismiss = { previewOpen = false },
@@ -4944,16 +4825,6 @@ private fun MorningSettingsCard(modifier: Modifier = Modifier) {
 // ---------- 每日早安预览(对应 web components/morning/MorningOverlay.vue) ----------
 
 private val MORNING_WEEK_LABELS = listOf("周日", "周一", "周二", "周三", "周四", "周五", "周六")
-
-private fun morningSceneLabel(scene: String): String = when (scene) {
-    "cloud" -> "多云"
-    "overcast" -> "阴天"
-    "rain" -> "雨"
-    "snow" -> "雪"
-    "fog" -> "雾"
-    "thunder" -> "雷雨"
-    else -> "晴"
-}
 
 private fun morningWeatherCondition(detail: WeatherDetail?): String {
     val icon = detail?.nowFull?.icon ?: detail?.now?.iconCode ?: ""
@@ -4998,68 +4869,6 @@ private suspend fun fetchPublicHome(env: AppEnvironment): PublicHome? = try {
     null
 }
 
-private data class PreviewTodoRow(
-    val key: String,
-    val id: Long,
-    val kind: String,
-    val title: String,
-    val time: String,
-    val overdueDays: Int,
-    val undated: Boolean,
-    val sourceKind: String = "",
-)
-
-private fun buildPreviewTodoRows(today: TodayResponse?): List<PreviewTodoRow> {
-    val rows = ArrayList<PreviewTodoRow>()
-    today?.plans?.forEach { plan ->
-        rows += PreviewTodoRow(
-            key = "p${plan.id}",
-            id = plan.id,
-            kind = "plan",
-            title = plan.title,
-            time = timeOf(plan.remindTime),
-            overdueDays = if (plan.overdue) plan.overdueDays else 0,
-            undated = false,
-        )
-    }
-    today?.reminders?.forEach { reminder ->
-        rows += PreviewTodoRow(
-            key = "r${reminder.id}",
-            id = reminder.id,
-            kind = "reminder",
-            title = reminder.title,
-            time = timeOf(reminder.remindTime),
-            overdueDays = 0,
-            undated = false,
-        )
-    }
-    today?.undated?.forEach { undated ->
-        val task = undated.kind == "PLAN_TASK"
-        rows += PreviewTodoRow(
-            key = (if (task) "ut" else "up") + undated.id,
-            id = undated.id,
-            kind = if (task) "task" else "plan",
-            title = undated.title,
-            time = "",
-            overdueDays = 0,
-            undated = true,
-            sourceKind = if (task) "PLAN_TASK" else "",
-        )
-    }
-    rows.sortWith { a, b ->
-        when {
-            a.time != b.time -> {
-                if (a.time.isEmpty()) 1
-                else if (b.time.isEmpty()) -1
-                else if (a.time < b.time) -1 else 1
-            }
-            a.kind != b.kind -> if (a.kind == "plan") -1 else 1
-            else -> a.id.compareTo(b.id)
-        }
-    }
-    return rows
-}
-
 @Composable
 private fun FullscreenOverlay(
     onDismiss: () -> Unit,
@@ -5096,20 +4905,6 @@ private fun OverlayPillButton(
             fontSize = 14.sp,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
         )
-    }
-}
-
-@Composable
-private fun OverlayCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
-            .epClickable { onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text = "✕", color = Color.White.copy(alpha = 0.9f), fontSize = 16.sp)
     }
 }
 
@@ -5254,400 +5049,6 @@ private fun planPhaseFlash(phase: Float): Float {
     }
 }
 
-@Composable
-private fun MorningPreviewOverlay(
-    env: AppEnvironment,
-    prefs: MorningPrefs,
-    sceneCondition: String,
-    scenePeriod: String,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val device = LocalDeviceLayout.current
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var detail by remember { mutableStateOf<WeatherDetail?>(null) }
-    var familyName by remember { mutableStateOf("") }
-    var rows by remember { mutableStateOf<List<PreviewTodoRow>>(emptyList()) }
-    var doneKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var toggling by remember { mutableStateOf(false) }
-    var todoError by remember { mutableStateOf(false) }
-
-    val loadTodos: suspend () -> Unit = {
-        if (!env.session.isLoggedIn) {
-            rows = emptyList()
-            todoError = false
-        } else {
-            try {
-                val today = env.api.get<TodayResponse>("/plan/today")
-                rows = buildPreviewTodoRows(today)
-                todoError = false
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                rows = emptyList()
-                todoError = true
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        nowMs = System.currentTimeMillis()
-        detail = fetchWeatherDetail(env)
-        familyName = fetchPublicHome(env)?.family?.name.orEmpty()
-        loadTodos()
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            nowMs = System.currentTimeMillis()
-        }
-    }
-
-    val cal = remember(nowMs) {
-        Calendar.getInstance().apply { timeInMillis = nowMs }
-    }
-    val hour = cal.get(Calendar.HOUR_OF_DAY)
-    val minute = cal.get(Calendar.MINUTE)
-    val timeText = "%02d:%02d".format(Locale.US, hour, minute)
-    val dateText = "${cal.get(Calendar.YEAR)} 年 ${cal.get(Calendar.MONTH) + 1} 月 ${cal.get(Calendar.DAY_OF_MONTH)} 日"
-    val weekText = MORNING_WEEK_LABELS.getOrElse(cal.get(Calendar.DAY_OF_WEEK) - 1) { "" }
-    val todayKey = "%04d-%02d-%02d".format(
-        Locale.US,
-        cal.get(Calendar.YEAR),
-        cal.get(Calendar.MONTH) + 1,
-        cal.get(Calendar.DAY_OF_MONTH),
-    )
-
-    val condition = morningWeatherCondition(detail)
-    val scene = if (sceneCondition == "live") condition else sceneCondition
-    val night = when (scenePeriod) {
-        "day" -> false
-        "night" -> true
-        else -> hour < 6 || hour >= 19
-    }
-    val previewing = sceneCondition != "live"
-
-    val baseGreeting = prefs.greeting.trim().ifEmpty {
-        when {
-            hour < 5 -> "夜深了"
-            hour < 9 -> "早上好"
-            hour < 12 -> "上午好"
-            hour < 14 -> "中午好"
-            hour < 18 -> "下午好"
-            hour < 23 -> "晚上好"
-            else -> "夜深了"
-        }
-    }
-    val user = env.session.currentUserSnapshot()
-    val accountName = user?.nickname?.takeIf { it.isNotBlank() } ?: user?.username.orEmpty()
-    val greeting = if (accountName.isNotBlank()) "$baseGreeting,$accountName" else baseGreeting
-
-    val now = detail?.now
-    val full = detail?.nowFull
-    val tempText = now?.temp?.let { "$it°" } ?: full?.temp?.let { "${it.roundToInt()}°" } ?: "—"
-    val weatherMain = now?.text ?: full?.text ?: morningSceneLabel(condition)
-    val city = now?.city.orEmpty()
-    val windScale = (full?.windScale ?: "").toDoubleOrNull()
-    val subParts = ArrayList<String>()
-    if (windScale != null && windScale > 0) subParts += "${windScale.roundToInt()} 级风"
-    full?.feelsLike?.let { subParts += "体感 ${it.roundToInt()}°" }
-    full?.humidity?.let { subParts += "湿度 $it%" }
-    val weatherSub = subParts.joinToString(" · ")
-
-    val scale = when (prefs.sizes["date"] ?: "md") { "sm" -> 0.72f; "lg" -> 1.25f; else -> 1f }
-    val weatherScale = when (prefs.sizes["weather"] ?: "md") { "sm" -> 0.72f; "lg" -> 1.25f; else -> 1f }
-    val todoScale = when (prefs.sizes["todo"] ?: "md") { "sm" -> 0.72f; "lg" -> 1.25f; else -> 1f }
-    val compact = device.isPhone
-    val rowsWithDone = rows.map { it to (it.key in doneKeys) }
-    val visibleRows = rowsWithDone.take(6)
-    val moreCount = max(0, rowsWithDone.size - 6)
-
-    val onToggle: (PreviewTodoRow) -> Unit = { row ->
-        if (!toggling) {
-            val currentlyDone = row.key in doneKeys
-            toggling = true
-            scope.launch {
-                try {
-                    when {
-                        row.kind == "reminder" -> env.api.post<Unit>(
-                            "/reminder/${row.id}/toggle-done",
-                            mapOf("date" to todayKey),
-                        )
-                        row.sourceKind == "PLAN_TASK" -> env.api.put<Unit, Map<String, Int>>(
-                            "/plan/task/${row.id}",
-                            mapOf("done" to if (currentlyDone) 0 else 1),
-                        )
-                        else -> env.api.put<Unit, Map<String, String>>(
-                            "/plan/${row.id}",
-                            mapOf("status" to if (currentlyDone) "ACTIVE" else "DONE"),
-                        )
-                    }
-                    doneKeys = if (currentlyDone) doneKeys - row.key else doneKeys + row.key
-                    loadTodos()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    context.toast("没能勾选,请稍后再试")
-                } finally {
-                    toggling = false
-                }
-            }
-        }
-    }
-
-    FullscreenOverlay(onDismiss = onDismiss) {
-        MorningSceneCanvas(
-            condition = scene,
-            night = night,
-            animated = prefs.animation,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = if (compact) 18.dp else 40.dp, vertical = 20.dp),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth()
-                    .widthIn(max = 1080.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        if (prefs.cards["greeting"] != false) {
-                            Text(
-                                text = greeting,
-                                color = Color.White,
-                                fontSize = if (compact) (30 * 1f).sp else 48.sp,
-                                fontWeight = FontWeight.Light,
-                                lineHeight = if (compact) 36.sp else 54.sp,
-                            )
-                            if (familyName.isNotBlank()) {
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = familyName,
-                                    color = Color.White.copy(alpha = 0.78f),
-                                    fontSize = 14.sp,
-                                    letterSpacing = 1.sp,
-                                )
-                            }
-                        }
-                        if (previewing) {
-                            Spacer(Modifier.height(10.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White.copy(alpha = 0.14f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 10.dp, vertical = 3.dp),
-                            ) {
-                                Text(
-                                    text = "预览 · ${morningSceneLabel(scene)}",
-                                    color = Color.White.copy(alpha = 0.92f),
-                                    fontSize = 12.sp,
-                                )
-                            }
-                        }
-                    }
-                    OverlayCloseButton(onClick = onDismiss, modifier = Modifier.padding(start = 8.dp))
-                }
-
-                Spacer(Modifier.height(if (compact) 26.dp else 54.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    if (prefs.cards["date"] != false) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = timeText,
-                                color = Color.White,
-                                fontSize = ((if (compact) 58 else 96) * scale).sp,
-                                fontWeight = FontWeight.Light,
-                                lineHeight = ((if (compact) 58 else 96) * scale * 0.98f).sp,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = "$dateText · $weekText",
-                                color = Color.White.copy(alpha = 0.85f),
-                                fontSize = ((if (compact) 14 else 19) * scale).sp,
-                            )
-                        }
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                    if (prefs.cards["weather"] != false) {
-                        Column(
-                            modifier = Modifier.padding(start = 12.dp),
-                            horizontalAlignment = Alignment.End,
-                        ) {
-                            if (detail != null) {
-                                Text(
-                                    text = tempText,
-                                    color = Color.White,
-                                    fontSize = ((if (compact) 42 else 68) * weatherScale).sp,
-                                    fontWeight = FontWeight.Light,
-                                    lineHeight = ((if (compact) 44 else 72) * weatherScale).sp,
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = if (city.isNotBlank()) "$weatherMain · $city" else weatherMain,
-                                    color = Color.White.copy(alpha = 0.92f),
-                                    fontSize = ((if (compact) 15 else 20) * weatherScale).sp,
-                                    textAlign = TextAlign.End,
-                                )
-                                if (weatherSub.isNotBlank()) {
-                                    Spacer(Modifier.height(5.dp))
-                                    Text(
-                                        text = weatherSub,
-                                        color = Color.White.copy(alpha = 0.72f),
-                                        fontSize = ((if (compact) 12.5f else 15f) * weatherScale).sp,
-                                        textAlign = TextAlign.End,
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = "天气暂不可用",
-                                    color = Color.White.copy(alpha = 0.9f),
-                                    fontSize = 16.sp,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(if (compact) 22.dp else 36.dp))
-
-                if (prefs.cards["todo"] != false) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 720.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0x57101A28))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                    ) {
-                        Text(
-                            text = "今日待办",
-                            color = Color.White.copy(alpha = 0.72f),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.sp,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        if (visibleRows.isNotEmpty()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 300.dp)
-                                    .verticalScroll(rememberScrollState()),
-                            ) {
-                                visibleRows.forEach { (row, done) ->
-                                    val canToggle = row.kind == "reminder" || row.undated
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .then(
-                                                if (canToggle) Modifier.epClickable(enabled = !toggling) { onToggle(row) }
-                                                else Modifier,
-                                            )
-                                            .padding(vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        if (canToggle) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(18.dp)
-                                                    .clip(RoundedCornerShape(5.dp))
-                                                    .background(if (done) Color(0xFFE9A84E) else Color.White.copy(alpha = 0.1f))
-                                                    .border(1.dp, if (done) Color(0xFFE9A84E) else Color.White.copy(alpha = 0.55f), RoundedCornerShape(5.dp)),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                if (done) {
-                                                    EpGlyphIcon(
-                                                        glyph = EpGlyph.Check,
-                                                        tint = Color(0xFF221A10),
-                                                        size = 12.dp,
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            Box(
-                                                modifier = Modifier.size(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.5f)),
-                                            )
-                                        }
-                                        Text(
-                                            text = row.title,
-                                            color = if (done) Color.White.copy(alpha = 0.55f) else Color.White,
-                                            fontSize = (15 * todoScale).sp,
-                                            textDecoration = if (done) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        val meta = when {
-                                            row.time.isNotBlank() -> row.time
-                                            row.kind == "plan" -> "计划"
-                                            else -> ""
-                                        }
-                                        if (meta.isNotBlank()) {
-                                            Text(
-                                                text = meta,
-                                                color = Color.White.copy(alpha = 0.62f),
-                                                fontSize = 12.sp,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            if (moreCount > 0) {
-                                Text(
-                                    text = "还有 $moreCount 项",
-                                    color = Color.White.copy(alpha = 0.62f),
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            }
-                        } else if (todoError) {
-                            Text(text = "加载失败", color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp)
-                        } else {
-                            Text(
-                                text = "今天没有安排,享受清闲。",
-                                color = Color.White.copy(alpha = 0.72f),
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(vertical = 6.dp),
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(28.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OverlayPillButton(text = "开始今天", onClick = onDismiss, primary = true)
-                    OverlayPillButton(
-                        text = "查看今日日程",
-                        onClick = {
-                            onDismiss()
-                            context.toast("请从首页进入日程查看今日安排")
-                        },
-                    )
-                }
-                Spacer(Modifier.height(20.dp))
-            }
-        }
-    }
-}
-
 // ---------- 屏保 ----------
 
 private const val SCREENSAVER_KEY = "ihomy:screensaver:v1"
@@ -5728,6 +5129,35 @@ private fun screensaverPrefsToJson(prefs: ScreensaverPrefs): JsonObject = buildJ
     put("cards", buildJsonObject {
         SS_CARD_ORDER.forEach { key -> put(key, prefs.cards[key] ?: true) }
     })
+}
+
+/** 设置和自动触发共用本机偏好，改时长、停用和切换显示模式后立即生效。 */
+@Composable
+internal fun AutomaticScreensaver(routePath: String, suppressed: Boolean) {
+    val env = LocalEnvironment.current
+    val user = env.session.currentUserSnapshot() ?: return
+    if (suppressed || !env.session.isLoggedIn || user.mustChangePassword || user.role == "OPS" ||
+        protectedStandbyRoute(routePath)) return
+    val context = LocalContext.current
+    val sp = remember(context) { settingsPrefs(context) }
+    var revision by remember { mutableStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(sp, user.id) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == SCREENSAVER_KEY || key == displayModeKey(user.id) || key == LEGACY_DISPLAY_MODE_KEY) {
+                revision++
+            }
+        }
+        sp.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { sp.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val prefs = remember(sp, revision) { parseScreensaverPrefs(sp.getString(SCREENSAVER_KEY, null)) }
+    val displayMode = remember(sp, user.id, revision) { readDisplayRecord(sp, user.id).mode }
+    if (!prefs.enabled || displayMode == "child") return
+    androidx.compose.runtime.key(user.id, user.familyId, routePath, revision) {
+        ScreensaverTimer(minutes = prefs.idleMinutes) { dismiss ->
+            ScreensaverPreviewOverlay(env = env, prefs = prefs, onDismiss = dismiss)
+        }
+    }
 }
 
 @Composable
@@ -5862,12 +5292,6 @@ private data class ScreensaverItem(
     val time: String,
     val title: String,
 )
-
-private var ssCacheAt = 0L
-private var ssCachePhotos: List<ScreensaverPhoto> = emptyList()
-private var ssCacheFamilyName = ""
-private var ssCacheEvents: List<ScreensaverEvent> = emptyList()
-private var ssCacheSchedule: List<ScreensaverItem> = emptyList()
 
 private fun screensaverKindLabel(kind: String): String = when (kind.uppercase(Locale.US)) {
     "ANNIVERSARY" -> "纪念日"
@@ -6034,44 +5458,39 @@ private fun ScreensaverPreviewOverlay(
     var scheduleItems by remember { mutableStateOf<List<ScreensaverItem>>(emptyList()) }
     var photoIndex by remember { mutableStateOf(0) }
 
-    LaunchedEffect(Unit) {
-        nowMs = System.currentTimeMillis()
-        if (!env.session.isLoggedIn) return@LaunchedEffect
-        val now = System.currentTimeMillis()
-        if (ssCacheAt != 0L && now - ssCacheAt < 5 * 60_000L) {
-            photos = ssCachePhotos
-            familyName = ssCacheFamilyName
-            events = ssCacheEvents
-            scheduleItems = ssCacheSchedule
-            photoIndex = 0
-            return@LaunchedEffect
-        }
-        val home = fetchPublicHome(env)
-        val upcoming = fetchScreensaverSchedule(env)
-        val cal = Calendar.getInstance()
-        val homePhotos = home?.photos?.filter { it.url.isNotBlank() }.orEmpty().map { ScreensaverPhoto(it.id, it.url) }
-        val homeEvents = home?.stats?.upcomingEvents.orEmpty()
-        val mappedEvents = if (homeEvents.isNotEmpty()) {
-            homeEvents.map { ScreensaverEvent(it.label, it.date.orEmpty(), it.days) }
-        } else {
-            upcoming.filter { it.kind.equals("ANNIVERSARY", ignoreCase = true) }.map {
-                ScreensaverEvent(it.title, it.date, screensaverDaysUntil(it.date, cal))
+    // 家庭与账号数据只保留在本次展示期间。长时间停留按 Web 的 10 分钟周期重新拉取。
+    val owner = env.session.currentUserSnapshot()
+    LaunchedEffect(owner?.id, owner?.familyId) {
+        if (owner == null) return@LaunchedEffect
+        val generation = env.session.sessionGeneration
+        while (env.session.isLoggedIn && generation == env.session.sessionGeneration) {
+            val home = fetchPublicHome(env)
+            val upcoming = fetchScreensaverSchedule(env)
+            val current = env.session.currentUserSnapshot()
+            if (current?.id != owner.id || current?.familyId != owner.familyId ||
+                generation != env.session.sessionGeneration) return@LaunchedEffect
+            val cal = Calendar.getInstance()
+            photos = home?.photos?.filter { it.url.isNotBlank() }.orEmpty().map { ScreensaverPhoto(it.id, it.url) }
+            val homeEvents = home?.stats?.upcomingEvents.orEmpty()
+            events = if (homeEvents.isNotEmpty()) {
+                homeEvents.map { ScreensaverEvent(it.label, it.date.orEmpty(), it.days) }
+            } else {
+                upcoming.filter { it.kind.equals("ANNIVERSARY", ignoreCase = true) }.map {
+                    ScreensaverEvent(it.title, it.date, screensaverDaysUntil(it.date, cal))
+                }
             }
+            familyName = home?.family?.name.orEmpty()
+            scheduleItems = upcoming
+            photoIndex = 0
+            delay(600_000L)
         }
-        ssCacheAt = now
-        ssCachePhotos = homePhotos
-        ssCacheFamilyName = home?.family?.name.orEmpty()
-        ssCacheEvents = mappedEvents
-        ssCacheSchedule = upcoming
-        photos = homePhotos
-        familyName = home?.family?.name.orEmpty()
-        events = mappedEvents
-        scheduleItems = upcoming
-        photoIndex = 0
     }
 
     LaunchedEffect(Unit) {
-        detail = fetchWeatherDetail(env)
+        while (true) {
+            detail = fetchWeatherDetail(env)
+            delay(600_000L)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -6157,12 +5576,12 @@ private fun ScreensaverPreviewOverlay(
     val shiftY = ((shiftStep * 5) % 13) - 6
     val wakeAlpha by animateFloatAsState(targetValue = if (waking) 0f else 1f, animationSpec = tween(2400), label = "ss-wake")
 
-    FullscreenOverlay(onDismiss = { wake() }) {
+    ScreensaverWindow(onWake = { wake() }) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
                 .alpha(wakeAlpha)
+                .background(Color.Black)
                 .epClickable { wake() },
         ) {
             val isDefaultCards = prefs.bg == "DEFAULT" && phase == "cards"
@@ -6428,7 +5847,7 @@ private fun ScreensaverPreviewOverlay(
 
 // ---------- 显示模式(本地记录与退出密码) ----------
 
-private const val LEGACY_DISPLAY_MODE_KEY = "ihomy:display-mode:v1"
+internal const val LEGACY_DISPLAY_MODE_KEY = "ihomy:display-mode:v1"
 private val DISPLAY_MODES = setOf("normal", "elder", "child")
 private val HEX_DIGITS = "0123456789abcdef"
 
@@ -6437,7 +5856,7 @@ private data class DisplayRecord(
     val pin: JsonObject? = null,
 )
 
-private fun displayModeKey(userId: Long?): String =
+internal fun displayModeKey(userId: Long?): String =
     "ihomy:display-mode:u${userId?.toString() ?: "guest"}:v1"
 
 private fun parseDisplayRecord(raw: String?): DisplayRecord {
@@ -6464,6 +5883,9 @@ private fun readDisplayRecord(prefs: SharedPreferences, userId: Long?): DisplayR
         DisplayRecord()
     }
 }
+
+internal fun currentDisplayMode(prefs: SharedPreferences, userId: Long?): String =
+    readDisplayRecord(prefs, userId).mode
 
 private fun migrateLegacyDisplayRecord(prefs: SharedPreferences, userId: Long?) {
     try {
@@ -6903,22 +6325,14 @@ private data class WallpaperTokenResponse(
 private fun WallpaperSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val palette = LocalPalette.current
-    var token by remember { mutableStateOf("") }
-
-    LaunchedEffect(Unit) {
-        token = try {
-            env.api.post<WallpaperTokenResponse>("/auth/wallpaper-token").refreshToken.orEmpty()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            ""
-        }
-    }
+    val scope = rememberCoroutineScope()
+    var copying by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
 
     SettingsCard(title = "Wallpaper Engine", modifier = modifier) {
         val shape = RoundedCornerShape(10.dp)
-        val fieldBorder = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
-        val fieldBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
+        val fieldBorder = palette.border
+        val fieldBg = palette.card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -6931,8 +6345,8 @@ private fun WallpaperSettingsCard(env: AppEnvironment, modifier: Modifier = Modi
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(
-                text = token.ifBlank { "当前未登录,没有可复制的令牌" },
-                color = if (token.isBlank()) palette.text3 else palette.text,
+                text = if (copied) "壁纸令牌已复制，请妥善保管" else "点击复制时获取专用壁纸令牌",
+                color = palette.text2,
                 fontSize = 14.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -6946,14 +6360,27 @@ private fun WallpaperSettingsCard(env: AppEnvironment, modifier: Modifier = Modi
             EpButton(
                 text = "复制壁纸令牌",
                 onClick = {
-                    if (token.isBlank()) {
-                        context.toast("当前未登录,没有可复制的令牌")
-                    } else if (context.copyPlainText("壁纸令牌", token)) {
-                        context.toast("已复制")
-                    } else {
-                        context.toast("复制失败,请手动选中文本复制")
+                    if (!copying) {
+                        val generation = env.session.sessionGeneration
+                        copying = true
+                        copied = false
+                        scope.launch {
+                            try {
+                                val token = env.api.post<WallpaperTokenResponse>("/auth/wallpaper-token").refreshToken.orEmpty()
+                                if (generation != env.session.sessionGeneration) return@launch
+                                copied = token.isNotBlank() && context.copyPlainText("壁纸令牌", token)
+                                context.toast(if (copied) "已复制" else "复制失败，请重试")
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                context.toast((e as? ApiError)?.userMessage ?: "获取令牌失败，请重试")
+                            } finally {
+                                copying = false
+                            }
+                        }
                     }
                 },
+                loading = copying,
                 kind = EpButtonKind.Primary,
             )
             EpButton(
@@ -6986,12 +6413,14 @@ fun AppearanceSettingsPanel(initialAnchor: String? = null) {
     val themeRequester = remember { BringIntoViewRequester() }
     val lightRequester = remember { BringIntoViewRequester() }
     val displayRequester = remember { BringIntoViewRequester() }
+    val saverRequester = remember { BringIntoViewRequester() }
 
     LaunchedEffect(initialAnchor) {
         val target = when (initialAnchor) {
             "theme" -> themeRequester
             "light" -> if (lightAvailable) lightRequester else null
             "display" -> displayRequester
+            "screensaver" -> saverRequester
             else -> null
         }
         if (target != null) {
@@ -7016,7 +6445,7 @@ fun AppearanceSettingsPanel(initialAnchor: String? = null) {
             )
         }
         MorningSettingsCard()
-        ScreensaverSettingsCard()
+        ScreensaverSettingsCard(modifier = Modifier.bringIntoViewRequester(saverRequester))
         ModeSettingsCard(
             env = env,
             modeRevision = modeRevision,

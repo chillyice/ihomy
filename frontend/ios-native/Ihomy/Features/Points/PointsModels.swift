@@ -63,6 +63,11 @@ struct PointsProduct: Decodable, Identifiable, Equatable {
     var isRedeemDisabled: Bool {
         !isEnabled || isSoldOut
     }
+
+    func canRedeem(balance: Int?) -> Bool {
+        guard let balance else { return false }
+        return !isRedeemDisabled && balance >= points
+    }
 }
 
 /// 兑换记录。`familyOrders()` 带兑换人昵称,`myOrders()` 不带。

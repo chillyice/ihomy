@@ -91,7 +91,7 @@ struct KitchenHomeView: View {
             .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
             Spacer(minLength: 8)
             Button {
-                kitchenPush(env: env, route: .kitchenRecipeEdit(recipeId: nil))
+                    kitchenPush(env: env, route: .kitchenRecipeEdit(nil))
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "plus")

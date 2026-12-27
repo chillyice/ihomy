@@ -84,9 +84,8 @@ import top.ihomy.app.nativeclient.core.design.EpGlyph
 import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.EpInput
 import top.ihomy.app.nativeclient.core.design.EpProgressBar
-import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EpTable
-import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
+import top.ihomy.app.nativeclient.core.design.EpPageActions
 import top.ihomy.app.nativeclient.core.design.EpTag
 import top.ihomy.app.nativeclient.core.design.EpTagKind
 import top.ihomy.app.nativeclient.core.design.LoadingState
@@ -318,7 +317,6 @@ private fun joinStoragePath(parent: String, name: String): String =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StorageScreen(
-    onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
     onOpenFiles: () -> Unit = {},
 ) {
@@ -583,34 +581,19 @@ fun StorageScreen(
         }
     }
 
-    EpScaffold(
-        title = "存储管理",
-        onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/settings?tab=storage",
-        onRefresh = { refreshKey++ },
-    ) {
-        if (isTablet) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                EpTabletToolbarActions(
-                    title = "存储管理",
-                    webPath = "/settings?tab=storage",
-                    onOpenWeb = onOpenWeb,
-                    onRefresh = { refreshKey++ },
-                )
-            }
-        }
-
-        // 设备管理
+    // 与其余设置面板共用一层导航和纵向滚动，设备操作仍保留网页版和刷新。
+    Column(Modifier.fillMaxWidth()) {
         EpCard(
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
             padding = PaddingValues(20.dp),
         ) {
-            SectionLabel("存储设备")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) { SectionLabel("存储设备") }
+                EpPageActions("存储管理", "/settings?tab=storage", onOpenWeb) { refreshKey++ }
+            }
             Spacer(Modifier.height(16.dp))
             if (isOwner) {
                 Row(
@@ -1058,8 +1041,8 @@ private fun DeviceTypeSelect(
     val palette = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
-    val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
-    val inputBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
+    val borderColor = palette.border
+    val inputBg = palette.card
     Box(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier

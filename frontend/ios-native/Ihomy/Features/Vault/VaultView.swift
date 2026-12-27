@@ -20,6 +20,18 @@ private struct VaultUnlockTarget: Identifiable {
 
 struct VaultView: View {
     @Environment(AppEnvironment.self) private var env
+    var body: some View {
+        VaultContentView()
+            .id(env.session.familyScopeKey)
+            .privacySensitive()
+    }
+}
+
+private struct VaultContentView: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var loadRequest = UUID()
+    @State private var suspended = false
 
     @State private var items: [VaultItem] = []
     @State private var loading = false
@@ -34,7 +46,7 @@ struct VaultView: View {
     @State private var toastText: String?
     @State private var toastStyle: MobileToastStyle = .success
     @State private var toastTask: Task<Void, Never>?
-    @State private var locked = false
+    @State private var locked = VaultBiometric.isLockEnabled
     @State private var verifying = false
     @State private var bioContext: LAContext?
     @State private var revealTasks: [Int64: Task<Void, Never>] = [:]
@@ -98,22 +110,28 @@ struct VaultView: View {
         }
         .navigationTitle("家庭保险箱")
         .navigationBarTitleDisplayMode(.inline)
+        .opacity(scenePhase == .active ? 1 : 0)
         .task { await boot() }
         .sheet(item: $editorTarget) { target in
             VaultEditorSheet(existing: target.existing, defaultKind: target.defaultKind) {
                 notify("操作成功", style: .success)
                 Task { await load() }
             }
+            .privacySensitive()
+            .opacity(scenePhase == .active ? 1 : 0)
             .presentationDetents([.large])
         }
         .sheet(item: $unlockTarget) { target in
             VaultUnlockSheet(item: target.item, action: target.action) { plain in
+                guard !locked, !suspended, scenePhase == .active else { return }
                 if target.action == .copy {
                     _ = copyPlain(target.item, plain)
                 } else {
                     showReveal(target.item, plain)
                 }
             }
+            .privacySensitive()
+            .opacity(scenePhase == .active ? 1 : 0)
             .presentationDetents([.large])
         }
         .alert("删除确认", isPresented: deletePresented, presenting: deleteTarget) { target in
@@ -129,6 +147,21 @@ struct VaultView: View {
         .onChange(of: kindFilter) { _, next in
             // 保密文本没有分类,切到该筛选时清掉旧分类,避免把结果过滤空
             if next == "SECRET" { category = "" }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                suspended = true
+                unlockTarget = nil
+                cleanup()
+            } else if phase == .active, suspended {
+                suspended = false
+                if VaultBiometric.isLockEnabled && !VaultBiometric.isFresh(scope: env.session.familyScopeKey) {
+                    editorTarget = nil
+                    deleteTarget = nil
+                    locked = true
+                    items = []
+                }
+            }
         }
         .onDisappear { cleanup() }
     }
@@ -499,24 +532,26 @@ struct VaultView: View {
 
     private func boot() async {
         // 指纹门:开了且不在免验窗口内,先挡住内容(列表也不拉,避免开口就泄露条目名)
-        if VaultBiometric.isLockEnabled && !VaultBiometric.isFresh() {
+        if VaultBiometric.isLockEnabled && !VaultBiometric.isFresh(scope: env.session.familyScopeKey) {
             locked = true
             await unlockVaultNow()
             return
         }
+        locked = false
         await load()
     }
 
     private func unlockVaultNow() async {
         guard !verifying else { return }
+        let account = env.session.familyScopeKey
         verifying = true
         let context = LAContext()
         bioContext = context
         let ok = await VaultBiometric.verify(context: context)
         bioContext = nil
         verifying = false
-        guard ok, !Task.isCancelled else { return }
-        VaultBiometric.markUnlocked()
+        guard ok, !Task.isCancelled, !suspended, env.session.familyScopeKey == account else { return }
+        VaultBiometric.markUnlocked(scope: account)
         locked = false
         await load()
     }
@@ -524,14 +559,19 @@ struct VaultView: View {
     // MARK: - 数据
 
     private func load() async {
+        guard !locked, env.session.isLoggedIn else { return }
+        let request = UUID()
+        loadRequest = request
         loading = true
         loadError = false
-        defer { loading = false }
+        defer { if loadRequest == request { loading = false } }
         do {
             let list: [VaultItem] = try await env.api.get("/vault/list")
+            guard !locked, !Task.isCancelled, loadRequest == request else { return }
             items = list
         } catch {
-            if error is CancellationError { return }
+            guard !Task.isCancelled, loadRequest == request else { return }
+            items = []
             loadError = true
         }
     }
@@ -596,7 +636,7 @@ struct VaultView: View {
 
     private func copyUsername(_ item: VaultItem) {
         guard let username = item.username, !username.isEmpty else { return }
-        UIPasteboard.general.string = username
+        UIPasteboard.general.setItems([["public.utf8-plain-text": username]], options: [.localOnly: true])
         if UIPasteboard.general.string == username {
             notify("已复制", style: .success)
         } else {
@@ -611,16 +651,12 @@ struct VaultView: View {
             notify(secret ? "未保存保密内容" : "未设置密码", style: .warning)
             return false
         }
-        UIPasteboard.general.string = plain
+        UIPasteboard.general.setItems(
+            [["public.utf8-plain-text": plain]],
+            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(10)]
+        )
         if UIPasteboard.general.string != plain {
-            // 复制被环境拒绝:把明文留在卡片上按原规则自动隐藏,方便长按手动复制
-            showReveal(item, plain)
-            notify(
-                secret
-                    ? "复制失败，保密内容已显示在卡片上，可再点一次复制或长按复制"
-                    : "复制失败，密码已显示在卡片上，可再点一次复制或长按复制",
-                style: .warning
-            )
+            notify("复制失败，请重试或选择查看", style: .warning)
             return false
         }
         scheduleClear(key: "\(secret ? "sec" : "pw")-\(item.id)")
@@ -655,6 +691,7 @@ struct VaultView: View {
         toastTask = nil
         for task in revealTasks.values { task.cancel() }
         revealTasks.removeAll()
+        revealed.removeAll()
         // 离开页面:剪贴板里还留着本次复制的内容就立刻尽力清空,已被别的内容覆盖则不动
         let current = UIPasteboard.general.changeCount
         if clipboardMarks.values.contains(where: { $0 == current }) {
@@ -1007,14 +1044,12 @@ private struct VaultCardView: View {
     }
 }
 
-private func vaultLinkURL(_ raw: String) -> URL? {
+func vaultLinkURL(_ raw: String) -> URL? {
     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
-    if let url = URL(string: trimmed),
-       let scheme = url.scheme?.lowercased(),
-       scheme == "http" || scheme == "https" {
-        return url
-    }
-    if trimmed.contains("://") { return nil }
-    return URL(string: "https://\(trimmed)")
+    let address = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
+    guard let url = URL(string: address), let scheme = url.scheme?.lowercased(),
+          ["http", "https"].contains(scheme), url.host?.isEmpty == false,
+          url.user == nil, url.password == nil else { return nil }
+    return url
 }

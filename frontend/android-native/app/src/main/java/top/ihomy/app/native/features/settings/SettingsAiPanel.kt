@@ -139,7 +139,7 @@ internal fun SettingsAiPanel() {
                 }
                 val id = editId
                 if (id != null) {
-                    env.api.put<JsonElement, JsonElement>("/ai/models/$id", body)
+                    env.api.put<Unit, JsonElement>("/ai/models/$id", body)
                 } else {
                     env.api.post<JsonElement, JsonElement>("/ai/models", body)
                 }
@@ -159,7 +159,7 @@ internal fun SettingsAiPanel() {
         savingAssistant = true
         scope.launch {
             try {
-                env.api.put<JsonElement, JsonElement>("/ai/assistant/settings", buildJsonObject { put("enabled", next) })
+                env.api.put<Unit, JsonElement>("/ai/assistant/settings", buildJsonObject { put("enabled", next) })
                 assistantEnabled = next
             } catch (e: Exception) {
                 context.toast((e as? ApiError)?.userMessage ?: "保存失败")
@@ -174,7 +174,7 @@ internal fun SettingsAiPanel() {
         savingCaption = true
         scope.launch {
             try {
-                env.api.put<JsonElement, JsonElement>("/photo/ai-caption/settings", buildJsonObject { put("enabled", next) })
+                env.api.put<Unit, JsonElement>("/photo/ai-caption/settings", buildJsonObject { put("enabled", next) })
                 photoCaptionEnabled = next
             } catch (e: Exception) {
                 context.toast((e as? ApiError)?.userMessage ?: "保存失败")
@@ -189,7 +189,7 @@ internal fun SettingsAiPanel() {
         savingBlog = true
         scope.launch {
             try {
-                env.api.put<JsonElement, JsonElement>("/blog/ai-cover/settings", buildJsonObject { put("enabled", next) })
+                env.api.put<Unit, JsonElement>("/blog/ai-cover/settings", buildJsonObject { put("enabled", next) })
                 blogCoverEnabled = next
             } catch (e: Exception) {
                 context.toast((e as? ApiError)?.userMessage ?: "保存失败")
@@ -206,7 +206,7 @@ internal fun SettingsAiPanel() {
                     put("modelId", if (modelId.isNullOrBlank()) JsonNull else JsonPrimitive(modelId.toLong()))
                     put("fallbackModelId", if (fallbackModelId.isNullOrBlank()) JsonNull else JsonPrimitive(fallbackModelId.toLong()))
                 }
-                env.api.put<JsonElement, JsonElement>("/ai/features/$featureCode", body)
+                env.api.put<Unit, JsonElement>("/ai/features/$featureCode", body)
                 context.toast("已保存")
                 load()
             } catch (e: Exception) {
@@ -414,7 +414,7 @@ internal fun SettingsAiPanel() {
             onConfirm = {
                 scope.launch {
                     try {
-                        env.api.delete<JsonElement>("/ai/models/${m.long("id")}")
+                        env.api.delete<Unit>("/ai/models/${m.long("id")}")
                         context.toast("模型已删除")
                         deleteTarget = null
                         load()

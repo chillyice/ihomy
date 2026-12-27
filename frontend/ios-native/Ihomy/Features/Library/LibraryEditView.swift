@@ -510,7 +510,7 @@ struct LibraryEditView: View {
     }
 
     private func exitAfterSave() {
-        let route = NativeRoute.libraryEdit(bookId: bookId)
+        let route = NativeRoute.libraryEdit(bookId)
         if env.layout.isMobileLayout {
             if env.router.mobilePath.last == route {
                 env.router.popMobile()

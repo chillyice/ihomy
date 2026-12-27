@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -380,11 +383,13 @@ fun ChatGlobalHost(
         val maxH = maxHeight.value
         val densityScale = LocalDensity.current.density
 
-        val savedBall = remember { readChatPrefBox(prefs, CHAT_PREF_FLOAT_POS) }
+        val topInset = WindowInsets.statusBars.getTop(LocalDensity.current) / densityScale
+        val bottomInset = WindowInsets.navigationBars.getBottom(LocalDensity.current) / densityScale
+        val savedBall = remember(maxW, maxH, isTablet) { readChatPrefBox(prefs, CHAT_PREF_FLOAT_POS) }
         val defaultBallX = max(16f, if (isTablet) maxW - 84f else maxW - (BALL_SIZE + 16f))
-        val defaultBallY = max(80f, if (isTablet) maxH - 200f else maxH - (BALL_SIZE + 68f))
-        var ballX by remember { mutableStateOf(savedBall?.get(0) ?: defaultBallX) }
-        var ballY by remember { mutableStateOf(savedBall?.get(1) ?: defaultBallY) }
+        val defaultBallY = max(80f, maxH - bottomInset - if (isTablet) 200f else BALL_SIZE + 68f)
+        var ballX by remember(maxW, isTablet) { mutableStateOf(savedBall?.get(0) ?: defaultBallX) }
+        var ballY by remember(maxH, bottomInset, isTablet) { mutableStateOf(savedBall?.get(1) ?: defaultBallY) }
 
         val savedPanel = remember { readChatPrefBox(prefs, CHAT_PREF_PANEL) }
         var panelX by remember {
@@ -496,7 +501,10 @@ fun ChatGlobalHost(
             }
             val ballInk = if (palette.isWarm) Color(0xFFFFF6E5) else palette.brandText
             val curBallX = ballX.coerceIn(0f, max(0f, maxW - BALL_SIZE))
-            val curBallY = ballY.coerceIn(0f, max(0f, maxH - BALL_SIZE))
+            // 初始位置与旋转后的历史位置都避开系统导航手势和应用底栏，拖动中仍允许进入移除区。
+            val maxBallY = if (dockActive) maxH - BALL_SIZE else
+                maxH - BALL_SIZE - bottomInset - if (!isTablet && !immersive) 60f else 0f
+            val curBallY = ballY.coerceIn(topInset, max(topInset, maxBallY))
             val unread = controller?.totalUnread ?: 0L
             val badge = if (unread > 99) "99+" else if (unread > 0) unread.toString() else ""
             val assistantEligible = controller?.assistantEligible == true
@@ -1056,4 +1064,3 @@ private fun FloatDeleteDock(over: Boolean, palette: Palette, modifier: Modifier 
         }
     }
 }
-

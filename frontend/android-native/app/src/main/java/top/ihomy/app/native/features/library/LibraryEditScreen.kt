@@ -357,7 +357,7 @@ fun LibraryEditScreen(
         .joinToString("、")
 
     EpScaffold(
-        title = if (isEdit) "编辑" else "上传图书",
+        title = "编辑图书",
         onBack = onBack,
     ) {
         when {
@@ -399,6 +399,7 @@ fun LibraryEditScreen(
                             EpInput(
                                 value = fileUrl,
                                 onValueChange = {},
+                        readOnly = true,
                                 placeholder = "点击右侧按钮上传文件",
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),

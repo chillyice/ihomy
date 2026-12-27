@@ -4,14 +4,14 @@
   <div v-if="visible" class="pc-overlay">
     <div class="pc-head">
       <span class="pc-title paper-surface">{{ $t('cascade.title') }}</span>
-      <span class="pc-hint">{{ $t('cascade.hint') }}</span>
+      <span v-if="!still" class="pc-hint">{{ $t('cascade.hint') }}</span>
       <span class="pc-close" v-a11y-click :title="$t('common.close')" @click="close">
         <el-icon><Close /></el-icon>
       </span>
     </div>
 
-    <div ref="stage" class="cascade-stage">
-      <div v-for="c in cards" :key="c.key" class="leaf-wrap" :class="{ fading: c.fading }" :style="cardStyle(c)">
+    <div ref="stage" class="cascade-stage" :class="{ still }">
+      <div v-for="c in cards" :key="c.key" class="leaf-wrap" :class="{ fading: c.fading }" :style="still ? undefined : cardStyle(c)">
         <div class="leaf-swing" @animationiteration.self="turnCard(c)">
           <div
             v-a11y-click
@@ -21,9 +21,10 @@
             @mouseleave="resumeCard(c)"
             @touchstart="pauseCard(c)"
             @touchend="resumeCard(c)"
+            @touchcancel="resumeCard(c)"
             @click.stop="openViewer(c)"
           >
-            <AlbumThumbnail :url="c.photo.url" :alt="c.photo.description || ''" />
+            <AlbumThumbnail :url="c.photo.url" :alt="c.photo.description || c.photo.title || $t('device.photos')" />
             <div v-if="c.hovered" class="photo-info">
               <div v-if="c.photo.description" class="info-desc">{{ c.photo.description }}</div>
               <div class="info-meta">
@@ -39,7 +40,13 @@
       </div>
     </div>
 
-    <div v-if="!loading && !photos.length" class="cascade-empty">
+    <div v-if="loading" class="cascade-empty" role="status">{{ $t('common.loading') }}</div>
+    <div v-else-if="failed" class="cascade-empty" role="alert">
+      <el-empty :description="$t('common.loadFailed')">
+        <el-button type="primary" @click="load">{{ $t('common.retry') }}</el-button>
+      </el-empty>
+    </div>
+    <div v-else-if="!photos.length" class="cascade-empty">
       <el-empty :description="$t('cascade.empty')" />
     </div>
 
@@ -51,6 +58,7 @@
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { Close } from '@element-plus/icons-vue'
 import { photoApi } from '@/api'
+import { useAppStore } from '@/stores/app'
 import PhotoViewer from '@/components/PhotoViewer.vue'
 import { usePlaybackLighting } from '@/utils/useSunLight'
 import AlbumThumbnail from '@/components/AlbumThumbnail.vue'
@@ -60,9 +68,18 @@ usePlaybackLighting(() => props.visible)
 const emit = defineEmits(['update:visible'])
 
 const stage = ref(null)
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+const still = ref(motionPreference.matches)
+const syncMotion = () => {
+  still.value = motionPreference.matches
+}
+motionPreference.addEventListener('change', syncMotion)
 const photos = ref([])
 const cards = ref([])
 const loading = ref(true)
+const appStore = useAppStore()
+const failed = ref(false)
+let loadId = 0
 const viewerVisible = ref(false)
 const viewerIdx = ref(0)
 
@@ -71,6 +88,7 @@ let spawnTimer = null
 let fadeTimers = []
 
 const clearTimers = () => {
+  loadId++
   if (spawnTimer) {
     clearInterval(spawnTimer)
     spawnTimer = null
@@ -89,9 +107,13 @@ const turnCard = (card) => {
   card.headingRight = !card.headingRight
 }
 
-const spawnCard = () => {
+const spawnCard = (index = -1) => {
   if (!photos.value.length) return
-  const photo = photos.value[Math.floor(Math.random() * photos.value.length)]
+  const photo = photos.value[index] || photos.value[Math.floor(Math.random() * photos.value.length)]
+  // 首批在不同高度入场。接口返回后即可点开相片，后续卡片仍从屏幕上边缘进入。
+  const first = index >= 0
+  const start = first ? (photos.value.length === 1 ? 0.53 : 0.36 + index * 0.17) : 0
+  const lane = first ? (photos.value.length === 1 ? 0.5 : [0.2, 0.8, 0.45][index]) : Math.random()
   // 窄屏(移动端)缩小卡片尺寸,避免超出视口被 overflow:hidden 裁掉
   const narrow = window.innerWidth < 768
   const maxSize = narrow ? 150 : 220
@@ -103,7 +125,8 @@ const spawnCard = () => {
   const card = {
     key: ++cardSeq,
     photo,
-    x: reach + Math.random() * (room - 2 * reach),
+    x: reach + lane * Math.max(0, room - 2 * reach),
+    start,
     duration: 20 + Math.random() * 12,
     size,
     rot: (Math.random() - 0.5) * 14,
@@ -123,11 +146,11 @@ const spawnCard = () => {
   if (cards.value.length > 20) {
     const old = cards.value[0]
     old.fading = true
-    fadeTimers.push(
-      setTimeout(() => {
-        cards.value = cards.value.filter((c) => c !== old)
-      }, 1500),
-    )
+    const expire = setTimeout(() => {
+      fadeTimers = fadeTimers.filter((t) => t !== expire)
+      cards.value = cards.value.filter((c) => c !== old)
+    }, 1500)
+    fadeTimers.push(expire)
   }
 }
 
@@ -142,6 +165,7 @@ const cardStyle = (c) => ({
   left: c.x + 'px',
   width: c.size + 'px',
   animationDuration: c.duration + 's',
+  animationDelay: -c.duration * c.start + 's',
   '--swing-time': c.swing + 's',
   '--swing-phase': c.phase + 's',
   '--breeze': c.breeze + 'px',
@@ -169,38 +193,66 @@ const formatDate = (d) => {
 
 const close = () => emit('update:visible', false)
 
-const load = async () => {
-  loading.value = true
+// 系统关闭动态效果时不能把卡片留在动画起点（屏幕上方）。改用可滚动的完整照片网格。
+const arrange = () => {
+  const count = photos.value.length
+  if (!count) return
+  if (still.value) {
+    cards.value = photos.value.map((photo) => ({ key: ++cardSeq, photo, hovered: false, fading: false }))
+    return
+  }
   cards.value = []
+  const initial = Math.min(3, count)
+  for (let i = 0; i < initial; i++) spawnCard(i)
+  for (let i = initial; i < 5; i++) {
+    fadeTimers.push(setTimeout(() => spawnCard(), (i - initial + 1) * 1000))
+  }
+  spawnTimer = setInterval(() => spawnCard(), 3000)
+}
+
+watch(still, () => {
+  if (!props.visible || loading.value) return
+  clearTimers()
+  arrange()
+})
+
+const load = async () => {
+  clearTimers()
+  const request = loadId
+  loading.value = true
+  failed.value = false
+  cards.value = []
+  photos.value = []
   try {
-    photos.value = (await photoApi.cascade()) || []
-    if (photos.value.length) {
-      for (let i = 0; i < 5; i++) {
-        fadeTimers.push(setTimeout(() => spawnCard(), i * 1000))
-      }
-      spawnTimer = setInterval(spawnCard, 3000)
-    }
-  } catch (e) {
-    photos.value = []
+    const list = (await photoApi.cascade()) || []
+    if (request !== loadId || !props.visible) return
+    photos.value = list
+    arrange()
+  } catch {
+    if (request === loadId) failed.value = true
   } finally {
-    loading.value = false
+    if (request === loadId) loading.value = false
   }
 }
 
-// 每次打开重新拉取并起飘落;关闭即停表并清空,避免后台空转(持续动画页性能规范)
 watch(
-  () => props.visible,
-  (v) => {
-    if (v) load()
+  [() => props.visible, () => appStore.generation],
+  ([visible]) => {
+    viewerVisible.value = false
+    if (visible) load()
     else {
       clearTimers()
+      photos.value = []
       cards.value = []
-      viewerVisible.value = false
     }
   },
+  { immediate: true },
 )
 
-onBeforeUnmount(clearTimers)
+onBeforeUnmount(() => {
+  clearTimers()
+  motionPreference.removeEventListener('change', syncMotion)
+})
 </script>
 
 <style scoped>
@@ -216,7 +268,7 @@ onBeforeUnmount(clearTimers)
   top: 0;
   left: 0;
   right: 0;
-  z-index: 10;
+  z-index: var(--z-content);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -244,6 +296,7 @@ html.warm-paper-page .pc-title {
   white-space: nowrap;
 }
 .pc-close {
+  margin-left: auto;
   pointer-events: auto;
   flex: none;
   width: 32px;
@@ -378,10 +431,38 @@ html.warm-paper-page .pc-title {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  z-index: 10;
+  z-index: var(--z-content);
+}
+
+.cascade-stage.still {
+  inset: 64px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  align-content: start;
+  gap: 12px;
+  padding: 8px 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.still .leaf-wrap {
+  position: static;
+  will-change: auto;
+}
+.still .leaf-wrap,
+.still .leaf-swing,
+.still .leaf-card {
+  animation: none;
+  scale: 1;
+}
+.still .leaf-card {
+  position: relative;
 }
 
 @media (max-width: 768px) {
+  .pc-close {
+    width: 44px;
+    height: 44px;
+  }
   .leaf-card {
     border-radius: 6px;
   }

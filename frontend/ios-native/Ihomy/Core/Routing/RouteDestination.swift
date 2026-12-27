@@ -13,10 +13,15 @@ struct RouteDestination: View {
         // 阶段 1 · 家庭核心
         case .album:
             AlbumListView()
-        case .albumDetail(let id):
-            AlbumDetailView(albumId: id)
-        case .albumShared(let token):
-            AlbumSharedView(token: token)
+        case .photoCascade:
+            AlbumListView(initialCascade: true)
+        case .albumDetail(let id, let photo):
+            AlbumDetailView(albumId: id, photoShareId: photo)
+        case .albumShared(let token, let photo):
+            AlbumSharedView(token: token, photoShareId: photo)
+        case .schedulePage(let filter, let viewMode, let date, let create, let focus):
+            ScheduleHubView(initialFilter: filter, initialViewMode: viewMode,
+                            initialDate: date, initialCreate: create, initialFocus: focus)
         case .schedule:
             ScheduleHubView()
         case .task:
@@ -35,6 +40,8 @@ struct RouteDestination: View {
             FamilySwitchView()
         case .settings:
             SettingsView()
+        case .settingsSection(let tab):
+            SettingsView(initialTab: tab)
         case .profile:
             ProfileView()
         case .storeAccount:
@@ -61,16 +68,24 @@ struct RouteDestination: View {
         // 阶段 3 · 生活模块
         case .book:
             BookListView()
+        case .bookAction(let tab, let intent):
+            BookListView(initialTab: tab, initialIntent: intent)
+        case .shopping:
+            WishListView(initialShopping: true)
         case .wish:
             WishListView()
         case .loan:
             LoanListView()
         case .item:
             ItemListView()
+        case .itemAction(let search, let map):
+            ItemListView(initialSearch: search, initialMap: map)
         case .iot:
             IoTListView()
         case .health:
             HealthView()
+        case .healthPane(let tab, let metric):
+            HealthView(initialTab: tab, initialMetric: metric)
         case .healthShared(let token):
             HealthSharedView(token: token)
         case .weather:
@@ -89,12 +104,12 @@ struct RouteDestination: View {
             BlogEditView(blogId: id)
         case .diary:
             DiaryListView()
-        case .diaryBook(let authorId):
-            DiaryBookView(authorId: authorId)
+        case .diaryBook(let authorId, let entry):
+            DiaryBookView(authorId: authorId, entryId: entry)
         case .diaryEdit(let id):
             DiaryEditView(diaryId: id)
         case .tree:
-            TreeView()
+            MemberListView(initialTree: true)
         case .circle:
             CircleListView()
 
@@ -103,8 +118,10 @@ struct RouteDestination: View {
             MusicHomeView()
         case .cinema:
             CinemaHomeView()
-        case .cinemaDetail(let itemId):
-            CinemaDetailView(itemId: itemId)
+        case .cinemaDetail(let itemId, let episode):
+            CinemaDetailView(itemId: itemId, initialEpisodeId: episode)
+        case .libraryBook(let id):
+            LibraryHomeView(initialBookId: id)
         case .library:
             LibraryHomeView()
         case .libraryEdit(let id):
@@ -136,6 +153,8 @@ struct RouteDestination: View {
             KadaView()
         case .bitPouch:
             BitPouchView()
+        case .bitPouchTools:
+            BitPouchToolsView()
         case .wallpaper:
             WallpaperView()
         case .help:
@@ -180,82 +199,100 @@ private struct MobileDestinationChrome: ViewModifier {
     let route: NativeRoute
 
     func body(content: Content) -> some View {
-        if env.layout.isMobileLayout {
+        let path = env.hostedPath ?? route.mobileWebPath
+        // 站内重定向会更新 hostedPath。切换工具栏的可见性时保持内容节点和 WKWebView 的身份。
+        let standalone = WebRouteResolver.isStandalone(path)
+        if env.layout.isMobileLayout && env.session.isLoggedIn {
             let palette = env.theme.palette
             let isDark = env.theme.mode == .dusk
-            if MobileNavigation.isMobileGamePath(env.hostedPath ?? route.mobileWebPath) || route == .wallpaper {
-                content.toolbar(.hidden, for: .navigationBar)
-            } else {
-                let headerTint = isDark ? Color(hex: 0xE8DCC8) : palette.text
-                let barBackground: Color = {
-                    if palette.isWarm { return palette.cardSecondary }
-                    return isDark ? palette.card.opacity(0.92) : Color.white.opacity(0.92)
-                }()
-                let title = MobileNavigation.mobileHeaderTitle(for: route)
-                let path = env.hostedPath ?? route.mobileWebPath
-                let showTabBar = !MobileNavigation.isMobileGamePath(path)
-                    && path != "/login"
-                    && path != "/reset-password"
-                    && path != "/tools/light-lab"
-                let hasActiveTab = env.mobileTabs.tabs(env: env).contains {
-                    MobileNavigation.isMobileTabActive($0, path: path)
-                }
-                // Web `.mobile-layout.has-tabbar:not(:has(> .mobile-tabbar .tab-item.active))
-                // > .mobile-header > .header-title:not(:empty)::before`:当前模块未固定到底栏时,
-                // 页头标题前补 7×7 叶绿定位点(border-radius: 2px 6px → TL2/TR6/BR2/BL6)。
-                let showLeafMarker = showTabBar && !hasActiveTab && !title.isEmpty
-                content
-                    .toolbar(.visible, for: .navigationBar)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .navigationBarBackButtonHidden(true)
-                    .toolbar {
-                        ToolbarItemGroup(placement: .topBarLeading) {
-                            Button {
-                                env.router.popMobile()
-                            } label: {
-                                Image(systemName: "arrow.left")
-                                    .font(.system(size: 18, weight: .medium))
-                                    .frame(width: 44, height: 44)
-                            }
-                            .accessibilityLabel("返回")
-                            Button {
-                                env.router.openMobile(nil)
-                            } label: {
-                                Image(systemName: "house.fill")
-                                    .font(.system(size: 18, weight: .medium))
-                                    .frame(width: 44, height: 44)
-                            }
-                            .accessibilityLabel("首页")
-                        }
-                        ToolbarItem(placement: .principal) {
-                            HStack(spacing: 7) {
-                                if showLeafMarker {
-                                    UnevenRoundedRectangle(
-                                        topLeadingRadius: 2,
-                                        bottomLeadingRadius: 6,
-                                        bottomTrailingRadius: 2,
-                                        topTrailingRadius: 6,
-                                        style: .continuous
-                                    )
-                                    .fill(palette.leaf)
-                                    .frame(width: 7, height: 7)
-                                }
-                                Text(title)
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(headerTint)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    .tint(headerTint)
-                    .toolbarBackground(barBackground, for: .navigationBar)
-                    .toolbarBackground(.visible, for: .navigationBar)
-                    .toolbarColorScheme(isDark ? .dark : .light, for: .navigationBar)
+            let hidden = standalone || MobileNavigation.isMobileGamePath(path)
+            let headerTint = isDark ? Color(hex: 0xE8DCC8) : palette.text
+            let barBackground: Color = {
+                if palette.isWarm { return palette.cardSecondary }
+                return isDark ? palette.card.opacity(0.92) : Color.white.opacity(0.92)
+            }()
+            let hostedTitle = env.hostedPath.map { MobileNavigation.mobileHeaderTitle(forPath: $0) } ?? ""
+            let title = hostedTitle.isEmpty ? MobileNavigation.mobileHeaderTitle(for: route) : hostedTitle
+            let showTabBar = !MobileNavigation.isMobileGamePath(path)
+                && path != "/login"
+                && path != "/reset-password"
+                && path != "/tools/light-lab"
+            let hasActiveTab = env.mobileTabs.tabs(env: env).contains {
+                MobileNavigation.isMobileTabActive($0, path: path)
             }
+            // Web `.mobile-layout.has-tabbar:not(:has(> .mobile-tabbar .tab-item.active))
+            // > .mobile-header > .header-title:not(:empty)::before`:当前模块未固定到底栏时,
+            // 页头标题前补 7×7 叶绿定位点(border-radius: 2px 6px → TL2/TR6/BR2/BL6)。
+            let showLeafMarker = showTabBar && !hasActiveTab && !title.isEmpty
+            content
+                .toolbar(hidden ? .hidden : .visible, for: .navigationBar)
+                .toolbar(standalone ? .hidden : .automatic, for: .tabBar)
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationBarBackButtonHidden(true)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarLeading) {
+                        Button {
+                            if env.hostedBack?() != true { env.router.popMobile() }
+                        } label: {
+                            Image(systemName: "arrow.left")
+                                .font(.system(size: 18, weight: .medium))
+                                .frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("返回")
+                        Button {
+                            env.router.openMobile(nil)
+                        } label: {
+                            Image(systemName: "house.fill")
+                                .font(.system(size: 18, weight: .medium))
+                                .frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("首页")
+                    }
+                    .ihomyToolbarBackground(hidden: palette.isWarm)
+                    ToolbarItem(placement: .principal) {
+                        HStack(spacing: 7) {
+                            if showLeafMarker {
+                                UnevenRoundedRectangle(
+                                    topLeadingRadius: 2,
+                                    bottomLeadingRadius: 6,
+                                    bottomTrailingRadius: 2,
+                                    topTrailingRadius: 6,
+                                    style: .continuous
+                                )
+                                .fill(palette.leaf)
+                                .frame(width: 7, height: 7)
+                            }
+                            Text(title)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(headerTint)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .ihomyToolbarBackground(hidden: palette.isWarm)
+                }
+                .tint(headerTint)
+                .toolbarBackground(barBackground, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbarColorScheme(isDark ? .dark : .light, for: .navigationBar)
         } else {
             content
+                .toolbar(standalone ? .hidden : .automatic, for: .navigationBar, .tabBar)
+                // 平板子页已在导航栏内显示标题。大标题会重复绘制，且在首帧覆盖首行工具栏。
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+extension ToolbarContent {
+    /// 暖色页头复用整条背景，避免 iOS 26 在导航箭头和首页按钮下额外绘制亮色玻璃。
+    @ToolbarContentBuilder
+    func ihomyToolbarBackground(hidden: Bool) -> some ToolbarContent {
+        if #available(iOS 26.0, *), hidden {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
         }
     }
 }

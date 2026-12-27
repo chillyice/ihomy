@@ -110,7 +110,7 @@ struct AnnouncementListView: View {
                     ErrorBanner(message: errorText) { refreshToken += 1 }
                 }
                 if let actionError {
-                    ErrorBanner(message: actionError) { actionError = nil }
+                    ErrorBanner(message: actionError) { self.actionError = nil }
                 }
                 content(palette: palette)
             }
@@ -192,22 +192,7 @@ struct AnnouncementListView: View {
                 .accessibilityLabel("发布公告")
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            if palette.isWarm {
-                WarmPaperSurfaceBackground(palette: palette)
-            } else {
-                palette.card
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(palette.border, lineWidth: 1)
-        )
-        .warmStandardShadow(palette)
+        .warmPageToolbar(palette)
     }
 
     private func noticeBanner(_ text: String, palette: ThemePalette) -> some View {

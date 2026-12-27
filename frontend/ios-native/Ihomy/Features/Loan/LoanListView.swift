@@ -38,6 +38,13 @@ private struct LoanDetailLine: Identifiable {
 
 struct LoanListView: View {
     @Environment(AppEnvironment.self) private var env
+    private let embeddedLevel: String?
+    @State private var standaloneLevel: String?
+    @State private var loadRequest = UUID()
+
+    init(embeddedLevel: String? = nil) {
+        self.embeddedLevel = embeddedLevel
+    }
 
     @State private var loans: [LoanView] = []
     @State private var accounts: [LoanAccountOption] = []
@@ -59,7 +66,7 @@ struct LoanListView: View {
     }
 
     private var bookLevel: String {
-        env.session.user?.bookLevel ?? (env.session.isOwner ? "MANAGE" : "WRITE")
+        env.session.isOwner ? "MANAGE" : (embeddedLevel ?? standaloneLevel ?? "NONE")
     }
     private var canReadBook: Bool { ["READ", "WRITE", "MANAGE"].contains(bookLevel) }
     private var canWriteBook: Bool { ["WRITE", "MANAGE"].contains(bookLevel) }
@@ -133,7 +140,8 @@ struct LoanListView: View {
         .task(id: env.session.isLoggedIn) {
             if env.session.isLoggedIn {
                 today = IhomyFormat.todayISO()
-                await load()
+                // 账本外壳首次进入时已对账，独立贷款入口自行触发。
+                await load(sync: embeddedLevel == nil)
             }
         }
         .refreshable {
@@ -1371,14 +1379,23 @@ struct LoanListView: View {
 
     private func load(sync: Bool = true) async {
         guard env.session.isLoggedIn else { return }
+        let request = UUID()
+        loadRequest = request
         loading = true
         loadError = nil
-        defer { loading = false }
+        defer { if request == loadRequest { loading = false } }
+        if embeddedLevel == nil && !env.session.isOwner {
+            let permission: BookPermissionOverview? = try? await env.api.get("/book/permission")
+            guard !Task.isCancelled, request == loadRequest else { return }
+            standaloneLevel = permission?.level
+            if !canReadBook { accounts = [] }
+        }
         do {
             async let loansTask: [LoanView] = env.api.get("/loan/list", query: [URLQueryItem(name: "ledger", value: "true")])
             async let accountsTask: [LoanAccountOption] = fetchAccounts()
             let list = try await loansTask
             let acc = await accountsTask
+            guard !Task.isCancelled, request == loadRequest else { return }
             loans = list
             accounts = acc
             let keys = Set(rows.map { row -> String in
@@ -1393,6 +1410,7 @@ struct LoanListView: View {
         } catch is CancellationError {
             return
         } catch {
+            guard !Task.isCancelled, request == loadRequest else { return }
             loadError = apiMessage(error)
             return
         }
@@ -1412,7 +1430,7 @@ struct LoanListView: View {
         if adjusted > 0 {
             env.showMobileToast("已按最新贷款信息调整 \(adjusted) 期账目", style: .success)
         }
-        if created > 0 || adjusted > 0 {
+        if created > 0 || moved > 0 || adjusted > 0 {
             await load(sync: false)
         }
     }

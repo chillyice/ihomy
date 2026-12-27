@@ -158,7 +158,7 @@ internal fun SettingsPointsPanel() {
                                     )
                                 }
                             }
-                            env.api.put<JsonElement, JsonElement>("/points/rules", body)
+                            env.api.put<Unit, JsonElement>("/points/rules", body)
                             context.toast("积分规则已保存")
                             load()
                         } catch (e: Exception) {

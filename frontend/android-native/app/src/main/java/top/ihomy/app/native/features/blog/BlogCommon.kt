@@ -175,8 +175,8 @@ fun CategorySelectBox(
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
-    val inputBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
-    val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
+    val inputBg = palette.card
+    val borderColor = palette.border
     Row(
         modifier = modifier
             .height(height.dp)
@@ -191,7 +191,7 @@ fun CategorySelectBox(
         Text(
             text = text.ifEmpty { placeholder },
             color = if (text.isEmpty()) {
-                if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.35f) else Color(0xFFC4B8A8)
+                palette.text3
             } else {
                 palette.text
             },
@@ -287,10 +287,9 @@ fun BlogTextarea(
     var focused by remember { mutableStateOf(false) }
     val borderColor = when {
         focused -> palette.leaf
-        palette.isDark -> Color(0xFFE8DCC8).copy(alpha = 0.12f)
-        else -> Color(0xFFE4DDD0)
+        else -> palette.border
     }
-    val inputBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
+    val inputBg = palette.card
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -314,7 +313,7 @@ fun BlogTextarea(
                 if (value.isEmpty()) {
                     Text(
                         text = placeholder,
-                        color = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.35f) else Color(0xFFC4B8A8),
+                        color = palette.text3,
                         fontSize = 14.sp,
                         lineHeight = 22.sp,
                     )

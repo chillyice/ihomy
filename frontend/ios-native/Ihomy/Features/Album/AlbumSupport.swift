@@ -95,8 +95,7 @@ enum AlbumImageResolver {
     /// 对应 Web `albumThumbnail`:仅站内 `/files/pictures/` 与签名设备接口带缩略参数,外部 URL 原样保留。
     static func thumbnailURL(_ raw: String?) -> URL? {
         guard let url = originalURL(raw) else { return nil }
-        let serverHost = AppConfig.serverOrigin.host
-        if let host = url.host, !host.isEmpty, let serverHost, host != serverHost {
+        if !AppConfig.isSameOrigin(url) {
             return url
         }
         let path = url.path
@@ -128,14 +127,21 @@ enum AlbumImageLoader {
         return cache
     }()
 
-    static func cached(_ url: URL, publicAccess: Bool) -> UIImage? {
-        cache.object(forKey: AlbumImageResolver.cacheKey(url, publicAccess: publicAccess) as NSString)
+    private static func key(_ url: URL, publicAccess: Bool, env: AppEnvironment) -> NSString {
+        let scope = "\(env.session.familyScopeKey)|\(env.session.sessionGeneration)"
+        return "\(scope)|\(AlbumImageResolver.cacheKey(url, publicAccess: publicAccess))" as NSString
+    }
+
+    static func cached(_ url: URL, publicAccess: Bool, env: AppEnvironment) -> UIImage? {
+        DemoArtwork.image(url) ?? cache.object(forKey: key(url, publicAccess: publicAccess, env: env))
     }
 
     static func load(url: URL, publicAccess: Bool, env: AppEnvironment) async throws -> UIImage {
-        if let hit = cached(url, publicAccess: publicAccess) { return hit }
+        if let example = DemoArtwork.image(url) { return example }
+        let cacheKey = key(url, publicAccess: publicAccess, env: env)
+        if let hit = cache.object(forKey: cacheKey) { return hit }
         let data: Data
-        let external = url.host != nil && url.host != AppConfig.serverOrigin.host
+        let external = !AppConfig.isSameOrigin(url)
         if external || publicAccess || !env.session.isLoggedIn {
             data = try await env.http.rawData(url)
         } else {
@@ -144,7 +150,10 @@ enum AlbumImageLoader {
         guard let image = UIImage(data: data) else {
             throw APIError.decoding("图片格式无法识别")
         }
-        cache.setObject(image, forKey: AlbumImageResolver.cacheKey(url, publicAccess: publicAccess) as NSString)
+        guard !Task.isCancelled, cacheKey == key(url, publicAccess: publicAccess, env: env) else {
+            throw CancellationError()
+        }
+        cache.setObject(image, forKey: cacheKey)
         return image
     }
 }
@@ -242,7 +251,7 @@ struct AlbumThumbnailView: View {
     }
 
     private var loadKey: String {
-        "\(targetURL?.absoluteString ?? "none")|\(publicAccess ? "p" : "a")"
+        "\(env.session.sessionGeneration)|\(targetURL?.absoluteString ?? "none")|\(publicAccess ? "p" : "a")"
     }
 
     var body: some View {
@@ -278,7 +287,7 @@ struct AlbumThumbnailView: View {
             image = nil
             return
         }
-        if let cached = AlbumImageLoader.cached(target, publicAccess: publicAccess) {
+        if let cached = AlbumImageLoader.cached(target, publicAccess: publicAccess, env: env) {
             image = cached
             return
         }

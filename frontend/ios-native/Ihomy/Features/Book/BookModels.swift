@@ -318,6 +318,7 @@ struct BookAccess: Equatable {
 struct BookEditorRequest: Identifiable {
     let id = UUID()
     let record: BookRecordView?
+    var voice = false
 }
 
 struct BookAccountEditorRequest: Identifiable {

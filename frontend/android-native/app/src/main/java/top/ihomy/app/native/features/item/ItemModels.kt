@@ -101,6 +101,7 @@ data class FloorItem(
 data class ItemRow(
     val id: Long = 0,
     @SerialName("family_id") val familyId: Long? = null,
+    @SerialName("created_by") val createdBy: Long? = null,
     val name: String = "",
     val aliases: String = "",
     val position: String = "",
@@ -124,6 +125,23 @@ data class ItemRow(
     @SerialName("furniture_name") val furnitureName: String? = null,
     @SerialName("house_name") val houseName: String? = null,
 )
+
+/** 对齐 ItemService.assertEditable0。亲友圈分享只读，跨家庭修改还需该房子的协作授权。 */
+internal fun canModifyHouseItem(
+    viewerId: Long?,
+    viewerFamilyId: Long?,
+    owner: Boolean,
+    itemFamilyId: Long?,
+    createdBy: Long?,
+    visibility: String?,
+    houseId: Long?,
+    sharedHouseIds: Set<Long>,
+): Boolean {
+    if (viewerId == null || viewerId <= 0 || viewerFamilyId == null || itemFamilyId == null) return false
+    val privateToAnotherMember = visibility == "PRIVATE" && createdBy != viewerId
+    if (viewerFamilyId == itemFamilyId) return !privateToAnotherMember || owner
+    return houseId != null && houseId in sharedHouseIds && !privateToAnotherMember
+}
 
 @Serializable
 data class FloorPlanData(

@@ -5,6 +5,7 @@ struct RootView: View {
 
     var body: some View {
         let palette = env.theme.palette
+        let gate = env.session.accountGate
         ZStack {
             if palette.isWarm {
                 WarmPaperBackground(palette: palette)
@@ -15,16 +16,33 @@ struct RootView: View {
             case .booting:
                 SplashView()
             case .loggedOut:
-                LoginView()
+                if let share = env.router.publicShare {
+                    NavigationStack {
+                        RouteDestination(route: share)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("关闭") { env.router.publicShare = nil }
+                                }
+                            }
+                    }
+                    .id(share)
+                } else {
+                    LoginView()
+                }
             case .mustChangePassword:
                 ForcePasswordChangeView()
             case .authenticated:
                 if env.appLock.requiresLock(for: env.session.user?.id) {
                     DeviceLockView()
-                } else {
-                    MainTabView()
+                } else if gate.phase == .checking {
+                    SplashView()
+                } else if gate.phase == .ready || gate.phase == .offline {
+                    NativeMemberShell()
                         .modifier(AutomaticDisplayModifier())
                         .id("\(env.session.familyScopeKey):\(env.session.sessionGeneration)")
+                } else {
+                    AccountBoundaryView()
+                        .id(env.session.sessionGeneration)
                 }
             }
         }
@@ -43,9 +61,25 @@ struct RootView: View {
         .onChange(of: env.session.isLoggedIn ? env.session.user?.id : nil, initial: true) { _, user in
             env.appLock.bind(user: user)
         }
-        .task(id: env.session.state) {
+        .task(id: "\(env.session.state):\(env.session.sessionGeneration):\(gate.requestID)") {
             if env.session.state == .authenticated {
-                env.activateAuthenticatedSession()
+                if gate.phase == .checking {
+                    await gate.reload(in: env, allowOffline: !gate.requested)
+                }
+                while gate.phase == .offline && !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(30)) } catch { break }
+                    guard gate.phase == .offline else { break }
+                    await gate.reload(in: env, allowOffline: true)
+                }
+            } else if env.session.state == .loggedOut {
+                env.activateLoggedOutSession()
+            }
+        }
+        .onChange(of: gate.phase) { _, phase in
+            if phase == .review || phase == .restricted {
+                PhotoBackupManager.shared.detach()
+                LocalSchedules.shared.reset()
+                WidgetCredentials.clear()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .ihomyInternalDeepLink)) { note in

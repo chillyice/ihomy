@@ -25,6 +25,7 @@ final class SessionStore {
     @ObservationIgnored private var refreshTask: Task<String, Error>?
     @ObservationIgnored private var previousAccessToken: String?
     private(set) var sessionGeneration = 0
+    let accountGate = AccountGate()
 
     init(http: HTTPClient, storage: SessionStoring = KeychainStore.shared) {
         self.http = http
@@ -60,7 +61,7 @@ final class SessionStore {
         } else {
             state = .authenticated
         }
-        WidgetCredentials.synchronize(stored, http: http)
+        clearMismatchedWidgets()
     }
 
     // MARK: - 登录 / 验证码
@@ -71,6 +72,7 @@ final class SessionStore {
 
     @discardableResult
     func login(email: String, password: String, captchaId: String, captchaCode: String) async throws -> AuthUser? {
+        let generation = sessionGeneration
         let request = LoginRequest(
             email: email.trimmingCharacters(in: .whitespacesAndNewlines),
             password: password,
@@ -78,6 +80,8 @@ final class SessionStore {
             captchaCode: captchaCode.trimmingCharacters(in: .whitespacesAndNewlines)
         )
         let response: TokenResponse = try await http.post("/auth/login", body: request)
+        guard generation == sessionGeneration else { throw CancellationError() }
+        user = nil
         apply(response)
         return user
     }
@@ -86,8 +90,10 @@ final class SessionStore {
 
     @discardableResult
     func changePassword(oldPassword: String, newPassword: String) async throws -> AuthUser? {
+        let generation = sessionGeneration
         let request = ChangePasswordRequest(oldPassword: oldPassword, newPassword: newPassword)
         let response: TokenResponse = try await http.put("/profile/password", body: request, token: accessToken)
+        guard generation == sessionGeneration else { throw CancellationError() }
         if response.user == nil, let current = user {
             user = AuthUser(
                 id: current.id,
@@ -122,15 +128,16 @@ final class SessionStore {
 
     /// 发请求前调用:有效 access 直接用,过期则先续期。
     func validAccessToken() async -> String? {
+        try? await accessTokenForRequest()
+    }
+
+    /// 仅后台、媒体等可选调用把错误视为无令牌。业务请求需要知道断网或身份过期的区别。
+    func accessTokenForRequest() async throws -> String? {
         if !accessToken.isEmpty && !JWT.isExpired(accessToken) {
             return accessToken
         }
         if !refreshToken.isEmpty && !JWT.isExpired(refreshToken) {
-            do {
-                return try await refreshAccessToken()
-            } catch {
-                return nil
-            }
+            return try await refreshAccessToken()
         }
         if state != .booting {
             clearLocalSession()
@@ -140,14 +147,19 @@ final class SessionStore {
 
     /// 业务 401 后调用:别的请求已续期则复用新令牌,否则发起单飞续期。
     func refreshAfterUnauthorized(sentToken: String) async -> String? {
+        try? await refreshForRequest(sentToken: sentToken)
+    }
+
+    func refreshForRequest(sentToken: String) async throws -> String? {
         // 只有同一次登录、同一家庭的上轮请求可复用刚刚续期的令牌。
         guard sentToken == accessToken || sentToken == previousAccessToken else { return nil }
         if sentToken != accessToken && !accessToken.isEmpty && !JWT.isExpired(accessToken) {
             return accessToken
         }
         if !refreshToken.isEmpty && !JWT.isExpired(refreshToken) {
-            return try? await refreshAccessToken()
+            return try await refreshAccessToken()
         }
+        if sentToken == accessToken { clearLocalSession() }
         return nil
     }
 
@@ -208,6 +220,7 @@ final class SessionStore {
     private func invalidatePendingRequests() {
         PhotoBackupManager.shared.detach()
         sessionGeneration += 1
+        accountGate.reset()
         previousAccessToken = nil
         refreshTask?.cancel()
         refreshTask = nil
@@ -231,6 +244,17 @@ final class SessionStore {
         if let data = try? JSONEncoder().encode(stored) {
             storage.save(data)
         }
+        clearMismatchedWidgets()
+        if accountGate.phase == .ready { WidgetCredentials.synchronize(stored, http: http) }
+    }
+
+    private func clearMismatchedWidgets() {
+        if mustChangePassword || IhomyPrefs.scope != familyScopeKey { WidgetCredentials.clear() }
+    }
+
+    func synchronizeWidgets() {
+        guard isLoggedIn, accountGate.phase == .ready else { return }
+        let stored = StoredSession(accessToken: accessToken, refreshToken: refreshToken, user: user)
         WidgetCredentials.synchronize(stored, http: http)
     }
 

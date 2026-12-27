@@ -141,9 +141,9 @@ internal fun DesktopHomeScreen(
     }
 
     // ---------- 布局 ----------
-    var widgets by remember {
+    var widgets by remember(user?.id) {
         mutableStateOf(
-            parseDesktopLayout(HomePrefs.read(context, HomePrefs.DESKTOP_LOCAL))
+            parseDesktopLayout(HomePrefs.read(context, HomePrefs.DESKTOP_LOCAL, user?.id))
                 ?: DESKTOP_DEFAULT_LAYOUT.map { it.copy(uid = "${it.id}_d") },
         )
     }
@@ -210,8 +210,8 @@ internal fun DesktopHomeScreen(
     var wishes by remember { mutableStateOf<List<WishItem>>(emptyList()) }
     var recipes by remember { mutableStateOf<List<RecipeRecommend>>(emptyList()) }
     var healthSummary by remember { mutableStateOf<DesktopHealthResp?>(null) }
-    var weatherNow by remember { mutableStateOf<WeatherNow?>(null) }
-    var weatherDetail by remember { mutableStateOf<WeatherDetail?>(null) }
+    val weatherDetail = if (widgets.any { it.id == "weather" }) rememberHomeWeather(retryKey, forecast = true) else null
+    val weatherNow = weatherDetail?.now
 
     var itemKeyword by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<ItemRow>>(emptyList()) }
@@ -240,15 +240,21 @@ internal fun DesktopHomeScreen(
         itemFloorPlan = data
     }
 
+    LaunchedEffect(retryKey, user?.id, loggedIn, morningAgendaRevision.intValue) {
+        if (loggedIn) {
+            reminders = runCatching { buildAgenda(env.api.get<TodayResponse>("/plan/today")) }.getOrDefault(emptyList())
+        }
+    }
+
     LaunchedEffect(retryKey, user?.id, loggedIn) {
         coroutineScope {
             launch {
-                home = runCatching { env.api.get<PublicHome>("/public/home") }.getOrNull()
+                home = runCatching { env.homeGet<PublicHome>("/public/home") }.getOrNull()
             }
             launch {
                 val path = if (loggedIn) "/home/feed" else "/public/feed"
                 feeds = runCatching {
-                    env.api.get<List<FeedItem>>(path, mapOf("limit" to "20"))
+                    env.homeGet<List<FeedItem>>(path, mapOf("limit" to "20"))
                 }.getOrDefault(emptyList())
             }
             launch {
@@ -260,12 +266,6 @@ internal fun DesktopHomeScreen(
             launch {
                 if (!loggedIn) return@launch
                 runCatching { env.api.get<PointsStats>("/points/stats") }.onSuccess { pointsStats = it }
-            }
-            launch {
-                if (!loggedIn) return@launch
-                reminders = runCatching {
-                    buildAgenda(env.api.get<TodayResponse>("/plan/today"))
-                }.getOrDefault(emptyList())
             }
             launch {
                 if (!loggedIn || !canReadBook) return@launch
@@ -291,7 +291,7 @@ internal fun DesktopHomeScreen(
                 assetCard = runCatching { loadLoanNetWorth(env.api) }.getOrNull()
             }
             launch {
-                wishes = runCatching { env.api.get<List<WishItem>>("/wish/list") }
+                wishes = runCatching { env.homeGet<List<WishItem>>("/wish/list") }
                     .getOrDefault(emptyList())
             }
             launch {
@@ -304,10 +304,6 @@ internal fun DesktopHomeScreen(
                     env.api.get<DesktopHealthResp>("/health/summary", mapOf("days" to "7"))
                 }.getOrNull()
                 if (resp != null) healthSummary = resp
-            }
-            launch {
-                runCatching { env.api.get<WeatherNow>("/public/weather") }.onSuccess { weatherNow = it }
-                runCatching { env.api.get<WeatherDetail>("/public/weather/detail") }.onSuccess { weatherDetail = it }
             }
             launch {
                 if (!loggedIn) return@launch
@@ -331,12 +327,12 @@ internal fun DesktopHomeScreen(
     LaunchedEffect(dailyKey, hasDaily) {
         if (!hasDaily) return@LaunchedEffect
         if (dailyPrefs.imageOn) {
-            dailyImage = runCatching { env.api.get<HomeDailyImage>("/public/daily-image") }.getOrNull()
+            dailyImage = runCatching { env.homeGet<HomeDailyImage>("/public/daily-image") }.getOrNull()
         }
         if (dailyPrefs.knowledgeOn) {
             val types = dailyPrefs.types.joinToString(",")
             dailyKnowledge = runCatching {
-                env.api.get<HomeDailyKnowledge>("/public/daily-knowledge", mapOf("types" to types)).content
+                env.homeGet<HomeDailyKnowledge>("/public/daily-knowledge", mapOf("types" to types)).content
             }.getOrNull()?.takeIf { it.isNotBlank() }
         }
     }

@@ -873,7 +873,7 @@ private struct BookTrendChartView: View {
         rows.isEmpty || maxValue <= 0
     }
 
-    private func barHeight(_ value: Double, maxHeight: CGFloat) -> CGFloat {
+    private func scaledBarHeight(_ value: Double, maxHeight: CGFloat) -> CGFloat {
         guard value > 0, maxValue > 0 else { return 0 }
         return max(2, CGFloat(value / maxValue) * maxHeight)
     }
@@ -940,10 +940,10 @@ private struct BookTrendChartView: View {
                                     HStack(alignment: .bottom, spacing: 3) {
                                         RoundedRectangle(cornerRadius: 3)
                                             .fill(palette.bookIncome)
-                                            .frame(width: barSlot, height: barHeight(row.income, maxHeight: barHeight))
+                                            .frame(width: barSlot, height: scaledBarHeight(row.income, maxHeight: barHeight))
                                         RoundedRectangle(cornerRadius: 3)
                                             .fill(palette.bookExpense)
-                                            .frame(width: barSlot, height: barHeight(row.expense, maxHeight: barHeight))
+                                            .frame(width: barSlot, height: scaledBarHeight(row.expense, maxHeight: barHeight))
                                     }
                                     .frame(maxWidth: .infinity)
                                     .frame(height: barHeight, alignment: .bottom)

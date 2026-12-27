@@ -31,6 +31,9 @@ struct SettingsClientPanel: View {
     @State private var backup = PhotoBackupManager.shared
     @State private var bioAvailable = false
     @State private var vaultLock = false
+    @State private var vaultChallenge: LAContext?
+    @State private var vaultMessage: String?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var hapticsOn = true
 
     var body: some View {
@@ -43,6 +46,11 @@ struct SettingsClientPanel: View {
             deviceCard(palette: palette)
         }
         .task { load() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshVaultStatus() }
+            if phase == .background { cancelVaultChallenge() }
+        }
+        .onDisappear { cancelVaultChallenge() }
         .alert(
             "发现新版本 \(promptUpdate?.version ?? "")",
             isPresented: Binding(
@@ -490,18 +498,16 @@ struct SettingsClientPanel: View {
                 divider(palette)
 
                 toggleRow(
-                    title: "保险箱指纹解锁",
-                    tag: bioAvailable ? "本机可用" : "本机不可用",
+                    title: "保险箱生物识别",
+                    tag: bioAvailable ? "本机可用" : "暂不可用",
                     tagTint: bioAvailable ? palette.leafInk : palette.textSecondary,
-                    desc: "进入保险箱前验证指纹或人脸，5 分钟内不再重复。",
-                    isOn: $vaultLock,
-                    disabled: !bioAvailable,
+                    desc: "进入保险箱前验证指纹或面容，5 分钟内不再重复。更改开关也需要验证。",
+                    meta: vaultMessage ?? (!bioAvailable && vaultLock ? "保护仍然开启。请先在系统设置中恢复生物识别。" : nil),
+                    isOn: Binding(get: { vaultLock }, set: { _ in }),
+                    disabled: !bioAvailable || vaultChallenge != nil,
                     palette: palette
                 ) { value in
-                    UserDefaults.standard.set(value ? "1" : "0", forKey: VaultBiometric.enabledKey)
-                    if !value {
-                        UserDefaults.standard.removeObject(forKey: VaultBiometric.untilKey)
-                    }
+                    configureVault(value)
                 }
 
                 divider(palette)
@@ -655,17 +661,41 @@ struct SettingsClientPanel: View {
         dailyWeather = IhomyPrefs.dailyWeatherEnabled
         dailyWeatherMinute = IhomyPrefs.dailyWeatherMinute
         hapticsOn = SettingsLocalStore.string("ihomy:haptics:v1") != "0"
-        vaultLock = VaultBiometric.isLockEnabled
+        refreshVaultStatus()
+    }
 
+    private func refreshVaultStatus() {
+        vaultLock = VaultBiometric.isLockEnabled
         let context = LAContext()
-        var error: NSError?
-        let canEvaluate = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        bioAvailable = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
             && context.biometryType != .none
-        bioAvailable = canEvaluate
-        if !canEvaluate, VaultBiometric.isLockEnabled {
-            UserDefaults.standard.set("0", forKey: VaultBiometric.enabledKey)
+    }
+
+    private func cancelVaultChallenge() {
+        VaultBiometric.cancel(vaultChallenge)
+        vaultChallenge = nil
+    }
+
+    private func configureVault(_ value: Bool) {
+        guard vaultChallenge == nil, value != VaultBiometric.isLockEnabled else { return }
+        let context = LAContext()
+        let scope = env.session.familyScopeKey
+        vaultChallenge = context
+        vaultMessage = nil
+        Task { @MainActor in
+            let verified = await VaultBiometric.verify(context: context)
+            guard vaultChallenge === context else { return }
+            defer {
+                vaultChallenge = nil
+                refreshVaultStatus()
+            }
+            guard scope == env.session.familyScopeKey, env.session.isLoggedIn else { return }
+            guard verified else {
+                vaultMessage = "未通过验证，已保留原设置。"
+                return
+            }
             UserDefaults.standard.removeObject(forKey: VaultBiometric.untilKey)
-            vaultLock = false
+            UserDefaults.standard.set(value ? "1" : "0", forKey: VaultBiometric.enabledKey)
         }
     }
 }

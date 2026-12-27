@@ -373,16 +373,19 @@ struct OpsNotice: View {
 
     enum Style { case info, success, warning, danger }
 
+    private var appearance: (Color, String) {
+        let palette = env.theme.palette
+        switch style {
+        case .info: return (palette.brand, "info.circle")
+        case .success: return (palette.green, "checkmark.circle")
+        case .warning: return (palette.warning, "exclamationmark.triangle")
+        case .danger: return (palette.danger, "xmark.octagon")
+        }
+    }
+
     var body: some View {
         let palette = env.theme.palette
-        let color: Color
-        let icon: String
-        switch style {
-        case .info: color = palette.brand; icon = "info.circle"
-        case .success: color = palette.green; icon = "checkmark.circle"
-        case .warning: color = palette.warning; icon = "exclamationmark.triangle"
-        case .danger: color = palette.danger; icon = "xmark.octagon"
-        }
+        let (color, icon) = appearance
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: icon)
                 .font(.footnote)

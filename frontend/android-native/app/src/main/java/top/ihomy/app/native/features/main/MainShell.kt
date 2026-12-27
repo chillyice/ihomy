@@ -52,6 +52,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick as onSemanticClick
+import androidx.compose.ui.semantics.onLongClick as onSemanticLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import top.ihomy.app.nativeclient.core.design.captureRingColor
+import top.ihomy.app.nativeclient.core.design.mobileBar
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -75,7 +86,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,17 +104,20 @@ import top.ihomy.app.nativeclient.R
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.auth.FamilySummary
 import top.ihomy.app.nativeclient.core.config.AppConfig
-import top.ihomy.app.nativeclient.core.parsePublicShareLink
+import top.ihomy.app.nativeclient.core.PublicShareTarget
 import top.ihomy.app.nativeclient.core.design.EpGlyph
 import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalGoHome
+import top.ihomy.app.nativeclient.core.design.PageHeader
+import top.ihomy.app.nativeclient.core.design.LocalOpenWebVersion
 import top.ihomy.app.nativeclient.core.design.LocalMobileTabHasActive
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.WarmBlobColor
 import top.ihomy.app.nativeclient.core.design.WarmModeToggle
 import top.ihomy.app.nativeclient.core.design.clothBackground
 import top.ihomy.app.nativeclient.core.design.paperGround
+import top.ihomy.app.nativeclient.features.settings.WarmDesktopBackground
 import top.ihomy.app.nativeclient.core.models.HomeDashboard
 import top.ihomy.app.nativeclient.core.models.HomeModule
 import top.ihomy.app.nativeclient.core.net.ApiError
@@ -121,14 +137,22 @@ import top.ihomy.app.nativeclient.features.blog.BlogListScreen
 import top.ihomy.app.nativeclient.features.book.BookScreen
 import top.ihomy.app.nativeclient.features.chat.ChatGlobalHost
 import top.ihomy.app.nativeclient.features.chat.ChatScreen
+import top.ihomy.app.nativeclient.features.chat.ChatNavState
+import top.ihomy.app.nativeclient.features.chat.LocalChatController
 import top.ihomy.app.nativeclient.features.cinema.CinemaDetailScreen
+import top.ihomy.app.nativeclient.features.cinema.CinemaMediaDetailDialog
 import top.ihomy.app.nativeclient.features.cinema.CinemaScreen
 import top.ihomy.app.nativeclient.features.diary.DiaryBookScreen
 import top.ihomy.app.nativeclient.features.diary.DiaryEditScreen
 import top.ihomy.app.nativeclient.features.diary.DiaryListScreen
 import top.ihomy.app.nativeclient.features.health.HealthScreen
 import top.ihomy.app.nativeclient.features.help.HelpScreen
+import top.ihomy.app.nativeclient.features.home.DailyMorningOverlay
 import top.ihomy.app.nativeclient.features.home.HomeScreen
+import top.ihomy.app.nativeclient.features.home.LocalMorningSchedule
+import top.ihomy.app.nativeclient.features.home.PublicHome
+import top.ihomy.app.nativeclient.features.home.homeGet
+import top.ihomy.app.nativeclient.features.home.RecentlyActiveCard
 import top.ihomy.app.nativeclient.features.iot.IotScreen
 import top.ihomy.app.nativeclient.features.item.ItemScreen
 import top.ihomy.app.nativeclient.features.kitchen.KitchenIngredientsScreen
@@ -148,6 +172,16 @@ import top.ihomy.app.nativeclient.features.music.MusicScreen
 import top.ihomy.app.nativeclient.features.points.PointsScreen
 import top.ihomy.app.nativeclient.features.recycle.RecycleScreen
 import top.ihomy.app.nativeclient.features.schedule.ScheduleScreen
+import top.ihomy.app.nativeclient.features.settings.AmbientLightLayer
+import top.ihomy.app.nativeclient.features.settings.AutomaticScreensaver
+import top.ihomy.app.nativeclient.features.settings.FeatureGates
+import top.ihomy.app.nativeclient.features.settings.isModuleEnabled
+import top.ihomy.app.nativeclient.features.settings.isPathEnabled
+import top.ihomy.app.nativeclient.features.settings.LocalWindowDesk
+import top.ihomy.app.nativeclient.features.settings.WindowDeskScene
+import top.ihomy.app.nativeclient.features.settings.WindowDeskLayer
+import top.ihomy.app.nativeclient.features.settings.PhoneWindowDesk
+import top.ihomy.app.nativeclient.features.settings.rememberFeatureGates
 import top.ihomy.app.nativeclient.features.settings.SettingsScreen
 import top.ihomy.app.nativeclient.features.shared.SharedScreen
 import top.ihomy.app.nativeclient.features.storage.FileBrowseScreen
@@ -175,6 +209,8 @@ fun MainShell(
     deepLinkRaw: String? = null,
     deepLinkTick: Int = 0,
     shareTick: Int = 0,
+    publicShare: PublicShareTarget? = null,
+    onPublicShareHandled: (PublicShareTarget) -> Unit = {},
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -188,13 +224,15 @@ fun MainShell(
     val mobileTabsState = rememberMobileTabsState(env, user != null)
     val hasOps = user?.role == "OWNER" || user?.isOps == true
 
-    var modules by remember { mutableStateOf<List<HomeModule>>(emptyList()) }
+    val gates = rememberFeatureGates(user?.id)
+    var allModules by remember { mutableStateOf<List<HomeModule>>(emptyList()) }
+    val modules = remember(allModules, gates) { allModules.filter { isModuleEnabled(gates, it.code) } }
     var familyName by remember { mutableStateOf("ihomy") }
     var familyDescription by remember { mutableStateOf("") }
     var familyCover by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        runCatching { env.api.get<HomeDashboard>("/home/dashboard") }.onSuccess { modules = it.modules }
+        runCatching { env.api.get<HomeDashboard>("/home/dashboard") }.onSuccess { allModules = it.modules }
         runCatching { env.api.get<List<FamilySummary>>("/auth/families") }.onSuccess { list ->
             list.firstOrNull { it.isCurrent }?.let { current ->
                 familyName = current.name.ifBlank { "ihomy" }
@@ -203,7 +241,11 @@ fun MainShell(
         }
     }
 
-    val tabCandidates = remember(modules, hasOps) { buildMobileTabCandidates(modules, hasOps) }
+    val tabCandidates = remember(modules, hasOps, gates) {
+        buildMobileTabCandidates(modules, hasOps).filter {
+            isModuleEnabled(gates, it.code) && (!it.capture || isModuleEnabled(gates, "album"))
+        }
+    }
     val mobileTabs = mobileTabsState.tabs(tabCandidates)
 
     fun pop() {
@@ -213,13 +255,21 @@ fun MainShell(
         stack.clear()
         shellTab = "home"
     }
-    val openWeb: (String, String) -> Unit = { path, title ->
-        shellTab = "home"
-        stack.add(NativeRoutes.routeFor(path, title))
-    }
     fun pushRoute(route: NativeRoute) {
+        if (!isPathEnabled(gates, routePathOf(route))) {
+            Toast.makeText(context, "此功能已在本机隐藏", Toast.LENGTH_SHORT).show()
+            return
+        }
         shellTab = "home"
-        if (stack.lastOrNull() != route) stack.add(route)
+        NativeRoutes.push(stack, route)
+    }
+    val openWeb: (String, String) -> Unit = { path, title ->
+        val cleanPath = path.substringBefore('#').substringBefore('?').trimEnd('/')
+        if (cleanPath.isEmpty() || cleanPath == "/home") {
+            goHome()
+        } else {
+            pushRoute(NativeRoutes.routeFor(path, title, isOps = user?.isOps == true, pureOps = user?.role == "OPS"))
+        }
     }
     // 系统分享进来的内容:登录后压入 /share 收件页;已在收件页时按新 receivedAt 刷新
     LaunchedEffect(shareTick, user?.id) {
@@ -227,22 +277,26 @@ fun MainShell(
         val pending = runCatching { ShareInboxManager.pending(context) }.getOrNull() ?: return@LaunchedEffect
         if (!pending.has) return@LaunchedEffect
         val route = NativeRoute.Share(pending.receivedAt)
-        if (stack.lastOrNull() is NativeRoute.Share) stack[stack.lastIndex] = route else stack.add(route)
+        if (stack.lastOrNull() is NativeRoute.Share) stack[stack.lastIndex] = route else pushRoute(route)
     }
-    // 外部深链(通知/卡片/快捷方式):跳过公开分享与 content/file 地址,其余落到站内页面
+    // 公开分享沿用只读路由和本机功能开关，保留原返回栈。content/file 地址由系统分享入口处理。
     LaunchedEffect(deepLinkTick, user?.id) {
         if (user == null) return@LaunchedEffect
+        if (publicShare != null) {
+            pushRoute(NativeRoutes.forPublicShare(publicShare))
+            onPublicShareHandled(publicShare)
+            return@LaunchedEffect
+        }
         val raw = deepLinkRaw ?: return@LaunchedEffect
-        if (parsePublicShareLink(raw) != null) return@LaunchedEffect
         val path = parseDeepLinkPath(raw) ?: return@LaunchedEffect
         val cleanPath = path.substringBefore('?').substringBefore('#').trimEnd('/').ifEmpty { "/" }
         if (cleanPath == "/" || cleanPath == "/home") {
             goHome()
             return@LaunchedEffect
         }
-        if (cleanPath == "/login" || cleanPath == "/reset-password" || cleanPath == "/privacy") return@LaunchedEffect
-        if (cleanPath == "/share") return@LaunchedEffect
-        pushRoute(NativeRoutes.routeFor(path, ""))
+        if (cleanPath == "/login" || cleanPath == "/reset-password") return@LaunchedEffect
+        if (cleanPath == "/share" && stack.lastOrNull() is NativeRoute.Share) return@LaunchedEffect
+        openWeb(path, "")
     }
     fun openRootTab(index: Int) {
         if (index == TAB_HOME) {
@@ -295,34 +349,46 @@ fun MainShell(
                 stack.clear()
                 shellTab = item.shellTab
             }
-            item.path.isNotBlank() -> pushRoute(NativeRoutes.routeFor(item.path, item.title))
+            item.path.isNotBlank() -> openWeb(item.path, item.title)
         }
     }
 
     BackHandler(enabled = stack.isNotEmpty()) { pop() }
     BackHandler(enabled = stack.isEmpty() && device.isPhone && shellTab != "home") { shellTab = "home" }
 
-    val activeCode = if (device.isPhone) {
-        if (stack.isEmpty()) shellTab else phoneActiveCode(stack.lastOrNull(), mobileTabs)
-    } else {
-        ""
-    }
     val top = stack.lastOrNull()
     // Vue 的 history.pushState 不会改变 Compose 返回栈，从大厅进入游戏时同步切换外壳。
     var webPath by remember(top) { mutableStateOf<String?>(null) }
     val routePath = webPath ?: top?.let(::routePathOf) ?: "/home"
+    val activeCode = when {
+        !device.isPhone -> ""
+        top == null -> shellTab
+        else -> phoneActiveCode(routePath, mobileTabs)
+    }
     val routeName = stack.lastOrNull()?.let { routeTitleOf(it) } ?: "Home"
     val immersive = top is NativeRoute.LibraryReader || NativeRoutes.isImmersive(routePath)
     val hideTabBar = immersive || routePath == "/login" || routePath == "/reset-password"
 
+    LaunchedEffect(gates, routePath) {
+        // 开关变更同时清理返回栈。站内 WebView 的 history.pushState 也须应用相同限制。
+        if (webPath != null && !isPathEnabled(gates, routePath) && stack.lastOrNull() == top) pop()
+        stack.removeAll { !isPathEnabled(gates, routePathOf(it)) }
+    }
+
     CompositionLocalProvider(
+        LocalNavGates provides gates,
+        LocalWindowDesk provides remember(user?.id, user?.familyId) { WindowDeskScene() },
         LocalGoHome provides goHome,
+        LocalOpenTabEditor provides if (device.isPhone) ({ mobileTabsState.editorOpen = true }) else null,
+        LocalOpenWebVersion provides { path, title -> pushRoute(NativeRoute.Web(path, title)) },
+        LocalMorningSchedule provides { openWeb("/plan", "日程提醒") },
         LocalWebPathChanged provides { path -> webPath = path },
-        LocalMobileTabHasActive provides (activeCode.isNotEmpty()),
+        LocalMobileTabHasActive provides (hideTabBar || activeCode.isNotEmpty()),
     ) {
         ChatGlobalHost(
             onOpenWeb = openWeb,
             modifier = Modifier.fillMaxSize(),
+            standalone = NativeRoutes.isStandalone(routePath) || !isModuleEnabled(gates, "chat"),
             immersive = immersive,
             routePath = routePath,
             routeName = routeName,
@@ -336,15 +402,21 @@ fun MainShell(
                             modules = modules,
                             hasOps = hasOps,
                             stack = stack,
-                            onPush = { stack.add(it) },
+                            onPush = ::pushRoute,
                             onPop = { pop() },
                             onHome = goHome,
                             openWeb = openWeb,
                             onOpenTabEditor = { mobileTabsState.editorOpen = true },
                         )
-                        MusicGlobalMiniPlayer(
+                        if (user != null && user.role != "OPS" && !hideTabBar && webPath == null &&
+                            !mobileTabsState.editorOpen && !capturing && !ChatNavState.floatPanelOpen &&
+                            LocalChatController.current?.callInCall != true
+                        ) {
+                            PhoneWindowDesk(user, modules, if (top == null) "/$shellTab" else routePath, openWeb)
+                        }
+                        if (!immersive) MusicGlobalMiniPlayer(
                             onOpenMusic = {
-                                if (stack.lastOrNull() != NativeRoute.Music) stack.add(NativeRoute.Music)
+                                pushRoute(NativeRoute.Music)
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -373,13 +445,14 @@ fun MainShell(
                 Box(modifier = Modifier.fillMaxSize()) {
                     TabletShell(
                         user = user,
+                        immersive = immersive,
                         familyName = familyName,
                         familyDescription = familyDescription,
                         familyCover = familyCover,
                         modules = modules,
                         hasOps = hasOps,
                         stack = stack,
-                        onPush = { stack.add(it) },
+                        onPush = ::pushRoute,
                         onPop = { pop() },
                         onHome = goHome,
                         openWeb = openWeb,
@@ -387,12 +460,24 @@ fun MainShell(
                     )
                     MusicGlobalMiniPlayer(
                         onOpenMusic = {
-                            if (stack.lastOrNull() != NativeRoute.Music) stack.add(NativeRoute.Music)
+                            pushRoute(NativeRoute.Music)
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
+            val overlayBusy = immersive || mobileTabsState.editorOpen || capturing ||
+                ChatNavState.floatPanelOpen || LocalChatController.current?.callInCall == true
+            val showMorning = top == null && shellTab == "home" && deepLinkRaw == null && !overlayBusy
+            var morningVisible by remember(showMorning) { mutableStateOf(false) }
+            if (showMorning) {
+                DailyMorningOverlay(
+                    onOpenSchedule = { openWeb("/plan", "日程提醒") },
+                    onVisibilityChange = { morningVisible = it },
+                )
+            }
+            AmbientLightLayer(routePath = routePath, suppressed = overlayBusy || morningVisible)
+            AutomaticScreensaver(routePath = routePath, suppressed = overlayBusy || morningVisible)
         }
     }
 }
@@ -438,6 +523,7 @@ private fun PhoneContent(
         )
         else -> HomeScreen(
             user = user,
+            modules = modules,
             onOpenWeb = openWeb,
             onOpenTab = {},
             onOpenTasks = { onPush(NativeRoute.Tasks) },
@@ -448,6 +534,8 @@ private fun PhoneContent(
     }
 }
 
+internal val LocalNavGates = staticCompositionLocalOf { FeatureGates(emptyMap(), "normal") }
+private val LocalOpenTabEditor = staticCompositionLocalOf<(() -> Unit)?> { null }
 private val LocalWebPathChanged = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 @Composable
@@ -458,7 +546,7 @@ private fun RouteScreen(
     onPush: (NativeRoute) -> Unit,
     onHome: () -> Unit,
     openWeb: (String, String) -> Unit,
-) {
+) = key(route) {
     when (route) {
         is NativeRoute.Web -> WebContainerScreen(
             path = route.path,
@@ -489,20 +577,24 @@ private fun RouteScreen(
         is NativeRoute.AlbumDetail -> AlbumDetailScreen(
             albumId = route.albumId,
             initialName = route.name,
+            photoKey = route.photoKey,
             onBack = onBack,
             onOpenWeb = openWeb,
         )
         is NativeRoute.AlbumList -> AlbumListScreen(
+            onBack = onBack,
             onOpenAlbum = { album -> onPush(NativeRoute.AlbumDetail(album.id, album.name)) },
             onOpenWeb = openWeb,
             initialCascade = route.openCascade,
         )
         is NativeRoute.AlbumShared -> AlbumSharedScreen(
             token = route.token,
+            photoKey = route.photoKey,
             onBack = onBack,
             onOpenWeb = openWeb,
         )
         is NativeRoute.SchedulePage -> ScheduleScreen(
+            onBack = onBack,
             onOpenWeb = openWeb,
             onOpenTasks = { onPush(NativeRoute.Tasks) },
             initialTab = route.tab,
@@ -511,6 +603,7 @@ private fun RouteScreen(
             initialNew = route.isNew,
             initialKind = route.kind,
             initialKindId = route.kindId,
+            initialType = route.type,
         )
         NativeRoute.Tasks -> TasksScreen(onBack = onBack, onOpenWeb = openWeb)
         NativeRoute.Members -> MembersScreen(onBack = onBack, onOpenWeb = openWeb, onOpenTree = { onPush(NativeRoute.Tree) })
@@ -532,12 +625,18 @@ private fun RouteScreen(
             onOpenSettings = { onPush(NativeRoute.Settings()) },
             onOpenMessages = { onPush(NativeRoute.Messages) },
             onOpenWeb = openWeb,
+            onOpenTabEditor = LocalOpenTabEditor.current,
         )
-        NativeRoute.Announcement -> AnnouncementScreen(onBack = onBack, onOpenWeb = openWeb)
+        is NativeRoute.Announcement -> AnnouncementScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            initialHid = route.hid,
+            initialHomeId = route.homeId,
+        )
         NativeRoute.Points -> PointsScreen(onBack = onBack, onOpenWeb = openWeb)
         NativeRoute.Achievements -> AchievementsScreen(onBack = onBack, onOpenWeb = openWeb)
         NativeRoute.Recycle -> RecycleScreen(onBack = onBack, onOpenWeb = openWeb)
-        NativeRoute.Wish -> WishScreen(onBack = onBack, onOpenWeb = openWeb)
+        is NativeRoute.Wish -> WishScreen(onBack = onBack, onOpenWeb = openWeb, initialShopping = route.shopping)
         NativeRoute.BlogList -> BlogListScreen(
             onBack = onBack,
             onOpenWeb = openWeb,
@@ -634,7 +733,7 @@ private fun RouteScreen(
                 onPathChanged = LocalWebPathChanged.current,
             )
         }
-        NativeRoute.Tree -> TreeScreen(onBack = onBack, onOpenWeb = openWeb)
+        NativeRoute.Tree -> TreeScreen(onBack = onBack, onOpenWeb = openWeb, onOpenMembers = { onPush(NativeRoute.Members) })
         NativeRoute.Kitchen -> KitchenScreen(
             onBack = onBack,
             onOpenWeb = openWeb,
@@ -689,8 +788,13 @@ private fun RouteScreen(
             onBack = onBack,
             onOpenWeb = openWeb,
         )
-        NativeRoute.Item -> ItemScreen(onBack = onBack, onOpenWeb = openWeb)
-        is NativeRoute.Book -> BookScreen(onBack = onBack, onOpenWeb = openWeb, initialTab = route.tab)
+        is NativeRoute.Item -> ItemScreen(
+            onBack = onBack,
+            onOpenWeb = openWeb,
+            initialSearch = route.search,
+            initialMap = route.map,
+        )
+        is NativeRoute.Book -> BookScreen(onBack = onBack, onOpenWeb = openWeb, initialTab = route.tab, initialIntent = route.intent)
         is NativeRoute.Chat -> ChatScreen(
             onBack = onBack,
             onOpenWeb = openWeb,
@@ -707,6 +811,12 @@ private fun RouteScreen(
             onBack = onBack,
             onOpenWeb = openWeb,
             onOpenVideo = { id -> onPush(NativeRoute.CinemaDetail(id)) },
+        )
+        is NativeRoute.CinemaMediaDetail -> CinemaMediaDetailDialog(
+            itemId = route.itemId,
+            initialEpisodeId = route.episodeId,
+            onBack = onBack,
+            onOpenWeb = openWeb,
         )
         is NativeRoute.CinemaDetail -> CinemaDetailScreen(
             itemId = route.itemId,
@@ -743,11 +853,11 @@ private fun routePathOf(route: NativeRoute): String = when (route) {
     is NativeRoute.Settings -> "/settings"
     NativeRoute.Tasks -> "/task"
     NativeRoute.MePage -> "/me"
-    NativeRoute.Announcement -> "/announcement"
+    is NativeRoute.Announcement -> "/announcement"
     NativeRoute.Points -> "/points"
     NativeRoute.Achievements -> "/achievements"
     NativeRoute.Recycle -> "/recycle"
-    NativeRoute.Wish -> "/wish"
+    is NativeRoute.Wish -> "/wish"
     NativeRoute.BlogList -> "/blog"
     is NativeRoute.BlogDetail -> "/blog/${route.blogId}"
     is NativeRoute.BlogEdit -> if (route.blogId != null) "/blog/edit/${route.blogId}" else "/blog/edit"
@@ -767,7 +877,7 @@ private fun routePathOf(route: NativeRoute): String = when (route) {
     NativeRoute.StorageFiles -> "/storage/files"
     is NativeRoute.Health -> "/health"
     is NativeRoute.HealthShared -> "/health/shared/${route.token}"
-    NativeRoute.Item -> "/item"
+    is NativeRoute.Item -> "/item"
     is NativeRoute.LibraryList -> "/library"
     is NativeRoute.LibraryEdit -> if (route.bookId != null) "/library/edit/${route.bookId}" else "/library/edit"
     is NativeRoute.LibraryDetail -> "/library/${route.bookId}"
@@ -780,6 +890,7 @@ private fun routePathOf(route: NativeRoute): String = when (route) {
     NativeRoute.Music -> "/music"
     NativeRoute.Cinema -> "/cinema"
     is NativeRoute.CinemaDetail -> "/cinema/${route.itemId}"
+    is NativeRoute.CinemaMediaDetail -> "/cinema/${route.itemId}"
 }
 
 private fun routeTitleOf(route: NativeRoute): String = when (route) {
@@ -791,44 +902,44 @@ private fun routeTitleOf(route: NativeRoute): String = when (route) {
         else -> "计划"
     }
     is NativeRoute.AlbumList -> "相册"
-    is NativeRoute.AlbumShared -> "相册分享"
+    is NativeRoute.AlbumShared -> "相册详情"
     is NativeRoute.Share -> "分享到家庭"
     NativeRoute.Messages -> "消息"
-    NativeRoute.Members -> "成员管理"
+    NativeRoute.Members -> "家庭成员"
     NativeRoute.Notifications -> "通知"
     is NativeRoute.Settings -> "设置"
-    NativeRoute.Tasks -> "任务"
+    NativeRoute.Tasks -> "任务悬赏"
     NativeRoute.MePage -> "我的"
-    NativeRoute.Announcement -> "公告"
-    NativeRoute.Points -> "积分"
-    NativeRoute.Achievements -> "成就"
+    is NativeRoute.Announcement -> "家庭公告"
+    NativeRoute.Points -> "积分商城"
+    NativeRoute.Achievements -> "成就墙"
     NativeRoute.Recycle -> "回收站"
-    NativeRoute.Wish -> "愿望"
+    is NativeRoute.Wish -> "愿望单"
     NativeRoute.BlogList -> "博客"
     is NativeRoute.BlogDetail -> route.title
-    is NativeRoute.BlogEdit -> "写博客"
-    NativeRoute.DiaryList -> "日记"
-    is NativeRoute.DiaryBook -> "日记"
+    is NativeRoute.BlogEdit -> "编辑博客"
+    NativeRoute.DiaryList -> "日记本"
+    is NativeRoute.DiaryBook -> "日记本"
     is NativeRoute.DiaryEdit -> "写日记"
     NativeRoute.Iot -> "智能家居"
-    is NativeRoute.Vault -> "保险箱"
+    is NativeRoute.Vault -> "家庭保险箱"
     NativeRoute.Shared -> "共享"
     is NativeRoute.Help -> "帮助"
     NativeRoute.Tree -> "家谱"
     is NativeRoute.Chat -> "聊天室"
     NativeRoute.Kitchen -> "厨房"
-    NativeRoute.KitchenIngredients -> "食材库"
+    NativeRoute.KitchenIngredients -> "食材"
     is NativeRoute.RecipeDetail -> "菜谱详情"
     is NativeRoute.RecipeEdit -> "编辑菜谱"
-    NativeRoute.StorageFiles -> "文件"
+    NativeRoute.StorageFiles -> "存储管理"
     is NativeRoute.Health -> "健康"
-    is NativeRoute.HealthShared -> "健康报表"
-    NativeRoute.Item -> "物品"
-    is NativeRoute.LibraryList -> "图书"
+    is NativeRoute.HealthShared -> "健康数据"
+    is NativeRoute.Item -> "物品定位"
+    is NativeRoute.LibraryList -> "书架"
     is NativeRoute.LibraryEdit -> "编辑图书"
     is NativeRoute.LibraryDetail -> "图书详情"
     is NativeRoute.LibraryReader -> "阅读"
-    is NativeRoute.Book -> "记账"
+    is NativeRoute.Book -> "记账本"
     NativeRoute.Weather -> "天气"
     NativeRoute.Tools -> "工具箱"
     is NativeRoute.Tool -> when (route.code) {
@@ -841,33 +952,27 @@ private fun routeTitleOf(route: NativeRoute): String = when (route) {
         "world-time" -> "世界时间"
         "almanac" -> "老黄历"
         "markdown" -> "Markdown 阅读"
-        "loan" -> "贷款计算"
+        "loan" -> "贷款计算器"
         else -> route.code
     }
-    is NativeRoute.AiPlayground -> "AI 助手"
-    NativeRoute.Music -> "音乐"
+    is NativeRoute.AiPlayground -> "AI 测试台"
+    NativeRoute.Music -> "背景音乐"
     NativeRoute.Cinema -> "放映厅"
-    is NativeRoute.CinemaDetail -> "放映厅详情"
+    is NativeRoute.CinemaDetail, is NativeRoute.CinemaMediaDetail -> "放映厅详情"
 }
 
 /**
  * 当前高亮槽位,对齐 web MobileLayout.activeCode + isMobileTabActive:
  * 只有路由命中某个页签路径(或前缀,详情页也算)才点亮;设置/消息/成员/任务等模块页保持全不亮。
  */
-private fun phoneActiveCode(top: NativeRoute?, tabs: List<MobileTabItem>): String {
-    if (top == null) return "home"
-    val path = routePathOf(top)
-    val hit = tabs.firstOrNull { tab ->
+internal fun phoneActiveCode(routePath: String, tabs: List<MobileTabItem>): String {
+    val path = routePath.substringBefore('?').substringBefore('#').trimEnd('/')
+    if (path == "/me") return tabs.firstOrNull { it.shellTab == "me" }?.code.orEmpty()
+    return tabs.firstOrNull { tab ->
         if (tab.shellTab != null || tab.capture || tab.path.isBlank()) return@firstOrNull false
-        val base = tab.path.substringBefore('?').trimEnd('/')
-        path == base || path.startsWith("$base/")
-    }
-    if (hit != null) return hit.code
-    return when (path) {
-        "/me" -> tabs.firstOrNull { it.shellTab == "me" }?.code.orEmpty()
-        "/plan" -> tabs.firstOrNull { it.path == "/plan" }?.code.orEmpty()
-        else -> ""
-    }
+        val base = tab.path.substringBefore('?').substringBefore('#').trimEnd('/')
+        base.isNotBlank() && (path == base || path.startsWith("$base/"))
+    }?.code.orEmpty()
 }
 
 @Composable
@@ -879,17 +984,15 @@ private fun PhoneTabBar(
     onEdit: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val captureBorder = if (palette.isDark) palette.card.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)
-    val borderTop = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val captureBorder = captureRingColor(palette)
+    val liquid = palette.isLiquid
     val activeIndex = tabs.indexOfFirst { it.code == activeCode }
     val currentPick by rememberUpdatedState(onPick)
-    Column(modifier = Modifier.fillMaxWidth().clothBackground(palette)) {
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(borderTop))
+    Column(modifier = Modifier.fillMaxWidth().mobileBar(palette, top = false)) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(56.dp),
+                .height(if (liquid) 62.dp else 56.dp),
         ) {
             val slotWidth = maxWidth / tabs.size.coerceAtLeast(1)
             val indicatorX by animateDpAsState(
@@ -899,18 +1002,18 @@ private fun PhoneTabBar(
             if (activeIndex in tabs.indices && !tabs[activeIndex].capture) {
                 Box(
                     modifier = Modifier
-                        .offset(x = indicatorX)
+                        .offset(x = indicatorX, y = if (liquid) 8.dp else 0.dp)
                         .width(slotWidth)
-                        .height(3.dp)
+                        .height(if (liquid) 46.dp else 3.dp)
                         .align(Alignment.TopStart),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(28.dp)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
-                            .background(palette.leaf),
+                            .width(if (liquid) slotWidth * 0.56f else 28.dp)
+                            .fillMaxHeight()
+                            .clip(if (liquid) RoundedCornerShape(22.dp) else RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
+                            .background(if (liquid) palette.brand.copy(alpha = 0.16f) else palette.leaf),
                     )
                 }
             }
@@ -925,7 +1028,17 @@ private fun PhoneTabBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .pointerInput(spec.code, spec.capture) {
+                            .semantics(mergeDescendants = true) {
+                                role = if (spec.capture) Role.Button else Role.Tab
+                                if (spec.capture) contentDescription = spec.title else selected = active
+                                if (spec.capture && capturing) {
+                                    disabled()
+                                } else {
+                                    onSemanticClick(label = spec.title) { currentPick(spec); true }
+                                    onSemanticLongClick(label = "编辑底栏") { onEdit(); true }
+                                }
+                            }
+                            .pointerInput(spec, capturing) {
                                 awaitEachGesture {
                                     awaitFirstDown(requireUnconsumed = false)
                                     var finished = false
@@ -953,7 +1066,7 @@ private fun PhoneTabBar(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .offset(y = (-14).dp)
+                                        .offset(y = if (liquid) (-5).dp else (-14).dp)
                                         .size(50.dp)
                                         .shadow(
                                             elevation = 8.dp,
@@ -1021,6 +1134,77 @@ private fun PhoneTabBar(
     }
 }
 
+/** 登录、注册与重置密码共享访客外壳。只读取公开首页，不开启家庭同步、聊天或后台任务。 */
+@Composable
+internal fun VisitorAuthFrame(
+    resetting: Boolean,
+    onReturnToLogin: (() -> Unit)?,
+    content: @Composable () -> Unit,
+) {
+    val env = LocalEnvironment.current
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val device = LocalDeviceLayout.current
+    val title = if (resetting) "设置新密码" else "登录"
+    val path = if (resetting) "/reset-password" else "/login"
+    // 公开浏览沿用已有下载页的系统浏览器入口，不复制登录表单、深链令牌或宿主凭证。
+    val browse: (String, String) -> Unit = { target, _ ->
+        val publicPath = target.substringBefore('?').substringBefore('#')
+        if (publicPath == "/home" || publicPath in NavCatalog.NAV_PATHS.values && publicPath != "/ops") {
+            runCatching { uriHandler.openUri(AppConfig.webUrl(publicPath)) }.onFailure {
+                Toast.makeText(context, "无法打开浏览器", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val home = { browse("/home", "首页") }
+    val back = onReturnToLogin ?: home
+    if (device.isPhone) {
+        // 登录页无底栏，标题前不显示「底栏未选中」的小叶标。
+        CompositionLocalProvider(LocalGoHome provides home, LocalMobileTabHasActive provides true) {
+            Column(Modifier.fillMaxSize().clothBackground(LocalPalette.current).statusBarsPadding()) {
+                PageHeader(title = title, onBack = back)
+                Box(Modifier.fillMaxWidth().weight(1f)) { content() }
+            }
+        }
+        return
+    }
+
+    var publicHome by remember { mutableStateOf(PublicHome()) }
+    LaunchedEffect(env) {
+        try {
+            publicHome = env.homeGet<PublicHome>("/public/home")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // 网络不可用时保留登录表单和本地主题开关。
+        }
+    }
+    val stack = remember(path) { mutableStateListOf<NativeRoute>(NativeRoute.Web(path, title)) }
+    val gates = rememberFeatureGates(null)
+    CompositionLocalProvider(LocalNavGates provides gates) {
+        Box(Modifier.fillMaxSize()) {
+            TabletShell(
+                user = null,
+                immersive = false,
+                familyName = publicHome.family.name.ifBlank { "ihomy" },
+                familyDescription = publicHome.family.description.orEmpty(),
+                familyCover = publicHome.family.coverImage,
+                modules = publicHome.modules,
+                hasOps = false,
+                stack = stack,
+                onPush = { route -> browse(routePathOf(route), routeTitleOf(route)) },
+                onPop = back,
+                onHome = home,
+                openWeb = browse,
+                onRootTab = { home() },
+                visitorContent = content,
+                onVisitorLogin = onReturnToLogin,
+            )
+            AmbientLightLayer(routePath = path, suppressed = false, guest = true)
+        }
+    }
+}
+
 /**
  * 平板外壳,对齐 web WarmLayout.vue:
  * 顶栏(家庭封面 + 名称/简介、34dp 返回、晨暮三态开关)→ studio 外框:
@@ -1029,6 +1213,7 @@ private fun PhoneTabBar(
 @Composable
 private fun TabletShell(
     user: AuthUser?,
+    immersive: Boolean,
     familyName: String,
     familyDescription: String,
     familyCover: String?,
@@ -1040,6 +1225,8 @@ private fun TabletShell(
     onHome: () -> Unit,
     openWeb: (String, String) -> Unit,
     onRootTab: (Int) -> Unit,
+    visitorContent: (@Composable () -> Unit)? = null,
+    onVisitorLogin: (() -> Unit)? = null,
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -1056,25 +1243,27 @@ private fun TabletShell(
         palette.isDark -> Color(0x66000000)
         else -> Color(0x241A120A)
     }
+    var studioWidth by remember { mutableIntStateOf(0) }
     val foldColor = palette.text.copy(alpha = 0.14f)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .paperGround(palette, home = stack.isEmpty())
+            .then(if (palette.isWarm) Modifier.background(palette.bg) else Modifier.paperGround(palette, home = stack.isEmpty()))
             .statusBarsPadding()
             .navigationBarsPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
+        if (palette.isWarm && !immersive) WarmDesktopBackground(Modifier.matchParentSize())
         Column(
-            modifier = Modifier
+            modifier = if (immersive) Modifier.fillMaxSize() else Modifier
                 .widthIn(max = 1180.dp)
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 18.dp)
+                .onSizeChanged { studioWidth = it.width },
         ) {
-            // 顶栏:品牌 / 返回 / 晨暮开关,高 44dp,bottom 18dp
-            Row(
+            // 保持内容槽挂载。WebView 内切换游戏大厅和舞台时，不能重建浏览历史。
+            if (!immersive) Row(
                 modifier = Modifier.fillMaxWidth().height(44.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1126,11 +1315,11 @@ private fun TabletShell(
                     onSetAuto = { env.themeStore.setAutoMode(true) },
                 )
             }
-            Spacer(Modifier.height(18.dp))
+            if (!immersive) Spacer(Modifier.height(14.dp))
 
             // studio 外框:左 230dp 侧栏 + 右主区
             Row(
-                modifier = Modifier
+                modifier = if (immersive) Modifier.fillMaxWidth().weight(1f) else Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .shadow(12.dp, studioShape, ambientColor = studioShadow, spotColor = studioShadow)
@@ -1138,15 +1327,18 @@ private fun TabletShell(
                     .studioSurface(palette)
                     .border(1.dp, palette.border, studioShape),
             ) {
-                TabletSidebar(
+                if (!immersive) TabletSidebar(
                     modifier = Modifier.width(230.dp).fillMaxHeight(),
                     user = user,
                     familyName = familyName,
                     modules = modules,
                     hasOps = hasOps,
                     activeRoute = stack.lastOrNull(),
+                    openWeb = openWeb,
                     onUserClick = {
-                        if (user != null && stack.lastOrNull() !is NativeRoute.Settings) {
+                        if (user == null) {
+                            onVisitorLogin?.invoke()
+                        } else if (stack.lastOrNull() !is NativeRoute.Settings) {
                             onPush(NativeRoute.Settings())
                         }
                     },
@@ -1168,7 +1360,7 @@ private fun TabletShell(
                         .weight(1f)
                         .fillMaxHeight()
                         .then(
-                            if (palette.isWarm) {
+                            if (!immersive && palette.isWarm) {
                                 Modifier.drawBehind {
                                     drawRect(
                                         brush = Brush.horizontalGradient(
@@ -1185,7 +1377,9 @@ private fun TabletShell(
                         ),
                 ) {
                     val top = stack.lastOrNull()
-                    if (top != null) {
+                    if (visitorContent != null) {
+                        visitorContent()
+                    } else if (top != null) {
                         RouteScreen(
                             route = top,
                             user = user,
@@ -1197,6 +1391,7 @@ private fun TabletShell(
                     } else {
                         HomeScreen(
                             user = user,
+                            modules = modules,
                             onOpenWeb = openWeb,
                             onOpenTab = onRootTab,
                             onOpenTasks = { onPush(NativeRoute.Tasks) },
@@ -1208,6 +1403,10 @@ private fun TabletShell(
                     }
                 }
             }
+        }
+        if (user != null && user.role != "OPS" && !immersive && visitorContent == null && studioWidth > 0) {
+            val path = stack.lastOrNull()?.let(::routePathOf) ?: "/home"
+            WindowDeskLayer(user, modules, path, studioWidth, openWeb)
         }
     }
 }
@@ -1278,11 +1477,15 @@ private fun TabletSidebar(
     modules: List<HomeModule>,
     hasOps: Boolean,
     activeRoute: NativeRoute?,
+    openWeb: (String, String) -> Unit,
     onUserClick: () -> Unit,
     onPickEntry: (ModuleEntry) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val entries = remember(modules, hasOps) { NavCatalog.entries(modules, hasOps) }
+    val gates = LocalNavGates.current
+    val entries = remember(modules, hasOps, gates) {
+        NavCatalog.entries(modules, hasOps).filter { isModuleEnabled(gates, it.code) }
+    }
     val groups = remember(entries) { NavCatalog.groups(entries) }
     var expanded by remember { mutableStateOf(setOf(NavCatalog.GROUP_CONTENT)) }
     val activeCode = activeNavCode(activeRoute)
@@ -1336,6 +1539,7 @@ private fun TabletSidebar(
                 )
             }
         }
+        RecentlyActiveCard(user = user, modules = modules, onOpenWeb = openWeb, dock = true)
         Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
         Column(
             modifier = Modifier
@@ -1459,11 +1663,11 @@ private fun activeNavCode(route: NativeRoute?): String? = when (route) {
     NativeRoute.MePage -> "__me__"
     NativeRoute.Messages -> "messages"
     NativeRoute.Notifications -> "notifications"
-    NativeRoute.Announcement -> "announcement"
+    is NativeRoute.Announcement -> "announcement"
     NativeRoute.Points -> "points"
     NativeRoute.Achievements -> "achievement"
     NativeRoute.Recycle -> "recycle"
-    NativeRoute.Wish -> "wish"
+    is NativeRoute.Wish -> "wish"
     NativeRoute.BlogList, is NativeRoute.BlogDetail, is NativeRoute.BlogEdit -> "blog"
     NativeRoute.DiaryList, is NativeRoute.DiaryBook, is NativeRoute.DiaryEdit -> "diary"
     NativeRoute.Iot -> "iot"
@@ -1476,9 +1680,9 @@ private fun activeNavCode(route: NativeRoute?): String? = when (route) {
     is NativeRoute.Health, is NativeRoute.HealthShared -> "health"
     is NativeRoute.LibraryList, is NativeRoute.LibraryDetail, is NativeRoute.LibraryEdit,
     is NativeRoute.LibraryReader -> "library"
-    NativeRoute.Item -> "item"
+    is NativeRoute.Item -> "item"
     is NativeRoute.Book -> "book"
-    NativeRoute.Cinema, is NativeRoute.CinemaDetail -> "cinema"
+    NativeRoute.Cinema, is NativeRoute.CinemaDetail, is NativeRoute.CinemaMediaDetail -> "cinema"
     is NativeRoute.Chat -> "chat"
     NativeRoute.Music -> "music"
     NativeRoute.Weather -> "weather"

@@ -290,43 +290,29 @@ fun ChatScreen(
                     },
                 )
                 if (showContacts) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
-                    ) {
-                        ChatCard(
-                            palette = palette,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                                ChatRail(
-                                    controller = controller,
-                                    palette = palette,
-                                    fill = true,
-                                    narrow = false,
-                                    onOpenAssistant = {
-                                        controller.openAssistant()
-                                        enterConversation()
-                                    },
-                                    onSelectHome = {
-                                        controller.openHome()
-                                        enterConversation()
-                                    },
-                                    onSelectMember = { member ->
-                                        controller.openDm(member.id, member.name)
-                                        enterConversation()
-                                    },
-                                    onSelectRoom = { family ->
-                                        controller.openRoom(family.familyId, family.displayName)
-                                        enterConversation()
-                                    },
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                        }
-                    }
+                    ChatRail(
+                        controller = controller,
+                        palette = palette,
+                        fill = true,
+                        narrow = false,
+                        onOpenAssistant = {
+                            controller.openAssistant()
+                            enterConversation()
+                        },
+                        onSelectHome = {
+                            controller.openHome()
+                            enterConversation()
+                        },
+                        onSelectMember = { member ->
+                            controller.openDm(member.id, member.name)
+                            enterConversation()
+                        },
+                        onSelectRoom = { family ->
+                            controller.openRoom(family.familyId, family.displayName)
+                            enterConversation()
+                        },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
                 } else {
                     Box(
                         modifier = Modifier
@@ -896,7 +882,7 @@ private fun ChatRail(
         ) {
             if (controller.assistantEligible) {
                 RailAssistantRow(
-                    active = controller.assistantActive,
+                    active = !fill && controller.assistantActive,
                     pending = controller.assistantPending.toLong(),
                     fill = fill,
                     narrow = narrow,
@@ -917,7 +903,7 @@ private fun ChatRail(
                 RailFamilyRow(
                     name = ownName,
                     cover = controller.ownFamilyCover,
-                    active = !controller.assistantActive &&
+                    active = !fill && !controller.assistantActive &&
                         controller.activePeerId == null &&
                         controller.activeRoomId == null,
                     fill = fill,
@@ -931,7 +917,7 @@ private fun ChatRail(
                     RailMemberRow(
                         member = member,
                         status = controller.presenceStatus(member),
-                        active = !controller.assistantActive && controller.activePeerId == member.id,
+                        active = !fill && !controller.assistantActive && controller.activePeerId == member.id,
                         unread = controller.unreadForDm(member.id),
                         fill = fill,
                         narrow = narrow,
@@ -950,7 +936,7 @@ private fun ChatRail(
                         RailFamilyRow(
                             name = name,
                             cover = family.displayCover,
-                            active = !controller.assistantActive &&
+                            active = !fill && !controller.assistantActive &&
                                 controller.activePeerId == null &&
                                 controller.activeRoomId == family.familyId,
                             fill = fill,
@@ -968,7 +954,7 @@ private fun ChatRail(
                                 RailMemberRow(
                                     member = member,
                                     status = controller.presenceStatus(member),
-                                    active = !controller.assistantActive && controller.activePeerId == member.id,
+                                    active = !fill && !controller.assistantActive && controller.activePeerId == member.id,
                                     unread = controller.unreadForDm(member.id),
                                     fill = fill,
                                     narrow = narrow,

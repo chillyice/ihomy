@@ -1,13 +1,15 @@
 package top.ihomy.app.nativeclient.features.main
 
 import java.net.URLDecoder
+import top.ihomy.app.nativeclient.core.PublicShareTarget
+import top.ihomy.app.nativeclient.core.albumPhotoKey
 
 /**
  * 原生页面路由:手机以底部五格为根、平板以首页为根,二级页与 WebView 容器压入简单返回栈。
  * 手机根 Tab 直接渲染,不进栈;平板侧栏入口与二级页统一走栈。
  */
 sealed interface NativeRoute {
-    data class AlbumDetail(val albumId: Long, val name: String) : NativeRoute
+    data class AlbumDetail(val albumId: Long, val name: String, val photoKey: String? = null) : NativeRoute
     data class Web(val path: String, val title: String) : NativeRoute
     data class SchedulePage(
         val code: String = "reminder",
@@ -17,9 +19,10 @@ sealed interface NativeRoute {
         val isNew: Boolean = false,
         val kind: String? = null,
         val kindId: Long? = null,
+        val type: String? = null,
     ) : NativeRoute
-    data class AlbumList(val openCascade: Boolean = false) : NativeRoute
-    data class AlbumShared(val token: String) : NativeRoute
+    data class AlbumList(val openCascade: Boolean = false, val activation: Int = 0) : NativeRoute
+    data class AlbumShared(val token: String, val photoKey: String? = null) : NativeRoute
     data class Share(val receivedAt: Long = 0L) : NativeRoute
     data object Messages : NativeRoute
     data object Members : NativeRoute
@@ -27,11 +30,11 @@ sealed interface NativeRoute {
     data class Settings(val tab: String? = null) : NativeRoute
     data object Tasks : NativeRoute
     data object MePage : NativeRoute
-    data object Announcement : NativeRoute
+    data class Announcement(val hid: String? = null, val homeId: String? = null) : NativeRoute
     data object Points : NativeRoute
     data object Achievements : NativeRoute
     data object Recycle : NativeRoute
-    data object Wish : NativeRoute
+    data class Wish(val shopping: Boolean = false, val activation: Int = 0) : NativeRoute
     data object BlogList : NativeRoute
     data class BlogDetail(val blogId: Long, val title: String = "博客详情") : NativeRoute
     data class BlogEdit(val blogId: Long? = null) : NativeRoute
@@ -56,12 +59,12 @@ sealed interface NativeRoute {
     data object StorageFiles : NativeRoute
     data class Health(val tab: String? = null, val metric: String? = null) : NativeRoute
     data class HealthShared(val token: String) : NativeRoute
-    data object Item : NativeRoute
+    data class Item(val search: Boolean = false, val map: Boolean = false) : NativeRoute
     data class LibraryList(val initialBookId: Long? = null) : NativeRoute
     data class LibraryEdit(val bookId: Long? = null) : NativeRoute
     data class LibraryDetail(val bookId: Long) : NativeRoute
     data class LibraryReader(val bookId: Long) : NativeRoute
-    data class Book(val tab: String? = null) : NativeRoute
+    data class Book(val tab: String? = null, val intent: String? = null, val activation: Int = 0) : NativeRoute
     data object Weather : NativeRoute
     data object Tools : NativeRoute
     data class Tool(val code: String, val id: Long? = null) : NativeRoute
@@ -69,19 +72,71 @@ sealed interface NativeRoute {
     data object Music : NativeRoute
     data object Cinema : NativeRoute
     data class CinemaDetail(val itemId: Long) : NativeRoute
+    data class CinemaMediaDetail(val itemId: String, val episodeId: String? = null) : NativeRoute
 }
 
 /** 站内路径 → 原生页面;未覆盖的路径保留 WebView 兜底。 */
 object NativeRoutes {
+    private val mediaId = Regex("(?:[1-9][0-9]*|[0-9a-fA-F]{32})")
+
+    fun forPublicShare(target: PublicShareTarget): NativeRoute = when (target) {
+        is PublicShareTarget.Album -> NativeRoute.AlbumShared(target.token, target.photoKey)
+        is PublicShareTarget.Health -> NativeRoute.HealthShared(target.token)
+    }
+
+    fun isStandalone(path: String): Boolean {
+        val page = path.substringBefore('#').substringBefore('?').trimEnd('/')
+        return page in setOf("/kada", "/bit-pouch", "/bit_pouch", "/wallpaper", "/bit-pouch/tools") ||
+            page.startsWith("/bit-pouch/tools/")
+    }
+
     /** 对齐 mobileNav.isMobileGamePath。大厅、组房和战绩页保留站内导航。 */
     fun isImmersive(path: String): Boolean {
         val page = path.substringBefore('#').substringBefore('?').trimEnd('/')
+        if (isStandalone(page)) return true
         if (page in setOf("/tools/gba", "/tools/flash", "/tools/light-lab")) return true
         if (!page.startsWith("/games/")) return false
         return page.removePrefix("/games/").substringBefore('/') !in setOf("room", "match", "garden")
     }
 
-    fun routeFor(path: String, title: String): NativeRoute {
+    /** 快捷操作仅在本次进入时执行。压入下一页前清除旧操作，返回时不重开编辑框。 */
+    internal fun push(stack: MutableList<NativeRoute>, target: NativeRoute) {
+        val current = stack.lastOrNull()
+        if ((current == NativeRoute.Members && target == NativeRoute.Tree) ||
+            (current == NativeRoute.Tree && target == NativeRoute.Members)
+        ) {
+            stack[stack.lastIndex] = target
+            return
+        }
+        if (current is NativeRoute.Book && target is NativeRoute.Book && target.intent != null) {
+            stack[stack.lastIndex] = target.copy(activation = current.activation + 1)
+            return
+        }
+        if (current is NativeRoute.Wish && target is NativeRoute.Wish && target.shopping) {
+            stack[stack.lastIndex] = target.copy(activation = current.activation + 1)
+            return
+        }
+        if (current is NativeRoute.AlbumList && target is NativeRoute.AlbumList) {
+            // 瀑布流是相册上的一次性操作。重复唤起时重开，退出后保留相册这一层。
+            if (target.openCascade) {
+                stack[stack.lastIndex] = target.copy(activation = current.activation + 1)
+            } else if (current.openCascade) {
+                stack[stack.lastIndex] = target
+            }
+            return
+        }
+        if (current == target) return
+        val back = when (current) {
+            is NativeRoute.Book -> if (current.intent != null) NativeRoute.Book("book") else current
+            is NativeRoute.Wish -> NativeRoute.Wish()
+            is NativeRoute.AlbumList -> NativeRoute.AlbumList()
+            else -> current
+        }
+        if (back != current && back != null) stack[stack.lastIndex] = back
+        if (back != target) stack.add(target)
+    }
+
+    fun routeFor(path: String, title: String, isOps: Boolean = false, pureOps: Boolean = false): NativeRoute {
         val hash = path.substringAfter('#', "").ifBlank { null }
         val withoutHash = path.substringBefore('#')
         val clean = withoutHash.substringBefore('?').trimEnd('/').ifEmpty { "/" }
@@ -133,7 +188,13 @@ object NativeRoutes {
         }
         // 放映厅详情:/cinema/{itemId}
         if (clean.startsWith("/cinema/")) {
-            clean.removePrefix("/cinema/").toLongOrNull()?.let { return NativeRoute.CinemaDetail(it) }
+            val id = clean.removePrefix("/cinema/")
+            if (mediaId.matches(id)) {
+                val ep = queryParam("ep")?.takeIf(mediaId::matches)
+                // 无选集的旧数字书签仍由兼容页探测媒体库和本地视频。
+                if (ep == null && id.length < 32) id.toLongOrNull()?.let { return NativeRoute.CinemaDetail(it) }
+                return NativeRoute.CinemaMediaDetail(id, ep)
+            }
         }
         // 工具箱原生子页:/tools/{code}、/tools/mindmap/{id}
         if (clean == "/tools/mindmap") return NativeRoute.Tool("mindmap")
@@ -161,11 +222,11 @@ object NativeRoutes {
         if (clean == "/album") return NativeRoute.AlbumList(openCascade = queryParam("cascade") == "1")
         if (clean.startsWith("/album/shared/")) {
             val token = clean.removePrefix("/album/shared/").trim('/')
-            if (token.isNotEmpty() && !token.contains('/')) return NativeRoute.AlbumShared(token)
+            if (token.isNotEmpty() && !token.contains('/')) return NativeRoute.AlbumShared(token, albumPhotoKey(queryParam("p")))
         }
         if (clean.startsWith("/album/")) {
             clean.removePrefix("/album/").toLongOrNull()?.let {
-                return NativeRoute.AlbumDetail(it, title.ifBlank { "相册" })
+                return NativeRoute.AlbumDetail(it, title.ifBlank { "相册" }, albumPhotoKey(queryParam("p")))
             }
         }
         // 计划与提醒:/plan(?date=&tab=&focus=&new=&kind=&id=)、/anniversary、/reminder
@@ -189,15 +250,20 @@ object NativeRoutes {
                 isNew = queryParam("new") == "1",
                 kind = queryParam("kind")?.takeIf { it.isNotBlank() },
                 kindId = queryParam("id")?.toLongOrNull(),
+                type = queryParam("type")?.takeIf { it.isNotBlank() },
             )
         }
         return when (clean) {
-            "/announcement" -> NativeRoute.Announcement
+            "/announcement" -> NativeRoute.Announcement(
+                hid = queryParam("hid")?.takeIf { it.isNotBlank() },
+                homeId = queryParam("home_id")?.takeIf { it.isNotBlank() },
+            )
+            "/me" -> NativeRoute.MePage
             "/share" -> NativeRoute.Share()
             "/points" -> NativeRoute.Points
             "/achievements" -> NativeRoute.Achievements
             "/recycle" -> NativeRoute.Recycle
-            "/wish" -> NativeRoute.Wish
+            "/wish" -> NativeRoute.Wish(shopping = queryParam("shopping") == "1")
             "/iot" -> NativeRoute.Iot
             "/vault" -> NativeRoute.Vault(
                 initialCreate = queryParam("create") == "1",
@@ -214,13 +280,26 @@ object NativeRoutes {
             "/kitchen" -> NativeRoute.Kitchen
             "/kitchen/ingredients" -> NativeRoute.KitchenIngredients
             "/storage/files" -> NativeRoute.StorageFiles
+            "/storage/baidu/callback" -> NativeRoute.Web(path, "百度网盘授权")
             "/health" -> NativeRoute.Health(
                 tab = queryParam("tab")?.takeIf { it.isNotBlank() },
                 metric = queryParam("metric")?.takeIf { it.isNotBlank() },
             )
-            "/item" -> NativeRoute.Item
+            "/item" -> NativeRoute.Item(search = queryParam("focus") == "search", map = queryParam("view") == "map")
             "/library" -> NativeRoute.LibraryList(queryParam("book")?.toLongOrNull())
-            "/book" -> NativeRoute.Book(queryParam("tab")?.takeIf { it.isNotBlank() })
+            "/book" -> NativeRoute.Book(
+                tab = queryParam("tab")?.takeIf { it.isNotBlank() },
+                intent = when {
+                    queryParam("new") == "1" -> "new"
+                    queryParam("voice") == "1" -> "voice"
+                    else -> null
+                },
+            )
+            "/privacy" -> when {
+                (isOps || pureOps) && queryParam("review") == "1" -> NativeRoute.Web("/ops?tab=review", "注销审核")
+                pureOps -> NativeRoute.Web("/ops?tab=privacy", "隐私协议与注销进度")
+                else -> NativeRoute.Settings("privacy")
+            }
             "/settings" -> NativeRoute.Settings(queryParam("tab")?.takeIf { it.isNotBlank() })
             "/member" -> if (queryParam("tab") == "tree") NativeRoute.Tree else NativeRoute.Members
             "/task" -> NativeRoute.Tasks

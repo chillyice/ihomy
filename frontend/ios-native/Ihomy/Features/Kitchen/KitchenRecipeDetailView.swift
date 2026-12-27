@@ -27,9 +27,7 @@ struct KitchenRecipeDetailView: View {
 
     private var canEdit: Bool {
         guard isLoggedIn, let recipe else { return false }
-        if env.session.isOwner { return true }
-        guard let authorId = recipe.authorId, let userId = env.session.user?.id else { return false }
-        return authorId == userId
+        return recipe.canEdit(viewer: env.session.user?.id, owner: env.session.isOwner)
     }
 
     private var timerText: String? {
@@ -169,7 +167,7 @@ struct KitchenRecipeDetailView: View {
             if canEdit {
                 CinemaAudienceFlowLayout(spacing: 8) {
                     Button {
-                        kitchenPush(env: env, route: .kitchenRecipeEdit(recipeId: String(recipe.id)))
+                        kitchenPush(env: env, route: .kitchenRecipeEdit(String(recipe.id)))
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "pencil")
@@ -465,7 +463,7 @@ private struct KitchenStepVideoView: View {
             loading = false
             return
         }
-        let isExternal = url.host != AppConfig.serverOrigin.host
+            let isExternal = !AppConfig.isSameOrigin(url)
         if isExternal || !env.session.isLoggedIn {
             player = AVPlayer(url: url)
             loading = false

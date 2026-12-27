@@ -3,6 +3,47 @@
 // 动态 import 404 → router-view 什么都不渲染(2026-11-27 壁纸页整页空白、只剩聊天球)。
 // 判定与顺序收在纯函数里,真正的刷新/注销动作留在 router.onError 与 main.js。
 
+// 必须在 app.use(router) 前订阅首次导航。语言包晚于路由失败时，再等 isReady 会漏掉拒绝结果。
+// 切换到下一页时的失败交给原有路由处理，不能卸掉正在编辑的页面。
+export async function initialRouteStatus(router, online = () => navigator.onLine) {
+  try {
+    await router.isReady()
+    return null
+  } catch {
+    return online() ? 'unavailable' : 'offline'
+  }
+}
+
+// 既有的独立 WebView 可能仍以旧首页的 hash 请求已下线的懒加载脚本。
+// 只退订本站根作用域的 sw.js，不删除任何用户数据或其他作用域的缓存。
+// 只有正在被旧入口接管的文档才需重载。卡住的系统服务不能挡住登录和首帧。
+export async function retireHostedWorker(sw, origin) {
+  if (typeof sw?.getRegistration !== 'function') return false
+  let timer
+  const script = origin + '/sw.js'
+  const retire = async () => {
+    const registration = await sw.getRegistration('/')
+    if (!registration || registration.scope !== origin + '/') return false
+    const workers = [registration.active, registration.waiting, registration.installing].filter(Boolean)
+    if (!workers.length || workers.some((worker) => worker.scriptURL !== script)) return false
+    const controlled = sw.controller?.scriptURL === script
+    const removed = await registration.unregister()
+    return controlled && removed === true
+  }
+  try {
+    return await Promise.race([
+      retire(),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(false), 1500)
+      }),
+    ])
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** 同一轮故障的自愈窗口:窗口内最多走到「注销 SW」这一级,过期重新从第一步开始 */
 export const HEAL_WINDOW_MS = 60_000
 

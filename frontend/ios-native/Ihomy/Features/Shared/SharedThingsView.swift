@@ -171,6 +171,7 @@ struct SharedThingsView: View {
 
     private func requestList() {
         loadError = false
+        items = []
         listLoading = true
         Task {
             defer { listLoading = false }
@@ -204,6 +205,7 @@ struct SharedThingsView: View {
     }
 
     private func reload() async {
+        guard !listLoading else { return }
         loading = true
         loadError = false
         defer { loading = false }
@@ -212,6 +214,8 @@ struct SharedThingsView: View {
             if !summary.contains(where: { $0.type == activeType }) {
                 activeType = summary.first?.type ?? ""
                 page = 1
+                items = []
+                total = 0
             }
             try await loadList()
         } catch {

@@ -2,21 +2,26 @@ import SwiftUI
 
 // MARK: - 健康报表公开分享页(/health/shared/:token,免登录只读冻结快照)
 
+extension HealthSharedResponse {
+    static func fetch(token: String, http: HTTPClient) async throws -> HealthSharedResponse {
+        // HTTPClient 已按路径组件编码，不能把 "_" 或 "-" 再预编码成 "%25..."。
+        guard WebRouteResolver.validShareToken(token) else { throw APIError.invalidURL }
+        return try await http.get("/public/health/share/\(token)")
+    }
+}
+
 struct HealthSharedView: View {
     @Environment(AppEnvironment.self) private var env
     let token: String
 
     @State private var data: HealthSharedResponse?
     @State private var loading = true
-    @State private var failed = false
+    @State private var unavailable = false
+    @State private var requestID = 0
     @State private var errorText: String?
 
     init(token: String) {
         self.token = token
-    }
-
-    private var encodedToken: String {
-        token.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? token
     }
 
     var body: some View {
@@ -34,27 +39,34 @@ struct HealthSharedView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
                     }
-                } else if failed || data?.report == nil {
+                } else if data?.report == nil {
                     CardBox(padding: 20) {
                         VStack(spacing: 10) {
-                            Text("这份报告已过期或已被删除")
+                            Text(unavailable ? "这份报告已过期或已被删除" : "暂时无法打开健康报表")
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(palette.text)
-                            Text("健康报表分享链接只在生成后 7 天内有效，需要的话请让分享人重新分享一次。")
-                                .font(.system(size: 13))
-                                .foregroundStyle(palette.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
+                            if unavailable {
+                                Text("健康报表分享链接只在生成后 7 天内有效，需要的话请让分享人重新分享一次。")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(palette.textSecondary)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                             if let errorText {
                                 Text(errorText)
                                     .font(.system(size: 12))
                                     .foregroundStyle(palette.danger)
                                     .multilineTextAlignment(.center)
                             }
-                            Button("回到首页") {
-                                env.router.openMobile(nil)
+                            if !unavailable {
+                                Button("重试") { Task { await load() } }
+                                    .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
                             }
-                            .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
+                            Button("回到首页") {
+                                if env.layout.isMobileLayout { env.router.openMobile(nil) }
+                                else { env.router.desktopPath = [] }
+                            }
+                            .buttonStyle(WarmGhostButtonStyle(palette: palette))
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
@@ -83,22 +95,31 @@ struct HealthSharedView: View {
         .ihomyPageBackground(palette)
         .navigationTitle("健康报表")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task(id: token) { await load() }
         .refreshable { await load() }
     }
 
-    private func load() async {
+    @MainActor private func load() async {
+        requestID += 1
+        let request = requestID
         loading = true
-        failed = false
+        data = nil
+        unavailable = false
         errorText = nil
-        defer { loading = false }
+        defer { if request == requestID { loading = false } }
         do {
-            let response: HealthSharedResponse = try await env.http.get("/public/health/share/\(encodedToken)")
-            data = response
-            if response.report == nil { failed = true }
+            let response = try await HealthSharedResponse.fetch(token: token, http: env.http)
+            guard !Task.isCancelled, request == requestID else { return }
+            if response.report != nil { data = response }
+            else { errorText = APIError.emptyData.localizedDescription }
         } catch {
-            failed = true
-            errorText = apiMessage(error)
+            guard !Task.isCancelled, request == requestID else { return }
+            switch error {
+            case APIError.business(code: 404, message: _), APIError.http(status: 404, message: _), APIError.invalidURL:
+                unavailable = true
+            default: errorText = apiMessage(error)
+            }
         }
     }
+
 }

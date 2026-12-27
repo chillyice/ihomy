@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.config.AppConfig
@@ -44,11 +49,10 @@ import top.ihomy.app.nativeclient.core.design.EpConfirmDialog
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
 import top.ihomy.app.nativeclient.core.design.EpTabs
+import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
-import top.ihomy.app.nativeclient.core.design.ToolbarRight
-import top.ihomy.app.nativeclient.core.design.ToolbarLeft
 import top.ihomy.app.nativeclient.core.design.WebGlyph
 import top.ihomy.app.nativeclient.core.design.WebGlyphIcon
 import top.ihomy.app.nativeclient.core.design.WebToolbar
@@ -73,6 +77,16 @@ fun RecycleScreen(
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
 ) {
+    val session = LocalEnvironment.current.session
+    val state by session.state.collectAsState()
+    val user = session.currentUserSnapshot()
+    key(state::class, user?.id, user?.familyId, user?.role) {
+        RecycleContent(onBack)
+    }
+}
+
+@Composable
+private fun RecycleContent(onBack: () -> Unit) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
@@ -81,14 +95,18 @@ fun RecycleScreen(
     val isTablet = device.isTablet
 
     var tab by remember { mutableStateOf("photo") }
-    var list by remember { mutableStateOf<List<RecycleItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
+    // 不同分类可能有相同主键。切换时立即释放旧列表、旧错误及待确认操作。
+    var list by remember(tab) { mutableStateOf<List<RecycleItem>>(emptyList()) }
+    var loading by remember(tab) { mutableStateOf(true) }
+    var error by remember(tab) { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
-    var purgeTarget by remember { mutableStateOf<RecycleItem?>(null) }
+    var purgeTarget by remember(tab) { mutableStateOf<RecycleItem?>(null) }
     var purgeBusy by remember { mutableStateOf(false) }
-    var emptyConfirm by remember { mutableStateOf(false) }
+    var emptyConfirm by remember(tab) { mutableStateOf(false) }
     var emptyBusy by remember { mutableStateOf(false) }
     var restoringId by remember { mutableStateOf<Long?>(null) }
+    val mutating = purgeBusy || emptyBusy || restoringId != null
+    val canChange = !loading && !mutating && error == null
 
     fun toast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -96,23 +114,30 @@ fun RecycleScreen(
 
     LaunchedEffect(tab, refreshKey) {
         loading = true
+        error = null
         try {
             list = env.api.get<List<RecycleItem>>("/recycle/list", mapOf("type" to tab))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            toast((e as? ApiError)?.userMessage ?: "加载失败")
+            error = (e as? ApiError)?.userMessage ?: "回收站加载失败"
         } finally {
             loading = false
         }
     }
 
     fun restore(item: RecycleItem) {
-        if (restoringId != null) return
+        if (!canChange || restoringId != null || item !in list) return
+        val type = tab
         restoringId = item.id
         scope.launch {
             try {
-                env.api.post<Unit>("/recycle/${item.id}/restore", mapOf("type" to tab))
+                env.api.post<Unit>("/recycle/${item.id}/restore", mapOf("type" to type))
+                list = list.filterNot { it.id == item.id }
                 toast("已恢复")
                 refreshKey++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "恢复失败")
             } finally {
@@ -123,14 +148,18 @@ fun RecycleScreen(
 
     fun doPurge() {
         val target = purgeTarget ?: return
-        if (purgeBusy) return
+        if (!canChange || purgeBusy || target !in list) return
+        val type = tab
         purgeBusy = true
         scope.launch {
             try {
-                env.api.delete<Unit>("/recycle/${target.id}", mapOf("type" to tab))
+                env.api.delete<Unit>("/recycle/${target.id}", mapOf("type" to type))
+                list = list.filterNot { it.id == target.id }
                 toast("已彻底删除")
                 purgeTarget = null
                 refreshKey++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "删除失败")
             } finally {
@@ -140,14 +169,18 @@ fun RecycleScreen(
     }
 
     fun doEmpty() {
-        if (emptyBusy) return
+        if (!canChange || emptyBusy || !emptyConfirm || list.isEmpty()) return
+        val type = tab
         emptyBusy = true
         scope.launch {
             try {
-                env.api.delete<Unit>("/recycle/empty", mapOf("type" to tab))
+                env.api.delete<Unit>("/recycle/empty", mapOf("type" to type))
+                list = emptyList()
                 toast("已清空")
                 emptyConfirm = false
                 refreshKey++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "清空失败")
             } finally {
@@ -159,8 +192,6 @@ fun RecycleScreen(
     EpScaffold(
         title = "回收站",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/recycle",
         onRefresh = { refreshKey++ },
     ) {
         WebToolbar {
@@ -169,13 +200,14 @@ fun RecycleScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     EpTabletToolbarActions(
                         title = "回收站",
-                        webPath = "/recycle",
-                        onOpenWeb = onOpenWeb,
+                        webPath = null,
+                        onOpenWeb = null,
                         onRefresh = { refreshKey++ },
                     )
                     Text(
@@ -184,11 +216,11 @@ fun RecycleScreen(
                         fontSize = 12.sp,
                     )
                 }
-                Spacer(Modifier.weight(1f))
                 if (list.isNotEmpty()) {
                     EpButton(
                         text = "清空此分类",
                         onClick = { emptyConfirm = true },
+                        enabled = canChange,
                         kind = EpButtonKind.Danger,
                         plain = true,
                     )
@@ -199,11 +231,12 @@ fun RecycleScreen(
         EpTabs(
             tabs = TABS,
             selected = tab,
-            onSelect = { tab = it },
+            onSelect = { if (!mutating && !emptyConfirm && purgeTarget == null) tab = it },
         )
 
         when {
             loading && list.isEmpty() -> LoadingState()
+            error != null -> ErrorState(message = error.orEmpty(), onRetry = { refreshKey++ })
             list.isNotEmpty() -> {
                 EpAdaptiveGrid(
                     items = list,
@@ -213,6 +246,7 @@ fun RecycleScreen(
                     RecycleCard(
                         item = item,
                         restoring = restoringId == item.id,
+                        enabled = canChange,
                         onRestore = { restore(item) },
                         onPurge = { purgeTarget = item },
                     )
@@ -245,10 +279,12 @@ fun RecycleScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecycleCard(
     item: RecycleItem,
     restoring: Boolean,
+    enabled: Boolean,
     onRestore: () -> Unit,
     onPurge: () -> Unit,
 ) {
@@ -284,7 +320,7 @@ private fun RecycleCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (palette.isWarm) palette.card else palette.card)
+                .background(palette.card)
                 .padding(start = 14.dp, end = 14.dp, top = 10.dp),
         ) {
             Text(
@@ -302,22 +338,24 @@ private fun RecycleCard(
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             EpButton(
                 text = "恢复",
                 onClick = onRestore,
                 small = true,
-                enabled = !restoring,
+                enabled = enabled,
                 loading = restoring,
             )
             EpButton(
                 text = "彻底删除",
+                enabled = enabled,
                 onClick = onPurge,
                 kind = EpButtonKind.DangerText,
                 small = true,

@@ -23,6 +23,7 @@ struct KitchenRecipeEditView: View {
     @State private var loading = false
     @State private var saving = false
     @State private var loadFailed = false
+    @State private var loadedRecipe: KitchenRecipeDetail?
     @State private var coverUploading = false
     @State private var coverItem: PhotosPickerItem?
     @State private var uploadingMediaKey: String?
@@ -44,9 +45,11 @@ struct KitchenRecipeEditView: View {
         let palette = self.palette
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if isEdit && loading {
+                if isEdit && (loading || !didLoad) {
                     LoadingBlock()
                         .padding(.top, 24)
+                } else if let loadedRecipe, !loadedRecipe.canEdit(viewer: env.session.user?.id, owner: env.session.isOwner) {
+                    EmptyStateView(icon: "lock", title: "只有菜谱作者或家长可以编辑")
                 } else if isEdit && loadFailed {
                     VStack(spacing: 10) {
                         ErrorBanner(message: "菜谱加载失败") {
@@ -349,10 +352,11 @@ struct KitchenRecipeEditView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     removeRowButton(palette) {
-                        if steps.indices.contains(index) {
+                        if !busy, steps.indices.contains(index) {
                             steps.remove(at: index)
                         }
                     }
+                    .disabled(busy)
                     .padding(.top, 4)
                 }
             }
@@ -536,6 +540,7 @@ struct KitchenRecipeEditView: View {
         do {
             let r: KitchenRecipeDetail = try await env.api.get("/kitchen/recipe/\(encoded)")
             guard token == revision else { return }
+            loadedRecipe = r
             name = r.name
             coverImage = r.coverImage ?? ""
             cuisine = (r.cuisine?.isEmpty == false) ? (r.cuisine ?? "OTHER") : "OTHER"
@@ -555,7 +560,10 @@ struct KitchenRecipeEditView: View {
 
     @MainActor
     private func onSave() async {
-        guard !busy else { return }
+        guard !busy, !loading, !loadFailed, env.session.isLoggedIn else { return }
+        if isEdit {
+            guard let loadedRecipe, loadedRecipe.canEdit(viewer: env.session.user?.id, owner: env.session.isOwner) else { return }
+        }
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             env.showMobileToast("请填写菜名", style: .warning)
             return

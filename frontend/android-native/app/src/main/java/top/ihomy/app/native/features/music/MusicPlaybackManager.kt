@@ -355,7 +355,7 @@ internal object MusicPlaybackManager {
                 fail(FALLBACK_MESSAGE)
                 return@launch
             }
-            val token = if (isSameOrigin(url)) {
+            val token = if (AppConfig.isSiteUrl(url)) {
                 runCatching { env?.session?.validAccessToken() }.getOrNull()
                     ?: env?.session?.accessTokenSnapshot().orEmpty()
             } else {
@@ -382,11 +382,6 @@ internal object MusicPlaybackManager {
         return AppConfig.fileUrl(raw)
     }
 
-    private fun isSameOrigin(url: String): Boolean {
-        val origin = AppConfig.webOrigin
-        return origin.isNotEmpty() && (url == origin || url.startsWith("$origin/"))
-    }
-
     private fun startPlayer(seq: Int, url: String, token: String) {
         if (seq != requestSeq) return
         val app = appContext
@@ -406,7 +401,7 @@ internal object MusicPlaybackManager {
                 runCatching { mp.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK) }
             }
             val uri = Uri.parse(url)
-            if (token.isNotBlank() && isSameOrigin(url)) {
+            if (token.isNotBlank() && AppConfig.isSiteUrl(url)) {
                 mp.setDataSource(app, uri, mapOf("Authorization" to "Bearer $token"))
             } else {
                 mp.setDataSource(app, uri)

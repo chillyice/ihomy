@@ -31,6 +31,23 @@ describe('原生容器主框架会话', () => {
     expect(await hostSession('logout', 'short-lived')).toBeNull()
   })
 
+  it('返回只认明确的宿主应答，旧版会话快照不能当成操作成功', async () => {
+    const post = vi.fn().mockResolvedValueOnce(snapshot).mockResolvedValueOnce({ handled: true })
+    const { hostSession } = await openPage(applePage(post))
+    expect(await hostSession('back')).toBe(false)
+    expect(await hostSession('back')).toBe(true)
+    expect(post).toHaveBeenLastCalledWith({ id: 2, action: 'back', sentToken: '' })
+  })
+
+  it('Android 只给对应的返回请求发送无凭证回执', async () => {
+    const channel = { postMessage: vi.fn() }
+    const { hostSession } = await openPage({ ihomyHost: channel })
+    const result = hostSession('back')
+    channel.onmessage({ data: JSON.stringify({ id: 1, handled: true }) })
+    expect(await result).toBe(true)
+    expect(JSON.parse(channel.postMessage.mock.calls[0][0])).toEqual({ id: 1, action: 'back', sentToken: '' })
+  })
+
   it('Android 乱序应答只能命中对应调用，忽略损坏消息与过期应答', async () => {
     const channel = { postMessage: vi.fn() }
     const { hostSession } = await openPage({ ihomyHost: channel })

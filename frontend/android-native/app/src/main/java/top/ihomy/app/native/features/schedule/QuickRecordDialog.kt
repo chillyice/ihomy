@@ -52,7 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
+import top.ihomy.app.nativeclient.features.home.HomePrefs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
@@ -102,7 +102,11 @@ internal fun QuickRecordDialog(
     val todayDate = remember { LocalDate.now() }
     val today = todayDate.toString()
 
-    var items by remember { mutableStateOf(loadQuickItems(context)) }
+    val userId = env.session.currentUserSnapshot()?.id
+    var items by remember(userId) {
+        mutableStateOf(parseQuickItems(HomePrefs.read(context, QUICK_ITEMS_LOCAL_KEY, userId)))
+    }
+    var presetsTouched by remember(userId) { mutableStateOf(false) }
     var tab by remember { mutableStateOf(if (initialTab == "report") "report" else "record") }
     var range by remember { mutableStateOf("7") }
     var selectedItemKey by remember { mutableStateOf(initialItemKey) }
@@ -130,8 +134,6 @@ internal fun QuickRecordDialog(
 
     var todaySeq by remember { mutableStateOf(0) }
     var reportSeq by remember { mutableStateOf(0) }
-    var lastUploadedRaw by remember { mutableStateOf<String?>(null) }
-    var prefJob by remember { mutableStateOf<Job?>(null) }
 
     val todayCounts = countRecordsByItem(todayRecords)
     val filterChips = buildList {
@@ -209,27 +211,11 @@ internal fun QuickRecordDialog(
     fun persist(next: List<QuickItem>) {
         val clean = sanitizeQuickItems(next)
         items = clean
-        saveQuickItemsLocal(context, clean)
-        val raw = ApiEnvelopeParser.json.encodeToString(clean)
-        if (raw == lastUploadedRaw) return
-        prefJob?.cancel()
-        prefJob = env.scope.launch {
-            delay(400)
-            try {
-                env.api.put<Unit, kotlinx.serialization.json.JsonObject>(
-                    "/user-pref",
-                    buildJsonObject {
-                        put("key", QUICK_ITEMS_SERVER_KEY)
-                        put("value", raw)
-                    },
-                )
-                lastUploadedRaw = raw
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-                // 与 Web 一致:偏好同步失败不阻塞本机使用
-            }
-        }
+        presetsTouched = true
+        HomePrefs.saveLocalAndRemote(
+            context.applicationContext, env.scope, env, QUICK_ITEMS_LOCAL_KEY, QUICK_ITEMS_SERVER_KEY,
+            ApiEnvelopeParser.json.encodeToString(clean), userId, debounceMillis = 400,
+        )
     }
 
     fun showErr(code: String) {
@@ -397,6 +383,13 @@ internal fun QuickRecordDialog(
                 showToast(context, apiMessage(e))
             }
         }
+    }
+
+    LaunchedEffect(userId) {
+        val remote = HomePrefs.syncRemote(context, env, QUICK_ITEMS_LOCAL_KEY, QUICK_ITEMS_SERVER_KEY, userId) {
+            runCatching { ApiEnvelopeParser.json.decodeFromString<List<QuickItem>>(it) }.isSuccess
+        }
+        if (!presetsTouched && remote != null) items = parseQuickItems(remote)
     }
 
     LaunchedEffect(Unit) {
@@ -805,6 +798,7 @@ internal fun QuickRecordDialog(
                                 ) {
                                     ScheduleFormFieldButton(
                                         value = quickEditTimeDisplay(editingTime),
+                                        time = true,
                                         placeholder = "选择时间",
                                         onClick = { if (!savingTime) showTimePicker = true },
                                         modifier = Modifier.width(148.dp),

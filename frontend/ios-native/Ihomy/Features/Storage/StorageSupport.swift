@@ -185,7 +185,7 @@ enum StorageNetwork {
             throw APIError.invalidURL
         }
         guard let url = StorageURLs.resolve(trimmed) else { throw APIError.invalidURL }
-        let isSite = url.host?.lowercased() == AppConfig.serverOrigin.host?.lowercased()
+        let isSite = AppConfig.isSameOrigin(url)
         if isSite {
             if env.session.isLoggedIn {
                 return try await env.api.rawFileData(url: url)
@@ -197,17 +197,33 @@ enum StorageNetwork {
     }
 
     static func downloadToTemp(env: AppEnvironment, urlString: String, fileName: String) async throws -> URL {
+        let generation = env.session.sessionGeneration
         let data = try await fetchData(env: env, urlString: urlString)
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ihomy-storage", isDirectory: true)
+        guard !Task.isCancelled, generation == env.session.sessionGeneration else { throw CancellationError() }
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ihomy-storage", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var safe = fileName.trimmingCharacters(in: .whitespacesAndNewlines)
         safe = safe.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_")
         safe = safe.replacingOccurrences(of: ":", with: "_")
         if safe.isEmpty || safe == "." || safe == ".." { safe = "download" }
         let target = dir.appendingPathComponent(safe)
-        try? FileManager.default.removeItem(at: target)
-        try data.write(to: target, options: .atomic)
+        do {
+            try data.write(to: target, options: [.atomic, .completeFileProtection])
+        } catch {
+            removeTemp(target)
+            throw error
+        }
         return target
+    }
+
+    static func removeTemp(_ file: URL) {
+        let dir = file.deletingLastPathComponent()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ihomy-storage", isDirectory: true)
+        guard file.isFileURL, UUID(uuidString: dir.lastPathComponent) != nil,
+              dir.deletingLastPathComponent().standardizedFileURL == root.standardizedFileURL else { return }
+        try? FileManager.default.removeItem(at: dir)
     }
 
     /// 删除条目:后端要求 DELETE + JSON body,通用 APIClient/HTTPClient 只支持无 body DELETE。
@@ -269,6 +285,18 @@ struct StoragePreviewSelection: Identifiable, Equatable {
 struct StorageSharePayload: Identifiable {
     let id = UUID()
     let url: URL
+    let download: Bool
+}
+
+/// 下载直接调用“存储到文件”，保留系统分享面板供另一入口使用。
+struct StorageSaveSheet: UIViewControllerRepresentable {
+    let file: URL
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
 }
 
 struct StorageShareSheet: UIViewControllerRepresentable {
@@ -410,6 +438,7 @@ struct StorageVideoPlayer: View {
     var name: String = ""
 
     @State private var player: AVPlayer?
+    @State private var temporaryVideo: URL?
     @State private var loading = true
     @State private var failed = false
 
@@ -437,27 +466,35 @@ struct StorageVideoPlayer: View {
                 .frame(maxWidth: .infinity, minHeight: 180)
             }
         }
-        .task(id: urlString) { await prepare() }
+        .task(id: "\(env.session.sessionGeneration)|\(urlString)") { await prepare() }
         .onDisappear {
-            player?.pause()
-            player = nil
+            releasePlayer()
         }
+    }
+
+    private func releasePlayer() {
+        player?.pause()
+        player = nil
+        if let temporaryVideo { StorageNetwork.removeTemp(temporaryVideo) }
+        temporaryVideo = nil
     }
 
     @MainActor
     private func prepare() async {
+        let generation = env.session.sessionGeneration
         loading = true
         failed = false
-        player?.pause()
-        player = nil
+        releasePlayer()
         guard let url = StorageURLs.resolve(urlString) else {
             loading = false
             failed = true
             return
         }
-        let isSite = url.host?.lowercased() == AppConfig.serverOrigin.host?.lowercased()
+        let isSite = AppConfig.isSameOrigin(url)
         if isSite {
-            if let token = await env.session.validAccessToken() {
+            let token = await env.session.validAccessToken()
+            guard !Task.isCancelled, env.session.sessionGeneration == generation else { return }
+            if let token {
                 let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
                 let item = AVPlayerItem(asset: asset)
                 let created = AVPlayer(playerItem: item)
@@ -473,7 +510,11 @@ struct StorageVideoPlayer: View {
                     urlString: url.absoluteString,
                     fileName: name.isEmpty ? "video.mp4" : name
                 )
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled else {
+                    StorageNetwork.removeTemp(local)
+                    return
+                }
+                temporaryVideo = local
                 let created = AVPlayer(url: local)
                 player = created
                 loading = false

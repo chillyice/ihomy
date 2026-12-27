@@ -6,6 +6,18 @@ import org.junit.Test
 
 class PublicShareLinksTest {
     @Test
+    fun keepsPhotoSelectionSeparateFromPublicAlbumCredentials() {
+        assertEquals(
+            PublicShareTarget.Album("a", "sk3"),
+            parsePublicShareLink("ihomy://album/shared/a?source=chat&p=sk3"),
+        )
+        assertEquals(
+            PublicShareTarget.Album("a"),
+            parsePublicShareLink("https://ihomy.top/album/shared/a?p=%2F"),
+        )
+    }
+
+    @Test
     fun parsesHealthShareLinksForWebAndCustomSchemes() {
         assertEquals(
             PublicShareTarget.Health("tok_123"),

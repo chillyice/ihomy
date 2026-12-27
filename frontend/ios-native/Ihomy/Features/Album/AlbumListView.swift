@@ -33,7 +33,8 @@ struct AlbumListView: View {
     @State private var toast = AlbumToastState()
     @State private var swallowUntil = Date.distantPast
 
-    init() {
+    init(initialCascade: Bool = false) {
+        _showCascade = State(initialValue: initialCascade)
         _viewMode = State(initialValue: AlbumMemory.viewMode("album"))
     }
 
@@ -385,11 +386,11 @@ struct AlbumListView: View {
     }
 
     private func albumGrid(palette: ThemePalette) -> some View {
-        let spacing: CGFloat = mobile ? 10 : (palette.isWarm ? 18 : 16)
+        let spacing: CGFloat = palette.isWarm ? 18 : (mobile ? 10 : 16)
         let columns: [GridItem] = mobile
             ? [
-                GridItem(.flexible(), spacing: 10, alignment: .top),
-                GridItem(.flexible(), spacing: 10, alignment: .top)
+                GridItem(.flexible(), spacing: spacing, alignment: .top),
+                GridItem(.flexible(), spacing: spacing, alignment: .top)
             ]
             : [GridItem(.adaptive(minimum: 220, maximum: .infinity), spacing: spacing, alignment: .top)]
         return LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
@@ -433,6 +434,11 @@ struct AlbumListView: View {
             .onLongPressGesture(minimumDuration: 0.45, maximumDistance: 30) {
                 handleLongPress(album)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityAction { onAlbumClick(album) }
+            .accessibilityAction(named: Text("多选")) { handleLongPress(album) }
 
             if !selectMode && manageable {
                 HStack(spacing: 4) {
@@ -465,6 +471,7 @@ struct AlbumListView: View {
                 .padding(.bottom, 8)
             }
         }
+        .padding(palette.isWarm ? 20 : 0)
         .background {
             if selected {
                 shape.fill(palette.leafWash)
@@ -658,7 +665,7 @@ struct AlbumListView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
 
-        row
+        return row
     }
 
     // MARK: - 工具栏

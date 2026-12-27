@@ -2,10 +2,82 @@ package top.ihomy.app.nativeclient.features
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import top.ihomy.app.nativeclient.core.parsePublicShareLink
 import top.ihomy.app.nativeclient.features.main.NativeRoute
 import top.ihomy.app.nativeclient.features.main.NativeRoutes
 
 class NativeRoutesTest {
+    @Test
+    fun publicLinksKeepMemberNavigationWithoutUpgradingToPrivateRoutes() {
+        for ((url, path) in listOf(
+            "ihomy://album/shared/qa_token?p=sk3" to "/album/shared/qa_token?p=sk3",
+            "ihomy-app:///health/shared/test_1" to "/health/shared/test_1",
+            "https://ihomy.top/album/shared/qa_token" to "/album/shared/qa_token",
+        )) {
+            assertEquals(route(path), NativeRoutes.forPublicShare(requireNotNull(parsePublicShareLink(url))))
+        }
+        val callback = "/storage/baidu/callback?error=access_denied"
+        assertEquals(NativeRoute.Web(callback, "百度网盘授权"), route(callback))
+    }
+
+    @Test
+    fun shortcutsUseWebPrecedenceAndDoNotReplayOnBack() {
+        assertEquals(NativeRoute.Book("loan", "new"), route("/book?tab=loan&voice=1&new=1"))
+        assertEquals(NativeRoute.Book(null, "voice"), route("/book?voice=1"))
+        assertEquals(NativeRoute.Book(), route("/book?new=0&voice=true"))
+        assertEquals(NativeRoute.Wish(true), route("/wish?shopping=1"))
+        assertEquals("TASK", (route("/plan?tab=plan&type=TASK") as NativeRoute.SchedulePage).type)
+        val stack = mutableListOf<NativeRoute>(NativeRoute.Book())
+        NativeRoutes.push(stack, route("/book?voice=1"))
+        NativeRoutes.push(stack, route("/book?voice=1"))
+        assertEquals(listOf(NativeRoute.Book(null, "voice", 2)), stack)
+        NativeRoutes.push(stack, route("/wish?shopping=1"))
+        NativeRoutes.push(stack, route("/wish?shopping=1"))
+        NativeRoutes.push(stack, route("/settings"))
+        assertEquals(listOf(NativeRoute.Book("book"), NativeRoute.Wish(), NativeRoute.Settings()), stack)
+    }
+
+    @Test
+    fun cascadeIsReopenedOnNewLinkButNotOnBack() {
+        val stack = mutableListOf(route("/album"))
+        NativeRoutes.push(stack, route("/cascade"))
+        NativeRoutes.push(stack, route("/album?cascade=1"))
+        assertEquals(listOf(NativeRoute.AlbumList(openCascade = true, activation = 2)), stack)
+        NativeRoutes.push(stack, route("/settings"))
+        assertEquals(listOf(route("/album"), route("/settings")), stack)
+        stack.removeAt(stack.lastIndex)
+        NativeRoutes.push(stack, route("/cascade"))
+        NativeRoutes.push(stack, route("/album"))
+        assertEquals(listOf(route("/album")), stack)
+    }
+
+    @Test
+    fun memberTabsShareOneBackStackEntry() {
+        val stack = mutableListOf<NativeRoute>(NativeRoute.Members)
+        NativeRoutes.push(stack, route("/tree"))
+        assertEquals(listOf(NativeRoute.Tree), stack)
+        NativeRoutes.push(stack, route("/member"))
+        assertEquals(listOf(NativeRoute.Members), stack)
+    }
+
+    @Test
+    fun privacyLinksResolveToAccountAppropriatePanel() {
+        assertEquals(NativeRoute.Settings("privacy"), route("/privacy?review=1"))
+        assertEquals("/ops?tab=review", (NativeRoutes.routeFor("/privacy?review=1", "", isOps = true) as NativeRoute.Web).path)
+        assertEquals("/ops?tab=privacy", (NativeRoutes.routeFor("/privacy", "", pureOps = true) as NativeRoute.Web).path)
+    }
+
+    @Test
+    fun standaloneProductsRetainTheirOwnShell() {
+        for (page in listOf("/kada", "/bit_pouch", "/wallpaper#faq", "/bit-pouch/tools", "/bit-pouch/tools/time?q=1")) {
+            assertEquals(page, true, NativeRoutes.isStandalone(page))
+            assertEquals(page, true, NativeRoutes.isImmersive(page))
+        }
+        for (page in listOf("/app", "/games", "/bit-pouch/tools-extra", "/settings")) {
+            assertEquals(page, false, NativeRoutes.isStandalone(page))
+        }
+    }
+
     @Test
     fun hidesNavigationOnlyForGameStagesAndImmersiveTools() {
         for (path in listOf("/games", "/games/room/15", "/games/match/4", "/tools", "/tools/gba-manual")) {
@@ -59,11 +131,13 @@ class NativeRoutesTest {
 
     @Test
     fun existingNativePagesStayMapped() {
-        assertEquals(NativeRoute.Announcement, route("/announcement"))
+        assertEquals(NativeRoute.Announcement(), route("/announcement"))
+        assertEquals(NativeRoute.Announcement("3", "7"), route("/announcement?hid=3&home_id=7"))
+        assertEquals(NativeRoute.MePage, route("/me"))
         assertEquals(NativeRoute.Points, route("/points"))
         assertEquals(NativeRoute.Achievements, route("/achievements"))
         assertEquals(NativeRoute.Recycle, route("/recycle"))
-        assertEquals(NativeRoute.Wish, route("/wish"))
+        assertEquals(NativeRoute.Wish(), route("/wish"))
     }
 
     @Test
@@ -104,7 +178,8 @@ class NativeRoutesTest {
         assertEquals(NativeRoute.Health("sleep", "HEART_RATE"), route("/health?tab=sleep&metric=HEART_RATE"))
         assertEquals(NativeRoute.HealthShared("tok_123"), route("/health/shared/tok_123"))
         assertEquals(NativeRoute.Web("/health/shared/a/b", "健康报表"), route("/health/shared/a/b", "健康报表"))
-        assertEquals(NativeRoute.Item, route("/item"))
+        assertEquals(NativeRoute.Item(), route("/item"))
+        assertEquals(NativeRoute.Item(search = true, map = true), route("/item?focus=search&view=map"))
         assertEquals(NativeRoute.LibraryList(null), route("/library"))
         assertEquals(NativeRoute.LibraryList(12L), route("/library?book=12"))
         assertEquals(NativeRoute.LibraryEdit(null), route("/library/edit"))
@@ -117,6 +192,9 @@ class NativeRoutesTest {
         assertEquals(NativeRoute.AlbumList(openCascade = true), route("/album?cascade=1"))
         assertEquals(NativeRoute.AlbumList(openCascade = true), route("/cascade"))
         assertEquals(NativeRoute.AlbumShared("share_tok"), route("/album/shared/share_tok"))
+        assertEquals(NativeRoute.AlbumShared("a", "sk3"), route("/album/shared/a?p=sk3"))
+        assertEquals(NativeRoute.AlbumDetail(1L, "相册", "sk3"), route("/album/1?p=sk3", "相册"))
+        assertEquals(NativeRoute.AlbumShared("a"), route("/album/shared/a?p=%2F"))
         assertEquals(NativeRoute.Web("/album/shared/a/b", "相册分享"), route("/album/shared/a/b", "相册分享"))
         assertEquals(NativeRoute.AlbumDetail(5L, "相册"), route("/album/5"))
         assertEquals(NativeRoute.Tasks, route("/task"))
@@ -139,6 +217,11 @@ class NativeRoutesTest {
         assertEquals(NativeRoute.Music, route("/music"))
         assertEquals(NativeRoute.Cinema, route("/cinema"))
         assertEquals(NativeRoute.CinemaDetail(9L), route("/cinema/9"))
+        val work = "8bbcf103abcd0101b2b2b2b28bbcf103"
+        assertEquals(NativeRoute.CinemaMediaDetail(work), route("/cinema/$work"))
+        assertEquals(NativeRoute.CinemaMediaDetail("9", work), route("/cinema/9?ep=$work"))
+        assertEquals(NativeRoute.CinemaMediaDetail(work, "13"), route("/cinema/$work?ep=13"))
+        assertEquals(NativeRoute.CinemaMediaDetail(work), route("/cinema/$work?ep=wrong"))
         // 长尾子路径仍回落 WebView
         assertEquals(NativeRoute.Web("/kitchen/recipe/abc", "厨房"), route("/kitchen/recipe/abc", "厨房"))
         assertEquals(NativeRoute.Web("/tools/flash", "Flash"), route("/tools/flash", "Flash"))

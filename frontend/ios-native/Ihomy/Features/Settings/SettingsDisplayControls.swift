@@ -55,7 +55,7 @@ private struct SettingsLightGroup<Content: View>: View {
     }
 }
 
-private struct SettingsSliderField: View {
+struct SettingsSliderField: View {
     @Environment(AppEnvironment.self) private var env
     let label: String
     @Binding var value: Double
@@ -95,6 +95,7 @@ struct SettingsLightPrefs: Equatable {
     var lampMode = "auto"
     var lampTemp: Double = 30
     var lampBrightness: Double = 50
+    var lampIdleMinutes = 5
     var shadowEnabled = true
     var projectionStandard = "corrected"
     var shadowDepth: Double = 130
@@ -122,6 +123,8 @@ struct SettingsLightPrefs: Equatable {
         lampMode = ["auto", "on", "off"].contains(mode) ? mode : "auto"
         lampTemp = min(100, max(0, number("lampTemp", 30).rounded()))
         lampBrightness = min(100, max(0, number("lampBrightness", 50).rounded()))
+        let idle = number("lampIdleMinutes", 5)
+        lampIdleMinutes = idle.isFinite ? Int(min(120, max(1, idle.rounded()))) : 5
         shadowEnabled = bool("shadowEnabled", true)
         projectionStandard = object["projectionStandard"] as? String == "real" ? "real" : "corrected"
         shadowDepth = min(200, max(0, number("shadowDepth", 130).rounded()))
@@ -141,6 +144,7 @@ struct SettingsLightPrefs: Equatable {
             "lampMode": lampMode,
             "lampTemp": lampTemp,
             "lampBrightness": lampBrightness,
+            "lampIdleMinutes": lampIdleMinutes,
             "shadowEnabled": shadowEnabled,
             "projectionStandard": projectionStandard,
             "shadowDepth": shadowDepth,
@@ -159,12 +163,12 @@ struct SettingsLightPrefs: Equatable {
 struct SettingsLightCard: View {
     @Environment(AppEnvironment.self) private var env
     @State private var prefs = SettingsLightPrefs.load()
-    @State private var idleMinutes = 5
+    @State private var showLighting = false
 
     private var idleBinding: Binding<Int> {
         Binding(
-            get: { idleMinutes },
-            set: { idleMinutes = min(120, max(1, $0)) }
+            get: { prefs.lampIdleMinutes },
+            set: { prefs.lampIdleMinutes = min(120, max(1, $0)) }
         )
     }
 
@@ -181,18 +185,19 @@ struct SettingsLightCard: View {
                         }
                     ))
                     .labelsHidden()
+                    .accessibilityLabel("开启光影效果")
                     .tint(palette.brand)
                     Text("开启光影效果")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(palette.text)
                     Spacer(minLength: 0)
                 }
-                SettingsTipText(text: "关闭后不显示氛围色块、台灯、阴影与天气光影;各项偏好会保留。")
+                SettingsTipText(text: "关闭后不显示氛围色块、台灯、阴影与天气光影，各项偏好会保留。")
 
                 if prefs.effectsEnabled {
                     if env.theme.theme != .warm {
                         SettingsLightGroup(title: "背景效果") {
-                            lightSwitch(title: "背景色块", hint: "关闭后色块不再飘动", keyPath: \.blobsEnabled)
+                            lightSwitch(title: "背景色块", hint: "在背景边缘叠加柔和的氛围色", keyPath: \.blobsEnabled)
                             lightSwitch(title: "毛玻璃效果", hint: "关闭后改用不透明背景，更省性能", keyPath: \.glassEnabled)
                         }
                     }
@@ -252,43 +257,35 @@ struct SettingsLightCard: View {
                         HStack(spacing: 10) {
                             Toggle("", isOn: $prefs.weatherEffectEnabled)
                                 .labelsHidden()
+                                .accessibilityLabel("天气效果")
                                 .tint(palette.brand)
                             Text("天气效果")
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundStyle(palette.text)
                             Spacer(minLength: 0)
                         }
-                        SettingsTipText(text: "按真实天气显示光柱与雨雪")
+                        SettingsTipText(text: "按当地天气调整天光、云影与雨雪。")
                     }
 
                     SettingsLightGroup(title: "预览与测试") {
                         HStack(spacing: 8) {
-                            Button {
-                                // 原生端尚未提供光影测试路由。
-                            } label: {
-                                Text("光影测试")
-                            }
-                            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                            .disabled(true)
-                            .opacity(0.5)
-
-                            Button {
-                                // 原生端尚未提供 3D 光影实验台。
-                            } label: {
+                            Button("光影测试") { showLighting = true }
+                                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                            NavigationLink(value: NativeRoute.web(path: "/tools/light-lab", title: "光影实验台")) {
                                 Text("光影实验台")
                             }
                             .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                            .disabled(true)
-                            .opacity(0.5)
                         }
-                        SettingsTipText(text: "光影测试会回到首页并拉起控制台,时间/天气/台灯/阴影/夜灯都能当场调;光影实验台是 3D 太阳与真实阴影试验场。")
-                        SettingsTipText(text: "原生端暂未接入光影测试与 3D 实验台；本页设置会写入本机光影偏好。")
+                        SettingsTipText(text: "光影测试可预览不同时刻、天气和灯光，不会更改当前偏好。实验台提供 3D 太阳与阴影模拟。")
                     }
                 }
             }
         }
         .onChange(of: prefs) { _, newValue in
             newValue.save()
+        }
+        .sheet(isPresented: $showLighting) {
+            NativeLightingPreview(prefs: prefs)
         }
     }
 
@@ -355,12 +352,32 @@ enum AutomaticDisplayRules {
 /// 只记录交互时间，不识别具体按键、不接管触摸，避免干扰列表滚动和边缘返回。
 private final class DisplayInputRecognizer: UIGestureRecognizer {
     var activity: (() -> Void)?
+    var tap: ((CGPoint) -> Void)?
+    weak var coordinateView: UIView?
+    private var origin: CGPoint?
+    private var started: TimeInterval = 0
+
     override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { activity?() }
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { activity?() }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        activity?()
+        guard tap != nil, let touch = touches.first, event.allTouches?.count == 1 else { origin = nil; return }
+        origin = touch.location(in: coordinateView)
+        started = touch.timestamp
+    }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        activity?()
+        if let origin, let touch = touches.first {
+            let p = touch.location(in: coordinateView)
+            if hypot(p.x - origin.x, p.y - origin.y) > 10 { self.origin = nil }
+        }
+    }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         activity?()
+        if let origin, let touch = touches.first, touch.timestamp - started < 0.35 {
+            tap?(origin)
+        }
+        origin = nil
         state = .failed
     }
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent) {
@@ -372,6 +389,7 @@ private final class DisplayInputRecognizer: UIGestureRecognizer {
 private struct DisplayInputMonitor: UIViewRepresentable {
     let activity: () -> Void
     var attach: (UIWindow?) -> Void = { _ in }
+    var tap: ((CGPoint) -> Void)? = nil
 
     final class Host: UIView {
         let input = DisplayInputRecognizer()
@@ -400,17 +418,22 @@ private struct DisplayInputMonitor: UIViewRepresentable {
         host.input.delaysTouchesEnded = false
         host.hover.cancelsTouchesInView = false
         host.input.activity = activity
+        host.input.tap = tap
+        host.input.coordinateView = host
         host.attach = attach
         return host
     }
 
     func updateUIView(_ host: Host, context: Context) {
         host.input.activity = activity
+        host.input.tap = tap
+        host.input.coordinateView = host
         host.attach = attach
     }
 
     static func dismantleUIView(_ host: Host, coordinator: ()) {
         host.input.activity = nil
+        host.input.tap = nil
         host.attach = nil
         host.input.view?.removeGestureRecognizer(host.input)
         host.hover.view?.removeGestureRecognizer(host.hover)
@@ -425,6 +448,9 @@ struct AutomaticDisplayModifier: ViewModifier {
     @State private var keyboard = false
     @State private var showing: Cover?
     @State private var meter = Meter()
+    @State private var lightPrefs = SettingsLightPrefs.load()
+    @State private var lightIdle = false
+    @State private var paw = NativePawSignal()
 
     private enum Cover: String, Identifiable {
         case morning, saver
@@ -463,6 +489,16 @@ struct AutomaticDisplayModifier: ViewModifier {
         )
     }
 
+    private var showLight: Bool {
+        guard MobileLightEffects.isAvailable, lightPrefs.effectsEnabled, showing == nil,
+              scenePhase == .active, env.session.isLoggedIn, env.session.user?.role != "OPS",
+              !env.session.mustChangePassword, env.hostedPath == nil, !env.mobileTabs.editorOpen,
+              !env.appLock.requiresLock(for: env.session.user?.id) else { return false }
+        let route = location.0
+        if case .web = route { return false }
+        return NativeLighting.visible(on: route?.mobileWebPath ?? "/")
+    }
+
     private var canPresent: Bool {
         guard let window = meter.window, window.isKeyWindow,
               window.rootViewController?.presentedViewController == nil,
@@ -480,7 +516,38 @@ struct AutomaticDisplayModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(DisplayInputMonitor(activity: { meter.reset() }, attach: { meter.window = $0 }))
+            .environment(\.ihomyGlassEnabled, !MobileLightEffects.isAvailable || (lightPrefs.effectsEnabled && lightPrefs.glassEnabled))
+            .background(DisplayInputMonitor(activity: {
+                meter.reset()
+                if lightIdle { lightIdle = false }
+            }, attach: { meter.window = $0 }, tap: { point in
+                guard showing == nil, !keyboard, scenePhase == .active, env.hostedPath == nil,
+                      meter.window?.rootViewController?.presentedViewController == nil,
+                      NativeWindowDesk.shared.state.enabled, !env.mobileTabs.editorOpen, env.session.isLoggedIn,
+                      env.session.user?.role != "OPS", !env.appLock.requiresLock(for: env.session.user?.id),
+                      NativeLighting.visible(on: location.0?.mobileWebPath ?? "/") else { return }
+                if case .web = location.0 { return }
+                paw.show(point)
+            }))
+            .overlay {
+                NativePawOverlay(signal: paw)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .overlay {
+                if showLight {
+                    NativeLighting(prefs: lightPrefs, idle: $lightIdle, lastActivity: { meter.last },
+                               routePath: location.0?.mobileWebPath ?? "/")
+                        .id(env.session.familyScopeKey)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+                let current = SettingsLightPrefs.load()
+                if current != lightPrefs { lightPrefs = current }
+            }
             .onPreferenceChange(AutomaticDisplayRootKey.self) { mobileRoot = $0 }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
@@ -738,7 +805,9 @@ private struct SettingsMorningEditorSheet: View {
 
                             SettingsDashedDivider()
 
-                            SettingsCheckRow(title: "天气动效", isOn: $prefs.animation)
+                            SettingsCheckRow(title: "天气动效", isOn: Binding(
+                    get: { prefs.animation }, set: { prefs.animation = $0 }
+                ))
                             SettingsTipText(text: "关闭后将静态显示当前天气场景。")
 
                             SettingsDashedDivider()

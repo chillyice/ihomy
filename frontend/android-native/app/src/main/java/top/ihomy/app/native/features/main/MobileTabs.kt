@@ -1,7 +1,6 @@
 package top.ihomy.app.nativeclient.features.main
 
 import android.content.Context
-import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.serialization.Serializable
+import top.ihomy.app.nativeclient.features.home.HomePrefs
 import org.json.JSONArray
 import top.ihomy.app.nativeclient.AppEnvironment
 import top.ihomy.app.nativeclient.core.design.EpGlyph
@@ -144,22 +143,16 @@ fun resolveMobileTab(code: String, candidates: List<MobileTabItem>): MobileTabIt
     }
 }
 
-@Serializable
-private data class UserPrefPayload(val key: String, val value: String)
-
 @Stable
 class MobileTabsState(
-    private val prefs: SharedPreferences,
-    private val api: top.ihomy.app.nativeclient.core.net.ApiClient?,
+    private val context: Context,
+    private val env: AppEnvironment,
+    private val userId: Long?,
 ) {
-    var storedCodes by mutableStateOf(parseMobileTabs(prefs.getString(MOBILE_TABS_LOCAL_KEY, null)))
+    var storedCodes by mutableStateOf(parseMobileTabs(HomePrefs.read(context, MOBILE_TABS_LOCAL_KEY, userId)))
         private set
     var editorOpen by mutableStateOf(false)
-    var uploadTick by mutableIntStateOf(0)
-        private set
-    private var synced = false
-
-    private fun unsyncedKey() = "ihomy:pref:unsynced:$MOBILE_TABS_LOCAL_KEY"
+    private var touched = false
 
     fun normalized(candidates: List<MobileTabItem>): List<String> =
         normalizeMobileTabs(storedCodes, candidates.map { it.code })
@@ -184,77 +177,31 @@ class MobileTabsState(
 
     fun save(next: List<String>, candidates: List<MobileTabItem>) {
         val normalized = normalizeMobileTabs(next, candidates.map { it.code })
+        touched = true
         storedCodes = normalized
-        val raw = serializeMobileTabs(normalized)
-        prefs.edit()
-            .putString(MOBILE_TABS_LOCAL_KEY, raw)
-            .putBoolean(unsyncedKey(), true)
-            .apply()
-        uploadTick++
+        HomePrefs.saveLocalAndRemote(
+            context, env.scope, env, MOBILE_TABS_LOCAL_KEY, MOBILE_TABS_SERVER_KEY,
+            serializeMobileTabs(normalized), userId, debounceMillis = 400,
+        )
     }
 
     fun reset(candidates: List<MobileTabItem>) = save(DEFAULT_MOBILE_TABS, candidates)
 
-    private suspend fun pushRaw(raw: String) {
-        val client = api ?: return
-        try {
-            client.put<Unit, UserPrefPayload>("/user-pref", UserPrefPayload(MOBILE_TABS_SERVER_KEY, raw))
-            prefs.edit().putBoolean(unsyncedKey(), false).apply()
-        } catch (_: Exception) {
-            prefs.edit().putBoolean(unsyncedKey(), true).apply()
-        }
-    }
-
-    /** 跟账号偏好对齐:服务端有值以服务端为准;服务端没有而本机有就交上去;失败下次再试 */
     suspend fun syncWithServer() {
-        val client = api ?: return
-        if (synced) return
-        val map = runCatching { client.get<Map<String, String>>("/user-pref") }.getOrNull() ?: return
-        val remoteRaw = map[MOBILE_TABS_SERVER_KEY]
-        val localRaw = prefs.getString(MOBILE_TABS_LOCAL_KEY, null)
-        val unsynced = prefs.getBoolean(unsyncedKey(), false)
-        when {
-            localRaw == null && remoteRaw != null -> {
-                parseMobileTabs(remoteRaw)?.let { parsed ->
-                    storedCodes = parsed
-                    prefs.edit().putString(MOBILE_TABS_LOCAL_KEY, remoteRaw).apply()
-                }
-            }
-            localRaw != null && remoteRaw == null -> pushRaw(localRaw)
-            localRaw != null && remoteRaw != null && localRaw != remoteRaw -> {
-                if (unsynced) {
-                    pushRaw(localRaw)
-                } else {
-                    parseMobileTabs(remoteRaw)?.let { parsed ->
-                        storedCodes = parsed
-                        prefs.edit().putString(MOBILE_TABS_LOCAL_KEY, remoteRaw).apply()
-                    }
-                }
-            }
+        val remote = HomePrefs.syncRemote(context, env, MOBILE_TABS_LOCAL_KEY, MOBILE_TABS_SERVER_KEY, userId) {
+            parseMobileTabs(it) != null
         }
-        synced = true
-    }
-
-    suspend fun pushLocal() {
-        val raw = prefs.getString(MOBILE_TABS_LOCAL_KEY, null) ?: return
-        if (prefs.getBoolean(unsyncedKey(), false)) pushRaw(raw)
+        if (!touched && remote != null) storedCodes = parseMobileTabs(remote)
     }
 }
 
 @Composable
 fun rememberMobileTabsState(env: AppEnvironment, loggedIn: Boolean): MobileTabsState {
-    val context = LocalContext.current
-    val state = remember {
-        MobileTabsState(
-            prefs = context.getSharedPreferences("ihomy_mobile", Context.MODE_PRIVATE),
-            api = env.api,
-        )
-    }
-    LaunchedEffect(loggedIn) {
+    val context = LocalContext.current.applicationContext
+    val userId = env.session.currentUserSnapshot()?.id
+    val state = remember(env, userId, env.session.sessionGeneration) { MobileTabsState(context, env, userId) }
+    LaunchedEffect(loggedIn, state) {
         if (loggedIn) state.syncWithServer()
-    }
-    LaunchedEffect(state.uploadTick) {
-        if (loggedIn && state.uploadTick > 0) state.pushLocal()
     }
     return state
 }

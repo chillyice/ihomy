@@ -3,7 +3,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
-import i18n, { ensureLocale } from './i18n'
+import i18n, { ensureLocale, selectLocale } from './i18n'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/main.css'
 // 命令式 API(ElMessage/ElMessageBox/ElNotification/ElLoading)不经过模板按需加载,
@@ -18,7 +18,7 @@ import { isNativeApp } from './utils/platform'
 import { hostSession, isHostedPage } from './native/hostSession'
 import { applyBootTokens, setBootTokens, useUserStore } from './stores/user'
 import { useAppIconStore } from './stores/appIcon'
-import { watchServiceWorkerUpdates } from './utils/chunkHeal'
+import { initialRouteStatus, retireHostedWorker, watchServiceWorkerUpdates } from './utils/chunkHeal'
 
 // 天气图标字体仅在天气面板/光照测试台用,异步加载不阻塞首屏
 import('qweather-icons/font/qweather-icons.css')
@@ -55,9 +55,19 @@ async function preloadNativeSession() {
 }
 
 async function boot() {
+  // 旧版 WebView 也装过站点的离线壳。只在首次挂载前切换到网络入口，避免刷新正在编辑的页面。
+  if (isHostedPage && (await retireHostedWorker(navigator.serviceWorker, location.origin))) {
+    window.location.reload()
+    return
+  }
+  if (import.meta.env.PROD && import.meta.env.MODE !== 'app' && !isHostedPage && window === window.top && 'serviceWorker' in navigator) {
+    const install = () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {})
+    if (document.readyState === 'complete') install()
+    else window.addEventListener('load', install, { once: true })
+  }
   // 预读失败也必须继续启动(否则整页空白,比游客态更糟)
   await preloadNativeSession()
-  const app = createApp(App)
+  const app = createApp(App, { initialRoute: initialRouteStatus(router) })
   app.use(createPinia())
   if (isHostedPage) {
     // 老版容器注入的资料不能带进新账号。凭证只保留在内存中。
@@ -75,9 +85,16 @@ async function boot() {
     useUserStore().$patch({ token: snapshot.accessToken, userInfo: snapshot.user })
     if (snapshot.appearance) {
       const { useThemeStore } = await import('./stores/theme')
-      useThemeStore().setPreference(snapshot.appearance, { sweep: false, persist: false })
+      // 语言和晨暮都以当前原生设置为准，不能把它们写入另一个浏览器会话。
+      const applyAppearance = ({ locale, ...appearance }) => {
+        useThemeStore().setPreference(appearance, { sweep: false, persist: false })
+        selectLocale(locale)
+      }
+      applyAppearance(snapshot.appearance)
       window.addEventListener('ihomy-appearance', ({ detail }) => {
-        if (detail) useThemeStore().setPreference(detail, { sweep: false, persist: false })
+        if (!detail) return
+        if (detail.locale === 'en') ensureLocale('en').catch(() => {})
+        applyAppearance(detail)
       })
     }
   }
@@ -101,7 +118,7 @@ async function boot() {
     app.mount('#app')
     // 常开页面(壁纸大屏/桌面壁纸)不会自己发现部署:SW 就绪后、回到前台、每半小时各要一次新清单,
     // 否则预缓存里的旧 index.html 会一直指向已删除的 chunk(自愈见 utils/chunkHeal.js)
-    watchServiceWorkerUpdates({ sw: navigator.serviceWorker, doc: document })
+    if (!isHostedPage && window === window.top) watchServiceWorkerUpdates({ sw: navigator.serviceWorker, doc: document })
   }
   if (i18n.global.locale.value === 'en') {
     const timeout = new Promise((resolve) => setTimeout(resolve, 1500))

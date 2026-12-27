@@ -185,6 +185,8 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
     }
 
     fun saveCirclePolicy(nextEnabled: Boolean, nextPolicy: String) {
+        val previousEnabled = circleEnabled
+        val previousPolicy = sharePolicy
         circleEnabled = nextEnabled
         sharePolicy = nextPolicy
         scope.launch {
@@ -198,6 +200,10 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                 )
                 context.toast("设置已保存")
             } catch (e: Exception) {
+                if (circleEnabled == nextEnabled && sharePolicy == nextPolicy) {
+                    circleEnabled = previousEnabled
+                    sharePolicy = previousPolicy
+                }
                 context.toast((e as? ApiError)?.userMessage ?: "保存失败")
             }
         }
@@ -290,7 +296,7 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
             EpField(label = "家庭分享链接") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EpInput(value = shareUrl, onValueChange = {}, modifier = Modifier.weight(1f), singleLine = true)
+                        EpInput(value = shareUrl, onValueChange = {}, readOnly = true, modifier = Modifier.weight(1f), singleLine = true)
                         EpButton(
                             text = "复制链接",
                             onClick = {
@@ -414,7 +420,7 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                                             askConfirm("解散", "确认解散「${c.string("name") ?: ""}」？圈内家庭都会被移出，通过它分享出去的内容会全部收回。") {
                                                 scope.launch {
                                                     try {
-                                                        env.api.delete<JsonElement>("/circle/$id")
+                                                        env.api.delete<Unit>("/circle/$id")
                                                         context.toast("亲友圈已解散")
                                                         refreshCircles()
                                                     } catch (e: Exception) {
@@ -432,7 +438,7 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                                             askConfirm("退出", "确认退出「${c.string("name") ?: ""}」？之后不再收到这个圈的新分享，已分享的内容会收回。") {
                                                 scope.launch {
                                                     try {
-                                                        env.api.post<JsonElement, JsonElement>("/circle/$id/leave", buildJsonObject {})
+                                                        env.api.post<Unit, JsonElement>("/circle/$id/leave", buildJsonObject {})
                                                         context.toast("已退出亲友圈")
                                                         refreshCircles()
                                                     } catch (e: Exception) {
@@ -455,7 +461,7 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                                                 askConfirm("移出", "确认把「$famName」移出这个圈？之后它看不到这个圈分享的内容。") {
                                                     scope.launch {
                                                         try {
-                                                            env.api.delete<JsonElement>("/circle/$id/family/${fam.long("familyId")}")
+                                                            env.api.delete<Unit>("/circle/$id/family/${fam.long("familyId")}")
                                                             context.toast("已移出")
                                                             refreshCircles()
                                                         } catch (e: Exception) {
@@ -765,7 +771,7 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
             HintText("把邀请码发给对方，7 天内有效；对方入圈后也看不到以前的分享。")
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EpInput(value = inviteCode, onValueChange = {}, modifier = Modifier.weight(1f), singleLine = true)
+                EpInput(value = inviteCode, onValueChange = {}, readOnly = true, modifier = Modifier.weight(1f), singleLine = true)
                 EpButton(
                     text = "复制",
                     onClick = {
@@ -794,7 +800,7 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                         val v = aliasValue.trim()
                         scope.launch {
                             try {
-                                env.api.put<JsonElement, JsonElement>("/circle/${c.long("id")}/alias", buildJsonObject { put("alias", v) })
+                                env.api.put<Unit, JsonElement>("/circle/${c.long("id")}/alias", buildJsonObject { put("alias", v) })
                                 context.toast("称呼已保存")
                                 aliasTarget = null
                                 refreshCircles()
@@ -828,7 +834,7 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                         joiningFamily = true
                         scope.launch {
                             try {
-                                env.api.post<JsonElement, JsonElement>("/auth/join", buildJsonObject { put("inviteCode", code) })
+                                env.api.post<Unit, JsonElement>("/auth/join", buildJsonObject { put("inviteCode", code) })
                                 showJoinFamily = false
                                 context.toast("已加入该家庭,可在上方切换到新家庭")
                                 loadFamilies()
@@ -863,10 +869,10 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                         scope.launch {
                             try {
                                 val created = env.api.post<JsonElement, JsonElement>("/family", buildJsonObject { put("name", n) }).asObject
-                                context.toast("家庭创建成功,已切换到新家庭")
                                 val id = created?.longOrNull("id")
                                 if (id != null) {
                                     env.session.switchFamily(id, true)
+                                    context.toast("家庭创建成功，已切换到新家庭")
                                     loadFamilies()
                                     val f = runCatching { env.api.get<JsonElement>("/family").asObject }.getOrNull()
                                     if (f != null) {
@@ -875,6 +881,9 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                                         coverImage = f.string("coverImage") ?: ""
                                         shareToken = f.string("shareToken") ?: ""
                                     }
+                                } else {
+                                    context.toast("家庭已创建，请在列表中选择家庭")
+                                    loadFamilies()
                                 }
                                 showCreateFamily = false
                             } catch (e: Exception) {

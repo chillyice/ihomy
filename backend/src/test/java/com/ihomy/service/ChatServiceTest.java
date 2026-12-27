@@ -1,10 +1,12 @@
 package com.ihomy.service;
 
 import com.ihomy.common.BizException;
+import com.ihomy.entity.ChatMessage;
 import com.ihomy.entity.ChatRead;
 import com.ihomy.entity.SysUserRole;
 import com.ihomy.mapper.ChatDmMessageMapper;
 import com.ihomy.mapper.ChatMessageMapper;
+import com.ihomy.mapper.ChatMessageMapper.UnreadRange;
 import com.ihomy.mapper.ChatReadMapper;
 import com.ihomy.mapper.FamilyMapper;
 import com.ihomy.mapper.SysUserMapper;
@@ -23,11 +25,13 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
  * 聊天室房间准入与房间列表(Mockito 隔离数据库):
- * 本家直接放行、活跃亲友圈家庭放行、不连通/未绑定家庭一律 404;房间列表的未读数按最新 id − 已读游标。
+ * 本家直接放行、活跃亲友圈家庭放行、不连通/未绑定家庭一律 404;未读数仅统计当前房间已读游标之后的实际消息。
  */
 @ExtendWith(MockitoExtension.class)
 class ChatServiceTest {
@@ -129,7 +133,37 @@ class ChatServiceTest {
     }
 
     @Test
-    void roomsComputeUnreadFromLastAndCursor() {
+    void firstMessageWithLargeGlobalIdOnlyCountsOnce() {
+        ChatMessage last = new ChatMessage();
+        last.setId(73001L);
+        last.setFamilyId(FAMILY);
+        last.setSenderId(11L);
+        when(messageMapper.selectOne(any())).thenReturn(last);
+        when(messageMapper.countUnreadByRoom(List.of(new UnreadRange(FAMILY, 0, 73001))))
+                .thenReturn(List.of(Map.of("familyId", FAMILY, "unread", 1L)));
+
+        assertThat(service.unread(USER, FAMILY))
+                .containsEntry("lastMsgId", 73001L).containsEntry("unread", 1L);
+    }
+
+    @Test
+    void emptyRoomOrCursorPastLastDoesNotScanHistory() {
+        ChatMessage last = new ChatMessage();
+        last.setId(80L);
+        last.setFamilyId(FAMILY);
+        last.setSenderId(11L);
+        ChatRead read = new ChatRead();
+        read.setLastReadMsgId(120L);
+        when(messageMapper.selectOne(any())).thenReturn(null, last);
+        when(readMapper.selectOne(any())).thenReturn(read);
+
+        assertThat(service.unread(USER, FAMILY)).containsEntry("lastMsgId", 0L).containsEntry("unread", 0L);
+        assertThat(service.unread(USER, FAMILY)).containsEntry("lastMsgId", 80L).containsEntry("unread", 0L);
+        verify(messageMapper, never()).countUnreadByRoom(any());
+    }
+
+    @Test
+    void roomsCountMessagesWithinEachRoomInOneQuery() {
         Map<String, Object> own = new LinkedHashMap<>();
         own.put("familyId", FAMILY);
         own.put("familyName", "本家");
@@ -151,10 +185,15 @@ class ChatServiceTest {
         read.setLastReadMsgId(100L);
         when(readMapper.selectList(any())).thenReturn(List.of(read));
 
+        when(messageMapper.countUnreadByRoom(List.of(
+                new UnreadRange(FAMILY, 100, 120), new UnreadRange(PEER_FAMILY, 0, 8))))
+                .thenReturn(List.of(Map.of("familyId", FAMILY, "unread", 3L),
+                        Map.of("familyId", PEER_FAMILY, "unread", 1L)));
+
         List<Map<String, Object>> rooms = service.rooms(USER, FAMILY);
         assertThat(rooms).hasSize(2);
-        assertThat(rooms.get(0).get("unread")).isEqualTo(20L);
-        assertThat(rooms.get(1).get("unread")).isEqualTo(8L);
+        assertThat(rooms.get(0).get("unread")).isEqualTo(3L);
+        assertThat(rooms.get(1).get("unread")).isEqualTo(1L);
         assertThat(rooms.get(1).get("alias")).isEqualTo("爸妈");
     }
 }

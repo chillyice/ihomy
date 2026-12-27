@@ -5,7 +5,16 @@ import UIKit
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var env
 
+    private let initialTab: String?
     @State private var selected: SettingsPanelID?
+    @State private var requestedAnchor: String?
+    @State private var returnPanel: SettingsPanelID?
+
+    init(initialTab: String? = nil) {
+        self.initialTab = initialTab
+        _selected = State(initialValue: SettingsPanelID.resolve(initialTab))
+        _requestedAnchor = State(initialValue: SettingsPanelID.anchor(initialTab))
+    }
     @State private var family: FamilyInfo?
     @State private var familyLoading = false
     @State private var showLogoutConfirm = false
@@ -29,6 +38,17 @@ struct SettingsView: View {
         panels.filter { $0.group == group }
     }
 
+    private var activePanel: SettingsPanelID? {
+        if let selected, panels.contains(selected) { return selected }
+        return isMobile ? nil : .profile
+    }
+
+    private func openPanel(_ panel: SettingsPanelID?, rememberOrigin: Bool = false) {
+        returnPanel = rememberOrigin ? activePanel : nil
+        requestedAnchor = nil
+        selected = panel
+    }
+
     var body: some View {
         let palette = env.theme.palette
         Group {
@@ -39,10 +59,16 @@ struct SettingsView: View {
             }
         }
         .ihomyPageBackground(palette)
-        .navigationTitle(selected?.title ?? "设置")
+        .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            if selected == nil && !isMobile { selected = .profile }
+        .id(env.session.familyScopeKey)
+        .onChange(of: initialTab) { _, value in
+            openPanel(SettingsPanelID.resolve(value))
+            requestedAnchor = SettingsPanelID.anchor(value)
+        }
+        .task(id: env.session.familyScopeKey) {
+            family = nil
+            showLogoutConfirm = false
             await loadFamily()
         }
         .refreshable { await loadFamily() }
@@ -56,39 +82,36 @@ struct SettingsView: View {
 
     // MARK: - 手机布局
 
-    @ViewBuilder
     private func mobileBody(palette: ThemePalette) -> some View {
-        if let panel = selected {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    SettingsPanelBar(title: panel.title) {
-                        withAnimation(.easeOut(duration: 0.18)) { selected = nil }
+        SettingsDirectoryStack(panel: activePanel) {
+            LazyVStack(alignment: .leading, spacing: 22) {
+                SettingsDirectoryView(
+                    family: family,
+                    loading: familyLoading,
+                    panels: panels,
+                    isMobile: true,
+                    onOpen: { panel in
+                        withAnimation(.easeOut(duration: 0.18)) { openPanel(panel) }
+                    },
+                    onOpenFamilySettings: { openPanel(.family) }
+                )
+                logoutCard(palette: palette)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 20)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+        } detail: { panel in
+            panelScroll {
+                VStack(alignment: .leading, spacing: 12) {
+                    SettingsPanelBar(panel: panel) {
+                        withAnimation(.easeOut(duration: 0.18)) { openPanel(returnPanel) }
                     }
                     panelContent(panel)
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 10)
-                .padding(.bottom, 32)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
-            }
-        } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
-                    SettingsDirectoryView(
-                        family: family,
-                        loading: familyLoading,
-                        panels: panels,
-                        isMobile: true,
-                        onOpen: { panel in
-                            withAnimation(.easeOut(duration: 0.18)) { selected = panel }
-                        },
-                        onOpenFamilySettings: { selected = .family }
-                    )
-                    logoutCard(palette: palette)
-                }
-                .padding(.horizontal, 14)
-                .padding(.top, 10)
+                .padding(.horizontal, 12)
+                .padding(.top, 20)
                 .padding(.bottom, 32)
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
@@ -150,9 +173,9 @@ struct SettingsView: View {
             .frame(width: 190)
             .frame(maxHeight: .infinity, alignment: .top)
 
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    if let panel = selected {
+            panelScroll {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let panel = activePanel {
                         panelContent(panel)
                     } else {
                         SettingsDirectoryView(
@@ -160,8 +183,8 @@ struct SettingsView: View {
                             loading: familyLoading,
                             panels: panels,
                             isMobile: false,
-                            onOpen: { selected = $0 },
-                            onOpenFamilySettings: { selected = .family }
+                            onOpen: { openPanel($0) },
+                            onOpenFamilySettings: { openPanel(.family) }
                         )
                     }
                 }
@@ -180,19 +203,12 @@ struct SettingsView: View {
     }
 
     private func sidebarItem(_ panel: SettingsPanelID, palette: ThemePalette) -> some View {
-        let active = selected == panel
+        let active = activePanel == panel
         return Button {
-            selected = panel
+            openPanel(panel)
         } label: {
             HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill((active ? palette.brand : palette.textSecondary).opacity(active ? 0.16 : 0.08))
-                    Image(systemName: panel.icon)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(active ? palette.brand : palette.textSecondary)
-                }
-                .frame(width: 26, height: 26)
+                SettingsGlyph(panel: panel, size: 26)
                 Text(panel.title)
                     .font(.system(size: 13, weight: active ? .semibold : .regular))
                     .foregroundStyle(active ? palette.brand : palette.text)
@@ -207,13 +223,28 @@ struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
+    private func panelScroll<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
+        ScrollViewReader { reader in
+            ScrollView { content() }
+                .id(activePanel)
+                .task(id: requestedAnchor) {
+                    guard let anchor = requestedAnchor,
+                          SettingsPanelID.resolve(anchor) == activePanel else { return }
+                    // 滚动发生在动态卡片已参加首轮布局之后，切页时取消旧请求。
+                    try? await Task.sleep(nanoseconds: 120_000_000)
+                    guard !Task.isCancelled else { return }
+                    reader.scrollTo(anchor, anchor: .top)
+                }
+        }
+    }
+
     // MARK: - 面板内容
 
     @ViewBuilder
     private func panelContent(_ panel: SettingsPanelID) -> some View {
         switch panel {
         case .profile:
-            SettingsProfilePanel(onOpenPrivacy: { selected = .privacy })
+            SettingsProfilePanel(onOpenPrivacy: { openPanel(.privacy, rememberOrigin: true) })
         case .privacy:
             StoreAccountContent()
         case .health:
@@ -237,7 +268,7 @@ struct SettingsView: View {
         case .features:
             SettingsFeaturesPanel()
         case .capabilities:
-            SettingsDevicePanel(onOpenHealth: { selected = .health })
+            SettingsDevicePanel(onOpenHealth: { openPanel(.health, rememberOrigin: true) })
         case .client:
             SettingsClientPanel()
         }
@@ -263,9 +294,12 @@ struct SettingsView: View {
 
     private func loadFamily() async {
         guard env.session.state == .authenticated else { return }
+        let scope = env.session.familyScopeKey
         familyLoading = true
-        defer { familyLoading = false }
-        family = try? await env.api.get("/family")
+        let result: FamilyInfo? = try? await env.api.get("/family")
+        guard !Task.isCancelled, env.session.familyScopeKey == scope else { return }
+        familyLoading = false
+        if let result { family = result }
     }
 }
 
@@ -289,8 +323,8 @@ enum SettingsPanelGroup: CaseIterable, Hashable {
 
 enum SettingsPanelID: String, CaseIterable, Identifiable, Hashable {
     case profile
-    case privacy
     case health
+    case privacy
     case family
     case pointsRule
     case ai
@@ -305,10 +339,25 @@ enum SettingsPanelID: String, CaseIterable, Identifiable, Hashable {
 
     var id: String { rawValue }
 
+    private static let aliases: [String: SettingsPanelID] = [
+        "daily": .content, "weather": .content, "theme": .appearance,
+        "light": .appearance, "display": .appearance, "screensaver": .appearance,
+    ]
+
+    static func resolve(_ tab: String?) -> SettingsPanelID? {
+        guard let tab else { return nil }
+        return aliases[tab] ?? SettingsPanelID(rawValue: tab)
+    }
+
+    static func anchor(_ tab: String?) -> String? {
+        guard let tab, aliases[tab] != nil else { return nil }
+        return tab
+    }
+
     var title: String {
         switch self {
         case .profile: return "个人资料"
-        case .privacy: return "隐私与数据"
+        case .privacy: return "账号与家庭安全"
         case .health: return "健康数据"
         case .family: return "家庭设置"
         case .pointsRule: return "积分规则"
@@ -321,25 +370,6 @@ enum SettingsPanelID: String, CaseIterable, Identifiable, Hashable {
         case .features: return "功能开关"
         case .capabilities: return "权限与设备"
         case .client: return "手机客户端"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .profile: return "person.crop.circle"
-        case .privacy: return "hand.raised"
-        case .health: return "heart.text.square"
-        case .family: return "house"
-        case .pointsRule: return "star.circle"
-        case .ai: return "sparkles"
-        case .backup: return "square.and.arrow.up.on.square"
-        case .content: return "rectangle.grid.2x2"
-        case .media: return "play.rectangle"
-        case .storage: return "externaldrive"
-        case .appearance: return "paintbrush"
-        case .features: return "switch.2"
-        case .capabilities: return "checkmark.shield"
-        case .client: return "iphone"
         }
     }
 
@@ -363,8 +393,8 @@ enum SettingsPanelID: String, CaseIterable, Identifiable, Hashable {
     var directorySummary: String {
         switch self {
         case .profile: return "昵称、头像、身份标签与登录密码"
-        case .privacy: return "账号协议、安全守护、数据导出与注销"
-        case .health: return "上报令牌、隐私同意与数据导出"
+        case .privacy: return "查看隐私协议、管理监护授权与个人数据"
+        case .health: return "隐私与数据"
         case .family: return "家庭信息、亲友圈与分享管理"
         case .pointsRule: return "各功能积分开关与分值"
         case .ai: return "模型池与功能绑定"
@@ -381,6 +411,23 @@ enum SettingsPanelID: String, CaseIterable, Identifiable, Hashable {
 }
 
 // MARK: - 目录(手机列表 / 桌面概览)
+
+/// 保持目录在原来的滚动位置。详情打开后，隐藏的目录不再参与触摸和旁白导航。
+struct SettingsDirectoryStack<Directory: View, Detail: View>: View {
+    let panel: SettingsPanelID?
+    @ViewBuilder let directory: () -> Directory
+    @ViewBuilder let detail: (SettingsPanelID) -> Detail
+
+    var body: some View {
+        ZStack {
+            ScrollView { directory() }
+                .opacity(panel == nil ? 1 : 0)
+                .allowsHitTesting(panel == nil)
+                .accessibilityHidden(panel != nil)
+            if let panel { detail(panel) }
+        }
+    }
+}
 
 struct SettingsDirectoryView: View {
     @Environment(AppEnvironment.self) private var env
@@ -400,231 +447,197 @@ struct SettingsDirectoryView: View {
         let orderedGroups: [SettingsPanelGroup] = isMobile
             ? [.family, .account, .content, .device]
             : [.account, .family, .content, .device]
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 24) {
             ForEach(orderedGroups, id: \.self) { group in
                 let items = panels(in: group)
                 if !items.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 10) {
                             Text(group.title)
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(palette.textSecondary)
-                            Rectangle()
-                                .fill(palette.line)
-                                .frame(height: 1)
+                            Rectangle().fill(palette.line).frame(height: 1)
                         }
-                        if group == .family {
-                            familyEntries(items, palette: palette)
-                        } else if group == .account {
-                            accountEntries(items, palette: palette)
-                        } else {
-                            VStack(spacing: 0) {
-                                ForEach(Array(items.enumerated()), id: \.element) { index, item in
-                                    directoryRow(item, palette: palette)
-                                    if index < items.count - 1 {
-                                        Rectangle().fill(palette.line).frame(height: 1).padding(.leading, 48)
-                                    }
-                                }
-                            }
-                            .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-                            .warmPaperSurfaceIfWarm(palette)
-                        }
+                        entries(group, items, palette: palette)
                     }
                 }
             }
         }
+    }
+
+    private func entries(_ group: SettingsPanelGroup, _ items: [SettingsPanelID], palette: ThemePalette) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return VStack(spacing: 0) {
+            switch group {
+            case .family:
+                familyEntries(items, palette: palette)
+            case .account:
+                accountEntries(items, palette: palette)
+            case .content, .device:
+                ForEach(items) { item in
+                    directoryRow(item, palette: palette)
+                }
+            }
+        }
+        .background(WarmPaperSurfaceBackground(palette: palette))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(palette.border, lineWidth: 1).allowsHitTesting(false))
+        .shadow(color: palette.text.opacity(group == .family ? 0.09 : 0), radius: 8, y: 4)
+    }
+
+    // 所有入口共用同一个可操作按钮，文字、插图和空白处都可点击。
+    private func entry<Label: View>(_ item: SettingsPanelID, @ViewBuilder label: () -> Label) -> some View {
+        Button {
+            if item == .family { onOpenFamilySettings() } else { onOpen(item) }
+        } label: {
+            label().contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings.open.\(item.rawValue)")
     }
 
     @ViewBuilder
     private func familyEntries(_ items: [SettingsPanelID], palette: ThemePalette) -> some View {
-        VStack(spacing: 8) {
-            familyCoverCard(palette: palette)
-            let otherItems = items.filter { $0 != .family }
-            if !otherItems.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(otherItems) { item in
-                        Button {
-                            onOpen(item)
-                        } label: {
-                            VStack(spacing: 6) {
-                                Image(systemName: item.icon)
-                                    .font(.system(size: 20, weight: .medium))
-                                    .foregroundStyle(palette.brand)
-                                Text(item.title)
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(palette.text)
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-    }
-
-    private func familyCoverCard(palette: ThemePalette) -> some View {
-        Button {
-            onOpenFamilySettings()
-        } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(family?.name?.isEmpty == false ? (family?.name ?? "我的家庭") : (loading ? "加载中…" : "我的家庭"))
-                        .font(.system(size: 21, weight: .bold))
-                        .foregroundStyle(palette.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                    if let description = family?.description, !description.isEmpty {
-                        Text(description)
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textSecondary)
+        if items.contains(.family) {
+            entry(.family) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(family?.name?.isEmpty == false ? (family?.name ?? "我的家庭") : (loading ? "加载中…" : "我的家庭"))
+                            .font(.system(size: 23, weight: .bold))
+                            .foregroundStyle(palette.text)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        HStack(spacing: 4) {
+                            Text("家庭设置")
+                            Image(systemName: "arrow.right").accessibilityHidden(true)
+                        }
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textSecondary)
                     }
-                    Text("家庭设置 →")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.leafInk)
-                        .padding(.top, 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    SettingsGlyph(panel: .family, size: 68)
+                        .frame(width: 78, height: 78)
+                        .background(RadialGradient(colors: [palette.card, .clear],
+                                                   center: .center, startRadius: 0, endRadius: 39))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                coverArt(palette: palette)
-            }
-            .padding(14)
-            .frame(minHeight: 106)
-            .background {
-                ZStack {
-                    palette.card
-                    if palette.isWarm {
-                        palette.green.opacity(0.22)
-                        Image("AlbumBookcloth")
-                            .resizable(resizingMode: .tile)
-                            .blendMode(.softLight)
-                        LinearGradient(colors: [palette.green.opacity(0.15), .clear], startPoint: .leading, endPoint: .trailing)
+                .padding(.leading, 28)
+                .padding(.trailing, 18)
+                .padding(.vertical, 12)
+                .frame(minHeight: 106)
+                .background {
+                    ZStack {
+                        palette.card
+                        palette.green.opacity(0.26)
+                        if palette.isWarm {
+                            Image("AlbumBookcloth").resizable(resizingMode: .tile).blendMode(.softLight)
+                            LinearGradient(colors: [.clear, palette.card.opacity(0.28)], startPoint: .leading, endPoint: .trailing)
+                        }
                     }
                 }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: palette.isWarm ? 16 : 18, style: .continuous))
-            .overlay(alignment: .leading) {
-                Rectangle()
-                    .fill(palette.green.opacity(0.55))
-                    .frame(width: 7)
-            }
-            .overlay(RoundedRectangle(cornerRadius: palette.isWarm ? 16 : 18, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-            .warmShadow(palette)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func coverArt(palette: ThemePalette) -> some View {
-        ZStack {
-            Circle().fill(palette.card.opacity(0.9))
-            if let cover = family?.coverImage, !cover.isEmpty {
-                RemoteImage(path: cover, contentMode: .fill)
-                    .frame(width: 72, height: 72)
-                    .clipShape(Circle())
-            } else {
-                Text(String((family?.name?.prefix(1)).map(String.init) ?? "家"))
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(palette.brand)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(palette.green.opacity(0.5)).frame(width: 9)
+                        .shadow(color: palette.border, radius: 3, x: 2)
+                }
             }
         }
-        .frame(width: 72, height: 72)
-        .overlay(Circle().strokeBorder(palette.border, lineWidth: 1))
+        let admin = items.filter { $0 != .family }
+        if !admin.isEmpty {
+            HStack(spacing: 0) {
+                ForEach(admin) { item in
+                    entry(item) {
+                        VStack(spacing: 2) {
+                            SettingsGlyph(panel: item, size: 28)
+                            Text(item.title)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(palette.text)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 8)
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder
     private func accountEntries(_ items: [SettingsPanelID], palette: ThemePalette) -> some View {
         let primary = items.filter { $0 != .privacy }
-        let privacy = items.filter { $0 == .privacy }
-        VStack(spacing: 8) {
-            if !primary.isEmpty {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                    ForEach(primary) { item in
-                        Button {
-                            onOpen(item)
-                        } label: {
-                            HStack(alignment: .top, spacing: 8) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Image(systemName: item.icon)
-                                        .font(.system(size: 18, weight: .medium))
-                                        .foregroundStyle(palette.brand)
-                                    Text(item.title)
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(palette.text)
-                                    Text(item.directorySummary)
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(palette.textTertiary)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.leading)
-                                }
+        if !primary.isEmpty {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(primary) { item in
+                    entry(item) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(alignment: .top) {
+                                SettingsGlyph(panel: item, size: 36)
                                 Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(palette.textTertiary)
+                                arrow(palette)
                             }
-                            .padding(12)
-                            .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
-                            .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+                            copy(item, palette: palette)
                         }
-                        .buttonStyle(.plain)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
                 }
             }
-            ForEach(privacy) { item in
-                Button {
-                    onOpen(item)
-                } label: {
-                    directoryRow(item, palette: palette)
-                        .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-            }
+        }
+        if items.contains(.privacy) {
+            directoryRow(.privacy, palette: palette)
         }
     }
 
     private func directoryRow(_ item: SettingsPanelID, palette: ThemePalette) -> some View {
-        HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(palette.brand.opacity(0.1))
-                Image(systemName: item.icon)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(palette.brand)
+        entry(item) {
+            HStack(spacing: 12) {
+                SettingsGlyph(panel: item, size: 36)
+                copy(item, palette: palette)
+                Spacer(minLength: 4)
+                arrow(palette)
             }
-            .frame(width: 32, height: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(palette.text)
-                Text(item.directorySummary)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textTertiary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(palette.textTertiary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .contentShape(Rectangle())
+    }
+
+    private func copy(_ item: SettingsPanelID, palette: ThemePalette) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(item.title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.text)
+            Text(item == .profile ? (env.session.user?.displayName ?? item.directorySummary) : item.directorySummary)
+                .font(.system(size: 12))
+                .foregroundStyle(palette.textTertiary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+        }
+    }
+
+    private func arrow(_ palette: ThemePalette) -> some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(palette.textTertiary)
+            .accessibilityHidden(true)
     }
 }
 
-private extension View {
-    @ViewBuilder
-    func warmPaperSurfaceIfWarm(_ palette: ThemePalette) -> some View {
-        if palette.isWarm {
-            self.background(WarmPaperSurfaceBackground(palette: palette).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)))
-        } else {
-            self
-        }
+/// 由 settings-icons.mjs 按 SettingsPanelID 的顺序从 Web 原始 SVG 生成，跟随应用的明暗外观。
+struct SettingsGlyph: View {
+    @Environment(AppEnvironment.self) private var env
+    let panel: SettingsPanelID
+    let size: CGFloat
+
+    var body: some View {
+        let index = SettingsPanelID.allCases.firstIndex(of: panel) ?? 0
+        Image("SettingsSymbols")
+            .resizable()
+            .frame(width: size * 4, height: size * 4)
+            .offset(x: -CGFloat(index % 4) * size, y: -CGFloat(index / 4) * size)
+            .frame(width: size, height: size, alignment: .topLeading)
+            .clipped()
+            .environment(\.colorScheme, env.theme.mode == .dusk ? .dark : .light)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

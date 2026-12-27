@@ -36,6 +36,7 @@ export async function hostSession(action, sentToken = '') {
       }),
     ])
     if (action === 'logout') return null
+    if (action === 'back') return reply?.handled === true
     if (!reply?.accessToken || !reply.user?.id) throw new Error('Host session unavailable')
     return reply
   } finally {

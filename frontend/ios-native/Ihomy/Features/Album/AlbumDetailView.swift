@@ -6,9 +6,46 @@ import UniformTypeIdentifiers
 /// 分享链接只读入口:对应 Web `/album/shared/:token`,复用相册详情页令牌数据源。
 struct AlbumSharedView: View {
     let token: String
+    var photoShareId: String? = nil
 
     var body: some View {
-        AlbumDetailView(shareToken: token)
+        SharedAlbumBrowser(token: token, photoShareId: photoShareId)
+            .id("\(token)|\(photoShareId ?? "")")
+    }
+}
+
+/// 子相册仍以访客身份读取，返回时不再次打开已浏览的分享照片。
+private struct SharedAlbumBrowser: View {
+    let token: String
+    let photoShareId: String?
+    @State private var nested: [Int64] = []
+    @State private var openedChild = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !nested.isEmpty {
+                Button {
+                    if !nested.isEmpty { nested.removeLast() }
+                } label: {
+                    Label("返回上级相册", systemImage: "chevron.left")
+                        .frame(minHeight: 44)
+                }
+                .padding(.horizontal)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            AlbumDetailView(
+                albumId: nested.last,
+                shareToken: nested.isEmpty ? token : "",
+                photoShareId: openedChild ? nil : photoShareId,
+                sharedView: true,
+                onOpenAlbum: { id in
+                    guard id > 0, !nested.contains(id) else { return }
+                    openedChild = true
+                    nested.append(id)
+                }
+            )
+            .id(nested.last)
+        }
     }
 }
 
@@ -20,6 +57,7 @@ struct AlbumDetailView: View {
     let albumId: Int64?
     let shareToken: String
     let photoShareId: String?
+    let sharedView: Bool
     let inline: Bool
     let reloadToken: Int
     let externalToast: AlbumToastState?
@@ -38,6 +76,7 @@ struct AlbumDetailView: View {
     @State private var loadError = false
     @State private var loadSequence = 0
     @State private var refreshing = false
+    @State private var refreshTask: Task<Void, Never>?
     @State private var uploading = false
     @State private var uploadedCount = 0
     @State private var capturing = false
@@ -85,6 +124,7 @@ struct AlbumDetailView: View {
         albumId: Int64? = nil,
         shareToken: String = "",
         photoShareId: String? = nil,
+        sharedView: Bool = false,
         inline: Bool = false,
         reloadToken: Int = 0,
         toastState: AlbumToastState? = nil,
@@ -96,6 +136,7 @@ struct AlbumDetailView: View {
         self.albumId = albumId
         self.shareToken = shareToken
         self.photoShareId = photoShareId
+        self.sharedView = sharedView
         self.inline = inline
         self.reloadToken = reloadToken
         self.externalToast = toastState
@@ -115,15 +156,20 @@ struct AlbumDetailView: View {
     private var mobile: Bool { env.layout.isMobileLayout }
     private var token: String { shareToken }
     private var currentAlbumId: Int64? { albumId }
-    private var publicAccess: Bool { !loggedIn || !token.isEmpty }
+    private var publicAccess: Bool { sharedView || !loggedIn || !token.isEmpty }
     private var albumVisibility: String { album?.normalizedVisibility ?? "PUBLIC" }
     private var isMapped: Bool { album?.sourceDeviceId != nil }
     private var canSharePhotos: Bool { AlbumAccess.canSharePhotos(visibility: albumVisibility) }
-    private var shareBase: String { AlbumShareLink.base(token: album?.shareToken) }
+    private var shareBase: String {
+        guard albumVisibility == "PUBLIC" else { return "" }
+        return AlbumShareLink.base(token: album?.shareToken)
+    }
     private var canCapture: Bool { MobileQuickCapture.isCameraAvailable }
     private var canUpload: Bool { loggedIn && token.isEmpty && !isMapped && !readOnly }
     private var canTakePhoto: Bool { canCapture && loggedIn && token.isEmpty && !isMapped && !readOnly }
-    private var taskKey: String { "\(albumId.map(String.init) ?? "none")|\(shareToken)|\(photoShareId ?? "")" }
+    private var taskKey: String {
+        "\(env.session.sessionGeneration)|\(albumId.map(String.init) ?? "none")|\(shareToken)|\(photoShareId ?? "")"
+    }
 
     private var sharedFromText: String {
         guard let sharedFrom else { return "" }
@@ -209,7 +255,15 @@ struct AlbumDetailView: View {
         }
         .navigationTitle(navTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: taskKey) { await resetAndLoad() }
+        .task(id: taskKey) {
+            refreshTask?.cancel()
+            refreshTask = nil
+            await resetAndLoad()
+        }
+        .onDisappear {
+            refreshTask?.cancel()
+            refreshTask = nil
+        }
         .onChange(of: reloadToken) { _, _ in
             Task { await load() }
         }
@@ -265,7 +319,7 @@ struct AlbumDetailView: View {
     @ViewBuilder
     private func content(palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !inline && !mobile && !palette.isWarm {
+            if !sharedView && !inline && !mobile && !palette.isWarm {
                 detailBreadcrumb(palette: palette)
                     .padding(.bottom, 12)
             }
@@ -471,9 +525,10 @@ struct AlbumDetailView: View {
                 if !children.isEmpty {
                     AlbumViewToggle(mode: $childView, gridTitle: "方块视图", listTitle: "列表视图")
                 }
-                if isMapped && env.session.isOwner {
+                if isMapped && !readOnly && env.session.isOwner {
                     hButton("刷新", symbol: "arrow.clockwise", loading: refreshing, palette: palette, disabled: refreshing) {
-                        Task { await onRefresh() }
+                        guard !refreshing else { return }
+                        refreshTask = Task { await onRefresh() }
                     }
                 }
 
@@ -824,7 +879,7 @@ struct AlbumDetailView: View {
     }
 
     private func openChild(_ child: AlbumChild) {
-        if inline {
+        if inline || sharedView {
             onOpenAlbum?(child.id)
         } else {
             AlbumNavigator.push(.albumDetail(child.id), env: env)
@@ -1531,13 +1586,37 @@ struct AlbumDetailView: View {
 
     @MainActor
     private func onRefresh() async {
-        guard !refreshing, let id = currentAlbumId else { return }
+        guard !refreshing, !readOnly, env.session.isOwner, let id = currentAlbumId else { return }
         refreshing = true
         defer { refreshing = false }
         do {
-            let _: AlbumRefreshTask = try await env.api.post("/album/\(id)/refresh", body: EmptyBody())
-            toast.show("刷新已开始，完成后将通知你", style: .success)
+            let generation = env.session.sessionGeneration
+            let run: AlbumRefreshTask = try await env.api.post("/album/\(id)/refresh", body: EmptyBody())
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
+            guard let taskId = run.taskId else {
+                toast.show("未获得刷新任务编号，请重试", style: .error)
+                return
+            }
+            toast.show("刷新已开始", style: .success)
+            while !Task.isCancelled, generation == env.session.sessionGeneration, id == currentAlbumId {
+                let progress: StorageSyncProgress = try await env.api.get("/storage/sync/progress/\(taskId)")
+                guard !Task.isCancelled, generation == env.session.sessionGeneration, id == currentAlbumId else { return }
+                if progress.isDone {
+                    await load()
+                    guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
+                    toast.show(progress.message?.isEmpty == false ? progress.message! : "刷新完成", style: .success)
+                    return
+                }
+                if progress.isFailed {
+                    toast.show(progress.message?.isEmpty == false ? progress.message! : "刷新失败", style: .error)
+                    return
+                }
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        } catch is CancellationError {
+            return
         } catch {
+            guard !Task.isCancelled else { return }
             toast.show(apiMessage(error), style: .error)
         }
     }
@@ -1723,21 +1802,25 @@ struct AlbumDetailView: View {
         do {
             let data: AlbumDetailResponse
             if !token.isEmpty {
-                data = try await env.api.get("/album/shared/\(token)")
+                data = try await env.http.get("/album/shared/\(token)")
             } else if let id = currentAlbumId {
-                data = try await env.api.get("/album/\(id)")
+                if publicAccess {
+                    data = try await env.http.get("/album/\(id)")
+                } else {
+                    data = try await env.api.get("/album/\(id)")
+                }
             } else {
                 loadError = true
                 return
             }
-            guard sequence == loadSequence else { return }
+            guard !Task.isCancelled, sequence == loadSequence else { return }
             album = data.album
             photos = data.photos
             children = data.children ?? []
             parents = data.parents ?? []
             sharedFrom = data.sharedFrom
-            readOnly = (data.readOnly ?? false) || !token.isEmpty
-            if data.album.id != 0, token.isEmpty {
+            readOnly = publicAccess || data.readOnly == true || data.sharedFrom != nil
+            if data.album.id != 0, !publicAccess {
                 AlbumMemory.writeActive(data.album.id, user: user)
             }
             openPhotoQueryIfNeeded()

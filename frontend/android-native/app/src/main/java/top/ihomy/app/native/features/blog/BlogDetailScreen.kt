@@ -4,8 +4,9 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,12 +21,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +55,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.features.home.RecentActivityStore
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.EmptyState
 import top.ihomy.app.nativeclient.core.design.EpButton
@@ -121,6 +123,7 @@ fun BlogDetailScreen(
 
     LaunchedEffect(blogId, refreshKey) {
         loading = true
+        val generation = env.session.sessionGeneration
         val blogJob = async {
             runCatching {
                 env.api.get<BlogItem>("/blog/$blogId")
@@ -146,7 +149,11 @@ fun BlogDetailScreen(
                 }.getOrNull()
             }
         }
-        blog = blogJob.await()
+        blog = blogJob.await()?.also { item ->
+            if (item.id == blogId && blogId > 0 && loggedIn) {
+                RecentActivityStore.record(context, env, generation, "BLOG_READ", blogId.toString(), item.title)
+            }
+        }
         comments = commentsJob.await()
         likeJob.await()?.let {
             likeState = it
@@ -252,8 +259,9 @@ fun BlogDetailScreen(
             blog == null -> EmptyState("博客不存在或无权查看")
             else -> {
                 val current = blog ?: return@EpScaffold
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val wide = maxWidth >= 900.dp
+                // 目录断点对应 Web 窗口宽度，正文和评论必须按文档顺序排布。
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val wide = isTablet && LocalConfiguration.current.screenWidthDp > 900
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -301,7 +309,7 @@ fun BlogDetailScreen(
                                                 maxLines = 1,
                                                 modifier = Modifier
                                                     .clip(shape)
-                                                    .background(Color(46, 116, 181).copy(alpha = 0.08f), shape)
+                                                    .background(palette.accent.copy(alpha = 0.08f), shape)
                                                     .padding(horizontal = 8.dp, vertical = 1.dp),
                                             )
                                         }
@@ -309,14 +317,22 @@ fun BlogDetailScreen(
                                 }
                             }
                             if (!current.coverImage.isNullOrBlank()) {
+                                var ratio by remember(current.coverImage) { mutableStateOf(1.6f) }
                                 AsyncImage(
                                     model = AppConfig.fileUrl(current.coverImage),
                                     contentDescription = current.title,
+                                    onSuccess = { state ->
+                                        val drawable = state.result.drawable
+                                        if (drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
+                                            ratio = drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight
+                                        }
+                                    },
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(max = 300.dp)
                                         .padding(bottom = 16.dp)
+                                        .heightIn(max = 300.dp)
+                                        .aspectRatio(ratio)
                                         .clip(RoundedCornerShape(8.dp)),
                                 )
                             }
@@ -331,7 +347,7 @@ fun BlogDetailScreen(
                                     .fillMaxWidth()
                                     .padding(top = 24.dp, bottom = 16.dp)
                                     .height(1.dp)
-                                    .background(Color(31, 58, 95).copy(alpha = 0.08f)),
+                                    .background(palette.line),
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -383,7 +399,7 @@ fun BlogDetailScreen(
                                             .fillMaxWidth()
                                             .clip(shape)
                                             .background(
-                                                if (active) Color(168, 72, 58).copy(alpha = 0.12f) else Color.Transparent,
+                                                if (active) palette.accent.copy(alpha = 0.12f) else Color.Transparent,
                                                 shape,
                                             )
                                             .epClickable {
@@ -407,11 +423,11 @@ fun BlogDetailScreen(
                     Spacer(Modifier.height(16.dp))
                     EpCard(
                         padding = PaddingValues(
-                            horizontal = if (isTablet) 28.dp else 16.dp,
-                            vertical = if (isTablet) 20.dp else 16.dp,
+                            horizontal = 28.dp,
+                            vertical = 20.dp,
                         ),
                         radius = 14.dp,
-                        modifier = if (wide) Modifier.padding(end = 224.dp) else Modifier,
+                        modifier = if (wide && toc.isNotEmpty()) Modifier.padding(end = 224.dp) else Modifier,
                     ) {
                         Text(
                             text = "评论 (${comments.size})",
@@ -446,6 +462,7 @@ fun BlogDetailScreen(
                                     }
                                     EpButton(
                                         text = "发表",
+                                        modifier = if (isTablet) Modifier else Modifier.weight(1f),
                                         onClick = { submitComment() },
                                         kind = EpButtonKind.Primary,
                                         small = true,
@@ -492,12 +509,12 @@ private fun RoundLikeButton(
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val shape = CircleShape
+    val shape = RoundedCornerShape(12.dp)
     val bg = if (liked) palette.brand else if (palette.isWarm) palette.line else palette.card
     val fg = if (liked) palette.brandText else palette.text
     Row(
         modifier = Modifier
-            .height(32.dp)
+            .height(40.dp)
             .clip(shape)
             .background(bg, shape)
             .border(1.dp, if (liked) palette.brand else palette.border, shape)
@@ -507,7 +524,7 @@ private fun RoundLikeButton(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
-            imageVector = Icons.Filled.Star,
+            imageVector = if (liked) Icons.Filled.Star else Icons.Outlined.Star,
             contentDescription = null,
             tint = fg,
             modifier = Modifier.size(14.dp),
@@ -523,10 +540,10 @@ private fun RoundLikeButton(
 @Composable
 private fun RoundShareButton(onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val shape = CircleShape
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
-            .height(32.dp)
+            .height(40.dp)
             .clip(shape)
             .background(if (palette.isWarm) palette.line else palette.card, shape)
             .border(1.dp, palette.border, shape)
@@ -611,7 +628,7 @@ private fun CommentItemView(
                         .padding(start = 16.dp)
                         .width(2.dp)
                         .height(20.dp)
-                        .background(Color(46, 116, 181).copy(alpha = 0.15f)),
+                        .background(palette.accent.copy(alpha = 0.15f)),
                 )
             }
             Column(
@@ -673,7 +690,7 @@ private fun CommentItemView(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Color(31, 58, 95).copy(alpha = 0.06f)),
+                .background(palette.line),
         )
     }
 }

@@ -180,6 +180,7 @@ struct StoreAccountView: View {
         let palette = env.theme.palette
         ScrollView {
             StoreAccountContent()
+                .id(env.session.familyScopeKey)
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 32)
@@ -196,7 +197,9 @@ struct StoreAccountView: View {
 struct StoreAccountContent: View {
     @Environment(AppEnvironment.self) private var env
 
-    private let ticketKey = "ihomy.store.receipt"
+    private let receipts = PrivacyReceiptStore()
+    @State private var ticketKey: String?
+    @State private var loadRevision = 0
 
     @State private var policy: StorePolicy?
     @State private var agreement: AgreementResponse?
@@ -227,9 +230,9 @@ struct StoreAccountContent: View {
     @State private var showAgreement = false
     @State private var confirmDelete = false
 
-    private var hasPolicyMismatch: Bool {
-        guard let policy, let pversion = policy.version, let pversionNonEmpty = Optional(pversion), !pversionNonEmpty.isEmpty else { return false }
-        return policy.dedicated == false
+    static func matchesScope(policy: StorePolicy, profile: StoreProfile, userID: Int64, familyID: Int64?) -> Bool {
+        policy.version == OpsStoreText.policyVersion && policy.dedicated == false &&
+            profile.version == policy.version && profile.userId == userID && profile.familyId == (familyID ?? 0)
     }
 
     var body: some View {
@@ -244,23 +247,44 @@ struct StoreAccountContent: View {
             if loading && policy == nil && profile == nil {
                 LoadingBlock()
             } else {
-                agreementCard(palette: palette)
-                protectionCard(palette: palette)
-                safetyCard(palette: palette)
-                exportCard(palette: palette)
-                deletionCard(palette: palette)
+                if policy != nil && profile != nil {
+                    Group {
+                        agreementCard(palette: palette)
+                        protectionCard(palette: palette)
+                        safetyCard(palette: palette)
+                        exportCard(palette: palette)
+                        deletionCard(palette: palette)
+                    }
+                    .disabled(loading || busy)
+                }
                 receiptCard(palette: palette)
             }
         }
-        .task {
-            ticket = UserDefaults.standard.string(forKey: ticketKey) ?? ""
+        .task(id: env.session.familyScopeKey) {
+            ticketKey = (env.session.user?.id).map { receipts.key(for: $0) }
+            ticket = receipts.read(ticketKey)
             await load()
+        }
+        .task(id: pairingCode) {
+            guard !pairingCode.isEmpty else { return }
+            try? await Task.sleep(nanoseconds: 600_000_000_000)
+            if !Task.isCancelled { pairingCode = "" }
+        }
+        .onDisappear {
+            if let exportURL { try? FileManager.default.removeItem(at: exportURL) }
+            exportURL = nil
+            exportPassword = ""
+            deletePassword = ""
         }
         .refreshable { await load() }
         .sheet(isPresented: $showAgreement) {
             AgreementSheet(response: agreement ?? AgreementResponse(userId: nil, accepted: nil, policy: policy))
         }
-        .sheet(item: $pairTarget) { member in
+        .sheet(item: $pairTarget, onDismiss: {
+            pairPassword = ""
+            pairCode = ""
+            pairChecked = false
+        }) { member in
             pairSheet(member)
         }
         .alert("提示", isPresented: Binding(get: { infoMessage != nil }, set: { if !$0 { infoMessage = nil } })) {
@@ -268,7 +292,7 @@ struct StoreAccountContent: View {
         } message: {
             Text(infoMessage ?? "")
         }
-        .confirmationDialog("确认申请注销账号？提交后将按页面所列影响处理家庭与个人数据,且无法撤销申请。", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .confirmationDialog("确认申请注销账号？审核前可以撤回，批准后账号与相关个人数据将永久删除。", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("申请注销账号", role: .destructive) { Task { await requestDeletion() } }
             Button("取消", role: .cancel) {}
         }
@@ -295,16 +319,13 @@ struct StoreAccountContent: View {
             Text("ihomy 的个人信息处理规则、数据留存与注销说明。")
                 .font(.footnote)
                 .foregroundStyle(palette.textSecondary)
-            if hasPolicyMismatch {
-                SettingsTipText(text: "当前服务端策略与客户端版本不一致,已按服务端返回展示,请更新应用后重试。")
-            }
             HStack(spacing: 10) {
                 if doc != nil {
                     SettingsInlineButton(title: "查看协议", icon: "doc.text") { showAgreement = true }
                 }
-                if !accepted, let version = doc?.version {
-                    SettingsInlineButton(title: "同意当前协议", icon: "checkmark.seal") {
-                        Task { await acceptAgreement(version) }
+                if !accepted, doc?.version != nil {
+                    SettingsInlineButton(title: "阅读并确认协议", icon: "checkmark.seal") {
+                        env.session.accountGate.report(.business(code: 40322, message: "请先确认最新隐私协议"))
                     }
                 }
             }
@@ -690,7 +711,7 @@ struct StoreAccountContent: View {
 
     private func exportCard(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "导出我的数据") {
-            Text("验证当前密码后,服务端会生成包含个人资料、内容与设置的 zip 压缩包,由系统分享面板保存或发送。")
+            Text(OpsStoreText.exportHint)
                 .font(.caption)
                 .foregroundStyle(palette.textTertiary)
             SecureField("当前登录密码", text: $exportPassword)
@@ -714,11 +735,11 @@ struct StoreAccountContent: View {
     private func deletionCard(palette: ThemePalette) -> some View {
         let pending = (profile?.cases ?? []).contains { $0.kind == "DELETION" && $0.state == "PENDING" }
         SettingsSectionCard(title: "注销账号") {
-            Text("注销不可撤销。提交前请确认下面各家庭的处理结果,并确认不再需要账号中的数据。")
+            Text(OpsStoreText.impact)
                 .font(.caption)
                 .foregroundStyle(palette.textTertiary)
             if pending {
-                Text("已有待处理的注销申请,可在下方回执区域查询进度或撤回申请。")
+                Text("已有待审核的注销申请，可以撤回或查询处理进度。")
                     .font(.footnote)
                     .foregroundStyle(palette.textSecondary)
                 SettingsInlineButton(title: "撤回注销申请", icon: "arrow.uturn.backward") {
@@ -770,16 +791,11 @@ struct StoreAccountContent: View {
     private func receiptCard(palette: ThemePalette) -> some View {
         if !ticket.isEmpty {
             SettingsSectionCard(title: "注销回执") {
-                Text("提交注销申请时生成的回执编号。重新安装 App 或退出登录后仍会保留在本机,用于查询处理进度。")
+                Text("回执保存在这台设备上，退出登录后仍可查询。移除回执或删除应用后，可能无法再查询进度。")
                     .font(.caption)
-                    .foregroundStyle(palette.textTertiary)
-                Text(ticket)
-                    .font(.caption2.monospaced())
                     .foregroundStyle(palette.textSecondary)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
                 if let receiptStatus {
-                    TagChip(text: receiptStatusLabel(receiptStatus), tint: palette.brand)
+                    TagChip(text: AuthReceiptStatusLabels.label(receiptStatus), tint: palette.brand)
                 }
                 HStack(spacing: 10) {
                     SettingsInlineButton(title: "查询进度", icon: "magnifyingglass") {
@@ -789,6 +805,7 @@ struct StoreAccountContent: View {
                         forgetReceipt()
                     }
                 }
+                .disabled(busy || loading)
             }
         }
     }
@@ -796,41 +813,49 @@ struct StoreAccountContent: View {
     // MARK: - 数据操作
 
     private func load() async {
+        guard let userID = env.session.user?.id else { return }
+        let familyID = env.session.user?.familyId
+        let generation = env.session.sessionGeneration
+        loadRevision += 1
+        let revision = loadRevision
         loading = true
         errorText = nil
-        defer { loading = false }
-        if let fetched: StorePolicy = try? await env.api.get("/public/store/policy") {
-            policy = fetched
-        }
-        if let fetched: AgreementResponse = try? await env.api.get("/store/agreement") {
-            agreement = fetched
-        }
-        if let fetched: StoreProfile = try? await env.api.get("/store/profile") {
+        preview = nil
+        defer { if revision == loadRevision { loading = false } }
+        do {
+            async let consent: AgreementResponse = env.api.get("/store/agreement")
+            async let account: StoreProfile = env.api.get("/store/profile")
+            let (response, fetched) = try await (consent, account)
+            guard !Task.isCancelled, revision == loadRevision, generation == env.session.sessionGeneration else { return }
+            guard response.userId == userID, let current = response.policy,
+                  Self.matchesScope(policy: current, profile: fetched, userID: userID, familyID: familyID) else {
+                policy = nil
+                agreement = nil
+                profile = nil
+                agreed = false
+                pairingCode = ""
+                errorText = "协议版本或当前家庭已变更，请刷新后重试。"
+                return
+            }
+            policy = current
+            agreement = response
             profile = fetched
             if fetched.open == true || fetched.suspended == true { pairingCode = "" }
-        }
-        if let fetched: StorePreview = try? await env.api.get("/store/preview") {
-            preview = fetched
-        } else if errorText == nil && profile == nil {
-            errorText = "无法加载账号隐私数据,请稍后重试"
+        } catch {
+            guard !Task.isCancelled, revision == loadRevision, generation == env.session.sessionGeneration else { return }
+            errorText = OpsStoreText.pendingPolicy
         }
     }
 
     private func loadPreview() async {
-        do {
-            preview = try await env.api.get("/store/preview")
-        } catch {
-            errorText = apiMessage(error)
-        }
-    }
-
-    private func acceptAgreement(_ version: String) async {
+        guard !busy, profile != nil else { return }
+        let generation = env.session.sessionGeneration
         busy = true
         defer { busy = false }
         do {
-            try await env.api.postVoid("/store/agreement", body: AgreementAcceptRequest(accepted: true, version: version))
-            infoMessage = "已同意当前版本的隐私协议"
-            await load()
+            let plan: StorePreview = try await env.api.get("/store/preview")
+            guard generation == env.session.sessionGeneration else { return }
+            preview = plan
         } catch {
             errorText = apiMessage(error)
         }
@@ -841,9 +866,13 @@ struct StoreAccountContent: View {
         busy = true
         defer { busy = false }
         do {
-            let _: SettingsMessageResponse = try await env.api.post("/auth/family/switch", body: FamilySwitchRequest(familyId: id, setDefault: nil))
-            infoMessage = "已切换家庭"
-            await load()
+            let generation = env.session.sessionGeneration
+            let response: TokenResponse = try await env.api.post("/auth/family/switch", body: FamilySwitchRequest(familyId: id, setDefault: true))
+            guard generation == env.session.sessionGeneration else { return }
+            env.session.applySessionResponse(response)
+            env.resetMobileSessionCaches()
+            env.router.reset()
+            env.showMobileToast("已切换家庭", style: .success)
         } catch {
             errorText = apiMessage(error)
         }
@@ -882,6 +911,7 @@ struct StoreAccountContent: View {
         do {
             let value: String = try await env.api.post("/store/code", body: EmptyBody())
             pairingCode = value
+            await load()
         } catch {
             errorText = apiMessage(error)
         }
@@ -927,9 +957,13 @@ struct StoreAccountContent: View {
         errorText = nil
         defer { busy = false }
         do {
+            let generation = env.session.sessionGeneration
             let data = try await env.api.postRaw("/store/export", body: StoreSecretRequest(password: exportPassword))
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("ihomy-\(Int(Date().timeIntervalSince1970)).zip")
-            try data.write(to: url, options: .atomic)
+            guard generation == env.session.sessionGeneration, !Task.isCancelled else { return }
+            guard data.starts(with: [0x50, 0x4B]) else { throw APIError.decoding("zip") }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("ihomy-\(UUID().uuidString).zip")
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            if let exportURL { try? FileManager.default.removeItem(at: exportURL) }
             exportURL = url
             exportPassword = ""
             infoMessage = "导出完成,点下方按钮保存或分享文件"
@@ -939,13 +973,14 @@ struct StoreAccountContent: View {
     }
 
     private func requestDeletion() async {
-        guard let preview else { return }
+        guard !busy, let preview, !preview.version.isEmpty, let ticketKey,
+              let userID = env.session.user?.id, ticketKey == receipts.key(for: userID) else { return }
         busy = true
         errorText = nil
         defer { busy = false }
         let receipt = Self.makeReceipt()
         let previous = ticket
-        UserDefaults.standard.set(receipt, forKey: ticketKey)
+        receipts.write(receipt, key: ticketKey)
         ticket = receipt
         receiptStatus = nil
         let body = StoreDeletionRequest(password: deletePassword, version: preview.version, receipt: receipt)
@@ -955,11 +990,11 @@ struct StoreAccountContent: View {
             infoMessage = "注销申请已提交,可凭回执查询进度"
             await load()
         } catch {
-            if isDefinitive(error) {
+            if PrivacyReceiptStore.rejected(error), receipts.read(ticketKey) == receipt {
                 if previous.isEmpty {
-                    UserDefaults.standard.removeObject(forKey: ticketKey)
+                    receipts.remove(ticketKey, matching: receipt)
                 } else {
-                    UserDefaults.standard.set(previous, forKey: ticketKey)
+                    receipts.write(previous, key: ticketKey)
                 }
                 ticket = previous
             }
@@ -968,17 +1003,20 @@ struct StoreAccountContent: View {
     }
 
     private func queryReceipt() async {
-        guard !ticket.isEmpty else { return }
+        guard !ticket.isEmpty, !busy else { return }
+        let receipt = ticket
+        busy = true
+        defer { busy = false }
         do {
-            let status: String = try await env.http.post("/public/store/receipt", body: ReceiptQueryRequest(receipt: ticket))
-            receiptStatus = status
+            let status: String = try await env.http.post("/public/store/receipt", body: ReceiptQueryRequest(receipt: receipt))
+            if receipt == ticket { receiptStatus = status }
         } catch {
             errorText = apiMessage(error)
         }
     }
 
     private func forgetReceipt() {
-        UserDefaults.standard.removeObject(forKey: ticketKey)
+        receipts.remove(ticketKey, matching: ticket)
         ticket = ""
         receiptStatus = nil
     }
@@ -996,28 +1034,6 @@ struct StoreAccountContent: View {
             return "\(name) · #\(id)"
         }
         return "家庭 #\(id)"
-    }
-
-    private func isDefinitive(_ error: Error) -> Bool {
-        guard let apiError = error as? APIError else { return false }
-        switch apiError {
-        case .business:
-            return true
-        case .http(let status, _):
-            return status < 500
-        default:
-            return false
-        }
-    }
-
-    private func receiptStatusLabel(_ raw: String) -> String {
-        switch raw {
-        case "PENDING": return "处理中"
-        case "APPROVED", "DONE", "COMPLETED": return "已处理"
-        case "REJECTED": return "已驳回"
-        case "UNKNOWN": return "未找到该回执"
-        default: return raw
-        }
     }
 
     private func reasonLabel(_ code: String) -> String {

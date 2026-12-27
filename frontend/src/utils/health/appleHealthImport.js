@@ -683,16 +683,34 @@ export function seenList(c) {
 
 // ---------------- 文件读取:export.xml 或导出包 zip ----------------
 
-async function* readPlain(file, onProgress) {
-  const total = file.size || 0
-  const reader = file.stream().getReader()
+function checkImportSignal(signal) {
+  if (signal?.aborted) throw new DOMException('Import stopped', 'AbortError')
+}
+
+// ZIP 和 XML 都只持有一个读锁。关闭页面、切换身份或取消时释放底层文件和解压流。
+async function* readChunks(body, total, onProgress, signal) {
+  checkImportSignal(signal)
+  const reader = body.getReader()
+  let done = false
   let read = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) return
-    read += value.byteLength || 0
-    if (onProgress && total) onProgress(read / total)
-    yield value
+  const stop = () => reader.cancel().catch(() => {})
+  signal?.addEventListener('abort', stop, { once: true })
+  try {
+    for (;;) {
+      const part = await reader.read()
+      checkImportSignal(signal)
+      if (part.done) {
+        done = true
+        break
+      }
+      read += part.value.byteLength
+      if (onProgress && total) onProgress(Math.min(1, read / total))
+      yield part.value
+    }
+  } finally {
+    signal?.removeEventListener('abort', stop)
+    if (!done && !signal?.aborted) await stop()
+    reader.releaseLock()
   }
 }
 
@@ -707,10 +725,11 @@ function u32(view, at) {
  * 从 zip 里挑导出包那份 XML(通常是 导出.xml / export.xml,zip 里最大的那个)。
  * 只支持 stored / deflate 且非 zip64 —— Apple 导出包就是这种,别的直接报错让用户先解压。
  */
-async function pickZipEntry(file) {
+async function pickZipEntry(file, signal) {
   const tailLen = Math.min(file.size, 66 * 1024)
   const tailAt = file.size - tailLen
   const tail = new DataView(await file.slice(tailAt).arrayBuffer())
+  checkImportSignal(signal)
   let eocd = -1
   for (let i = tail.byteLength - 22; i >= 0; i -= 1) {
     if (u32(tail, i) === 0x06054b50) {
@@ -722,9 +741,10 @@ async function pickZipEntry(file) {
   const entries = u16(tail, eocd + 10)
   const cdSize = u32(tail, eocd + 12)
   const cdOffset = u32(tail, eocd + 16)
-  if (cdOffset === 0xffffffff || cdSize === 0xffffffff) throw new Error('ZIP_NO_EOCD')
+  if (cdOffset === 0xffffffff || cdSize === 0xffffffff || cdOffset + cdSize > tailAt + eocd) throw new Error('ZIP_NO_EOCD')
 
   const cd = new DataView(await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer())
+  checkImportSignal(signal)
   let at = 0
   let best = null
   for (let i = 0; i < entries && at + 46 <= cd.byteLength; i += 1) {
@@ -747,40 +767,45 @@ async function pickZipEntry(file) {
   return best
 }
 
-async function* readZip(file, onProgress) {
-  const entry = await pickZipEntry(file)
+async function* readZip(file, onProgress, signal) {
+  const entry = await pickZipEntry(file, signal)
+  checkImportSignal(signal)
   const head = new DataView(await file.slice(entry.localAt, entry.localAt + 30).arrayBuffer())
-  if (u32(head, 0) !== 0x04034b50) throw new Error('ZIP_UNSUPPORTED')
+  checkImportSignal(signal)
+  if (head.byteLength !== 30 || u32(head, 0) !== 0x04034b50 || (u16(head, 6) & 1) !== 0 || u16(head, 8) !== entry.method)
+    throw new Error('ZIP_UNSUPPORTED')
   const dataAt = entry.localAt + 30 + u16(head, 26) + u16(head, 28)
+  if (dataAt + entry.compSize > file.size) throw new Error('ZIP_UNSUPPORTED')
   let body = file.slice(dataAt, dataAt + entry.compSize).stream()
   if (entry.method === 8) {
     if (typeof DecompressionStream === 'undefined') throw new Error('ZIP_NO_INFLATE')
     body = body.pipeThrough(new DecompressionStream('deflate-raw'))
   }
-  let done = 0
-  const reader = body.getReader()
-  for (;;) {
-    const { done: end, value } = await reader.read()
-    if (end) return
-    done += value.byteLength || 0
-    if (onProgress && entry.rawSize) onProgress(Math.min(1, done / entry.rawSize))
-    yield value
+  let size = 0
+  for await (const chunk of readChunks(body, entry.rawSize, onProgress, signal)) {
+    size += chunk.byteLength
+    if (size > entry.rawSize) throw new Error('ZIP_UNSUPPORTED')
+    yield chunk
   }
+  if (size !== entry.rawSize) throw new Error('ZIP_UNSUPPORTED')
 }
 
 /**
  * 逐块吐文本。zip 自动找里面那份导出 XML;两者都不行时抛错,由界面翻成可读文案。
  * onProgress 收到 0~1 的读取进度(解码期间涨到 1,归一在读完后再算)。
  */
-export async function* streamExportText(file, { onProgress } = {}) {
-  const bytes = /\.zip$/i.test(file.name || '') ? readZip(file, onProgress) : readPlain(file, onProgress)
+export async function* streamExportText(file, { onProgress, signal } = {}) {
+  checkImportSignal(signal)
+  const bytes = /\.zip$/i.test(file.name || '')
+    ? readZip(file, onProgress, signal)
+    : readChunks(file.stream(), file.size, onProgress, signal)
   const decoder = new TextDecoder('utf-8')
-  for (;;) {
-    const { done, value } = await bytes.next()
-    if (done) break
+  for await (const value of bytes) {
+    checkImportSignal(signal)
     const text = decoder.decode(value, { stream: true })
     if (text) yield text
   }
+  checkImportSignal(signal)
   const rest = decoder.decode()
   if (rest) yield rest
 }

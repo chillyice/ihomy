@@ -7,6 +7,7 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +17,6 @@ import top.ihomy.app.nativeclient.platform.AppUpdateManager
 import top.ihomy.app.nativeclient.platform.BiometricPromptManager
 import top.ihomy.app.nativeclient.platform.LocalPrefs
 import top.ihomy.app.nativeclient.platform.PhotoBackupManager
-import top.ihomy.app.nativeclient.platform.LiveController
 import top.ihomy.app.nativeclient.platform.PipController
 import top.ihomy.app.nativeclient.platform.ShareInboxManager
 import top.ihomy.app.nativeclient.platform.live.AppVisibility
@@ -27,15 +27,28 @@ class MainActivity : ComponentActivity() {
     private var shareTick by mutableIntStateOf(0)
     private var pausedAt = 0L
     private var lockBusy = false
+    private var resumed = false
+    private var environment by mutableStateOf<AppEnvironment?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AppVisibility.setForeground(false)
         handleIncoming(intent, coldStart = true)
-        val env = (application as IhomyApplication).environment
+        val app = application as IhomyApplication
+        environment = app.readyEnvironment
         setContent {
-            IhomyApp(env, authLinkKey = deepLinkTick, deepLinkRaw = deepLinkRaw, shareTick = shareTick)
+            val env = environment
+            if (env == null) {
+                StartupSplash()
+                LaunchedEffect(app) {
+                    val ready = app.openForeground()
+                    environment = ready
+                    if (resumed) syncForeground(ready)
+                }
+            } else {
+                IhomyApp(env, authLinkKey = deepLinkTick, deepLinkRaw = deepLinkRaw, shareTick = shareTick)
+            }
         }
     }
 
@@ -66,10 +79,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         AppVisibility.setForeground(true)
-        val env = (application as IhomyApplication).environment
+        environment?.let(::syncForeground)
+    }
+
+    private fun syncForeground(env: AppEnvironment) {
         val logged = env.session.isLoggedIn
-        LiveController.sync(this, logged)
         runCatching { AppUpdateManager.onForeground(applicationContext) }
         runCatching { PhotoBackupManager.onForeground(applicationContext) }
         val gap = if (pausedAt > 0L) SystemClock.elapsedRealtime() - pausedAt else 0L
@@ -113,6 +129,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        resumed = false
         AppVisibility.setForeground(false)
         pausedAt = SystemClock.elapsedRealtime()
         super.onPause()
@@ -121,6 +138,11 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         AppIconManager.handleOnStop(this)
         super.onStop()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        top.ihomy.app.nativeclient.features.settings.ScreensaverActivity.touch()
     }
 
     override fun onUserLeaveHint() {

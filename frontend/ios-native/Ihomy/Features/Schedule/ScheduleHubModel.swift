@@ -54,8 +54,9 @@ final class ScheduleHubModel {
     var quickTarget: ScheduleQuickTarget?
     var busyIds: Set<String> = []
 
-    @ObservationIgnored private var monthSeq = 0
-    @ObservationIgnored private var listSeq = 0
+    // 日历和清单写同一份日期数据，切换视图时也要丢弃上一轮请求。
+    @ObservationIgnored private var primarySeq = 0
+    @ObservationIgnored private var primaryScope = ""
     @ObservationIgnored private var toastTask: Task<Void, Never>?
 
     func attach(_ env: AppEnvironment) {
@@ -88,7 +89,7 @@ final class ScheduleHubModel {
     }
 
     var showUndated: Bool { isLoggedIn && !undated.isEmpty }
-    var isLoading: Bool { viewMode == "calendar" ? loadingPrimary : loadingPrimary }
+    var isLoading: Bool { loadingPrimary }
 
     func items(for date: String) -> [ScheduleItem] {
         (eventsDays[date] ?? []).filter { sourcePrefs[ScheduleLogic.source(of: $0)] != false }
@@ -161,16 +162,26 @@ final class ScheduleHubModel {
         if viewMode == "calendar" { await loadMonth() } else { await loadListData() }
     }
 
+    private func startPrimary(_ scope: String) -> Int {
+        primarySeq += 1
+        if scope != primaryScope {
+            primaryScope = scope
+            serverDays = [:]
+            undated = []
+            calendarDays = [:]
+        }
+        loadingPrimary = true
+        errorText = nil
+        return primarySeq
+    }
+
     func loadMonth() async {
         guard let env else { return }
         attach(env)
-        monthSeq += 1
-        let seq = monthSeq
-        loadingPrimary = true
-        errorText = nil
+        let key = ScheduleLogic.monthKey(cursor.year, cursor.month)
+        let seq = startPrimary("month:\(key)")
         let fromTo = ScheduleLogic.monthRange(year: cursor.year, month: cursor.month)
         loadPhoneCalendar(from: fromTo.from, to: fromTo.to)
-        let key = ScheduleLogic.monthKey(cursor.year, cursor.month)
 
         var calendarError: String?
         do {
@@ -178,9 +189,10 @@ final class ScheduleHubModel {
                 "/public/calendar",
                 query: [URLQueryItem(name: "month", value: key)]
             )
-            guard seq == monthSeq else { return }
-            calendarDays = Dictionary(uniqueKeysWithValues: cal.days.map { ($0.date, $0) })
+            guard seq == primarySeq else { return }
+            calendarDays = Dictionary(cal.days.map { ($0.date, $0) }, uniquingKeysWith: { _, latest in latest })
         } catch {
+            guard seq == primarySeq else { return }
             calendarError = apiMessage(error)
         }
 
@@ -193,14 +205,14 @@ final class ScheduleHubModel {
                     URLQueryItem(name: "to", value: fromTo.to)
                 ]
             )
-            guard seq == monthSeq else { return }
+            guard seq == primarySeq else { return }
             serverDays = ev.days
             undated = isLoggedIn ? (ev.undated ?? []) : []
         } catch {
             eventsError = apiMessage(error)
         }
 
-        guard seq == monthSeq else { return }
+        guard seq == primarySeq else { return }
         if let calendarError {
             errorText = calendarError
         } else if let eventsError, isLoggedIn {
@@ -212,11 +224,8 @@ final class ScheduleHubModel {
     func loadListData() async {
         guard let env else { return }
         attach(env)
-        listSeq += 1
-        let seq = listSeq
+        let seq = startPrimary("list:\(filter)")
         phoneDays = [:]
-        loadingPrimary = true
-        errorText = nil
         do {
             let ev: ScheduleDaysResponse
             if filter == "RECENT" || filter == "ALL" {
@@ -238,14 +247,14 @@ final class ScheduleHubModel {
                     query: [URLQueryItem(name: "type", value: filter)]
                 )
             }
-            guard seq == listSeq else { return }
+            guard seq == primarySeq else { return }
             serverDays = ev.days
             undated = isLoggedIn ? (ev.undated ?? []) : []
         } catch {
-            guard seq == listSeq else { return }
+            guard seq == primarySeq else { return }
             errorText = apiMessage(error)
         }
-        if seq == listSeq { loadingPrimary = false }
+        if seq == primarySeq { loadingPrimary = false }
     }
 
     func loadUpcoming() async {
@@ -372,9 +381,8 @@ final class ScheduleHubModel {
     }
 
     func openEdit(_ item: ScheduleItem) {
-        guard isLoggedIn, item.readOnly != true else { return }
+        guard isLoggedIn, !item.blocksWrite else { return }
         guard let id = item.rawId else { return }
-        if item.isReadOnlySource { return }
         let kind = item.kind == "PLAN_TASK" ? "PLAN" : item.kind
         if kind == "PLAN", item.isFromPlan, let planId = item.planId {
             editorTarget = ScheduleEditorTarget(kind: "PLAN", itemId: planId, date: nil, lockedType: true)
@@ -415,7 +423,7 @@ final class ScheduleHubModel {
             return
         }
         guard let id = item.rawId else { return }
-        if item.readOnly == true || item.sharedFrom != nil {
+        if item.blocksWrite {
             detailTarget = ScheduleDetailTarget(kind: item.kind == "TASK" ? "TASK" : item.kind, itemId: id, event: item)
             return
         }
@@ -447,7 +455,7 @@ final class ScheduleHubModel {
     // MARK: - 勾选 / 完成
 
     func toggle(_ item: ScheduleItem) async {
-        guard let env, isLoggedIn, item.readOnly != true, !item.isReadOnlySource else { return }
+        guard let env, isLoggedIn, !item.blocksWrite else { return }
         guard let id = item.rawId else { return }
         let busyKey = "toggle-\(item.identity)"
         guard !busyIds.contains(busyKey) else { return }

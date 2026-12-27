@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import top.ihomy.app.nativeclient.core.design.parseComposeHexColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +64,7 @@ private data class ChatLiveNew(val count: Int, val firstId: Long)
 internal fun parseChatColorHex(raw: String?): Color? {
     val value = raw?.trim().orEmpty()
     if (value.isEmpty()) return null
-    return try {
+    return parseComposeHexColor(value) ?: try {
         Color(android.graphics.Color.parseColor(value))
     } catch (_: Exception) {
         null

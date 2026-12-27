@@ -6,7 +6,13 @@ import Observation
 @MainActor
 @Observable
 final class WeatherBackgroundStore {
-    private let cacheKey = "ihomy:weather-bg:v1"
+    private var scope = ""
+    private var generation = -1
+    private var cacheKey: String { Self.cacheKey(scope: scope) }
+
+    nonisolated static func cacheKey(scope: String, origin: URL = AppConfig.serverOrigin) -> String {
+        "ihomy:weather-bg:v2:\(origin.absoluteString):\(scope)"
+    }
     private let cacheMax = 12
     private let cacheMaxAge: TimeInterval = 30 * 86_400
     private let fallbackMaxAge: TimeInterval = 12 * 3_600
@@ -69,121 +75,109 @@ final class WeatherBackgroundStore {
 
     // MARK: 家庭「AI 生图」相册兜底
 
-    private func albumLatest(env: AppEnvironment, force: Bool = false) async -> String {
+    private func current(_ env: AppEnvironment, _ seq: Int) -> Bool {
+        !Task.isCancelled && seq == latestLoad && env.session.familyScopeKey == scope
+            && env.session.sessionGeneration == generation
+    }
+
+    private func bind(_ env: AppEnvironment) {
+        guard scope != env.session.familyScopeKey || generation != env.session.sessionGeneration else { return }
+        scope = env.session.familyScopeKey
+        generation = env.session.sessionGeneration
+        latestLoad += 1
+        pendingKey = ""
+        imageURL = ""
+        errorText = nil
+        generating = false
+        aiStatusChecked = false
+        aiAvailable = false
+        lastAlbumFetchedAt = 0
+        lastAlbumCover = ""
+    }
+
+    private func albumLatest(env: AppEnvironment, seq: Int) async -> String {
         let now = Date().timeIntervalSince1970
-        if !force, now - lastAlbumFetchedAt < 300, !lastAlbumCover.isEmpty { return lastAlbumCover }
+        if now - lastAlbumFetchedAt < 300, !lastAlbumCover.isEmpty { return lastAlbumCover }
+        guard let albums: [WeatherAlbumItem] = try? await env.api.get("/album/list"),
+              current(env, seq) else { return "" }
         lastAlbumFetchedAt = now
-        do {
-            let albums: [WeatherAlbumItem] = try await env.api.get("/album/list")
-            lastAlbumCover = albums.first(where: { $0.name == albumName })?.cover ?? ""
-        } catch {
-            lastAlbumFetchedAt = 0
-        }
+        lastAlbumCover = albums.first(where: { $0.name == albumName })?.cover ?? ""
         return lastAlbumCover
     }
 
-    private func ensureAlbum(env: AppEnvironment) async -> Int64? {
-        if let albums: [WeatherAlbumItem] = try? await env.api.get("/album/list"),
-           let found = albums.first(where: { $0.name == albumName }) {
-            return found.id
-        }
-        if let created: WeatherAlbumCreated = try? await env.api.post("/album", body: WeatherAlbumCreateRequest(name: albumName, type: "private")) {
-            return created.id
-        }
-        return nil
+    private func ensureAlbum(env: AppEnvironment, seq: Int) async -> Int64? {
+        // 列表查询失败时不盲目重复创建相册。
+        guard let albums: [WeatherAlbumItem] = try? await env.api.get("/album/list"),
+              current(env, seq) else { return nil }
+        if let found = albums.first(where: { $0.name == albumName }) { return found.id }
+        let created: WeatherAlbumCreated? = try? await env.api.post(
+            "/album", body: WeatherAlbumCreateRequest(name: albumName, type: "private")
+        )
+        return created?.id
     }
 
     // MARK: 加载
 
-    func load(env: AppEnvironment, detail: WeatherDetail?) async {
+    func load(env: AppEnvironment, detail: WeatherDetail?, force: Bool = false) async {
+        guard !Task.isCancelled else { return }
+        bind(env)
+        let cfg = config()
+        let artwork = detail.map { WeatherArtworkBuilder.makeArtwork(detail: $0, config: cfg) }
+        // 同一请求仍在运行时不要推进序号，否则原请求完成后无法复位「生成中」。
+        if cfg.enabled, generating, pendingKey == artwork?.key { return }
         latestLoad += 1
         let seq = latestLoad
-        let cfg = config()
-        if !cfg.enabled {
-            imageURL = ""
-            return
-        }
-        guard let detail else {
-            if imageURL.isEmpty {
-                let entry = latestEntry(city: "")
-                imageURL = entry?.url ?? ""
-                if !isFresh(entry), env.session.isLoggedIn {
-                    let cover = await albumLatest(env: env)
-                    if seq == latestLoad, !cover.isEmpty { imageURL = cover }
-                }
-            }
-            return
-        }
-        let artwork = WeatherArtworkBuilder.makeArtwork(detail: detail, config: cfg)
-        let ttl = TimeInterval(max(1, cfg.refreshDays) * 86_400)
-        let now = Date().timeIntervalSince1970
-        if let hit = readCache()[artwork.key], now - hit.ts < ttl, !hit.url.isEmpty {
+        generating = false
+        pendingKey = ""
+        errorText = nil
+        guard cfg.enabled else { imageURL = ""; return }
+        if let artwork, !force, let hit = readCache()[artwork.key], !hit.url.isEmpty,
+           Date().timeIntervalSince1970 - hit.ts < TimeInterval(cfg.refreshDays * 86_400) {
             imageURL = hit.url
             return
         }
-        let city = detail.now?.city ?? ""
-        if imageURL.isEmpty {
-            let entry = latestEntry(city: city)
-            if let entry { imageURL = entry.url }
-            if !isFresh(entry), env.session.isLoggedIn {
-                let cover = await albumLatest(env: env)
-                if seq == latestLoad, !cover.isEmpty, cover != imageURL { imageURL = cover }
-            }
+        if let artwork, env.session.isLoggedIn {
+            pendingKey = artwork.key
+            generating = true
         }
-        guard env.session.isLoggedIn else { return }
-        let requestKey = "\(env.session.user?.familyId ?? 0)|\(artwork.key)"
-        if generating, pendingKey == requestKey { return }
-        pendingKey = requestKey
-        generating = true
-        errorText = nil
         defer {
-            if seq == latestLoad { generating = false }
-        }
-        do {
-            if let url = try await generate(env: env, detail: detail, config: cfg, artwork: artwork), seq == latestLoad {
-                imageURL = url
+            if seq == latestLoad {
+                generating = false
+                pendingKey = ""
             }
+        }
+        if imageURL.isEmpty, !force {
+            let entry = latestEntry(city: detail?.now?.city ?? "")
+            imageURL = entry?.url ?? ""
+            if !isFresh(entry), env.session.isLoggedIn {
+                let cover = await albumLatest(env: env, seq: seq)
+                guard current(env, seq) else { return }
+                if !cover.isEmpty { imageURL = cover }
+            }
+        }
+        guard let detail, let artwork, env.session.isLoggedIn, current(env, seq) else { return }
+        if force { aiStatusChecked = false }
+        do {
+            let url = try await generate(env: env, seq: seq, detail: detail, config: cfg, artwork: artwork)
+            guard current(env, seq) else { return }
+            if let url { imageURL = url }
+            else if force { errorText = "AI 生图暂不可用，请先在设置中配置家庭图片模型" }
         } catch {
-            if seq == latestLoad { errorText = apiMessage(error) }
+            if current(env, seq) { errorText = apiMessage(error) }
         }
     }
 
-    /// 手动立即生成(跳过新鲜缓存与冷却)
-    func regenerate(env: AppEnvironment, detail: WeatherDetail?) async {
-        guard let detail else {
-            errorText = "还没有天气数据，暂时不能生成背景"
-            return
-        }
-        guard env.session.isLoggedIn else {
-            errorText = "登录后才能使用 AI 生成天气背景"
-            return
-        }
-        let cfg = config()
-        let artwork = WeatherArtworkBuilder.makeArtwork(detail: detail, config: cfg)
-        generating = true
-        errorText = nil
-        defer { generating = false }
-        do {
-            if let url = try await generate(env: env, detail: detail, config: cfg, artwork: artwork) {
-                imageURL = url
-            } else {
-                errorText = "AI 生图暂不可用，请先在设置中配置家庭图片模型"
-            }
-        } catch {
-            errorText = apiMessage(error)
-        }
-    }
-
-    private func generate(env: AppEnvironment, detail: WeatherDetail, config cfg: WeatherBgConfig, artwork: WeatherArtwork) async throws -> String? {
+    private func generate(env: AppEnvironment, seq: Int, detail: WeatherDetail, config cfg: WeatherBgConfig, artwork: WeatherArtwork) async throws -> String? {
         if !aiStatusChecked {
             let status: WeatherAiStatus? = try? await env.api.get("/ai/status")
+            guard current(env, seq) else { return nil }
             aiAvailable = status?.weatherImage?.available ?? false
-            aiStatusChecked = true
+            aiStatusChecked = aiAvailable
         }
         guard aiAvailable else { return nil }
         let request = WeatherAiImageRequest(prompt: artwork.prompt, size: cfg.size, watermark: cfg.watermark)
         let images = try await WeatherAiClient.generateImage(env: env, request: request)
-        guard let first = images.first else { return nil }
+        guard current(env, seq), let first = images.first else { return nil }
         var url = first.url ?? ""
         if url.isEmpty, let b64 = first.b64Json, !b64.isEmpty {
             url = "data:image/png;base64," + b64
@@ -192,7 +186,8 @@ final class WeatherBackgroundStore {
         // 冷却命中:服务端回的是家里最新一张(带 cached),直接展示,不入册、不写本机缓存
         if first.cached == true { return url }
         remember(artwork: artwork)
-        if let albumId = await ensureAlbum(env: env), !albumId.description.isEmpty {
+        if let albumId = await ensureAlbum(env: env, seq: seq) {
+            guard current(env, seq) else { return nil }
             let city = detail.now?.city ?? "未知城市"
             let date = IhomyDate.string(Date())
             let hour = Calendar.current.component(.hour, from: Date())
@@ -208,6 +203,7 @@ final class WeatherBackgroundStore {
                 url = final
             }
         }
+        guard current(env, seq) else { return nil }
         persist(artwork.key, url: url)
         return url
     }
@@ -227,13 +223,22 @@ final class WeatherBackgroundStore {
 private enum WeatherAiClient {
     @MainActor
     static func generateImage(env: AppEnvironment, request: WeatherAiImageRequest) async throws -> [WeatherAiImageItem] {
+        let scope = env.session.familyScopeKey
+        let generation = env.session.sessionGeneration
+        func checkScope() throws {
+            guard !Task.isCancelled, env.session.isLoggedIn, scope == env.session.familyScopeKey,
+                  generation == env.session.sessionGeneration else { throw CancellationError() }
+        }
         guard let token = await env.session.validAccessToken() else {
             throw APIError.business(code: 401, message: "登录状态已失效，请重新登录")
         }
         do {
+            try checkScope()
             return try await send(env: env, request: request, token: token)
         } catch let error as APIError where error.isUnauthorized {
+            try checkScope()
             guard let renewed = await env.session.refreshAfterUnauthorized(sentToken: token) else { throw error }
+            try checkScope()
             return try await send(env: env, request: request, token: renewed)
         }
     }
@@ -301,13 +306,14 @@ struct WeatherBgImageView: View {
                 Rectangle().fill(Color.clear)
             }
         }
-        .task(id: urlString) { await load() }
+        .task(id: [env.session.familyScopeKey, urlString]) { await load() }
     }
 
     @MainActor
     private func load() async {
         image = nil
         failed = false
+        let scope = env.session.familyScopeKey
         let text = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         if text.lowercased().hasPrefix("data:"), let comma = text.firstIndex(of: ",") {
@@ -325,17 +331,19 @@ struct WeatherBgImageView: View {
         } else {
             url = AppConfig.fileURL(text) ?? URL(string: text, relativeTo: AppConfig.serverOrigin)
         }
-        guard let target = url else {
+        guard let target = url?.absoluteURL,
+              AppConfig.isSameOrigin(target) || (target.scheme?.lowercased() == "https" && target.user == nil && target.password == nil) else {
             failed = true
             return
         }
         do {
             let data: Data
-            if target.host == AppConfig.serverOrigin.host, env.session.isLoggedIn {
+            if AppConfig.isSameOrigin(target), env.session.isLoggedIn {
                 data = try await env.api.rawFileData(url: target)
             } else {
                 data = try await env.http.rawData(target)
             }
+            guard !Task.isCancelled, env.session.familyScopeKey == scope else { return }
             if let decoded = UIImage(data: data) { image = decoded } else { failed = true }
         } catch is CancellationError {
         } catch {

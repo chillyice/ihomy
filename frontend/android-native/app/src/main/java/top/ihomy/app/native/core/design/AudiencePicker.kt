@@ -160,6 +160,7 @@ fun VisibilityPickerButton(
     modifier: Modifier = Modifier,
     options: List<Pair<String, String>> = VISIBILITY_OPTIONS,
     enabled: Boolean = true,
+    compact: Boolean = false,
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
@@ -175,7 +176,7 @@ fun VisibilityPickerButton(
                 modifier = Modifier
                     .background(if (active) palette.brand else Color.Transparent)
                     .then(if (enabled) Modifier.epClickable { onChange(key) } else Modifier)
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = if (compact) 6.dp else 12.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

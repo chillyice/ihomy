@@ -1696,7 +1696,7 @@ private fun CinemaDropdown(
     val palette = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
-    val label = options.firstOrNull { it.first == value }?.second ?: if (value.isNotBlank()) value else placeholder
+    val label = if (value.isBlank()) placeholder else options.firstOrNull { it.first == value }?.second ?: value
     Box(modifier = modifier) {
         Row(
             modifier = Modifier

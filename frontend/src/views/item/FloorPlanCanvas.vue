@@ -2107,9 +2107,12 @@ onMounted(() => {
   // 画布尺寸变化(侧栏出现/窗口缩放)重新适配,元素始终在窗格内;缩略图默认位置由子组件按此尺寸自行刷新
   resizeObserver = new ResizeObserver(() => {
     if (wrapRef.value) {
-      wrapSize.value = { w: wrapRef.value.clientWidth, h: wrapRef.value.clientHeight }
+      const { clientWidth: w, clientHeight: h } = wrapRef.value
+      // 新挂载时首个通知的尺寸通常没变，重复适配会打断搜索定位。
+      if (wrapSize.value.w === w && wrapSize.value.h === h) return
+      wrapSize.value = { w, h }
+      if (!drag.value) scheduleFit()
     }
-    if (!drag.value) scheduleFit()
   })
   resizeObserver.observe(wrapRef.value)
   if (wrapRef.value) {

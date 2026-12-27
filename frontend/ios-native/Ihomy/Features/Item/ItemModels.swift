@@ -62,8 +62,23 @@ enum ItemDict {
 
 // MARK: - 物品列表行(/item/list 为 snake_case,首页暖居寻物与本页共用)
 
+/// 普通跨家庭分享只读，房屋协作以服务端返回的可协作房屋范围为准。
+func canModifyHouseItem(
+    viewerId: Int64?, viewerFamily: Int64?, owner: Bool,
+    itemFamily: Int64?, creator: Int64?, visibility: String?, houseId: Int64?,
+    sharedHouses: Set<Int64>
+) -> Bool {
+    guard let viewerId, viewerId > 0, let viewerFamily, let itemFamily else { return false }
+    let anotherPrivate = visibility == "PRIVATE" && creator != viewerId
+    if viewerFamily == itemFamily { return !anotherPrivate || owner }
+    guard let houseId else { return false }
+    return sharedHouses.contains(houseId) && !anotherPrivate
+}
+
 struct ItemRow: Decodable, Identifiable {
     let id: Int64
+    let familyId: Int64?
+    let createdBy: Int64?
     let name: String?
     let aliases: String?
     let position: String?
@@ -90,6 +105,8 @@ struct ItemRow: Decodable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, aliases, position, type, visibility, quantity, unit, note
+        case familyId = "family_id"
+        case createdBy = "created_by"
         case imageUrl = "image_url"
         case storedAt = "stored_at"
         case shelfLife = "shelf_life"
@@ -194,6 +211,12 @@ struct ItemFurniture: Decodable, Identifiable {
 /// 户型图接口返回的物品(camelCase)。
 struct ItemFloorItem: Decodable, Identifiable {
     let id: Int64
+    var aliases: String?
+    var quantity: Double?
+    var unit: String?
+    var storedAt: String?
+    var shelfLife: Double?
+    var shelfLifeUnit: String?
     var furnitureId: Int64?
     var roomId: Int64?
     var name: String?

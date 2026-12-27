@@ -2,7 +2,9 @@ package top.ihomy.app.nativeclient.features.item
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,18 +75,39 @@ private sealed interface ItemDeleteTarget {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
+fun ItemScreen(
+    onBack: () -> Unit,
+    onOpenWeb: (String, String) -> Unit,
+    initialSearch: Boolean = false,
+    initialMap: Boolean = false,
+) {
+    val session = LocalEnvironment.current.session
+    val state by session.state.collectAsState()
+    val user = session.currentUserSnapshot()
+    key(state::class, user?.id, user?.familyId, user?.role, initialSearch, initialMap) {
+        var listMode by rememberSaveable { mutableStateOf(false) }
+        if (listMode) {
+            BackHandler { listMode = false }
+            ItemListScreen { listMode = false }
+        } else {
+            FloorPlanScreen(
+                onBack = onBack,
+                onOpenList = { listMode = true },
+                focusedSearch = initialSearch,
+                initialMap = initialMap,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ItemListScreen(onBack: () -> Unit) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-
-    var showFloorPlan by remember { mutableStateOf(false) }
-    if (showFloorPlan) {
-        FloorPlanScreen(onBack = { showFloorPlan = false }, onOpenWeb = onOpenWeb)
-        return
-    }
 
     val loggedIn = env.session.isLoggedIn
     val canShare = env.session.isOwner
@@ -122,6 +148,19 @@ fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     var aiPutting by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<ItemDeleteTarget?>(null) }
     var deleteBusy by remember { mutableStateOf(false) }
+    val user = env.session.currentUserSnapshot()
+    fun writable(row: ItemRow, sharedIds: Set<Long>) = canModifyHouseItem(
+        user?.id, user?.familyId, canShare, row.familyId, row.createdBy,
+        row.visibility, row.houseId, sharedIds,
+    )
+    val writableIds = remember(items, houses, user?.id, user?.familyId, canShare) {
+        val sharedIds = houses.filter { it.shared }.map { it.id }.toSet()
+        items.filter { writable(it, sharedIds) }.map { it.id }.toSet()
+    }
+
+    LaunchedEffect(writableIds) {
+        selectedIds = selectedIds.intersect(writableIds)
+    }
 
     LaunchedEffect(refreshKey, appliedKeyword) {
         if (!loggedIn) {
@@ -167,11 +206,9 @@ fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     EpScaffold(
         title = "物品定位",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/item",
         onRefresh = { refreshKey++ },
         headerActions = {
-            EpHeaderTextAction("户型图", palette.brand) { showFloorPlan = true }
+            EpHeaderTextAction("户型图", palette.brand) { onBack() }
         },
     ) {
         if (device.isTablet) {
@@ -180,11 +217,11 @@ fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                EpHeaderTextAction("户型图", palette.brand) { showFloorPlan = true }
+                EpHeaderTextAction("户型图", palette.brand) { onBack() }
                 EpTabletToolbarActions(
                     title = "物品定位",
-                    webPath = "/item",
-                    onOpenWeb = onOpenWeb,
+                    webPath = null,
+                    onOpenWeb = null,
                     onRefresh = { refreshKey++ },
                 )
             }
@@ -243,11 +280,11 @@ fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                         Text(text = "还没有房子，点击中间加号添加一个吧", color = palette.text2, fontSize = 14.sp)
                     }
                 } else {
-                    Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    ItemTableFrame { tableWidth ->
                         EpTable(
                             headers = listOf("房子" to 1.5f, "地址" to 1.8f, "操作" to 1.3f),
                             rowCount = houses.size,
-                            modifier = if (device.isTablet) Modifier else Modifier.width(640.dp),
+                            modifier = Modifier.width(maxOf(tableWidth, 640.dp)),
                         ) { index ->
                             val h = houses[index]
                             Row(
@@ -339,11 +376,11 @@ fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                         Text(text = "还没有房间", color = palette.text2, fontSize = 14.sp)
                     }
                 } else {
-                    Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    ItemTableFrame { tableWidth ->
                         EpTable(
                             headers = listOf("房子" to 1.2f, "房间" to 1.2f, "楼层" to 0.5f, "备注" to 1.4f, "操作" to 1.0f),
                             rowCount = visibleRooms.size,
-                            modifier = if (device.isTablet) Modifier else Modifier.width(680.dp),
+                            modifier = Modifier.width(maxOf(tableWidth, 680.dp)),
                         ) { index ->
                             val r = visibleRooms[index]
                             Text(
@@ -430,11 +467,11 @@ fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                         Text(text = "还没有家具", color = palette.text2, fontSize = 14.sp)
                     }
                 } else {
-                    Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    ItemTableFrame { tableWidth ->
                         EpTable(
                             headers = listOf("家具" to 1.4f, "房间" to 1.2f, "类型" to 0.7f, "操作" to 0.9f),
                             rowCount = visibleFurnitures.size,
-                            modifier = if (device.isTablet) Modifier else Modifier.width(560.dp),
+                            modifier = Modifier.width(maxOf(tableWidth, 560.dp)),
                         ) { index ->
                             val f = visibleFurnitures[index]
                             Text(
@@ -623,7 +660,8 @@ fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                 } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         filteredItems.forEach { it ->
-                            val picked = it.id in selectedIds
+                            val writableItem = it.id in writableIds
+                            val picked = writableItem && it.id in selectedIds
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -635,11 +673,11 @@ fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                                 EpCard(
                                     padding = PaddingValues(16.dp),
                                     modifier = Modifier
-                                        .then(if (selectMode) Modifier.epClickable {
+                                        .then(if (selectMode && writableItem) Modifier.epClickable {
                                             selectedIds = if (picked) selectedIds - it.id else selectedIds + it.id
                                         } else Modifier),
                                 ) {
-                                    if (selectMode) {
+                                    if (selectMode && writableItem) {
                                         Box(
                                             modifier = Modifier
                                                 .size(22.dp)
@@ -708,7 +746,9 @@ fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                                         fontSize = 13.sp,
                                         modifier = Modifier.padding(top = 6.dp),
                                     )
-                                    if (!selectMode) {
+                                    if (!writableItem) {
+                                        EpTag(text = "只读", kind = EpTagKind.Info, modifier = Modifier.padding(top = 8.dp))
+                                    } else if (!selectMode) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -877,5 +917,16 @@ fun ItemScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                 }
             },
         )
+    }
+}
+
+// 横滚容器向子项提供无限宽，表格须使用滚动前量得的可用宽度，避免平板上的加权列被压成一条线。
+@Composable
+private fun ItemTableFrame(content: @Composable (androidx.compose.ui.unit.Dp) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = maxWidth
+        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            content(width)
+        }
     }
 }

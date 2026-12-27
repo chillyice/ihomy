@@ -778,6 +778,7 @@ struct VaultUnlockSheet: View {
     let onResolved: (String) -> Void
 
     @State private var password = ""
+    @State private var verification = UUID()
     @State private var showPassword = false
     @State private var errorText = ""
     @State private var loading = false
@@ -878,10 +879,18 @@ struct VaultUnlockSheet: View {
             guard !Task.isCancelled else { return }
             inputFocused = true
         }
+        .onDisappear {
+            verification = UUID()
+            password = ""
+            showPassword = false
+        }
     }
 
     private func submit() async {
         guard !loading, !password.isEmpty else { return }
+        let request = UUID()
+        verification = request
+        let account = env.session.familyScopeKey
         loading = true
         errorText = ""
         defer { loading = false }
@@ -900,10 +909,15 @@ struct VaultUnlockSheet: View {
                 )
                 plain = response.password ?? ""
             }
+            guard !Task.isCancelled, request == verification, account == env.session.familyScopeKey else { return }
+            password = ""
+            showPassword = false
             dismiss()
             onResolved(plain)
         } catch {
-            if error is CancellationError { return }
+            guard !Task.isCancelled, request == verification else { return }
+            password = ""
+            showPassword = false
             if let apiError = error as? APIError {
                 switch apiError {
                 case .business(let code, _):

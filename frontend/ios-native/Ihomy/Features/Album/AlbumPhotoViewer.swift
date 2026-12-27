@@ -153,7 +153,7 @@ struct AlbumPhotoViewer: View {
             }
             index = min(max(initialIndex, 0), photos.count - 1)
         }
-        .task(id: "\(current?.id ?? -1)|\(retryToken)|\(publicAccess ? "p" : "a")") {
+        .task(id: "\(env.session.sessionGeneration)|\(current?.id ?? -1)|\(retryToken)|\(publicAccess ? "p" : "a")") {
             await loadViewerImage()
         }
         .onChange(of: index) { _, _ in
@@ -434,7 +434,12 @@ struct AlbumPhotoViewer: View {
             }
         }
 
-        if !shareBase.isEmpty {
+        if !shareBase.isEmpty, let current, ChatShareDraft.canShare(current.visibility) {
+            if env.session.isLoggedIn {
+                iconButton(symbol: "bubble.left.and.bubble.right", label: "分享到聊天") {
+                    shareToChat(current)
+                }
+            }
             iconButton(symbol: "link", label: "复制分享链接") {
                 copyShare()
             }
@@ -605,7 +610,7 @@ struct AlbumPhotoViewer: View {
             imageFailed = true
             return
         }
-        if let cached = AlbumImageLoader.cached(url, publicAccess: publicAccess) {
+        if let cached = AlbumImageLoader.cached(url, publicAccess: publicAccess, env: env) {
             viewerImage = cached
             imageLoading = false
             imageFailed = false
@@ -651,7 +656,7 @@ struct AlbumPhotoViewer: View {
         guard let url = AlbumImageResolver.originalURL(photo.url) else { return nil }
         do {
             let data: Data
-            let external = url.host != nil && url.host != AppConfig.serverOrigin.host
+        let external = !AppConfig.isSameOrigin(url)
             if external || publicAccess || !env.session.isLoggedIn {
                 data = try await env.http.rawData(url)
             } else {
@@ -803,6 +808,16 @@ struct AlbumPhotoViewer: View {
         livePlaying = false
         stopPlay()
         dismiss()
+    }
+
+    private func shareToChat(_ photo: PhotoItem) {
+        guard photo.id > 0, let base = URL(string: shareBase), AppConfig.isSameOrigin(base),
+              base.path.hasPrefix("/album/shared/") else { return }
+        let link = "\(base.path)?p=\(AlbumShareLink.shareId(photo.id))"
+        let text = photo.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let item = ChatObjectItem(objType: "PHOTO", objId: String(photo.id), title: text.isEmpty ? "照片" : text,
+                                  sub: "", url: link, cover: photo.url, kindLabel: "照片")
+        if ChatShareDraft.prepare(item, visibility: photo.visibility, env: env) { close() }
     }
 
     private func copyShare() {

@@ -474,7 +474,7 @@ struct LoanEventEditorView: View {
         _strategy = State(initialValue: existing?.strategy ?? LoanEngine.strategyShorten)
         let initialAccount: Int64?
         if type == LoanEngine.eventAccount {
-            initialAccount = existing != nil ? existing?.accountId : LoanEngine.loanAccountOfPeriod(loan, period: period)
+            initialAccount = existing != nil ? existing?.accountId : LoanEngine.loanAccountOfPeriod(loan: loan, period: period)
         } else {
             initialAccount = nil
         }

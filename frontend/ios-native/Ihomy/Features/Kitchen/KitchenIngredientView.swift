@@ -5,6 +5,13 @@ import PhotosUI
 /// 对应 Web `Ingredient.vue`。
 struct KitchenIngredientView: View {
     @Environment(AppEnvironment.self) private var env
+    var body: some View {
+        KitchenIngredientContent().id(env.session.familyScopeKey)
+    }
+}
+
+private struct KitchenIngredientContent: View {
+    @Environment(AppEnvironment.self) private var env
 
     @State private var items: [KitchenIngredientItem] = []
     @State private var keyword = ""
@@ -74,7 +81,7 @@ struct KitchenIngredientView: View {
                 houses: houses,
                 rooms: rooms,
                 furnitures: furnitures,
-                defaultPath: editing == nil ? defaultLocationPath() : editLocationPath(editing),
+                defaultPath: editing.map { editLocationPath($0) } ?? defaultLocationPath(),
                 onSaved: { Task { await loadList() } }
             )
             .environment(env)
@@ -192,10 +199,21 @@ struct KitchenIngredientView: View {
         }
     }
 
+    private func canModify(_ item: KitchenIngredientItem) -> Bool {
+        let family = env.session.user?.familyId
+        let grants = Set(houses.filter { $0.familyId != nil && $0.familyId != family }.map { $0.id })
+        return isLoggedIn && canModifyHouseItem(
+            viewerId: env.session.user?.id, viewerFamily: family, owner: env.session.isOwner,
+            itemFamily: item.familyId, creator: item.createdBy, visibility: item.visibility,
+            houseId: item.houseId, sharedHouses: grants
+        )
+    }
+
     private func ingredientBar(_ item: KitchenIngredientItem, palette: ThemePalette) -> some View {
         let warn = kitchenWarnInfo(item)
+        let writable = canModify(item)
         return GeometryReader { geo in
-            let imageWidth = geo.size.width * (isMobile ? 0.35 : 1.0 / 3.0)
+            let imageWidth = min(160, geo.size.width * (isMobile ? 0.24 : 1.0 / 3.0))
             HStack(spacing: 0) {
                 HStack(spacing: 0) {
                     ZStack {
@@ -225,12 +243,16 @@ struct KitchenIngredientView: View {
                 }
                 .contentShape(Rectangle())
                 .onTapGesture {
-                    takeTarget = item
+                    if writable { takeTarget = item }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
+                .accessibilityAddTraits(writable ? .isButton : [])
 
-                actionsView(item, palette: palette)
+                if writable {
+                    actionsView(item, palette: palette)
+                } else {
+                    Text("只读").font(.footnote).foregroundStyle(palette.textSecondary).padding(.trailing, 10)
+                }
             }
         }
         .frame(height: 84)
@@ -453,39 +475,26 @@ struct KitchenIngredientView: View {
             // 确保默认冰箱存在,失败不阻断位置树
         }
         do {
-            let houseList: [KitchenHouse] = try await env.api.get("/item/house/list")
-            var allRooms: [KitchenRoom] = []
-            for house in houseList {
-                guard !Task.isCancelled else { return }
-                if let roomList: [KitchenRoom] = try? await env.api.get(
-                    "/item/room/list",
-                    query: [URLQueryItem(name: "houseId", value: String(house.id))]
-                ) {
-                    allRooms.append(contentsOf: roomList)
-                }
-            }
-            var allFurnitures: [KitchenFurniture] = []
-            for room in allRooms {
-                guard !Task.isCancelled else { return }
-                if let furnitureList: [KitchenFurniture] = try? await env.api.get(
-                    "/item/furniture/list",
-                    query: [URLQueryItem(name: "roomId", value: String(room.id))]
-                ) {
-                    allFurnitures.append(contentsOf: furnitureList)
-                }
-            }
+            async let houseRequest: [KitchenHouse] = env.api.get("/item/house/list")
+            async let roomRequest: [KitchenRoom] = env.api.get("/item/room/list")
+            async let furnitureRequest: [KitchenFurniture] = env.api.get("/item/furniture/list")
+            let (houseList, allRooms, allFurnitures) = try await (houseRequest, roomRequest, furnitureRequest)
             guard !Task.isCancelled else { return }
             houses = houseList
             rooms = allRooms
             furnitures = allFurnitures
         } catch {
-            // 位置树加载失败保持原值
+            guard !Task.isCancelled else { return }
+            houses = []
+            rooms = []
+            furnitures = []
+            env.showMobileToast("位置加载失败，下拉刷新可重试", style: .warning)
         }
     }
 
     @MainActor
     private func takeOne(_ item: KitchenIngredientItem) async {
-        guard takingOneId == nil, item.canTakeOne else { return }
+        guard canModify(item), takingOneId == nil, item.canTakeOne else { return }
         takingOneId = item.id
         defer { takingOneId = nil }
         do {
@@ -499,6 +508,7 @@ struct KitchenIngredientView: View {
 
     @MainActor
     private func delete(_ item: KitchenIngredientItem) async {
+        guard canModify(item) else { return }
         do {
             try await env.api.deleteVoid("/item/\(item.id)")
             env.showMobileToast("已删除", style: .success)
@@ -1006,7 +1016,7 @@ private struct KitchenIngredientEditSheet: View {
     private func onSave() async {
         guard !saving, !uploading else { return }
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            env.showMobileToast("请填写菜名", style: .warning)
+            env.showMobileToast("请填写食材名称", style: .warning)
             return
         }
         saving = true
@@ -1027,6 +1037,8 @@ private struct KitchenIngredientEditSheet: View {
 
         let payload = KitchenItemSaveRequest(
             name: name,
+            aliases: item?.aliases,
+            position: item?.position,
             imageUrl: imageUrl,
             type: "INGREDIENT",
             quantity: quantity,

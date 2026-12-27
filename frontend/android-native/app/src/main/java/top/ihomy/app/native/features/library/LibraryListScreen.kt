@@ -43,6 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -60,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -84,7 +89,8 @@ import top.ihomy.app.nativeclient.core.design.WebToolbar
 import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.core.theme.Palette
-import top.ihomy.app.nativeclient.core.util.shareText
+import top.ihomy.app.nativeclient.features.chat.ChatPickItem
+import top.ihomy.app.nativeclient.features.chat.shareChatObject
 
 private const val PAGE_SIZE = 48
 
@@ -166,17 +172,14 @@ fun LibraryListScreen(
     }
 
     fun shareBook(book: LibraryBook) {
-        val link = AppConfig.webUrl("/library?book=${book.id}")
-        val text = buildString {
-            append(book.title)
-            if (!book.author.isNullOrBlank()) {
-                append(" - ")
-                append(book.author)
-            }
-            append("\n")
-            append(link)
-        }
-        shareText(context, text, book.title)
+        if (!loggedIn || book.visibility?.uppercase() == "PRIVATE") return
+        val ok = shareChatObject(
+            ChatPickItem(
+                objType = "BOOK", objId = book.id.toString(), title = book.title,
+                sub = book.author.orEmpty(), url = "/library?book=${book.id}", cover = book.coverUrl.orEmpty(),
+            ),
+        )
+        toast(if (ok) "已放入聊天草稿" else "分享失败")
     }
 
     val activeFilterCount = listOf(
@@ -361,7 +364,7 @@ fun LibraryListScreen(
         "title" -> "书名"
         else -> "添加时间"
     }
-    val searchWidth = if (isTablet) 320.dp else 236.dp
+    val searchWidth = if (isTablet) Modifier.width(320.dp) else Modifier.fillMaxWidth()
 
     Box(modifier = Modifier.fillMaxSize()) {
         EpScaffold(
@@ -377,9 +380,8 @@ fun LibraryListScreen(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        modifier = Modifier.width(searchWidth).height(38.dp),
+                        modifier = searchWidth.height(if (isTablet) 38.dp else 44.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         EpInput(
                             value = searchKeyword,
@@ -397,17 +399,14 @@ fun LibraryListScreen(
                             onSubmit = { applySearch() },
                             modifier = Modifier.weight(1f),
                         )
-                        val appendShape = RoundedCornerShape(10.dp)
+                        val appendShape = RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)
                         Box(
                             modifier = Modifier
-                                .size(width = 38.dp, height = 38.dp)
+                                .width(46.dp).fillMaxHeight()
                                 .clip(appendShape)
-                                .background(if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8))
-                                .border(
-                                    1.dp,
-                                    if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0),
-                                    appendShape,
-                                )
+                                .background(palette.text.copy(alpha = 0.07f))
+                                .border(1.dp, palette.border, appendShape)
+                                .semantics { contentDescription = "搜索" }
                                 .epClickable { applySearch() },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -527,7 +526,7 @@ fun LibraryListScreen(
                     if (!batchMode && loggedIn) {
                         EpButton(text = "批量操作", onClick = { enterBatch() }, small = true)
                         EpButton(
-                            text = "上传图书",
+                            text = "＋ 上传图书",
                             onClick = { onOpenEdit(null) },
                             kind = EpButtonKind.Primary,
                             small = true,
@@ -814,14 +813,21 @@ fun LibraryListScreen(
 
         val readingId = readerBookId
         if (readingId != null) {
-            LibraryReaderScreen(
-                bookId = readingId,
-                onBack = {
-                    readerBookId = null
-                    loadKey += 1
-                },
-                onOpenWeb = onOpenWeb,
-            )
+            // 阅读时保留底层书架及筛选，不让导航、桌沿或聊天浮窗占用正文区域。
+            val close = {
+                readerBookId = null
+                loadKey += 1
+            }
+            Dialog(
+                onDismissRequest = close,
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false,
+                    dismissOnClickOutside = false,
+                ),
+            ) {
+                LibraryReaderScreen(bookId = readingId, onBack = close, onOpenWeb = onOpenWeb)
+            }
         }
 
         // ---- 筛选弹窗 ----
@@ -1072,7 +1078,7 @@ private fun LibraryViewToggle(mode: String, onChange: (String) -> Unit) {
             .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        listOf("grid" to "网格视图", "list" to "列表视图").forEach { (value, _) ->
+        listOf("grid" to "网格视图", "list" to "列表视图").forEach { (value, label) ->
             val active = mode == value
             Box(
                 modifier = Modifier
@@ -1080,6 +1086,10 @@ private fun LibraryViewToggle(mode: String, onChange: (String) -> Unit) {
                     .height(28.dp)
                     .clip(RoundedCornerShape(7.dp))
                     .background(if (active) palette.leafWash else Color.Transparent)
+                    .semantics {
+                        contentDescription = label
+                        selected = active
+                    }
                     .epClickable { onChange(value) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -1241,6 +1251,7 @@ private fun LibraryBookCard(
                                     .heightIn(min = if (phone) 36.dp else 32.dp)
                                     .widthIn(min = if (phone) 36.dp else 32.dp)
                                     .clip(RoundedCornerShape(8.dp))
+                                    .semantics { contentDescription = "图书操作" }
                                     .epClickable(enabled = !loading) { moreOpen = true },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -1412,9 +1423,9 @@ private fun BookInfo(book: LibraryBook, palette: Palette) {
 private fun LibraryMoreGlyph(tint: Color) {
     Canvas(modifier = Modifier.size(17.dp)) {
         val r = size.minDimension * 0.075f
-        val x = size.width / 2f
-        drawCircle(color = tint, radius = r, center = Offset(x, size.height * 0.22f))
-        drawCircle(color = tint, radius = r, center = Offset(x, size.height * 0.5f))
-        drawCircle(color = tint, radius = r, center = Offset(x, size.height * 0.78f))
+        val y = size.height / 2f
+        drawCircle(color = tint, radius = r, center = Offset(size.width * 0.22f, y))
+        drawCircle(color = tint, radius = r, center = Offset(size.width * 0.5f, y))
+        drawCircle(color = tint, radius = r, center = Offset(size.width * 0.78f, y))
     }
 }

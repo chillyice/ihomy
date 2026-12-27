@@ -72,11 +72,11 @@ enum MobileLocale {
 enum MobileLightEffects {
     static let storageKey = "ihomy:effects"
 
-    static var isAvailable: Bool {
-        #if DEBUG
+    @MainActor static var isAvailable: Bool {
+        #if DEBUG || TEST || STAGING
         return true
         #else
-        return false
+        return UIDevice.current.userInterfaceIdiom == .pad || UIDevice.current.userInterfaceIdiom == .mac
         #endif
     }
 

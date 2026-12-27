@@ -90,8 +90,7 @@ internal fun HealthShareDialog(
 
     LaunchedEffect(visible) {
         if (!visible) return@LaunchedEffect
-        val ids = report?.cards?.map { it.id }?.filter { !isSensitiveCard(it) }.orEmpty()
-        picked = sanitizeCards(ids)
+        picked = shareableCards(report?.cards?.map { it.id }.orEmpty(), allowSensitive = false)
         includeSensitive = false
         latestLink = ""
         shares = runCatching { env.api.get<List<HealthShareItem>>("/health/share") }.getOrDefault(emptyList())
@@ -100,9 +99,10 @@ internal fun HealthShareDialog(
         }.getOrDefault(false)
     }
 
-    val pickable = remember(consentOn) {
-        HEALTH_REPORT_CARDS.filter { !it.sensitive || consentOn }
+    val pickable = remember(consentOn, includeSensitive) {
+        HEALTH_REPORT_CARDS.filter { !it.sensitive || (consentOn && includeSensitive) }
     }
+    val selected = shareableCards(picked, consentOn && includeSensitive)
 
     fun copyLink(link: String) {
         if (link.isEmpty()) return
@@ -111,16 +111,24 @@ internal fun HealthShareDialog(
     }
 
     fun createShare() {
-        if (picked.isEmpty() || creating) return
+        if (selected.isEmpty() || creating) return
+        val containsSensitive = selected.any { isSensitiveCard(it) }
         creating = true
         scope.launch {
             try {
+                if (containsSensitive && !env.api.get<HealthConsent>("/health/consent").reproductive) {
+                    consentOn = false
+                    includeSensitive = false
+                    picked = shareableCards(picked, allowSensitive = false)
+                    onToast("敏感指标授权已变更，请重新选择")
+                    return@launch
+                }
                 val anchor = report?.anchorDate?.take(10)?.takeIf { it.isNotBlank() }
                 val created = env.api.post<HealthShareItem, HealthSharePayload>(
                     "/health/share",
                     HealthSharePayload(
-                        cards = picked,
-                        includeSensitive = consentOn && includeSensitive,
+                        cards = selected,
+                        includeSensitive = containsSensitive,
                         date = anchor,
                     ),
                 )
@@ -138,7 +146,7 @@ internal fun HealthShareDialog(
 
     EpDialog(
         title = "分享健康报表",
-        onDismiss = { if (!deleting) onDismiss() },
+        onDismiss = { if (!deleting && !creating) onDismiss() },
         width = 480.dp,
     ) {
         Text(
@@ -169,7 +177,7 @@ internal fun HealthShareDialog(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .epClickable {
-                                picked = if (checked) picked - meta.id else picked + meta.id
+                                if (!creating) picked = if (checked) picked - meta.id else picked + meta.id
                             }
                             .padding(horizontal = 2.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -205,7 +213,11 @@ internal fun HealthShareDialog(
                     }
                     IhomySwitch(
                         checked = includeSensitive,
-                        onCheckedChange = { includeSensitive = it },
+                        enabled = !creating,
+                        onCheckedChange = {
+                            includeSensitive = it
+                            if (!it) picked = shareableCards(picked, allowSensitive = false)
+                        },
                     )
                 }
             }
@@ -220,7 +232,7 @@ internal fun HealthShareDialog(
                     onClick = { createShare() },
                     kind = EpButtonKind.Primary,
                     loading = creating,
-                    enabled = picked.isNotEmpty(),
+                    enabled = selected.isNotEmpty() && !creating,
                 )
                 Text(text = "有效期 7 天", color = palette.text2, fontSize = 12.sp)
             }

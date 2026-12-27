@@ -2,11 +2,16 @@ import SwiftUI
 
 // MARK: - 记账本页（四页签外壳，对应 Web views/book/Book.vue）
 
-private enum BookShellTab: String, CaseIterable, Identifiable {
+enum BookShellTab: String, CaseIterable, Identifiable {
     case book
     case ledger
     case loan
     case finance
+
+    static func start(_ tab: String?, intent: String?) -> BookShellTab {
+        if intent == "new" || intent == "voice" { return .book }
+        return BookShellTab(rawValue: tab ?? "") ?? .book
+    }
 
     var id: String { rawValue }
 
@@ -82,8 +87,31 @@ private struct BookShellTabsBar: View {
 
 struct BookListView: View {
     @Environment(AppEnvironment.self) private var env
+    private let initialTab: String?
+    private let initialIntent: String?
 
-    @State private var tab: BookShellTab = .book
+    init(initialTab: String? = nil, initialIntent: String? = nil) {
+        self.initialTab = initialTab
+        self.initialIntent = initialIntent
+    }
+
+    var body: some View {
+        BookShellView(initialTab: initialTab, initialIntent: initialIntent)
+            .id(env.session.familyScopeKey)
+    }
+}
+
+private struct BookShellView: View {
+    @Environment(AppEnvironment.self) private var env
+
+    @State private var tab: BookShellTab
+    @State private var pendingIntent: String?
+    @State private var permissionError = false
+
+    init(initialTab: String?, initialIntent: String?) {
+        _tab = State(initialValue: BookShellTab.start(initialTab, intent: initialIntent))
+        _pendingIntent = State(initialValue: initialIntent == "new" || initialIntent == "voice" ? initialIntent : nil)
+    }
     @State private var month = IhomyFormat.monthKey()
     @State private var ready = false
     @State private var syncedLevel: String?
@@ -92,7 +120,7 @@ struct BookListView: View {
 
     /// 与 Web userStore.bookLevel 同口径：登录/续期返回的档位，本地同步后可立即生效。
     private var access: BookAccess {
-        let fallback = env.session.isOwner ? "MANAGE" : "WRITE"
+        let fallback = env.session.isOwner ? "MANAGE" : "NONE"
         let stored = env.session.user?.bookLevel
         let level: String
         if let syncedLevel, !syncedLevel.isEmpty {
@@ -112,7 +140,11 @@ struct BookListView: View {
                 permVisible = true
             }
 
-            if env.session.isLoggedIn && !access.canRead {
+            if permissionError {
+                ErrorBanner(message: "账本权限加载失败") { Task { await boot() } }
+                    .padding()
+                Spacer()
+            } else if ready && env.session.isLoggedIn && !access.canRead {
                 ScrollView {
                     VStack(spacing: 0) {
                         EmptyStateView(
@@ -136,14 +168,14 @@ struct BookListView: View {
                 Group {
                     switch tab {
                     case .book:
-                        BookDailyView(month: $month, access: access)
+                        BookDailyView(month: $month, access: access, pendingIntent: $pendingIntent)
                     case .ledger:
                         BookLedgerView { picked in
                             month = picked
                             tab = .book
                         }
                     case .loan:
-                        LoanListView()
+                        LoanListView(embeddedLevel: access.level)
                     case .finance:
                         BookFinanceView(access: access)
                     }
@@ -167,10 +199,11 @@ struct BookListView: View {
 
     // MARK: - 启动同步
 
-    /// 进页面先补记到期贷款月供、同步最新账本档位，再让各页签取数（对应 Web boot）。
+    /// 确认当前家庭的最新档位后，才允许补记到期月供与执行快捷入口。
     private func boot() async {
         let sequence = bootSequence + 1
         bootSequence = sequence
+        permissionError = false
         guard env.session.isLoggedIn else {
             syncedLevel = nil
             ready = true
@@ -179,7 +212,7 @@ struct BookListView: View {
         ready = false
         syncedLevel = nil
         await syncLevel()
-        guard sequence == bootSequence else { return }
+        guard sequence == bootSequence, !Task.isCancelled, !permissionError else { return }
         if access.canWrite {
             await syncDueRepays()
         }
@@ -190,9 +223,15 @@ struct BookListView: View {
     /// 每次进入向 /book/permission 取一次最新档位，家长改档后无需重新登录。
     private func syncLevel() async {
         guard env.session.isLoggedIn else { return }
+        let account = env.session.familyScopeKey
+        let sequence = bootSequence
         do {
             let data: BookPermissionOverview = try await env.api.get("/book/permission")
-            guard let level = data.level, !level.isEmpty else { return }
+            guard !Task.isCancelled, account == env.session.familyScopeKey, sequence == bootSequence else { return }
+            guard let level = data.level, !level.isEmpty else {
+                permissionError = !env.session.isOwner
+                return
+            }
             syncedLevel = level
             if let current = env.session.user, current.bookLevel != level {
                 env.session.updateUser(
@@ -212,7 +251,8 @@ struct BookListView: View {
                 )
             }
         } catch {
-            // 档位同步失败沿用登录时下发的档位，不阻塞账本打开
+            guard !Task.isCancelled, account == env.session.familyScopeKey, sequence == bootSequence else { return }
+            permissionError = !env.session.isOwner
         }
     }
 

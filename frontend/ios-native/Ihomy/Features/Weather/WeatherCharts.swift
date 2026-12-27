@@ -161,7 +161,7 @@ struct WeatherHourlyChartView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(palette.textSecondary)
             HStack(spacing: 4) {
-                Image(systemName: WeatherIcon.symbol(h.icon)).font(.system(size: 13))
+                WeatherGlyph(code: h.icon, size: 13).foregroundStyle(palette.text)
                 Text("\(h.temp ?? 0)° \(h.text ?? "")")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(palette.text)

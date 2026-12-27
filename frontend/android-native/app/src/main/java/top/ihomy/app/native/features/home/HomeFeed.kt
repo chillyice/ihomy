@@ -10,6 +10,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import top.ihomy.app.nativeclient.core.design.PaintedPaper
 import top.ihomy.app.nativeclient.core.models.FeedItem
+import top.ihomy.app.nativeclient.core.models.HomeModule
 import top.ihomy.app.nativeclient.core.net.ApiEnvelopeParser
 import java.time.Instant
 import java.time.LocalDate
@@ -199,6 +200,8 @@ data class PublicHomePhoto(
     val description: String? = null,
     val takenAt: String? = null,
     val createdAt: String? = null,
+    val familyId: Long? = null,
+    val albumId: Long? = null,
 )
 
 @Serializable
@@ -226,6 +229,7 @@ data class HomeStats(
 @Serializable
 data class PublicHome(
     val family: PublicHomeFamily = PublicHomeFamily(),
+    val modules: List<HomeModule> = emptyList(),
     val photos: List<PublicHomePhoto> = emptyList(),
     val stats: HomeStats = HomeStats(),
 )
@@ -253,6 +257,8 @@ data class TodayPlanRow(
     val remindTime: JsonElement? = null,
     val overdue: Boolean = false,
     val overdueDays: Int = 0,
+    val doneCount: Int = 0,
+    val totalCount: Int = 0,
 )
 
 @Serializable
@@ -270,6 +276,9 @@ data class TodayUndatedRow(
     val id: Long = 0,
     val title: String = "",
     val kind: String? = null,
+    val done: Boolean = false,
+    val planTitle: String? = null,
+    val planId: Long? = null,
 )
 
 @Serializable
@@ -298,7 +307,15 @@ data class AgendaRow(
     val title: String,
     val time: String,
     val overdueDays: Int,
-)
+    val doneCount: Int = 0,
+    val totalCount: Int = 0,
+    val undated: Boolean = false,
+    val done: Boolean = false,
+    val planTitle: String = "",
+    val fromPlan: Boolean = false,
+) {
+    val canToggle: Boolean get() = undated || kind == "reminder"
+}
 
 /** web utils/agenda.js buildAgenda */
 internal fun buildAgenda(today: TodayResponse?, limit: Int = Int.MAX_VALUE): List<AgendaRow> {
@@ -311,6 +328,8 @@ internal fun buildAgenda(today: TodayResponse?, limit: Int = Int.MAX_VALUE): Lis
             title = p.title,
             time = timeOf(p.remindTime),
             overdueDays = if (p.overdue) p.overdueDays else 0,
+            doneCount = p.doneCount,
+            totalCount = p.totalCount,
         )
     }
     today?.reminders?.forEach { r ->
@@ -321,6 +340,7 @@ internal fun buildAgenda(today: TodayResponse?, limit: Int = Int.MAX_VALUE): Lis
             title = r.title,
             time = timeOf(r.remindTime),
             overdueDays = 0,
+            fromPlan = r.fromPlan,
         )
     }
     today?.undated?.forEach { u ->
@@ -332,6 +352,10 @@ internal fun buildAgenda(today: TodayResponse?, limit: Int = Int.MAX_VALUE): Lis
             title = u.title,
             time = "",
             overdueDays = 0,
+            undated = true,
+            done = u.done,
+            planTitle = u.planTitle.orEmpty(),
+            fromPlan = task,
         )
     }
     rows.sortWith { a, b ->
@@ -341,7 +365,8 @@ internal fun buildAgenda(today: TodayResponse?, limit: Int = Int.MAX_VALUE): Lis
                 else if (b.time.isEmpty()) -1
                 else if (a.time < b.time) -1 else 1
             }
-            a.kind != b.kind -> if (a.kind == "plan") -1 else 1
+            a.kind == "plan" && b.kind != "plan" -> -1
+            a.kind != "plan" && b.kind == "plan" -> 1
             else -> a.id.compareTo(b.id)
         }
     }

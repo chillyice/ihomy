@@ -4,6 +4,8 @@
 // ⚠ 首页判据必须同时认 '/' 与 '/home':路由把 '/' 重定向到 /home(router/index.js),
 // 只判 '/' 会让三 Tab 分支永远不命中——2026-09-12 经典首页由 '/' 迁到 '/home' 时判据未同步,
 // 移动端因此长时间落在子页面模式(渲染桌面首页、无底部 TabBar),V10.26 修复并加回归。
+import { appleInstallPlatform } from './platform'
+
 export const MOBILE_HOME_PATHS = ['/', '/home']
 
 export function isMobileHomePath(path) {
@@ -55,6 +57,11 @@ const PAGE_TITLE_KEYS = {
   '/album': 'album.title',
   '/anniversary': 'anniversary.title',
   '/announcement': 'announcement.title',
+  '/notification': 'nav.notifications',
+  '/shared': 'shared.title',
+  '/share': 'shareInbox.title',
+  '/health': 'settings.cat.health',
+  '/settings/health/import': 'device.healthImportTitle',
   '/cinema': 'cinema.title',
   '/music': 'music.title',
   '/member': 'member.title',
@@ -74,12 +81,17 @@ const PAGE_TITLE_KEYS = {
   '/ops': 'mobile.title.ops',
   '/vault': 'vault.title',
   '/login': 'mobile.title.login',
-  '/app': 'androidApp.title',
+  '/app': appleInstallPlatform() ? 'settings.health.appDownload' : 'androidApp.title',
   '/recycle': 'recycle.title',
   '/iot': 'iot.title',
   '/weather': 'weatherPage.title',
   '/storage/files': 'storage.title',
+  '/storage/baidu/callback': 'storage.baidu.cbTitle',
   '/tools': 'tools.title',
+  '/tools/pdf': 'tools.pdf.title',
+  '/tools/world-time': 'tools.worldTime.title',
+  '/tools/almanac': 'tools.almanac.title',
+  '/tools/markdown': 'tools.markdown.title',
   '/games': 'games.title',
   '/help': 'help.title',
   '/reset-password': 'passwordReset.resetTitle',
@@ -98,6 +110,7 @@ const PREFIX_TITLE_RULES = [
   { prefix: '/kitchen/recipe/', key: (p) => (isFormPath(p) ? 'mobile.title.recipeEdit' : 'mobile.title.recipeDetail') },
   { prefix: '/kitchen/ingredients', key: () => 'mobile.title.ingredients' },
   { prefix: '/cinema/', key: () => 'mobile.title.cinemaDetail' },
+  { prefix: '/health/shared/', key: () => 'settings.cat.health' },
   { prefix: '/tools/loan', key: () => 'mobile.title.loan' },
   { prefix: '/tools/hash', key: () => 'tools.hash.title' },
   { prefix: '/tools/generator', key: () => 'tools.generator.title' },
@@ -123,6 +136,8 @@ const PREFIX_TITLE_RULES = [
   { prefix: '/games/arrow-escape', key: () => 'games.arrowEscape.title' },
   { prefix: '/games/huarong', key: () => 'games.huarong.title' },
   { prefix: '/games/2048', key: () => 'games.g2048.title' },
+  { prefix: '/games/match/', key: () => 'games.title' },
+  { prefix: '/games/room/', key: () => 'games.title' },
   { prefix: '/games/play', key: () => 'games.title' },
   { prefix: '/games/web', key: () => 'games.title' },
 ]

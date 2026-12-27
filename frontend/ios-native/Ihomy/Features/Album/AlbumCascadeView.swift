@@ -6,12 +6,16 @@ import SwiftUI
 struct AlbumCascadeView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var photos: [PhotoItem] = []
     @State private var cards: [AlbumCascadeCard] = []
     @State private var fadingKeys: Set<Int> = []
     @State private var pausedAt: [Int: Date] = [:]
     @State private var loading = true
+    @State private var loadFailed = false
+    @State private var retry = 0
+    @State private var loadedGeneration: Int?
     @State private var stageSize: CGSize = .zero
     @State private var cardSeq = 0
     @State private var spawnTask: Task<Void, Never>?
@@ -26,13 +30,21 @@ struct AlbumCascadeView: View {
                 env.theme.palette.background
                     .ignoresSafeArea()
 
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-                    stage(at: timeline.date, size: proxy.size)
+                if reduceMotion {
+                    photoGrid
+                } else {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                        stage(at: timeline.date, size: proxy.size)
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .clipped()
                 }
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .clipped()
 
-                if !loading && photos.isEmpty {
+                if loading {
+                    LoadingBlock()
+                } else if loadFailed {
+                    AlbumLoadErrorView { retry += 1 }
+                } else if photos.isEmpty {
                     EmptyStateView(icon: "photo.on.rectangle.angled", title: "还没有照片，去相册上传几张吧")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -48,20 +60,24 @@ struct AlbumCascadeView: View {
             }
             .onChange(of: proxy.size) { _, next in
                 stageSize = next
+                guard !viewerOpen, !loading, !photos.isEmpty, next.width > 0 else { return }
+                resetCards()
+                startSpawning()
             }
         }
-        .task {
-            if photos.isEmpty && cards.isEmpty {
+        .task(id: "\(env.session.sessionGeneration):\(retry):\(viewerOpen)") {
+            guard !viewerOpen else { return }
+            if loadedGeneration != env.session.sessionGeneration || loadFailed {
                 await load()
+            } else if cards.isEmpty && !photos.isEmpty {
+                startSpawning()
             }
         }
-        .onDisappear {
-            spawnTask?.cancel()
-            spawnTask = nil
-            cards = []
-            pausedAt = [:]
-            fadingKeys = []
+        .onChange(of: reduceMotion) { _, _ in
+            resetCards()
+            if !loading && !viewerOpen { startSpawning() }
         }
+        .onDisappear { resetCards() }
         .fullScreenCover(isPresented: $viewerOpen) {
             if !photos.isEmpty {
                 AlbumPhotoViewer(
@@ -93,19 +109,23 @@ struct AlbumCascadeView: View {
                     in: RoundedRectangle(cornerRadius: 4, style: .continuous)
                 )
                 .fixedSize()
-            Text("照片随风飘落，悬停可查看信息，点击进入全屏浏览")
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if !reduceMotion && stageSize.width > 768 {
+                Text("照片随风飘落，按住查看信息，点击进入全屏浏览")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Spacer(minLength: 0)
+            }
             Button {
                 close()
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(palette.textSecondary)
-                    .frame(width: 32, height: 32)
+                    .frame(width: 44, height: 44)
                     .background(palette.card, in: Circle())
                     .overlay(Circle().strokeBorder(palette.border, lineWidth: 1))
             }
@@ -114,6 +134,33 @@ struct AlbumCascadeView: View {
         }
         .padding(.top, 14)
         .padding(.horizontal, 20)
+    }
+
+    // 系统减少动态效果时使用全部照片，停掉计时任务和逐帧重绘。
+    private var photoGrid: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                ForEach(photos) { photo in
+                    Button {
+                        viewerIndex = photos.firstIndex(where: { $0.id == photo.id }) ?? 0
+                        viewerOpen = true
+                    } label: {
+                        Color.clear
+                            .aspectRatio(1.3, contentMode: .fit)
+                            .overlay {
+                                AlbumThumbnailView(url: photo.url, alt: photo.description ?? "",
+                                                   publicAccess: !env.session.isLoggedIn)
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(photo.description ?? photo.title ?? "查看照片")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+        .padding(.top, 72)
     }
 
     // MARK: - 飘落舞台
@@ -285,33 +332,47 @@ struct AlbumCascadeView: View {
 
     @MainActor
     private func load() async {
+        let generation = env.session.sessionGeneration
         loading = true
-        cards = []
-        fadingKeys = []
-        pausedAt = [:]
+        loadFailed = false
+        loadedGeneration = nil
+        photos = []
+        resetCards()
         do {
             let list: [PhotoItem] = try await env.api.get(
                 "/photo/cascade",
                 query: [URLQueryItem(name: "limit", value: "60")]
             )
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
+            loadedGeneration = generation
             photos = list
             if !list.isEmpty {
                 startSpawning()
             }
         } catch {
-            photos = []
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
+            loadFailed = true
         }
         loading = false
     }
 
+    private func resetCards() {
+        spawnTask?.cancel()
+        spawnTask = nil
+        cards = []
+        fadingKeys = []
+        pausedAt = [:]
+    }
+
+    @MainActor
     private func startSpawning() {
         spawnTask?.cancel()
+        guard !reduceMotion, !photos.isEmpty else { return }
+        let initial = min(3, photos.count)
+        for index in 0..<initial { spawnCard(index: index) }
         spawnTask = Task { @MainActor in
-            for i in 0..<5 {
-                if i > 0 {
-                    try? await Task.sleep(nanoseconds: 1_000_000_000)
-                }
+            for _ in initial..<5 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
                 guard !Task.isCancelled else { return }
                 spawnCard()
             }
@@ -328,9 +389,12 @@ struct AlbumCascadeView: View {
     }
 
     @MainActor
-    private func spawnCard() {
+    private func spawnCard(index: Int? = nil) {
         guard !photos.isEmpty else { return }
-        let photo = photos[Int.random(in: 0..<photos.count)]
+        let photo = photos[index ?? Int.random(in: 0..<photos.count)]
+        let lane = index.map { photos.count == 1 ? 0.5 : [CGFloat(0.2), 0.8, 0.45][$0] } ?? CGFloat.random(in: 0...1)
+        let progress = index.map { photos.count == 1 ? 0.53 : 0.36 + Double($0) * 0.17 } ?? 0
+        let duration = 20 + Double.random(in: 0...1) * 12
         let width = stageSize.width > 0 ? stageSize.width : max(env.layout.size.width, 320)
         let narrow = width < 768
         let maxSize: CGFloat = narrow ? 150 : 220
@@ -338,7 +402,7 @@ struct AlbumCascadeView: View {
         let size = minSize + CGFloat.random(in: 0...1) * (maxSize - minSize)
         let room = max(0, width - size)
         let reach = min(room * 0.35, narrow ? 65 : 145)
-        let x = reach + CGFloat.random(in: 0...1) * max(0, room - 2 * reach)
+        let x = reach + lane * max(0, room - 2 * reach)
 
         cardSeq += 1
         let key = cardSeq
@@ -347,7 +411,7 @@ struct AlbumCascadeView: View {
             photo: photo,
             x: x,
             size: size,
-            duration: 20 + Double.random(in: 0...1) * 12,
+            duration: duration,
             rot: (Double.random(in: 0...1) - 0.5) * 14,
             reach: reach,
             leftSwing: swingDistance(reach),
@@ -357,7 +421,7 @@ struct AlbumCascadeView: View {
             breeze: reach * (Bool.random() ? -0.2 : 0.2),
             flutter: 6 + Double.random(in: 0...1) * 4,
             flutterPhase: -Double.random(in: 0...1) * 6,
-            spawnedAt: Date()
+            spawnedAt: Date().addingTimeInterval(-duration * progress)
         )
         if cards.count >= 20, let old = cards.first {
             fadingKeys.insert(old.key)
@@ -380,13 +444,14 @@ struct AlbumCascadeView: View {
             if pausedAt[card.key] == nil {
                 pausedAt[card.key] = Date()
             }
-        } else {
-            pausedAt.removeValue(forKey: card.key)
+        } else if let since = pausedAt.removeValue(forKey: card.key),
+                  let index = cards.firstIndex(where: { $0.key == card.key }) {
+            cards[index].spawnedAt.addTimeInterval(max(0, Date().timeIntervalSince(since)))
         }
     }
 
     private func openViewer(_ card: AlbumCascadeCard) {
-        pausedAt.removeValue(forKey: card.key)
+        setPaused(card, false)
         let idx = photos.firstIndex(where: { $0.id == card.photo.id }) ?? 0
         viewerIndex = max(0, idx)
         viewerOpen = true
@@ -403,7 +468,7 @@ struct AlbumCascadeView: View {
 }
 
 private struct AlbumCascadeCard: Identifiable {
-    let id: Int
+    var id: Int { key }
     let key: Int
     let photo: PhotoItem
     let x: CGFloat
@@ -418,7 +483,7 @@ private struct AlbumCascadeCard: Identifiable {
     let breeze: CGFloat
     let flutter: Double
     let flutterPhase: Double
-    let spawnedAt: Date
+    var spawnedAt: Date
 }
 
 private struct AlbumCascadeMotion {

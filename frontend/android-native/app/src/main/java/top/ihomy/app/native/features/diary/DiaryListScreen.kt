@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -39,12 +40,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.R
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
+import top.ihomy.app.nativeclient.core.design.rememberTiledBrush
 import top.ihomy.app.nativeclient.core.models.DiaryPage
 import top.ihomy.app.nativeclient.core.models.SharedFrom
 import top.ihomy.app.nativeclient.features.blog.BlogWriteButton
@@ -110,6 +113,8 @@ fun DiaryListScreen(
                 }
             }
             books = map.values.sortedByDescending { it.latest }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             loadError = true
         } finally {
@@ -207,6 +212,9 @@ private fun NotebookCover(
     onClick: () -> Unit,
 ) {
     val art = remember(book.authorId) { diaryJournalArt(book.authorId) }
+    val cloth = if (warm && art != "journal") {
+        rememberTiledBrush(R.drawable.album_bookcloth, if (art == "journal-linen") 110 else 96)
+    } else null
     val coverShape = RoundedCornerShape(topStart = 5.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 5.dp)
     Box(
         modifier = Modifier
@@ -217,28 +225,17 @@ private fun NotebookCover(
             .drawBehind {
                 val w = size.width
                 val h = size.height
-                val baseColor: Color
                 when {
-                    warm && art == "journal-linen" -> {
-                        baseColor = blendColor(Color(0xFFAA976F), bg, 0.68f)
-                        drawRect(baseColor)
-                        var x = 0f
-                        while (x < w) {
-                            drawLine(Color.White.copy(alpha = 0.05f), Offset(x, 0f), Offset(x, h), 1.dp.toPx())
-                            x += 6.dp.toPx()
+                    warm && art != "journal" -> {
+                        val base = if (art == "journal-linen") {
+                            blendColor(Color(0xFFAA976F), bg, 0.68f)
+                        } else {
+                            blendColor(Color(0xFFA05240), bg, 0.72f)
                         }
-                    }
-                    warm && art == "journal-floral" -> {
-                        baseColor = blendColor(Color(0xFFA05240), bg, 0.72f)
-                        drawRect(baseColor)
-                        var x = 0f
-                        while (x < w) {
-                            drawLine(Color.White.copy(alpha = 0.05f), Offset(x, 0f), Offset(x, h), 1.dp.toPx())
-                            x += 6.dp.toPx()
-                        }
+                        drawRect(base)
+                        if (cloth != null) drawRect(brush = cloth, blendMode = BlendMode.Softlight)
                     }
                     dark -> {
-                        baseColor = Color(0xFF463622)
                         drawRect(
                             brush = Brush.linearGradient(
                                 colors = listOf(Color(0xFF5A4630), Color(0xFF463622), Color(0xFF322616)),
@@ -248,7 +245,6 @@ private fun NotebookCover(
                         )
                     }
                     else -> {
-                        baseColor = Color(0xFF8B6F47)
                         drawRect(
                             brush = Brush.linearGradient(
                                 colors = listOf(Color(0xFFA8845C), Color(0xFF8B6F47), Color(0xFF6B5435)),
@@ -340,6 +336,7 @@ private fun NotebookCover(
             Column(
                 modifier = Modifier
                     .padding(start = w * 0.13f, top = h * 0.16f, end = w * 0.14f)
+                .fillMaxWidth()
                     .rotate(-1.2f)
                     .clip(RoundedCornerShape(4.dp))
                     .background(labelBg)

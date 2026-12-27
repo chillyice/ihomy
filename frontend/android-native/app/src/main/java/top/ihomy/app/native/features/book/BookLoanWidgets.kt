@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -609,7 +610,7 @@ internal fun LoanTimelineCard(
 private fun LoanTableFrame(
     headers: List<Pair<String, Float>>,
     rowCount: Int,
-    minWidth: Dp?,
+    minWidth: Dp,
     row: @Composable RowScope.(Int) -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -654,12 +655,15 @@ private fun LoanTableFrame(
             }
         }
     }
-    if (minWidth != null) {
-        Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Box(modifier = Modifier.width(minWidth)) { table() }
+    // 分屏或侧栏占宽时只让表格横滚，内部加权列始终在有限宽度里测量。
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < minWidth) {
+            Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                Box(Modifier.width(minWidth)) { table() }
+            }
+        } else {
+            table()
         }
-    } else {
-        table()
     }
 }
 
@@ -679,7 +683,7 @@ private fun RightCell(text: String, modifier: Modifier = Modifier, bold: Boolean
 }
 
 @Composable
-internal fun LoanSegmentsCard(view: LoanView, isTablet: Boolean) {
+internal fun LoanSegmentsCard(view: LoanView) {
     val palette = LocalPalette.current
     LoanCardBlock {
         SectionLabel(text = "利率分段")
@@ -693,7 +697,7 @@ internal fun LoanSegmentsCard(view: LoanView, isTablet: Boolean) {
                 "利息小计" to 1.1f,
             ),
             rowCount = segs.size,
-            minWidth = if (isTablet) null else 520.dp,
+            minWidth = 520.dp,
         ) { index ->
             val row = segs[index]
             RightCell("第 ${row.fromPeriod}~${row.toPeriod} 期", Modifier.weight(1.15f))
@@ -780,7 +784,7 @@ private data class LoanYearRow(
 private fun round2Loan(v: Double): Double = Math.round(v * 100.0) / 100.0
 
 @Composable
-internal fun LoanDetailCard(view: LoanView, isTablet: Boolean) {
+internal fun LoanDetailCard(view: LoanView) {
     val palette = LocalPalette.current
     val rows = view.ledger.rows
     var mode by remember { mutableStateOf("month") }
@@ -832,7 +836,7 @@ internal fun LoanDetailCard(view: LoanView, isTablet: Boolean) {
             LoanTableFrame(
                 headers = headers,
                 rowCount = paged.size,
-                minWidth = if (isTablet) null else if (view.isGroup) 680.dp else 800.dp,
+                minWidth = if (view.isGroup) 680.dp else 800.dp,
             ) { index ->
                 val row = paged[index]
                 Column(modifier = Modifier.weight(0.72f).padding(horizontal = 3.dp), horizontalAlignment = Alignment.End) {
@@ -891,7 +895,7 @@ internal fun LoanDetailCard(view: LoanView, isTablet: Boolean) {
                     "剩余本金" to 1.25f,
                 ),
                 rowCount = yearly.size,
-                minWidth = if (isTablet) null else 560.dp,
+                minWidth = 560.dp,
             ) { index ->
                 val r = yearly[index]
                 RightCell(r.year.toString(), Modifier.weight(0.7f))

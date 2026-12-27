@@ -667,7 +667,7 @@ private fun LiveVideoSurface(
         factory = { ctx ->
             VideoView(ctx).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
-                val headers = if (url.startsWith(AppConfig.webOrigin) && token.isNotEmpty()) {
+                val headers = if (AppConfig.isSiteUrl(url) && token.isNotEmpty()) {
                     mapOf("Authorization" to "Bearer $token")
                 } else {
                     emptyMap()

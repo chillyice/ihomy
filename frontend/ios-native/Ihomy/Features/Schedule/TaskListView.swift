@@ -9,6 +9,7 @@ struct TaskListView: View {
     @State private var items: [TaskItem] = []
     @State private var filter = "all"
     @State private var loading = false
+    @State private var loadRequest = UUID()
     @State private var errorText: String?
     @State private var showCreate = false
     @State private var busyIds: Set<Int64> = []
@@ -46,7 +47,9 @@ struct TaskListView: View {
         let mobile = env.layout.isMobileLayout
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                topBar(palette: palette)
+                if env.session.isLoggedIn {
+                    topBar(palette: palette).warmPageToolbar(palette)
+                }
                 tabBar(palette: palette)
                 if let errorText, !errorText.isEmpty {
                     ErrorBanner(message: errorText) { Task { await load() } }
@@ -318,6 +321,8 @@ struct TaskListView: View {
     // MARK: - 数据与动作
 
     private func load() async {
+        let request = UUID()
+        loadRequest = request
         guard env.session.isLoggedIn else {
             items = []
             errorText = nil
@@ -326,17 +331,22 @@ struct TaskListView: View {
         }
         loading = true
         errorText = nil
-        defer { loading = false }
+        defer { if loadRequest == request { loading = false } }
         do {
-            items = try await env.api.get("/task/list")
+            let result: [TaskItem] = try await env.api.get("/task/list")
+            guard !Task.isCancelled, loadRequest == request else { return }
+            items = result
         } catch {
+            guard !Task.isCancelled, loadRequest == request else { return }
             errorText = apiMessage(error)
         }
     }
 
     @MainActor
     private func run(_ verb: String, on item: TaskItem) async {
-        guard !busyIds.contains(item.id) else { return }
+        guard let me = currentUserId, let current = items.first(where: { $0.id == item.id }),
+              actionList(current, isCreator: current.createdBy == me, isAssignee: current.assigneeId == me)
+                .contains(where: { $0.key == verb }) else { return }
         busyIds.insert(item.id)
         defer { busyIds.remove(item.id) }
         do {

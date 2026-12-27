@@ -44,8 +44,9 @@ struct BlogCategoryItem: Decodable, Identifiable {
 struct BlogRequest: Encodable {
     let title: String
     let content: String?
-    let coverImage: String?
-    let tags: String?
+    // 编辑时必须明确提交空串。缺省字段在后端代表保留原值，无法清空旧封面、旧标签。
+    let coverImage: String
+    let tags: String
     let category: String
     let status: String?
     let visibility: String?
@@ -244,11 +245,13 @@ enum BlogFormat {
         return "来自 \(name)"
     }
 
+    @MainActor
     static func canEdit(_ post: BlogPost, session: SessionStore) -> Bool {
         guard session.isLoggedIn, post.readOnly != true else { return false }
         return session.isOwner || post.authorId == session.user?.id
     }
 
+    @MainActor
     static func canDeleteComment(_ comment: BlogComment, session: SessionStore) -> Bool {
         guard session.isLoggedIn else { return false }
         return session.isOwner || comment.authorId == session.user?.id

@@ -16,8 +16,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -39,11 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
@@ -52,7 +58,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -82,6 +91,8 @@ import top.ihomy.app.nativeclient.core.design.SettingsIcon
 import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.core.net.ApiError
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -166,7 +177,12 @@ internal fun Context.toast(message: String) {
 internal fun Context.copyPlainText(label: String, text: String): Boolean {
     return try {
         val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        manager.setPrimaryClip(ClipData.newPlainText(label, text))
+        // 这里复制的是令牌、邀请码或家庭链接，不让系统剪贴板预览明文。
+        val clip = ClipData.newPlainText(label, text)
+        clip.description.extras = android.os.PersistableBundle().apply {
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
+        }
+        manager.setPrimaryClip(clip)
         true
     } catch (_: Exception) {
         false
@@ -246,17 +262,38 @@ internal fun SettingsCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val palette = LocalPalette.current
     IhomyCard(
         modifier = modifier.fillMaxWidth().padding(bottom = 16.dp),
-        padding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
+        padding = PaddingValues(20.dp),
     ) {
         if (title != null) {
             SectionLabel(title)
             Spacer(Modifier.height(10.dp))
         }
         content()
-        if (palette.isDark && false) Spacer(Modifier.height(0.dp))
+    }
+}
+
+/** 让窄屏表单的输入与操作按钮分行，宽屏仍保留单行。 */
+@Composable
+internal fun SettingsActionLayout(
+    minimumRowWidth: Dp = 440.dp,
+    content: @Composable (textModifier: Modifier, buttonModifier: Modifier) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < minimumRowWidth) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                content(Modifier.fillMaxWidth(), Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                content(Modifier.weight(1f), Modifier)
+            }
+        }
     }
 }
 
@@ -265,7 +302,7 @@ internal fun HintText(text: String, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     Text(
         text = text,
-        color = if (palette.isDark) Color(0xFF9A9088) else Color(0xFF776E62),
+        color = palette.text2,
         fontSize = 12.sp,
         lineHeight = 18.sp,
         modifier = modifier.fillMaxWidth(),
@@ -419,6 +456,7 @@ internal fun SettingsSelect(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsRadioRow(
     options: List<Pair<String, String>>,
@@ -427,38 +465,32 @@ internal fun SettingsRadioRow(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         options.forEach { (key, label) ->
             val selected = key == value
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .heightIn(min = 40.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .epClickable { onSelect(key) }
-                    .padding(vertical = 7.dp),
+                    .selectable(selected, role = Role.RadioButton, onClick = { onSelect(key) })
+                    .padding(end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val shape = RoundedCornerShape(8.dp)
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
-                        .border(
-                            width = 1.5.dp,
-                            color = if (selected) palette.brand else palette.border,
-                            shape = RoundedCornerShape(9.dp),
-                        ),
+                        .size(14.dp)
+                        .background(if (selected) palette.brand else Color.Transparent, shape)
+                        .border(1.dp, if (selected) palette.brand else palette.border, shape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(palette.brand),
-                        )
-                    }
+                    if (selected) Box(Modifier.size(4.dp).background(Color.White, shape))
                 }
-                Text(label, color = palette.text, fontSize = 14.sp)
+                Text(label, color = if (selected) palette.brand else palette.text, fontSize = 14.sp)
             }
         }
     }
@@ -475,122 +507,110 @@ internal fun SettingsEmpty(text: String) {
     }
 }
 
+/** 对齐 views/settings/SettingsIcon.vue 中未包含在通用 SettingsIcon 里的图形。 */
+private data class SettingsStroke(
+    val path: String,
+    val fill: String? = null,
+    val width: Float = 1.5f,
+    val angle: Float = 0f,
+    val pivot: Offset = Offset(16f, 16f),
+)
+
+private val settingsShapes = mapOf(
+    "privacy" to listOf(
+        SettingsStroke("M16 3 27 7v8c0 6.5-4.1 11-11 14C9 26 5 21.5 5 15V7Z", "sage", angle = -4f),
+        SettingsStroke("M12.5 14v-2a3.5 3.5 0 0 1 7 0v2", angle = -4f),
+        SettingsStroke("M12.5 13H19.5Q22 13 22 15.5V20Q22 22.5 19.5 22.5H12.5Q10 22.5 10 20V15.5Q10 13 12.5 13Z", "paper", angle = -4f),
+        SettingsStroke("M16 17v2", width = 2.2f, angle = -4f),
+    ),
+    "health" to listOf(
+        SettingsStroke("M11 11V8c0-2 1.3-3 3-3h4c1.7 0 3 1 3 3v3"),
+        SettingsStroke("M7.5 9.5H24.5Q28.5 9.5 28.5 13.5V23.5Q28.5 27.5 24.5 27.5H7.5Q3.5 27.5 3.5 23.5V13.5Q3.5 9.5 7.5 9.5Z", "sage"),
+        SettingsStroke("M16 23.2c-2.6-1.6-6-4.1-6-6.7a3.3 3.3 0 0 1 6-1.7 3.3 3.3 0 0 1 6 1.7c0 2.6-3.5 5.2-6 6.7Z", "paper"),
+    ),
+    "pointsRule" to listOf(
+        SettingsStroke("m10.5 18-3 10 5-2 3 3 2.5-10M21 18l4 10-5-1.8-2.5 2.8-3.5-10", "clay"),
+        SettingsStroke("M6.6 12.8a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z", "honey"),
+        SettingsStroke("m16 7.1 1.7 3.6 4 .6-2.9 2.8.7 4-3.5-1.9-3.5 1.9.7-4-2.9-2.8 4-.6Z", "paper"),
+    ),
+    "ai" to listOf(
+        SettingsStroke("M15.5 10.5V7.3C15.5 4 18.8 3 22 3c-.5 3.5-2.8 5.5-6.5 4.7", "sage"),
+        SettingsStroke("M6 17H3.5v5H6m20-5h2.5v5H26", "honey"),
+        SettingsStroke("M11.3 10.2H20.8Q26.3 10.2 26.3 15.7V21.2Q26.3 26.7 20.8 26.7H11.3Q5.8 26.7 5.8 21.2V15.7Q5.8 10.2 11.3 10.2Z", "paper"),
+        SettingsStroke("M11 16.5v2m10-2v2m-7 3c1.1 1.3 3 1.3 4.1 0", width = 2f),
+    ),
+    "backup" to listOf(
+        SettingsStroke("m5.5 13 1 14.3 19.3-.1 1-14.2Z", "honey"),
+        SettingsStroke("M4 13.5h24v-5H4Z", "paper"),
+        SettingsStroke("M16 23.3v-8m-3.5 3.5 3.5-3.5 3.5 3.5"),
+        SettingsStroke("m9 8.5 1-4.2L23 5l-.2 3.5", "sage"),
+    ),
+    "content" to listOf(
+        SettingsStroke("M7.8 6.5H24.2Q27 6.5 27 9.3V25.2Q27 28 24.2 28H7.8Q5 28 5 25.2V9.3Q5 6.5 7.8 6.5Z", "paper", angle = -4f),
+        SettingsStroke("M5 13V9.2a2.7 2.7 0 0 1 2.7-2.7h16.6A2.7 2.7 0 0 1 27 9.2V13Z", "clay", angle = -4f),
+        SettingsStroke("M10.5 4.2v5m11-5v5m-12 8.3h3m-3 5h3m3.3-2.5 2.5 2.5 4.6-5.5", angle = -4f),
+    ),
+    "media" to listOf(
+        SettingsStroke("M5 13h22v12a2.2 2.2 0 0 1-2.2 2.2H7.2A2.2 2.2 0 0 1 5 25Z", "sage"),
+        SettingsStroke("M5 8h22v5H5Z", "paper", angle = -12f, pivot = Offset(5f, 13f)),
+        SettingsStroke("m9 8 2.8 5m4-5 2.8 5m4-5 2.8 5", angle = -12f, pivot = Offset(5f, 13f)),
+        SettingsStroke("m13.5 16.4 6.4 3.5-6.4 3.7Z", "paper"),
+    ),
+    "capabilities" to listOf(
+        SettingsStroke("M11 3H20Q24 3 24 7V25Q24 29 20 29H11Q7 29 7 25V7Q7 3 11 3Z", "paper", angle = 5f),
+        SettingsStroke("M13 6h5M13 25h5M11 15l3 3 6-7", angle = 5f),
+    ),
+    "storage" to listOf(
+        SettingsStroke("m5 7 3-3h16l3 3", "paper"),
+        SettingsStroke("M6.6 7H25.4Q27 7 27 8.6V25.4Q27 27 25.4 27H6.6Q5 27 5 25.4V8.6Q5 7 6.6 7Z", "honey"),
+        SettingsStroke("M5 17h22m-19 10v1.5m16-1.5v1.5"),
+        SettingsStroke("M12.5 10.5h7v3h-7Zm0 10h7v3h-7Z", "paper"),
+    ),
+    "features" to listOf(
+        SettingsStroke("M7 5H25Q28 5 28 8V24Q28 27 25 27H7Q4 27 4 24V8Q4 5 7 5Z", "paper", angle = -3f),
+        SettingsStroke("M10 9H22Q24.5 9 24.5 11.5V11.5Q24.5 14 22 14H10Q7.5 14 7.5 11.5V11.5Q7.5 9 10 9Z", "sage", angle = -3f),
+        SettingsStroke("M19.7 11.5a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z", "paper", angle = -3f),
+        SettingsStroke("M10 17H22Q24.5 17 24.5 19.5V19.5Q24.5 22 22 22H10Q7.5 22 7.5 19.5V19.5Q7.5 17 10 17Z", "clay", angle = -3f),
+        SettingsStroke("M8.7 19.5a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z", "paper", angle = -3f),
+        SettingsStroke("M7.5 24.6h4m3 0h4", width = 1.8f, angle = -3f),
+    ),
+)
 @Composable
 internal fun SettingsIconBadge(name: String, size: Dp = 28.dp) {
-    val known = setOf("profile", "family", "appearance", "client", "settings", "dawn", "dusk", "language", "members")
-    if (name in known) {
+    val components = settingsShapes[name]
+    if (components == null) {
         SettingsIcon(name, size = size)
         return
     }
-    SettingsVectorIcon(name, size)
-}
-
-@Composable
-internal fun SettingsVectorIcon(name: String, size: Dp = 28.dp) {
-    val palette = LocalPalette.current
-    val ink = if (palette.isDark) Color(0xFFEFDCC0) else Color(0xFF674D36)
-    val paper = if (palette.isDark) Color(0xFF735D48) else Color(0xFFF7E9CA)
-    val clay = if (palette.isDark) Color(0xFF955F51) else Color(0xFFCE8B77)
-    val honey = if (palette.isDark) Color(0xFF8C6B40) else Color(0xFFD7B17B)
-    val sage = if (palette.isDark) Color(0xFF606F51) else Color(0xFFA4B18B)
-    Canvas(modifier = Modifier.size(size)) {
-        val u = this.size.minDimension / 32f
-        fun p(x: Float, y: Float) = Offset(x * u, y * u)
-        val stroke = Stroke(width = 1.5f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-        val rect = { w: Float, h: Float -> Size(w * u, h * u) }
-        when (name) {
-            "privacy", "capabilities" -> {
-                val path = Path().apply {
-                    moveTo(16 * u, 3 * u); lineTo(27 * u, 7 * u); lineTo(27 * u, 15 * u)
-                    quadraticBezierTo(27 * u, 23 * u, 16 * u, 29 * u)
-                    quadraticBezierTo(5 * u, 23 * u, 5 * u, 15 * u); lineTo(5 * u, 7 * u); close()
+    val dark = LocalPalette.current.isDark
+    val paths = remember(name) {
+        components.mapNotNull { item -> runCatching { item to PathParser().parsePathString(item.path).toPath() }.getOrNull() }
+    }
+    val ink = if (dark) Color(0xFFEFDCC0) else Color(0xFF674D36)
+    val paper = if (dark) Color(0xFF735D48) else Color(0xFFF7E9CA)
+    val clay = if (dark) Color(0xFF955F51) else Color(0xFFCE8B77)
+    val honey = if (dark) Color(0xFF8C6B40) else Color(0xFFD7B17B)
+    val sage = if (dark) Color(0xFF606F51) else Color(0xFFA4B18B)
+    Canvas(Modifier.size(size)) {
+        val unit = this.size.minDimension / 32f
+        scale(unit, unit, pivot = Offset.Zero) {
+            paths.forEach { (component, path) ->
+                val fill = when (component.fill) {
+                    "paper" -> paper
+                    "clay" -> clay
+                    "honey" -> honey
+                    "sage" -> sage
+                    "ink" -> ink
+                    else -> null
                 }
-                drawPath(path, sage)
-                drawPath(path, ink, style = stroke)
-                drawRoundRect(paper, p(10f, 13f), rect(12f, 10f), CornerRadius(2.5f * u))
-                drawRoundRect(ink, p(10f, 13f), rect(12f, 10f), CornerRadius(2.5f * u), style = stroke)
-                drawArc(ink, 180f, 180f, false, p(12.5f, 10f), Size(7f * u, 7f * u), style = stroke)
-            }
-            "health" -> {
-                drawRoundRect(sage, p(3.5f, 9.5f), rect(25f, 18f), CornerRadius(4f * u))
-                drawRoundRect(ink, p(3.5f, 9.5f), rect(25f, 18f), CornerRadius(4f * u), style = stroke)
-                drawArc(ink, 180f, 180f, false, p(11f, 5f), Size(10f * u, 8f * u), style = stroke)
-                val heart = Path().apply {
-                    moveTo(16 * u, 23.2f)
-                    cubicTo(13.4f * u, 21.6f * u, 10 * u, 19.1f * u, 10 * u, 16.5f * u)
-                    cubicTo(10 * u, 13.6f * u, 13f * u, 12.8f * u, 16 * u, 14.8f * u)
-                    cubicTo(19 * u, 12.8f * u, 22 * u, 13.6f * u, 22 * u, 16.5f * u)
-                    cubicTo(22 * u, 19.1f * u, 18.6f * u, 21.6f * u, 16 * u, 23.2f * u); close()
+                rotate(component.angle, component.pivot) {
+                    if (fill != null) drawPath(path, fill)
+                    drawPath(path, ink, style = Stroke(
+                        width = component.width,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    ))
                 }
-                drawPath(heart, paper)
-            }
-            "pointsRule" -> {
-                drawCircle(clay, 9f * u, p(16f, 12.8f))
-                drawCircle(ink, 9.4f * u, p(16f, 12.8f), style = stroke)
-                val star = Path().apply {
-                    moveTo(16 * u, 7.1f * u); lineTo(17.7f * u, 10.7f * u); lineTo(21.7f * u, 11.3f * u)
-                    lineTo(18.8f * u, 14.1f * u); lineTo(19.5f * u, 18.1f * u); lineTo(16 * u, 16.2f * u)
-                    lineTo(12.5f * u, 18.1f * u); lineTo(13.2f * u, 14.1f * u); lineTo(10.3f * u, 11.3f * u)
-                    lineTo(14.3f * u, 10.7f * u); close()
-                }
-                drawPath(star, paper)
-            }
-            "ai" -> {
-                drawRoundRect(paper, p(5.8f, 10.2f), rect(20.5f, 16.5f), CornerRadius(5.5f * u))
-                drawRoundRect(ink, p(5.8f, 10.2f), rect(20.5f, 16.5f), CornerRadius(5.5f * u), style = stroke)
-                drawCircle(honey, 2f * u, p(11f, 17f)); drawCircle(honey, 2f * u, p(21f, 17f))
-                drawLine(ink, p(13f, 21f), p(19f, 21f), 1.5f * u)
-                drawLine(ink, p(15.5f, 10.5f), p(15.5f, 7f), 1.5f * u)
-                drawCircle(sage, 2.6f * u, p(15.5f, 5f))
-            }
-            "backup" -> {
-                drawRoundRect(honey, p(5.5f, 13f), rect(21f, 14.5f), CornerRadius(1f * u))
-                drawRoundRect(paper, p(4f, 8.5f), rect(24f, 5f), CornerRadius(1f * u))
-                drawLine(ink, p(16f, 23.3f), p(16f, 15.3f), 1.5f * u)
-                drawLine(ink, p(12.5f, 18.8f), p(16f, 15.3f), 1.5f * u)
-                drawLine(ink, p(19.5f, 18.8f), p(16f, 15.3f), 1.5f * u)
-            }
-            "content" -> {
-                drawRoundRect(paper, p(5f, 6.5f), rect(22f, 21.5f), CornerRadius(2.8f * u))
-                drawRoundRect(clay, p(5f, 6.5f), rect(22f, 6.5f), CornerRadius(2.5f * u))
-                drawLine(ink, p(10.5f, 4.2f), p(10.5f, 9.2f), 1.5f * u)
-                drawLine(ink, p(21.5f, 4.2f), p(21.5f, 9.2f), 1.5f * u)
-                drawLine(ink, p(10.5f, 17.5f), p(13.5f, 17.5f), 1.5f * u)
-                drawLine(ink, p(10.5f, 22.5f), p(13.5f, 22.5f), 1.5f * u)
-            }
-            "media" -> {
-                drawRoundRect(sage, p(5f, 13f), rect(22f, 14f), CornerRadius(2.2f * u))
-                drawRoundRect(paper, p(5f, 8f), rect(22f, 5f), CornerRadius(1f * u))
-                val play = Path().apply {
-                    moveTo(13.5f * u, 16.4f * u); lineTo(19.9f * u, 19.9f * u); lineTo(13.5f * u, 23.6f * u); close()
-                }
-                drawPath(play, paper)
-            }
-            "storage" -> {
-                drawRoundRect(honey, p(5f, 7f), rect(22f, 20f), CornerRadius(1.6f * u))
-                drawRoundRect(paper, p(12.5f, 10.5f), rect(7f, 3f), CornerRadius(1f * u))
-                drawRoundRect(paper, p(12.5f, 20.5f), rect(7f, 3f), CornerRadius(1f * u))
-                drawLine(ink, p(5f, 17f), p(27f, 17f), 1.5f * u)
-            }
-            "features" -> {
-                drawRoundRect(paper, p(4f, 5f), rect(24f, 22f), CornerRadius(3f * u))
-                drawRoundRect(sage, p(7.5f, 9f), rect(17f, 5f), CornerRadius(2.5f * u))
-                drawRoundRect(clay, p(7.5f, 17f), rect(17f, 5f), CornerRadius(2.5f * u))
-                drawCircle(paper, 1.8f * u, p(21.5f, 11.5f))
-                drawCircle(paper, 1.8f * u, p(10.5f, 19.5f))
-            }
-            "client" -> {
-                rotate(5f, p(16f, 16f)) {
-                    drawRoundRect(clay, p(7.5f, 2.8f), rect(17f, 26.4f), CornerRadius(3.2f * u))
-                    drawRoundRect(paper, p(9.7f, 6f), rect(12.6f, 17.5f), CornerRadius(1.3f * u))
-                    drawLine(ink, p(13.7f, 26.1f), p(18.2f, 26.1f), 1.5f * u)
-                }
-            }
-            else -> {
-                drawRoundRect(paper, p(5f, 4f), rect(22f, 24f), CornerRadius(3f * u))
-                drawLine(ink, p(9f, 10.5f), p(23f, 10.5f), 1.5f * u)
-                drawLine(ink, p(9f, 16.2f), p(23f, 16.2f), 1.5f * u)
-                drawLine(ink, p(9f, 21.9f), p(23f, 21.9f), 1.5f * u)
             }
         }
     }
@@ -657,6 +677,7 @@ private val downloadClient: OkHttpClient by lazy {
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
         .writeTimeout(180, TimeUnit.SECONDS)
+        .followRedirects(false)
         .build()
 }
 
@@ -673,31 +694,49 @@ internal suspend fun downloadApiFile(
     filename: String,
     mime: String = "application/octet-stream",
 ): DownloadResult = withContext(Dispatchers.IO) {
-    val token = env.session.validAccessToken()
-        ?: return@withContext DownloadResult(false, error = "登录状态已失效，请重新登录")
-    val url = AppConfig.apiBase.trimEnd('/') + (if (path.startsWith("/")) path else "/$path") + buildQuery(query)
-    val builder = Request.Builder().url(url).header("Authorization", "Bearer $token")
-    if (method == "POST") {
-        builder.post((jsonBody ?: "{}").toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull()))
-    } else {
-        builder.get()
-    }
+    val generation = env.session.sessionGeneration
+    fun stillCurrent() = env.session.isLoggedIn && generation == env.session.sessionGeneration
+    val expired = DownloadResult(false, error = "登录状态已变更，请重试")
     try {
-        downloadClient.newCall(builder.build()).execute().use { response ->
-            val bytes = response.body?.bytes() ?: ByteArray(0)
-            if (!response.isSuccessful) {
-                val text = runCatching { bytes.toString(Charsets.UTF_8) }.getOrDefault("")
-                val message = runCatching {
-                    val obj = kotlinx.serialization.json.Json.parseToJsonElement(text).jsonObject
-                    obj.string("message") ?: ""
-                }.getOrNull().orEmpty()
-                return@withContext DownloadResult(false, error = message.ifBlank { "下载失败(${response.code})" })
-            }
-            val saved = saveToDownloads(context, filename, mime, bytes)
-            if (saved.isBlank()) DownloadResult(false, error = "保存文件失败") else DownloadResult(true, path = saved)
+        var token = env.session.validAccessToken() ?: return@withContext expired
+        val url = AppConfig.apiBase.trimEnd('/') + (if (path.startsWith("/")) path else "/$path") + buildQuery(query)
+        val builder = Request.Builder().url(url)
+        if (method == "POST") {
+            builder.post((jsonBody ?: "{}").toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull()))
         }
+        repeat(2) { attempt ->
+            currentCoroutineContext().ensureActive()
+            if (!stillCurrent()) return@withContext expired
+            val request = builder.header("Authorization", "Bearer $token").build()
+            downloadClient.newCall(request).execute().use { response ->
+                if (response.code == 401) {
+                    if (!stillCurrent()) return@withContext expired
+                    if (attempt == 0) {
+                        response.close()
+                        token = env.session.refreshAfterUnauthorized(token) ?: return@withContext expired
+                        return@repeat
+                    }
+                    env.session.clearLocalSession(generation, token)
+                    return@withContext expired
+                }
+                val format = response.header("Content-Type").orEmpty().substringBefore(';').trim().lowercase()
+                if (!response.isSuccessful || format.contains("json") || format == "text/html") {
+                    val message = runCatching {
+                        val obj = kotlinx.serialization.json.Json.parseToJsonElement(response.peekBody(8192L).string()).jsonObject
+                        obj.string("message")
+                    }.getOrNull()
+                    return@withContext DownloadResult(false, error = message?.takeIf { it.isNotBlank() } ?: "下载失败(${response.code})")
+                }
+                val body = response.body ?: return@withContext DownloadResult(false, error = "文件为空")
+                val saved = saveToDownloads(context, filename, mime, body.byteStream(), ::stillCurrent)
+                return@withContext DownloadResult(true, path = saved)
+            }
+        }
+        expired
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
-        DownloadResult(false, error = e.message ?: "下载失败")
+        DownloadResult(false, error = (e as? ApiError)?.userMessage ?: "下载失败，请检查网络和可用空间后重试")
     }
 }
 
@@ -709,35 +748,58 @@ private fun buildQuery(query: Map<String, String?>): String {
     return if (encoded.isBlank()) "" else "?$encoded"
 }
 
-private fun saveToDownloads(context: Context, filename: String, mime: String, bytes: ByteArray): String {
-    return try {
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, filename)
-            put(MediaStore.Downloads.MIME_TYPE, mime)
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ihomy")
-            put(MediaStore.Downloads.IS_PENDING, 1)
+/** 个人导出和家庭包可能包含原图，只在传输完成且账号未变时发布。 */
+private suspend fun saveToDownloads(
+    context: Context,
+    filename: String,
+    mime: String,
+    input: InputStream,
+    stillCurrent: () -> Boolean,
+): String {
+    suspend fun streamTo(output: OutputStream) {
+        val buffer = ByteArray(64 * 1024)
+        var copied = 0L
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            check(stillCurrent())
+            val count = input.read(buffer)
+            if (count < 0) break
+            output.write(buffer, 0, count)
+            copied += count
         }
-        val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: return saveToAppDir(context, filename, bytes)
-        resolver.openOutputStream(uri)?.use { it.write(bytes) }
+        check(copied > 0L)
+    }
+
+    val resolver = context.contentResolver
+    val values = ContentValues().apply {
+        put(MediaStore.Downloads.DISPLAY_NAME, filename)
+        put(MediaStore.Downloads.MIME_TYPE, mime)
+        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ihomy")
+        put(MediaStore.Downloads.IS_PENDING, 1)
+    }
+    val uri = runCatching { resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) }.getOrNull()
+    if (uri == null) {
+        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
+        val file = File.createTempFile(filename.substringBeforeLast('.') + "-", "." + filename.substringAfterLast('.'), dir)
+        try {
+            file.outputStream().use { streamTo(it) }
+            return file.absolutePath
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+    }
+    try {
+        requireNotNull(resolver.openOutputStream(uri)).use { streamTo(it) }
+        currentCoroutineContext().ensureActive()
+        check(stillCurrent())
         values.clear()
         values.put(MediaStore.Downloads.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
-        "下载/ihomy/$filename"
-    } catch (_: Exception) {
-        saveToAppDir(context, filename, bytes)
-    }
-}
-
-private fun saveToAppDir(context: Context, filename: String, bytes: ByteArray): String {
-    return try {
-        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
-        val file = File(dir, filename)
-        file.writeBytes(bytes)
-        file.absolutePath
-    } catch (_: Exception) {
-        ""
+        check(resolver.update(uri, values, null, null) > 0)
+        return "下载/ihomy/$filename"
+    } catch (e: Exception) {
+        runCatching { resolver.delete(uri, null, null) }
+        throw e
     }
 }
 

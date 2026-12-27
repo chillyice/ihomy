@@ -10,6 +10,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,7 +42,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,25 +73,34 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import top.ihomy.app.nativeclient.LocalEnvironment
@@ -104,7 +117,6 @@ import top.ihomy.app.nativeclient.core.design.PageHeader
 import top.ihomy.app.nativeclient.core.design.PaintedPaper
 import top.ihomy.app.nativeclient.core.design.SectionLabel
 import top.ihomy.app.nativeclient.core.design.ToolbarLeft
-import top.ihomy.app.nativeclient.core.design.ToolbarRight
 import top.ihomy.app.nativeclient.core.design.WebToolbar
 import top.ihomy.app.nativeclient.core.design.paintedPaper
 import top.ihomy.app.nativeclient.core.design.paperGround
@@ -123,6 +135,19 @@ private const val FILTER_RECENT = "RECENT"
 private const val PREF_NAME = "ihomy_schedule_sources"
 
 private val TYPE_FILTERS = listOf("RECENT", "ANNIVERSARY", "REMINDER", "TASK", "ITEM", "PLAN", "RECORD")
+
+internal fun scheduleInitialFilter(raw: String?): String = raw?.takeIf { it in TYPE_FILTERS } ?: FILTER_RECENT
+
+// 与 Web applyQuery 相同，指定日期和新建优先于清单筛选。首次绘制前即使用目标视图。
+internal fun scheduleListFilter(tab: String?, type: String?, date: String?, create: Boolean): String? {
+    if (create || isDateString(date)) return null
+    return when (tab) {
+        "anniversary" -> "ANNIVERSARY"
+        "plan" -> scheduleInitialFilter(type)
+        else -> null
+    }
+}
+
 private val SOURCE_OPTIONS = listOf("PLAN_TASK", "LOAN", "FINANCE", "ITEM_EXPIRY", "DEVICE_CALENDAR")
 private val READ_ONLY_SOURCES = setOf("LOAN", "FINANCE", "ITEM_EXPIRY", "DEVICE_CALENDAR")
 private val VIEW_OPTIONS = listOf(VIEW_CALENDAR to "日历", VIEW_LIST to "清单")
@@ -705,7 +730,7 @@ private fun WebCheckbox(
             .clip(shape)
             .background(if (checked) palette.brand else Color.Transparent, shape)
             .border(1.dp, if (checked) palette.brand else palette.border, shape)
-            .tap(enabled = enabled) { onCheckedChange(!checked) },
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
         contentAlignment = Alignment.Center,
     ) {
         if (checked) {
@@ -793,7 +818,11 @@ private fun ToolbarRightControls(
     onOpenTasks: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    ToolbarRight {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         if (loading) {
             Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
@@ -849,23 +878,24 @@ private fun ScheduleToolbar(
 ) {
     WebToolbar {
         if (phone) {
-            // 手机:左组控件直接作为工具栏 FlowRow 的子项,空间不足时自然换行。
-            ViewRadioGroup(view = view, onViewChange = onViewChange)
-            if (view == VIEW_LIST) {
-                FilterDropdown(value = filter, onSelect = onFilterChange)
+            // 与移动端 Web 一致，视图和类别在首行，操作组另起一行靠右。
+            ToolbarLeftControls(view, filter, onViewChange, onFilterChange)
+            if (loggedIn || loading) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    ToolbarRightControls(
+                        loggedIn = loggedIn,
+                        loading = loading,
+                        selectedDate = selectedDate,
+                        sourcePrefs = sourcePrefs,
+                        tabletExtras = false,
+                        onToggleSource = onToggleSource,
+                        onRefresh = onRefresh,
+                        onQuickRecord = onQuickRecord,
+                        onCreate = onCreate,
+                        onOpenTasks = onOpenTasks,
+                    )
+                }
             }
-            ToolbarRightControls(
-                loggedIn = loggedIn,
-                loading = loading,
-                selectedDate = selectedDate,
-                sourcePrefs = sourcePrefs,
-                tabletExtras = false,
-                onToggleSource = onToggleSource,
-                onRefresh = onRefresh,
-                onQuickRecord = onQuickRecord,
-                onCreate = onCreate,
-                onOpenTasks = onOpenTasks,
-            )
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1330,7 +1360,8 @@ private fun SchedBadge(text: String, kind: String) {
     }
 }
 
-private fun isSourceReadOnly(item: SchedItem): Boolean = isReadOnlySource(item) || item.readOnly
+internal fun isSourceReadOnly(item: SchedItem): Boolean =
+    isReadOnlySource(item) || item.readOnly || (item.sharedFrom != null && item.sharedFrom !is JsonNull)
 
 private fun scheduleHint(item: SchedItem, sharedName: String?): String {
     if (!sharedName.isNullOrBlank()) return "来自 $sharedName"
@@ -1374,7 +1405,7 @@ private fun ScheduleRowView(
 ) {
     val palette = LocalPalette.current
     val readOnlySource = isReadOnlySource(item)
-    val readOnly = readOnlySource || item.readOnly
+    val readOnly = isSourceReadOnly(item)
     val type = typeOfKind(item.kind)
     val badgeText = if (readOnlySource) sourceLabel(sourceOf(item)) else typeLabel(type)
     val badgeKind = if (readOnlySource) sourceOf(item).lowercase() else type.lowercase()
@@ -1388,9 +1419,36 @@ private fun ScheduleRowView(
         item.kind in setOf("ANNIVERSARY", "REMINDER", "TASK", "PLAN", "RECORD")
     val shape = RoundedCornerShape(10.dp)
 
+    val hasActions = checkable || editable || deletable
+    var menuOpen by remember(item, hasActions) { mutableStateOf(false) }
+    val actionWidth = 82.dp
+    val widthPx = with(LocalDensity.current) { actionWidth.toPx() }
+    var offset by remember(item, widthPx, hasActions) { mutableFloatStateOf(0f) }
+    val toggleLabel = if (done) "取消完成" else "标记完成"
+    val gestures = if (!hasActions || busy) Modifier else Modifier.pointerInput(item, widthPx) {
+        detectHorizontalDragGestures(
+            onHorizontalDrag = { change, distance ->
+                change.consume()
+                offset = (offset + distance).coerceIn(
+                    if (deletable) -widthPx else 0f,
+                    if (checkable) widthPx else 0f,
+                )
+            },
+            onDragEnd = {
+                offset = when {
+                    offset >= widthPx / 2 -> widthPx
+                    offset <= -widthPx / 2 -> -widthPx
+                    else -> 0f
+                }
+            },
+            onDragCancel = { offset = 0f },
+        )
+    }
+
     val rowModifier = Modifier
         .fillMaxWidth()
-        .then(if (requester != null) Modifier.bringIntoViewRequester(requester) else Modifier)
+        .offset { IntOffset(offset.roundToInt(), 0) }
+        .then(gestures)
         .clip(shape)
         .background(
             if (highlighted) palette.brand.copy(alpha = if (palette.isDark) 0.16f else 0.08f) else palette.card,
@@ -1404,7 +1462,15 @@ private fun ScheduleRowView(
             },
         )
         .then(if (done) Modifier.alpha(0.6f) else Modifier)
-        .tap { onOpen(item) }
+        .combinedClickable(
+            onLongClickLabel = "更多操作",
+            onLongClick = if (hasActions && !busy) {
+                { offset = 0f; menuOpen = true }
+            } else null,
+            onClick = {
+                if (offset != 0f) offset = 0f else onOpen(item)
+            },
+        )
         .padding(horizontal = 12.dp, vertical = 9.dp)
 
     val actions: @Composable () -> Unit = {
@@ -1415,7 +1481,8 @@ private fun ScheduleRowView(
             if (checkable) {
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(28.dp)
+                        .semantics(mergeDescendants = true) { contentDescription = toggleLabel }
                         .tap(enabled = !busy) { onToggle(item) },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1452,18 +1519,119 @@ private fun ScheduleRowView(
                     )
                 }
             }
+            if (hasActions) {
+                Box {
+                    RowActionIcon(
+                        onClick = { menuOpen = true },
+                        enabled = !busy,
+                        modifier = Modifier.semantics { contentDescription = "更多操作" },
+                    ) { Text("⋯", color = palette.text, fontSize = 17.sp) }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (checkable) DropdownMenuItem(
+                            text = { Text(toggleLabel, color = palette.text) },
+                            enabled = !busy,
+                            onClick = { menuOpen = false; onToggle(item) },
+                        )
+                        if (editable) DropdownMenuItem(
+                            text = { Text("编辑", color = palette.text) },
+                            enabled = !busy,
+                            onClick = { menuOpen = false; onEdit(item) },
+                        )
+                        if (deletable) DropdownMenuItem(
+                            text = { Text("删除", color = palette.danger) },
+                            enabled = !busy,
+                            onClick = { menuOpen = false; onDelete(item) },
+                        )
+                    }
+                }
+            }
         }
     }
 
-    if (narrow) {
-        Column(
-            modifier = rowModifier,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+    Box(
+        Modifier.fillMaxWidth()
+            .then(if (requester != null) Modifier.bringIntoViewRequester(requester) else Modifier)
+            .clip(shape),
+    ) {
+        // 滑动仅展开操作。删除仍经过页面的二次确认，收起后不保留隐藏的可点击控件。
+        if (hasActions && offset != 0f) {
+            val showToggle = offset > 0
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    Modifier.align(if (showToggle) Alignment.CenterStart else Alignment.CenterEnd)
+                        .fillMaxHeight().width(actionWidth)
+                        .background(if (showToggle) palette.green else palette.danger)
+                        .tap(enabled = !busy) {
+                            offset = 0f
+                            if (showToggle && checkable) onToggle(item) else if (!showToggle && deletable) onDelete(item)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (showToggle) toggleLabel else "删除", color = Color.White, fontSize = 13.sp)
+                }
+            }
+        }
+
+        if (narrow) {
+            Column(
+                modifier = rowModifier,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SchedBadge(badgeText, badgeKind)
+                    Text(
+                        text = item.time?.takeIf { it.isNotBlank() } ?: "全天",
+                        color = brandHover(palette),
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        modifier = Modifier.widthIn(min = 40.dp),
+                    )
+                    Text(
+                        text = item.title,
+                        color = palette.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textDecoration = if (done) TextDecoration.LineThrough else null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (hint.isNotBlank()) {
+                        Text(
+                            text = hint,
+                            color = palette.text2,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 84.dp),
+                        )
+                    }
+                }
+                if (hasActions || doneTag.isNotBlank()) Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (doneTag.isNotBlank()) {
+                        Text(
+                            text = doneTag,
+                            color = brandHover(palette),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    actions()
+                }
+            }
+        } else {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = rowModifier,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 SchedBadge(badgeText, badgeKind)
                 Text(
@@ -1483,12 +1651,6 @@ private fun ScheduleRowView(
                     textDecoration = if (done) TextDecoration.LineThrough else null,
                     modifier = Modifier.weight(1f),
                 )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
                 if (hint.isNotBlank()) {
                     Text(
                         text = hint,
@@ -1496,7 +1658,6 @@ private fun ScheduleRowView(
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
                 if (doneTag.isNotBlank()) {
@@ -1507,52 +1668,8 @@ private fun ScheduleRowView(
                         maxLines = 1,
                     )
                 }
-                Spacer(Modifier.weight(1f))
                 actions()
             }
-        }
-    } else {
-        Row(
-            modifier = rowModifier,
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SchedBadge(badgeText, badgeKind)
-            Text(
-                text = item.time?.takeIf { it.isNotBlank() } ?: "全天",
-                color = brandHover(palette),
-                fontSize = 13.sp,
-                maxLines = 1,
-                modifier = Modifier.widthIn(min = 40.dp),
-            )
-            Text(
-                text = item.title,
-                color = palette.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textDecoration = if (done) TextDecoration.LineThrough else null,
-                modifier = Modifier.weight(1f),
-            )
-            if (hint.isNotBlank()) {
-                Text(
-                    text = hint,
-                    color = palette.text2,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (doneTag.isNotBlank()) {
-                Text(
-                    text = doneTag,
-                    color = brandHover(palette),
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                )
-            }
-            actions()
         }
     }
 }
@@ -2060,6 +2177,8 @@ fun ScheduleScreen(
     initialNew: Boolean = false,
     initialKind: String? = null,
     initialKindId: Long? = null,
+    initialType: String? = null,
+    onBack: (() -> Unit)? = null,
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -2075,17 +2194,36 @@ fun ScheduleScreen(
     val loggedIn = sessionState is SessionState.Authenticated
     val sessionReady = sessionState !is SessionState.Booting
 
-    val today = remember { LocalDate.now().toString() }
+    var today by remember { mutableStateOf(schedToday()) }
     val tomorrow = remember(today) {
         runCatching { LocalDate.parse(today).plusDays(1).toString() }.getOrDefault("")
     }
-    val initialMonth = remember { YearMonth.now() }
+    val routeDate = remember(initialDate) { initialDate?.takeIf(::isDateString) }
+    val routeFilter = scheduleListFilter(initialTab, initialType, routeDate, initialNew)
+    var view by remember(routeFilter, routeDate) {
+        mutableStateOf(if (routeFilter == null) VIEW_CALENDAR else VIEW_LIST)
+    }
+    var filter by remember(routeFilter) { mutableStateOf(routeFilter ?: FILTER_RECENT) }
+    var selectedDate by remember(routeDate) { mutableStateOf(routeDate ?: today) }
+    var cursor by remember(routeDate) { mutableStateOf(YearMonth.from(LocalDate.parse(selectedDate))) }
+    var focusId by remember(initialFocus, routeFilter) {
+        mutableStateOf(initialFocus?.takeIf { routeFilter != null && initialTab == "plan" })
+    }
 
-    var view by remember { mutableStateOf(VIEW_CALENDAR) }
-    var filter by remember { mutableStateOf(FILTER_RECENT) }
-    var selectedDate by remember { mutableStateOf(today) }
-    var cursor by remember { mutableStateOf(initialMonth) }
-    var focusId by remember { mutableStateOf<Long?>(null) }
+    // 跨午夜时跟随“今天”，保留用户手动翻到的日期和月份。
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            val date = schedToday()
+            if (date != today) {
+                if (selectedDate == today && cursor == YearMonth.from(LocalDate.parse(today))) {
+                    selectedDate = date
+                    cursor = YearMonth.from(LocalDate.parse(date))
+                }
+                today = date
+            }
+        }
+    }
 
     var calendarDays by remember { mutableStateOf<Map<String, CalendarDayDto>>(emptyMap()) }
     var eventsDays by remember { mutableStateOf<Map<String, List<SchedItem>>>(emptyMap()) }
@@ -2286,7 +2424,7 @@ fun ScheduleScreen(
                 val link = item.link
                 if (!link.isNullOrBlank()) onOpenWeb(link, sourceLabel(sourceOf(item)))
             }
-            item.readOnly -> openReadOnlyDetail(item)
+            isSourceReadOnly(item) -> openReadOnlyDetail(item)
             item.kind == "REMINDER" || item.kind == "TASK" -> openEdit(item)
             item.kind == "PLAN_TASK" -> {
                 detailKind = "PLAN"
@@ -2302,7 +2440,7 @@ fun ScheduleScreen(
     }
 
     fun requestDelete(item: SchedItem) {
-        if (isSourceReadOnly(item) || item.readOnly) return
+        if (isSourceReadOnly(item)) return
         pendingDelete = DeleteTarget(item.kind, item.id, item.title)
     }
 
@@ -2316,7 +2454,7 @@ fun ScheduleScreen(
 
     fun toggleItem(item: SchedItem) {
         if (!loggedIn || busyKey != null) return
-        if (isSourceReadOnly(item) || item.readOnly) return
+        if (isSourceReadOnly(item)) return
         val targetKind = item.kind
         if (targetKind != "PLAN_TASK" && targetKind != "TASK" && targetKind != "REMINDER") return
         busyKey = "toggle:$targetKind:${item.id}"
@@ -2351,7 +2489,7 @@ fun ScheduleScreen(
     }
 
     fun toggleUndated(item: SchedItem) {
-        if (!loggedIn || busyKey != null) return
+        if (!loggedIn || busyKey != null || isSourceReadOnly(item)) return
         busyKey = "utoggle:${item.kind}:${item.id}"
         actionError = null
         scope.launch {
@@ -2428,7 +2566,8 @@ fun ScheduleScreen(
     }
 
     // ---- 数据加载 ----
-    LaunchedEffect(refreshKey, loggedIn) {
+    LaunchedEffect(refreshKey, sessionReady, loggedIn, today) {
+        if (!sessionReady) return@LaunchedEffect
         coroutineScope {
             val anniDeferred = async {
                 safeListLoad { env.api.get<List<AnniversaryRecord>>("/anniversary/list") }
@@ -2458,56 +2597,23 @@ fun ScheduleScreen(
         listsReady = true
     }
 
-    LaunchedEffect(view, cursor.year, cursor.monthValue, refreshKey, loggedIn, deviceCalEnabled, calPermissionGranted) {
-        if (view != VIEW_CALENDAR) return@LaunchedEffect
+    // 日历和清单只允许当前页面的请求结束加载态。切换时取消旧请求，避免提前显示空清单。
+    LaunchedEffect(
+        view, if (view == VIEW_CALENDAR) cursor else null, if (view == VIEW_LIST) filter else null,
+        refreshKey, sessionReady, loggedIn, deviceCalEnabled, calPermissionGranted, today,
+    ) {
+        if (!sessionReady) return@LaunchedEffect
         loading = true
         loadError = null
         try {
-            val fromTo = monthRange(cursor.year, cursor.monthValue)
-            val key = "%04d-%02d".format(cursor.year, cursor.monthValue)
-            val (cal, ev, dev) = coroutineScope {
-                val calDeferred = async {
-                    env.api.get<CalendarMonth>("/public/calendar", mapOf("month" to key))
-                }
-                val evDeferred = async {
-                    env.api.get<SchedEvents>(
-                        "/schedule/events",
-                        mapOf("from" to fromTo.first, "to" to fromTo.second),
-                    )
-                }
-                val devDeferred = async {
-                    loadDeviceForRange(
-                        context,
-                        fromTo.first,
-                        fromTo.second,
-                        deviceCalEnabled,
-                        calPermissionGranted,
-                    )
-                }
-                Triple(calDeferred.await(), evDeferred.await(), devDeferred.await())
-            }
-            calendarDays = cal.days.orEmpty().associateBy { it.date }
-            eventsDays = mergeDeviceCalendarEvents(ev.days.orEmpty(), dev)
-            undated = if (loggedIn) ev.undated.orEmpty() else emptyList()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            loadError = (e as? ApiError)?.userMessage ?: "日程加载失败"
-        } finally {
-            loading = false
-        }
-    }
-
-    LaunchedEffect(view, filter, refreshKey, loggedIn, deviceCalEnabled, calPermissionGranted) {
-        if (view != VIEW_LIST) return@LaunchedEffect
-        loading = true
-        loadError = null
-        try {
-            val ev = if (filter == FILTER_RECENT) {
-                val ym = YearMonth.from(LocalDate.parse(today))
-                val fromTo = monthSpanRange(ym.year, ym.monthValue, 2)
-                val (res, dev) = coroutineScope {
-                    val resDeferred = async {
+            if (view == VIEW_CALENDAR) {
+                val fromTo = monthRange(cursor.year, cursor.monthValue)
+                val key = "%04d-%02d".format(cursor.year, cursor.monthValue)
+                val (cal, ev, dev) = coroutineScope {
+                    val calDeferred = async {
+                        env.api.get<CalendarMonth>("/public/calendar", mapOf("month" to key))
+                    }
+                    val evDeferred = async {
                         env.api.get<SchedEvents>(
                             "/schedule/events",
                             mapOf("from" to fromTo.first, "to" to fromTo.second),
@@ -2522,68 +2628,57 @@ fun ScheduleScreen(
                             calPermissionGranted,
                         )
                     }
-                    resDeferred.await() to devDeferred.await()
+                    Triple(calDeferred.await(), evDeferred.await(), devDeferred.await())
                 }
-                SchedEvents(
-                    days = mergeDeviceCalendarEvents(res.days.orEmpty(), dev),
-                    undated = res.undated,
-                )
+                calendarDays = cal.days.orEmpty().associateBy { it.date }
+                eventsDays = mergeDeviceCalendarEvents(ev.days.orEmpty(), dev)
+                undated = if (loggedIn) ev.undated.orEmpty() else emptyList()
             } else {
-                env.api.get<SchedEvents>(
-                    "/schedule/category-events",
-                    mapOf("type" to filter),
-                )
+                val ev = if (filter == FILTER_RECENT) {
+                    val ym = YearMonth.from(LocalDate.parse(today))
+                    val fromTo = monthSpanRange(ym.year, ym.monthValue, 2)
+                    val (res, dev) = coroutineScope {
+                        val resDeferred = async {
+                            env.api.get<SchedEvents>(
+                                "/schedule/events",
+                                mapOf("from" to fromTo.first, "to" to fromTo.second),
+                            )
+                        }
+                        val devDeferred = async {
+                            loadDeviceForRange(
+                                context,
+                                fromTo.first,
+                                fromTo.second,
+                                deviceCalEnabled,
+                                calPermissionGranted,
+                            )
+                        }
+                        resDeferred.await() to devDeferred.await()
+                    }
+                    SchedEvents(
+                        days = mergeDeviceCalendarEvents(res.days.orEmpty(), dev),
+                        undated = res.undated,
+                    )
+                } else {
+                    env.api.get<SchedEvents>(
+                        "/schedule/category-events",
+                        mapOf("type" to filter),
+                    )
+                }
+                listDays = ev.days.orEmpty()
+                undated = if (loggedIn) ev.undated.orEmpty() else emptyList()
             }
-            listDays = ev.days.orEmpty()
-            undated = if (loggedIn) ev.undated.orEmpty() else emptyList()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             loadError = (e as? ApiError)?.userMessage ?: "日程加载失败"
         } finally {
-            loading = false
+            if (isActive) loading = false
         }
     }
 
-    // 旧地址栏语义:一次性应用传入的初始参数(与 web applyQuery 对齐)
-    LaunchedEffect(sessionReady, initialTab, initialDate, initialFocus, initialNew, initialKind, initialKindId) {
-        if (!sessionReady) return@LaunchedEffect
-        val qd = initialDate?.takeIf { isDateString(it) }
-        if (initialNew) {
-            if (qd != null) {
-                selectedDate = qd
-                cursor = YearMonth.from(LocalDate.parse(qd))
-            }
-            if (loggedIn) {
-                openCreate(if (qd != null) qd else today)
-            }
-            return@LaunchedEffect
-        }
-        if (qd != null) {
-            view = VIEW_CALENDAR
-            selectDate(qd)
-            return@LaunchedEffect
-        }
-        when (initialTab) {
-            "today" -> {
-                view = VIEW_CALENDAR
-                selectDate(today)
-            }
-            "anniversary" -> {
-                view = VIEW_LIST
-                filter = "ANNIVERSARY"
-                focusId = null
-            }
-            "plan" -> {
-                view = VIEW_LIST
-                filter = FILTER_RECENT
-                focusId = initialFocus
-            }
-            else -> {
-                view = VIEW_CALENDAR
-                selectDate(today)
-            }
-        }
+    LaunchedEffect(sessionReady, initialNew, routeDate) {
+        if (sessionReady && initialNew && loggedIn) openCreate(routeDate ?: today)
     }
 
     // 家庭首页深链 kind+id:列表池就绪后只消费一次
@@ -2751,6 +2846,7 @@ fun ScheduleScreen(
             PageHeader(
                 title = "日程提醒",
                 subtitle = "农历与公历 · 提醒与计划",
+                onBack = onBack ?: LocalGoHome.current,
                 actions = {
                     TextButton(onClick = onOpenTasks) {
                         Text("任务", color = palette.text2, fontSize = 13.sp)
@@ -2759,6 +2855,7 @@ fun ScheduleScreen(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(RoundedCornerShape(10.dp))
+                            .semantics { contentDescription = "刷新" }
                             .tap {
                                 actionError = null
                                 refreshKey++

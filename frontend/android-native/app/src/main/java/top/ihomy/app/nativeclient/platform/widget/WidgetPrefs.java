@@ -52,13 +52,14 @@ public final class WidgetPrefs {
 
     public static synchronized void setToken(Context context, String token, String scope) {
         if (!scope(context).equals(scope)) clearToken(context);
-        prefs(context).edit().putString("widget_scope", scope).apply();
-        prefs(context).edit().putString(KEY_TOKEN, token == null ? "" : token).apply();
+        prefs(context).edit().putString("widget_scope", scope)
+                .putString(KEY_TOKEN, token == null ? "" : token).apply();
     }
 
     public static synchronized void clearToken(Context context) {
         SharedPreferences.Editor editor = prefs(context).edit().remove(KEY_TOKEN).remove("widget_scope")
-                .remove(KEY_LAST_UNREAD_CHAT).remove(KEY_LAST_UNREAD_NOTICE).remove(KEY_REMINDER_SYNC_AT);
+                .remove(KEY_LAST_UNREAD_CHAT).remove(KEY_LAST_UNREAD_NOTICE).remove(KEY_REMINDER_SYNC_AT)
+                .remove(KEY_LAST_NUDGE_DATE).remove(KEY_LAST_WEATHER_DATE);
         for (String key : prefs(context).getAll().keySet()) {
             if (key.startsWith(KEY_CACHE_PREFIX) || key.startsWith(KEY_UPDATED_AT)) editor.remove(key);
         }

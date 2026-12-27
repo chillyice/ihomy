@@ -1,0 +1,286 @@
+name: Android Native build
+
+on:
+  workflow_dispatch:
+    inputs:
+      layouts:
+        description: Check Android and Web pages on phone and tablet, light and dark
+        type: boolean
+        default: false
+      webkit:
+        description: Include desktop, tablet and phone WebKit checks with layouts
+        type: boolean
+        default: false
+      release:
+        description: Build an additional unsigned device APK for offline signing
+        type: boolean
+        default: false
+  push:
+    branches: ['verify/android-native-*']
+    paths:
+      - '.github/workflows/android-native-check.yml'
+      - 'frontend/android-native/**'
+      - 'test/ui-automation/**'
+      - 'test/automation/fixtures/**'
+      - 'frontend/src/assets/lighting/**'
+      - 'frontend/src/assets/morning/**'
+      - 'frontend/src/assets/windowdesk/**'
+      - 'VERSION'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-native-check-${{ github.ref }}-${{ inputs.layouts || contains(github.event.head_commit.message, '[layouts]') }}-${{ contains(github.event.head_commit.message, '[hosted]') }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      targets: ${{ steps.screens.outputs.targets }}
+    defaults:
+      run:
+        working-directory: frontend/android-native
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            frontend/android-native/**/*.gradle.kts
+            frontend/android-native/gradle/libs.versions.toml
+            frontend/android-native/gradle/wrapper/gradle-wrapper.properties
+      - name: Choose layout targets
+        id: screens
+        env:
+          WK: ${{ inputs.webkit || contains(github.event.head_commit.message, '[webkit]') }}
+          HOSTED: ${{ contains(github.event.head_commit.message, '[hosted]') }}
+          AVDS: ${{ contains(github.event.head_commit.message, '[avds]') }}
+          ONLY_WEB: ${{ contains(github.event.head_commit.message, '[browsers]') }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os
+          def enabled(key):
+              return os.environ.get(key) == "true"
+          targets = []
+          if enabled("WK"):
+              targets.extend(["web-iphone", "web-ipad", "web-mac", "web-desktop"])
+          if not enabled("HOSTED") and not enabled("AVDS"):
+              targets.append("web")
+          if not enabled("ONLY_WEB"):
+              if not enabled("HOSTED"):
+                  targets.extend(["android-phone", "android-tablet"])
+              targets.extend(f"android-{device}-{mode}" for device in ("phone", "tablet") for mode in ("dawn", "dusk"))
+          print("targets=" + json.dumps(targets))
+          PY
+      - name: Validate wrapper and use the original Gradle distribution on GitHub
+        run: |
+          set -euo pipefail
+          test ! -f ../android/keystore.properties
+          # https://gradle.org/release-checksums/
+          echo '7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+          wrapper=gradle/wrapper/gradle-wrapper.properties
+          grep -q '/gradle-8.14.3-bin.zip$' "$wrapper"
+          sed -i -e 's|^distributionUrl=.*|distributionUrl=https://services.gradle.org/distributions/gradle-8.14.3-bin.zip|' \
+            -e '/^distributionSha256Sum=/d' "$wrapper"
+          printf '\ndistributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531\n' >> "$wrapper"
+      - name: Unit tests and isolated debug APK
+        run: |
+          bash gradlew --no-daemon --no-parallel --max-workers=2 --console=plain \
+            '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' '-Pkotlin.compiler.execution.strategy=in-process' \
+            '-Pihomy.apiBase=http://127.0.0.1:19482/api' '-Pihomy.applicationId=top.ihomy.app.reviews26' \
+            :app:testDebugUnitTest :app:assembleDebug
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET, zipfile
+          root = pathlib.Path('app/build')
+          suites = [ET.parse(p).getroot() for p in (root / 'test-results/testDebugUnitTest').glob('TEST-*.xml')]
+          tests = sum(int(s.get('tests')) for s in suites)
+          print(f'{len(suites)} suites, {tests} tests')
+          assert tests > 0 and not any(int(s.get('failures')) + int(s.get('errors')) for s in suites)
+          with zipfile.ZipFile(root / 'outputs/apk/debug/app-debug.apk') as apk:
+              for resource in ['assets/hd/coffee.webp', 'assets/hd/journal.webp', 'assets/window-aperture.png']:
+                  assert apk.getinfo(resource).file_size > 0, resource
+          PY
+      - name: Show test names and source line numbers on failure
+        if: ${{ failure() }}
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, xml.etree.ElementTree as ET
+          for report in pathlib.Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
+              for case in ET.parse(report).iter('testcase'):
+                  for failure in case.findall('failure') + case.findall('error'):
+                      print(case.get('name'), failure.get('type'),
+                            re.findall(r'[(]([\w]+\.kt:[0-9]+)[)]', failure.text or '')[:5])
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ihomy-android-loopback-${{ github.run_number }}
+          path: frontend/android-native/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Build unsigned device APK without test overrides
+        if: ${{ inputs.release == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[unsigned-apk]')) }}
+        run: |
+          bash gradlew --no-daemon --no-parallel --max-workers=2 --console=plain \
+            '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' '-Pkotlin.compiler.execution.strategy=in-process' \
+            :app:assembleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ inputs.release == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[unsigned-apk]')) }}
+        with:
+          name: ihomy-android-unsigned-${{ github.run_number }}
+          path: frontend/android-native/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  layouts:
+    if: inputs.layouts == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[layouts]'))
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    strategy:
+      fail-fast: false
+      matrix:
+        # 原生页按设备串行切换明暗。连续绘制的网页另开 AVD，避免共享渲染资源。
+        target: ${{ fromJSON(needs.verify.outputs.targets) }}
+    env:
+      MODES: ${{ matrix.target == 'web' && 'phone-dawn,phone-dusk,tablet-dawn,tablet-dusk' || matrix.target == 'android-phone' && 'phone-dawn,phone-dusk' || matrix.target == 'android-tablet' && 'tablet-dawn,tablet-dusk' || '' }}
+      TARGET: ${{ matrix.target }}
+      TZ: Asia/Shanghai
+      PYTHONUNBUFFERED: 1
+      PYTHONDONTWRITEBYTECODE: 1
+      PYTHONUTF8: 1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ runner.os }}-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build matching API and Web
+        run: |
+          cd backend
+          for backoff in 0 15 45; do
+            sleep "$backoff"
+            if sh ./mvnw --version; then break; fi
+          done
+          sh ./mvnw -q -B -Dmaven.test.skip=true package
+          cd ../frontend
+          npm ci --no-fund --no-audit
+          npm run build -- --mode test > "$RUNNER_TEMP/web-build.log" 2>&1 || {
+            tail -35 "$RUNNER_TEMP/web-build.log"
+            exit 1
+          }
+      - name: Set up disposable family and isolated services
+        run: |
+          python3 -m venv "$RUNNER_TEMP/layout-env"
+          source "$RUNNER_TEMP/layout-env/bin/activate"
+          echo "$RUNNER_TEMP/layout-env/bin" >> "$GITHUB_PATH"
+          python -m pip install --quiet bcrypt==5.1.0 PyYAML==6.0.5 Pillow==12.3.0
+          python -m unittest discover -s test/ui-automation
+          python test/ui-automation/ci_instance.py
+      - name: Install browser and CJK fonts
+        if: startsWith(matrix.target, 'web')
+        run: |
+          python -m pip install --quiet playwright==1.66.1
+          if [[ "$TARGET" == web || "$TARGET" == web-desktop ]]; then
+            python -m playwright install --with-deps chromium --only-shell
+          else
+            python -m playwright install --with-deps webkit
+          fi
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: Get this run's test-only APK
+        if: startsWith(matrix.target, 'android-')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ihomy-android-loopback-${{ github.run_number }}
+          path: ${{ runner.temp }}/apk
+      - name: Boot a fresh AVD and wait for a responsive desktop
+        if: startsWith(matrix.target, 'android-')
+        run: |
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # Exercise the native screens on Android 14 and the embedded browser on Android 15.
+          api=34
+          if [[ "$TARGET" == android-*-dawn || "$TARGET" == android-*-dusk ]]; then api=35; fi
+          image="system-images;android-$api;google_apis;x86_64"
+          echo "System image $image"
+          sdkmanager --install 'emulator' 'platform-tools' "$image" > "$RUNNER_TEMP/sdk.log"
+          # Recent command-line tools and emulator versions can use different Linux home directories.
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name ihomy_ci --package "$image" --device pixel_5 \
+            --path "$ANDROID_AVD_HOME/ihomy_ci.avd" <<< no
+          if [[ ! -s "$ANDROID_AVD_HOME/ihomy_ci.ini" ]]; then
+            # Find this job's unique new registration, leaving its data directory in place.
+            mapfile -t configs < <(find "$HOME" "$RUNNER_TEMP" -name 'ihomy_ci.ini' -type f)
+            [[ "${#configs[@]}" -eq 1 ]]
+            export ANDROID_AVD_HOME="$(dirname "${configs[0]}")"
+          fi
+          emulator -list-avds | grep -Fx ihomy_ci
+          adb start-server
+          # KVM hosts have no hardware graphics. Keep WebView on GLES, without the Vulkan swapchain.
+          grep '^Pkg.Revision' "$ANDROID_HOME/emulator/source.properties" || true
+          printf '%s\n' "$ANDROID_AVD_HOME" > "$RUNNER_TEMP/ihomy-avd-home"
+          bash test/ui-automation/ci_avd.sh start
+      - name: Compare registered routes without storing form fields or vault contents
+        run: bash test/ui-automation/ci_layouts.sh
+      - name: Diagnose the isolated device on failure
+        if: failure() && startsWith(matrix.target, 'android-')
+        run: |
+          free -m
+          df -h /
+          timeout 10 adb -s emulator-5554 get-state || true
+          timeout 15 adb -s emulator-5554 shell 'dumpsys window displays | grep mCurrentFocus; logcat -b events -d -s am_anr am_crash | tail -n 8' || true
+          if [[ -f "$RUNNER_TEMP/avd.pid" ]]; then
+            grep -E '^QEMU exit [0-9]+$' "$RUNNER_TEMP/avd.log" || true
+            ps -p "$(cat "$RUNNER_TEMP/avd.pid")" -o pid,etimes,stat,pcpu,rss,comm || true
+            sudo journalctl -k -q --no-pager | grep -Ei 'qemu|killed process|oom-kill' | tail -10 || true
+            grep -Ei 'PANIC|FATAL|ERROR|emulator: WARNING|out of memory|segmentation fault|Vulkan|SwiftShader|OpenGL|renderer|gfxstream|crash report' "$RUNNER_TEMP/avd.log" | tail -35 || true
+          fi
+      - name: Upload only synthetic screenshots and page metrics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ihomy-layout-${{ matrix.target }}-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/pages/*/*.png
+            ${{ runner.temp }}/pages/*/*.json
+          if-no-files-found: warn
+          compression-level: 1
+          retention-days: 7
+      - name: Stop disposable services
+        if: always()
+        run: |
+          if [[ "$TARGET" == android-* ]]; then adb -s emulator-5554 emu kill || true; fi
+          if [[ -f data/automation/compose.yml ]]; then
+            docker compose -p ihomy-layout -f data/automation/compose.yml down --volumes
+          fi

@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
+import top.ihomy.app.nativeclient.features.settings.WarmBackgroundState
 import top.ihomy.app.nativeclient.core.auth.KeystoreSessionStorage
 import top.ihomy.app.nativeclient.core.auth.SessionStore
 import top.ihomy.app.nativeclient.core.config.AppConfig
@@ -20,6 +21,7 @@ class AppEnvironment(app: Application) {
     val session = SessionStore(http, sessionStorage)
     val api = ApiClient(http, session)
     val themeStore: ThemeStore = ThemeStore.from(app)
+    internal val warmBackground = WarmBackgroundState()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** 图片加载专用 OkHttp:给 /files 下的请求补 Bearer 头(后端 FileAccessService 认 Bearer 或 ihomy_at cookie) */
@@ -30,7 +32,9 @@ class AppEnvironment(app: Application) {
             .addInterceptor { chain ->
                 val request = chain.request()
                 val token = session.accessTokenSnapshot()
-                if (token.isNotEmpty() && request.url.encodedPath.startsWith("/files/")) {
+                if (token.isNotEmpty() && request.url.encodedPath.startsWith("/files/") &&
+                    AppConfig.isSiteUrl(request.url.toString())
+                ) {
                     chain.proceed(
                         request.newBuilder()
                             .header("Authorization", "Bearer $token")

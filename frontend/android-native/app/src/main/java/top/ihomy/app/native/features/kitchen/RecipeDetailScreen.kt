@@ -54,6 +54,7 @@ import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EmptyState
 import top.ihomy.app.nativeclient.core.design.LoadingState
+import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
@@ -82,6 +83,7 @@ fun RecipeDetailScreen(
     val userId = env.session.currentUserSnapshot()?.id
 
     var recipe by remember(recipeId) { mutableStateOf<RecipeDetail?>(null) }
+    var error by remember(recipeId) { mutableStateOf<String?>(null) }
     var loading by remember(recipeId) { mutableStateOf(true) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -89,12 +91,17 @@ fun RecipeDetailScreen(
 
     LaunchedEffect(recipeId, refreshKey) {
         loading = true
+        error = null
         recipe = try {
             env.api.get<RecipeDetail>("/kitchen/recipe/$recipeId")
-        } catch (_: Exception) {
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = (e as? ApiError)?.userMessage ?: "菜谱加载失败"
             null
+        } finally {
+            loading = false
         }
-        loading = false
     }
 
     fun toast(message: String) {
@@ -114,8 +121,7 @@ fun RecipeDetailScreen(
     val ingredients = remember(current) { parseRecipeIngredients(current?.ingredients) }
     val equipment = remember(current) { parseRecipeEquipment(current?.equipment) }
     val steps = remember(current) { parseRecipeSteps(current?.steps) }
-    val canEdit = current != null && loggedIn &&
-        (isOwner || (current.authorId != null && current.authorId == userId))
+    val canEdit = loggedIn && current?.canEditRecipe(userId, isOwner) == true
     val timerText = remember(current, steps) {
         if (current == null) {
             null
@@ -130,12 +136,11 @@ fun RecipeDetailScreen(
     EpScaffold(
         title = "菜谱详情",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/kitchen/recipe/$recipeId",
         onRefresh = { refreshKey++ },
     ) {
         when {
             loading && current == null -> LoadingState()
+            error != null -> ErrorState(message = error.orEmpty(), onRetry = { refreshKey++ })
             current == null -> EmptyState("菜谱不存在")
             else -> {
                 RecipeHeader(

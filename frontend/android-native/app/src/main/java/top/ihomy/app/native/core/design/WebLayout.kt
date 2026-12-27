@@ -1,6 +1,5 @@
 package top.ihomy.app.nativeclient.core.design
 
-import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,6 +26,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,11 +43,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -114,16 +112,6 @@ enum class PaintedPaper(
     ),
 }
 
-@Composable
-private fun rememberPaintedBitmap(@DrawableRes resId: Int): ImageBitmap? {
-    val context = LocalContext.current
-    return remember(resId) {
-        runCatching {
-            BitmapFactory.decodeResource(context.resources, resId)?.asImageBitmap()
-        }.getOrNull()
-    }
-}
-
 // main.css 的卡纸色调只处理图像 RGB，保留纸边的透明度。
 // 暮色顺序为 brightness(.6) contrast(2.4) brightness(.44) saturate(.72)。
 private fun paperTone(dark: Boolean): ColorFilter {
@@ -148,8 +136,9 @@ private fun paperTone(dark: Boolean): ColorFilter {
 fun Modifier.paintedPaper(
     paper: PaintedPaper = PaintedPaper.Card,
     palette: Palette = LocalPalette.current,
+    toolbar: Boolean = false,
 ): Modifier {
-    val bitmap = rememberPaintedBitmap(paper.resId)
+    val bitmap = rememberPaperBitmap(paper.resId)
     val tone = remember(palette.isDark) { paperTone(palette.isDark) }
     val density = LocalDensity.current.density
     if (bitmap == null) {
@@ -162,10 +151,11 @@ fun Modifier.paintedPaper(
         val srcH = bitmap.height.toFloat()
         val srcX = floatArrayOf(0f, paper.sliceLeft.toFloat(), srcW - paper.sliceRight, srcW)
         val srcY = floatArrayOf(0f, paper.sliceTop.toFloat(), srcH - paper.sliceBottom, srcH)
-        val dl = (paper.widthLeftDp * density).coerceAtMost(w / 2f)
-        val dr = (paper.widthRightDp * density).coerceAtMost(w / 2f)
-        val dt = (paper.widthTopDp * density).coerceAtMost(h / 2f)
-        val db = (paper.widthBottomDp * density).coerceAtMost(h / 2f)
+        // 工具栏和首页共用压纹位图，但 main.css 的九宫格边宽不同，不能把卡纸边角放大到整行。
+        val dl = ((if (toolbar) 20 else paper.widthLeftDp) * density).coerceAtMost(w / 2f)
+        val dr = ((if (toolbar) 9 else paper.widthRightDp) * density).coerceAtMost(w / 2f)
+        val dt = ((if (toolbar) 12 else paper.widthTopDp) * density).coerceAtMost(h / 2f)
+        val db = ((if (toolbar) 9 else paper.widthBottomDp) * density).coerceAtMost(h / 2f)
         val dstX = floatArrayOf(0f, dl, w - dr, w)
         val dstY = floatArrayOf(0f, dt, h - db, h)
         for (row in 0 until 3) {
@@ -211,6 +201,8 @@ fun Modifier.webPageInset(subpage: Boolean = false): Modifier {
     }
 }
 
+internal val LocalWebToolbar = staticCompositionLocalOf { false }
+
 /** web `.page-toolbar.card`:圆角卡片 + 10×16 内边距 + 12dp 下间距 + wrap/gap 12;暖居压纹卡纸 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -219,26 +211,24 @@ fun WebToolbar(
     content: @Composable FlowRowScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(if (palette.isWarm) 16.dp else 10.dp)
-    val shadowColor = if (palette.isDark) Color(0x66000000) else Color(0x1A3A2E22)
-    val base = modifier
-        .fillMaxWidth()
-        .padding(bottom = 12.dp)
-        .shadow(if (palette.isWarm) 4.dp else 2.dp, shape, ambientColor = shadowColor, spotColor = shadowColor, clip = false)
-        .clip(shape)
+    val base = modifier.fillMaxWidth().padding(bottom = 12.dp)
     val surface = if (palette.isWarm) {
-        base.background(palette.card, shape).paintedPaper(PaintedPaper.Pressed, palette)
+        // 原纸签由切片自身形成描边和阴影，下面不叠加圆角卡片。
+        base.paintedPaper(PaintedPaper.Pressed, palette, toolbar = true)
     } else {
-        base.background(palette.card, shape)
+        val shape = RoundedCornerShape(10.dp)
+        val shadow = if (palette.isDark) Color(0x66000000) else Color(0x1A3A2E22)
+        base.shadow(2.dp, shape, ambientColor = shadow, spotColor = shadow, clip = false)
+            .clip(shape).background(palette.card, shape).border(1.dp, palette.border, shape)
     }
-    FlowRow(
-        modifier = surface
-            .border(1.dp, palette.border, shape)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        content = content,
-    )
+    CompositionLocalProvider(LocalWebToolbar provides true) {
+        FlowRow(
+            modifier = surface.padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+    }
 }
 
 /** web `.tb-right`:靠右的一组操作,8dp 间距 */
@@ -299,7 +289,7 @@ fun GcButton(
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .heightIn(min = if (small) 0.dp else 0.dp)
+            .heightIn(min = if (LocalWebToolbar.current) 44.dp else 0.dp)
             .then(
                 if (primary && enabled) {
                     Modifier.shadow(3.dp, shape, ambientColor = shadowColor, spotColor = shadowColor, clip = false)

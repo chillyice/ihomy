@@ -3,7 +3,15 @@
 <template>
   <div class="card settings-card">
     <div class="section-label">{{ $t('wallpaper.weTitle') }}</div>
-    <el-input :model-value="wallpaperToken" readonly :placeholder="$t('wallpaper.tokenEmpty')" :aria-label="$t('wallpaper.tokenLabel')" />
+    <el-input
+      :model-value="wallpaperToken"
+      type="password"
+      show-password
+      autocomplete="off"
+      readonly
+      :placeholder="$t('wallpaper.tokenEmpty')"
+      :aria-label="$t('wallpaper.tokenLabel')"
+    />
     <div class="form-footer">
       <el-button type="primary" @click="copyWallpaperToken">{{ $t('wallpaper.copyToken') }}</el-button>
       <el-button class="ghost-btn" @click="openWallpaper">{{ $t('wallpaper.openPage') }}</el-button>
@@ -39,7 +47,7 @@ const copyWallpaperToken = async () => {
     await navigator.clipboard.writeText(tk)
     ElMessage.success(t('wallpaper.copied'))
   } catch (e) {
-    // 剪贴板不可用(非安全上下文/无权限):令牌就在输入框里,提示用户手动选中复制
+    // 剪贴板不可用时可点眼睛显示令牌，再手动选中复制。
     ElMessage.error(t('settings.copyFailed'))
   }
 }

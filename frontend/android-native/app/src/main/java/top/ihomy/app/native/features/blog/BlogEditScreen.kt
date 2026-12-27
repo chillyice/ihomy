@@ -39,13 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.asRequestBody
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.features.home.RecentActivityStore
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.AudiencePicker
 import top.ihomy.app.nativeclient.core.design.EpButton
@@ -74,10 +71,8 @@ import top.ihomy.app.nativeclient.core.models.CategoryPayload
 import top.ihomy.app.nativeclient.core.models.CreatedId
 import top.ihomy.app.nativeclient.core.models.ShareDefaultsResponse
 import top.ihomy.app.nativeclient.core.models.ShareFamily
-import top.ihomy.app.nativeclient.core.models.UploadResult
 import top.ihomy.app.nativeclient.core.net.ApiError
-import java.io.File
-import java.util.UUID
+import top.ihomy.app.nativeclient.core.net.uploadPickedImage
 
 /** 博客编辑页:1:1 移植 BlogEdit.vue(标题/封面/正文/分类/状态/可见范围/分享家庭)。 */
 @Composable
@@ -116,7 +111,9 @@ fun BlogEditScreen(
     var aiCoverLoading by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
-    var initLoaded by remember { mutableStateOf(false) }
+    var initLoaded by remember(blogId) { mutableStateOf(false) }
+    var loadError by remember(blogId) { mutableStateOf<String?>(null) }
+    var retry by remember(blogId) { mutableStateOf(0) }
 
     var audienceFamilies by remember { mutableStateOf<List<ShareFamily>>(emptyList()) }
     var audienceSelected by remember { mutableStateOf<List<Long>>(emptyList()) }
@@ -127,7 +124,9 @@ fun BlogEditScreen(
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
-    LaunchedEffect(blogId) {
+    LaunchedEffect(blogId, retry) {
+        loadError = null
+        initLoaded = false
         if (isEdit && blogId != null) {
             try {
                 val b = env.api.get<BlogItem>("/blog/$blogId")
@@ -138,7 +137,9 @@ fun BlogEditScreen(
                 status = if (b.status == "PUBLISHED") "PUBLISHED" else "DRAFT"
                 visibility = b.visibility?.takeIf { it.isNotBlank() } ?: "FAMILY"
             } catch (e: Exception) {
-                toast((e as? ApiError)?.userMessage ?: "加载失败")
+                if (e is CancellationException) throw e
+                loadError = (e as? ApiError)?.userMessage ?: "加载失败"
+                return@LaunchedEffect
             }
         }
         try {
@@ -220,7 +221,7 @@ fun BlogEditScreen(
     }
 
     fun generateCover() {
-        if (aiCoverLoading) return
+        if (!aiAvailable || aiCoverLoading || uploading || loading) return
         if (title.trim().isEmpty()) {
             toast("请输入标题")
             return
@@ -244,53 +245,34 @@ fun BlogEditScreen(
         }
     }
 
+    val pickerGeneration = remember(blogId) { env.session.sessionGeneration }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri == null || uploading) return@rememberLauncherForActivityResult
+        if (uri == null || uploading || aiCoverLoading || loading) return@rememberLauncherForActivityResult
         uploading = true
         scope.launch {
-            var temp: File? = null
             try {
-                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                val ext = when {
-                    mime.contains("png") -> "png"
-                    mime.contains("webp") -> "webp"
-                    mime.contains("gif") -> "gif"
-                    else -> "jpg"
-                }
-                val part = withContext(Dispatchers.IO) {
-                    val file = File(context.cacheDir, "blog_cover_${UUID.randomUUID()}.$ext")
-                    temp = file
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        file.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    MultipartBody.Part.createFormData(
-                        "file",
-                        "cover.$ext",
-                        file.asRequestBody(mime.toMediaTypeOrNull()),
-                    )
-                }
-                val uploaded = env.api.postMultipart<UploadResult>("/file/upload", listOf(part))
-                coverImage = uploaded.url
+                coverImage = env.api.uploadPickedImage(context, uri) { pickerGeneration == env.session.sessionGeneration }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 toast((e as? ApiError)?.userMessage ?: "上传失败")
             } finally {
-                withContext(Dispatchers.IO) { runCatching { temp?.delete() } }
                 uploading = false
             }
         }
     }
 
     fun save() {
+        if (!initLoaded || loadError != null || loading || uploading || aiCoverLoading || savingCategory) return
         if (title.trim().isEmpty()) {
             toast("请输入标题")
             return
         }
-        if (loading) return
+        val generation = env.session.sessionGeneration
         loading = true
         scope.launch {
             try {
                 val payload = BlogPayload(
-                    title = title,
+                    title = title.trim(),
                     content = content,
                     coverImage = coverImage,
                     category = category,
@@ -311,6 +293,7 @@ fun BlogEditScreen(
                     val created = env.api.post<CreatedId, BlogPayload>("/blog", payload)
                     id = created.id
                 }
+                if (generation != env.session.sessionGeneration) return@launch
                 if (id != null && picked != null) {
                     try {
                         val res = env.api.put<AudienceSaveResponse, AudiencePayload>(
@@ -324,7 +307,11 @@ fun BlogEditScreen(
                         toast("内容已保存，但分享没有设置成功")
                     }
                 }
+                if (generation != env.session.sessionGeneration) return@launch
                 toast("保存成功")
+                id?.takeIf { it > 0 }?.let {
+                    RecentActivityStore.record(context, env, generation, "BLOG", it.toString(), payload.title)
+                }
                 onSaved()
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "保存失败")
@@ -340,7 +327,9 @@ fun BlogEditScreen(
         onOpenWeb = onOpenWeb,
         webPath = if (isEdit && blogId != null) "/blog/edit/$blogId" else "/blog/edit",
     ) {
-        if (isEdit && !initLoaded) {
+        if (loadError != null) {
+            top.ihomy.app.nativeclient.core.design.ErrorState(loadError.orEmpty(), onRetry = { retry++ })
+        } else if (isEdit && !initLoaded) {
             Box(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                 contentAlignment = Alignment.Center,
@@ -380,7 +369,7 @@ fun BlogEditScreen(
                                         boxBorder,
                                         boxShape,
                                     )
-                                    .epClickable(enabled = !uploading && !aiCoverLoading) { imagePicker.launch("image/*") },
+                                    .epClickable(enabled = !uploading && !aiCoverLoading && !loading) { imagePicker.launch("image/*") },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (coverImage.isNotBlank()) {
@@ -426,7 +415,7 @@ fun BlogEditScreen(
                                         .clip(CircleShape)
                                         .border(1.dp, boxBorder, CircleShape)
                                         .background(if (palette.isWarm) palette.card else palette.card2, CircleShape)
-                                        .epClickable(enabled = !aiCoverLoading) { generateCover() },
+                                        .epClickable(enabled = !aiCoverLoading && !uploading && !loading) { generateCover() },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
@@ -441,6 +430,7 @@ fun BlogEditScreen(
                                 EpButton(
                                     text = "移除",
                                     onClick = { coverImage = "" },
+                                    enabled = !uploading && !aiCoverLoading && !loading,
                                     kind = EpButtonKind.DangerText,
                                     small = true,
                                 )
@@ -551,6 +541,7 @@ fun BlogEditScreen(
                             EpButton(
                                 text = "保存",
                                 onClick = { save() },
+                                enabled = initLoaded && !uploading && !aiCoverLoading && !savingCategory,
                                 kind = EpButtonKind.Primary,
                                 loading = loading,
                             )
@@ -562,6 +553,7 @@ fun BlogEditScreen(
                             EpButton(
                                 text = "保存",
                                 onClick = { save() },
+                                enabled = initLoaded && !uploading && !aiCoverLoading && !savingCategory,
                                 kind = EpButtonKind.Primary,
                                 loading = loading,
                                 modifier = Modifier.fillMaxWidth(),

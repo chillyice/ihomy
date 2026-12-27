@@ -49,6 +49,7 @@ struct StorageFilesView: View {
     @State private var preview: StoragePreviewSelection?
     @State private var previewSheet: StoragePreviewSelection?
     @State private var sharePayload: StorageSharePayload?
+    @State private var temporaryExport: URL?
     @State private var preparingShare = false
     @State private var showSettings = false
 
@@ -114,7 +115,7 @@ struct StorageFilesView: View {
             .frame(maxWidth: .infinity)
         }
         .ihomyPageBackground(palette)
-        .navigationTitle("文件浏览")
+        .navigationTitle("存储管理")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await refreshCurrent() }
         .task {
@@ -136,7 +137,11 @@ struct StorageFilesView: View {
             previewSheetView(selection, palette: palette)
         }
         .sheet(item: $sharePayload, onDismiss: cleanupShare) { payload in
-            StorageShareSheet(items: [payload.url])
+            if payload.download {
+                StorageSaveSheet(file: payload.url)
+            } else {
+                StorageShareSheet(items: [payload.url])
+            }
         }
         .sheet(isPresented: $showSettings) {
             StorageSettingsSheet(
@@ -231,10 +236,8 @@ struct StorageFilesView: View {
                     .frame(maxWidth: .infinity)
                 } else {
                     VStack(spacing: 0) {
-                        if !isMobile {
-                            familyHeader(palette: palette)
-                            Divider().overlay(palette.border.opacity(0.7))
-                        }
+                        familyHeader(palette: palette)
+                        Divider().overlay(palette.border.opacity(0.7))
                         ForEach(Array(familyFiles.enumerated()), id: \.element.id) { index, row in
                             familyRow(row, striped: index % 2 == 1, palette: palette)
                             if index != familyFiles.count - 1 {
@@ -304,12 +307,14 @@ struct StorageFilesView: View {
         HStack(spacing: 10) {
             Text("名称")
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text("大小")
-                .frame(width: 90, alignment: .leading)
-            Text("上传时间")
-                .frame(width: 140, alignment: .leading)
+            if !isMobile {
+                Text("大小")
+                    .frame(width: 90, alignment: .leading)
+                Text("上传时间")
+                    .frame(width: 140, alignment: .leading)
+            }
             Text("操作")
-                .frame(width: 148, alignment: .trailing)
+                .frame(width: isMobile ? 124 : 148, alignment: .trailing)
         }
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(palette.textSecondary)
@@ -355,7 +360,7 @@ struct StorageFilesView: View {
                     Task { await prepareShare(urlString: row.fileUrl, fileName: row.fileName) }
                 }
                 iconAction("arrow.down.circle", label: "下载", palette: palette) {
-                    Task { await prepareShare(urlString: row.fileUrl, fileName: row.fileName) }
+                    Task { await prepareShare(urlString: row.fileUrl, fileName: row.fileName, download: true) }
                 }
                 if canDeleteFamily(row) {
                     iconAction("trash", label: "删除", palette: palette, tint: palette.danger) {
@@ -657,7 +662,7 @@ struct StorageFilesView: View {
                     }
                     iconAction("arrow.down.circle", label: "下载", palette: palette) {
                         let url = StorageURLs.downloadURL(row: row, deviceId: activeDeviceId, directory: activePath)
-                        Task { await prepareShare(urlString: url, fileName: row.name) }
+                        Task { await prepareShare(urlString: url, fileName: row.name, download: true) }
                     }
                     if canManage {
                         iconAction("pencil", label: "重命名", palette: palette) {
@@ -717,9 +722,8 @@ struct StorageFilesView: View {
     }
 
     private func cleanupShare() {
-        if let url = sharePayload?.url {
-            try? FileManager.default.removeItem(at: url)
-        }
+        if let temporaryExport { StorageNetwork.removeTemp(temporaryExport) }
+        temporaryExport = nil
         sharePayload = nil
     }
 
@@ -948,8 +952,8 @@ struct StorageFilesView: View {
     }
 
     @MainActor
-    private func prepareShare(urlString: String, fileName: String) async {
-        guard !preparingShare else { return }
+    private func prepareShare(urlString: String, fileName: String, download: Bool = false) async {
+        guard !preparingShare, temporaryExport == nil else { return }
         guard !urlString.isEmpty else {
             env.showMobileToast("文件地址无效", style: .error)
             return
@@ -959,7 +963,8 @@ struct StorageFilesView: View {
         defer { preparingShare = false }
         do {
             let local = try await StorageNetwork.downloadToTemp(env: env, urlString: urlString, fileName: fileName)
-            sharePayload = StorageSharePayload(url: local)
+            temporaryExport = local
+            sharePayload = StorageSharePayload(url: local, download: download)
         } catch is CancellationError {
         } catch {
             env.showMobileToast("文件下载失败，请稍后重试", style: .error)
@@ -990,7 +995,7 @@ struct StorageFilesView: View {
             familyUploading = false
         }
         let fileName = url.lastPathComponent
-        let mime = StorageFormat.mimeType(for: url.pathExtension)
+        let mime = StorageFormat.mimeType(forExtension: url.pathExtension)
         do {
             let data = try await Task.detached(priority: .userInitiated) {
                 try Data(contentsOf: url)

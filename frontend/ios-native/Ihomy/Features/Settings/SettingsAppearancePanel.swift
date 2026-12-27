@@ -6,67 +6,141 @@ import UIKit
 struct SettingsAppearancePanel: View {
     @Environment(AppEnvironment.self) private var env
 
-    private static let warmBgLocalKey = "ihomy:warm-bg:v1"
-    private static let warmBgServerKey = "home.warm.bg.v1"
-
-    @State private var warmBg = SettingsWarmBg(rawString: SettingsLocalStore.string("ihomy:warm-bg:v1"))
-    @State private var warmBgTouched = false
-    @State private var prefSync: WarmPrefSync?
+    private var warmBg: Binding<SettingsWarmBg> {
+        Binding(get: { env.warmBackground.value(in: env) },
+                set: { env.warmBackground.set($0, in: env) })
+    }
 
     private var lightAvailable: Bool {
-        !env.layout.isMobileLayout || MobileLightEffects.isAvailable
+        MobileLightEffects.isAvailable
     }
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: 14) {
-            SettingsThemeCard()
-            SettingsWarmBackgroundCard(warmBg: $warmBg)
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsThemeCard().id("theme")
+            SettingsWarmBackgroundCard(warmBg: warmBg)
             if lightAvailable {
-                SettingsLightCard()
+                SettingsLightCard().id("light")
             }
             SettingsMorningCard()
-            SettingsScreensaverCard()
-            SettingsDisplayModeCard()
+            SettingsScreensaverCard().id("screensaver")
+            SettingsDisplayModeCard().id("display")
             SettingsWallpaperCard()
         }
-        .onChange(of: warmBg) { _, newValue in
-            warmBgTouched = true
-            let text = newValue.jsonString
-            SettingsLocalStore.setString(text, key: Self.warmBgLocalKey)
-            prefSync?.writePref(localKey: Self.warmBgLocalKey, serverKey: Self.warmBgServerKey, value: text)
+        .task(id: env.session.sessionGeneration) {
+            if !env.layout.isMobileLayout { await env.warmBackground.load(in: env) }
         }
-        .task {
-            let sync = prefSync ?? WarmPrefSync()
-            if prefSync == nil { prefSync = sync }
-            guard env.session.isLoggedIn else { return }
-            let remote = await sync.syncPref(localKey: Self.warmBgLocalKey, serverKey: Self.warmBgServerKey, env: env)
-            if let remote, !warmBgTouched {
-                warmBg = SettingsWarmBg(rawString: remote)
-            }
-        }
+        .onDisappear { env.warmBackground.flush() }
     }
 }
 
 // MARK: - 主题与应用图标
 
-private struct SettingsThemeCard: View {
+private struct ThemeSample: View {
+    let item: IhomyThemeID
+    let selected: Bool
+    let action: () -> Void
     @Environment(AppEnvironment.self) private var env
-    @State private var appIcon = SettingsLocalStore.string("ihomy:app-icon") ?? "window-dark"
-    @State private var iconError: String?
-    @State private var iconBusyId: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
+    @State private var previewDusk = false
 
-    private struct ThemeSwatchOption: Identifiable {
-        let id: IhomyThemeID
-        let label: String
-        let dawn: Color
-        let dusk: Color
+    @ViewBuilder private var detail: some View {
+        switch item {
+        case .warm:
+            if hovering {
+                RadialGradient(colors: [Color(hex: 0xF5B971, opacity: 0.9), .clear],
+                               center: UnitPoint(x: 0.5, y: 0.82), startRadius: 0, endRadius: 32)
+                let wood = Color(hex: 0x785436)
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(LinearGradient(colors: [Color(hex: 0xFFECC8, opacity: 0.35), Color(hex: 0xFFC88C, opacity: 0.1)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(wood.opacity(0.5), lineWidth: 1.5))
+                    .overlay(Rectangle().fill(wood.opacity(0.4)).frame(width: 1.5))
+                    .overlay(Rectangle().fill(wood.opacity(0.4)).frame(height: 1.5))
+                    .frame(width: 26.68, height: 21.16)
+                    .rotationEffect(.degrees(-5))
+            }
+        case .guangchen:
+            if hovering {
+                RadialGradient(colors: [Color(hex: 0xFFD696, opacity: 0.95), .clear],
+                               center: UnitPoint(x: 0.72, y: 0.08), startRadius: 0, endRadius: 13)
+                LinearGradient(colors: [Color(hex: 0xFFDA9E, opacity: 0.95),
+                                        Color(hex: 0xFFBC6C, opacity: 0.5), .clear],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(width: 14, height: 59)
+                    .rotationEffect(.degrees(31))
+                    .blur(radius: 2.5)
+            }
+        case .liquid:
+            RoundedRectangle(cornerRadius: 10)
+                .fill(LinearGradient(colors: [.white.opacity(0.72), .white.opacity(0.18)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.75), lineWidth: 1))
+                .frame(width: 27.6, height: 20.24)
+                .shadow(color: Color(hex: 0x142D5A, opacity: 0.22), radius: 5, y: 4)
+                .opacity(hovering ? 1 : 0.85)
+                .rotationEffect(.degrees(hovering ? -3 : -8))
+                .scaleEffect(hovering && !reduceMotion ? 1.12 : 1)
+        }
     }
 
-    private let swatches: [ThemeSwatchOption] = [
-        ThemeSwatchOption(id: .warm, label: "暖居", dawn: Color(hex: 0xF1E7D6), dusk: Color(hex: 0x241A12)),
-        ThemeSwatchOption(id: .guangchen, label: "光尘", dawn: Color(hex: 0xEDE4D3), dusk: Color(hex: 0x0F1A2E)),
-        ThemeSwatchOption(id: .liquid, label: "流动玻璃", dawn: Color(hex: 0xDCE8FA), dusk: Color(hex: 0x0B1424))
-    ]
+    var body: some View {
+        let palette = env.theme.palette
+        Button(action: action) {
+            VStack(spacing: 7) {
+                ZStack(alignment: .bottomTrailing) {
+                    Circle()
+                        .fill(ThemePalettes.palette(for: item, mode: .dawn).background)
+                        .overlay(Circle().fill(ThemePalettes.palette(for: item, mode: .dusk).background)
+                            .opacity(previewDusk ? 1 : 0))
+                        .overlay { ZStack { detail } }
+                        .clipShape(Circle())
+                        .overlay(Circle().strokeBorder(Color(hex: 0x7F6E5A, opacity: 0.18), lineWidth: 1))
+                        .frame(width: 46, height: 46)
+                        .padding(2)
+                        .overlay(Circle().strokeBorder(palette.brand, lineWidth: selected ? 2 : 0))
+                        .shadow(color: .black.opacity(hovering ? 0.22 : 0), radius: 10, y: 8)
+                        .scaleEffect(hovering && !reduceMotion ? 1.5 : 1)
+                    if selected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(palette.card)
+                            .frame(width: 16, height: 16)
+                            .background(palette.brand, in: Circle())
+                    }
+                }
+                Text(item.title)
+                    .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                    .foregroundStyle(selected ? palette.brand : palette.text)
+            }
+        }
+        .buttonStyle(.plain)
+        .onHover { value in
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { hovering = value }
+        }
+        .accessibilityLabel(item.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .task(id: reduceMotion) {
+            // 对齐 ThemeSwatch.vue 的 6 秒循环。停留时不需要每帧重绘设置页。
+            previewDusk = false
+            guard !reduceMotion else { return }
+            do {
+                try await Task.sleep(for: .seconds(2))
+                while !Task.isCancelled {
+                    withAnimation(.easeInOut(duration: 1)) { previewDusk.toggle() }
+                    try await Task.sleep(for: .seconds(3))
+                }
+            } catch { return }
+        }
+    }
+}
+
+private struct SettingsThemeCard: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var appIcon = "window-dark"
+    @State private var iconError: String?
+    @State private var iconBusyId: String?
 
     private struct AppIconOption: Identifiable {
         let id: String
@@ -85,47 +159,10 @@ private struct SettingsThemeCard: View {
         SettingsSectionCard(title: "主题") {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center, spacing: 22) {
-                    ForEach(swatches) { item in
-                        Button {
-                            env.theme.setTheme(item.id)
-                        } label: {
-                            VStack(spacing: 8) {
-                                ZStack(alignment: .bottomTrailing) {
-                                    Circle()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [item.dawn, item.dusk],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                        .frame(width: 46, height: 46)
-                                        .overlay(Circle().strokeBorder(Color(hex: 0x7F6E5A, opacity: 0.18), lineWidth: 1))
-                                        .overlay(
-                                            Circle()
-                                                .strokeBorder(palette.brand, lineWidth: env.theme.theme == item.id ? 2 : 0)
-                                                .padding(-4)
-                                        )
-                                    if env.theme.theme == item.id {
-                                        ZStack {
-                                            Circle().fill(palette.brand)
-                                            Image(systemName: "checkmark")
-                                                .font(.system(size: 8, weight: .bold))
-                                                .foregroundStyle(palette.card)
-                                        }
-                                        .frame(width: 16, height: 16)
-                                        .offset(x: 2, y: 2)
-                                    }
-                                }
-                                .frame(width: 50, height: 50)
-                                Text(item.label)
-                                    .font(.system(size: 13, weight: env.theme.theme == item.id ? .semibold : .medium))
-                                    .foregroundStyle(env.theme.theme == item.id ? palette.brand : palette.text)
-                            }
+                    ForEach(IhomyThemeID.allCases) { item in
+                        ThemeSample(item: item, selected: env.theme.theme == item) {
+                            env.theme.setTheme(item)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(item.label)
-                        .accessibilityAddTraits(env.theme.theme == item.id ? .isSelected : [])
                     }
                     Spacer(minLength: 0)
                 }
@@ -160,20 +197,12 @@ private struct SettingsThemeCard: View {
                             selectIcon(option.id)
                         } label: {
                             VStack(spacing: 6) {
-                                AsyncImage(url: AppConfig.fileURL("/app-icons/\(option.id)/icon-96.png")) { phase in
-                                    if let image = phase.image {
-                                        image.resizable().scaledToFill()
-                                    } else {
-                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                            .fill(palette.backgroundSecondary)
-                                            .overlay(
-                                                Image(systemName: "app.dashed")
-                                                    .foregroundStyle(palette.textTertiary)
-                                            )
-                                    }
-                                }
-                                .frame(width: 44, height: 44)
-                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                Image("preview-\(option.id)")
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 44, height: 44)
+                                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                    .accessibilityHidden(true)
                                 Text(option.label)
                                     .font(.system(size: 12, weight: appIcon == option.id ? .semibold : .regular))
                                     .foregroundStyle(appIcon == option.id ? palette.brand : palette.text)
@@ -192,10 +221,14 @@ private struct SettingsThemeCard: View {
                             .opacity(iconBusyId != nil ? 0.55 : 1)
                         }
                         .buttonStyle(.plain)
-                        .disabled(iconBusyId != nil)
+                        .disabled(iconBusyId != nil || !UIApplication.shared.supportsAlternateIcons)
                         .accessibilityLabel(option.label)
                         .accessibilityAddTraits(appIcon == option.id ? .isSelected : [])
                     }
+                }
+                .onAppear { appIcon = UIApplication.shared.alternateIconName ?? "window-dark" }
+                if !UIApplication.shared.supportsAlternateIcons {
+                    SettingsTipText(text: "此设备或当前版本不支持更换应用图标。")
                 }
                 SettingsErrorText(text: iconError)
                 SettingsTipText(text: "应用内图标即时切换；主屏幕桌面图标切换需安装包含对应图标资源的版本。")
@@ -207,25 +240,21 @@ private struct SettingsThemeCard: View {
         SettingsRadioRow(title: title, selected: selected, action: action)
     }
 
+    @MainActor
     private func selectIcon(_ id: String) {
-        guard let url = AppConfig.fileURL("/app-icons/\(id)/icon-96.png") else {
-            iconError = "图标切换失败，请重试。"
-            return
-        }
+        guard UIApplication.shared.supportsAlternateIcons, iconBusyId == nil, id != appIcon,
+              iconOptions.contains(where: { $0.id == id }) else { return }
         iconBusyId = id
         iconError = nil
         Task { @MainActor in
+            defer { iconBusyId = nil }
             do {
-                let (_, response) = try await URLSession.shared.data(from: url)
-                guard (response as? HTTPURLResponse)?.statusCode ?? 0 == 200 else {
-                    throw URLError(.badServerResponse)
-                }
-                SettingsLocalStore.setString(id, key: "ihomy:app-icon")
-                appIcon = id
+                try await UIApplication.shared.setAlternateIconName(id == "window-dark" ? nil : id)
+                appIcon = UIApplication.shared.alternateIconName ?? "window-dark"
+                SettingsLocalStore.setString(appIcon, key: "ihomy:app-icon")
             } catch {
                 iconError = "图标切换失败，请重试。"
             }
-            iconBusyId = nil
         }
     }
 }
@@ -332,39 +361,59 @@ struct SettingsWarmBg: Equatable {
         return text
     }
 
-    static func load(defaultPreset: String = "linen") -> SettingsWarmBg {
-        SettingsWarmBg(rawString: SettingsLocalStore.string("ihomy:warm-bg:v1"), defaultPreset: defaultPreset)
-    }
 }
 
-/// 内置氛围色块(暖阳/林影/亚麻/暮色/素色),跟随当前主题晨暮色板。
+/// 内置氛围色块与 Web utils/warmBackground.js 采用相同的方向、色板、顺序及浓度。
 struct SettingsBackgroundSwatch: View {
     @Environment(AppEnvironment.self) private var env
     let preset: String
 
     var body: some View {
         let palette = env.theme.palette
-        ZStack {
-            switch preset {
-            case "amber":
-                LinearGradient(colors: [palette.background, palette.backgroundSecondary], startPoint: .topLeading, endPoint: .bottomTrailing)
-                RadialGradient(colors: [palette.blob2.opacity(0.55), .clear], center: .init(x: 0.22, y: 0.16), startRadius: 0, endRadius: 190)
-                RadialGradient(colors: [palette.blob1.opacity(0.42), .clear], center: .init(x: 0.82, y: 0.06), startRadius: 0, endRadius: 170)
-            case "sage":
-                LinearGradient(colors: [palette.background, palette.backgroundSecondary], startPoint: .topTrailing, endPoint: .bottomLeading)
-                RadialGradient(colors: [palette.blob3.opacity(0.5), .clear], center: .init(x: 0.14, y: 0.76), startRadius: 0, endRadius: 190)
-                RadialGradient(colors: [palette.blob5.opacity(0.4), .clear], center: .init(x: 0.78, y: 0.2), startRadius: 0, endRadius: 180)
-            case "dusk":
-                LinearGradient(colors: [palette.backgroundSecondary, palette.background], startPoint: .top, endPoint: .bottom)
-                RadialGradient(colors: [palette.blob1.opacity(0.5), .clear], center: .init(x: 0.76, y: 0.82), startRadius: 0, endRadius: 200)
-                RadialGradient(colors: [palette.blob2.opacity(0.36), .clear], center: .init(x: 0.2, y: 0.08), startRadius: 0, endRadius: 170)
-            case "plain":
-                LinearGradient(colors: [palette.background, palette.backgroundSecondary], startPoint: .top, endPoint: .bottom)
-            default:
-                palette.background
-                palette.card.opacity(0.42)
+        GeometryReader { proxy in
+            let size = proxy.size
+            ZStack {
+                switch preset {
+                case "amber":
+                    base(palette.background, palette.backgroundSecondary, degrees: 155, size: size)
+                    glow(palette.blob1, 0.42, 0.82, 0.06, 0.55, size)
+                    glow(palette.blob2, 0.55, 0.22, 0.16, 0.58, size)
+                case "sage":
+                    base(palette.background, palette.backgroundSecondary, degrees: 200, size: size)
+                    glow(palette.blob5, 0.4, 0.78, 0.2, 0.58, size)
+                    glow(palette.blob3, 0.5, 0.14, 0.76, 0.60, size)
+                case "dusk":
+                    base(palette.backgroundSecondary, palette.background, degrees: 170, size: size)
+                    glow(palette.blob2, 0.36, 0.2, 0.08, 0.56, size)
+                    glow(palette.blob1, 0.5, 0.76, 0.82, 0.62, size)
+                case "plain":
+                    LinearGradient(colors: [palette.background, palette.backgroundSecondary], startPoint: .top, endPoint: .bottom)
+                default:
+                    Image("PaperGrain").resizable(resizingMode: .tile)
+                    palette.card.opacity(0.42)
+                }
             }
+            .frame(width: size.width, height: size.height)
         }
+    }
+
+    // CSS circle 的百分比相对最远角，linear-gradient 的方向按实际容器宽高计算。
+    private func glow(_ color: Color, _ alpha: Double, _ x: CGFloat, _ y: CGFloat,
+                      _ radius: CGFloat, _ size: CGSize) -> some View {
+        let distance = hypot(max(x, 1 - x) * size.width, max(y, 1 - y) * size.height)
+        return RadialGradient(colors: [color.opacity(alpha), color.opacity(0)], center: .init(x: x, y: y),
+                              startRadius: 0, endRadius: max(1, distance * radius))
+    }
+
+    private func base(_ first: Color, _ last: Color, degrees: CGFloat, size: CGSize) -> some View {
+        let angle = degrees * .pi / 180
+        let dx = sin(angle)
+        let dy = -cos(angle)
+        let length = (abs(dx) * size.width + abs(dy) * size.height) / 2
+        let x = dx * length / max(1, size.width)
+        let y = dy * length / max(1, size.height)
+        return LinearGradient(colors: [first, last], startPoint: .init(x: 0.5 - x, y: 0.5 - y),
+                              endPoint: .init(x: 0.5 + x, y: 0.5 + y))
     }
 }
 
@@ -864,40 +913,19 @@ struct SettingsWindowDeskState: Equatable {
         )
     }
 
-    func availableDestinations(isChild: Bool, hidden: (String) -> Bool) -> [(path: String, label: String)] {
-        Self.destinations.filter { entry in
-            if hidden(entry.path) { return false }
-            if isChild && !Self.isChildAllowed(entry.path) { return false }
-            let code = entry.path.split(separator: "/").first.map(String.init) ?? ""
-            if code == "weather" { return true }
-            return ModuleCatalog.module(for: code) != nil
-        }
-    }
-
-    static func isChildAllowed(_ path: String) -> Bool {
-        let allowed = ["/weather", "/library", "/diary", "/music"]
-        return allowed.contains { path == $0 || path.hasPrefix($0 + "/") }
-    }
 }
 
 struct SettingsWindowDeskSettings: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var state = SettingsWindowDeskState.load()
+    private let desk = NativeWindowDesk.shared
     @State private var kind = "cup"
 
-    private var userId: Int64? { env.session.user?.id }
-
-    private var isChild: Bool {
-        WarmFeatureGateVisibility.displayMode(userId: userId) == "child"
+    private var state: SettingsWindowDeskState {
+        get { desk.state }
+        nonmutating set { desk.state = newValue }
     }
 
-    private var available: [(path: String, label: String)] {
-        state.availableDestinations(isChild: isChild) { path in
-            let code = path.split(separator: "/").first.map(String.init) ?? ""
-            if code == "weather" { return false }
-            return !WarmFeatureGateVisibility.isVisible(featureId: code, userId: userId)
-        }
-    }
+    private var available: [(path: String, label: String)] { desk.available(env) }
 
     private var targetPath: String? {
         let paths = available.map { $0.path }
@@ -924,6 +952,7 @@ struct SettingsWindowDeskSettings: View {
                     set: { state.enabled = $0 }
                 ))
                 .labelsHidden()
+                .accessibilityLabel("踩一踩")
                 .tint(palette.brand)
                 Text("踩一踩")
                     .font(.system(size: 14, weight: .medium))
@@ -932,7 +961,8 @@ struct SettingsWindowDeskSettings: View {
             }
 
             if state.enabled {
-                SettingsTipText(text: "侧栏物品，点击打开对应功能")
+                SettingsTipText(text: "轻点页面会留下短暂的爪印。点击物品打开对应功能，拖动平板桌沿的物品可临时调整位置。")
+                NativeWindowShelf()
                 SettingsFormLabel(text: "点击物品时打开")
 
                 HStack(spacing: 8) {
@@ -979,23 +1009,15 @@ struct SettingsWindowDeskSettings: View {
                     .accessibilityLabel("选择打开的页面")
                 }
 
-                HStack(spacing: 8) {
-                    Button {
-                        // 原生端尚未渲染窗下桌面,不伪造「换一批」效果。
-                    } label: {
-                        Text("换一批")
-                    }
-                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                    .disabled(true)
-                    .opacity(0.5)
-                    Spacer(minLength: 0)
+                // 初次抽样可能为空。只要有可用入口就允许重新摆放，预览由 NativeWindowShelf 统一生成。
+                if !available.isEmpty {
+                    Button("换一批") { desk.rearrange() }
+                        .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                 }
-
-                SettingsTipText(text: "原生端暂未渲染窗下桌面；这里的开关与物品绑定会保存在本机，供后续原生桌面外壳读取。")
             }
         }
-        .onChange(of: state) { _, newValue in
-            newValue.save()
+        .task(id: env.session.familyScopeKey) {
+            if env.mobileTabs.modules.isEmpty { await env.mobileTabs.loadModules(env: env) }
         }
     }
 
@@ -1037,18 +1059,17 @@ private struct SettingsWallpaperTokenResponse: Decodable {
 struct SettingsWallpaperCard: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.openURL) private var openURL
-    @State private var token = ""
+    @State private var copying = false
+    @State private var copied = false
 
     var body: some View {
         let palette = env.theme.palette
         SettingsSectionCard(title: "Wallpaper Engine") {
             VStack(alignment: .leading, spacing: 12) {
-                Text(token.isEmpty ? "当前未登录,没有可复制的令牌" : token)
+                Text(copied ? "壁纸令牌已复制，2 分钟后从剪贴板清除" : "点击复制时获取专用壁纸令牌")
                     .font(.system(size: 13))
-                    .foregroundStyle(token.isEmpty ? palette.textTertiary : palette.text)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .textSelection(.enabled)
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
@@ -1061,12 +1082,13 @@ struct SettingsWallpaperCard: View {
 
                 HStack(spacing: 8) {
                     Button {
-                        copyToken()
+                        Task { await copyToken() }
                     } label: {
                         Text("复制壁纸令牌")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
+                    .disabled(copying || !env.session.isLoggedIn)
 
                     Button {
                         openWallpaper()
@@ -1080,31 +1102,22 @@ struct SettingsWallpaperCard: View {
                 SettingsTipText(text: "等同登录凭证，请勿分享；过期或改密码后重新复制一次。")
             }
         }
-        .task { await loadToken() }
     }
 
-    private func loadToken() async {
-        guard env.session.isLoggedIn else {
-            token = ""
-            return
-        }
+    @MainActor
+    private func copyToken() async {
+        guard env.session.isLoggedIn, !copying else { return }
+        let generation = env.session.sessionGeneration
+        copying = true
+        copied = false
+        defer { copying = false }
         do {
             let result: SettingsWallpaperTokenResponse = try await env.api.post("/auth/wallpaper-token", body: EmptyBody())
-            token = result.refreshToken ?? ""
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
+            copied = SettingsPasteboard.copySecret(result.refreshToken ?? "")
+            if !copied { env.showMobileToast("未获取到壁纸令牌，请重试", style: .warning) }
         } catch {
-            token = ""
-        }
-    }
-
-    private func copyToken() {
-        guard !token.isEmpty else {
-            env.showMobileToast("当前未登录,没有可复制的令牌", style: .warning)
-            return
-        }
-        if SettingsPasteboard.copy(token) {
-            env.showMobileToast("已复制", style: .success)
-        } else {
-            env.showMobileToast("复制失败", style: .error)
+            env.showMobileToast("获取壁纸令牌失败，请重试", style: .error)
         }
     }
 

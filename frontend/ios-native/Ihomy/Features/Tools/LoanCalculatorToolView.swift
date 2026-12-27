@@ -293,7 +293,7 @@ struct LoanCalculatorToolView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .500))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(palette.textSecondary)
                 if let unit {
                     Text(unit)

@@ -7,6 +7,12 @@ struct HealthMetricRange {
     var key: String
     var from: String
     var to: String
+
+    // 体征、活动、身体与 Web 共用 14 天初始区间。睡眠有独立的 30 天预设。
+    static func initialMetric(today: String? = nil) -> HealthMetricRange {
+        let span = HealthRangeUtil.presetRange(days: 14, today: today)
+        return HealthMetricRange(key: "d14", from: span.from, to: span.to)
+    }
 }
 
 struct HealthSeriesData {
@@ -17,35 +23,41 @@ struct HealthSeriesData {
     static let empty = HealthSeriesData(labels: [], values: [], points: [])
 }
 
-enum HealthTab: String, CaseIterable, Identifiable {
-    case report, sleep, vitals, activity, body
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .report: return "报表"
-        case .sleep: return "睡眠"
-        case .vitals: return "体征"
-        case .activity: return "活动"
-        case .body: return "身体"
-        }
-    }
-}
-
 // MARK: - 健康页(对应 Web views/health/Health.vue)
 
 struct HealthView: View {
     @Environment(AppEnvironment.self) private var env
 
-    @State private var tab: HealthTab = .report
+    var initialTab: HealthTab = .report
+    var initialMetric: String? = nil
+
+    var body: some View {
+        HealthContentView(initialTab: initialTab, initialMetric: initialMetric)
+            .id("\(env.session.familyScopeKey):\(initialTab.rawValue):\(initialMetric ?? "")")
+    }
+}
+
+private struct HealthContentView: View {
+    @Environment(AppEnvironment.self) private var env
+
+    @State private var tab: HealthTab
+    @State private var selectedMetric: [HealthTab: String]
+
+    init(initialTab: HealthTab, initialMetric: String?) {
+        _tab = State(initialValue: initialTab)
+        var selection: [HealthTab: String] = [:]
+        if let code = initialTab.validMetric(initialMetric) { selection[initialTab] = code }
+        _selectedMetric = State(initialValue: selection)
+    }
     @State private var loading = false
     @State private var errorText: String?
     @State private var didLoad = false
 
     // 报表
     @State private var report: HealthReport?
-    @State private var reportLoading = false
+    @State private var reportLoading = true
+    @State private var reportRequest = UUID()
+    @State private var reportFailed = false
     @State private var reportPick = HealthRangeUtil.today
     @State private var reportCards: [String] = HealthReportCatalog.defaultCards
     @State private var cardDialog = false
@@ -65,9 +77,6 @@ struct HealthView: View {
     @State private var sleepDetailLoading = false
 
     // 体征 / 活动 / 身体
-    @State private var selectedMetric: [HealthTab: String] = [
-        .vitals: "HEART_RATE", .activity: "STEPS", .body: "WEIGHT"
-    ]
     @State private var metricRanges: [HealthTab: HealthMetricRange] = [:]
     @State private var seriesCache: [String: HealthSeriesData] = [:]
     @State private var metricLoading = false
@@ -77,7 +86,8 @@ struct HealthView: View {
 
     @State private var settingsVisible = false
 
-    private let cardPrefLocal = "ihomy:health:report:v1"
+    private let cardPrefServer = "health.report.v1"
+    private var cardPrefLocal: String { "ihomy:health:report:v1:\(env.session.familyScopeKey)" }
 
     private var today: String { HealthRangeUtil.today }
 
@@ -103,10 +113,6 @@ struct HealthView: View {
 
     private var pickedNight: HealthSleepItem? {
         nights.first(where: { $0.id == pickedNightId })
-    }
-
-    private var reportHasData: Bool {
-        (report?.cards ?? []).contains { $0.hasData == true }
     }
 
     private var reportAnchor: String {
@@ -148,7 +154,7 @@ struct HealthView: View {
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                 }
-                .disabled(report == nil)
+                .disabled(reportLoading || reportFailed || report?.hasSyncedData != true)
                 .accessibilityLabel("分享")
                 Button {
                     Task { await reloadAll() }
@@ -171,8 +177,8 @@ struct HealthView: View {
         }
         .task {
             guard !didLoad else { return }
-            didLoad = true
             await initialLoad()
+            if !Task.isCancelled { didLoad = true }
         }
         .refreshable { await reloadAll() }
         .sheet(isPresented: $cardDialog) {
@@ -184,7 +190,6 @@ struct HealthView: View {
         .sheet(isPresented: $settingsVisible) {
             HealthSettingsSheet(onChanged: {
                 Task {
-                    await loadConsent()
                     await reloadAll()
                 }
             })
@@ -231,15 +236,11 @@ struct HealthView: View {
     private func reportTab(palette: ThemePalette) -> some View {
         if reportLoading && report == nil {
             LoadingBlock()
-        } else if !reportHasData {
-            CardBox(padding: 20) {
-                EmptyStateView(icon: "heart.text.square", title: "还没有同步过健康数据")
-                Button("去配置手机同步") {
-                    settingsVisible = true
-                }
-                .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
+        } else if reportFailed {
+            if errorText == nil {
+                ErrorBanner(message: "健康报表加载失败") { Task { await reloadAll() } }
             }
-        } else if let report {
+        } else if let report, report.hasSyncedData {
             reportBar(palette: palette)
             if reportLoading {
                 ProgressView().tint(palette.brand).frame(maxWidth: .infinity)
@@ -588,12 +589,10 @@ struct HealthView: View {
             ("night", "最近一晚"), ("d7", "近 7 天"), ("d30", "近 30 天"), ("d90", "近 90 天"), ("d365", "近 365 天")
         ]
         return VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(presets, id: \.key) { preset in
-                        chip(preset.title, active: sleepRange.key == preset.key, palette: palette) {
-                            selectSleepKey(preset.key)
-                        }
+            WarmFlowLayout(spacing: 8) {
+                ForEach(presets, id: \.key) { preset in
+                    chip(preset.title, active: sleepRange.key == preset.key, palette: palette) {
+                        selectSleepKey(preset.key)
                     }
                 }
             }
@@ -689,7 +688,7 @@ struct HealthView: View {
 
     @ViewBuilder
     private func metricTab(_ pane: HealthTab, palette: ThemePalette) -> some View {
-        let metric = selectedMetric[pane] ?? defaultMetric(for: pane)
+        let metric = selectedMetric[pane] ?? pane.defaultMetric
         let range = metricRange(for: pane)
         let series = currentSeries(metric: metric, range: range)
 
@@ -740,15 +739,13 @@ struct HealthView: View {
     }
 
     private func metricChips(_ pane: HealthTab, palette: ThemePalette) -> some View {
-        let codes = metricsFor(pane)
-        let current = selectedMetric[pane] ?? defaultMetric(for: pane)
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(codes, id: \.self) { code in
-                    chip(HealthCatalog.metricName(code), active: current == code, palette: palette) {
-                        selectedMetric[pane] = code
-                        Task { await loadMetric(pane: pane, force: false) }
-                    }
+        let codes = pane.metrics
+        let current = selectedMetric[pane] ?? pane.defaultMetric
+        return WarmFlowLayout(spacing: 8) {
+            ForEach(codes, id: \.self) { code in
+                chip(HealthCatalog.metricName(code), active: current == code, palette: palette) {
+                    selectedMetric[pane] = code
+                    Task { await loadMetric(pane: pane, force: false) }
                 }
             }
         }
@@ -756,12 +753,10 @@ struct HealthView: View {
 
     private func rangeChips(_ pane: HealthTab, range: HealthMetricRange, palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(HealthRangeUtil.rangePresets, id: \.key) { preset in
-                        chip(preset.days == 1 ? "今天" : "近 \(preset.days) 天", active: range.key == preset.key, palette: palette, compact: true) {
-                            selectMetricRange(pane, preset.key)
-                        }
+            WarmFlowLayout(spacing: 8) {
+                ForEach(HealthRangeUtil.rangePresets, id: \.key) { preset in
+                    chip(preset.days == 1 ? "今天" : "近 \(preset.days) 天", active: range.key == preset.key, palette: palette, compact: true) {
+                        selectMetricRange(pane, preset.key)
                     }
                 }
             }
@@ -860,6 +855,7 @@ struct HealthView: View {
                 .overlay(Capsule().strokeBorder(active ? barColor : palette.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private func statInline(_ label: String, _ value: String, palette: ThemePalette) -> some View {
@@ -896,28 +892,9 @@ struct HealthView: View {
         .padding(.top, 2)
     }
 
-    private func metricsFor(_ pane: HealthTab) -> [String] {
-        switch pane {
-        case .vitals: return HealthCatalog.vitalMetrics
-        case .activity: return HealthCatalog.activityMetrics
-        case .body: return HealthCatalog.bodyMetrics
-        default: return []
-        }
-    }
-
-    private func defaultMetric(for pane: HealthTab) -> String {
-        switch pane {
-        case .vitals: return "HEART_RATE"
-        case .activity: return "STEPS"
-        case .body: return "WEIGHT"
-        default: return "STEPS"
-        }
-    }
-
     private func metricRange(for pane: HealthTab) -> HealthMetricRange {
         if let existing = metricRanges[pane] { return existing }
-        let preset = HealthRangeUtil.presetRange(days: 30)
-        return HealthMetricRange(key: "d30", from: preset.from, to: preset.to)
+        return .initialMetric()
     }
 
     private func currentSeries(metric: String, range: HealthMetricRange) -> HealthSeriesData {
@@ -966,17 +943,38 @@ struct HealthView: View {
     private func saveCards() {
         let sanitized = HealthReportCatalog.sanitize(cardDraft)
         reportCards = sanitized
-        UserDefaults.standard.set(sanitized.joined(separator: ","), forKey: cardPrefLocal)
         cardDialog = false
-        Task { await loadReport(date: nil) }
+        let account = env.session.familyScopeKey
+        let anchor = report?.anchorDate
+        if let data = try? JSONEncoder().encode(sanitized), let raw = String(data: data, encoding: .utf8) {
+            UserDefaults.standard.set(raw, forKey: cardPrefLocal)
+            Task {
+                guard env.session.isLoggedIn, env.session.familyScopeKey == account else { return }
+                do {
+                    try await env.api.putVoid("/user-pref", body: ["key": cardPrefServer, "value": raw])
+                } catch {
+                    guard env.session.familyScopeKey == account else { return }
+                    env.showMobileToast("卡片已保存在本机，暂未同步到其他设备")
+                }
+            }
+        }
+        Task { await loadReport(date: anchor) }
     }
 
-    private func loadCardPref() {
-        if let raw = UserDefaults.standard.string(forKey: cardPrefLocal) {
-            let ids = raw.split(separator: ",").map(String.init)
+    private func loadCardPref() async {
+        guard env.session.isLoggedIn else { return }
+        let key = cardPrefLocal
+        let remote: [String: String]? = try? await env.api.get("/user-pref")
+        guard !Task.isCancelled, key == cardPrefLocal else { return }
+        let local = UserDefaults.standard.string(forKey: key)
+        if let raw = remote?[cardPrefServer] ?? local,
+           let ids = try? JSONDecoder().decode([String].self, from: Data(raw.utf8)) {
             reportCards = HealthReportCatalog.sanitize(ids)
-        } else {
-            reportCards = HealthReportCatalog.defaultCards
+            if remote?[cardPrefServer] != nil {
+                UserDefaults.standard.set(raw, forKey: key)
+            } else if remote != nil {
+                try? await env.api.putVoid("/user-pref", body: ["key": cardPrefServer, "value": raw])
+            }
         }
     }
 
@@ -990,9 +988,7 @@ struct HealthView: View {
     private func goDetail(targetTab: String, metric: String?) {
         guard let next = HealthTab(rawValue: targetTab) else { return }
         tab = next
-        if let metric, !metric.isEmpty {
-            selectedMetric[next] = metric
-        }
+        if let code = next.validMetric(metric) { selectedMetric[next] = code }
         Task { await onTabChange(next) }
     }
 
@@ -1001,10 +997,10 @@ struct HealthView: View {
     private func initialLoad() async {
         let preset = HealthRangeUtil.presetRange(days: 30)
         sleepRange = HealthMetricRange(key: "d30", from: preset.from, to: preset.to)
-        loadCardPref()
+        await loadCardPref()
+        guard !Task.isCancelled else { return }
         cardDraft = reportCards
-        await loadConsent()
-        await loadReport(date: nil)
+        await reloadAll()
     }
 
     private func reloadAll() async {
@@ -1012,7 +1008,9 @@ struct HealthView: View {
         errorText = nil
         defer { loading = false }
         await loadConsent()
+        guard !Task.isCancelled else { return }
         await loadReport(date: reportPick.isEmpty ? nil : reportPick)
+        guard !Task.isCancelled else { return }
         switch tab {
         case .report:
             break
@@ -1036,16 +1034,19 @@ struct HealthView: View {
     }
 
     private func loadConsent() async {
-        if let value: HealthConsent = try? await env.api.get("/health/consent") {
-            consentOn = value.reproductive ?? false
-        }
+        let value: HealthConsent? = try? await env.api.get("/health/consent")
+        consentOn = value?.reproductive == true
     }
 
     private func loadReport(date: String?) async {
         guard env.session.isLoggedIn else { return }
+        let account = env.session.familyScopeKey
+        let request = UUID()
+        reportRequest = request
+        reportFailed = false
         reportLoading = true
         errorText = nil
-        defer { reportLoading = false }
+        defer { if request == reportRequest { reportLoading = false } }
         var query: [URLQueryItem] = []
         if !reportCards.isEmpty {
             query.append(URLQueryItem(name: "cards", value: reportCards.joined(separator: ",")))
@@ -1055,10 +1056,14 @@ struct HealthView: View {
         }
         do {
             let data: HealthReport = try await env.api.get("/health/report", query: query)
+            guard !Task.isCancelled, request == reportRequest, account == env.session.familyScopeKey else { return }
             report = data
             let anchor = (data.anchorDate ?? "").prefix(10)
             reportPick = anchor.isEmpty ? today : String(anchor)
         } catch {
+            guard !Task.isCancelled, request == reportRequest, account == env.session.familyScopeKey else { return }
+            reportFailed = true
+            report = nil
             errorText = apiMessage(error)
         }
     }
@@ -1155,7 +1160,7 @@ struct HealthView: View {
 
     private func loadMetric(pane: HealthTab, force: Bool) async {
         guard env.session.isLoggedIn else { return }
-        let metric = selectedMetric[pane] ?? defaultMetric(for: pane)
+        let metric = selectedMetric[pane] ?? pane.defaultMetric
         let range = metricRange(for: pane)
         let bucket = HealthRangeUtil.bucketFor(period: HealthCatalog.periodOf(metric), from: range.from, to: range.to)
         let key = "\(metric)|\(range.from)|\(range.to)|\(bucket)"

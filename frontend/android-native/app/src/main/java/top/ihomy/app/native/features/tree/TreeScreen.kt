@@ -64,6 +64,7 @@ import top.ihomy.app.nativeclient.core.design.EpInput
 import top.ihomy.app.nativeclient.core.design.EpRadio
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
+import top.ihomy.app.nativeclient.core.design.EpTabs
 import top.ihomy.app.nativeclient.core.design.EpTag
 import top.ihomy.app.nativeclient.core.design.EpTagKind
 import top.ihomy.app.nativeclient.core.design.LoadingState
@@ -142,7 +143,11 @@ private fun kinshipPathLabel(result: Kinship): String {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TreeScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
+fun TreeScreen(
+    onBack: () -> Unit,
+    onOpenWeb: (String, String) -> Unit,
+    onOpenMembers: () -> Unit = onBack,
+) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
@@ -558,12 +563,15 @@ fun TreeScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     }
 
     EpScaffold(
-        title = "家谱",
+        title = "家庭成员",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/member?tab=tree",
         onRefresh = { refreshKey++ },
     ) {
+        EpTabs(
+            tabs = listOf("members" to "成员列表", "tree" to "家谱"),
+            selected = "tree",
+            onSelect = { if (it == "members") onOpenMembers() },
+        )
         when {
             !env.session.isLoggedIn -> EmptyState("登录后即可查看家庭家谱")
             loading && members.isEmpty() && error == null -> LoadingState()
@@ -592,8 +600,8 @@ fun TreeScreen(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
                             ) {
                                 EpTabletToolbarActions(
                                     title = "家谱",
-                                    webPath = "/member?tab=tree",
-                                    onOpenWeb = onOpenWeb,
+                                    webPath = null,
+                                    onOpenWeb = null,
                                     onRefresh = { refreshKey++ },
                                 )
                                 if (unlinkedAccounts.isNotEmpty()) {
@@ -1350,12 +1358,8 @@ private fun TreeSelectField(
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
-    val bg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
-    val borderColor = if (palette.isDark) {
-        Color(0xFFE8DCC8).copy(alpha = 0.12f)
-    } else {
-        Color(0xFFE4DDD0)
-    }
+    val bg = palette.card
+    val borderColor = palette.border
     Row(
         modifier = Modifier
             .fillMaxWidth()

@@ -35,6 +35,28 @@ enum AppConfig {
         return components.url ?? URL(string: "https://ihomy.top")!
     }()
 
+    /// 凭证只随同源请求发送。自定义 Scheme 和仅主机名相同的 URL 都是外部地址。
+    static func isSameOrigin(_ url: URL, origin: URL = serverOrigin) -> Bool {
+        let target = url.absoluteURL
+        guard target.user == nil, target.password == nil, let scheme = target.scheme?.lowercased(),
+              scheme == "http" || scheme == "https", scheme == origin.scheme?.lowercased(),
+              let host = target.host?.lowercased(), host == origin.host?.lowercased() else { return false }
+        let defaultPort = scheme == "https" ? 443 : 80
+        return (target.port ?? defaultPort) == (origin.port ?? defaultPort)
+    }
+
+    /// 站内产品安装包共用下载计数入口。文件名作为单个查询项编码，不能改变站点或路径。
+    static func productDownloadURL(page: String, file: String) -> URL? {
+        guard !file.isEmpty, ["app", "bit_pouch", "kada"].contains(page),
+              var parts = URLComponents(url: apiBaseURL.appendingPathComponent("public/product/download"),
+                                        resolvingAgainstBaseURL: false) else { return nil }
+        parts.queryItems = [URLQueryItem(name: "page", value: page), URLQueryItem(name: "file", value: file)]
+        // 表单式查询会把裸加号解析为空格。
+        let encoded = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        parts.percentEncodedQuery = encoded
+        return parts.url
+    }
+
     /// 站内 Web 页面地址:用于游戏 / 模拟器等 Web 运行时内容容器。
     static func webURL(_ path: String, query: [URLQueryItem] = []) -> URL? {
         var raw = path
@@ -58,8 +80,9 @@ enum AppConfig {
         if path.hasPrefix("http://") || path.hasPrefix("https://") {
             return URL(string: path)
         }
-        guard path.hasPrefix("/") else { return nil }
-        return URL(string: path, relativeTo: serverOrigin)?.absoluteURL
+        guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains("\\"),
+              let url = URL(string: path, relativeTo: serverOrigin)?.absoluteURL, isSameOrigin(url) else { return nil }
+        return url
     }
 
     static var appVersion: String {

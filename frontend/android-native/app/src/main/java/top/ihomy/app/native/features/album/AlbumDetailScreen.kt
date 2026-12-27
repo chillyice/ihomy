@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,6 +77,9 @@ import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.PageHeader
+import top.ihomy.app.nativeclient.features.chat.ChatPickItem
+import top.ihomy.app.nativeclient.features.chat.shareChatObject
+import top.ihomy.app.nativeclient.core.net.decodeEnvelopeData
 import top.ihomy.app.nativeclient.core.design.WebGlyph
 import top.ihomy.app.nativeclient.core.design.WebGlyphIcon
 import top.ihomy.app.nativeclient.core.design.epClickable
@@ -100,10 +104,12 @@ fun AlbumDetailScreen(
     initialName: String,
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
+    photoKey: String? = null,
 ) {
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
-    val path = remember(albumId) { mutableStateListOf(albumId to initialName) }
+    val path = remember(albumId, photoKey) { mutableStateListOf(albumId to initialName) }
+    val pendingPhoto = remember(albumId, photoKey) { mutableStateOf(photoKey) }
     val activeId = path.last().first
     val activeName = path.last().second.ifBlank { AlbumText.TITLE }
 
@@ -139,7 +145,7 @@ fun AlbumDetailScreen(
     ) {
         if (!device.isTablet) {
             PageHeader(
-                title = activeName,
+                title = "相册详情",
                 onBack = { handleBack() },
             )
         }
@@ -148,6 +154,8 @@ fun AlbumDetailScreen(
                 AlbumDetailContent(
                     albumId = activeId,
                     initialName = activeName,
+                    photoKey = if (path.size == 1) pendingPhoto.value else null,
+                    onPhotoKeyHandled = { pendingPhoto.value = null },
                     inline = false,
                     onOpenChild = { id, name -> openAlbum(id, name) },
                     onBack = { onBack() },
@@ -174,6 +182,9 @@ internal fun AlbumDetailContent(
     refreshSignal: Int = 0,
     onAlbumChanged: () -> Unit = {},
     onTitleChange: ((String) -> Unit)? = null,
+    sharedView: Boolean = false,
+    photoKey: String? = null,
+    onPhotoKeyHandled: () -> Unit = {},
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -196,7 +207,8 @@ internal fun AlbumDetailContent(
     val parents = detail?.parents.orEmpty()
     val sharedFrom = detail?.sharedFrom ?: album?.sharedFrom
     val isMapped = album?.sourceDeviceId != null
-    val readOnly = detail?.readOnly == true || album?.readOnly == true || sharedFrom != null
+    val readOnly = sharedView || !shareToken.isNullOrBlank() ||
+        detail?.readOnly == true || album?.readOnly == true || sharedFrom != null
     val albumVis = album?.let { albumVisibility(it) } ?: "PUBLIC"
     val canManageAlbum = album != null && !readOnly && loggedIn && (isOwner || album.createdBy == user?.id)
     val canSharePhotos = albumVis == "CIRCLE"
@@ -636,19 +648,17 @@ internal fun AlbumDetailContent(
         loading = true
         loadError = false
         try {
-            val data = if (sharedMode) {
-                env.api.get<AlbumDetailDto>("/album/shared/${shareToken!!}")
-            } else {
-                env.api.get<AlbumDetailDto>("/album/$albumId")
-            }
+            val path = if (sharedMode) "/album/shared/" + android.net.Uri.encode(shareToken!!) else "/album/$albumId"
+            val data = if (loggedIn) env.api.get<AlbumDetailDto>(path)
+            else decodeEnvelopeData<AlbumDetailDto>(env.http.get(path))
             detail = data
             if (data.album.id > 0L) {
-                if (!sharedMode) {
+                if (!sharedMode && !sharedView) {
                     writeLastAlbumId(context, albumMemoryKey(user?.id, user?.familyId), data.album.id)
                 }
                 onTitleChange?.invoke(data.album.name)
             }
-            val dataReadOnly = data.readOnly || data.album.readOnly ||
+            val dataReadOnly = sharedMode || sharedView || data.readOnly || data.album.readOnly ||
                 (data.sharedFrom ?: data.album.sharedFrom) != null
             if (!aiStateLoaded) {
                 aiStateLoaded = true
@@ -686,7 +696,7 @@ internal fun AlbumDetailContent(
         }
     }
     LaunchedEffect(Unit) {
-        AlbumSyncStore.restore(env, context)
+        if (loggedIn && !sharedView && !sharedMode) AlbumSyncStore.restore(env, context)
     }
 
     val displayName = album?.name?.takeIf { it.isNotBlank() } ?: initialName.ifBlank { AlbumText.TITLE }
@@ -710,12 +720,27 @@ internal fun AlbumDetailContent(
     }
 
     val shareToChat: (PhotoRow) -> Unit = { p ->
-        if (p.visibility == "PRIVATE") {
+        if (albumVis == "PRIVATE" || p.visibility == "PRIVATE") {
             toast(context, AlbumText.PRIVATE_BLOCKED)
-        } else if (shareBase.isNotBlank()) {
-            val ok = copyToClipboard(context, photoShareUrl(shareBase, p.id))
-            toast(context, if (ok) AlbumText.CHAT_LINK_COPIED else AlbumText.COPY_FAILED)
+        } else if (loggedIn && shareBase.isNotBlank()) {
+            val ok = shareChatObject(
+                ChatPickItem(
+                    objType = "PHOTO", objId = p.id.toString(),
+                    title = p.description?.takeIf { it.isNotBlank() } ?: p.title ?: "照片",
+                    sub = "", cover = p.url,
+                    url = photoShareUrl("/album/shared/" + album?.shareToken.orEmpty(), p.id),
+                ),
+            )
+            if (ok) viewerIndex = null
+            toast(context, if (ok) "已放入聊天草稿" else AlbumText.SHARE_FAILED)
         }
+    }
+
+    LaunchedEffect(photoKey, loading, detail) {
+        if (photoKey == null || loading || detail == null) return@LaunchedEffect
+        val index = photos.indexOfFirst { shareId(it.id) == photoKey }
+        if (index >= 0) viewerIndex = index
+        onPhotoKeyHandled()
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -739,7 +764,7 @@ internal fun AlbumDetailContent(
                     Modifier.fillMaxWidth()
                 },
             ) {
-                if (!inline) {
+                if (!inline && !device.isPhone && !palette.isWarm) {
                     AlbumBreadcrumb(items = breadcrumbItems)
                 }
 
@@ -753,10 +778,10 @@ internal fun AlbumDetailContent(
                             ) {
                                 Text(
                                     text = displayName,
-                                    color = palette.primary,
+                                    color = palette.text,
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 EpTag(
@@ -887,7 +912,7 @@ internal fun AlbumDetailContent(
                                         listTitle = AlbumText.LIST_VIEW,
                                     )
                                 }
-                                if (isMapped && isOwner) {
+                                if (isMapped && isOwner && !sharedView && !sharedMode) {
                                     EpButton(
                                         text = AlbumText.REFRESH,
                                         onClick = { refreshMapped() },
@@ -984,22 +1009,25 @@ internal fun AlbumDetailContent(
                             vertical = if (device.isPhone) 12.dp else 10.dp,
                         ),
                     ) {
-                        if (device.isPhone) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                headerInfo()
-                                headerActions()
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                Box(modifier = Modifier.weight(1f)) { headerInfo() }
-                                headerActions()
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            if (device.isPhone || maxWidth < 680.dp || selectMode) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    headerInfo()
+                                    headerActions()
+                                }
+                            } else {
+                                val actionWidth = maxWidth - 180.dp
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                ) {
+                                    Box(modifier = Modifier.weight(1f)) { headerInfo() }
+                                    Box(Modifier.widthIn(max = actionWidth)) { headerActions() }
+                                }
                             }
                         }
                     }

@@ -7,6 +7,7 @@ options:
   deploymentTarget:
     iOS: "17.0"
   xcodeVersion: "26.0"
+  preGenCommand: "python3 prepare-demo-assets.py"
   createIntermediateGroups: true
   groupSortPosition: top
 configs:
@@ -36,6 +37,16 @@ targets:
           - "**/.DS_Store"
       - path: Ihomy/Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
+      - path: ../src/assets/lighting/window-aperture.png
+        buildPhase: resources
+      - path: ../android-native/app/src/main/res/font/qweather_icons.ttf
+        buildPhase: resources
+      - path: ../public/kada-media
+        type: folder
+        buildPhase: resources
+      - path: ../src/assets/windowdesk
+        type: folder
+        buildPhase: resources
       - path: Shared
     dependencies:
       - target: IhomyWidgets
@@ -50,6 +61,7 @@ targets:
         INFOPLIST_FILE: Ihomy/Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: Ihomy/Resources/Ihomy.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "window-light leaf-dark leaf-light"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
   IhomyWidgets:
@@ -106,6 +118,8 @@ targets:
     platform: iOS
     sources:
       - path: IhomyTests
+      - path: ../public/demo/books/home-kitchen.epub
+        buildPhase: resources
     dependencies:
       - target: Ihomy
     settings:
@@ -114,15 +128,29 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: top.ihomy.app.tests
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Ihomy.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Ihomy
         BUNDLE_LOADER: $(TEST_HOST)
+  IhomyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: IhomyUITests
+    dependencies:
+      - target: Ihomy
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: top.ihomy.app.directorytests
+        TEST_TARGET_NAME: Ihomy
 schemes:
   Ihomy:
     build:
       targets:
         Ihomy: all
         IhomyTests: [test]
+        IhomyUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - name: IhomyTests
+        - name: IhomyUITests

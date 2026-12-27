@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +62,7 @@ import top.ihomy.app.nativeclient.core.design.EpField
 import top.ihomy.app.nativeclient.core.design.EpInput
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.LoadingState
+import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.WebGlyph
 import top.ihomy.app.nativeclient.core.design.WebGlyphIcon
@@ -80,15 +82,24 @@ fun RecipeEditScreen(
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
 ) {
+    val state by LocalEnvironment.current.session.state.collectAsState()
+    val user = LocalEnvironment.current.session.currentUserSnapshot()
+    key(state::class, user?.id, user?.familyId, user?.role, recipeId) {
+        RecipeEditor(recipeId, initialTitle, onBack)
+    }
+}
+
+@Composable
+private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> Unit) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isEdit = recipeId != null
-    val screenTitle = if (isEdit) "编辑菜谱" else "添加菜谱"
-    val webPath = if (recipeId != null) "/kitchen/recipe/$recipeId/edit" else "/kitchen/recipe/new"
 
     var loading by remember(recipeId) { mutableStateOf(isEdit) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var refreshKey by remember { mutableStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
 
@@ -109,11 +120,21 @@ fun RecipeEditScreen(
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
-    LaunchedEffect(recipeId) {
+    LaunchedEffect(recipeId, refreshKey) {
+        if (!env.session.isLoggedIn) {
+            loading = false
+            loadError = "登录后即可编辑菜谱"
+            return@LaunchedEffect
+        }
         val id = recipeId ?: return@LaunchedEffect
         loading = true
+        loadError = null
         try {
             val r = env.api.get<RecipeDetail>("/kitchen/recipe/$id")
+            if (!r.canEditRecipe(env.session.currentUserSnapshot()?.id, env.session.isOwner)) {
+                loadError = "只有作者和家长可以编辑这道菜谱"
+                return@LaunchedEffect
+            }
             name = r.name
             coverImage = r.coverImage.orEmpty()
             cuisine = r.cuisine?.takeIf { it.isNotBlank() } ?: "OTHER"
@@ -123,10 +144,13 @@ fun RecipeEditScreen(
             ingredients = parseRecipeIngredients(r.ingredients)
             equipment = parseRecipeEquipment(r.equipment)
             steps = parseRecipeSteps(r.steps)
-        } catch (_: Exception) {
-            // 与 Web 一致：读取失败保留空表单，由保存时报错
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            loadError = (e as? ApiError)?.userMessage ?: "菜谱加载失败"
+        } finally {
+            loading = false
         }
-        loading = false
     }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -216,12 +240,12 @@ fun RecipeEditScreen(
             toast("请填写菜名")
             return
         }
-        if (saving) return
+        if (saving || loading || uploading || loadError != null || !env.session.isLoggedIn) return
         saving = true
         scope.launch {
             try {
                 val payload = RecipePayload(
-                    name = name,
+                    name = name.trim(),
                     coverImage = coverImage,
                     cuisine = cuisine,
                     category = category,
@@ -249,233 +273,224 @@ fun RecipeEditScreen(
     }
 
     EpScaffold(
-        title = screenTitle,
+        title = "编辑菜谱",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = webPath,
     ) {
         if (loading) {
             LoadingState()
+        } else if (loadError != null) {
+            ErrorState(message = loadError.orEmpty(), onRetry = { refreshKey++ })
         } else {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val compact = maxWidth <= 700.dp
                 Column(modifier = Modifier.fillMaxWidth()) {
 
-                // 基础信息
-                EpCard(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
-                    padding = PaddingValues(20.dp),
-                    radius = 16.dp,
-                ) {
-                    EpField("菜名") {
-                        EpInput(
-                            value = name,
-                            onValueChange = { name = it },
-                            maxLength = 100,
-                        )
-                        Text(
-                            text = "${name.length}/100",
-                            color = palette.text3,
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        )
-                    }
+                    // 基础信息
+                    EpCard(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
+                        padding = PaddingValues(20.dp),
+                        radius = 16.dp,
+                    ) {
+                        EpField("菜名（必填）") {
+                            EpInput(
+                                value = name,
+                                onValueChange = { name = it },
+                                maxLength = 100,
+                                showCount = true,
+                            )
+                        }
 
-                    EpField("封面图") {
-                        val cover = AppConfig.fileUrl(coverImage)
-                        val shape = RoundedCornerShape(8.dp)
-                        if (cover != null) {
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 200.dp, height = 140.dp)
-                                    .clip(shape)
-                                    .epClickable(enabled = !uploading) { pickCover() },
-                            ) {
-                                AsyncImage(
-                                    model = cover,
-                                    contentDescription = name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
+                        EpField("封面图") {
+                            val cover = AppConfig.fileUrl(coverImage)
+                            val shape = RoundedCornerShape(8.dp)
+                            if (cover != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 200.dp, height = 140.dp)
+                                        .clip(shape)
+                                        .epClickable(enabled = !uploading) { pickCover() },
+                                ) {
+                                    AsyncImage(
+                                        model = cover,
+                                        contentDescription = name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            } else {
+                                EpButton(
+                                    text = "+ 封面图",
+                                    onClick = { pickCover() },
+                                    kind = EpButtonKind.Default,
+                                    small = true,
+                                    enabled = !uploading,
                                 )
                             }
+                        }
+
+                        if (compact) {
+                            RecipeSelectField(
+                                label = "菜系",
+                                value = cuisine,
+                                options = RECIPE_CUISINES,
+                                onSelect = { cuisine = it },
+                                clearable = true,
+                            )
+                            RecipeSelectField(
+                                label = "类别",
+                                value = category,
+                                options = RECIPE_CATEGORIES,
+                                onSelect = { category = it },
+                            )
+                            RecipeSelectField(
+                                label = "风味",
+                                value = flavor,
+                                options = RECIPE_FLAVORS,
+                                onSelect = { flavor = it },
+                                clearable = true,
+                            )
                         } else {
-                            EpButton(
-                                text = "封面图",
-                                onClick = { pickCover() },
-                                kind = EpButtonKind.Default,
-                                small = true,
-                                enabled = !uploading,
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    RecipeSelectField(
+                                        label = "菜系",
+                                        value = cuisine,
+                                        options = RECIPE_CUISINES,
+                                        onSelect = { cuisine = it },
+                                        clearable = true,
+                                    )
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    RecipeSelectField(
+                                        label = "类别",
+                                        value = category,
+                                        options = RECIPE_CATEGORIES,
+                                        onSelect = { category = it },
+                                    )
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    RecipeSelectField(
+                                        label = "风味",
+                                        value = flavor,
+                                        options = RECIPE_FLAVORS,
+                                        onSelect = { flavor = it },
+                                        clearable = true,
+                                    )
+                                }
+                            }
+                        }
+
+                        EpField("简介") {
+                            EpInput(
+                                value = description,
+                                onValueChange = { description = it },
+                                singleLine = false,
+                                minHeight = 60.dp,
+                                maxLength = 500,
+                                maxLines = 4,
+                                showCount = true,
                             )
                         }
                     }
 
-                    if (compact) {
-                        RecipeSelectField(
-                            label = "菜系",
-                            value = cuisine,
-                            options = RECIPE_CUISINES,
-                            onSelect = { cuisine = it },
-                            clearable = true,
+                    // 素材
+                    EpCard(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
+                        padding = PaddingValues(20.dp),
+                        radius = 16.dp,
+                    ) {
+                        SectionHeader(
+                            title = "素材",
+                            addLabel = "添加素材",
+                            onAdd = { ingredients = ingredients + RecipeIngredient() },
                         )
-                        RecipeSelectField(
-                            label = "类别",
-                            value = category,
-                            options = RECIPE_CATEGORIES,
-                            onSelect = { category = it },
-                        )
-                        RecipeSelectField(
-                            label = "风味",
-                            value = flavor,
-                            options = RECIPE_FLAVORS,
-                            onSelect = { flavor = it },
-                            clearable = true,
-                        )
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                RecipeSelectField(
-                                    label = "菜系",
-                                    value = cuisine,
-                                    options = RECIPE_CUISINES,
-                                    onSelect = { cuisine = it },
-                                    clearable = true,
-                                )
-                            }
-                            Box(modifier = Modifier.weight(1f)) {
-                                RecipeSelectField(
-                                    label = "类别",
-                                    value = category,
-                                    options = RECIPE_CATEGORIES,
-                                    onSelect = { category = it },
-                                )
-                            }
-                            Box(modifier = Modifier.weight(1f)) {
-                                RecipeSelectField(
-                                    label = "风味",
-                                    value = flavor,
-                                    options = RECIPE_FLAVORS,
-                                    onSelect = { flavor = it },
-                                    clearable = true,
-                                )
-                            }
+                        ingredients.forEachIndexed { index, ing ->
+                            IngredientEditRow(
+                                ingredient = ing,
+                                compact = compact,
+                                onNameChange = { v -> updateIngredient(index) { it.copy(name = v) } },
+                                onQtyChange = { v -> updateIngredient(index) { it.copy(quantity = v) } },
+                                onUnitChange = { v -> updateIngredient(index) { it.copy(unit = v) } },
+                                onRemove = {
+                                    ingredients = ingredients.toMutableList().also { it.removeAt(index) }
+                                },
+                            )
                         }
                     }
 
-                    EpField("简介") {
-                        EpInput(
-                            value = description,
-                            onValueChange = { description = it },
-                            singleLine = false,
-                            minHeight = 60.dp,
-                            maxLength = 500,
-                            maxLines = 4,
+                    // 设备
+                    EpCard(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
+                        padding = PaddingValues(20.dp),
+                        radius = 16.dp,
+                    ) {
+                        SectionHeader(
+                            title = "设备",
+                            addLabel = "添加设备",
+                            onAdd = { equipment = equipment + RecipeEquipment() },
                         )
-                        Text(
-                            text = "${description.length}/500",
-                            color = palette.text3,
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        equipment.forEachIndexed { index, eq ->
+                            EquipmentEditRow(
+                                equipment = eq,
+                                onNameChange = { v -> updateEquipment(index) { it.copy(name = v) } },
+                                onRemove = {
+                                    equipment = equipment.toMutableList().also { it.removeAt(index) }
+                                },
+                            )
+                        }
+                    }
+
+                    // 步骤
+                    EpCard(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
+                        padding = PaddingValues(20.dp),
+                        radius = 16.dp,
+                    ) {
+                        SectionHeader(
+                            title = "步骤",
+                            addLabel = "添加步骤",
+                            onAdd = { steps = steps + RecipeStep() },
+                        )
+                        steps.forEachIndexed { index, st ->
+                            StepEditRow(
+                                index = index,
+                                step = st,
+                                compact = compact,
+                                uploading = uploading,
+                                onContentChange = { v -> updateStep(index) { it.copy(content = v) } },
+                                onPickImage = { pickStepImage(index) },
+                                onPickVideo = { pickStepVideo(index) },
+                                onRemove = {
+                                    if (!uploading && index in steps.indices) {
+                                        steps = steps.toMutableList().also { it.removeAt(index) }
+                                    } else if (uploading) toast("请等图片或视频上传完成后再删除步骤")
+                                },
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        EpButton(
+                            text = "取消",
+                            onClick = onBack,
+                            kind = EpButtonKind.Default,
+                            enabled = !saving,
+                        )
+                        EpButton(
+                            text = "保存",
+                            onClick = { save() },
+                            kind = EpButtonKind.Primary,
+                            enabled = !saving && !uploading,
+                            loading = saving,
                         )
                     }
-                }
-
-                // 素材
-                EpCard(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
-                    padding = PaddingValues(20.dp),
-                    radius = 16.dp,
-                ) {
-                    SectionHeader(
-                        title = "素材",
-                        addLabel = "添加素材",
-                        onAdd = { ingredients = ingredients + RecipeIngredient() },
-                    )
-                    ingredients.forEachIndexed { index, ing ->
-                        IngredientEditRow(
-                            ingredient = ing,
-                            compact = compact,
-                            onNameChange = { v -> updateIngredient(index) { it.copy(name = v) } },
-                            onQtyChange = { v -> updateIngredient(index) { it.copy(quantity = v) } },
-                            onUnitChange = { v -> updateIngredient(index) { it.copy(unit = v) } },
-                            onRemove = {
-                                ingredients = ingredients.toMutableList().also { it.removeAt(index) }
-                            },
-                        )
-                    }
-                }
-
-                // 设备
-                EpCard(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
-                    padding = PaddingValues(20.dp),
-                    radius = 16.dp,
-                ) {
-                    SectionHeader(
-                        title = "设备",
-                        addLabel = "添加设备",
-                        onAdd = { equipment = equipment + RecipeEquipment() },
-                    )
-                    equipment.forEachIndexed { index, eq ->
-                        EquipmentEditRow(
-                            equipment = eq,
-                            onNameChange = { v -> updateEquipment(index) { it.copy(name = v) } },
-                            onRemove = {
-                                equipment = equipment.toMutableList().also { it.removeAt(index) }
-                            },
-                        )
-                    }
-                }
-
-                // 步骤
-                EpCard(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
-                    padding = PaddingValues(20.dp),
-                    radius = 16.dp,
-                ) {
-                    SectionHeader(
-                        title = "步骤",
-                        addLabel = "添加步骤",
-                        onAdd = { steps = steps + RecipeStep() },
-                    )
-                    steps.forEachIndexed { index, st ->
-                        StepEditRow(
-                            index = index,
-                            step = st,
-                            compact = compact,
-                            uploading = uploading,
-                            onContentChange = { v -> updateStep(index) { it.copy(content = v) } },
-                            onPickImage = { pickStepImage(index) },
-                            onPickVideo = { pickStepVideo(index) },
-                            onRemove = {
-                                steps = steps.toMutableList().also { it.removeAt(index) }
-                            },
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    EpButton(
-                        text = "取消",
-                        onClick = onBack,
-                        kind = EpButtonKind.Default,
-                        enabled = !saving,
-                    )
-                    EpButton(
-                        text = "保存",
-                        onClick = { save() },
-                        kind = EpButtonKind.Primary,
-                        loading = saving,
-                    )
-                }
                 }
             }
         }
@@ -563,7 +578,7 @@ internal fun RecipeSelectField(
     var open by remember { mutableStateOf(false) }
     EpField(label) {
         val shape = RoundedCornerShape(10.dp)
-        val inputBg = if (palette.isDark) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.04f) else androidx.compose.ui.graphics.Color(0xFFFDFBF8)
+        val inputBg = palette.card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -657,6 +672,34 @@ private fun IngredientEditRow(
     onUnitChange: (String) -> Unit,
     onRemove: () -> Unit,
 ) {
+    if (compact) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EpInput(
+                    value = ingredient.name,
+                    onValueChange = onNameChange,
+                    placeholder = "食材名",
+                    modifier = Modifier.weight(1f),
+                )
+                CircleRemoveButton(onClick = onRemove)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EpInput(
+                    value = ingredient.quantity,
+                    onValueChange = onQtyChange,
+                    placeholder = "用量",
+                    modifier = Modifier.weight(1f),
+                )
+                EpInput(
+                    value = ingredient.unit,
+                    onValueChange = onUnitChange,
+                    placeholder = "单位",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        return
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -672,13 +715,13 @@ private fun IngredientEditRow(
             value = ingredient.quantity,
             onValueChange = onQtyChange,
             placeholder = "用量",
-            modifier = Modifier.width(if (compact) 76.dp else 120.dp),
+            modifier = Modifier.width(120.dp),
         )
         EpInput(
             value = ingredient.unit,
             onValueChange = onUnitChange,
             placeholder = "单位",
-            modifier = Modifier.width(if (compact) 56.dp else 80.dp),
+            modifier = Modifier.width(80.dp),
         )
         CircleRemoveButton(onClick = onRemove)
     }

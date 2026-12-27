@@ -6,7 +6,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,13 +34,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.core.auth.SessionState
 import top.ihomy.app.nativeclient.core.design.EmptyState
 import top.ihomy.app.nativeclient.core.design.EpAdaptiveGrid
 import top.ihomy.app.nativeclient.core.design.EpButton
@@ -44,7 +59,6 @@ import top.ihomy.app.nativeclient.core.design.EpCard
 import top.ihomy.app.nativeclient.core.design.EpProgressBar
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EpTable
-import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
 import top.ihomy.app.nativeclient.core.design.EpTabs
 import top.ihomy.app.nativeclient.core.design.EpTag
 import top.ihomy.app.nativeclient.core.design.EpTagKind
@@ -55,9 +69,7 @@ import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.models.AchievementItem
 import top.ihomy.app.nativeclient.core.models.AchievementOverview
 import top.ihomy.app.nativeclient.core.models.AchievementSummary
-import top.ihomy.app.nativeclient.core.net.ApiError
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 private val LEVEL_THRESHOLDS = listOf(0, 100, 250, 450, 650, 800)
 
@@ -146,18 +158,26 @@ fun AchievementsScreen(
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
 ) {
+    val session by LocalEnvironment.current.session.state.collectAsState()
+    val user = (session as? SessionState.Authenticated)?.user
+    key(user?.id, user?.familyId) {
+        AchievementsContent(onBack, session is SessionState.Authenticated, user?.id)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AchievementsContent(onBack: () -> Unit, loggedIn: Boolean, myUserId: Long?) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
     val context = LocalContext.current
     val isTablet = device.isTablet
-    val loggedIn = env.session.isLoggedIn
-    val myUserId = env.session.currentUserSnapshot()?.id
 
     var summary by remember { mutableStateOf(AchievementSummary()) }
     var items by remember { mutableStateOf<List<AchievementItem>>(emptyList()) }
     var ranking by remember { mutableStateOf<List<top.ihomy.app.nativeclient.core.models.AchievementRanking>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(loggedIn) }
     var loadError by remember { mutableStateOf(false) }
     var activeTab by remember { mutableStateOf("wall") }
     var filter by remember { mutableStateOf("ALL") }
@@ -189,6 +209,8 @@ fun AchievementsScreen(
                     toast("另有 ${data.newlyUnlocked.size - 3} 个成就一起解锁了")
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             loadError = true
         } finally {
@@ -213,14 +235,17 @@ fun AchievementsScreen(
     EpScaffold(
         title = "成就墙",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/achievements",
         onRefresh = { refreshKey++ },
     ) {
         if (!loggedIn) {
             EpCard(padding = PaddingValues(0.dp), radius = 12.dp) {
                 EmptyState("登录后即可查看并解锁你的成就")
             }
+            return@EpScaffold
+        }
+
+        if (items.isEmpty() && (loading || loadError)) {
+            if (loading) LoadingState() else ErrorState(message = "成就加载失败", onRetry = { refreshKey++ })
             return@EpScaffold
         }
 
@@ -299,9 +324,6 @@ fun AchievementsScreen(
             modifier = Modifier.padding(bottom = 12.dp),
         )
 
-        if (loading && items.isEmpty()) {
-            LoadingState()
-        }
         if (loadError) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -318,12 +340,10 @@ fun AchievementsScreen(
         )
 
         if (activeTab == "wall") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-                    .horizontalScroll(rememberScrollState()),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 filters.forEach { (value, label) ->
                     val active = filter == value
@@ -332,18 +352,17 @@ fun AchievementsScreen(
                         onClick = { filter = value },
                         kind = if (active) EpButtonKind.Primary else EpButtonKind.Default,
                         small = true,
-                        plain = active,
                     )
                 }
             }
 
             if (visibleItems.isNotEmpty()) {
-                EpAdaptiveGrid(
-                    items = visibleItems,
-                    minCellWidth = if (isTablet) 180.dp else 150.dp,
-                    spacing = 14.dp,
-                ) { item ->
-                    AchievementCard(item)
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    EpAdaptiveGrid(
+                        items = visibleItems,
+                        minCellWidth = if (isTablet) 180.dp else ((maxWidth - 14.dp) / 2).coerceAtLeast(122.dp),
+                        spacing = 14.dp,
+                    ) { item -> AchievementCard(item) }
                 }
             } else {
                 EmptyState("这个分类暂无成就")
@@ -365,7 +384,6 @@ fun AchievementsScreen(
                             "成就分" to 0.7f,
                         ),
                         rowCount = ranking.size,
-                        modifier = if (isTablet) Modifier else Modifier.width(420.dp),
                     ) { index ->
                         val row = ranking[index]
                         val me = row.userId == myUserId
@@ -416,10 +434,12 @@ fun AchievementsScreen(
                         )
                     }
                 }
-                if (isTablet) {
-                    table()
-                } else {
-                    Column(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth < 420.dp) {
+                        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                            Box(Modifier.width(420.dp)) { table() }
+                        }
+                    } else {
                         table()
                     }
                 }
@@ -431,6 +451,22 @@ fun AchievementsScreen(
     }
 }
 
+// 对齐 Web 锁定态的 85% 灰度，背景与彩色 emoji 一起着色，只为锁定卡片分配图层。
+private fun Modifier.lockedAchievement(): Modifier = drawWithCache {
+    val paint = Paint().apply {
+        colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) })
+        alpha = 0.65f
+    }
+    val bounds = Rect(Offset.Zero, size)
+    onDrawWithContent {
+        val canvas = drawContext.canvas
+        canvas.saveLayer(bounds, paint)
+        drawContent()
+        canvas.restore()
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AchievementCard(item: AchievementItem) {
     val palette = LocalPalette.current
@@ -441,7 +477,9 @@ private fun AchievementCard(item: AchievementItem) {
         EpCard(
             padding = PaddingValues(16.dp),
             radius = 12.dp,
-            modifier = if (item.unlocked) Modifier else Modifier.alpha(0.55f),
+            modifier = Modifier.semantics(mergeDescendants = true) {
+                stateDescription = if (item.unlocked) "已解锁" else "未解锁"
+            }.then(if (item.unlocked) Modifier else Modifier.lockedAchievement()),
         ) {
             Text(
                 text = item.icon,
@@ -463,10 +501,11 @@ private fun AchievementCard(item: AchievementItem) {
                 modifier = Modifier.fillMaxWidth(),
             )
             if (item.unlocked) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     EpTag(text = "+${item.score}", kind = EpTagKind.Success, plain = true)
                     Text(

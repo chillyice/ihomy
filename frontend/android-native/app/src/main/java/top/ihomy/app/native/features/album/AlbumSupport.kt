@@ -30,7 +30,7 @@ import top.ihomy.app.nativeclient.core.design.VISIBILITY_OPTIONS
 import top.ihomy.app.nativeclient.core.models.SharedFrom
 import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.core.theme.Palette
-import top.ihomy.app.nativeclient.features.home.formatDateTime
+import top.ihomy.app.nativeclient.features.home.parseDateTime
 import top.ihomy.app.nativeclient.features.home.formatPhotoDate
 import top.ihomy.app.nativeclient.features.home.formatRelativeTime
 import java.io.File
@@ -135,7 +135,6 @@ internal object AlbumText {
     const val SYNC_FROM_DEVICE = "从设备同步"
     const val BACKUP_TOOLBAR = "手机备份"
     const val CASCADE_TITLE = "照片瀑布"
-    const val CHAT_LINK_COPIED = "已复制照片链接，请到聊天室粘贴发送"
 }
 
 /** 对齐 vue-i18n 的 {n} / {name} 占位替换 */
@@ -213,7 +212,11 @@ internal fun photoShareUrl(base: String, photoId: Long): String = "$base?p=${sha
 
 internal fun albumDate(value: String?): String = formatPhotoDate(value)
 
-internal fun albumDateTime(value: String?): String = formatDateTime(value)
+internal fun albumDateTime(value: String?): String {
+    val time = parseDateTime(value) ?: return ""
+    val local = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
+    return local.format(java.time.format.DateTimeFormatter.ofPattern("yyyy/M/d HH:mm:ss"))
+}
 
 internal fun albumTimeAgo(value: String?): String = formatRelativeTime(value)
 
@@ -303,12 +306,13 @@ internal fun preferredAlbumId(albums: List<AlbumRow>, roots: List<AlbumRow>, sav
     if (savedId != null) {
         val byId = albums.associateBy { it.id }
         var current = byId[savedId]
-        var guard = 0
-        while (current != null && current.parentId != null && guard++ < 32) {
+        val seen = mutableSetOf<Long>()
+        while (current != null && current.parentId != null && seen.add(current.id)) {
             current = byId[current.parentId]
         }
-        val rootId = current?.id
-        if (rootId != null && roots.any { it.id == rootId }) return rootId
+        // 根相册只用于判断筛选可见性。与 Web 一样，记忆的是用户打开的那一级。
+        val rootId = current?.takeIf { it.parentId == null }?.id
+        if (rootId != null && roots.any { it.id == rootId }) return savedId
     }
     val withPhotos = roots.firstOrNull { (it.totalPhotoCount ?: it.photoCount ?: 0) > 0 }
     return (withPhotos ?: roots.first()).id
@@ -358,7 +362,7 @@ private suspend fun streamToDownloads(
 ): Uri? = withContext(Dispatchers.IO) {
     try {
         val builder = Request.Builder().url(url)
-        if (url.startsWith(AppConfig.webOrigin)) {
+        if (AppConfig.isSiteUrl(url)) {
             val token = env.session.accessTokenSnapshot()
             if (token.isNotEmpty()) builder.header("Authorization", "Bearer $token")
         }

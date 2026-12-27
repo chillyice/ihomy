@@ -630,8 +630,8 @@ class ChatController(
         val viewingHome = paneVisible && !assistantActive && activeKey == CHAT_BUCKET_HOME
         if (loadedBuckets[CHAT_BUCKET_HOME] == true && !force) {
             applyPendingAnchor(CHAT_BUCKET_HOME)
-            if (markRead) {
-                if (homeUnread > 0 && viewingHome) requestUnreadAnchor(CHAT_BUCKET_HOME, homeUnread)
+            if (markRead && viewingHome) {
+                if (homeUnread > 0) requestUnreadAnchor(CHAT_BUCKET_HOME, homeUnread)
                 homeUnread = 0L
                 markHomeRead(null)
             }

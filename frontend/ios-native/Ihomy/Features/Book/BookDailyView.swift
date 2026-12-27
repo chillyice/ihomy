@@ -7,6 +7,7 @@ struct BookDailyView: View {
     @Environment(AppEnvironment.self) private var env
     @Binding var month: String
     let access: BookAccess
+    @Binding var pendingIntent: String?
 
     @State private var loading = false
     @State private var loadedMonth: String?
@@ -134,7 +135,7 @@ struct BookDailyView: View {
             }
         }
         .sheet(item: $editorRequest) { request in
-            BookRecordEditorSheet(record: request.record, accounts: accounts) {
+            BookRecordEditorSheet(record: request.record, accounts: accounts, voice: request.voice) {
                 Task { await load() }
             }
         }
@@ -208,6 +209,12 @@ struct BookDailyView: View {
             budgetData = budget
             loadedMonth = requestedMonth
             loadError = nil
+            if let intent = pendingIntent, !Task.isCancelled {
+                pendingIntent = nil
+                if access.canWrite, editorRequest == nil {
+                    editorRequest = BookEditorRequest(record: nil, voice: intent == "voice")
+                }
+            }
         } catch {
             guard sequence == loadSequence, requestedMonth == month else { return }
             loadedMonth = nil
@@ -262,36 +269,35 @@ struct BookDailyView: View {
             if isMobile {
                 VStack(alignment: .leading, spacing: 10) {
                     monthControls(palette: palette)
-                    if access.canWrite {
-                        HStack(spacing: 8) {
-                            Button("记一笔") { editorRequest = BookEditorRequest(record: nil) }
-                                .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
-                            Button("周期账目") { showRecurringManager = true }
-                                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                            Button("导入 CSV") { showImport = true }
-                                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                        }
-                    }
+                    if access.canWrite { entryActions(palette: palette) }
                 }
                 .padding(.bottom, 12)
             } else {
                 HStack(alignment: .center, spacing: 10) {
                     monthControls(palette: palette)
                     Spacer(minLength: 8)
-                    if access.canWrite {
-                        HStack(spacing: 8) {
-                            Button("记一笔") { editorRequest = BookEditorRequest(record: nil) }
-                                .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
-                            Button("周期账目") { showRecurringManager = true }
-                                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                            Button("导入 CSV") { showImport = true }
-                                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                        }
-                    }
+                    if access.canWrite { entryActions(palette: palette) }
                 }
                 .padding(.bottom, 12)
             }
         }
+    }
+
+    private func entryActions(palette: ThemePalette) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button("记一笔") { editorRequest = BookEditorRequest(record: nil) }
+                    .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+                Button("说一句") { editorRequest = BookEditorRequest(record: nil, voice: true) }
+                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                Button("周期账目") { showRecurringManager = true }
+                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                Button("导入 CSV") { showImport = true }
+                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func monthControls(palette: ThemePalette) -> some View {
@@ -987,12 +993,14 @@ private struct BookMonthPickerSheet: View {
 
 // MARK: - 记一笔弹窗（对应 BookDaily 内部 el-dialog）
 
-private struct BookRecordEditorSheet: View {
+struct BookRecordEditorSheet: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
 
     let record: BookRecordView?
     let accounts: [BookAccountItem]
+    let voice: Bool
     let onSaved: () -> Void
 
     @State private var type: String
@@ -1006,12 +1014,13 @@ private struct BookRecordEditorSheet: View {
     @State private var saving = false
     @State private var formError: String?
 
-    init(record: BookRecordView?, accounts: [BookAccountItem], onSaved: @escaping () -> Void) {
+    init(record: BookRecordView?, accounts: [BookAccountItem], voice: Bool = false, onSaved: @escaping () -> Void) {
         self.record = record
         self.accounts = accounts
+        self.voice = voice
         self.onSaved = onSaved
         _type = State(initialValue: record?.type ?? "EXPENSE")
-        _amountText = State(initialValue: record.map { bookNumText($0.amount) } ?? "0")
+        _amountText = State(initialValue: record.map { bookNumText($0.amount) } ?? "")
         _recordDate = State(initialValue: (record?.recordDate?.isEmpty == false) ? String(record!.recordDate!.prefix(10)) : IhomyFormat.todayISO())
         _accountId = State(initialValue: record?.accountId)
         _fromAccountId = State(initialValue: record?.fromAccountId)
@@ -1045,26 +1054,35 @@ private struct BookRecordEditorSheet: View {
 
     var body: some View {
         let palette = env.theme.palette
+        let compact = env.layout.isMobileLayout || dynamicTypeSize.isAccessibilitySize
+        let fields = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if let formError {
                         ErrorBanner(message: formError)
                     }
-                    BookFormField(label: "类型") {
-                        Picker("类型", selection: $type) {
-                            Text("支出").tag("EXPENSE")
-                            Text("收入").tag("INCOME")
-                            Text("转账").tag("TRANSFER")
+                    if voice && record == nil {
+                        BookVoiceEntry { draft in
+                            type = draft.type
+                            amountText = bookNumText(draft.amount)
+                            remark = draft.note
+                            category = draft.category
+                            formError = nil
                         }
-                        .pickerStyle(.segmented)
                     }
-                    HStack(alignment: .top, spacing: 12) {
+                    BookFormField(label: "类型") {
+                        EditorRadioGroup(
+                            selection: $type,
+                            options: [("EXPENSE", "支出"), ("INCOME", "收入"), ("TRANSFER", "转账")]
+                        )
+                    }
+                    fields {
                         BookNumberField(
                             label: "金额",
                             placeholder: "0.00",
-                            step: 10,
-                            minimum: 0.01,
+                            entryStep: 10,
                             text: $amountText
                         )
                         BookFormField(label: "日期") {
@@ -1078,20 +1096,20 @@ private struct BookRecordEditorSheet: View {
                         }
                     }
                     if type == "TRANSFER" {
-                        HStack(alignment: .top, spacing: 12) {
+                        fields {
                             BookFormField(label: "转出账户") {
                                 BookChoiceMenu(selection: $fromAccountId, items: fromItems, placeholder: "账户外")
-                                    .bookEditorInput(palette)
+                                    .bookEditorInput(palette, filled: false)
                             }
                             BookFormField(label: "转入账户") {
                                 BookChoiceMenu(selection: $toAccountId, items: fromItems, placeholder: "账户外")
-                                    .bookEditorInput(palette)
+                                    .bookEditorInput(palette, filled: false)
                             }
                         }
                     } else {
                         BookFormField(label: "账户") {
                             BookChoiceMenu(selection: $accountId, items: accountItems, placeholder: "不挂账户")
-                                .bookEditorInput(palette)
+                                .bookEditorInput(palette, filled: false)
                         }
                     }
                     BookFormField(label: "分类") {
@@ -1107,33 +1125,20 @@ private struct BookRecordEditorSheet: View {
                 }
                 .padding(16)
             }
-            .ihomyPageBackground(palette)
-            .navigationTitle(record == nil ? "记一笔" : "编辑账目")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task { await save() }
-                    } label: {
-                        if saving {
-                            ProgressView()
-                        } else {
-                            Text("保存").fontWeight(.semibold)
-                        }
-                    }
-                    .disabled(saving)
-                }
-            }
+            .disabled(saving)
+            .modifier(EditorSheetStyle(title: record == nil ? "记一笔" : "编辑账目", saving: saving) {
+                Task { await save() }
+            })
         }
+        .interactiveDismissDisabled(saving)
     }
 
     private func save() async {
-        guard let amount = bookParseNumber(amountText), amount > 0 else {
-            formError = "请填写金额"
-            env.showMobileToast("请填写金额", style: .warning)
+        guard !saving else { return }
+        let generation = env.session.sessionGeneration
+        guard let amount = BookEntryMoney.parse(amountText) else {
+            formError = "请填写正确金额，整数最多 8 位，小数最多 2 位"
+            env.showMobileToast("请填写正确金额，整数最多 8 位，小数最多 2 位", style: .warning)
             return
         }
         let isTransfer = type == "TRANSFER"
@@ -1142,17 +1147,30 @@ private struct BookRecordEditorSheet: View {
             env.showMobileToast("转账请至少选择转出或转入账户", style: .warning)
             return
         }
+        if isTransfer && fromAccountId != nil && fromAccountId == toAccountId {
+            formError = "转出与转入账户不能是同一个"
+            env.showMobileToast("转出与转入账户不能是同一个", style: .warning)
+            return
+        }
+        let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedRemark = remark.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let message = BookEntryMoney.fieldError(category: trimmedCategory, remark: trimmedRemark) {
+            formError = message
+            env.showMobileToast(message, style: .warning)
+            return
+        }
         let payload = BookRequest(
             type: type,
-            amount: BookLedgerUtil.round2(amount),
-            category: category,
-            remark: remark,
+            amount: amount,
+            category: trimmedCategory.isEmpty ? "其他" : trimmedCategory,
+            remark: trimmedRemark,
             recordDate: recordDate,
             accountId: isTransfer ? nil : accountId,
             fromAccountId: isTransfer ? fromAccountId : nil,
             toAccountId: isTransfer ? toAccountId : nil
         )
         saving = true
+        defer { saving = false }
         formError = nil
         do {
             if let record {
@@ -1160,15 +1178,16 @@ private struct BookRecordEditorSheet: View {
             } else {
                 try await env.api.postVoid("/book", body: payload)
             }
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             env.showMobileToast("保存成功", style: .success)
             dismiss()
             onSaved()
         } catch {
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             let message = apiMessage(error)
             formError = message
             env.showMobileToast(message, style: .error)
         }
-        saving = false
     }
 }
 

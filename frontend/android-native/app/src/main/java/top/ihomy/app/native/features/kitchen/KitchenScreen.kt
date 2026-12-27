@@ -84,8 +84,6 @@ fun KitchenScreen(
     EpScaffold(
         title = "厨房",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/kitchen",
         onRefresh = { refreshKey++ },
     ) {
         if (loggedIn) {
@@ -100,8 +98,8 @@ fun KitchenScreen(
             ) {
                 EpTabletToolbarActions(
                     title = "厨房",
-                    webPath = "/kitchen",
-                    onOpenWeb = onOpenWeb,
+                    webPath = null,
+                    onOpenWeb = null,
                     onRefresh = { refreshKey++ },
                 )
                 if (loggedIn) {

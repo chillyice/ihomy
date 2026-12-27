@@ -8,7 +8,7 @@ private enum MemberPageTab: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .members: return "成员"
+        case .members: return "成员列表"
         case .tree: return "家谱"
         }
     }
@@ -18,7 +18,12 @@ private enum MemberPageTab: String, CaseIterable {
 struct MemberListView: View {
     @Environment(AppEnvironment.self) private var env
 
-    @State private var activeTab: MemberPageTab = .members
+    @State private var activeTab: MemberPageTab
+    @State private var loadRequest = UUID()
+
+    init(initialTree: Bool = false) {
+        _activeTab = State(initialValue: initialTree ? .tree : .members)
+    }
     @State private var members: [MemberItem] = []
     @State private var loading = false
     @State private var loadError = false
@@ -44,7 +49,7 @@ struct MemberListView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         if let errorText {
-                            ErrorBanner(message: errorText) { errorText = nil }
+                            ErrorBanner(message: errorText) { self.errorText = nil }
                         }
                         if let infoMessage, !infoMessage.isEmpty {
                             SettingsInfoBanner(text: infoMessage)
@@ -56,7 +61,7 @@ struct MemberListView: View {
                             }
                         }
                         if loadError && members.isEmpty {
-                            EmptyStateView(icon: "exclamationmark.triangle", title: "加载失败", message: "请检查网络后重试") {
+                            ErrorBanner(message: "加载失败，请检查网络后重试") {
                                 Task { await load() }
                             }
                         } else if loading && members.isEmpty {
@@ -79,31 +84,29 @@ struct MemberListView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
-                tabBar(palette: palette)
                 if activeTab == .members {
                     HStack {
                         Spacer()
                         Button {
                             openSearch()
                         } label: {
-                            Label("加入家庭", systemImage: "person.badge.plus")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(palette.brand)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(palette.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            Label("加入新家庭", systemImage: "person.badge.plus")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+                    .warmPageToolbar(palette)
+                    .padding(.horizontal, env.layout.isMobileLayout ? 12 : 16)
+                    .padding(.vertical, 8)
                 }
+                tabBar(palette: palette)
             }
             .background(palette.background)
         }
         .navigationTitle(activeTab == .tree ? "家谱" : "家庭成员")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task(id: activeTab) {
+            if activeTab == .members { await load() }
+        }
         .sheet(isPresented: $showSearch) {
             MemberFamilySearchSheet { message in
                 infoMessage = message
@@ -120,7 +123,7 @@ struct MemberListView: View {
     // MARK: - 标签栏
 
     private func tabBar(palette: ThemePalette) -> some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 22) {
             ForEach(MemberPageTab.allCases, id: \.self) { tab in
                 let active = activeTab == tab
                 Button {
@@ -134,11 +137,14 @@ struct MemberListView: View {
                             .fill(active ? palette.brand : Color.clear)
                             .frame(height: 2)
                     }
-                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minHeight: 44, alignment: .bottom)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(active ? .isSelected : [])
             }
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
@@ -191,21 +197,24 @@ struct MemberListView: View {
                 if !inviteCodes.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(inviteCodes) { code in
-                            HStack(spacing: 8) {
+                            let layout = env.layout.isMobileLayout
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+                                : AnyLayout(HStackLayout(spacing: 8))
+                            layout {
                                 Text(code.code)
                                     .font(.system(size: 13, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(palette.text)
                                     .lineLimit(1)
-                                Text("已用 \(code.usedCount ?? 0)/\(code.maxUses ?? 0)")
-                                    .font(.caption)
-                                    .foregroundStyle(palette.textSecondary)
-                                if let expiresAt = code.expiresAt {
-                                    Text("到期 \(IhomyFormat.dateTime(expiresAt))")
-                                        .font(.caption)
-                                        .foregroundStyle(palette.textSecondary)
-                                        .lineLimit(1)
+                                    .privacySensitive()
+                                HStack(spacing: 8) {
+                                    Text("已用 \(code.usedCount ?? 0)/\(code.maxUses ?? 0)")
+                                    if let expiresAt = code.expiresAt {
+                                        Text("到期 \(IhomyFormat.dateTime(expiresAt))")
+                                    }
                                 }
-                                Spacer(minLength: 4)
+                                .font(.caption)
+                                .foregroundStyle(palette.textSecondary)
+                                if !env.layout.isMobileLayout { Spacer(minLength: 4) }
                                 Button("复制邀请链接") {
                                     copyInviteLink(code)
                                 }
@@ -411,21 +420,29 @@ struct MemberListView: View {
     }
 
     private func load() async {
+        let request = UUID()
+        loadRequest = request
         loading = true
         loadError = false
         errorText = nil
-        defer { loading = false }
+        defer { if request == loadRequest { loading = false } }
         do {
-            async let memberTask: [MemberItem] = env.api.get("/member/list")
-            async let inviteTask: [InviteCodeItem] = isOwner ? env.api.get("/member/invite") : []
-            async let applyTask: [FamilyApplyItem] = isOwner ? env.api.get("/family/apply/list") : []
-            let (loadedMembers, loadedInvites, loadedApplies) = try await (memberTask, inviteTask, applyTask)
+            let loadedMembers: [MemberItem] = try await env.api.get("/member/list")
+            guard !Task.isCancelled, request == loadRequest else { return }
             members = loadedMembers
             if isOwner {
-                inviteCodes = loadedInvites
-                applies = loadedApplies
+                async let inviteTask: [InviteCodeItem]? = try? env.api.get("/member/invite")
+                async let applyTask: [FamilyApplyItem]? = try? env.api.get("/family/apply/list")
+                let (invites, applications) = await (inviteTask, applyTask)
+                guard !Task.isCancelled, request == loadRequest, isOwner else { return }
+                inviteCodes = invites ?? []
+                applies = applications ?? []
+                if invites == nil || applications == nil {
+                    errorText = "部分邀请或申请加载失败，下拉刷新可重试"
+                }
             }
         } catch {
+            guard !Task.isCancelled, request == loadRequest else { return }
             loadError = true
             if members.isEmpty { errorText = apiMessage(error) }
         }
@@ -527,7 +544,7 @@ private struct MemberFamilySearchSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if let errorText {
-                        ErrorBanner(message: errorText) { errorText = nil }
+                        ErrorBanner(message: errorText) { self.errorText = nil }
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("邀请码加入")

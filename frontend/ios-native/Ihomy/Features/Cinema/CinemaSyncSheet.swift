@@ -39,6 +39,7 @@ struct CinemaSyncSheet: View {
     @State private var resultMessage: String?
     @State private var pollTask: Task<Void, Never>?
     @State private var activeTaskId: String?
+    @State private var syncGeneration: Int?
     @State private var toastText: String?
     @State private var toastStyle: MobileToastStyle = .normal
     @State private var toastTask: Task<Void, Never>?
@@ -156,7 +157,7 @@ struct CinemaSyncSheet: View {
         .onDisappear {
             pollTask?.cancel()
             pollTask = nil
-            if syncing, let activeTaskId {
+            if syncing, let activeTaskId, syncGeneration == env.session.sessionGeneration {
                 CinemaSyncBackground.shared.handOff(taskId: activeTaskId, env: env, target: target)
             }
             syncing = false
@@ -489,18 +490,26 @@ struct CinemaSyncSheet: View {
         case .video: endpoint = "/video/map"
         case .music: endpoint = "/music/map"
         }
+        let generation = env.session.sessionGeneration
+        syncGeneration = generation
         Task { @MainActor in
             do {
+                guard generation == env.session.sessionGeneration else { return }
                 let response: CinemaStorageMapResponse = try await env.api.post(endpoint, body: body)
+                guard generation == env.session.sessionGeneration else { return }
                 guard let taskId = response.taskId, !taskId.isEmpty else {
                     syncing = false
                     showToast("同步任务创建失败", style: .error)
                     return
                 }
+                guard syncing else {
+                    CinemaSyncBackground.shared.handOff(taskId: taskId, env: env, target: target)
+                    return
+                }
                 activeTaskId = taskId
                 pollTask?.cancel()
                 pollTask = Task { @MainActor in
-                    await poll(taskId: taskId)
+                    await poll(taskId: taskId, generation: generation)
                 }
             } catch {
                 syncing = false
@@ -509,10 +518,11 @@ struct CinemaSyncSheet: View {
         }
     }
 
-    private func poll(taskId: String) async {
-        while !Task.isCancelled {
+    private func poll(taskId: String, generation: Int) async {
+        while !Task.isCancelled, generation == env.session.sessionGeneration {
             do {
                 let p: CinemaStorageProgress = try await env.api.get("/storage/sync/progress/\(taskId)")
+                guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
                 progress = p
                 if p.status == "DONE" {
                     syncing = false
@@ -555,33 +565,72 @@ struct CinemaSyncSheet: View {
     }
 }
 
-/// 关闭同步面板后继续轮询任务：完成时轻提示并广播刷新通知。
+/// 音乐和视频映射共用后台进度接口。按会话隔离刷新和回调，避免切换家庭后沿用旧任务。
 @MainActor
+@Observable
 final class CinemaSyncBackground {
     static let shared = CinemaSyncBackground()
-    private var tasks: [String: Task<Void, Never>] = [:]
+    private var refreshing: Set<String> = []
+    private var polling: Set<String> = []
+
+    private func key(_ target: CinemaSyncTarget, env: AppEnvironment) -> String {
+        "\(env.session.familyScopeKey)|\(env.session.sessionGeneration)|\(target.rawValue)"
+    }
+
+    func isRefreshing(_ target: CinemaSyncTarget, env: AppEnvironment) -> Bool {
+        refreshing.contains(key(target, env: env))
+    }
+
+    func refresh(_ target: CinemaSyncTarget, env: AppEnvironment) async {
+        let scope = key(target, env: env)
+        guard env.session.isLoggedIn, refreshing.insert(scope).inserted else { return }
+        defer { refreshing.remove(scope) }
+        do {
+            let response: CinemaStorageMapResponse = try await env.api.post(
+                "/\(target.rawValue)/refresh", body: EmptyBody()
+            )
+            guard !Task.isCancelled, scope == key(target, env: env) else { return }
+            guard let taskId = response.taskId, !taskId.isEmpty else {
+                env.showMobileToast("未获得刷新任务编号，请重试", style: .error)
+                return
+            }
+            env.showMobileToast("刷新任务已开始，完成后自动刷新列表", style: .success)
+            await watch(taskId: taskId, env: env, target: target, scope: scope)
+        } catch {
+            if !Task.isCancelled, scope == key(target, env: env) {
+                env.showMobileToast(apiMessage(error), style: .error)
+            }
+        }
+    }
 
     func handOff(taskId: String, env: AppEnvironment, target: CinemaSyncTarget) {
-        guard tasks[taskId] == nil else { return }
-        tasks[taskId] = Task { @MainActor [weak self] in
-            defer { self?.tasks.removeValue(forKey: taskId) }
-            while !Task.isCancelled {
-                do {
-                    let p: CinemaStorageProgress = try await env.api.get("/storage/sync/progress/\(taskId)")
-                    if p.status == "DONE" {
-                        env.showMobileToast(p.message?.isEmpty == false ? p.message! : "同步完成", style: .success)
-                        NotificationCenter.default.post(name: .cinemaSyncFinished, object: target.rawValue)
-                        return
-                    }
-                    if p.status == "FAILED" {
-                        env.showMobileToast(p.message?.isEmpty == false ? p.message! : "同步失败", style: .error)
-                        return
-                    }
-                } catch {
-                    env.showMobileToast(apiMessage(error), style: .error)
+        let scope = key(target, env: env)
+        Task { await watch(taskId: taskId, env: env, target: target, scope: scope) }
+    }
+
+    private func watch(taskId: String, env: AppEnvironment, target: CinemaSyncTarget, scope: String) async {
+        let id = "\(scope)|\(taskId)"
+        guard polling.insert(id).inserted else { return }
+        defer { polling.remove(id) }
+        while !Task.isCancelled, scope == key(target, env: env) {
+            do {
+                let progress: CinemaStorageProgress = try await env.api.get("/storage/sync/progress/\(taskId)")
+                guard !Task.isCancelled, scope == key(target, env: env) else { return }
+                if progress.status == "DONE" {
+                    env.showMobileToast(progress.message?.isEmpty == false ? progress.message! : "同步完成", style: .success)
+                    NotificationCenter.default.post(name: .cinemaSyncFinished, object: target.rawValue)
                     return
                 }
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if progress.status == "FAILED" {
+                    env.showMobileToast(progress.message?.isEmpty == false ? progress.message! : "同步失败", style: .error)
+                    return
+                }
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+            } catch {
+                if !Task.isCancelled, scope == key(target, env: env) {
+                    env.showMobileToast(apiMessage(error), style: .error)
+                }
+                return
             }
         }
     }

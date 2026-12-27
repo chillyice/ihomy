@@ -13,6 +13,9 @@ struct WeatherView: View {
     @State private var todayLabel = WeatherFormat.todayISO()
     @State private var lastLoadAt = Date()
     @State private var bgStore = WeatherBackgroundStore()
+    @State private var loadedScope = ""
+    @State private var revision = 0
+    @State private var locationRevision = 0
 
     @AppStorage("ihomy:hourly-view") private var hourlyView = "chart"
     @AppStorage("ihomy:hourly-range") private var hourlyRange = "24h"
@@ -94,7 +97,25 @@ struct WeatherView: View {
         .navigationTitle("天气")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load(background: false) }
-        .task {
+        .onReceive(NotificationCenter.default.publisher(for: .ihomyWeatherLocationChanged)) { event in
+            if event.object as? String == env.session.familyScopeKey {
+                locationRevision += 1
+                loadedScope = ""
+            }
+        }
+        .task(id: "\(env.session.familyScopeKey):\(locationRevision)") {
+            if loadedScope != env.session.familyScopeKey {
+                loadedScope = env.session.familyScopeKey
+                detail = nil
+                astro = nil
+                bgStore = WeatherBackgroundStore()
+                showBgSettings = false
+                activeWarn = nil
+                activeIndex = nil
+                focus = nil
+                openDate = ""
+                airDetailOpen = false
+            }
             await load(background: false)
             await tick()
         }
@@ -128,13 +149,18 @@ struct WeatherView: View {
     }
 
     private func load(background: Bool) async {
+        revision += 1
+        let request = revision
+        let generation = env.session.sessionGeneration
+        let scope = env.session.familyScopeKey
         if !background { loading = true }
         errorText = nil
-        defer {
-            if !background { loading = false }
-        }
-        let newDetail = await fetchDetail()
-        let newAstro = await fetchAstro()
+        defer { if revision == request { loading = false } }
+        async let weather = fetchDetail()
+        async let sun = fetchAstro()
+        let (newDetail, newAstro) = await (weather, sun)
+        guard !Task.isCancelled, revision == request, generation == env.session.sessionGeneration,
+              scope == env.session.familyScopeKey else { return }
         if let newDetail {
             detail = newDetail
         } else if !background, detail != nil {
@@ -142,6 +168,7 @@ struct WeatherView: View {
         }
         if let newAstro { astro = newAstro }
         lastLoadAt = Date()
+        loading = false
         todayLabel = WeatherFormat.todayISO()
         await bgStore.load(env: env, detail: detail)
     }
@@ -187,9 +214,8 @@ struct WeatherView: View {
                                 .foregroundStyle(palette.textSecondary)
                             HStack(alignment: .center, spacing: 10) {
                                 HStack(spacing: 10) {
-                                    Image(systemName: WeatherIcon.symbol(detail?.now?.iconCode ?? "100"))
-                                        .symbolRenderingMode(.multicolor)
-                                        .font(.system(size: isMobile ? 44 : 56, weight: .regular))
+                                    WeatherGlyph(code: detail?.now?.iconCode ?? "100", size: isMobile ? 44 : 56)
+                                        .foregroundStyle(palette.text)
                                     HStack(alignment: .top, spacing: 0) {
                                         Text(detail?.now?.temp.map { String($0) } ?? "—")
                                             .font(.system(size: isMobile ? 44 : 56, weight: .semibold))
@@ -371,14 +397,23 @@ struct WeatherView: View {
                 Button {
                     onPick(key)
                 } label: {
-                    Text(title)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(selected == key ? palette.brand : palette.textSecondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(selected == key ? palette.card : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    Group {
+                        switch key {
+                        case "chart": Image(systemName: "chart.xyaxis.line")
+                        case "cards": Image(systemName: "square.grid.2x2")
+                        default: Text(title)
+                        }
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(selected == key ? palette.brand : palette.textSecondary)
+                    .frame(minWidth: 16, minHeight: 18)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(selected == key ? palette.card : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(title))
+                .accessibilityAddTraits(selected == key ? .isSelected : [])
             }
         }
         .padding(2)
@@ -400,9 +435,8 @@ struct WeatherView: View {
                         Text(WeatherFormat.hour(h.fxTime))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(palette.textSecondary)
-                        Image(systemName: WeatherIcon.symbol(h.icon))
-                            .symbolRenderingMode(.multicolor)
-                            .font(.system(size: 20))
+                        WeatherGlyph(code: h.icon, size: 20)
+                            .foregroundStyle(palette.text)
                         Text("\(h.temp ?? 0)°")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(palette.text)
@@ -458,17 +492,15 @@ struct WeatherView: View {
                                 .frame(width: isMobile ? 42 : 52, alignment: .leading)
 
                                 HStack(spacing: 6) {
-                                    Image(systemName: WeatherIcon.symbol(row.iconDay))
-                                        .symbolRenderingMode(.multicolor)
-                                        .font(.system(size: 18))
+                                    WeatherGlyph(code: row.iconDay, size: 18)
+                                        .foregroundStyle(palette.text)
                                     Text(row.textDay ?? "")
                                         .font(.system(size: 12))
                                         .foregroundStyle(palette.text)
                                         .lineLimit(1)
                                     if !isMobile {
-                                        Image(systemName: WeatherIcon.symbol(row.iconNight))
-                                            .symbolRenderingMode(.multicolor)
-                                            .font(.system(size: 15))
+                                        WeatherGlyph(code: row.iconNight, size: 15)
+                                            .foregroundStyle(palette.textSecondary)
                                             .padding(.leading, 4)
                                         Text(row.textNight ?? "")
                                             .font(.system(size: 11))
@@ -827,21 +859,6 @@ struct WeatherView: View {
 
 // MARK: - 天气窗背景设置(对应 Web /tools/ai-playground#weather-background + WeatherSettings 地区偏好)
 
-private struct WeatherFamilyLocationRequest: Encodable {
-    var weatherCity: String?
-    var weatherLat: Double?
-    var weatherLng: Double?
-
-    enum CodingKeys: String, CodingKey { case weatherCity, weatherLat, weatherLng }
-
-    func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        if let weatherCity { try c.encode(weatherCity, forKey: .weatherCity) } else { try c.encodeNil(forKey: .weatherCity) }
-        if let weatherLat { try c.encode(weatherLat, forKey: .weatherLat) } else { try c.encodeNil(forKey: .weatherLat) }
-        if let weatherLng { try c.encode(weatherLng, forKey: .weatherLng) } else { try c.encodeNil(forKey: .weatherLng) }
-    }
-}
-
 private struct WeatherBackgroundSheet: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
@@ -855,6 +872,7 @@ private struct WeatherBackgroundSheet: View {
     @State private var locations: [WeatherLocationItem] = []
     @State private var searching = false
     @State private var savingLocation = false
+    @State private var initialGeneration: Int?
     @State private var locationError: String?
 
     var body: some View {
@@ -933,7 +951,10 @@ private struct WeatherBackgroundSheet: View {
 
                                 Button {
                                     store.save(config: config)
-                                    Task { await store.regenerate(env: env, detail: detail) }
+                                    Task {
+                                        guard initialGeneration == env.session.sessionGeneration else { return }
+                                        await store.load(env: env, detail: detail, force: true)
+                                    }
                                 } label: {
                                     if store.generating {
                                         ProgressView().tint(palette.brandText)
@@ -942,7 +963,7 @@ private struct WeatherBackgroundSheet: View {
                                     }
                                 }
                                 .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                                .disabled(store.generating || !env.session.isLoggedIn)
+                                .disabled(store.generating || !config.enabled || !env.session.isLoggedIn || detail == nil)
                             }
                             if !env.session.isLoggedIn {
                                 Text("登录后才能使用家庭图片模型生成天气背景。")
@@ -971,7 +992,7 @@ private struct WeatherBackgroundSheet: View {
                         }
                     }
 
-                    if env.session.isOwner {
+                    if env.session.isOwner || env.session.user?.permissions?.contains("family:manage") == true {
                         CardBox(padding: 16) {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("家庭天气位置")
@@ -1052,6 +1073,7 @@ private struct WeatherBackgroundSheet: View {
         .onAppear {
             if !loaded {
                 config = store.config()
+                initialGeneration = env.session.sessionGeneration
                 loaded = true
             }
         }
@@ -1085,25 +1107,28 @@ private struct WeatherBackgroundSheet: View {
     }
 
     private func saveLocation(_ loc: WeatherLocationItem?) async {
+        guard !savingLocation, initialGeneration == env.session.sessionGeneration else { return }
         savingLocation = true
         locationError = nil
         defer { savingLocation = false }
-        let request: WeatherFamilyLocationRequest
+        let request: SettingsWeatherRegionRequest
         if let loc {
             guard let lat = loc.lat, let lng = loc.lng else {
                 locationError = "该城市缺少坐标，请换一个城市"
                 return
             }
-            request = WeatherFamilyLocationRequest(weatherCity: loc.name, weatherLat: lat, weatherLng: lng)
+            request = SettingsWeatherRegionRequest(weatherCity: loc.name, weatherLat: lat, weatherLng: lng)
         } else {
-            request = WeatherFamilyLocationRequest(weatherCity: nil, weatherLat: nil, weatherLng: nil)
+            request = SettingsWeatherRegionRequest(weatherCity: nil, weatherLat: nil, weatherLng: nil)
         }
         do {
             try await env.api.putVoid("/family", body: request)
+            guard initialGeneration == env.session.sessionGeneration else { return }
             env.showMobileToast(loc == nil ? "已恢复自动定位" : "天气位置已保存", style: .success)
             locations = []
             keyword = ""
-            onChanged()
+            dismiss()
+            NotificationCenter.default.post(name: .ihomyWeatherLocationChanged, object: env.session.familyScopeKey)
         } catch {
             locationError = apiMessage(error)
         }

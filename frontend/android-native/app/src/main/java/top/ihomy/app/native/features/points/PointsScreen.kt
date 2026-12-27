@@ -5,7 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,20 +32,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.core.auth.SessionState
 import top.ihomy.app.nativeclient.core.design.EmptyState
 import top.ihomy.app.nativeclient.core.design.EpAdaptiveGrid
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpCard
+import top.ihomy.app.nativeclient.core.design.EpGlyph
+import top.ihomy.app.nativeclient.core.design.EpIconAction
 import top.ihomy.app.nativeclient.core.design.EpConfirmDialog
 import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.EpField
@@ -72,16 +81,25 @@ fun PointsScreen(
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
 ) {
+    val session by LocalEnvironment.current.session.state.collectAsState()
+    val user = (session as? SessionState.Authenticated)?.user
+    // 家庭兑换记录和操作弹窗不得在切换账号、家庭或角色后保留。
+    key(user?.id, user?.familyId, user?.role) {
+        PointsContent(onBack, session is SessionState.Authenticated, user?.role == "OWNER")
+    }
+}
+
+@Composable
+private fun PointsContent(onBack: () -> Unit, loggedIn: Boolean, isOwner: Boolean) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isTablet = device.isTablet
-    val loggedIn = env.session.isLoggedIn
-    val isOwner = env.session.isOwner
-
-    var stats by remember { mutableStateOf(PointsStats()) }
+    var stats by remember { mutableStateOf<PointsStats?>(null) }
+    var statsError by remember { mutableStateOf<String?>(null) }
+    var ordersError by remember { mutableStateOf<String?>(null) }
     var checkingIn by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -112,8 +130,19 @@ fun PointsScreen(
     }
 
     LaunchedEffect(loggedIn, refreshKey) {
+        if (!loggedIn) return@LaunchedEffect
+        statsError = null
+        try {
+            stats = env.api.get<PointsStats>("/points/stats")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            statsError = (e as? ApiError)?.userMessage ?: "积分概览加载失败"
+        }
+    }
+
+    LaunchedEffect(loggedIn, refreshKey) {
         if (!loggedIn) {
-            stats = PointsStats()
             products = emptyList()
             loadError = null
             loading = false
@@ -122,12 +151,9 @@ fun PointsScreen(
         loading = true
         loadError = null
         try {
-            stats = env.api.get<PointsStats>("/points/stats")
-        } catch (_: Exception) {
-            // 概览失败不阻塞商品列表
-        }
-        try {
             products = env.api.get<List<PointsProduct>>("/points/products")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             loadError = (e as? ApiError)?.userMessage ?: "商品加载失败"
         } finally {
@@ -141,30 +167,37 @@ fun PointsScreen(
             return@LaunchedEffect
         }
         loadingOrders = true
+        ordersError = null
         try {
             orders = if (isOwner) {
                 env.api.get<List<PointsOrder>>("/points/orders/all")
             } else {
                 env.api.get<List<PointsOrder>>("/points/orders")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            toast((e as? ApiError)?.userMessage ?: "兑换记录加载失败")
+            ordersError = (e as? ApiError)?.userMessage ?: "兑换记录加载失败"
         } finally {
             loadingOrders = false
         }
     }
 
     fun doCheckin() {
-        if (checkingIn) return
+        val current = stats ?: return
+        if (!loggedIn || checkingIn || current.checkedToday || statsError != null) return
         checkingIn = true
         scope.launch {
             try {
                 val r = env.api.post<CheckinResult>("/points/checkin")
+                stats = current.copy(checkedToday = true, balance = r.balance, streak = r.streak)
                 toast("签到成功，获得 ${r.points} 积分（连续 ${r.streak} 天）")
                 if (r.achievements.isNotEmpty()) {
                     toast("解锁 ${r.achievements.size} 个新成就")
                 }
                 refreshKey++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "签到失败")
             } finally {
@@ -185,15 +218,15 @@ fun PointsScreen(
     }
 
     fun saveProduct() {
-        if (saving) return
+        if (!isOwner || saving) return
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
             toast("请填写商品名")
             return
         }
-        val pointsValue = points.toIntOrNull()?.coerceAtLeast(1) ?: 1
-        val stockValue = stock.toIntOrNull() ?: -1
-        val perLimitValue = perLimit.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        val pointsValue = points.toIntOrNull()?.takeIf { it > 0 } ?: return toast("积分须为正整数")
+        val stockValue = stock.toIntOrNull()?.takeIf { it >= -1 } ?: return toast("库存须为 -1 或非负整数")
+        val perLimitValue = perLimit.toIntOrNull()?.takeIf { it >= 0 } ?: return toast("每人限兑须为非负整数")
         saving = true
         scope.launch {
             try {
@@ -201,7 +234,7 @@ fun PointsScreen(
                     name = cleanName,
                     icon = icon.trim().ifBlank { null },
                     points = pointsValue,
-                    stock = stockValue.coerceAtLeast(-1),
+                    stock = stockValue,
                     perLimit = perLimitValue,
                     enabled = if (enabled) 1 else 0,
                 )
@@ -213,6 +246,8 @@ fun PointsScreen(
                 toast("保存成功")
                 editorVisible = false
                 refreshKey++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "保存失败")
             } finally {
@@ -223,7 +258,7 @@ fun PointsScreen(
 
     fun doRedeem() {
         val target = redeemTarget ?: return
-        if (redeeming) return
+        if (!loggedIn || redeeming || target.soldOut) return
         redeeming = true
         scope.launch {
             try {
@@ -231,6 +266,8 @@ fun PointsScreen(
                 toast("兑换成功，快去使用吧")
                 redeemTarget = null
                 refreshKey++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "兑换失败")
             } finally {
@@ -241,7 +278,7 @@ fun PointsScreen(
 
     fun doOff() {
         val target = offTarget ?: return
-        if (offBusy) return
+        if (!isOwner || offBusy) return
         offBusy = true
         scope.launch {
             try {
@@ -249,6 +286,8 @@ fun PointsScreen(
                 toast("已下架")
                 offTarget = null
                 refreshKey++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "下架失败")
             } finally {
@@ -258,13 +297,16 @@ fun PointsScreen(
     }
 
     fun markTaken(order: PointsOrder) {
-        if (takingId != null) return
+        if (!isOwner || takingId != null || order.status != "PENDING") return
         takingId = order.id
         scope.launch {
             try {
                 env.api.put<Unit>("/points/orders/${order.id}/taken")
+                orders = orders.map { if (it.id == order.id) it.copy(status = "REDEEMED") else it }
                 toast("已核销")
                 refreshKey++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "核销失败")
             } finally {
@@ -276,17 +318,20 @@ fun PointsScreen(
     EpScaffold(
         title = "积分商城",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/points",
         onRefresh = { refreshKey++ },
     ) {
         if (loggedIn) {
-            CheckinCard(
-                stats = stats,
-                checkingIn = checkingIn,
-                iconOnlyButton = !isTablet,
-                onCheckin = { doCheckin() },
-            )
+            val current = stats
+            when {
+                statsError != null -> ErrorState(message = statsError.orEmpty(), onRetry = { refreshKey++ })
+                current != null -> CheckinCard(
+                    stats = current,
+                    checkingIn = checkingIn,
+                    iconOnlyButton = !isTablet,
+                    onCheckin = ::doCheckin,
+                )
+                else -> LoadingState()
+            }
         }
 
         EpTabs(
@@ -305,8 +350,8 @@ fun PointsScreen(
             ) {
                 EpTabletToolbarActions(
                     title = "积分商城",
-                    webPath = "/points",
-                    onOpenWeb = onOpenWeb,
+                    webPath = null,
+                    onOpenWeb = null,
                     onRefresh = { refreshKey++ },
                 )
                 Spacer(Modifier.weight(1f))
@@ -316,7 +361,6 @@ fun PointsScreen(
                             text = "上架商品",
                             onClick = { openEditor(null) },
                             kind = EpButtonKind.Primary,
-                            plain = true,
                         )
                     }
                 }
@@ -344,8 +388,9 @@ fun PointsScreen(
                     }
                     EpAdaptiveGrid(
                         items = products,
-                        minCellWidth = if (isTablet) 180.dp else 130.dp,
+                        minCellWidth = 180.dp,
                         spacing = 16.dp,
+                        fixedColumns = if (LocalConfiguration.current.screenWidthDp <= 768) 2 else null,
                     ) { card(it) }
                 }
             }
@@ -353,6 +398,7 @@ fun PointsScreen(
             when {
                 !loggedIn -> EmptyState("登录后即可使用积分商城")
                 loadingOrders && orders.isEmpty() -> LoadingState()
+                ordersError != null -> ErrorState(message = ordersError.orEmpty(), onRetry = { refreshKey++ })
                 orders.isEmpty() -> EmptyState("还没有兑换记录")
                 else -> {
                     val table: @Composable () -> Unit = {
@@ -366,7 +412,6 @@ fun PointsScreen(
                                 if (isOwner) add("操作" to 0.8f)
                             },
                             rowCount = orders.size,
-                            modifier = if (isTablet) Modifier else Modifier.width(640.dp),
                         ) { index ->
                             val order = orders[index]
                             Text(
@@ -414,7 +459,7 @@ fun PointsScreen(
                                             onClick = { markTaken(order) },
                                             kind = EpButtonKind.Success,
                                             small = true,
-                                            enabled = takingId != order.id,
+                                            enabled = takingId == null,
                                             loading = takingId == order.id,
                                         )
                                     }
@@ -422,10 +467,13 @@ fun PointsScreen(
                             }
                         }
                     }
-                    if (isTablet) {
-                        table()
-                    } else {
-                        Column(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val minWidth = if (isOwner) 700.dp else 520.dp
+                        if (maxWidth < minWidth) {
+                            Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                                Box(Modifier.width(minWidth)) { table() }
+                            }
+                        } else {
                             table()
                         }
                     }
@@ -463,6 +511,7 @@ fun PointsScreen(
                     value = name,
                     onValueChange = { name = it },
                     placeholder = "如：洗碗券、陪伴券",
+                    maxLength = 50,
                     clearable = true,
                 )
             }
@@ -630,6 +679,7 @@ private fun CheckinCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProductCard(
     product: PointsProduct,
@@ -684,10 +734,11 @@ private fun ProductCard(
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 EpButton(
                     text = "兑换",
@@ -697,12 +748,7 @@ private fun ProductCard(
                     enabled = product.enabled == 1 && !product.soldOut,
                 )
                 if (owner) {
-                    EpButton(
-                        text = "编辑",
-                        onClick = onEdit,
-                        kind = EpButtonKind.Text,
-                        small = true,
-                    )
+                    EpIconAction(EpGlyph.Edit, "编辑", onEdit)
                     EpButton(
                         text = "下架",
                         onClick = onOff,

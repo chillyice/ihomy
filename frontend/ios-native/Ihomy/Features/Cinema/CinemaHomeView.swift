@@ -72,8 +72,7 @@ struct CinemaHomeView: View {
 
     // 同步 / 刷新映射
     @State private var showSync = false
-    @State private var refreshingMap = false
-    @State private var refreshMapTask: Task<Void, Never>?
+    private var refreshingMap: Bool { CinemaSyncBackground.shared.isRefreshing(.video, env: env) }
 
     // 想看
     @State private var wishes: [CinemaWishItem] = []
@@ -138,7 +137,8 @@ struct CinemaHomeView: View {
                 break
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .cinemaSyncFinished)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .cinemaSyncFinished)) { notification in
+            guard (notification.object as? String) == CinemaSyncTarget.video.rawValue else { return }
             Task { await loadVideos() }
         }
         .sheet(item: $mediaPlayerItem) { item in
@@ -216,9 +216,6 @@ struct CinemaHomeView: View {
             Button("取消", role: .cancel) { pendingDeleteWish = nil }
         } message: { wish in
             Text("确认删除想看「\(wish.displayTitle)」？")
-        }
-        .onDisappear {
-            refreshMapTask?.cancel()
         }
     }
 
@@ -441,10 +438,20 @@ struct CinemaHomeView: View {
 
     private func engineEmpty(title: String, showSettings: Bool) -> some View {
         let palette = self.palette
-        return VStack(spacing: 10) {
-            EmptyStateView(icon: "tv.slash", title: title)
+        return VStack(spacing: 20) {
+            Image(systemName: "shippingbox")
+                .resizable()
+                .symbolRenderingMode(.hierarchical)
+                .scaledToFit()
+                .foregroundStyle(palette.textTertiary.opacity(0.65))
+                .frame(width: 128, height: 128)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.system(size: 14))
+                .foregroundStyle(palette.textSecondary)
+                .multilineTextAlignment(.center)
             if showSettings {
-                NavigationLink(value: NativeRoute.settings) {
+                NavigationLink(value: NativeRoute.settingsSection("media")) {
                     Text("去配置")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.brandText)
@@ -455,7 +462,8 @@ struct CinemaHomeView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
     }
 
     private var mediaToolbar: some View {
@@ -708,7 +716,7 @@ struct CinemaHomeView: View {
                         }
                         if isOwner && hasMapped {
                             Button(refreshingMap ? "刷新中…" : "刷新映射") {
-                                Task { await refreshMap() }
+                                Task { await CinemaSyncBackground.shared.refresh(.video, env: env) }
                             }
                             .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                             .disabled(refreshingMap)
@@ -928,41 +936,6 @@ struct CinemaHomeView: View {
         } catch {
             env.showMobileToast(apiMessage(error), style: .error)
             await loadVideos()
-        }
-    }
-
-    @MainActor
-    private func refreshMap() async {
-        refreshingMap = true
-        defer { refreshingMap = false }
-        do {
-            let response: CinemaStorageMapResponse = try await env.api.post("/video/refresh", body: EmptyBody())
-            env.showMobileToast("刷新任务已开始，完成后自动刷新列表", style: .success)
-            guard let taskId = response.taskId, !taskId.isEmpty else {
-                await loadVideos()
-                return
-            }
-            refreshMapTask?.cancel()
-            refreshMapTask = Task { @MainActor in
-                while !Task.isCancelled {
-                    do {
-                        let progress: CinemaStorageProgress = try await env.api.get("/storage/sync/progress/\(taskId)")
-                        if progress.status == "DONE" {
-                            await loadVideos()
-                            return
-                        }
-                        if progress.status == "FAILED" {
-                            env.showMobileToast(progress.message ?? "刷新失败", style: .error)
-                            return
-                        }
-                    } catch {
-                        return
-                    }
-                    try? await Task.sleep(nanoseconds: 1_000_000_000)
-                }
-            }
-        } catch {
-            env.showMobileToast(apiMessage(error), style: .error)
         }
     }
 

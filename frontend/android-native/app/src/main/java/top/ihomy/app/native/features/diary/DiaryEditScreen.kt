@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.features.home.RecentActivityStore
 import top.ihomy.app.nativeclient.core.design.AudiencePicker
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
@@ -84,10 +85,8 @@ import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
-import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -164,6 +163,7 @@ fun DiaryEditScreen(
     val mode by env.themeStore.mode.collectAsState()
     val dusk = mode == ThemePalettes.DUSK
 
+    var authorId by remember(diaryId) { mutableStateOf(env.session.currentUserSnapshot()?.id) }
     var content by remember { mutableStateOf("") }
     var mood by remember { mutableStateOf("") }
     var weather by remember { mutableStateOf("") }
@@ -171,6 +171,12 @@ fun DiaryEditScreen(
     var time by remember { mutableStateOf(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))) }
     var visibility by remember { mutableStateOf("PRIVATE") }
     var saving by remember { mutableStateOf(false) }
+    var originalPhotos by remember(diaryId) { mutableStateOf(emptyList<String>()) }
+    var photos by remember(diaryId) { mutableStateOf(emptyList<String>()) }
+    var uploadingPhoto by remember(diaryId) { mutableStateOf(false) }
+    var ready by remember(diaryId) { mutableStateOf(!isEdit) }
+    var retry by remember(diaryId) { mutableIntStateOf(0) }
+    var loadError by remember(diaryId) { mutableStateOf<String?>(null) }
 
     var shareDialog by remember { mutableStateOf(false) }
     var shareLoading by remember { mutableStateOf(false) }
@@ -206,6 +212,8 @@ fun DiaryEditScreen(
                 audienceSelected = if (applyDefaults) defaults.targetFamilyIds else emptyList()
                 audienceCanShare = true
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             audienceCanShare = false
         } finally {
@@ -213,12 +221,23 @@ fun DiaryEditScreen(
         }
     }
 
-    LaunchedEffect(diaryId) {
+    LaunchedEffect(diaryId, retry) {
+        val generation = env.session.sessionGeneration
+        loadError = null
         if (isEdit && diaryId != null) {
+            ready = false
             try {
                 val d = env.api.get<DiaryItem>("/diary/$diaryId")
+                if (generation != env.session.sessionGeneration) return@LaunchedEffect
+                if (d.id != diaryId || !canEditDiary(d, env.session.currentUserSnapshot()?.id)) {
+                    loadError = "仅作者本人可以编辑这篇日记"
+                    return@LaunchedEffect
+                }
+                authorId = d.authorId
                 content = d.content.orEmpty()
                 controller.reset(parseDiaryDoodle(d.doodle))
+                originalPhotos = DiaryPhotos.decode(d.images)
+                photos = originalPhotos
                 mood = d.mood.orEmpty()
                 weather = d.weather.orEmpty()
                 val raw = d.createdAt.orEmpty()
@@ -226,16 +245,19 @@ fun DiaryEditScreen(
                 if (raw.length >= 16) time = raw.drop(11).take(5)
                 visibility = d.visibility?.takeIf { it.isNotBlank() } ?: "FAMILY"
                 if (visibility == "CIRCLE") loadAudience(diaryId, applyDefaults = false)
+                ready = generation == env.session.sessionGeneration
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 controller.reset(emptyList())
-                toast((e as? ApiError)?.userMessage ?: "加载失败")
+                loadError = (e as? ApiError)?.userMessage ?: "加载失败"
             }
         } else {
             controller.reset(emptyList())
             try {
                 val w = env.api.get<WeatherText>("/public/weather")
                 val text = w.text.orEmpty()
-                if (text.isNotBlank()) {
+                if (generation == env.session.sessionGeneration && weather.isBlank() && text.isNotBlank()) {
                     val match = DIARY_WEATHERS.firstOrNull { text.contains(it.second) || it.second.contains(text) }
                     weather = match?.first ?: ""
                 }
@@ -245,6 +267,7 @@ fun DiaryEditScreen(
     }
 
     fun openShare() {
+        if (saving || shareLoading || !ready) return
         shareDialog = true
         shareLoading = true
         scope.launch {
@@ -257,8 +280,10 @@ fun DiaryEditScreen(
     }
 
     fun confirmShare() {
+        if (shareLoading || !audienceCanShare || !ready) return
         shareDialog = false
         if (!isEdit || diaryId == null) return
+        shareLoading = true
         scope.launch {
             try {
                 val res = env.api.put<AudienceSaveResponse, AudiencePayload>(
@@ -270,18 +295,23 @@ fun DiaryEditScreen(
                 } else {
                     Toast.makeText(context, "保存成功", Toast.LENGTH_SHORT).show()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "保存失败")
+            } finally {
+                shareLoading = false
             }
         }
     }
 
     fun save() {
+        if (!ready || loadError != null || saving || uploadingPhoto || shareLoading) return
         if (content.trim().isEmpty()) {
             toast("请输入内容")
             return
         }
-        if (saving) return
+        val generation = env.session.sessionGeneration
         saving = true
         scope.launch {
             try {
@@ -292,6 +322,7 @@ fun DiaryEditScreen(
                     date = "$date $time",
                     visibility = visibility,
                     doodle = encodeDiaryDoodle(controller.strokes.value),
+                    images = DiaryPhotos.changes(photos, originalPhotos),
                 )
                 val picked: List<Long>? = if (audienceLoaded && audienceCanShare) {
                     if (needsAudience(visibility)) audienceSelected else emptyList()
@@ -305,6 +336,7 @@ fun DiaryEditScreen(
                     val created = env.api.post<CreatedId, DiaryPayload>("/diary", payload)
                     id = created.id
                 }
+                if (generation != env.session.sessionGeneration) return@launch
                 if (id != null && picked != null) {
                     try {
                         val res = env.api.put<AudienceSaveResponse, AudiencePayload>(
@@ -314,12 +346,21 @@ fun DiaryEditScreen(
                         if (picked.isNotEmpty() && res.targetCount == 0) {
                             toast("还没有勾选具体家庭，保存后仍然只有自家人能看到。")
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         toast("内容已保存，但分享没有设置成功")
                     }
                 }
+                if (generation != env.session.sessionGeneration) return@launch
                 toast("保存成功")
+                id?.takeIf { it > 0 }?.let {
+                    val excerpt = payload.content.orEmpty().trim().lineSequence().first().take(24)
+                    RecentActivityStore.record(context, env, generation, "DIARY", it.toString(), excerpt, authorId = authorId)
+                }
                 onSaved()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "保存失败")
             } finally {
@@ -328,22 +369,34 @@ fun DiaryEditScreen(
         }
     }
 
-    val title = if (isEdit) "编辑日记" else "写日记"
     val webPath = if (diaryId != null) "/diary/edit/$diaryId" else "/diary/edit"
 
     EpScaffold(
-        title = title,
+        title = if (isEdit) "编辑日记" else "写日记",
         onBack = onBack,
         onOpenWeb = onOpenWeb,
         webPath = webPath,
     ) {
+        if (loadError != null) {
+            top.ihomy.app.nativeclient.core.design.ErrorState(loadError.orEmpty(), onRetry = { retry++ })
+            return@EpScaffold
+        }
+        if (!ready) {
+            Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                top.ihomy.app.nativeclient.core.design.LoadingState()
+            }
+            return@EpScaffold
+        }
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val isTablet = LocalDeviceLayout.current.isTablet
             val layoutWidth = maxWidth.value
             val compactTray = !isTablet || layoutWidth < (DIARY_PAPER_W + 272 + 16).toFloat()
             val paperWidth = minOf(layoutWidth, DIARY_PAPER_W.toFloat()).coerceAtLeast(1f)
             val scale = if (paperWidth < DIARY_PAPER_W) paperWidth / DIARY_PAPER_W else 1f
-            val pages = max(1, ceil(measureDiaryLines(content) / DIARY_LINES_PER_PAGE.toDouble()).toInt())
+            val fontScale = LocalDensity.current.fontScale
+            val lines = remember(content, fontScale) { diaryTextLines(content, fontScale) }
+            val extent = remember(controller.strokes.value) { diaryDoodleExtentY(controller.strokes.value) }
+            val pages = diaryPaperCount(lines, extent, fontScale)
             val bodyPageCount = pages
             val wordCount = content.length
 
@@ -399,6 +452,10 @@ fun DiaryEditScreen(
                     onOpenShare = { openShare() },
                     onSave = { save() },
                     saving = saving,
+                    photos = photos,
+                    uploading = uploadingPhoto,
+                    onUploading = { uploadingPhoto = it },
+                    onPhotos = { photos = it },
                 )
             }
 
@@ -595,7 +652,7 @@ fun DiaryEditScreen(
                     onClick = { confirmShare() },
                     kind = EpButtonKind.Primary,
                     dialog = true,
-                    enabled = audienceCanShare,
+                    enabled = audienceCanShare && !shareLoading,
                 )
             },
         ) {
@@ -646,6 +703,10 @@ private fun DiaryPaperColumn(
     onOpenShare: () -> Unit,
     onSave: () -> Unit,
     saving: Boolean,
+    photos: List<String>,
+    uploading: Boolean,
+    onUploading: (Boolean) -> Unit,
+    onPhotos: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(14.dp)
@@ -676,7 +737,7 @@ private fun DiaryPaperColumn(
                     .drawBehind {
                         val h = size.height
                         if (palette.isWarm) {
-                            val m = Color(0xFFB96058).copy(alpha = 0.30f)
+                            val m = palette.danger.copy(alpha = 0.30f)
                             drawRect(m, topLeft = Offset(13.dp.toPx(), 0f), size = Size(1.dp.toPx(), h))
                             drawRect(m, topLeft = Offset(17.dp.toPx(), 0f), size = Size(1.dp.toPx(), h))
                         } else {
@@ -896,40 +957,52 @@ private fun DiaryPaperColumn(
             }
         }
 
-        // 页脚控件(不参与纸张缩放)
-        Row(
+        // 页脚不随纸张缩放。空间不够时整组换行，让“私密”和保存始终可见。
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawBehind {
                     drawLine(palette.border, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
                 }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "$pages 页 · $wordCount 字",
-                color = palette.text2,
-                fontSize = 12.sp,
-            )
+            val compact = maxWidth < 430.dp
+            val stat = "${pages + DiaryPhotos.pageCount(photos)} 页 · $wordCount 字"
+            val sameLine = maxWidth >= ((stat.length * 9 + 132) * baseDensity.fontScale +
+                (if (compact) 105 else 155) + (if (visibility == "CIRCLE") 130 else 0)).dp
             FlowRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                VisibilityPickerButton(value = visibility, onChange = onVisibilityChange)
-                if (visibility == "CIRCLE") {
-                    EpButton(text = "分享给哪些家庭", onClick = onOpenShare, small = true)
-                }
-                EpButton(
-                    text = "保存",
-                    onClick = onSave,
-                    kind = EpButtonKind.Primary,
-                    loading = saving,
+                Text(
+                    text = stat,
+                    color = palette.text2,
+                    fontSize = 12.sp,
+                    modifier = if (sameLine) Modifier else Modifier.fillMaxWidth(),
                 )
+                FlowRow(
+                    modifier = if (sameLine) Modifier.weight(1f) else Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    VisibilityPickerButton(value = visibility, onChange = onVisibilityChange, compact = compact)
+                    if (visibility == "CIRCLE") {
+                        EpButton(text = "分享给哪些家庭", onClick = onOpenShare, small = true)
+                    }
+                    EpButton(
+                        text = "保存",
+                        onClick = onSave,
+                        kind = EpButtonKind.Primary,
+                        loading = saving,
+                        enabled = !uploading,
+                    )
+                }
             }
         }
+        DiaryPhotoEditor(photos, saving, uploading, onUploading, onPhotos)
     }
 }
 

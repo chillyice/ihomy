@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -98,7 +99,10 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
+import androidx.core.view.doOnLayout
+import top.ihomy.app.nativeclient.BuildConfig
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.features.home.RecentActivityStore
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpDialog
@@ -182,6 +186,7 @@ fun LibraryReaderScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val loggedIn = env.session.isLoggedIn
+    val readerGeneration = remember(bookId) { env.session.sessionGeneration }
 
     val prefs = remember {
         context.getSharedPreferences(READER_PREFS, Context.MODE_PRIVATE)
@@ -309,7 +314,16 @@ fun LibraryReaderScreen(
 
     fun saveProgressNow() {
         if (!loggedIn || !restored || contentLoading || contentError || !contentSettled) return
-        val payload = progressPayload() ?: return
+        if (env.session.sessionGeneration != readerGeneration) return
+        val payload = progressPayload()
+        if (format in LIBRARY_READABLE_FORMATS) {
+            RecentActivityStore.record(
+                context, env, readerGeneration, "BOOK", bookId.toString(), book?.title.orEmpty(),
+                progress = payload?.progress,
+            )
+        }
+        // EPUB 未收到用户实际翻页事件时只记书名，保留 Web 端的原始 CFI。
+        if (payload == null) return
         env.scope.launch {
             try {
                 env.api.put<Unit, BorrowPayload>(
@@ -348,7 +362,7 @@ fun LibraryReaderScreen(
     }
 
     fun closeReader() {
-        saveProgressNow()
+        // 由下方 DisposableEffect 统一保存，避免关闭和页面卸载重复写入。
         onBack()
     }
 
@@ -742,6 +756,14 @@ fun LibraryReaderScreen(
         restored = true
     }
 
+    // 离线章节解析失败或 WebView 无法创建首屏时仍能重试或下载。
+    LaunchedEffect(epubServer, epubHtmlReady, epubRelocated, contentKey) {
+        if (epubHtmlReady && epubServer != null && !epubRelocated) {
+            delay(20_000)
+            if (!epubRelocated) contentError = true
+        }
+    }
+
     LaunchedEffect(epubSettingsJson, epubHtmlReady, epubServer) {
         if (format == "EPUB" && epubHtmlReady) {
             epubController.evaluate("window.ihomyApplySettings && window.ihomyApplySettings($epubSettingsJson);")
@@ -765,7 +787,7 @@ fun LibraryReaderScreen(
         epubRelocated,
     ) {
         if (
-            !loggedIn ||
+            !loggedIn || env.session.sessionGeneration != readerGeneration ||
             !restored ||
             !contentSettled ||
             contentLoading ||
@@ -1332,6 +1354,30 @@ private fun ReaderEmptyContent(
     }
 }
 
+/** 只为独立测试包检查实际章节，日志不含书名、位置、段落或网址。 */
+private fun confirmEpubFrame(view: WebView, dark: Boolean) {
+    if (!view.isAttachedToWindow || !view.isShown) return
+    view.evaluateJavascript(
+        """(() => {
+            const frame = document.getElementById('frame');
+            if (!frame || frame.clientHeight < 120 || frame.clientWidth < 120) return false;
+            if (getComputedStyle(frame).visibility !== 'visible') return false;
+            const body = frame.contentDocument?.body;
+            if (!body || !body.innerText.trim()) return false;
+            const range = frame.contentDocument.createRange();
+            range.selectNodeContents(body);
+            return [...range.getClientRects()].some(rect =>
+                rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < frame.clientHeight &&
+                rect.right > 0 && rect.left < frame.clientWidth);
+        })()""".trimIndent(),
+    ) { result ->
+        if (result == "true" && view.isAttachedToWindow) {
+            val mode = if (dark) "dusk" else "dawn"
+            android.util.Log.i("IhomyLayout", "${android.os.SystemClock.elapsedRealtime()} $mode /library/reader visible")
+        }
+    }
+}
+
 @Composable
 private fun EpubReaderView(
     server: EpubAssetServer,
@@ -1339,13 +1385,18 @@ private fun EpubReaderView(
     palette: Palette,
     onBridge: (EpubBridgeMessage) -> Unit,
 ) {
-    val context = LocalContext.current
     val bridgeState = rememberUpdatedState(onBridge)
+    val isDark = rememberUpdatedState(palette.isDark)
     val webViewHolder = remember { mutableStateOf<WebView?>(null) }
 
     AndroidView(
         factory = { ctx ->
             WebView(ctx).apply {
+                // 使用真实的阅读区约束。WRAP_CONTENT 在部分系统 WebView 会把百分比高度算为零。
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = false
                 settings.allowFileAccess = false
@@ -1391,6 +1442,9 @@ private fun EpubReaderView(
                                 openExternalUrl(ctx, message.url)
                             } else if (message.type == "relocate") {
                                 bridgeState.value(message)
+                                if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "top.ihomy.app.reviews26") {
+                                    confirmEpubFrame(hostView, isDark.value)
+                                }
                             }
                         }
                     }
@@ -1398,7 +1452,11 @@ private fun EpubReaderView(
                 controller.webView = this
                 controller.destroyed = false
                 webViewHolder.value = this
-                loadUrl("https://$EPUB_READER_HOST/$EPUB_READER_ENTRY")
+                doOnLayout {
+                    if (controller.webView === hostView && !controller.destroyed) {
+                        hostView.loadUrl("https://$EPUB_READER_HOST/$EPUB_READER_ENTRY")
+                    }
+                }
             }
         },
         update = { view ->

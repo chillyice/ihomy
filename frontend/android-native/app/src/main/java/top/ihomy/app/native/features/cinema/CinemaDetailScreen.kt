@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,7 +51,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -71,66 +69,10 @@ import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
 import java.util.Locale
 
-/**
- * 放映厅详情入口(对应 Web /cinema/:itemId -> CinemaDetail.vue)。
- * 媒体服务器作品使用字符串 ID,展示媒体库详情与播放;为兼容旧数据/本地视频深链,
- * 数字 ID 先探测媒体作品,不存在时退回本地视频详情。
- */
-@Composable
-fun CinemaDetailScreen(
-    itemId: Long,
-    onBack: () -> Unit,
-    onOpenWeb: (String, String) -> Unit,
-) {
-    val env = LocalEnvironment.current
-    val loggedIn = env.session.isLoggedIn
-    var mode by remember(itemId, loggedIn) {
-        mutableStateOf<String?>(if (!loggedIn) "media" else null)
-    }
-    LaunchedEffect(itemId, loggedIn) {
-        if (!loggedIn) {
-            mode = "media"
-            return@LaunchedEffect
-        }
-        val found = try {
-            env.api.get<CinemaMediaWork>("/media/works/$itemId")
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
-        mode = if (found) "media" else "video"
-    }
-    when (mode) {
-        "media" -> CinemaMediaDetailDialog(
-            itemId = itemId.toString(),
-            onBack = onBack,
-            onOpenWeb = onOpenWeb,
-        )
-        "video" -> LegacyCinemaVideoDetailScreen(
-            itemId = itemId,
-            onBack = onBack,
-            onOpenWeb = onOpenWeb,
-        )
-        else -> EpScaffold(
-            title = "作品详情",
-            onBack = onBack,
-            onOpenWeb = onOpenWeb,
-            webPath = "/cinema/$itemId",
-        ) {
-            LoadingState()
-        }
-    }
-}
-
-/**
- * 本地视频详情(兼容旧深链与 /video/{id}/play-url 直链):
- * 读取 /video/list 定位影片,展示元数据并播放。
- */
+/** 数字主键只属于家庭视频。媒体库 GUID 由 CinemaMediaDetailDialog 处理。 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LegacyCinemaVideoDetailScreen(
+fun CinemaDetailScreen(
     itemId: Long,
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
@@ -142,15 +84,16 @@ private fun LegacyCinemaVideoDetailScreen(
     val isTablet = LocalDeviceLayout.current.isTablet
     val loggedIn = env.session.isLoggedIn
 
-    var loading by remember { mutableStateOf(false) }
-    var loadError by remember { mutableStateOf(false) }
-    var item by remember { mutableStateOf<VideoItem?>(null) }
+    val generation = env.session.sessionGeneration
+    var loading by remember(itemId, generation) { mutableStateOf(loggedIn) }
+    var loadError by remember(itemId, generation) { mutableStateOf(false) }
+    var item by remember(itemId, generation) { mutableStateOf<VideoItem?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
 
-    var playLoading by remember { mutableStateOf(false) }
-    var playUrl by remember { mutableStateOf<String?>(null) }
+    var playLoading by remember(itemId, generation) { mutableStateOf(false) }
+    var playUrl by remember(itemId, generation) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(itemId, refreshKey, loggedIn) {
+    LaunchedEffect(itemId, refreshKey, loggedIn, generation) {
         if (!loggedIn) {
             item = null
             loading = false
@@ -162,6 +105,8 @@ private fun LegacyCinemaVideoDetailScreen(
         try {
             val list = env.api.get<List<VideoItem>>("/video/list")
             item = list.firstOrNull { it.id == itemId }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             item = null
             loadError = true
@@ -182,8 +127,10 @@ private fun LegacyCinemaVideoDetailScreen(
                 if (resolved.isNullOrBlank()) {
                     Toast.makeText(context, "获取播放地址失败", Toast.LENGTH_SHORT).show()
                 } else {
-                    playUrl = resolved
+                    if (env.session.sessionGeneration == generation) playUrl = resolved
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 Toast.makeText(context, "获取播放地址失败", Toast.LENGTH_SHORT).show()
             } finally {
@@ -223,7 +170,6 @@ private fun LegacyCinemaVideoDetailScreen(
             item == null -> EmptyState("作品不存在或已下架")
             else -> {
                 val v = item!!
-                val poster = AppConfig.fileUrl(v.poster)
                 val genres = splitGenres(v.genres)
                 val facts = buildList {
                     v.rating?.let { add("⭐ ${formatCinemaRating(it)}") }
@@ -250,11 +196,7 @@ private fun LegacyCinemaVideoDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(24.dp),
                         ) {
-                            PosterBox(
-                                poster = poster,
-                                title = v.title,
-                                modifier = Modifier.width(220.dp).height(330.dp),
-                            )
+                            CinemaPoster(v.poster, v.title, wide = true)
                             DetailMeta(
                                 video = v,
                                 genres = genres,
@@ -262,17 +204,13 @@ private fun LegacyCinemaVideoDetailScreen(
                                 credits = credits,
                                 playLoading = playLoading,
                                 onPlay = { play() },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).heightIn(min = WidePosterHeight),
                             )
                         }
                     } else {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            PosterBox(
-                                poster = poster,
-                                title = v.title,
-                                modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
-                            )
-                            Spacer(Modifier.height(16.dp))
+                            CinemaPoster(v.poster, v.title, wide = false)
+                            Spacer(Modifier.height(24.dp))
                             DetailMeta(
                                 video = v,
                                 genres = genres,
@@ -299,36 +237,6 @@ private fun LegacyCinemaVideoDetailScreen(
     }
 }
 
-@Composable
-private fun PosterBox(
-    poster: String?,
-    title: String,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(Color(0xFF1C2B3A)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (poster != null) {
-            AsyncImage(
-                model = poster,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Text(
-                text = "🎬",
-                color = Color.White.copy(alpha = 0.25f),
-                fontSize = 54.sp,
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailMeta(
@@ -341,6 +249,7 @@ private fun DetailMeta(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
+    val context = LocalContext.current
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -361,6 +270,9 @@ private fun DetailMeta(
                     color = palette.text2,
                     fontSize = 15.sp,
                 )
+            }
+            CinemaShareMenu(video.id.toString(), video.title, video.year, video.poster) { message ->
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
             sharedFromLabel(video.sharedFrom)?.let { label ->
                 Text(
@@ -419,6 +331,8 @@ private fun DetailMeta(
                 lineHeight = 24.sp,
             )
         }
+        // 对齐 Web 的 .actions { margin-top: auto }。长简介自然撑开，手机保持上下排列。
+        if (LocalDeviceLayout.current.isTablet) Spacer(Modifier.weight(1f))
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -486,7 +400,7 @@ internal fun PlaybackDialog(
                     .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                     .build(),
             )
-            val headers: Map<String, String> = if (!token.isNullOrBlank()) {
+            val headers: Map<String, String> = if (!token.isNullOrBlank() && AppConfig.isSiteUrl(url)) {
                 mapOf("Authorization" to "Bearer ${token.orEmpty()}")
             } else {
                 emptyMap()

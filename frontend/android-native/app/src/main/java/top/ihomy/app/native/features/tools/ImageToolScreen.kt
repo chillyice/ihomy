@@ -59,6 +59,7 @@ import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.SectionLabel
+import top.ihomy.app.nativeclient.core.design.EpSegmented
 import top.ihomy.app.nativeclient.core.design.ToolbarLeft
 import top.ihomy.app.nativeclient.core.design.ToolbarRight
 import top.ihomy.app.nativeclient.core.design.WebToolbar
@@ -682,7 +683,8 @@ fun ImageToolScreen(
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             WebToolbar {
                 ToolbarLeft {
-                    ToolSegmented(
+                    EpSegmented(
+                        toolbar = true,
                         options = listOf(
                             "compress" to "压缩",
                             "favicon" to "ICO 图标",

@@ -294,7 +294,7 @@ struct AssistantConversationView: View {
                         store.draft = String(value.prefix(4000))
                     }
                 }
-                .onKeyPress(.return) { press in
+                .onKeyPress(keys: [.return], phases: .down) { press in
                     if press.modifiers.contains(.shift) {
                         return .ignored
                     }

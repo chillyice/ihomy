@@ -2,6 +2,14 @@ package top.ihomy.app.nativeclient.features.auth
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +37,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -41,13 +60,14 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
-import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.EpTabs
+import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.design.EpTag
 import top.ihomy.app.nativeclient.core.design.EpTagKind
 import top.ihomy.app.nativeclient.core.design.LocalPalette
@@ -98,6 +118,18 @@ private fun parseSections(raw: JsonArray): List<AgreementSection> =
 internal suspend fun fetchPolicy(http: HttpClient): PrivacyPolicy {
     val root = decodeEnvelopeData<JsonElement>(http.get("/public/store/policy")) as? JsonObject
         ?: throw IllegalStateException("invalid policy")
+    return parsePrivacyPolicy(root)
+}
+
+/** 登录校验只相信当前账号的服务端结果，且只认布尔值 true。 */
+internal fun pendingAgreement(data: JsonObject, expectedUserId: Long?): PrivacyPolicy? {
+    val subject = (data["userId"] as? JsonPrimitive)?.longOrNull
+    require(subject != null && subject > 0 && (expectedUserId == null || subject == expectedUserId))
+    val policy = parsePrivacyPolicy(data["policy"] as? JsonObject ?: error("invalid policy"))
+    return policy.takeUnless { data["accepted"] == JsonPrimitive(true) }
+}
+
+private fun parsePrivacyPolicy(root: JsonObject): PrivacyPolicy {
     val agreement = root["agreement"] as? JsonObject
         ?: throw IllegalStateException("invalid policy")
     val version = agreement.str("version").orEmpty()
@@ -118,6 +150,8 @@ internal suspend fun fetchPolicy(http: HttpClient): PrivacyPolicy {
     val dedicated = (root["dedicated"] as? JsonPrimitive)?.let { primitive ->
         primitive.booleanOrNull ?: (primitive.contentOrNull == "1" || primitive.contentOrNull == "true")
     } ?: false
+    val sections = mapOf("zh-CN" to parseSections(zhRaw), "en" to parseSections(enRaw))
+    require(sections.values.all { group -> group.isNotEmpty() && group.all { it.title.isNotBlank() && it.paragraphs.any(String::isNotBlank) } })
     return PrivacyPolicy(
         region = root.str("region").orEmpty(),
         backupDays = root.str("backupDays").orEmpty(),
@@ -126,10 +160,7 @@ internal suspend fun fetchPolicy(http: HttpClient): PrivacyPolicy {
         agreement = PolicyAgreement(
             version = version,
             edition = edition,
-            sections = mapOf(
-                "zh-CN" to parseSections(zhRaw),
-                "en" to parseSections(enRaw),
-            ),
+            sections = sections,
         ),
     )
 }
@@ -138,6 +169,10 @@ internal suspend fun fetchPolicy(http: HttpClient): PrivacyPolicy {
 private suspend fun fetchReceiptStatus(http: HttpClient, receipt: String): String {
     val body = buildJsonObject { put("receipt", receipt) }.toString()
     val data = decodeEnvelopeData<JsonElement>(http.postJson("/public/store/receipt", body))
+    return parseReceiptStatus(data)
+}
+
+internal fun parseReceiptStatus(data: JsonElement): String {
     val status = when (data) {
         is JsonPrimitive -> data.contentOrNull
         is JsonObject -> data.str("status") ?: data.str("state")
@@ -167,7 +202,7 @@ private fun removeLocalReceipt(context: Context, key: String) {
     receiptPrefs(context).edit().remove(key).apply()
 }
 
-private fun receiptStatusLabel(status: String): String = when (status.uppercase()) {
+internal fun receiptStatusLabel(status: String): String = when (status.uppercase()) {
     "UNKNOWN" -> "回执无效或已过期"
     "PENDING" -> "等待复核或回应"
     "COMPLETED" -> "注销已完成"
@@ -182,7 +217,7 @@ private fun receiptStatusLabel(status: String): String = when (status.uppercase(
 }
 
 @Composable
-private fun AgreementContent(policy: PrivacyPolicy) {
+internal fun AgreementContent(policy: PrivacyPolicy) {
     val palette = LocalPalette.current
     val sections = policy.agreement.sections["zh-CN"]?.takeIf { it.isNotEmpty() }
         ?: policy.agreement.sections["en"].orEmpty()
@@ -234,12 +269,73 @@ private fun AgreementContent(policy: PrivacyPolicy) {
     }
 }
 
+/** Web 的 dialog-md 最大 520 × 520。固定标题与页签，只让正文滚动。 */
+@Composable
+private fun AuthPolicyDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    page: String = "agreement",
+    tabs: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(14.dp)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(if (palette.isDark) 0.5f else 0.27f) }
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val top = maxHeight * 0.12f
+            val limit = minOf(520.dp, maxHeight - top - minOf(32.dp, maxHeight * 0.06f))
+            Box(Modifier.matchParentSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } })
+            Column(
+                modifier = Modifier.padding(top = top).padding(horizontal = 16.dp)
+                    .widthIn(max = 520.dp).fillMaxWidth().heightIn(max = limit)
+                    .shadow(18.dp, shape).clip(shape).background(palette.card)
+                    .border(1.dp, palette.border, shape)
+                    .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                val headerBackground = if (palette.isWarm) Modifier.paperGround(palette) else Modifier
+                Row(
+                    modifier = Modifier.fillMaxWidth().then(headerBackground)
+                        .padding(start = 20.dp, end = 6.dp, top = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, color = palette.primary, fontSize = 15.sp, lineHeight = 22.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
+                    Box(
+                        Modifier.size(44.dp).clickable(role = Role.Button, onClickLabel = "关闭", onClick = onDismiss)
+                            .semantics { contentDescription = "关闭" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("✕", color = palette.text2, fontSize = 15.sp)
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+                tabs?.invoke()
+                val scroll = androidx.compose.runtime.key(page) { rememberScrollState() }
+                Column(
+                    Modifier.fillMaxWidth().weight(1f, fill = false)
+                        .verticalScroll(scroll)
+                        .padding(start = 20.dp, end = 20.dp, top = if (tabs == null) 15.dp else 0.dp, bottom = 20.dp),
+                ) {
+                    content()
+                }
+                if (footer != null) {
+                    Box(Modifier.fillMaxWidth().padding(end = 20.dp, bottom = 18.dp), contentAlignment = Alignment.CenterEnd) {
+                        footer()
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun AgreementPreviewDialog(policy: PrivacyPolicy, onDismiss: () -> Unit) {
-    EpDialog(
+    AuthPolicyDialog(
         title = "隐私协议",
         onDismiss = onDismiss,
-        width = 540.dp,
         footer = {
             EpButton(
                 text = "返回注册",
@@ -282,17 +378,17 @@ internal fun RegistrationAgreementSection(
                         modifier = Modifier
                             .height(36.dp)
                             .clip(shape)
-                            .epClickable(enabled = enabled) { onCheckedChange(!checked) },
+                            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(17.dp)
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(if (checked) palette.leafInk else Color.Transparent)
+                                .background(if (checked) palette.leafInk else if (palette.isDark) palette.card2 else Color.White)
                                 .border(
                                     1.dp,
-                                    if (checked) palette.leafInk else palette.border,
+                                    if (checked) palette.leafInk else palette.text3,
                                     RoundedCornerShape(4.dp),
                                 ),
                             contentAlignment = Alignment.Center,
@@ -390,6 +486,7 @@ internal fun RegistrationAgreementSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LoginPrivacyDialog(onDismiss: () -> Unit) {
     val env = LocalEnvironment.current
@@ -426,19 +523,19 @@ internal fun LoginPrivacyDialog(onDismiss: () -> Unit) {
 
     LaunchedEffect(Unit) { loadPolicy() }
 
-    EpDialog(
+    AuthPolicyDialog(
         title = "隐私协议与注销进度",
         onDismiss = onDismiss,
-        width = 720.dp,
+        page = tab,
+        tabs = {
+            EpTabs(
+                tabs = listOf("policy" to "隐私协议", "receipt" to "查询注销进度"),
+                selected = tab,
+                onSelect = { tab = it },
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        },
     ) {
-        EpTabs(
-            tabs = listOf(
-                "policy" to "隐私协议",
-                "receipt" to "查询注销进度",
-            ),
-            selected = tab,
-            onSelect = { tab = it },
-        )
         if (tab == "policy") {
             val currentPolicy = policy
             when {
@@ -473,6 +570,7 @@ internal fun LoginPrivacyDialog(onDismiss: () -> Unit) {
         } else {
             val currentReceipt = receipt
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("查询注销进度", color = palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 if (receiptError != null) {
                     Text(
                         text = receiptError.orEmpty(),
@@ -492,16 +590,16 @@ internal fun LoginPrivacyDialog(onDismiss: () -> Unit) {
                     if (receiptStatus.isNotBlank()) {
                         EpTag(text = receiptStatusLabel(receiptStatus), kind = EpTagKind.Info)
                     }
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         EpButton(
                             text = "移除本机回执",
                             onClick = {
                                 if (!receiptBusy) {
                                     removeLocalReceipt(context, currentReceipt.key)
-                                    receipt = null
+                                    receipt = findLocalReceipt(context)
                                     receiptStatus = ""
                                     receiptError = null
                                 }
@@ -514,6 +612,7 @@ internal fun LoginPrivacyDialog(onDismiss: () -> Unit) {
                             onClick = {
                                 if (!receiptBusy) {
                                     receiptBusy = true
+                                    receiptStatus = ""
                                     receiptError = null
                                     scope.launch {
                                         try {

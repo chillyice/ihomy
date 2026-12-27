@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +74,7 @@ import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.SectionLabel
+import top.ihomy.app.nativeclient.core.design.EpSegmented
 import top.ihomy.app.nativeclient.core.design.ToolbarLeft
 import top.ihomy.app.nativeclient.core.design.ToolbarRight
 import top.ihomy.app.nativeclient.core.design.WebToolbar
@@ -738,7 +740,11 @@ fun PdfConverterScreen(
             val out = ArrayList<PdfTextPage>()
             var session: PdfTextSession? = null
             try {
-                session = withContext(Dispatchers.IO) { PdfTextSession(loaded.cacheFile) }
+                session = withContext(Dispatchers.IO) {
+                    // API 35 起走系统取字。旧版只在用户实际选择取字时加载 PdfBox 的资源。
+                    if (Build.VERSION.SDK_INT < 35) PDFBoxResourceLoader.init(context.applicationContext)
+                    PdfTextSession(loaded.cacheFile)
+                }
                 for ((idx, pageNo) in pages.withIndex()) {
                     if (cancelRequested) break
                     val extractor = session
@@ -948,7 +954,8 @@ fun PdfConverterScreen(
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             WebToolbar {
                 ToolbarLeft {
-                    ToolSegmented(
+                    EpSegmented(
+                        toolbar = true,
                         options = listOf(
                             "pdf2img" to "PDF 转图片",
                             "img2pdf" to "图片转 PDF",
@@ -1072,7 +1079,7 @@ fun PdfConverterScreen(
                             if (tab == "pdf2img") {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     ToolFieldLabel("输出格式")
-                                    ToolSegmented(
+                                    EpSegmented(
                                         options = listOf("png" to "PNG", "jpeg" to "JPEG"),
                                         selected = imgFormat,
                                         onSelect = { imgFormat = it },

@@ -11,4 +11,15 @@
         GROUP BY family_id
     </select>
 
+    <!-- id 全表自增，不同家庭的消息交错写入。上限与各房间的最新消息摘要保持一致。 -->
+    <select id="countUnreadByRoom" resultType="map">
+        SELECT family_id AS familyId, COUNT(*) AS unread
+        FROM family_chat_message
+        WHERE
+        <foreach collection="ranges" item="r" separator=" OR ">
+            (family_id = #{r.familyId} AND id &gt; #{r.afterId} AND id &lt;= #{r.lastId})
+        </foreach>
+        GROUP BY family_id
+    </select>
+
 </mapper>

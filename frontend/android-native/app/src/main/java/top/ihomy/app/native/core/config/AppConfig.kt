@@ -1,5 +1,7 @@
 package top.ihomy.app.nativeclient.core.config
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
 import top.ihomy.app.nativeclient.BuildConfig
 
 /**
@@ -11,6 +13,8 @@ object AppConfig {
     val webOrigin: String = apiBase.removeSuffix("/api").trimEnd('/')
     val appVersion: String = BuildConfig.IHOMY_VERSION_NAME
     val appVersionCode: Int = BuildConfig.IHOMY_VERSION_CODE
+
+    fun isSiteUrl(url: String): Boolean = sameSiteOrigin(url, webOrigin)
 
     /** 把服务端返回的 /files/... 等相对地址补成完整 URL */
     fun fileUrl(path: String?): String? {
@@ -25,4 +29,12 @@ object AppConfig {
         val clean = route.trimStart('/')
         return "$webOrigin/$clean"
     }
+}
+
+/** 文件字段可能包含第三方绝对地址。只把站点凭证交给同协议、主机和端口。 */
+internal fun sameSiteOrigin(url: String, origin: String): Boolean {
+    val target = url.toHttpUrlOrNull() ?: return false
+    val site = origin.toHttpUrlOrNull() ?: return false
+    return target.scheme == site.scheme && target.host == site.host && target.port == site.port &&
+        target.username.isEmpty() && target.password.isEmpty()
 }

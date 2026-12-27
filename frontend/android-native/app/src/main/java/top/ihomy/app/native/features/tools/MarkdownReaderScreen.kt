@@ -2016,8 +2016,8 @@ fun MarkdownReaderScreen(
                         .width(240.dp)
                         .height(32.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8))
-                        .border(1.dp, if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0), RoundedCornerShape(10.dp))
+                        .background(palette.card)
+                        .border(1.dp, palette.border, RoundedCornerShape(10.dp))
                         .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {

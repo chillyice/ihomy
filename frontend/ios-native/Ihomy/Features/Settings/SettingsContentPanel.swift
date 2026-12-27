@@ -41,7 +41,11 @@ struct SettingsWeatherCredential: Decodable, Identifiable {
     }
 }
 
-private struct SettingsWeatherRegionRequest: Encodable {
+extension Notification.Name {
+    static let ihomyWeatherLocationChanged = Notification.Name("ihomy.weather.locationChanged")
+}
+
+struct SettingsWeatherRegionRequest: Encodable {
     let weatherCity: String?
     let weatherLat: Double?
     let weatherLng: Double?
@@ -142,11 +146,11 @@ struct SettingsContentPanel: View {
 
     var body: some View {
         let palette = env.theme.palette
-        LazyVStack(alignment: .leading, spacing: 14) {
-            dailyCard(palette: palette)
+        VStack(alignment: .leading, spacing: 14) {
+            dailyCard(palette: palette).id("daily")
             layoutCard(palette: palette)
             if canManageFamily {
-                weatherRegionCard(palette: palette)
+                weatherRegionCard(palette: palette).id("weather")
                 weatherCredCard(palette: palette)
             }
         }
@@ -352,18 +356,22 @@ struct SettingsContentPanel: View {
     }
 
     private func saveRegion(city: String?, lat: Double?, lng: Double?) async {
-        guard !savingWeather else { return }
+        guard !savingWeather, canManageFamily else { return }
+        let generation = env.session.sessionGeneration
         savingWeather = true
         weatherError = nil
         defer { savingWeather = false }
         do {
             let request = SettingsWeatherRegionRequest(weatherCity: city, weatherLat: lat, weatherLng: lng)
             let _: FamilyInfo = try await env.api.put("/family", body: request)
+            guard generation == env.session.sessionGeneration else { return }
+            NotificationCenter.default.post(name: .ihomyWeatherLocationChanged, object: env.session.familyScopeKey)
             weatherCity = city ?? ""
             weatherLat = lat
             weatherLng = lng
             weatherInfo = "天气地区已更新"
         } catch {
+            guard generation == env.session.sessionGeneration else { return }
             weatherError = apiMessage(error)
         }
     }
@@ -503,7 +511,7 @@ struct SettingsContentPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let weatherError {
-                        ErrorBanner(message: weatherError) { weatherError = nil }
+                        ErrorBanner(message: weatherError) { self.weatherError = nil }
                     }
                     SettingsFormLabel(text: "凭证名称")
                     TextField("如:Windows 测试 / Linux 生产", text: $credForm.name)
@@ -633,7 +641,7 @@ private struct SettingsWeatherLocationPicker: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if let errorText {
-                        ErrorBanner(message: errorText) { errorText = nil }
+                        ErrorBanner(message: errorText) { self.errorText = nil }
                     }
                     HStack(spacing: 8) {
                         TextField("搜索城市名(如:济南)", text: $keyword)

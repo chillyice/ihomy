@@ -839,7 +839,7 @@ struct QuickRecordView: View {
         let sync = prefSync ?? WarmPrefSync()
         prefSync = sync
         sync.environment = env
-        if let raw = UserDefaults.standard.string(forKey: Self.localKey) {
+        if let raw = sync.readPref(Self.localKey) {
             items = Self.parseItems(raw)
         } else {
             items = Self.defaultItems
@@ -1111,11 +1111,12 @@ struct QuickRecordView: View {
 
     private func persistPresets() {
         guard let data = try? JSONEncoder().encode(items), let json = String(data: data, encoding: .utf8) else { return }
-        if let sync = prefSync {
-            sync.writePref(localKey: Self.localKey, serverKey: Self.serverKey, value: json)
-        } else {
-            UserDefaults.standard.set(json, forKey: Self.localKey)
+        let sync = prefSync ?? WarmPrefSync()
+        if prefSync == nil {
+            sync.environment = env
+            prefSync = sync
         }
+        sync.writePref(localKey: Self.localKey, serverKey: Self.serverKey, value: json)
     }
 
     // MARK: - 预设存储

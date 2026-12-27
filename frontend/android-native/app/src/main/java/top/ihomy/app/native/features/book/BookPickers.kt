@@ -24,12 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpDialog
+import top.ihomy.app.nativeclient.core.design.EpDateTimeField
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
 import java.time.YearMonth
@@ -85,31 +85,12 @@ internal fun BookDateField(
 ) {
     val palette = LocalPalette.current
     val context = LocalContext.current
-    val shape = RoundedCornerShape(10.dp)
-    val inputBg = if (palette.isDark) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.04f) else androidx.compose.ui.graphics.Color(0xFFFDFBF8)
-    val borderColor = if (palette.isDark) {
-        androidx.compose.ui.graphics.Color(0xFFE8DCC8).copy(alpha = 0.12f)
-    } else {
-        androidx.compose.ui.graphics.Color(0xFFE4DDD0)
-    }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(38.dp)
-            .clip(shape)
-            .background(inputBg, shape)
-            .border(1.dp, borderColor, shape)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    EpDateTimeField(
+        value = value,
+        placeholder = placeholder,
+        modifier = modifier,
+        onClick = { openBookDatePicker(context, value.ifBlank { todayStr() }, minIso, maxIso, onChange) },
     ) {
-        Text(
-            text = value.takeIf { it.isNotBlank() } ?: placeholder,
-            color = if (value.isNotBlank()) palette.text else palette.text3,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
         if (optional && value.isNotBlank()) {
             Box(
                 modifier = Modifier
@@ -120,16 +101,6 @@ internal fun BookDateField(
                 Text(text = "清除", color = palette.text3, fontSize = 12.sp)
             }
             Spacer(Modifier.width(4.dp))
-        }
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .epClickable {
-                    openBookDatePicker(context, value.ifBlank { todayStr() }, minIso, maxIso, onChange)
-                }
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-        ) {
-            Text(text = "选择", color = palette.primary, fontSize = 13.sp)
         }
     }
 }

@@ -26,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.auth.FamilySummary
+import top.ihomy.app.nativeclient.core.auth.SessionState
 import top.ihomy.app.nativeclient.core.design.EpConfirmDialog
 import top.ihomy.app.nativeclient.core.design.EpGlyph
 import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
@@ -80,10 +83,11 @@ private val TAB_ALIAS = mapOf(
     "theme" to "appearance",
     "light" to "appearance",
     "display" to "appearance",
+    "screensaver" to "appearance",
 )
 
 /** 合并后旧链接仍指向某一小块:进页直接滚到那张卡（面板内按语义 key 定位） */
-private val TAB_ANCHOR_KEYS = setOf("daily", "weather", "theme", "light", "display")
+internal fun settingsPanelId(rawTab: String) = TAB_ALIAS[rawTab] ?: rawTab
 
 @Composable
 fun SettingsScreen(
@@ -98,48 +102,55 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
 
     val theme by env.themeStore.theme.collectAsState()
-    val user = env.session.currentUserSnapshot()
+    val sessionState by env.session.state.collectAsState()
+    val user = (sessionState as? SessionState.Authenticated)?.user
+    val t = rememberSettingsLanguage()
 
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var loggingOut by remember { mutableStateOf(false) }
-    var familyName by remember { mutableStateOf("") }
-    // rawTab 保留旧别名（daily/weather/theme/light/display），用于决定锚点
-    var rawTab by remember { mutableStateOf(initialTab.orEmpty()) }
-    LaunchedEffect(initialTab) {
-        if (initialTab != null) rawTab = initialTab
+    var familyName by remember(user?.id, user?.familyId) { mutableStateOf("") }
+    // 仅保存面板名，隐私输入与其他敏感状态不进入系统保存的状态。
+    var history by rememberSaveable(initialTab, user?.id) { mutableStateOf(arrayListOf(initialTab.orEmpty())) }
+    val rawTab = history.last()
+    fun openPanel(id: String) {
+        if (id != rawTab) history = ArrayList(history + id)
     }
+    fun back() {
+        if (history.size > 1) history = ArrayList(history.dropLast(1)) else onBack()
+    }
+    val directoryScroll = rememberScrollState()
     val phoneScroll = rememberScrollState()
     val tabletScroll = rememberScrollState()
 
     // 对齐 web SettingsDirectory.vue 的 appStore.familyName;读取失败保持空,封面回退为「家庭设置」
-    LaunchedEffect(user?.familyId) {
+    LaunchedEffect(user?.id, user?.familyId) {
         if (user == null) return@LaunchedEffect
         runCatching { env.api.get<List<FamilySummary>>("/auth/families") }
             .onSuccess { list ->
-                familyName = list.firstOrNull { it.isCurrent }?.name.orEmpty()
+                familyName = list.firstOrNull { it.familyId == user.familyId || it.isCurrent }?.name.orEmpty()
             }
     }
 
     val permissions = user?.permissions.orEmpty()
     val allPanels = listOf(
-        SettingsPanel("profile", "个人资料", user?.nickname?.takeIf { it.isNotBlank() }),
-        SettingsPanel("health", "健康数据", "隐私与数据"),
-        SettingsPanel("privacy", "账号与家庭安全", "查看隐私协议、管理监护授权与个人数据"),
-        SettingsPanel("family", "家庭设置"),
-        SettingsPanel("pointsRule", "积分规则", perm = "points:manage"),
-        SettingsPanel("ai", "AI 配置", perm = "family:manage"),
-        SettingsPanel("backup", "数据导出", perm = "family:manage"),
-        SettingsPanel("content", "首页内容", "每日内容"),
-        SettingsPanel("media", "放映厅", "我的播放档案"),
-        SettingsPanel("storage", "存储管理", "存储设备"),
+        SettingsPanel("profile", t("个人资料", "Profile"), user?.nickname?.takeIf { it.isNotBlank() }),
+        SettingsPanel("health", t("健康数据", "Health"), t("隐私与数据", "Privacy and data")),
+        SettingsPanel("privacy", t("账号与家庭安全", "Account and family safety"), t("查看隐私协议、管理监护授权与个人数据", "Privacy policy, parental consent and personal data")),
+        SettingsPanel("family", t("家庭设置", "Family settings")),
+        SettingsPanel("pointsRule", t("积分规则", "Points rules"), perm = "points:manage"),
+        SettingsPanel("ai", t("AI 配置", "AI settings"), perm = "family:manage"),
+        SettingsPanel("backup", t("数据导出", "Export"), perm = "family:manage"),
+        SettingsPanel("content", t("首页内容", "Home content"), t("每日内容", "Daily content")),
+        SettingsPanel("media", t("放映厅", "Cinema"), t("我的播放档案", "Playback profiles")),
+        SettingsPanel("storage", t("存储管理", "Storage"), t("存储设备", "Storage devices")),
         SettingsPanel(
             "appearance",
-            "外观与显示",
+            t("外观与显示", "Appearance"),
             ThemePalettes.themes.firstOrNull { it.id == theme }?.label ?: "暖居",
         ),
-        SettingsPanel("features", "功能开关"),
-        SettingsPanel("capabilities", "权限与设备"),
-        SettingsPanel("client", "手机客户端"),
+        SettingsPanel("features", t("功能开关", "Features")),
+        SettingsPanel("capabilities", t("权限与设备", "Permissions and devices")),
+        SettingsPanel("client", t("手机客户端", "Mobile client")),
     )
     val visiblePanels = allPanels.filter { panel ->
         panel.perm == null || permissions.contains(panel.perm)
@@ -147,10 +158,10 @@ fun SettingsScreen(
     val panelById = visiblePanels.associateBy { it.id }
 
     val groupDefs = listOf(
-        SettingsGroup("account", "账号", listOf("profile", "health", "privacy")),
-        SettingsGroup("family", "家庭", listOf("family", "pointsRule", "ai", "backup")),
-        SettingsGroup("content", "内容与媒体", listOf("content", "media", "storage")),
-        SettingsGroup("device", "外观与设备", listOf("appearance", "features", "capabilities", "client")),
+        SettingsGroup("account", t("账号", "Account"), listOf("profile", "health", "privacy")),
+        SettingsGroup("family", t("家庭", "Family"), listOf("family", "pointsRule", "ai", "backup")),
+        SettingsGroup("content", t("内容与媒体", "Content and media"), listOf("content", "media", "storage")),
+        SettingsGroup("device", t("外观与设备", "Appearance and devices"), listOf("appearance", "features", "capabilities", "client")),
     )
     val groups: List<Pair<SettingsGroup, List<SettingsPanel>>> = groupDefs.mapNotNull { group ->
         val items = group.ids.mapNotNull { panelById[it] }
@@ -159,22 +170,20 @@ fun SettingsScreen(
     // 移动端目录把「家庭」组提到最前(web SettingsDirectory.orderedGroups)
     val directoryGroups = groups.filter { it.first.key == "family" } + groups.filter { it.first.key != "family" }
 
-    val aliasId = TAB_ALIAS[rawTab] ?: rawTab
+    val aliasId = settingsPanelId(rawTab)
     val resolvedActiveId = when {
         aliasId.isNotBlank() && panelById.containsKey(aliasId) -> aliasId
         device.isTablet -> if (panelById.containsKey("profile")) "profile" else visiblePanels.firstOrNull()?.id.orEmpty()
         else -> ""
     }
     val activePanel = panelById[resolvedActiveId]
-    val anchor = rawTab.takeIf { it in TAB_ANCHOR_KEYS && resolvedActiveId.isNotBlank() }
+    val anchor = rawTab.takeIf { it in TAB_ALIAS && resolvedActiveId.isNotBlank() }
 
-    LaunchedEffect(resolvedActiveId) {
+    LaunchedEffect(rawTab, user?.familyId) {
         tabletScroll.scrollTo(0)
         phoneScroll.scrollTo(0)
     }
-    BackHandler(enabled = device.isPhone && resolvedActiveId.isNotBlank()) {
-        rawTab = ""
-    }
+    BackHandler(enabled = history.size > 1) { back() }
 
     fun logout() {
         if (loggingOut) return
@@ -183,50 +192,39 @@ fun SettingsScreen(
             try {
                 env.session.logout()
                 showLogoutConfirm = false
-                rawTab = ""
+                history = arrayListOf("")
             } finally {
                 loggingOut = false
             }
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().paperGround(palette)) {
-        PageHeader(
-            title = "设置",
-            onBack = {
-                if (device.isPhone && resolvedActiveId.isNotBlank()) rawTab = "" else onBack()
-            },
-        )
+    // 切换家庭时同步销毁旧面板的协程与输入态，不保留跨家庭表单。
+    key(user?.id, user?.familyId) {
+            Column(modifier = if (device.isTablet) Modifier.fillMaxSize() else Modifier.fillMaxSize().paperGround(palette)) {
+                if (!device.isTablet || !palette.isWarm) {
+                    PageHeader(
+                        title = t("设置", "Settings"),
+                        onBack = ::back,
+                    )
+                }
 
-        if (device.isTablet) {
-            // 桌面端:左侧分组导航(190dp paper-surface) + 右侧配置区
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                SettingsSidebar(
-                    groups = groups,
-                    activeId = resolvedActiveId,
-                    onSelect = { rawTab = it },
-                    modifier = Modifier.width(190.dp).fillMaxHeight(),
-                )
-                if (activePanel?.id == "storage") {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    ) {
-                        StorageScreen(
-                            onBack = {},
-                            onOpenWeb = onOpenWeb,
-                            onOpenFiles = onOpenFiles,
-                        )
-                    }
-                } else {
+            if (device.isTablet) {
+                // 桌面端:左侧分组导航(190dp paper-surface) + 右侧配置区
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(start = 24.dp, end = 24.dp, top = if (palette.isWarm) 24.dp else 0.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    SettingsSidebar(
+                        groups = groups,
+                        activeId = resolvedActiveId,
+                        onSelect = ::openPanel,
+                        modifier = Modifier.width(190.dp).fillMaxHeight(),
+                    )
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -237,47 +235,15 @@ fun SettingsScreen(
                             SettingsPanelBody(
                                 panel = activePanel,
                                 anchor = anchor,
-                                onOpenPrivacy = { rawTab = "privacy" },
+                                onOpenPrivacy = { openPanel("privacy") },
                                 onLogoutRequest = { showLogoutConfirm = true },
                                 onLogout = onBack,
-                                onOpenHealth = { rawTab = "health" },
+                                onOpenHealth = { openPanel("health") },
                                 onOpenWeb = onOpenWeb,
+                                onOpenFiles = onOpenFiles,
                             )
                             Spacer(Modifier.height(16.dp))
                         }
-                    }
-                }
-            }
-        } else {
-            if (activePanel?.id == "storage") {
-                // 存储管理复用 features/storage/StorageScreen（整页 Scaffold,自带标题栏）
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(start = 12.dp, end = 12.dp, top = 8.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp, top = 14.dp),
-                    ) {
-                        SettingsPanelBar(
-                            panel = activePanel,
-                            onBack = { rawTab = "" },
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    ) {
-                        StorageScreen(
-                            onBack = {},
-                            onOpenWeb = onOpenWeb,
-                            onOpenFiles = onOpenFiles,
-                        )
                     }
                 }
             } else {
@@ -286,7 +252,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .verticalScroll(phoneScroll)
+                        .verticalScroll(if (activePanel == null) directoryScroll else phoneScroll)
                         .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
                 ) {
                     Column(
@@ -298,22 +264,23 @@ fun SettingsScreen(
                             SettingsDirectoryContent(
                                 groups = directoryGroups,
                                 familyName = familyName,
-                                onOpen = { rawTab = it },
+                                onOpen = ::openPanel,
                             )
                         } else {
                             SettingsPanelBar(
                                 panel = activePanel,
-                                onBack = { rawTab = "" },
+                                onBack = ::back,
                             )
                             Spacer(Modifier.height(12.dp))
                             SettingsPanelBody(
                                 panel = activePanel,
                                 anchor = anchor,
-                                onOpenPrivacy = { rawTab = "privacy" },
+                                onOpenPrivacy = { openPanel("privacy") },
                                 onLogoutRequest = { showLogoutConfirm = true },
                                 onLogout = onBack,
-                                onOpenHealth = { rawTab = "health" },
+                                onOpenHealth = { openPanel("health") },
                                 onOpenWeb = onOpenWeb,
+                                onOpenFiles = onOpenFiles,
                             )
                         }
                     }
@@ -324,8 +291,8 @@ fun SettingsScreen(
 
     if (showLogoutConfirm) {
         EpConfirmDialog(
-            title = "退出登录",
-            message = "确定退出登录吗?",
+            title = t("退出登录", "Sign out"),
+            message = t("确定退出登录吗?", "Sign out of this account?"),
             onDismiss = { if (!loggingOut) showLogoutConfirm = false },
             onConfirm = { logout() },
             busy = loggingOut,
@@ -803,6 +770,7 @@ private fun SettingsPanelBar(
     onBack: () -> Unit,
 ) {
     val palette = LocalPalette.current
+    val t = rememberSettingsLanguage()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -832,7 +800,7 @@ private fun SettingsPanelBar(
         ) {
             EpGlyphIcon(EpGlyph.ArrowLeft, palette.text2, size = 14.dp)
             Text(
-                text = "全部设置",
+                text = t("全部设置", "All settings"),
                 color = palette.text,
                 fontSize = 13.sp,
                 maxLines = 1,
@@ -852,6 +820,7 @@ private fun SettingsPanelBody(
     onLogout: () -> Unit,
     onOpenHealth: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
+    onOpenFiles: () -> Unit,
 ) {
     when (panel.id) {
         "profile" -> SettingsProfilePanel(
@@ -870,7 +839,7 @@ private fun SettingsPanelBody(
         "features" -> SettingsFeaturePanel()
         "capabilities" -> SettingsDevicePanel(onOpenHealth = onOpenHealth)
         "client" -> SettingsClientPanel()
-        // storage 由 SettingsScreen 单独整页承载
+        "storage" -> StorageScreen(onOpenWeb = onOpenWeb, onOpenFiles = onOpenFiles)
         else -> Box(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,

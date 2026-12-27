@@ -48,6 +48,7 @@ import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.SectionLabel
+import top.ihomy.app.nativeclient.core.design.EpSegmented
 import top.ihomy.app.nativeclient.core.design.ToolbarLeft
 import top.ihomy.app.nativeclient.core.design.ToolbarRight
 import top.ihomy.app.nativeclient.core.design.WebToolbar
@@ -561,7 +562,8 @@ fun FileToolScreen(
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             WebToolbar {
                 ToolbarLeft {
-                    ToolSegmented(
+                    EpSegmented(
+                        toolbar = true,
                         options = listOf(
                             "detect" to "类型识别",
                             "pack" to "ZIP 打包",

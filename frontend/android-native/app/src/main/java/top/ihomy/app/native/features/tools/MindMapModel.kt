@@ -1,6 +1,7 @@
 package top.ihomy.app.nativeclient.features.tools
 
 import androidx.compose.ui.graphics.Color
+import top.ihomy.app.nativeclient.core.design.parseComposeHexColor
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -470,28 +471,7 @@ private data class MmRichState(
 internal fun mmParseColor(raw: String?): Color? {
     val v = raw?.trim()?.lowercase(Locale.US) ?: return null
     if (v.isEmpty() || v == "transparent" || v == "none" || v == "inherit" || v == "initial") return null
-    if (v.startsWith("#")) {
-        val hex = v.substring(1)
-        val expanded = when (hex.length) {
-            3, 4 -> hex.map { "$it$it" }.joinToString("")
-            else -> hex
-        }
-        return when (expanded.length) {
-            6 -> runCatching {
-                Color(
-                    android.graphics.Color.parseColor("#$expanded"),
-                )
-            }.getOrNull()
-            8 -> runCatching {
-                val r = expanded.substring(0, 2).toInt(16)
-                val g = expanded.substring(2, 4).toInt(16)
-                val b = expanded.substring(4, 6).toInt(16)
-                val a = expanded.substring(6, 8).toInt(16)
-                Color(r, g, b, a)
-            }.getOrNull()
-            else -> null
-        }
-    }
+    if (v.startsWith("#")) return parseComposeHexColor(v)
     val fn = Regex("""(rgba?|hsla?)\s*\(([^)]+)\)""").find(v)
     if (fn != null) {
         val kind = fn.groupValues[1]

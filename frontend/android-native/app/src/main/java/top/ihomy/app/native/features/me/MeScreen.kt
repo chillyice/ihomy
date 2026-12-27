@@ -2,9 +2,9 @@ package top.ihomy.app.nativeclient.features.me
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import top.ihomy.app.nativeclient.BuildConfig
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.auth.FamilySummary
@@ -59,11 +62,19 @@ import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.SettingsIcon
+import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.design.paperSurface
 import top.ihomy.app.nativeclient.core.design.webPageInset
 import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
+import top.ihomy.app.nativeclient.features.settings.enabled
+import top.ihomy.app.nativeclient.features.settings.isModuleEnabled
+import top.ihomy.app.nativeclient.features.settings.rememberFeatureGates
+import top.ihomy.app.nativeclient.features.settings.rememberLightPreferences
+import top.ihomy.app.nativeclient.features.settings.rememberSettingsLanguage
+import top.ihomy.app.nativeclient.features.settings.saveLightPreferences
 import top.ihomy.app.nativeclient.features.settings.settingsPrefs
+import top.ihomy.app.nativeclient.features.settings.withEffects
 
 /**
  * 我的页:逐条对齐 web MobileMePage.vue
@@ -93,13 +104,15 @@ fun MeScreen(
     val isWarm = theme == ThemePalettes.WARM
     val isDusk = mode == ThemePalettes.DUSK
 
-    var families by remember { mutableStateOf<List<FamilySummary>>(emptyList()) }
-    var showFamilySwitch by remember { mutableStateOf(false) }
+    var families by remember(user?.id, user?.familyId) { mutableStateOf<List<FamilySummary>>(emptyList()) }
+    var showFamilySwitch by remember(user?.id, user?.familyId) { mutableStateOf(false) }
     var switchingFamilyId by remember { mutableStateOf<Long?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
-    var locale by remember { mutableStateOf(settingsPrefs(context).getString("locale", "zh-CN") ?: "zh-CN") }
+    val t = rememberSettingsLanguage()
+    val locale = t.locale
+    val gates = rememberFeatureGates(user?.id)
 
-    LaunchedEffect(refreshKey) {
+    LaunchedEffect(user?.id, user?.familyId, refreshKey) {
         if (user == null) return@LaunchedEffect
         runCatching { env.api.get<List<FamilySummary>>("/auth/families") }
             .onSuccess { families = it }
@@ -112,12 +125,12 @@ fun MeScreen(
         scope.launch {
             try {
                 env.session.switchFamily(family.familyId, setDefault = true)
-                Toast.makeText(context, "切换家庭 ✓", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, t("切换家庭 ✓", "Family switched ✓"), Toast.LENGTH_SHORT).show()
                 refreshKey++
             } catch (e: Exception) {
                 Toast.makeText(
                     context,
-                    (e as? ApiError)?.userMessage ?: "切换家庭失败",
+                    (e as? ApiError)?.userMessage ?: t("切换家庭失败", "Could not switch family"),
                     Toast.LENGTH_SHORT,
                 ).show()
             } finally {
@@ -126,18 +139,19 @@ fun MeScreen(
         }
     }
 
-    val currentFamily = families.firstOrNull { it.isCurrent }
+    val currentFamily = families.firstOrNull { it.familyId == user?.familyId } ?: families.firstOrNull { it.isCurrent }
     val familyName = currentFamily?.name?.takeIf { it.isNotBlank() } ?: "ihomy"
     val coverUrl = AppConfig.fileUrl(currentFamily?.coverImage)
 
     val dividerColor = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.03f)
-    val rowTextColor = if (palette.isDark) Color(0xFFE8DCC8) else palette.text
-    val familySubColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.5f) else palette.text2
+    val rowTextColor = palette.text
+    val familySubColor = palette.text2
     val activeColor = if (palette.isDark) palette.brand else palette.primary
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .paperGround(palette)
             .then(if (device.isPhone) Modifier.statusBarsPadding() else Modifier.webPageInset())
             .verticalScroll(rememberScrollState())
             // Web 的 80px 含浮动底栏。MainShell 已给底栏单独分配 56dp，余白跟内容一起滚动。
@@ -174,7 +188,7 @@ fun MeScreen(
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = user?.displayName ?: "登录查看更多",
+                    text = user?.displayName ?: t("登录查看更多", "Sign in to see more"),
                     color = rowTextColor,
                     fontSize = 18.sp,
                     fontWeight = FontWeight(600),
@@ -195,11 +209,11 @@ fun MeScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
                         .background(palette.brand)
-                        .clickable { onOpenWeb("/login", "登录") }
+                        .clickable { onOpenWeb("/login", t("登录", "Sign in")) }
                         .padding(horizontal = 14.dp, vertical = 7.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(text = "登录", color = palette.brandText, fontSize = 13.sp, fontWeight = FontWeight(600))
+                    Text(text = t("登录", "Sign in"), color = palette.brandText, fontSize = 13.sp, fontWeight = FontWeight(600))
                 }
             }
         }
@@ -213,7 +227,7 @@ fun MeScreen(
                     .paperSurface(palette, 14),
             ) {
                 MeRow(
-                    text = "切换家庭",
+                    text = t("切换家庭", "Switch family"),
                     onClick = { showFamilySwitch = !showFamilySwitch },
                     divider = true,
                     dividerColor = dividerColor,
@@ -240,7 +254,7 @@ fun MeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { switchFamily(family) }
+                                    .clickable(enabled = !active && switchingFamilyId == null) { switchFamily(family) }
                                     .padding(start = 52.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -289,7 +303,8 @@ fun MeScreen(
                 .paperSurface(palette, 14),
         ) {
             MeRow(
-                text = if (isDusk) "暮" else "晨",
+                text = if (isDusk) t("暮", "Dusk") else t("晨", "Dawn"),
+                checked = isDusk,
                 onClick = {
                     env.themeStore.setMode(if (isDusk) ThemePalettes.DAWN else ThemePalettes.DUSK)
                 },
@@ -307,14 +322,28 @@ fun MeScreen(
                     MiniSwitch(checked = isDusk)
                 },
             )
+            if (device.isTablet || BuildConfig.DEBUG) {
+                val light = rememberLightPreferences()
+                MeRow(
+                    text = t("光影效果", "Lighting effects"),
+                    checked = light.enabled,
+                    onClick = { settingsPrefs(context).saveLightPreferences(light.withEffects(!light.enabled)) },
+                    divider = true,
+                    dividerColor = dividerColor,
+                    textColor = rowTextColor,
+                    icon = {
+                        if (isWarm) SettingsIcon(name = "appearance", size = 28.dp) else EmojiIcon("✨")
+                    },
+                    trailing = { MiniSwitch(checked = light.enabled) },
+                )
+            }
             MeRow(
-                text = "语言",
+                text = t("语言", "Language"),
                 onClick = {
                     val next = if (locale == "en") "zh-CN" else "en"
-                    locale = next
                     settingsPrefs(context).edit().putString("locale", next).apply()
                 },
-                divider = true,
+                divider = onOpenTabEditor != null,
                 dividerColor = dividerColor,
                 textColor = rowTextColor,
                 icon = {
@@ -328,9 +357,9 @@ fun MeScreen(
                     Text(text = if (locale == "en") "EN" else "中", color = palette.text2, fontSize = 14.sp)
                 },
             )
-            MeRow(
-                text = "底部导航",
-                onClick = { onOpenTabEditor?.invoke() },
+            if (onOpenTabEditor != null) MeRow(
+                text = t("底部导航", "Bottom navigation"),
+                onClick = onOpenTabEditor,
                 divider = false,
                 dividerColor = dividerColor,
                 textColor = rowTextColor,
@@ -356,7 +385,7 @@ fun MeScreen(
                     .paperSurface(palette, 14),
             ) {
                 MeRow(
-                    text = "设置",
+                    text = t("设置", "Settings"),
                     onClick = onOpenSettings,
                     divider = true,
                     dividerColor = dividerColor,
@@ -366,8 +395,8 @@ fun MeScreen(
                     },
                     trailing = { RowArrow(open = false, color = palette.text2) },
                 )
-                MeRow(
-                    text = "成员管理",
+                if (isModuleEnabled(gates, "member")) MeRow(
+                    text = t("成员管理", "Members"),
                     onClick = onOpenMembers,
                     divider = true,
                     dividerColor = dividerColor,
@@ -378,8 +407,8 @@ fun MeScreen(
                     trailing = { RowArrow(open = false, color = palette.text2) },
                 )
                 MeRow(
-                    text = "个人资料",
-                    onClick = { onOpenWeb("/settings?tab=profile", "个人资料") },
+                    text = t("个人资料", "Profile"),
+                    onClick = { onOpenWeb("/settings?tab=profile", t("个人资料", "Profile")) },
                     divider = false,
                     dividerColor = dividerColor,
                     textColor = rowTextColor,
@@ -407,8 +436,8 @@ fun MeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "退出登录",
-                        color = if (palette.isDark) palette.danger else Color(0xFFB04A3A),
+                        text = t("退出登录", "Sign out"),
+                        color = palette.danger,
                         fontSize = 15.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f),
@@ -428,12 +457,16 @@ private fun MeRow(
     textColor: Color,
     icon: @Composable () -> Unit,
     trailing: @Composable () -> Unit,
+    checked: Boolean? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .then(
+                    if (checked == null) Modifier.clickable(onClick = onClick)
+                    else Modifier.toggleable(value = checked, role = Role.Switch) { onClick() },
+                )
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -9,6 +9,13 @@ struct ItemListView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var store: ItemStore?
     @State private var sessionKey = ""
+    private let initialSearch: Bool
+    private let initialMap: Bool
+
+    init(initialSearch: Bool = false, initialMap: Bool = false) {
+        self.initialSearch = initialSearch
+        self.initialMap = initialMap
+    }
 
     private var palette: ThemePalette { env.theme.palette }
 
@@ -24,8 +31,8 @@ struct ItemListView: View {
             } else {
                 palette.background.ignoresSafeArea()
             }
-            if let store {
-                ItemPageBody(store: store)
+            if let store, sessionKey == key {
+                ItemPageBody(store: store, initialSearch: initialSearch)
                     .id(sessionKey)
             } else {
                 LoadingBlock()
@@ -35,6 +42,7 @@ struct ItemListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: key) {
             let fresh = ItemStore(env: env)
+            if initialMap { fresh.listMode = false }
             store = fresh
             sessionKey = key
             await fresh.loadInitial()
@@ -138,6 +146,9 @@ private enum ItemConfirm: Identifiable {
 private struct ItemPageBody: View {
     @Environment(AppEnvironment.self) private var env
     @Bindable var store: ItemStore
+    let initialSearch: Bool
+    @FocusState private var searchFocused: Bool
+    @State private var didFocusSearch = false
 
     @State private var houseTarget: ItemHouseSheetTarget?
     @State private var roomTarget: ItemRoomSheetTarget?
@@ -273,6 +284,13 @@ private struct ItemPageBody: View {
         .onChange(of: store.keyword) { _, _ in
             resultsDismissed = false
         }
+        .onChange(of: store.floorReady) { _, ready in
+            if !ready {
+                roomSelectMode = false
+                selectedRoomIds = []
+                showMobileTools = false
+            }
+        }
         .onChange(of: store.editMode) { _, on in
             if !on {
                 roomSelectMode = false
@@ -368,6 +386,7 @@ private struct ItemPageBody: View {
                     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(store.editMode ? palette.brand : palette.border, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
+                .disabled(!store.floorReady && !store.editMode)
             }
         }
         .padding(.horizontal, mobile ? 10 : 16)
@@ -387,7 +406,6 @@ private struct ItemPageBody: View {
                     Button {
                         Task {
                             await store.selectHouse(h.id)
-                            store.fitToken += 1
                         }
                     } label: {
                         if h.id == store.currentHouseId {
@@ -423,6 +441,14 @@ private struct ItemPageBody: View {
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textTertiary)
             TextField("搜物品名/别名/位置/家具/房间", text: $store.keyword)
+                .focused($searchFocused)
+                .task {
+                    guard initialSearch, store.isLoggedIn, !didFocusSearch else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    didFocusSearch = true
+                    searchFocused = true
+                }
                 .font(.system(size: 13))
                 .foregroundStyle(palette.text)
                 .submitLabel(.search)
@@ -676,6 +702,16 @@ private struct ItemPageBody: View {
                     .foregroundStyle(palette.textSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if !store.floorReady {
+            if let err = store.floorError {
+                ErrorBanner(message: err) {
+                    Task { await store.loadFloorPlan() }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else {
+                LoadingBlock().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         } else {
             HStack(spacing: 0) {
                 if store.editMode && !mobile {
@@ -891,26 +927,30 @@ private struct ItemPageBody: View {
         }
     }
 
+    private func floorButton(_ floor: Int) -> some View {
+        let selected = floor == store.currentFloor
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return Button {
+            Task { await store.switchFloor(floor) }
+        } label: {
+            Text("\(floor)F")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(selected ? palette.brandText : palette.textSecondary)
+                .frame(minWidth: 36, minHeight: 36)
+                .padding(.horizontal, 4)
+                .background(selected ? palette.brand : palette.card, in: shape)
+                .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private var floorsBar: some View {
         HStack(spacing: 4) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
-                    ForEach(store.floors, id: \.self) { f in
-                        Button {
-                            Task { await store.switchFloor(f) }
-                        } label: {
-                            Text("\(f)F")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(f == store.currentFloor ? palette.brandText : palette.textSecondary)
-                                .frame(minWidth: 36, minHeight: 36)
-                                .padding(.horizontal, 4)
-                                .background(
-                                    f == store.currentFloor ? palette.brand : palette.card,
-                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                )
-                                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(palette.border, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
+                    ForEach(store.floors, id: \.self) { floor in
+                        floorButton(floor)
                     }
                 }
             }
@@ -920,13 +960,13 @@ private struct ItemPageBody: View {
                 floorIconButton("chevron.up", label: "上移", disabled: nextFloor(up: true) == nil) {
                     if let target = nextFloor(up: true) {
                         let current = store.currentFloor
-                        Task { await store.swapFloor(current, to: target) }
+                        Task { await store.swapFloor(current, target) }
                     }
                 }
                 floorIconButton("chevron.down", label: "下移", disabled: nextFloor(up: false) == nil) {
                     if let target = nextFloor(up: false) {
                         let current = store.currentFloor
-                        Task { await store.swapFloor(current, to: target) }
+                        Task { await store.swapFloor(current, target) }
                     }
                 }
                 floorIconButton("pencil", label: "改楼层号", disabled: false) {
@@ -1734,10 +1774,11 @@ private struct ItemPageBody: View {
     }
 
     private func itemCard(_ row: ItemRow) -> some View {
+        let writable = store.canModify(row)
         let picked = store.selectedIds.contains(row.id)
         let radius: CGFloat = palette.isWarm ? 14 : 20
         return HStack(alignment: .top, spacing: 10) {
-            if store.selectMode {
+            if store.selectMode && writable {
                 Image(systemName: picked ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 18))
                     .foregroundStyle(picked ? palette.brand : palette.textTertiary)
@@ -1779,7 +1820,9 @@ private struct ItemPageBody: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            if !store.selectMode {
+            if !writable {
+                TagChip(text: "只读")
+            } else if !store.selectMode {
                 HStack(spacing: 6) {
                     Button {
                         itemTarget = ItemFormTarget(existing: row)
@@ -1815,7 +1858,7 @@ private struct ItemPageBody: View {
         )
         .contentShape(Rectangle())
         .onTapGesture {
-            if store.selectMode {
+            if store.selectMode && writable {
                 store.togglePick(row.id)
             }
         }

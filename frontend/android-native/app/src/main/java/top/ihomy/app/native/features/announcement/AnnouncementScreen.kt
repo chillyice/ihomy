@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -54,10 +57,11 @@ import top.ihomy.app.nativeclient.core.design.EmptyState
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpCard
+import top.ihomy.app.nativeclient.core.design.EpGlyph
+import top.ihomy.app.nativeclient.core.design.EpIconAction
 import top.ihomy.app.nativeclient.core.design.EpConfirmDialog
 import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.EpField
-import top.ihomy.app.nativeclient.core.design.EpHeaderIconAction
 import top.ihomy.app.nativeclient.core.design.EpInput
 import top.ihomy.app.nativeclient.core.design.EpNumberInput
 import top.ihomy.app.nativeclient.core.design.EpScaffold
@@ -75,18 +79,37 @@ import top.ihomy.app.nativeclient.core.models.AnnouncementItem
 import top.ihomy.app.nativeclient.core.models.AnnouncementPayload
 import top.ihomy.app.nativeclient.core.models.UploadResult
 import top.ihomy.app.nativeclient.core.net.ApiError
+import top.ihomy.app.nativeclient.features.book.BookDateField
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-/** 家庭公告原生页:1:1 移植 Announcement.vue 的横幅卡网格 + 家长编辑弹窗。 */
+internal fun announcementQuery(hid: String?, homeId: String?): Map<String, String> = when {
+    !hid.isNullOrBlank() -> mapOf("hid" to hid)
+    !homeId.isNullOrBlank() -> mapOf("home_id" to homeId)
+    else -> emptyMap()
+}
+
 @Composable
 fun AnnouncementScreen(
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
+    initialHid: String? = null,
+    initialHomeId: String? = null,
 ) {
+    val session = LocalEnvironment.current.session
+    val state by session.state.collectAsState()
+    val user = session.currentUserSnapshot()
+    val query = announcementQuery(initialHid, initialHomeId)
+    key(state::class, user?.id, user?.familyId, user?.role, query) {
+        AnnouncementContent(onBack, query)
+    }
+}
+
+@Composable
+private fun AnnouncementContent(onBack: () -> Unit, query: Map<String, String>) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
@@ -94,7 +117,7 @@ fun AnnouncementScreen(
     val scope = rememberCoroutineScope()
     val isTablet = device.isTablet
     val loggedIn = env.session.isLoggedIn
-    val isOwner = env.session.isOwner
+    val isOwner = env.session.isOwner && query.isEmpty()
 
     var list by remember { mutableStateOf<List<AnnouncementItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -143,7 +166,9 @@ fun AnnouncementScreen(
         loading = true
         error = null
         try {
-            list = env.api.get<List<AnnouncementItem>>("/announcement/list")
+            list = env.api.get<List<AnnouncementItem>>("/announcement/list", query)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             error = (e as? ApiError)?.userMessage ?: "公告加载失败"
         } finally {
@@ -200,7 +225,7 @@ fun AnnouncementScreen(
     }
 
     fun submit() {
-        if (saving) return
+        if (!isOwner || saving || uploading) return
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) {
             toast("请输入公告标题")
@@ -208,6 +233,10 @@ fun AnnouncementScreen(
         }
         val cleanStart = startDate.trim().takeIf { it.isNotEmpty() }
         val cleanEnd = endDate.trim().takeIf { it.isNotEmpty() }
+        if (cleanStart != null && cleanEnd != null && cleanStart > cleanEnd) {
+            toast("结束日期不能早于开始日期")
+            return
+        }
         saving = true
         scope.launch {
             try {
@@ -266,8 +295,6 @@ fun AnnouncementScreen(
     EpScaffold(
         title = "家庭公告",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/announcement",
         onRefresh = { refreshKey++ },
     ) {
         WebToolbar {
@@ -277,8 +304,8 @@ fun AnnouncementScreen(
             ) {
                 EpTabletToolbarActions(
                     title = "家庭公告",
-                    webPath = "/announcement",
-                    onOpenWeb = onOpenWeb,
+                    webPath = null,
+                    onOpenWeb = null,
                     onRefresh = { refreshKey++ },
                 )
                 if (!isOwner) {
@@ -338,14 +365,14 @@ fun AnnouncementScreen(
     if (editorVisible) {
         EpDialog(
             title = if (editId != null) "编辑公告" else "发布公告",
-            onDismiss = { if (!saving) editorVisible = false },
+            onDismiss = { if (!saving && !uploading) editorVisible = false },
             width = 520.dp,
             footer = {
                 EpButton(
                     text = "取消",
                     onClick = { editorVisible = false },
                     kind = EpButtonKind.Default,
-                    enabled = !saving,
+                    enabled = !saving && !uploading,
                     dialog = true,
                 )
                 EpButton(
@@ -428,33 +455,27 @@ fun AnnouncementScreen(
                     value = linkUrl,
                     onValueChange = { linkUrl = it },
                     placeholder = "https://...（可留空）",
+                    maxLength = 500,
                     clearable = true,
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    EpField("生效开始") {
-                        EpInput(
-                            value = startDate,
-                            onValueChange = { startDate = it.take(10) },
-                            placeholder = "留空表示长期有效",
-                            clearable = true,
-                        )
-                    }
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    EpField("生效结束") {
-                        EpInput(
-                            value = endDate,
-                            onValueChange = { endDate = it.take(10) },
-                            placeholder = "留空表示长期有效",
-                            clearable = true,
-                        )
-                    }
-                }
+            EpField("生效开始") {
+                BookDateField(
+                    value = startDate,
+                    onChange = { startDate = it },
+                    placeholder = "留空表示长期有效",
+                    optional = true,
+                    maxIso = endDate.takeIf { it.isNotBlank() },
+                )
+            }
+            EpField("生效结束") {
+                BookDateField(
+                    value = endDate,
+                    onChange = { endDate = it },
+                    placeholder = "留空表示长期有效",
+                    optional = true,
+                    minIso = startDate.takeIf { it.isNotBlank() },
+                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -516,7 +537,6 @@ private fun AnnouncementCard(
     val image = AppConfig.fileUrl(item.imageUrl)
     EpCard(
         modifier = Modifier.alpha(if (off) 0.55f else 1f),
-        padding = PaddingValues(0.dp),
     ) {
         Box(
             modifier = Modifier
@@ -566,7 +586,7 @@ private fun AnnouncementCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (palette.isWarm) palette.card else palette.card)
+                .background(palette.card)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Row(
@@ -609,18 +629,8 @@ private fun AnnouncementCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                EpButton(
-                    text = "编辑",
-                    onClick = onEdit,
-                    kind = EpButtonKind.Text,
-                    small = true,
-                )
-                EpButton(
-                    text = "删除",
-                    onClick = onDelete,
-                    kind = EpButtonKind.DangerText,
-                    small = true,
-                )
+                EpIconAction(EpGlyph.Edit, "编辑", onEdit)
+                EpIconAction(EpGlyph.Delete, "删除", onDelete)
             }
         }
     }

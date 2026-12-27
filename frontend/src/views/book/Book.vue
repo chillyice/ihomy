@@ -49,6 +49,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { bookApi } from '@/api'
 import { useUserStore } from '@/stores/user'
+import { todayString } from '@/utils/scheduleCalendar'
 import { syncLoanRepays } from '@/composables/useLoanRepays'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
@@ -69,7 +70,7 @@ const userStore = useUserStore()
 // 支持外部直达某个页签(首页理财卡 → /book?tab=finance);非法值回落到记账本
 const tabFromQuery = () => (TABS.includes(route.query.tab) ? route.query.tab : 'book')
 const tab = ref(tabFromQuery())
-const month = ref(new Date().toISOString().slice(0, 7))
+const month = ref(todayString().slice(0, 7))
 const permVisible = ref(false)
 // 一次性动作(快捷方式):'' | 'new' | 'voice';子页消费后 emit,父页清 query
 const intent = ref('')

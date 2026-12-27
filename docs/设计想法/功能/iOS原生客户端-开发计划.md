@@ -151,11 +151,23 @@ frontend/ios-native/
   - 2026-12-25 已记录的差异（手机壳页头权限系统导航栏、灵动岛品牌条 / 上次在做 / 回顶 / 左右滑动切 Tab、下钻页内部细节、流动玻璃主题暂缓等）仍成立。
 - **未完成 / 待办**：需在 macOS 上 `xcodegen generate` + `xcodebuild` 修复编译错误，模拟器 / 真机按 iPhone 与 iPad 逐页对照 Web 暖居验收并截图，之后再按版本规则升版、打 tag 与打包；APNs/HealthKit 原生写入、ChatFloat 浮球、通话等既有待办未完成。
 
+### V19.31 对照修订（2026-12-27）
+
+前两天的“未编译、未截图”是对应日期的历史记录。本轮已在 GitHub 的 macOS 执行器上生成 Xcode 工程并构建模拟器目标。原生页面和内嵌页面有两条独立的运行路径。按实际构建号核对结果，签名、上传和实体设备验收分别记录。
+
+- iPhone 与 iPad 使用同一份 SwiftUI 工程，暖居主题按各自安全区和导航布局呈现。天气图标直接引用仓库内的和风字体，主题预览使用晨暮交替的色值，设置菜单与 Web 图标对齐。家谱按可导入成员显示操作。
+- 原生测试使用固定的合成家庭和对应媒体。登录后挂载与主应用相同的 `AutomaticDisplayModifier`。iPad 提供固定午后时隙，在单位换算页确认日表请求，取色页停用光影。EPUB 用 Web 示例文件核对章节正文、翻页与目录。日记共用照片路径、手绘数据和跨页规则。共享链接校验可接受的标记并保持路径段原样。保险箱只核对受保护的入口和脱敏请求，禁止留图。
+- 壁纸页用实际可用高度给时钟、纪念日、待办和照片分配空间，超长列表在卡片内滚动。分享页同时支持系统照片选择器和图片拖入，离开页面或切换家庭后不接收旧加载结果。
+- 个人资料支持系统照片选择、缩放和裁剪。生日清空后会明确提交空值。编辑心愿时保留尚未按回车的分类，记账在切换转账和收支时更新账户选项与金额预览。
+- 健康设置通过独立的 `/settings/health/import` 页面复用站点解析器。选择 ZIP/XML 后在本机预览，再由用户发起分批提交。关闭导入窗口、切换家庭和退出都会丢弃未提交的记录。导入不要求 HealthKit 直连权限，站点和客户端需要同步升级。
+- 内嵌页面使用 WKWebView 加载同一分支构建的 Web 文件和本地回放响应。等到指定路由、实际控件和可见画面满足条件再留证。首次启动慢时显示重试操作。工具、游戏和健康导入只在首次加载卡住且尚未进入页面、没有返回历史时允许自动重建一次。账号变化、退出和重新加载使旧回调失效。
+- 在 [跨端验证说明](../../../test/ui-automation/README.md) 查看数据边界。原生测试检查设置各项能否进入和返回。宿主启动失败可按条件重试，页面断言不自动重跑。证书与描述文件只由签名流程处理。仅导出安装归档时关闭上传，实体设备需使用对应的正式分发方式。
+
 ## 5. 验证与测试
 
 - 日常改动用例：`cd frontend/ios-native && xcodegen generate && xcodebuild -scheme Ihomy -destination 'platform=iOS Simulator,name=iPhone 17' test CODE_SIGNING_ALLOWED=NO`。
 - CI（`ios-native-check.yml`）：校验 `MARKETING_VERSION` 与根 `VERSION` 一致 → 安装 / 生成 XcodeGen 工程 → 模拟器单测 → `generic/platform=iOS` 无签名 Release 编译。
-- TestFlight（`ios-native-testflight.yml`）：手动触发，App Store Connect API Key 自动签名 + 固定 Distribution 证书归档上传；配置 Secrets 并推送分支后首跑。
+- [iOS 签名流程](../../../.github/workflows/ios-native-testflight.yml)只接受手动触发。一次性执行器归档时使用本地临时签名以保留应用权限，导出时使用 Apple Distribution 证书，避免反复创建开发证书。默认只导出并核对 IPA，显式选择 `upload=true` 才上传。
 - 真机人工矩阵：iPhone 带岛 / 无岛、iPad、iOS 17 / 18 / 26、深浅色、动态字体、VoiceOver、弱网与断网、令牌过期与 401、强制改密、切家庭、后台与冷启动。
 - Web / Android 原有测试与构建不受影响；`frontend/ios` 的 `ios-ipa`、`ios-store-check` 工作流保持原样。
 

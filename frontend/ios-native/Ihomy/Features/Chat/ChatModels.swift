@@ -343,13 +343,19 @@ func chatClip(_ value: String, _ max: Int) -> String {
     value.count > max ? String(value.prefix(max)) : value
 }
 
-/// 站内对象卡负载(对齐 `buildCardPayload`)
+func chatCardURL(_ raw: String) -> URL? {
+    guard raw.hasPrefix("/"), !raw.hasPrefix("//"), !raw.contains("\\"),
+          let url = AppConfig.webURL(raw), AppConfig.isSameOrigin(url) else { return nil }
+    return url
+}
+
+/// 站内对象卡负载
 func chatBuildCardPayload(_ item: ChatObjectItem) -> [String: Any]? {
     let allowed = ["ALBUM", "PHOTO", "VIDEO", "BLOG", "DIARY", "BOOK", "WISH", "MATCH"]
     guard allowed.contains(item.objType),
           !item.objId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
           item.objId.count <= 64,
-          item.url.hasPrefix("/"), item.url.count <= 200 else { return nil }
+          item.url.count <= 200, chatCardURL(item.url) != nil else { return nil }
     var payload: [String: Any] = [
         "objType": item.objType,
         "objId": item.objId,

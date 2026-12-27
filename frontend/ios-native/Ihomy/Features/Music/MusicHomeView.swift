@@ -45,7 +45,8 @@ struct MusicHomeView: View {
     @State private var playlistChooserTrack: MusicTrack?
     @State private var showPlaylistChooser = false
     @State private var showSync = false
-    @State private var refreshingMap = false
+    @State private var loadedGeneration: Int?
+    private var refreshingMap: Bool { CinemaSyncBackground.shared.isRefreshing(.music, env: env) }
     @State private var pendingConfirm: MusicConfirm?
 
     @State private var showSingleImporter = false
@@ -178,7 +179,7 @@ struct MusicHomeView: View {
             .frame(maxWidth: .infinity)
         }
         .ihomyPageBackground(palette)
-        .navigationTitle("音乐")
+        .navigationTitle("背景音乐")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if player.currentTrack != nil {
@@ -187,8 +188,27 @@ struct MusicHomeView: View {
                 }
             }
         }
-        .task(id: env.session.familyScopeKey) {
+        .task(id: env.session.sessionGeneration) {
+            let generation = env.session.sessionGeneration
+            if let loadedGeneration, generation != loadedGeneration {
+                tracks = []
+                playlists = []
+                sourceFilter = ""
+                searchKeyword = ""
+                detailPlaylist = nil
+                playlistChooserTrack = nil
+                pendingConfirm = nil
+                showSync = false
+                showPlayer = false
+                exitSelectMode()
+                player.stop()
+            }
+            loadedGeneration = generation
             await loadAll()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .cinemaSyncFinished)) { notification in
+            guard (notification.object as? String) == CinemaSyncTarget.music.rawValue else { return }
+            Task { await loadAll() }
         }
         .refreshable {
             await loadAll()
@@ -436,9 +456,9 @@ struct MusicHomeView: View {
     private func deviceMenu(palette: ThemePalette) -> some View {
         Menu {
             Button {
-                Task { await refreshMap() }
+                Task { await CinemaSyncBackground.shared.refresh(.music, env: env) }
             } label: {
-                Label("刷新映射", systemImage: "arrow.clockwise")
+                Label(refreshingMap ? "刷新中…" : "刷新映射", systemImage: "arrow.clockwise")
             }
             .disabled(refreshingMap || !hasMapped)
             Button {
@@ -581,8 +601,8 @@ struct MusicHomeView: View {
                 }
                 if viewMode == .grid {
                     LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: env.layout.isMobileLayout ? 300 : 220), spacing: 16, alignment: .top)],
-                        spacing: 16
+                        columns: [GridItem(.adaptive(minimum: 220), spacing: palette.isWarm ? 18 : 16, alignment: .top)],
+                        spacing: palette.isWarm ? 18 : 16
                     ) {
                         ForEach(filteredTracks) { track in
                             MusicTrackCard(
@@ -735,6 +755,7 @@ struct MusicHomeView: View {
     }
 
     private func loadTracks() async {
+        let generation = env.session.sessionGeneration
         guard env.session.isLoggedIn else {
             loading = false
             return
@@ -744,7 +765,7 @@ struct MusicHomeView: View {
         defer { loading = false }
         do {
             let data: [MusicTrack] = try await env.api.get("/music/list")
-            guard env.session.isLoggedIn else { return }
+            guard !Task.isCancelled, env.session.isLoggedIn, generation == env.session.sessionGeneration else { return }
             tracks = data
             selectedTrackIds = selectedTrackIds.filter { id in data.contains(where: { $0.id == id }) }
             let albumNames = Set(data.compactMap { $0.album?.nilIfBlank })
@@ -757,6 +778,7 @@ struct MusicHomeView: View {
     }
 
     private func loadPlaylists() async {
+        let generation = env.session.sessionGeneration
         guard env.session.isLoggedIn else {
             playlistLoading = false
             return
@@ -766,7 +788,7 @@ struct MusicHomeView: View {
         defer { playlistLoading = false }
         do {
             let data: [MusicPlaylist] = try await env.api.get("/music/playlist/list")
-            guard env.session.isLoggedIn else { return }
+            guard !Task.isCancelled, env.session.isLoggedIn, generation == env.session.sessionGeneration else { return }
             playlists = data
         } catch is CancellationError {
             return
@@ -999,17 +1021,6 @@ struct MusicHomeView: View {
         set.remove(charactersIn: "/?#%")
         return set
     }()
-
-    private func refreshMap() async {
-        refreshingMap = true
-        defer { refreshingMap = false }
-        do {
-            try await env.api.postVoid("/music/refresh", body: EmptyBody())
-            env.showMobileToast("刷新任务已开始，完成后自动刷新列表", style: .success)
-        } catch {
-            env.showMobileToast(apiMessage(error), style: .error)
-        }
-    }
 
     // MARK: - 上传 / 文件选择
 

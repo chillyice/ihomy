@@ -1,8 +1,12 @@
 package top.ihomy.app.nativeclient.features.diary
 
+import top.ihomy.app.nativeclient.core.design.keyedWarmDraw
+import top.ihomy.app.nativeclient.core.design.mulberry32
+import top.ihomy.app.nativeclient.core.design.warmMaterialSeed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import top.ihomy.app.nativeclient.core.design.parseComposeHexColor
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -11,6 +15,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import top.ihomy.app.nativeclient.core.models.DiaryItem
 import top.ihomy.app.nativeclient.core.models.DoodleDoc
 import top.ihomy.app.nativeclient.core.models.DoodleStroke
@@ -26,7 +32,6 @@ const val DIARY_PAGE_H = DIARY_LINE_H * DIARY_LINES_PER_PAGE // 504
 const val DIARY_CONTENT_W = 448
 const val DIARY_PAPER_W = DIARY_CONTENT_W + 48 // 496
 const val DIARY_DESKTOP_SPREAD_W = DIARY_PAPER_W * 2 + 10 // 1002
-const val DIARY_CHARS_PER_LINE = 46 // 448 / (16 * 0.6)
 
 val DIARY_MOODS = listOf(
     "😊" to "开心", "😌" to "平静", "😢" to "难过", "😡" to "生气",
@@ -63,13 +68,9 @@ val DIARY_INK_COLORS = listOf(
     "#1E3A5F", "#7B5EA7", "#A98FC9", "#C96A8B", "#E8B4C8", "#8B6F47", "#B5976B",
 )
 
-/** 暖居封面三种(与 Web journals 变体一致):journal / journal-linen / journal-floral。 */
-fun diaryJournalArt(authorId: Long?): String {
-    val key = "journal:${authorId ?: 0}"
-    var hash = 0
-    for (ch in key) hash = (hash xor ch.code) * 16777619
-    val rnd = mulberry32(hash)
-    return when ((rnd() * 3).toInt().coerceIn(0, 2)) {
+fun diaryJournalArt(authorId: Long?, seed: Int = warmMaterialSeed): String {
+    val draw = keyedWarmDraw(seed, "journal:${authorId ?: 0}")
+    return when ((draw * 3).toInt().coerceIn(0, 2)) {
         1 -> "journal-linen"
         2 -> "journal-floral"
         else -> "journal"
@@ -78,36 +79,78 @@ fun diaryJournalArt(authorId: Long?): String {
 
 fun diaryShortDate(value: String?): String = value.orEmpty().take(10)
 
-/** 对齐 Web utils/diary.js measureDiaryLines(按 448dp 宽等宽 16sp 折行估算,分页与翻书共用)。 */
-fun measureDiaryLines(text: String?): Int {
-    val raw = text.orEmpty()
-    if (raw.isEmpty()) return 1
-    var lines = 0
-    raw.split('\n').forEach { seg ->
-        lines += max(1, ceil(seg.length / DIARY_CHARS_PER_LINE.toDouble()).toInt())
-    }
-    return max(1, lines)
+/** 用与正文相同的等宽字体实测换行；按字符数估算会把中文错当作半角字符。 */
+internal fun diaryPaperCount(lines: Int, extent: Float, fontScale: Float = 1f): Int {
+    val textPages = ceil(lines * fontScale.toDouble() / DIARY_LINES_PER_PAGE).toInt()
+    val doodlePages = ceil(extent / DIARY_PAGE_H.toDouble()).toInt()
+    return max(1, max(textPages, doodlePages))
 }
 
-fun diaryEntryPages(entry: DiaryItem): Int {
-    val ext = diaryDoodleExtentY(parseDiaryDoodle(entry.doodle))
-    val textPages = ceil(measureDiaryLines(entry.content) / DIARY_LINES_PER_PAGE.toDouble()).toInt()
-    val doodlePages = ceil(ext / DIARY_PAGE_H.toDouble()).toInt()
-    return max(1, max(textPages, doodlePages))
+internal fun diaryTextLines(text: String, fontScale: Float): Int {
+    if (text.isEmpty()) return 1
+    val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = android.graphics.Typeface.MONOSPACE
+        textSize = 16f * fontScale * 2f
+    }
+    return android.text.StaticLayout.Builder.obtain(text, 0, text.length, paint, DIARY_CONTENT_W * 2)
+        .setIncludePad(false)
+        .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE)
+        .build().lineCount
+}
+
+internal fun diaryEntryPages(entry: DiaryItem, fontScale: Float): Int =
+    diaryPaperCount(diaryTextLines(entry.content, fontScale), diaryDoodleExtentY(parseDiaryDoodle(entry.doodle)), fontScale)
+
+internal object DiaryPhotos {
+    private val extensions = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
+
+    fun valid(path: String): Boolean =
+        path.startsWith("/files/") && path.none { it.isISOControl() || it in "\\?#%" } &&
+            path.drop(1).split('/').all { it.isNotEmpty() && it != "." && it != ".." } &&
+            path.substringAfterLast('.', "").lowercase() in extensions
+
+    fun decode(raw: String?): List<String> {
+        val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        val paths = if (text.startsWith('[')) {
+            val array = runCatching { ApiEnvelopeParser.json.parseToJsonElement(text) as? JsonArray }.getOrNull()
+            array?.mapNotNull { (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.content }.orEmpty()
+        } else text.split(',')
+        return paths.map { it.trim() }.filter(::valid)
+    }
+
+    fun changes(paths: List<String>, original: List<String>): String? =
+        if (paths == original) null else ApiEnvelopeParser.json.encodeToString(paths)
+
+    fun pageCount(paths: List<String>): Int = (paths.size + 3) / 4
+}
+
+internal fun canEditDiary(item: DiaryItem, userId: Long?): Boolean =
+    userId != null && item.authorId == userId && !item.readOnly
+
+internal fun canDeleteDiary(item: DiaryItem, userId: Long?, owner: Boolean): Boolean =
+    userId != null && !item.readOnly && (owner || canEditDiary(item, userId))
+
+internal fun diaryStrokeOpacity(value: Float): Float = when {
+    !value.isFinite() -> 1f
+    value > 1f -> (value / 100f).coerceIn(0.02f, 1f)
+    else -> value.coerceIn(0.02f, 1f)
 }
 
 fun parseDiaryDoodle(str: String?): List<DoodleStroke> {
     if (str.isNullOrBlank()) return emptyList()
     return try {
         val doc = ApiEnvelopeParser.json.decodeFromString<DoodleDoc>(str)
-        doc.strokes.filter { it.pts.isNotEmpty() }
+        doc.strokes.filter { it.pts.isNotEmpty() }.map { stroke ->
+            if (stroke.a > 1f) stroke.copy(a = diaryStrokeOpacity(stroke.a)) else stroke
+        }
     } catch (_: Exception) {
         emptyList()
     }
 }
 
 fun encodeDiaryDoodle(strokes: List<DoodleStroke>): String? {
-    if (strokes.isEmpty()) return null
+    // 空数组表示主动擦除，不能让客户端序列化或服务端的非空更新策略跳过该字段。
+    if (strokes.isEmpty()) return """{"v":1,"strokes":[]}"""
     return try {
         ApiEnvelopeParser.json.encodeToString(DoodleDoc(v = 1, strokes = strokes))
     } catch (_: Exception) {
@@ -157,26 +200,13 @@ fun diaryEraseObject(strokes: List<DoodleStroke>, x: Float, y: Float, r: Float):
     return if (out.size == strokes.size) strokes else out
 }
 
-fun diaryHexColor(hex: String, fallback: Color = Color(0xFF1A1A1A)): Color = try {
-    Color(android.graphics.Color.parseColor(hex))
-} catch (_: Exception) {
-    fallback
-}
+fun diaryHexColor(hex: String, fallback: Color = Color(0xFF3A2E22)): Color =
+    parseComposeHexColor(hex) ?: runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(fallback)
 
 private fun dist(x1: Float, y1: Float, x2: Float, y2: Float): Float {
     val dx = x1 - x2
     val dy = y1 - y2
     return sqrt(dx * dx + dy * dy)
-}
-
-private fun mulberry32(seed: Int): () -> Double {
-    var a = seed
-    return {
-        a += 0x6d2b79f5
-        var t = (a xor (a ushr 15)) * (1 or a)
-        t = (t + ((t xor (t ushr 7)) * (61 or t))) xor t
-        (((t xor (t ushr 14)).toLong() and 0xFFFFFFFFL) / 4294967296.0)
-    }
 }
 
 private fun jitterPts(pts: List<List<Float>>, rnd: () -> Double, amp: Float): List<List<Float>> =
@@ -210,7 +240,7 @@ fun DrawScope.drawDiaryStroke(s: DoodleStroke) {
     val pts = s.pts.filter { it.size >= 2 }
     if (pts.isEmpty()) return
     val color = diaryHexColor(s.c)
-    val sa = s.a.let { if (it.isNaN()) 1f else it.coerceIn(0.02f, 1f) }
+    val sa = diaryStrokeOpacity(s.a)
     val k = density
     when (s.t) {
         "marker" -> drawPolyline(pts, color, max(8f, s.w * 4f), sa, StrokeCap.Butt)
@@ -273,4 +303,3 @@ fun DrawScope.drawDiaryMarkStrokes(strokes: List<DoodleStroke>, dark: Boolean) {
 fun DrawScope.drawDiaryInkStrokes(strokes: List<DoodleStroke>) {
     strokes.forEach { if (it.t != "marker") drawDiaryStroke(it) }
 }
-

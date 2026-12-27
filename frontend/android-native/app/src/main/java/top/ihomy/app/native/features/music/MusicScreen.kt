@@ -1135,7 +1135,10 @@ fun MusicScreen(
         playlistsError = null
         loading = scopeKey.isNotEmpty()
         playlistLoading = scopeKey.isNotEmpty()
-        enterSelect()
+        exitSelect()
+        batchConfirmVisible = false
+        deleteTrackTarget = null
+        deletePlaylistTarget = null
         linkVisible = false
         linkUrl = ""
         linkTitle = ""
@@ -2570,7 +2573,7 @@ private fun MusicDropdown(
 ) {
     val palette = LocalPalette.current
     var open by remember { mutableStateOf(false) }
-    val label = options.firstOrNull { it.first == selected }?.second ?: placeholder
+    val label = if (selected.isBlank()) placeholder else options.firstOrNull { it.first == selected }?.second ?: placeholder
     val shape = RoundedCornerShape(10.dp)
     Box(modifier = modifier) {
         Row(
@@ -2578,8 +2581,8 @@ private fun MusicDropdown(
                 .fillMaxWidth()
                 .heightIn(min = minHeight)
                 .clip(shape)
-                .background(if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8))
-                .border(1.dp, if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0), shape)
+                .background(palette.card)
+                .border(1.dp, palette.border, shape)
                 .epClickable { open = true }
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -2588,7 +2591,7 @@ private fun MusicDropdown(
             Text(
                 text = label,
                 modifier = Modifier.weight(1f),
-                color = palette.text,
+                color = if (selected.isBlank()) palette.text3 else palette.text,
                 fontSize = fontSize.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2875,7 +2878,7 @@ private fun MusicTrackGridCard(
                 .fillMaxWidth()
                 .then(if (selected) Modifier.border(2.dp, palette.leaf, shape) else Modifier),
         ) {
-            EpCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), radius = 16.dp) {
+            EpCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(if (palette.isWarm) 20.dp else 0.dp), radius = 16.dp) {
                 Box(modifier = Modifier.fillMaxWidth().height(160.dp)) {
                     MusicCover(
                         url = track.coverUrl,
@@ -3144,7 +3147,7 @@ private fun MusicAlbumGridCard(
             .fillMaxWidth()
             .then(if (selected) Modifier.border(2.dp, palette.leaf, shape) else Modifier),
     ) {
-        EpCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), radius = 16.dp) {
+        EpCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(if (palette.isWarm) 20.dp else 0.dp), radius = 16.dp) {
             Box(modifier = Modifier.fillMaxWidth().height(140.dp)) {
                 MusicCover(
                     url = album.coverUrl,

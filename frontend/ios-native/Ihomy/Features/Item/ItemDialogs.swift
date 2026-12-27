@@ -415,7 +415,7 @@ struct ItemFormSheet: View {
     }
 
     private func save() async {
-        guard !saving else { return }
+        guard !saving, !uploading else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             store.showToast("请填写物品名", style: .warning)
@@ -437,8 +437,8 @@ struct ItemFormSheet: View {
             storedAt: existing?.storedAt,
             shelfLife: existing?.shelfLife,
             shelfLifeUnit: existing?.shelfLifeUnit,
-            relX: furnitureId != nil ? 0.5 : nil,
-            relY: furnitureId != nil ? 0.5 : nil,
+            relX: existing?.furnitureId == furnitureId ? existing?.relX : (furnitureId == nil ? nil : 0.5),
+            relY: existing?.furnitureId == furnitureId ? existing?.relY : (furnitureId == nil ? nil : 0.5),
             visibility: visibility
         )
         guard let itemId = await store.saveItem(id: existing?.id, body: body) else { return }
@@ -1006,22 +1006,23 @@ struct ItemFurnitureItemSheet: View {
         defer { saving = false }
         let furn = store.floorPlan?.safeFurnitures.first(where: { $0.id == furnitureId }) ?? store.allFurnitures.first(where: { $0.id == furnitureId })
         let roomId = furn?.roomId
+        let original = item.flatMap { store.itemById($0.id) }
         let body = ItemSaveRequest(
             furnitureId: furnitureId,
             roomId: roomId,
             name: trimmed,
-            aliases: nil,
+            aliases: item?.aliases ?? original?.aliases,
             position: position.isEmpty ? nil : position,
-            imageUrl: nil,
+            imageUrl: item?.imageUrl ?? original?.imageUrl,
             type: type,
-            quantity: nil,
-            unit: nil,
+            quantity: item?.quantity ?? original?.quantity,
+            unit: item?.unit ?? original?.unit,
             note: note.isEmpty ? nil : note,
-            storedAt: nil,
-            shelfLife: nil,
-            shelfLifeUnit: nil,
-            relX: 0.5,
-            relY: 0.5,
+            storedAt: item?.storedAt ?? original?.storedAt,
+            shelfLife: item?.shelfLife ?? original?.shelfLife,
+            shelfLifeUnit: item?.shelfLifeUnit ?? original?.shelfLifeUnit,
+            relX: item == nil ? 0.5 : (item?.relX ?? original?.relX),
+            relY: item == nil ? 0.5 : (item?.relY ?? original?.relY),
             visibility: visibility
         )
         guard let itemId = await store.saveItem(id: item?.id, body: body) else { return }

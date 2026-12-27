@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { isMacSafari, classifyViewport, isIOSUA, isWideViewport, TABLET_MIN_SHORT_SIDE, NARROW_MAX_WIDTH, WIDE_MIN_WIDTH } from './platform'
+import {
+  appleInstallPlatform,
+  isMacSafari,
+  classifyViewport,
+  isIOSUA,
+  isWideViewport,
+  TABLET_MIN_SHORT_SIDE,
+  NARROW_MAX_WIDTH,
+  WIDE_MIN_WIDTH,
+} from './platform'
 
 describe('桌面 Safari 安装提示', () => {
   const agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.2 Safari/605.1.15'
@@ -9,6 +18,19 @@ describe('桌面 Safari 安装提示', () => {
     expect(isMacSafari(agent, 5)).toBe(false)
     expect(isMacSafari(agent.replace('17.2', '16.5'))).toBe(false)
     expect(isMacSafari(agent.replace('Version/17.2', 'Chrome/134.0'))).toBe(false)
+  })
+})
+
+describe('安装页根据设备选择指引', () => {
+  it.each([
+    ['iPhone; CPU iPhone OS 17_0 like Mac OS X', 1, 'ios'],
+    ['iPad; CPU OS 17 like Mac OS X', 5, 'ios'],
+    ['Macintosh; Intel Mac OS X 10_15_7', 5, 'ios'],
+    ['Macintosh; Intel Mac OS X 10_15_7 Chrome/134.0', 0, 'mac'],
+    ['Windows NT 10.0; Win64; x64', 10, ''],
+    ['Linux; Android 15; Pixel', 5, ''],
+  ])('%s (%i 点触控)', (userAgent, maxTouchPoints, target) => {
+    expect(appleInstallPlatform({ userAgent, maxTouchPoints })).toBe(target)
   })
 })
 

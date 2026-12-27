@@ -9,7 +9,6 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,62 +95,6 @@ internal fun toolRound2(value: Double): Double =
     if (!value.isFinite()) 0.0 else Math.round(value * 100.0) / 100.0
 
 /* ---------------- 通用小组件 ---------------- */
-
-/** Element Plus 风格单选按钮组 / 分段控件。 */
-@Composable
-internal fun ToolSegmented(
-    options: List<Pair<String, String>>,
-    selected: String,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val palette = LocalPalette.current
-    val shape = RoundedCornerShape(8.dp)
-    val border = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.14f) else Color(0xFFE4DDD0)
-    Row(
-        modifier = modifier
-            .clip(shape)
-            .border(1.dp, border, shape)
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        options.forEachIndexed { index, (key, label) ->
-            val active = key == selected
-            val bg = when {
-                active -> palette.brand.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
-                else -> Color.Transparent
-            }
-            val fg = when {
-                !enabled -> palette.text3
-                active -> palette.brand
-                else -> palette.text2
-            }
-            Row(
-                modifier = Modifier
-                    .then(
-                        if (index > 0) {
-                            Modifier.border(0.5.dp, border)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .background(bg)
-                    .epClickable(enabled = enabled) { onSelect(key) }
-                    .padding(horizontal = 11.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = label,
-                    color = fg,
-                    fontSize = 12.5.sp,
-                    fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
 
 /** 虚线文件选择区(Android 无拖拽,点击调用 SAF 选择器)。 */
 @Composable
@@ -300,8 +242,8 @@ internal fun ToolDateField(
     val palette = LocalPalette.current
     val context = LocalContext.current
     val shape = RoundedCornerShape(10.dp)
-    val border = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
-    val bg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
+    val border = palette.border
+    val bg = palette.card
     fun openPicker() {
         val cal = Calendar.getInstance()
         val parts = value.take(10).split("-")

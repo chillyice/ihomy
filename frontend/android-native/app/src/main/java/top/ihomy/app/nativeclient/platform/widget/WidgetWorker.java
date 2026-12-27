@@ -4,7 +4,9 @@ import android.content.Context;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 import androidx.work.Worker;
@@ -31,12 +33,15 @@ public class WidgetWorker extends Worker {
         super(context, params);
     }
 
-    /** 周期任务注册:App 启动时由 WidgetBridgePlugin 调一次(幂等,已有同命任务不重排) */
+    /** 登录时已有一次立即刷新。下一轮等满半小时且联网后再唤醒进程。 */
     public static void schedulePeriodic(Context context) {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 PERIODIC_WORK, ExistingPeriodicWorkPolicy.KEEP,
                 new androidx.work.PeriodicWorkRequest.Builder(WidgetWorker.class, 30,
-                        java.util.concurrent.TimeUnit.MINUTES).build());
+                        java.util.concurrent.TimeUnit.MINUTES)
+                        .setInitialDelay(30, java.util.concurrent.TimeUnit.MINUTES)
+                        .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                        .build());
     }
 
     /** 一次性刷新:App 内日程改动后由 WidgetBridgePlugin 触发 */

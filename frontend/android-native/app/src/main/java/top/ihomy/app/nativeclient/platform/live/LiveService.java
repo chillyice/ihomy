@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
@@ -21,6 +22,7 @@ import java.util.concurrent.Executors;
 import top.ihomy.app.nativeclient.MainActivity;
 import top.ihomy.app.nativeclient.R;
 import top.ihomy.app.nativeclient.platform.widget.UnreadSync;
+import top.ihomy.app.nativeclient.platform.widget.WidgetPrefs;
 
 /**
  * 后台消息提醒(前台服务):App 在后台/锁屏时仍每 30 秒对一次服务端未读,
@@ -47,29 +49,39 @@ public class LiveService extends Service {
 
     private ExecutorService executor;
     private volatile boolean running;
-    private static volatile boolean started;
+    private static final LiveServiceGate gate = new LiveServiceGate();
 
     public static boolean isRunning() {
-        return started;
+        return gate.running();
     }
 
-    @Override
-    public void onCreate() {
-        super.onCreate();
-        ensureChannel();
-        executor = Executors.newSingleThreadExecutor();
-        running = true;
-        executor.submit(this::pollLoop);
+    public static boolean requestStart() {
+        return gate.request(SystemClock.elapsedRealtime());
+    }
+
+    public static void startFailed() {
+        gate.failed();
+    }
+
+    public static void requestStop() {
+        gate.stop();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            stopSelf();
+        if (gate.stopped() || (intent != null && ACTION_STOP.equals(intent.getAction())) ||
+                !WidgetPrefs.unreadNotifyEnabled(this) || (intent == null && WidgetPrefs.token(this).isEmpty())) {
+            gate.stop();
+            stopSelfResult(startId);
             return START_NOT_STICKY;
         }
-        started = true;
+        // 系统重发命令时复用本实例的通知和轮询线程。
+        if (running) {
+            gate.started();
+            return START_STICKY;
+        }
         try {
+            ensureChannel();
             Notification notification = buildNotification();
             if (Build.VERSION.SDK_INT >= 34) {
                 // Android 14+ 必须在 startForeground 时声明类型(manifest 已声明 remoteMessaging)
@@ -79,9 +91,16 @@ public class LiveService extends Service {
                 startForeground(NOTIFY_ID, notification);
             }
         } catch (Exception e) {
-            // 系统禁止启动前台服务(极端省电模式)时不崩:服务退化成普通服务,仍会轮询
+            // 前台提升被系统拒绝时立即结束，下一次回到前台再尝试。
+            gate.failed();
+            stopSelfResult(startId);
             Log.w(TAG, "startForeground failed", e);
+            return START_NOT_STICKY;
         }
+        gate.started();
+        running = true;
+        executor = Executors.newSingleThreadExecutor();
+        executor.submit(this::pollLoop);
         return START_STICKY;
     }
 
@@ -107,7 +126,7 @@ public class LiveService extends Service {
     @Override
     public void onDestroy() {
         running = false;
-        started = false;
+        gate.destroyed();
         if (executor != null) executor.shutdownNow();
         try {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);

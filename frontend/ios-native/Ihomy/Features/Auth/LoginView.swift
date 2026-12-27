@@ -27,6 +27,7 @@ struct LoginView: View {
     @State private var agreementReloadToken = 0
 
     @State private var showPrivacy = false
+    @State private var showAppDownload = false
     @State private var showResetPassword = false
     @State private var resetToken: String?
 
@@ -42,24 +43,38 @@ struct LoginView: View {
 
     var body: some View {
         let palette = env.theme.palette
-        ZStack {
-            AuthLoginBackground()
-            GeometryReader { proxy in
-                ScrollView {
-                    loginCard(palette: palette)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 16)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: proxy.size.height, alignment: .center)
+        AuthVisitorFrame(title: "登录", returnToLogin: isRegister ? {
+            if !isSubmitting { toggleMode() }
+        } : nil) {
+            ZStack {
+                AuthLoginBackground()
+                GeometryReader { proxy in
+                    ScrollView {
+                        loginCard(palette: palette)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 16)
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: proxy.size.height, alignment: .center)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
                 }
-                .scrollDismissesKeyboard(.interactively)
             }
         }
         .task { await loadCaptcha() }
+        .sheet(isPresented: $showAppDownload) {
+            NavigationStack {
+                AppDownloadView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("完成") { showAppDownload = false }
+                        }
+                    }
+            }
+        }
         .sheet(isPresented: $showPrivacy) {
             LoginPrivacyView()
         }
-        .fullScreenCover(isPresented: $showResetPassword) {
+        .fullScreenCover(isPresented: $showResetPassword, onDismiss: { resetToken = nil }) {
             ResetPasswordView(token: resetToken)
         }
         .onAppear { consumeAuthEntry() }
@@ -118,6 +133,7 @@ struct LoginView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(isSubmitting)
         }
         .padding(.horizontal, compact ? 20 : 28)
         .padding(.vertical, compact ? 24 : 32)
@@ -219,7 +235,7 @@ struct LoginView: View {
 
             AuthField(label: "验证码", error: fieldErrors[.captcha]) {
                 HStack(spacing: 10) {
-                    TextField("", text: $captchaCode, prompt: prompt("输入右侧验证码（测试环境固定 qwer）", palette))
+                    TextField("", text: $captchaCode, prompt: prompt(AuthInputRules.captchaPrompt, palette))
                         .textContentType(.oneTimeCode)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -277,7 +293,8 @@ struct LoginView: View {
             regModeButton("创建新家庭", value: .create, palette: palette)
             regModeButton("用邀请码加入", value: .join, palette: palette)
         }
-        .frame(height: 32)
+        .fixedSize(horizontal: false, vertical: true)
+        .disabled(isSubmitting)
         .clipShape(shape)
         .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
     }
@@ -294,7 +311,9 @@ struct LoginView: View {
             Text(title)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(selected ? palette.brandText : palette.textSecondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .multilineTextAlignment(.center)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: horizontalSizeClass == .compact ? 44 : 34)
                 .background(selected ? palette.brand : palette.card)
                 .contentShape(Rectangle())
         }
@@ -333,7 +352,8 @@ struct LoginView: View {
             .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("点击刷新")
+        .disabled(isLoadingCaptcha || isSubmitting)
+        .accessibilityLabel("验证码，点击刷新")
     }
 
     private func decodeCaptchaImage(_ dataURL: String) -> UIImage? {
@@ -375,12 +395,13 @@ struct LoginView: View {
                 showPrivacy = true
             }
             linkSeparator(palette: palette)
-            linkButton("安卓客户端下载", palette: palette) {
-                openAndroidDownload()
+            linkButton("获取 App", palette: palette) {
+                showAppDownload = true
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 12)
+        .disabled(isSubmitting)
+        .padding(.top, 5)
     }
 
     private func linkButton(_ title: String, palette: ThemePalette, action: @escaping () -> Void) -> some View {
@@ -391,7 +412,7 @@ struct LoginView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 2)
+                .frame(minHeight: 36)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -401,11 +422,6 @@ struct LoginView: View {
         Rectangle()
             .fill(palette.border)
             .frame(width: 1, height: 14)
-    }
-
-    private func openAndroidDownload() {
-        guard let url = AppConfig.webURL("/app") else { return }
-        UIApplication.shared.open(url)
     }
 
     // MARK: - 提交
@@ -424,8 +440,8 @@ struct LoginView: View {
             }
         }
         .buttonStyle(PrimaryActionButtonStyle(palette: palette))
-        .disabled(isSubmitting || waitingAgreement)
-        .opacity(isSubmitting || waitingAgreement ? 0.55 : 1)
+        .disabled(isSubmitting || waitingAgreement || captcha == nil)
+        .opacity(isSubmitting || waitingAgreement || captcha == nil ? 0.55 : 1)
         .padding(.top, 8)
     }
 
@@ -475,11 +491,13 @@ struct LoginView: View {
         }
         if trimmedEmail.isEmpty {
             errors[.email] = "请输入注册邮箱"
-        } else if !isValidEmail(trimmedEmail) {
+        } else if trimmedEmail.utf16.count > 100 || !isValidEmail(trimmedEmail) {
             errors[.email] = "邮箱格式不正确"
         }
         if password.isEmpty {
             errors[.password] = "请输入密码"
+        } else if isRegister && !AuthInputRules.validNewPassword(password) {
+            errors[.password] = "密码长度 6-30 位"
         }
         if isRegister {
             if confirmPassword.isEmpty {
@@ -533,7 +551,7 @@ struct LoginView: View {
                     confirmPassword: confirmPassword,
                     captchaId: captcha.captchaId,
                     captchaCode: trimmedCaptcha,
-                    familyName: regMode == .create ? familyName : "",
+                    familyName: regMode == .create ? familyName.trimmingCharacters(in: .whitespacesAndNewlines) : "",
                     inviteCode: regMode == .join
                         ? inviteCode.trimmingCharacters(in: .whitespacesAndNewlines)
                         : ""
@@ -678,25 +696,13 @@ struct AuthAppIcon: View {
     var body: some View {
         let radius = cornerRadius ?? size * 0.22
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        AsyncImage(
-            url: URL(string: "/app-icons/window-dark/icon-96.png", relativeTo: AppConfig.serverOrigin)
-        ) { phase in
-            if let image = phase.image {
-                image
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            } else {
-                ZStack {
-                    shape.fill(palette.brand.opacity(0.14))
-                    Image(systemName: "house.fill")
-                        .font(.system(size: size * 0.5, weight: .semibold))
-                        .foregroundStyle(palette.brand)
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(shape)
+        Image("preview-window-dark")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .clipShape(shape)
+            .accessibilityHidden(true)
     }
 }
 
@@ -750,9 +756,16 @@ struct AuthField<Content: View>: View {
     var body: some View {
         let palette = env.theme.palette
         VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(.system(size: 14))
-                .foregroundStyle(palette.isWarm ? palette.text : palette.textSecondary)
+            HStack(spacing: 4) {
+                Text("*")
+                    .foregroundStyle(palette.danger)
+                    .accessibilityHidden(true)
+                Text(label)
+                    .foregroundStyle(palette.isWarm ? palette.text : palette.textSecondary)
+            }
+            .font(.system(size: 14))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(label)，必填")
             content()
             if let error, !error.isEmpty {
                 Text(error)

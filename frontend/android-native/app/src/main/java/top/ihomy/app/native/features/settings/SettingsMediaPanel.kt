@@ -356,7 +356,7 @@ internal fun SettingsMediaPanel() {
                 confirmRemoveConfig = false
                 scope.launch {
                     try {
-                        env.api.delete<JsonElement>("/media/config")
+                        env.api.delete<Unit>("/media/config")
                         context.toast("已删除")
                         loadMedia()
                     } catch (e: Exception) {
@@ -376,7 +376,7 @@ internal fun SettingsMediaPanel() {
                 confirmRemoveMine = false
                 scope.launch {
                     try {
-                        env.api.delete<JsonElement>("/media/my-account")
+                        env.api.delete<Unit>("/media/my-account")
                         context.toast("已删除")
                         mineFormPassword = ""
                         loadMedia()

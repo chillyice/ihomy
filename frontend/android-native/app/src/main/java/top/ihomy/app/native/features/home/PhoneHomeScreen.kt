@@ -32,6 +32,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,13 +58,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.R
 import top.ihomy.app.nativeclient.core.auth.AuthUser
@@ -71,6 +74,7 @@ import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.clothBackground
 import top.ihomy.app.nativeclient.core.design.paintedPaper
 import top.ihomy.app.nativeclient.core.models.FeedItem
+import top.ihomy.app.nativeclient.core.models.HomeModule
 import top.ihomy.app.nativeclient.core.theme.Palette
 
 private data class PhoneFeedFilter(val key: String, val label: String)
@@ -98,38 +102,36 @@ internal fun PhoneHomeScreen(
     user: AuthUser?,
     onOpenWeb: (String, String) -> Unit,
     onOpenTab: (Int) -> Unit,
+    modules: List<HomeModule>,
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val warm = palette.isWarm
 
-    var feeds by remember { mutableStateOf<List<FeedItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var loadError by remember { mutableStateOf(false) }
+    var feeds by remember(user?.id, user?.familyId) { mutableStateOf<List<FeedItem>>(emptyList()) }
+    var loading by remember(user?.id, user?.familyId) { mutableStateOf(true) }
+    var loadError by remember(user?.id, user?.familyId) { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var activeFilter by remember { mutableStateOf("all") }
     var family by remember { mutableStateOf<PublicHomeFamily?>(null) }
-    var lastUserKey by remember { mutableStateOf<Pair<Long?, Boolean>>(null to false) }
+    val listState = rememberLazyListState()
 
     // 家庭门脸数据:与 web appStore.family 同源,均为 GET /public/home 的 family
-    LaunchedEffect(user?.id) {
-        family = runCatching { env.api.get<PublicHome>("/public/home").family }.getOrNull()
+    LaunchedEffect(user?.id, user?.familyId) {
+        family = null
+        family = runCatching { env.homeGet<PublicHome>("/public/home").family }.getOrNull()
     }
 
-    LaunchedEffect(user?.id, refreshKey) {
-        val userKey = user?.id to (user != null)
-        if (lastUserKey != userKey) {
-            lastUserKey = userKey
-            feeds = emptyList()
-            loadError = false
-        }
+    LaunchedEffect(user?.id, user?.familyId, refreshKey) {
         loading = true
         try {
             // web useHomeFeed:登录且无分享参数走 /home/feed,游客/分享落地走 /public/feed
             val path = if (user != null) "/home/feed" else "/public/feed"
-            val data = env.api.get<List<FeedItem>>(path, mapOf("limit" to "20"))
+            val data = env.homeGet<List<FeedItem>>(path, mapOf("limit" to "20"))
             feeds = data
             loadError = false
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             loadError = true
         } finally {
@@ -150,14 +152,15 @@ internal fun PhoneHomeScreen(
             return@LaunchedEffect
         }
         swapAlpha.snapTo(0f)
+        // 切换时保留已吸顶的筛选栏，并从新分类第一条开始读。
+        val filterIndex = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "feed-filters" }?.index
+        if (filterIndex != null && listState.firstVisibleItemIndex >= filterIndex) listState.scrollToItem(filterIndex)
         swapAlpha.animateTo(1f, tween(220))
     }
 
-    val listState = rememberLazyListState()
-
     // web usePullRefresh:手机首页作为首页 Tab,下拉重拉动态流
     PullToRefreshBox(
-        isRefreshing = loading,
+        isRefreshing = loading && feeds.isNotEmpty(),
         onRefresh = { refreshKey++ },
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
     ) {
@@ -166,6 +169,9 @@ internal fun PhoneHomeScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = if (warm) 12.dp else 24.dp),
         ) {
+            item(key = "last-doing") {
+                RecentlyActiveCard(user = user, modules = modules, onOpenWeb = onOpenWeb)
+            }
             val doorFamily = family
             val showDoorSign = doorFamily != null && !doorFamily.coverImage.isNullOrBlank() &&
                 (user == null || doorFamily.id == null || doorFamily.id != user.familyId)
@@ -229,7 +235,7 @@ internal fun PhoneHomeScreen(
                 itemsIndexed(
                     items = filteredFeeds,
                     key = { index, item -> "${item.type}-${if (item.id != 0L) item.id else index}" },
-                ) { index, item ->
+                ) { _, item ->
                     Box(
                         modifier = Modifier
                             .padding(start = 16.dp, end = 16.dp, top = 12.dp)
@@ -240,7 +246,6 @@ internal fun PhoneHomeScreen(
                     ) {
                         PhoneFeedCard(
                             item = item,
-                            index = index,
                             onClick = {
                                 // web MobileHomeFeed:goFeed 统一走 feedPath(f),photo 也进 /album
                                 val path = feedPath(item)
@@ -287,6 +292,7 @@ private fun PhoneFilterBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
+                .selectableGroup()
                 .padding(
                     horizontal = if (warm) 16.dp else 20.dp,
                     vertical = if (warm) 0.dp else 12.dp,
@@ -301,7 +307,6 @@ private fun PhoneFilterBar(
                     dark -> Color(0xFF9AA0A8)
                     else -> palette.text2
                 }
-                val density = LocalDensity.current
                 val chipModifier = if (warm) {
                     Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
                 } else {
@@ -323,7 +328,9 @@ private fun PhoneFilterBar(
                                 )
                             }
                         }
-                        .clickable(
+                        .selectable(
+                            selected = selected,
+                            role = Role.Tab,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) { onSelect(filter.key) },
@@ -337,7 +344,6 @@ private fun PhoneFilterBar(
                         fontWeight = if (selected) FontWeight(600) else FontWeight(400),
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(horizontal = if (warm) 0.dp else 0.dp),
                     )
                 }
             }
@@ -357,7 +363,6 @@ private fun PhoneFilterBar(
 @Composable
 private fun PhoneFeedCard(
     item: FeedItem,
-    index: Int,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -404,7 +409,7 @@ private fun PhoneFeedCard(
         PhoneFeedHead(item = item, palette = palette)
         val cover = phoneFeedCover(item)
         if (item.type == "photo") {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (warm && item.urls.size > 1) {
                     BoxWithConstraints(
                         modifier = Modifier

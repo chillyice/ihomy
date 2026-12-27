@@ -163,7 +163,7 @@ private struct WishFlowLayout: Layout {
         var rowHeight: CGFloat = 0
         var maxX: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
             if x > 0 && x + size.width > width {
                 x = 0
                 y += rowHeight + spacing
@@ -182,7 +182,7 @@ private struct WishFlowLayout: Layout {
         var y: CGFloat = 0
         var rowHeight: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
             if x > 0 && x + size.width > width {
                 x = 0
                 y += rowHeight + spacing
@@ -201,8 +201,22 @@ private struct WishFlowLayout: Layout {
 
 // MARK: - 愿望单页
 
+func wishCategories(_ raw: String, pending: String = "") -> [String] {
+    var seen = Set<String>()
+    return (raw + "," + pending).components(separatedBy: CharacterSet(charactersIn: ",，"))
+        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        .filter { !$0.isEmpty && seen.insert($0).inserted }
+}
+
 struct WishListView: View {
     @Environment(AppEnvironment.self) private var env
+    private let initialShopping: Bool
+    @State private var shoppingHandled = false
+    @State private var shoppingDraft = false
+
+    init(initialShopping: Bool = false) {
+        self.initialShopping = initialShopping
+    }
 
     @State private var items: [WishItem] = []
     @State private var filter = "all"
@@ -248,10 +262,17 @@ struct WishListView: View {
         .ihomyPageBackground(palette)
         .navigationTitle("愿望单")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task(id: env.session.familyScopeKey) {
+            if initialShopping, env.session.isLoggedIn, !shoppingHandled {
+                shoppingHandled = true
+                shoppingDraft = true
+                showCreate = true
+            }
+            await load()
+        }
         .refreshable { await load() }
         .sheet(isPresented: $showCreate) {
-            WishEditorView(categories: categories) { Task { await load() } }
+            WishEditorView(categories: categories, initialShopping: shoppingDraft) { Task { await load() } }
         }
         .sheet(item: $editing) { item in
             WishEditorView(existing: item, categories: categories) { Task { await load() } }
@@ -278,41 +299,43 @@ struct WishListView: View {
     // MARK: 工具栏与筛选
 
     private func toolbar(palette: ThemePalette) -> some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
+            if env.session.isLoggedIn {
+                HStack {
+                    Spacer(minLength: 0)
+                    Button {
+                        shoppingDraft = false
+                        showCreate = true
+                    } label: {
+                        Label("添加愿望", systemImage: "plus")
+                    }
+                    .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+                }
+                .warmPageToolbar(palette)
+            }
+            HStack(spacing: 22) {
                 ForEach(filters, id: \.self) { value in
                     let active = filter == value
                     Button {
                         filter = value
                     } label: {
-                        Text(filterLabel(value))
-                            .font(.system(size: 13, weight: active ? .semibold : .regular))
-                            .foregroundStyle(active ? palette.brandText : palette.textSecondary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .frame(maxWidth: .infinity)
-                            .background(active ? palette.brand : Color.clear)
+                        VStack(spacing: 6) {
+                            Text(filterLabel(value))
+                                .font(.system(size: 14, weight: active ? .semibold : .regular))
+                                .foregroundStyle(active ? palette.brand : palette.textSecondary)
+                            Rectangle().fill(active ? palette.brand : Color.clear).frame(height: 2)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(minHeight: 44, alignment: .bottom)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(active ? .isSelected : [])
                 }
+                Spacer(minLength: 0)
             }
-            .background(palette.card, in: RoundedRectangle(cornerRadius: palette.isWarm ? 9 : 11, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: palette.isWarm ? 9 : 11, style: .continuous)
-                    .strokeBorder(palette.border, lineWidth: 1)
-            )
-            Spacer(minLength: 0)
-            if env.session.isLoggedIn {
-                Button {
-                    showCreate = true
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text("添加愿望")
-                    }
-                }
-                .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+            .background(alignment: .bottom) {
+                Rectangle().fill(palette.line).frame(height: 1)
             }
         }
     }
@@ -661,18 +684,21 @@ struct WishEditorView: View {
 
     var existing: WishItem?
     var categories: [String] = ["生日礼物", "家庭用品", "旅行", "数码设备", "美食", "影视", "其他"]
+    var initialShopping = false
     var onSaved: () -> Void
+    @State private var populated = false
 
     @State private var title = ""
     @State private var reason = ""
     @State private var selectedCats: [String] = []
     @State private var customCategory = ""
+    @State private var categoriesExpanded = false
     @State private var visibility = "FAMILY"
     @State private var saving = false
     @State private var errorText: String?
     @State private var audience = WishAudienceStore()
 
-    private let visibilityOptions = ["PUBLIC", "CIRCLE", "FAMILY", "PRIVATE"]
+    private let visibilityOptions: [(value: String, label: String)] = [("PUBLIC", "公开"), ("CIRCLE", "亲友圈"), ("FAMILY", "家庭"), ("PRIVATE", "私密")]
 
     var body: some View {
         let palette = env.theme.palette
@@ -682,21 +708,23 @@ struct WishEditorView: View {
                     editorField("愿望", palette: palette) {
                         TextField("如：全家去看一场极光", text: $title)
                             .textFieldStyle(.plain)
-                            .padding(10)
-                            .background(palette.backgroundSecondary.opacity(0.42), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .font(.subheadline)
+                            .foregroundStyle(palette.text)
+                            .editorInput(palette)
                     }
                     editorField("理由", palette: palette) {
                         TextField("为什么想实现它（可选）", text: $reason, axis: .vertical)
                             .lineLimit(2...4)
                             .textFieldStyle(.plain)
-                            .padding(10)
-                            .background(palette.backgroundSecondary.opacity(0.42), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .font(.subheadline)
+                            .foregroundStyle(palette.text)
+                            .editorInput(palette)
                     }
                     editorField("分类", palette: palette) {
                         categoryEditor(palette: palette)
                     }
                     editorField("可见范围", palette: palette) {
-                        visibilityPicker(palette: palette)
+                        EditorRadioGroup(selection: $visibility, options: visibilityOptions, hint: visibilityHint)
                     }
                     if visibility == "CIRCLE" {
                         audienceSection(palette: palette)
@@ -710,28 +738,13 @@ struct WishEditorView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
             }
-            .background(palette.background.ignoresSafeArea())
-            .navigationTitle(existing == nil ? "添加愿望" : "编辑愿望")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                        .foregroundStyle(palette.textSecondary)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task { await save() }
-                    } label: {
-                        if saving {
-                            ProgressView().tint(palette.brand)
-                        } else {
-                            Text("保存").fontWeight(.semibold)
-                        }
-                    }
-                    .disabled(saving || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .tint(palette.brand)
+            .modifier(EditorSheetStyle(
+                title: existing == nil ? "添加愿望" : "编辑愿望",
+                saving: saving,
+                canSave: !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (visibility != "CIRCLE" || audience.loaded)
+            ) {
+                Task { await save() }
+            })
             .onAppear { populate() }
             .task(id: existing?.id) {
                 await audience.load(env: env, contentId: existing?.id, applyDefaults: existing == nil)
@@ -749,107 +762,106 @@ struct WishEditorView: View {
     }
 
     private func categoryEditor(palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !selectedCats.isEmpty {
-                WishFlowLayout(spacing: 6) {
-                    ForEach(selectedCats, id: \.self) { cat in
-                        Button {
-                            selectedCats.removeAll { $0 == cat }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(cat)
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 9, weight: .semibold))
-                            }
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(palette.brandText)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background(palette.brand, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            HStack(spacing: 8) {
-                TextField("选择或输入分类", text: $customCategory)
-                    .textFieldStyle(.plain)
-                    .padding(9)
-                    .background(palette.backgroundSecondary.opacity(0.42), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .onSubmit { addCustomCategory() }
-                Button("添加") { addCustomCategory() }
-                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                    .disabled(customCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            WishFlowLayout(spacing: 6) {
-                ForEach(categories, id: \.self) { cat in
-                    let active = selectedCats.contains(cat)
-                    Button {
-                        if active {
-                            selectedCats.removeAll { $0 == cat }
-                        } else {
-                            selectedCats.append(cat)
-                        }
-                    } label: {
-                        Text(cat)
-                            .font(.system(size: 12, weight: active ? .semibold : .regular))
-                            .foregroundStyle(active ? palette.brand : palette.textSecondary)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background(active ? palette.brand.opacity(0.12) : palette.cardSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(active ? palette.brand.opacity(0.45) : palette.border, lineWidth: 1)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
-
-    private func visibilityPicker(palette: ThemePalette) -> some View {
-        VStack(spacing: 0) {
-            ForEach(visibilityOptions.indices, id: \.self) { index in
-                let value = visibilityOptions[index]
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack(alignment: .leading) {
                 Button {
-                    visibility = value
+                    if categoriesExpanded { addCustomCategory() }
+                    categoriesExpanded.toggle()
                 } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: visibility == value ? "largecircle.fill.circle" : "circle")
-                            .foregroundStyle(visibility == value ? palette.brand : palette.textTertiary)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(visibilityTitle(value))
-                                .font(.system(size: 13, weight: visibility == value ? .semibold : .regular))
-                                .foregroundStyle(palette.text)
-                            Text(visibilityHint(value))
-                                .font(.system(size: 11))
+                    HStack {
+                        if selectedCats.isEmpty {
+                            Text("选择或输入分类")
+                                .font(.subheadline)
                                 .foregroundStyle(palette.textTertiary)
                         }
                         Spacer(minLength: 0)
+                        Image(systemName: categoriesExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(palette.textSecondary)
                     }
-                    .padding(.vertical, 8)
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 12)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                if index < visibilityOptions.count - 1 {
-                    Rectangle()
-                        .fill(palette.line)
-                        .frame(height: 1)
+                .accessibilityIdentifier("wish.categories")
+                .accessibilityLabel(categoriesExpanded ? "收起分类" : "展开分类")
+                .accessibilityValue(selectedCats.joined(separator: "、"))
+                if !selectedCats.isEmpty {
+                    WishFlowLayout(spacing: 4) {
+                        ForEach(selectedCats, id: \.self) { value in
+                            Button { selectedCats.removeAll { $0 == value } } label: {
+                                HStack(spacing: 6) {
+                                    Text(value)
+                                        .font(.footnote)
+                                        .foregroundStyle(palette.text)
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 10, weight: .medium))
+                                        .foregroundStyle(palette.textSecondary)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(palette.text.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("移除分类\(value)")
+                        }
+                    }
+                    .padding(.leading, 5)
+                    .padding(.trailing, 44)
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(palette.border, lineWidth: 1))
+
+            if categoriesExpanded {
+                HStack(spacing: 8) {
+                    TextField("选择或输入分类", text: $customCategory)
+                        .textFieldStyle(.plain)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.text)
+                        .editorInput(palette)
+                        .onSubmit { addCustomCategory() }
+                    Button("添加") { addCustomCategory() }
+                        .buttonStyle(WarmGhostButtonStyle(palette: palette))
+                        .disabled(customCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                WishFlowLayout(spacing: 6) {
+                    ForEach(filteredCategories, id: \.self) { value in
+                        let active = selectedCats.contains(value)
+                        Button {
+                            if active {
+                                selectedCats.removeAll { $0 == value }
+                            } else {
+                                selectedCats.append(value)
+                            }
+                            customCategory = ""
+                        } label: {
+                            Text(value)
+                                .font(.footnote)
+                                .foregroundStyle(active ? palette.brand : palette.textSecondary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(active ? palette.brand.opacity(0.12) : palette.line, in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .strokeBorder(active ? palette.brand.opacity(0.45) : palette.border, lineWidth: 1)
+                                )
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(active ? .isSelected : [])
+                    }
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .background(palette.backgroundSecondary.opacity(0.38), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
-    private func visibilityTitle(_ value: String) -> String {
-        switch value {
-        case "PUBLIC": return "公开"
-        case "CIRCLE": return "亲友圈"
-        case "PRIVATE": return "仅自己"
-        default: return "家庭"
-        }
+    private var filteredCategories: [String] {
+        let query = customCategory.trimmingCharacters(in: .whitespacesAndNewlines)
+        return query.isEmpty ? categories : categories.filter { $0.localizedCaseInsensitiveContains(query) }
     }
 
     private func visibilityHint(_ value: String) -> String {
@@ -871,30 +883,37 @@ struct WishEditorView: View {
     }
 
     private func populate() {
-        guard let existing else { return }
+        guard !populated else { return }
+        populated = true
+        guard let existing else {
+            if initialShopping { selectedCats = ["购物清单"] }
+            return
+        }
         title = existing.title
         reason = existing.reason ?? ""
-        selectedCats = (existing.category ?? "")
-            .components(separatedBy: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        selectedCats = wishCategories(existing.category ?? "")
         visibility = existing.visibility ?? "FAMILY"
     }
 
     private func addCustomCategory() {
         let value = customCategory.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return }
-        if !selectedCats.contains(value) {
-            selectedCats.append(value)
-        }
+        selectedCats = wishCategories(selectedCats.joined(separator: ","), pending: value)
         customCategory = ""
     }
 
     private func save() async {
+        guard !saving, visibility != "CIRCLE" || audience.loaded else { return }
+        let generation = env.session.sessionGeneration
+        addCustomCategory()
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else {
             errorText = "请填写愿望内容"
             env.showMobileToast("请填写愿望内容", style: .warning)
+            return
+        }
+        if trimmedTitle.utf16.count > 100 || reason.utf16.count > 500 || selectedCats.joined(separator: ",").utf16.count > 50 {
+            errorText = "愿望限 100 字、理由限 500 字、分类合计限 50 字"
             return
         }
         saving = true
@@ -910,6 +929,9 @@ struct WishEditorView: View {
             sourceTitle: nil,
             visibility: visibility
         )
+        let picked = audience.loaded && audience.canShare
+            ? (visibility == "CIRCLE" ? Array(audience.selected).sorted() : [Int64]())
+            : nil
         do {
             var wishId = existing?.id
             if let id = existing?.id {
@@ -919,19 +941,21 @@ struct WishEditorView: View {
                 wishId = created.id
             }
             // 亲友圈：保存勾选的家庭；其余档位清空受众（取消分享）。
-            if let wishId, audience.loaded, audience.canShare {
-                let picked: [Int64] = visibility == "CIRCLE" ? Array(audience.selected).sorted() : []
+            guard generation == env.session.sessionGeneration else { return }
+            if let wishId, let picked {
                 do {
                     let response: WishAudienceSaveResponse = try await env.api.put(
                         "/wish/\(wishId)/audience",
                         body: WishAudienceSaveRequest(targetFamilyIds: picked)
                     )
+                    guard generation == env.session.sessionGeneration else { return }
                     if !picked.isEmpty, response.targetCount == 0 {
                         env.showMobileToast("还没有勾选具体家庭，保存后仍然只有自家人能看到。", style: .warning)
                     } else {
                         env.showMobileToast("保存成功", style: .success)
                     }
                 } catch {
+                    guard generation == env.session.sessionGeneration else { return }
                     env.showMobileToast("内容已保存，但分享没有设置成功", style: .warning)
                 }
             } else {
@@ -940,6 +964,7 @@ struct WishEditorView: View {
             onSaved()
             dismiss()
         } catch {
+            guard generation == env.session.sessionGeneration else { return }
             errorText = apiMessage(error)
             env.showMobileToast(apiMessage(error), style: .error)
         }

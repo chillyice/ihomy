@@ -54,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,6 +89,8 @@ internal fun BookDailyTab(
     canManage: Boolean,
     currentUserId: Long?,
     reloadKey: Int,
+    initialIntent: String? = null,
+    onIntentConsumed: () -> Unit = {},
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -135,7 +138,9 @@ internal fun BookDailyTab(
             accounts = result.second
             budgetData = result.third
             val filter = activeAccountId
-            if (filter != null && filter != UNASSIGNED_FILTER && accounts.none { it.id == filter }) {
+            if (filter == UNASSIGNED_FILTER && unassignedCount(records) == 0 ||
+                filter != null && filter != UNASSIGNED_FILTER && accounts.none { it.id == filter }
+            ) {
                 activeAccountId = null
             }
         } catch (e: Throwable) {
@@ -243,6 +248,15 @@ internal fun BookDailyTab(
                 showToast(context, "需要麦克风权限才能语音记账，请在系统设置里允许后重试")
             }
         }
+    }
+
+    // 快捷入口只在权限和账户加载完成后消费一次。没有可用识别服务仍保留手动录入。
+    LaunchedEffect(initialIntent, canWrite, loading, error) {
+        if (initialIntent == null || loading || error != null) return@LaunchedEffect
+        onIntentConsumed()
+        if (!canWrite) return@LaunchedEffect
+        openEditor(null)
+        if (initialIntent == "voice" && voiceAvailable) onVoiceClick()
     }
 
     if (loading) {
@@ -497,7 +511,8 @@ private fun DailyContextBar(
     val palette = LocalPalette.current
     val nav: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            EpButton("‹", onClick = { onMonthChange(shiftMonth(month, -1)) }, small = true, kind = EpButtonKind.Text)
+            EpButton("‹", onClick = { onMonthChange(shiftMonth(month, -1)) }, small = true, kind = EpButtonKind.Text,
+                modifier = Modifier.semantics { contentDescription = "上个月" })
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -511,7 +526,8 @@ private fun DailyContextBar(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            EpButton("›", onClick = { onMonthChange(shiftMonth(month, 1)) }, small = true, kind = EpButtonKind.Text)
+            EpButton("›", onClick = { onMonthChange(shiftMonth(month, 1)) }, small = true, kind = EpButtonKind.Text,
+                modifier = Modifier.semantics { contentDescription = "下个月" })
             if (month != todayMonth()) {
                 EpButton("回到本月", onClick = { onMonthChange(todayMonth()) }, small = true, kind = EpButtonKind.Text)
             }
@@ -634,6 +650,7 @@ private fun AccountChip(
             .clip(shape)
             .background(if (active) palette.brand.copy(alpha = 0.12f) else Color.Transparent, shape)
             .border(1.dp, if (active) palette.brand else palette.border, shape)
+            .semantics { selected = active }
             .epClickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

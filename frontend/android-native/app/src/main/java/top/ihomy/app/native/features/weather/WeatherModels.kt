@@ -413,6 +413,14 @@ internal fun fmtTodayLabel(nowMillis: Long = System.currentTimeMillis()): String
     return String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m, d)
 }
 
+/** 对齐 Weather.vue 的 30 分钟缓存窗口，跨日/校时后立刻换新。 */
+internal fun weatherNeedsRefresh(now: Long, lastAttempt: Long?, changedDay: Boolean): Boolean =
+    lastAttempt == null || changedDay || now < lastAttempt || now - lastAttempt >= 30 * 60_000L
+
+/** repeat(auto-fill, minmax(150px, 1fr)) 的最后一格右侧没有 10px 间距。 */
+internal fun weatherMetricColumns(viewportDp: Int, availableDp: Float): Int =
+    if (viewportDp <= 768) 2 else ((availableDp + 10f) / 160f).toInt().coerceAtLeast(1)
+
 /** 当地时区当前分钟数(0..1439);时区缺失/非法时退回设备本地时区 */
 internal fun localNowMinutes(timezone: String?, nowMillis: Long): Int {
     return try {

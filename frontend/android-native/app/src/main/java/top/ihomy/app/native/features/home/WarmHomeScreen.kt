@@ -34,6 +34,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +56,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -87,6 +92,7 @@ import top.ihomy.app.nativeclient.features.book.FinanceProduct
 import top.ihomy.app.nativeclient.features.item.FloorPlanData
 import top.ihomy.app.nativeclient.features.item.House
 import top.ihomy.app.nativeclient.features.item.ItemRow
+import top.ihomy.app.nativeclient.features.settings.LocalWindowDesk
 import top.ihomy.app.nativeclient.features.settings.readFeatureGates
 import top.ihomy.app.nativeclient.features.weather.WeatherDetail
 import top.ihomy.app.nativeclient.features.weather.WeatherNow
@@ -105,41 +111,28 @@ private data class WarmResizeDrag(
     val accY: Float = 0f,
 )
 
-private data class WarmPlacement(val widget: WarmWidget, val col: Int, val row: Int)
+internal data class WarmPlacement(val widget: WarmWidget, val col: Int, val row: Int)
 
-private fun packWarmPlacements(widgets: List<WarmWidget>): List<WarmPlacement> {
-    val occupied = HashSet<Pair<Int, Int>>()
-    val out = ArrayList<WarmPlacement>()
-    for (w in widgets) {
-        val span = w.span.coerceIn(1, 12)
-        val rowSpan = w.row.coerceAtLeast(1)
-        var placedRow = 0
-        var placedCol = 0
-        var done = false
-        while (!done) {
-            for (c in 0..(12 - span)) {
-                var ok = true
-                for (dr in 0 until rowSpan) {
-                    for (dc in 0 until span) {
-                        if (occupied.contains((c + dc) to (placedRow + dr))) {
-                            ok = false
-                            break
-                        }
-                    }
-                    if (!ok) break
-                }
-                if (ok) {
-                    placedCol = c
-                    for (dr in 0 until rowSpan) for (dc in 0 until span) occupied.add((c + dc) to (placedRow + dr))
-                    done = true
-                    break
-                }
+/** CSS grid-auto-flow: row 按 DOM 顺序向后放置，不把后面的卡片塞回前面留下的空格。 */
+internal fun packWarmPlacements(widgets: List<WarmWidget>): List<WarmPlacement> {
+    val bottom = IntArray(12)
+    var row = 0
+    var col = 0
+    return widgets.map { widget ->
+        val span = widget.span.coerceIn(1, 12)
+        while (true) {
+            if (col + span > 12) {
+                row++
+                col = 0
             }
-            if (!done) placedRow++
+            if ((col until col + span).all { bottom[it] <= row }) break
+            col++
         }
-        out += WarmPlacement(w, placedCol, placedRow)
+        val placed = WarmPlacement(widget, col, row)
+        for (i in col until col + span) bottom[i] = row + widget.row.coerceIn(1, 6)
+        col += span
+        placed
     }
-    return out
 }
 
 private fun warmStyleName(styleKey: String): String? = when (styleKey) {
@@ -206,14 +199,19 @@ internal fun WarmHomeScreen(
     val open: (String) -> Unit = { path -> onOpenWeb(path, warmRouteTitle(path)) }
 
     // ---------- 布局与编辑状态 ----------
-    var layout by remember {
+    var layout by remember(userId) {
         mutableStateOf(
-            parseWarmLayout(HomePrefs.read(context, HomePrefs.WARM_LOCAL))
-                ?: parseWarmLayout(HomePrefs.read(context, HomePrefs.WARM_LEGACY))
+            parseWarmLayout(HomePrefs.read(context, HomePrefs.WARM_LOCAL, userId))
+                ?: parseWarmLayout(HomePrefs.read(context, HomePrefs.WARM_LEGACY, userId))
                 ?: WARM_DEFAULT_LAYOUT,
         )
     }
     var editMode by remember { mutableStateOf(false) }
+    val desk = LocalWindowDesk.current
+    DisposableEffect(desk, editMode) {
+        desk?.editing = editMode
+        onDispose { desk?.editing = false }
+    }
     var touched by remember { mutableStateOf(false) }
     var styleMenuId by remember { mutableStateOf<String?>(null) }
     var resizeDrag by remember { mutableStateOf<WarmResizeDrag?>(null) }
@@ -237,7 +235,7 @@ internal fun WarmHomeScreen(
 
     LaunchedEffect(userId) {
         val remote = HomePrefs.syncRemote(context, env, HomePrefs.WARM_LOCAL, HomePrefs.WARM_SERVER, userId)
-        if (remote != null && !touched) parseWarmLayout(remote)?.let { layout = it }
+        if (remote != null && !touched && !editMode) parseWarmLayout(remote)?.let { layout = it }
     }
 
     val gateMap = remember(userId) { readFeatureGates(context, userId) }
@@ -245,7 +243,7 @@ internal fun WarmHomeScreen(
     val canReadBook = homeCanReadBook(user, canEdit)
     val resolved = remember(layout) { layout.mapNotNull { resolveWarmWidget(it) } }
     val visibleWidgets = resolved.filter { w ->
-        val code = if (w.kind == "link") w.module else w.module
+        val code = w.module
         // web isFeatureVisibleNow:off 隐藏,adult 在未成年模式下隐藏
         val gatedOut = !code.isNullOrBlank() && !homeGateVisible(gateMap[code], displayMode)
         val guest = user == null
@@ -260,10 +258,12 @@ internal fun WarmHomeScreen(
     // ---------- 头部 / 家庭 / 天气 / 通知 ----------
     var homeKey by remember { mutableIntStateOf(0) }
     var homeState by remember { mutableStateOf<HomeLoad<PublicHome>>(HomeLoad.Loading) }
-    LaunchedEffect(homeKey) {
+    LaunchedEffect(homeKey, desk) {
         homeState = HomeLoad.Loading
         homeState = try {
-            HomeLoad.Ready(env.api.get<PublicHome>("/public/home"))
+            val home = env.homeGet<PublicHome>("/public/home")
+            desk?.photos = home.photos.takeIf { home.family.id == user?.familyId }.orEmpty()
+            HomeLoad.Ready(home)
         } catch (_: Exception) {
             HomeLoad.Error
         }
@@ -272,17 +272,16 @@ internal fun WarmHomeScreen(
     var unread by remember { mutableIntStateOf(0) }
     LaunchedEffect(userId) {
         if (user != null) {
-            runCatching { env.api.get<Long>("/notification/unread-count") }.onSuccess { unread = it.toInt() }
+            runCatching { env.api.get<Long>("/notification/unread-count") }.onSuccess {
+                unread = it.toInt()
+                desk?.notices = unread
+            }
         }
     }
 
-    var weatherNow by remember { mutableStateOf<WeatherNow?>(null) }
-    var weatherDetail by remember { mutableStateOf<WeatherDetail?>(null) }
     var weatherKey by remember { mutableIntStateOf(0) }
-    LaunchedEffect(weatherKey) {
-        runCatching { env.api.get<WeatherNow>("/public/weather") }.onSuccess { weatherNow = it }
-        runCatching { env.api.get<WeatherDetail>("/public/weather/detail") }.onSuccess { weatherDetail = it }
-    }
+    val weatherDetail = rememberHomeWeather(weatherKey, forecast = hasBase("weather"))
+    val weatherNow = weatherDetail?.now
 
     var hour by remember { mutableIntStateOf(LocalTime.now().hour) }
     LaunchedEffect(Unit) {
@@ -300,7 +299,7 @@ internal fun WarmHomeScreen(
         feedState = HomeLoad.Loading
         feedState = try {
             val path = if (user != null) "/home/feed" else "/public/feed"
-            HomeLoad.Ready(env.api.get<List<FeedItem>>(path, mapOf("limit" to "20")))
+            HomeLoad.Ready(env.homeGet<List<FeedItem>>(path, mapOf("limit" to "20")))
         } catch (_: Exception) {
             HomeLoad.Error
         }
@@ -308,11 +307,13 @@ internal fun WarmHomeScreen(
 
     var todayKey by remember { mutableIntStateOf(0) }
     var todayState by remember { mutableStateOf<HomeLoad<List<AgendaRow>>>(HomeLoad.Loading) }
-    LaunchedEffect(todayKey, hasBase("reminder"), userId) {
+    LaunchedEffect(todayKey, hasBase("reminder"), userId, morningAgendaRevision.intValue) {
         if (!hasBase("reminder")) return@LaunchedEffect
         todayState = HomeLoad.Loading
         todayState = try {
-            HomeLoad.Ready(buildAgenda(env.api.get<TodayResponse>("/plan/today")))
+            val today = env.api.get<TodayResponse>("/plan/today")
+            desk?.today = today
+            HomeLoad.Ready(buildAgenda(today))
         } catch (_: Exception) {
             HomeLoad.Error
         }
@@ -369,7 +370,7 @@ internal fun WarmHomeScreen(
         if (!hasBase("wish")) return@LaunchedEffect
         wishState = HomeLoad.Loading
         wishState = try {
-            HomeLoad.Ready(env.api.get<List<WishItem>>("/wish/list"))
+            HomeLoad.Ready(env.homeGet<List<WishItem>>("/wish/list"))
         } catch (_: Exception) {
             HomeLoad.Error
         }
@@ -450,12 +451,12 @@ internal fun WarmHomeScreen(
     LaunchedEffect(dailyKey) {
         if (!hasBase("daily")) return@LaunchedEffect
         if (dailyPrefs.imageOn) {
-            dailyImage = runCatching { env.api.get<HomeDailyImage>("/public/daily-image") }.getOrNull()
+            dailyImage = runCatching { env.homeGet<HomeDailyImage>("/public/daily-image") }.getOrNull()
         }
         if (dailyPrefs.knowledgeOn) {
             val types = dailyPrefs.types.joinToString(",")
             dailyKnowledge = runCatching {
-                env.api.get<HomeDailyKnowledge>("/public/daily-knowledge", mapOf("types" to types)).content
+                env.homeGet<HomeDailyKnowledge>("/public/daily-knowledge", mapOf("types" to types)).content
             }.getOrNull()?.takeIf { it.isNotBlank() }
         }
     }
@@ -474,6 +475,11 @@ internal fun WarmHomeScreen(
 
     fun switchStyle(w: WarmWidget, targetId: String) {
         val target = WARM_WIDGET_BY_ID[targetId] ?: return
+        if (layout.any { it.id == targetId }) {
+            styleMenuId = null
+            Toast.makeText(context, "该样式已在首页", Toast.LENGTH_SHORT).show()
+            return
+        }
         val entry = WarmLayoutEntry(
             id = target.id,
             span = w.span,
@@ -524,13 +530,17 @@ internal fun WarmHomeScreen(
         val bestRow = WARM_ALLOWED_ROWS.minByOrNull { row ->
             abs((row * rowHeightPx + (row - 1) * gapPx) - targetH)
         } ?: d.startRow
-        if (bestSpan != d.startSpan || bestRow != d.startRow) {
-            // 使用 startSpan/startRow 作为基准,避免拖动过程中反复覆盖
-            val current = layout.firstOrNull { it.id == d.id }
-            if (current != null && (current.span != bestSpan || current.row != bestRow)) {
-                layout = layout.map { if (it.id == d.id) it.copy(span = bestSpan, row = bestRow) else it }
-            }
+        val current = layout.firstOrNull { it.id == d.id }
+        if (current != null && (current.span != bestSpan || current.row != bestRow)) {
+            layout = layout.map { if (it.id == d.id) it.copy(span = bestSpan, row = bestRow) else it }
         }
+    }
+
+    fun finishResize() {
+        val drag = resizeDrag ?: return
+        resizeDrag = null
+        val widget = layout.firstOrNull { it.id == drag.id } ?: return
+        if (widget.span != drag.startSpan || widget.row != drag.startRow) persistLayout(layout)
     }
 
     val openFeed: (FeedItem) -> Unit = { item ->
@@ -547,7 +557,7 @@ internal fun WarmHomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+            .padding(horizontal = 24.dp, vertical = 24.dp),
     ) {
         val homeReady = (homeState as? HomeLoad.Ready<PublicHome>)?.value
         val family = homeReady?.family
@@ -563,63 +573,57 @@ internal fun WarmHomeScreen(
         val weatherTemp = weatherNow?.temp?.let { it.toString() } ?: "—"
         val weatherText = weatherNow?.text.orEmpty()
 
-        // 头部:问候 + 副行
+        // Web gc-head-line：宽屏问候与家人/天气/提醒同排，空间不足时整项换行。
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = homeGreeting(hour),
                     color = palette.text,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight(700),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight(650),
+                    lineHeight = 24.sp,
                 )
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = "$familyName · $memberCount 位家人",
-                        color = palette.text2,
-                        fontSize = 12.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (weatherNow?.temp != null) {
-                        Text(
-                            text = "$weatherTemp° · $weatherText",
-                            color = palette.primary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight(600),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable { open("/weather") },
-                        )
+                Text(
+                    text = "$familyName · $memberCount 位家人",
+                    color = palette.text3,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (weatherNow?.temp != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.clickable(role = Role.Button) { open("/weather") },
+                    ) {
+                        Box(Modifier.width(1.dp).height(13.dp).background(palette.line))
+                        Text("$weatherTemp° · $weatherText", color = palette.text2, fontSize = 12.5.sp, maxLines = 1)
                     }
-                    if (user != null && !editMode) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable(onClick = onOpenNotifications)
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                        ) {
-                            Text("🔔 提醒", color = palette.text2, fontSize = 12.sp, fontWeight = FontWeight(600))
-                            if (unread > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(palette.accent)
-                                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text("${if (unread > 99) "99+" else unread}", color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight(700))
-                                }
+                }
+                if (user != null && !editMode) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onOpenNotifications),
+                    ) {
+                        Box(Modifier.width(1.dp).height(13.dp).background(palette.line))
+                        Spacer(Modifier.width(2.dp))
+                        Text("🔔 提醒", color = palette.text2, fontSize = 12.5.sp)
+                        if (unread > 0) {
+                            Box(
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(palette.brand)
+                                    .padding(horizontal = 4.dp).height(16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(if (unread > 99) "99+" else unread.toString(), color = palette.brandText, fontSize = 10.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -666,10 +670,10 @@ internal fun WarmHomeScreen(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(20.dp))
 
         if (compactWidth) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
                 visibleWidgets.forEach { w ->
                     WarmWidgetCard(
                         w = w,
@@ -704,7 +708,7 @@ internal fun WarmHomeScreen(
                         onRemove = { removeWidget(w.id) },
                         onResizeStart = { start -> startResize(w, start) },
                         onResizeDelta = { d -> updateResize(d) },
-                        onResizeEnd = { resizeDrag = null },
+                        onResizeEnd = { finishResize() },
                         onMoveCard = { dir ->
                             val idx = layout.indexOfFirst { it.id == w.id }
                             if (idx >= 0) {
@@ -805,7 +809,7 @@ internal fun WarmHomeScreen(
                             onRemove = { removeWidget(w.id) },
                             onResizeStart = { start -> startResize(w, start) },
                             onResizeDelta = { d -> updateResize(d) },
-                            onResizeEnd = { resizeDrag = null },
+                            onResizeEnd = { finishResize() },
                             onMoveCard = { dir ->
                                 val idx = layout.indexOfFirst { it.id == w.id }
                                 if (idx >= 0) {
@@ -971,7 +975,6 @@ private fun WarmWidgetCard(
     val paperMod = Modifier.paintedPaper(paperFor(w.id), palette)
     val outer = Modifier
         .then(if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-        .clip(RoundedCornerShape(18.dp))
         .then(paperMod)
         .then(
             if (cardClickable) Modifier.clickable {
@@ -984,7 +987,6 @@ private fun WarmWidgetCard(
                 if (dest != null) onOpen(dest)
             } else Modifier,
         )
-        .padding(if (compact) 8.dp else 16.dp)
 
     Box(modifier = outer) {
         if (editMode) {
@@ -1053,141 +1055,149 @@ private fun WarmWidgetCard(
             }
         }
 
-        when {
-            compact -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (!editMode) Modifier.clickable {
-                                val path = if (w.kind == "link") w.path else WARM_TILE_PATH[w.base]
-                                if (path != null) onOpen(path)
-                            } else Modifier,
-                        ),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(w.icon, fontSize = 22.sp, color = palette.text)
-                    if (w.span >= 2) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = w.label,
-                            color = palette.text2,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight(600),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+        // 卡片正文按正常文档流排列，只有编辑控件覆盖在上方。
+        val boundedPhoto = fillHeight && w.base == "photos" && !compact
+        Column(
+            modifier = Modifier
+                .then(if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                .padding(if (compact) 8.dp else 18.dp)
+                .then(if (fillHeight && !boundedPhoto && !compact) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+        ) {
+            when {
+                compact -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (!editMode) Modifier.clickable {
+                                    val path = if (w.kind == "link") w.path else WARM_TILE_PATH[w.base]
+                                    if (path != null) onOpen(path)
+                                } else Modifier,
+                            ),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(w.icon, fontSize = 22.sp, color = palette.text)
+                        if (w.span >= 2) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = w.label,
+                                color = palette.text2,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight(600),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
-            }
-            w.kind == "link" -> {
-                HomeCardTitle(title = w.label, chip = w.chip)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (!editMode) Modifier.clickable { onOpen(w.path.orEmpty()) } else Modifier)
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(w.icon, fontSize = 20.sp)
-                    Text("打开${w.label}", color = palette.text, fontSize = 13.5.sp, fontWeight = FontWeight(600), modifier = Modifier.weight(1f))
-                    Text("→", color = palette.text3, fontSize = 16.sp)
+                w.kind == "link" -> {
+                    HomeCardTitle(title = w.label, chip = w.chip)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (!editMode) Modifier.clickable { onOpen(w.path.orEmpty()) } else Modifier)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(w.icon, fontSize = 20.sp)
+                        Text("打开${w.label}", color = palette.text, fontSize = 13.5.sp, fontWeight = FontWeight(600), modifier = Modifier.weight(1f))
+                        Text("→", color = palette.text3, fontSize = 16.sp)
+                    }
                 }
-            }
-            else -> {
-                val loadingOrError: Pair<HomeLoad<*>?, String?>? = when (sourceKey) {
-                    "feed" -> data.feedState to "feed"
-                    "reminder" -> data.todayState to "reminder"
-                    "finance" -> data.summaryState to "finance"
-                    "ledger" -> data.ledgerState to "finance:trend"
-                    "wish" -> data.wishState to "wish"
-                    "task" -> data.taskState to "task"
-                    "item" -> data.itemState to "item"
-                    "photos", "anni" -> data.homeState to "home"
-                    "daily" -> null
-                    else -> null
-                }
-                val state = loadingOrError?.first
-                when {
-                    sourceKey == "daily" -> WarmDailyCard(
-                        w = w,
-                        data = data,
-                        editMode = editMode,
-                        onRefresh = onRefreshDaily,
-                    )
-                    sourceKey == "weather" -> {
-                        HomeCardTitle(title = "天气活窗", chip = w.chip)
-                        WarmWeatherContent(data.weatherNow, data.weatherDetail, w.span, w.row)
+                else -> {
+                    val loadingOrError: Pair<HomeLoad<*>?, String?>? = when (sourceKey) {
+                        "feed" -> data.feedState to "feed"
+                        "reminder" -> data.todayState to "reminder"
+                        "finance" -> data.summaryState to "finance"
+                        "ledger" -> data.ledgerState to "finance:trend"
+                        "wish" -> data.wishState to "wish"
+                        "task" -> data.taskState to "task"
+                        "item" -> data.itemState to "item"
+                        "photos", "anni" -> data.homeState to "home"
+                        "daily" -> null
+                        else -> null
                     }
-                    state is HomeLoad.Loading -> {
-                        HomeCardTitle(title = w.label, chip = w.chip)
-                        HomeLoading()
-                    }
-                    state is HomeLoad.Error -> {
-                        HomeCardTitle(title = w.label, chip = w.chip)
-                        HomeError(onRetry = { onRetry(loadingOrError.second.orEmpty()) })
-                    }
-                    w.base == "feed" -> {
-                        val feeds = (data.feedState as? HomeLoad.Ready<List<FeedItem>>)?.value.orEmpty()
-                        if (w.id == "feed:cards") {
-                            WarmFeedCardsContent(feeds, editMode, onOpenFeed)
-                        } else {
-                            WarmFeedListContent(w, feeds, editMode, onOpenFeed)
-                        }
-                    }
-                    w.base == "photos" -> {
-                        val photos = (data.homeState as? HomeLoad.Ready<PublicHome>)?.value?.photos.orEmpty()
-                        val variant = when {
-                            w.id == "photos:carousel" -> "carousel"
-                            w.featured -> "featured"
-                            else -> "stack"
-                        }
-                        WarmPhotosContent(photos, variant, editMode, onOpenAlbum, w.chip)
-                    }
-                    w.base == "anni" -> {
-                        val events = (data.homeState as? HomeLoad.Ready<PublicHome>)?.value?.stats?.upcomingEvents.orEmpty()
-                        if (w.id == "anni:cards") {
-                            WarmAnniCardsContent(events, editMode, w.chip) { onOpen("/plan?tab=anniversary") }
-                        } else {
-                            WarmAnniCountdownContent(w, events, editMode) { onOpen("/plan?tab=anniversary") }
-                        }
-                    }
-                    w.base == "finance" -> {
-                        if (w.id == "finance:trend") {
-                            val ledger = (data.ledgerState as? HomeLoad.Ready<BookLedgerData>)?.value
-                            WarmFinanceTrendContent(ledger, w.chip)
-                        } else {
-                            val summary = (data.summaryState as? HomeLoad.Ready<BookSummary>)?.value ?: BookSummary()
-                            WarmFinanceOverviewContent(summary, data.holdings, w.chip) { onOpen("/book?tab=finance") }
-                        }
-                    }
-                    w.base == "item" -> {
-                        WarmItemContent(
+                    val state = loadingOrError?.first
+                    when {
+                        sourceKey == "daily" -> WarmDailyCard(
                             w = w,
                             data = data,
                             editMode = editMode,
-                            onKeyword = onItemKeyword,
-                            onSearch = onItemSearch,
-                            onVoice = onItemVoice,
-                            onManage = onOpenItemManage,
-                            onOpen = onOpen,
+                            onRefresh = onRefreshDaily,
                         )
+                        sourceKey == "weather" -> {
+                            WarmWeatherContent(data.weatherNow, data.weatherDetail, w.span, w.row)
+                        }
+                        state is HomeLoad.Loading -> {
+                            HomeCardTitle(title = w.label, chip = w.chip)
+                            HomeLoading()
+                        }
+                        state is HomeLoad.Error -> {
+                            HomeCardTitle(title = w.label, chip = w.chip)
+                            HomeError(onRetry = { onRetry(loadingOrError.second.orEmpty()) })
+                        }
+                        w.base == "feed" -> {
+                            val feeds = (data.feedState as? HomeLoad.Ready<List<FeedItem>>)?.value.orEmpty()
+                            if (w.id == "feed:cards") {
+                                WarmFeedCardsContent(feeds, editMode, onOpenFeed)
+                            } else {
+                                WarmFeedListContent(w, feeds, editMode, onOpenFeed)
+                            }
+                        }
+                        w.base == "photos" -> {
+                            val photos = (data.homeState as? HomeLoad.Ready<PublicHome>)?.value?.photos.orEmpty()
+                            val variant = when {
+                                w.id == "photos:carousel" -> "carousel"
+                                w.featured -> "featured"
+                                else -> "stack"
+                            }
+                            WarmPhotosContent(photos, variant, editMode, onOpenAlbum, w.chip, boundedPhoto)
+                        }
+                        w.base == "anni" -> {
+                            val events = (data.homeState as? HomeLoad.Ready<PublicHome>)?.value?.stats?.upcomingEvents.orEmpty()
+                            if (w.id == "anni:cards") {
+                                WarmAnniCardsContent(events, editMode, w.chip) { onOpen("/plan?tab=anniversary") }
+                            } else {
+                                WarmAnniCountdownContent(w, events, editMode) { onOpen("/plan?tab=anniversary") }
+                            }
+                        }
+                        w.base == "finance" -> {
+                            if (w.id == "finance:trend") {
+                                val ledger = (data.ledgerState as? HomeLoad.Ready<BookLedgerData>)?.value
+                                WarmFinanceTrendContent(ledger, w.chip)
+                            } else {
+                                val summary = (data.summaryState as? HomeLoad.Ready<BookSummary>)?.value ?: BookSummary()
+                                WarmFinanceOverviewContent(summary, data.holdings, w.chip) { onOpen("/book?tab=finance") }
+                            }
+                        }
+                        w.base == "item" -> {
+                            WarmItemContent(
+                                w = w,
+                                data = data,
+                                editMode = editMode,
+                                onKeyword = onItemKeyword,
+                                onSearch = onItemSearch,
+                                onVoice = onItemVoice,
+                                onManage = onOpenItemManage,
+                                onOpen = onOpen,
+                            )
+                        }
+                        w.base == "task" -> {
+                            val tasks = (data.taskState as? HomeLoad.Ready<List<TaskItem>>)?.value.orEmpty()
+                            WarmTaskContent(w, tasks, editMode) { onOpen("/task") }
+                        }
+                        w.base == "wish" -> {
+                            val wishes = (data.wishState as? HomeLoad.Ready<List<WishItem>>)?.value.orEmpty()
+                            WarmWishContent(w, wishes, editMode) { onOpen("/wish") }
+                        }
+                        w.base == "reminder" -> {
+                            val rows = (data.todayState as? HomeLoad.Ready<List<AgendaRow>>)?.value.orEmpty()
+                            WarmReminderContent(w, rows, editMode) { onOpen("/plan?tab=today") }
+                        }
+                        else -> Unit
                     }
-                    w.base == "task" -> {
-                        val tasks = (data.taskState as? HomeLoad.Ready<List<TaskItem>>)?.value.orEmpty()
-                        WarmTaskContent(w, tasks, editMode) { onOpen("/task") }
-                    }
-                    w.base == "wish" -> {
-                        val wishes = (data.wishState as? HomeLoad.Ready<List<WishItem>>)?.value.orEmpty()
-                        WarmWishContent(w, wishes, editMode) { onOpen("/wish") }
-                    }
-                    w.base == "reminder" -> {
-                        val rows = (data.todayState as? HomeLoad.Ready<List<AgendaRow>>)?.value.orEmpty()
-                        WarmReminderContent(w, rows, editMode) { onOpen("/plan?tab=today") }
-                    }
-                    else -> Unit
                 }
             }
         }
@@ -1288,18 +1298,19 @@ private fun WarmFeedListContent(
         return
     }
     val limit = if (w.featured) 3 else warmNFeed(w.row)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        feeds.take(limit).forEach { f ->
+    Column(verticalArrangement = Arrangement.spacedBy(if (w.featured) 0.dp else 6.dp)) {
+        feeds.take(limit).forEachIndexed { index, f ->
+            if (index > 0 && w.featured) Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(enabled = !editMode) { onOpenFeed(f) }
-                    .padding(vertical = 3.dp),
+                    .padding(vertical = if (w.featured) 7.dp else 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                HomeIconChip(icon = feedIcon(f.type), chip = feedChip(f.type), size = 24.dp)
+                HomeIconChip(icon = feedIcon(f.type), chip = feedChip(f.type), size = 26.dp)
                 val author = f.authorName?.takeIf { it.isNotBlank() } ?: "家人"
                 if (w.featured) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -1307,11 +1318,12 @@ private fun WarmFeedListContent(
                             text = feedSummary(f),
                             color = palette.text,
                             fontSize = 12.5.sp,
+                            lineHeight = 17.5.sp,
                             fontWeight = FontWeight(600),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(author, color = palette.text3, fontSize = 10.5.sp, maxLines = 1)
+                        Text(author, color = palette.text2, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 1)
                     }
                 } else {
                     Text(
@@ -1421,6 +1433,7 @@ private fun WarmPhotosContent(
     editMode: Boolean,
     onOpenAlbum: () -> Unit,
     chip: Int,
+    fillHeight: Boolean,
 ) {
     val palette = LocalPalette.current
     val slides = remember(photos, variant) {
@@ -1450,8 +1463,9 @@ private fun WarmPhotosContent(
         if (count > 1) index = (index - 1 + count) % count
     }
 
-    LaunchedEffect(count, variant, editMode) {
-        if (editMode || count < 2) return@LaunchedEffect
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(count, variant, editMode, focused) {
+        if (!focused || editMode || count < 2) return@LaunchedEffect
         while (true) {
             delay(if (variant == "carousel") 4000 else 5000)
             if (!editMode && count > 1) index = (index + 1) % count
@@ -1462,7 +1476,8 @@ private fun WarmPhotosContent(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (variant == "carousel" || variant == "featured") Modifier.height(190.dp) else Modifier.height(170.dp))
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier.aspectRatio(16f / 9f))
+                .background(palette.line, RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
                 .pointerInput(editMode, count, variant) {
                     if (editMode || count < 2) return@pointerInput
@@ -1470,8 +1485,8 @@ private fun WarmPhotosContent(
                     detectHorizontalDragGestures(
                         onDragStart = { total = 0f },
                         onDragEnd = {
-                            if (total > 42f) prev()
-                            else if (total < -42f) next()
+                            if (total > 42.dp.toPx()) prev()
+                            else if (total < -42.dp.toPx()) next()
                             total = 0f
                         },
                         onDragCancel = { total = 0f },
@@ -1481,7 +1496,11 @@ private fun WarmPhotosContent(
                         },
                     )
                 }
-                .clickable(enabled = !editMode) {
+                .clickable(
+                    enabled = !editMode && (variant == "carousel" || count > 1),
+                    role = Role.Button,
+                    onClickLabel = if (variant == "carousel") "打开相册" else "下一张照片",
+                ) {
                     if (variant == "carousel") onOpenAlbum() else next()
                 },
             contentAlignment = Alignment.Center,
@@ -1517,6 +1536,30 @@ private fun WarmPhotosContent(
                 )
             }
 
+            val caption = current.description?.takeIf { it.isNotBlank() }
+                ?: formatPhotoDate(current.takenAt ?: current.createdAt).takeIf { it.isNotBlank() }
+                ?: "家庭照片"
+            if (variant != "stack") {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
+                        .padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = if (variant == "carousel" && count in 2..12) 26.dp else 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = caption,
+                        color = Color.White,
+                        fontSize = if (variant == "featured") 15.sp else 12.sp,
+                        maxLines = if (variant == "featured") 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("${index + 1} / $count", color = Color.White, fontSize = 11.sp, maxLines = 1)
+                }
+            }
             if (count > 1 && !editMode) {
                 Box(
                     modifier = Modifier
@@ -1525,7 +1568,7 @@ private fun WarmPhotosContent(
                         .size(28.dp)
                         .clip(CircleShape)
                         .background(Color(0x66000000))
-                        .clickable { prev() },
+                        .clickable(role = Role.Button, onClickLabel = "上一张照片") { prev() },
                     contentAlignment = Alignment.Center,
                 ) { Text("‹", color = Color.White, fontSize = 20.sp) }
                 Box(
@@ -1535,11 +1578,11 @@ private fun WarmPhotosContent(
                         .size(28.dp)
                         .clip(CircleShape)
                         .background(Color(0x66000000))
-                        .clickable { next() },
+                        .clickable(role = Role.Button, onClickLabel = "下一张照片") { next() },
                     contentAlignment = Alignment.Center,
                 ) { Text("›", color = Color.White, fontSize = 20.sp) }
             }
-            if (variant == "carousel" && count <= 12) {
+            if (variant == "carousel" && count in 2..12 && !editMode) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -1555,27 +1598,14 @@ private fun WarmPhotosContent(
                                 .size(6.dp)
                                 .clip(CircleShape)
                                 .background(if (i == index) Color.White else Color.White.copy(alpha = 0.45f))
-                                .clickable { index = i },
+                                .semantics { contentDescription = "第 ${i + 1} 张" }
+                                .clickable(role = Role.Button) { index = i },
                         )
                     }
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val caption = current.description?.takeIf { it.isNotBlank() }
-                ?: formatPhotoDate(current.takenAt ?: current.createdAt).takeIf { it.isNotBlank() }
-                ?: "家庭照片"
-            Text(
-                text = caption,
-                color = palette.text2,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text("${index + 1} / $count", color = palette.text3, fontSize = 11.sp, maxLines = 1)
-        }
+
     }
 }
 
@@ -1877,11 +1907,11 @@ private fun WarmReminderContent(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(enabled = !editMode, onClick = onOpen)
-                    .padding(vertical = 3.dp),
+                    .padding(vertical = if (w.featured) 7.dp else 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                HomeIconChip(icon = if (r.kind == "reminder") "🔔" else "📋", chip = w.chip, size = 24.dp)
+                HomeIconChip(icon = if (r.kind == "reminder") "🔔" else "📋", chip = w.chip, size = 26.dp)
                 Text(
                     text = r.title,
                     color = palette.text,

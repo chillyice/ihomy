@@ -91,8 +91,8 @@ fun PickerField(
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
-    val inputBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
-    val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
+    val inputBg = palette.card
+    val borderColor = palette.border
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -519,7 +519,7 @@ data class ItemFormSeed(
     val shelfLifeUnit: String? = null,
     val visibility: String = "FAMILY",
     val compact: Boolean = false,
-    val pinToFurnitureCenter: Boolean = false,
+
 )
 
 fun itemRowToSeed(row: ItemRow, rooms: List<Room>): ItemFormSeed {
@@ -544,7 +544,7 @@ fun itemRowToSeed(row: ItemRow, rooms: List<Room>): ItemFormSeed {
         shelfLifeUnit = row.shelfLifeUnit,
         visibility = row.visibility.ifBlank { "FAMILY" },
         compact = false,
-        pinToFurnitureCenter = false,
+
     )
 }
 
@@ -563,7 +563,7 @@ fun floorItemToSeed(item: FloorItem?, furnitureId: Long, floorPlan: FloorPlanDat
             type = "OTHER",
             visibility = "FAMILY",
             compact = true,
-            pinToFurnitureCenter = true,
+
         )
     } else {
         ItemFormSeed(
@@ -572,13 +572,19 @@ fun floorItemToSeed(item: FloorItem?, furnitureId: Long, floorPlan: FloorPlanDat
             roomId = item.roomId ?: furn?.roomId,
             furnitureId = furnitureId,
             name = item.name,
+            aliases = item.aliases,
             position = item.position.orEmpty(),
             imageUrl = item.imageUrl.orEmpty(),
             type = item.type?.ifBlank { "OTHER" } ?: "OTHER",
+            quantity = item.quantity,
+            unit = item.unit,
+            storedAt = item.storedAt,
+            shelfLife = item.shelfLife,
+            shelfLifeUnit = item.shelfLifeUnit,
             note = item.note.orEmpty(),
             visibility = item.visibility?.ifBlank { "FAMILY" } ?: "FAMILY",
             compact = true,
-            pinToFurnitureCenter = true,
+
         )
     }
 }
@@ -613,10 +619,10 @@ fun ItemFormDialog(
     var showRoomPick by remember { mutableStateOf(false) }
     var showFurnPick by remember { mutableStateOf(false) }
 
-    var audienceLoaded by remember { mutableStateOf(false) }
+    var audienceLoaded by remember(seed.id) { mutableStateOf(false) }
     var audienceFamilies by remember { mutableStateOf<List<ShareFamily>>(emptyList()) }
-    var audienceSelected by remember { mutableStateOf<List<Long>>(emptyList()) }
-    var audienceCanShare by remember { mutableStateOf(false) }
+    var audienceSelected by remember(seed.id) { mutableStateOf<List<Long>>(emptyList()) }
+    var audienceCanShare by remember(seed.id) { mutableStateOf(false) }
 
     LaunchedEffect(seed.id) {
         try {
@@ -740,19 +746,19 @@ fun ItemFormDialog(
                                 furnitureId = furnitureId,
                                 roomId = roomId,
                                 name = name.trim(),
-                                aliases = if (seed.compact) null else seed.aliases,
+                                aliases = seed.aliases,
                                 position = position.trim().ifBlank { null },
                                 imageUrl = if (seed.compact) seed.imageUrl.ifBlank { null } else imageUrl.trim().ifBlank { null },
                                 type = type.ifBlank { "OTHER" },
                                 visibility = visibility,
-                                quantity = if (seed.compact) null else seed.quantity,
-                                unit = if (seed.compact) null else seed.unit,
+                                quantity = seed.quantity,
+                                unit = seed.unit,
                                 note = note.trim().ifBlank { null },
-                                storedAt = if (seed.compact) null else seed.storedAt,
-                                shelfLife = if (seed.compact) null else seed.shelfLife,
-                                shelfLifeUnit = if (seed.compact) null else seed.shelfLifeUnit,
-                                relX = if (furnitureId != null || seed.pinToFurnitureCenter) 0.5 else null,
-                                relY = if (furnitureId != null || seed.pinToFurnitureCenter) 0.5 else null,
+                                storedAt = seed.storedAt,
+                                shelfLife = seed.shelfLife,
+                                shelfLifeUnit = seed.shelfLifeUnit,
+                                relX = if (furnitureId != null && (seed.id == null || furnitureId != seed.furnitureId)) 0.5 else null,
+                                relY = if (furnitureId != null && (seed.id == null || furnitureId != seed.furnitureId)) 0.5 else null,
                             )
                             val savedId: Long = if (seed.id != null) {
                                 env.api.put<Unit, ItemPayload>("/item/${seed.id}", body)
@@ -787,6 +793,7 @@ fun ItemFormDialog(
                 kind = EpButtonKind.Primary,
                 dialog = true,
                 loading = saving,
+                enabled = !saving && !uploading && (!needsAudience(visibility) || audienceLoaded),
             )
         },
     ) {

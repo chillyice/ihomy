@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.features.home.RecentActivityStore
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.epClickable
 import java.util.Locale
@@ -71,6 +72,7 @@ private const val CINEMA_TICKS_PER_MS = 10_000L
 private const val CINEMA_REPORT_INTERVAL_MS = 15_000L
 
 private class CinemaProgressReporter {
+    var started: Boolean = false
     var finished: Boolean = false
     var lastReportAt: Long = 0L
 }
@@ -203,6 +205,7 @@ fun CinemaMediaPlayerDialog(
     val surfaceHolder = holderState.value
     val mpRef = remember { mutableStateOf<MediaPlayer?>(null) }
     val reporter = remember(item.id) { CinemaProgressReporter() }
+    val playerGeneration = remember(item.id) { env.session.sessionGeneration }
 
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
@@ -236,7 +239,7 @@ fun CinemaMediaPlayerDialog(
     }
 
     fun reportProgress(force: Boolean) {
-        if (reporter.finished || failed) return
+        if (!reporter.started || reporter.finished || failed || env.session.sessionGeneration != playerGeneration) return
         val workItemId = item.id
         if (workItemId.isBlank()) return
         val mp = mpRef.value ?: return
@@ -261,6 +264,7 @@ fun CinemaMediaPlayerDialog(
     }
 
     fun handleCompleted() {
+        if (env.session.sessionGeneration != playerGeneration) return
         reporter.finished = true
         playing = false
         positionMs = 0
@@ -444,8 +448,8 @@ fun CinemaMediaPlayerDialog(
                     val seek = if (dur > 0) initialSeek.coerceAtMost(dur) else initialSeek
                     if (seek > 0) runCatching { player.seekTo(seek) }
                     positionMs = seek
-                    runCatching { player.start() }
-                    playing = true
+                    playing = runCatching { player.start() }.isSuccess
+                    if (playing) reporter.started = true else handlePlayerError(player)
                 }
             }
             mp.setOnCompletionListener { player ->
@@ -538,6 +542,16 @@ fun CinemaMediaPlayerDialog(
     DisposableEffect(item.id) {
         onDispose {
             reportProgress(force = true)
+            if (reporter.started) {
+                val series = item.seriesName?.takeIf { it.isNotBlank() }
+                RecentActivityStore.record(
+                    context, env, playerGeneration, "CINEMA",
+                    id = workId ?: item.seriesId ?: item.id,
+                    title = series ?: item.displayName,
+                    episodeId = series?.let { item.id },
+                    episodeCode = series?.let { item.episodeCode },
+                )
+            }
         }
     }
 

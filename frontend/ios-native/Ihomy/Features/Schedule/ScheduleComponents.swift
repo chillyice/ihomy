@@ -250,13 +250,7 @@ struct ScheduleContentEditorView: View {
         }
         let last = parsed[parsed.count - 1]
         var lines = parsed
-        if last.isTask {
-            lines[parsed.count - 1].isTask = false
-            lines[parsed.count - 1].checked = false
-        } else {
-            lines[parsed.count - 1].isTask = true
-            lines[parsed.count - 1].checked = false
-        }
+        lines[parsed.count - 1] = .init(id: last.id, isTask: !last.isTask, checked: false, text: last.text)
         content = ScheduleLogic.serializeContent(lines)
     }
 }
@@ -281,7 +275,7 @@ struct ScheduleRowView: View {
     }
 
     private var readOnly: Bool {
-        item.isReadOnlySource || item.readOnly == true || item.sharedFrom != nil || recordReadOnly
+        item.blocksWrite || recordReadOnly
     }
 
     private var checkable: Bool {
@@ -819,6 +813,7 @@ struct ScheduleDayPanelView: View {
 struct ScheduleUndatedView: View {
     @Environment(AppEnvironment.self) private var env
     let items: [UndatedItem]
+    var highlightedRow: String? = nil
     let onArrange: (UndatedItem) -> Void
     let onEdit: (UndatedItem) -> Void
     let onDelete: (UndatedItem) -> Void
@@ -836,6 +831,9 @@ struct ScheduleUndatedView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(items) { item in
                             undatedRow(item, palette: palette)
+                                .background(item.id == highlightedRow ? palette.brand.opacity(0.14) : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 10))
+                                .id(item.id)
                         }
                     }
                 }
@@ -958,6 +956,7 @@ struct ScheduleUndatedView: View {
 struct ScheduleListModeView: View {
     @Environment(AppEnvironment.self) private var env
     let groups: [DayGroup]
+    var highlightedRow: String? = nil
     let loading: Bool
     let isLoggedIn: Bool
     let hintProvider: (ScheduleItem) -> String
@@ -1009,6 +1008,13 @@ struct ScheduleListModeView: View {
                                 onDelete: { onDelete(item) },
                                 onToggle: { onToggle(item) }
                             )
+                            .overlay {
+                                if item.id == highlightedRow {
+                                    RoundedRectangle(cornerRadius: 10).stroke(palette.brand, lineWidth: 2)
+                                        .allowsHitTesting(false)
+                                }
+                            }
+                            .id(item.id)
                         }
                     }
                 }

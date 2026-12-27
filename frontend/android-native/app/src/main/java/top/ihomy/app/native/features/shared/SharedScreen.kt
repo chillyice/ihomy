@@ -21,11 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.EpAdaptiveGrid
@@ -44,6 +45,7 @@ import top.ihomy.app.nativeclient.core.design.EpCard
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
 import top.ihomy.app.nativeclient.core.design.EmptyState
+import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
@@ -51,6 +53,7 @@ import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.core.models.ShareReceivedItem
 import top.ihomy.app.nativeclient.core.models.ShareReceivedPage
 import top.ihomy.app.nativeclient.core.models.ShareSummaryItem
+import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.features.home.formatRelativeTime
 
 /**
@@ -100,12 +103,21 @@ fun SharedScreen(
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
 ) {
+    val session = LocalEnvironment.current.session
+    val state by session.state.collectAsState()
+    val user = session.currentUserSnapshot()
+    key(state::class, user?.id, user?.familyId, user?.role) {
+        SharedContent(onBack, onOpenWeb)
+    }
+}
+
+@Composable
+private fun SharedContent(onBack: () -> Unit, onOpenWeb: (String, String) -> Unit) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
-    val scope = rememberCoroutineScope()
-
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
     var summary by remember { mutableStateOf<List<ShareSummaryItem>>(emptyList()) }
     var items by remember { mutableStateOf<List<ShareReceivedItem>>(emptyList()) }
     var activeType by remember { mutableStateOf("") }
@@ -114,53 +126,56 @@ fun SharedScreen(
     var total by remember { mutableStateOf(0L) }
     var reloadKey by remember { mutableIntStateOf(0) }
 
-    suspend fun fetchList() {
-        val query = buildMap {
-            if (activeType.isNotBlank()) put("type", activeType)
-            put("page", page.toString())
-            put("size", size.toString())
-        }
-        val data = env.api.get<ShareReceivedPage>("/share/received", query)
-        if (!data.type.isNullOrBlank()) activeType = data.type
-        items = data.items
-        total = data.total
-    }
-
-    suspend fun reload() {
+    // 刷新先核对可见分类。快速切换分类或页码时取消旧请求，避免旁边页的数据覆盖当前页。
+    var loadedSummary by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(reloadKey) {
         loading = true
+        error = null
+        items = emptyList()
+        total = 0L
         try {
             summary = env.api.get<List<ShareSummaryItem>>("/share/received/summary")
             if (summary.none { it.type == activeType }) {
                 activeType = summary.firstOrNull()?.type ?: ""
                 page = 1
             }
-            fetchList()
-        } catch (_: Exception) {
-            // 对齐 Web onMounted 的 catch(() => {}):失败保持当前内容/空态
+            loadedSummary = reloadKey
+            if (activeType.isBlank()) loading = false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            summary = emptyList()
+            error = (e as? ApiError)?.userMessage ?: "分享分类加载失败"
+            loading = false
+        }
+    }
+
+    LaunchedEffect(reloadKey, loadedSummary, activeType, page) {
+        if (loadedSummary != reloadKey || activeType.isBlank()) return@LaunchedEffect
+        loading = true
+        error = null
+        items = emptyList()
+        val type = activeType
+        val requestedPage = page
+        val query = mapOf("type" to type, "page" to requestedPage.toString(), "size" to size.toString())
+        try {
+            val data = env.api.get<ShareReceivedPage>("/share/received", query)
+            if (activeType != type || page != requestedPage) return@LaunchedEffect
+            total = data.total
+            val last = ((total + size - 1) / size).toInt().coerceAtLeast(1)
+            if (requestedPage > last) page = last else items = data.items
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = (e as? ApiError)?.userMessage ?: "分享内容加载失败"
         } finally {
             loading = false
         }
     }
 
-    fun selectType(type: String) {
-        if (type.isBlank() || type == activeType) return
-        activeType = type
-        page = 1
-        scope.launch { runCatching { fetchList() } }
-    }
-
-    fun changePage(p: Int) {
-        page = p
-        scope.launch { runCatching { fetchList() } }
-    }
-
-    LaunchedEffect(reloadKey) { reload() }
-
     EpScaffold(
         title = "分享给我的",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/shared",
         onRefresh = { reloadKey++ },
     ) {
         EpCard(
@@ -180,8 +195,8 @@ fun SharedScreen(
                 )
                 EpTabletToolbarActions(
                     title = "分享给我的",
-                    webPath = "/shared",
-                    onOpenWeb = onOpenWeb,
+                    webPath = null,
+                    onOpenWeb = null,
                     onRefresh = { reloadKey++ },
                 )
             }
@@ -190,7 +205,14 @@ fun SharedScreen(
                 SharedChips(
                     summary = summary,
                     activeType = activeType,
-                    onSelect = { selectType(it) },
+                    onSelect = {
+                        if (it.isNotBlank() && it != activeType) {
+                            activeType = it
+                            page = 1
+                            items = emptyList()
+                            total = 0L
+                        }
+                    },
                 )
             }
 
@@ -199,6 +221,7 @@ fun SharedScreen(
                 contentAlignment = Alignment.TopCenter,
             ) {
                 when {
+                    error != null -> ErrorState(message = error.orEmpty(), onRetry = { reloadKey++ })
                     items.isNotEmpty() -> EpAdaptiveGrid(
                         items = items,
                         minCellWidth = if (device.isPhone) 140.dp else 180.dp,
@@ -231,7 +254,7 @@ fun SharedScreen(
                 SharedPager(
                     page = page,
                     totalPages = totalPages,
-                    onChange = { changePage(it) },
+                    onChange = { page = it },
                 )
             }
         }
@@ -411,7 +434,7 @@ private fun SharedPager(
     }
 }
 
-private fun pagerItems(current: Int, total: Int): List<Int?> = when {
+internal fun pagerItems(current: Int, total: Int): List<Int?> = when {
     total <= 7 -> (1..total).toList()
     current <= 4 -> listOf(1, 2, 3, 4, 5, null, total)
     current >= total - 3 -> listOf(1, null, total - 4, total - 3, total - 2, total - 1, total)

@@ -1,5 +1,7 @@
 package top.ihomy.app.nativeclient.features.main
 
+import top.ihomy.app.nativeclient.features.settings.isModuleEnabled
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,7 +49,10 @@ internal fun MobileMoreScreen(
     onPickPath: (String, String) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val entries = remember(modules, hasOps) { NavCatalog.entries(modules, hasOps) }
+    val gates = LocalNavGates.current
+    val entries = remember(modules, hasOps, gates) {
+        NavCatalog.entries(modules, hasOps).filter { isModuleEnabled(gates, it.code) }
+    }
     val groups = remember(entries) { NavCatalog.groups(entries) }
     val iconBg = palette.brand.copy(alpha = if (palette.isDark) 0.12f else 0.08f)
     val iconTint = if (palette.isDark) palette.brand else palette.primary

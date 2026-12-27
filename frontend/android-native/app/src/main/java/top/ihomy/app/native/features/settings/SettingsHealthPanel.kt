@@ -249,7 +249,7 @@ internal fun SettingsHealthPanel() {
                 } else {
                     HealthDataManager.setAutoSync(context, false, null, emptyList())
                     val id = HealthPrefs.takeAutoTokenId(context)
-                    if (id != null) runCatching { env.api.delete<JsonElement>("/health/token/$id") }
+                    if (id != null) runCatching { env.api.delete<Unit>("/health/token/$id") }
                     context.toast("已关闭自动同步")
                     loadTokens()
                 }
@@ -406,17 +406,18 @@ internal fun SettingsHealthPanel() {
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsActionLayout { textModifier, buttonModifier ->
                 EpInput(
                     value = tokenName,
                     onValueChange = { tokenName = it.take(50) },
-                    modifier = Modifier.weight(1f),
+                    modifier = textModifier,
                     placeholder = "设备名称,例如「我的手环」",
                     maxLength = 50,
                     clearable = true,
                 )
                 EpButton(
                     text = "生成上报令牌",
+                    modifier = buttonModifier,
                     onClick = {
                         if (creating) return@EpButton
                         creating = true
@@ -437,7 +438,7 @@ internal fun SettingsHealthPanel() {
                     kind = EpButtonKind.Primary,
                     loading = creating,
                 )
-                EpButton(text = "刷新", onClick = { loadTokens() }, loading = loading)
+                EpButton(text = "刷新", modifier = buttonModifier, onClick = { loadTokens() }, loading = loading)
             }
             if (plainToken.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
@@ -450,20 +451,26 @@ internal fun SettingsHealthPanel() {
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("令牌已生成,请立刻复制保存(只显示这一次)", color = palette.leafInk, fontSize = 12.sp)
+                    var revealed by remember(plainToken) { mutableStateOf(false) }
+                Text("令牌已生成，请立即复制保存。离开后无法再次查看。", color = palette.leafInk, fontSize = 12.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            plainToken,
+                            if (revealed) plainToken else "••••••••",
                             color = palette.text,
                             fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier.weight(1f),
                         )
                         EpButton(
+                            text = if (revealed) "隐藏" else "显示",
+                            onClick = { revealed = !revealed },
+                            kind = EpButtonKind.Text, small = true,
+                        )
+                        EpButton(
                             text = "复制",
                             onClick = {
                                 if (context.copyPlainText("健康上报令牌", plainToken)) context.toast("已复制到剪贴板")
-                                else context.toast("复制失败,请手动选中文本复制")
+                                else context.toast("复制失败，请重试或显示后手动记录")
                             },
                             kind = EpButtonKind.Primary, plain = true, small = true,
                         )
@@ -682,7 +689,7 @@ internal fun SettingsHealthPanel() {
                 revokeTarget = null
                 scope.launch {
                     try {
-                        env.api.delete<JsonElement>("/health/token/${row.long("id")}")
+                        env.api.delete<Unit>("/health/token/${row.long("id")}")
                         val prefix = row.string("tokenPrefix")
                         if (!prefix.isNullOrBlank() && plainToken.startsWith(prefix)) plainToken = ""
                         context.toast("已吊销")

@@ -315,6 +315,7 @@ enum VaultBiometric {
     /// 与 Web localStorage 同名的开关与免验截止时间戳(毫秒)
     static let enabledKey = "ihomy:vault:bio:on"
     static let untilKey = "ihomy:vault:bio:until"
+    private static let scopeKey = "ihomy:vault:bio:scope"
     /// 一次解锁后 5 分钟内不再打扰
     static let graceMillis: Double = 5 * 60 * 1000
 
@@ -322,13 +323,15 @@ enum VaultBiometric {
         UserDefaults.standard.string(forKey: enabledKey) == "1"
     }
 
-    static func isFresh() -> Bool {
+    static func isFresh(scope: String) -> Bool {
+        guard UserDefaults.standard.string(forKey: scopeKey) == scope else { return false }
         let until = UserDefaults.standard.double(forKey: untilKey)
         return until > Date().timeIntervalSince1970 * 1000
     }
 
-    static func markUnlocked() {
+    static func markUnlocked(scope: String) {
         let until = Date().timeIntervalSince1970 * 1000 + graceMillis
+        UserDefaults.standard.set(scope, forKey: scopeKey)
         UserDefaults.standard.set(until, forKey: untilKey)
     }
 

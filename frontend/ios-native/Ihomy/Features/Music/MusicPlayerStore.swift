@@ -311,10 +311,8 @@ final class MusicPlayerStore {
             orderPosition += 1
         } else if auto && loopMode == .off {
             player?.pause()
-            currentTime = 0
-            player?.seek(to: .zero)
             isPlaying = false
-            updateNowPlaying()
+            seek(to: 0)
             return
         } else {
             if shuffleEnabled { rebuildOrderKeepingCurrent() }

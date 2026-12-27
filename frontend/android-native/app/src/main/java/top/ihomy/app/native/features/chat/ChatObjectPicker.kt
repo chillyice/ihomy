@@ -140,13 +140,13 @@ internal fun ChatObjectPicker(
                         .filter { it.chatString("visibility") != "PRIVATE" }
                         .mapNotNull { obj ->
                             val id = pickerId(obj) ?: return@mapNotNull null
-                            val authorId = pickerId(obj, "authorId").orEmpty()
+                            val authorId = pickerId(obj, "authorId") ?: return@mapNotNull null
                             ChatPickItem(
                                 objType = "DIARY",
                                 objId = id,
                                 title = clipChatText(obj.chatString("content"), 40),
                                 sub = "",
-                                url = "/diary/book/$authorId",
+                                url = "/diary/book/$authorId?entry=$id",
                                 cover = "",
                             )
                         },

@@ -82,6 +82,17 @@ data class CinemaMediaWork(
         }
 }
 
+/** 仅定位当前作品内存在的分集。手动切季后刷新不能再跳回传入的季度。 */
+internal fun CinemaMediaWork.resumeSeason(initialEpisodeId: String?, current: Int?): Int? {
+    if (current != null &&
+        (seasons.any { it.seasonNumber == current } || episodes.any { it.seasonNumber == current })
+    ) return current
+    val match = initialEpisodeId?.takeIf { it.isNotBlank() }?.let { id ->
+        episodes.firstOrNull { it.id == id }?.seasonNumber
+    }
+    return match ?: seasons.firstOrNull()?.seasonNumber ?: episodes.firstOrNull()?.seasonNumber
+}
+
 @Serializable
 data class CinemaPlaybackItem(
     val id: String = "",

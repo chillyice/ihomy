@@ -25,9 +25,9 @@ struct WeatherNow: Decodable {
         if let i = try? c.decodeIfPresent(Int.self, forKey: .temp) {
             temp = i
         } else if let d = try? c.decodeIfPresent(Double.self, forKey: .temp) {
-            temp = Int(d.rounded())
+            temp = Int(exactly: d.rounded())
         } else if let s = try? c.decodeIfPresent(String.self, forKey: .temp) {
-            temp = Int(Double(s).map { $0.rounded() } ?? 0)
+            temp = Double(s).flatMap { Int(exactly: $0.rounded()) }
             rawTempText = s
         }
         text = try? c.decodeIfPresent(String.self, forKey: .text)

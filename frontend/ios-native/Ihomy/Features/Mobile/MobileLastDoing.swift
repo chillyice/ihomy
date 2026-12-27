@@ -276,7 +276,7 @@ enum MobileLastDoingStore {
 
     @MainActor
     static func visibleForHome(env: AppEnvironment, now: Date = Date()) -> [MobileDoingEntry] {
-        guard shouldShow(env), let uid = env.session.user?.id else { return [] }
+        guard shouldShow(env: env), let uid = env.session.user?.id else { return [] }
         let entries = visible(load(uid: uid), now: now)
         let modules = env.mobileTabs.modules
         let isChild = WarmFeatureGateVisibility.displayMode(userId: uid) == "child"
@@ -294,14 +294,20 @@ enum MobileLastDoingStore {
         }
     }
 
-    /// 优先走既有 MobileNavigation;带 query 的图书/影视走 `.web` 保留参数,
-    /// 因为 `route(forPath:)` 会剥离 query。若后续接 WebRouteResolver,可整体替换此函数。
+    /// 读书和观影的定位参数随原生路由一起保存，避免页面之间共用待处理 ID。
     static func route(for entry: MobileDoingEntry) -> NativeRoute {
         switch entry.kind {
         case "BOOK":
-            return .library
+            guard let id = Int64(entry.targetId), id > 0 else { return .library }
+            return .libraryBook(id)
         case "CINEMA":
-            return .cinemaDetail(entry.targetId)
+            return .cinemaDetail(entry.targetId, episode: entry.episodeId)
+        case "BLOG_READ":
+            return .blogDetail(entry.targetId)
+        case "BLOG":
+            return .blogEdit(entry.targetId)
+        case "DIARY":
+            return .diaryEdit(entry.targetId)
         default:
             return MobileNavigation.route(forPath: buildPath(for: entry))
         }

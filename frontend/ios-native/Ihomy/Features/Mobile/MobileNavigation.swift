@@ -390,7 +390,7 @@ enum MobileNavigation {
 
     static func route(forPath rawPath: String) -> NativeRoute {
         let clean = cleanPath(rawPath)
-        if let route = WebRouteResolver.route(for: clean, query: nil) {
+        if let route = WebRouteResolver.route(for: rawPath) {
             return route
         }
         let title = mobileHeaderTitle(forPath: clean)
@@ -473,6 +473,7 @@ enum MobileNavigation {
         if path.hasPrefix("/games/arrow-escape") { return "箭头出逃" }
         if path.hasPrefix("/games/huarong") { return "华容道" }
         if path.hasPrefix("/games/2048") { return "2048" }
+        if path.hasPrefix("/games/match/") || path.hasPrefix("/games/room/") { return "小游戏" }
         if path.hasPrefix("/games/play") || path.hasPrefix("/games/web") { return "小游戏" }
         if path.hasPrefix("/games/homestead") { return "瓦舍炊烟" }
         if path.hasPrefix("/games/garden") { return "家圃时光" }
@@ -480,21 +481,24 @@ enum MobileNavigation {
         switch path {
         case "/blog": return "博客"
         case "/diary": return "日记本"
-        case "/album": return "相册"
-        case "/anniversary": return "纪念日"
+        case "/album", "/cascade": return "相册"
+        case "/anniversary": return "日程提醒"
         case "/announcement": return "家庭公告"
+        case "/notification", "/notifications": return "通知"
+        case "/share": return "分享到家庭"
+        case "/health": return "健康数据"
         case "/cinema": return "放映厅"
         case "/music": return "背景音乐"
         case "/member": return "家庭成员"
         case "/points": return "积分商城"
         case "/achievements": return "成就墙"
         case "/task": return "任务悬赏"
-        case "/reminder": return "今日提醒"
+        case "/reminder": return "日程提醒"
         case "/plan": return "日程提醒"
         case "/wish": return "愿望单"
         case "/book": return "记账本"
         case "/chat": return "聊天室"
-        case "/tree": return "家谱"
+        case "/tree": return "家庭成员"
         case "/item": return "物品定位"
         case "/kitchen": return "厨房"
         case "/library": return "书架"
@@ -502,7 +506,7 @@ enum MobileNavigation {
         case "/ops": return "运维管理"
         case "/vault": return "家庭保险箱"
         case "/login": return "登录"
-        case "/app": return "安卓客户端"
+        case "/app": return "获取 App"
         case "/recycle": return "回收站"
         case "/iot": return "智能家居"
         case "/weather": return "天气"
@@ -514,7 +518,7 @@ enum MobileNavigation {
         case "/tools": return "工具箱"
         case "/games": return "小游戏"
         case "/help": return "帮助"
-        case "/reset-password": return "重置密码"
+        case "/reset-password": return "设置新密码"
         default: return ""
         }
     }
@@ -525,30 +529,31 @@ extension NativeRoute {
     var mobileWebPath: String {
         switch self {
         case .album: return "/album"
-        case .albumDetail(let id): return "/album/\(id)"
-        case .albumShared(let token): return "/album/shared/\(token)"
-        case .schedule, .plan: return "/plan"
+        case .photoCascade: return "/cascade"
+        case .albumDetail(let id, _): return "/album/\(id)"
+        case .albumShared(let token, _): return "/album/shared/\(token)"
+        case .schedule, .plan, .schedulePage: return "/plan"
         case .task: return "/task"
         case .reminder: return "/reminder"
         case .anniversary: return "/anniversary"
         case .member: return "/member"
         case .family: return "/family"
         case .familySwitch: return "/family/switch"
-        case .settings, .profile, .storeAccount: return "/settings"
+        case .settings, .profile, .storeAccount, .settingsSection: return "/settings"
         case .recycle: return "/recycle"
         case .chat: return "/chat"
-        case .notifications: return "/notifications"
+        case .notifications: return "/notification"
         case .announcements: return "/announcement"
         case .shareInbox: return "/share"
         case .points: return "/points"
         case .achievements: return "/achievements"
         case .sharedThings: return "/shared"
-        case .book: return "/book"
-        case .wish: return "/wish"
+        case .book, .bookAction: return "/book"
+        case .wish, .shopping: return "/wish"
         case .loan: return "/tools/loan"
-        case .item: return "/item"
+        case .item, .itemAction: return "/item"
         case .iot: return "/iot"
-        case .health: return "/health"
+        case .health, .healthPane: return "/health"
         case .healthShared(let token): return "/health/shared/\(token)"
         case .weather: return "/weather"
         case .vault: return "/vault"
@@ -558,14 +563,14 @@ extension NativeRoute {
         case .blogDetail(let id): return "/blog/\(id)"
         case .blogEdit(let id): return id.map { "/blog/edit/\($0)" } ?? "/blog/edit"
         case .diary: return "/diary"
-        case .diaryBook(let authorId): return "/diary/book/\(authorId)"
+        case .diaryBook(let authorId, _): return "/diary/book/\(authorId)"
         case .diaryEdit(let id): return id.map { "/diary/edit/\($0)" } ?? "/diary/edit"
         case .tree: return "/tree"
         case .circle: return "/circle"
         case .music: return "/music"
         case .cinema: return "/cinema"
-        case .cinemaDetail(let itemId): return "/cinema/\(itemId)"
-        case .library: return "/library"
+        case .cinemaDetail(let itemId, _): return "/cinema/\(itemId)"
+        case .library, .libraryBook: return "/library"
         case .libraryEdit(let id): return id.map { "/library/edit/\($0)" } ?? "/library/edit"
         case .kitchen: return "/kitchen"
         case .kitchenIngredients: return "/kitchen/ingredients"
@@ -578,14 +583,15 @@ extension NativeRoute {
         case .tool(let id): return "/tools/\(id)"
         case .ops: return "/ops"
         case .kada: return "/kada"
-        case .bitPouch: return "/bit-pouch/tools"
+        case .bitPouch: return "/bit-pouch"
+        case .bitPouchTools: return "/bit-pouch/tools"
         case .wallpaper: return "/wallpaper"
         case .help: return "/help"
         case .appDownload: return "/app"
         case .resetPassword: return "/reset-password"
         case .privacy: return "/privacy"
         // Web 侧 `route.path` 不含 query:底栏高亮 / 页头标题 / 沉浸判据都按纯路径匹配。
-        case .web(let path, _): return cleanPath(path)
+        case .web(let path, _): return MobileNavigation.cleanPath(path)
         }
     }
 }

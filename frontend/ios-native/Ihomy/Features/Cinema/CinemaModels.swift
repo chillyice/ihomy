@@ -1,5 +1,22 @@
 import Foundation
 
+// 两类详情共用 /cinema/:itemId。媒体库 GUID 可能只含数字，必须先于整数判断。
+enum CinemaItemSource: Equatable {
+    case media(String)
+    case video(Int64)
+
+    init?(_ value: String) {
+        let pattern = #"^(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})$"#
+        if value.range(of: pattern, options: .regularExpression) == (value.startIndex..<value.endIndex) {
+            self = .media(value)
+        } else if let id = Int64(value), id > 0, String(id) == value {
+            self = .video(id)
+        } else {
+            return nil
+        }
+    }
+}
+
 // MARK: - 放映厅：媒体引擎数据模型
 
 struct CinemaActor: Decodable, Hashable {
@@ -66,6 +83,42 @@ struct CinemaMediaWork: Decodable, Identifiable, Hashable {
     let actors: [CinemaActor]?
     let seasons: [CinemaSeason]?
     let episodes: [CinemaMediaWork]?
+
+    // 用作品卡已有的展示字段承载家庭视频，实际播放仍通过 CinemaVideoPlayerSheet 现取地址。
+    init(video: CinemaVideo) {
+        func pieces(_ value: String?) -> [String] {
+            (value ?? "").split(whereSeparator: { $0 == "," || $0 == "，" })
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        }
+        rawID = String(video.id)
+        name = video.displayTitle
+        originalTitle = video.originalTitle
+        type = "Video"
+        year = video.year
+        premiereDate = nil
+        rating = video.rating
+        genres = pieces(video.genres)
+        studios = nil
+        countries = pieces(video.region)
+        overview = video.intro
+        runtimeMinutes = video.duration.map { Double($0) }
+        seasonCount = nil
+        seriesId = nil
+        seriesName = nil
+        episodeNumber = nil
+        seasonNumber = nil
+        imageUrl = video.poster
+        played = nil
+        unplayedCount = nil
+        positionTicks = nil
+        playedPercentage = nil
+        officialRating = nil
+        directors = pieces(video.director)
+        actors = pieces(video.actors).map { CinemaActor(name: $0, role: nil) }
+        seasons = nil
+        episodes = nil
+    }
 
     var id: String { rawID }
     var displayName: String {

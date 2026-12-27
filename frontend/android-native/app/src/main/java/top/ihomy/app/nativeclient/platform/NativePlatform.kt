@@ -26,8 +26,15 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
+import androidx.work.WorkManager
+import top.ihomy.app.nativeclient.platform.reminder.ReminderNotifier
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import top.ihomy.app.nativeclient.core.auth.Jwt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -55,16 +62,14 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 
-/** 启动时安装崩溃收集并恢复旧壳的后台任务。 */
+/** 仅首次打开前台时恢复已有排期。Worker 唤醒进程时不反过来再注册一轮任务。 */
 object PlatformBootstrap {
-    @JvmStatic
-    fun install(context: Context) {
+    fun restoreSchedules(context: Context, scope: CoroutineScope) {
         val app = context.applicationContext
-        runCatching { CrashStore.install(app) }
-        runCatching { AutoUpdateWorker.ensureScheduled(app) }
-        runCatching { WidgetWorker.schedulePeriodic(app) }
-        runCatching { StaleCheckWorker.schedulePeriodic(app) }
-        runCatching { DailyWeatherWorker.ensureScheduled(app) }
+        scope.launch(Dispatchers.IO) {
+            runCatching { AutoUpdateWorker.ensureScheduled(app) }
+            // 账号相关任务由授权完成后的 WidgetBridge 恢复，避免旧账号和登录页唤起后台任务。
+        }
     }
 }
 
@@ -607,63 +612,108 @@ object LiveController {
 
     fun start(context: Context) {
         val app = context.applicationContext
+        if (!LiveService.requestStart()) return
         try {
             val intent = Intent(app, LiveService::class.java).setAction(LiveService.ACTION_START)
-            ContextCompat.startForegroundService(app, intent)
+            if (app.startForegroundService(intent) == null) LiveService.startFailed()
         } catch (e: Exception) {
+            LiveService.startFailed()
             Log.w("IhomyLive", "start live failed", e)
         }
     }
 
     fun stop(context: Context) {
         val app = context.applicationContext
+        LiveService.requestStop()
         runCatching { app.stopService(Intent(app, LiveService::class.java)) }
     }
 
     fun isRunning(): Boolean = LiveService.isRunning()
 }
 
+internal enum class WidgetTokenAction { REPLACE, RENEW, KEEP }
+
+internal fun widgetTokenAction(
+    previousScope: String,
+    currentScope: String,
+    token: String,
+    now: Long = System.currentTimeMillis(),
+): WidgetTokenAction {
+    if (previousScope != currentScope || currentScope.isBlank() || Jwt.isExpired(token, now, skewMillis = 0L)) {
+        return WidgetTokenAction.REPLACE
+    }
+    return if (Jwt.isExpired(token, now, skewMillis = 86_400_000L)) WidgetTokenAction.RENEW else WidgetTokenAction.KEEP
+}
+
 object WidgetBridge {
-    /** 登录成功或切家庭后同步桌面卡片令牌，并把口令换成新归属。 */
-    suspend fun syncToken(context: Context, env: AppEnvironment) {
+    private val lock = Mutex()
+
+    /** 清理旧归属后再发请求。断网或退出时不能把上一位成员的缓存留在桌面。 */
+    suspend fun syncToken(context: Context, env: AppEnvironment) = withContext(Dispatchers.IO) {
         val app = context.applicationContext
+        val generation = env.session.sessionGeneration
         val user = env.session.currentUserSnapshot()
-        val loggedIn = user != null && !user.mustChangePassword
-        if (!loggedIn || user == null) {
+        if (user == null || user.mustChangePassword || user.familyId == null) {
             clearToken(app)
-            return
+            return@withContext
         }
-        val scope = "${user.id}:${user.familyId ?: ""}"
-        if (WidgetPrefs.scope(app) == scope && WidgetPrefs.token(app).isNotBlank()) {
-            withContext(Dispatchers.IO) {
-                WidgetWorker.schedulePeriodic(app)
-                DailyWeatherWorker.ensureScheduled(app)
+        val scope = "${user.id}:${user.familyId}"
+        val refresh = lock.withLock {
+            if (generation != env.session.sessionGeneration) return@withContext
+            val previous = WidgetPrefs.token(app)
+            val action = widgetTokenAction(WidgetPrefs.scope(app), scope, previous)
+            if (action == WidgetTokenAction.REPLACE) {
+                // 旧版本会在登录前安排周期任务，即便没有凭证也需要撤销遗留任务。
+                clearLocked(app)
+            } else {
+                // 续期暂时失败时继续使用本账号尚未过期的令牌。
+                scheduleLocked(app)
             }
-            return
+            action != WidgetTokenAction.KEEP
         }
-        val token = withContext(Dispatchers.IO) {
-            runCatching {
-                env.api.post<JsonObject>("/auth/widget-token")["refreshToken"]?.jsonPrimitive?.contentOrNull
-            }.getOrNull().orEmpty()
+        if (!refresh) return@withContext
+        val token = try {
+            env.api.post<JsonObject>("/auth/widget-token")["refreshToken"]?.jsonPrimitive?.contentOrNull
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         }
-        if (token.isBlank()) return
-        WidgetPrefs.setToken(app, token, scope)
-        WidgetPrefs.setReminderSyncAt(app, System.currentTimeMillis())
-        runCatching {
-            Widgets.updateAll(app)
-            WidgetWorker.schedulePeriodic(app)
-            WidgetWorker.refreshNow(app)
-            StaleCheckWorker.schedulePeriodic(app)
-            DailyWeatherWorker.ensureScheduled(app)
+        if (token.isNullOrBlank()) return@withContext
+        lock.withLock {
+            if (env.session.sessionGeneration != generation || !env.session.isLoggedIn) return@withContext
+            WidgetPrefs.setToken(app, token, scope)
+            WidgetPrefs.setReminderSyncAt(app, System.currentTimeMillis())
+            runCatching { Widgets.updateAll(app) }
+            scheduleLocked(app)
+            runCatching { WidgetWorker.refreshNow(app) }
         }
+        Unit
     }
 
-    fun clearToken(context: Context) {
-        val app = context.applicationContext
-        runCatching {
-            WidgetPrefs.clearToken(app)
-            Widgets.updateAll(app)
+    private fun scheduleLocked(context: Context) {
+        runCatching { WidgetWorker.schedulePeriodic(context) }
+        runCatching { StaleCheckWorker.schedulePeriodic(context) }
+        runCatching { DailyWeatherWorker.ensureScheduled(context) }
+    }
+
+    private fun clearLocked(context: Context) {
+        WidgetPrefs.clearToken(context)
+        // 仅取消依赖账号的任务。保留用户的天气时刻、开关和设备级自动更新。
+        for (name in listOf(
+            WidgetWorker.PERIODIC_WORK, StaleCheckWorker.PERIODIC_WORK,
+            DailyWeatherWorker.PERIODIC_WORK, DailyWeatherWorker.PREVIEW_WORK,
+        )) {
+            runCatching { WorkManager.getInstance(context).cancelUniqueWork(name) }
+                .onFailure { Log.w("IhomyWidget", "Could not cancel $name", it) }
         }
+        runCatching { ReminderNotifier.cancel(context) }
+        runCatching { DailyWeatherNotifier.cancel(context) }
+        runCatching { Widgets.updateAll(context) }
+    }
+
+    suspend fun clearToken(context: Context) = withContext(Dispatchers.IO) {
+        lock.withLock { clearLocked(context.applicationContext) }
     }
 
     fun setUnreadNotify(context: Context, enabled: Boolean, loggedIn: Boolean) {

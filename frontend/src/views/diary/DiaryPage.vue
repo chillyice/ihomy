@@ -20,13 +20,15 @@
             </div>
           </div>
         </div>
-        <div v-if="canEdit || shareable" class="head-actions">
+        <div v-if="canEdit || canDelete || shareable" class="head-actions">
           <template v-if="canEdit">
             <el-tooltip :content="$t('common.edit')" placement="top" :show-after="300">
               <el-button size="small" text @click.stop="$emit('action', 'edit')"
                 ><el-icon><Edit /></el-icon
               ></el-button>
             </el-tooltip>
+          </template>
+          <template v-if="canDelete">
             <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
               <el-button size="small" text type="danger" @click.stop="$emit('action', 'delete')"
                 ><el-icon><Delete /></el-icon
@@ -38,7 +40,12 @@
               ><el-icon><Share /></el-icon
             ></el-button>
           </el-tooltip>
-          <el-tooltip v-if="shareable && loggedIn" :content="$t('chat.share.toChat')" placement="top" :show-after="300">
+          <el-tooltip
+            v-if="shareable && loggedIn && page.e.visibility !== 'PRIVATE'"
+            :content="$t('chat.share.toChat')"
+            placement="top"
+            :show-after="300"
+          >
             <el-button size="small" text @click.stop="$emit('action', 'chat-share')"
               ><el-icon><ChatDotRound /></el-icon
             ></el-button>
@@ -49,7 +56,15 @@
 
     <div class="sheet-body">
       <div class="ruling-bg"></div>
-      <div v-if="!page.blank" class="page-text" :style="{ transform: `translateY(${-(page.p || 0) * PAGE_H}px)` }">
+      <div v-if="page.photos?.length" class="diary-photo-grid">
+        <img
+          v-for="(photo, index) in page.photos"
+          :key="index"
+          :src="photo"
+          :alt="$t('device.photoNumber', { number: (page.p - page.e._paperPages) * 4 + index + 1 })"
+        />
+      </div>
+      <div v-else-if="!page.blank" class="page-text" :style="{ transform: `translateY(${-(page.p || 0) * PAGE_H}px)` }">
         {{ page.e.content }}
       </div>
       <template v-if="!page.blank && strokes.length">
@@ -85,6 +100,7 @@ const props = defineProps({
   no: { type: Number, default: 0 },
   side: { type: String, default: 'single' }, // left | right | single
   canEdit: { type: Boolean, default: false },
+  canDelete: { type: Boolean, default: false },
   shareable: { type: Boolean, default: false }, // 是否显示「分享到聊天室」(日记本页 true,编辑预览 false)
 })
 defineEmits(['action'])
@@ -99,7 +115,7 @@ const dateStr = computed(() => raw.value.slice(0, 10))
 const timeStr = computed(() => raw.value.slice(11, 16))
 
 /* 涂鸦渲染:与正文同坐标(画布 top:0 + translateY 翻页偏移),由 sheet-body 裁剪窗口裁切 */
-const strokes = computed(() => (props.page.blank ? [] : parseDoodle(props.page.e.doodle)))
+const strokes = computed(() => (props.page.blank || props.page.photos?.length ? [] : parseDoodle(props.page.e.doodle)))
 const doodleH = computed(() => doodleExtentY(strokes.value))
 const inkRef = ref(null)
 const markRef = ref(null)
@@ -251,6 +267,21 @@ html.dark .sheet-right::before {
   background-image: repeating-linear-gradient(to bottom, transparent, transparent 27px, var(--ruling-color) 27px, var(--ruling-color) 28px);
   pointer-events: none;
   z-index: 0;
+}
+.diary-photo-grid {
+  position: absolute;
+  inset: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 220px;
+  align-content: center;
+  gap: 12px;
+}
+.diary-photo-grid img {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  object-fit: cover;
 }
 .page-text {
   position: absolute;

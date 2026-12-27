@@ -15,15 +15,17 @@ struct ToolsHomeView: View {
         ScrollView {
             VStack(spacing: 14) {
                 toolbar(palette: palette)
-                LazyVGrid(columns: columns, spacing: 16, alignment: .leading) {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                     if grouped {
                         ForEach(ToolsToolCatalog.categories, id: \.id) { category in
                             let tools = toolsIn(category.id)
                             if !tools.isEmpty {
-                                groupHeading(category.title, count: tools.count, palette: palette)
-                                    .gridCellColumns(columnsCount)
-                                ForEach(tools) { tool in
-                                    toolCard(tool)
+                                Section {
+                                    ForEach(tools) { tool in
+                                        toolCard(tool)
+                                    }
+                                } header: {
+                                    groupHeading(category.title, count: tools.count, palette: palette)
                                 }
                             }
                         }
@@ -50,12 +52,6 @@ struct ToolsHomeView: View {
         .scrollDismissesKeyboard(.interactively)
         .onAppear { order = ToolsToolCatalog.loadOrder() }
         .navigationTitle("工具箱")
-    }
-
-    private var columnsCount: Int {
-        if env.layout.isMobileLayout { return 1 }
-        let width = max(320, UIScreen.main.bounds.width - 420)
-        return max(1, Int(width / 256))
     }
 
     @ViewBuilder

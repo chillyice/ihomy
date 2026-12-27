@@ -456,17 +456,6 @@ internal fun parseQuickItems(raw: String?): List<QuickItem> {
     }.getOrDefault(defaultQuickItems())
 }
 
-internal fun loadQuickItems(context: Context): List<QuickItem> {
-    val prefs = context.getSharedPreferences(SCHEDULE_SOURCE_PREF, Context.MODE_PRIVATE)
-    return parseQuickItems(prefs.getString(QUICK_ITEMS_LOCAL_KEY, null))
-}
-
-internal fun saveQuickItemsLocal(context: Context, items: List<QuickItem>) {
-    val prefs = context.getSharedPreferences(SCHEDULE_SOURCE_PREF, Context.MODE_PRIVATE)
-    val raw = ApiEnvelopeParser.json.encodeToString(sanitizeQuickItems(items))
-    prefs.edit().putString(QUICK_ITEMS_LOCAL_KEY, raw).apply()
-}
-
 internal data class QuickItemsResult(
     val ok: Boolean,
     val items: List<QuickItem>,

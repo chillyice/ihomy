@@ -147,7 +147,7 @@ private struct ChatRemoteImage<Placeholder: View, Failure: View>: View {
                 placeholder()
             }
         }
-        .task(id: path) { await load() }
+        .task(id: "\(env.session.sessionGeneration)|\(path)") { await load() }
     }
 
     @MainActor
@@ -157,7 +157,9 @@ private struct ChatRemoteImage<Placeholder: View, Failure: View>: View {
             onFailure?()
             return
         }
-        if let cached = chatRemoteImageCache.object(forKey: path as NSString) {
+        let generation = env.session.sessionGeneration
+        let cacheKey = "\(env.session.familyScopeKey)|\(generation)|\(path)" as NSString
+        if let cached = chatRemoteImageCache.object(forKey: cacheKey) {
             image = cached
             failed = false
             return
@@ -169,7 +171,7 @@ private struct ChatRemoteImage<Placeholder: View, Failure: View>: View {
             onFailure?()
             return
         }
-        let isExternal = base.host != AppConfig.serverOrigin.host
+        let isExternal = !AppConfig.isSameOrigin(base)
         do {
             let data: Data
             if isExternal || !env.session.isLoggedIn {
@@ -177,8 +179,9 @@ private struct ChatRemoteImage<Placeholder: View, Failure: View>: View {
             } else {
                 data = try await env.api.rawFileData(url: base)
             }
+            guard !Task.isCancelled, env.session.sessionGeneration == generation else { return }
             if let decoded = UIImage(data: data) {
-                chatRemoteImageCache.setObject(decoded, forKey: path as NSString)
+                chatRemoteImageCache.setObject(decoded, forKey: cacheKey)
                 image = decoded
                 failed = false
             } else {
@@ -566,18 +569,12 @@ private struct ChatMessageRow: View {
             topTrailingRadius: tr,
             style: .continuous
         )
-        let bg: Color
-        if palette.isWarm {
-            bg = mine ? palette.cardSecondary : palette.card
-        } else {
-            bg = mine ? palette.brand.opacity(0.16) : palette.cardSecondary
-        }
-        let fg: Color
-        if mine, !textColor.isEmpty {
-            fg = chatColorFromHex(textColor, fallback: palette.text)
-        } else {
-            fg = palette.text
-        }
+        let bg = palette.isWarm
+            ? (mine ? palette.cardSecondary : palette.card)
+            : (mine ? palette.brand.opacity(0.16) : palette.cardSecondary)
+        let fg = mine && !textColor.isEmpty
+            ? chatColorFromHex(textColor, fallback: palette.text)
+            : palette.text
         Text(message.content ?? "")
             .font(.system(size: CGFloat(fontSize)))
             .lineSpacing(max(2, CGFloat(fontSize) * 0.45))
@@ -823,7 +820,7 @@ private struct ChatObjectCardView: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .disabled(!url.hasPrefix("/"))
+        .disabled(chatCardURL(url) == nil)
     }
 
     @ViewBuilder
@@ -865,15 +862,14 @@ private struct ChatObjectCardView: View {
     }
 
     private func openInternal(_ raw: String) {
-        guard raw.hasPrefix("/") else { return }
+        guard let url = chatCardURL(raw) else { return }
         let clean = WebRouteResolver.cleanPath(raw)
         let comps = clean.split(separator: "/").map(String.init)
         if comps.first == "video" {
             env.router.open(.cinema)
             return
         }
-        if let url = URL(string: raw, relativeTo: AppConfig.serverOrigin),
-           WebRouteResolver.route(for: url.path) != nil {
+        if WebRouteResolver.route(for: url.path) != nil {
             env.handle(url: url)
             return
         }
@@ -975,12 +971,11 @@ private struct ChatCallCardView: View {
         let result = chatString(payload["result"]).uppercased()
         let seconds = chatDouble(payload["duration"]) ?? 0
         let isMissed = result == "MISSED" || result == "REJECTED"
-        let title: String
-        switch result {
-        case "ANSWERED": title = "通话已接通"
-        case "REJECTED": title = "对方拒绝了通话"
-        case "CANCELLED": title = "已取消"
-        default: title = "未接听"
+        let title: String = switch result {
+        case "ANSWERED": "通话已接通"
+        case "REJECTED": "对方拒绝了通话"
+        case "CANCELLED": "已取消"
+        default: "未接听"
         }
         let mediaText = media == "VIDEO" ? "视频通话" : "语音通话"
         let durationText = formatDuration(seconds)

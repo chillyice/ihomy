@@ -87,18 +87,8 @@ struct WarmWeatherDaily: Decodable {
     let iconNight: String?
 }
 
-/// 「上次在…」续做条目(读取 Web 同款本机缓存 `ihomy:last-doing:v1`)。
-struct WarmLastDoingItem: Decodable, Identifiable {
-    let kind: String
-    let id: String
-    let title: String
-    let at: Double
-    let progress: Double?
-    let episodeId: String?
-    let episodeCode: String?
-
-    var identity: String { "\(kind):\(id)" }
-
+/// 平板侧栏与手机首页复用相同的最近活动解析和可见性规则。
+private extension MobileDoingEntry {
     var icon: String {
         switch kind {
         case "BOOK", "BLOG_READ": return "book"
@@ -123,25 +113,10 @@ struct WarmLastDoingItem: Decodable, Identifiable {
     }
 
     var detail: String? {
-        if kind == "BOOK", let progress { return "\(Int(progress.rounded()))%" }
+        if kind == "BOOK", let progress { return "\(progress)%" }
         return episodeCode
     }
 
-    var route: NativeRoute {
-        switch kind {
-        case "BOOK": return .library
-        case "CINEMA": return .cinemaDetail(id)
-        case "GAME": return .games
-        case "BLOG_READ", "BLOG": return .blog
-        case "DIARY": return .diary
-        default: return .web(path: "/", title: "ihomy")
-        }
-    }
-}
-
-private struct WarmLastDoingStore: Decodable {
-    let uid: Int64?
-    let items: [WarmLastDoingItem]?
 }
 
 /// 暖居桌面壳:1:1 翻译 Web `WarmLayout.vue` + `main.css` 暖居装帧。
@@ -155,23 +130,35 @@ struct WarmDesktopShellView: View {
     @State private var family: FamilyInfo?
     @State private var weather: WarmWeather?
     @State private var weatherDetail: WarmWeatherDetail?
-    @State private var lastDoing: [WarmLastDoingItem] = []
+    @State private var lastDoing: [MobileDoingEntry] = []
     @State private var showWeatherTip = false
+    @State private var dataRevision = 0
+
+    private var standalone: Bool {
+        let path = env.hostedPath ?? env.router.desktopPath.last?.mobileWebPath ?? "/home"
+        return WebRouteResolver.isStandalone(path) || WebRouteResolver.cleanPath(path) == "/tools/light-lab"
+    }
 
     var body: some View {
         let palette = env.theme.palette
         ZStack(alignment: .top) {
-            WarmPaperBackground(palette: palette, washOpacity: 0.88)
+            if !standalone { WarmDesktopBackground() }
             VStack(spacing: 0) {
-                topbar(palette: palette)
-                    .frame(height: 44)
-                    .padding(.bottom, 18)
+                if !standalone {
+                    topbar(palette: palette)
+                        .frame(height: 44)
+                        .padding(.bottom, 18)
+                }
+                // 只调整边框和留白，保持主区 NavigationStack 与 WebView 的生命周期。
                 studio(palette: palette)
             }
-            .padding(.top, 24)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 1180, maxHeight: .infinity, alignment: .top)
+            .padding(.vertical, standalone ? 0 : 24)
+            .padding(.horizontal, standalone ? 0 : 20)
+            .frame(maxWidth: standalone ? .infinity : 1180, maxHeight: .infinity, alignment: .top)
+
+            if !standalone && !warmStore.editMode {
+                NativeWindowDeskOverlay(maxContentWidth: 1180)
+            }
 
             if let toastText = warmStore.toastText {
                 Text(toastText)
@@ -190,7 +177,23 @@ struct WarmDesktopShellView: View {
             }
         }
         .environment(warmStore)
-        .task { await load() }
+        .task(id: env.session.familyScopeKey) {
+            family = nil
+            weather = nil
+            weatherDetail = nil
+            lastDoing = []
+            await load()
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                guard !Task.isCancelled else { return }
+                loadLastDoing()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .ihomyRecentDoingChanged)) { _ in
+            loadLastDoing()
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             Task { await load() }
         }
@@ -281,31 +284,33 @@ struct WarmDesktopShellView: View {
 
     private func studio(palette: ThemePalette) -> some View {
         let shape = UnevenRoundedRectangle(
-            topLeadingRadius: 12,
-            bottomLeadingRadius: 10,
-            bottomTrailingRadius: 16,
-            topTrailingRadius: 19,
+            topLeadingRadius: standalone ? 0 : 12,
+            bottomLeadingRadius: standalone ? 0 : 10,
+            bottomTrailingRadius: standalone ? 0 : 16,
+            topTrailingRadius: standalone ? 0 : 19,
             style: .continuous
         )
         let fold = WarmPaper.fold(palette)
         return HStack(spacing: 0) {
-            sidebar(palette: palette)
-                .frame(width: 230)
-                .background(WarmClothBackground(palette: palette))
-                .overlay(alignment: .trailing) {
-                    Rectangle()
-                        .fill(fold)
-                        .frame(width: 1)
-                }
-                .overlay(alignment: .trailing) {
-                    LinearGradient(
-                        colors: [.clear, fold.opacity(0.9)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: 8)
-                    .allowsHitTesting(false)
-                }
+            if !standalone {
+                sidebar(palette: palette)
+                    .frame(width: 230)
+                    .background(WarmClothBackground(palette: palette))
+                    .overlay(alignment: .trailing) {
+                        Rectangle()
+                            .fill(fold)
+                            .frame(width: 1)
+                    }
+                    .overlay(alignment: .trailing) {
+                        LinearGradient(
+                            colors: [.clear, fold.opacity(0.9)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 8)
+                        .allowsHitTesting(false)
+                    }
+            }
 
             WarmDesktopMainArea()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -333,11 +338,12 @@ struct WarmDesktopShellView: View {
                         endPoint: .trailing
                     )
                     .frame(width: 17)
+                    .opacity(standalone ? 0 : 1)
                     .allowsHitTesting(false)
                 }
         }
         .clipShape(shape)
-        .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
+        .overlay(shape.strokeBorder(standalone ? Color.clear : palette.border, lineWidth: 1))
         .background(alignment: .bottom) {
             shape
                 .fill(palette.background)
@@ -348,7 +354,7 @@ struct WarmDesktopShellView: View {
                 .fill(fold)
                 .offset(y: 3)
         }
-        .shadow(color: WarmPaper.shadow(palette, hover: true), radius: 22, x: 0, y: 16)
+        .shadow(color: standalone ? Color.clear : WarmPaper.shadow(palette, hover: true), radius: 22, x: 0, y: 16)
     }
 
     // MARK: - 侧栏(对应 `.gc-side`:用户 + 天气 + LastDoing + 分组导航)
@@ -427,12 +433,7 @@ struct WarmDesktopShellView: View {
 
             if env.session.isLoggedIn, !lastDoing.isEmpty {
                 WarmLastDoingDockView(items: Array(lastDoing.prefix(2)), palette: palette) { item in
-                    if item.kind == "BOOK" {
-                        env.router.pendingLibraryBookId = item.id
-                    } else if item.kind == "CINEMA", let ep = item.episodeId, !ep.isEmpty {
-                        env.router.pendingCinemaEpisodeId = ep
-                    }
-                    router.desktopPath = [item.route]
+                    router.desktopPath = [MobileLastDoingStore.route(for: item)]
                 }
             }
 
@@ -603,30 +604,35 @@ struct WarmDesktopShellView: View {
 
     // MARK: - 数据加载
 
+    @MainActor
     private func load() async {
+        let scope = env.session.familyScopeKey
+        dataRevision += 1
+        let revision = dataRevision
         async let familyTask: FamilyInfo? = try? await env.api.get("/family")
         async let weatherTask: WarmWeather? = try? await env.api.get("/public/weather")
         async let detailTask: WarmWeatherDetail? = try? await env.api.get("/public/weather/detail")
+        async let recent: Void = refreshDoing(scope: scope)
         let (familyResult, weatherResult, detailResult) = await (familyTask, weatherTask, detailTask)
+        guard !Task.isCancelled, env.session.familyScopeKey == scope, dataRevision == revision else { return }
         if let familyResult { family = familyResult }
         if let weatherResult { weather = weatherResult }
         if let detailResult { weatherDetail = detailResult }
+        await recent
+    }
+
+    @MainActor
+    private func refreshDoing(scope: String) async {
+        await env.mobileTabs.loadModules(env: env)
+        guard !Task.isCancelled, env.session.familyScopeKey == scope else { return }
+        await RecentDoingSync.refresh(env)
+        guard !Task.isCancelled, env.session.familyScopeKey == scope else { return }
         loadLastDoing()
     }
 
+    @MainActor
     private func loadLastDoing() {
-        guard let uid = env.session.user?.id,
-              let raw = UserDefaults.standard.string(forKey: "ihomy:last-doing:v1"),
-              let data = raw.data(using: .utf8),
-              let store = try? JSONDecoder().decode(WarmLastDoingStore.self, from: data),
-              store.uid == uid else {
-            lastDoing = []
-            return
-        }
-        let cutoff = Date().timeIntervalSince1970 * 1000 - 24 * 3600 * 1000
-        lastDoing = (store.items ?? [])
-            .filter { $0.at >= cutoff }
-            .sorted { $0.at > $1.at }
+        lastDoing = MobileLastDoingStore.visibleForHome(env: env)
     }
 }
 
@@ -708,9 +714,9 @@ private struct NavItemLabel: View {
 // MARK: - 侧栏 LastDoing 卡片(对应 `.is-dock`)
 
 private struct WarmLastDoingDockView: View {
-    let items: [WarmLastDoingItem]
+    let items: [MobileDoingEntry]
     let palette: ThemePalette
-    let onOpen: (WarmLastDoingItem) -> Void
+    let onOpen: (MobileDoingEntry) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -720,7 +726,7 @@ private struct WarmLastDoingDockView: View {
                 .foregroundStyle(palette.textSecondary)
                 .padding(.bottom, 2)
                 .padding(.horizontal, 2)
-            ForEach(items) { item in
+            ForEach(items, id: \.identity) { item in
                 Button {
                     onOpen(item)
                 } label: {
@@ -758,7 +764,7 @@ private struct WarmLastDoingDockView: View {
         .padding(.horizontal, 10)
     }
 
-    private func meta(_ item: WarmLastDoingItem) -> String {
+    private func meta(_ item: MobileDoingEntry) -> String {
         let time = relativeText(item.at)
         return [item.kindLabel, item.detail, time].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }

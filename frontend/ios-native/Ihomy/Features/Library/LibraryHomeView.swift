@@ -5,6 +5,11 @@ import UIKit
 /// 对应 Web `LibraryList.vue`。
 struct LibraryHomeView: View {
     @Environment(AppEnvironment.self) private var env
+    let initialBookId: Int64?
+
+    init(initialBookId: Int64? = nil) {
+        self.initialBookId = initialBookId
+    }
 
     @State private var books: [LibraryBook] = []
     @State private var total = 0
@@ -42,6 +47,7 @@ struct LibraryHomeView: View {
     @State private var shareSheetItem: LibraryShareItem?
 
     @State private var didLoad = false
+    @State private var openedInitialBookId: Int64?
     @State private var listRevision = 0
 
     private let pageSize = 48
@@ -72,12 +78,12 @@ struct LibraryHomeView: View {
             VStack(alignment: .leading, spacing: 10) {
                 toolbar(palette)
                 summaryBar(palette)
-                if bookWide {
+                if bookWide, detailBookId != nil {
                     HStack(alignment: .top, spacing: 16) {
                         bookArea
                             .frame(maxWidth: .infinity)
                         wideDetailColumn(palette)
-                            .frame(width: 380)
+                            .frame(width: 320)
                     }
                 } else {
                     bookArea
@@ -91,17 +97,16 @@ struct LibraryHomeView: View {
             .frame(maxWidth: .infinity)
         }
         .ihomyPageBackground(palette)
-        .navigationTitle("家庭书架")
+        .navigationTitle("书架")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard !didLoad else { return }
             didLoad = true
             await loadCategories()
             await load()
-            await consumePendingBook()
         }
-        .onChange(of: env.router.pendingLibraryBookId) { _, _ in
-            Task { await consumePendingBook() }
+        .task(id: initialBookId) {
+            await openInitialBook()
         }
         .refreshable {
             await loadCategories()
@@ -131,7 +136,7 @@ struct LibraryHomeView: View {
                     detailSheetTarget = nil
                     Task {
                         try? await Task.sleep(nanoseconds: 260_000_000)
-                        libraryPush(env: env, route: .libraryEdit(bookId: String(id)))
+                        libraryPush(env: env, route: .libraryEdit(String(id)))
                     }
                 }
             )
@@ -180,6 +185,16 @@ struct LibraryHomeView: View {
             titleVisibility: .visible
         ) {
             if let book = shareBook {
+                if isLoggedIn, ChatShareDraft.canShare(book.visibility) {
+                    Button("分享到聊天") {
+                        ChatShareDraft.prepare(
+                            ChatObjectItem(objType: "BOOK", objId: String(book.id), title: book.title,
+                                           sub: book.author ?? "", url: "/library?book=\(book.id)",
+                                           cover: book.coverUrl ?? "", kindLabel: "图书"),
+                            visibility: book.visibility, env: env
+                        )
+                    }
+                }
                 Button("复制分享链接") { copyShareLink(book) }
                 Button("系统分享") { systemShare(book) }
             }
@@ -283,7 +298,7 @@ struct LibraryHomeView: View {
                 Button("批量操作") { enterBatch() }
                     .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                 Button {
-                    libraryPush(env: env, route: .libraryEdit(bookId: nil))
+                    libraryPush(env: env, route: .libraryEdit(nil))
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
@@ -399,7 +414,7 @@ struct LibraryHomeView: View {
                     )
                     if !hasQuery && isLoggedIn {
                         Button("上传图书") {
-                            libraryPush(env: env, route: .libraryEdit(bookId: nil))
+                            libraryPush(env: env, route: .libraryEdit(nil))
                         }
                         .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
                     }
@@ -417,8 +432,8 @@ struct LibraryHomeView: View {
                 }
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: isMobile ? 104 : 132), spacing: 12)],
-                    spacing: 16
+                    columns: [GridItem(.adaptive(minimum: isMobile ? 120 : 128), spacing: 12, alignment: .top)],
+                    spacing: 12
                 ) {
                     ForEach(books) { book in
                         bookGridCard(book, palette: palette)
@@ -441,27 +456,27 @@ struct LibraryHomeView: View {
                     .clipped()
             } else {
                 ZStack {
-                    LinearGradient(
-                        colors: [palette.brand.opacity(0.12), palette.brand.opacity(0.04)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    Image(systemName: "book.closed")
-                        .font(.system(size: max(18, min(width, height) * 0.28)))
-                        .foregroundStyle(palette.textSecondary.opacity(0.42))
+                    palette.backgroundSecondary
+                    Image(systemName: "book")
+                        .font(.system(size: max(18, min(width, height) * 0.21), weight: .light))
+                        .foregroundStyle(palette.textSecondary)
                 }
                 .frame(width: width, height: height)
             }
         }
+        .overlay(alignment: .leading) {
+            LinearGradient(
+                colors: [.black.opacity(0.15), .clear], startPoint: .leading, endPoint: .trailing
+            )
+            .frame(width: 5)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .shadow(color: Color.black.opacity(0.12), radius: 6, x: 0, y: 3)
     }
 
     private func bookGridCard(_ book: LibraryBook, palette: ThemePalette) -> some View {
         let selected = batchMode && selectedIds.contains(book.id)
         let editable = book.canEdit(env: env)
         let dimmed = batchMode && !editable
-        let coverWidth = isMobile ? CGFloat(104) : CGFloat(132)
         return VStack(alignment: .leading, spacing: 6) {
             Button {
                 onBookClick(book)
@@ -469,33 +484,13 @@ struct LibraryHomeView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ZStack(alignment: .topLeading) {
                         GeometryReader { geo in
-                            Group {
-                                if let coverUrl = book.coverUrl, !coverUrl.isEmpty {
-                                    RemoteImage(path: coverUrl, contentMode: .fill, thumbnail: true)
-                                        .frame(width: geo.size.width, height: geo.size.width * 4 / 3)
-                                        .clipped()
-                                } else {
-                                    ZStack {
-                                        LinearGradient(
-                                            colors: [palette.brand.opacity(0.12), palette.brand.opacity(0.04)],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                        Image(systemName: "book.closed")
-                                            .font(.system(size: 30))
-                                            .foregroundStyle(palette.textSecondary.opacity(0.42))
-                                    }
-                                    .frame(width: geo.size.width, height: geo.size.width * 4 / 3)
-                                }
-                            }
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .shadow(color: Color.black.opacity(0.12), radius: 6, x: 0, y: 3)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(selected ? palette.brand : palette.border.opacity(0.7), lineWidth: selected ? 2 : 1)
-                            )
+                            coverView(book, palette: palette, width: geo.size.width, height: geo.size.height)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .strokeBorder(palette.border, lineWidth: 1)
+                                )
                         }
-                        .aspectRatio(3.0 / 4.0, contentMode: .fit)
+                        .aspectRatio(2.0 / 3.0, contentMode: .fit)
                         if batchMode && editable {
                             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                                 .font(.system(size: 20))
@@ -519,11 +514,8 @@ struct LibraryHomeView: View {
                     HStack(spacing: 4) {
                         if !book.formatUpper.isEmpty {
                             Text(book.formatUpper)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(palette.brand)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(palette.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                                .font(.system(size: 11))
+                                .foregroundStyle(palette.textSecondary)
                         }
                         if let shared = book.sharedFrom {
                             Text(shared.label)
@@ -547,14 +539,12 @@ struct LibraryHomeView: View {
             }
         }
         .padding(8)
-        .background(selected ? palette.brand.opacity(0.06) : palette.card.opacity(0.65), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(selected ? palette.leafWash : Color.clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(selected ? palette.brand.opacity(0.5) : palette.border.opacity(0.45), lineWidth: 1)
+                .strokeBorder(selected ? palette.leaf : Color.clear, lineWidth: 1)
         )
-        .onTapGesture {
-            if batchMode { onBookClick(book) }
-        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func bookListRow(_ book: LibraryBook, palette: ThemePalette) -> some View {
@@ -646,7 +636,7 @@ struct LibraryHomeView: View {
                             shareBook = book
                             showShareDialog = true
                         } label: {
-                            Label("分享到聊天", systemImage: "bubble.left.and.bubble.right")
+                            Label("分享", systemImage: "square.and.arrow.up")
                         }
                     }
                     if editable {
@@ -703,7 +693,7 @@ struct LibraryHomeView: View {
                     categories: categories,
                     onChanged: { Task { await load() } },
                     onEdit: { id in
-                        libraryPush(env: env, route: .libraryEdit(bookId: String(id)))
+                        libraryPush(env: env, route: .libraryEdit(String(id)))
                     }
                 )
                 .padding(.horizontal, 12)
@@ -821,15 +811,15 @@ struct LibraryHomeView: View {
 
     // MARK: - 数据
 
-    @MainActor
     /// 聊天/接续卡 `?book=<id>` 深链:直查详情,不受书架筛选影响;宽屏进右栏,窄屏直接进阅读器。
     @MainActor
-    private func consumePendingBook() async {
-        guard let raw = env.router.pendingLibraryBookId else { return }
-        env.router.pendingLibraryBookId = nil
-        guard let id = Int64(raw), id > 0 else { return }
+    private func openInitialBook() async {
+        guard let id = initialBookId, id > 0, openedInitialBookId != id else { return }
+        let generation = env.session.sessionGeneration
         guard let book: LibraryBook = try? await env.api.get("/library/\(id)") else { return }
-        guard book.visibility != "PRIVATE", book.canReadOnline else { return }
+        guard !Task.isCancelled, generation == env.session.sessionGeneration,
+              book.id == id, book.visibility != "PRIVATE", book.canReadOnline else { return }
+        openedInitialBookId = id
         if bookWide {
             detailBookId = book.id
         } else {
@@ -974,6 +964,7 @@ private struct LibraryMoveTarget: Identifiable {
     let ids: [Int64]
 }
 
+@MainActor
 private func libraryPush(env: AppEnvironment, route: NativeRoute) {
     if env.layout.isMobileLayout {
         env.router.pushMobile(route)

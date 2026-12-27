@@ -501,7 +501,7 @@ internal fun ScheduleDialog(
                 isLeap = if (withDate && lunar) form.isLeap else 0,
             )
             if (form.id != null) {
-                env.api.put<CreatedId, JsonObject>("/plan/${form.id}", payload)
+                env.api.put<Unit, JsonObject>("/plan/${form.id}", payload)
             } else {
                 savedId = env.api.post<CreatedId, JsonObject>("/plan", payload).id
             }
@@ -526,7 +526,7 @@ internal fun ScheduleDialog(
                 notifyChannels = normalizeChannels(form.notifyChannels),
             )
             if (form.id != null) {
-                env.api.put<CreatedId, JsonObject>("/reminder/${form.id}", payload)
+                env.api.put<Unit, JsonObject>("/reminder/${form.id}", payload)
             } else {
                 savedId = env.api.post<CreatedId, JsonObject>("/reminder", payload).id
             }
@@ -891,6 +891,7 @@ internal fun ScheduleDialog(
                             ScheduleFormFieldButton(
                                 value = form.time,
                                 placeholder = "选择时间",
+                                time = true,
                                 enabled = !saving,
                                 onClick = { showTimePicker = true },
                             )
@@ -989,8 +990,8 @@ private fun MemberMultiSelect(
     var expanded by remember { mutableStateOf(false) }
     val selectedNames = members.filter { it.id in selected }.map { it.displayName }
     val label = if (selectedNames.isNotEmpty()) selectedNames.joinToString("、") else ""
-    val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
-    val bgColor = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
+    val borderColor = palette.border
+    val bgColor = palette.card
     Box(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier

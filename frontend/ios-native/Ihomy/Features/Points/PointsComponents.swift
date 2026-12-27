@@ -212,6 +212,7 @@ struct PointsProductGrid: View {
     @Environment(AppEnvironment.self) private var env
     let products: [PointsProduct]
     let isOwner: Bool
+    let balance: Int?
     let busyRedeemIds: Set<Int64>
     let onRedeem: (PointsProduct) -> Void
     let onEdit: (PointsProduct) -> Void
@@ -235,6 +236,7 @@ struct PointsProductGrid: View {
                 PointsProductCard(
                     product: product,
                     isOwner: isOwner,
+                    canRedeem: busyRedeemIds.isEmpty && product.canRedeem(balance: balance),
                     busy: busyRedeemIds.contains(product.id),
                     onRedeem: { onRedeem(product) },
                     onEdit: { onEdit(product) },
@@ -249,6 +251,7 @@ struct PointsProductCard: View {
     @Environment(AppEnvironment.self) private var env
     let product: PointsProduct
     let isOwner: Bool
+    let canRedeem: Bool
     let busy: Bool
     let onRedeem: () -> Void
     let onEdit: () -> Void
@@ -298,8 +301,8 @@ struct PointsProductCard: View {
                         }
                     }
                     .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
-                    .disabled(product.isRedeemDisabled || busy)
-                    .opacity(product.isRedeemDisabled ? 0.45 : 1)
+                    .disabled(!canRedeem || busy)
+                    .opacity(canRedeem || busy ? 1 : 0.55)
                     .accessibilityLabel("兑换")
 
                     if isOwner {

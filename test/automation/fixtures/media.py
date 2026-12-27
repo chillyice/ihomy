@@ -146,6 +146,9 @@ def prepare_media(repo: Path, upload_root: Path) -> dict[str, int]:
     for name, rgb in colors.items():
         filename = name + ".png"
         (target / filename).write_bytes(_png(rgb))
+        # 和 FileService.generateThumbIfImage 一致，宽度 ≤ 480 的站内小图直接复制。
+        # 博客封面等列表会先请求 _thumb.jpg，成功读取后不应再次请求原图。
+        shutil.copyfile(target / filename, target / (name + "_thumb.jpg"))
         names.append(filename)
     assets = Path(__file__).parent / "assets"
     books = repo / "frontend/public/demo/books"

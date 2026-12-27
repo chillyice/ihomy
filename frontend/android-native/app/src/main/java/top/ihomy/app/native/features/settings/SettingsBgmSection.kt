@@ -126,7 +126,7 @@ internal fun SettingsBgmSection(onOpenWeb: (String, String) -> Unit) {
     fun setBackground(id: Long, name: String) {
         scope.launch {
             try {
-                env.api.put<JsonElement, JsonElement>("/music/playlist/$id/set-background", buildJsonObject {})
+                env.api.put<Unit, JsonElement>("/music/playlist/$id/set-background", buildJsonObject {})
                 context.toast("已将《$name》设为BGM")
                 load()
             } catch (_: Exception) {
@@ -291,7 +291,7 @@ private fun BgmPlaylistRow(playlist: JsonObject, onSet: () -> Unit) {
                     modifier = Modifier.size(40.dp),
                 )
             } else {
-                SettingsVectorIcon("media", size = 24.dp)
+                SettingsIconBadge("media", size = 24.dp)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

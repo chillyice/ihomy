@@ -13,6 +13,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.view.DragAndDropPermissions
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,7 +44,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +56,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.mimeTypes
+import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -77,6 +91,9 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.findActivity
+import top.ihomy.app.nativeclient.core.design.EpGlyph
+import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpCard
@@ -694,33 +711,85 @@ fun ShareInboxScreen(
         if (albums.isEmpty()) loadAlbums()
     }
 
+    var picking by remember(owner) { mutableStateOf(false) }
+    var pickerOwner by remember { mutableStateOf("") }
+    var dropGrant by remember(owner) { mutableStateOf<DragAndDropPermissions?>(null) }
+    DisposableEffect(owner) {
+        onDispose { dropGrant?.release() }
+    }
+    LaunchedEffect(payload?.local) {
+        if (payload?.local != true) {
+            dropGrant?.release()
+            dropGrant = null
+        }
+    }
+
+    // 拖放和系统选择器使用同一批次。文件提供者可能从云端读取元数据，不能阻塞主线程。
+    fun acceptPhotos(uris: List<Uri>, expected: String, grant: DragAndDropPermissions? = null): Boolean {
+        if (payload != null || savingFiles || picking || expected.isEmpty() || ownerNow() != expected) {
+            grant?.release()
+            return false
+        }
+        if (uris.isEmpty() || uris.size > 10 || uris.any { it.scheme != "content" }) {
+            grant?.release()
+            if (uris.isNotEmpty()) toast(context, if (uris.size > 10) ShareText.limit else "读取图片失败")
+            return false
+        }
+        picking = true
+        scope.launch {
+            var retained = false
+            try {
+                val files = withContext(Dispatchers.IO) {
+                    uris.mapIndexedNotNull { idx, uri ->
+                        val (name, mime, size) = queryUriMeta(context, uri)
+                        if (!mime.startsWith("image/")) return@mapIndexedNotNull null
+                        ShareItemUi(index = idx, kind = "image", name = name, mime = mime, size = size, uri = uri)
+                    }
+                }
+                if (ownerNow() != expected || payload != null || savingFiles) return@launch
+                if (files.size != uris.size) {
+                    toast(context, "请选择图片文件")
+                    return@launch
+                }
+                applyPayload(PayloadUi(
+                    local = true, mode = "share", text = "", subject = "",
+                    receivedAt = System.currentTimeMillis(), files = files,
+                ))
+                // 上传和预览均延后读取 URI。保留临时授权，直到草稿释放或账号切换。
+                dropGrant = grant
+                retained = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (ownerNow() == expected) toast(context, "读取图片失败")
+            } finally {
+                if (!retained) grant?.release()
+                picking = false
+            }
+        }
+        return true
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (payload != null || savingFiles || owner.isEmpty()) return@rememberLauncherForActivityResult
-        val selected = uris.filter { uri ->
-            val name = queryUriMeta(context, uri).first
-            val mime = context.contentResolver.getType(uri) ?: guessMime(name)
-            mime.startsWith("image/")
+        acceptPhotos(uris, pickerOwner)
+        pickerOwner = ""
+    }
+    val receiveDrop by rememberUpdatedState<(DragAndDropEvent) -> Boolean> { event ->
+        val native = event.toAndroidDragEvent()
+        val clip = native.clipData
+        val permission = runCatching { context.findActivity()?.requestDragAndDropPermissions(native) }.getOrNull()
+        if (clip == null || permission == null) {
+            permission?.release()
+            toast(context, "读取图片失败")
+            false
+        } else {
+            acceptPhotos(List(clip.itemCount) { clip.getItemAt(it).uri ?: Uri.EMPTY }, owner, permission)
         }
-        if (selected.isEmpty() || selected.size > 10) {
-            toast(context, ShareText.limit)
-            return@rememberLauncherForActivityResult
+    }
+    val photoDrop = remember {
+        object : DragAndDropTarget {
+            override fun onDrop(event: DragAndDropEvent): Boolean = receiveDrop(event)
         }
-        if (payload != null || savingFiles || owner.isEmpty()) return@rememberLauncherForActivityResult
-        val now = System.currentTimeMillis()
-        val files = selected.mapIndexed { idx, uri ->
-            val (name, mime, size) = queryUriMeta(context, uri)
-            ShareItemUi(index = idx, kind = "image", name = name, mime = mime, size = size, uri = uri)
-        }
-        applyPayload(
-            PayloadUi(
-                local = true,
-                mode = "share",
-                text = "",
-                subject = "",
-                receivedAt = now,
-                files = files,
-            ),
-        )
     }
 
     fun canBack(): Boolean =
@@ -1087,26 +1156,43 @@ fun ShareInboxScreen(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                     val shape = RoundedCornerShape(16.dp)
-                    val dropBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFF8F7F5)
+                    val dropBg = palette.line
+                    val canPick = payload == null && !picking && !savingFiles && owner.isNotEmpty()
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 16.dp)
                             .clip(shape)
                             .background(dropBg, shape)
-                            .border(1.dp, palette.primary.copy(alpha = 0.45f), shape)
-                            .epClickable(enabled = payload == null && !savingFiles && owner.isNotEmpty()) {
+                            .drawBehind {
+                                val stroke = 1.dp.toPx()
+                                drawRoundRect(
+                                    color = palette.brand.copy(alpha = 0.52f),
+                                    topLeft = Offset(stroke / 2, stroke / 2),
+                                    size = Size(size.width - stroke, size.height - stroke),
+                                    cornerRadius = CornerRadius(16.dp.toPx()),
+                                    style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+                                )
+                            }
+                            .dragAndDropTarget(
+                                shouldStartDragAndDrop = { event -> canPick && event.mimeTypes().any { it.startsWith("image/") } },
+                                target = photoDrop,
+                            )
+                            .epClickable(enabled = canPick) {
+                                pickerOwner = owner
                                 picker.launch(arrayOf("image/*"))
                             }
                             .padding(24.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = ShareText.drop,
-                            color = palette.text2,
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Center,
-                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            EpGlyphIcon(glyph = EpGlyph.Picture, tint = palette.primary, size = 26.dp)
+                            Text(if (picking) "正在读取照片…" else ShareText.drop, color = palette.text2, fontSize = 14.sp, textAlign = TextAlign.Center)
+                            Text(ShareText.limit, color = palette.text2, fontSize = 12.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
+                        }
                     }
                     EpButton(text = ShareText.backHome, onClick = { onDone("/") })
                 }
@@ -1357,7 +1443,7 @@ fun ShareInboxScreen(
     }
 }
 
-private fun tipColor(palette: Palette): Color = if (palette.isDark) Color(0xFF9A9088) else Color(0xFF776E62)
+private fun tipColor(palette: Palette): Color = palette.text2
 
 @Composable
 private fun ShareImageControls(
@@ -1459,8 +1545,8 @@ private fun AlbumDropdown(
     val palette = LocalPalette.current
     var expanded by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
-    val inputBg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
-    val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
+    val inputBg = palette.card
+    val borderColor = palette.border
     val selected = albums.firstOrNull { it.id == selectedId }
     Box(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -1622,4 +1708,3 @@ private fun decodeDataUrl(raw: String): ImageBitmap? {
     val bytes = Base64.decode(raw.substring(comma + 1), Base64.DEFAULT)
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
 }
-

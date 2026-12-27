@@ -41,7 +41,7 @@
       </aside>
     </div>
 
-    <div v-if="blog" class="card comments">
+    <div v-if="blog" class="card comments" :class="{ 'with-toc': toc.length > 0 }">
       <div class="comments-title">{{ $t('blog.comment') }} ({{ comments.length }})</div>
 
       <div v-if="userStore.isLoggedIn" class="comment-input">
@@ -347,6 +347,7 @@ onMounted(loadAll)
   padding: 24px 28px;
 }
 .blog-title-text {
+  overflow-wrap: anywhere;
   font-size: 24px;
   font-weight: 700;
   color: var(--color-primary);
@@ -392,8 +393,13 @@ onMounted(loadAll)
 }
 .comments {
   margin-top: 16px;
-  margin-right: calc(200px + 24px);
   padding: 20px 28px;
+}
+/* 仅在宽屏实际显示目录时，评论列才给目录留出位置。 */
+@media (min-width: 901px) {
+  .comments.with-toc {
+    margin-right: calc(200px + 24px);
+  }
 }
 .comments-title {
   font-weight: 600;
@@ -477,15 +483,14 @@ onMounted(loadAll)
 @media (max-width: 900px) {
   .blog-layout {
     flex-direction: column;
+    align-items: stretch;
   }
   .toc-aside {
     display: none;
   }
   .detail {
+    flex: none;
     padding: 20px;
-  }
-  .comments {
-    margin-right: 0;
   }
 }
 @media (max-width: 768px) {

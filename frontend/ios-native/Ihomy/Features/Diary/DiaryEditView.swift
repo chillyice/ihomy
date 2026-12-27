@@ -30,6 +30,7 @@ struct DiaryEditView: View {
     @State private var time = Date().clockText
     @State private var visibility = "PRIVATE"
     @State private var images: [String] = []
+    @State private var originalImages: [String] = []
     @State private var strokes: [DiaryDoodleStroke] = []
     @State private var authorId: Int64?
     @State private var readOnly = false
@@ -38,7 +39,7 @@ struct DiaryEditView: View {
     @State private var activeBrush: String?
     @State private var brushSize: Double = 4
     @State private var brushAlpha: Double = 100
-    @State private var brushColor = "#3A2E22"
+    @State private var brushColor = DiaryCatalog.defaultInk(dusk: false)
     @State private var history: [[DiaryDoodleStroke]] = [[]]
     @State private var historyIndex = 0
     @State private var liveStroke: DiaryDoodleStroke?
@@ -66,6 +67,7 @@ struct DiaryEditView: View {
     @State private var actionError: String?
     @State private var contentAlert = false
     @State private var draftReady = false
+    @State private var editingUser: Int64?
     @State private var draftDirty = false
     @State private var draftTask: Task<Void, Never>?
     @State private var refreshToken = 0
@@ -79,32 +81,63 @@ struct DiaryEditView: View {
     }
 
     private var pageCount: Int {
-        let lines = DiaryLayout.wrappedLineCount(content)
-        let textHeight = CGFloat(lines) * DiaryConstants.lineHeight + 16
-        let doodleHeight = DiaryDoodleDrawing.extent(strokes)
-        let needed = max(DiaryConstants.pageHeight, max(textHeight, doodleHeight))
-        return max(1, Int(ceil(needed / DiaryConstants.pageHeight)))
+        DiaryLayout.paperCount(content: content, strokes: strokes)
     }
 
     private var bodyHeight: CGFloat {
         CGFloat(pageCount) * DiaryConstants.pageHeight
     }
 
-    private var compact: Bool {
-        mobile || env.layout.size.width < 784
-    }
-
     private var canUndo: Bool { historyIndex > 0 }
     private var canRedo: Bool { historyIndex < history.count - 1 }
 
     var body: some View {
+        editorWithPickers
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { saveDraftNow() }
+            }
+            .onDisappear {
+                draftTask?.cancel()
+                saveDraftNow()
+            }
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                Task { await handlePhoto(item) }
+            }
+            .alert("请输入内容", isPresented: $contentAlert) {
+                Button("好", role: .cancel) {}
+            }
+    }
+
+    private func drawingTools(compact: Bool) -> some View {
+        DiaryDoodleTray(
+            expanded: $trayExpanded,
+            activeBrush: $activeBrush,
+            brushSize: $brushSize,
+            brushAlpha: $brushAlpha,
+            brushColor: $brushColor,
+            brushColors: DiaryCatalog.inkColors,
+            canUndo: canUndo,
+            canRedo: canRedo,
+            compact: compact,
+            onUndo: undo,
+            onRedo: redo,
+            onBrushSelected: {
+                trayTouched = true
+                if compact { trayExpanded = false }
+            }
+        )
+    }
+
+    private var editorPage: some View {
         GeometryReader { geo in
-            let compactLayout = mobile || geo.size.width < 784
+            // 横排要同时容纳纸张、工具盘、间距和两侧留白。分屏时按实际可用宽度切换。
+            let compactLayout = mobile || geo.size.width < DiaryConstants.paperWidth + 272 + 16 + 48
             let sheetScale = min(1, max(0.4, (geo.size.width - (compactLayout ? 24 : 48)) / DiaryConstants.paperWidth))
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let actionError {
-                        ErrorBanner(message: actionError) { actionError = nil }
+                        ErrorBanner(message: actionError) { self.actionError = nil }
                     }
                     if loading && !loaded {
                         LoadingBlock().padding(.top, 60)
@@ -122,56 +155,21 @@ struct DiaryEditView: View {
                                 .background(palette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
                         }
                         if compactLayout {
-                            DiaryDoodleTray(
-                                expanded: $trayExpanded,
-                                activeBrush: $activeBrush,
-                                brushSize: $brushSize,
-                                brushAlpha: $brushAlpha,
-                                brushColor: $brushColor,
-                                brushColors: DiaryCatalog.inkColors,
-                                canUndo: canUndo,
-                                canRedo: canRedo,
-                                compact: true,
-                                onUndo: undo,
-                                onRedo: redo,
-                                onBrushSelected: {
-                                    trayTouched = true
-                                    if compactLayout { trayExpanded = false }
-                                }
-                            )
+                            drawingTools(compact: true)
                         }
                         HStack(alignment: .top, spacing: 16) {
                             if !compactLayout {
-                                DiaryDoodleTray(
-                                    expanded: $trayExpanded,
-                                    activeBrush: $activeBrush,
-                                    brushSize: $brushSize,
-                                    brushAlpha: $brushAlpha,
-                                    brushColor: $brushColor,
-                                    brushColors: DiaryCatalog.inkColors,
-                                    canUndo: canUndo,
-                                    canRedo: canRedo,
-                                    compact: false,
-                                    onUndo: undo,
-                                    onRedo: redo,
-                                    onBrushSelected: { trayTouched = true }
-                                )
-                                .frame(width: 272)
+                                drawingTools(compact: false).frame(width: 272)
                             }
-                            VStack(alignment: .leading, spacing: 10) {
-                                paperSheet(scale: compactLayout ? sheetScale : 1)
-                                controlsRow(sheetWidth: compactLayout ? DiaryConstants.paperWidth * sheetScale : DiaryConstants.paperWidth)
-                                if !images.isEmpty {
-                                    imageStrip
-                                }
-                            }
+                            paperEditor(scale: compactLayout ? sheetScale : 1)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .disabled(saving)
                     }
                 }
                 .padding(.horizontal, compactLayout ? 12 : 24)
                 .padding(.top, 12)
-                .padding(.bottom, 32)
+                .padding(.bottom, mobile ? 96 : 32)
                 .frame(maxWidth: 1100)
                 .frame(maxWidth: .infinity)
             }
@@ -180,29 +178,29 @@ struct DiaryEditView: View {
         .navigationTitle(diaryId == nil ? "写日记" : "编辑日记")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: refreshToken) { await initialLoad() }
-        .onChange(of: content) { _, _ in markDirty() }
-        .onChange(of: mood) { _, _ in markDirty() }
-        .onChange(of: weather) { _, _ in markDirty() }
-        .onChange(of: date) { _, _ in markDirty() }
-        .onChange(of: time) { _, _ in markDirty() }
-        .onChange(of: visibility) { _, _ in markDirty() }
-        .onChange(of: strokes) { _, _ in markDirty() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .inactive || phase == .background {
-                saveDraftNow()
-            }
-        }
-        .onChange(of: photoItem) { _, item in
-            guard let item else { return }
-            Task { await handlePhoto(item) }
-        }
+    }
+
+    private var draftEditor: some View {
+        editorPage
+            .onChange(of: content) { _, _ in markDirty() }
+            .onChange(of: mood) { _, _ in markDirty() }
+            .onChange(of: weather) { _, _ in markDirty() }
+            .onChange(of: date) { _, _ in markDirty() }
+            .onChange(of: time) { _, _ in markDirty() }
+            .onChange(of: visibility) { _, _ in markDirty() }
+            .onChange(of: strokes) { _, _ in markDirty() }
+            .onChange(of: images) { _, _ in markDirty() }
+    }
+
+    private var editorWithPickers: some View {
+        draftEditor
         .sheet(item: $pickerKind) { kind in
             DiaryPickSheet(kind: kind, current: kind == .mood ? $mood : $weather)
                 .presentationDetents([.height(kind == .mood ? 430 : 350)])
                 .presentationBackground(palette.card)
         }
         .sheet(isPresented: $showDatePicker) {
-            DiaryDateTimeSheet(title: "选择日期", selection: $pickerDate, mode: .dateOnly) {
+            DiaryDateTimeSheet(title: "选择日期", selection: $pickerDate, mode: .date) {
                 date = pickerDate.isoDay
                 showDatePicker = false
             }
@@ -210,7 +208,7 @@ struct DiaryEditView: View {
             .presentationBackground(palette.card)
         }
         .sheet(isPresented: $showTimePicker) {
-            DiaryDateTimeSheet(title: "选择时间", selection: $pickerTime, mode: .timeOnly) {
+            DiaryDateTimeSheet(title: "选择时间", selection: $pickerTime, mode: .hourAndMinute) {
                 time = pickerTime.clockText
                 showTimePicker = false
             }
@@ -241,60 +239,45 @@ struct DiaryEditView: View {
             .presentationDetents([.medium, .large])
             .presentationBackground(palette.card)
         }
-        .alert("请输入内容", isPresented: $contentAlert) {
-            Button("好", role: .cancel) {}
-        }
     }
 
     // MARK: - 纸张
 
+    private func paperEditor(scale: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return VStack(spacing: 0) {
+            paperSheet(scale: scale)
+            controlsRow
+                .background(palette.card)
+                .overlay(alignment: .top) { Rectangle().fill(palette.border).frame(height: 1) }
+            if !images.isEmpty {
+                imageStrip.padding(.horizontal, 12).padding(.bottom, 10)
+            }
+        }
+        .frame(width: DiaryConstants.paperWidth * scale)
+        .background(palette.card)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(palette.border, lineWidth: 1))
+        .shadow(color: Color.black.opacity(palette.isWarmDusk ? 0.3 : 0.1), radius: 12, y: 5)
+    }
+
     private func paperSheet(scale: CGFloat) -> some View {
         let sheetWidth = DiaryConstants.paperWidth
-        let sheetHeight = 56 + bodyHeight + 40
-        let radius: CGFloat = 14
+        let sheetHeight = 64 + bodyHeight
         return VStack(spacing: 0) {
-            editorHeader
-                .frame(width: sheetWidth, height: 56)
+            editorHeader.frame(width: sheetWidth, height: 64)
             editorBody
-                .frame(width: DiaryConstants.paperWidth, height: bodyHeight)
+                .frame(width: sheetWidth, height: bodyHeight, alignment: .topLeading)
                 .clipped()
-            editorFooterInfo
-                .frame(width: sheetWidth, height: 40)
         }
         .frame(width: sheetWidth, height: sheetHeight)
-        .background(paperBackground)
-        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.black.opacity(0.10), lineWidth: 1))
-        .shadow(color: Color(hex: 0x5B4636).opacity(palette.isWarmDusk ? 0.5 : 0.16), radius: 16, x: 0, y: 8)
+        .background(DiaryPaperBackground(palette: palette))
         .scaleEffect(scale, anchor: .topLeading)
         .frame(width: sheetWidth * scale, height: sheetHeight * scale, alignment: .topLeading)
     }
 
-    private var paperColor: Color {
-        if palette.isWarmDusk { return Color(hex: 0x3A332B) }
-        if palette.isWarm { return Color(hex: 0xF7F0DF) }
-        return palette.card
-    }
-
-    private var inkColor: Color {
-        if palette.isWarmDusk { return Color(hex: 0xEFE6D6) }
-        if palette.isWarm { return Color(hex: 0x3A2E22) }
-        return palette.text
-    }
-
-    private var subtleInk: Color { inkColor.opacity(0.6) }
-
-    private var paperBackground: some View {
-        ZStack {
-            paperColor
-            if palette.isWarm {
-                Image("PaperGrain")
-                    .resizable(resizingMode: .tile)
-                    .opacity(palette.isWarmDusk ? 0.12 : 0.28)
-                    .blendMode(palette.isWarmDusk ? .softLight : .multiply)
-            }
-        }
-    }
+    private var inkColor: Color { palette.text }
+    private var subtleInk: Color { palette.textSecondary }
 
     private var editorHeader: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -309,7 +292,7 @@ struct DiaryEditView: View {
                         .foregroundStyle(inkColor)
                         .frame(width: 100, height: 26, alignment: .leading)
                         .overlay(alignment: .bottom) {
-                            Rectangle().fill(inkColor.opacity(0.35)).frame(height: 1)
+                            Rectangle().fill(palette.brand.opacity(0.21)).frame(height: 1)
                         }
                 }
                 .buttonStyle(.plain)
@@ -323,7 +306,7 @@ struct DiaryEditView: View {
                         .foregroundStyle(subtleInk)
                         .frame(width: 70, height: 24, alignment: .leading)
                         .overlay(alignment: .bottom) {
-                            Rectangle().fill(inkColor.opacity(0.25)).frame(height: 1)
+                            Rectangle().fill(palette.brand.opacity(0.21)).frame(height: 1)
                         }
                 }
                 .buttonStyle(.plain)
@@ -336,12 +319,12 @@ struct DiaryEditView: View {
                 } label: {
                     HStack(spacing: 4) {
                         let m = DiaryCatalog.mood(mood)
-                        Text(m?.emoji ?? "🙂").font(.system(size: 17))
+                        Text(m?.emoji ?? "😊").font(.system(size: 17))
                         Text(m?.label ?? "心情").font(.system(size: 12)).foregroundStyle(subtleInk)
                     }
                     .frame(height: 26)
                     .overlay(alignment: .bottom) {
-                        Rectangle().fill(inkColor.opacity(0.25)).frame(height: 1)
+                        Rectangle().fill(palette.brand.opacity(0.21)).frame(height: 1)
                     }
                 }
                 .buttonStyle(.plain)
@@ -351,12 +334,12 @@ struct DiaryEditView: View {
                 } label: {
                     HStack(spacing: 4) {
                         let w = DiaryCatalog.weather(weather)
-                        Text(w?.emoji ?? "☁️").font(.system(size: 17))
+                        Text(w?.emoji ?? "☀️").font(.system(size: 17))
                         Text(w?.label ?? "天气").font(.system(size: 12)).foregroundStyle(subtleInk)
                     }
                     .frame(height: 26)
                     .overlay(alignment: .bottom) {
-                        Rectangle().fill(inkColor.opacity(0.25)).frame(height: 1)
+                        Rectangle().fill(palette.brand.opacity(0.21)).frame(height: 1)
                     }
                 }
                 .buttonStyle(.plain)
@@ -370,19 +353,24 @@ struct DiaryEditView: View {
 
     private var editorBody: some View {
         ZStack(alignment: .topLeading) {
-            paperColor
-            rulingCanvas
-            marginLine
+            DiaryPaperLines(palette: palette, breaks: true)
             // 正文
             if activeBrush == nil && !readOnly {
+                if content.isEmpty {
+                    Text("请输入内容")
+                        .font(.system(size: 16, design: .monospaced))
+                        .foregroundStyle(palette.textTertiary)
+                        .offset(x: 24, y: 4)
+                        .allowsHitTesting(false)
+                }
                 TextEditor(text: $content)
                     .font(.system(size: 16, design: .monospaced))
                     .lineSpacing(DiaryConstants.lineHeight - 19)
                     .foregroundStyle(inkColor)
                     .scrollContentBackground(.hidden)
                     .scrollDisabled(true)
-                    .frame(width: DiaryConstants.contentWidth, height: max(60, bodyHeight - 8), alignment: .topLeading)
-                    .offset(x: 24, y: 4)
+                    .frame(width: DiaryConstants.contentWidth + 10, height: bodyHeight + 8, alignment: .topLeading)
+                    .offset(x: 19, y: -4)
             } else {
                 Text(content.isEmpty ? "写下今天的故事…" : content)
                     .font(.system(size: 16, design: .monospaced))
@@ -390,18 +378,16 @@ struct DiaryEditView: View {
                     .foregroundStyle(content.isEmpty ? subtleInk.opacity(0.7) : inkColor)
                     .frame(width: DiaryConstants.contentWidth, alignment: .topLeading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .offset(x: 24, y: 8)
+                    .offset(x: 24, y: 4)
                     .allowsHitTesting(false)
             }
             // 已落笔涂鸦
             if !strokes.isEmpty {
-                DiaryDoodleCanvas(strokes: strokes, width: DiaryConstants.contentWidth)
-                    .offset(x: 24, y: 8)
+                DiaryDoodleCanvas(strokes: strokes, height: bodyHeight)
             }
             // 实时笔迹
             if let liveStroke {
-                DiaryDoodleCanvas(strokes: [liveStroke], width: DiaryConstants.contentWidth)
-                    .offset(x: 24, y: 8)
+                DiaryDoodleCanvas(strokes: [liveStroke], height: bodyHeight)
             }
             // 画笔手势层（仅画笔激活时覆盖，拦截触摸）
             if activeBrush != nil && !readOnly {
@@ -411,141 +397,104 @@ struct DiaryEditView: View {
                     onEnded: { endStroke() },
                     onCancelled: { cancelStroke() }
                 )
-                .frame(width: DiaryConstants.contentWidth, height: max(1, bodyHeight - 8))
-                .offset(x: 24, y: 8)
+                .frame(width: DiaryConstants.paperWidth, height: bodyHeight)
             }
         }
         .contentShape(Rectangle())
     }
 
-    private var rulingCanvas: some View {
-        Canvas { context, size in
-            let color = inkColor.opacity(0.07)
-            var y: CGFloat = 8 + DiaryConstants.lineHeight
-            while y < size.height {
-                var path = Path()
-                path.move(to: CGPoint(x: 0, y: y))
-                path.addLine(to: CGPoint(x: size.width, y: y))
-                context.stroke(path, with: .color(color), lineWidth: 1)
-                y += DiaryConstants.lineHeight
-            }
-            // 每页分界线
-            let breakColor = palette.isWarm ? Color(hex: 0xB5533C).opacity(palette.isWarmDusk ? 0.35 : 0.2) : palette.border
-            var pageY = DiaryConstants.pageHeight
-            while pageY < size.height {
-                var path = Path()
-                path.move(to: CGPoint(x: 0, y: pageY))
-                path.addLine(to: CGPoint(x: size.width, y: pageY))
-                context.stroke(path, with: .color(breakColor), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
-                pageY += DiaryConstants.pageHeight
-            }
-        }
-        .allowsHitTesting(false)
-    }
-
-    private var marginLine: some View {
-        Rectangle()
-            .fill(palette.isWarm ? Color(hex: 0xB5533C).opacity(palette.isWarmDusk ? 0.35 : 0.22) : palette.border)
-            .frame(width: 1)
-            .padding(.leading, 16)
-            .frame(maxHeight: .infinity, alignment: .leading)
-            .allowsHitTesting(false)
-    }
-
-    private var editorFooterInfo: some View {
-        HStack(spacing: 8) {
-            Text("共 \(pageCount) 页")
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(subtleInk)
-            Spacer()
-            Text("· \(pageCount) ·")
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(subtleInk.opacity(0.8))
-            Spacer()
-            Text("\(content.count) 字")
-                .font(.system(size: 11))
-                .foregroundStyle(subtleInk)
-        }
-        .padding(.horizontal, 24)
-    }
-
-    // MARK: - 页脚控件（不随纸张缩放）
-
-    private func controlsRow(sheetWidth: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                BlogVisibilityPicker(selection: $visibility, compact: true)
-                if visibility == "CIRCLE" {
-                    Button {
-                        showAudience = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "person.2").font(.system(size: 11))
-                            Text("分享给哪些家庭").font(.system(size: 12))
-                        }
-                        .foregroundStyle(palette.accent)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(palette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
-                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.accent.opacity(0.3), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
+    // 页脚位于缩放区域外，字号和点击区不随纸张变小。
+    private var controlsRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    pageInfo
+                    Spacer(minLength: 0)
+                    saveOptions
                 }
-                Spacer(minLength: 4)
+                .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 4) {
+                    pageInfo
+                    saveOptions.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+            HStack(spacing: 10) {
+                if visibility == "CIRCLE" {
+                    Button { showAudience = true } label: {
+                        Text("选择家庭").frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                        .disabled(!audience.canShare)
+                        .foregroundStyle(palette.brand)
+                }
+                if !mobile { Spacer(minLength: 0) }
                 PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
-                    HStack(spacing: 4) {
+                    Group {
                         if uploadingImage {
                             ProgressView().controlSize(.small)
                         } else {
-                            Image(systemName: "photo.badge.plus").font(.system(size: 12))
+                            Label("添加照片", systemImage: "photo.badge.plus")
                         }
-                        Text("照片").font(.system(size: 12))
                     }
-                    .foregroundStyle(palette.textSecondary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 6)
-                    .background(palette.cardSecondary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.border, lineWidth: 1))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .disabled(uploadingImage || readOnly)
-                Button {
-                    dismiss()
-                } label: {
-                    Text("取消")
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textSecondary)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
+                .accessibilityIdentifier("diary.attach")
+                Button { dismiss() } label: {
+                    Text("取消").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                Button {
-                    Task { await save() }
-                } label: {
-                    HStack(spacing: 5) {
-                        if saving {
-                            ProgressView().controlSize(.small).tint(palette.brandText)
-                        } else {
-                            Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold))
-                        }
-                        Text("保存").font(.system(size: 12, weight: .semibold))
-                    }
-                    .foregroundStyle(palette.brandText)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(palette.brand, in: RoundedRectangle(cornerRadius: 9))
-                }
-                .buttonStyle(.plain)
-                .disabled(saving || readOnly)
-                .opacity(readOnly ? 0.5 : 1)
+                .accessibilityIdentifier("diary.cancel")
+                // 手机的右下角留给全局聊天浮钮。照片及取消始终从左侧排起。
+                if mobile { Spacer(minLength: 40) }
             }
-            if visibility == "CIRCLE" {
-                Text("不勾选家庭时，只有本家庭成员能看到。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textTertiary)
+            .font(.system(size: 12))
+            .foregroundStyle(palette.textSecondary)
+            .frame(minHeight: 34)
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private var pageInfo: some View {
+        Text("\(pageCount + (images.count + 3) / 4) 页 · \(content.utf16.count) 字")
+            .monospacedDigit()
+            .font(.system(size: 12))
+            .foregroundStyle(palette.textSecondary)
+            .lineLimit(1)
+    }
+
+    private var saveOptions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                BlogVisibilityPicker(selection: $visibility)
+                saveButton
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            HStack(spacing: 8) {
+                BlogVisibilityPicker(selection: $visibility, compact: true)
+                saveButton
             }
         }
-        .padding(.horizontal, 2)
-        .frame(maxWidth: sheetWidth, alignment: .leading)
+        .disabled(readOnly)
+    }
+
+    private var saveButton: some View {
+        Button {
+            Task { await save() }
+        } label: {
+            HStack(spacing: 4) {
+                if saving { ProgressView().controlSize(.small).tint(palette.brandText) }
+                Text("保存").font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(palette.brandText)
+            .padding(.horizontal, 13)
+            .frame(minHeight: mobile ? 44 : 34)
+            .background(palette.brand, in: RoundedRectangle(cornerRadius: 9))
+        }
+        .buttonStyle(.plain)
+        .disabled(saving || uploadingImage || photoItem != nil || readOnly)
+        .opacity(readOnly || uploadingImage ? 0.5 : 1)
     }
 
     private var imageStrip: some View {
@@ -558,16 +507,19 @@ struct DiaryEditView: View {
                             .frame(width: 72, height: 72)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                         Button {
-                            guard !readOnly else { return }
+                            guard !readOnly, !uploadingImage, images.indices.contains(index), images[index] == path else { return }
                             images.remove(at: index)
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 16))
                                 .foregroundStyle(.white, .black.opacity(0.5))
-                                .padding(3)
+                                .padding(5)
+                                .frame(width: 44, height: 44, alignment: .topTrailing)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .disabled(readOnly)
+                        .disabled(readOnly || uploadingImage)
+                        .accessibilityLabel("移除第 \(index + 1) 张照片")
                     }
                 }
             }
@@ -578,7 +530,7 @@ struct DiaryEditView: View {
 
     private func clampPoint(_ point: CGPoint) -> CGPoint {
         CGPoint(
-            x: min(DiaryConstants.contentWidth, max(0, point.x)),
+            x: min(DiaryConstants.paperWidth, max(0, point.x)),
             y: max(0, point.y)
         )
     }
@@ -594,16 +546,16 @@ struct DiaryEditView: View {
         switch brush {
         case "eraserP":
             strokes = DiaryDoodleDrawing.eraserPixel(strokes: strokes, at: point, radius: eraseRadius())
-            liveStroke = DiaryDoodleStroke(t: brush, c: brushColor, w: brushSize, a: brushAlpha, s: seed, pts: [[Double(point.x), Double(point.y)]])
+            liveStroke = DiaryDoodleStroke(t: brush, c: brushColor, w: brushSize, a: brushAlpha / 100, s: seed, pts: [[Double(point.x), Double(point.y)]])
         case "eraserO":
             strokes = DiaryDoodleDrawing.eraserObject(strokes: strokes, at: point, radius: eraseRadius())
-            liveStroke = DiaryDoodleStroke(t: brush, c: brushColor, w: brushSize, a: brushAlpha, s: seed, pts: [[Double(point.x), Double(point.y)]])
+            liveStroke = DiaryDoodleStroke(t: brush, c: brushColor, w: brushSize, a: brushAlpha / 100, s: seed, pts: [[Double(point.x), Double(point.y)]])
         default:
             liveStroke = DiaryDoodleStroke(
                 t: brush,
                 c: brushColor,
                 w: brushSize,
-                a: brushAlpha,
+                a: brushAlpha / 100,
                 s: seed,
                 pts: [[Double(point.x), Double(point.y)]]
             )
@@ -693,9 +645,9 @@ struct DiaryEditView: View {
     }
 
     private func saveDraftNow() {
-        guard draftReady, draftDirty else { return }
-        let draft = DiaryDraft(c: content, m: mood, w: weather, d: date, t: time, v: visibility, s: strokes)
-        DiaryDraftStore.save(draft, id: diaryId, userId: env.session.user?.id)
+        guard draftReady, draftDirty, !readOnly, let editingUser, env.session.user?.id == editingUser else { return }
+        let draft = DiaryDraft(c: content, m: mood, w: weather, d: date, t: time, v: visibility, s: strokes, images: images == originalImages ? nil : images)
+        DiaryDraftStore.save(draft, id: diaryId, userId: editingUser)
         draftDirty = false
     }
 
@@ -706,7 +658,8 @@ struct DiaryEditView: View {
         if !draft.d.isEmpty { date = draft.d }
         if !draft.t.isEmpty { time = draft.t }
         if !draft.v.isEmpty { visibility = draft.v }
-        strokes = draft.s ?? []
+        strokes = (draft.s ?? []).map(\.normalized)
+        if let attachments = draft.images { images = DiaryPhotos.normalized(attachments) }
     }
 
     // MARK: - 加载 / 保存
@@ -714,17 +667,24 @@ struct DiaryEditView: View {
     private func initialLoad() async {
         loading = true
         loadError = nil
-        brushColor = DiaryCatalog.defaultInk(dusk: palette.isWarmDusk)
-        let draft = DiaryDraftStore.load(id: diaryId, userId: env.session.user?.id)
+        brushColor = DiaryCatalog.defaultInk(dusk: env.theme.mode == .dusk)
+        let generation = env.session.sessionGeneration
+        editingUser = env.session.user?.id
+        let draft = DiaryDraftStore.load(id: diaryId, userId: editingUser)
 
         if let diaryId {
             do {
                 let item: DiaryItem = try await env.api.get("/diary/\(diaryId)")
+                guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
+                guard String(item.id) == diaryId, DiaryFormat.canEdit(item, session: env.session) else {
+                    throw DiaryEditLocalError.message("仅作者本人可以编辑这篇日记。")
+                }
                 content = item.content ?? ""
                 mood = item.mood ?? ""
                 weather = item.weather ?? ""
                 strokes = DiaryDoodleData.parse(item.doodle).strokes
                 images = item.imagePaths
+                originalImages = images
                 authorId = item.authorId
                 readOnly = item.readOnly == true
                 visibility = item.visibility ?? "FAMILY"
@@ -748,6 +708,7 @@ struct DiaryEditView: View {
         history = [strokes]
         historyIndex = 0
         audience = await BlogAudienceState.load(env: env, type: "diary", contentId: diaryId, applyDefaults: diaryId == nil)
+        guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
         loaded = true
         loading = false
         draftReady = true
@@ -762,8 +723,13 @@ struct DiaryEditView: View {
     }
 
     private func handlePhoto(_ item: PhotosPickerItem) async {
-        defer { photoItem = nil }
-        guard !readOnly else { return }
+        guard !uploadingImage else { return }
+        defer {
+            photoItem = nil
+            uploadingImage = false
+        }
+        guard !readOnly, !saving, editingUser == env.session.user?.id else { return }
+        let generation = env.session.sessionGeneration
         uploadingImage = true
         actionError = nil
         do {
@@ -772,31 +738,26 @@ struct DiaryEditView: View {
                   let jpeg = image.jpegData(compressionQuality: 0.85) else {
                 throw DiaryEditLocalError.message("照片读取失败")
             }
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             let result: BlogUploadResult = try await env.api.upload(
                 "/file/upload",
                 fields: [:],
                 files: [MultipartFile(field: "file", filename: "diary-\(Int(Date().timeIntervalSince1970)).jpg", mimeType: "image/jpeg", data: jpeg)]
             )
-            guard let url = result.url, !url.isEmpty else {
+            guard let raw = result.url, let url = DiaryPhotos.normalized([raw]).first else {
                 throw DiaryEditLocalError.message("照片上传失败")
             }
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             images.append(url)
         } catch {
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             actionError = apiMessage(error)
         }
-        uploadingImage = false
-    }
-
-    private func encodeImages() -> String? {
-        guard !images.isEmpty else { return nil }
-        if let data = try? JSONEncoder().encode(images), let text = String(data: data, encoding: .utf8) {
-            return text
-        }
-        return images.joined(separator: ",")
     }
 
     private func save() async {
-        guard !saving, !readOnly else { return }
+        guard loaded, !saving, !uploadingImage, photoItem == nil, !readOnly,
+              let editingUser, env.session.user?.id == editingUser else { return }
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             contentAlert = true
@@ -804,12 +765,13 @@ struct DiaryEditView: View {
         }
         saving = true
         actionError = nil
+        let generation = env.session.sessionGeneration
         let payload = DiaryRequest(
             content: content,
             mood: mood,
             weather: weather,
             visibility: visibility,
-            images: encodeImages(),
+            images: DiaryPhotos.changes(images, from: originalImages),
             doodle: DiaryDoodleData.serialize(strokes),
             date: "\(date) \(time)"
         )
@@ -822,6 +784,10 @@ struct DiaryEditView: View {
                 let created: DiaryItem = try await env.api.post("/diary", body: payload)
                 savedId = String(created.id)
             }
+            guard generation == env.session.sessionGeneration else { return }
+            let heading = String(trimmed.prefix(while: { !$0.isNewline }).prefix(24))
+            RecentDoingSync.record(env, generation: generation, kind: "DIARY", id: savedId,
+                                   title: heading, authorId: authorId ?? env.session.user?.id)
             var shareFailed = false
             if audience.loaded && audience.canShare, let numericId = Int64(savedId) {
                 let picked = visibility == "CIRCLE" ? audience.selected : []
@@ -834,8 +800,10 @@ struct DiaryEditView: View {
                     shareFailed = true
                 }
             }
+            guard generation == env.session.sessionGeneration else { return }
             draftReady = false
-            DiaryDraftStore.clear(id: diaryId, userId: env.session.user?.id)
+            draftTask?.cancel()
+            DiaryDraftStore.clear(id: diaryId, userId: editingUser)
             if shareFailed {
                 env.showMobileToast("内容已保存，但分享没有设置成功", style: .warning)
             } else {
@@ -880,7 +848,7 @@ private struct DiaryDoodleTray: View {
     private var palette: ThemePalette { env.theme.palette }
 
     private var activeLabel: String {
-        guard let activeBrush else { return "文字 / 涂鸦" }
+        guard let activeBrush else { return "画笔" }
         return DiaryCatalog.brushLabels.first(where: { $0.id == activeBrush })?.label ?? "涂鸦"
     }
 
@@ -891,10 +859,12 @@ private struct DiaryDoodleTray: View {
                 expanded.toggle()
             } label: {
                 HStack(spacing: 8) {
-                    Circle()
-                        .fill(DiaryCatalog.color(from: brushColor))
-                        .frame(width: 16, height: 16)
-                        .overlay(Circle().strokeBorder(palette.border, lineWidth: 1))
+                    if activeBrush != nil {
+                        Circle()
+                            .fill(DiaryCatalog.color(from: brushColor))
+                            .frame(width: 16, height: 16)
+                            .overlay(Circle().strokeBorder(palette.border, lineWidth: 1))
+                    }
                     Text(activeLabel)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.text)

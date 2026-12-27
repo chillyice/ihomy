@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import top.ihomy.app.nativeclient.core.design.parseComposeHexColor
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -45,7 +46,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -440,7 +441,7 @@ internal fun ToolSelect(
                 .height(height)
                 .clip(shape)
                 .background(
-                    if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8),
+                    palette.card,
                     shape,
                 )
                 .border(1.dp, if (expanded) palette.leaf else palette.border, shape)
@@ -485,6 +486,13 @@ internal fun ToolSelect(
     }
 }
 
+/** 只格式化失焦后的显示值。保留用户正输入的小数点和选填项的空字符串。 */
+internal fun toolDecimalLabel(raw: String, digits: Int?): String {
+    if (digits == null || digits !in 0..8 || raw.length > 32 || raw.contains('e', ignoreCase = true)) return raw
+    val value = raw.toBigDecimalOrNull() ?: return raw
+    return value.setScale(digits, java.math.RoundingMode.HALF_UP).toPlainString()
+}
+
 /** 支持小数的工具数字输入(Element Plus el-input-number 的本地实现)。 */
 @Composable
 internal fun ToolDecimalInput(
@@ -496,11 +504,13 @@ internal fun ToolDecimalInput(
     step: Double = 1.0,
     digits: Int? = null,
     decimals: Boolean = true,
+    controls: Boolean = true,
 ) {
     val palette = LocalPalette.current
+    var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
-    val border = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
-    val buttonBg = if (palette.isDark) palette.card2 else Color(0xFFF5F7FA)
+    val border = if (focused) palette.brand else palette.border
+    val buttonBg = palette.card2
     fun sanitize(raw: String): String {
         var out = buildString {
             raw.forEachIndexed { index, ch ->
@@ -522,23 +532,17 @@ internal fun ToolDecimalInput(
         var next = current + delta
         min?.let { next = maxOf(next, it) }
         max?.let { next = minOf(next, it) }
-        val text = if (digits != null) {
-            val factor = Math.pow(10.0, digits.toDouble())
-            ((next * factor).roundToInt() / factor).toString()
-        } else {
-            next.toString().removeSuffix(".0")
-        }
-        onValueChange(text)
+        if (next.isFinite()) onValueChange(toolDecimalLabel(next.toString().removeSuffix(".0"), digits))
     }
     Row(
         modifier = modifier
             .height(32.dp)
             .clip(shape)
-            .background(if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8), shape)
+            .background(if (palette.isWarm) palette.card else palette.bg, shape)
             .border(1.dp, border, shape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
+        if (controls) Box(
             modifier = Modifier
                 .width(24.dp)
                 .fillMaxHeight()
@@ -549,26 +553,26 @@ internal fun ToolDecimalInput(
             Text("−", color = palette.text2, fontSize = 14.sp)
         }
         BasicTextField(
-            value = value,
+            value = if (focused || controls) value else toolDecimalLabel(value, digits),
             onValueChange = { onValueChange(sanitize(it)) },
             singleLine = true,
             textStyle = TextStyle(
                 color = palette.text,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = if (controls) androidx.compose.ui.text.font.FontFamily.Monospace else null,
             ),
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (decimals) KeyboardType.Decimal else KeyboardType.Number,
             ),
-            modifier = Modifier.weight(1f).padding(horizontal = 2.dp),
+            modifier = Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused = it.isFocused }.padding(horizontal = 2.dp),
             decorationBox = { inner ->
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     inner()
                 }
             },
         )
-        Box(
+        if (controls) Box(
             modifier = Modifier
                 .width(24.dp)
                 .fillMaxHeight()
@@ -579,18 +583,6 @@ internal fun ToolDecimalInput(
             Text("+", color = palette.text2, fontSize = 14.sp)
         }
     }
-}
-
-/** HEX 颜色输入/展示组件(替代 HTML `<input type=color>`) */
-internal fun parseComposeHexColor(hex: String): Color? {
-    var raw = hex.trim().removePrefix("#")
-    if (raw.length == 3 || raw.length == 4) {
-        raw = raw.map { "$it$it" }.joinToString("")
-    }
-    if (raw.length == 6) raw += "FF"
-    if (raw.length != 8) return null
-    val value = raw.toLongOrNull(16) ?: return null
-    return Color(value.toInt())
 }
 
 internal fun composeColorToHex(color: Color, withAlpha: Boolean = false): String {

@@ -85,7 +85,7 @@ object AppUpdateManager {
         if (!force && now - lastAutoAt < AUTO_INTERVAL) return "throttled"
         if (!onWifi(app)) return "no-wifi"
         lastAutoAt = now
-        val res = UpdaterManager.check(app)
+        val res = withContext(Dispatchers.IO) { UpdaterManager.check(app) }
         if (!res.ok) return "error"
         if (res.kind == "none") return "none"
         if (res.file.isBlank() || res.url.isBlank()) return "error"

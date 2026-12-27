@@ -152,7 +152,7 @@ struct ForcePasswordChangeView: View {
         }
         if newPassword.isEmpty {
             errors[.new] = "请输入新密码"
-        } else if newPassword.count < 6 || newPassword.count > 30 {
+        } else if !AuthInputRules.validNewPassword(newPassword) {
             errors[.new] = "密码长度 6-30 位"
         }
         if confirmPassword.isEmpty {

@@ -1,6 +1,6 @@
 <!-- PWA 安装引导:Android/Chrome 弹原生安装条;iOS Safari 显示"添加到主屏幕"提示;已安装/已关闭不再出现 -->
 <template>
-  <div v-if="visible && !(mac && $route.name === 'AppDownload')" class="install-prompt paper-surface">
+  <div v-if="visible && $route.name === 'Home'" class="install-prompt paper-surface">
     <div class="install-inner">
       <div class="install-text">
         <div class="install-title">{{ $t(mac ? 'pwa.macTitle' : 'pwa.title') }}</div>

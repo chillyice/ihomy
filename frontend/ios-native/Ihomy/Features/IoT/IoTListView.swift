@@ -140,11 +140,15 @@ private func iotJsonText(_ value: JSONValue?) -> String? {
     }
 }
 
-private func iotNumOf(_ value: String?) -> Double? {
+func iotNumOf(_ value: String?) -> Double? {
     guard let value, !value.isEmpty else { return nil }
     if value == "on" || value == "open" || value == "unlocked" || value == "playing" { return 1 }
     if value == "off" || value == "closed" || value == "locked" || value == "paused" || value == "idle" { return 0 }
-    return Double(value)
+    if let number = Double(value) { return number.isFinite ? number : nil }
+    let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let prefix = text.range(of: #"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"#, options: .regularExpression),
+          let number = Double(text[prefix]), number.isFinite else { return nil }
+    return number
 }
 
 private func iotFmtNum(_ value: Double) -> String {
@@ -170,13 +174,21 @@ private func iotFormatTime(_ raw: String?) -> String {
 
 struct IoTListView: View {
     @Environment(AppEnvironment.self) private var env
+    var body: some View {
+        IoTDashboard().id(env.session.familyScopeKey)
+    }
+}
+
+private struct IoTDashboard: View {
+    @Environment(AppEnvironment.self) private var env
 
     @State private var devices: [IoTDevice] = []
     @State private var config: IoTConfigView?
     @State private var loading = false
     @State private var loadError: String?
     @State private var keyword = ""
-    @State private var busyId: Int64?
+    @State private var busyIds = Set<Int64>()
+    @State private var loadRequest = UUID()
     @State private var historyDevice: IoTDevice?
     @State private var showManage = false
     @State private var showConfig = false
@@ -199,9 +211,9 @@ struct IoTListView: View {
 
     private var filtered: [IoTDevice] {
         let k = keyword.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if k.isEmpty { return devices }
         return devices.filter { d in
-            (d.name ?? "").lowercased().contains(k) || (d.room ?? "").lowercased().contains(k)
+            d.enabled != false && (k.isEmpty || (d.name ?? "").lowercased().contains(k) ||
+                (d.room ?? "").lowercased().contains(k))
         }
     }
 
@@ -233,8 +245,7 @@ struct IoTListView: View {
                         ErrorBanner(message: loadError) {
                             Task { await load() }
                         }
-                    }
-                    if loading && devices.isEmpty {
+                    } else if loading && devices.isEmpty {
                         LoadingBlock()
                     } else if !groups.isEmpty {
                         if canManage, let err = config?.lastError, !err.isEmpty {
@@ -380,8 +391,9 @@ struct IoTListView: View {
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(palette.border, lineWidth: 1))
     }
 
+    @ViewBuilder
     private func refreshButton(compact: Bool) -> some View {
-        Button {
+        let refresh = Button {
             Task { await load() }
         } label: {
             Group {
@@ -402,9 +414,13 @@ struct IoTListView: View {
                     .strokeBorder(compact ? palette.border : Color.clear, lineWidth: 1)
             )
         }
-        .buttonStyle(compact ? AnyLocalButtonStyle(PlainButtonStyle()) : AnyLocalButtonStyle(WarmGhostButtonStyle(palette: palette, compact: true)))
         .disabled(loading)
         .accessibilityLabel("刷新")
+        if compact {
+            refresh.buttonStyle(.plain)
+        } else {
+            refresh.buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+        }
     }
 
     private func errorBannerCard(_ text: String) -> some View {
@@ -424,14 +440,16 @@ struct IoTListView: View {
     }
 
     private var emptyCard: some View {
-        CardBox(padding: 24) {
+        let configured = !devices.isEmpty || config?.configured == true
+        return CardBox(padding: 24) {
             VStack(spacing: 8) {
-                Text(devices.isEmpty ? "还没有设备" : "还没接入家里的设备")
+                Text(configured ? "还没有设备" : "还没接入家里的设备")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(palette.text)
                 Text(
-                    devices.isEmpty
-                        ? "接入成功后设备会陆续同步过来,稍等片刻刷新看看。"
+                    configured
+                        ? (devices.isEmpty ? "接入成功后设备会陆续同步过来，稍等片刻刷新看看。" :
+                           (canManage ? "可以在「管理设备」中开启展示。" : "暂无可展示的设备，请联系家长。"))
                         : (canManage ? "请家长在「接入配置」里填上家里的 Home Assistant 地址和令牌,设备就会自动同步过来。" : "接入配置由家长负责,可以先问问家长。")
                 )
                 .font(.system(size: 13))
@@ -472,8 +490,8 @@ struct IoTListView: View {
                 ForEach(group.items) { device in
                     IoTCardView(
                         device: device,
-                        busy: busyId == device.id,
-                        canControl: canControl,
+                        busy: busyIds.contains(device.id) || loading,
+                        canControl: canControl && device.controllable == true,
                         onControl: { service, data in
                             Task { await control(device, service: service, data: data) }
                         },
@@ -489,24 +507,33 @@ struct IoTListView: View {
     // MARK: 数据
 
     private func load() async {
+        guard busyIds.isEmpty else { return }
+        let request = UUID()
+        loadRequest = request
         loading = true
         loadError = nil
-        defer { loading = false }
+        defer { if request == loadRequest { loading = false } }
         do {
-            devices = try await env.api.get("/iot/devices")
+            let current: [IoTDevice] = try await env.api.get("/iot/devices")
+            guard !Task.isCancelled, request == loadRequest else { return }
+            devices = current
         } catch {
+            guard !Task.isCancelled, request == loadRequest else { return }
+            devices = []
             loadError = apiMessage(error)
             return
         }
         if canManage {
-            config = try? await env.api.get("/iot/config")
+            let current: IoTConfigView? = try? await env.api.get("/iot/config")
+            if request == loadRequest { config = current }
         }
     }
 
     private func control(_ device: IoTDevice, service: String, data: [String: Double]?) async {
-        guard let entityId = device.entityId, !entityId.isEmpty else { return }
-        busyId = device.id
-        defer { busyId = nil }
+        guard canControl, !loading, device.enabled != false, device.controllable == true,
+              let entityId = device.entityId, !entityId.isEmpty, !busyIds.contains(device.id) else { return }
+        busyIds.insert(device.id)
+        defer { busyIds.remove(device.id) }
         do {
             let fresh: IoTDevice = try await env.api.post(
                 "/iot/control",
@@ -548,18 +575,6 @@ struct IoTListView: View {
                 withAnimation(.easeIn(duration: 0.2)) { toastText = nil }
             }
         }
-    }
-}
-
-private struct AnyLocalButtonStyle: ButtonStyle {
-    private let makeBodyClosure: (Configuration) -> AnyView
-
-    init<S: ButtonStyle>(_ style: S) {
-        makeBodyClosure = { configuration in AnyView(style.makeBody(configuration: configuration)) }
-    }
-
-    func makeBody(configuration: Configuration) -> some View {
-        makeBodyClosure(configuration)
     }
 }
 
@@ -771,7 +786,7 @@ private struct IoTCardView: View {
     private func commitDraft() {
         guard canControl, !busy else { return }
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let value = Double(trimmed) else {
+        guard let value = Double(trimmed), value.isFinite else {
             draft = iotNumOf(device.state).map { iotFmtNum($0) } ?? (device.state ?? "")
             return
         }
@@ -934,15 +949,20 @@ private struct IoTHistorySheet: View {
     }
 
     private func loadHistory() async {
+        let requestedHours = hours
+        points = []
         loading = true
         errorText = nil
-        defer { loading = false }
+        defer { if requestedHours == hours { loading = false } }
         do {
-            points = try await env.api.get("/iot/history", query: [
+            let result: [IoTHistoryPoint] = try await env.api.get("/iot/history", query: [
                 URLQueryItem(name: "deviceId", value: "\(device.id)"),
-                URLQueryItem(name: "hours", value: "\(hours)")
+                URLQueryItem(name: "hours", value: "\(requestedHours)")
             ])
+            guard !Task.isCancelled, requestedHours == hours else { return }
+            points = result
         } catch {
+            guard !Task.isCancelled, requestedHours == hours else { return }
             points = []
             errorText = apiMessage(error)
         }

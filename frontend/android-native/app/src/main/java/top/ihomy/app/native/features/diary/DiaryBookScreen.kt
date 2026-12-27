@@ -46,20 +46,26 @@ import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.models.DiaryItem
+import top.ihomy.app.nativeclient.features.chat.ChatPickItem
+import top.ihomy.app.nativeclient.features.chat.shareChatObject
 import top.ihomy.app.nativeclient.core.models.DiaryPage
 import top.ihomy.app.nativeclient.core.net.ApiError
 import top.ihomy.app.nativeclient.core.util.shareText
 
 private data class BookEntry(
     val item: DiaryItem,
-    val pages: Int,
+    val writingPages: Int,
     val firstPage: Int = 0,
-)
+    val photos: List<String> = DiaryPhotos.decode(item.images),
+) {
+    val pages = writingPages + DiaryPhotos.pageCount(photos)
+}
 
 private data class SheetPage(
     val entry: DiaryItem?,
     val index: Int,
     val first: Boolean,
+    val photos: List<String>,
 )
 
 private fun clipText(text: String, max: Int): String {
@@ -87,6 +93,7 @@ fun DiaryBookScreen(
 
     var entries by remember { mutableStateOf<List<BookEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    // 始终保存实际页序号，窗口宽度改变时不重复除以二。
     var pos by remember { mutableIntStateOf(0) }
     var tocOpen by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Pair<DiaryItem, Int>?>(null) }
@@ -96,7 +103,8 @@ fun DiaryBookScreen(
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
-    LaunchedEffect(authorId, entryId, refreshKey) {
+    val fontScale = LocalDensity.current.fontScale
+    LaunchedEffect(authorId, entryId, refreshKey, fontScale) {
         loading = true
         try {
             val data = env.api.get<DiaryPage>("/diary/list", mapOf("current" to "1", "size" to "200"))
@@ -105,12 +113,12 @@ fun DiaryBookScreen(
                 val selected = env.api.get<DiaryItem>("/diary/$entryId")
                 if ((selected.authorId ?: 0L) == authorId) records.add(selected)
             }
-            val built = mutableListOf<BookEntry>()
-            var first = 0
-            records.forEach { e ->
-                val ps = diaryEntryPages(e)
-                built.add(BookEntry(e, ps, first))
-                first += ps
+            val built = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                var first = 0
+                records.map { item ->
+                    val count = diaryEntryPages(item, fontScale)
+                    BookEntry(item, count, first).also { first += it.pages }
+                }
             }
             entries = built
             val totalPages = built.sumOf { it.pages }
@@ -118,11 +126,12 @@ fun DiaryBookScreen(
             if (entryId != null) {
                 val target = built.firstOrNull { it.item.id == entryId }
                 if (target != null) {
-                    val single = !device.isTablet
-                    pos = if (single) target.firstPage else target.firstPage / 2
+                    pos = target.firstPage
                 }
             }
             if (totalPages == 0) pos = 0
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             entries = emptyList()
             toast((e as? ApiError)?.userMessage ?: "加载失败")
@@ -131,18 +140,19 @@ fun DiaryBookScreen(
         }
     }
 
-    val authorName = entries.firstOrNull()?.item?.authorName.orEmpty()
-    val bookTitle = if (authorName.isNotBlank()) "${authorName} 的日记本" else "日记本"
     val pages = remember(entries) {
         val arr = mutableListOf<SheetPage>()
         entries.forEach { be ->
-            for (p in 0 until be.pages) arr.add(SheetPage(be.item, p, p == 0))
+            for (p in 0 until be.writingPages) arr.add(SheetPage(be.item, p, p == 0, emptyList()))
+            be.photos.chunked(4).forEachIndexed { index, photos ->
+                arr.add(SheetPage(be.item, be.writingPages + index, false, photos))
+            }
         }
         arr
     }
 
     EpScaffold(
-        title = bookTitle,
+        title = "日记本",
         onBack = onBack,
         onOpenWeb = onOpenWeb,
         webPath = "/diary/book/$authorId" + (entryId?.let { "?entry=$it" } ?: ""),
@@ -166,7 +176,8 @@ fun DiaryBookScreen(
             else -> BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val singlePage = !device.isTablet || maxWidth < (DIARY_DESKTOP_SPREAD_W * 0.8f).dp
                 val maxPos = maxOf(0, (if (singlePage) pages.size else (pages.size + 1) / 2) - 1)
-                val safePos = pos.coerceIn(0, maxPos)
+                val stride = if (singlePage) 1 else 2
+                val safePos = (pos / stride).coerceIn(0, maxPos)
                 val spreadW = if (singlePage) DIARY_PAPER_W.dp else DIARY_DESKTOP_SPREAD_W.dp
                 val scale = minOf(1f, maxWidth.value / spreadW.value)
                 val indicator = when {
@@ -180,16 +191,32 @@ fun DiaryBookScreen(
                 }
                 fun canEdit(page: SheetPage?): Boolean {
                     val e = page?.entry ?: return false
-                    return !e.readOnly && (isOwner || e.authorId == userId)
+                    return canEditDiary(e, userId)
+                }
+
+                fun canDelete(page: SheetPage?): Boolean {
+                    val e = page?.entry ?: return false
+                    return canDeleteDiary(e, userId, isOwner)
                 }
 
                 fun onAction(action: String, page: SheetPage?) {
                     val e = page?.entry ?: return
                     when (action) {
-                        "edit" -> onEdit(e.id, authorId)
-                        "delete" -> deleteTarget = e to safePos
+                        "edit" -> if (canEdit(page)) onEdit(e.id, authorId)
+                        "delete" -> if (canDelete(page)) deleteTarget = e to safePos
+                        "chat-share" -> if (loggedIn && e.visibility != "PRIVATE" && e.authorId != null) {
+                            val ok = shareChatObject(
+                                ChatPickItem(
+                                    objType = "DIARY", objId = e.id.toString(),
+                                    title = clipText(e.content, 40).ifBlank { "日记" },
+                                    sub = e.authorName.orEmpty(), cover = "",
+                                    url = "/diary/book/$authorId?entry=${e.id}",
+                                ),
+                            )
+                            toast(if (ok) "已放入聊天草稿" else "暂时无法分享")
+                        }
                         "share" -> {
-                            val url = AppConfig.webUrl("/diary/book/$authorId")
+                            val url = AppConfig.webUrl("/diary/book/$authorId?entry=${e.id}")
                             val text = listOf(
                                 e.createdAt.orEmpty().take(10),
                                 e.content,
@@ -217,11 +244,13 @@ fun DiaryBookScreen(
                                 val page = pages.getOrNull(safePos)
                                 DiarySheet(
                                     entry = page?.entry,
+                                    photos = page?.photos.orEmpty(),
                                     pageIndex = page?.index ?: 0,
                                     first = page?.first ?: false,
                                     no = safePos + 1,
                                     side = "single",
                                     canEdit = canEdit(page),
+                                    canDelete = canDelete(page),
                                     shareable = true,
                                     loggedIn = loggedIn,
                                     onAction = { onAction(it, page) },
@@ -232,22 +261,26 @@ fun DiaryBookScreen(
                                     val rightPage = pages.getOrNull(safePos * 2 + 1)
                                     DiarySheet(
                                         entry = leftPage?.entry,
+                                        photos = leftPage?.photos.orEmpty(),
                                         pageIndex = leftPage?.index ?: 0,
                                         first = leftPage?.first ?: false,
                                         no = safePos * 2 + 1,
                                         side = "left",
                                         canEdit = canEdit(leftPage),
+                                        canDelete = canDelete(leftPage),
                                         shareable = true,
                                         loggedIn = loggedIn,
                                         onAction = { onAction(it, leftPage) },
                                     )
                                     DiarySheet(
                                         entry = rightPage?.entry,
+                                        photos = rightPage?.photos.orEmpty(),
                                         pageIndex = rightPage?.index ?: 0,
                                         first = rightPage?.first ?: false,
                                         no = safePos * 2 + 2,
                                         side = "right",
                                         canEdit = canEdit(rightPage),
+                                        canDelete = canDelete(rightPage),
                                         shareable = true,
                                         loggedIn = loggedIn,
                                         onAction = { onAction(it, rightPage) },
@@ -269,7 +302,7 @@ fun DiaryBookScreen(
                     ) {
                         EpButton(
                             text = "‹ 上一页",
-                            onClick = { if (safePos > 0) pos = safePos - 1 },
+                            onClick = { if (safePos > 0) pos = (safePos - 1) * stride },
                             small = true,
                             enabled = safePos > 0,
                         )
@@ -302,7 +335,7 @@ fun DiaryBookScreen(
                                         },
                                         onClick = {
                                             tocOpen = false
-                                            pos = if (singlePage) be.firstPage else be.firstPage / 2
+                                            pos = be.firstPage
                                         },
                                     )
                                 }
@@ -316,7 +349,7 @@ fun DiaryBookScreen(
                         )
                         EpButton(
                             text = "下一页 ›",
-                            onClick = { if (safePos < maxPos) pos = safePos + 1 },
+                            onClick = { if (safePos < maxPos) pos = (safePos + 1) * stride },
                             small = true,
                             enabled = safePos < maxPos,
                         )

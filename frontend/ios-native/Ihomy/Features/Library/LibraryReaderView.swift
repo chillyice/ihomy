@@ -36,6 +36,7 @@ struct LibraryReaderView: View {
     @State private var shareItem: LibraryShareItem?
     @State private var pendingSaveTask: Task<Void, Never>?
     @State private var closing = false
+    @State private var readerGeneration: Int?
 
     @AppStorage("ihomy:reader:fontSize") private var fontSize: Int = 16
     @AppStorage("ihomy:reader:lineHeight") private var lineHeight: Double = 1.8
@@ -46,9 +47,10 @@ struct LibraryReaderView: View {
     private var supportsPaged: Bool { format == "TXT" || format == "EPUB" }
     private var supportsBookmark: Bool { supportsPaged || format == "PDF" }
 
-    private var currentPageText: String {
-        guard pages.indices.contains(pageIndex) else { return "" }
-        return pages[pageIndex].text
+    private var readingPage: LibraryReadingPage {
+        let title = format == "EPUB" ? toc.first(where: { $0.firstPage == pageIndex })?.label : nil
+        let text = pages.indices.contains(pageIndex) ? pages[pageIndex].text : ""
+        return LibraryReadingPage(text: text, chapterTitle: title)
     }
 
     private var pageIndicatorText: String {
@@ -104,13 +106,20 @@ struct LibraryReaderView: View {
         .task {
             guard !didLoad else { return }
             didLoad = true
+            readerGeneration = env.session.sessionGeneration
             await loadContent()
         }
         .onChange(of: pageIndex) { _, _ in scheduleProgressSave() }
         .onChange(of: pdfPageIndex) { _, _ in scheduleProgressSave() }
         .onDisappear {
             pendingSaveTask?.cancel()
-            Task { await saveProgress() }
+            if !closing { Task { await saveProgress() } }
+            guard let generation = readerGeneration, !contentLoading, contentError == nil,
+                  let cfi = currentCFI() else { return }
+            // EPUB 近似定位未发生翻页时保留服务端的进度，不用本地分页重新估算。
+            let progress = format == "EPUB" && cfi == restoredPosition ? borrow?.progress : currentProgress()
+            RecentDoingSync.record(env, generation: generation, kind: "BOOK", id: String(book.id),
+                                   title: book.title, progress: progress)
         }
     }
 
@@ -271,15 +280,20 @@ struct LibraryReaderView: View {
                 }
             } else if supportsPaged {
                 VStack(spacing: 0) {
-                    ScrollView {
-                        Text(currentPageText)
-                            .font(.system(size: CGFloat(fontSize)))
-                            .lineSpacing(max(0, CGFloat(lineHeight - 1.0) * CGFloat(fontSize)))
-                            .foregroundStyle(palette.text)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, CGFloat(margin))
-                            .padding(.vertical, 16)
-                            .textSelection(.enabled)
+                    GeometryReader { area in
+                        ScrollView {
+                            pageText
+                        }
+                        // 翻页或按目录跳转后滚回新页顶部。
+                        .id(pageIndex)
+                        .contentShape(Rectangle())
+                        .onTapGesture(coordinateSpace: .local) { location in
+                            switch LibraryReadingPage.turn(x: location.x, width: area.size.width) {
+                            case -1: prevPage()
+                            case 1: nextPage()
+                            default: break
+                            }
+                        }
                     }
                     .overlay(alignment: .leading) {
                         navArrow(.left, palette: palette) { prevPage() }
@@ -303,6 +317,25 @@ struct LibraryReaderView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var pageText: some View {
+        let page = readingPage
+        return VStack(alignment: .leading, spacing: CGFloat(fontSize)) {
+            if let heading = page.heading {
+                Text(verbatim: heading)
+                    .font(.system(size: CGFloat(fontSize) * 1.4, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Text(verbatim: page.body)
+                .font(.system(size: CGFloat(fontSize)))
+                .lineSpacing(max(0, CGFloat(lineHeight - 1.0) * CGFloat(fontSize)))
+        }
+        .foregroundStyle(palette.text)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CGFloat(margin))
+        .padding(.vertical, 16)
+        .textSelection(.enabled)
+    }
+
     private enum ArrowSide { case left, right }
 
     private func navArrow(_ side: ArrowSide, palette: ThemePalette, action: @escaping () -> Void) -> some View {
@@ -316,6 +349,8 @@ struct LibraryReaderView: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 6)
+        .keyboardShortcut(side == .left ? .leftArrow : .rightArrow, modifiers: [])
+        .disabled(showSidebar || showToc)
         .opacity(canGoNextOrPrev(side) ? 1 : 0.25)
         .disabled(!canGoNextOrPrev(side))
         .accessibilityLabel(side == .left ? "上一页" : "下一页")
@@ -777,7 +812,8 @@ struct LibraryReaderView: View {
 
     private func saveProgress() async {
         // 打开即关闭时保留原始 Web CFI，不让近似页码覆盖更精确的位置。
-        guard !contentLoading, env.session.isLoggedIn, let cfi = currentCFI(), cfi != restoredPosition,
+        guard !contentLoading, contentError == nil, env.session.isLoggedIn,
+              readerGeneration == env.session.sessionGeneration, let cfi = currentCFI(), cfi != restoredPosition,
               let progress = currentProgress() else { return }
         if let updated: LibraryBorrow = try? await env.api.put("/library/\(book.id)/borrow", body: LibraryBorrowRequest(progress: progress, cfi: cfi)) {
             restoredPosition = cfi

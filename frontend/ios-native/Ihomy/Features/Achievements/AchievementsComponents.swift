@@ -319,7 +319,7 @@ struct AchievementsWallCard: View {
                 shape.strokeBorder(palette.brand.opacity(0.28), lineWidth: 1)
             }
         }
-        .opacity(unlocked ? 1 : 0.55)
+            .opacity(unlocked ? 1 : 0.65)
         .saturation(unlocked ? 1 : 0.15)
     }
 }

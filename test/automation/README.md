@@ -12,8 +12,11 @@
 
 运行 `python -X utf8 test/automation/instance.py verify` 验证九个账号、权限码、业务边界、文件及安装包，成功后生成[本机自动化测试环境使用说明](../../data/automation/自动化测试环境使用说明.md)。文档包含实际密码、数据清单、操作步骤和检查结果，由 Git 忽略。`seed` 在运行中的实例补充种子、初始化应用数据并复验，`status` 查看容器，`stop` 停止服务并保留数据。测试依赖 Python 3.11 以上、`bcrypt` 和[权限码矩阵](../../docs/交付/用户权限说明.md)。[第三方服务测试](integrations/README.md)
 
+[跨端页面对照](../ui-automation/README.md)在 GitHub 上使用临时实例，仅初始化本站核心库。独立家圃库的建表、示例数据与联机验证仍由本机完整流程负责。两种模式共用家庭、权限、媒体与分享样例，图片缩略图按后端命名规则生成。日记样例包含四张合成照片。不要把此流程指向日常开发库或线上站点。
+
 | 脚本 | 用途 | 依赖 | 说明 |
 |------|------|------|------|
+| `export_window_mask.py` | 用现有 Web 窗框和树叶绘制函数导出安卓、iOS 共用的静态窗影蒙版 | Python Playwright、Chromium | 修改窗格或树叶后在仓库根执行，核对 `frontend/src/assets/lighting/window-aperture.png` 和两端的投影测试 |
 | `homestead_crafting_ui.py` | 瓦舍炊烟工坊选料、报价与合并 | Python Playwright、Chromium、前端依赖 | 以本地数据挂载真实 Vue 组件，可用 `--base` 指定已有 Vite 服务 |
 | `homestead_production_ui.py` | 采集目标、整批加工与探险补给 | Python Playwright、Chromium、前端依赖 | 读取生产目录并自动启动临时 Vite 服务，使用模拟接口 |
 | `homestead_voyage_ui.py` | 百工渡选航线、携伴、补给、工时挑战、实战回放与返航 | Python Playwright、Chromium、前端依赖 | 自动启动临时 Vite 服务，用模拟航程检查中英布局与操作 |

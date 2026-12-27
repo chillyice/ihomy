@@ -4,8 +4,10 @@ import Foundation
 enum NativeRoute: Hashable {
     // 阶段 1 · 家庭核心
     case album
-    case albumDetail(Int64)
-    case albumShared(String)
+    case photoCascade
+    case albumDetail(Int64, photo: String? = nil)
+    case albumShared(String, photo: String? = nil)
+    case schedulePage(filter: String?, viewMode: String, date: String?, create: Bool, focus: String?)
     case schedule
     case task
     case reminder
@@ -15,6 +17,7 @@ enum NativeRoute: Hashable {
     case family
     case familySwitch
     case settings
+    case settingsSection(String)
     case profile
     case storeAccount
     case recycle
@@ -28,11 +31,15 @@ enum NativeRoute: Hashable {
     case sharedThings
     // 阶段 3 · 生活模块
     case book
+    case bookAction(tab: String?, intent: String?)
     case wish
+    case shopping
     case loan
     case item
+    case itemAction(search: Bool, map: Bool)
     case iot
     case health
+    case healthPane(HealthTab, metric: String?)
     case healthShared(String)
     case weather
     case vault
@@ -42,14 +49,15 @@ enum NativeRoute: Hashable {
     case blogDetail(String)
     case blogEdit(String?)
     case diary
-    case diaryBook(String)
+    case diaryBook(String, entry: String? = nil)
     case diaryEdit(String?)
     case tree
     case circle
     // 阶段 4 · 娱乐与工具
     case music
     case cinema
-    case cinemaDetail(String)
+    case cinemaDetail(String, episode: String? = nil)
+    case libraryBook(Int64)
     case library
     case libraryEdit(String?)
     case kitchen
@@ -64,6 +72,7 @@ enum NativeRoute: Hashable {
     case ops
     case kada
     case bitPouch
+    case bitPouchTools
     case wallpaper
     case help
     case appDownload
@@ -78,9 +87,10 @@ extension NativeRoute {
     var title: String {
         switch self {
         case .album: return "相册"
+        case .photoCascade: return "照片瀑布"
         case .albumDetail: return "相册详情"
         case .albumShared: return "共享相册"
-        case .schedule: return "日程"
+        case .schedule, .schedulePage: return "日程"
         case .task: return "任务"
         case .reminder: return "提醒"
         case .plan: return "家庭计划"
@@ -88,7 +98,7 @@ extension NativeRoute {
         case .member: return "家庭成员"
         case .family: return "家庭设置"
         case .familySwitch: return "我的家庭"
-        case .settings: return "设置"
+        case .settings, .settingsSection: return "设置"
         case .profile: return "个人资料"
         case .storeAccount: return "账号与数据"
         case .recycle: return "回收站"
@@ -99,12 +109,12 @@ extension NativeRoute {
         case .points: return "积分商城"
         case .achievements: return "成就墙"
         case .sharedThings: return "共享物品"
-        case .book: return "记账"
-        case .wish: return "愿望"
+        case .book, .bookAction: return "记账"
+        case .wish, .shopping: return "愿望"
         case .loan: return "贷款"
-        case .item: return "物品"
+        case .item, .itemAction: return "物品"
         case .iot: return "智能家居"
-        case .health: return "健康"
+        case .health, .healthPane: return "健康"
         case .healthShared: return "健康分享"
         case .weather: return "天气"
         case .vault: return "家庭保险箱"
@@ -121,7 +131,7 @@ extension NativeRoute {
         case .music: return "音乐"
         case .cinema: return "放映厅"
         case .cinemaDetail: return "作品详情"
-        case .library: return "图书"
+        case .library, .libraryBook: return "图书"
         case .libraryEdit(let id): return id == nil ? "新增图书" : "编辑图书"
         case .kitchen: return "厨房"
         case .kitchenIngredients: return "食材"
@@ -134,7 +144,7 @@ extension NativeRoute {
         case .tool(let id): return ToolsToolCatalog.title(for: id)
         case .ops: return "运维管理"
         case .kada: return "咔哒"
-        case .bitPouch: return "比特口袋"
+        case .bitPouch, .bitPouchTools: return "比特口袋"
         case .wallpaper: return "壁纸"
         case .help: return "帮助"
         case .appDownload: return "下载 App"

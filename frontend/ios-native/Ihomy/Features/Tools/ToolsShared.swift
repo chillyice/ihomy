@@ -12,6 +12,7 @@ enum ToolsUI {
         [GridItem(.adaptive(minimum: minWidth), spacing: spacing, alignment: .top)]
     }
 
+    @MainActor
     static func copy(_ text: String, env: AppEnvironment) {
         UIPasteboard.general.string = text
         env.showMobileToast("已复制", style: .success)

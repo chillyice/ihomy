@@ -4,9 +4,9 @@ import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -28,7 +27,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,7 +55,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import top.ihomy.app.nativeclient.LocalEnvironment
@@ -70,7 +75,7 @@ import top.ihomy.app.nativeclient.core.design.EpGlyph
 import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.EpInput
 import top.ihomy.app.nativeclient.core.design.EpScaffold
-import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
+import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.EpTag
 import top.ihomy.app.nativeclient.core.design.EpTagKind
 import top.ihomy.app.nativeclient.core.design.IhomySwitch
@@ -79,7 +84,6 @@ import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.SectionLabel
 import top.ihomy.app.nativeclient.core.design.ToolbarLeft
-import top.ihomy.app.nativeclient.core.design.ToolbarRight
 import top.ihomy.app.nativeclient.core.design.WebToolbar
 import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.core.models.IotConfig
@@ -157,13 +161,24 @@ private fun iotStateText(d: IotDevice): String {
 private val NUMBER_PREFIX = Regex("^\\s*[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?")
 
 /** 曲线取值:开关/门窗/播放状态映射成 0/1,能解析成数的直接用,解析不了的丢掉 */
-private fun iotNumOf(v: String?): Double? {
+internal fun iotNumOf(v: String?): Double? {
     if (v.isNullOrEmpty()) return null
     when (v) {
         "on", "open", "unlocked", "playing" -> return 1.0
         "off", "closed", "locked", "paused", "idle" -> return 0.0
     }
-    return NUMBER_PREFIX.find(v)?.value?.trim()?.toDoubleOrNull()
+    return NUMBER_PREFIX.find(v)?.value?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
+}
+
+internal fun iotCanControl(device: IotDevice, authorized: Boolean): Boolean =
+    authorized && device.enabled && device.controllable && device.entityId.isNotBlank()
+
+internal fun iotVisibleDevices(devices: List<IotDevice>, keyword: String): List<IotDevice> {
+    val k = keyword.trim()
+    return devices.filter { d ->
+        d.enabled && (k.isEmpty() || d.name.contains(k, ignoreCase = true) ||
+            d.room.orEmpty().contains(k, ignoreCase = true))
+    }
 }
 
 private fun iotFmtNum(n: Double): String {
@@ -225,6 +240,17 @@ fun IotScreen(
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
 ) {
+    val session = LocalEnvironment.current.session
+    val state by session.state.collectAsState()
+    val user = session.currentUserSnapshot()
+    key(state::class, user?.id, user?.familyId, user?.permissions, session.isOwner) {
+        IotContent(onBack)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun IotContent(onBack: () -> Unit) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
@@ -233,19 +259,21 @@ fun IotScreen(
     val isTablet = device.isTablet
 
     val authUser = env.session.currentUserSnapshot()
-    val canManage = authUser?.permissions.orEmpty().contains("storage:manage")
+    val canManage = env.session.isOwner || "storage:manage" in authUser?.permissions.orEmpty()
+    val canControl = env.session.isOwner || "iot:control" in authUser?.permissions.orEmpty()
 
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
-    var busyId by remember { mutableStateOf<Long?>(null) }
+    var busyIds by remember { mutableStateOf(emptySet<Long>()) }
     var keyword by remember { mutableStateOf("") }
     var devices by remember { mutableStateOf<List<IotDevice>>(emptyList()) }
     var cfg by remember { mutableStateOf(IotConfig()) }
-    var loaded by remember { mutableStateOf(false) }
-
+    val metadataWrites = remember { Mutex() }
+    var metadataPending by remember { mutableStateOf(0) }
     var manageVisible by remember { mutableStateOf(false) }
-    var refreshKey by remember { mutableStateOf(0) }
+    var configLoading by remember { mutableStateOf(false) }
 
     var cfgDlgVisible by remember { mutableStateOf(false) }
     var cfgFormBaseUrl by remember { mutableStateOf("") }
@@ -259,6 +287,8 @@ fun IotScreen(
     var histHours by remember { mutableStateOf(24) }
     var histPoints by remember { mutableStateOf<List<IotHistoryPoint>>(emptyList()) }
     var histLoading by remember { mutableStateOf(false) }
+    var histError by remember { mutableStateOf(false) }
+    var histRefresh by remember { mutableStateOf(0) }
 
     fun toast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -274,29 +304,34 @@ fun IotScreen(
     }
 
     fun load() {
+        loading = true
+        loadError = false
         scope.launch {
-            loading = true
             try {
                 devices = env.api.get<List<IotDevice>>("/iot/devices")
                 if (canManage) {
                     try {
                         cfg = env.api.get<IotConfig>("/iot/config")
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         /* 配置读不到就按现状渲染,不打断设备列表 */
                     }
                 }
-            } catch (e: Exception) {
-                toast((e as? ApiError)?.userMessage ?: "加载失败")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                devices = emptyList()
+                loadError = true
             } finally {
                 loading = false
-                loaded = true
             }
         }
     }
 
     fun control(d: IotDevice, service: String, data: Map<String, JsonElement>? = null) {
-        if (busyId != null) return
-        busyId = d.id
+        if (d.id in busyIds || loading || !iotCanControl(d, canControl)) return
+        busyIds = busyIds + d.id
         scope.launch {
             try {
                 val fresh = env.api.post<IotDevice, IotControlPayload>(
@@ -307,58 +342,69 @@ fun IotScreen(
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "操作没成功,再试一次")
             } finally {
-                busyId = null
+                busyIds = busyIds - d.id
             }
         }
     }
 
     fun saveDevice(row: IotDevice, visibility: String? = null, enabled: Boolean? = null) {
+        if (!canManage) return
+        metadataPending++
         scope.launch {
             try {
-                val fresh = env.api.put<IotDevice, IotDevicePayload>(
-                    "/iot/devices/${row.id}",
-                    IotDevicePayload(name = row.name, room = row.room, enabled = enabled, visibility = visibility),
-                )
-                replaceDevice(fresh)
-                toast("已保存")
+                metadataWrites.withLock {
+                    val original = devices.find { it.id == row.id } ?: return@withLock
+                    if (original.name == row.name && original.room == row.room &&
+                        (visibility == null || original.visibility == visibility) &&
+                        (enabled == null || original.enabled == enabled)
+                    ) return@withLock
+                    val fresh = env.api.put<IotDevice, IotDevicePayload>(
+                        "/iot/devices/${row.id}",
+                        IotDevicePayload(name = row.name, room = row.room, enabled = enabled, visibility = visibility),
+                    )
+                    replaceDevice(fresh)
+                    toast("已保存")
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "保存失败")
-                load()
-            }
-        }
-    }
-
-    fun updateDeviceLocal(id: Long, transform: (IotDevice) -> IotDevice) {
-        devices = devices.map { if (it.id == id) transform(it) else it }
-    }
-
-    fun loadHistory() {
-        val d = histDevice ?: return
-        scope.launch {
-            histLoading = true
-            try {
-                histPoints = env.api.get<List<IotHistoryPoint>>(
-                    "/iot/history",
-                    mapOf("deviceId" to d.id.toString(), "hours" to histHours.toString()),
-                )
-            } catch (e: Exception) {
-                toast((e as? ApiError)?.userMessage ?: "加载失败")
             } finally {
-                histLoading = false
+                metadataPending--
             }
         }
+    }
+
+    LaunchedEffect(histVisible, histDevice?.id, histHours, histRefresh) {
+        if (!histVisible) return@LaunchedEffect
+        val d = histDevice ?: return@LaunchedEffect
+        histPoints = emptyList()
+        histError = false
+        histLoading = true
+        try {
+            histPoints = env.api.get<List<IotHistoryPoint>>(
+                "/iot/history",
+                mapOf("deviceId" to d.id.toString(), "hours" to histHours.toString()),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            histError = true
+        }
+        histLoading = false
     }
 
     fun openHistory(d: IotDevice) {
         histDevice = d
         histHours = 24
         histPoints = emptyList()
+        histLoading = true
         histVisible = true
-        loadHistory()
     }
 
     fun openConfig() {
-        cfgDlgVisible = true
+        if (!canManage || configLoading || loading) return
+        configLoading = true
         cfgFormToken = ""
         scope.launch {
             try {
@@ -366,14 +412,27 @@ fun IotScreen(
                 cfg = v
                 cfgFormBaseUrl = v.baseUrl ?: ""
                 cfgFormEnabled = v.enabled
+                cfgDlgVisible = true
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                /* 读不到就按未接入渲染 */
+                toast("读取接入配置失败，请重试")
+            } finally {
+                configLoading = false
             }
         }
     }
 
+    val configBusy = saving || testing || removing
+    fun closeConfig() {
+        cfgDlgVisible = false
+        cfgFormToken = ""
+        cfgFormBaseUrl = ""
+        removeConfirm = false
+    }
+
     fun onSaveCfg() {
-        if (saving) return
+        if (configBusy || !canManage) return
         saving = true
         scope.launch {
             try {
@@ -382,8 +441,7 @@ fun IotScreen(
                     IotConfigPayload(baseUrl = cfgFormBaseUrl, token = cfgFormToken, enabled = cfgFormEnabled),
                 )
                 cfg = updated
-                cfgFormToken = ""
-                cfgDlgVisible = false
+                closeConfig()
                 toast("保存成功")
                 load()
             } catch (e: Exception) {
@@ -395,7 +453,7 @@ fun IotScreen(
     }
 
     fun onTest() {
-        if (testing) return
+        if (configBusy || !canManage) return
         testing = true
         scope.launch {
             try {
@@ -422,14 +480,13 @@ fun IotScreen(
     }
 
     fun onRemoveCfg() {
-        if (removing) return
+        if (configBusy || !canManage) return
         removing = true
         scope.launch {
             try {
                 env.api.delete<Unit>("/iot/config")
                 cfg = IotConfig()
-                cfgDlgVisible = false
-                removeConfirm = false
+                closeConfig()
                 toast("已删除")
                 load()
             } catch (e: Exception) {
@@ -440,17 +497,9 @@ fun IotScreen(
         }
     }
 
-    LaunchedEffect(refreshKey) {
-        load()
-    }
+    LaunchedEffect(Unit) { load() }
 
-    val filtered = remember(devices, keyword) {
-        val k = keyword.trim().lowercase()
-        if (k.isEmpty()) devices
-        else devices.filter {
-            (it.name).lowercase().contains(k) || (it.room ?: "").lowercase().contains(k)
-        }
-    }
+    val filtered = remember(devices, keyword) { iotVisibleDevices(devices, keyword) }
     val groups = remember(filtered) {
         val map = linkedMapOf<String, MutableList<IotDevice>>()
         for (d in filtered) {
@@ -464,40 +513,39 @@ fun IotScreen(
     EpScaffold(
         title = "智能家居",
         onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/iot",
     ) {
         WebToolbar {
             ToolbarLeft {
                 EpInput(
                     value = keyword,
                     onValueChange = { keyword = it },
-                    modifier = Modifier.width(220.dp),
+                    modifier = if (isTablet) Modifier.width(220.dp) else Modifier.fillMaxWidth(),
                     placeholder = "搜索设备或房间",
                     minHeight = 28.dp,
                     clearable = true,
                     leading = { EpGlyphIcon(EpGlyph.Search, palette.text3, size = 14.dp) },
                 )
             }
-            ToolbarRight {
-                EpTabletToolbarActions(
-                    title = "智能家居",
-                    webPath = "/iot",
-                    onOpenWeb = onOpenWeb,
-                    onRefresh = null,
-                )
-                EpButton("刷新", onClick = { refreshKey++ }, small = true, loading = loading)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = if (isTablet) Modifier else Modifier.fillMaxWidth(),
+            ) {
+                val idle = !loading && busyIds.isEmpty() && !configLoading && metadataPending == 0
+                EpButton("刷新", onClick = { load() }, small = true, enabled = idle, loading = loading)
                 if (canManage) {
-                    EpButton("管理设备", onClick = { manageVisible = true }, small = true)
-                    EpButton("接入配置", onClick = { openConfig() }, small = true, kind = EpButtonKind.Primary)
+                    EpButton("管理设备", onClick = { manageVisible = true }, small = true, enabled = idle && devices.isNotEmpty())
+                    EpButton("接入配置", onClick = { openConfig() }, small = true, kind = EpButtonKind.Primary, enabled = idle, loading = configLoading)
                 }
             }
         }
 
-        if (loading && devices.isEmpty() && !loaded) {
+        if (loading && devices.isEmpty()) {
             LoadingState()
-        } else if (groups.isEmpty() && keyword.isEmpty()) {
-            val hasDevices = devices.isNotEmpty()
+        } else if (loadError) {
+            ErrorState("设备列表加载失败", onRetry = { load() })
+        } else if (groups.isEmpty() && keyword.isBlank()) {
+            val hasDevices = devices.isNotEmpty() || cfg.configured
             EpCard(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
                 padding = PaddingValues(horizontal = 24.dp, vertical = 56.dp),
@@ -514,7 +562,8 @@ fun IotScreen(
                     )
                     Text(
                         text = if (hasDevices) {
-                            "接入成功后设备会陆续同步过来,稍等片刻刷新看看。"
+                            if (devices.isNotEmpty() && canManage) "可在「管理设备」中开启展示。"
+                            else "接入成功后设备会陆续同步过来，稍等片刻刷新看看。"
                         } else if (canManage) {
                             "请家长在「接入配置」里填上家里的 Home Assistant 地址和令牌,设备就会自动同步过来。"
                         } else {
@@ -524,15 +573,15 @@ fun IotScreen(
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 18.dp).widthIn(460.dp),
+                        modifier = Modifier.padding(top = 8.dp, bottom = 18.dp).widthIn(max = 460.dp),
                     )
                     if (canManage) {
-                        EpButton("接入配置", onClick = { openConfig() }, kind = EpButtonKind.Primary)
+                        EpButton("接入配置", onClick = { openConfig() }, kind = EpButtonKind.Primary, loading = configLoading, enabled = !loading)
                     }
                 }
             }
         } else if (groups.isEmpty()) {
-            EmptyState("搜索设备或房间")
+            EmptyState("没有匹配的设备或房间")
         } else {
             if (canManage && !cfg.lastError.isNullOrBlank()) {
                 val bannerShape = RoundedCornerShape(10.dp)
@@ -573,7 +622,8 @@ fun IotScreen(
                     ) { d ->
                         IotDeviceCard(
                             device = d,
-                            busy = busyId == d.id,
+                            busy = d.id in busyIds || loading,
+                            canControl = iotCanControl(d, canControl),
                             onOpen = { openHistory(d) },
                             onControl = { service, data -> control(d, service, data) },
                         )
@@ -602,7 +652,6 @@ fun IotScreen(
                         onClick = {
                             if (histHours != 24) {
                                 histHours = 24
-                                loadHistory()
                             }
                         },
                     )
@@ -612,7 +661,6 @@ fun IotScreen(
                         onClick = {
                             if (histHours != 168) {
                                 histHours = 168
-                                loadHistory()
                             }
                         },
                     )
@@ -632,6 +680,8 @@ fun IotScreen(
             ) {
                 if (histLoading && shape == null) {
                     LoadingState()
+                } else if (histError) {
+                    ErrorState("历史记录加载失败", onRetry = { histRefresh++ })
                 } else if (shape != null) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -692,9 +742,15 @@ fun IotScreen(
     }
 
     if (manageVisible) {
+        val drafts = remember { mutableStateMapOf<Long, IotDevice>() }
         EpDialog(
             title = "管理设备",
-            onDismiss = { manageVisible = false },
+            onDismiss = {
+                if (metadataPending == 0) {
+                    drafts.values.forEach { saveDevice(it) }
+                    manageVisible = false
+                }
+            },
             width = 680.dp,
         ) {
             Text(
@@ -704,80 +760,65 @@ fun IotScreen(
                 lineHeight = 18.sp,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
-            val border = RoundedCornerShape(8.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .clip(border)
-                    .border(1.dp, palette.border, border),
-                horizontalAlignment = Alignment.Start,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .width(580.dp)
-                        .background(if (palette.isDark) palette.card2 else palette.bg2.copy(alpha = 0.55f))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IotCellLabel("显示名", 170.dp)
-                    IotCellLabel("所属房间", 160.dp)
-                    IotCellLabel("谁能看到", 160.dp)
-                    IotCellLabel("展示", 90.dp)
-                }
-                devices.forEachIndexed { index, row ->
-                    Box(modifier = Modifier.width(580.dp).height(1.dp).background(palette.border.copy(alpha = 0.6f)))
-                    Row(
-                        modifier = Modifier
-                            .width(580.dp)
-                            .background(if (index % 2 == 1) palette.card2.copy(alpha = 0.28f) else Color.Transparent)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(modifier = Modifier.width(170.dp).padding(end = 8.dp)) {
-                            EpInput(
-                                value = row.name,
-                                onValueChange = { v -> updateDeviceLocal(row.id) { it.copy(name = v) } },
-                                minHeight = 28.dp,
-                                onSubmit = { saveDevice(row) },
-                                onBlur = { saveDevice(row) },
-                            )
-                        }
-                        Box(modifier = Modifier.width(160.dp).padding(end = 8.dp)) {
-                            EpInput(
-                                value = row.room ?: "",
-                                onValueChange = { v -> updateDeviceLocal(row.id) { it.copy(room = v) } },
-                                placeholder = "如 客厅",
-                                minHeight = 28.dp,
-                                clearable = true,
-                                onSubmit = { saveDevice(row) },
-                                onBlur = { saveDevice(row) },
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.width(160.dp).padding(end = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            ChoiceChip(
-                                text = "家庭成员",
-                                selected = row.visibility != "PRIVATE",
-                                onClick = {
-                                    if (row.visibility == "PRIVATE") saveDevice(row, visibility = "FAMILY")
-                                },
-                            )
-                            ChoiceChip(
-                                text = "仅家长",
-                                selected = row.visibility == "PRIVATE",
-                                onClick = {
-                                    if (row.visibility != "PRIVATE") saveDevice(row, visibility = "PRIVATE")
-                                },
-                            )
-                        }
-                        Box(modifier = Modifier.width(90.dp), contentAlignment = Alignment.CenterStart) {
-                            IhomySwitch(
-                                checked = row.enabled,
-                                onCheckedChange = { v -> saveDevice(row, enabled = v) },
-                            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val compact = maxWidth < 570.dp
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    devices.forEach { original ->
+                        key(original.id) {
+                            val row = drafts[original.id] ?: original
+                            EpCard(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Row(
+                                        modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(270.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("显示名", color = palette.text2, fontSize = 12.sp)
+                                            EpInput(
+                                                value = row.name,
+                                                onValueChange = { drafts[row.id] = row.copy(name = it) },
+                                                minHeight = 34.dp,
+                                                onSubmit = { saveDevice(row) },
+                                                onBlur = { saveDevice(row) },
+                                            )
+                                        }
+                                        Column(Modifier.weight(1f)) {
+                                            Text("所属房间", color = palette.text2, fontSize = 12.sp)
+                                            EpInput(
+                                                value = row.room.orEmpty(),
+                                                onValueChange = { drafts[row.id] = row.copy(room = it) },
+                                                placeholder = "如 客厅",
+                                                minHeight = 34.dp,
+                                                clearable = true,
+                                                onSubmit = { saveDevice(row) },
+                                                onBlur = { saveDevice(row) },
+                                            )
+                                        }
+                                    }
+                                    Column {
+                                        Text("谁能看到", color = palette.text2, fontSize = 12.sp)
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            ChoiceChip("家庭成员", selected = original.visibility != "PRIVATE", onClick = {
+                                                if (original.visibility == "PRIVATE") saveDevice(row, visibility = "FAMILY")
+                                            })
+                                            ChoiceChip("仅家长", selected = original.visibility == "PRIVATE", onClick = {
+                                                if (original.visibility != "PRIVATE") saveDevice(row, visibility = "PRIVATE")
+                                            })
+                                        }
+                                    }
+                                    Column {
+                                        Text("展示", color = palette.text2, fontSize = 12.sp)
+                                        IhomySwitch(
+                                            checked = original.enabled,
+                                            onCheckedChange = { v -> saveDevice(row, enabled = v) },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -788,39 +829,41 @@ fun IotScreen(
     if (cfgDlgVisible) {
         EpDialog(
             title = "接入 Home Assistant",
-            onDismiss = { cfgDlgVisible = false },
+            onDismiss = { if (!configBusy) closeConfig() },
             width = 520.dp,
             footer = {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
                     if (cfg.configured) {
                         EpButton(
                             text = "移除接入",
                             onClick = { removeConfirm = true },
+                            enabled = !configBusy,
                             kind = EpButtonKind.DangerText,
                             dialog = true,
                         )
-                    } else {
-                        Spacer(modifier = Modifier.width(1.dp))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                         EpButton(
                             text = "取消",
-                            onClick = { cfgDlgVisible = false },
+                            onClick = { closeConfig() },
+                            enabled = !configBusy,
                             dialog = true,
                         )
                         EpButton(
                             text = "测试连接",
                             onClick = { onTest() },
+                            enabled = !configBusy,
                             dialog = true,
                             loading = testing,
                         )
                         EpButton(
                             text = "保存",
                             onClick = { onSaveCfg() },
+                            enabled = !configBusy,
                             kind = EpButtonKind.Primary,
                             dialog = true,
                             loading = saving,
@@ -832,6 +875,7 @@ fun IotScreen(
             EpField("服务地址") {
                 EpInput(
                     value = cfgFormBaseUrl,
+                    enabled = !configBusy,
                     onValueChange = { cfgFormBaseUrl = it },
                     placeholder = "http://homeassistant.local:8123",
                     clearable = true,
@@ -841,6 +885,7 @@ fun IotScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     EpInput(
                         value = cfgFormToken,
+                        enabled = !configBusy,
                         onValueChange = { cfgFormToken = it },
                         placeholder = "在 Home Assistant 个人资料页最下方创建",
                         clearable = true,
@@ -848,7 +893,7 @@ fun IotScreen(
                     )
                     if (cfg.hasToken) {
                         Text(
-                            text = "保存后不再显示,请自行留底。",
+                            text = "留空会沿用已保存的令牌。",
                             color = palette.text2,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(top = 4.dp),
@@ -862,7 +907,7 @@ fun IotScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("开始自动采集", color = palette.text, fontSize = 14.sp)
-                IhomySwitch(checked = cfgFormEnabled, onCheckedChange = { cfgFormEnabled = it })
+                IhomySwitch(checked = cfgFormEnabled, enabled = !configBusy, onCheckedChange = { cfgFormEnabled = it })
             }
             if (cfg.configured) {
                 FlowRow(
@@ -905,34 +950,21 @@ fun IotScreen(
 }
 
 @Composable
-private fun IotCellLabel(text: String, width: androidx.compose.ui.unit.Dp) {
-    val palette = LocalPalette.current
-    Text(
-        text = text,
-        color = palette.text2,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.width(width).padding(end = 6.dp),
-    )
-}
-
-@Composable
 private fun IotNumberField(
     value: String?,
     enabled: Boolean,
     onCommit: (Double) -> Unit,
 ) {
     val palette = LocalPalette.current
-    var text by remember(value) { mutableStateOf(value ?: "") }
+    var text by remember(value, enabled) { mutableStateOf(value ?: "") }
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
     val borderColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.12f) else Color(0xFFE4DDD0)
     val bg = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFDFBF8)
     fun commit() {
         val n = text.trim().toDoubleOrNull()
-        if (n != null) onCommit(n)
+        if (enabled && n != null && n.isFinite() && n != iotNumOf(value)) onCommit(n)
+        else text = value.orEmpty()
     }
     BasicTextField(
         value = text,
@@ -972,6 +1004,7 @@ private fun IotNumberField(
 private fun IotDeviceCard(
     device: IotDevice,
     busy: Boolean,
+    canControl: Boolean,
     onOpen: () -> Unit,
     onControl: (String, Map<String, JsonElement>?) -> Unit,
 ) {
@@ -1014,7 +1047,7 @@ private fun IotDeviceCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         when {
-            iotIsEditable(device) -> {
+            canControl && iotIsEditable(device) -> {
                 Row(
                     modifier = Modifier.heightIn(min = 34.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1030,7 +1063,7 @@ private fun IotDeviceCard(
                     }
                 }
             }
-            iotIsSwitchable(device) -> {
+            canControl && iotIsSwitchable(device) -> {
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1051,7 +1084,7 @@ private fun IotDeviceCard(
                     )
                 }
             }
-            device.domain == "cover" -> {
+            canControl && device.domain == "cover" -> {
                 Column(
                     modifier = Modifier.heightIn(min = 34.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1089,7 +1122,7 @@ private fun IotDeviceCard(
                     }
                 }
             }
-            device.domain == "lock" -> {
+            canControl && device.domain == "lock" -> {
                 Column(
                     modifier = Modifier.heightIn(min = 34.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1112,7 +1145,7 @@ private fun IotDeviceCard(
                     }
                 }
             }
-            device.domain == "media_player" -> {
+            canControl && device.domain == "media_player" -> {
                 Column(
                     modifier = Modifier.heightIn(min = 34.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),

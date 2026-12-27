@@ -4,6 +4,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { prepareEmulatorRuntime } from './emulator-runtime.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const base = join(__dirname, '..')
@@ -113,5 +114,9 @@ if (existsSync(loaderPath)) {
     console.warn('[copy-emulatorjs] 未匹配 loader.js 的 min 分支条件,可能版本升级,请人工检查')
   }
 }
+
+// 离线模拟器只使用已安装的运行时，常亮权限被拒时仍可正常加载存档和退出播放器。
+const runtimePath = join(dest, 'src', 'emulator.js')
+writeFileSync(runtimePath, prepareEmulatorRuntime(readFileSync(runtimePath, 'utf8')), 'utf8')
 
 console.log(`[copy-emulatorjs] 已复制 EmulatorJS 运行时 + ${CORES.length} 个机种核心到 public/emulatorjs/`)

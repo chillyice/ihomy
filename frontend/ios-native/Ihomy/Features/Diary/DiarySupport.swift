@@ -35,17 +35,34 @@ struct DiaryItem: Decodable, Identifiable {
         return String(normalized.dropFirst(11).prefix(5))
     }
 
-    var imagePaths: [String] {
-        guard let images, !images.isEmpty else { return [] }
-        let trimmed = images.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.hasPrefix("["), let data = trimmed.data(using: .utf8),
-           let list = try? JSONDecoder().decode([String].self, from: data) {
-            return list.filter { !$0.isEmpty }
+    var imagePaths: [String] { DiaryPhotos.decode(images) }
+}
+
+enum DiaryPhotos {
+    static func decode(_ value: String?) -> [String] {
+        guard let raw = value?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return [] }
+        if raw.hasPrefix("[") {
+            guard let array = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [Any] else { return [] }
+            return normalized(array.compactMap { $0 as? String })
         }
-        return images
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        return normalized(raw.components(separatedBy: ","))
+    }
+
+    static func normalized(_ paths: [String]) -> [String] {
+        let formats: Set<String> = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif"]
+        return paths.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { path in
+            guard path.hasPrefix("/files/"), path.rangeOfCharacter(from: .controlCharacters) == nil,
+                  path.rangeOfCharacter(from: CharacterSet(charactersIn: "\\?#%")) == nil,
+                  path.dropFirst().split(separator: "/", omittingEmptySubsequences: false)
+                    .allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return false }
+            return formats.contains((path as NSString).pathExtension.lowercased())
+        }
+    }
+
+    static func changes(_ paths: [String], from original: [String]) -> String? {
+        guard paths != original else { return nil }
+        guard let data = try? JSONEncoder().encode(paths) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
 
@@ -68,6 +85,54 @@ enum DiaryConstants {
     static let contentWidth: CGFloat = 448
     static let paperWidth: CGFloat = 496
     static let spreadWidth: CGFloat = 1002
+}
+
+/// 与 diaryPaper.css 的纸纹洗色、页边印线和 28 点横线保持一致。
+struct DiaryPaperBackground: View {
+    let palette: ThemePalette
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            palette.card
+            if palette.isWarm {
+                Image("PaperGrain").resizable(resizingMode: .tile).opacity(0.09)
+                HStack(spacing: 3) {
+                    Rectangle().frame(width: 1)
+                    Rectangle().frame(width: 1)
+                }
+                .foregroundStyle(palette.danger.opacity(0.3))
+                .padding(.leading, 13)
+            } else {
+                Rectangle().fill(palette.brand.opacity(0.29)).frame(width: 1).padding(.leading, 16)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+struct DiaryPaperLines: View {
+    let palette: ThemePalette
+    var breaks = false
+
+    var body: some View {
+        Canvas { context, size in
+            var y = DiaryConstants.lineHeight
+            while y <= size.height {
+                let rect = CGRect(x: 24, y: y - 1, width: max(0, size.width - 48), height: 1)
+                context.fill(Path(rect), with: .color(palette.brand.opacity(0.21)))
+                y += DiaryConstants.lineHeight
+            }
+            if breaks {
+                var boundary = DiaryConstants.pageHeight
+                while boundary <= size.height {
+                    let rect = CGRect(x: 12, y: boundary - 2, width: max(0, size.width - 24), height: 2)
+                    context.fill(Path(rect), with: .color(palette.brand.opacity(0.42)))
+                    boundary += DiaryConstants.pageHeight
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
 }
 
 struct DiaryMood: Hashable {
@@ -123,21 +188,20 @@ enum DiaryCatalog {
         return nil
     }
 
-    /// 封面三种变体：0 暖棕皮面 / 1 亚麻蓝灰书脊 / 2 花纹红皮；由 authorId 确定性决定。
-    static func coverVariant(_ authorId: Int64) -> Int {
-        Int(abs(authorId) % 3)
+    /// 与 warmMaterials.journalArt 共用进程种子。同一作者翻页回来后封面不变。
+    static func coverVariant(_ authorId: Int64, seed: UInt32 = WarmPaperMaterial.materialSeed) -> Int {
+        Int(WarmPaperMaterial.keyedDraw("journal:\(authorId)", seed: seed) * 3)
     }
 
     static let inkColors: [String] = [
-        "#3A2E22", "#5B4636", "#7A5C45", "#A0714F", "#C08552", "#D9A066",
-        "#8C4A3C", "#B5533C", "#D96C5F", "#E8938A", "#F2B5A7", "#7D2E2E",
-        "#B8860B", "#D4A017", "#E6C229", "#F3DE8A", "#6B8E23", "#8FBC5A",
-        "#3F6B4A", "#2E5E4E", "#4F7C82", "#6FA8A3", "#2F5D8A", "#4A7FB5",
-        "#8A6FA8", "#B39DDB", "#5D5D5D", "#9E9E9E", "#F5F2EA"
+        "#1A1A1A", "#3A2E22", "#6B5C4A", "#9AA0A6", "#C8CDD2", "#F5F2EA", "#EFE6D0",
+        "#A8483A", "#C05B4D", "#D97B29", "#E8963C", "#E3B23C", "#E8CC5A", "#F0E4A0",
+        "#7BA05B", "#5B8C5A", "#3D6B4F", "#4A9E8F", "#7FB3D5", "#4A7FB5", "#2E5A8F",
+        "#1E3A5F", "#7B5EA7", "#A98FC9", "#C96A8B", "#E8B4C8", "#8B6F47", "#B5976B"
     ]
 
     static func defaultInk(dusk: Bool) -> String {
-        dusk ? "#F5F2EA" : "#3A2E22"
+        dusk ? "#F5F2EA" : inkColors[0]
     }
 
     /// 解析 "#RRGGBB" / "#RRGGBBAA" 笔迹颜色；无法解析时回退到默认墨色。
@@ -214,15 +278,21 @@ enum DiaryLayout {
         return count == 0 ? 0 : Int(ceil(Double(count) / 4.0))
     }
 
-    static func pageCount(for entry: DiaryItem) -> Int {
-        let linePages = textPageCount(for: entry)
-        let strokes = DiaryDoodleData.parse(entry.doodle).strokes
-        let extent = DiaryDoodleDrawing.extent(strokes)
-        let doodlePages = extent > 0 ? Int(ceil(extent / Double(DiaryConstants.pageHeight))) : 0
-        return max(1, linePages + imagePageCount(for: entry), doodlePages)
+    static func paperCount(content: String, strokes: [DiaryDoodleStroke]) -> Int {
+        let text = (wrappedLineCount(content) + DiaryConstants.linesPerPage - 1) / DiaryConstants.linesPerPage
+        let drawn = Int(ceil(DiaryDoodleDrawing.extent(strokes) / DiaryConstants.pageHeight))
+        return max(1, text, drawn)
     }
 
-    /// 拼接所有条目的页面；条目之间不插空白页，仅总页数为奇数时末尾补一张空白页。
+    static func paperCount(for entry: DiaryItem) -> Int {
+        paperCount(content: entry.content ?? "", strokes: DiaryDoodleData.parse(entry.doodle).strokes)
+    }
+
+    static func pageCount(for entry: DiaryItem) -> Int {
+        paperCount(for: entry) + imagePageCount(for: entry)
+    }
+
+    /// 双页模式只在排版时留白，手机不会多出没有内容的一页。
     static func bookPages(_ entries: [DiaryItem]) -> [DiaryBookPage] {
         var pages: [DiaryBookPage] = []
         for (index, entry) in entries.enumerated() {
@@ -230,9 +300,6 @@ enum DiaryLayout {
             for p in 0..<count {
                 pages.append(DiaryBookPage(entryIndex: index, pageIndex: p, first: p == 0))
             }
-        }
-        if pages.count % 2 == 1 {
-            pages.append(DiaryBookPage(entryIndex: -1, pageIndex: 0, first: false))
         }
         return pages
     }
@@ -258,9 +325,17 @@ enum DiaryLayout {
 }
 
 enum DiaryFormat {
+    @MainActor
     static func canEdit(_ item: DiaryItem, session: SessionStore) -> Bool {
         guard session.isLoggedIn, item.readOnly != true else { return false }
-        return session.isOwner || item.authorId == session.user?.id
+        guard let userId = session.user?.id else { return false }
+        return item.authorId == userId
+    }
+
+    @MainActor
+    static func canDelete(_ item: DiaryItem, session: SessionStore) -> Bool {
+        guard session.isLoggedIn, item.readOnly != true else { return false }
+        return session.isOwner || canEdit(item, session: session)
     }
 
     static func dateLabel(_ item: DiaryItem) -> String {
@@ -272,8 +347,7 @@ enum DiaryFormat {
     }
 
     static func shareText(_ item: DiaryItem, authorId: Int64) -> String {
-        let url = AppConfig.webURL("diary/book/\(authorId)")?.absoluteString
-            ?? "https://ihomy.top/diary/book/\(authorId)"
+        let url = AppConfig.webURL("diary/book/\(authorId)?entry=\(item.id)")?.absoluteString ?? ""
         let date = item.dateKey
         let content = item.content ?? ""
         return [date, content, url].filter { !$0.isEmpty }.joined(separator: "\n")
@@ -308,9 +382,10 @@ struct DiaryDraft: Codable {
     var t: String
     var v: String
     var s: [DiaryDoodleStroke]?
+    var images: [String]? = nil
 
     var hasContent: Bool {
-        !c.isEmpty || !m.isEmpty || !w.isEmpty || !(s?.isEmpty ?? true)
+        !c.isEmpty || !m.isEmpty || !w.isEmpty || !(s?.isEmpty ?? true) || !(images?.isEmpty ?? true)
     }
 }
 
