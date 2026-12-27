@@ -1,94 +1,16 @@
 import { trainingPlots } from './trainingPeak'
 import { regionalSites } from './regionalSites'
-export const villageTiles = { green: 0, fisher: 1, mine: 2, town: 4, pass: 5, sanctuary: 6, school: 7, waters: 8 }
-export const villageParents = {
-  estate: 'home',
-  green: 'field',
-  fisher: 'sheaf',
-  mine: 'cliff',
-  dojo: 'river',
-  pass: 'citadel',
-  sanctuary: 'snow',
-  school: 'river',
-  waters: 'town',
-}
+import { districts, districtParents, paintedEdge } from './districtScenes'
+export const villageParents = districtParents
 export const villagePins = {
-  estate: [
-    [23, 41, 'store', 'site:GRANARY'],
-    [50, 39, 'wellSite', 'site:WELL'],
-    [74, 44, 'drySite', 'site:DRYING_YARD'],
-    [28, 70, 'notice', 'site:TASK_DESK'],
-    [52, 69, 'school'],
-    [76, 70, 'build', 'YARD'],
-  ],
-  green: [
-    [24, 38, 'timber', 'site:LUMBER_YARD'],
-    [50, 34, 'herbs', 'site:HERB_SHED'],
-    [76, 38, 'grain', 'stall:GRAIN'],
-    [20, 70, 'barn', 'site:BARN'],
-    [40, 74, 'thresh', 'site:THRESHING_FLOOR'],
-    [62, 68, 'hillPath', 'trip:HILL_PATH'],
-    [83, 75, 'groveTrip', 'trip:BAMBOO_HOLLOW'],
-  ],
-  fisher: [
-    [24, 39, 'pondSite', 'site:FISH_POND'],
-    [48, 38, 'harvest', 'stall:HARVEST'],
-    [73, 41, 'waters'],
-    [37, 71, 'creek', 'trip:CREEK_VALLEY'],
-    [64, 72, 'mistTrip', 'trip:MIST_CLIFF'],
-  ],
-  mine: [
-    [25, 42, 'quarry', 'site:STONE_SHOP'],
-    [51, 39, 'mountain', 'stall:MOUNTAIN'],
-    [76, 43, 'forge', 'SMITH'],
-    [36, 73, 'mineTrip', 'trip:OLD_MINE'],
-    [66, 73, 'pineTrip', 'trip:PINE_RIDGE'],
-  ],
+  ...districts,
   dojo: Object.entries(trainingPlots).map(([code, [x, y]]) => [x, y, code, 'site:' + code]),
-  pass: [
-    [24, 46, 'quench', 'ENHANCE'],
-    [51, 42, 'salvage', 'SALVAGE'],
-    [77, 46, 'trade', 'TRADE'],
-    [36, 74, 'secret', 'trip:SECRET_REALM'],
-    [66, 74, 'skyTrip', 'trip:SKY_PEAK'],
-  ],
-  sanctuary: [
-    [25, 42, 'alchemy', 'ALCHEMY'],
-    [50, 39, 'dojo'],
-    [76, 43, 'forge', 'SMITH'],
-    [35, 72, 'snowTrip', 'trip:SNOW_RIDGE'],
-    [64, 72, 'iceTrip', 'trip:FROST_CAVE'],
-  ],
   school: [
-    [28, 51, 'academy', 'site:ACADEMY'],
-    [52, 53, 'students', 'APPRENTICE'],
-    [74, 48, 'notice', 'site:TASK_DESK'],
+    [23, 55, 'students', 'APPRENTICE'],
+    [66, 47, 'manage', 'site:ACADEMY'],
+    [48, 73, 'notice', 'place:TASK_DESK'],
   ],
   waters: ['REEDS', 'LOOM', 'KILN', 'HERON', 'STARS', 'BELL'].map((c, i) => [17 + (i % 3) * 33, i < 3 ? 40 : 79, c, 'sail:' + c]),
-}
-export const icons = {
-  green: 4,
-  fisher: 5,
-  mine: 6,
-  pass: 7,
-  sanctuary: 8,
-  dojo: 9,
-  school: 14,
-  waters: 5,
-  estate: 15,
-  market: 0,
-  craftFair: 1,
-  grain: 0,
-  mountain: 2,
-  harvest: 3,
-  pier: 11,
-  salvage: 12,
-  trade: 13,
-  build: 15,
-}
-export function mapIcon(key, to) {
-  if (to?.startsWith('trip:')) return 10
-  return icons[key] ?? 15
 }
 export function mapSite(to, rows) {
   if (to?.startsWith('site:')) return rows.find((r) => r.code === to.slice(5))
@@ -170,14 +92,9 @@ const regionalEdges = Object.fromEntries(
     Object.fromEntries(Object.entries(sites).map(([key, [, , outline]]) => [key, trace(400, 225, outline, 500)])),
   ]),
 )
-const details = {
-  academy: 'M25 42H107V98L89 110 26 96Z',
-  students: 'M134 106L157 95 173 96 178 64 221 64 227 95 271 99 265 134 139 136Z',
-  notice: 'M286 36H347L352 110 294 108Z',
-}
 export function terrainEdge(id, key, x, y) {
   if (id === 'world') return worldEdges[key]
-  const exact = regionalEdges[id]?.[key.startsWith('ZONE_') ? key.split('_')[1] : key] || details[key]
+  const exact = regionalEdges[id]?.[key.startsWith('ZONE_') ? key.split('_')[1] : key] || paintedEdge(id, key)
   if (exact) return exact
   if (id === 'waters')
     return (

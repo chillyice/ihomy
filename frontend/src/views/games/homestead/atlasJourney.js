@@ -1,4 +1,5 @@
 import { villageParents } from './villages'
+import { localRoom } from './placeRooms'
 import { areaOf, regions, trades, locate, jobTier } from './sceneAtlas'
 export function gateFor(key, jobs, skills = null) {
   const index = regions.indexOf(key)
@@ -9,12 +10,16 @@ export function gateFor(key, jobs, skills = null) {
 }
 export function parentArea(scene) {
   if (Object.hasOwn(villageParents, scene)) return villageParents[scene]
+  const room = localRoom(scene)
+  if (room) return room.area
   if (scene === 'chamber' || scene === 'outskirts') return 'home'
   if (scene === 'home' || scene === 'town') return 'river'
   if (['pond', 'mulberry', 'bamboo'].includes(scene)) return 'field'
   if (scene.startsWith('z:')) return areaOf(Number(scene.split(':')[2]))
-  if (['COOKING', 'BREWING'].includes(scene)) return 'home'
-  if (['wood', 'SALVAGE', 'TRADE', 'SEWING', 'SMITH', 'ALCHEMY', 'ENHANCE'].includes(scene)) return 'town'
+  if (['COOKING', 'BREWING', 'ALCHEMY'].includes(scene)) return 'kitchens'
+  if (['ENHANCE', 'SALVAGE', 'SMITH'].includes(scene)) return 'foundry'
+  if (scene === 'TRADE') return 'pier'
+  if (['wood', 'SEWING'].includes(scene)) return 'town'
   if (regions.includes(scene) || scene === 'river') return 'world'
   return ''
 }

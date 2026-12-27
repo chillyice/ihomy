@@ -264,16 +264,6 @@
   color: #ffe5a7;
   box-shadow: inset 0 -3px 0 #e7bd72;
 }
-.atlas .sites .site-status {
-  display: block;
-  color: #ffdd97;
-  font-size: 12px;
-  padding-top: 4px;
-}
-.atlas .sites button.ready {
-  border-color: #edc27a;
-  background: #31584a;
-}
 .atlas .choices button small {
   display: block;
   color: #ffe1a3;

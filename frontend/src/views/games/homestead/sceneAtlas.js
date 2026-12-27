@@ -30,7 +30,7 @@ export function sceneForTarget(to) {
   return to
 }
 export const yardScenes = ['outskirts', 'home', 'chamber']
-export const maps = ['world', 'river', 'town', ...regions, ...Object.keys(villagePins)]
+export const maps = ['world', 'river', ...regions, ...Object.keys(villagePins)]
 export const pins = {
   ...villagePins,
   home: [
@@ -74,20 +74,6 @@ export const pins = {
     [53, 18, 'snow'],
   ],
   river: [pin('river', 'home'), pin('river', 'town'), pin('river', 'market', 'SHOP'), pin('river', 'school'), pin('river', 'dojo')],
-  town: [
-    [19, 28, 'wood'],
-    [40, 26, 'dye', 'SEWING'],
-    [60, 26, 'forge', 'SMITH'],
-    [79, 29, 'quench', 'ENHANCE'],
-    [17, 51, 'alchemy', 'ALCHEMY'],
-    [36, 48, 'stove', 'COOKING'],
-    [60, 46, 'wine', 'BREWING'],
-    [81, 52, 'salvage', 'SALVAGE'],
-    [18, 74, 'trade', 'TRADE'],
-    [39, 73, 'craftFair', 'stall:CRAFT'],
-    [60, 74, 'pier', 'RIVER'],
-    [80, 75, 'waters'],
-  ],
   mulberry: [[29, 48, 'pick', 'z:WOOD:1']],
   pond: [[45, 57, 'fish', 'z:FISHING:1']],
   bamboo: [[31, 29, 'bamboo', 'w:0']],

@@ -35,9 +35,21 @@
         </button>
       </div>
       <div class="bb-modes">
-        <button v-for="mode of ['endless', 'local', 'online']" :key="mode" :class="mode" type="button" @click="emit('choose', mode)">
+        <button
+          v-for="mode of ['classic', 'endless', 'local', 'online']"
+          :key="mode"
+          :class="mode"
+          type="button"
+          @click="emit('choose', mode)"
+        >
           <span>
-            <svg v-if="mode === 'endless'" viewBox="0 0 48 48" aria-hidden="true">
+            <svg v-if="mode === 'classic'" viewBox="0 0 48 48" aria-hidden="true">
+              <circle cx="24" cy="14" r="9" fill="#ffdb57" />
+              <circle cx="14" cy="31" r="9" fill="#ff7a96" />
+              <circle cx="34" cy="31" r="9" fill="#5cfade" />
+              <path d="M20 12l2-2M10 29l2-2M30 29l2-2" stroke="white" stroke-width="3" stroke-linecap="round" />
+            </svg>
+            <svg v-else-if="mode === 'endless'" viewBox="0 0 48 48" aria-hidden="true">
               <path d="M24 24C-3 -10 -3 58 24 24S51 58 24 24Z" fill="none" stroke="white" stroke-width="5.6" stroke-linecap="round" />
             </svg>
             <svg v-else-if="mode === 'local'" viewBox="0 0 48 48" aria-hidden="true">
@@ -52,7 +64,7 @@
               <path d="M9 19Q24 16 39 19M9 29Q24 32 39 29" />
             </svg>
           </span>
-          {{ text(mode) }}
+          {{ mode === 'classic' ? $t('games.embedded.bubble.classic') : text(mode) }}
         </button>
       </div>
     </div>
@@ -301,7 +313,7 @@ onBeforeUnmount(() => entrance?.revert())
   justify-content: space-between;
 }
 .bb-modes button {
-  width: 33.33%;
+  width: 25%;
   font-size: max(12px, 1.73em);
   font-weight: 850;
   flex-direction: column;

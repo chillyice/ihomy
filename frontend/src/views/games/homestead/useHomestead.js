@@ -600,11 +600,11 @@ export function useHomestead(onSettlement) {
       .filter((buff) => buff.remainingMs > 0),
   )
 
-  const activeActions = computed(() =>
+  const actionsFor = (skill) =>
     (content.value?.actions || [])
-      .filter((def) => def.skill === activeSkill.value)
-      .sort((a, b) => (a.requireBuilding ? 9000 : 0) + a.level - ((b.requireBuilding ? 9000 : 0) + b.level)),
-  )
+      .filter((def) => def.skill === skill)
+      .sort((a, b) => (a.requireBuilding ? 9000 : 0) + a.level - ((b.requireBuilding ? 9000 : 0) + b.level))
+  const activeActions = computed(() => actionsFor(activeSkill.value))
 
   /** 加工/精炼产出的都算「素材」:配方里只要用到一个,这一步就算二次加工 */
   const processedItems = computed(() => processedItemCodes(content.value?.skills, content.value?.actions))
@@ -734,6 +734,14 @@ export function useHomestead(onSettlement) {
     ]),
   )
   const actionRows = computed(() => (gatheringJobs.value.length ? gatheringRows.value : buildActionRows(activeActions.value)))
+  // 小游戏锁定场地与目标。翻开技能簿、队头换活都不应改掉眼前这局。
+  function siteActions(skill, tier) {
+    const jobs = content.value?.production?.gatheringJobs || []
+    const local = jobs.filter((j) => j.skill === skill && Number(j.tier) === tier)
+    if (local.length)
+      return buildActionRows(local.flatMap((j) => j.targets.map((target) => actionMap.value[target.action]).filter(Boolean)))
+    return buildActionRows(actionsFor(skill).filter((def) => !def.gatherAll))
+  }
   const salvageRows = computed(() =>
     pane.value === 'ENHANCE' ? buildActionRows((content.value?.actions || []).filter((row) => row.skill === 'SALVAGE')) : [],
   )
@@ -1017,6 +1025,7 @@ export function useHomestead(onSettlement) {
 
   /** 加成效果文案(工具/装备/场地/词缀/套装共用):基点转百分比,带目标时前置「采集·」或技能名 */
   const targetLabel = (target) => {
+    if (PROFESSION_CODES.includes(target)) return skillName(target)
     if (skillMap.value[target]) return pickName(skillMap.value[target], locale.value)
     const key = 'games.homestead.effectTarget.' + target
     return te(key) ? t(key) : target
@@ -4729,6 +4738,7 @@ export function useHomestead(onSettlement) {
     aidHint,
     bagAvailable,
     actionRows,
+    siteActions,
     idleChoices,
     inventory,
     bazaar,
