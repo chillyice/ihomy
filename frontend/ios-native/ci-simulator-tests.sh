@@ -35,7 +35,11 @@ if ! run_tests 2>&1 | tee "$log"; then
     mv "$RUNNER_TEMP/$result.xcresult" "$RUNNER_TEMP/$result-first.xcresult"
   fi
   echo "::warning::Simulator failed to connect before XCTest started. Rebooting the same device once."
-  xcrun simctl shutdown "$id"
+  # Xcode can already have shut the simulator down after a connection timeout.
+  if ! shutdown_log=$(xcrun simctl shutdown "$id" 2>&1); then
+    printf '%s\n' "$shutdown_log"
+    grep -Fq 'Unable to shutdown device in current state: Shutdown' <<< "$shutdown_log" || exit 1
+  fi
   xcrun simctl bootstatus "$id" -b
   run_tests
 fi

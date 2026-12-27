@@ -102,7 +102,7 @@ import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { useIframeFit } from '@/composables/useIframeFit'
 import { useFrameRecovery } from '@/composables/useFrameRecovery'
 import { copyText } from '@/utils/clipboard'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 
 const route = useRoute()
 const router = useRouter()

@@ -27,8 +27,8 @@ for mode in dawn dusk; do
   screenshots=("$target/$device-$mode-"*.png)
   echo "$device $mode: ${#screenshots[@]} screenshots"
   if [[ "${HOSTED_LAYOUT:-false}" == true ]]; then
-    test "${#screenshots[@]}" -eq 61
-    for page in games games-flash games-sudoku games-room tools-pdf tools-light-lab mindmap-edit bit-pouch-tools-json; do
+    test "${#screenshots[@]}" -eq 62
+    for page in health-import games games-flash games-sudoku games-room tools-pdf tools-light-lab mindmap-edit bit-pouch-tools-json; do
       test -s "$target/$device-$mode-$page.png"
     done
     continue

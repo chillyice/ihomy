@@ -1,4 +1,14 @@
 const pairs = {
+  healthImportTitle: ['Apple 健康导出包', 'Apple Health export'],
+  healthImportLocal: [
+    '选择 ZIP 或 XML，在本机预览。点“开始导入”后，才会将解析出的记录分批提交到 {name} 的账号。',
+    'Choose a ZIP or XML file to preview it on this device. Only when you select “Start import” will records be sent in batches to {name}’s account.',
+  ],
+  healthIncomplete: ['文件内容不完整，请重新导出。', 'The export is incomplete. Export it again.'],
+  healthRemaining: ['剩余 {count} 批', '{count} batches remaining'],
+  healthStop: ['暂停后续批次', 'Pause after this batch'],
+  healthStopping: ['正在完成本批', 'Finishing this batch'],
+  healthStopped: ['已暂停，点重试从下一批继续。', 'Paused. Select Retry to continue with the next batch.'],
   frameNeedsAudio: [
     '这个浏览器不支持 Web Audio，无法启动。请复制链接到支持音频的浏览器中打开。',
     'This browser lacks Web Audio. Copy the link and open it in a browser with audio support.',

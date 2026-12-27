@@ -5,12 +5,12 @@ async function checkMacPage(step, mode) {
   const check = (ok, message) => {
     if (!ok) throw new Error(step + ' ' + message)
   }
-  async function until(fn, message) {
-    for (let i = 0; i < 200; i++) {
+  async function until(fn, message, attempts = 200) {
+    for (let i = 0; i < attempts; i++) {
       if (fn()) return
       await wait(100)
     }
-    check(false, message)
+    check(false, typeof message === 'function' ? message() : message)
   }
   function opaque(selector) {
     const el = find(selector)
@@ -33,6 +33,18 @@ async function checkMacPage(step, mode) {
   if (step === 'graphics') {
     check(location.pathname === '/mini-games/space-cadet/index.html', 'wrong local page')
     check(window.AudioContext || window.webkitAudioContext, 'Web Audio unavailable')
+    // 桌面 WebKit 首次加载 WASM 与图形进程的耗时分开统计，失败时只报告状态和采样计数。
+    let pixels = 'not-sampled'
+    function diagnostics() {
+      const canvas = find('#canvas')
+      const module = window.Module
+      const sizes = performance.getEntriesByType('resource')
+        .filter((r) => /\.(?:js|data|wasm)$/.test(r.name))
+        .map((r) => r.name.split('.').pop() + '=' + r.decodedBodySize)
+      return ['graphics not painted', document.visibilityState, document.hasFocus(), canvas?.width, canvas?.height,
+        canvas?.offsetWidth, find('#status')?.hidden, !!module?.calledRun, module?.SDL2?.audioContext?.state,
+        pixels, window.qaGraphicsError || 'no-error', ...sizes].join('/')
+    }
     await until(() => {
       const doc = document
       const canvas = doc?.getElementById('canvas')
@@ -51,8 +63,9 @@ async function checkMacPage(step, mode) {
           if (value >= 70) bright++
           if (value <= 45) dark++
       }
+      pixels = bright + ':' + dark
       return bright >= 4 && dark >= 4
-    }, 'graphics not painted')
+    }, diagnostics, 450)
     return step
   }
   const link = '.login-links a[href="/app"]'

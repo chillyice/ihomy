@@ -3,6 +3,29 @@ import XCTest
 @testable import Ihomy
 
 final class BlogAndHealthParityTests: XCTestCase {
+    func testStalledWebViewOnlyReplaysAnUnopenedFirstRouteOnce() throws {
+        let local = try XCTUnwrap(AppConfig.webURL("/tools/mindmap/73001"))
+        let other = try XCTUnwrap(AppConfig.webURL("/tools/mindmap/73002"))
+        func canRetry(_ current: URL?, back: Bool = false, login: Bool = true, retried: Bool = false) -> Bool {
+            WebStartupPolicy.canRecover(requested: local, current: current, canGoBack: back, loggedIn: login, retried: retried)
+        }
+        XCTAssertTrue(canRetry(nil))
+        XCTAssertTrue(canRetry(local))
+        XCTAssertFalse(canRetry(local, retried: true))
+        XCTAssertFalse(canRetry(local, login: false))
+        XCTAssertFalse(canRetry(local, back: true))
+        XCTAssertFalse(canRetry(other))
+        XCTAssertFalse(canRetry(URL(string: "https://foreign.invalid/tools/mindmap/73001")))
+    }
+
+    func testImportPageOnlyAcceptsTheLocalHealthRoute() throws {
+        let local = try XCTUnwrap(AppConfig.webURL("/settings/health/import"))
+        XCTAssertTrue(HealthImportPage.matches(local))
+        XCTAssertFalse(HealthImportPage.matches(AppConfig.webURL("/settings/health")))
+        XCTAssertFalse(HealthImportPage.matches(URL(string: "https://foreign.invalid/settings/health/import")))
+        XCTAssertFalse(HealthImportPage.matches(nil))
+    }
+
     func testClearedCoverAndTagsAreExplicitInUpdate() throws {
         let form = BlogRequest(title: "周记", content: "", coverImage: "", tags: "", category: "",
                                status: "DRAFT", visibility: "PRIVATE")

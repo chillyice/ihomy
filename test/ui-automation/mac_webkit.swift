@@ -53,6 +53,15 @@ struct MacWebKit {
           const theme = JSON.stringify({ theme: 'warm', mode: '\#(mode)', autoMode: false })
           localStorage.setItem('ihomy-theme', theme)
           localStorage.setItem('ihomy:wallpaper:theme:v1', theme)
+          if (location.pathname === '/mini-games/space-cadet/index.html') {
+            const report = (error) => {
+              const kind = /audio/i.test(error) ? 'audio' : /webgl|context/i.test(error) ? 'graphics'
+                : /wasm|memory/i.test(error) ? 'wasm' : /fetch|network/i.test(error) ? 'network' : 'other'
+              window.qaGraphicsError = kind
+            }
+            window.addEventListener('error', event => report(event.message))
+            window.addEventListener('unhandledrejection', event => report(String(event.reason)))
+          }
         }
         """#
         let config = WKWebViewConfiguration()
@@ -81,6 +90,7 @@ struct MacWebKit {
         window.isReleasedWhenClosed = false
         window.contentView = view
         window.appearance = NSAppearance(named: mode == "dusk" ? .darkAqua : .aqua)
+        if #available(macOS 14.0, *) { NSApp.activate() }
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(view)
         defer { window.close() }

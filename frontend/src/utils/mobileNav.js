@@ -61,6 +61,7 @@ const PAGE_TITLE_KEYS = {
   '/shared': 'shared.title',
   '/share': 'shareInbox.title',
   '/health': 'settings.cat.health',
+  '/settings/health/import': 'device.healthImportTitle',
   '/cinema': 'cinema.title',
   '/music': 'music.title',
   '/member': 'member.title',

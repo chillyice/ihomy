@@ -31,12 +31,15 @@ struct HostedLayoutPage: Decodable {
     // WKWebView 的 DOM 可以早于 WindowServer 画面就绪。忽略顶栏、底边和返回按钮，
     // 对有棋盘、插画或控件的场景额外判断成图是否仍是纯色。只计算差值，不上传像素统计。
     @MainActor func hasPaintedBody(_ image: UIImage) -> Bool {
-        guard name == "games" || name.hasPrefix("games-") || name == "tools-light-lab" else { return true }
+        guard name == "games" || name.hasPrefix("games-") || name == "tools-light-lab" ||
+              name == "mindmap-edit" || name == "health-import" else { return true }
         guard let source = image.cgImage else { return false }
         let width = CGFloat(source.width)
         let height = CGFloat(source.height)
         let area: CGRect
         switch name {
+        case "health-import":
+            area = CGRect(x: width * 0.05, y: height * 0.09, width: width * 0.9, height: height * 0.38)
         case "games-embed-trex":
             // 跑道有效内容在最左侧，排除顶部按钮和底部提示。
             area = CGRect(x: 0, y: height * 0.23, width: width * 0.20, height: height * 0.54)
@@ -135,7 +138,16 @@ struct HostedLayoutPage: Decodable {
         let probe = """
         (() => {
           const app = document.getElementById('app'), doc = document.documentElement;
-          if (!app || document.readyState !== 'complete') return 'document';
+          if (!app) return 'no-app-root';
+          if (document.readyState !== 'complete') return 'document-' + document.readyState;
+          if (location.pathname === '/settings/health/import') {
+            const card = app.querySelector('.health-import[data-import-phase="idle"]');
+            const button = card?.querySelector('button.el-button--primary');
+            const input = card?.querySelector('input[type="file"]');
+            if (!button?.offsetWidth || button.disabled || input?.accept !== '.zip,.xml' ||
+                !card.innerText.includes('ZIP') || card.scrollWidth > card.clientWidth + 1 ||
+                localStorage.token || localStorage.refreshToken) return 'health-import';
+          }
           if (app.querySelector('.route-unavailable, :scope > button:only-child')) return 'unavailable';
           if (location.pathname === '/games/eight-ball' && !(() => {
             const canvas = document.querySelector('.pool-table canvas.pool-surface');

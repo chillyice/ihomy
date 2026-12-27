@@ -520,6 +520,12 @@ final class NativeLayoutTests: XCTestCase {
                     let expected: [NativeRoute] = page.name == "tools-light-lab" ? [] : [route]
                     XCTAssertEqual(tablet ? env.router.desktopPath : env.router.mobilePath, expected, name)
                 }
+                // 独立导入页只暴露给健康设置的 sheet，不进入全站普通导航。
+                let importer = HostedLayoutPage(name: "health-import", path: HealthImportPage.path,
+                                                 finalPath: HealthImportPage.path)
+                try await render(NavigationStack {
+                    WebModuleView(path: importer.path, title: "导入健康数据")
+                }, env: env, in: window, to: directory, name: prefix + "-" + importer.name, hosted: importer)
                 continue
             }
             // 登录页会消费并清空查询参数。每个未登录深链独立开一个会话，防止前一张图的控制器抢先消费。

@@ -14,6 +14,8 @@ struct WebModuleView: View {
     var onCloseCall: (() -> Void)? = nil
 
     @StateObject private var model = WebContainerModel()
+    @State private var confirmingImportClose = false
+    private var isHealthImport: Bool { path == HealthImportPage.path }
     @AppStorage(MobileLocale.storageKey) private var storedLocale = ""
 
     var body: some View {
@@ -101,7 +103,27 @@ struct WebModuleView: View {
                     }
                 }
             }
-            if env.layout.isMobileLayout {
+            if isHealthImport {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") {
+                        guard let view = model.webView, HealthImportPage.matches(view.url) else {
+                            dismiss()
+                            return
+                        }
+                        view.evaluateJavaScript("document.querySelector('.health-import')?.dataset.importPhase === 'send'") { busy, _ in
+                            guard model.webView === view else { return }
+                            if busy as? Bool == true { confirmingImportClose = true }
+                            else { closeImport() }
+                        }
+                    }
+                    .confirmationDialog("停止后续导入？", isPresented: $confirmingImportClose, titleVisibility: .visible) {
+                        Button("停止并关闭", role: .destructive) { closeImport() }
+                        Button("继续导入", role: .cancel) {}
+                    } message: {
+                        Text("已提交的批次会保留。关闭后需重新选择文件才能再次导入。")
+                    }
+                }
+            } else if env.layout.isMobileLayout {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         if onCloseCall != nil || !env.session.isLoggedIn {
@@ -156,6 +178,22 @@ struct WebModuleView: View {
             await model.start(url: url, session: env.session, theme: env.theme)
         }
     }
+
+    private func closeImport() {
+        if let view = model.webView, HealthImportPage.matches(view.url) {
+            view.evaluateJavaScript("window.dispatchEvent(new Event('ihomy-close-health-import'))", completionHandler: nil)
+        }
+        dismiss()
+    }
+}
+
+enum HealthImportPage {
+    static let path = "/settings/health/import"
+
+    static func matches(_ url: URL?) -> Bool {
+        guard let url else { return false }
+        return url.path == path && AppConfig.isSameOrigin(url)
+    }
 }
 
 /// WKWebView 的 SwiftUI 包装;导航与令牌逻辑都在 `WebContainerModel`。
@@ -197,6 +235,7 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
                                didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard message.frameInfo.isMainFrame,
+              let source = message.webView, let owner, owner.webView === source,
               let url = message.frameInfo.request.url, Self.trusted(url),
               let request = message.body as? [String: Any],
               let action = request["action"] as? String,
@@ -206,8 +245,7 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
         }
         // 仅当前主框架的实验台可以请求退出。回复不包含凭据，也不接受 JS 指定的跳转地址。
         if action == "back" {
-            guard let owner, let view = message.webView, view === owner.webView, view.window != nil,
-                  let current = view.url, Self.trusted(current),
+            guard source.window != nil, let current = source.url, Self.trusted(current),
                   WebRouteResolver.cleanPath(current.path) == "/tools/light-lab" else {
                 replyHandler(["handled": false], nil)
                 return
@@ -216,9 +254,10 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
             owner.returnFromLab.send()
             return
         }
+        if action == "open" { owner.didOpenHostSession(source) }
         let sentToken = request["sentToken"] as? String ?? ""
         Task { @MainActor [self] in
-            guard session.sessionGeneration == generation else {
+            guard owner.webView === source, session.sessionGeneration == generation else {
                 replyHandler(nil, "Session changed")
                 return
             }
@@ -242,16 +281,29 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
                 replyHandler(nil, "Session changed")
                 return
             }
-            if let view = message.webView {
-                await WebContainerModel.setAuthCookie(token: token, webView: view)
+            guard owner.webView === source else {
+                replyHandler(nil, "Session changed")
+                return
             }
-            guard session.sessionGeneration == generation, session.familyScopeKey == scope, token == session.accessToken else {
+            await WebContainerModel.setAuthCookie(token: token, webView: source)
+            guard owner.webView === source, session.sessionGeneration == generation,
+                  session.familyScopeKey == scope, token == session.accessToken else {
                 replyHandler(nil, "Session changed")
                 return
             }
             let appearance = Self.appearance(theme)
             replyHandler(["accessToken": token, "user": profile, "appearance": appearance], nil)
         }
+    }
+}
+
+/// 仅重新创建尚未建立会话的首个站内页面。浏览历史、已打开的编辑器和用户手动刷新都不重放。
+enum WebStartupPolicy {
+    static func canRecover(requested: URL, current: URL?, canGoBack: Bool, loggedIn: Bool, retried: Bool) -> Bool {
+        guard loggedIn, !retried, !canGoBack, AppConfig.isSameOrigin(requested),
+              current == nil || current == requested else { return false }
+        let path = requested.path
+        return path == "/games" || path.hasPrefix("/games/") || path.hasPrefix("/tools/") || path == HealthImportPage.path
     }
 }
 
@@ -270,8 +322,10 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     private var currentGeneration: Int?
     private var preparation: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
+    private var firstNavigation: WKNavigation?
 
     func cancelPreparation() {
+        firstNavigation = nil
         isPreparingSlowly = false
         preparation?.cancel()
         preparation = nil
@@ -280,12 +334,12 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     }
     private var pickerDelegate: DocumentPickerDelegate?
 
-    func start(url: URL, session: SessionStore, theme: ThemeStore) async {
+    func start(url: URL, session: SessionStore, theme: ThemeStore, recovering: Bool = false) async {
         guard HostSessionHandler.trusted(url) else {
             errorMessage = "页面地址无效"
             return
         }
-        if currentScope == session.familyScopeKey, currentGeneration == session.sessionGeneration, url == initialURL, let webView,
+        if !recovering, currentScope == session.familyScopeKey, currentGeneration == session.sessionGeneration, url == initialURL, let webView,
            webView.url != nil || webView.isLoading {
             if let current = webView.url, HostSessionHandler.trusted(current) {
                 webView.overrideUserInterfaceStyle = theme.mode == .dusk ? .dark : .light
@@ -327,10 +381,11 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         view.isOpaque = false
         // 先把 WKWebView 挂到窗口。SwiftUI 重排可能取消外层 task，导航由本实例持有并在离场时取消。
         webView = view
-        load(view, session: session, reload: false)
+        load(view, session: session, reload: false, initialTheme: theme, recovering: recovering)
     }
 
-    private func load(_ view: WKWebView, session: SessionStore, reload: Bool) {
+    private func load(_ view: WKWebView, session: SessionStore, reload: Bool,
+                      initialTheme: ThemeStore? = nil, recovering: Bool = false) {
         cancelPreparation()
         errorMessage = nil
         isLoading = true
@@ -361,8 +416,43 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
                 self.errorMessage = "页面加载失败，请检查网络后重试。"
                 return
             }
-            if reload && view.url != nil { view.reload() } else { view.load(URLRequest(url: url)) }
+            if reload && view.url != nil {
+                view.reload()
+                return
+            }
+            let navigation = view.load(URLRequest(url: url))
+            guard let initialTheme, let navigation, session.isLoggedIn else { return }
+            self.watchFirstNavigation(navigation, in: view, url: url, session: session,
+                                      theme: initialTheme, recovering: recovering)
         }
+    }
+
+    // 写入 Cookie 后，WebKit 仍可能在读到第一个文档前停住。桥接一旦启动就撤下保护，
+    // 不要求图片等次要资源全部加载结束，更不会在有用户输入后自动重放页面。
+    private func watchFirstNavigation(_ navigation: WKNavigation, in view: WKWebView, url: URL,
+                                      session: SessionStore, theme: ThemeStore, recovering: Bool) {
+        firstNavigation = navigation
+        watchdog = Task { [weak self, weak view] in
+            do { try await Task.sleep(for: .seconds(12)) } catch { return }
+            guard self?.firstNavigation === navigation, self?.webView === view, !Task.isCancelled else { return }
+            self?.isPreparingSlowly = true
+            do { try await Task.sleep(for: .seconds(14)) } catch { return }
+            guard let self, let view, self.firstNavigation === navigation, self.webView === view,
+                  !Task.isCancelled, view.window != nil, self.currentScope == session.familyScopeKey,
+                  self.currentGeneration == session.sessionGeneration,
+                  WebStartupPolicy.canRecover(requested: url, current: view.url, canGoBack: view.canGoBack,
+                                              loggedIn: session.isLoggedIn, retried: recovering) else { return }
+            self.watchdog = nil
+            await self.start(url: url, session: session, theme: theme, recovering: true)
+        }
+    }
+
+    func didOpenHostSession(_ view: WKWebView) {
+        guard firstNavigation != nil, webView === view else { return }
+        firstNavigation = nil
+        watchdog?.cancel()
+        watchdog = nil
+        isPreparingSlowly = false
     }
 
     func reload(session: SessionStore) {
@@ -434,19 +524,27 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard self.webView === webView else { return }
+        if firstNavigation === navigation { didOpenHostSession(webView) }
         isLoading = false
         refreshNavigationState(webView)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        guard self.webView === webView else { return }
+        if firstNavigation === navigation { didOpenHostSession(webView) }
         handle(error)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard self.webView === webView else { return }
+        if firstNavigation === navigation { didOpenHostSession(webView) }
         handle(error)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard self.webView === webView else { return }
+        didOpenHostSession(webView)
         if let initialURL { webView.load(URLRequest(url: initialURL)) }
     }
 
@@ -482,8 +580,9 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             completionHandler(nil)
             return
         }
+        let healthFile = frame.isMainFrame && HealthImportPage.matches(webView.url)
         let picker = UIDocumentPickerViewController(
-            forOpeningContentTypes: [.image, .movie, .audio, .data],
+            forOpeningContentTypes: healthFile ? [.zip, .xml] : [.image, .movie, .audio, .data],
             asCopy: true
         )
         picker.allowsMultipleSelection = parameters.allowsMultipleSelection
