@@ -80,11 +80,19 @@ final class EditorTests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
         let input = "hsl(120 100% 50% / 0.5)"
         field.typeText(input)
-        let result = app.descendants(matching: .any)["color.value.HEX"].firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 20))
-        let correct = NSPredicate(format: "label == %@ OR value == %@", "#00ff0080", "#00ff0080")
-        let converted = XCTNSPredicateExpectation(predicate: correct, object: result)
-        XCTAssertEqual(XCTWaiter.wait(for: [converted], timeout: 5), .completed, "HEX 行必须保留透明度")
+        // 先核对输入，再检查重新生成的转换行。真机和繁忙的模拟器都可能延迟刷新辅助功能树。
+        let typed = NSPredicate(format: "identifier == %@ AND value == %@", "color.input", input)
+        XCTAssertTrue(app.textFields.matching(typed).firstMatch.waitForExistence(timeout: 20),
+                      "应保留 HSL 原文，实际输入为 \(field.value as? String ?? "空")")
+        let expected = "#00ff0080"
+        let correct = NSPredicate(format: "identifier == %@ AND (label == %@ OR value == %@)",
+                                  "color.value.HEX", expected, expected)
+        let converted = app.descendants(matching: .any).matching(correct).firstMatch
+        guard converted.waitForExistence(timeout: 20) else {
+            let result = app.descendants(matching: .any)["color.value.HEX"].firstMatch
+            guard result.exists else { return XCTFail("缺少 HEX 转换行") }
+            return XCTFail("HEX 行必须保留透明度，实际为 \(result.label) / \(result.value as? String ?? "空")")
+        }
         XCTAssertEqual(field.value as? String, input)
     }
 

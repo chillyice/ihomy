@@ -729,7 +729,11 @@ def compact_game_header(browser, mode, label, session, sandbox):
             return {ok, width:innerWidth, boxes}
         }"""
         try:
-            page.wait_for_function("() => (" + geometry + ")().ok", timeout=6000)
+            # 独立小屏会话需要冷加载路由。先等字体和按钮可见，再给布局单独的 6 秒。
+            page.wait_for_function("""() => document.fonts.status === 'loaded' &&
+                document.querySelector('.gs-head .chat-float-ball.in-toolbar')?.offsetWidth > 0""",
+                polling=100, timeout=30000)
+            page.wait_for_function("() => (" + geometry + ")().ok", polling=100, timeout=6000)
         except Exception:
             print(mode, label, "compact header", page.evaluate(geometry), flush=True)
             raise

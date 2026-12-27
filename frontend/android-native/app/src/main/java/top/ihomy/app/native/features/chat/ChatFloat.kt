@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -54,6 +55,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -105,6 +108,7 @@ private const val DOCK_ZONE = 72f
 
 /** 当前聊天控制器(悬浮/全局宿主注入);页面单独使用时为 null,由页面自己创建控制器 */
 val LocalChatController = compositionLocalOf<ChatController?> { null }
+internal val LocalGameChatSlot = compositionLocalOf<MutableState<GameChatSlot?>?> { null }
 
 /**
  * 当前挂载中的全局聊天控制器。宿主与 /chat 页既可被内容槽包在同一个组合里
@@ -376,8 +380,18 @@ fun ChatGlobalHost(
         if (notifyMsg === current) notifyMsg = null
     }
 
-    CompositionLocalProvider(LocalChatController provides controller) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    // 同一个原生按钮跟随游戏标题栏；用户主动拖开后，本局不再吸附。
+    val gameSlot = remember(controller, routePath, show) { mutableStateOf<GameChatSlot?>(null) }
+    var detached by remember(gameSlot) { mutableStateOf(false) }
+    val docked = show && immersive && !detached && isGameChatPath(routePath)
+    var hostOrigin by remember { mutableStateOf(Offset.Zero) }
+    CompositionLocalProvider(
+        LocalChatController provides controller,
+        LocalGameChatSlot provides if (docked) gameSlot else null,
+    ) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().onGloballyPositioned {
+        hostOrigin = it.positionInWindow()
+    }) {
         content()
         val maxW = maxWidth.value
         val maxH = maxHeight.value
@@ -500,11 +514,15 @@ fun ChatGlobalHost(
                 palette.brand.copy(alpha = 0.92f)
             }
             val ballInk = if (palette.isWarm) Color(0xFFFFF6E5) else palette.brandText
-            val curBallX = ballX.coerceIn(0f, max(0f, maxW - BALL_SIZE))
+            val dock = if (docked) gameSlot.value else null
+            val side = dock?.let { it.side / densityScale } ?: BALL_SIZE
+            val curBallX = dock?.let { (it.x - hostOrigin.x) / densityScale }
+                ?: ballX.coerceIn(0f, max(0f, maxW - BALL_SIZE))
             // 初始位置与旋转后的历史位置都避开系统导航手势和应用底栏，拖动中仍允许进入移除区。
             val maxBallY = if (dockActive) maxH - BALL_SIZE else
                 maxH - BALL_SIZE - bottomInset - if (!isTablet && !immersive) 60f else 0f
-            val curBallY = ballY.coerceIn(topInset, max(topInset, maxBallY))
+            val curBallY = dock?.let { (it.y - hostOrigin.y) / densityScale }
+                ?: ballY.coerceIn(topInset, max(topInset, maxBallY))
             val unread = controller?.totalUnread ?: 0L
             val badge = if (unread > 99) "99+" else if (unread > 0) unread.toString() else ""
             val assistantEligible = controller?.assistantEligible == true
@@ -514,10 +532,10 @@ fun ChatGlobalHost(
                 else -> "聊天室"
             }
 
-            Box(
+            if (dock != GameChatSlot.Hidden && (dock == null || interactiveBall)) Box(
                 modifier = Modifier
                     .offset(x = curBallX.dp, y = curBallY.dp)
-                    .size(BALL_SIZE.dp)
+                    .size(side.dp)
                     .alpha(if (expanded && holdActive) 0f else 1f),
             ) {
                 val pointerModifier = if (interactiveBall) {
@@ -582,6 +600,14 @@ fun ChatGlobalHost(
                                             } else {
                                                 dragging = true
                                                 holdJob?.cancel()
+                                                if (docked) {
+                                                    // 从手指按下的标题栏开始拖动，不能跳回上次保存的浮球位置。
+                                                    gameSlot.value?.let {
+                                                        ballX = (it.x + it.side / 2f - hostOrigin.x) / densityScale - BALL_SIZE / 2f
+                                                        ballY = (it.y + it.side / 2f - hostOrigin.y) / densityScale - BALL_SIZE / 2f
+                                                    }
+                                                    detached = true
+                                                }
                                                 dockActive = true
                                                 dockOver = false
                                             }
@@ -614,7 +640,7 @@ fun ChatGlobalHost(
                     modifier = Modifier
                         .fillMaxSize()
                         .shadow(
-                            elevation = if (isTablet) 10.dp else 8.dp,
+                            elevation = if (dock != null) 2.dp else if (isTablet) 10.dp else 8.dp,
                             shape = ballShape,
                             clip = false,
                             ambientColor = Color(0x552A241C),
@@ -649,7 +675,7 @@ fun ChatGlobalHost(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .offset(x = 4.dp, y = (-4).dp)
+                            .offset(x = if (dock == null) 4.dp else 2.dp, y = (-4).dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(palette.danger)
                             .height(18.dp)
