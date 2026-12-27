@@ -279,6 +279,8 @@ private struct MobileDestinationChrome: ViewModifier {
         } else {
             content
                 .toolbar(standalone ? .hidden : .automatic, for: .navigationBar, .tabBar)
+                // 平板子页已在导航栏内显示标题。大标题会重复绘制，且在首帧覆盖首行工具栏。
+                .navigationBarTitleDisplayMode(.inline)
         }
     }
 }

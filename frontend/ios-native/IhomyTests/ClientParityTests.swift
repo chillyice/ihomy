@@ -93,10 +93,10 @@ final class ClientParityTests: XCTestCase {
     }
 
     func testLightingQuietRoutesAndLocalPreferences() {
-        for path in ["/games/abc", "/cinema/18?ep=12", "/diary/book/1", "/tools/gba", "/blog/2", "/kitchen/recipe/9"] {
+        for path in ["/games/abc", "/cinema/18?ep=12", "/diary/book/1", "/tools/gba", "/tools/color", "/tools/color/?value=red", "/blog/2", "/kitchen/recipe/9"] {
             XCTAssertFalse(NativeLighting.visible(on: path), path)
         }
-        for path in ["/", "/blog", "/weather", "/settings?tab=light", "/kitchen/recipe/new"] {
+        for path in ["/", "/blog", "/weather", "/settings?tab=light", "/tools/unit", "/kitchen/recipe/new"] {
             XCTAssertTrue(NativeLighting.visible(on: path), path)
         }
         let prefs = SettingsLightPrefs(dictionary: ["lampIdleMinutes": 500, "lampBrightness": -10, "glassEnabled": false])

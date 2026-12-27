@@ -119,7 +119,7 @@ struct ColorToolView: View {
 
     @ViewBuilder
     private func content(_ color: ToolsRGBAColor) -> some View {
-        let twoColumns = !env.layout.isMobileLayout && UIScreen.main.bounds.width > 900
+        let twoColumns = !env.layout.isMobileLayout && env.layout.size.width > 900
         let columns = twoColumns
             ? [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)]
             : [GridItem(.flexible(), spacing: 16, alignment: .top)]

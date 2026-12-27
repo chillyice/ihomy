@@ -69,6 +69,9 @@ def open_browser_context(browser, base, mode, theme, session):
                               locale="zh-CN", timezone_id="Asia/Shanghai", device_scale_factor=1,
                               color_scheme="dark" if shade == "dusk" else "light", storage_state={"cookies": [], "origins": [origin]},
                               service_workers="block", accept_downloads=False)
+    # WebKit 无头环境将触屏报告成一个触点。桌面 UA 的 iPadOS 需要真实的多点触控特征。
+    if form == "ipad":
+        ctx.add_init_script("if(navigator.maxTouchPoints<2)Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5})")
     # 登录由 urllib 完成，浏览器要拿到与 AuthCookie.attach 一致的文件访问凭据。
     # 只允许当前回环实例，匿名批次不写。图片请求本身没有 Bearer 头。
     if session.get("token"):
@@ -221,6 +224,15 @@ CONTENT_PROBES = {
     "games-guandan": card_entry("gu", "掼蛋", "Guandan"),
     "games-baohuang": card_entry("bh", "保皇", "Bao Huang"),
     "games-gouji": card_entry("gj", "够级", "Gou Ji"),
+    "tools-color": """() => {
+        const sample = document.querySelector('.tb-left .color-swatch');
+        const panes = [...document.querySelectorAll('.color-grid .color-pane')];
+        if (!sample || !sample.offsetWidth || panes.length !== 2 || document.querySelector('.sun-light-layer')) return false;
+        const [left, right] = panes.map(e => e.getBoundingClientRect());
+        const wide = matchMedia('(min-width: 901px)').matches;
+        return getComputedStyle(sample).backgroundColor === 'rgb(79, 140, 255)' &&
+            (wide ? Math.abs(left.top - right.top) < 2 && left.right <= right.left : left.bottom <= right.top);
+    }""",
     "tools-mindmap": """() => {
         const title = document.querySelector('.mm-card .mm-card-title');
         return title?.offsetWidth > 0 && !!title.textContent.trim();
@@ -255,8 +267,24 @@ CONTENT_PROBES = {
     }""",
     "games-embed-space-cadet": """() => {
         const doc = document.querySelector('.wg-frame')?.contentDocument;
-        return doc?.defaultView?.Module?.calledRun === true && doc.getElementById('status')?.hidden === true &&
-            doc.getElementById('canvas')?.width > 0 && doc.getElementById('canvas')?.offsetWidth > 40;
+        if (document.querySelector('.wg-cover')) return false;
+        const canvas = doc?.getElementById('canvas');
+        if (!canvas?.hasAttribute('width') || !canvas.hasAttribute('height') || canvas.offsetWidth <= 40 ||
+            !doc.getElementById('status')?.hidden || doc.defaultView?.Module?.calledRun !== true) return false;
+        const sample = doc.createElement('canvas');
+        sample.width = 16;
+        sample.height = 12;
+        const ctx = sample.getContext('2d');
+        if (!ctx) return false;
+        ctx.drawImage(canvas, 0, 0, 16, 12);
+        const rgba = ctx.getImageData(0, 0, 16, 12).data;
+        let bright = 0, dark = 0;
+        for (let i = 0; i < rgba.length; i += 4) {
+            const value = Math.max(rgba[i], rgba[i + 1], rgba[i + 2]);
+            if (value >= 70) bright++;
+            if (value <= 45) dark++;
+        }
+        return bright >= 4 && dark >= 4;
     }""",
     "games-embed-bubble": """() => {
         return document.querySelector('.bb-home .bb-main')?.offsetWidth > 40;
@@ -326,6 +354,19 @@ def review(context, base, mode, label, path, output):
             pass
         page.wait_for_timeout(650)
         page.evaluate("document.fonts.ready")
+        if label == "kada":
+            # 该产品独立记忆颜色，使用真实开关校验主题，而非靠切换系统偏好。
+            target = "light" if mode.endswith("-dawn") else "dark"
+            toggle = page.locator(".kada .kicon-btn[aria-pressed]")
+            if page.locator(".kada").get_attribute("data-crt") != target:
+                toggle.click()
+            page.wait_for_function(
+                """target => document.querySelector('.kada')?.dataset.crt === target &&
+                document.querySelector('.kada .kicon-btn')?.getAttribute('aria-pressed') === String(target === 'light') &&
+                document.querySelector('.khero-title')?.offsetWidth &&
+                document.querySelector('.khero a.kbtn-primary[download]')?.offsetWidth &&
+                document.querySelectorAll('.kstat').length === 4""", arg=target)
+            page.wait_for_timeout(400)
         if label in CONTENT_PROBES:
             try:
                 page.wait_for_function(CONTENT_PROBES[label], timeout=45000)

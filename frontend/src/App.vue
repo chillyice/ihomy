@@ -317,7 +317,8 @@ onBeforeUnmount(() => {
 // 全局光影状态:在 App.vue 创建实例,provide 给 SunLightLayer(渲染)和 AppSidebar(控制台灯)
 const sunLight = useSunLight(
   () => !userStore.isPureOps,
-  () => lightAvailable.value && !quietContentRoute(route.path) && !immersive.value,
+  // 色卡与渐变必须显示实际颜色。仅在当前页停用光影，不改用户偏好或屏保策略。
+  () => lightAvailable.value && route.name !== 'ColorTool' && !quietContentRoute(route.path) && !immersive.value,
 )
 let stopRotation
 onMounted(() => {

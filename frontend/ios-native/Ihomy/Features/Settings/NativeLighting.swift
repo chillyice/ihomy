@@ -39,7 +39,7 @@ struct NativeLighting: View {
         switch first {
         case "games", "cinema": return parts.count <= 1
         case "diary": return !clean.hasPrefix("/diary/book/")
-        case "tools": return parts.count < 2 || !["gba", "light-lab"].contains(String(parts[1]))
+        case "tools": return parts.count < 2 || !["gba", "light-lab", "color"].contains(String(parts[1]))
         case "blog": return parts.count != 2 || parts.last == "edit" || parts.last == "new"
         case "kitchen": return parts.count != 3 || parts[1] != "recipe" || parts.last == "edit" || parts.last == "new"
         case "chat", "vault", "ops", "kada", "bit-pouch", "wallpaper": return false
