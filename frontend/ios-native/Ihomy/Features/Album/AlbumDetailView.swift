@@ -83,6 +83,7 @@ struct AlbumDetailView: View {
     @State private var coverUploading = false
     @State private var pickerMode: AlbumPickerMode = .photos
     @State private var showPicker = false
+    @State private var pickerTarget = ""
     @State private var pickedItems: [PhotosPickerItem] = []
     @State private var activeCover: AlbumDetailCover?
     @State private var viewerIndex = 0
@@ -159,7 +160,9 @@ struct AlbumDetailView: View {
     private var publicAccess: Bool { sharedView || !loggedIn || !token.isEmpty }
     private var albumVisibility: String { album?.normalizedVisibility ?? "PUBLIC" }
     private var isMapped: Bool { album?.sourceDeviceId != nil }
-    private var canSharePhotos: Bool { AlbumAccess.canSharePhotos(visibility: albumVisibility) }
+    private func canEditPhotoAudience(_ photo: PhotoItem) -> Bool {
+        canManagePhoto(photo) && AlbumAccess.canSharePhotos(visibility: albumVisibility) && photo.visibility?.uppercased() != "PRIVATE"
+    }
     private var shareBase: String {
         guard albumVisibility == "PUBLIC" else { return "" }
         return AlbumShareLink.base(token: album?.shareToken)
@@ -291,7 +294,8 @@ struct AlbumDetailView: View {
             isPresented: $showPicker,
             selection: $pickedItems,
             maxSelectionCount: pickerMode == .cover ? 1 : nil,
-            matching: pickerMode == .cover ? PHPickerFilter.images : PHPickerFilter.any(of: [.images, .videos]),
+            // 单张上传没有同请求、同名的静态图搭档，独立视频会得到空的成功响应。
+            matching: PHPickerFilter.images,
             photoLibrary: .shared()
         )
         .sheet(item: $activeSheet) { sheet in
@@ -546,7 +550,7 @@ struct AlbumDetailView: View {
                             toggleSelect()
                         }
                     }
-                    if albumVisibility == "PUBLIC", !(album.shareToken ?? "").isEmpty {
+                    if !shareBase.isEmpty {
                         hButton("分享", palette: palette) {
                             copyAlbumShare()
                         }
@@ -576,7 +580,7 @@ struct AlbumDetailView: View {
     private func mobileMoreMenu(_ album: AlbumEntity, palette: ThemePalette) -> some View {
         let showCover = canManageAlbum
         let showSelect = canSelectContent
-        let showShare = albumVisibility == "PUBLIC" && !(album.shareToken ?? "").isEmpty
+        let showShare = !shareBase.isEmpty
         if showCover || showSelect || showShare {
             Menu {
                 if showCover {
@@ -1070,7 +1074,7 @@ struct AlbumDetailView: View {
                         openAiCaption(photo)
                     }
                 }
-                if canManagePhoto(photo) && canSharePhotos {
+                if canEditPhotoAudience(photo) {
                     hoverChip(icon: "square.and.arrow.up", title: "分享") {
                         swallowNextTap()
                         openPhotoAudience(photo)
@@ -1307,7 +1311,7 @@ struct AlbumDetailView: View {
     }
 
     private func handlePhotoLongPress(_ photo: PhotoItem) {
-        guard mobile, !readOnly, !selectMode else { return }
+        guard mobile, !isMapped, !readOnly, !selectMode else { return }
         UISelectionFeedbackGenerator().selectionChanged()
         swallowUntil = Date().addingTimeInterval(0.7)
         selectMode = true
@@ -1556,7 +1560,7 @@ struct AlbumDetailView: View {
     // MARK: - 照片分享范围(亲友圈)
 
     private func openPhotoAudience(_ photo: PhotoItem) {
-        guard canManagePhoto(photo) && canSharePhotos else { return }
+        guard canEditPhotoAudience(photo) else { return }
         photoAudiencePhotoId = photo.id
         photoAudienceLoading = true
         audienceError = nil
@@ -1564,13 +1568,14 @@ struct AlbumDetailView: View {
         let store = photoShare
         Task {
             await store.load(env: env, contentId: photo.id, type: "photo", applyDefaults: false)
-            photoAudienceLoading = false
+            if photoAudiencePhotoId == photo.id { photoAudienceLoading = false }
         }
     }
 
     @MainActor
     private func savePhotoAudience() async {
-        guard !photoAudienceSaving, let id = photoAudiencePhotoId else { return }
+        guard !photoAudienceSaving, !photoAudienceLoading, photoShare.canShare, let id = photoAudiencePhotoId,
+              let photo = photos.first(where: { $0.id == id }), canEditPhotoAudience(photo) else { return }
         photoAudienceSaving = true
         audienceError = nil
         defer { photoAudienceSaving = false }
@@ -1644,6 +1649,7 @@ struct AlbumDetailView: View {
         guard canManageAlbum, !coverUploading else { return }
         pickerMode = .cover
         pickedItems = []
+        pickerTarget = taskKey
         showPicker = true
     }
 
@@ -1651,18 +1657,20 @@ struct AlbumDetailView: View {
         guard canUpload, !uploading else { return }
         pickerMode = .photos
         pickedItems = []
+        pickerTarget = taskKey
         showPicker = true
     }
 
     private func onCapture() {
         guard canTakePhoto, !capturing else { return }
         capturing = true
+        pickerTarget = taskKey
         activeCover = .camera
     }
 
     @MainActor
     private func uploadPhotos(_ items: [PhotosPickerItem]) async {
-        guard !uploading, let id = currentAlbumId, canUpload else {
+        guard !uploading, pickerTarget == taskKey, let id = currentAlbumId, album?.id == id, canUpload else {
             pickedItems = []
             return
         }
@@ -1670,23 +1678,26 @@ struct AlbumDetailView: View {
         let generation = env.session.sessionGeneration
         uploadedCount = 0
         defer {
-            uploading = false
-            pickedItems = []
+            if generation == env.session.sessionGeneration, album?.id == id {
+                uploading = false
+                pickedItems = []
+            }
         }
         // 普通上传没有按内容去重契约。逐张确认，结果不明时停止并由用户核对。
         for item in items {
-            guard generation == env.session.sessionGeneration, id == currentAlbumId else { return }
+            guard generation == env.session.sessionGeneration, id == album?.id, canUpload else { return }
             guard let file = await multipartFile(from: item, field: "files", prefix: "photo") else {
+                guard generation == env.session.sessionGeneration, id == album?.id else { return }
                 toast.show("已上传 \(uploadedCount) 张，下一张无法读取，请重新选择。", style: .error)
                 break
             }
-            guard generation == env.session.sessionGeneration, id == currentAlbumId else { return }
+            guard generation == env.session.sessionGeneration, id == album?.id, canUpload else { return }
             do {
-                try await env.api.uploadVoid("/album/\(id)/photos", files: [file])
-                guard generation == env.session.sessionGeneration else { return }
+                try await AlbumUploadReceipt.upload(file, albumId: id, api: env.api)
+                guard generation == env.session.sessionGeneration, id == album?.id else { return }
                 uploadedCount += 1
             } catch {
-                guard generation == env.session.sessionGeneration else { return }
+                guard generation == env.session.sessionGeneration, id == album?.id else { return }
                 toast.show("已确认 \(uploadedCount) 张，请核对相册后再上传剩余照片。\(apiMessage(error))", style: .error)
                 break
             }
@@ -1697,22 +1708,28 @@ struct AlbumDetailView: View {
 
     @MainActor
     private func uploadCover(_ item: PhotosPickerItem) async {
-        guard !coverUploading, let id = currentAlbumId, canManageAlbum else {
+        guard !coverUploading, pickerTarget == taskKey, let id = currentAlbumId, album?.id == id, canManageAlbum else {
             pickedItems = []
             return
         }
+        let generation = env.session.sessionGeneration
         coverUploading = true
         defer {
-            coverUploading = false
-            pickedItems = []
-            pickerMode = .photos
+            if generation == env.session.sessionGeneration, album?.id == id {
+                coverUploading = false
+                pickedItems = []
+                pickerMode = .photos
+            }
         }
         guard let file = await multipartFile(from: item, field: "file", prefix: "cover") else {
+            guard generation == env.session.sessionGeneration, id == album?.id else { return }
             toast.show("上传失败", style: .error)
             return
         }
+        guard generation == env.session.sessionGeneration, album?.id == id, canManageAlbum else { return }
         do {
             try await env.api.uploadVoid("/album/\(id)/cover", files: [file])
+            guard generation == env.session.sessionGeneration, album?.id == id else { return }
             toast.show("保存成功", style: .success)
             await load()
         } catch {
@@ -1722,8 +1739,12 @@ struct AlbumDetailView: View {
 
     @MainActor
     private func uploadCaptured(_ image: UIImage) async {
-        defer { capturing = false }
-        guard let id = currentAlbumId, let jpeg = image.jpegData(compressionQuality: 0.85) else {
+        let generation = env.session.sessionGeneration
+        defer {
+            if generation == env.session.sessionGeneration, currentAlbumId == album?.id { capturing = false }
+        }
+        guard pickerTarget == taskKey, canTakePhoto, let id = currentAlbumId, album?.id == id,
+              let jpeg = image.jpegData(compressionQuality: 0.85) else {
             toast.show("拍照上传没有成功，请再试一次", style: .error)
             return
         }
@@ -1734,20 +1755,21 @@ struct AlbumDetailView: View {
             data: jpeg
         )
         do {
-            try await env.api.uploadVoid("/album/\(id)/photos", files: [file])
+            try await AlbumUploadReceipt.upload(file, albumId: id, api: env.api)
+            guard generation == env.session.sessionGeneration, id == album?.id else { return }
             toast.show("上传成功", style: .success)
-            await load()
         } catch {
-            toast.show("拍照上传没有成功，请再试一次", style: .error)
+            guard generation == env.session.sessionGeneration, id == album?.id else { return }
+            toast.show("未确认上传，请先核对相册。\(apiMessage(error))", style: .error)
         }
+        await load()
     }
 
     private func multipartFile(from item: PhotosPickerItem, field: String, prefix: String) async -> MultipartFile? {
-        guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
-        let type = item.supportedContentTypes.first(where: { $0.conforms(to: .image) || $0.conforms(to: .movie) })
-            ?? item.supportedContentTypes.first
-        let ext = type?.preferredFilenameExtension ?? "jpg"
-        let mime = type?.preferredMIMEType ?? "application/octet-stream"
+        guard let type = item.supportedContentTypes.first(where: { $0.conforms(to: .image) }),
+              let data = try? await item.loadTransferable(type: Data.self), !data.isEmpty else { return nil }
+        let ext = type.preferredFilenameExtension ?? "jpg"
+        let mime = type.preferredMIMEType ?? "image/jpeg"
         return MultipartFile(
             field: field,
             filename: "\(prefix)-\(UUID().uuidString).\(ext)",
@@ -1773,6 +1795,7 @@ struct AlbumDetailView: View {
         activeCover = nil
         activeSheet = nil
         showPicker = false
+        pickerTarget = ""
         pickedItems = []
         uploading = false
         capturing = false
@@ -1788,6 +1811,7 @@ struct AlbumDetailView: View {
         moveLoading = false
         moveMoving = false
         moveError = nil
+        photoAudiencePhotoId = nil
         photoAudienceLoading = false
         photoAudienceSaving = false
         audienceError = nil
@@ -2086,7 +2110,7 @@ struct AlbumDetailView: View {
                 AlbumPhotoViewer(
                     photos: $photos,
                     initialIndex: viewerIndex,
-                    shareBase: shareBase,
+                    shareOf: { AlbumShareLink.destination(album: album, photo: $0, sharedLink: !token.isEmpty) },
                     publicAccess: publicAccess,
                     canDelete: { canManagePhoto($0) },
                     onDelete: { target in await deletePhotoFromViewer(target) },

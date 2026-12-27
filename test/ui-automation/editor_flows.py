@@ -15,7 +15,7 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet,settings-health,games-huarong,games-2048")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet,settings-health,games-huarong,games-2048,games-tetris")
 ROUTES["settings-health"] = "/settings/health/import"
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
@@ -349,8 +349,18 @@ def account_and_budget(page, sandbox, expect):
         save.click()
         retry = sandbox.held(page, "PUT", action, 2)
         assert retry.request.post_data_json == data
+        if not account:
+            # 写已成功，只让管理列表的无月份 GET 失败一次。当月预算应能独立刷新。
+            page.route(sandbox.base + "/api/book/budget", lambda route: route.fulfill(
+                json={"code": 500, "message": "QA unavailable", "data": None}), times=1)
         reply(retry)
         expect(money).not_to_be_visible()
+        if not account:
+            refresh = manager.locator(".el-empty button")
+            expect(refresh).to_be_visible()
+            refresh.click()
+            expect(row).to_be_visible()
+            assert sandbox.actions.count(("PUT", action)) == 2
         manager.locator(".el-dialog__footer button").last.click()
         expect(manager).not_to_be_visible()
 
@@ -581,8 +591,66 @@ def slide_puzzle(page, sandbox, expect):
     expect(page.locator(".hr-stats dd").last).to_have_text("4")
 
 
+def game_chat(page, sandbox, expect):
+    # 标题内的聊天入口不可遮挡棋盘。轻触展开再收起时，游戏区高度和用户的浮窗偏好都不应变化。
+    ball = page.locator(".gs-chat-slot .chat-float-ball")
+    expect(ball).to_be_visible()
+    area = page.locator(".gs-body")
+    before = area.bounding_box()
+    button = ball.bounding_box()
+    assert button["x"] >= 0 and button["x"] + button["width"] <= page.viewport_size["width"] + 1
+    assert (button["y"] + button["height"] <= before["y"] + 1 or
+            button["x"] + button["width"] <= before["x"] + 1)
+    ball.tap() if sandbox.form not in ("desktop", "mac") else ball.click()
+    close = page.locator(".float-head-actions .el-button:visible").last
+    expect(close).to_be_visible()
+    assert abs(area.bounding_box()["height"] - before["height"]) < 2
+    close.click()
+    expect(ball).to_be_visible()
+
+
+def falling_blocks(page, sandbox, expect):
+    # 验证 200 个格子、暂存、一次落定及暂停后恢复。随机出块不参与断言。
+    board = page.locator(".tt-board")
+    pad = page.locator(".tt-pad")
+    expect(board).to_be_visible()
+    expect(board.locator(".tt-cell")).to_have_count(200)
+    buttons = pad.locator("button")
+    expect(buttons).to_have_count(6)
+    assert pad.evaluate("""el => {
+        const board = document.querySelector('.tt-board-wrap').getBoundingClientRect()
+        return [...el.querySelectorAll('button')].every(b => {
+            const r = b.getBoundingClientRect()
+            return r.width > 0 && r.height > 0 && (board.bottom <= r.top + 1 || board.right <= r.left + 1) &&
+                b.contains(document.elementFromPoint(r.left+r.width/2, r.top+r.height/2))
+        })
+    }""")
+    # 桌面复制快捷键与输入法确认不可触发暂存和落定。
+    key = "ihomy:games:tetris:state:v1"
+    page.keyboard.press("Control+c")
+    assert page.evaluate("""() => document.dispatchEvent(new KeyboardEvent('keydown', {
+        key: ' ', isComposing: true, cancelable: true }))""")
+    first = page.locator(".tt-box").first
+    tile = first.locator('.tt-mini-cell[class*=" tt-"]')
+    expect(tile).to_have_count(0)
+    buttons.last.click()
+    expect(tile).to_have_count(4)
+    pad.locator(".tt-drop").click()
+    pause = page.locator(".tt-meta-actions button:visible, .tt-shell .gs-actions button:visible").first
+    pause.click()
+    expect(page.locator(".tt-overlay")).to_be_visible()
+    saved = page.evaluate("k => JSON.parse(localStorage[k])", key)
+    assert saved["paused"] and saved["game"]["hold"] and saved["game"]["clearSeq"] >= 1
+    page.reload(wait_until="domcontentloaded")
+    expect(page.locator(".tt-overlay")).to_be_visible()
+    expect(tile).to_have_count(4)
+    page.locator(".tt-overlay button").click()
+    expect(page.locator(".tt-overlay")).not_to_be_visible()
+
+
 def number_tiles(page, sandbox, expect):
     check_board(page, "games-2048", ".bf-shell .gs-new-game")
+    game_chat(page, sandbox, expect)
     key = "ihomy:games:2048:state:v1"
 
     def state():
@@ -1074,7 +1142,7 @@ def run(args):
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
               "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d, "app": install, "settings-profile": profile,
               "games-embed-space-cadet": embedded_display, "settings-health": health_import,
-              "games-huarong": slide_puzzle, "games-2048": number_tiles}
+              "games-huarong": slide_puzzle, "games-2048": number_tiles, "games-tetris": falling_blocks}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")

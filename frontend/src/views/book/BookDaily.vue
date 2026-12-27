@@ -253,7 +253,7 @@
     </el-dialog>
 
     <!-- 账户管理:改完账户回来刷新余额条(明细里的账户名不随账户改名回填,下次加载生效) -->
-    <AccountManagerDialog v-model:visible="accountMgrVisible" @saved="loadAccounts" />
+    <AccountManagerDialog v-model:visible="accountMgrVisible" @saved="load" />
 
     <!-- CSV 导入 / 周期账目:导入或自动生成都会新增流水,关窗后重拉本月明细与账户 -->
     <ImportDialog v-model:visible="importVisible" @saved="load" />
@@ -311,7 +311,7 @@ const CATEGORIES = BOOK_CATEGORIES
 
 const { t } = useI18n()
 const userStore = useUserStore()
-const { loading, loadedMonth, records, stats, accounts, budgetData, load, loadBudget, loadAccounts } = useBookMonth(
+const { loading, loadedMonth, records, stats, accounts, budgetData, load, loadBudget } = useBookMonth(
   () => props.month,
   () => userStore.isLoggedIn,
   bookApi,

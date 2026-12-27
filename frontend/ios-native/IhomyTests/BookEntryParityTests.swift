@@ -23,6 +23,8 @@ final class BookEntryParityTests: XCTestCase {
         XCTAssertNil(BookEntryMoney.step("", delta: -10))
         XCTAssertNil(BookEntryMoney.step("0.01", delta: -10))
         XCTAssertNil(BookEntryMoney.step("-10", delta: 10))
+        XCTAssertNil(BookEntryMoney.step("abc", delta: 100))
+        XCTAssertNil(BookEntryMoney.step("1.234", delta: 100))
         XCTAssertNil(BookEntryMoney.step("99999990.00", delta: 10))
     }
 
@@ -46,6 +48,28 @@ final class BookEntryParityTests: XCTestCase {
         XCTAssertEqual(try encoded(account)["institution"] as? String, "")
         XCTAssertEqual(try encoded(account)["note"] as? String, "")
         XCTAssertEqual(try encoded(budget)["note"] as? String, "")
+    }
+
+    func testRecordEditCanUnlinkAnAccountOrOneSideOfATransfer() throws {
+        var form = BookRequest(type: "EXPENSE", amount: 12.35)
+        let create = try encoded(form)
+        XCTAssertNil(create["accountId"])
+        XCTAssertNil(create["fromAccountId"])
+        XCTAssertNil(create["toAccountId"])
+        form.editing = true
+        let unlinked = try encoded(form)
+        XCTAssertTrue(unlinked["accountId"] is NSNull)
+        XCTAssertNil(unlinked["editing"])
+        form.type = "TRANSFER"
+        form.toAccountId = 72
+        let inbound = try encoded(form)
+        XCTAssertTrue(inbound["fromAccountId"] is NSNull)
+        XCTAssertEqual(inbound["toAccountId"] as? Int, 72)
+        form.fromAccountId = 73
+        form.toAccountId = nil
+        let outbound = try encoded(form)
+        XCTAssertEqual(outbound["fromAccountId"] as? Int, 73)
+        XCTAssertTrue(outbound["toAccountId"] is NSNull)
     }
 
     func testRecurringEditClearsOptionalFieldsButCreationOmitsThem() throws {

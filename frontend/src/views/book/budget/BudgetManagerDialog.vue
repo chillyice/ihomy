@@ -3,10 +3,14 @@
   <el-dialog v-model="dialogVisible" append-to-body width="min(560px, 94vw)" :title="$t('book.budget.manageTitle')">
     <div class="bdg-bar">
       <span class="bdg-count">{{ $t('book.budget.count', { n: rows.length }) }}</span>
-      <el-button type="primary" size="small" @click="openEditor()">{{ $t('book.budget.add') }}</el-button>
+      <el-button type="primary" size="small" :disabled="loading || failed" @click="openEditor()">{{ $t('book.budget.add') }}</el-button>
     </div>
 
-    <BookManagerRows v-if="isMobile && rows.length" v-loading="loading" :rows="rows" @edit="openEditor" @delete="onDel">
+    <el-empty v-if="failed" :description="$t('common.loadFailed')">
+      <el-button :loading="loading" @click="load">{{ $t('common.retry') }}</el-button>
+    </el-empty>
+    <el-empty v-else-if="loading && !rows.length" :description="$t('common.loading')" />
+    <BookManagerRows v-else-if="isMobile && rows.length" v-loading="loading" :rows="rows" @edit="openEditor" @delete="onDel">
       <template #title="{ row }">{{ row.category }}</template>
       <template #amount="{ row }">¥{{ money(row.amount) }}</template>
     </BookManagerRows>
@@ -80,7 +84,8 @@
 
 <script setup>
 // 预算管理:列表只展示额度,当月已花/超支在记账本页的预算卡里看
-import { computed, reactive, ref, watch } from 'vue'
+import { reactive, ref } from 'vue'
+import { useBookManager } from '../useBookManager'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Edit, Delete } from '@element-plus/icons-vue'
@@ -100,28 +105,14 @@ const emit = defineEmits(['update:visible', 'saved'])
 
 const { t } = useI18n()
 const { isMobile } = useDevice()
-const loading = ref(false)
 const saving = ref(false)
-const rows = ref([])
 const editor = reactive({ visible: false, form: {} })
 
-const dialogVisible = computed({
-  get: () => props.visible,
-  set: (v) => emit('update:visible', v),
-})
+const { dialogVisible, rows, loading, failed, load, saved } = useBookManager(props, emit, async () => ({
+  rows: (await bookApi.budget())?.items,
+}))
 
 const money = (v) => formatYuan(v)
-
-const load = async () => {
-  loading.value = true
-  try {
-    // 不带 month:管理弹窗只关心额度本身
-    const data = await bookApi.budget()
-    rows.value = data?.items || []
-  } finally {
-    loading.value = false
-  }
-}
 
 const openEditor = (row) => {
   editor.visible = true
@@ -143,8 +134,7 @@ const onSave = async () => {
     else await bookApi.createBudget(data)
     ElMessage.success(t('common.saveSuccess'))
     editor.visible = false
-    await load()
-    emit('saved')
+    await saved()
   } catch {
     // 分类重名时后端返回 400,提示文案由 api/request.js 拦截器原样弹出,这里不再拼一遍
   } finally {
@@ -162,16 +152,8 @@ const onDel = async (row) => {
   }
   await bookApi.removeBudget(row.id)
   ElMessage.success(t('common.deleted'))
-  await load()
-  emit('saved')
+  await saved()
 }
-
-watch(
-  () => props.visible,
-  (v) => {
-    if (v) load()
-  },
-)
 </script>
 
 <style scoped>

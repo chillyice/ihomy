@@ -322,10 +322,13 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     private var currentGeneration: Int?
     private var preparation: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
+    private var editorPaint: Task<Void, Never>?
     private var firstNavigation: WKNavigation?
 
     func cancelPreparation() {
         firstNavigation = nil
+        editorPaint?.cancel()
+        editorPaint = nil
         isPreparingSlowly = false
         preparation?.cancel()
         preparation = nil
@@ -371,6 +374,9 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         configuration.userContentController.addScriptMessageHandler(
             HostSessionHandler(session: session, theme: theme, owner: self), contentWorld: .page, name: "ihomyHost"
         )
+        if !recovering, EditorFirstPaint.applies(to: url) {
+            configuration.userContentController.addUserScript(EditorFirstPaint.interactionGuard())
+        }
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.overrideUserInterfaceStyle = theme.mode == .dusk ? .dark : .light
         view.navigationDelegate = self
@@ -424,6 +430,9 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             guard let initialTheme, let navigation, session.isLoggedIn else { return }
             self.watchFirstNavigation(navigation, in: view, url: url, session: session,
                                       theme: initialTheme, recovering: recovering)
+            if !recovering, EditorFirstPaint.applies(to: url) {
+                self.watchEditorPaint(view, url: url, session: session, theme: initialTheme)
+            }
         }
     }
 
@@ -444,6 +453,42 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
                                               loggedIn: session.isLoggedIn, retried: recovering) else { return }
             self.watchdog = nil
             await self.start(url: url, session: session, theme: theme, recovering: true)
+        }
+    }
+
+    // 首帧之后不再监控。旧实例、地址、会话或可编辑状态变化，均不能重放这次导航。
+    private func watchEditorPaint(_ view: WKWebView, url: URL, session: SessionStore, theme: ThemeStore) {
+        editorPaint = Task { [weak self, weak view] in
+            var blanks = 0
+            for _ in 0..<12 {
+                do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                guard let self, let view, self.webView === view, !Task.isCancelled,
+                      self.currentScope == session.familyScopeKey,
+                      self.currentGeneration == session.sessionGeneration else { return }
+                guard self.firstNavigation == nil, !view.isLoading, view.window != nil,
+                      view.window?.windowScene?.activationState == .foregroundActive,
+                      !view.bounds.isEmpty, view.url == url else { continue }
+                switch await EditorFirstPaint.inspect(view) {
+                case .painted, .stop: return
+                case .loading: blanks = 0
+                case .blank:
+                    blanks += 1
+                    if blanks < 3 {
+                        view.setNeedsDisplay()
+                        view.scrollView.setNeedsDisplay()
+                        continue
+                    }
+                    guard let icon = await EditorFirstPaint.toolbar(in: view), !icon.isEmpty,
+                          !Task.isCancelled, self.webView === view, view.window?.isKeyWindow == true,
+                          self.currentScope == session.familyScopeKey,
+                          self.currentGeneration == session.sessionGeneration,
+                          WebStartupPolicy.canRecover(requested: url, current: view.url, canGoBack: view.canGoBack,
+                                                      loggedIn: session.isLoggedIn, retried: false) else { return }
+                    self.editorPaint = nil
+                    await self.start(url: url, session: session, theme: theme, recovering: true)
+                    return
+                }
+            }
         }
     }
 

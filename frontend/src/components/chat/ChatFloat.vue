@@ -51,7 +51,7 @@
               :members="roomChatStore.roomMeta?.members || []"
               :my-id="userStore.userInfo?.id"
             />
-            <el-button text circle size="small" @click="collapse">
+            <el-button text circle size="small" :aria-label="$t('common.close')" @click="collapse">
               <el-icon><Close /></el-icon>
             </el-button>
           </span>
@@ -96,7 +96,7 @@
               :members="roomChatStore.roomMeta?.members || []"
               :my-id="userStore.userInfo?.id"
             />
-            <el-button text circle size="small" @click="collapse">
+            <el-button text circle size="small" :aria-label="$t('common.close')" @click="collapse">
               <el-icon><Close /></el-icon>
             </el-button>
           </span>
@@ -113,24 +113,25 @@
         ></div>
       </div>
     </template>
-    <button
-      v-else
-      type="button"
-      class="chat-float-ball"
-      :class="{ pinned: pinnedRoom }"
-      :style="ballStyle"
-      :aria-label="ballBadge ? $t('windowDesk.phone', { count: ballBadge }) : $t('chat.title')"
-      :title="assistant.eligible ? $t('chat.assistant.holdHint') : $t('chat.title')"
-      @contextmenu.prevent
-      @pointerdown="onBallDown"
-      @pointerup="onBallUp"
-      @click="onBallClick"
-    >
-      <el-badge :value="ballBadge" :hidden="!ballBadge" :max="99" class="ball-badge">
-        <span v-if="theme.theme === 'warm'" class="paper-replies" aria-hidden="true"></span>
-        <el-icon v-else :size="22"><ChatDotRound /></el-icon>
-      </el-badge>
-    </button>
+    <Teleport v-if="!expanded || gameChatDock" :to="gameChatDock || 'body'" :disabled="!gameChatDock">
+      <button
+        type="button"
+        class="chat-float-ball"
+        :class="{ pinned: pinnedRoom, 'in-toolbar': !!gameChatDock, 'is-open': expanded }"
+        :style="gameChatDock ? undefined : ballStyle"
+        :aria-label="ballBadge ? $t('windowDesk.phone', { count: ballBadge }) : $t('chat.title')"
+        :title="assistant.eligible ? $t('chat.assistant.holdHint') : $t('chat.title')"
+        @contextmenu.prevent
+        @pointerdown="onBallDown"
+        @pointerup="onBallUp"
+        @click="onBallClick"
+      >
+        <el-badge :value="ballBadge" :hidden="!ballBadge" :max="99" class="ball-badge">
+          <span v-if="theme.theme === 'warm'" class="paper-replies" aria-hidden="true"></span>
+          <el-icon v-else :size="22"><ChatDotRound /></el-icon>
+        </el-badge>
+      </button>
+    </Teleport>
 
     <!-- 房间对局里的最新一句聊天:没有座位头像的游戏(牌桌之外)挂在浮球下面,
          压在游戏区内部、右缘与浮球对齐,不会挤出屏幕 -->
@@ -174,6 +175,7 @@ import { useRoomChatStore } from '@/stores/roomChat'
 import { useFloatsStore } from '@/stores/floats'
 import { useDevice } from '@/composables/useDevice'
 import { useDragResize } from '@/utils/useDragResize'
+import { useGameChatDock } from '@/composables/useGameChatSlot'
 import { haptic } from '@/utils/haptics'
 import { useFloatDelete, FLOAT_DELETE_ZONE } from '@/composables/useFloatDelete'
 import ChatPanel from '@/components/chat/ChatPanel.vue'
@@ -265,6 +267,7 @@ const {
 // 钉住期间不拖不记位置,离开房间自动回到用户自己拖到的位置。
 const PIN_GAP = 12
 const pinnedRoom = computed(() => roomActive.value && !!route.query.room)
+const gameChatDock = useGameChatDock(ball.dragging, pinnedRoom)
 /** 桌布类游戏自己显示房间聊天(麻将座位气泡 / 飞行棋侧栏一条),其他游戏用浮球下面那条 */
 const seatBubbles = computed(() => route.path === '/games/mahjong' || route.path === '/games/ludo')
 const bodyRect = ref(null)
@@ -464,7 +467,9 @@ const onBallDown = (e) => {
   if (e.isPrimary === false || e.button !== 0) return
   ignoreBallClick = false
   if (!pinnedRoom.value) {
-    if (!ball.onDragStart(e)) return
+    // 标题栏按钮比浮球小，真正拖动后以指尖为中心恢复原尺寸。轻点不改变持久位置。
+    const origin = gameChatDock.value ? { x: e.clientX - BALL_SIZE / 2, y: e.clientY - BALL_SIZE / 2 } : null
+    if (!ball.onDragStart(e, origin)) return
     trackToDock(e)
   }
   cancelHold?.()
@@ -794,6 +799,45 @@ html.theme-warm .chat-float-ball:focus-visible {
 html.theme-warm .ball-badge :deep(.el-badge__content.is-fixed) {
   top: -4px;
   right: -5px;
+  transform: none;
+}
+
+/* 单机游戏中按钮随标题栏排版，旋转时仍避开落点。展开面板时保留同样的占位。 */
+.chat-float-ball.in-toolbar {
+  position: relative;
+  flex: none;
+  width: var(--gs-control-h, 32px);
+  height: var(--gs-control-h, 32px);
+  padding: 0;
+  border-radius: var(--gs-radius);
+}
+.chat-float-ball.in-toolbar::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((var(--gs-control-h, 32px) - 44px) / 2)) -2px;
+}
+.chat-float-ball.in-toolbar.is-open {
+  visibility: hidden;
+}
+.chat-float-ball.in-toolbar .ball-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+.chat-float-ball.in-toolbar .paper-replies {
+  flex: none;
+  transform: scale(0.65);
+}
+.chat-float-ball.in-toolbar .ball-badge :deep(.el-badge__content.is-fixed) {
+  top: -5px;
+  right: -5px;
+  height: 15px;
+  min-width: 15px;
+  font-size: 10px;
+  padding-inline: 3px;
+  line-height: 13px;
   transform: none;
 }
 

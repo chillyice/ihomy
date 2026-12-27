@@ -122,6 +122,7 @@ public class BookRecurringService {
      *
      * @return 本次补记的流水笔数(通常 0)
      */
+    @Transactional
     public int update(Long id, Long familyId, Long userId, boolean canManage, BookRecurringDTO dto) {
         BookRecurring r = require(id, familyId);
         if (!r.getCreatedBy().equals(userId) && !canManage) {

@@ -188,28 +188,30 @@ public class BookService {
         }
         String type = dto.getType() != null ? DictConst.bookType(dto.getType()) : r.getType();
         AccountRefs refs = normalizeAccounts(type,
-                dto.getAccountId() != null ? dto.getAccountId() : r.getAccountId(),
-                dto.getFromAccountId() != null ? dto.getFromAccountId() : r.getFromAccountId(),
-                dto.getToAccountId() != null ? dto.getToAccountId() : r.getToAccountId());
+                dto.isAccountIdSubmitted() ? dto.getAccountId() : r.getAccountId(),
+                dto.isFromAccountIdSubmitted() ? dto.getFromAccountId() : r.getFromAccountId(),
+                dto.isToAccountIdSubmitted() ? dto.getToAccountId() : r.getToAccountId());
         requireOwnedAccounts(familyId, refs);
-
-        r.setType(type);
-        if (dto.getAmount() != null) {
-            if (dto.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new BizException(ResultCode.BAD_REQUEST, "金额必须大于 0");
-            }
-            r.setAmount(dto.getAmount());
+        if (dto.getAmount() != null && dto.getAmount().signum() <= 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "金额必须大于 0");
         }
-        if (dto.getCategory() != null) r.setCategory(dto.getCategory());
-        if (dto.getRemark() != null) r.setRemark(dto.getRemark());
-        if (dto.getRecordDate() != null) r.setRecordDate(dto.getRecordDate());
-        bookMapper.updateById(r);
-        // 账户三列必须显式 set:updateById 默认跳过 null,把转账改回收支时旧 from/to 会残留下来
+
+        // 类型和账户三列作为一组落库，显式 SET 可写入 SQL NULL。只改备注等字段时不回写旧账户。
+        boolean writeAccounts = dto.getType() != null || dto.isAccountIdSubmitted()
+                || dto.isFromAccountIdSubmitted() || dto.isToAccountIdSubmitted();
+        if (!writeAccounts && dto.getAmount() == null && dto.getCategory() == null
+                && dto.getRemark() == null && dto.getRecordDate() == null) return;
         bookMapper.update(null, new LambdaUpdateWrapper<BookRecord>()
                 .eq(BookRecord::getId, id)
-                .set(BookRecord::getAccountId, refs.accountId())
-                .set(BookRecord::getFromAccountId, refs.fromAccountId())
-                .set(BookRecord::getToAccountId, refs.toAccountId()));
+                .eq(BookRecord::getFamilyId, familyId)
+                .set(writeAccounts, BookRecord::getType, type)
+                .set(writeAccounts, BookRecord::getAccountId, refs.accountId())
+                .set(writeAccounts, BookRecord::getFromAccountId, refs.fromAccountId())
+                .set(writeAccounts, BookRecord::getToAccountId, refs.toAccountId())
+                .set(dto.getAmount() != null, BookRecord::getAmount, dto.getAmount())
+                .set(dto.getCategory() != null, BookRecord::getCategory, dto.getCategory())
+                .set(dto.getRemark() != null, BookRecord::getRemark, dto.getRemark())
+                .set(dto.getRecordDate() != null, BookRecord::getRecordDate, dto.getRecordDate()));
     }
 
     /** 删除账目:仅记录人本人或可管理账本者 */

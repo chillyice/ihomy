@@ -58,9 +58,14 @@ public class ContentAccessService {
         }
         boolean shared = idCol != null && canReceiveShare(kind, viewer);
         String audienceSql = shared ? audienceInSql(kind, familyId) : null;
+        boolean excludePrivateShares = kind == ContentKind.DIARY || kind == ContentKind.WISH || kind == ContentKind.ALBUM;
         if (viewer.owner() && kind != ContentKind.DIARY) {
             if (audienceSql == null) {
                 qw.eq(familyCol, familyId); // 家长:本家庭全部
+            } else if (excludePrivateShares) {
+                // 家长仍能看自家的私密愿望和相册，历史受众不能放行别家的私密内容。
+                qw.and(w -> w.eq(familyCol, familyId)
+                        .or(a -> a.ne(visibilityCol, DictConst.VIS_PRIVATE).inSql(idCol, audienceSql)));
             } else {
                 qw.and(w -> w.eq(familyCol, familyId).or().inSql(idCol, audienceSql));
             }
@@ -78,7 +83,7 @@ public class ContentAccessService {
                             .or().in(visibilityCol, memberVisibilities()));
             if (audienceSql != null) {
                 // 必须用 or(consumer):or().and(...) 会退化成 AND,家庭内容一条都查不出来
-                w.or(a -> a.ne(kind == ContentKind.DIARY, visibilityCol, DictConst.VIS_PRIVATE)
+                w.or(a -> a.ne(excludePrivateShares, visibilityCol, DictConst.VIS_PRIVATE)
                         .inSql(idCol, audienceSql));
             }
         });

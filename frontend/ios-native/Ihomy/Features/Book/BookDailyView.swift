@@ -141,15 +141,12 @@ struct BookDailyView: View {
         }
         .sheet(isPresented: $showAccountManager) {
             BookAccountManagerSheet {
-                Task { await loadAccounts() }
+                Task { await load() }
             }
         }
         .sheet(isPresented: $showBudgetManager) {
             BookBudgetManagerSheet {
-                Task {
-                    await loadBudget()
-                    await load()
-                }
+                Task { await load() }
             }
         }
         .sheet(isPresented: $showRecurringManager) {
@@ -190,7 +187,9 @@ struct BookDailyView: View {
         let sequence = loadSequence + 1
         loadSequence = sequence
         let requestedMonth = month
+        let generation = env.session.sessionGeneration
         loading = true
+        defer { if sequence == loadSequence { loading = false } }
         do {
             async let listRequest: BookListResponse = env.api.get(
                 "/book/list",
@@ -202,7 +201,8 @@ struct BookDailyView: View {
                 query: [URLQueryItem(name: "month", value: requestedMonth)]
             )
             let (list, accountList, budget) = try await (listRequest, accountRequest, budgetRequest)
-            guard sequence == loadSequence, requestedMonth == month else { return }
+            guard sequence == loadSequence, requestedMonth == month,
+                  generation == env.session.sessionGeneration, !Task.isCancelled else { return }
             records = list.records
             stats = list.stats
             accounts = accountList
@@ -216,38 +216,10 @@ struct BookDailyView: View {
                 }
             }
         } catch {
-            guard sequence == loadSequence, requestedMonth == month else { return }
+            guard sequence == loadSequence, requestedMonth == month,
+                  generation == env.session.sessionGeneration, !Task.isCancelled else { return }
             loadedMonth = nil
             loadError = apiMessage(error)
-        }
-        if sequence == loadSequence {
-            loading = false
-        }
-    }
-
-    private func loadAccounts() async {
-        guard env.session.isLoggedIn, access.canRead else { return }
-        do {
-            let accountList: [BookAccountItem] = try await env.api.get("/book/accounts")
-            accounts = accountList
-        } catch {
-            // 余额条刷新失败保持旧数据，不打断当前页
-        }
-    }
-
-    private func loadBudget() async {
-        guard env.session.isLoggedIn, access.canRead else { return }
-        let requestedMonth = month
-        do {
-            let budget: BookBudgetResponse = try await env.api.get(
-                "/book/budget",
-                query: [URLQueryItem(name: "month", value: requestedMonth)]
-            )
-            if requestedMonth == month {
-                budgetData = budget
-            }
-        } catch {
-            // 预算刷新失败保持旧数据
         }
     }
 
@@ -1167,7 +1139,8 @@ struct BookRecordEditorSheet: View {
             recordDate: recordDate,
             accountId: isTransfer ? nil : accountId,
             fromAccountId: isTransfer ? fromAccountId : nil,
-            toAccountId: isTransfer ? toAccountId : nil
+            toAccountId: isTransfer ? toAccountId : nil,
+            editing: record != nil
         )
         saving = true
         defer { saving = false }
@@ -1261,10 +1234,8 @@ private struct BookAccountManagerSheet: View {
             .refreshable { await load() }
             .sheet(item: $editorRequest) { request in
                 BookAccountEditorSheet(account: request.account) {
-                    Task {
-                        await load()
-                        onSaved()
-                    }
+                    onSaved()
+                    Task { await load() }
                 }
             }
             .confirmationDialog(
@@ -1362,8 +1333,8 @@ private struct BookAccountManagerSheet: View {
         do {
             try await env.api.deleteVoid("/book/accounts/\(account.id)")
             env.showMobileToast("已删除", style: .success)
-            await load()
             onSaved()
+            await load()
         } catch {
             env.showMobileToast(apiMessage(error), style: .error)
         }
@@ -1447,26 +1418,16 @@ private struct BookAccountEditorSheet: View {
                 }
                 .padding(16)
             }
-            .ihomyPageBackground(palette)
-            .navigationTitle(account == nil ? "新增账户" : "编辑账户")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task { await save() }
-                    } label: {
-                        if saving { ProgressView() } else { Text("保存").fontWeight(.semibold) }
-                    }
-                    .disabled(saving)
-                }
-            }
+            .modifier(EditorSheetStyle(title: account == nil ? "新增账户" : "编辑账户", saving: saving) {
+                Task { await save() }
+            })
         }
+        .interactiveDismissDisabled(saving)
     }
 
     private func save() async {
+        guard !saving else { return }
+        let generation = env.session.sessionGeneration
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             formError = "请填写账户名称"
@@ -1487,6 +1448,7 @@ private struct BookAccountEditorSheet: View {
             note: bookFormText(note, editing: editing)
         )
         saving = true
+        defer { saving = false }
         formError = nil
         do {
             if let account {
@@ -1494,15 +1456,16 @@ private struct BookAccountEditorSheet: View {
             } else {
                 try await env.api.postVoid("/book/accounts", body: payload)
             }
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             env.showMobileToast("保存成功", style: .success)
             dismiss()
             onSaved()
         } catch {
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             let message = apiMessage(error)
             formError = message
             env.showMobileToast(message, style: .error)
         }
-        saving = false
     }
 }
 
@@ -1576,10 +1539,8 @@ private struct BookBudgetManagerSheet: View {
             .refreshable { await load() }
             .sheet(item: $editorRequest) { request in
                 BookBudgetEditorSheet(item: request.item) {
-                    Task {
-                        await load()
-                        onSaved()
-                    }
+                    onSaved()
+                    Task { await load() }
                 }
             }
             .confirmationDialog(
@@ -1658,8 +1619,8 @@ private struct BookBudgetManagerSheet: View {
         do {
             try await env.api.deleteVoid("/book/budget/\(item.id)")
             env.showMobileToast("已删除", style: .success)
-            await load()
             onSaved()
+            await load()
         } catch {
             env.showMobileToast(apiMessage(error), style: .error)
         }
@@ -1702,8 +1663,7 @@ private struct BookBudgetEditorSheet: View {
                         label: "每月预算",
                         required: true,
                         placeholder: "0.00",
-                        step: 100,
-                        minimum: 0.01,
+                        entryStep: 100,
                         text: $amountText
                     )
                     BookFormField(label: "备注") {
@@ -1716,26 +1676,16 @@ private struct BookBudgetEditorSheet: View {
                 }
                 .padding(16)
             }
-            .ihomyPageBackground(palette)
-            .navigationTitle(item == nil ? "新增预算" : "编辑预算")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task { await save() }
-                    } label: {
-                        if saving { ProgressView() } else { Text("保存").fontWeight(.semibold) }
-                    }
-                    .disabled(saving)
-                }
-            }
+            .modifier(EditorSheetStyle(title: item == nil ? "新增预算" : "编辑预算", saving: saving) {
+                Task { await save() }
+            })
         }
+        .interactiveDismissDisabled(saving)
     }
 
     private func save() async {
+        guard !saving else { return }
+        let generation = env.session.sessionGeneration
         let trimmedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedCategory.isEmpty else {
             formError = "请选择支出分类"
@@ -1756,6 +1706,7 @@ private struct BookBudgetEditorSheet: View {
             note: bookFormText(note, editing: item != nil)
         )
         saving = true
+        defer { saving = false }
         formError = nil
         do {
             if let item {
@@ -1763,14 +1714,15 @@ private struct BookBudgetEditorSheet: View {
             } else {
                 try await env.api.postVoid("/book/budget", body: payload)
             }
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             env.showMobileToast("保存成功", style: .success)
             dismiss()
             onSaved()
         } catch {
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             let message = apiMessage(error)
             formError = message
             env.showMobileToast(message, style: .error)
         }
-        saving = false
     }
 }

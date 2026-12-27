@@ -650,26 +650,6 @@ html.dark .hr-objective.is-hint {
     margin: 0;
   }
 }
-/* 默认聊天浮球离屏幕底部 68px。在它旁边放居中的目标文字，把操作留在它下方。
-   只在有浮球的页面预留位置，内嵌页面和已关闭聊天的家庭不占空位。 */
-@media (max-width: 768px) and (orientation: portrait) {
-  :global(body:has(.chat-float-ball) .hr-shell .hr-stage) {
-    height: 100%;
-  }
-  :global(body:has(.chat-float-ball) .hr-objective) {
-    min-height: 62px;
-    padding-inline: 56px;
-  }
-  :global(body:has(.chat-float-ball) .hr-demo) {
-    padding-inline-end: 60px;
-  }
-}
-@media (orientation: landscape) and (max-height: 520px) {
-  :global(body:has(.chat-float-ball) .hr-shell .hr-stage) {
-    --board: min(calc(100cqw - var(--rail) - var(--gap) - 74px), 74cqh);
-    margin-inline-end: max(64px, calc((100% - var(--board) - var(--rail) - var(--gap)) / 2));
-  }
-}
 .hr-progress {
   margin: 0 0 12px;
   color: var(--color-text-secondary);

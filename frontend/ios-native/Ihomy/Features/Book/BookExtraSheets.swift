@@ -88,6 +88,7 @@ struct BookRecurringManagerSheet: View {
             .refreshable { await load() }
             .sheet(item: $editorTarget) { target in
                 BookRecurringEditorSheet(item: target.item, accounts: accounts) {
+                    onSaved()
                     Task { await load() }
                 }
             }
@@ -244,8 +245,8 @@ struct BookRecurringManagerSheet: View {
                 body: EmptyBody()
             )
             env.showMobileToast("保存成功", style: .success)
-            await load()
             onSaved()
+            await load()
         } catch {
             env.showMobileToast(apiMessage(error), style: .error)
         }
@@ -256,8 +257,8 @@ struct BookRecurringManagerSheet: View {
         do {
             try await env.api.deleteVoid("/book/recurring/\(row.id)")
             env.showMobileToast("已删除", style: .success)
-            await load()
             onSaved()
+            await load()
         } catch {
             env.showMobileToast(apiMessage(error), style: .error)
         }
@@ -269,8 +270,8 @@ struct BookRecurringManagerSheet: View {
         do {
             let res: BookRecurringRunResponse = try await env.api.post("/book/recurring/run", body: EmptyBody())
             env.showMobileToast("本次补齐 \(res.generated ?? 0) 条账目", style: .success)
-            await load()
             onSaved()
+            await load()
         } catch {
             env.showMobileToast(apiMessage(error), style: .error)
         }
@@ -428,19 +429,9 @@ private struct BookRecurringEditorSheet: View {
                 }
                 .padding(16)
             }
-            .disabled(saving)
-            .ihomyPageBackground(palette)
-            .navigationTitle(item == nil ? "新增周期账目" : "编辑周期账目")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }.disabled(saving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .disabled(saving)
-                }
-            }
+            .modifier(EditorSheetStyle(title: item == nil ? "新增周期账目" : "编辑周期账目", saving: saving) {
+                Task { await save() }
+            })
         }
         .interactiveDismissDisabled(saving)
         .presentationDetents([.large])

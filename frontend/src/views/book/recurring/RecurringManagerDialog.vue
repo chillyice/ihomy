@@ -4,12 +4,18 @@
     <div class="rc-bar">
       <span class="rc-count">{{ $t('book.recurring.count', { n: rows.length }) }}</span>
       <div class="rc-actions">
-        <el-button size="small" :loading="running" @click="onRun">{{ $t('book.recurring.run') }}</el-button>
-        <el-button type="primary" size="small" @click="openEditor()">{{ $t('book.recurring.add') }}</el-button>
+        <el-button size="small" :loading="running" :disabled="loading || failed" @click="onRun">{{ $t('book.recurring.run') }}</el-button>
+        <el-button type="primary" size="small" :disabled="loading || failed" @click="openEditor()">{{
+          $t('book.recurring.add')
+        }}</el-button>
       </div>
     </div>
 
-    <div v-loading="loading">
+    <el-empty v-if="failed" :description="$t('common.loadFailed')">
+      <el-button :loading="loading" @click="load">{{ $t('common.retry') }}</el-button>
+    </el-empty>
+    <el-empty v-else-if="loading && !rows.length" :description="$t('common.loading')" />
+    <div v-else v-loading="loading">
       <ul v-if="isMobile && rows.length" class="rc-list">
         <li v-for="row in rows" :key="row.id" class="rc-item">
           <div class="rc-summary">
@@ -157,7 +163,8 @@
 
 <script setup>
 // 周期模板管理:列表 + 新增/编辑 + 暂停恢复 + 删除 + 立即生成账目(按模板从起始日补齐缺的期次,已记过的不重复)
-import { computed, reactive, ref, watch } from 'vue'
+import { reactive, ref } from 'vue'
+import { useBookManager } from '../useBookManager'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Edit, Delete, VideoPlay, VideoPause } from '@element-plus/icons-vue'
@@ -180,32 +187,18 @@ const { isMobile } = useDevice()
 const PERIODS = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']
 const CATEGORIES = BOOK_CATEGORIES
 
-const loading = ref(false)
 const saving = ref(false)
 const running = ref(false)
-const rows = ref([])
-const accounts = ref([])
 const editor = reactive({ visible: false, form: {} })
 
-const dialogVisible = computed({
-  get: () => props.visible,
-  set: (v) => emit('update:visible', v),
+const { dialogVisible, rows, accounts, loading, failed, load, saved } = useBookManager(props, emit, async () => {
+  const [rows, accounts] = await Promise.all([bookApi.recurring(), bookApi.accounts()])
+  return { rows, accounts }
 })
 
 const money = (v) => formatYuan(v)
 const periodLabel = (p) => t(`book.recurring.period.${p}`)
 const rangeText = (row) => (row.endDate ? `${row.startDate} ~ ${row.endDate}` : `${row.startDate}${t('book.recurring.ongoing')}`)
-
-const load = async () => {
-  loading.value = true
-  try {
-    const [list, acc] = await Promise.all([bookApi.recurring(), bookApi.accounts()])
-    rows.value = Array.isArray(list) ? list : []
-    accounts.value = Array.isArray(acc) ? acc : []
-  } finally {
-    loading.value = false
-  }
-}
 
 const openEditor = (row) => {
   editor.visible = true
@@ -261,8 +254,7 @@ const onSave = async () => {
     const n = Number(f.id ? res : res?.generated) || 0
     ElMessage.success(n > 0 ? t('book.recurring.createdWithHistory', { n }) : t('common.saveSuccess'))
     editor.visible = false
-    await load()
-    emit('saved')
+    await saved()
   } finally {
     saving.value = false
   }
@@ -271,8 +263,7 @@ const onSave = async () => {
 const onToggle = async (row) => {
   await bookApi.setRecurringEnabled(row.id, row.enabled ? 0 : 1)
   ElMessage.success(t('common.saveSuccess'))
-  await load()
-  emit('saved')
+  await saved()
 }
 
 const onDel = async (row) => {
@@ -285,8 +276,7 @@ const onDel = async (row) => {
   }
   await bookApi.removeRecurring(row.id)
   ElMessage.success(t('common.deleted'))
-  await load()
-  emit('saved')
+  await saved()
 }
 
 const onRun = async () => {
@@ -299,19 +289,11 @@ const onRun = async () => {
   try {
     const data = await bookApi.runRecurring()
     ElMessage.success(t('book.recurring.runDone', { n: data?.generated ?? 0 }))
-    await load()
-    emit('saved')
+    await saved()
   } finally {
     running.value = false
   }
 }
-
-watch(
-  () => props.visible,
-  (v) => {
-    if (v) load()
-  },
-)
 </script>
 
 <style scoped>

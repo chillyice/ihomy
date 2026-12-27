@@ -663,6 +663,11 @@ onBeforeUnmount(() => {
 .bf-size-select {
   width: 88px;
 }
+@media (max-width: 360px) {
+  .bf-size-select {
+    width: 68px;
+  }
+}
 
 .bf-board {
   width: 100%;

@@ -964,6 +964,12 @@ html.theme-warm .game-shell .gs-title {
   flex: 0 0 auto;
   min-width: 0;
 }
+.gs-head .gs-end .el-button + .el-button {
+  margin-left: 0;
+}
+.gs-chat-slot {
+  display: contents;
+}
 .gs-head .el-button {
   height: var(--gs-control-h);
   padding: 0 12px;

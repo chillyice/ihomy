@@ -5,10 +5,12 @@
 // 相册按名字查找并缓存 id:只在「自家可写」的相册里找(分享来的只读不认),同一家庭只建一本,
 // 不占 backup_key(那是手机自动备份的语义)。上传走现有 photoApi.upload,不新增后端接口。
 import { albumApi, photoApi } from '@/api'
+import { confirmedAlbumPhotos } from './albumPhotos'
 import { isNativeApp } from '@/utils/platform'
 
 let quickAlbumId = null
 let creating = null
+let generation = 0
 
 /** 拍/选一张照片,返回 File;用户取消返回 null */
 export async function capturePhotoFile() {
@@ -67,26 +69,29 @@ function pickPhoto() {
  * 所以同名时只认自家那本;一本可写的都没有就返回 null,由调用方新建。
  */
 export function pickWritableAlbum(list, name) {
-  return (list || []).find((a) => a && a.name === name && !a.sharedFrom && !a.readOnly) || null
+  return (list || []).find((a) => a && a.name === name && !a.sharedFrom && !a.readOnly && !a.sourceDeviceId) || null
 }
 
 /** 取或建「随手拍」相册(name 由调用方传 i18n 文案) */
 export async function ensureQuickAlbum(name) {
   if (quickAlbumId) return quickAlbumId
   if (creating) return creating
+  const started = generation
   creating = (async () => {
     try {
       const list = await albumApi.list()
+      if (started !== generation) return null
       const hit = pickWritableAlbum(list, name)
       if (hit) {
         quickAlbumId = hit.id
         return quickAlbumId
       }
       const created = await albumApi.create({ name, type: 'private', visibility: 'FAMILY' })
+      if (started !== generation) return null
       quickAlbumId = created.id
       return quickAlbumId
     } finally {
-      creating = null
+      if (started === generation) creating = null
     }
   })()
   return creating
@@ -94,15 +99,20 @@ export async function ensureQuickAlbum(name) {
 
 /** 拍一张并上传,返回 { skipped:true } 表示用户取消 */
 export async function quickCapture(albumName) {
+  const started = generation
   const file = await capturePhotoFile()
-  if (!file) return { skipped: true }
+  if (!file || started !== generation) return { skipped: true }
   const albumId = await ensureQuickAlbum(albumName)
-  await photoApi.upload(albumId, [file])
+  if (!albumId || started !== generation) return { skipped: true }
+  const photos = await photoApi.upload(albumId, [file])
+  if (started !== generation) return { skipped: true }
+  if (photos?.length !== 1 || confirmedAlbumPhotos(photos, albumId) !== 1) throw new Error('Photo upload not confirmed')
   return { skipped: false, albumId }
 }
 
 /** 退出登录/切家庭后清掉缓存,避免下一家庭往上一家庭的相册传 */
 export function resetQuickAlbumCache() {
+  generation++
   quickAlbumId = null
   creating = null
 }

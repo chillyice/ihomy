@@ -204,12 +204,15 @@ export function useDragResize(initial) {
     return true
   }
 
-  const onDragStart = (e) => {
+  const onDragStart = (e, origin = null) => {
     if (e.target.classList.contains('resize-handle')) return false
     // 悬浮球本身可拖；标题栏里的关闭按钮等子控件保留各自的交互。
     const control = e.target.closest?.('button, .el-button, a, input, textarea, select, label')
     if (control && control !== e.currentTarget) return false
-    return beginPointer(e)
+    if (!beginPointer(e)) return false
+    // 停靠按钮可指定临时起点。只有超过拖动阈值才更新真实位置。
+    if (Number.isFinite(origin?.x) && Number.isFinite(origin?.y)) startPos = { x: origin.x, y: origin.y }
+    return true
   }
   /** dir:n/s/e/w 及组合(ne/nw/se/sw…),决定缩放时移动哪些边 */
   const onResizeStart = (e, dir = 'se') => {

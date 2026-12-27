@@ -19,6 +19,11 @@ import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionOperations;
 import tools.jackson.databind.json.JsonMapper;
@@ -195,6 +200,34 @@ class BookRecurringServiceTest {
 
         row.setLastGeneratedDate(LocalDate.now().minusMonths(1));
         assertThat(service.update(11L, FAMILY, USER, true, dto)).isZero();
+    }
+
+    @Test
+    void failedFirstBackfillRollsBackTheTemplateEdit() {
+        // 使用真实的注解事务拦截器，验证回补抛错时外层模板修改也走回滚。
+        var transactions = mock(PlatformTransactionManager.class);
+        var status = new SimpleTransactionStatus();
+        when(transactions.getTransaction(any())).thenReturn(status);
+        var interceptor = new TransactionInterceptor();
+        interceptor.setTransactionManager(transactions);
+        interceptor.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        var factory = new ProxyFactory(service);
+        factory.addAdvice(interceptor);
+        var proxy = (BookRecurringService) factory.getProxy();
+
+        var row = dailyTemplate();
+        row.setStartDate(LocalDate.now());
+        when(recurringMapper.selectById(row.getId())).thenReturn(row);
+        when(recurringMapper.update(isNull(), any())).thenReturn(1);
+        when(bookMapper.insert(any(BookRecord.class))).thenThrow(new IllegalStateException("insert failed"));
+        var dto = new BookRecurringDTO();
+        dto.setAmount(new BigDecimal("150"));
+
+        assertThatThrownBy(() -> proxy.update(row.getId(), FAMILY, USER, false, dto))
+                .isInstanceOf(IllegalStateException.class).hasMessage("insert failed");
+        verify(recurringMapper).update(isNull(), any());
+        verify(transactions).rollback(status);
+        verify(transactions, never()).commit(any());
     }
 
     private BookRecurring existingTemplate() {

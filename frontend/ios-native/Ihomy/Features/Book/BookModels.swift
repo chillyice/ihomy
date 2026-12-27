@@ -100,6 +100,30 @@ struct BookRequest: Encodable {
     var accountId: Int64?
     var fromAccountId: Int64?
     var toAccountId: Int64?
+    var editing = false
+
+    private enum CodingKeys: String, CodingKey {
+        case type, amount, category, remark, recordDate, accountId, fromAccountId, toAccountId
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: CodingKeys.self)
+        try fields.encodeIfPresent(type, forKey: .type)
+        try fields.encodeIfPresent(amount, forKey: .amount)
+        try fields.encodeIfPresent(category, forKey: .category)
+        try fields.encodeIfPresent(remark, forKey: .remark)
+        try fields.encodeIfPresent(recordDate, forKey: .recordDate)
+        // PUT 省略账户字段会保留旧关联。改为不挂账户或转到账户外时必须传 null。
+        if editing {
+            try fields.encode(accountId, forKey: .accountId)
+            try fields.encode(fromAccountId, forKey: .fromAccountId)
+            try fields.encode(toAccountId, forKey: .toAccountId)
+        } else {
+            try fields.encodeIfPresent(accountId, forKey: .accountId)
+            try fields.encodeIfPresent(fromAccountId, forKey: .fromAccountId)
+            try fields.encodeIfPresent(toAccountId, forKey: .toAccountId)
+        }
+    }
 }
 
 /// 空值省略时服务端保留旧文本，编辑清空必须显式传空串。

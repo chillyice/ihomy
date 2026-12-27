@@ -108,6 +108,7 @@
               <el-icon><Reading /></el-icon>
               <span class="gs-rules-label">{{ $t('games.rulesLabel') }}</span>
             </el-button>
+            <span ref="chatSlot" class="gs-chat-slot"></span>
           </div>
         </header>
       </Teleport>
@@ -176,6 +177,7 @@ import { ElMessageBox } from '@/utils/overlayFeedback'
 import { ArrowLeft, FullScreen, Monitor, Reading } from '@element-plus/icons-vue'
 import { useGameView } from '@/composables/useGameView'
 import { useGameExit } from '@/composables/useGameExit'
+import { useGameChatSlot } from '@/composables/useGameChatSlot'
 import { navigateBack, returnToParent } from '@/utils/appBack'
 import { gameMuted, toggleGameMuted } from '@/utils/games/gameSound'
 import { GAME_ENTRIES } from '@/utils/games/gameEntries'
@@ -246,6 +248,7 @@ const openRules = () => {
 
 const pageEl = ref(null)
 const bodyEl = ref(null)
+const chatSlot = useGameChatSlot()
 
 // 新游戏:对局进行中先确认(取消则原局不动),确认后才交给页面
 const onNewGame = async () => {
