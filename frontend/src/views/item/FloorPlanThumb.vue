@@ -3,6 +3,7 @@
     <button
       type="button"
       class="fp-thumb-drag"
+      :style="{ height: `${thumbFrame.grip}px` }"
       :aria-expanded="!thumbCollapsed"
       :aria-label="$t('item.floorPlanThumb')"
       :title="$t(thumbCollapsed ? 'common.expand' : 'common.collapse')"
@@ -18,6 +19,7 @@
     <template v-if="!thumbCollapsed">
       <svg
         class="fp-thumb-map"
+        :style="{ height: `${thumbFrame.mapHeight}px` }"
         :viewBox="thumbViewBox"
         preserveAspectRatio="xMidYMid meet"
         @pointerdown="onThumbMapDown"
@@ -137,8 +139,8 @@ const thumbFrame = computed(() => {
   return { x, y, width, grip, mapHeight }
 })
 const thumbStyle = computed(() => {
-  const { x, y, width, grip, mapHeight } = thumbFrame.value
-  return { left: `${x}px`, top: `${y}px`, width: `${width}px`, '--thumb-grip': `${grip}px`, '--thumb-map': `${mapHeight}px` }
+  const { x, y, width } = thumbFrame.value
+  return { left: `${x}px`, top: `${y}px`, width: `${width}px` }
 })
 
 let dragged = false
@@ -212,7 +214,6 @@ const onThumbMapEnd = (e) => {
   padding: 0;
   align-items: center;
   justify-content: center;
-  height: var(--thumb-grip);
   cursor: grab;
   border-radius: 10px 10px 0 0;
   background: rgba(184, 140, 110, 0.12);
@@ -232,7 +233,6 @@ const onThumbMapEnd = (e) => {
 }
 .fp-thumb-map {
   width: 100%;
-  height: var(--thumb-map);
   display: block;
   cursor: pointer;
 }

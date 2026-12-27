@@ -529,17 +529,29 @@ def floor_plan(page, sandbox, expect):
         # Apple 安装提示有 4 秒延时。保持指针在页内直到延时结束，直接点击最下层。
         page.wait_for_timeout(4500)
         expect(page.locator(".install-prompt")).to_have_count(0)
+    touch = sandbox.form not in ("desktop", "mac")
+    overview = page.locator(".fp-thumb-map")
+    fit = page.locator(".fp-fit")
     for floor in ("-1F", "1F"):
         page.locator(".fp-floors").get_by_text(floor, exact=True).click()
         expect(page.locator(".fp-floor.on")).to_have_text(floor)
         page.wait_for_function(CONTENT_PROBES["item"])
         bounds = page.locator("svg.fp-svg polygon.fp-room").first.bounding_box()
         assert (bounds["height"] > bounds["width"]) == (floor == "-1F")
+        if floor == "-1F":
+            # 细长的地下室在 SVG 中左右留白。点左侧留白应居中到左墙，不能按整个控件宽度偏移。
+            edge = {"x": 20, "y": 45}
+            overview.tap(position=edge) if touch else overview.click(position=edge)
+            page.wait_for_function("""() => {
+                const svg = document.querySelector('.fp-canvas svg.fp-svg')
+                const box = svg.getBoundingClientRect()
+                const wall = svg.querySelector('polygon.fp-room').getBoundingClientRect().left
+                return Math.abs(wall - box.left - box.width / 2) < 3
+            }""")
+            fit.tap() if touch else fit.click()
+            page.wait_for_function(CONTENT_PROBES["item"])
     # 切换楼层后从小地图定位，再按触摸或鼠标命中情况检查复位，不能被聊天浮窗盖住。
     grip = page.locator(".fp-thumb-drag")
-    overview = page.locator(".fp-thumb-map")
-    fit = page.locator(".fp-fit")
-    touch = sandbox.form not in ("desktop", "mac")
     grip.tap() if touch else grip.click()
     expect(overview).to_have_count(0)
     grip.tap() if touch else grip.click()
@@ -554,6 +566,19 @@ def floor_plan(page, sandbox, expect):
     }"""), "户型复位键被其他悬浮控件遮挡"
     fit.tap() if touch else fit.click()
     page.wait_for_function(CONTENT_PROBES["item"])
+    # 用鼠标拖动时不可误触折叠。键盘仍能独立开关手柄。
+    start = grip.bounding_box()
+    x, y = start["x"] + start["width"] / 2, start["y"] + start["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x - 30, y + 60, steps=6)
+    page.mouse.up()
+    expect(overview).to_be_visible()
+    assert grip.bounding_box()["y"] > start["y"] + 20
+    grip.press("Enter")
+    expect(overview).to_have_count(0)
+    grip.press("Enter")
+    expect(overview).to_be_visible()
     assert not sandbox.actions
 
 
