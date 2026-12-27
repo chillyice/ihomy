@@ -590,6 +590,8 @@ final class NativeLayoutTests: XCTestCase {
     @MainActor
     private func render<Content: View>(_ content: Content, env: AppEnvironment, in window: UIWindow,
                                        to folder: URL, name: String, hosted: HostedLayoutPage? = nil) async throws {
+        // 仅记录固定的页面代号，便于区分进程中断与页面本身的失败。
+        print("Layout begin", name)
         var appeared = false
         let host = UIHostingController(rootView: content.environment(env).tint(env.theme.palette.brand)
             .environment(\.locale, Locale(identifier: "zh_CN"))
@@ -664,8 +666,10 @@ final class NativeLayoutTests: XCTestCase {
             }
             XCTAssertTrue(hasCascadePhoto(image), "瀑布照片未绘制 " + name)
         }
-        let bytes = try XCTUnwrap(image.pngData())
-        try bytes.write(to: folder.appendingPathComponent(name + ".png"), options: .atomic)
+        try autoreleasepool {
+            let bytes = try XCTUnwrap(image.pngData())
+            try bytes.write(to: folder.appendingPathComponent(name + ".png"), options: .atomic)
+        }
         if let hosted, hosted.name == "tools-light-lab" {
             let mobile = env.layout.isMobileLayout
             XCTAssertEqual((mobile ? env.router.mobilePath : env.router.desktopPath).count, 1, name)

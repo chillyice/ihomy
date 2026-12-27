@@ -2,6 +2,27 @@ import XCTest
 
 final class EditorTests: XCTestCase {
     @MainActor
+    func testColorEditorKeepsHSLInputAndAlpha() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["--test-native-editors"]
+        app.launch()
+        let open = app.buttons["editor.open.color"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        open.tap()
+        let field = app.textFields["color.input"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
+        let input = "hsl(120 100% 50% / 0.5)"
+        field.typeText(input)
+        let result = app.descendants(matching: .any)["color.value.HEX"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 20))
+        XCTAssertTrue(result.label == "#00ff0080" || result.value as? String == "#00ff0080", "HEX 行必须保留透明度")
+        XCTAssertEqual(field.value as? String, input)
+    }
+
+    @MainActor
     func testShoppingCategoriesAndTransferFields() {
         continueAfterFailure = false
         let app = XCUIApplication()
