@@ -486,13 +486,13 @@
       </div>
 
       <!-- 适配视图:缩放平移后一键回到全景(撤销/保存不再自动重置视图) -->
-      <div v-a11y-click class="fp-fit" :title="$t('item.fitView')" @click="canvasRef?.fit()">
+      <button type="button" class="fp-fit" :aria-label="$t('item.fitView')" :title="$t('item.fitView')" @click="canvasRef?.fit()">
         <svg viewBox="0 0 24 24" class="fp-fit-ico">
           <path
             d="M4 9 V6.5 A2.5 2.5 0 0 1 6.5 4 H9 M15 4 h2.5 A2.5 2.5 0 0 1 20 6.5 V9 M20 15 v2.5 a2.5 2.5 0 0 1 -2.5 2.5 H15 M9 20 H6.5 A2.5 2.5 0 0 1 4 17.5 V15"
           />
         </svg>
-      </div>
+      </button>
 
       <!-- 搜索结果 -->
       <div v-if="!focusedSearch && searchResults.length" class="fp-results">
@@ -2411,6 +2411,8 @@ defineExpose({
 }
 .fp-fit {
   position: absolute;
+  padding: 0;
+  border: 0;
   right: 12px;
   bottom: 12px;
   width: 36px;
@@ -2427,7 +2429,7 @@ defineExpose({
     background 0.15s,
     box-shadow 0.15s,
     transform 0.15s;
-  z-index: 5;
+  z-index: var(--z-content);
 }
 .fp-fit:hover {
   background: rgba(var(--color-card-rgb), 1);
@@ -2445,7 +2447,7 @@ defineExpose({
 }
 .fp-results {
   position: absolute;
-  right: 12px;
+  right: 60px;
   bottom: 12px;
   width: 260px;
   max-height: 50%;
@@ -2454,7 +2456,7 @@ defineExpose({
   border-radius: 12px;
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.12);
   padding: 10px;
-  z-index: 5;
+  z-index: var(--z-content);
 }
 .fp-results-title {
   font-size: 13px;
@@ -2537,6 +2539,20 @@ defineExpose({
   padding-left: 0;
 }
 @media (max-width: 768px) {
+  /* 聊天浮窗默认在右下角。复位键和小地图各占画布上方的一侧。 */
+  .fp-fit {
+    top: 12px;
+    left: 12px;
+    right: auto;
+    bottom: auto;
+    width: 44px;
+    height: 44px;
+  }
+  .fp-results {
+    right: 12px;
+    bottom: 72px;
+    max-width: calc(100% - 76px);
+  }
   .fp-search {
     width: 140px;
   }

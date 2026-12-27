@@ -535,6 +535,25 @@ def floor_plan(page, sandbox, expect):
         page.wait_for_function(CONTENT_PROBES["item"])
         bounds = page.locator("svg.fp-svg polygon.fp-room").first.bounding_box()
         assert (bounds["height"] > bounds["width"]) == (floor == "-1F")
+    # 切换楼层后从小地图定位，再按触摸或鼠标命中情况检查复位，不能被聊天浮窗盖住。
+    grip = page.locator(".fp-thumb-drag")
+    overview = page.locator(".fp-thumb-map")
+    fit = page.locator(".fp-fit")
+    touch = sandbox.form not in ("desktop", "mac")
+    grip.tap() if touch else grip.click()
+    expect(overview).to_have_count(0)
+    grip.tap() if touch else grip.click()
+    expect(overview).to_be_visible()
+    point = {"x": 28, "y": 24}
+    overview.tap(position=point) if touch else overview.click(position=point)
+    page.wait_for_function("() => !(" + CONTENT_PROBES["item"] + ")()")
+    assert fit.evaluate("""button => {
+        const {left, top, width, height} = button.getBoundingClientRect()
+        return [.25, .5, .75].every(f =>
+            button.contains(document.elementFromPoint(left + width / 2, top + height * f)))
+    }"""), "户型复位键被其他悬浮控件遮挡"
+    fit.tap() if touch else fit.click()
+    page.wait_for_function(CONTENT_PROBES["item"])
     assert not sandbox.actions
 
 

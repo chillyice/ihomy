@@ -1,17 +1,20 @@
 <template>
   <div class="fp-thumb" :class="{ 'is-collapsed': thumbCollapsed }" :style="thumbStyle">
-    <div class="fp-thumb-drag" @pointerdown="onThumbDragStart">
-      <svg v-if="!thumbCollapsed" viewBox="0 0 16 8" class="fp-thumb-grip">
+    <button
+      type="button"
+      class="fp-thumb-drag"
+      :aria-expanded="!thumbCollapsed"
+      :aria-label="$t('item.floorPlanThumb')"
+      :title="$t(thumbCollapsed ? 'common.expand' : 'common.collapse')"
+      @pointerdown="onThumbDragStart"
+      @click="toggleThumb"
+    >
+      <svg viewBox="0 0 16 8" class="fp-thumb-grip" aria-hidden="true">
         <circle cx="4" cy="4" r="1.2" />
         <circle cx="8" cy="4" r="1.2" />
         <circle cx="12" cy="4" r="1.2" />
       </svg>
-      <svg v-else viewBox="0 0 16 8" class="fp-thumb-grip">
-        <circle cx="4" cy="4" r="1.2" />
-        <circle cx="8" cy="4" r="1.2" />
-        <circle cx="12" cy="4" r="1.2" />
-      </svg>
-    </div>
+    </button>
     <template v-if="!thumbCollapsed">
       <svg
         class="fp-thumb-map"
@@ -21,6 +24,7 @@
         @pointermove="onThumbMapMove"
         @pointerup="onThumbMapEnd"
         @pointerleave="onThumbMapEnd"
+        @pointercancel="onThumbMapEnd"
       >
         <polygon v-for="r in rooms" :key="'tr' + r.id" :points="pts(r.poly)" class="fp-thumb-room" />
         <rect v-for="f in furnitures" :key="'tf' + f.id" :x="f.x" :y="f.y" :width="f.w" :height="f.h" class="fp-thumb-furn" />
@@ -47,7 +51,8 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useDragResize } from '@/utils/useDragResize'
 import { pts } from './floorPlanCanvasUtil'
 
 // 缩略图(迷你地图):右上角悬浮,可折叠成横条;拖拽手柄单击切换折叠/展开,拖动移动位置。
@@ -69,7 +74,7 @@ const emit = defineEmits(['pan'])
 const THUMB_W = 168
 const THUMB_H = 112
 const thumbCollapsed = ref(false)
-const thumbPos = ref({ x: 0, y: 0 })
+const { pos: thumbPos, onDragStart, dragging } = useDragResize({ w: 80, h: 24 })
 const thumbMoved = ref(false)
 
 const thumbBounds = computed(() => {
@@ -117,101 +122,82 @@ const thumbViewport = computed(() => {
   const k = props.viewK || 1
   return { x: -props.viewTx / k, y: -props.viewTy / k, w: w / k, h: h / k }
 })
-const thumbStyle = computed(() => ({ left: `${thumbPos.value.x}px`, top: `${thumbPos.value.y}px` }))
-const clampThumbPos = (x, y) => {
-  const w = props.wrapWidth || THUMB_W
-  const h = props.wrapHeight || THUMB_H + 18
-  const tw = thumbCollapsed.value ? 80 : THUMB_W
-  const th = thumbCollapsed.value ? 24 : THUMB_H + 18
-  return {
-    x: Math.max(0, Math.min(w - tw, x)),
-    y: Math.max(0, Math.min(h - th, y)),
-  }
+// useDragResize 负责拖动阈值与指针释放，实际显示位置始终限制在当前画布内。
+const thumbFrame = computed(() => {
+  const w = props.wrapWidth || THUMB_W + 24
+  const h = props.wrapHeight || THUMB_H + 128
+  const grip = w <= 768 ? 44 : 24
+  const width = Math.min(thumbCollapsed.value ? 80 : THUMB_W, Math.max(1, w - 24))
+  const mapHeight = thumbCollapsed.value ? 0 : Math.min(THUMB_H, Math.max(1, h - grip - 78))
+  const height = mapHeight + grip + 2
+  const left = thumbMoved.value ? thumbPos.value.x : w - width - 12
+  const top = thumbMoved.value ? thumbPos.value.y : 12
+  const y = Math.max(0, Math.min(h - height - 64, top))
+  const x = Math.max(0, Math.min(w - width, Math.max(y < 64 ? 64 : 0, left)))
+  return { x, y, width, grip, mapHeight }
+})
+const thumbStyle = computed(() => {
+  const { x, y, width, grip, mapHeight } = thumbFrame.value
+  return { left: `${x}px`, top: `${y}px`, width: `${width}px`, '--thumb-grip': `${grip}px`, '--thumb-map': `${mapHeight}px` }
+})
+
+let dragged = false
+const onThumbDragStart = (event) => {
+  if (onDragStart(event, thumbFrame.value)) dragged = false
 }
-const resetThumbPos = () => {
-  const w = props.wrapWidth
-  if (w) thumbPos.value = { x: Math.max(0, w - THUMB_W - 12), y: 12 }
-}
-// 画布尺寸变化时刷新默认位置(用户拖动过则保留其位置)
 watch(
-  () => [props.wrapWidth, props.wrapHeight],
-  () => {
-    if (!thumbMoved.value) resetThumbPos()
+  dragging,
+  (active) => {
+    if (active) {
+      dragged = true
+      thumbMoved.value = true
+    }
   },
+  { flush: 'sync' },
 )
+const toggleThumb = (event) => {
+  if (dragged && event.detail > 0) return
+  thumbCollapsed.value = !thumbCollapsed.value
+  onThumbMapEnd()
+}
+
 // 缩略图内部:pointerdown/pointermove 实时预览红框+平移画板;pointerup 确认
 const thumbPreview = ref(null)
-let thumbNavDragging = false
-const thumbNavWorld = (e) => {
-  const svg = e.currentTarget
-  const rect = svg.getBoundingClientRect()
-  const sx = (e.clientX - rect.left) / rect.width
-  const sy = (e.clientY - rect.top) / rect.height
-  const b = thumbBounds.value
-  if (!b) return null
-  return { x: b.minX + sx * b.w, y: b.minY + sy * b.h }
-}
+let activePointer = null
 const onThumbMapDown = (e) => {
-  if (e.button !== 0) return
-  thumbNavDragging = true
-  const p = thumbNavWorld(e)
-  if (p) {
-    const cw = props.wrapWidth || 800
-    const ch = props.wrapHeight || 500
-    const k = props.viewK || 1
-    thumbPreview.value = { x: p.x - cw / k / 2, y: p.y - ch / k / 2, w: cw / k, h: ch / k }
-    emit('pan', { tx: cw / 2 - p.x * k, ty: ch / 2 - p.y * k })
-  }
+  if (e.button !== 0 || !e.isPrimary || activePointer !== null) return
+  activePointer = e.pointerId
+  onThumbMapMove(e)
 }
 const onThumbMapMove = (e) => {
-  if (!thumbNavDragging) return
-  const p = thumbNavWorld(e)
-  if (p) {
-    const cw = props.wrapWidth || 800
-    const ch = props.wrapHeight || 500
-    const k = props.viewK || 1
-    thumbPreview.value = { x: p.x - cw / k / 2, y: p.y - ch / k / 2, w: cw / k, h: ch / k }
-    emit('pan', { tx: cw / 2 - p.x * k, ty: ch / 2 - p.y * k })
-  }
+  if (activePointer !== e.pointerId) return
+  const bounds = thumbBounds.value
+  const transform = e.currentTarget.getScreenCTM()
+  if (!transform || !bounds) return
+  // SVG 采用 xMidYMid meet。对长条户型也按真实绘制范围反算，留白点就近落在边缘。
+  const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(transform.inverse())
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return
+  const x = Math.max(bounds.minX, Math.min(bounds.minX + bounds.w, point.x))
+  const y = Math.max(bounds.minY, Math.min(bounds.minY + bounds.h, point.y))
+  const cw = props.wrapWidth
+  const ch = props.wrapHeight
+  const k = props.viewK || 1
+  thumbPreview.value = { x: x - cw / k / 2, y: y - ch / k / 2, w: cw / k, h: ch / k }
+  emit('pan', { tx: cw / 2 - x * k, ty: ch / 2 - y * k })
 }
-const onThumbMapEnd = () => {
-  thumbNavDragging = false
+const onThumbMapEnd = (e) => {
+  if (e && e.pointerId !== activePointer) return
+  activePointer = null
   thumbPreview.value = null
 }
-let thumbDrag = null
-let thumbDragMoved = false
-const onThumbDragStart = (e) => {
-  if (e.button !== 0) return
-  e.preventDefault()
-  thumbDragMoved = false
-  thumbDrag = { startX: e.clientX, startY: e.clientY, origX: thumbPos.value.x, origY: thumbPos.value.y }
-  document.addEventListener('pointermove', onThumbDragMove)
-  document.addEventListener('pointerup', onThumbDragEnd)
-}
-const onThumbDragMove = (e) => {
-  if (!thumbDrag) return
-  thumbDragMoved = true
-  thumbMoved.value = true
-  const dx = e.clientX - thumbDrag.startX
-  const dy = e.clientY - thumbDrag.startY
-  thumbPos.value = clampThumbPos(thumbDrag.origX + dx, thumbDrag.origY + dy)
-}
-const onThumbDragEnd = () => {
-  const wasDrag = thumbDragMoved
-  thumbDrag = null
-  document.removeEventListener('pointermove', onThumbDragMove)
-  document.removeEventListener('pointerup', onThumbDragEnd)
-  if (!wasDrag) thumbCollapsed.value = !thumbCollapsed.value
-}
-onBeforeUnmount(onThumbDragEnd)
 </script>
 
 <style scoped>
 /* 缩略图(迷你地图):右上角悬浮,可折叠成横条 */
 .fp-thumb {
   position: absolute;
-  z-index: 6;
-  width: 168px;
+  z-index: var(--z-content);
+  box-sizing: border-box;
   background: rgba(var(--color-card-rgb), 0.96);
   border: 1px solid rgba(var(--color-brand-rgb), 0.35);
   border-radius: 10px;
@@ -219,21 +205,19 @@ onBeforeUnmount(onThumbDragEnd)
   user-select: none;
   touch-action: none;
 }
-.fp-thumb.is-collapsed {
-  width: 168px;
-  padding: 0;
-}
 .fp-thumb-drag {
   display: flex;
+  width: 100%;
+  border: 0;
+  padding: 0;
   align-items: center;
   justify-content: center;
-  height: 18px;
+  height: var(--thumb-grip);
   cursor: grab;
   border-radius: 10px 10px 0 0;
   background: rgba(184, 140, 110, 0.12);
 }
 .fp-thumb.is-collapsed .fp-thumb-drag {
-  height: 24px;
   border-radius: 10px;
   cursor: pointer;
   background: rgba(184, 140, 110, 0.18);
@@ -248,6 +232,7 @@ onBeforeUnmount(onThumbDragEnd)
 }
 .fp-thumb-map {
   width: 100%;
+  height: var(--thumb-map);
   display: block;
   cursor: pointer;
 }
