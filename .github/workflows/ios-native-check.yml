@@ -81,7 +81,7 @@ jobs:
   mac-webkit:
     if: inputs.hosted || inputs.macOnly
     needs: web-fixture
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -97,7 +97,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/replay" "$RUNNER_TEMP/mac-webkit"
           tar -xf "$RUNNER_TEMP/replay.tar" -C "$RUNNER_TEMP/replay"
           xcrun swiftc -parse-as-library test/ui-automation/mac_webkit.swift -o "$RUNNER_TEMP/mac-check"
-          python3 test/ui-automation/ci_web_snapshot.py serve "$RUNNER_TEMP/replay" &
+          python3 test/ui-automation/ci_web_snapshot.py serve "$RUNNER_TEMP/replay" --mac-desktop &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:19492/_layout/pages >/dev/null

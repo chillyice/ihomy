@@ -31,22 +31,31 @@ async function checkMacPage(step, mode) {
   }
   // 用系统 WebKit 区分文档加载和真实图形输出，不写入画布像素或创建账号。
   if (step === 'graphics') {
-    check(location.pathname === '/mini-games/space-cadet/index.html', 'wrong local page')
+    check(location.pathname === '/games/embed/space-cadet', 'wrong local page')
     check(window.AudioContext || window.webkitAudioContext, 'Web Audio unavailable')
     // 桌面 WebKit 首次加载 WASM 与图形进程的耗时分开统计，失败时只报告状态和采样计数。
     let pixels = 'not-sampled'
+    const current = () => find('.wg-frame')?.contentDocument
     function diagnostics() {
-      const canvas = find('#canvas')
-      const module = window.Module
-      const sizes = performance.getEntriesByType('resource')
+      const doc = current()
+      const host = doc?.defaultView
+      const canvas = doc?.getElementById('canvas')
+      const module = host?.Module
+      const state = host?.qaGraphics
+      const sizes = (host?.performance.getEntriesByType('resource') || [])
         .filter((r) => /\.(?:js|data|wasm)$/.test(r.name))
         .map((r) => r.name.split('.').pop() + '=' + r.decodedBodySize)
-      return ['graphics not painted', document.visibilityState, document.hasFocus(), canvas?.width, canvas?.height,
-        canvas?.offsetWidth, find('#status')?.hidden, !!module?.calledRun, module?.SDL2?.audioContext?.state,
-        pixels, window.qaGraphicsError || 'no-error', ...sizes].join('/')
+      const status = doc?.getElementById('status')
+      return ['not painted', document.visibilityState, !!find('.wg-cover'), !!find('.wg-retry'),
+        canvas?.width, canvas?.height, canvas?.offsetWidth, status?.hidden, !!module?.calledRun,
+        module?.SDL2?.audioContext?.state, pixels, state?.error || 'no-error', state?.count,
+        ...(state?.contexts || []), ...sizes].join('/')
     }
     await until(() => {
-      const doc = document
+      const frame = find('.wg-frame')
+      const doc = current()
+      if (find('.wg-cover') || !clickable('.wg-frame') || !frame?.offsetHeight ||
+          !doc?.defaultView || doc.location.pathname !== '/mini-games/space-cadet/index.html') return false
       const canvas = doc?.getElementById('canvas')
       if (!canvas?.hasAttribute('width') || !canvas.hasAttribute('height') || canvas.offsetWidth <= 40 ||
           !doc.getElementById('status')?.hidden || doc.defaultView?.Module?.calledRun !== true) return false
@@ -65,7 +74,7 @@ async function checkMacPage(step, mode) {
       }
       pixels = bright + ':' + dark
       return bright >= 4 && dark >= 4
-    }, diagnostics, 450)
+    }, diagnostics, 600)
     return step
   }
   const link = '.login-links a[href="/app"]'

@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-/// 在 macOS 系统 WebKit 中打开同一份公开页面。只给临时数据仓库注入本地外观，不设置 UA、令牌或触摸能力。
+/// 在 macOS 系统 WebKit 中打开同一份公开页面。只在临时数据仓库使用本机外观和回放身份，保留真实 UA 和输入环境。
 @main
 struct MacWebKit {
     struct Failure: Error, CustomStringConvertible {
@@ -47,27 +47,41 @@ struct MacWebKit {
     @MainActor
     static func check(_ mode: String, tests: String, output: URL) async throws {
         let initScript = #"""
-        if (location.origin === 'http://127.0.0.1:19492') {
+        if (location.origin === 'http://127.0.0.1:19492' && location.pathname === '/mini-games/space-cadet/index.html') {
+          const state = window.qaGraphics = { contexts: [], error: '', count: 0 }
+          const get = HTMLCanvasElement.prototype.getContext
+          HTMLCanvasElement.prototype.getContext = function(type, ...rest) {
+            const result = get.call(this, type, ...rest)
+            if (/webgl/i.test(type) && state.contexts.length < 6) state.contexts.push(type + '=' + Boolean(result))
+            return result
+          }
+          window.addEventListener('webglcontextlost', () => { state.count++ }, true)
+          const report = (error) => {
+            state.error = /audio/i.test(error) ? 'audio' : /webgl|context/i.test(error) ? 'graphics'
+              : /wasm|memory/i.test(error) ? 'wasm' : /fetch|network/i.test(error) ? 'network' : 'other'
+          }
+          window.addEventListener('error', event => report(event.message))
+          window.addEventListener('unhandledrejection', event => report(String(event.reason)))
+        }
+        if (window === window.top && location.origin === 'http://127.0.0.1:19492') {
           localStorage.setItem('ihomy-lang', 'zh-CN')
           localStorage.setItem('ihomy:morning:v1', '{"enabled":false}')
           const theme = JSON.stringify({ theme: 'warm', mode: '\#(mode)', autoMode: false })
           localStorage.setItem('ihomy-theme', theme)
           localStorage.setItem('ihomy:wallpaper:theme:v1', theme)
-          if (location.pathname === '/mini-games/space-cadet/index.html') {
-            const report = (error) => {
-              const kind = /audio/i.test(error) ? 'audio' : /webgl|context/i.test(error) ? 'graphics'
-                : /wasm|memory/i.test(error) ? 'wasm' : /fetch|network/i.test(error) ? 'network' : 'other'
-              window.qaGraphicsError = kind
-            }
-            window.addEventListener('error', event => report(event.message))
-            window.addEventListener('unhandledrejection', event => report(String(event.reason)))
+          if (location.pathname === '/games/embed/space-cadet') {
+            // 仅本机静态回放使用的占位符，不能登录任何服务器。
+            localStorage.setItem('token', 'mac-layout-offline')
+            localStorage.setItem('userInfo', JSON.stringify({
+              id: 73001, familyId: 73001, role: 'OWNER', nickname: 'QA', permissions: []
+            }))
           }
         }
         """#
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         let scripts = config.userContentController
-        scripts.addUserScript(WKUserScript(source: initScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        scripts.addUserScript(WKUserScript(source: initScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         let rules = #"""
         [
           {"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},
@@ -97,7 +111,7 @@ struct MacWebKit {
 
         let pages = [
             ("login", "/login"), ("app", ""), ("commands", ""), ("help", "/help"),
-            ("wallpaper", "/wallpaper"), ("graphics", "/mini-games/space-cadet/index.html")
+            ("wallpaper", "/wallpaper"), ("graphics", "/games/embed/space-cadet")
         ]
         for (step, path) in pages {
             print("Mac WebKit", mode, step)
