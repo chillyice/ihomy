@@ -15,7 +15,7 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet,settings-health,games-huarong,games-2048,games-tetris")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet,settings-health,games-huarong,games-2048,games-tetris,games-minesweeper")
 ROUTES["settings-health"] = "/settings/health/import"
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
@@ -648,6 +648,55 @@ def falling_blocks(page, sandbox, expect):
     expect(page.locator(".tt-overlay")).not_to_be_visible()
 
 
+def compact_game_header(browser, mode, label, session, sandbox):
+    if sandbox.form not in ("phone", "iphone"):
+        return
+    # 窗口处于最大化等状态时，部分 Chromium 不能原地调整尺寸。用独立的小屏会话检查页头。
+    ctx = open_browser_context(browser, sandbox.base, mode, "warm", session, view={"width": 320, "height": 568})
+    try:
+        page = ctx.new_page()
+        page.route("**/*", sandbox.handle)
+        page.on("pageerror", lambda e: sandbox.errors.append(error_group(e)))
+        page.goto(sandbox.base + ROUTES[label], wait_until="domcontentloaded")
+        page.wait_for_function("""() => {
+            const parts = ['.gs-back', '.gs-title-extra .el-select', '.gs-new-game', '.gs-rules']
+                .map(s => document.querySelector('.gs-head ' + s))
+            if (innerWidth !== 320 || !parts.every(e => e?.offsetWidth)) return false
+            const rects = parts.map(e => e.getBoundingClientRect())
+            return rects.every((r, i) => r.left >= 0 && r.right <= innerWidth &&
+                Math.abs(r.y - rects[0].y) <= 3 && (!i || r.left >= rects[i - 1].right) &&
+                parts[i].contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+        }""", timeout=6000)
+    finally:
+        ctx.close()
+
+
+def mine_field(page, sandbox, expect):
+    cells = page.locator(".ms-board .ms-cell")
+    expect(cells).to_have_count(81)
+    flag = page.locator(".ms-meta-actions button:visible, .ms-flag-side:visible, .ms-flag-btn:visible")
+    expect(flag).to_have_count(1)
+    flag.click()
+    expect(flag).to_have_attribute("aria-pressed", "true")
+    cells.first.click()
+    expect(page.locator(".ms-cell.flag")).to_have_count(1)
+    expect(page.locator(".ms-cell.open")).to_have_count(0)
+    cells.first.click()
+    expect(page.locator(".ms-cell.flag")).to_have_count(0)
+    flag.click()
+    cells.nth(40).click()
+    expect(page.locator(".ms-cell.open").first).to_be_visible()
+    expect(page.locator(".ms-cell.boom")).to_have_count(0)
+    for option, total in ((1, 256), (2, 480), (0, 81)):
+        page.locator(".ms-level").click()
+        page.locator(".el-select-dropdown__item:visible").nth(option).click()
+        expect(cells).to_have_count(total)
+        expect(page.locator(".ms-cell.open, .ms-cell.flag")).to_have_count(0)
+        expect(flag).to_have_attribute("aria-pressed", "false")
+        # 困难档在窄屏可横向滚动，最后一格也必须能定位和点击。
+        cells.last.click(trial=True)
+
+
 def number_tiles(page, sandbox, expect):
     check_board(page, "games-2048", ".bf-shell .gs-new-game")
     game_chat(page, sandbox, expect)
@@ -689,7 +738,8 @@ def number_tiles(page, sandbox, expect):
     assert accepted and state() == start
     page.keyboard.press(arrow)
     assert layout(state()) != layout(start)
-    undo = page.locator(".bf-meta-actions button")
+    # 横屏时撤销在左栏，棋盘上方的竖屏按钮仍保留在 DOM。
+    undo = page.locator(".bf-meta-actions button:visible, .bf-shell .gs-actions button:visible")
     expect(undo).to_be_enabled()
     undo.click()
     assert state() == start
@@ -990,7 +1040,8 @@ def embedded_display(page, sandbox, expect):
     assert counter() == 2
     page.locator(".wg-cover").get_by_role("button", name="重试").click()
     page.wait_for_function(probe)
-    assert counter() == 3
+    # 第三次加载明确失败，页面应当在没有进一步点击的情况下自动恢复。
+    assert counter() == 4
 
 
 def profile(page, sandbox, expect):
@@ -1142,7 +1193,8 @@ def run(args):
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
               "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d, "app": install, "settings-profile": profile,
               "games-embed-space-cadet": embedded_display, "settings-health": health_import,
-              "games-huarong": slide_puzzle, "games-2048": number_tiles, "games-tetris": falling_blocks}
+              "games-huarong": slide_puzzle, "games-2048": number_tiles, "games-tetris": falling_blocks,
+              "games-minesweeper": mine_field}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")
@@ -1189,6 +1241,10 @@ def run(args):
                                 canvas.removeAttribute('height')
                                 Object.defineProperty(window,'AudioContext',{value:undefined})
                                 Object.defineProperty(window,'webkitAudioContext',{value:undefined})
+                            } else if(parent.qaFrameCount===3) {
+                                const status=document.getElementById('status')
+                                status.hidden=false
+                                status.textContent='载入失败'
                             } else {
                                 const ctx=canvas.getContext('2d')
                                 ctx.fillStyle='#D3A471'
@@ -1204,6 +1260,8 @@ def run(args):
                         account_and_budget(page, sandbox, expect)
                     else:
                         checks[label](page, sandbox, expect)
+                    if label in ("games-2048", "games-minesweeper"):
+                        compact_game_header(browser, mode, label, session, sandbox)
                     assert not sandbox.errors
                     print(mode, label, "ok", flush=True)
                 except Exception as error:

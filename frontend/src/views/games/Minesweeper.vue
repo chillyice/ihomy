@@ -670,6 +670,11 @@ onBeforeUnmount(() => {
 .ms-level {
   width: 96px;
 }
+@media (max-width: 360px) {
+  .ms-level:lang(zh) {
+    width: 74px;
+  }
+}
 
 /* 窄屏困难盘只横向滚动:高度已按预算算过,纵向不会再出滚动条 */
 .ms-board-wrap {
