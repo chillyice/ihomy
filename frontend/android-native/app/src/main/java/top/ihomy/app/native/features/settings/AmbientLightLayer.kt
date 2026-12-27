@@ -68,7 +68,8 @@ internal fun SunInfo.positionAt(now: Long): SolarPosition? {
 }
 
 internal fun ambientAvailable(tablet: Boolean, debug: Boolean, suppressed: Boolean, routePath: String): Boolean =
-    (tablet || debug) && !suppressed && !protectedStandbyRoute(routePath)
+    (tablet || debug) && !suppressed && !protectedStandbyRoute(routePath) &&
+        routePath.substringBefore('?').substringBefore('#').trimEnd('/') != "/tools/color"
 
 private suspend fun <T> readAmbient(request: suspend () -> T): T? = try {
     request()

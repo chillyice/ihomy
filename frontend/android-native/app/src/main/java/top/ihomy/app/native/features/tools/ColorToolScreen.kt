@@ -39,7 +39,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,10 +55,10 @@ import top.ihomy.app.nativeclient.core.design.EpCard
 import top.ihomy.app.nativeclient.core.design.EpInput
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
+import top.ihomy.app.nativeclient.core.design.LocalDeviceLayout
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.SectionLabel
 import top.ihomy.app.nativeclient.core.design.ToolbarLeft
-import top.ihomy.app.nativeclient.core.design.ToolbarRight
 import top.ihomy.app.nativeclient.core.design.WebToolbar
 import top.ihomy.app.nativeclient.core.design.epClickable
 import kotlin.math.abs
@@ -316,6 +318,10 @@ internal object ColorToolLogic {
     }
 }
 
+// Web 的 900px 断点取窗口宽度。平板侧栏不算进断点，但两张卡仍需各容下对比度行和数字输入框。
+internal fun colorToolTwoPanes(tablet: Boolean, windowWidth: Int, available: Float, fontScale: Float): Boolean =
+    tablet && windowWidth > 900 && available >= 16f + 2f * (36f + 324f * fontScale.coerceAtLeast(1f))
+
 // ---------- 页面(移植 frontend/src/views/tools/ColorTool.vue) ----------
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -326,6 +332,9 @@ fun ColorToolScreen(
 ) {
     val palette = LocalPalette.current
     val context = LocalContext.current
+    val tablet = LocalDeviceLayout.current.isTablet
+    val windowWidth = LocalConfiguration.current.screenWidthDp
+    val fontScale = LocalDensity.current.fontScale
     var input by remember { mutableStateOf("#4f8cff") }
     var picker by remember { mutableStateOf("#4f8cff") }
     var showPicker by remember { mutableStateOf(false) }
@@ -400,7 +409,12 @@ fun ColorToolScreen(
                     Text("无法识别这个颜色", color = palette.danger, fontSize = 12.sp)
                 }
             }
-            ToolbarRight {
+            if (tablet) Spacer(Modifier.weight(1f))
+            Row(
+                modifier = if (tablet) Modifier else Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 EpButton(
                     text = "复制 HEX",
                     onClick = { copy(hex) },
@@ -468,7 +482,7 @@ fun ColorToolScreen(
                 "${ColorToolLogic.jsNum(10 + bValues[2] * 100)} ${ColorToolLogic.jsNum(110 - bValues[3] * 50)} 110 10"
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val wide = maxWidth > 900.dp
+                val wide = colorToolTwoPanes(tablet, windowWidth, maxWidth.value, fontScale)
                 val leftPane: @Composable () -> Unit = {
                     EpCard(
                         modifier = Modifier.fillMaxWidth(),

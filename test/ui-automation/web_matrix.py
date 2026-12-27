@@ -224,6 +224,15 @@ CONTENT_PROBES = {
     "games-guandan": card_entry("gu", "掼蛋", "Guandan"),
     "games-baohuang": card_entry("bh", "保皇", "Bao Huang"),
     "games-gouji": card_entry("gj", "够级", "Gou Ji"),
+    "tools-color": """() => {
+        const sample = document.querySelector('.tb-left .color-swatch');
+        const panes = [...document.querySelectorAll('.color-grid .color-pane')];
+        if (!sample || !sample.offsetWidth || panes.length !== 2 || document.querySelector('.sun-light-layer')) return false;
+        const [left, right] = panes.map(e => e.getBoundingClientRect());
+        const wide = matchMedia('(min-width: 901px)').matches;
+        return getComputedStyle(sample).backgroundColor === 'rgb(79, 140, 255)' &&
+            (wide ? Math.abs(left.top - right.top) < 2 && left.right <= right.left : left.bottom <= right.top);
+    }""",
     "tools-mindmap": """() => {
         const title = document.querySelector('.mm-card .mm-card-title');
         return title?.offsetWidth > 0 && !!title.textContent.trim();
