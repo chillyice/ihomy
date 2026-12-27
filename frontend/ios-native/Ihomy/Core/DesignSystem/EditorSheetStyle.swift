@@ -7,6 +7,8 @@ struct EditorSheetStyle: ViewModifier {
     let title: String
     let saving: Bool
     var canSave = true
+    var cancelTitle = "取消"
+    var saveTitle = "保存"
     let save: () -> Void
 
     func body(content: Content) -> some View {
@@ -41,7 +43,7 @@ struct EditorSheetStyle: ViewModifier {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 HStack(spacing: 12) {
                     Spacer(minLength: 0)
-                    Button("取消") { dismiss() }
+                    Button(cancelTitle) { dismiss() }
                         .buttonStyle(WarmGhostButtonStyle(palette: palette))
                         .keyboardShortcut(.cancelAction)
                         .disabled(saving)
@@ -49,11 +51,11 @@ struct EditorSheetStyle: ViewModifier {
                         if saving {
                             ProgressView().tint(palette.brandText)
                         } else {
-                            Text("保存")
+                            Text(saveTitle)
                         }
                     }
                     .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
-                    .accessibilityLabel(saving ? "正在保存" : "保存")
+                    .accessibilityLabel(saving ? "正在保存" : saveTitle)
                     .disabled(saving || !canSave)
                     .opacity(canSave || saving ? 1 : 0.6)
                 }
