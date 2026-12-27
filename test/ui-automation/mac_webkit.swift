@@ -30,6 +30,20 @@ struct MacWebKit {
         application.run()
     }
 
+    // 纸张或木纹本身就足以生成大 PNG。只取中间正文区，忽略最亮与最暗的少量噪点。
+    static func hasBodyContrast(_ rep: NSBitmapImageRep) -> Bool {
+        let w = rep.pixelsWide, h = rep.pixelsHigh
+        var levels: [CGFloat] = []
+        for y in stride(from: h * 115 / 1000, to: h * 885 / 1000, by: max(1, h / 112)) {
+            for x in stride(from: w * 297 / 1000, to: w * 62 / 100, by: max(1, w / 180)) {
+                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                levels.append(0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent)
+            }
+        }
+        levels.sort()
+        return levels.count > 40 && levels[levels.count - 21] - levels[20] > 0.25
+    }
+
     @MainActor
     static func check(_ mode: String, tests: String, output: URL) async throws {
         let initScript = #"""
@@ -103,12 +117,18 @@ struct MacWebKit {
             }
             guard completed == step else { throw Failure(step) }
             if step == "commands" { continue }
-            let image = try await view.takeSnapshot(configuration: nil)
-            guard image.size.width >= 960, image.size.height >= 600,
-                  let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
-                  let data = rep.representation(using: .png, properties: [:]), data.count > 16_384 else {
-                throw Failure("Empty snapshot " + step)
+            var capture: Data?
+            for attempt in 0..<4 {
+                if attempt > 0 { try await Task.sleep(nanoseconds: 600_000_000) }
+                let image = try await view.takeSnapshot(configuration: nil)
+                guard image.size.width >= 960, image.size.height >= 600,
+                      let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+                      hasBodyContrast(rep),
+                      let png = rep.representation(using: .png, properties: [:]), png.count > 16_384 else { continue }
+                capture = png
+                break
             }
+            guard let data = capture else { throw Failure("Missing page content " + step) }
             let destination = output.appendingPathComponent("mac-\(mode)-\(step).png")
             try data.write(to: destination, options: .atomic)
         }

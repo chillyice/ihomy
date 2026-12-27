@@ -12,6 +12,15 @@ async function checkMacPage(step, mode) {
     }
     check(false, message)
   }
+  function opaque(selector) {
+    const el = find(selector)
+    if (!el?.getClientRects().length) return false
+    for (let node = el; node; node = node.parentElement) {
+      const css = getComputedStyle(node)
+      if (css.visibility !== 'visible' || Number(css.opacity) < 0.98) return false
+    }
+    return true
+  }
   function clickable(selector) {
     const el = find(selector)
     if (!el) return false
@@ -52,7 +61,21 @@ async function checkMacPage(step, mode) {
     check(false, 'unknown step')
   }
   await document.fonts.ready
+  const target = {
+    login: '.login-card',
+    app: '.app-apple button',
+    commands: toggle,
+    help: '.help-list',
+    wallpaper: '.wp-login-card',
+  }[step]
+  await until(() => opaque(target), 'page body did not appear')
   await wait(600)
+  check(opaque(target), 'page body disappeared')
+  if (step === 'app') check(clickable(target) && clickable(toggle), 'installation controls covered')
+  if (step === 'wallpaper') {
+    const status = find('.wp-ambient')
+    check(status && !/NaN|undefined|null°/.test(status.innerText), 'invalid weather')
+  }
   const root = document.documentElement
   check(root.classList.contains('dark') === (mode === 'dusk'), 'wrong theme')
   check(root.scrollWidth <= root.clientWidth + 2, 'horizontal overflow')

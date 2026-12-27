@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import UIKit
 
 struct ProfileInfo: Decodable {
@@ -15,23 +16,6 @@ struct ProfileInfo: Decodable {
     let label: String?
     let labelColor: String?
     let language: String?
-}
-
-struct ProfileUpdateRequest: Encodable {
-    var nickname: String?
-    var avatar: String?
-    var birthday: String?
-    var gender: Int?
-}
-
-struct UserLabelInfo: Decodable {
-    let label: String?
-    let color: String?
-}
-
-struct UserLabelRequest: Encodable {
-    let label: String
-    let color: String
 }
 
 /// 个人资料独立路由入口(保留公开入口名),内容与设置面板共用。
@@ -62,6 +46,7 @@ struct SettingsProfilePanel: View {
     var showsLogout: Bool = true
 
     @State private var profile: ProfileInfo?
+    @State private var loadedGeneration: Int?
     @State private var loading = false
     @State private var saving = false
     @State private var presenceSaving = false
@@ -73,38 +58,49 @@ struct SettingsProfilePanel: View {
     @State private var nickname = ""
     @State private var avatar = ""
     @State private var birthday = ""
-    @State private var hasBirthday = false
     @State private var gender = 0
     @State private var presence = "ONLINE"
-
     @State private var label = ""
-    @State private var labelColor = "#C9807A"
-    @State private var hasLabel = false
+    @State private var labelColor = UserLabelRequest.defaultColor
+    @State private var savedLabel: UserLabelRequest?
     @State private var showCustomLabel = false
     @State private var customLabel = ""
-    @State private var customLabelColor = "#C9807A"
-    @State private var language = "zh-CN"
-
+    @State private var customLabels: [String] = []
+    @State private var pickedAvatar: PhotosPickerItem?
+    @State private var cropSource: AvatarSource?
+    @State private var showBirthday = false
+    @State private var pendingBirthday = Date()
+    @AppStorage(MobileLocale.storageKey) private var language = ""
     @State private var showPasswordSheet = false
     @State private var showLogoutConfirm = false
 
-    private let presetLabels: [(String, String)] = [("爸爸", "#866448"), ("妈妈", "#C9807A")]
-    private let labelColors = ["#C9807A", "#866448", "#B4544C", "#7C8B6C", "#96681A", "#2F6FED", "#6D7F40"]
+    private struct AvatarSource: Identifiable {
+        let id = UUID()
+        let data: Data
+        let generation: Int
+    }
+
+    private var busy: Bool {
+        loading || saving || presenceSaving || labelSaving || uploadingAvatar
+    }
+
+    private var ready: Bool {
+        profile != nil && loadedGeneration == env.session.sessionGeneration && env.session.state == .authenticated
+    }
 
     var body: some View {
         let palette = env.theme.palette
         LazyVStack(alignment: .leading, spacing: 14) {
-            if let errorText {
-                ErrorBanner(message: errorText) { Task { await load() } }
-            }
-            if loading && profile == nil {
-                LoadingBlock()
+            if !ready {
+                if let errorText, !loading {
+                    ErrorBanner(message: errorText) { Task { await load() } }
+                } else {
+                    LoadingBlock()
+                }
             } else {
-                headerCard(palette: palette)
-                basicCard(palette: palette)
-                presenceCard(palette: palette)
-                labelCard(palette: palette)
-                languageCard(palette: palette)
+                profileForm(palette: palette)
+                    .disabled(busy)
+
                 if let onOpenPrivacy {
                     SettingsSectionCard(title: "隐私与数据") {
                         Button {
@@ -167,21 +163,52 @@ struct SettingsProfilePanel: View {
                 }
             }
         }
-        .task { await load() }
-        .refreshable { await load() }
+        .task(id: env.session.sessionGeneration) {
+            if !ready { await load() }
+        }
+        .refreshable { if !busy { await load() } }
+        .sheet(isPresented: $showBirthday) { birthdaySheet(palette: palette) }
+        .sheet(item: $cropSource) { source in
+            ProfileAvatarCropper(data: source.data) {
+                cropSource = nil
+            } onConfirm: { png in
+                cropSource = nil
+                guard source.generation == env.session.sessionGeneration, ready, !busy else { return }
+                uploadingAvatar = true
+                Task { await uploadAvatar(data: png, generation: source.generation) }
+            }
+        }
+        .onChange(of: pickedAvatar) { _, selected in
+            guard let selected, ready, !busy else { return }
+            let generation = env.session.sessionGeneration
+            uploadingAvatar = true
+            Task {
+                let image = await SettingsUpload.imageFromPickerItem(selected)
+                guard generation == env.session.sessionGeneration, selected == pickedAvatar else { return }
+                pickedAvatar = nil
+                uploadingAvatar = false
+                if let image {
+                    cropSource = AvatarSource(data: image.0, generation: generation)
+                } else {
+                    infoMessage = "无法读取所选图片，请重新选择。"
+                }
+            }
+        }
         .sheet(isPresented: $showPasswordSheet) { ChangePasswordSheet() }
         .alert("新建标签", isPresented: $showCustomLabel) {
             TextField("标签文字（最多 20 字）", text: $customLabel)
             Button("取消", role: .cancel) {}
             Button("确定") {
                 let trimmed = customLabel.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    label = String(trimmed.prefix(20))
-                    labelColor = customLabelColor
+                if !trimmed.isEmpty && trimmed.utf16.count <= 20 {
+                    label = trimmed
+                    if !labelOptions.contains(trimmed) { customLabels.append(trimmed) }
                 }
             }
+            .disabled(customLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                      customLabel.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count > 20)
         } message: {
-            Text("标签只在当前家庭内展示,例如「爸爸」「妈妈」。")
+            Text("标签只在当前家庭内展示，例如「爸爸」「妈妈」。")
         }
         .alert("提示", isPresented: Binding(get: { infoMessage != nil }, set: { if !$0 { infoMessage = nil } })) {
             Button("好", role: .cancel) {}
@@ -196,289 +223,393 @@ struct SettingsProfilePanel: View {
 
     // MARK: - 卡片
 
-    private func headerCard(palette: ThemePalette) -> some View {
+    private func profileForm(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "个人资料", trailing: profile?.username.map { "@\($0)" }) {
-            HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
+                field("昵称", palette: palette) {
+                    TextField("昵称", text: $nickname)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.text)
+                        .textContentType(.nickname)
+                        .editorInput(palette, filled: false)
+                        .accessibilityIdentifier("profile.nickname")
+                }
+                field("头像", palette: palette) { avatarPicker(palette: palette) }
+                field("生日", palette: palette) { birthdayField(palette: palette) }
+                field("性别", palette: palette) {
+                    EditorRadioGroup(
+                        selection: Binding(get: { String(gender) }, set: { gender = Int($0) ?? 0 }),
+                        options: [("0", "保密"), ("1", "男"), ("2", "女")]
+                    )
+                }
+                field("我的状态", palette: palette) {
+                    EditorRadioGroup(
+                        selection: Binding(get: { presence }, set: { updatePresence($0) }),
+                        options: [("ONLINE", "在线"), ("BUSY", "忙碌"), ("AWAY", "离开")]
+                    )
+                }
+                field("身份标签", palette: palette) { labelPicker(palette: palette) }
+                field("语言", palette: palette) {
+                    EditorRadioGroup(
+                        selection: Binding(get: { MobileLocale.resolve(language) }, set: { language = $0 }),
+                        options: [("zh-CN", "中文"), ("en", "English")]
+                    )
+                }
+                SettingsActionButton(title: "保存资料", busy: saving, disabled: busy && !saving) {
+                    Task { await saveProfile() }
+                }
+                .accessibilityIdentifier("profile.save")
+            }
+        }
+    }
+
+    private func field<Content: View>(_ title: String, palette: ThemePalette,
+                                      @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline).foregroundStyle(palette.text)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func avatarPicker(palette: ThemePalette) -> some View {
+        HStack(spacing: 12) {
+            PhotosPicker(selection: $pickedAvatar, matching: .images) {
                 ZStack {
-                    Circle().fill(palette.brand.opacity(0.14))
+                    Circle().fill(palette.brand.opacity(0.1))
                     if !avatar.isEmpty {
                         RemoteImage(path: avatar, thumbnail: true)
                             .frame(width: 80, height: 80)
                             .clipShape(Circle())
                     } else {
-                        Text(String((nickname.isEmpty ? (profile?.username ?? "家") : nickname).prefix(1)))
-                            .font(.title.weight(.semibold))
-                            .foregroundStyle(palette.brand)
+                        Text("点击上传头像")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.textSecondary)
                     }
                     if uploadingAvatar {
-                        Circle().fill(Color.black.opacity(0.35))
+                        Circle().fill(.black.opacity(0.35))
                         ProgressView().tint(.white)
                     }
                 }
                 .frame(width: 80, height: 80)
-                VStack(alignment: .leading, spacing: 7) {
-                    SettingsPhotoPickerButton(title: "点击上传头像") { data, filename in
-                        Task { await uploadAvatar(data: data, filename: filename) }
-                    }
-                    if let email = profile?.email, !email.isEmpty {
-                        Text(email)
-                            .font(.caption)
-                            .foregroundStyle(palette.textTertiary)
-                    }
-                    Text("头像将上传到家庭文件库,保存后生效。")
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.textTertiary)
+                .overlay(Circle().strokeBorder(palette.border, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("选择并裁剪头像")
+            .accessibilityIdentifier("profile.avatar")
+            VStack(alignment: .leading, spacing: 4) {
+                if let email = profile?.email, !email.isEmpty {
+                    Text(email).font(.caption).foregroundStyle(palette.textSecondary)
+                }
+                if !avatar.isEmpty {
+                    Button("移除") { avatar = "" }
+                        .font(.subheadline)
+                        .foregroundStyle(palette.danger)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                        .accessibilityLabel("移除头像")
                 }
             }
         }
     }
 
-    private func basicCard(palette: ThemePalette) -> some View {
-        SettingsSectionCard(title: "基本资料") {
-            SettingsFormLabel(text: "昵称")
-            TextField("昵称", text: $nickname)
-                .font(.subheadline)
-                .foregroundStyle(palette.text)
-                .ihomyField(palette: palette)
-
-            Toggle("设置生日", isOn: $hasBirthday)
-                .tint(palette.brand)
-                .font(.subheadline)
-                .foregroundStyle(palette.text)
-            if hasBirthday {
-                DatePicker(
-                    "生日",
-                    selection: Binding(
-                        get: { IhomyDate.date(birthday) ?? Date() },
-                        set: { birthday = IhomyDate.string($0) }
-                    ),
-                    displayedComponents: .date
-                )
-                .font(.subheadline)
-                .foregroundStyle(palette.text)
-            }
-
-            SettingsFormLabel(text: "性别")
-            SettingsSegmentedPicker(options: [("保密", 0), ("男", 1), ("女", 2)], selection: $gender)
-
-            SettingsActionButton(title: "保存资料", busy: saving, disabled: nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
-                Task { await saveProfile() }
-            }
-        }
-    }
-
-    private func presenceCard(palette: ThemePalette) -> some View {
-        SettingsSectionCard(title: "我的状态") {
-            SettingsSegmentedPicker(options: [("在线", "ONLINE"), ("忙碌", "BUSY"), ("离开", "AWAY")], selection: $presence)
-            SettingsActionButton(title: "保存状态", busy: presenceSaving) {
-                Task { await savePresence() }
-            }
-        }
-    }
-
-    private func labelCard(palette: ThemePalette) -> some View {
-        SettingsSectionCard(title: "身份标签", trailing: hasLabel ? "已设置" : "未设置") {
-            SettingsTipText(text: "标签只在当前家庭内展示,例如「爸爸」「妈妈」。")
-            HStack(spacing: 8) {
-                ForEach(presetLabels.indices, id: \.self) { index in
-                    let item = presetLabels[index]
-                    Button {
-                        label = item.0
-                        labelColor = item.1
-                    } label: {
-                        Text(item.0)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(label == item.0 && labelColor == item.1 ? palette.brandText : Color(hex: UInt32(item.1.dropFirst(), radix: 16) ?? 0x866448))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(
-                                (label == item.0 && labelColor == item.1 ? Color(hex: UInt32(item.1.dropFirst(), radix: 16) ?? 0x866448) : Color(hex: UInt32(item.1.dropFirst(), radix: 16) ?? 0x866448).opacity(0.12)),
-                                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            )
-                    }
-                    .buttonStyle(.plain)
+    private func birthdayField(palette: ThemePalette) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                pendingBirthday = IhomyDate.date(birthday) ?? Date()
+                showBirthday = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "calendar").foregroundStyle(palette.textSecondary)
+                    Text(birthday).foregroundStyle(palette.text)
+                    Spacer(minLength: 0)
                 }
+                .frame(minHeight: 34)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("选择生日")
+            .accessibilityValue(birthday)
+            if !birthday.isEmpty {
+                Button { birthday = "" } label: {
+                    Image(systemName: "xmark.circle")
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(width: 44, height: 34)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("清空生日")
+            }
+        }
+        .font(.subheadline)
+        .editorInput(palette, filled: false)
+    }
+
+    private func birthdaySheet(palette: ThemePalette) -> some View {
+        NavigationStack {
+            ScrollView {
+                DatePicker("生日", selection: $pendingBirthday, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .tint(palette.brand)
+                    .padding(.horizontal)
+            }
+            .navigationTitle("选择生日")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { showBirthday = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("确定") {
+                        birthday = IhomyDate.string(pendingBirthday)
+                        showBirthday = false
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var labelOptions: [String] {
+        var items = ["爸爸", "妈妈"]
+        for title in [savedLabel?.label ?? ""] + customLabels where !title.isEmpty && !items.contains(title) {
+            items.append(title)
+        }
+        return items
+    }
+
+    @ViewBuilder
+    private func labelPicker(palette: ThemePalette) -> some View {
+        if let savedLabel {
+            WarmFlowLayout(spacing: 8) {
+                Menu {
+                    ForEach(labelOptions, id: \.self) { option in
+                        Button(option) { label = option }
+                    }
+                    if !label.isEmpty { Button("清空选择") { label = "" } }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(label.isEmpty ? "选择标签" : label)
+                            .lineLimit(1)
+                            .foregroundStyle(label.isEmpty ? palette.textSecondary : palette.text)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.down").font(.caption).foregroundStyle(palette.textSecondary)
+                    }
+                    .font(.subheadline)
+                    .frame(width: 120, height: 34)
+                    .editorInput(palette, filled: false)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("profile.label")
                 Button {
-                    customLabel = label.isEmpty ? "" : label
-                    customLabelColor = labelColor
+                    customLabel = ""
                     showCustomLabel = true
                 } label: {
                     Label("新建标签", systemImage: "plus")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.brand)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.text)
+                        .frame(minHeight: 34)
+                        .editorInput(palette, filled: false)
                 }
                 .buttonStyle(.plain)
-            }
-            TextField("选择标签", text: $label)
-                .font(.subheadline)
-                .foregroundStyle(palette.text)
-                .ihomyField(palette: palette)
-            HStack(spacing: 8) {
-                ForEach(labelColors, id: \.self) { hex in
-                    Button {
-                        labelColor = hex
-                    } label: {
-                        Circle()
-                            .fill(Color(hex: UInt32(hex.dropFirst(), radix: 16) ?? 0x866448))
-                            .frame(width: 26, height: 26)
-                            .overlay(Circle().strokeBorder(palette.text, lineWidth: labelColor == hex ? 2 : 0))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            HStack(spacing: 10) {
-                SettingsActionButton(title: "保存标签", busy: labelSaving, disabled: label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
-                    Task { await saveLabel() }
-                }
-                if hasLabel {
+                ColorPicker("标签颜色", selection: labelTint, supportsOpacity: false)
+                    .labelsHidden()
+                    .frame(width: 44, height: 44)
+                if !label.isEmpty || !savedLabel.label.isEmpty {
                     Button("取消标签") { Task { await deleteLabel() } }
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.subheadline)
                         .foregroundStyle(palette.danger)
+                        .frame(minHeight: 44)
                 }
             }
+        } else {
+            SettingsTipText(text: "暂时无法读取本家庭的身份标签，其他资料仍可保存。")
+            Button("重试") { Task { await reloadLabel() } }
+                .frame(minHeight: 44)
+                .tint(palette.brand)
         }
     }
 
-    private func languageCard(palette: ThemePalette) -> some View {
-        SettingsSectionCard(title: "语言") {
-            SettingsSegmentedPicker(options: [("中文", "zh-CN"), ("English", "en")], selection: $language)
-                .onChange(of: language) { _, value in
-                    SettingsLocalStore.setString(value, key: "ihomy-lang")
-                }
-            SettingsTipText(text: "语言偏好保存在本机,与 Web 端共用同一键值。")
-        }
+    private var labelTint: Binding<Color> {
+        Binding(
+            get: { Color(hex: UInt32(labelColor.dropFirst(), radix: 16) ?? 0xC9807A) },
+            set: { color in
+                var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+                guard UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return }
+                let rgb = [red, green, blue].map { Int((min(1, max(0, $0)) * 255).rounded()) }
+                labelColor = String(format: "#%02X%02X%02X", rgb[0], rgb[1], rgb[2])
+            }
+        )
     }
 
-    // MARK: - 数据操作
+    // MARK: - 读写与账号隔离
 
     private func load() async {
         guard env.session.state == .authenticated else { return }
+        let generation = env.session.sessionGeneration
+        if !ready {
+            profile = nil
+            savedLabel = nil
+            cropSource = nil
+            pickedAvatar = nil
+            showCustomLabel = false
+            showBirthday = false
+            infoMessage = nil
+            customLabels.removeAll()
+            saving = false
+            presenceSaving = false
+            labelSaving = false
+            uploadingAvatar = false
+        }
         loading = true
         errorText = nil
-        defer { loading = false }
+        defer { if generation == env.session.sessionGeneration { loading = false } }
         do {
+            async let familyLabel = readLabel()
             let info: ProfileInfo = try await env.api.get("/profile")
+            let currentLabel = await familyLabel
+            guard generation == env.session.sessionGeneration else { return }
+            guard info.id == env.session.user?.id, info.id != nil else {
+                throw APIError.decoding("无法确认个人资料所属账号")
+            }
             profile = info
+            loadedGeneration = generation
             nickname = info.nickname ?? ""
             avatar = info.avatar ?? ""
             birthday = info.birthday ?? ""
-            hasBirthday = !(info.birthday ?? "").isEmpty
             gender = info.gender ?? 0
             presence = info.presenceStatus ?? env.session.user?.presenceStatus ?? "ONLINE"
-            if let current: UserLabelInfo = try? await env.api.get("/profile/label") {
-                label = current.label ?? ""
-                labelColor = current.color ?? "#C9807A"
-                hasLabel = !(current.label ?? "").isEmpty
-            } else {
-                hasLabel = false
-            }
-            language = SettingsLocalStore.string("ihomy-lang") ?? (info.language ?? "zh-CN")
+            applyLabel(currentLabel)
+            if language.isEmpty, let code = info.language, MobileLocale.isSupported(code) { language = code }
         } catch {
-            errorText = apiMessage(error)
+            guard generation == env.session.sessionGeneration else { return }
+            if ready { infoMessage = apiMessage(error) }
+            else { errorText = apiMessage(error) }
         }
+    }
+
+    private func readLabel() async -> UserLabelRequest? {
+        do {
+            let item: UserLabelInfo = try await env.api.get("/profile/label")
+            return UserLabelRequest(label: item.label, color: item.color)
+        } catch APIError.emptyData {
+            // 未设置时服务端按约定返回 code=0、data=null。
+            return UserLabelRequest(label: nil, color: nil)
+        } catch {
+            return nil
+        }
+    }
+
+    private func applyLabel(_ value: UserLabelRequest?) {
+        savedLabel = value
+        label = value?.label ?? ""
+        labelColor = value?.color ?? UserLabelRequest.defaultColor
+    }
+
+    private func reloadLabel() async {
+        guard ready, !busy else { return }
+        let generation = env.session.sessionGeneration
+        labelSaving = true
+        let result = await readLabel()
+        guard generation == env.session.sessionGeneration else { return }
+        applyLabel(result)
+        labelSaving = false
     }
 
     private func saveProfile() async {
-        let trimmed = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            errorText = "请输入昵称"
+        guard ready, !busy else { return }
+        let edit: ProfileEdit
+        do {
+            edit = try ProfileEdit(nickname: nickname, avatar: avatar, birthday: birthday, gender: gender,
+                                   label: UserLabelRequest(label: label, color: labelColor), savedLabel: savedLabel)
+        } catch ProfileEditIssue.label {
+            infoMessage = "身份标签最多 20 个字符"
+            return
+        } catch {
+            infoMessage = "昵称需要 1 至 50 个字符"
             return
         }
+        let generation = env.session.sessionGeneration
         saving = true
-        errorText = nil
-        defer { saving = false }
+        var committed = false
+        defer { if generation == env.session.sessionGeneration { saving = false } }
         do {
-            let generation = env.session.sessionGeneration
-            let request = ProfileUpdateRequest(
-                nickname: trimmed,
-                avatar: avatar.trimmingCharacters(in: .whitespacesAndNewlines),
-                birthday: hasBirthday ? birthday : "",
-                gender: gender
-            )
-            let updated: ProfileInfo = try await env.api.put("/profile", body: request)
-            guard generation == env.session.sessionGeneration else { return }
+            let updated: ProfileInfo = try await env.api.put("/profile", body: edit.profile)
+            guard generation == env.session.sessionGeneration, updated.id == env.session.user?.id else { return }
             profile = updated
-            syncSession(nickname: updated.nickname ?? trimmed, avatar: updated.avatar ?? avatar)
+            nickname = updated.nickname ?? edit.profile.nickname
+            avatar = updated.avatar ?? edit.profile.avatar
+            birthday = updated.birthday ?? ""
+            gender = updated.gender ?? edit.profile.gender
+            syncSession(nickname: nickname, avatar: avatar)
+            committed = true
+            switch edit.labelChange {
+            case .unchanged: break
+            case let .save(value):
+                let _: UserLabelInfo = try await env.api.put("/profile/label", body: value)
+                guard generation == env.session.sessionGeneration else { return }
+                applyLabel(value)
+            case .remove:
+                try await env.api.deleteVoid("/profile/label")
+                guard generation == env.session.sessionGeneration else { return }
+                applyLabel(UserLabelRequest(label: nil, color: nil))
+            }
             infoMessage = "资料已保存"
         } catch {
-            errorText = apiMessage(error)
-        }
-    }
-
-    private func savePresence() async {
-        presenceSaving = true
-        errorText = nil
-        defer { presenceSaving = false }
-        do {
-            let generation = env.session.sessionGeneration
-            let submitted = presence
-            try await env.api.putVoid("/member/presence", body: PresenceRequest(status: submitted))
             guard generation == env.session.sessionGeneration else { return }
-            if let user = env.session.user {
-                env.session.updateUser(AuthUser(
-                    id: user.id,
-                    username: user.username,
-                    nickname: user.nickname,
-                    avatar: user.avatar,
-                    role: user.role,
-                    familyId: user.familyId,
-                    presenceStatus: submitted,
-                    mustChangePassword: user.mustChangePassword,
-                    isOps: user.isOps,
-                    permissions: user.permissions,
-                    bookLevel: user.bookLevel
-                ))
-            }
-            infoMessage = "状态已更新"
-        } catch {
-            errorText = "状态更新失败:\(apiMessage(error))"
+            infoMessage = committed ? "资料已保存，身份标签未保存。请重试。" : apiMessage(error)
         }
     }
 
-    private func saveLabel() async {
-        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        labelSaving = true
-        errorText = nil
-        defer { labelSaving = false }
-        do {
-            let _: UserLabelInfo = try await env.api.put("/profile/label", body: UserLabelRequest(label: String(trimmed.prefix(20)), color: labelColor))
-            label = String(trimmed.prefix(20))
-            hasLabel = true
-            infoMessage = "标签已保存"
-        } catch {
-            errorText = apiMessage(error)
+    private func updatePresence(_ next: String) {
+        guard ready, !busy, next != presence else { return }
+        let generation = env.session.sessionGeneration
+        let previous = presence
+        presenceSaving = true
+        presence = next
+        Task {
+            defer { if generation == env.session.sessionGeneration { presenceSaving = false } }
+            guard generation == env.session.sessionGeneration else { return }
+            do {
+                try await env.api.putVoid("/member/presence", body: PresenceRequest(status: next))
+                guard generation == env.session.sessionGeneration, let user = env.session.user else { return }
+                env.session.updateUser(AuthUser(
+                    id: user.id, username: user.username, nickname: user.nickname, avatar: user.avatar,
+                    role: user.role, familyId: user.familyId, presenceStatus: next,
+                    mustChangePassword: user.mustChangePassword, isOps: user.isOps,
+                    permissions: user.permissions, bookLevel: user.bookLevel
+                ))
+            } catch {
+                guard generation == env.session.sessionGeneration else { return }
+                presence = previous
+                infoMessage = "状态更新失败，\(apiMessage(error))"
+            }
         }
     }
 
     private func deleteLabel() async {
+        guard ready, !busy, let savedLabel else { return }
+        let generation = env.session.sessionGeneration
         labelSaving = true
-        errorText = nil
-        defer { labelSaving = false }
+        defer { if generation == env.session.sessionGeneration { labelSaving = false } }
         do {
-            try await env.api.deleteVoid("/profile/label")
-            label = ""
-            hasLabel = false
-            infoMessage = "已取消身份标签"
+            if !savedLabel.label.isEmpty { try await env.api.deleteVoid("/profile/label") }
+            guard generation == env.session.sessionGeneration else { return }
+            applyLabel(UserLabelRequest(label: nil, color: nil))
         } catch {
-            errorText = apiMessage(error)
+            if generation == env.session.sessionGeneration { infoMessage = apiMessage(error) }
         }
     }
 
-    private func uploadAvatar(data: Data, filename: String) async {
-        uploadingAvatar = true
-        errorText = nil
-        defer { uploadingAvatar = false }
+    private func uploadAvatar(data: Data, generation: Int) async {
+        guard generation == env.session.sessionGeneration else { return }
+        defer { if generation == env.session.sessionGeneration { uploadingAvatar = false } }
         do {
-            let mime = filename.lowercased().hasSuffix(".png") ? "image/png" : "image/jpeg"
-            let url = try await SettingsUpload.image(env: env, data: data, filename: filename, mimeType: mime)
-            guard !url.isEmpty else { throw APIError.decoding("上传结果缺少地址") }
-            avatar = url
+            let path = try await SettingsUpload.image(env: env, data: data, filename: "avatar.png", mimeType: "image/png")
+            guard generation == env.session.sessionGeneration else { return }
+            guard !path.isEmpty else { throw APIError.decoding("上传结果缺少地址") }
+            avatar = path
             infoMessage = "头像已上传，点击保存资料生效"
         } catch {
-            errorText = "上传失败:\(apiMessage(error))"
+            if generation == env.session.sessionGeneration { infoMessage = apiMessage(error) }
         }
     }
 
