@@ -284,6 +284,13 @@ private struct ItemPageBody: View {
         .onChange(of: store.keyword) { _, _ in
             resultsDismissed = false
         }
+        .onChange(of: store.floorReady) { _, ready in
+            if !ready {
+                roomSelectMode = false
+                selectedRoomIds = []
+                showMobileTools = false
+            }
+        }
         .onChange(of: store.editMode) { _, on in
             if !on {
                 roomSelectMode = false
@@ -379,6 +386,7 @@ private struct ItemPageBody: View {
                     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(store.editMode ? palette.brand : palette.border, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
+                .disabled(!store.floorReady && !store.editMode)
             }
         }
         .padding(.horizontal, mobile ? 10 : 16)
@@ -398,7 +406,6 @@ private struct ItemPageBody: View {
                     Button {
                         Task {
                             await store.selectHouse(h.id)
-                            store.fitToken += 1
                         }
                     } label: {
                         if h.id == store.currentHouseId {
@@ -695,6 +702,16 @@ private struct ItemPageBody: View {
                     .foregroundStyle(palette.textSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if !store.floorReady {
+            if let err = store.floorError {
+                ErrorBanner(message: err) {
+                    Task { await store.loadFloorPlan() }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else {
+                LoadingBlock().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         } else {
             HStack(spacing: 0) {
                 if store.editMode && !mobile {

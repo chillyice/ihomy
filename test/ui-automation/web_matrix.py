@@ -155,6 +155,17 @@ def card_entry(shell, zh, en):
 
 
 CONTENT_PROBES = {
+    # 虚构家庭每层一间房，家具位于房间内部。测量实际 SVG 布局，避免工具栏先出现就算通过。
+    "item": """() => {
+      const svg = document.querySelector('.fp-canvas svg.fp-svg')
+      const room = svg?.querySelector('polygon.fp-room')?.getBoundingClientRect()
+      if (!room || !svg.querySelector('.fp-room-label')) return false
+      const box = svg.getBoundingClientRect()
+      const coverage = Math.max(room.width / box.width, room.height / box.height)
+      return box.width > 100 && box.height > 100 && coverage > .81 && coverage < .89
+        && Math.abs(room.left + room.width / 2 - box.left - box.width / 2) < box.width * .03
+        && Math.abs(room.top + room.height / 2 - box.top - box.height / 2) < box.height * .03
+    }""",
     "cascade": """() => [...document.querySelectorAll('.pc-overlay .leaf-card img')].some(image => {
         if (!image.complete || image.naturalWidth < 1) return false;
         const r = image.getBoundingClientRect();
@@ -278,6 +289,7 @@ CONTENT_PROBES = {
 }
 
 
+CONTENT_PROBES["item-map"] = CONTENT_PROBES["item"]
 CONTENT_PROBES["games-pool"] = CONTENT_PROBES["games-eight-ball"]
 
 
