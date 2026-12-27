@@ -16,6 +16,12 @@ export function isMacSafari(ua = '', maxTouchPoints = 0) {
   )
 }
 
+/** 安装页也会从非 Safari 浏览器和“添加到主屏幕”的独立窗口打开。 */
+export function appleInstallPlatform({ userAgent = '', maxTouchPoints = 0 } = globalThis.navigator || {}) {
+  if (isIOSUA(userAgent, maxTouchPoints)) return 'ios'
+  return /Macintosh/i.test(userAgent) ? 'mac' : ''
+}
+
 export function isIOS() {
   if (typeof navigator === 'undefined') return false
   return isIOSUA(navigator.userAgent, navigator.maxTouchPoints)

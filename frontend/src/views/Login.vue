@@ -90,7 +90,7 @@
       <nav v-if="!isRegister" class="login-links">
         <router-link to="/reset-password">{{ $t('login.forgotPassword') }}</router-link>
         <button type="button" @click="showPrivacy = true">{{ $t('privacyNav.policy') }}</button>
-        <router-link to="/app">{{ $t('login.androidApp') }}</router-link>
+        <router-link to="/app">{{ $t(apple ? 'settings.health.appDownload' : 'login.androidApp') }}</router-link>
       </nav>
 
       <LoginPrivacy v-if="showPrivacy" @close="closePrivacy" />
@@ -109,7 +109,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@/stores/user'
 import { authApi } from '@/api'
-import { isNativeApp } from '@/utils/platform'
+import { appleInstallPlatform, isNativeApp } from '@/utils/platform'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
@@ -117,6 +117,7 @@ const route = useRoute()
 const userStore = useUserStore()
 const { t } = useI18n()
 const isNative = isNativeApp()
+const apple = appleInstallPlatform()
 const autofillReady = ref(false)
 const autofilling = ref(false)
 let autofillPromise = null

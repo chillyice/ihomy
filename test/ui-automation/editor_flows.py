@@ -13,7 +13,7 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app")
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
 DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004", "cascade": "/api/photo/cascade",
@@ -28,6 +28,8 @@ class Sandbox:
     def __init__(self, base, label):
         self.base = base
         self.plan_test = label == "item"
+        self.install_test = label == "app"
+        self.app_loads = 0
         self.wish_test = label == "wish-shopping"
         self.fail_once = "/ruffle/ruffle.js" if label == "games-flash" else DETAILS.get(label)
         self.health_loads = 0
@@ -41,6 +43,14 @@ class Sandbox:
             return route.fallback()
         path = urlsplit(request.url).path
         if request.method in ("GET", "HEAD"):
+            if self.install_test and path == "/api/public/app/latest":
+                self.app_loads += 1
+                if self.app_loads == 1:
+                    return route.fulfill(status=503, json={"code": 503, "message": "QA unavailable"})
+                return reply(route, {"version": "V1.23", "url": "/files/app/qa android.apk"})
+            if self.install_test and path == "/files/app/qa%20android.apk":
+                assert request.method == "HEAD"
+                return route.fulfill(status=200, headers={"Content-Length": "15728640"}, body="")
             if self.wish_test and path == "/api/family/share-default":
                 assert path not in self.pending
                 self.pending[path] = route
@@ -575,6 +585,46 @@ def mindmap(page, sandbox, expect):
     assert sandbox.actions.count(action) == 4
 
 
+def install(page, sandbox, expect):
+    apple = sandbox.form in ("mac", "iphone", "ipad")
+    link = page.locator('.login-links a[href="/app"]')
+    expect(link).to_have_text("获取 App" if apple else "安卓客户端下载")
+    link.click()
+    expect(page).to_have_url(sandbox.base + "/app")
+    intro = page.locator(".app-apple")
+    toggle = page.locator(".app-android > summary")
+    if apple:
+        mac = sandbox.form == "mac"
+        expect(intro).to_have_attribute("data-platform", "mac" if mac else "ios")
+        expect(intro).to_contain_text("添加到程序坞" if mac else "添加到主屏幕")
+        if not mac:
+            expect(intro).to_contain_text("TestFlight")
+        expect(toggle).to_be_visible()
+        expect(page.locator(".app-hero")).to_be_hidden()
+        assert sandbox.app_loads == 0
+        toggle.click()
+    else:
+        expect(intro).to_have_count(0)
+        expect(toggle).to_have_count(0)
+    retry = page.locator(".app-retry")
+    expect(retry).to_contain_text("暂时无法获取安装包信息")
+    retry.get_by_role("button", name="重试").click()
+    expect(page.locator(".app-meta")).to_contain_text("15.0 MB")
+    download = page.locator(".app-hero a[download]")
+    expect(download).to_be_visible()
+    assert download.get_attribute("href").endswith("/api/public/product/download?page=app&file=qa%20android.apk")
+    assert sandbox.app_loads == 2
+    if apple:
+        toggle.click()
+        expect(download).to_be_hidden()
+        toggle.click()
+        expect(download).to_be_visible()
+        assert sandbox.app_loads == 2
+        toggle.click()
+        intro.get_by_role("button").click()
+        expect(page).to_have_url(sandbox.base + "/home")
+
+
 def run(args):
     from playwright.sync_api import expect, sync_playwright
     credentials = json.loads((args.instance / "accounts.json").read_text(encoding="utf-8"))
@@ -586,7 +636,7 @@ def run(args):
         raise ValueError("未知设备")
     checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "wish-shopping": wish, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
-              "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d}
+              "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d, "app": install}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")
@@ -597,10 +647,11 @@ def run(args):
         expect.set_options(timeout=30000)
         for mode in modes:
             for label in labels:
-                ctx = open_browser_context(browser, base, mode, "warm", session)
+                ctx = open_browser_context(browser, base, mode, "warm", {} if label == "app" else session)
                 page = ctx.new_page()
                 page.set_default_timeout(60000)
                 sandbox = Sandbox(base, label)
+                sandbox.form = mode.split('-')[0]
                 page.route("**/*", sandbox.handle)
                 page.on("pageerror", lambda e: sandbox.errors.append(error_group(e)))
                 try:
@@ -610,7 +661,7 @@ def run(args):
                         page.clock.set_fixed_time(now)
                     if label == "tools-light-lab":
                         delay_webgl(page)
-                    page.goto(base + ROUTES[label], wait_until="domcontentloaded")
+                    page.goto(base + ("/login" if label == "app" else ROUTES[label]), wait_until="domcontentloaded")
                     if label == "book-new":
                         for recurring in (False, True):
                             entry(page, sandbox, expect, now.date().isoformat(), recurring)

@@ -69,6 +69,9 @@ def open_browser_context(browser, base, mode, theme, session):
                               locale="zh-CN", timezone_id="Asia/Shanghai", device_scale_factor=1,
                               color_scheme="dark" if shade == "dusk" else "light", storage_state={"cookies": [], "origins": [origin]},
                               service_workers="block", accept_downloads=False)
+    # WebKit 无头环境将触屏报告成一个触点。桌面 UA 的 iPadOS 需要真实的多点触控特征。
+    if form == "ipad":
+        ctx.add_init_script("if(navigator.maxTouchPoints<2)Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5})")
     # 登录由 urllib 完成，浏览器要拿到与 AuthCookie.attach 一致的文件访问凭据。
     # 只允许当前回环实例，匿名批次不写。图片请求本身没有 Bearer 头。
     if session.get("token"):

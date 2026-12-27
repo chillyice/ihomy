@@ -1,4 +1,16 @@
 const pairs = {
+  iosHome: ['打开家庭首页', 'Open your family home'],
+  iosHomeHint: [
+    '用 Safari 打开家庭首页，轻点「共享」，选择「添加到主屏幕」。',
+    'Open your family home in Safari, tap Share, then Add to Home Screen.',
+  ],
+  iosInvite: [
+    '已收到 iOS 测试邀请？请打开邀请链接，在 TestFlight 中安装。',
+    'Have an iOS beta invitation? Open the invitation link to install with TestFlight.',
+  ],
+  standaloneTitle: ['正在使用 ihomy 网页 App', 'You’re using the ihomy web app'],
+  androidPackage: ['获取安卓版安装包', 'Get the Android installer'],
+  apkFailed: ['暂时无法获取安装包信息', 'Couldn’t load Android installer details'],
   offlinePage: ['此页面尚未离线保存', 'This page is not saved offline'],
   offlinePageHint: ['联网后将自动重试。', 'We’ll try again when you reconnect.'],
   pageUnavailable: ['暂时无法打开此页面', 'This page is temporarily unavailable'],
