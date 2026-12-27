@@ -130,6 +130,7 @@ internal data class RecipePayload(
     val ingredients: String = "[]",
     val equipment: String = "[]",
     val steps: String = "[]",
+    val stepVersion: Int = 2,
 )
 
 /** 菜谱内的素材项（JSON 字符串里 camelCase: name/quantity/unit）。 */
@@ -146,13 +147,30 @@ internal data class RecipeEquipment(
     val name: String = "",
 )
 
-/** 菜谱内的步骤项（JSON 字符串里 content/image_url/video_url）。 */
+internal val recipeHeats = linkedMapOf("LOW" to "小火", "MEDIUM" to "中火", "HIGH" to "大火", "OFF" to "关火")
+
+/** 对齐 Web / iOS。用料是本步的独立用量，不随总量一起修改。 */
 @Serializable
 internal data class RecipeStep(
     val content: String = "",
     @SerialName("image_url") val imageUrl: String = "",
     @SerialName("video_url") val videoUrl: String = "",
-)
+    @SerialName("audio_url") val audioUrl: String = "",
+    val heat: String = "",
+    @SerialName("timer_seconds") val timerSeconds: Int = 0,
+    val ingredients: List<RecipeIngredient> = emptyList(),
+) {
+    fun hasContent(): Boolean = content.isNotBlank() || imageUrl.isNotBlank() || videoUrl.isNotBlank() ||
+        audioUrl.isNotBlank() || heat.isNotBlank() || timerSeconds > 0 || ingredients.isNotEmpty()
+}
+
+internal fun stepClock(seconds: Int): String {
+    val text = listOf(seconds / 3600, seconds / 60 % 60, seconds % 60)
+    return text.drop(if (seconds >= 3600) 0 else 1).joinToString(":") { it.toString().padStart(2, '0') }
+}
+
+internal fun stepTimeLeft(endMs: Long, nowMs: Long): Int =
+    ((endMs - nowMs).coerceAtLeast(0L) + 999L).div(1000L).toInt()
 
 private fun parseJsonObjects(raw: String?): List<JsonObject> {
     val text = raw?.trim().orEmpty()
@@ -175,14 +193,11 @@ private fun JsonObject.textOf(key: String): String {
     }
 }
 
+private fun JsonObject.asIngredient() =
+    RecipeIngredient(name = textOf("name"), quantity = textOf("quantity"), unit = textOf("unit"))
+
 internal fun parseRecipeIngredients(raw: String?): List<RecipeIngredient> =
-    parseJsonObjects(raw).map { obj ->
-        RecipeIngredient(
-            name = obj.textOf("name"),
-            quantity = obj.textOf("quantity"),
-            unit = obj.textOf("unit"),
-        )
-    }
+    parseJsonObjects(raw).map { it.asIngredient() }
 
 internal fun parseRecipeEquipment(raw: String?): List<RecipeEquipment> =
     parseJsonObjects(raw).map { obj -> RecipeEquipment(name = obj.textOf("name")) }
@@ -193,6 +208,12 @@ internal fun parseRecipeSteps(raw: String?): List<RecipeStep> =
             content = obj.textOf("content"),
             imageUrl = obj.textOf("image_url"),
             videoUrl = obj.textOf("video_url"),
+            audioUrl = obj.textOf("audio_url"),
+            heat = obj.textOf("heat").takeIf { it in recipeHeats }.orEmpty(),
+            timerSeconds = obj.textOf("timer_seconds").toIntOrNull()?.takeIf { it in 1..86399 } ?: 0,
+            ingredients = (obj["ingredients"] as? JsonArray).orEmpty().mapNotNull {
+                (it as? JsonObject)?.asIngredient()?.takeIf { item -> item.name.isNotBlank() }
+            },
         )
     }
 

@@ -3,6 +3,7 @@ package top.ihomy.app.nativeclient.features.kitchen
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
@@ -58,11 +61,14 @@ import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpCard
 import top.ihomy.app.nativeclient.core.design.EpDialog
+import top.ihomy.app.nativeclient.core.design.EpConfirmDialog
 import top.ihomy.app.nativeclient.core.design.EpField
+import top.ihomy.app.nativeclient.core.design.EpHeaderTextAction
 import top.ihomy.app.nativeclient.core.design.EpInput
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.ErrorState
+import top.ihomy.app.nativeclient.core.design.LocalGoHome
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.WebGlyph
 import top.ihomy.app.nativeclient.core.design.WebGlyphIcon
@@ -72,7 +78,7 @@ import top.ihomy.app.nativeclient.core.net.ApiClient
 import top.ihomy.app.nativeclient.core.net.ApiError
 
 /**
- * 菜谱新增/编辑：基础信息、素材、设备、步骤（含图片/视频上传）。
+ * 菜谱新增/编辑，支持分步记录用料、火候、计时及照片、视频和语音。
  * 对应 frontend/src/views/kitchen/RecipeEdit.vue。
  */
 @Composable
@@ -85,12 +91,15 @@ fun RecipeEditScreen(
     val state by LocalEnvironment.current.session.state.collectAsState()
     val user = LocalEnvironment.current.session.currentUserSnapshot()
     key(state::class, user?.id, user?.familyId, user?.role, recipeId) {
-        RecipeEditor(recipeId, initialTitle, onBack)
+        RecipeEditor(recipeId, initialTitle, onBack) { id ->
+            onBack()
+            onOpenWeb("/kitchen/recipe/$id", "菜谱详情")
+        }
     }
 }
 
 @Composable
-private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> Unit) {
+private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> Unit, onCreated: (Long) -> Unit) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val context = LocalContext.current
@@ -111,10 +120,27 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
     var description by remember(recipeId) { mutableStateOf("") }
     var ingredients by remember(recipeId) { mutableStateOf(listOf<RecipeIngredient>()) }
     var equipment by remember(recipeId) { mutableStateOf(listOf<RecipeEquipment>()) }
-    var steps by remember(recipeId) { mutableStateOf(listOf<RecipeStep>()) }
+    var steps by remember(recipeId) { mutableStateOf(listOf(RecipeStep())) }
+    var addingTo by remember { mutableStateOf<Int?>(null) }
+    var removing by remember { mutableStateOf<Int?>(null) }
 
-    var pendingImageTarget by remember { mutableStateOf("cover") }
-    var pendingVideoIndex by remember { mutableStateOf<Int?>(null) }
+    fun buildPayload() = RecipePayload(
+        name = name.trim(),
+        coverImage = coverImage,
+        cuisine = cuisine,
+        category = category,
+        flavor = flavor,
+        description = description,
+        ingredients = encodeRecipeIngredients(ingredients.filter { it.name.isNotBlank() }),
+        equipment = encodeRecipeEquipment(equipment.filter { it.name.isNotBlank() }),
+        steps = encodeRecipeSteps(steps.filter { it.hasContent() }),
+    )
+    var baseline by remember(recipeId) { mutableStateOf(buildPayload()) }
+    var leave by remember(recipeId) { mutableStateOf<(() -> Unit)?>(null) }
+    fun requestExit(action: () -> Unit) {
+        if (saving) return
+        if (uploading || buildPayload() != baseline) leave = action else action()
+    }
 
     fun toast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -143,7 +169,8 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
             description = r.description.orEmpty()
             ingredients = parseRecipeIngredients(r.ingredients)
             equipment = parseRecipeEquipment(r.equipment)
-            steps = parseRecipeSteps(r.steps)
+            steps = parseRecipeSteps(r.steps).ifEmpty { listOf(RecipeStep()) }
+            baseline = buildPayload()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -154,46 +181,12 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
     }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        val target = pendingImageTarget
-        pendingImageTarget = "cover"
         if (uri == null) return@rememberLauncherForActivityResult
         if (uploading) return@rememberLauncherForActivityResult
         uploading = true
         scope.launch {
             try {
-                val url = uploadPickedMedia(context, env.api, uri, video = false)
-                if (target == "cover") {
-                    coverImage = url
-                } else {
-                    val idx = target.removePrefix("stepImage:").toIntOrNull()
-                    if (idx != null && idx in steps.indices) {
-                        steps = steps.toMutableList().also { list ->
-                            list[idx] = list[idx].copy(imageUrl = url)
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                toast((e as? ApiError)?.userMessage ?: "上传失败")
-            } finally {
-                uploading = false
-            }
-        }
-    }
-
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        val idx = pendingVideoIndex
-        pendingVideoIndex = null
-        if (uri == null || idx == null) return@rememberLauncherForActivityResult
-        if (uploading) return@rememberLauncherForActivityResult
-        uploading = true
-        scope.launch {
-            try {
-                val url = uploadPickedMedia(context, env.api, uri, video = true)
-                if (idx in steps.indices) {
-                    steps = steps.toMutableList().also { list ->
-                        list[idx] = list[idx].copy(videoUrl = url)
-                    }
-                }
+                coverImage = uploadPickedMedia(context, env.api, uri, video = false)
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "上传失败")
             } finally {
@@ -203,21 +196,7 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
     }
 
     fun pickCover() {
-        if (uploading) return
-        pendingImageTarget = "cover"
-        imagePicker.launch("image/*")
-    }
-
-    fun pickStepImage(index: Int) {
-        if (uploading) return
-        pendingImageTarget = "stepImage:$index"
-        imagePicker.launch("image/*")
-    }
-
-    fun pickStepVideo(index: Int) {
-        if (uploading) return
-        pendingVideoIndex = index
-        videoPicker.launch("video/*")
+        if (!uploading) imagePicker.launch("image/*")
     }
 
     fun updateIngredient(index: Int, transform: (RecipeIngredient) -> RecipeIngredient) {
@@ -244,26 +223,15 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
         saving = true
         scope.launch {
             try {
-                val payload = RecipePayload(
-                    name = name.trim(),
-                    coverImage = coverImage,
-                    cuisine = cuisine,
-                    category = category,
-                    flavor = flavor,
-                    description = description,
-                    ingredients = encodeRecipeIngredients(ingredients.filter { it.name.isNotBlank() }),
-                    equipment = encodeRecipeEquipment(equipment.filter { it.name.isNotBlank() }),
-                    steps = encodeRecipeSteps(
-                        steps.filter { it.content.isNotBlank() || it.imageUrl.isNotBlank() || it.videoUrl.isNotBlank() },
-                    ),
-                )
-                if (recipeId != null) {
+                val payload = buildPayload()
+                val created = if (recipeId != null) {
                     env.api.put<Unit, RecipePayload>("/kitchen/recipe/$recipeId", payload)
+                    null
                 } else {
-                    env.api.post<Unit, RecipePayload>("/kitchen/recipe", payload)
+                    env.api.post<RecipeBrief, RecipePayload>("/kitchen/recipe", payload).id.takeIf { it > 0 }
                 }
                 toast("已保存")
-                onBack()
+                if (created != null) onCreated(created) else onBack()
             } catch (e: Exception) {
                 toast((e as? ApiError)?.userMessage ?: "保存失败")
             } finally {
@@ -272,10 +240,34 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
         }
     }
 
-    EpScaffold(
-        title = "编辑菜谱",
-        onBack = onBack,
-    ) {
+    addingTo?.let { index ->
+        RecipeStepTools(
+            number = index + 1,
+            step = steps[index],
+            ingredients = ingredients.filter { it.name.isNotBlank() },
+            onUpdate = { next -> updateStep(index) { next }; addingTo = null },
+            onDismiss = { addingTo = null },
+        )
+    }
+    removing?.let { index ->
+        EpConfirmDialog(
+            title = "删除步骤",
+            message = "删除第 ${index + 1} 步及其中的录制内容？",
+            onDismiss = { removing = null },
+            onConfirm = { steps = steps.filterIndexed { i, _ -> i != index }; removing = null },
+        )
+    }
+    BackHandler(enabled = addingTo == null && removing == null && leave == null) { requestExit(onBack) }
+    leave?.let { action ->
+        EpConfirmDialog(
+            title = "菜谱还未保存",
+            message = "退出将丢失本次修改和新录制的步骤。",
+            onDismiss = { leave = null },
+            onConfirm = { leave = null; action() },
+            confirmText = "放弃修改", cancelText = "继续编辑",
+        )
+    }
+    val editor: @Composable ColumnScope.() -> Unit = {
         if (loading) {
             LoadingState()
         } else if (loadError != null) {
@@ -403,8 +395,8 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
                         radius = 16.dp,
                     ) {
                         SectionHeader(
-                            title = "素材",
-                            addLabel = "添加素材",
+                            title = "用料",
+                            addLabel = "添加用料",
                             onAdd = { ingredients = ingredients + RecipeIngredient() },
                         )
                         ingredients.forEachIndexed { index, ing ->
@@ -428,8 +420,8 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
                         radius = 16.dp,
                     ) {
                         SectionHeader(
-                            title = "设备",
-                            addLabel = "添加设备",
+                            title = "厨具",
+                            addLabel = "添加厨具",
                             onAdd = { equipment = equipment + RecipeEquipment() },
                         )
                         equipment.forEachIndexed { index, eq ->
@@ -449,27 +441,20 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
                         padding = PaddingValues(20.dp),
                         radius = 16.dp,
                     ) {
-                        SectionHeader(
-                            title = "步骤",
-                            addLabel = "添加步骤",
-                            onAdd = { steps = steps + RecipeStep() },
-                        )
+                        Text("步骤", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.text)
                         steps.forEachIndexed { index, st ->
-                            StepEditRow(
+                            RecipeStepEditRow(
                                 index = index,
                                 step = st,
-                                compact = compact,
-                                uploading = uploading,
-                                onContentChange = { v -> updateStep(index) { it.copy(content = v) } },
-                                onPickImage = { pickStepImage(index) },
-                                onPickVideo = { pickStepVideo(index) },
+                                onEdit = { change -> updateStep(index) { change } },
+                                onAdd = { addingTo = index },
                                 onRemove = {
-                                    if (!uploading && index in steps.indices) {
-                                        steps = steps.toMutableList().also { it.removeAt(index) }
-                                    } else if (uploading) toast("请等图片或视频上传完成后再删除步骤")
+                                    if (st.hasContent()) removing = index
+                                    else steps = steps.filterIndexed { i, _ -> i != index }
                                 },
                             )
                         }
+                        EpButton("＋ 添加步骤", onClick = { steps = steps + RecipeStep() }, modifier = Modifier.fillMaxWidth(), dialog = true)
                     }
 
                     Row(
@@ -479,7 +464,7 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
                     ) {
                         EpButton(
                             text = "取消",
-                            onClick = onBack,
+                            onClick = { requestExit(onBack) },
                             kind = EpButtonKind.Default,
                             enabled = !saving,
                         )
@@ -495,6 +480,20 @@ private fun RecipeEditor(recipeId: Long?, initialTitle: String?, onBack: () -> U
             }
         }
     }
+    val home = LocalGoHome.current
+    val safeHome: (() -> Unit)? = home?.let { go -> { requestExit(go) } }
+    CompositionLocalProvider(LocalGoHome provides safeHome) {
+        EpScaffold(
+            title = if (isEdit) "编辑菜谱" else "添加菜谱",
+            onBack = { requestExit(onBack) },
+            headerActions = {
+                if (!loading && loadError == null && !uploading && !saving) {
+                    EpHeaderTextAction("保存", palette.leafInk, ::save)
+                }
+            },
+            content = editor,
+        )
+    }
 }
 
 internal suspend fun uploadPickedMedia(
@@ -502,10 +501,22 @@ internal suspend fun uploadPickedMedia(
     api: ApiClient,
     uri: Uri,
     video: Boolean,
+    recipeStep: Boolean = false,
 ): String {
     val fallbackMime = if (video) "video/mp4" else "image/jpeg"
     val mime = context.contentResolver.getType(uri) ?: fallbackMime
     val ext = when {
+        mime.startsWith("audio/") -> when {
+            mime.contains("wav") -> "wav"
+            mime.contains("mpeg") -> "mp3"
+            mime.contains("ogg") -> "ogg"
+            mime.contains("aac") -> "aac"
+            mime.contains("webm") -> "webm"
+            else -> "m4a"
+        }
+        mime.contains("heic") -> "heic"
+        mime.contains("heif") -> "heif"
+        mime.contains("avif") -> "avif"
         mime.contains("png") -> "png"
         mime.contains("webp") -> "webp"
         mime.contains("gif") -> "gif"
@@ -530,10 +541,11 @@ internal suspend fun uploadPickedMedia(
                 file.asRequestBody(mime.toMediaTypeOrNull()),
             )
         }
-        val uploaded = api.postMultipart<UploadResult>("/file/upload", listOf(part))
+        val uploaded = if (recipeStep) api.postMultipartLong<UploadResult>("/kitchen/media", listOf(part))
+            else api.postMultipart<UploadResult>("/file/upload", listOf(part))
         return uploaded.url
     } finally {
-        withContext(Dispatchers.IO) { runCatching { temp?.delete() } }
+        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { runCatching { temp?.delete() } }
     }
 }
 
@@ -741,171 +753,9 @@ private fun EquipmentEditRow(
         EpInput(
             value = equipment.name,
             onValueChange = onNameChange,
-            placeholder = "设备名",
+            placeholder = "厨具名称",
             modifier = Modifier.weight(1f),
         )
         CircleRemoveButton(onClick = onRemove)
-    }
-}
-
-@Composable
-private fun StepEditRow(
-    index: Int,
-    step: RecipeStep,
-    compact: Boolean,
-    uploading: Boolean,
-    onContentChange: (String) -> Unit,
-    onPickImage: () -> Unit,
-    onPickVideo: () -> Unit,
-    onRemove: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(top = 6.dp)
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(palette.primary),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = (index + 1).toString(),
-                color = palette.brandText,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            EpInput(
-                value = step.content,
-                onValueChange = onContentChange,
-                placeholder = "步骤说明",
-                singleLine = false,
-                minHeight = 60.dp,
-                maxLines = 4,
-            )
-            if (compact) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    StepMediaEditor(
-                        label = "步骤图",
-                        url = step.imageUrl,
-                        isVideo = false,
-                        uploading = uploading,
-                        onPick = onPickImage,
-                    )
-                    StepMediaEditor(
-                        label = "步骤视频",
-                        url = step.videoUrl,
-                        isVideo = true,
-                        uploading = uploading,
-                        onPick = onPickVideo,
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        StepMediaEditor(
-                            label = "步骤图",
-                            url = step.imageUrl,
-                            isVideo = false,
-                            uploading = uploading,
-                            onPick = onPickImage,
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        StepMediaEditor(
-                            label = "步骤视频",
-                            url = step.videoUrl,
-                            isVideo = true,
-                            uploading = uploading,
-                            onPick = onPickVideo,
-                        )
-                    }
-                }
-            }
-        }
-        Box(modifier = Modifier.padding(top = 6.dp)) {
-            CircleRemoveButton(onClick = onRemove)
-        }
-    }
-}
-
-@Composable
-private fun StepMediaEditor(
-    label: String,
-    url: String,
-    isVideo: Boolean,
-    uploading: Boolean,
-    onPick: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            color = palette.text2,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(bottom = 4.dp),
-        )
-        val media = AppConfig.fileUrl(url)
-        if (media == null) {
-            EpButton(
-                text = "+ $label",
-                onClick = onPick,
-                kind = EpButtonKind.Default,
-                small = true,
-                enabled = !uploading,
-            )
-        } else {
-            val shape = RoundedCornerShape(8.dp)
-            if (isVideo) {
-                Row(
-                    modifier = Modifier
-                        .width(200.dp)
-                        .height(140.dp)
-                        .clip(shape)
-                        .background(palette.card2, shape)
-                        .border(1.dp, palette.border, shape)
-                        .epClickable(enabled = !uploading) { onPick() }
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                ) {
-                    PlayGlyph(tint = palette.primary, size = 20.dp)
-                    Text(
-                        text = "步骤视频",
-                        color = palette.text,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .width(200.dp)
-                        .height(140.dp)
-                        .clip(shape)
-                        .epClickable(enabled = !uploading) { onPick() },
-                ) {
-                    AsyncImage(
-                        model = media,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-        }
     }
 }

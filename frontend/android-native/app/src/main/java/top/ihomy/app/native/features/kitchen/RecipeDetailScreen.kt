@@ -1,7 +1,5 @@
 package top.ihomy.app.nativeclient.features.kitchen
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -108,19 +106,14 @@ fun RecipeDetailScreen(
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
-    fun openExternalVideo(rawUrl: String) {
-        val url = AppConfig.fileUrl(rawUrl) ?: return
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        } catch (_: Exception) {
-            toast("无法打开视频")
-        }
+    var following by remember(recipeId, userId, env.session.currentUserSnapshot()?.familyId) {
+        mutableStateOf<FollowStart?>(null)
     }
 
     val current = recipe
     val ingredients = remember(current) { parseRecipeIngredients(current?.ingredients) }
     val equipment = remember(current) { parseRecipeEquipment(current?.equipment) }
-    val steps = remember(current) { parseRecipeSteps(current?.steps) }
+    val steps = remember(current) { parseRecipeSteps(current?.steps).filter { it.hasContent() } }
     val canEdit = loggedIn && current?.canEditRecipe(userId, isOwner) == true
     val timerText = remember(current, steps) {
         if (current == null) {
@@ -133,6 +126,10 @@ fun RecipeDetailScreen(
         }
     }
 
+    val start = following
+    if (start != null && current != null && start.index in steps.indices) {
+        RecipeFollow(current.name, steps, ingredients, equipment, start, onDismiss = { following = null })
+    }
     EpScaffold(
         title = "菜谱详情",
         onBack = onBack,
@@ -149,6 +146,11 @@ fun RecipeDetailScreen(
                     onEdit = onEdit,
                     onDelete = { confirmDelete = true },
                 )
+                if (steps.isNotEmpty()) {
+                    RecipeAction("开始做菜", Modifier.fillMaxWidth().padding(bottom = 14.dp), prominent = true) {
+                        following = FollowStart(0)
+                    }
+                }
                 if (loggedIn) {
                     KitchenTimerCard(recipeText = timerText?.takeIf { it.isNotBlank() })
                 }
@@ -174,14 +176,14 @@ fun RecipeDetailScreen(
                                 }
                                 Column(modifier = Modifier.weight(1.65f)) {
                                     if (hasSteps) {
-                                        StepsBlock(steps = steps, onOpenVideo = { openExternalVideo(it) })
+                                        StepsBlock(steps = steps, onFollow = { following = it })
                                     }
                                 }
                             }
                         } else {
                             if (hasIngredients) IngredientsBlock(ingredients)
                             if (hasEquipment) EquipmentBlock(equipment)
-                            if (hasSteps) StepsBlock(steps = steps, onOpenVideo = { openExternalVideo(it) })
+                            if (hasSteps) StepsBlock(steps = steps, onFollow = { following = it })
                         }
                     }
                 }
@@ -379,7 +381,7 @@ private fun IngredientsBlock(ingredients: List<RecipeIngredient>) {
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
         BlockTitle(
             icon = { GoodsGlyph(tint = palette.text, size = 18.dp) },
-            text = "素材",
+            text = "用料",
         )
         EpAdaptiveGrid(
             items = ingredients,
@@ -426,7 +428,7 @@ private fun EquipmentBlock(equipment: List<RecipeEquipment>) {
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
         BlockTitle(
             icon = { CpuGlyph(tint = palette.text, size = 18.dp) },
-            text = "设备",
+            text = "厨具",
         )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -459,7 +461,7 @@ private fun EquipmentBlock(equipment: List<RecipeEquipment>) {
 @Composable
 private fun StepsBlock(
     steps: List<RecipeStep>,
-    onOpenVideo: (String) -> Unit,
+    onFollow: (FollowStart) -> Unit,
 ) {
     val palette = LocalPalette.current
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
@@ -500,12 +502,13 @@ private fun StepsBlock(
                             .border(1.dp, palette.border, bodyShape)
                             .padding(horizontal = 18.dp, vertical = 14.dp),
                     ) {
+                        RecipeGuidance(st)
                         if (st.content.isNotBlank()) {
                             Text(
                                 text = st.content,
                                 color = palette.text,
-                                fontSize = 14.sp,
-                                lineHeight = 22.sp,
+                                fontSize = 17.sp,
+                                lineHeight = 26.sp,
                                 modifier = Modifier.padding(bottom = 10.dp),
                             )
                         }
@@ -513,7 +516,7 @@ private fun StepsBlock(
                         if (image != null) {
                             AsyncImage(
                                 model = image,
-                                contentDescription = null,
+                                contentDescription = "第 ${index + 1} 步图片",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .padding(top = 8.dp)
@@ -522,28 +525,15 @@ private fun StepsBlock(
                                     .clip(RoundedCornerShape(8.dp)),
                             )
                         }
-                        val video = AppConfig.fileUrl(st.videoUrl)
-                        if (video != null) {
-                            val shape = RoundedCornerShape(8.dp)
-                            Row(
-                                modifier = Modifier
-                                    .padding(top = 8.dp)
-                                    .fillMaxWidth()
-                                    .clip(shape)
-                                    .background(palette.card2, shape)
-                                    .border(1.dp, palette.border, shape)
-                                    .epClickable { onOpenVideo(st.videoUrl) }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                PlayGlyph(tint = palette.primary, size = 18.dp)
-                                Text(
-                                    text = "步骤视频",
-                                    color = palette.text,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
+                        if (st.videoUrl.isNotBlank()) {
+                            RecipeAction("播放视频", Modifier.fillMaxWidth().padding(top = 8.dp)) { onFollow(FollowStart(index, "video")) }
+                        }
+                        if (st.audioUrl.isNotBlank()) {
+                            RecipeAction("播放语音", Modifier.fillMaxWidth().padding(top = 8.dp)) { onFollow(FollowStart(index, "audio")) }
+                        }
+                        if (st.timerSeconds > 0) {
+                            RecipeAction("从这一步跟做", Modifier.fillMaxWidth().padding(top = 8.dp), selected = true) {
+                                onFollow(FollowStart(index))
                             }
                         }
                     }

@@ -100,6 +100,37 @@ class FileAccessServiceTest {
     }
 
     @Test
+    void recipeMediaRequiresTheSameActiveFamilyEvenForAnOtherwisePublicLink() {
+        String path = "/api/files/recipes/12/123_abc.wav";
+        assertThat(service.allowed(req(path))).isFalse();
+        var auth = new UsernamePasswordAuthenticationToken(
+                new LoginUser(1L, "admin", "OWNER", 12L), null, List.of());
+        when(privacy.accessState(1L, 12L)).thenReturn("ACTIVE", "SUSPENDED");
+        SecurityContextHolder.getContext().setAuthentication(auth);
+        assertThat(service.allowed(req(path))).isTrue();
+        assertThat(service.allowed(req(path))).isFalse();
+        assertThat(service.allowed(req("/api/files/recipes/123/123_abc.wav"))).isFalse();
+        assertThat(service.allowed(req("/api/files/recipes/12/other/123_abc.wav"))).isFalse();
+        assertThat(service.allowed(req("/api/files/recipes/12/filename.mp4"))).isFalse();
+        verify(mapper, never()).countPublicHits(anyString());
+    }
+
+    @Test
+    void nativeMediaCookieMustAlsoMatchRecipeFamily() {
+        var claims = mock(io.jsonwebtoken.Claims.class);
+        when(claims.getSubject()).thenReturn("7");
+        when(claims.get("familyId", Long.class)).thenReturn(9L);
+        when(claims.get("type", String.class)).thenReturn("ACCESS");
+        when(jwtUtils.parse("cook")).thenReturn(claims);
+        when(privacy.accessState(7L, 9L)).thenReturn("ACTIVE");
+        var request = req("/api/files/recipes/9/123_abc.mp4");
+        request.setCookies(new Cookie(AuthCookie.NAME, "cook"));
+        assertThat(service.allowed(request)).isTrue();
+        request.setRequestURI("/api/files/recipes/1/123_abc.mp4");
+        assertThat(service.allowed(request)).isFalse();
+    }
+
+    @Test
     void expiredCookieFallsBackToGuest() {
         MockHttpServletRequest request = req("/api/files/pictures/f.jpg");
         request.setCookies(new Cookie(AuthCookie.NAME, "tok"));

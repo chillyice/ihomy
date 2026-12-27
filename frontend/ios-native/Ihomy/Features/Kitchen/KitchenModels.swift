@@ -174,15 +174,37 @@ struct KitchenRecipeStep: Codable, Equatable {
     var content: String
     var image_url: String
     var video_url: String
+    var audio_url: String
+    var heat: String
+    var timer_seconds: Int
+    var ingredients: [KitchenRecipeIngredient]
 
-    init(content: String = "", image_url: String = "", video_url: String = "") {
+    static let heatOptions = ["LOW", "MEDIUM", "HIGH", "OFF"]
+    static let heatNames = ["LOW": "小火", "MEDIUM": "中火", "HIGH": "大火", "OFF": "关火"]
+    var visualOnly: Bool {
+        (!image_url.isEmpty || !video_url.isEmpty) && content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && ingredients.isEmpty && audio_url.isEmpty
+    }
+
+    var hasContent: Bool {
+        !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+        !image_url.isEmpty || !video_url.isEmpty || !audio_url.isEmpty ||
+        !heat.isEmpty || timer_seconds > 0 || !ingredients.isEmpty
+    }
+
+    init(content: String = "", image_url: String = "", video_url: String = "", audio_url: String = "",
+         heat: String = "", timer_seconds: Int = 0, ingredients: [KitchenRecipeIngredient] = []) {
         self.content = content
         self.image_url = image_url
         self.video_url = video_url
+        self.audio_url = audio_url
+        self.heat = heat
+        self.timer_seconds = timer_seconds
+        self.ingredients = ingredients
     }
 
     private enum CodingKeys: String, CodingKey {
-        case content, image_url, video_url
+        case content, image_url, video_url, audio_url, heat, timer_seconds, ingredients
     }
 
     init(from decoder: Decoder) throws {
@@ -190,6 +212,13 @@ struct KitchenRecipeStep: Codable, Equatable {
         content = kitchenDecodeString(c, .content) ?? ""
         image_url = kitchenDecodeString(c, .image_url) ?? ""
         video_url = kitchenDecodeString(c, .video_url) ?? ""
+        audio_url = kitchenDecodeString(c, .audio_url) ?? ""
+        let level = kitchenDecodeString(c, .heat) ?? ""
+        heat = Self.heatOptions.contains(level) ? level : ""
+        let duration = kitchenDecodeInt(c, .timer_seconds) ?? 0
+        timer_seconds = (1..<86400).contains(duration) ? duration : 0
+        ingredients = ((try? c.decode([KitchenRecipeIngredient].self, forKey: .ingredients)) ?? [])
+            .filter { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
     func encode(to encoder: Encoder) throws {
@@ -197,10 +226,45 @@ struct KitchenRecipeStep: Codable, Equatable {
         try c.encode(content, forKey: .content)
         try c.encode(image_url, forKey: .image_url)
         try c.encode(video_url, forKey: .video_url)
+        try c.encode(audio_url, forKey: .audio_url)
+        try c.encode(heat, forKey: .heat)
+        try c.encode(timer_seconds, forKey: .timer_seconds)
+        try c.encode(ingredients, forKey: .ingredients)
+    }
+}
+
+func kitchenStepClock(_ seconds: Int) -> String {
+    let tail = String(format: "%02d:%02d", seconds / 60 % 60, seconds % 60)
+    return seconds >= 3600 ? String(format: "%02d:", seconds / 3600) + tail : tail
+}
+
+func kitchenStepTimeLeft(_ deadline: Date, now: Date) -> Int {
+    max(0, Int(ceil(deadline.timeIntervalSince(now))))
+}
+
+/// 直接比较有类型的字段，空白步骤不算修改。直到提交时才序列化为兼容旧菜谱的 JSON 字符串。
+struct KitchenRecipeDraft: Equatable {
+    let name: String
+    let coverImage: String
+    let cuisine: String
+    let category: String
+    let flavor: String
+    let description: String
+    let ingredients: [KitchenRecipeIngredient]
+    let equipment: [KitchenRecipeEquipment]
+    let steps: [KitchenRecipeStep]
+
+    var request: KitchenRecipeSaveRequest {
+        KitchenRecipeSaveRequest(
+            name: name, coverImage: coverImage, cuisine: cuisine, category: category, flavor: flavor, description: description,
+            ingredients: kitchenEncodeJSONArray(ingredients), equipment: kitchenEncodeJSONArray(equipment),
+            steps: kitchenEncodeJSONArray(steps)
+        )
     }
 }
 
 struct KitchenRecipeSaveRequest: Encodable {
+    let stepVersion = 2
     let name: String
     let coverImage: String
     let cuisine: String
@@ -555,7 +619,26 @@ func kitchenPush(env: AppEnvironment, route: NativeRoute) {
     env.router.open(route)
 }
 
-/// 删除/保存后回到厨房首页(模拟 Web `router.push('/kitchen')`);无法截断时返回 false 由调用方 dismiss。
+/// 保存后替换编辑页，保留上一级，原本从详情进入时避免堆叠相同页面。
+@MainActor
+func kitchenShowSavedRecipe(env: AppEnvironment, id: String) {
+    let detail = NativeRoute.kitchenRecipeDetail(id)
+    func updated(_ stack: [NativeRoute]) -> [NativeRoute] {
+        var routes = stack
+        if case .some(.kitchenRecipeEdit(_)) = routes.last { routes.removeLast() }
+        if routes.last != detail { routes.append(detail) }
+        return routes
+    }
+    if env.layout.isMobileLayout {
+        env.router.mobilePath = updated(env.router.mobilePath)
+    } else if env.theme.theme == .warm {
+        env.router.desktopPath = updated(env.router.desktopPath)
+    } else {
+        env.router.open(detail)
+    }
+}
+
+/// 删除后回到厨房首页，无法截断时返回 false 由调用方 dismiss。
 @MainActor
 @discardableResult
 func kitchenPopToHome(env: AppEnvironment) -> Bool {
