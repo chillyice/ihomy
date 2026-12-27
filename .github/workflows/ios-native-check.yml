@@ -116,8 +116,8 @@ jobs:
     if: ${{ !cancelled() && !inputs.macOnly && (!inputs.hosted || needs.web-fixture.result == 'success') }}
     env:
       HOSTED_LAYOUT: ${{ inputs.hosted }}
-    # Standard Intel runner avoids the arm64 capacity queue. The device build still targets arm64.
-    runs-on: macos-26-intel
+    # Run the simulator and desktop WebKit on the same architecture as the device archive.
+    runs-on: macos-26
     # 独立模拟器和结果包。平板采集失败时仍保留手机结果，反之亦然。
     strategy:
       fail-fast: false

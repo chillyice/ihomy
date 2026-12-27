@@ -68,6 +68,7 @@ struct ColorToolView: View {
         ToolsToolbarBar {
             HStack(spacing: 8) {
                 TextField("#4f8cff 或 rgb(79, 140, 255)", text: $input)
+                    .accessibilityLabel("颜色值")
                     .accessibilityIdentifier("color.input")
                     .keyboardType(.asciiCapable)
                     .font(ToolsUI.mono(12.5))
@@ -154,12 +155,12 @@ struct ColorToolView: View {
                 .lineLimit(1)
                 .frame(width: labelWidth, alignment: .leading)
             Text(value)
-                .accessibilityIdentifier(label.isEmpty ? "" : "color.value." + label)
                 .font(ToolsUI.mono(12))
                 .foregroundStyle(palette.text)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
+                .accessibilityIdentifier(label.isEmpty ? "" : "color.value." + label)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity, alignment: .leading)

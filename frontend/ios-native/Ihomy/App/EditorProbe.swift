@@ -16,25 +16,26 @@ struct EditorProbe: View {
     )
     @State private var wish = false
     @State private var book = false
-    @State private var color = false
+    private let testingColor = ProcessInfo.processInfo.arguments.contains("--color-editor")
 
     var body: some View {
         GeometryReader { area in
-            VStack(spacing: 28) {
-                Button("购物清单") { wish = true }
-                    .accessibilityIdentifier("editor.open.wish")
-                Button("记一笔") { book = true }
-                    .accessibilityIdentifier("editor.open.book")
-                Button("颜色与前端设计") { color = true }
-                    .accessibilityIdentifier("editor.open.color")
+            Group {
+                if testingColor {
+                    NavigationStack { ColorToolView() }
+                } else {
+                    VStack(spacing: 28) {
+                        Button("购物清单") { wish = true }
+                            .accessibilityIdentifier("editor.open.wish")
+                        Button("记一笔") { book = true }
+                            .accessibilityIdentifier("editor.open.book")
+                    }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear { env.layout.update(size: area.size, idiom: UIDevice.current.userInterfaceIdiom) }
             .sheet(isPresented: $wish) {
                 WishEditorView(initialShopping: true, onSaved: {})
-            }
-            .sheet(isPresented: $color) {
-                ColorToolView()
             }
             .sheet(isPresented: $book) {
                 BookRecordEditorSheet(record: nil, accounts: [], onSaved: {})

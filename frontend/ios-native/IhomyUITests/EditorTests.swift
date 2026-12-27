@@ -5,20 +5,21 @@ final class EditorTests: XCTestCase {
     func testColorEditorKeepsHSLInputAndAlpha() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments += ["--test-native-editors"]
+        app.launchArguments += ["--test-native-editors", "--color-editor"]
         app.launch()
-        let open = app.buttons["editor.open.color"].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: 20))
-        open.tap()
         let field = app.textFields["color.input"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        XCTAssertTrue(field.waitForExistence(timeout: 20), "颜色页应直接显示可编辑输入框")
+        XCTAssertTrue(field.isHittable)
+        XCTAssertEqual(field.value as? String, "#4f8cff")
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
         let input = "hsl(120 100% 50% / 0.5)"
         field.typeText(input)
         let result = app.descendants(matching: .any)["color.value.HEX"].firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 20))
-        XCTAssertTrue(result.label == "#00ff0080" || result.value as? String == "#00ff0080", "HEX 行必须保留透明度")
+        let correct = NSPredicate(format: "label == %@ OR value == %@", "#00ff0080", "#00ff0080")
+        let converted = XCTNSPredicateExpectation(predicate: correct, object: result)
+        XCTAssertEqual(XCTWaiter.wait(for: [converted], timeout: 5), .completed, "HEX 行必须保留透明度")
         XCTAssertEqual(field.value as? String, input)
     }
 
