@@ -16,6 +16,7 @@ final class ItemMapTests: XCTestCase {
         XCTAssertTrue(handle.waitForExistence(timeout: 5))
         XCTAssertTrue(map.waitForExistence(timeout: 5))
         XCTAssertTrue(edit.isHittable)
+        XCTAssertGreaterThanOrEqual(edit.frame.height, 44)
         XCTAssertFalse(map.frame.intersects(edit.frame))
         XCTAssertFalse(handle.frame.intersects(reset.frame))
         XCTAssertGreaterThan(handle.frame.midX, app.frame.midX)
@@ -44,6 +45,7 @@ final class ItemMapTests: XCTestCase {
         if sheet.waitForExistence(timeout: 3) { sheet.tap() }
         let done = app.buttons["item.floor.done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(done.frame.height, 44)
         XCTAssertTrue(app.buttons["撤销编辑"].exists)
         done.tap()
         XCTAssertTrue(edit.waitForExistence(timeout: 5))

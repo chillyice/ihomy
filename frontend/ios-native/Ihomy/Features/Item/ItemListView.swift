@@ -397,32 +397,7 @@ private struct ItemPageBody: View {
             .accessibilityLabel(store.listMode ? "完成" : "列表")
 
             if !mobile && !store.listMode && !store.houses.isEmpty {
-                Button {
-                    if store.editMode {
-                        store.editMode = false
-                    } else {
-                        store.listMode = false
-                        store.editMode = true
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: store.editMode ? "checkmark" : "pencil")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(store.editMode ? "完成" : "编辑")
-                            .font(.system(size: 13, weight: .semibold))
-                    }
-                    .foregroundStyle(store.editMode ? palette.brandText : palette.textSecondary)
-                    .padding(.horizontal, 12)
-                    .frame(height: 34)
-                    .background(
-                        store.editMode ? palette.brand : palette.backgroundSecondary.opacity(0.7),
-                        in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    )
-                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(store.editMode ? palette.brand : palette.border, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .disabled(!store.floorReady && !store.editMode)
-                .accessibilityIdentifier(store.editMode ? "item.floor.done" : "item.floor.edit")
+                floorEditingButton.fixedSize()
             }
         }
         .padding(.horizontal, mobile ? 10 : 16)
@@ -895,12 +870,7 @@ private struct ItemPageBody: View {
     private var guideOverlay: some View {
         let planRooms = store.floorPlan?.safeRooms ?? []
         let hasPlanRooms = !planRooms.isEmpty
-        return Button {
-            store.editMode = true
-            if mobile {
-                showMobileTools = true
-            }
-        } label: {
+        return Button(action: beginFloorEditing) {
             VStack(spacing: 10) {
                 Image(systemName: "square.dashed")
                     .font(.system(size: 30))
@@ -931,10 +901,38 @@ private struct ItemPageBody: View {
         .padding(.horizontal, 20)
     }
 
-    @ViewBuilder
+    private func beginFloorEditing() {
+        guard store.floorReady else { return }
+        store.listMode = false
+        store.editMode = true
+        if mobile { showMobileTools = true }
+    }
+
+    // Web 将编辑和完成都作为主操作。手机和平板共用样式、加载保护和切换行为。
+    private var floorEditingButton: some View {
+        let enabled = store.editMode || store.floorReady
+        return Button {
+            if store.editMode {
+                store.editMode = false
+            } else {
+                beginFloorEditing()
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: store.editMode ? "checkmark" : "pencil")
+                Text(store.editMode ? "完成" : "编辑")
+            }
+            .frame(minHeight: 32)
+        }
+        .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.5)
+        .accessibilityIdentifier(store.editMode ? "item.floor.done" : "item.floor.edit")
+    }
+
     private var mobileEditButton: some View {
-        if store.editMode {
-            HStack(spacing: 8) {
+        HStack(spacing: 8) {
+            if store.editMode {
                 Button {
                     showMobileTools = true
                 } label: {
@@ -942,36 +940,13 @@ private struct ItemPageBody: View {
                         Image(systemName: "slider.horizontal.3")
                         Text("工具")
                     }
+                    .foregroundStyle(palette.text)
                     .frame(minHeight: 32)
                 }
                 .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true, ghost: true))
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                Button {
-                    store.editMode = false
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "checkmark")
-                        Text("完成")
-                    }
-                    .frame(minHeight: 32)
-                }
-                .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
-                .accessibilityIdentifier("item.floor.done")
             }
-        } else {
-            Button {
-                store.editMode = true
-                showMobileTools = true
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "pencil")
-                    Text("编辑")
-                }
-                .frame(minHeight: 32)
-            }
-            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true, ghost: true))
-            .background(palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .accessibilityIdentifier("item.floor.edit")
+            floorEditingButton
         }
     }
 
