@@ -13,7 +13,7 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d")
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
 DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004", "cascade": "/api/photo/cascade",
@@ -346,6 +346,44 @@ def cascade(page, sandbox, expect):
     expect(overlay).to_be_hidden()
 
 
+def mahjong3d(page, sandbox, expect):
+    page.wait_for_function(CONTENT_PROBES["games-mahjong3d"])
+    cover = page.locator(".m3-shell .m3-cover")
+    selected = cover.locator("button.rules-option").last
+    selected.click()
+    expect(selected).to_have_attribute("aria-checked", "true")
+    # 模拟 WebGL 初始化失败，必须留在规则页且保留设置，重试时再使用真实渲染上下文。
+    page.evaluate("""() => {
+        const proto = HTMLCanvasElement.prototype
+        const original = proto.getContext
+        window.restoreContext = () => { proto.getContext = original; delete window.restoreContext }
+        proto.getContext = function(kind, ...args) {
+            return kind.includes('webgl') ? null : original.call(this, kind, ...args)
+        }
+    }""")
+    start = cover.locator("button.m3-start")
+    start.click()
+    expect(cover.locator("[role=alert]")).to_be_visible()
+    expect(selected).to_have_attribute("aria-checked", "true")
+    expect(page.locator(".m3-stage canvas")).to_have_count(0)
+    page.evaluate("window.restoreContext()")
+    start.click()
+    page.wait_for_function("""() => {
+        const stage = document.querySelector('.m3-stage')
+        const stats = stage?.__mahjong3dTable?.stats()
+        const canvas = stage?.querySelector('canvas')
+        return stats && !stats.loopError && stats.frames > 0 && stats.handMeshes >= 13 &&
+          stats.triangles > 0 && canvas?.width > 100 && !canvas.getContext('webgl2').isContextLost()
+    }""", timeout=70000)
+    expect(page.locator(".m3-stage canvas")).to_have_count(1)
+    previous = page.evaluate("document.querySelector('.m3-stage').__mahjong3dTable.stats().frames")
+    page.locator("button.m3-view").click()
+    page.wait_for_function("""last => {
+        const table = document.querySelector('.m3-stage').__mahjong3dTable
+        return table.getView() === 'top' && !table.stats().loopError && table.stats().frames > last
+    }""", arg=previous)
+
+
 def light_lab(page, sandbox, expect):
     page.wait_for_function(CONTENT_PROBES["tools-light-lab"], timeout=80000)
     hud = page.locator(".light-lab .hud")
@@ -463,7 +501,7 @@ def run(args):
         raise ValueError("未知设备")
     checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
-              "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan}
+              "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")

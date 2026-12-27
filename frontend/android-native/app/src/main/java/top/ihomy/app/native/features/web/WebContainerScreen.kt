@@ -591,7 +591,8 @@ private fun confirmHostedLayout(
                 if (location.pathname === '/games/mahjong3d') {
                   const cover = root.querySelector('.m3-shell .m3-cover');
                   const start = cover?.querySelector('button.m3-start');
-                  if (!start || start.disabled || start.offsetWidth < 40 || start.offsetHeight < 20 ||
+                  if (root.querySelector('.m3-stage canvas') || !start || start.disabled ||
+                      start.offsetWidth < 40 || start.offsetHeight < 20 ||
                       !cover.querySelector('.rules-option[aria-checked="true"]')?.offsetWidth) return null;
                 }
                 if (location.pathname === '/games/ludo' && !(() => {

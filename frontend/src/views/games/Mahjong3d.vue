@@ -24,7 +24,7 @@
 
     <div ref="cardEl" class="mahjong3d-card" @contextmenu.prevent @dblclick.prevent>
       <!-- 3D 舞台 -->
-      <div ref="stageEl" class="m3-stage" />
+      <div ref="stageEl" class="m3-stage" :class="{ 'm3-waiting': phase === 'idle' }" />
 
       <!-- HUD:余牌 / 规则 / 回合 + 视角切换(对局中显示) -->
       <div v-if="phase !== 'idle'" class="m3-hud">
@@ -99,6 +99,7 @@
               class="rules-option"
               role="radio"
               :aria-checked="rulesDraftKey === key"
+              :disabled="starting"
               :class="{ active: rulesDraftKey === key }"
               @click="rulesDraftKey = key"
             >
@@ -107,7 +108,10 @@
             </button>
           </div>
         </div>
-        <button class="m3-start" type="button" @click="startGame">{{ $t('games.mahjong.start') }}</button>
+        <span v-if="startFailed" class="m3-start-error" role="alert">{{ $t('common.loadFailed') }}</span>
+        <button class="m3-start" type="button" :disabled="starting" :aria-busy="starting" @click="startGame">
+          {{ $t(starting ? 'common.loading' : startFailed ? 'common.retry' : 'games.mahjong.start') }}
+        </button>
         <div v-if="rounds > 0" class="m3-cover-stats">{{ $t('games.mahjong.roundStats', { win: playerWins, lose: aiWins }) }}</div>
       </div>
 
@@ -149,7 +153,6 @@ import { gameApi } from '@/api'
 import GameShell from '@/components/games/GameShell.vue'
 import GameSetupDialog from '@/components/games/GameSetupDialog.vue'
 import { mahjongTileSrc } from '@/utils/games/mahjongTiles'
-import { createMahjong3dTable } from '@/utils/games/mahjong3dTable'
 import { createWakeTimers } from '@/utils/games/wakeTimers'
 import {
   MAHJONG_RULE_PRESETS,
@@ -238,7 +241,11 @@ const rulesLabel = computed(() => {
 let session = 0
 const wakeTimers = createWakeTimers() // 回合计时登记:后台标签页节流 setTimeout,回前台时到期的立即补跑
 let table = null
+const starting = ref(false)
+const startFailed = ref(false)
 let stageRo = null
+let measureFrame = 0
+let viewTimer = 0
 let actionResolver = null
 let claimResolver = null
 
@@ -358,8 +365,30 @@ function drawOne() {
 }
 
 async function startGame() {
-  session += 1
-  const mySession = session
+  if (starting.value || !stageEl.value) return
+  const mySession = ++session
+  if (!table) {
+    // 规则页不占用 WebGL 上下文。点开始后才创建牌桌，初始化失败保留选项并允许重试。
+    const stage = stageEl.value
+    starting.value = true
+    startFailed.value = false
+    try {
+      const { createMahjong3dTable } = await import('@/utils/games/mahjong3dTable')
+      if (mySession !== session || stage !== stageEl.value) return
+      table = createMahjong3dTable(stage)
+      table.setView(view.value)
+    } catch {
+      if (mySession === session) {
+        table?.dispose()
+        table = null
+        stage.replaceChildren()
+        startFailed.value = true
+      }
+      return
+    } finally {
+      if (mySession === session) starting.value = false
+    }
+  }
   phase.value = 'playing'
   result.value = null
   rewardMsg.value = ''
@@ -708,26 +737,28 @@ function toggleView() {
   view.value = view.value === 'main' ? 'top' : 'main'
   table?.setView(view.value)
   // 视角切换是 450ms 补间:机位落定后重新量一次手牌行(切换途中量到的是中间机位)
-  setTimeout(syncHandHeight, 520)
+  clearTimeout(viewTimer)
+  viewTimer = setTimeout(syncHandHeight, 520)
   try {
     localStorage.setItem('ihomy:mahjong3d:view', view.value)
   } catch {}
 }
 
-onMounted(async () => {
+onMounted(() => {
   try {
     view.value = localStorage.getItem('ihomy:mahjong3d:view') === 'top' ? 'top' : 'main'
   } catch {}
-  table = createMahjong3dTable(stageEl.value)
-  table.setView(view.value)
   stageEl.value.addEventListener('click', onStageClick)
   stageEl.value.addEventListener('pointermove', onStageMove)
   // 牌桌内部靠 ResizeObserver 跟随舞台,个别 WebView(如安卓壳)RO 不派发,补 window resize 兜底
   window.addEventListener('resize', onWinResize)
   // 舞台尺寸变了(全屏/宽屏/旋转)手牌行的屏幕位置也跟着变;下一帧再量,牌桌自己的 RO 已先 resize 过相机
-  stageRo = new ResizeObserver(() => requestAnimationFrame(syncHandHeight))
+  stageRo = new ResizeObserver(() => {
+    if (!table) return
+    cancelAnimationFrame(measureFrame)
+    measureFrame = requestAnimationFrame(syncHandHeight)
+  })
   stageRo.observe(stageEl.value)
-  renderTable()
 })
 
 const onWinResize = () => {
@@ -741,6 +772,8 @@ onBeforeUnmount(() => {
   stageEl.value?.removeEventListener('click', onStageClick)
   stageEl.value?.removeEventListener('pointermove', onStageMove)
   window.removeEventListener('resize', onWinResize)
+  cancelAnimationFrame(measureFrame)
+  clearTimeout(viewTimer)
   stageRo?.disconnect()
   stageRo = null
   table?.dispose()
@@ -766,6 +799,25 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   touch-action: none;
+}
+/* 与牌桌相同的远景色和桌面色。选规则时使用静态背景，避免每帧重绘遮罩下的空桌。 */
+.m3-waiting {
+  background: #22343c;
+}
+.m3-waiting::before {
+  content: '';
+  position: absolute;
+  inset: 20% 5% 2%;
+  background: linear-gradient(150deg, #2f6e52, #285846);
+  clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%);
+}
+.m3-start-error {
+  color: var(--color-danger);
+  font-size: 13px;
+}
+.m3-start:disabled {
+  cursor: wait;
+  opacity: 0.75;
 }
 /* HUD:左上信息条 */
 .m3-hud {
@@ -898,7 +950,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 14px;
   padding: 20px;
   background: color-mix(in srgb, var(--color-card) 78%, transparent);

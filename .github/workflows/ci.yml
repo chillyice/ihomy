@@ -7,6 +7,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      package:
+        description: Package the verified Web/PWA and API without deploying
+        type: boolean
+        default: false
 
 jobs:
   build-and-smoke:
@@ -171,6 +176,42 @@ jobs:
         run: |
           IHOMY_TEST_PWD="${CI_PWD}" python3 test/automation/media_engine_check.py \
             --base http://localhost:8080/api
+
+      # 只收集已完成构建和冒烟的产物，不收集运行目录、数据库、日志、外挂配置或测试凭证。
+      - name: Stage matched Web and backend package
+        id: bundle
+        if: inputs.package == true || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/verify/android-native-') && contains(github.event.head_commit.message, '[web-package]'))
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < VERSION)"
+          [[ "$version" =~ ^V[0-9]+\.[0-9]+$ ]]
+          test -s frontend/dist/index.html
+          test -s frontend/dist/sw.js
+          test -s backend/target/ihomy-backend.jar
+          python3 - <<'PY'
+          import pathlib, zipfile
+          for p in pathlib.Path('frontend/dist').rglob('*'):
+              if p.is_symlink() or p.name.startswith('.env') or p.suffix.lower() in {'.key','.p8','.p12','.jks','.keystore'}:
+                  raise SystemExit('Unexpected deployment file')
+          with zipfile.ZipFile('backend/target/ihomy-backend.jar') as jar:
+              if any(p.endswith(('/external.yml','/external.yaml','.jks','.keystore','.p12','.p8')) for p in jar.namelist()):
+                  raise SystemExit('External settings must stay outside the application')
+          PY
+          package="$RUNNER_TEMP/ihomy-package"
+          mkdir "$package"
+          cp -R frontend/dist "$package/dist"
+          cp backend/target/ihomy-backend.jar VERSION "$package/"
+          (cd "$package" && find dist ihomy-backend.jar VERSION -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Upload matched Web and backend package
+        if: steps.bundle.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ihomy-web-api-${{ steps.bundle.outputs.version }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/ihomy-package
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Dump logs on failure
         if: failure()
