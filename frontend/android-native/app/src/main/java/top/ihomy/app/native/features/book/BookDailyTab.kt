@@ -81,6 +81,10 @@ import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.SectionLabel
 import top.ihomy.app.nativeclient.core.design.epClickable
 
+/** 未归属不是实体账户。跨月对照时即使该月没有匹配项，也只有用户能取消这个筛选。 */
+internal fun retainedBookFilter(filterId: Long?, accounts: List<BookAccount>): Long? =
+    filterId?.takeIf { id -> id == UNASSIGNED_FILTER || accounts.any { it.id == id } }
+
 @Composable
 internal fun BookDailyTab(
     month: String,
@@ -137,12 +141,7 @@ internal fun BookDailyTab(
             stats = result.first.stats
             accounts = result.second
             budgetData = result.third
-            val filter = activeAccountId
-            if (filter == UNASSIGNED_FILTER && unassignedCount(records) == 0 ||
-                filter != null && filter != UNASSIGNED_FILTER && accounts.none { it.id == filter }
-            ) {
-                activeAccountId = null
-            }
+            activeAccountId = retainedBookFilter(activeAccountId, accounts)
         } catch (e: Throwable) {
             error = apiMessage(e)
         } finally {
@@ -268,7 +267,7 @@ internal fun BookDailyTab(
         val filteredGroups = groupRecordsByDate(filteredRecords)
         val isFilterActive = activeAccountId != null
         val activeFilterName = when (activeAccountId) {
-            UNASSIGNED_FILTER -> "只看未归属"
+            UNASSIGNED_FILTER -> "未归属"
             null -> ""
             else -> accounts.firstOrNull { it.id == activeAccountId }?.name ?: ""
         }
@@ -708,7 +707,7 @@ private fun DailyRecordsCard(
         }
         if (groups.isEmpty()) {
             Text(
-                text = if (isFilterActive) "这个账户本月还没有账目" else "本月还没有账目",
+                text = if (isFilterActive) "本月没有符合筛选条件的账目" else "本月还没有账目",
                 color = palette.text3,
                 fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),

@@ -512,6 +512,10 @@ private fun confirmHostedLayout(
         if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format", "/wallpaper", "/kada", "/games") &&
             !Regex("/games/[a-z0-9/-]+").matches(route)
         ) return@postDelayed
+        val boardCheck = if (route == "/games/2048" || route == "/games/huarong") {
+            val probe = view.context.assets.open("board-ready.js").bufferedReader().use { it.readText() }
+            "if (!(\n$probe\n)()) return null;"
+        } else ""
         view.evaluateJavascript(
             """(() => {
                 if (location.origin !== '$origin' || location.pathname !== '$route') return null;
@@ -548,6 +552,7 @@ private fun confirmHostedLayout(
                       !reachable(cards[0]) || !cards[0].querySelector('.game-cat-name')?.innerText.trim() ||
                       !cards[1].querySelector('.game-cat-meta')?.innerText.trim()) return null;
                 }
+                $boardCheck
                 if (location.pathname === '/games/eight-ball' && !(() => {
                   const canvas = document.querySelector('.pool-table canvas.pool-surface');
                   return canvas?.width >= 120 && canvas.height >= 120 && canvas.offsetWidth >= 120 && canvas.offsetHeight >= 120 &&
@@ -721,7 +726,8 @@ private fun confirmHostedLayout(
                     "/wallpaper" -> " clock"
                     "/kada" -> " product"
                     "/games" -> " categories"
-                    "/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong" -> " board"
+                    "/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong",
+                    "/games/2048", "/games/huarong" -> " board"
                     "/games/mahjong3d" -> " rules"
                     "/games/embed/bubble" -> " menu"
                     "/games/web/73004" -> " frame"
