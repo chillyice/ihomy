@@ -9,6 +9,10 @@ private final class LayoutAgreementState: @unchecked Sendable {
     private var accepted = false
     private var listRequests = 0
     private var sunRequests = 0
+    private var homeRequests = 0
+
+    func recordHome() { lock.withLock { homeRequests += 1 } }
+    var homeReads: Int { lock.withLock { homeRequests } }
 
     func recordSun() { lock.withLock { sunRequests += 1 } }
     var sunReads: Int { lock.withLock { sunRequests } }
@@ -31,7 +35,7 @@ final class NativeLayoutTests: XCTestCase {
     ]
 
     // 确认至少一张测试照片的两种棋盘颜色已真正绘入窗口，不接受纯标题、空封面或加载状态。
-    private func hasCascadePhoto(_ image: UIImage) -> Bool {
+    private func hasTestPhoto(_ image: UIImage, inAlbumPanel: Bool) -> Bool {
         guard let source = image.cgImage, let rgb = CGColorSpace(name: CGColorSpace.sRGB) else { return false }
         let side = 160
         var bytes = [UInt8](repeating: 0, count: side * side * 4)
@@ -45,14 +49,18 @@ final class NativeLayoutTests: XCTestCase {
             return true
         }
         guard drew else { return false }
-        for (_, red, green, blue) in Self.swatches.prefix(4) {
+        for (scope, red, green, blue) in Self.swatches.prefix(4) {
+            // iPad 右栏只认默认相册的大图，左侧相册封面不能掩盖详情加载失败。
+            if inAlbumPanel && scope != "private" { continue }
+            let tolerance = inAlbumPanel ? 22 : 12
             var low = 0, high = 0
             for offset in stride(from: side * 4 * 16, to: side * 4 * (side - 16), by: 4) {
+                if inAlbumPanel && (offset / 4) % side < side / 2 { continue }
                 let dr = Int(bytes[offset]) - red
                 let dg = Int(bytes[offset + 1]) - green
                 let db = Int(bytes[offset + 2]) - blue
-                if max(abs(dr), abs(dg), abs(db)) <= 12 { low += 1 }
-                if max(abs(dr - 48), abs(dg - 48), abs(db - 48)) <= 12 { high += 1 }
+                if max(abs(dr), abs(dg), abs(db)) <= tolerance { low += 1 }
+                if max(abs(dr - 48), abs(dg - 48), abs(db - 48)) <= tolerance { high += 1 }
                 if min(low, high) >= 10 { return true }
             }
         }
@@ -309,6 +317,18 @@ final class NativeLayoutTests: XCTestCase {
         let cascade = try decode("/photo/cascade", [PhotoItem].self)
         XCTAssertEqual(cascade.count, 4)
         for photo in cascade { XCTAssertNotNil(photoSamples[photo.url]) }
+        let albumList = try decode("/album/list", [AlbumSummary].self)
+        XCTAssertEqual(albumList.count, 4)
+        XCTAssertEqual(AlbumMemory.preferredAlbum(albums: albumList, roots: albumList, saved: nil), 73004)
+        for album in albumList {
+            let response = try decode("/album/\(album.id)", AlbumDetailResponse.self)
+            XCTAssertEqual(response.album.id, album.id)
+            XCTAssertEqual(response.photos.count, album.photoCount)
+            let photo = try XCTUnwrap(response.photos.first)
+            XCTAssertEqual(photo.albumId, album.id)
+            XCTAssertEqual(photo.url, album.coverPhotoUrl)
+            XCTAssertNotNil(photoSamples[photo.url])
+        }
         let sharedAlbum = try decode("/album/shared/d3m0seasons2026v", AlbumDetailResponse.self)
         XCTAssertEqual(sharedAlbum.photos.count, 4)
         for photo in sharedAlbum.photos {
@@ -353,11 +373,16 @@ final class NativeLayoutTests: XCTestCase {
                     }
                     consent.recordList()
                 }
+                if key.hasPrefix("/album/"), replies[key] == nil {
+                    XCTFail("缺少相册测试响应 " + key)
+                    throw URLError(.resourceUnavailable)
+                }
                 if key == "/store/agreement" {
                     if request.httpMethod == "POST" { consent.setAccepted(true) }
                     if consent.isAccepted { key = "/accepted-agreement" }
                 }
                 if key == "/public/home" {
+                    consent.recordHome()
                     key = request.value(forHTTPHeaderField: "Authorization") == nil ? "/visitor-home" : "/member-home"
                 }
                 if key == "/schedule/category-events",
@@ -569,6 +594,11 @@ final class NativeLayoutTests: XCTestCase {
             XCTAssertTrue(consent.isAccepted)
             // 与 RootView 一样挂载全局光影。仅在该测试家庭跳过早安，离开时还原。
             let dayKey = "ihomy:morning:last:\(env.session.familyScopeKey)"
+            // 两种明暗模式从同一默认相册进入。详情页会记录最近访问，结束后恢复。
+            let albumUser = env.session.user
+            let lastAlbum = AlbumMemory.readActive(user: albumUser)
+            AlbumMemory.writeActive(nil, user: albumUser)
+            defer { AlbumMemory.writeActive(lastAlbum, user: albumUser) }
             let lastDay = UserDefaults.standard.object(forKey: dayKey)
             SettingsLocalStore.setString(IhomyFormat.todayISO(), key: dayKey)
             defer { UserDefaults.standard.set(lastDay, forKey: dayKey) }
@@ -586,12 +616,15 @@ final class NativeLayoutTests: XCTestCase {
                 env.router.pendingBaiduCallbackURL = route == .baiduCallback ? URL(string: "https://stub.invalid" + path) : nil
                 if tablet { env.router.desktopPath = [route] } else { env.router.mobilePath = [route] }
                 let sunBefore = consent.sunReads
+                let homeBefore = consent.homeReads
                 try await render(NativeMemberShell().modifier(AutomaticDisplayModifier()),
                                  env: env, in: window, to: directory, name: "\(prefix)-\(name)")
-                if name == "tools-unit" && tablet {
-                    XCTAssertGreaterThan(consent.sunReads, sunBefore, "平板工具页没有加载日表")
-                } else if name == "tools-color" || name == "tools-unit" {
-                    XCTAssertEqual(consent.sunReads, sunBefore, "手机工具页和取色页不应加载光影")
+                if name == "tools-color" || name == "tools-unit" {
+                    // iPad 导航栈的暖居首页加载天气时也请求日表。只计算光影层额外发出的请求。
+                    let weatherReads = tablet ? consent.homeReads - homeBefore : 0
+                    let lightReads = consent.sunReads - sunBefore - weatherReads
+                    XCTAssertEqual(lightReads, tablet && name == "tools-unit" ? 1 : 0, name)
+                    XCTAssertEqual(NativeLighting.visible(on: route.mobileWebPath), name == "tools-unit", path)
                 }
                 let actual = tablet ? env.router.desktopPath : env.router.mobilePath
                 XCTAssertEqual(actual, [route], "\(prefix)-\(name) \(path)")
@@ -684,15 +717,16 @@ final class NativeLayoutTests: XCTestCase {
             }
             XCTAssertTrue(hosted.hasPaintedBody(image), "页面主体仍为空白 " + name)
         }
-        if name.hasSuffix("-cascade") {
+        let albumPanel = name.hasPrefix("tablet-") && name.hasSuffix("-album")
+        if albumPanel || name.hasSuffix("-cascade") || name.hasSuffix("-album-view") {
             for _ in 0..<18 {
-                if hasCascadePhoto(image) { break }
+                if hasTestPhoto(image, inAlbumPanel: albumPanel) { break }
                 try await Task.sleep(for: .milliseconds(260))
                 window.layoutIfNeeded()
                 CATransaction.flush()
                 image = snapshot()
             }
-            XCTAssertTrue(hasCascadePhoto(image), "瀑布照片未绘制 " + name)
+            XCTAssertTrue(hasTestPhoto(image, inAlbumPanel: albumPanel), "照片未绘制 " + name)
         }
         try autoreleasepool {
             let bytes = try XCTUnwrap(image.pngData())
