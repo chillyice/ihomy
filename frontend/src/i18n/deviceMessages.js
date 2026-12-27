@@ -1,4 +1,8 @@
 const pairs = {
+  frameInterrupted: [
+    '画面未能正常显示，重新加载会重置当前进度。',
+    'The display was interrupted. Reloading will reset your current progress.',
+  ],
   photoCropFailed: ['无法裁剪这张图片，请重新选择。', 'Couldn’t crop this image. Choose a different one.'],
   nicknameLength: ['昵称需要 1 至 50 个字符', 'Use 1 to 50 characters for the display name.'],
   labelLength: ['身份标签最多 20 个字符', 'Use up to 20 characters for the family label.'],

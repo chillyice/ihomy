@@ -110,13 +110,15 @@ struct KadaView: View {
     // MARK: - 顶栏
 
     private func header(_ p: ToolsKadaPalette, proxy: ScrollViewProxy) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: env.layout.size.width < 375 ? 6 : 12) {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(p.muted)
                     .frame(width: 34, height: 34)
                     .overlay(Rectangle().strokeBorder(p.line, lineWidth: 1))
+                    .padding(5)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("返回")
@@ -126,9 +128,11 @@ struct KadaView: View {
             } label: {
                 HStack(spacing: 8) {
                     ToolsKadaWordmark(fontSize: 20, palette: p)
-                    Text("咔哒")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(p.text)
+                    if env.layout.size.width > 460 {
+                        Text("咔哒")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(p.text)
+                    }
                 }
             }
             .buttonStyle(.plain)
@@ -149,6 +153,8 @@ struct KadaView: View {
                     .foregroundStyle(p.muted)
                     .frame(width: 34, height: 34)
                     .overlay(Rectangle().strokeBorder(p.line, lineWidth: 1))
+                    .padding(5)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(light ? "切换到像素 CRT 深色" : "切换到像素 CRT 浅色")
@@ -157,14 +163,14 @@ struct KadaView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "chevron.left.forwardslash.chevron.right")
                         .font(.system(size: 12, weight: .semibold))
-                    if !env.layout.isMobileLayout {
-                        Text("GitHub").font(.system(size: 13, weight: .semibold))
-                    }
+                    Text("GitHub").font(.system(size: 13, weight: .semibold))
                 }
                 .foregroundStyle(p.text)
                 .padding(.horizontal, env.layout.isMobileLayout ? 10 : 12)
                 .frame(height: 34)
                 .overlay(Rectangle().strokeBorder(p.line, lineWidth: 1))
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("在 GitHub 上查看咔哒的源代码与全部版本")
@@ -209,11 +215,12 @@ struct KadaView: View {
             .overlay(Rectangle().strokeBorder(p.line, lineWidth: 1))
             .background(p.panel.opacity(0.65))
 
-            ToolsKadaWordmark(fontSize: env.layout.isMobileLayout ? 54 : 88, palette: p)
+            ToolsKadaWordmark(fontSize: min(104, max(60, env.layout.size.width * 0.094)), palette: p)
                 .padding(.top, 2)
 
             Text("咔哒 · 轻快跨平台快捷键工具")
-                .font(.system(size: env.layout.isMobileLayout ? 18 : 22, weight: .bold))
+                .font(.system(size: env.layout.size.width <= 720 ? 18 : 21, weight: .bold))
+                .tracking(1)
                 .foregroundStyle(p.text)
                 .multilineTextAlignment(.center)
 
@@ -265,8 +272,8 @@ struct KadaView: View {
             .frame(maxWidth: 640)
         }
         .padding(.horizontal, env.layout.isMobileLayout ? 16 : 24)
-        .padding(.top, env.layout.isMobileLayout ? 26 : 46)
-        .padding(.bottom, 22)
+        .padding(.top, env.layout.size.width <= 720 ? 38 : 46)
+        .padding(.bottom, env.layout.size.width <= 720 ? 26 : 22)
         .frame(maxWidth: .infinity)
     }
 
@@ -346,32 +353,38 @@ struct KadaView: View {
     // MARK: - 数据带
 
     private func stats(_ p: ToolsKadaPalette) -> some View {
-        HStack(spacing: 0) {
+        let compact = env.layout.size.width <= 720
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: compact ? 2 : 4)
+        return LazyVGrid(columns: columns, spacing: 10) {
             statCell("17", "类动作", p)
             statCell("3", "种触发形态", p)
             statCell("3", "平台输入层", p)
             statCell("0", "云端上传", p)
         }
-        .padding(.vertical, 16)
-        .frame(maxWidth: 920)
-        .overlay(Rectangle().strokeBorder(p.line, lineWidth: 1))
-        .background(p.panel.opacity(0.5))
-        .padding(.horizontal, env.layout.isMobileLayout ? 16 : 24)
+        .padding(.horizontal, compact ? 16 : 24)
+        .padding(.top, 34)
         .padding(.bottom, 26)
     }
 
     private func statCell(_ number: String, _ label: String, _ p: ToolsKadaPalette) -> some View {
         VStack(spacing: 4) {
             Text(number)
-                .font(.system(size: env.layout.isMobileLayout ? 24 : 30, weight: .bold, design: .monospaced))
+                .font(.system(size: 27, weight: .bold, design: .monospaced))
                 .foregroundStyle(p.accent)
+                .shadow(color: p.accent.opacity(0.3), radius: 7)
             Text(label)
-                .font(.system(size: 11))
+                .font(.system(size: 11.5))
+                .tracking(0.45)
                 .foregroundStyle(p.muted)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
+        .padding(.vertical, 15)
+        .padding(.horizontal, 12)
+        .background(p.panel)
+        .overlay(Rectangle().strokeBorder(p.line, lineWidth: 1))
+        .shadow(color: Color.black.opacity(light ? 0.16 : 0.6), radius: 0, x: 4, y: 4)
     }
 
     // MARK: - 通用分区标题

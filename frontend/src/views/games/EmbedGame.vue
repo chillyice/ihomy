@@ -54,12 +54,15 @@
         allow="fullscreen; autoplay; gamepad"
         allowfullscreen
         referrerpolicy="no-referrer"
-        @load="onFrameLoad"
       ></iframe>
       <div v-if="!frameLoaded" class="wg-cover">
         <template v-if="!src">
           <div class="wg-cover-title">{{ $t('games.loadFailed') }}</div>
           <el-button size="small" round type="primary" @click="navigateBack(router)">{{ $t('games.back') }}</el-button>
+        </template>
+        <template v-else-if="frameFailed">
+          <div class="wg-cover-title" role="alert">{{ $t('device.frameInterrupted') }}</div>
+          <el-button type="primary" round @click="reloadFrame">{{ $t('common.retry') }}</el-button>
         </template>
         <template v-else>
           <div class="wg-cover-spinner"></div>
@@ -92,6 +95,7 @@ import { findEmbeddedGame, embeddedGameSrc } from '@/utils/games/embeddedGames'
 import { gameMuted } from '@/utils/games/gameSound'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { useIframeFit } from '@/composables/useIframeFit'
+import { useFrameRecovery } from '@/composables/useFrameRecovery'
 
 const route = useRoute()
 const router = useRouter()
@@ -101,8 +105,6 @@ const sunLight = inject(SUN_LIGHT_KEY, null)
 const shellEl = ref(null)
 const stageEl = ref(null)
 const frameEl = ref(null)
-const frameKey = ref(0)
-const frameLoaded = ref(false)
 const pageFull = ref(false)
 
 /** 外壳静音键 → iframe:静态页监听 ihomy:pinball:mute 挂起/恢复 Emscripten 的 SDL 音频上下文 */
@@ -114,12 +116,11 @@ watch(gameMuted, sendMute)
 // 游戏内容比可视区高时等比缩小(useIframeFit 拉高 iframe 再 transform 缩回,不出游戏内滚动条)
 const { refit: refitFrame } = useIframeFit({ stage: stageEl, frame: frameEl })
 
-const onFrameLoad = () => {
-  frameLoaded.value = true
+const { frameKey, frameLoaded, frameFailed, reloadFrame, markUsed } = useFrameRecovery(frameEl, () => {
   refitFrame()
   // iframe 页刚挂上时可能已经处在静音态:载入后补发一次(与「新游戏」同一条同源通道)
   sendMute()
-}
+})
 
 const game = computed(() => findEmbeddedGame(String(route.params.slug || '')))
 const title = computed(() => (game.value ? t(game.value.titleKey) : t('games.title')))
@@ -137,17 +138,13 @@ const LOCAL_EMBEDDED = {
 }
 const localGame = computed(() => LOCAL_EMBEDDED[route.params.slug] || null)
 
-const reloadFrame = () => {
-  frameLoaded.value = false
-  frameKey.value += 1
-}
-
 const openExternal = () => {
   if (src.value) window.open(src.value, '_blank', 'noopener,noreferrer')
 }
 
 // 「新游戏」键已搬到外壳头部(规则键左侧):投递给 iframe,由静态页合成 F2 交给引擎
 const startNewGame = () => {
+  markUsed()
   frameEl.value?.contentWindow?.postMessage({ type: 'ihomy:pinball:new' }, window.location.origin)
 }
 

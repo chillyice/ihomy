@@ -229,7 +229,8 @@ struct HostedLayoutPage: Decodable {
           })()) return 'games-ludo';
           if (location.pathname === '/games/embed/space-cadet' && !(() => {
               const doc = document.querySelector('.wg-frame')?.contentDocument;
-              return doc?.defaultView?.Module?.calledRun === true && doc.getElementById('status')?.hidden === true &&
+              return !document.querySelector('.wg-cover') && doc?.defaultView?.Module?.calledRun === true &&
+                  doc.getElementById('status')?.hidden === true &&
                   doc.getElementById('canvas')?.width > 0 && doc.getElementById('canvas')?.offsetWidth > 40;
           })()) return 'games-embed-space-cadet';
           if (location.pathname === '/games/embed/trex' && !(() => {
