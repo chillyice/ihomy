@@ -335,11 +335,51 @@ export function fitCameraDistance(preset, aspect, corners, margin = 0.94) {
   return hi
 }
 
+// 每次只保留一对 rAF/超时回调。少数内嵌浏览器停止派发 rAF 时，超时接手同一帧，不能分叉成多条循环。
+export function createTableFrames(draw, host = window) {
+  let pending = null
+  let disposed = false
+  function cancel() {
+    if (!pending) return
+    host.cancelAnimationFrame(pending.raf)
+    host.clearTimeout(pending.timer)
+    pending = null
+  }
+  function invalidate() {
+    if (disposed || pending || host.document.hidden) return
+    const frame = {}
+    pending = frame
+    const commit = () => {
+      if (frame !== pending) return
+      cancel()
+      if (!host.document.hidden && draw(host.performance.now())) invalidate()
+    }
+    frame.raf = host.requestAnimationFrame(commit)
+    frame.timer = host.setTimeout(commit, 220)
+  }
+  const visibility = () => (host.document.hidden ? cancel() : invalidate())
+  host.document.addEventListener('visibilitychange', visibility)
+  return {
+    invalidate,
+    dispose() {
+      disposed = true
+      cancel()
+      host.document.removeEventListener('visibilitychange', visibility)
+    },
+  }
+}
+
 export function createMahjong3dTable(container, opts = {}) {
   const dprCap = opts.dprCap || (Math.min(window.innerWidth, window.innerHeight) < 820 ? 1.5 : 2)
+  const touch = window.matchMedia('(pointer: coarse)').matches
   const renderer = new THREE.WebGLRenderer({ antialias: true })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap))
-  renderer.setSize(container.clientWidth || 640, container.clientHeight || 400)
+  function sizeBuffer(w, h) {
+    // 平板高分屏用像素预算限制离屏缓冲，射线拾取和相机仍使用 CSS 尺寸。
+    const limit = touch ? Math.sqrt(1440000 / (w * h)) : dprCap
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap, limit))
+    renderer.setSize(w, h, false)
+  }
+  sizeBuffer(container.clientWidth || 640, container.clientHeight || 400)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   container.appendChild(renderer.domElement)
@@ -369,7 +409,8 @@ export function createMahjong3dTable(container, opts = {}) {
   const sun = new THREE.DirectionalLight('#fff2dc', 1.9)
   sun.position.set(4.5, 12, 5)
   sun.castShadow = true
-  sun.shadow.mapSize.set(1024, 1024)
+  const shadowSize = touch ? 512 : 1024
+  sun.shadow.mapSize.set(shadowSize, shadowSize)
   sun.shadow.camera.left = -10
   sun.shadow.camera.right = 10
   sun.shadow.camera.top = 10
@@ -401,12 +442,25 @@ export function createMahjong3dTable(container, opts = {}) {
   latestRing.rotation.x = -Math.PI / 2
   latestRing.position.y = 0.02
   latestRing.visible = false
+  let latestSeat = -1
   scene.add(latestRing)
 
   // ---------- 牌材质与几何 ----------
   const tileGeo = new RoundedBoxGeometry(TILE.W, TILE.H, TILE.D, 2, 0.09)
   const ivoryMat = new THREE.MeshStandardMaterial({ color: IVORY, roughness: 0.5 })
   const backMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(backCanvas()), roughness: 0.6 })
+  const unpainted = [ivoryMat, ivoryMat, ivoryMat, ivoryMat, ivoryMat, backMat]
+  const dieGeo = new RoundedBoxGeometry(0.56, 0.56, 0.56, 2, 0.1)
+  const diceFaces = Array.from({ length: 6 }, (_, index) => {
+    const tex = new THREE.CanvasTexture(dieCanvas(index + 1))
+    tex.colorSpace = THREE.SRGBColorSpace
+    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 })
+  })
+  const dealerRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.44, 0.56, 32),
+    new THREE.MeshBasicMaterial({ color: '#efca83', side: THREE.DoubleSide }),
+  )
+  dealerRing.rotation.x = -Math.PI / 2
   const faceMats = new Map() // kind -> Promise<Material>
 
   async function faceMaterial(kind) {
@@ -441,7 +495,7 @@ export function createMahjong3dTable(container, opts = {}) {
   let disposed = false
 
   function addTile(parent, kind, { x, y = 0, z, yaw }, mode /* stand | lieUp | lieDown */, tileId = null) {
-    const mesh = new THREE.Mesh(tileGeo, null)
+    const mesh = new THREE.Mesh(tileGeo, unpainted)
     mesh.castShadow = true
     mesh.receiveShadow = true
     mesh.position.y = mode === 'stand' ? TILE.H / 2 : TILE.D / 2
@@ -453,7 +507,9 @@ export function createMahjong3dTable(container, opts = {}) {
     holder.position.set(x, y, z)
     holder.add(mesh)
     tileMaterials(kind).then((mats) => {
-      if (!disposed) mesh.material = mats
+      if (disposed) return
+      mesh.material = mats
+      repaint.invalidate()
     })
     if (tileId != null) {
       mesh.userData.tileId = tileId
@@ -472,6 +528,7 @@ export function createMahjong3dTable(container, opts = {}) {
   // 每席整行缓存:手牌/摸牌/副露必须一起排(rowPlan 要知道三者才算得出整行),改动任一即整行重排
   const rowCache = [0, 1, 2, 3].map(() => ({ hand: [], drawn: null, melds: [] }))
   function relayoutRow(seat) {
+    repaint.invalidate()
     const cache = rowCache[seat]
     const plan = rowPlan(
       cache.hand.length,
@@ -534,6 +591,7 @@ export function createMahjong3dTable(container, opts = {}) {
     },
     /** 牌河:kinds 数组,latestIndex 高亮抬升 */
     setRiver(seat, kinds, latestIndex = -1) {
+      repaint.invalidate()
       const key = 'river' + seat
       let g = groups.river.getObjectByName(key)
       if (g) groups.river.remove(g)
@@ -545,10 +603,14 @@ export function createMahjong3dTable(container, opts = {}) {
         if (i === latestIndex) {
           holder.position.y = 0.24
           latestRing.position.set(pos.x, 0.03, pos.z)
+          latestSeat = seat
           latestRing.visible = true
         }
       })
-      if (latestIndex < 0 || !kinds.length) latestRing.visible = false
+      if (seat === latestSeat && (latestIndex < 0 || latestIndex >= kinds.length)) {
+        latestSeat = -1
+        latestRing.visible = false
+      }
       groups.river.add(g)
     },
     /** 副露:groups [{dark, kinds:[kind...]}];与手牌同行,整行重排 */
@@ -561,6 +623,7 @@ export function createMahjong3dTable(container, opts = {}) {
     },
     /** 牌墙:按剩余张数重建四边两层堆(固定原点,从行尾逐张消失) */
     setWall(wallLeft) {
+      repaint.invalidate()
       clearGroup(groups.wall)
       for (const t of wallTiles(wallLeft)) {
         addTile(groups.wall, null, t, 'lieDown')
@@ -568,15 +631,9 @@ export function createMahjong3dTable(container, opts = {}) {
     },
     /** 双骰:掷骰动画(随机翻滚后停到 d1/d2) */
     setDice(d1, d2, animate = false) {
+      repaint.invalidate()
       clearGroup(groups.center)
-      const dieGeo = new RoundedBoxGeometry(0.56, 0.56, 0.56, 2, 0.1)
-      ;[d1, d2].forEach(async (n, i) => {
-        const mats = []
-        for (let f = 1; f <= 6; f++) {
-          const tex = new THREE.CanvasTexture(dieCanvas(f))
-          tex.colorSpace = THREE.SRGBColorSpace
-          mats.push(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 }))
-        }
+      ;[d1, d2].forEach((n, i) => {
         // 材质顺序 [+X,−X,+Y,−Y,+Z,−Z]:让顶面(+Y)显示 n
         const order = {
           1: [2, 5, 1, 6, 3, 4],
@@ -586,7 +643,7 @@ export function createMahjong3dTable(container, opts = {}) {
           5: [1, 6, 5, 2, 3, 4],
           6: [5, 2, 6, 1, 3, 4],
         }[n] || [1, 6, 3, 4, 2, 5]
-        const arranged = order.map((v) => mats[v - 1])
+        const arranged = order.map((v) => diceFaces[v - 1])
         const die = new THREE.Mesh(dieGeo, arranged)
         die.castShadow = true
         const pos = diceTransform(i)
@@ -608,6 +665,7 @@ export function createMahjong3dTable(container, opts = {}) {
     },
     /** 风位牌(小牌立在中央四边,庄家金圈) */
     async setWinds(dealerSeat = 0) {
+      repaint.invalidate()
       const key = 'winds'
       let g = groups.center.getObjectByName(key)
       if (g) groups.center.remove(g)
@@ -619,13 +677,8 @@ export function createMahjong3dTable(container, opts = {}) {
         const holder = addTile(g, kind, pos, 'stand')
         holder.scale.set(0.55, 0.55, 0.55)
         if (seat === dealerSeat) {
-          const ring = new THREE.Mesh(
-            new THREE.RingGeometry(0.44, 0.56, 32),
-            new THREE.MeshBasicMaterial({ color: '#efca83', side: THREE.DoubleSide }),
-          )
-          ring.rotation.x = -Math.PI / 2
-          ring.position.set(pos.x, 0.02, pos.z)
-          g.add(ring)
+          dealerRing.position.set(pos.x, 0.02, pos.z)
+          g.add(dealerRing)
         }
       }
       groups.center.add(g)
@@ -644,11 +697,14 @@ export function createMahjong3dTable(container, opts = {}) {
       return api.pickHandTile(clientX, clientY)
     },
     setHover(tileId) {
+      repaint.invalidate()
       for (const [id, mesh] of handMeshes) {
         mesh.position.y = TILE.H / 2 + (id === tileId ? 0.16 : 0)
       }
     },
     setView(name) {
+      if (name === viewName) return
+      repaint.invalidate()
       viewName = name
       const preset = CAMERA_PRESETS[name] || CAMERA_PRESETS.main
       const dist = fitCameraDistance(preset, camera.aspect, contentCorners())
@@ -727,14 +783,30 @@ export function createMahjong3dTable(container, opts = {}) {
     resize() {
       const w = container.clientWidth || 640
       const h = container.clientHeight || 400
-      renderer.setSize(w, h, false)
+      sizeBuffer(w, h)
+      repaint.invalidate()
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       applyCamera()
     },
     dispose() {
+      if (disposed) return
       disposed = true
+      repaint.dispose()
+      ro.disconnect()
+      renderer.domElement.removeEventListener('webglcontextrestored', repaint.invalidate)
+      if (container.__mahjong3dTable === api) delete container.__mahjong3dTable
       tweens.length = 0
+      for (const mesh of [felt, rim, latestRing, dealerRing]) {
+        mesh.geometry.dispose()
+        mesh.material.dispose()
+      }
+      sun.shadow.dispose()
+      dieGeo.dispose()
+      for (const face of diceFaces) {
+        face.map.dispose()
+        face.dispose()
+      }
       renderer.dispose()
       tileGeo.dispose()
       backMat.map?.dispose()
@@ -750,16 +822,12 @@ export function createMahjong3dTable(container, opts = {}) {
     },
   }
 
-  // 渲染循环:补间(相机切换/掷骰)+ 连续重绘。
-  // rAF 为主;个别 WebView(rAF/ResizeObserver 不派发)或后台节流时由 keep-alive 兜底,
-  // 兜底只在页面可见时渲染(真实后台标签页不烧 GPU)。
-  let raf = 0
+  // 仅动画期间连续绘制。牌面、视角、选中态、窗口或纹理变化时合并为一次重绘。
   let lastTs = 0
   let frames = 0
   let loopError = null
-  let lastRenderAt = 0
-  function tick(now) {
-    if (disposed) return
+  const repaint = createTableFrames((now) => {
+    if (disposed || renderer.getContext().isContextLost()) return false
     try {
       const dt = lastTs ? Math.min(64, now - lastTs) : 16
       lastTs = now
@@ -772,33 +840,17 @@ export function createMahjong3dTable(container, opts = {}) {
       }
       renderer.render(scene, camera)
       frames += 1
-      lastRenderAt = now
+      if (!tweens.length) lastTs = 0
+      return tweens.length > 0
     } catch (e) {
       loopError = String(e?.message || e)
-      return
+      return false
     }
-    raf = requestAnimationFrame(tick)
-  }
-  raf = requestAnimationFrame(tick)
-  const keepAlive = setInterval(() => {
-    if (disposed || document.hidden) return
-    if (performance.now() - lastRenderAt > 180) tick(performance.now())
-  }, 120)
-
+  })
+  renderer.domElement.addEventListener('webglcontextrestored', repaint.invalidate)
+  repaint.invalidate()
   const ro = new ResizeObserver(() => api.resize())
   ro.observe(container)
-  // 冒烟/调试钩子:测试工具可从容器上拿到实例(不进任何业务路径)
   container.__mahjong3dTable = api
-
-  api._disposeExtras = () => {
-    cancelAnimationFrame(raf)
-    clearInterval(keepAlive)
-    ro.disconnect()
-  }
-  const origDispose = api.dispose
-  api.dispose = () => {
-    api._disposeExtras()
-    origDispose()
-  }
   return api
 }

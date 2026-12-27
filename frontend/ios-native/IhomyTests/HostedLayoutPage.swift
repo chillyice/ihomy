@@ -152,6 +152,12 @@ struct HostedLayoutPage: Decodable {
             return board?.offsetWidth >= 120 && board.offsetHeight >= 120 &&
               board.querySelectorAll('button.gm-point').length === 225 && board.querySelector('.gm-point')?.offsetWidth > 0;
           })()) return 'board';
+          if (location.pathname === '/games/mahjong3d' && !(() => {
+            const cover = document.querySelector('.m3-shell .m3-cover');
+            const start = cover?.querySelector('button.m3-start');
+            return !document.querySelector('.m3-stage canvas') && start?.offsetWidth > 40 && !start.disabled &&
+              cover.querySelector('button.rules-option[aria-checked="true"]')?.offsetWidth > 0;
+          })()) return 'board';
           if (location.pathname === '/games/mahjong' && !(() => {
             const cover = document.querySelector('.mj-shell .cover');
             const start = cover?.querySelector('button.start-btn');

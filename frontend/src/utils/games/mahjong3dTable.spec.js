@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  createTableFrames,
   RIVER_ROWS,
   TABLE,
   TILE,
@@ -42,6 +43,75 @@ function riverBoxes(seat, count = 24) {
     return tileBox(t.x, t.z, t.yaw)
   })
 }
+
+describe('牌桌按需绘制', () => {
+  function fakeWebView(draw) {
+    const raf = new Map()
+    const timers = new Map()
+    let id = 0
+    const host = {
+      document: Object.assign(new EventTarget(), { hidden: false }),
+      performance: { now: () => 200 },
+      requestAnimationFrame: (fn) => {
+        raf.set(++id, fn)
+        return id
+      },
+      cancelAnimationFrame: (key) => raf.delete(key),
+      setTimeout: (fn) => {
+        timers.set(++id, fn)
+        return id
+      },
+      clearTimeout: (key) => timers.delete(key),
+    }
+    const driver = createTableFrames(draw, host)
+    const hide = (value) => {
+      host.document.hidden = value
+      host.document.dispatchEvent(new Event('visibilitychange'))
+    }
+    return { raf, timers, driver, hide }
+  }
+
+  it('合并发牌、贴图和窗口变化，最后一帧后不再占用时钟', () => {
+    let count = 0
+    const { raf, timers, driver } = fakeWebView(() => ++count < 2)
+    for (let i = 0; i < 136; i++) driver.invalidate()
+    expect(raf.size).toBe(1)
+    expect(timers.size).toBe(1)
+    const late = raf.values().next().value
+    timers.values().next().value()
+    late()
+    expect(count).toBe(1)
+    expect(raf.size).toBe(1)
+    raf.values().next().value()
+    expect(count).toBe(2)
+    expect(raf.size + timers.size).toBe(0)
+    driver.dispose()
+  })
+
+  it('退到后台停止动画，恢复后只重画一次，退出页面释放全部回调', () => {
+    let count = 0
+    const { raf, timers, driver, hide } = fakeWebView(() => {
+      count++
+      return false
+    })
+    driver.invalidate()
+    const stale = timers.values().next().value
+    hide(true)
+    driver.invalidate()
+    expect(raf.size + timers.size).toBe(0)
+    hide(false)
+    stale()
+    expect(count).toBe(0)
+    raf.values().next().value()
+    expect(count).toBe(1)
+    driver.invalidate()
+    driver.dispose()
+    hide(true)
+    hide(false)
+    driver.invalidate()
+    expect(raf.size + timers.size).toBe(0)
+  })
+})
 
 describe('seatFrame 座位坐标系', () => {
   it('seat0=我(南,+Z),对家在北,下家在屏幕右(+X),上家在屏幕左(−X)', () => {
