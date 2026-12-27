@@ -223,7 +223,7 @@ public class AlbumMapService {
         ph.setUrl("storage://" + device.getId() + "/" + filePath + (fsId == null ? "" : "?fsid=" + fsId));
         ph.setAuthorId(user.getId());
         ph.setFamilyId(familyId);
-        ph.setVisibility("public".equals(album.getType()) ? DictConst.VIS_PUBLIC : DictConst.VIS_FAMILY);
+        ph.setVisibility(AlbumVisibility.forPhoto(album));
         ph.setSourcePath(key);
         ph.setSourceFsId(fsId);
         if (modified > 0) {
@@ -289,7 +289,9 @@ public class AlbumMapService {
                               Album parent, String name, String path) {
         Album a = new Album();
         a.setName(name);
-        a.setType("public");
+        // 新目录默认仍限本家庭，私密父目录下新发现的子目录不能扩大浏览范围。
+        boolean privateParent = parent != null && DictConst.VIS_PRIVATE.equals(AlbumVisibility.of(parent));
+        AlbumVisibility.apply(a, privateParent ? DictConst.VIS_PRIVATE : DictConst.VIS_FAMILY, null);
         a.setShareToken(java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16));
         a.setFamilyId(familyId);
         a.setParentId(parent == null ? null : parent.getId());

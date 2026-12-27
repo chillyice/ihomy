@@ -24,6 +24,7 @@ enum MobileQuickCapture {
 
     static func resetCache() {
         cachedAlbumId = nil
+        creatingTask?.cancel()
         creatingTask = nil
     }
 
@@ -31,27 +32,30 @@ enum MobileQuickCapture {
         guard let jpeg = image.jpegData(compressionQuality: 0.85) else {
             throw APIError.business(code: -1, message: "没有读取到可上传的照片")
         }
+        let generation = env.session.sessionGeneration
         let albumId = try await ensureQuickAlbum(env: env)
+        guard generation == env.session.sessionGeneration else { throw CancellationError() }
         let file = MultipartFile(
             field: "files",
             filename: "photo-\(UUID().uuidString).jpg",
             mimeType: "image/jpeg",
             data: jpeg
         )
-        try await env.api.uploadVoid("/album/\(albumId)/photos", files: [file])
+        try await AlbumUploadReceipt.upload(file, albumId: albumId, api: env.api)
+        guard generation == env.session.sessionGeneration else { throw CancellationError() }
     }
 
     private static func ensureQuickAlbum(env: AppEnvironment) async throws -> Int64 {
         if let cachedAlbumId { return cachedAlbumId }
-        if let creatingTask {
-            let id = try await creatingTask.value
-            cachedAlbumId = id
-            return id
-        }
+        if let creatingTask { return try await creatingTask.value }
+        let generation = env.session.sessionGeneration
         let task = Task { @MainActor () -> Int64 in
+            try Task.checkCancellation()
             let list: [AlbumSummary] = try await env.api.get("/album/list")
+            try Task.checkCancellation()
+            guard generation == env.session.sessionGeneration else { throw CancellationError() }
             if let hit = list.first(where: {
-                $0.name == albumName && $0.sharedFrom == nil && $0.readOnly != true
+                $0.name == albumName && !$0.isMapped && $0.sharedFrom == nil && $0.readOnly != true
             }) {
                 return hit.id
             }
@@ -64,11 +68,12 @@ enum MobileQuickCapture {
         creatingTask = task
         do {
             let id = try await task.value
+            guard !task.isCancelled, generation == env.session.sessionGeneration else { throw CancellationError() }
             creatingTask = nil
             cachedAlbumId = id
             return id
         } catch {
-            creatingTask = nil
+            if !task.isCancelled, generation == env.session.sessionGeneration { creatingTask = nil }
             throw error
         }
     }

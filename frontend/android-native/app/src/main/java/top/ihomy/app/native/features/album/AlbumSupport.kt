@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.Request
@@ -34,10 +35,8 @@ import top.ihomy.app.nativeclient.features.home.parseDateTime
 import top.ihomy.app.nativeclient.features.home.formatPhotoDate
 import top.ihomy.app.nativeclient.features.home.formatRelativeTime
 import java.io.File
-import java.io.InputStream
 import java.time.Instant
 import java.time.ZoneId
-import java.util.UUID
 import kotlin.math.roundToInt
 
 // ---------- 文案(对齐 frontend/src/i18n/zh-CN.js) ----------
@@ -201,9 +200,29 @@ private fun appendQuery(url: String, query: String): String =
 internal fun shareId(id: Long): String =
     ((id * 2654435761L) and 0xFFFFFFFFL).toString(36)
 
-internal fun albumShareBase(album: AlbumRow): String {
-    val token = album.shareToken?.takeIf { it.isNotBlank() } ?: return ""
-    return "${AppConfig.webOrigin}/album/shared/$token"
+/** 公开相册使用原分享令牌。家庭和亲友圈仅提供需按当前家庭鉴权的站内地址。 */
+internal fun albumShareBase(album: AlbumRow): String = when (album.visibility ?: album.type?.uppercase()) {
+    "PUBLIC" -> album.shareToken?.takeIf { it.matches(Regex("[A-Za-z0-9_-]+")) }
+        ?.let { "${AppConfig.webOrigin}/album/shared/$it" }.orEmpty()
+    "FAMILY", "CIRCLE" -> if (album.id > 0) "/album/" + album.id else ""
+    else -> ""
+}
+
+internal data class AlbumPhotoShare(val path: String, val publicLink: String?, val cover: String)
+
+internal fun photoShareDestination(base: String, photo: PhotoRow): AlbumPhotoShare? {
+    if (photo.id <= 0L || base.isEmpty() || photo.visibility?.uppercase() == "PRIVATE") return null
+    // 分享页的精简照片没有 visibility；接口只返回 PUBLIC 照片。
+    val token = base.substringAfter("/album/shared/", "")
+    if (token.isNotEmpty() && (photo.visibility == null || photo.visibility == "PUBLIC")) {
+        val path = photoShareUrl("/album/shared/$token", photo.id)
+        // 设备中转链接含限时签名，不能把它作为封面快照写进消息。
+        val cover = photo.url.takeIf { it.startsWith("/files/") && '?' !in it }.orEmpty()
+        return AlbumPhotoShare(path, photoShareUrl(base, photo.id), cover)
+    }
+    val albumId = if (base.startsWith("/album/")) base.removePrefix("/album/").toLongOrNull() else photo.albumId
+    if (albumId == null || albumId <= 0 || (photo.albumId != null && photo.albumId != albumId)) return null
+    return AlbumPhotoShare(photoShareUrl("/album/$albumId", photo.id), null, "")
 }
 
 internal fun photoShareUrl(base: String, photoId: Long): String = "$base?p=${shareId(photoId)}"
@@ -264,7 +283,6 @@ internal const val ALBUM_PREFS_NAME = "ihomy_album"
 private const val KEY_VIEW_ALBUM = "ihomy:view:album"
 private const val KEY_VIEW_ALBUM_PHOTOS = "ihomy:view:album-photos"
 private const val KEY_CHILD_VIEW = "ihomy:album:childView"
-private const val KEY_PENDING_SYNC = "ihomy:syncTasks"
 
 internal fun albumPrefs(context: Context) =
     context.getSharedPreferences(ALBUM_PREFS_NAME, Context.MODE_PRIVATE)
@@ -462,24 +480,12 @@ private fun resolveUploadName(context: Context, uri: Uri, index: Int): String {
 private fun guessMime(context: Context, uri: Uri, name: String): String? =
     context.contentResolver.getType(uri)?.takeIf { it.isNotBlank() } ?: mimeFromName(name)
 
-private fun copyUriToCache(context: Context, uri: Uri, name: String): File? {
-    return try {
-        val file = File(context.cacheDir, "album_${UUID.randomUUID()}_${safeFileName(name)}")
-        val input = context.contentResolver.openInputStream(uri) ?: return null
-        input.use { src -> file.outputStream().use { dst -> src.copyTo(dst) } }
-        if (file.length() <= 0L) {
-            file.delete()
-            null
-        } else file
-    } catch (_: Exception) {
-        null
+private fun checkUploadSession(env: AppEnvironment, generation: Long) {
+    check(env.session.isLoggedIn && generation == env.session.sessionGeneration) {
+        "账号或家庭已切换，请重新选择相册"
     }
 }
 
-/**
- * 批量上传照片/视频(含实况照片:静态图 + 同名 MOV 一并提交,后端按同名配对)。
- * 文件先复制到缓存再以 multipart part 提交,结束后清理临时文件。
- */
 internal suspend fun uploadAlbumUris(
     env: AppEnvironment,
     context: Context,
@@ -487,29 +493,25 @@ internal suspend fun uploadAlbumUris(
     uris: List<Uri>,
 ) {
     if (uris.isEmpty()) return
-    val tempFiles = mutableListOf<File>()
-    try {
-        val parts = withContext(Dispatchers.IO) {
-            uris.mapIndexedNotNull { index, uri ->
+    val generation = env.session.sessionGeneration
+    AlbumUploadCache(context.cacheDir).useCopies {
+        val (expected, parts) = withContext(Dispatchers.IO) {
+            val files = uris.mapIndexed { index, uri ->
                 val name = resolveUploadName(context, uri, index)
-                val file = copyUriToCache(context, uri, name)
-                if (file == null) {
-                    null
-                } else {
-                    tempFiles.add(file)
-                    val mime = guessMime(context, uri, name)
-                    MultipartBody.Part.createFormData(
-                        "files",
-                        name,
-                        file.asRequestBody(mime?.toMediaTypeOrNull()),
-                    )
-                }
+                AlbumUploadFile(name, guessMime(context, uri, name))
             }
+            val count = expectedAlbumPhotos(files)
+            val payload = files.mapIndexed { index, file ->
+                val copy = stage(index) { context.contentResolver.openInputStream(uris[index]) }
+                MultipartBody.Part.createFormData(
+                    "files", file.name, copy.asRequestBody(file.mime?.toMediaTypeOrNull()),
+                )
+            }
+            count to payload
         }
-        if (parts.isEmpty()) throw IllegalStateException("没有读到文件，请从文件管理器重试")
-        env.api.postMultipart<Unit>("/album/$albumId/photos", parts)
-    } finally {
-        withContext(Dispatchers.IO) { tempFiles.forEach { runCatching { it.delete() } } }
+        checkUploadSession(env, generation)
+        val saved = env.api.postMultipartLong<List<JsonElement>>("/album/$albumId/photos", parts)
+        verifyAlbumUpload(expected, saved.size)
     }
 }
 
@@ -519,113 +521,118 @@ internal suspend fun uploadAlbumCover(
     albumId: Long,
     uri: Uri,
 ) {
-    val file = withContext(Dispatchers.IO) {
-        val name = resolveUploadName(context, uri, 0)
-        val copied = copyUriToCache(context, uri, name) ?: throw IllegalStateException("没有读到文件，请从文件管理器重试")
-        copied to guessMime(context, uri, name)
-    }
-    try {
-        withContext(Dispatchers.IO) {
-            val part = MultipartBody.Part.createFormData(
-                "file",
-                file.first.name.substringAfter("album_").substringAfter("_"),
-                file.first.asRequestBody(file.second?.toMediaTypeOrNull()),
-            )
-            env.api.postMultipart<Unit>("/album/$albumId/cover", listOf(part))
+    val generation = env.session.sessionGeneration
+    AlbumUploadCache(context.cacheDir).useCopies {
+        val part = withContext(Dispatchers.IO) {
+            val name = resolveUploadName(context, uri, 0)
+            val mime = guessMime(context, uri, name)
+            val copy = stage(0) { context.contentResolver.openInputStream(uri) }
+            MultipartBody.Part.createFormData("file", name, copy.asRequestBody(mime?.toMediaTypeOrNull()))
         }
-    } finally {
-        withContext(Dispatchers.IO) { runCatching { file.first.delete() } }
+        checkUploadSession(env, generation)
+        env.api.postMultipartLong<Unit>("/album/$albumId/cover", listOf(part))
     }
 }
 
 internal suspend fun uploadCameraPhoto(env: AppEnvironment, albumId: Long, file: File) {
     val part = MultipartBody.Part.createFormData(
-        "files",
-        file.name,
-        file.asRequestBody("image/jpeg".toMediaTypeOrNull()),
+        "files", file.name, file.asRequestBody("image/jpeg".toMediaTypeOrNull()),
     )
-    env.api.postMultipart<Unit>("/album/$albumId/photos", listOf(part))
+    val saved = env.api.postMultipartLong<List<JsonElement>>("/album/$albumId/photos", listOf(part))
+    verifyAlbumUpload(1, saved.size)
 }
 
 // ---------- 后台同步 store(对齐 frontend/src/stores/sync.js) ----------
 
-/**
- * 相册/详情页「后台运行」后的全局同步轮询:
- * - 每 3s 轮询 GET /storage/sync/progress/{taskId};
- * - DONE 时 doneCount + 1(列表/详情观察它自动刷新)并提示;
- * - FAILED 或请求异常移除任务并提示失败;
- * - 任务 ID 存 SharedPreferences,页面重新进入时可恢复轮询。
- */
+/** 同一成员返回原家庭可以继续轮询；会话版本只拦截迟到响应，不影响持久化键。 */
+internal data class AlbumSyncOwner(val userId: Long, val familyId: Long, val generation: Long) {
+    val storageKey: String get() = "ihomy:syncTasks:$userId:$familyId"
+}
+
+internal fun albumSyncOwner(env: AppEnvironment): AlbumSyncOwner? {
+    if (!env.session.isLoggedIn) return null
+    val user = env.session.currentUserSnapshot() ?: return null
+    val userId = user.id.takeIf { it > 0L } ?: return null
+    val familyId = user.familyId?.takeIf { it > 0L } ?: return null
+    return AlbumSyncOwner(userId, familyId, env.session.sessionGeneration)
+}
+
+internal fun pendingAlbumTasks(owner: AlbumSyncOwner, read: (String) -> String?): Set<Long> =
+    read(owner.storageKey).orEmpty().split(',').mapNotNull { it.trim().toLongOrNull() }.filter { it > 0L }.toSet()
+
+/** 仅从成员和家庭均匹配的键恢复。旧版无归属的 ihomy:syncTasks 不能推断归属。 */
 internal object AlbumSyncStore {
     private const val POLL_INTERVAL_MS = 3000L
 
     var doneCount by mutableStateOf(0)
         private set
 
-    private val tasks = mutableSetOf<Long>()
+    private var polling: AlbumSyncOwner? = null
     private var job: Job? = null
-    private var envRef: AppEnvironment? = null
-    private var appContext: Context? = null
 
-    fun watch(env: AppEnvironment, context: Context, taskId: Long) {
+    private fun tasks(context: Context, owner: AlbumSyncOwner): Set<Long> =
+        pendingAlbumTasks(owner) { key -> albumPrefs(context).getString(key, null) }
+
+    private fun persist(context: Context, owner: AlbumSyncOwner, tasks: Set<Long>) {
+        val edit = albumPrefs(context).edit()
+        if (tasks.isEmpty()) edit.remove(owner.storageKey) else edit.putString(owner.storageKey, tasks.joinToString(","))
+        edit.apply()
+    }
+
+    fun watch(env: AppEnvironment, context: Context, taskId: Long, owner: AlbumSyncOwner) {
         if (taskId <= 0L) return
-        envRef = env
-        appContext = context.applicationContext
-        tasks.add(taskId)
-        persist()
-        ensureLoop()
+        // 弹窗退出时家庭可能已经切换，任务仍写回创建者，不能让新家庭接管。
+        persist(context, owner, tasks(context, owner) + taskId)
+        if (owner.storageKey == albumSyncOwner(env)?.storageKey) restore(env, context)
     }
 
     fun restore(env: AppEnvironment, context: Context) {
-        envRef = env
-        appContext = context.applicationContext
-        val stored = context.getSharedPreferences(ALBUM_PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_PENDING_SYNC, null)
-            .orEmpty()
-            .split(',')
-            .mapNotNull { it.trim().toLongOrNull() }
-            .filter { it > 0L }
-        if (stored.isEmpty()) return
-        tasks.addAll(stored)
-        ensureLoop()
-    }
-
-    private fun persist() {
-        val ctx = appContext ?: return
-        ctx.getSharedPreferences(ALBUM_PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_PENDING_SYNC, tasks.joinToString(","))
-            .apply()
-    }
-
-    private fun ensureLoop() {
-        if (job?.isActive == true) return
-        val env = envRef ?: return
+        val owner = albumSyncOwner(env)
+        if (owner != polling) {
+            job?.cancel()
+            job = null
+            polling = owner
+        }
+        if (owner == null || job?.isActive == true || tasks(context, owner).isEmpty()) return
+        val app = context.applicationContext
         job = env.scope.launch {
-            while (tasks.isNotEmpty()) {
+            var failures = 0
+            while (albumSyncOwner(env) == owner && tasks(app, owner).isNotEmpty()) {
                 delay(POLL_INTERVAL_MS)
-                for (id in tasks.toList()) {
+                var retry = false
+                for (id in tasks(app, owner)) {
+                    if (albumSyncOwner(env) != owner) return@launch
                     try {
                         val p = env.api.get<AlbumSyncProgress>("/storage/sync/progress/$id")
-                        if (p.status == "DONE" || p.status == "FAILED") {
-                            tasks.remove(id)
-                            persist()
-                            if (p.status == "DONE") {
-                                doneCount += 1
-                                toast(appContext ?: return@launch, p.message?.takeIf { it.isNotBlank() } ?: "同步完成")
-                            } else {
-                                toast(appContext ?: return@launch, p.message?.takeIf { it.isNotBlank() } ?: "同步失败")
-                            }
-                        }
+                        if (albumSyncOwner(env) != owner) return@launch
+                        if (p.status != "DONE" && p.status != "FAILED") continue
+                        persist(app, owner, tasks(app, owner) - id)
+                        if (p.status == "DONE") doneCount += 1
+                        val fallback = if (p.status == "DONE") "同步完成" else "同步失败"
+                        toast(app, p.message?.takeIf { it.isNotBlank() } ?: fallback)
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Exception) {
-                        tasks.remove(id)
-                        persist()
+                    } catch (e: Exception) {
+                        if (albumSyncOwner(env) != owner) return@launch
+                        val code = when (e) {
+                            is ApiError.Business -> e.code
+                            is ApiError.Http -> e.status
+                            else -> null
+                        }
+                        if (code == 403 || code == 404) {
+                            persist(app, owner, tasks(app, owner) - id)
+                            toast(app, errorText(e, "无法读取同步任务"))
+                        } else {
+                            retry = true
+                        }
                     }
                 }
+                failures = if (retry) failures + 1 else 0
+                if (failures >= 3) {
+                    toast(app, "暂时无法读取同步进度，重新进入相册时继续检查")
+                    return@launch
+                }
             }
-            job = null
         }
     }
 }

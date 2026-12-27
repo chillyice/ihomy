@@ -520,44 +520,65 @@ private struct ScheduleHubDeleteTarget: Identifiable {
     var id: String { uid }
 }
 
-// MARK: - 宽屏 62/38 双栏
+// MARK: - 宽屏双栏
 
-private struct ScheduleWideColumnsLayout: Layout {
+struct ScheduleWideColumnsLayout: Layout {
     let spacing: CGFloat
     let leftRatio: CGFloat
 
-    private func widths(_ total: CGFloat) -> (CGFloat, CGFloat) {
-        let usable = max(0, total - spacing)
-        let left = usable * leftRatio
-        return (left, usable - left)
+    struct Frames {
+        let calendar: CGRect
+        let details: CGRect
+
+        var size: CGSize {
+            CGSize(width: max(calendar.maxX, details.maxX), height: max(calendar.maxY, details.maxY))
+        }
+    }
+
+    /// isWide 判断的是整个窗口。暖居侧栏、页边距、分屏会进一步占用日程的实际可用宽度。
+    /// 保留七列日期的触控空间和右栏的中文标题，任一子视图实测放不下时整行上下排。
+    func frames(for proposedWidth: CGFloat?, measure: (Int, CGFloat) -> CGSize) -> Frames {
+        let proposed = proposedWidth ?? 760
+        let width = proposed.isFinite ? max(0, proposed) : 1100
+        let usable = width - spacing
+        let minimumCalendar: CGFloat = 2 * 16 + 6 * 4 + 7 * 44
+        let minimumDetails: CGFloat = 300
+        if usable >= minimumCalendar + minimumDetails {
+            let left = min(usable - minimumDetails, max(minimumCalendar, usable * leftRatio))
+            let right = usable - left
+            let calendar = measure(0, left)
+            let details = measure(1, right)
+            if calendar.width <= left + 0.5, details.width <= right + 0.5 {
+                return Frames(calendar: CGRect(x: 0, y: 0, width: left, height: calendar.height),
+                              details: CGRect(x: left + spacing, y: 0, width: right, height: details.height))
+            }
+        }
+        let calendarHeight = measure(0, width).height
+        let detailsHeight = measure(1, width).height
+        return Frames(calendar: CGRect(x: 0, y: 0, width: width, height: calendarHeight),
+                      details: CGRect(x: 0, y: calendarHeight + spacing, width: width, height: detailsHeight))
+    }
+
+    private func measured(_ width: CGFloat?, subviews: Subviews) -> Frames {
+        frames(for: width) { index, proposed in
+            subviews[index].sizeThatFits(ProposedViewSize(width: proposed, height: nil))
+        }
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard subviews.count == 2 else {
-            return subviews.first?.sizeThatFits(proposal) ?? .zero
-        }
-        let width = proposal.width ?? 0
-        let (leftWidth, rightWidth) = widths(width)
-        let leftHeight = subviews[0].sizeThatFits(ProposedViewSize(width: leftWidth, height: nil)).height
-        let rightHeight = subviews[1].sizeThatFits(ProposedViewSize(width: rightWidth, height: nil)).height
-        return CGSize(width: width, height: max(leftHeight, rightHeight))
+        guard subviews.count == 2 else { return subviews.first?.sizeThatFits(proposal) ?? .zero }
+        return measured(proposal.width, subviews: subviews).size
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 2 else {
-            subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
+            subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: proposal)
             return
         }
-        let (leftWidth, rightWidth) = widths(bounds.width)
-        subviews[0].place(
-            at: CGPoint(x: bounds.minX, y: bounds.minY),
-            anchor: .topLeading,
-            proposal: ProposedViewSize(width: leftWidth, height: nil)
-        )
-        subviews[1].place(
-            at: CGPoint(x: bounds.minX + leftWidth + spacing, y: bounds.minY),
-            anchor: .topLeading,
-            proposal: ProposedViewSize(width: rightWidth, height: nil)
-        )
+        let result = measured(bounds.width, subviews: subviews)
+        for (index, frame) in [result.calendar, result.details].enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                                  anchor: .topLeading, proposal: ProposedViewSize(width: frame.width, height: nil))
+        }
     }
 }

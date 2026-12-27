@@ -111,16 +111,16 @@
       </div>
 
       <div class="tt-pad">
-        <el-button class="tt-pad-btn" circle @click="act((s) => tryMove(s, -1, 0))">
+        <el-button class="tt-pad-btn" circle :aria-label="$t('games.tetris.moveLeft')" @click="act((s) => tryMove(s, -1, 0))">
           <el-icon><ArrowLeftBold /></el-icon>
         </el-button>
-        <el-button class="tt-pad-btn" circle @click="act((s) => rotate(s, 1))">
+        <el-button class="tt-pad-btn" circle :aria-label="$t('games.tetris.rotate')" @click="act((s) => rotate(s, 1))">
           <el-icon><RefreshRight /></el-icon>
         </el-button>
-        <el-button class="tt-pad-btn" circle @click="act((s) => tryMove(s, 1, 0))">
+        <el-button class="tt-pad-btn" circle :aria-label="$t('games.tetris.moveRight')" @click="act((s) => tryMove(s, 1, 0))">
           <el-icon><ArrowRightBold /></el-icon>
         </el-button>
-        <el-button class="tt-pad-btn" circle @click="act((s, r) => softDrop(s, r))">
+        <el-button class="tt-pad-btn" circle :aria-label="$t('games.tetris.softDrop')" @click="act((s, r) => softDrop(s, r))">
           <el-icon><ArrowDownBold /></el-icon>
         </el-button>
         <el-button class="tt-pad-btn tt-drop" @click="act((s, r) => hardDrop(s, r))">{{ $t('games.tetris.drop') }}</el-button>
@@ -160,6 +160,7 @@ import { gameApi } from '@/api'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { seededRng } from '@/utils/games/seededRng'
 import { useGameRoomPlay } from '@/composables/useGameRoomPlay'
+import { isBlockingOverlayOpen, isEditableTarget } from '@/composables/useHotkeys'
 import {
   SHAPES,
   STATUS,
@@ -274,7 +275,7 @@ const schedule = () => {
   if (paused.value || game.value.status !== STATUS.PLAYING) return
   tickTimer = setTimeout(() => {
     tickTimer = null
-    apply(tick(game.value, rng ?? Math.random))
+    if (play.active || !isBlockingOverlayOpen()) apply(tick(game.value, rng ?? Math.random))
     schedule()
   }, speedMs.value)
 }
@@ -344,8 +345,9 @@ const togglePause = () => {
 
 // ---------- 键盘 ----------
 const onKeydown = (event) => {
-  const tag = event.target?.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+  if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return
+  if (isEditableTarget(event.target) || isBlockingOverlayOpen() || event.target?.closest?.('.chat-float-panel, .chat-float-sheet')) return
+  if (event.key === ' ' && event.target?.closest?.('button, a, [role=button]')) return
   switch (event.key) {
     case 'ArrowLeft':
     case 'a':
@@ -428,13 +430,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 数据条 + 棋盘(含暂存/预告侧栏) + 按键条:竖屏自上而下三段;
-   棋盘是 1:2 竖条,边长按「游戏区高 − 数据条 − 按键条」折半推(容器查询单位);
+   棋盘按容器尺寸保持 1:2，底部按键换行时保留完整落点。
    手机横屏时数据条与按键条收成棋盘左侧一列,棋盘+侧栏独占右侧 */
 .tt-layout {
-  --tt-meta-h: calc(var(--gs-control-h) + 8px);
-  --tt-pad-h: calc(var(--gs-control-h) + 8px);
   --tt-side-w: clamp(58px, 12cqw, 86px);
-  --tt-board-w: min(calc((100cqh - var(--tt-meta-h) - var(--tt-pad-h) - 28px) / 2), calc((100cqw - var(--tt-side-w) - 34px) / 1), 300px);
+  --tt-board-w: min(calc(100cqw - var(--tt-side-w) - 34px), 300px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -553,6 +553,52 @@ onBeforeUnmount(() => {
 }
 .tt-pad-btn.tt-drop {
   min-width: 78px;
+}
+
+/* 由分数和按键先占位，棋盘按余下区域等比布局。窄屏下按键会自然多占一行。 */
+@media (orientation: portrait), (min-height: 521px) {
+  .tt-layout {
+    max-height: 100%;
+  }
+  .tt-meta,
+  .tt-pad {
+    flex: none;
+  }
+  .tt-stage {
+    container-type: size;
+    flex: 0 1 auto;
+    height: calc(var(--tt-board-w) * 2 + 10px);
+    width: 100%;
+  }
+  .tt-board {
+    width: min(calc((100cqh - 10px) / 2), calc(100cqw - var(--tt-side-w) - 34px), 300px);
+  }
+  .tt-mini {
+    width: min(100%, calc((100cqh - 100px) / 4));
+    align-self: center;
+  }
+  .tt-pad {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(44px, 1fr)) minmax(82px, 1.6fr) minmax(56px, 1.1fr);
+    gap: 6px;
+    width: min(100%, 416px);
+  }
+  .tt-pad .tt-pad-btn {
+    width: 100%;
+    height: 44px;
+    min-width: 0;
+    margin: 0;
+    padding: 0 3px;
+    border-radius: var(--gs-radius);
+  }
+  @container (width < 348px) {
+    .tt-pad {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .tt-pad .tt-pad-btn:nth-child(n + 5) {
+      grid-column: span 2;
+    }
+  }
 }
 
 /* 暂停/结算浮层只盖住棋盘舞台,不挡外壳与按键条 */

@@ -82,6 +82,7 @@ internal fun BookDateField(
     optional: Boolean = false,
     minIso: String? = null,
     maxIso: String? = null,
+    enabled: Boolean = true,
 ) {
     val palette = LocalPalette.current
     val context = LocalContext.current
@@ -89,13 +90,14 @@ internal fun BookDateField(
         value = value,
         placeholder = placeholder,
         modifier = modifier,
+        enabled = enabled,
         onClick = { openBookDatePicker(context, value.ifBlank { todayStr() }, minIso, maxIso, onChange) },
     ) {
         if (optional && value.isNotBlank()) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .epClickable { onChange("") }
+                    .epClickable(enabled = enabled) { onChange("") }
                     .padding(horizontal = 6.dp, vertical = 4.dp),
             ) {
                 Text(text = "清除", color = palette.text3, fontSize = 12.sp)

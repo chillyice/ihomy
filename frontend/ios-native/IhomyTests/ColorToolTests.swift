@@ -4,7 +4,10 @@ import XCTest
 
 final class ColorToolTests: XCTestCase {
     func testWebHSLAndSeparateOpaquePickerValue() throws {
-        for input in ["hsla(120, 100%, 50%, 0.5)", "hsl(120deg 100% 50% / 0.5)", "hsl(-240 100% 50% / .5)"] {
+        for input in [
+            "hsla(120, 100%, 50%, 0.5)", "hsl(120 100% 50% / 0.5)",
+            "hsl(120deg 100% 50% / 0.5)", "hsl(-240 100% 50% / .5)"
+        ] {
             let color = try XCTUnwrap(ToolsColorEngine.parse(input))
             XCTAssertEqual(ToolsColorEngine.rgbToHex(color), "#00ff0080")
             XCTAssertEqual(ToolsColorEngine.hex(from: color), "#00ff00")

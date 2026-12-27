@@ -46,13 +46,20 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.doOnLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlinx.serialization.encodeToString
 import org.json.JSONObject
 import top.ihomy.app.nativeclient.BuildConfig
+import top.ihomy.app.nativeclient.features.chat.GameChatSlot
+import top.ihomy.app.nativeclient.features.chat.LocalGameChatSlot
+import top.ihomy.app.nativeclient.features.chat.isGameChatPath
+import top.ihomy.app.nativeclient.features.chat.measureGameChatSlot
 import top.ihomy.app.nativeclient.features.main.NativeRoutes
 import top.ihomy.app.nativeclient.features.settings.rememberSettingsLanguage
 import top.ihomy.app.nativeclient.AppEnvironment
@@ -86,6 +93,7 @@ fun WebContainerScreen(
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
     val locale by rememberUpdatedState(rememberSettingsLanguage().locale)
+    val gameSlot by rememberUpdatedState(LocalGameChatSlot.current)
     val theme by env.themeStore.theme.collectAsState()
     val mode by env.themeStore.mode.collectAsState()
     val automatic by env.themeStore.autoMode.collectAsState()
@@ -277,7 +285,29 @@ fun WebContainerScreen(
                                     val request = runCatching { JSONObject(message.data.orEmpty()) }.getOrNull()
                                     if (request != null) scope.launch {
                                         if (!isCurrent(view)) return@launch
-                                        if (request.optString("action") == "back") {
+                                        if (request.optString("action") == "gameChatSlot") {
+                                            // 只接受当前主框架的空位，不处理点击、录音、会话或导航指令。
+                                            val slot = gameSlot ?: return@launch
+                                            val current = view.url.orEmpty()
+                                            val page = Uri.parse(current).path ?: return@launch
+                                            if (!view.isShown || loading || errorText != null || !current.startsWith("$origin/") ||
+                                                !isGameChatPath(page) || request.optString("path") != page ||
+                                                page != currentPath.substringBefore('?') ||
+                                                generation != env.session.sessionGeneration || !env.session.isLoggedIn
+                                            ) return@launch
+                                            val position = IntArray(2)
+                                            view.getLocationInWindow(position)
+                                            slot.value = when {
+                                                request.optBoolean("missing") -> null
+                                                request.optBoolean("hidden") -> GameChatSlot.Hidden
+                                                else -> measureGameChatSlot(
+                                                    request.optDouble("x"), request.optDouble("y"),
+                                                    request.optDouble("width"), request.optDouble("height"),
+                                                    request.optDouble("viewport"), position[0], position[1],
+                                                    view.width, view.height, view.resources.displayMetrics.density,
+                                                )
+                                            }
+                                        } else if (request.optString("action") == "back") {
                                             // 只允许当前主框架退出光影实验台，不能指定落点或读取账号。
                                             val current = view.url.orEmpty()
                                             val handled = view.isShown && current.startsWith("$origin/") &&
@@ -462,6 +492,26 @@ fun WebContainerScreen(
         }
     }
 
+    // 仅游戏中启用测量。退到大厅、关闭浮窗、切换账号或主动拖开后立即释放占位。
+    LaunchedEffect(webView, currentPath, gameSlot, loading, errorText) {
+        val slot = gameSlot ?: return@LaunchedEffect
+        val view = webView ?: return@LaunchedEffect
+        if (loading || errorText != null || !isGameChatPath(currentPath)) return@LaunchedEffect
+        val script = withContext(Dispatchers.IO) {
+            view.context.assets.open("game-chat-slot.js").bufferedReader().use { it.readText() }
+        }
+        if (!isCurrent(view) || view.url?.startsWith("$origin/") != true) return@LaunchedEffect
+        view.evaluateJavascript(script, null)
+        try {
+            awaitCancellation()
+        } finally {
+            slot.value = null
+            if (isCurrent(view) && view.url?.startsWith("$origin/") == true) {
+                view.evaluateJavascript("window.dispatchEvent(new Event('ihomy-release-game-slot'))", null)
+            }
+        }
+    }
+
     // 切换设置或自动跨过日落时更新当前文档。保留正在编辑的内容、历史和滚动位置。
     LaunchedEffect(webView, theme, mode, automatic, locale) {
         val view = webView ?: return@LaunchedEffect
@@ -512,6 +562,10 @@ private fun confirmHostedLayout(
         if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format", "/wallpaper", "/kada", "/games") &&
             !Regex("/games/[a-z0-9/-]+").matches(route)
         ) return@postDelayed
+        val boardCheck = if (route == "/games/2048" || route == "/games/huarong") {
+            val probe = view.context.assets.open("board-ready.js").bufferedReader().use { it.readText() }
+            "if (!(\n$probe\n)()) return null;"
+        } else ""
         view.evaluateJavascript(
             """(() => {
                 if (location.origin !== '$origin' || location.pathname !== '$route') return null;
@@ -548,6 +602,7 @@ private fun confirmHostedLayout(
                       !reachable(cards[0]) || !cards[0].querySelector('.game-cat-name')?.innerText.trim() ||
                       !cards[1].querySelector('.game-cat-meta')?.innerText.trim()) return null;
                 }
+                $boardCheck
                 if (location.pathname === '/games/eight-ball' && !(() => {
                   const canvas = document.querySelector('.pool-table canvas.pool-surface');
                   return canvas?.width >= 120 && canvas.height >= 120 && canvas.offsetWidth >= 120 && canvas.offsetHeight >= 120 &&
@@ -721,7 +776,8 @@ private fun confirmHostedLayout(
                     "/wallpaper" -> " clock"
                     "/kada" -> " product"
                     "/games" -> " categories"
-                    "/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong" -> " board"
+                    "/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong",
+                    "/games/2048", "/games/huarong" -> " board"
                     "/games/mahjong3d" -> " rules"
                     "/games/embed/bubble" -> " menu"
                     "/games/web/73004" -> " frame"

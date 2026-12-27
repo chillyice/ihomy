@@ -17,7 +17,9 @@ struct MacWebKit {
             do {
                 guard CommandLine.arguments.count == 2 else { throw Failure("Expected an output directory") }
                 let output = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
-                let tests = try String(contentsOfFile: "test/ui-automation/mac_webkit.js", encoding: .utf8)
+                let script = try String(contentsOfFile: "test/ui-automation/mac_webkit.js", encoding: .utf8)
+                let board = try String(contentsOfFile: "test/ui-automation/probes/board-ready.js", encoding: .utf8)
+                let tests = "const boardReady = (\n\(board)\n);\n" + script
                 for mode in ["dawn", "dusk"] {
                     try await check(mode, tests: tests, output: output)
                 }
@@ -69,12 +71,18 @@ struct MacWebKit {
           const theme = JSON.stringify({ theme: 'warm', mode: '\#(mode)', autoMode: false })
           localStorage.setItem('ihomy-theme', theme)
           localStorage.setItem('ihomy:wallpaper:theme:v1', theme)
-          if (location.pathname === '/games/embed/space-cadet') {
+          if (['/games/huarong', '/games/2048', '/games/embed/space-cadet'].includes(location.pathname)) {
             // 仅本机静态回放使用的占位符，不能登录任何服务器。
             localStorage.setItem('token', 'mac-layout-offline')
             localStorage.setItem('userInfo', JSON.stringify({
               id: 73001, familyId: 73001, role: 'OWNER', nickname: 'QA', permissions: []
             }))
+            if (location.pathname === '/games/2048') {
+              // 固定可合并的中局，同时检查亮色数字块和深色数字块。
+              const values = [2, 2, 16, 8, 64, 32, 4, 8, 16, 64, 128, 32]
+              const tiles = values.map((value, i) => ({ id: i + 1, row: Math.floor(i / 4), col: i % 4, value }))
+              localStorage.setItem('ihomy:games:2048:state:v1', JSON.stringify({ tiles, score: 1600, achieved: false }))
+            }
           }
         }
         """#
@@ -111,7 +119,8 @@ struct MacWebKit {
 
         let pages = [
             ("login", "/login"), ("app", ""), ("commands", ""), ("help", "/help"),
-            ("wallpaper", "/wallpaper"), ("graphics", "/games/embed/space-cadet")
+            ("wallpaper", "/wallpaper"), ("games-huarong", "/games/huarong"),
+            ("games-2048", "/games/2048"), ("graphics", "/games/embed/space-cadet")
         ]
         for (step, path) in pages {
             print("Mac WebKit", mode, step)

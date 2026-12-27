@@ -13,7 +13,7 @@ struct AlbumPhotoViewer: View {
 
     @Binding var photos: [PhotoItem]
     let initialIndex: Int
-    let shareBase: String
+    let shareOf: (PhotoItem) -> AlbumShareLink.Destination?
     let publicAccess: Bool
     let canDelete: (PhotoItem) -> Bool
     let onDelete: (PhotoItem) async -> Bool
@@ -434,14 +434,16 @@ struct AlbumPhotoViewer: View {
             }
         }
 
-        if !shareBase.isEmpty, let current, ChatShareDraft.canShare(current.visibility) {
+        if let current, let destination = shareOf(current) {
             if env.session.isLoggedIn {
                 iconButton(symbol: "bubble.left.and.bubble.right", label: "分享到聊天") {
-                    shareToChat(current)
+                    shareToChat(current, destination: destination)
                 }
             }
-            iconButton(symbol: "link", label: "复制分享链接") {
-                copyShare()
+            if let link = destination.publicLink {
+                iconButton(symbol: "link", label: "复制分享链接") {
+                    copyShare(link)
+                }
             }
         }
 
@@ -810,22 +812,14 @@ struct AlbumPhotoViewer: View {
         dismiss()
     }
 
-    private func shareToChat(_ photo: PhotoItem) {
-        guard photo.id > 0, let base = URL(string: shareBase), AppConfig.isSameOrigin(base),
-              base.path.hasPrefix("/album/shared/") else { return }
-        let link = "\(base.path)?p=\(AlbumShareLink.shareId(photo.id))"
+    private func shareToChat(_ photo: PhotoItem, destination: AlbumShareLink.Destination) {
         let text = photo.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let item = ChatObjectItem(objType: "PHOTO", objId: String(photo.id), title: text.isEmpty ? "照片" : text,
-                                  sub: "", url: link, cover: photo.url, kindLabel: "照片")
+                                  sub: "", url: destination.path, cover: destination.cover, kindLabel: "照片")
         if ChatShareDraft.prepare(item, visibility: photo.visibility, env: env) { close() }
     }
 
-    private func copyShare() {
-        guard !shareBase.isEmpty, let current, current.id != 0 else {
-            toastState.show("复制失败，请手动复制", style: .error)
-            return
-        }
-        let link = "\(shareBase)?p=\(AlbumShareLink.shareId(current.id))"
+    private func copyShare(_ link: String) {
         guard URL(string: link) != nil else {
             toastState.show("复制失败，请手动复制", style: .error)
             return

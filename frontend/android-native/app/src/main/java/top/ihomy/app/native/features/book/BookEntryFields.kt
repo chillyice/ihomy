@@ -38,16 +38,39 @@ import top.ihomy.app.nativeclient.core.design.WebGlyphIcon
 import top.ihomy.app.nativeclient.core.design.epClickable
 import java.math.BigDecimal
 
-/** 单笔与周期金额均对应 DECIMAL(10,2)。不把粘贴的负数悄悄变成正数。 */
+/** 单笔、预算与周期金额均对应 DECIMAL(10,2)，期初余额对应带符号的 DECIMAL(14,2)。 */
 internal object BookEntryMoney {
     private val syntax = Regex("""(?:[0-9]{1,8}(?:\.[0-9]{0,2})?|\.[0-9]{1,2})""")
+    private val signed = Regex(
+        """[¥￥]?[+-]?(?:(?:[0-9]{1,12}|[0-9]{1,3}(?:[,，][0-9]{3}){1,3})(?:\.[0-9]{0,2})?|\.[0-9]{1,2})""",
+    )
     private val limit = BigDecimal("99999999.99")
     private val cent = BigDecimal("0.01")
 
+    fun normalize(input: String): String = input.replace('。', '.').replace('．', '.')
+        .replace('−', '-').replace('－', '-')
+
     private fun amount(input: String): BigDecimal? {
-        val text = input.trim()
+        val text = normalize(input.trim())
         if (!syntax.matches(text)) return null
-        return text.toBigDecimalOrNull()?.takeIf { it <= limit }
+        return text.toBigDecimalOrNull()
+    }
+
+    /** 仅空白按零处理。先校验原始分组和符号，避免把无效输入删改成另一笔金额。 */
+    fun openingBalance(input: String): BigDecimal? {
+        val text = normalize(input.trim())
+        if (text.isEmpty()) return BigDecimal.ZERO
+        if (!signed.matches(text)) return null
+        return text.removePrefix("¥").removePrefix("￥").replace(",", "").replace("，", "").toBigDecimalOrNull()
+    }
+
+    /** 有些数字键盘没有负号键，保留输入中的小数点、小数位和千分位。 */
+    fun toggleOpeningSign(input: String): String? {
+        val text = normalize(input.trim())
+        val currency = if (text.startsWith('¥') || text.startsWith('￥')) text.take(1) else ""
+        val value = text.removePrefix(currency)
+        if (value !in listOf("", "+", "-", ".", "+.", "-.") && openingBalance(text) == null) return null
+        return currency + if (value.startsWith('-')) value.drop(1) else "-" + value.removePrefix("+")
     }
 
     fun parse(input: String): BigDecimal? = amount(input)?.takeIf { it.signum() > 0 }
@@ -61,37 +84,54 @@ internal object BookEntryMoney {
 }
 
 @Composable
-internal fun BookAmountInput(value: String, step: Int, onChange: (String) -> Unit) {
+internal fun BookOpeningBalanceInput(value: String, enabled: Boolean, onChange: (String) -> Unit) {
     EpInput(
         value = value,
-        onValueChange = { onChange(it.replace('。', '.').replace('．', '.')) },
+        onValueChange = { onChange(BookEntryMoney.normalize(it)) },
+        enabled = enabled,
+        placeholder = "0.00（可为负数）",
+        keyboardType = KeyboardType.Decimal,
+        minHeight = 44.dp,
+        isError = value.trim() !in listOf("-", "+", ".", "-.", "+.") && BookEntryMoney.openingBalance(value) == null,
+        clearable = true,
+        trailing = {
+            MoneyAction("±", "切换期初余额正负号", BookEntryMoney.toggleOpeningSign(value), enabled, onChange)
+        },
+    )
+}
+
+@Composable
+internal fun BookAmountInput(value: String, step: Int, enabled: Boolean, onChange: (String) -> Unit) {
+    EpInput(
+        value = value,
+        onValueChange = { onChange(BookEntryMoney.normalize(it)) },
+        enabled = enabled,
         placeholder = "0.00",
         keyboardType = KeyboardType.Decimal,
         minHeight = 44.dp,
         isError = value.isNotBlank() && value != "." && value != "0" && BookEntryMoney.parse(value) == null,
         textAlign = TextAlign.Center,
-        leading = { MoneyStep(value, -step, onChange) },
-        trailing = { MoneyStep(value, step, onChange) },
+        leading = { MoneyAction("−", "减少 $step 元", BookEntryMoney.step(value, -step), enabled, onChange) },
+        trailing = { MoneyAction("+", "增加 $step 元", BookEntryMoney.step(value, step), enabled, onChange) },
     )
 }
 
 @Composable
-private fun MoneyStep(value: String, delta: Int, onChange: (String) -> Unit) {
+private fun MoneyAction(text: String, label: String, next: String?, enabled: Boolean, onChange: (String) -> Unit) {
     val palette = LocalPalette.current
-    val next = BookEntryMoney.step(value, delta)
-    val label = if (delta < 0) "减少" else "增加"
+    val active = enabled && next != null
     Box(
         modifier = Modifier
             .size(44.dp)
             .background(palette.text.copy(alpha = 0.055f))
             .semantics {
                 role = Role.Button
-                contentDescription = label + kotlin.math.abs(delta) + " 元"
+                contentDescription = label
             }
-            .epClickable(enabled = next != null) { if (next != null) onChange(next) },
+            .epClickable(enabled = active) { if (next != null) onChange(next) },
         contentAlignment = Alignment.Center,
     ) {
-        Text(if (delta < 0) "−" else "+", color = if (next != null) palette.text else palette.text3, fontSize = 18.sp)
+        Text(text, color = if (active) palette.text else palette.text3, fontSize = 18.sp)
     }
 }
 
@@ -100,6 +140,7 @@ internal fun BookAccountChoice(
     accounts: List<BookAccount>,
     value: Long?,
     empty: String,
+    enabled: Boolean,
     onChange: (Long?) -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -111,7 +152,7 @@ internal fun BookAccountChoice(
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(shape).background(palette.card)
                 .border(1.dp, palette.border, shape)
                 .semantics { role = Role.Button }
-                .epClickable { expanded = true }.padding(horizontal = 12.dp),
+                .epClickable(enabled = enabled) { expanded = true }.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, color = if (value == null) palette.text3 else palette.text,
@@ -119,7 +160,7 @@ internal fun BookAccountChoice(
             WebGlyphIcon(WebGlyph.ChevronDown, palette.text3, size = 16.dp)
         }
         DropdownMenu(
-            expanded = expanded, onDismissRequest = { expanded = false },
+            expanded = enabled && expanded, onDismissRequest = { expanded = false },
             modifier = Modifier.widthIn(min = 170.dp, max = 310.dp).heightIn(max = 320.dp),
             containerColor = palette.card,
         ) {
@@ -132,13 +173,14 @@ internal fun BookAccountChoice(
 }
 
 @Composable
-internal fun BookCategoryChoice(value: String, onChange: (String) -> Unit) {
+internal fun BookCategoryChoice(value: String, enabled: Boolean, onChange: (String) -> Unit) {
     val palette = LocalPalette.current
     var expanded by remember { mutableStateOf(false) }
     EpInput(
         value = value,
         onValueChange = onChange,
         maxLength = 30,
+        enabled = enabled,
         placeholder = "选择或输入",
         minHeight = 44.dp,
         clearable = true,
@@ -149,11 +191,11 @@ internal fun BookCategoryChoice(value: String, onChange: (String) -> Unit) {
                     Modifier.size(44.dp).semantics {
                         role = Role.Button
                         contentDescription = "选择分类"
-                    }.epClickable { expanded = true },
+                    }.epClickable(enabled = enabled) { expanded = true },
                     contentAlignment = Alignment.Center,
                 ) { WebGlyphIcon(WebGlyph.ChevronDown, palette.text3, size = 16.dp) }
                 DropdownMenu(
-                    expanded = expanded, onDismissRequest = { expanded = false },
+                    expanded = enabled && expanded, onDismissRequest = { expanded = false },
                     modifier = Modifier.widthIn(min = 170.dp).heightIn(max = 320.dp),
                     containerColor = palette.card,
                 ) {

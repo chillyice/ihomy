@@ -2,6 +2,71 @@ import XCTest
 
 final class EditorTests: XCTestCase {
     @MainActor
+    func testNarrowScheduleRowKeepsEachActionReachable() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["--test-native-editors", "--schedule-editor"]
+        app.launch()
+        var frames: [CGRect] = []
+        for action in ["open", "toggle", "edit", "delete"] {
+            let prefix = "schedule-row-\(action)-TASK-73002-"
+            let button = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 20), prefix)
+            XCTAssertTrue(button.isHittable, prefix)
+            if action == "open" {
+                for part in ["阅读", "19:00", "每天"] {
+                    XCTAssertTrue(button.label.contains(part), button.label)
+                }
+            }
+            let frame = button.frame
+            XCTAssertGreaterThanOrEqual(frame.width, 44, prefix)
+            XCTAssertGreaterThanOrEqual(frame.height, 44, prefix)
+            XCTAssertTrue(app.frame.contains(frame), prefix)
+            XCTAssertFalse(frames.contains { $0.intersects(frame) }, prefix)
+            frames.append(frame)
+            button.tap()
+            XCTAssertTrue(app.staticTexts["schedule.probe." + action].waitForExistence(timeout: 5), prefix)
+        }
+    }
+
+    @MainActor
+    func testToolsCardOpensUnitTableAndSelectsANewTarget() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["--test-native-editors", "--tools-editor"]
+        app.launch()
+        let scroll = app.scrollViews.firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout: 20))
+        let card = app.descendants(matching: .any)["tools-open-unit"].firstMatch
+        for _ in 0..<8 {
+            if card.exists && card.isHittable { break }
+            scroll.swipeUp()
+        }
+        XCTAssertTrue(card.isHittable)
+        card.tap()
+        let reset = app.buttons["重置"].firstMatch
+        XCTAssertTrue(reset.waitForExistence(timeout: 15))
+        let bar = app.navigationBars.firstMatch
+        XCTAssertTrue(bar.exists)
+        XCTAssertLessThanOrEqual(bar.frame.maxY, reset.frame.minY + 1)
+        let result = app.buttons["unit-result-cm"].firstMatch
+        let copy = app.buttons["unit-copy-cm"].firstMatch
+        for _ in 0..<4 {
+            if result.exists && result.isHittable && copy.exists && copy.isHittable { break }
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(copy.isHittable)
+        XCTAssertTrue(result.isHittable)
+        XCTAssertTrue(result.label.contains("100") && result.label.contains("厘米"))
+        XCTAssertFalse(copy.frame.intersects(result.frame))
+        XCTAssertGreaterThanOrEqual(copy.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(copy.frame.height, 44)
+        result.tap()
+        XCTAssertTrue(result.isSelected)
+        XCTAssertFalse(app.buttons["unit-result-km"].firstMatch.isSelected)
+    }
+
+    @MainActor
     func testColorEditorKeepsHSLInputAndAlpha() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -15,11 +80,19 @@ final class EditorTests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
         let input = "hsl(120 100% 50% / 0.5)"
         field.typeText(input)
-        let result = app.descendants(matching: .any)["color.value.HEX"].firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 20))
-        let correct = NSPredicate(format: "label == %@ OR value == %@", "#00ff0080", "#00ff0080")
-        let converted = XCTNSPredicateExpectation(predicate: correct, object: result)
-        XCTAssertEqual(XCTWaiter.wait(for: [converted], timeout: 5), .completed, "HEX 行必须保留透明度")
+        // 先核对输入，再检查重新生成的转换行。真机和繁忙的模拟器都可能延迟刷新辅助功能树。
+        let typed = NSPredicate(format: "identifier == %@ AND value == %@", "color.input", input)
+        XCTAssertTrue(app.textFields.matching(typed).firstMatch.waitForExistence(timeout: 20),
+                      "应保留 HSL 原文，实际输入为 \(field.value as? String ?? "空")")
+        let expected = "#00ff0080"
+        let correct = NSPredicate(format: "identifier == %@ AND (label == %@ OR value == %@)",
+                                  "color.value.HEX", expected, expected)
+        let converted = app.descendants(matching: .any).matching(correct).firstMatch
+        guard converted.waitForExistence(timeout: 20) else {
+            let result = app.descendants(matching: .any)["color.value.HEX"].firstMatch
+            guard result.exists else { return XCTFail("缺少 HEX 转换行") }
+            return XCTFail("HEX 行必须保留透明度，实际为 \(result.label) / \(result.value as? String ?? "空")")
+        }
         XCTAssertEqual(field.value as? String, input)
     }
 

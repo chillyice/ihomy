@@ -336,16 +336,20 @@ internal fun AlbumDetailContent(
     }
 
     fun refreshMapped() {
-        if (refreshing) return
+        val owner = albumSyncOwner(env) ?: return
+        if (refreshing || readOnly || !isOwner || !isMapped) return
         refreshing = true
-        scope.launch {
+        env.scope.launch {
             try {
-                env.api.post<Map<String, Long>>("/album/$albumId/refresh")
-                toast(context, AlbumText.REFRESH_STARTED)
+                if (owner != albumSyncOwner(env)) return@launch
+                val task = env.api.post<AlbumSyncStart>("/album/$albumId/refresh")
+                check(task.taskId > 0L) { "未取得刷新任务编号" }
+                AlbumSyncStore.watch(env, context, task.taskId, owner)
+                if (owner == albumSyncOwner(env)) toast(context, AlbumText.REFRESH_STARTED)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                toast(context, errorText(e))
+                if (owner == albumSyncOwner(env)) toast(context, errorText(e))
             } finally {
                 refreshing = false
             }
@@ -719,16 +723,20 @@ internal fun AlbumDetailContent(
         }
     }
 
+    val shareOwner = remember(detail) { albumSyncOwner(env) }
     val shareToChat: (PhotoRow) -> Unit = { p ->
-        if (albumVis == "PRIVATE" || p.visibility == "PRIVATE") {
+        val destination = photoShareDestination(shareBase, p)
+        if (shareOwner == null || shareOwner != albumSyncOwner(env)) {
+            toast(context, "账号或家庭已切换，请重新打开相册")
+        } else if (destination == null) {
             toast(context, AlbumText.PRIVATE_BLOCKED)
-        } else if (loggedIn && shareBase.isNotBlank()) {
+        } else if (loggedIn) {
             val ok = shareChatObject(
                 ChatPickItem(
                     objType = "PHOTO", objId = p.id.toString(),
                     title = p.description?.takeIf { it.isNotBlank() } ?: p.title ?: "照片",
-                    sub = "", cover = p.url,
-                    url = photoShareUrl("/album/shared/" + album?.shareToken.orEmpty(), p.id),
+                    sub = "", cover = destination.cover,
+                    url = destination.path,
                 ),
             )
             if (ok) viewerIndex = null

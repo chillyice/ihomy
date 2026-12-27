@@ -180,6 +180,7 @@ internal fun AlbumPhotoViewer(
     }
 
     val canDeleteCurrent = loggedIn && current.id > 0L && canDeleteOf?.invoke(current) == true
+    val share = photoShareDestination(shareBase, current)
     val hasMeta = current.title?.isNotBlank() == true ||
         current.description?.isNotBlank() == true ||
         current.uploaderName?.isNotBlank() == true ||
@@ -409,19 +410,18 @@ internal fun AlbumPhotoViewer(
                             Text(text = "⤴", color = Color.White, fontSize = 17.sp)
                         }
                     }
-                    if (shareBase.isNotBlank()) {
+                    if (share?.publicLink != null) {
                         ViewerIconButton(
                             title = "复制分享链接",
                             onClick = {
-                                val url = photoShareUrl(shareBase, current.id)
-                                val ok = copyToClipboard(context, url)
+                                val ok = copyToClipboard(context, share.publicLink)
                                 toast(context, if (ok) AlbumText.LINK_COPIED else AlbumText.COPY_FAILED)
                             },
                         ) {
                             EpGlyphIcon(EpGlyph.DocumentCopy, tint = Color.White, size = 16.dp)
                         }
                     }
-                    if (shareBase.isNotBlank() && loggedIn) {
+                    if (share != null && loggedIn) {
                         ViewerIconButton(
                             title = "分享到聊天室",
                             onClick = { onShareToChat(current) },

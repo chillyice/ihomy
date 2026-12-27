@@ -13,6 +13,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from board_pixels import huarong_screenshot_ok
 from matrix_fixture import DEFAULT_INSTANCE, instance_origin, owner_session
 
 
@@ -257,14 +258,14 @@ FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/
 
 VIEWPORT_TOOLS = {"/games", "/kada", "/tools/light-lab", "/tools/gba", "/tools/flash", "/wallpaper"}
 CARD_LOBBIES = {"/games/guandan", "/games/baohuang", "/games/gouji"}
-BOARDS = {"/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong"}
+BOARDS = {"/games/2048", "/games/huarong", "/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong"}
 CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES}, **{path: " board" for path in BOARDS},
                  "/games": " categories", "/games/web/73004": " frame", "/games/play/73002": " movie",
                  "/games/mahjong3d": " rules", "/games/embed/bubble": " menu", "/wallpaper": " clock", "/kada": " product"}
 # 仅列入 WebView 中检查了具体内容的页面。普通页面仍以无障碍文字检测误跳转。
 CONTENT_VERIFIED = {
     "tools-light-lab", "games-homestead", "wallpaper", "kada", "games",
-    "games-pool", "games-eight-ball", "games-chinese-checkers", "games-gomoku", "games-mahjong",
+    "games-2048", "games-huarong", "games-pool", "games-eight-ball", "games-chinese-checkers", "games-gomoku", "games-mahjong",
     "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku", "games-mahjong3d",
     "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
     "games-guandan", "games-baohuang", "games-gouji",
@@ -654,6 +655,8 @@ class ReviewDevice:
         if png is not None:
             if struct.unpack_from(">II", png, 16) != PROFILES[mode.split("-")[0]][:2]:
                 raise RuntimeError("设备分辨率已变化")
+            if label == "games-huarong" and not huarong_screenshot_ok(png):
+                flags.append("incomplete-board")
             if label == "games-ludo" and not runway_screenshot_ok(png):
                 flags.append("incomplete-board")
             (directory / (label + ".png")).write_bytes(png)

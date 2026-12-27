@@ -34,6 +34,33 @@ final class NativeLayoutTests: XCTestCase {
         ("family", 49, 103, 169), ("private", 147, 91, 52), ("trash", 88, 88, 88)
     ]
 
+    // 单位换算的 iPad 侧栏下半段是同一张纸，固定午后时隙下，窗格和窗外应有亮度差。
+    // 直接比较最终截图，只有日表请求成功、计光数值正确仍然可能画出整页均匀的黑层。
+    private func hasAfternoonWindow(_ image: UIImage, dark: Bool) -> Bool {
+        guard let source = image.cgImage, let rgb = CGColorSpace(name: CGColorSpace.sRGB) else { return false }
+        let side = 9
+        func brightness(at row: CGFloat) -> Double? {
+            let x = CGFloat(source.width) * 56 / 384, y = CGFloat(source.height) * row / 512
+            let region = CGRect(x: floor(x) - 4, y: floor(y) - 4, width: CGFloat(side), height: CGFloat(side))
+            guard let patch = source.cropping(to: region),
+                  let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
+                                          bytesPerRow: side * 4, space: rgb,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue |
+                                              CGBitmapInfo.byteOrder32Big.rawValue),
+                  let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+            context.draw(patch, in: CGRect(origin: .zero, size: region.size))
+            return withExtendedLifetime(context) {
+                var sum = 0
+                for i in stride(from: 0, to: side * side * 4, by: 4) {
+                    sum += Int(pixels[i]) + Int(pixels[i + 1]) + Int(pixels[i + 2])
+                }
+                return Double(sum) / Double(side * side * 3)
+            }
+        }
+        guard let light = brightness(at: 342), let shade = brightness(at: 455) else { return false }
+        return light - shade >= (dark ? 3 : 8)
+    }
+
     // 确认至少一张测试照片的两种棋盘颜色已真正绘入窗口，不接受纯标题、空封面或加载状态。
     private func hasTestPhoto(_ image: UIImage, inAlbumPanel: Bool) -> Bool {
         guard let source = image.cgImage, let rgb = CGColorSpace(name: CGColorSpace.sRGB) else { return false }
@@ -716,6 +743,17 @@ final class NativeLayoutTests: XCTestCase {
                 image = snapshot()
             }
             XCTAssertTrue(hosted.hasPaintedBody(image), "页面主体仍为空白 " + name)
+        }
+        if name.hasPrefix("tablet-") && name.hasSuffix("-tools-unit") {
+            let dark = env.theme.mode == .dusk
+            for _ in 0..<12 {
+                if hasAfternoonWindow(image, dark: dark) { break }
+                try await Task.sleep(for: .milliseconds(260))
+                window.layoutIfNeeded()
+                CATransaction.flush()
+                image = snapshot()
+            }
+            XCTAssertTrue(hasAfternoonWindow(image, dark: dark), "午后窗光没有投到侧栏 " + name)
         }
         let albumPanel = name.hasPrefix("tablet-") && name.hasSuffix("-album")
         if albumPanel || name.hasSuffix("-cascade") || name.hasSuffix("-album-view") {

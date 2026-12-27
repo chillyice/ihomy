@@ -15,7 +15,7 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet,settings-health")
+ROUTES = select("blog-edit,diary-edit,diary-book,album-view,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile,games-embed-space-cadet,settings-health,games-huarong,games-2048,games-tetris,games-minesweeper")
 ROUTES["settings-health"] = "/settings/health/import"
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
@@ -103,7 +103,9 @@ class Sandbox:
             return route.fallback()
         action = (request.method, path)
         self.actions.append(action)
-        if path in (*DETAILS.values(), MAP_PATH, "/api/health/ingest", "/api/profile", "/api/profile/label", "/api/member/presence", "/api/wish", "/api/wish/73009/audience", "/api/book", "/api/book/recurring", "/api/file/upload"):
+        editing_book = request.method == "PUT" and path in (
+            "/api/book/accounts/73001", "/api/book/budget/73001", "/api/book/recurring/73001")
+        if editing_book or path in ("/api/album/73001/photos", *DETAILS.values(), MAP_PATH, "/api/health/ingest", "/api/profile", "/api/profile/label", "/api/member/presence", "/api/wish", "/api/wish/73009/audience", "/api/book", "/api/book/recurring", "/api/file/upload"):
             if path in self.pending:
                 self.errors.append("duplicate write")
                 return reply(route)
@@ -117,6 +119,58 @@ class Sandbox:
             page.wait_for_timeout(50)
         assert self.actions.count((method, path)) == count and path in self.pending, "missing or duplicate write"
         return self.pending.pop(path)
+
+
+def album_upload(page, sandbox, expect):
+    button = page.get_by_role("button", name="上传照片", exact=True)
+    expect(button).to_be_visible()
+    photo = page.locator(".photo-wrap, .photo-list .rl-thumb").first
+    expect(photo).to_be_visible()
+    path = "/api/album/73001/photos"
+    still = {"name": "weekend.png", "mimeType": "image/png", "buffer": IMAGE.read_bytes()}
+    clip = {"name": "weekend.MOV", "mimeType": "video/quicktime", "buffer": b"synthetic"}
+    saved = {"id": 73992, "albumId": 73001}
+
+    def choose(files):
+        with page.expect_file_chooser() as picker:
+            button.click()
+        assert picker.value.is_multiple()
+        picker.value.set_files(files)
+
+    # 没有静态图的短片不可提交。选回同名照片后，用后端实际返回的归属和 ID 判断成功。
+    choose([clip])
+    expect(page.locator(".el-message--warning").filter(has_text="同名照片").last).to_be_visible()
+    assert ("POST", path) not in sandbox.actions
+    other = {**still, "name": "another.png"}
+    for index, (files, rows, message) in enumerate((
+        ([still], [], "已确认 0 张，共选中 1 张"),
+        ([still], [{**saved, "albumId": 73002}], "已确认 0 张，共选中 1 张"),
+        ([still, other], [saved, saved], "已确认 1 张，共选中 2 张"),
+        ([still, clip], [saved], "上传成功"),
+    ), start=1):
+        choose(files)
+        route = sandbox.held(page, "POST", path, index)
+        body = route.request.post_data_buffer
+        assert body.count(b'name="files"') == len(files)
+        assert all(f["name"].encode() in body for f in files)
+        with page.expect_response(lambda r: r.request.method == "GET" and urlsplit(r.url).path == "/api/album/73001"):
+            reply(route, rows)
+        expected = ".el-message--success" if index == 4 else ".el-message--error"
+        expect(page.locator(expected).filter(has_text=message).last).to_be_visible()
+        if index < 4:
+            expect(page.locator(".el-message--success")).to_have_count(0)
+        expect(button).to_be_enabled()
+    assert sandbox.actions.count(("POST", path)) == 4
+    # 即使登录的是所有者，共享只读详情也不能显示上传入口。
+    def shared(route):
+        reply(route, {"readOnly": True, "sharedFrom": {"familyName": "QA shared"},
+                      "album": {"id": 73001, "name": "QA shared", "visibility": "CIRCLE"},
+                      "photos": [{"id": 73001, "albumId": 73001, "url": COVER, "title": "QA photo"}]})
+    page.route("**/api/album/73001", shared)
+    page.reload(wait_until="domcontentloaded")
+    expect(photo).to_be_visible()
+    expect(button).to_have_count(0)
+    assert sandbox.actions.count(("POST", path)) == 4
 
 
 def retry_editor(page, label):
@@ -230,8 +284,8 @@ def entry(page, sandbox, expect, today, recurring):
             assert row.locator(".rc-commands button").evaluate_all(
                 "buttons => buttons.length === 3 && buttons.every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44)")
         page.locator(".rc-actions .el-button--primary").click()
-    dialog = page.locator(".el-dialog:visible").filter(has=page.locator(".el-input-number")).last
-    money = dialog.locator(".el-input-number input").first
+    dialog = page.locator(".el-dialog:visible").filter(has=page.locator(".book-money")).last
+    money = dialog.locator(".book-money input").first
     expect(money).to_have_value("")
     date = dialog.locator(".el-date-editor input").first
     expect(date).to_have_value(today)
@@ -240,8 +294,13 @@ def entry(page, sandbox, expect, today, recurring):
     save.click()
     expect(page.locator(".el-message--warning").last).to_be_visible()
     assert ("POST", path) not in sandbox.actions, "empty amount was saved"
-    dialog.locator(".el-input-number__increase").first.click()
+    dialog.locator(".book-money .el-input-group__append button").first.click()
     assert float(money.input_value()) == (100 if recurring else 10)
+    for invalid in ("19.086", "-9", "1e3", "100000000"):
+        money.fill(invalid)
+        save.click()
+        expect(money).to_have_value(invalid)
+        assert ("POST", path) not in sandbox.actions
     money.fill("19.08")
     money.blur()
     save.dblclick()
@@ -259,7 +318,21 @@ def entry(page, sandbox, expect, today, recurring):
         controls.first.click()
         expect(money).to_be_visible()
         assert float(money.input_value()) == 68
-        page.keyboard.press("Escape")
+        end = dialog.locator(".el-date-editor input").last
+        assert end.input_value()
+        end.fill("")
+        end.press("Enter")
+        note = dialog.locator('input[maxlength="200"]')
+        expect(note).to_have_value("套餐")
+        note.fill("")
+        expect(end).to_have_value("")
+        save.dblclick()
+        edit = sandbox.held(page, "PUT", "/api/book/recurring/73001")
+        changes = edit.request.post_data_json
+        assert changes["endDate"] is None and changes["remark"] == ""
+        assert changes["accountId"] == 73001 and changes["amount"] == 68
+        assert save.is_disabled()
+        reply(edit, 0)
         expect(money).not_to_be_visible()
         controls.nth(1).click()
         page.wait_for_function("() => !!document.querySelector('.el-message--success')")
@@ -271,6 +344,77 @@ def entry(page, sandbox, expect, today, recurring):
             page.wait_for_timeout(50)
         assert sandbox.actions.count(("PUT", template + "/enabled")) == 1
         assert sandbox.actions.count(("DELETE", template)) == 1
+        manager = page.locator(".el-dialog:visible").filter(has=page.locator(".rc-bar"))
+        manager.locator(".el-dialog__footer button").last.click()
+        expect(manager).not_to_be_visible()
+
+
+def account_and_budget(page, sandbox, expect):
+    # 同一台设备从账本依次进入两个弹窗，桌面右侧固定操作列，移动端直接点击行内按钮。
+    for account, trigger, title, action in (
+            (True, ".bs-actions .el-button", "工资卡", "/api/book/accounts/73001"),
+            (False, ".budget-head .el-button", "餐饮", "/api/book/budget/73001")):
+        page.locator(trigger).click()
+        manager = page.locator(".el-dialog:visible").filter(has=page.locator(".acct-bar" if account else ".bdg-bar"))
+        row = manager.locator(".book-manager-row, .el-table__row").filter(has_text=title).first
+        expect(row).to_be_visible()
+        buttons = row.locator(".commands button, td:last-child button")
+        expect(buttons).to_have_count(2)
+        if page.viewport_size["width"] < 600:
+            expect(manager.locator(".book-manager-list")).to_be_visible()
+            assert row.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+            assert buttons.evaluate_all("list => list.every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44)")
+        buttons.first.click()
+        form = page.locator(".el-dialog:visible").filter(has=page.locator(".book-money")).last
+        money = form.locator(".book-money input")
+        save = form.locator(".el-dialog__footer .el-button--primary")
+        expect(money).to_be_visible()
+        money.fill("1,23" if account else "-12")
+        save.click()
+        assert ("PUT", action) not in sandbox.actions
+        expect(money).to_have_value("1,23" if account else "-12")
+        money.fill("1,002.03" if account else "1150.09")
+        if account:
+            form.locator(".book-money .el-input-group__append button").click()
+            expect(money).to_have_value("-1,002.03")
+            for width in (10, 60):
+                field = form.locator(f'input[maxlength="{width}"]')
+                assert field.input_value()
+                field.fill("")
+        note = form.locator('input[maxlength="200"]')
+        assert note.input_value()
+        note.fill(" ")
+        save.click()
+        write = sandbox.held(page, "PUT", action)
+        data = write.request.post_data_json
+        assert data["note"] == ""
+        if account:
+            assert data["initialBalance"] == -1002.03 and data["cardTail"] == "" and data["institution"] == ""
+        else:
+            assert data["amount"] == 1150.09
+        assert save.is_disabled()
+        page.keyboard.press("Escape")
+        expect(form).to_be_visible()
+        write.fulfill(json={"code": 500, "message": "QA unavailable", "data": None})
+        expect(save).to_be_enabled()
+        expect(money).to_have_value("-1,002.03" if account else "1150.09")
+        save.click()
+        retry = sandbox.held(page, "PUT", action, 2)
+        assert retry.request.post_data_json == data
+        if not account:
+            # 写已成功，只让管理列表的无月份 GET 失败一次。当月预算应能独立刷新。
+            page.route(sandbox.base + "/api/book/budget", lambda route: route.fulfill(
+                json={"code": 500, "message": "QA unavailable", "data": None}), times=1)
+        reply(retry)
+        expect(money).not_to_be_visible()
+        if not account:
+            refresh = manager.locator(".el-empty button")
+            expect(refresh).to_be_visible()
+            refresh.click()
+            expect(row).to_be_visible()
+            assert sandbox.actions.count(("PUT", action)) == 2
+        manager.locator(".el-dialog__footer button").last.click()
+        expect(manager).not_to_be_visible()
 
 
 def wish(page, sandbox, expect):
@@ -438,6 +582,255 @@ def cascade(page, sandbox, expect):
     page.wait_for_function(CONTENT_PROBES["cascade"])
     overlay.locator(".pc-close").click()
     expect(overlay).to_be_hidden()
+
+
+def check_board(page, label, covered):
+    probe = CONTENT_PROBES[label]
+    page.wait_for_function(probe, timeout=30000)
+    # 模拟遮住关键操作的悬浮层。壳、路由、文字仍在，此时不得报告可玩。
+    page.locator(covered).evaluate("""el => {
+        const r = el.getBoundingClientRect()
+        const cover = document.createElement('div')
+        cover.id = 'qa-board-cover'
+        Object.assign(cover.style, { position: 'fixed', inset: 'auto', zIndex: '2147483000',
+            left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' })
+        document.body.append(cover)
+    }""")
+    try:
+        assert not page.evaluate(probe)
+    finally:
+        page.locator("#qa-board-cover").evaluate("el => el.remove()")
+    page.wait_for_function(probe)
+
+
+def slide_puzzle(page, sandbox, expect):
+    check_board(page, "games-huarong", ".hr-actions button:last-child")
+    count = page.locator(".hr-stats dd").first
+    buttons = page.locator(".hr-actions button")
+    original = page.locator(".hr-chapter h2").inner_text()
+    page.locator(".hr-choose").click()
+    page.locator(".hr-level").nth(1).click()
+    expect(page.locator(".hr-chapter h2")).not_to_have_text(original)
+    page.locator(".hr-choose").click()
+    page.locator(".hr-level").first.click()
+    expect(page.locator(".hr-chapter h2")).to_have_text(original)
+    piece = page.locator(".hr-grid .hr-piece.free").first
+    touch = sandbox.form not in ("desktop", "mac")
+    piece.tap() if touch else piece.click()
+    target = page.locator(".hr-grid .hr-target").first
+    target.tap() if touch else target.click()
+    expect(count).to_have_text("1")
+    buttons.first.click()
+    expect(count).to_have_text("0")
+    buttons.nth(1).click()
+    expect(count).to_have_text("1")
+    page.reload(wait_until="domcontentloaded")
+    expect(count).to_have_text("1")
+    buttons.first.click()
+    buttons.nth(2).click()
+    # 演示要能前进，退出演示要回到用户自己的局面。
+    seek = page.locator(".hr-demo input")
+    expect(seek).to_be_visible()
+    page.wait_for_function("() => Number(document.querySelector('.hr-demo input')?.value) > 0")
+    page.locator(".hr-transport button").last.click()
+    expect(count).to_have_text("0")
+    for step in range(1, 5):
+        buttons.last.click()
+        expect(page.locator(".hr-objective.is-hint")).to_be_visible()
+        buttons.last.click()
+        expect(count).to_have_text(str(step))
+    expect(page.locator(".hr-finish")).to_be_visible()
+    expect(page.locator(".hr-stats dd").last).to_have_text("4")
+
+
+def game_chat(page, sandbox, expect):
+    # 标题内的聊天入口不可遮挡棋盘。轻触展开再收起时，游戏区高度和用户的浮窗偏好都不应变化。
+    ball = page.locator(".gs-chat-slot .chat-float-ball")
+    expect(ball).to_be_visible()
+    area = page.locator(".gs-body")
+    before = area.bounding_box()
+    button = ball.bounding_box()
+    assert button["x"] >= 0 and button["x"] + button["width"] <= page.viewport_size["width"] + 1
+    assert (button["y"] + button["height"] <= before["y"] + 1 or
+            button["x"] + button["width"] <= before["x"] + 1)
+    ball.tap() if sandbox.form not in ("desktop", "mac") else ball.click()
+    close = page.locator(".float-head-actions .el-button:visible").last
+    expect(close).to_be_visible()
+    assert abs(area.bounding_box()["height"] - before["height"]) < 2
+    close.click()
+    expect(ball).to_be_visible()
+
+
+def falling_blocks(page, sandbox, expect):
+    # 验证 200 个格子、暂存、一次落定及暂停后恢复。随机出块不参与断言。
+    board = page.locator(".tt-board")
+    pad = page.locator(".tt-pad")
+    expect(board).to_be_visible()
+    expect(board.locator(".tt-cell")).to_have_count(200)
+    buttons = pad.locator("button")
+    expect(buttons).to_have_count(6)
+    assert pad.evaluate("""el => {
+        const board = document.querySelector('.tt-board-wrap').getBoundingClientRect()
+        return [...el.querySelectorAll('button')].every(b => {
+            const r = b.getBoundingClientRect()
+            return r.width > 0 && r.height > 0 && (board.bottom <= r.top + 1 || board.right <= r.left + 1) &&
+                b.contains(document.elementFromPoint(r.left+r.width/2, r.top+r.height/2))
+        })
+    }""")
+    # 桌面复制快捷键与输入法确认不可触发暂存和落定。
+    key = "ihomy:games:tetris:state:v1"
+    page.keyboard.press("Control+c")
+    assert page.evaluate("""() => document.dispatchEvent(new KeyboardEvent('keydown', {
+        key: ' ', isComposing: true, cancelable: true }))""")
+    first = page.locator(".tt-box").first
+    tile = first.locator('.tt-mini-cell[class*=" tt-"]')
+    expect(tile).to_have_count(0)
+    buttons.last.click()
+    expect(tile).to_have_count(4)
+    pad.locator(".tt-drop").click()
+    pause = page.locator(".tt-meta-actions button:visible, .tt-shell .gs-actions button:visible").first
+    pause.click()
+    expect(page.locator(".tt-overlay")).to_be_visible()
+    saved = page.evaluate("k => JSON.parse(localStorage[k])", key)
+    assert saved["paused"] and saved["game"]["hold"] and saved["game"]["clearSeq"] >= 1
+    page.reload(wait_until="domcontentloaded")
+    expect(page.locator(".tt-overlay")).to_be_visible()
+    expect(tile).to_have_count(4)
+    page.locator(".tt-overlay button").click()
+    expect(page.locator(".tt-overlay")).not_to_be_visible()
+
+
+def compact_game_header(browser, mode, label, session, sandbox):
+    if sandbox.form not in ("phone", "iphone"):
+        return
+    # 窗口处于最大化等状态时，部分 Chromium 不能原地调整尺寸。用独立的小屏会话检查页头。
+    ctx = open_browser_context(browser, sandbox.base, mode, "warm", session, view={"width": 320, "height": 568})
+    try:
+        page = ctx.new_page()
+        page.route("**/*", sandbox.handle)
+        page.on("pageerror", lambda e: sandbox.errors.append(error_group(e)))
+        page.goto(sandbox.base + ROUTES[label], wait_until="domcontentloaded")
+        geometry = """() => {
+            const names = ['.gs-back', '.gs-title', '.gs-title-extra .el-select', '.gs-new-game', '.gs-rules', '.chat-float-ball.in-toolbar']
+            const parts = names.map(s => document.querySelector('.gs-head ' + s))
+            const rects = parts.map(e => e?.getBoundingClientRect())
+            const boxes = rects.map((r, i) => {
+                if (!r?.width || !r.height) return null
+                const e = parts[i]
+                const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+                return {x:r.x, y:r.y, w:r.width, h:r.height, hit:e.contains(hit),
+                    fits:i !== 1 || e.scrollWidth <= e.clientWidth + 1}
+            })
+            // 标题本身比按钮矮，对齐按中心线比较。其余控件仍检查实际点击落点。
+            const ok = innerWidth === 320 && boxes.every((b, i) => b && b.fits && (i === 1 || b.hit)
+                && b.x >= 0 && b.x + b.w <= innerWidth
+                && Math.abs(b.y + b.h / 2 - boxes[0].y - boxes[0].h / 2) <= 3
+                && (!i || b.x >= boxes[i - 1].x + boxes[i - 1].w))
+            return {ok, width:innerWidth, boxes}
+        }"""
+        try:
+            # 独立小屏会话需要冷加载路由。先等字体和按钮可见，再给布局单独的 6 秒。
+            page.wait_for_function("""() => document.fonts.status === 'loaded' &&
+                document.querySelector('.gs-head .chat-float-ball.in-toolbar')?.offsetWidth > 0""",
+                polling=100, timeout=30000)
+            page.wait_for_function("() => (" + geometry + ")().ok", polling=100, timeout=6000)
+        except Exception:
+            print(mode, label, "compact header", page.evaluate(geometry), flush=True)
+            raise
+    finally:
+        ctx.close()
+
+
+def mine_field(page, sandbox, expect):
+    cells = page.locator(".ms-board .ms-cell")
+    expect(cells).to_have_count(81)
+    flag = page.locator(".ms-meta-actions button:visible, .ms-flag-side:visible, .ms-flag-btn:visible")
+    expect(flag).to_have_count(1)
+    flag.click()
+    expect(flag).to_have_attribute("aria-pressed", "true")
+    cells.first.click()
+    expect(page.locator(".ms-cell.flag")).to_have_count(1)
+    expect(page.locator(".ms-cell.open")).to_have_count(0)
+    cells.first.click()
+    expect(page.locator(".ms-cell.flag")).to_have_count(0)
+    flag.click()
+    cells.nth(40).click()
+    expect(page.locator(".ms-cell.open").first).to_be_visible()
+    expect(page.locator(".ms-cell.boom")).to_have_count(0)
+    for option, total in ((1, 256), (2, 480), (0, 81)):
+        page.locator(".ms-level").click()
+        page.locator(".el-select-dropdown__item:visible").nth(option).click()
+        expect(cells).to_have_count(total)
+        expect(page.locator(".ms-cell.open, .ms-cell.flag")).to_have_count(0)
+        expect(flag).to_have_attribute("aria-pressed", "false")
+        # 困难档在窄屏可横向滚动，最后一格也必须能定位和点击。
+        cells.last.click(trial=True)
+
+
+def number_tiles(page, sandbox, expect):
+    check_board(page, "games-2048", ".bf-shell .gs-new-game")
+    game_chat(page, sandbox, expect)
+    key = "ihomy:games:2048:state:v1"
+
+    def state():
+        return page.evaluate("key => JSON.parse(localStorage.getItem(key))", key)
+
+    def layout(saved):
+        return sorted((t["row"], t["col"], t["value"]) for t in saved["tiles"])
+
+    start = state()
+    assert len(start["tiles"]) == 2 and start["score"] == 0
+    left = any(t["col"] >= 2 for t in start["tiles"])
+    arrow = "ArrowLeft" if left else "ArrowRight"
+    page.locator(".gs-rules").click()
+    rules = page.locator(".gs-rules-dialog")
+    expect(rules).to_be_visible()
+    page.keyboard.press(arrow)
+    assert state() == start
+    rules.locator(".el-dialog__footer button").click()
+    expect(rules).not_to_be_visible()
+    board = page.locator(".bf-board")
+    # 多指和系统打断都不能落子。组合键交还浏览器。
+    accepted = board.evaluate("""(el, left) => {
+        const send = (type, id, x) => el.dispatchEvent(new PointerEvent(type, {
+            bubbles: true, pointerId: id, pointerType: 'touch', isPrimary: id === 1,
+            clientX: x, clientY: 72, button: 0 }))
+        send('pointerdown', 1, 120)
+        send('pointercancel', 1, 120)
+        send('pointerup', 1, left ? 40 : 200)
+        send('pointerdown', 1, 120)
+        send('pointerdown', 2, 100)
+        send('pointerup', 2, 50)
+        send('pointerup', 1, left ? 40 : 200)
+        return el.dispatchEvent(new KeyboardEvent('keydown', {
+            bubbles: true, cancelable: true, key: left ? 'a' : 'd', metaKey: true }))
+    }""", left)
+    assert accepted and state() == start
+    page.keyboard.press(arrow)
+    assert layout(state()) != layout(start)
+    # 横屏时撤销在左栏，棋盘上方的竖屏按钮仍保留在 DOM。
+    undo = page.locator(".bf-meta-actions button:visible, .bf-shell .gs-actions button:visible")
+    expect(undo).to_be_enabled()
+    undo.click()
+    assert state() == start
+    box = board.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + (-70 if left else 70), y, steps=6)
+    page.mouse.up()
+    moved = state()
+    assert layout(moved) != layout(start)
+    page.reload(wait_until="domcontentloaded")
+    page.wait_for_function(CONTENT_PROBES["games-2048"])
+    assert state() == moved
+    # 不同规格独立保存，换回四列后恢复旧局。
+    for n in (8, 4):
+        page.locator(".bf-size-select").click()
+        page.locator(".el-select-dropdown__item:visible").get_by_text(f"{n}×{n}", exact=True).click()
+        expect(page.locator(".bf-slot")).to_have_count(n * n)
+        page.wait_for_function(CONTENT_PROBES["games-2048"])
+    assert state() == moved
 
 
 def mahjong3d(page, sandbox, expect):
@@ -717,7 +1110,8 @@ def embedded_display(page, sandbox, expect):
     assert counter() == 2
     page.locator(".wg-cover").get_by_role("button", name="重试").click()
     page.wait_for_function(probe)
-    assert counter() == 3
+    # 第三次加载明确失败，页面应当在没有进一步点击的情况下自动恢复。
+    assert counter() == 4
 
 
 def profile(page, sandbox, expect):
@@ -865,10 +1259,13 @@ def run(args):
     modes = args.modes.split(",")
     if not set(modes) <= set(allowed):
         raise ValueError("未知设备")
-    checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "wish-shopping": wish, "cinema-item": cinema,
+    checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "album-view": album_upload,
+              "book-new": entry, "wish-shopping": wish, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
               "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d, "app": install, "settings-profile": profile,
-              "games-embed-space-cadet": embedded_display, "settings-health": health_import}
+              "games-embed-space-cadet": embedded_display, "settings-health": health_import,
+              "games-huarong": slide_puzzle, "games-2048": number_tiles, "games-tetris": falling_blocks,
+              "games-minesweeper": mine_field}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")
@@ -915,6 +1312,10 @@ def run(args):
                                 canvas.removeAttribute('height')
                                 Object.defineProperty(window,'AudioContext',{value:undefined})
                                 Object.defineProperty(window,'webkitAudioContext',{value:undefined})
+                            } else if(parent.qaFrameCount===3) {
+                                const status=document.getElementById('status')
+                                status.hidden=false
+                                status.textContent='载入失败'
                             } else {
                                 const ctx=canvas.getContext('2d')
                                 ctx.fillStyle='#D3A471'
@@ -927,8 +1328,11 @@ def run(args):
                     if label == "book-new":
                         for recurring in (False, True):
                             entry(page, sandbox, expect, now.date().isoformat(), recurring)
+                        account_and_budget(page, sandbox, expect)
                     else:
                         checks[label](page, sandbox, expect)
+                    if label in ("games-2048", "games-minesweeper"):
+                        compact_game_header(browser, mode, label, session, sandbox)
                     assert not sandbox.errors
                     print(mode, label, "ok", flush=True)
                 except Exception as error:

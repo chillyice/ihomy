@@ -14,6 +14,7 @@ import com.ihomy.service.access.ContentKind;
 import com.ihomy.service.access.ViewerScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -97,8 +98,10 @@ public class WishService {
     }
 
     /** 编辑愿望;状态切到已实现记达成时间,改回未实现清空 */
+    @Transactional
     public void update(Long id, Long familyId, WishDTO dto) {
         Wish wish = require(id, familyId);
+        boolean wasPrivate = DictConst.VIS_PRIVATE.equals(wish.getVisibility());
         if (dto.getTitle() != null) wish.setTitle(dto.getTitle());
         if (dto.getReason() != null) wish.setReason(dto.getReason());
         if (dto.getCategory() != null) wish.setCategory(dto.getCategory());
@@ -109,6 +112,10 @@ public class WishService {
         if (dto.getVisibility() != null && !dto.getVisibility().isBlank()) wish.setVisibility(DictConst.visibility(dto.getVisibility()));
         apply(wish);
         wishMapper.updateById(wish);
+        // 私密愿望不能保留跨家庭受众。旧数据改回家庭可见时也不能自动恢复历史分享。
+        if (wasPrivate || DictConst.VIS_PRIVATE.equals(wish.getVisibility())) {
+            audienceService.revokeContent(ContentKind.WISH, id);
+        }
     }
 
     public void delete(Long id, Long familyId) {

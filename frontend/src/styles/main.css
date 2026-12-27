@@ -964,6 +964,12 @@ html.theme-warm .game-shell .gs-title {
   flex: 0 0 auto;
   min-width: 0;
 }
+.gs-head .gs-end .el-button + .el-button {
+  margin-left: 0;
+}
+.gs-chat-slot {
+  display: contents;
+}
 .gs-head .el-button {
   height: var(--gs-control-h);
   padding: 0 12px;
@@ -1289,6 +1295,23 @@ html.theme-warm .game-shell .gs-title {
   .gs-head .gs-fullscreen,
   .gs-head .gs-wide {
     display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .gs-head {
+    column-gap: 4px;
+  }
+  /* 320px 下暖居标题、规格和聊天入口共享一行。预留字体回退后的宽度，保留按钮命中区。 */
+  html.theme-warm .game-shell:is(.bf-shell, .ms-shell) .gs-title {
+    padding-inline: 5px;
+  }
+  .page.game-shell:is(.bf-shell, .ms-shell) .gs-head .gs-end {
+    column-gap: 4px;
+  }
+  .page.game-shell:is(.bf-shell, .ms-shell) .gs-head .el-button.gs-new-game {
+    min-width: 44px;
+    padding-inline: 6px;
   }
 }
 

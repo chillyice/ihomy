@@ -76,6 +76,12 @@ import top.ihomy.app.nativeclient.core.models.WishItem
 import top.ihomy.app.nativeclient.core.models.WishPayload
 import top.ihomy.app.nativeclient.core.net.ApiError
 
+/** 一次打开对应一个请求，即使关闭后重开同一愿望，也不能接收上一次的家庭列表。 */
+internal class WishShareRequest(val wishId: Long, private val generation: Long) {
+    fun isCurrent(active: WishShareRequest?, sessionGeneration: Long): Boolean =
+        this === active && generation == sessionGeneration
+}
+
 private val WISH_CATEGORIES = listOf("生日礼物", "家庭用品", "旅行", "数码设备", "美食", "影视", "其他")
 
 internal fun wishCategories(raw: String?): List<String> =
@@ -285,11 +291,13 @@ fun WishScreen(
     var edLoaded by remember { mutableStateOf(false) }
     var edLoading by remember { mutableStateOf(false) }
 
-    var shareTarget by remember { mutableStateOf<WishItem?>(null) }
+    var shareTarget by remember { mutableStateOf<WishShareRequest?>(null) }
     var shareLoading by remember { mutableStateOf(false) }
+    var shareFailed by remember { mutableStateOf(false) }
+    var shareSaving by remember { mutableStateOf(false) }
     var shareFamilies by remember { mutableStateOf<List<ShareFamily>>(emptyList()) }
     var shareSelected by remember { mutableStateOf<List<Long>>(emptyList()) }
-    var shareCanShare by remember { mutableStateOf(true) }
+    var shareCanShare by remember { mutableStateOf(false) }
 
     var deleteTarget by remember { mutableStateOf<WishItem?>(null) }
     var deleteBusy by remember { mutableStateOf(false) }
@@ -434,44 +442,63 @@ fun WishScreen(
         }
     }
 
-    fun openShare(w: WishItem) {
-        shareTarget = w
+    fun openShare(wishId: Long) {
+        if (!env.session.isLoggedIn || shareSaving) return
+        shareTarget = WishShareRequest(wishId, env.session.sessionGeneration)
         shareLoading = true
+        shareFailed = false
         shareFamilies = emptyList()
         shareSelected = emptyList()
-        shareCanShare = true
-        scope.launch {
-            try {
-                val defaults = env.api.get<ShareDefaultsResponse>("/family/share-default")
-                val audience = env.api.get<AudienceResponse>("/wish/${w.id}/audience")
-                shareFamilies = defaults.families
-                shareSelected = audience.selectedFamilyIds
-                shareCanShare = audience.canShare
-            } catch (_: Exception) {
-                shareCanShare = false
-            } finally {
-                shareLoading = false
-            }
+        shareCanShare = false
+    }
+
+    fun currentShare(request: WishShareRequest) =
+        env.session.isLoggedIn && request.isCurrent(shareTarget, env.session.sessionGeneration)
+
+    val sharing = shareTarget
+    LaunchedEffect(sharing) {
+        if (sharing == null || !currentShare(sharing)) return@LaunchedEffect
+        try {
+            val defaults = env.api.get<ShareDefaultsResponse>("/family/share-default")
+            if (!currentShare(sharing)) return@LaunchedEffect
+            val audience = env.api.get<AudienceResponse>("/wish/${sharing.wishId}/audience")
+            if (!currentShare(sharing)) return@LaunchedEffect
+            shareFamilies = defaults.families
+            shareSelected = audience.selectedFamilyIds
+            shareCanShare = audience.canShare
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (currentShare(sharing)) shareFailed = true
+        } finally {
+            if (currentShare(sharing)) shareLoading = false
         }
     }
 
-    fun saveShare() {
-        val target = shareTarget ?: return
+    fun saveShare(target: WishShareRequest) {
+        if (shareSaving || shareLoading || !shareCanShare || !currentShare(target)) return
         val picked = shareSelected
-        shareTarget = null
+        shareSaving = true
         scope.launch {
             try {
+                if (!currentShare(target)) return@launch
                 val res = env.api.put<AudienceSaveResponse, AudiencePayload>(
-                    "/wish/${target.id}/audience",
+                    "/wish/${target.wishId}/audience",
                     AudiencePayload(picked),
                 )
+                if (!currentShare(target)) return@launch
                 if (picked.isNotEmpty() && res.targetCount == 0) {
                     toast("还没有勾选具体家庭，保存后仍然只有自家人能看到。")
                 } else {
                     toast("已保存")
                 }
+                shareTarget = null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                toast((e as? ApiError)?.userMessage ?: "保存失败")
+                if (currentShare(target)) toast((e as? ApiError)?.userMessage ?: "保存失败")
+            } finally {
+                shareSaving = false
             }
         }
     }
@@ -564,7 +591,7 @@ fun WishScreen(
                         loggedIn = loggedIn,
                         busy = statusBusyId == wish.id,
                         onSetStatus = { setStatus(wish, it) },
-                        onShare = { openShare(wish) },
+                        onShare = { openShare(wish.id) },
                         onEdit = { openEditor(wish) },
                         onDelete = { deleteTarget = wish },
                         onSource = { type, id ->
@@ -692,40 +719,43 @@ fun WishScreen(
         }
     }
 
-    val sharing = shareTarget
     if (sharing != null) {
         EpDialog(
             title = "分享给哪些家庭",
-            onDismiss = {
-                if (!shareLoading) {
-                    shareTarget = null
-                }
-            },
+            onDismiss = { if (!shareSaving) shareTarget = null },
+            showClose = !shareSaving,
             width = 420.dp,
             footer = {
                 EpButton(
                     text = "取消",
-                    onClick = { shareTarget = null },
+                    onClick = { if (!shareSaving) shareTarget = null },
                     kind = EpButtonKind.Default,
+                    enabled = !shareSaving,
                     dialog = true,
                 )
                 EpButton(
                     text = "保存",
-                    onClick = { saveShare() },
+                    onClick = { saveShare(sharing) },
                     kind = EpButtonKind.Primary,
-                    enabled = shareCanShare && !shareLoading,
+                    enabled = shareCanShare && !shareLoading && !shareSaving,
+                    loading = shareSaving,
                     dialog = true,
                 )
             },
         ) {
             if (shareLoading) {
                 Text(text = "加载中…", color = palette.text2, fontSize = 12.sp)
+            } else if (shareFailed) {
+                Text(text = "分享范围读取失败，请重试。", color = palette.text2, fontSize = 12.sp)
+                EpButton("重试", onClick = { if (currentShare(sharing)) openShare(sharing.wishId) }, small = true)
             } else if (shareCanShare) {
                 AudiencePickerView(
                     selected = shareSelected,
                     families = shareFamilies,
                     onToggle = { id ->
-                        shareSelected = if (id in shareSelected) shareSelected - id else shareSelected + id
+                        if (!shareSaving && currentShare(sharing)) {
+                            shareSelected = if (id in shareSelected) shareSelected - id else shareSelected + id
+                        }
                     },
                 )
             } else {

@@ -122,6 +122,9 @@ private struct LightingCanvas: View {
     var sceneStrength = 1.0
     var preview = false
     @State private var previous: Bool?
+    @State private var window: LightingWindowMask?
+    // 日表的同一时隙内，页面切换或灯光强度变化无需重新投影。只保留最近一个尺寸和角度。
+    @MainActor private static var lastWindow: LightingWindowMask?
 
     var body: some View {
         GeometryReader { proxy in lighting(in: proxy.size) }
@@ -137,11 +140,15 @@ private struct LightingCanvas: View {
         let dim = Self.daylight(condition)
         let shade = prefs.shadowEnabled && warm && slot != nil
             ? DaylightProjection.shade(altitude: altitude, depth: prefs.shadowDepth, condition: condition) : 0
-        let projection = shade > 0 ? DaylightProjection(width: viewport.width, height: viewport.height, altitude: altitude,
-                                                       azimuth: slot?.azimuth ?? 180, noon: noon,
-                                                       real: prefs.projectionStandard == "real") : nil
-        let lit = Self.litFraction(projection, in: viewport)
-        let meter = LampLighting.meter(altitude: altitude, azimuth: slot?.azimuth ?? 180, weather: condition, shade: shade, lit: lit)
+        let request = shade > 0 ? LightingWindowMask.Request(
+            size: viewport, altitude: altitude, azimuth: slot?.azimuth ?? 180, noon: noon,
+            real: prefs.projectionStandard == "real", feather: prefs.featherStrength, condition: condition
+        ) : nil
+        let current = request == window?.request ? window : nil
+        let meter = LampLighting.meter(
+            altitude: altitude, azimuth: slot?.azimuth ?? 180, weather: condition,
+            shade: current == nil ? 0 : shade, lit: current?.litFraction ?? 1
+        )
         let automatic = meter.automatic(previous: previous)
         let power = meter.power(mode: prefs.lampMode, idle: idle, weather: condition, automatic: preview || automatic)
 
@@ -166,18 +173,10 @@ private struct LightingCanvas: View {
                 if daylight > 0 {
                     context.fill(full, with: glow(.yellow, 0.10 * daylight * dim, 0.5 + side * 0.5, 0, 0.62))
                 }
-                if let projection, shade > 0 {
+                if let current, shade > 0 {
                     var shadow = context
                     shadow.opacity = shade * sceneStrength
-                    shadow.drawLayer { layer in
-                        layer.fill(full, with: .color(.black))
-                        layer.blendMode = .destinationOut
-                        layer.addFilter(.blur(radius: projection.featherRadius(strength: prefs.featherStrength, condition: condition)))
-                        layer.concatenate(CGAffineTransform(a: projection.paneWidth, b: 0, c: projection.shear,
-                                                            d: projection.depth, tx: projection.left, ty: projection.top))
-                        layer.draw(Image("window-aperture").renderingMode(.original),
-                                   in: CGRect(x: 0, y: DaylightProjection.sill, width: 1, height: DaylightProjection.frameHeight))
-                    }
+                    shadow.draw(Image(decorative: current.shadow, scale: 1), in: CGRect(origin: .zero, size: size))
                 }
             }
             if dim < 1 {
@@ -198,8 +197,27 @@ private struct LightingCanvas: View {
             drawLamp(in: &context, size: size, power: power, lift: prefs.shadowEnabled && slot != nil)
         }
         .compositingGroup()
+        .task(id: request) {
+            guard let request else { window = nil; return }
+            guard request != window?.request else { return }
+            if let cached = Self.lastWindow, cached.request == request {
+                window = cached
+                return
+            }
+            guard let aperture = UIImage(named: "window-aperture")?.cgImage else { return }
+            let worker = Task.detached(priority: .userInitiated) {
+                LightingWindowMask.render(request, aperture: aperture)
+            }
+            let next = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
+            if !Task.isCancelled, let next {
+                Self.lastWindow = next
+                window = next
+            }
+        }
         .onChange(of: meter.level, initial: true) { _, _ in
-            if !preview && prefs.lampMode == "auto" && slot != nil { previous = automatic }
+            if !preview && prefs.lampMode == "auto" && slot != nil && (request == nil || current != nil) {
+                previous = automatic
+            }
         }
     }
 
@@ -209,26 +227,6 @@ private struct LightingCanvas: View {
         case "cloudy", "cloud": return 0.82
         default: return 1
         }
-    }
-
-    // 与 Web 一样先在 24 × 24 的无色小图上计光。只对当前窗格作一次采样。
-    private static func litFraction(_ projection: DaylightProjection?, in size: CGSize) -> Double {
-        guard let projection, size.width > 0, size.height > 0,
-              let aperture = UIImage(named: "window-aperture")?.cgImage,
-              let bitmap = CGContext(data: nil, width: 24, height: 24, bitsPerComponent: 8, bytesPerRow: 24,
-                                     space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue),
-              let data = bitmap.data else { return 0 }
-        bitmap.setFillColor(gray: 0, alpha: 1)
-        bitmap.fill(CGRect(x: 0, y: 0, width: 24, height: 24))
-        bitmap.scaleBy(x: 24 / size.width, y: 24 / size.height)
-        bitmap.concatenate(CGAffineTransform(a: projection.paneWidth, b: 0, c: projection.shear,
-                                              d: projection.depth, tx: projection.left, ty: projection.top))
-        bitmap.translateBy(x: 0, y: DaylightProjection.sill + DaylightProjection.frameHeight)
-        bitmap.scaleBy(x: 1, y: -1)
-        bitmap.interpolationQuality = .medium
-        bitmap.draw(aperture, in: CGRect(x: 0, y: 0, width: 1, height: DaylightProjection.frameHeight))
-        let pixels = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: 24 * 24)
-        return Double(pixels.reduce(0) { $0 + Int($1) }) / (255 * 24 * 24)
     }
 
     private func drawLamp(in context: inout GraphicsContext, size: CGSize, power: Double, lift: Bool) {

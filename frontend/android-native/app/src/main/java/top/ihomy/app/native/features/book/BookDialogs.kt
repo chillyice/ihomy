@@ -29,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,7 +40,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
+import java.math.BigDecimal
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.design.ChoiceChip
 import top.ihomy.app.nativeclient.core.design.EmptyState
@@ -177,30 +178,46 @@ internal fun BookRecordEditorDialog(
             }
         }
         BookFieldPair(
-            first = { EpField("金额") { BookAmountInput(amount, step = 10) { amount = it } } },
-            second = { EpField("日期") { BookDateField(value = recordDate, onChange = { recordDate = it }) } },
+            first = { EpField("金额") { BookAmountInput(amount, step = 10, enabled = !saving) { amount = it } } },
+            second = { EpField("日期") { BookDateField(value = recordDate, onChange = { recordDate = it }, enabled = !saving) } },
         )
         if (type != "TRANSFER") {
             EpField("账户") {
-                BookAccountChoice(accounts, accountId, "不挂账户") { accountId = it }
+                BookAccountChoice(accounts, accountId, "不挂账户", enabled = !saving) { accountId = it }
             }
         } else {
             BookFieldPair(
-                first = { EpField("转出账户") { BookAccountChoice(accounts, fromAccountId, "账户外") { fromAccountId = it } } },
-                second = { EpField("转入账户") { BookAccountChoice(accounts, toAccountId, "账户外") { toAccountId = it } } },
+                first = { EpField("转出账户") { BookAccountChoice(accounts, fromAccountId, "账户外", enabled = !saving) { fromAccountId = it } } },
+                second = { EpField("转入账户") { BookAccountChoice(accounts, toAccountId, "账户外", enabled = !saving) { toAccountId = it } } },
             )
         }
         EpField("分类") {
-            BookCategoryChoice(category) { category = it }
+            BookCategoryChoice(category, enabled = !saving) { category = it }
         }
         EpField("备注") {
             EpInput(
                 value = remark,
                 onValueChange = { remark = it },
+                enabled = !saving,
                 placeholder = "如：周末买菜（可选）",
                 maxLength = 200,
             )
         }
+    }
+}
+
+// 账户、预算和周期模板的文本字段在更新时用空串清除，null 会保留旧值。
+internal fun JsonObjectBuilder.putBookText(key: String, raw: String, editing: Boolean) {
+    val value = raw.trim()
+    if (editing || value.isNotEmpty()) put(key, jsonString(value))
+}
+
+// 周期结束日是日期字段。仅编辑时显式提交 null，新增且未选日期时省略。
+internal fun JsonObjectBuilder.putRecurringEndDate(endDate: String?, editing: Boolean) {
+    if (!endDate.isNullOrBlank()) {
+        put("endDate", jsonString(endDate))
+    } else if (editing) {
+        put("endDate", JsonNull)
     }
 }
 
@@ -414,38 +431,43 @@ private fun AccountEditorDialog(
     var note by remember(account) { mutableStateOf(account?.note ?: "") }
     var saving by remember { mutableStateOf(false) }
 
+    val editGeneration = remember { env.session.sessionGeneration }
     val save: () -> Unit = save@{
-        if (saving) return@save
+        if (saving || env.session.sessionGeneration != editGeneration) return@save
         val trimmed = name.trim()
         if (trimmed.isEmpty()) {
             showToast(context, "请填写账户名称")
             return@save
         }
-        val balance = initialBalance.trim().ifEmpty { "0" }.toDoubleOrNull()
-        if (balance == null || !balance.isFinite()) {
-            showToast(context, "请填写正确的期初余额")
+        val balance = BookEntryMoney.openingBalance(initialBalance)
+        if (balance == null) {
+            showToast(context, "期初余额可为负数，整数最多 12 位，小数最多 2 位")
             return@save
         }
         val payload = jsonObjectOf {
             put("name", jsonString(trimmed))
             put("accountType", jsonString(accountType))
-            putNullable(this, "institution", institution.trim().ifEmpty { null }?.let { jsonString(it) })
-            putNullable(this, "cardTail", cardTail.trim().ifEmpty { null }?.let { jsonString(it) })
+            putBookText("institution", institution, editing = account != null)
+            putBookText("cardTail", cardTail, editing = account != null)
             put("initialBalance", JsonPrimitive(balance))
-            putNullable(this, "note", note.trim().ifEmpty { null }?.let { jsonString(it) })
+            putBookText("note", note, editing = account != null)
         }
+        saving = true
         scope.launch {
-            saving = true
             try {
+                if (env.session.sessionGeneration != editGeneration) return@launch
                 if (account != null) {
                     env.api.put<Unit, JsonObject>("/book/accounts/${account.id}", payload)
                 } else {
                     env.api.post<Unit, JsonObject>("/book/accounts", payload)
                 }
+                if (env.session.sessionGeneration != editGeneration) return@launch
                 showToast(context, "保存成功")
                 onSaved()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
-                showToast(context, apiMessage(e))
+                if (env.session.sessionGeneration == editGeneration) showToast(context, apiMessage(e))
             } finally {
                 saving = false
             }
@@ -465,6 +487,7 @@ private fun AccountEditorDialog(
             EpInput(
                 value = name,
                 onValueChange = { name = it },
+                enabled = !saving,
                 placeholder = "如：招行工资卡",
                 maxLength = 50,
             )
@@ -478,6 +501,7 @@ private fun AccountEditorDialog(
                     ChoiceChip(
                         text = accountTypeLabel(tp),
                         selected = accountType == tp,
+                        enabled = !saving,
                         onClick = { accountType = tp },
                     )
                 }
@@ -487,6 +511,7 @@ private fun AccountEditorDialog(
             EpInput(
                 value = cardTail,
                 onValueChange = { cardTail = it },
+                enabled = !saving,
                 placeholder = "后四位（可选）",
                 maxLength = 10,
             )
@@ -495,22 +520,19 @@ private fun AccountEditorDialog(
             EpInput(
                 value = institution,
                 onValueChange = { institution = it },
+                enabled = !saving,
                 placeholder = "如：招商银行（可选）",
                 maxLength = 60,
             )
         }
         EpField("期初余额") {
-            EpInput(
-                value = initialBalance,
-                onValueChange = { initialBalance = it.filter { ch -> ch.isDigit() || ch == '.' || ch == '-' } },
-                placeholder = "0.00",
-                keyboardType = KeyboardType.Decimal,
-            )
+            BookOpeningBalanceInput(initialBalance, enabled = !saving) { initialBalance = it }
         }
         EpField("备注") {
             EpInput(
                 value = note,
                 onValueChange = { note = it },
+                enabled = !saving,
                 placeholder = "如：家庭日常开销（可选）",
                 maxLength = 200,
             )
@@ -724,35 +746,40 @@ private fun BudgetEditorDialog(
     var note by remember(item) { mutableStateOf(item?.note ?: "") }
     var saving by remember { mutableStateOf(false) }
 
+    val editGeneration = remember { env.session.sessionGeneration }
     val save: () -> Unit = save@{
-        if (saving) return@save
+        if (saving || env.session.sessionGeneration != editGeneration) return@save
         val cat = category.trim()
         if (cat.isEmpty()) {
             showToast(context, "请选择支出分类")
             return@save
         }
-        val amt = amount.trim().toDoubleOrNull()
-        if (amt == null || amt <= 0.0) {
-            showToast(context, "请填写预算金额")
+        val amt = BookEntryMoney.parse(amount)
+        if (amt == null) {
+            showToast(context, "预算金额须大于零，整数最多 8 位，小数最多 2 位")
             return@save
         }
         val payload = jsonObjectOf {
             put("category", jsonString(cat))
             put("amount", JsonPrimitive(amt))
-            putNullable(this, "note", note.trim().ifEmpty { null }?.let { jsonString(it) })
+            putBookText("note", note, editing = item != null)
         }
+        saving = true
         scope.launch {
-            saving = true
             try {
+                if (env.session.sessionGeneration != editGeneration) return@launch
                 if (item != null) {
                     env.api.put<Unit, JsonObject>("/book/budget/${item.id}", payload)
                 } else {
                     env.api.post<Unit, JsonObject>("/book/budget", payload)
                 }
+                if (env.session.sessionGeneration != editGeneration) return@launch
                 showToast(context, "保存成功")
                 onSaved()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
-                showToast(context, apiMessage(e))
+                if (env.session.sessionGeneration == editGeneration) showToast(context, apiMessage(e))
             } finally {
                 saving = false
             }
@@ -778,6 +805,7 @@ private fun BudgetEditorDialog(
                         ChoiceChip(
                             text = c,
                             selected = category == c,
+                            enabled = !saving,
                             onClick = { category = c },
                         )
                     }
@@ -785,23 +813,20 @@ private fun BudgetEditorDialog(
                 EpInput(
                     value = category,
                     onValueChange = { category = it },
+                    enabled = !saving,
                     placeholder = "选择或输入分类",
                     maxLength = 30,
                 )
             }
         }
         EpField("每月预算") {
-            EpInput(
-                value = amount,
-                onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                placeholder = "0.00",
-                keyboardType = KeyboardType.Decimal,
-            )
+            BookAmountInput(amount, step = 100, enabled = !saving) { amount = it }
         }
         EpField("备注") {
             EpInput(
                 value = note,
                 onValueChange = { note = it },
+                enabled = !saving,
                 placeholder = "如：含外卖（可选）",
                 maxLength = 200,
             )
@@ -1151,10 +1176,10 @@ private fun RecurringEditorDialog(
             put("amount", JsonPrimitive(amt))
             put("category", jsonString(category.trim().ifEmpty { "其他" }))
             putNullable(this, "accountId", jsonLong(accountId))
-            putNullable(this, "remark", remark.trim().ifEmpty { null }?.let { jsonString(it) })
+            putBookText("remark", remark, editing = item != null)
             put("period", jsonString(period))
             put("startDate", jsonString(start))
-            putNullable(this, "endDate", end?.let { jsonString(it) })
+            putRecurringEndDate(end, editing = item != null)
             put("enabled", JsonPrimitive(item?.enabled ?: 1))
         }
         saving = true
@@ -1194,12 +1219,12 @@ private fun RecurringEditorDialog(
         EpField("类型") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("EXPENSE" to "支出", "INCOME" to "收入").forEach { (value, label) ->
-                    ChoiceChip(text = label, selected = type == value, onClick = { type = value })
+                    ChoiceChip(text = label, selected = type == value, enabled = !saving, onClick = { type = value })
                 }
             }
         }
         EpField("金额") {
-            BookAmountInput(amount, step = 100) { amount = it }
+            BookAmountInput(amount, step = 100, enabled = !saving) { amount = it }
         }
         EpField("周期") {
             FlowRow(
@@ -1210,32 +1235,35 @@ private fun RecurringEditorDialog(
                     ChoiceChip(
                         text = recurringPeriodLabel(p),
                         selected = period == p,
+                        enabled = !saving,
                         onClick = { period = p },
                     )
                 }
             }
         }
         EpField("起始日期") {
-            BookDateField(value = startDate, onChange = { startDate = it })
+            BookDateField(value = startDate, onChange = { startDate = it }, enabled = !saving)
         }
         EpField("结束日期") {
             BookDateField(
                 value = endDate,
                 onChange = { endDate = it },
+                enabled = !saving,
                 placeholder = "留空表示长期有效（可选）",
                 optional = true,
             )
         }
         EpField("账户") {
-            BookAccountChoice(accounts, accountId, "不挂账户") { accountId = it }
+            BookAccountChoice(accounts, accountId, "不挂账户", enabled = !saving) { accountId = it }
         }
         EpField("分类") {
-            BookCategoryChoice(category) { category = it }
+            BookCategoryChoice(category, enabled = !saving) { category = it }
         }
         EpField("备注") {
             EpInput(
                 value = remark,
                 onValueChange = { remark = it },
+                enabled = !saving,
                 placeholder = "如：周末买菜（可选）",
                 maxLength = 200,
             )
@@ -1409,6 +1437,7 @@ internal fun BookPermissionDialog(
 
 internal fun plainNumberText(value: Double?): String {
     val n = value ?: 0.0
-    if (!n.isFinite()) return "0"
-    return if (n == n.toLong().toDouble()) n.toLong().toString() else n.toString()
+    if (!n.isFinite()) return n.toString()
+    // 大额带分的数直接调用 Double.toString() 会回填科学计数法，无法按原值再次保存。
+    return BigDecimal.valueOf(n).stripTrailingZeros().toPlainString()
 }

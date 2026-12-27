@@ -85,7 +85,7 @@
               </svg>
             </button>
             <!-- 分享链接(有相册分享基准时才显示) -->
-            <button v-if="shareBase" class="pv-icon-btn" :title="t('photoViewer.share')" @click="copyShare">
+            <button v-if="destination?.public" class="pv-icon-btn" :title="t('photoViewer.share')" @click="copyShare">
               <svg viewBox="0 0 24 24" width="22" height="22">
                 <path
                   d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"
@@ -94,7 +94,7 @@
               </svg>
             </button>
             <!-- 分享到聊天室(登录可见;PRIVATE 照片拦截) -->
-            <button v-if="shareBase && userStore.isLoggedIn" class="pv-icon-btn" :title="t('chat.share.toChat')" @click="shareToChatRoom">
+            <button v-if="destination && userStore.isLoggedIn" class="pv-icon-btn" :title="t('chat.share.toChat')" @click="shareToChatRoom">
               <svg viewBox="0 0 24 24" width="22" height="22">
                 <path
                   d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H7v-2h11v2zm0-3H7V9h11v2zm0-3H7V6h11v2z"
@@ -202,7 +202,6 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { usePlaybackLighting } from '@/utils/useSunLight'
-import { shareId } from '@/utils/shareId'
 import { useUserStore } from '@/stores/user'
 import { shareToChat } from '@/utils/chatShare'
 import { shareFiles } from '@/native/shareOut'
@@ -213,7 +212,7 @@ const props = defineProps({
   visible: { type: Boolean, default: false },
   photos: { type: Array, default: () => [] },
   initialIndex: { type: Number, default: 0 },
-  shareBase: { type: String, default: '' },
+  shareOf: { type: Function, default: null },
   /** (photo) => boolean:当前照片是否可删(宿主页按自身权限判定);不传则不显示删除按钮 */
   canDeleteOf: { type: Function, default: null },
 })
@@ -258,6 +257,7 @@ watch(index, () => {
 })
 
 const current = computed(() => props.photos[index.value] || {})
+const destination = computed(() => props.shareOf?.(current.value))
 const photoUrl = computed(() => originalPhotoUrl(current.value.url))
 watch([() => props.visible, () => current.value.id, photoUrl], ([visible]) => {
   imgFailed.value = visible && !photoUrl.value
@@ -308,8 +308,8 @@ const playLive = () => {
 
 // 复制当前照片分享链接(相册分享链接 + ?p= 混淆照片ID)
 const copyShare = async () => {
-  if (!props.shareBase || !current.value.id) return
-  const url = `${props.shareBase}?p=${shareId(current.value.id)}`
+  if (!destination.value?.public) return
+  const url = location.origin + destination.value.path
   try {
     await navigator.clipboard.writeText(url)
     ElMessage.success(t('photoViewer.linkCopied'))
@@ -328,18 +328,15 @@ const sharePhoto = () => {
 // 分享到聊天室:PRIVATE 照片拦截(拍板 #4,不进家庭流),其余生成照片卡进草稿
 const shareToChatRoom = () => {
   const p = current.value
-  if (!props.shareBase || !p?.id) return
-  if (p.visibility === 'PRIVATE') {
-    ElMessage.warning(t('chat.share.privateBlocked'))
-    return
-  }
+  const target = destination.value
+  if (!target || !userStore.isLoggedIn) return
   shareToChat({
     objType: 'PHOTO',
     objId: p.id,
     title: p.description || t('chat.share.photoTitle'),
     sub: '',
-    url: `${props.shareBase}?p=${shareId(p.id)}`,
-    cover: p.url || '',
+    url: target.path,
+    cover: target.cover,
   })
 }
 

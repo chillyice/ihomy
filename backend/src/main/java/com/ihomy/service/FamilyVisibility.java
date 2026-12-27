@@ -66,26 +66,53 @@ public class FamilyVisibility {
         return out;
     }
 
-    private Predicate<Map<String,Object>> visible() {
+    public List<Map<String,Object>> plans(List<Map<String,Object>> rows) {
         var ids=hidden();
-        if (ids.isEmpty()) return row -> true;
-        var excluded=cases.sources(security.current().getFamilyId()).stream().filter(r -> ids.contains(r.get("author")))
+        if (ids.isEmpty()) return rows;
+        return rows.stream().filter(r -> !ids.contains(r.get("createdBy"))).toList();
+    }
+
+    private Set<String> hiddenSources() {
+        var ids=hidden();
+        if (ids.isEmpty()) return Set.of();
+        return cases.sources(security.current().getFamilyId()).stream().filter(r -> ids.contains(r.get("author")))
                 .map(r -> r.get("kind")+":"+r.get("id")).collect(Collectors.toSet());
+    }
+
+    private static Predicate<Map<String,Object>> visible(Set<String> excluded, String fallbackKind) {
+        if (excluded.isEmpty()) return row -> true;
         return row -> {
-            String kind=String.valueOf(row.getOrDefault("kind","PLAN"));
+            String kind=String.valueOf(row.getOrDefault("kind",fallbackKind));
             if ("PLAN_TASK".equals(kind)) return !excluded.contains("PLAN:"+row.get("planId"));
             if ("TASK".equals(kind)) kind="REMINDER";
+            if ("REMINDER".equals(kind) && row.get("planId") != null
+                    && excluded.contains("PLAN:"+row.get("planId"))) return false;
             return !excluded.contains(kind+":"+row.get("id"));
         };
     }
 
+    /** 今日卡的计划、提醒和纪念日没有 kind，按各自来源匹配，避免不同表的同号记录互相遮蔽。 */
+    @SuppressWarnings("unchecked")
+    public Map<String,Object> today(Map<String,Object> data) {
+        var excluded=hiddenSources();
+        if (excluded.isEmpty()) return data;
+        var out=new LinkedHashMap<>(data);
+        Map.of("plans","PLAN", "reminders","REMINDER", "events","ANNIVERSARY", "undated","PLAN")
+                .forEach((key,kind) -> {
+                    if (data.get(key) instanceof List<?> rows) {
+                        out.put(key,((List<Map<String,Object>>)rows).stream().filter(visible(excluded,kind)).toList());
+                    }
+                });
+        return out;
+    }
+
     public List<Map<String,Object>> upcoming(List<Map<String,Object>> rows) {
-        return rows.stream().filter(visible()).toList();
+        return rows.stream().filter(visible(hiddenSources(),"PLAN")).toList();
     }
 
     @SuppressWarnings("unchecked")
     public Map<String,Object> calendar(Map<String,Object> data) {
-        var filter=visible();
+        var filter=visible(hiddenSources(),"PLAN");
         var out=new LinkedHashMap<>(data);
         for (String key : List.of("items","undated")) {
             if (data.get(key) instanceof List<?> rows)

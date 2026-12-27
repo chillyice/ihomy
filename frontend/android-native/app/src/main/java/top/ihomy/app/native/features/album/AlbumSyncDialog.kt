@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
@@ -68,6 +68,10 @@ internal fun AlbumSyncDialog(
     val palette = LocalPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val currentOwner = albumSyncOwner(env)
+    val owner = remember(env) { currentOwner }
+    var attached by remember { mutableStateOf(true) }
+    var treeRevision by remember { mutableIntStateOf(0) }
 
     var step by remember { mutableIntStateOf(1) }
     var devices by remember { mutableStateOf<List<AlbumStorageDevice>>(emptyList()) }
@@ -88,11 +92,19 @@ internal fun AlbumSyncDialog(
 
     fun showToast(message: String) = toast(context, message)
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(currentOwner) {
+        if (owner == null || owner != albumSyncOwner(env)) {
+            onDismiss()
+            return@LaunchedEffect
+        }
         loadingDevices = true
         try {
-            devices = env.api.get<List<AlbumStorageDevice>>("/storage/device/list").filter { it.id != 0L }
+            val available = env.api.get<List<AlbumStorageDevice>>("/storage/device/list").filter { it.id != 0L }
+            if (owner == albumSyncOwner(env)) devices = available
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            if (owner != albumSyncOwner(env)) return@LaunchedEffect
             showToast(errorText(e, "加载失败"))
             devices = emptyList()
         } finally {
@@ -101,6 +113,7 @@ internal fun AlbumSyncDialog(
     }
 
     fun resetTree() {
+        treeRevision += 1
         selectedPaths = emptySet()
         treeChildren = emptyMap()
         expanded = emptySet()
@@ -116,19 +129,27 @@ internal fun AlbumSyncDialog(
         step = 2
         resetTree()
         loadingTree = true
+        val revision = treeRevision
         scope.launch {
             try {
+                if (revision != treeRevision || albumSyncOwner(env) != owner) return@launch
                 val items = env.api.get<List<AlbumStorageEntry>>(
                     "/storage/browse",
                     mapOf("deviceId" to d.id.toString(), "path" to syncRootPath(d.deviceType)),
                 ).filter { it.isDir }
+                if (revision != treeRevision || albumSyncOwner(env) != owner) return@launch
                 treeChildren = mapOf(SYNC_ROOT_KEY to items)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                if (revision != treeRevision || albumSyncOwner(env) != owner) return@launch
                 showToast(errorText(e, "读取目录失败"))
                 treeChildren = mapOf(SYNC_ROOT_KEY to emptyList())
             } finally {
-                expanded = setOf(SYNC_ROOT_KEY)
-                loadingTree = false
+                if (revision == treeRevision) {
+                    expanded = setOf(SYNC_ROOT_KEY)
+                    loadingTree = false
+                }
             }
         }
     }
@@ -139,21 +160,27 @@ internal fun AlbumSyncDialog(
             return
         }
         expanded = expanded + path
-        if (treeChildren[path] == null) {
+        if (treeChildren[path] == null && path !in loadingNodes) {
             val d = device ?: return
+            val revision = treeRevision
             loadingNodes = loadingNodes + path
             scope.launch {
                 try {
+                    if (revision != treeRevision || albumSyncOwner(env) != owner) return@launch
                     val items = env.api.get<List<AlbumStorageEntry>>(
                         "/storage/browse",
                         mapOf("deviceId" to d.id.toString(), "path" to path),
                     ).filter { it.isDir }
+                    if (revision != treeRevision || albumSyncOwner(env) != owner) return@launch
                     treeChildren = treeChildren + (path to items)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
+                    if (revision != treeRevision || albumSyncOwner(env) != owner) return@launch
                     showToast(errorText(e, "读取目录失败"))
-                    treeChildren = treeChildren + (path to emptyList())
+                    expanded = expanded - path
                 } finally {
-                    loadingNodes = loadingNodes - path
+                    if (revision == treeRevision) loadingNodes = loadingNodes - path
                 }
             }
         }
@@ -200,13 +227,15 @@ internal fun AlbumSyncDialog(
     fun startSync() {
         val d = device ?: return
         val paths = checkedPaths
-        if (paths.isEmpty() || syncing) return
+        if (paths.isEmpty() || syncing || owner == null || owner != albumSyncOwner(env)) return
         syncing = true
         finished = false
         resultMessage = null
         progress = AlbumSyncProgress(status = "RUNNING", totalDirs = paths.size)
-        scope.launch {
+        // 即使提交后立即点“后台运行”，也必须等服务端返回任务号再交接。
+        env.scope.launch {
             try {
+                if (owner != albumSyncOwner(env)) return@launch
                 val path = when (target) {
                     "video" -> "/video/map"
                     "music" -> "/music/map"
@@ -216,8 +245,16 @@ internal fun AlbumSyncDialog(
                     path,
                     AlbumSyncMapPayload(deviceId = d.id, paths = paths),
                 )
-                activeTaskId = res.taskId
+                check(res.taskId > 0) { "未取得同步任务编号" }
+                if (!attached || owner != albumSyncOwner(env)) {
+                    AlbumSyncStore.watch(env, context, res.taskId, owner)
+                } else {
+                    activeTaskId = res.taskId
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                if (owner != albumSyncOwner(env)) return@launch
                 syncing = false
                 activeTaskId = null
                 showToast(errorText(e, "同步失败"))
@@ -225,62 +262,60 @@ internal fun AlbumSyncDialog(
         }
     }
 
-    LaunchedEffect(syncing, activeTaskId) {
-        val taskId = activeTaskId
-        if (!syncing || taskId == null || taskId <= 0L) return@LaunchedEffect
-        while (true) {
+    // 完成时 syncing 会先置为 false；只监听任务号，避免取消延迟关闭弹窗的协程。
+    LaunchedEffect(activeTaskId) {
+        val taskId = activeTaskId ?: return@LaunchedEffect
+        if (!syncing || owner == null) return@LaunchedEffect
+        while (attached) {
             delay(1000)
+            if (owner != albumSyncOwner(env)) {
+                onDismiss()
+                return@LaunchedEffect
+            }
             try {
                 val p = env.api.get<AlbumSyncProgress>("/storage/sync/progress/$taskId")
+                if (!attached || owner != albumSyncOwner(env)) return@LaunchedEffect
                 progress = p
-                if (p.status == "DONE" || p.status == "FAILED") {
+                if (p.status == "DONE") {
                     syncing = false
-                    if (p.status == "DONE") {
-                        val msg = p.message?.takeIf { it.isNotBlank() } ?: "同步完成"
-                        resultMessage = msg
-                        finished = true
-                        showToast(msg)
-                        onSynced()
-                        delay(800)
-                        onDismiss()
-                    } else {
-                        finished = true
-                        showToast(p.message?.takeIf { it.isNotBlank() } ?: "同步失败")
-                    }
-                    break
+                    finished = true
+                    val msg = p.message?.takeIf { it.isNotBlank() } ?: "同步完成"
+                    resultMessage = msg
+                    showToast(msg)
+                    onSynced()
+                    delay(800)
+                    if (attached) onDismiss()
+                    return@LaunchedEffect
+                } else if (p.status == "FAILED") {
+                    syncing = false
+                    activeTaskId = null
+                    resultMessage = p.message?.takeIf { it.isNotBlank() } ?: "同步失败，请重试"
+                    return@LaunchedEffect
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                syncing = false
-                break
+                if (owner == albumSyncOwner(env)) showToast("暂时无法读取同步进度，已转入后台")
+                onDismiss()
+                return@LaunchedEffect
             }
         }
     }
 
-    fun handleClose() {
-        if (syncing) {
-            val taskId = activeTaskId
-            if (taskId != null && taskId > 0L) AlbumSyncStore.watch(env, context, taskId)
-        }
-        onDismiss()
-    }
-
-    // 被父级提前移出组合时也把进行中的任务交给后台 store
-    val syncingState by rememberUpdatedState(syncing)
-    val taskState by rememberUpdatedState(activeTaskId)
+    // 父级关闭、返回键或切换家庭时，只把未完成任务交还给创建时的成员和家庭。
     DisposableEffect(Unit) {
         onDispose {
-            val taskId = taskState
-            if (syncingState && taskId != null && taskId > 0L) {
-                AlbumSyncStore.watch(env, context, taskId)
+            attached = false
+            val taskId = activeTaskId
+            if (syncing && taskId != null && owner != null) {
+                AlbumSyncStore.watch(env, context, taskId, owner)
             }
         }
     }
 
     EpDialog(
         title = "从设备同步",
-        onDismiss = { handleClose() },
+        onDismiss = onDismiss,
         width = 560.dp,
         footer = {
             if (step == 2 && !syncing && !finished) {
@@ -297,7 +332,7 @@ internal fun AlbumSyncDialog(
             if (!finished) {
                 EpButton(
                     text = if (syncing) "后台运行" else "取消",
-                    onClick = { handleClose() },
+                    onClick = onDismiss,
                     dialog = true,
                 )
             }
@@ -386,7 +421,7 @@ internal fun AlbumSyncDialog(
             ) {
                 when {
                     loadingTree -> LoadingState()
-                    (treeChildren[SYNC_ROOT_KEY] ?: emptyList()).isEmpty() && treeChildren.isEmpty() -> {
+                    treeChildren[SYNC_ROOT_KEY].isNullOrEmpty() -> {
                         Text(
                             text = "这个目录下没有子目录",
                             color = palette.text3,

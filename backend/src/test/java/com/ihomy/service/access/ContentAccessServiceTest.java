@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
+import com.ihomy.entity.Album;
 import com.ihomy.entity.Diary;
+import com.ihomy.entity.Wish;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -23,8 +25,10 @@ class ContentAccessServiceTest {
 
     @BeforeAll
     static void initTableInfo() {
-        // 让 LambdaQueryWrapper 能解析 Diary 的列名(纯单测不起 Spring)
+        // 让 LambdaQueryWrapper 能解析实体列名(纯单测不起 Spring)
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), Album.class);
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), Diary.class);
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), Wish.class);
     }
 
     private static final Long FAMILY_A = 10L;
@@ -204,12 +208,48 @@ class ContentAccessServiceTest {
     }
 
     @Test
+    void wishAudienceCannotRevealAnotherFamilysPrivateWish() {
+        for (ViewerScope viewer : java.util.List.of(memberOfA(), ownerOfA())) {
+            LambdaQueryWrapper<Wish> qw = new LambdaQueryWrapper<>();
+            service.applyVisible(qw, ContentKind.WISH, viewer,
+                    Wish::getFamilyId, Wish::getRequesterId, Wish::getVisibility, Wish::getId);
+            String sql = qw.getSqlSegment().replaceAll("\\s+", " ");
+            assertThat(sql).contains("(family_id = ", " OR (visibility <> ",
+                    "AND id IN (SELECT content_id FROM content_audience", "content_type = 'wish'");
+            assertThat(qw.getParamNameValuePairs()).containsValue(DictConst.VIS_PRIVATE);
+            if (viewer.owner()) assertThat(sql).doesNotContain("requester_id");
+            else assertThat(sql).contains("requester_id = ", "visibility IN (");
+            assertThat(service.canView(ContentKind.WISH, FAMILY_B, AUTHOR, "PRIVATE", viewer, true)).isFalse();
+            assertThat(service.canView(ContentKind.WISH, FAMILY_B, AUTHOR, "FAMILY", viewer, true)).isTrue();
+        }
+        assertThat(service.canView(ContentKind.WISH, FAMILY_A, AUTHOR, "PRIVATE", ownerOfA())).isTrue();
+        assertThat(service.canView(ContentKind.WISH, FAMILY_A, AUTHOR, "PRIVATE", memberOfA())).isFalse();
+    }
+
+    @Test
+    void albumAudienceExcludesPrivateOnlyOnTheCrossFamilyBranch() {
+        for (ViewerScope viewer : java.util.List.of(memberOfA(), ownerOfA())) {
+            LambdaQueryWrapper<Album> qw = new LambdaQueryWrapper<>();
+            service.applyVisible(qw, ContentKind.ALBUM, viewer,
+                    Album::getFamilyId, Album::getCreatedBy, Album::getVisibility, Album::getId);
+            String sql = qw.getSqlSegment().replaceAll("\\s+", " ");
+            assertThat(sql).contains("(family_id = ", " OR (visibility <> ",
+                    "AND id IN (SELECT content_id FROM content_audience", "content_type = 'album'");
+            assertThat(qw.getParamNameValuePairs()).containsValue(DictConst.VIS_PRIVATE);
+            if (viewer.owner()) assertThat(sql).doesNotContain("created_by");
+            else assertThat(sql).contains("created_by = ", "visibility IN (");
+        }
+        assertThat(service.canView(ContentKind.ALBUM, FAMILY_A, AUTHOR, "PRIVATE", ownerOfA())).isTrue();
+        assertThat(service.canView(ContentKind.ALBUM, FAMILY_A, AUTHOR, "PRIVATE", memberOfA())).isFalse();
+    }
+
+    @Test
     void applyVisible_nonDiarySharedContentKeepsAudienceAsOr() {
         LambdaQueryWrapper<Diary> qw = new LambdaQueryWrapper<>();
         service.applyVisible(qw, ContentKind.PHOTO, memberOfA(),
                 Diary::getFamilyId, Diary::getAuthorId, Diary::getVisibility, Diary::getId);
         String sql = qw.getSqlSegment().replaceAll("\\s+", " ");
-        // 非日记不额外排除 PRIVATE(由可见档位自身表达),分享条件同样并集
+        // 照片保留原分享条件，仍然按并集查询
         assertThat(sql).contains(") OR (id IN (SELECT content_id FROM content_audience");
         assertThat(sql).doesNotContain(") AND (id IN (SELECT content_id FROM content_audience");
     }

@@ -207,7 +207,7 @@
         </el-form-item>
         <div class="form-row">
           <el-form-item :label="$t('book.amount')" style="flex: 1">
-            <el-input-number v-model="editor.form.amount" :min="0.01" :precision="2" :step="10" placeholder="0.00" style="width: 100%" />
+            <BookMoneyInput v-model="editor.form.amount" :step="10" :label="$t('book.amount')" />
           </el-form-item>
           <el-form-item :label="$t('book.date')" style="flex: 1">
             <el-date-picker v-model="editor.form.recordDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
@@ -253,7 +253,7 @@
     </el-dialog>
 
     <!-- 账户管理:改完账户回来刷新余额条(明细里的账户名不随账户改名回填,下次加载生效) -->
-    <AccountManagerDialog v-model:visible="accountMgrVisible" @saved="loadAccounts" />
+    <AccountManagerDialog v-model:visible="accountMgrVisible" @saved="load" />
 
     <!-- CSV 导入 / 周期账目:导入或自动生成都会新增流水,关窗后重拉本月明细与账户 -->
     <ImportDialog v-model:visible="importVisible" @saved="load" />
@@ -270,6 +270,8 @@ import { ArrowLeft, ArrowRight, Delete, Edit, MoreFilled } from '@element-plus/i
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { bookApi } from '@/api'
+import { bookAmount } from '@/utils/bookMoney'
+import BookMoneyInput from './BookMoneyInput.vue'
 import { useUserStore } from '@/stores/user'
 import { formatYuan } from '@/utils/money'
 import { isNativeApp } from '@/utils/platform'
@@ -309,7 +311,7 @@ const CATEGORIES = BOOK_CATEGORIES
 
 const { t } = useI18n()
 const userStore = useUserStore()
-const { loading, loadedMonth, records, stats, accounts, budgetData, load, loadBudget, loadAccounts } = useBookMonth(
+const { loading, loadedMonth, records, stats, accounts, budgetData, load, loadBudget } = useBookMonth(
   () => props.month,
   () => userStore.isLoggedIn,
   bookApi,
@@ -567,9 +569,10 @@ watch(
 const onSave = async () => {
   if (saving.value || !userStore.canWriteBook) return
   const f = editor.form
-  if (!Number.isFinite(f.amount) || f.amount <= 0) {
+  const amount = bookAmount(f.amount)
+  if (amount == null) {
     haptic('error')
-    return ElMessage.warning(t('book.fillAmount'))
+    return ElMessage.warning(t(f.amount == null || f.amount === '' ? 'book.fillAmount' : 'book.amountRange'))
   }
   if (f.type === 'TRANSFER' && !f.fromAccountId && !f.toAccountId) {
     haptic('error')
@@ -578,7 +581,7 @@ const onSave = async () => {
   const isTransfer = f.type === 'TRANSFER'
   const data = {
     type: f.type,
-    amount: f.amount,
+    amount,
     category: f.category,
     remark: f.remark,
     recordDate: f.recordDate,

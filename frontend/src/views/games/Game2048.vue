@@ -111,7 +111,17 @@
       </div>
 
       <div class="bf-stage" @contextmenu.prevent @dblclick.prevent>
-        <div class="bf-board" :class="'bf-size-' + size" @touchstart="onTouchStart" @touchend="onTouchEnd">
+        <div
+          class="bf-board"
+          :class="'bf-size-' + size"
+          @pointerdown="beginSwipe"
+          @pointermove="trackSwipe"
+          @pointerup="endSwipe"
+          @pointercancel="cancelSwipe"
+          @lostpointercapture.self="cancelSwipe"
+          @pointerleave="cancelSwipe"
+          @dragstart.prevent
+        >
           <div class="bf-playfield" :style="playfieldStyle">
             <div v-for="i in size * size" :key="i" class="bf-slot"></div>
             <div
@@ -165,6 +175,7 @@ import GameShell from '@/components/games/GameShell.vue'
 import GameScoreShare from '@/components/games/GameScoreShare.vue'
 import GameSetupDialog from '@/components/games/GameSetupDialog.vue'
 import { useGameRoomPlay } from '@/composables/useGameRoomPlay'
+import { isBlockingOverlayOpen, isEditableTarget } from '@/composables/useHotkeys'
 import { useUndoHotkey } from '@/composables/useUndoHotkey'
 import { BOARD_SIZES, createGame, hasWon, isGameOver, isValidTiles, move, spawnTile } from '@/utils/games/game2048'
 import { seededRng } from '@/utils/games/seededRng'
@@ -361,7 +372,7 @@ const startNew = () => {
   history.value = []
   newIds.value = new Set()
   mergedIds.value = new Set()
-  clearState()
+  saveState()
 }
 
 // ---------- 新游戏:进行中先由外壳确认,确认后再选棋盘规格 ----------
@@ -483,33 +494,45 @@ const KEY_DIRECTION = {
 }
 
 const onKeydown = (event) => {
-  const tag = event.target?.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+  if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return
   const direction = KEY_DIRECTION[event.key]
-  if (!direction) return
+  if (!direction || isEditableTarget(event.target) || isBlockingOverlayOpen() || won.value || gameOver.value) return
   event.preventDefault()
   tryMove(direction)
 }
 
-let touchStart = null
-const onTouchStart = (event) => {
-  const touch = event.changedTouches?.[0]
-  if (touch) touchStart = { x: touch.clientX, y: touch.clientY }
+// Pointer 事件只结算按下的那根手指，取消、双指缩放、切出窗口均不能移动棋盘。
+let swipe = null
+const cancelSwipe = () => {
+  swipe = null
 }
-const onTouchEnd = (event) => {
-  if (!touchStart) return
-  const touch = event.changedTouches?.[0]
-  const start = touchStart
-  touchStart = null
-  if (!touch) return
-  const dx = touch.clientX - start.x
-  const dy = touch.clientY - start.y
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return
+const beginSwipe = (event) => {
+  if (!event.isPrimary || event.button !== 0 || swipe || won.value || gameOver.value || isBlockingOverlayOpen()) {
+    cancelSwipe()
+    return
+  }
+  swipe = { id: event.pointerId, x: event.clientX, y: event.clientY }
+}
+const trackSwipe = (event) => {
+  if (swipe?.id !== event.pointerId || !event.buttons) return
+  const board = event.currentTarget
+  if (Math.hypot(event.clientX - swipe.x, event.clientY - swipe.y) >= 6 && !board.hasPointerCapture(event.pointerId)) {
+    board.setPointerCapture(event.pointerId)
+  }
+}
+const endSwipe = (event) => {
+  if (swipe?.id !== event.pointerId) return
+  const dx = event.clientX - swipe.x
+  const dy = event.clientY - swipe.y
+  cancelSwipe()
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24 || isBlockingOverlayOpen()) return
   tryMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up')
 }
 
 onMounted(async () => {
   document.addEventListener('keydown', onKeydown)
+  window.addEventListener('blur', cancelSwipe)
+  window.addEventListener('resize', cancelSwipe)
   sunLight?.suspendEffects()
   loadBest()
 
@@ -545,6 +568,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   if (!gameOver.value) saveState()
   document.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('blur', cancelSwipe)
+  window.removeEventListener('resize', cancelSwipe)
   sunLight?.restoreEffects()
 })
 </script>
@@ -638,6 +663,11 @@ onBeforeUnmount(() => {
 .bf-size-select {
   width: 88px;
 }
+@media (max-width: 360px) {
+  .bf-size-select {
+    width: 68px;
+  }
+}
 
 .bf-board {
   width: 100%;
@@ -661,7 +691,8 @@ onBeforeUnmount(() => {
 }
 .bf-slot {
   border-radius: 6px;
-  background: rgba(var(--color-card-rgb), 0.35);
+  background: color-mix(in srgb, var(--color-card) 74%, var(--color-text-secondary));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 .bf-tile {
   position: absolute;
@@ -722,6 +753,15 @@ onBeforeUnmount(() => {
 @keyframes bf-merge {
   50% {
     scale: 1.14;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf-tile,
+  .bf-tile.new,
+  .bf-tile.merged {
+    transition: none;
+    animation: none;
   }
 }
 

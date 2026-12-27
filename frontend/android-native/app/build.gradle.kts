@@ -37,6 +37,8 @@ android {
     sourceSets.getByName("main").assets.srcDir("../../src/assets/morning")
     sourceSets.getByName("main").assets.srcDir("../../src/assets/lighting")
     sourceSets.getByName("main").assets.srcDir("../../src/assets/windowdesk")
+    // 棋盘检查仅由本机测试包加载，发布包不携带探针。
+    sourceSets.getByName("debug").assets.srcDir("../../../test/ui-automation/probes")
 
     defaultConfig {
         applicationId = ihomyApplicationId

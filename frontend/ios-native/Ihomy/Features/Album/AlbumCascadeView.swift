@@ -83,7 +83,7 @@ struct AlbumCascadeView: View {
                 AlbumPhotoViewer(
                     photos: $photos,
                     initialIndex: viewerIndex,
-                    shareBase: "",
+                    shareOf: { _ in nil },
                     publicAccess: !env.session.isLoggedIn,
                     canDelete: { _ in false },
                     onDelete: { _ in false },

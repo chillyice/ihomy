@@ -50,6 +50,16 @@ class FileAccessServiceTest {
     }
 
     @Test
+    void publicFileStopsBeingAvailableImmediatelyAfterRevocation() {
+        when(mapper.countPublicHits("/files/pictures/revoked.jpg")).thenReturn(1, 0);
+        var request = req("/api/files/pictures/revoked.jpg");
+        assertThat(service.allowed(request)).isTrue();
+        assertThat(service.allowed(request)).isFalse();
+        assertThat(service.allowed(request)).isFalse();
+        verify(mapper, times(2)).countPublicHits("/files/pictures/revoked.jpg");
+    }
+
+    @Test
     void guestDeniedPrivateFileAndResultCached() {
         when(mapper.countPublicHits("/files/pictures/b.jpg")).thenReturn(0);
         assertThat(service.allowed(req("/api/files/pictures/b.jpg"))).isFalse();
