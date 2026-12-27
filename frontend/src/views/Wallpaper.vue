@@ -40,8 +40,8 @@
         {{ clock.date }} · {{ clock.week }}
         <span v-if="familyName"> · {{ familyName }}</span>
       </div>
-      <div v-if="weather" class="wp-weather">
-        <span class="wp-temp">{{ Math.round(weather.temp) }}°</span>
+      <div v-if="weather && (temperature != null || weather.text || weather.city)" class="wp-weather">
+        <span v-if="temperature != null" class="wp-temp">{{ temperature }}°</span>
         <span class="wp-wtext">{{ weather.text }}</span>
         <span class="wp-wcity">{{ weather.city }}</span>
       </div>
@@ -417,12 +417,21 @@ const userStore = useUserStore()
 const themeStore = useThemeStore()
 // 全局光影状态(App.vue provide):天气与太阳时隙都从这里取,本页不重复请求
 const sunLight = inject(SUN_LIGHT_KEY, null)
-const weather = computed(() => sunLight?.weather?.value || null)
+const weather = computed(() => {
+  const value = sunLight?.weather?.value
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : null
+})
+const temperature = computed(() => {
+  const raw = weather.value?.temp
+  if (typeof raw !== 'number' && !(typeof raw === 'string' && raw.trim())) return null
+  const degrees = Number(raw)
+  return Number.isFinite(degrees) ? Math.round(degrees) : null
+})
 
 // 天气→AI 生图氛围底图(与暖居外壳同源同缓存键;当前天气无图自动回退上一张,不留白)
 const { weatherBg, load: loadWeatherBg } = useWeatherBg()
 watch(
-  () => sunLight?.weather?.value,
+  weather,
   (w) => {
     if (w) loadWeatherBg(w)
   },

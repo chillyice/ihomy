@@ -328,10 +328,10 @@ export const weatherApi = {
 
 // 个人资料
 export const profileApi = {
-  get: () => request.get('/profile'),
+  get: (config) => request.get('/profile', config),
   update: (data) => request.put('/profile', data),
   changePassword: (data) => request.put('/profile/password', data),
-  label: () => request.get('/profile/label'),
+  label: (config) => request.get('/profile/label', config),
   saveLabel: (data) => request.put('/profile/label', data),
   removeLabel: () => request.delete('/profile/label'),
 }

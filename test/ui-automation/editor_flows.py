@@ -13,7 +13,7 @@ from web_matrix import APPLE_MODES, CONTENT_PROBES, DESKTOP_MODES, error_group, 
 IMAGE = Path(__file__).resolve().parents[2] / "frontend/src/assets/lighting/window-aperture.png"
 COVER = "/files/automation/editor-sample.png"
 DIARY_PHOTOS = ["/files/automation/private.png", "/files/automation/circle.png", "/files/automation/family.png", "/files/automation/public.png"]
-ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app")
+ROUTES = select("blog-edit,diary-edit,diary-book,book-new,wish-shopping,cinema-item,share,games-flash,mindmap-edit,health-shared,tools-light-lab,cascade,item,games-mahjong3d,app,settings-profile")
 ROUTES["diary-book"] += "?entry=73004"
 MAP_PATH = "/api/mindmap/73001"
 DETAILS = {"blog-edit": "/api/blog/73004", "diary-edit": "/api/diary/73004", "cascade": "/api/photo/cascade",
@@ -30,6 +30,8 @@ class Sandbox:
         self.plan_test = label == "item"
         self.install_test = label == "app"
         self.app_loads = 0
+        self.profile_test = label == "settings-profile"
+        self.profile_reads = set()
         self.wish_test = label == "wish-shopping"
         self.fail_once = "/ruffle/ruffle.js" if label == "games-flash" else DETAILS.get(label)
         self.health_loads = 0
@@ -43,6 +45,14 @@ class Sandbox:
             return route.fallback()
         path = urlsplit(request.url).path
         if request.method in ("GET", "HEAD"):
+            if self.profile_test and path in ("/api/profile", "/api/profile/label"):
+                if path not in self.profile_reads:
+                    self.profile_reads.add(path)
+                    return route.fulfill(json={"code": 500, "message": "QA unavailable", "data": None})
+                if path.endswith("/label"):
+                    return reply(route, {"label": "家人", "color": "#C9807A"})
+                return reply(route, {"id": 73001, "familyId": 73001, "nickname": "QA owner", "gender": 0,
+                                     "avatar": "", "birthday": None, "presenceStatus": "ONLINE"})
             if self.install_test and path == "/api/public/app/latest":
                 self.app_loads += 1
                 if self.app_loads == 1:
@@ -90,7 +100,7 @@ class Sandbox:
             return route.fallback()
         action = (request.method, path)
         self.actions.append(action)
-        if path in (*DETAILS.values(), MAP_PATH, "/api/wish", "/api/wish/73009/audience", "/api/book", "/api/book/recurring", "/api/file/upload"):
+        if path in (*DETAILS.values(), MAP_PATH, "/api/profile", "/api/profile/label", "/api/member/presence", "/api/wish", "/api/wish/73009/audience", "/api/book", "/api/book/recurring", "/api/file/upload"):
             if path in self.pending:
                 self.errors.append("duplicate write")
                 return reply(route)
@@ -589,6 +599,85 @@ def mindmap(page, sandbox, expect):
     assert sandbox.actions.count(action) == 4
 
 
+def profile(page, sandbox, expect):
+    form = page.locator(".profile-form")
+    save = form.locator(".form-footer .el-button--primary")
+    expect(form.get_by_role("alert")).to_contain_text("个人资料加载失败")
+    expect(save).to_have_count(0)
+    form.get_by_role("button", name="重试").click()
+    name = form.locator('input[autocomplete=nickname]')
+    expect(name).to_have_value("QA owner")
+    name.fill("  小禾  ")
+    expect(form.get_by_role("alert")).to_contain_text("身份标签")
+    form.get_by_role("button", name="重试").click()
+    expect(form.locator(".label-row")).to_contain_text("家人")
+    expect(name).to_have_value("  小禾  ")
+
+    # 状态失败回滚，不影响待保存的昵称。资料保存时不能回写旧状态和家庭。
+    form.locator(".el-radio").filter(has_text="忙碌").click()
+    change = sandbox.held(page, "PUT", "/api/member/presence")
+    assert change.request.post_data_json["status"] == "BUSY"
+    assert save.is_disabled()
+    change.fulfill(json={"code": 500, "message": "QA offline", "data": None})
+    expect(form.locator(".el-radio.is-checked").filter(has_text="在线")).to_be_visible()
+
+    # 本机构造横图，验证窄屏展示、取消不上传与确认仅上传方形 PNG。
+    picker = form.locator(".upload-row input[type=file]")
+    dialog = page.locator(".el-dialog").filter(has=page.locator(".cropper-box"))
+    for accept in (False, True):
+        picker.evaluate("""async input=>{
+          const canvas=document.createElement('canvas')
+          canvas.width=1200;canvas.height=600
+          const ctx=canvas.getContext('2d')
+          ctx.fillStyle='#A4B18B';ctx.fillRect(0,0,1200,600)
+          const data=new DataTransfer()
+          data.items.add(new File([await new Promise(r=>canvas.toBlob(r))],'test.png',{type:'image/png'}))
+          input.files=data.files;input.dispatchEvent(new Event('change',{bubbles:true}))
+        }""")
+        expect(dialog.locator(".zoom-value")).to_have_text("100%")
+        assert dialog.locator(".cropper-box").evaluate("""e=>{
+          const b=e.getBoundingClientRect(), d=e.closest('.el-dialog__body').getBoundingClientRect()
+          return b.left>=d.left-1&&b.right<=d.right+1&&b.width>100&&b.height>50
+        }""")
+        if not accept:
+            dialog.get_by_role("button", name="取消").click()
+            expect(page.locator(".cropper-box")).to_have_count(0)
+            assert ("POST", "/api/file/upload") not in sandbox.actions
+    dialog.locator(".el-slider__runway").click(position={"x": 40, "y": 2})
+    expect(dialog.locator(".zoom-value")).not_to_have_text("100%")
+    dialog.locator(".el-button--primary").click()
+    upload = sandbox.held(page, "POST", "/api/file/upload")
+    assert save.is_disabled()
+    raw = upload.request.post_data_buffer
+    png = raw.index(b"\x89PNG\r\n\x1a\n")
+    assert [int.from_bytes(raw[png+i:png+i+4], "big") for i in [16, 20]] == [256, 256]
+    reply(upload, {"url": COVER})
+    expect(form.locator(".avatar-preview")).to_be_visible()
+    form.locator(".upload-row .el-button").click()
+    expect(form.locator(".avatar-preview")).to_have_count(0)
+
+    form.locator(".label-row .el-button--danger").click()
+    remove = sandbox.held(page, "DELETE", "/api/profile/label")
+    remove.fulfill(json={"code": 500, "message": "QA offline", "data": None})
+    expect(form.locator(".label-row")).to_contain_text("家人")
+    form.locator(".label-row button").filter(has_text="新建标签").click()
+    custom = page.locator(".el-dialog").filter(has_text="新建标签")
+    custom.locator("input").fill("春游")
+    custom.locator(".el-button--primary").click()
+    expect(form.locator(".label-row")).to_contain_text("春游")
+    save.click()
+    update = sandbox.held(page, "PUT", "/api/profile")
+    assert update.request.post_data_json == {"nickname": "小禾", "avatar": "", "birthday": None, "gender": 0}
+    assert save.is_disabled()
+    reply(update, {"id": 73001, **update.request.post_data_json})
+    label = sandbox.held(page, "PUT", "/api/profile/label")
+    assert label.request.post_data_json == {"label": "春游", "color": "#C9807A"}
+    label.fulfill(json={"code": 500, "message": "QA offline", "data": None})
+    expect(page.locator(".el-message--warning").filter(has_text="身份标签未保存")).to_be_visible()
+    expect(name).to_have_value("小禾")
+    expect(form.locator(".label-row")).to_contain_text("春游")
+
+
 def install(page, sandbox, expect):
     apple = sandbox.form in ("mac", "iphone", "ipad")
     link = page.locator('.login-links a[href="/app"]')
@@ -640,7 +729,7 @@ def run(args):
         raise ValueError("未知设备")
     checks = {"blog-edit": blog, "diary-edit": diary, "diary-book": diary_book, "book-new": entry, "wish-shopping": wish, "cinema-item": cinema,
               "share": share, "games-flash": flash, "mindmap-edit": mindmap, "health-shared": health_share,
-              "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d, "app": install}
+              "tools-light-lab": light_lab, "cascade": cascade, "item": floor_plan, "games-mahjong3d": mahjong3d, "app": install, "settings-profile": profile}
     labels = args.pages.split(",") if args.pages else list(checks)
     if not set(labels) <= set(checks):
         raise ValueError("未定义的交互用例")

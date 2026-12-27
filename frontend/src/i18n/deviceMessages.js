@@ -1,4 +1,13 @@
 const pairs = {
+  photoCropFailed: ['无法裁剪这张图片，请重新选择。', 'Couldn’t crop this image. Choose a different one.'],
+  nicknameLength: ['昵称需要 1 至 50 个字符', 'Use 1 to 50 characters for the display name.'],
+  labelLength: ['身份标签最多 20 个字符', 'Use up to 20 characters for the family label.'],
+  profileReadFailed: ['个人资料加载失败，请重新加载后再编辑。', 'Couldn’t load your profile. Reload it to edit.'],
+  labelReadFailed: [
+    '暂时无法读取本家庭的身份标签，其他资料仍可保存。',
+    'Couldn’t load the family label. Other profile details can still be saved.',
+  ],
+  profileLabelUnsaved: ['资料已保存，身份标签未保存。请重试。', 'Profile saved. The family label was not saved. Please try again.'],
   iosHome: ['打开家庭首页', 'Open your family home'],
   iosHomeHint: [
     '用 Safari 打开家庭首页，轻点「共享」，选择「添加到主屏幕」。',
