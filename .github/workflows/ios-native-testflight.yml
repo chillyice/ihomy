@@ -1,193 +1,174 @@
 name: iOS Native TestFlight
-
-# Manual-only: builds the SwiftUI client, signs with the Apple Distribution
-# certificate and App Store Connect API key at export. Only an explicit upload
-# request sends it to TestFlight.
+run-name: Check TestFlight 19.34 (10) and the existing internal group
 on:
   workflow_dispatch:
     inputs:
       upload:
-        description: "Upload to App Store Connect / TestFlight (false exports an IPA artifact only)"
-        required: false
-        default: false
+        description: "No uploads, existing internal group and 19.34 build 10 only"
         type: boolean
+        default: false
       build_number:
-        description: "CFBundleVersion override (digits only); defaults to github.run_number"
-        required: false
-        default: ""
+        description: "Leave blank to inspect. Enter 10 to associate only 19.34 (10) with the verified internal group."
         type: string
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ios-native-testflight-${{ github.ref }}
-  cancel-in-progress: false
-
+        default: ""
+permissions: {}
 jobs:
-  testflight:
-    runs-on: macos-26-intel
-    timeout-minutes: 240
+  status:
+    if: github.repository == 'chillyice/ihomy' && github.ref == 'refs/heads/verify/ios-status-v19.34-20261228' && !inputs.upload && (inputs.build_number == '10' || inputs.build_number == '') && github.actor == 'chillyice' && github.triggering_actor == 'chillyice' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - name: Check signing secrets
+      - name: Verify Apple processing and share only with the existing account holder group when requested
         env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASSIGN_BUILD: ${{ inputs.build_number == '10' && 'yes' || 'no' }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
-          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
         run: |
-          set -euo pipefail
-          missing=0
-          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 IOS_DIST_CERT_P12 IOS_DIST_CERT_PASSWORD; do
-            if [ -z "${!name:-}" ]; then
-              echo "::error::Missing repository secret: $name"
-              missing=1
-            fi
-          done
-          exit "$missing"
-      - name: Verify marketing version matches VERSION
-        run: |
-          set -euo pipefail
-          expected="$(tr -d '\r\n' < VERSION)"
-          expected="${expected#V}"
-          actual="$(sed -n 's/^MARKETING_VERSION = //p' frontend/ios-native/Config/App.xcconfig | tr -d '\r\n')"
-          echo "VERSION=$expected xcconfig=$actual"
-          test "$expected" = "$actual"
-      - name: Resolve build number
-        env:
-          BUILD_NUMBER_INPUT: ${{ inputs.build_number }}
-        run: |
-          set -euo pipefail
-          build_number="${BUILD_NUMBER_INPUT:-${{ github.run_number }}}"
-          case "$build_number" in
-            ''|*[!0-9]*) echo "::error::build_number must contain digits only"; exit 1 ;;
-          esac
-          echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
-          echo "Build number: $build_number"
-      - name: Install XcodeGen
-        run: bash frontend/ios-native/ci-xcodegen.sh
-      - name: Generate Xcode project
-        working-directory: frontend/ios-native
-        run: xcodegen generate
-      - name: Import distribution certificate and App Store Connect key
-        env:
-          IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
-          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          set -euo pipefail
-          signing_dir="$RUNNER_TEMP/ihomy-signing"
-          mkdir -p "$signing_dir"
-          chmod 700 "$signing_dir"
-          python3 - "$signing_dir/ihomy_dist.p12" <<'PY'
-          import base64, os, pathlib, sys
-          pathlib.Path(sys.argv[1]).write_bytes(base64.b64decode(os.environ["IOS_DIST_CERT_P12"].strip()))
-          PY
-          python3 - "$signing_dir/AuthKey.p8" <<'PY'
-          import base64, os, pathlib, sys
-          pathlib.Path(sys.argv[1]).write_bytes(base64.b64decode(os.environ["ASC_KEY_P8"].strip()))
-          PY
-          chmod 600 "$signing_dir/AuthKey.p8" "$signing_dir/ihomy_dist.p12"
-
-          keychain="$RUNNER_TEMP/ihomy-signing.keychain-db"
-          keychain_password="$(openssl rand -hex 24)"
-          security create-keychain -p "$keychain_password" "$keychain"
-          security set-keychain-settings -lut 3600 "$keychain"
-          security unlock-keychain -p "$keychain_password" "$keychain"
-          security import "$signing_dir/ihomy_dist.p12" -P "$IOS_DIST_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          security default-keychain -s "$keychain"
-          if ! security find-identity -v -p codesigning "$keychain" | grep -q "Apple Distribution"; then
-            echo "::error::No Apple Distribution signing identity found in the imported p12"
-            security find-identity -v -p codesigning "$keychain"
-            exit 1
-          fi
-          echo "Signing identity imported."
-      - name: Archive, export and upload
-        working-directory: frontend/ios-native
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          UPLOAD_TO_TESTFLIGHT: ${{ inputs.upload }}
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/Ihomy.xcarchive"
-          export_dir="$RUNNER_TEMP/export"
-          rm -rf "$archive" "$export_dir"
-          auth_key="$RUNNER_TEMP/ihomy-signing/AuthKey.p8"
-
-          xcodebuild -version
-          # Each runner has a new keychain. Preserve the App Group entitlements
-          # without creating a development certificate on every archive.
-          # Xcode handles distribution signing and profiles at export.
-          xcodebuild \
-            -project IhomyNative.xcodeproj -scheme Ihomy -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$archive" \
-            CODE_SIGN_IDENTITY=- \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            CODE_SIGN_STYLE=Automatic \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            archive
-
-          destination="export"
-          if [ "$UPLOAD_TO_TESTFLIGHT" = "true" ]; then destination="upload"; fi
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key>
-            <string>app-store-connect</string>
-            <key>destination</key>
-            <string>${destination}</string>
-            <key>signingStyle</key>
-            <string>automatic</string>
-            <key>teamID</key>
-            <string>${APPLE_TEAM_ID}</string>
-            <key>manageAppVersionAndBuildNumber</key>
-            <false/>
-            <key>uploadSymbols</key>
-            <true/>
-            <key>stripSwiftSymbols</key>
-            <true/>
-          </dict>
-          </plist>
-          PLIST
-
-          xcodebuild -allowProvisioningUpdates \
-            -authenticationKeyPath "$auth_key" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            -exportArchive -archivePath "$archive" -exportPath "$export_dir" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
-      - name: Verify the exported application and extensions
-        if: ${{ inputs.upload == false }}
-        working-directory: frontend/ios-native
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set -euo pipefail
-          version="$(tr -d '[:space:]' < ../../VERSION)"
-          python3 verify-distribution.py "$RUNNER_TEMP/export" "$APPLE_TEAM_ID" "${version#V}" "$BUILD_NUMBER"
-      - name: Upload exported IPA
-        if: ${{ inputs.upload == false }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: ihomy-native-ios-${{ inputs.build_number || github.run_number }}
-          path: ${{ runner.temp }}/export/*.ipa
-          if-no-files-found: error
-          retention-days: 7
-      - name: Remove temporary keychain
-        if: always()
-        run: |
-          security delete-keychain "$RUNNER_TEMP/ihomy-signing.keychain-db" >/dev/null 2>&1 || true
-          rm -rf "$RUNNER_TEMP/ihomy-signing"
+          node <<'NODE'
+          'use strict';
+          const { sign,createPrivateKey }=require('node:crypto')
+          const {ASC_KEY_P8:p8,ASC_ISSUER_ID:iss,ASC_KEY_ID:kid}=process.env
+          if(!p8||!iss||!kid)throw Error('Missing signing material')
+          const key=createPrivateKey(Buffer.from(p8.trim(),'base64'))
+          const enc=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url')
+          function authorization(){
+            const now=Math.floor(Date.now()/1000)
+            const data=enc({alg:'ES256',kid,typ:'JWT'})+'.'+enc({iss,iat:now-5,exp:now+120,aud:'appstoreconnect-v1'})
+            const signature=sign('sha256',Buffer.from(data),{key,dsaEncoding:'ieee-p1363'}).toString('base64url')
+            return 'Bearer '+data+'.'+signature
+          }
+          const id=s=>{if(!/^[a-zA-Z0-9-]+$/.test(s))throw Error('bad id');return s}
+          const state=s=>/^[A-Z_]{1,65}$/.test(s)?s:'UNKNOWN'
+          async function get(path,params={}){
+            const res=await fetch('https://api.appstoreconnect.apple.com/v1/'+path+'?'+new URLSearchParams(params),{
+              method:'GET',redirect:'error',signal:AbortSignal.timeout(16000),headers:{Authorization:authorization(),Accept:'application/json'}})
+            if(!res.ok)throw Error('HTTP '+res.status)
+            return res.json()
+          }
+          let stage='CHECK_APP'
+          const record=(...parts)=>console.log('ASC_RESULT '+parts.join(' '))
+          async function check(){
+            const a=await get('apps',{'filter[bundleId]':'top.ihomy.app','fields[apps]':'bundleId',limit:2})
+            const app=a.data.find(row=>row.attributes.bundleId==='top.ihomy.app')
+            if(!app)throw Error('wrong app')
+            const appId=id(app.id)
+            if(!/^\d+$/.test(appId))throw Error('unexpected app')
+            console.log('ASC_RESULT APP '+appId)
+            if(appId!=='6851974382')throw Error('wrong app')
+            stage='CHECK_BUILD'
+            const version='19.34', number='10'
+            const associate=process.env.ASSIGN_BUILD==='yes'
+            const find=async(version,number)=>{
+              const b=await get('builds',{'filter[app]':appId,'filter[version]':number,include:'preReleaseVersion',limit:50})
+              const matches=b.data.filter(row=>row.attributes.version===number&&(b.included||[]).some(pre=>pre.id===row.relationships?.preReleaseVersion?.data?.id&&pre.attributes.version===version&&pre.attributes.platform==='IOS'))
+              if(b.links?.next||matches.length>1)throw Error('ambiguous build')
+              return matches[0]
+            }
+            const details=async build=>{
+              const r=await get('buildBetaDetails',{'filter[build]':id(build),'fields[buildBetaDetails]':'internalBuildState,externalBuildState',limit:1})
+              return r.data[0]?.attributes
+            }
+            const usable=(row,detail)=>row?.attributes?.processingState==='VALID'&&row?.attributes?.expired===false&&['READY_FOR_BETA_TESTING','IN_BETA_TESTING'].includes(detail?.internalBuildState)
+            const pause=ms=>new Promise(r=>setTimeout(r,ms))
+            let row,detail
+            for(let attempt=0;attempt<(associate?19:1);attempt++){
+              if(attempt)await pause(30000)
+              row=await find(version,number)
+              if(!row){record('BUILD',version,number,'NOT_FOUND');continue}
+              record('BUILD',version,number,state(row.attributes.processingState),row.attributes.expired?'EXPIRED':'CURRENT')
+              if(['FAILED','INVALID'].includes(row.attributes.processingState)||row.attributes.expired)throw Error('failed upload')
+              if(row.attributes.processingState!=='VALID')continue
+              detail=await details(row.id)
+              record('INTERNAL',state(detail?.internalBuildState),'EXTERNAL',state(detail?.externalBuildState))
+              if(usable(row,detail)||!associate||detail?.internalBuildState==='MISSING_EXPORT_COMPLIANCE')break
+            }
+            if(associate&&!usable(row,detail))throw Error('not ready')
+            stage='PREVIOUS_BUILD'
+            const original=await find('19.31','9')
+            if(!original)throw Error('original build missing')
+            const anchor=id(original.id)
+            stage='TARGET_GROUP'
+            const listGroups=async()=>get('apps/'+appId+'/betaGroups',{'fields[betaGroups]':'name,isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled',limit:200})
+            const existing=await listGroups()
+            if(existing.links?.next)throw Error('group list truncated')
+            record('INTERNAL_GROUPS',existing.data.filter(g=>g.attributes.isInternalGroup).length,'AUTOMATIC',existing.data.filter(g=>g.attributes.isInternalGroup&&g.attributes.hasAccessToAllBuilds).length)
+            const safe=g=>g?.attributes?.isInternalGroup===true&&g.attributes.hasAccessToAllBuilds===false&&!g.attributes.publicLinkEnabled
+            const linked=async g=>{
+              const r=await get('betaGroups/'+id(g.id)+'/relationships/builds',{limit:200})
+              if(r.links?.next)throw Error('group builds truncated')
+              return r.data.map(x=>id(x.id))
+            }
+            const scoped=[]
+            for(const g of existing.data.filter(safe).slice(0,20)){
+              const refs=await linked(g)
+              if(refs.includes(anchor))scoped.push(g)
+            }
+            const named=scoped.filter(g=>g.attributes.name==='ihomy 19.31 (9)')
+            const group=named.length===1?named[0]:scoped.length===1?scoped[0]:null
+            if(!group)throw Error('no unique original group')
+            const gid=id(group.id), base='betaGroups/'+gid
+            record('INTERNAL_GROUP','NONPUBLIC','MANUAL','PREVIOUS_BUILD_PRESENT')
+            stage='ACCOUNT_HOLDER'
+            const fields={'fields[users]':'username,roles'}
+            let users
+            try{users=await get('users',{...fields,'filter[roles]':'ACCOUNT_HOLDER',limit:2})}
+            catch(e){if(e.message!=='HTTP 400')throw e}
+            if(!users||!users.data.length)users=await get('users',{...fields,limit:200})
+            const holders=users.data.filter(row=>row.attributes?.roles?.includes('ACCOUNT_HOLDER'))
+            if(holders.length!==1||users.links?.next)throw Error('role')
+            const username=holders[0].attributes.username?.trim()
+            if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username))throw Error('holder')
+            const sameEmail=t=>t?.attributes?.email?.trim().toLowerCase()===username.toLowerCase()
+            record('UNIQUE_ACCOUNT_HOLDER','YES')
+            stage='MEMBERSHIP'
+            const members=async()=>{
+              const r=await get(base+'/betaTesters',{limit:100})
+              const matches=r.data.filter(sameEmail)
+              if(r.links?.next||matches.length>1)throw Error('members')
+              return {match:matches[0],count:r.data.length}
+            }
+            const verify=async()=>{
+              const list=await listGroups()
+              if(list.links?.next||!safe(list.data.find(g=>g.id===gid)))throw Error('group changed')
+              const refs=await linked(group)
+              if(!refs.includes(anchor))throw Error('previous build removed')
+              const {match,count}=await members()
+              if(!match||count!==1)throw Error('not account holder only')
+              let status=match.attributes.state
+              if(!status||status==='NOT_INVITED'){
+                const related=await get('betaTesters',{'filter[apps]':appId,'filter[id]':id(match.id),limit:1}).catch(()=>({data:[]}))
+                status=related.data.find(r=>r.id===match.id&&sameEmail(r))?.attributes?.state||status
+              }
+              record('ACCOUNT_HOLDER_ONLY','YES','MEMBERS',count,'STATE',state(status))
+              return Boolean(row&&refs.includes(id(row.id)))
+            }
+            stage='SCOPE'
+            const hasBuild=await verify()
+            record('ACCESS_BEFORE',hasBuild?'YES':'NO')
+            if(!associate)return
+            if(!hasBuild){
+              stage='ASSIGN_SINGLE_BUILD'
+              const current=await find(version,number)
+              if(!current||id(current.id)!==id(row.id)||!usable(current,await details(current.id)))throw Error('build changed')
+              if(!await verify()){
+                const res=await fetch('https://api.appstoreconnect.apple.com/v1/'+base+'/relationships/builds',{
+                  method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+                  headers:{Authorization:authorization(),Accept:'application/json','Content-Type':'application/json'},
+                  body:JSON.stringify({data:[{type:'builds',id:id(row.id)}]})})
+                record('ASSIGN_SINGLE_BUILD',res.status)
+                if(!res.ok&&res.status!==409)throw Error('HTTP '+res.status)
+              }
+            }
+            stage='VERIFY_ACCESS'
+            for(const ms of [0,3000,7000,15000,30000]){
+              if(ms)await pause(ms)
+              if(!await verify())continue
+              const d=await details(row.id)
+              record('ACCESS_AFTER','YES','BUILD',version,number,'INTERNAL',state(d?.internalBuildState))
+              if(d?.internalBuildState==='IN_BETA_TESTING')return
+            }
+            throw Error('internal state pending')
+          }
+          check().catch(e=>{record('FAILED',stage,/^HTTP \d{3}$/.test(e.message)?e.message:'CHECK');process.exitCode=1})
+          NODE
