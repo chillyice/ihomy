@@ -2,7 +2,16 @@
   <div class="page" v-loading="loading">
     <Breadcrumb :items="[{ label: $t('kitchen.title'), to: '/kitchen' }, { label: $t('kitchen.recipeDetail') }]" />
 
-    <div v-if="recipe" class="recipe-content">
+    <div v-if="recipe" ref="detail" class="recipe-content" @play.capture="solo">
+      <RecipeFollow
+        v-if="following !== null && steps.length"
+        :name="recipe.name"
+        :steps="steps"
+        :start="following"
+        :ingredients="ingredients"
+        :equipment="equipment"
+        @close="following = null"
+      />
       <!-- 顶部:封面 + 基础信息 -->
       <div class="recipe-header paper-surface">
         <div class="cover-wrap">
@@ -31,6 +40,11 @@
           <div v-if="recipe.authorName" class="author">
             <el-icon><User /></el-icon>
             {{ $t('kitchen.author') }}: {{ recipe.authorName }}
+          </div>
+          <div v-if="steps.length" class="start">
+            <el-button type="primary" size="large" @click="follow(0)"
+              ><el-icon><VideoPlay /></el-icon>{{ $t('kitchen.guide.start') }}</el-button
+            >
           </div>
           <div v-if="canEdit" class="actions">
             <el-button size="small" @click="$router.push(`/kitchen/recipe/${recipe.id}/edit`)">
@@ -82,11 +96,46 @@
           </h2>
           <div class="step-list">
             <div v-for="(st, i) in steps" :key="i" class="step-item">
-              <div class="step-num">{{ i + 1 }}</div>
+              <button
+                type="button"
+                class="step-num"
+                :aria-label="$t('kitchen.guide.start') + ' ' + $t('kitchen.guide.step', { n: i + 1 })"
+                @click="follow(i)"
+              >
+                {{ i + 1 }}
+              </button>
               <div class="step-body glass">
+                <div v-if="st.heat || st.timer_seconds || st.ingredients.length" class="step-guide">
+                  <b v-if="st.heat">{{ $t('kitchen.guide.' + st.heat) }}</b>
+                  <span v-for="(item, j) in st.ingredients" :key="j">{{ item.name }} {{ item.quantity }}{{ item.unit }}</span>
+                  <el-button v-if="st.timer_seconds" text @click="follow(i)"
+                    ><el-icon><Timer /></el-icon>{{ clockText(st.timer_seconds) }}</el-button
+                  >
+                </div>
                 <p v-if="st.content" class="step-content">{{ st.content }}</p>
-                <img v-if="st.image_url" :src="st.image_url" class="step-media step-image" loading="lazy" alt="" />
-                <video v-if="st.video_url" :src="st.video_url" class="step-media step-video" controls />
+                <img
+                  v-if="st.image_url"
+                  :src="assetUrl(st.image_url)"
+                  class="step-media step-image"
+                  loading="lazy"
+                  :alt="$t('kitchen.guide.stepImage', { n: i + 1 })"
+                />
+                <video
+                  v-if="st.video_url"
+                  :src="assetUrl(st.video_url)"
+                  class="step-media step-video"
+                  controls
+                  preload="metadata"
+                  playsinline
+                />
+                <audio
+                  v-if="st.audio_url"
+                  :src="assetUrl(st.audio_url)"
+                  class="step-media"
+                  controls
+                  preload="none"
+                  :aria-label="$t('kitchen.guide.audio')"
+                />
               </div>
             </div>
           </div>
@@ -99,14 +148,16 @@
 </template>
 
 <script setup>
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, computed, ref, onMounted } from 'vue'
+import { recipeRows, recipeStep, hasStep, asIngredient, clockText } from './recipeSteps'
+import { assetUrl } from '@/utils/assetUrl'
+const RecipeFollow = defineAsyncComponent(() => import('./RecipeFollow.vue'))
 import { isNativeApp } from '@/utils/platform'
 const KitchenTimer = defineAsyncComponent(() => import('./KitchenTimer.vue'))
-import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import { Bowl, User, Edit, Delete, Goods, Box, Cpu, List } from '@element-plus/icons-vue'
+import { Bowl, User, Edit, Delete, Goods, Box, Cpu, List, Timer, VideoPlay } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import { kitchenApi } from '@/api'
 import { dictText } from '@/utils/dict'
@@ -120,22 +171,24 @@ const userStore = useUserStore()
 const recipe = ref(null)
 const loading = ref(false)
 
-const parseJson = (s, fallback) => {
-  if (!s) return fallback
-  try {
-    return JSON.parse(s)
-  } catch (e) {
-    return fallback
-  }
+const detail = ref(null)
+const following = ref(null)
+function solo(event) {
+  detail.value?.querySelectorAll('audio,video').forEach((el) => {
+    if (el !== event?.target) el.pause()
+  })
 }
-
-const ingredients = computed(() => parseJson(recipe.value?.ingredients, []))
-const equipment = computed(() => parseJson(recipe.value?.equipment, []))
-const steps = computed(() => parseJson(recipe.value?.steps, []))
+function follow(index) {
+  solo()
+  following.value = index
+}
+const ingredients = computed(() => recipeRows(recipe.value?.ingredients).map(asIngredient))
+const equipment = computed(() => recipeRows(recipe.value?.equipment))
+const steps = computed(() => recipeRows(recipe.value?.steps).map(recipeStep).filter(hasStep))
 
 const canEdit = computed(() => {
   if (!recipe.value || !userStore.isLoggedIn) return false
-  return userStore.isOwner || recipe.value.authorId === userStore.user?.id
+  return userStore.isOwner || recipe.value.authorId === userStore.userInfo?.id
 })
 
 const load = async () => {
@@ -222,6 +275,15 @@ onMounted(load)
   color: var(--color-text-secondary);
   margin-bottom: 12px;
 }
+.start {
+  margin: 14px 0;
+}
+.start .el-button {
+  min-width: 160px;
+  min-height: 50px;
+  gap: 6px;
+  font-size: 17px;
+}
 .actions {
   display: flex;
   gap: 8px;
@@ -305,9 +367,11 @@ onMounted(load)
   gap: 14px;
 }
 .step-num {
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
+  border: none;
+  cursor: pointer;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--el-color-primary, #409eff);
   color: var(--color-brand-text);
@@ -317,8 +381,26 @@ onMounted(load)
   font-weight: 600;
   font-size: 14px;
 }
+.step-guide {
+  display: flex;
+  align-items: center;
+  gap: 7px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  color: var(--leaf-ink);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.step-guide b {
+  color: var(--color-accent);
+}
+.step-guide .el-button {
+  font-variant-numeric: tabular-nums;
+  gap: 6px;
+}
 .step-body {
   flex: 1;
+  min-width: 0;
   padding: 14px 18px;
   border-radius: 12px;
   background: var(--el-bg-color, rgba(255, 255, 255, 0.6));
@@ -326,8 +408,10 @@ onMounted(load)
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
 .step-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: 17px;
   line-height: 1.6;
   color: var(--color-text);
 }
@@ -357,7 +441,25 @@ onMounted(load)
     flex: 0 0 auto;
   }
   .cover {
-    height: 200px;
+    height: 170px;
+  }
+  .recipe-header {
+    gap: 12px;
+  }
+  .step-item {
+    gap: 6px;
+  }
+  .step-body {
+    padding: 12px;
+  }
+  .start .el-button {
+    width: 100%;
+  }
+  .step-media {
+    width: 100%;
+  }
+  .step-image {
+    object-fit: contain;
   }
 }
 

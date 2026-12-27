@@ -192,11 +192,32 @@ struct RouteDestination: View {
     }
 }
 
+/// 子页向手机页头报告编辑状态。返回和首页都要先处理还没保存的修改。
+struct MobileDraftPreference: PreferenceKey {
+    enum Status { case clean, edited, saving }
+    static let defaultValue = Status.clean
+    static func reduce(value: inout Status, nextValue: () -> Status) {
+        value = nextValue()
+    }
+}
+
 /// 手机壳子页导航栏样式:对应 Web `MobileHeader.vue`。
 /// 游戏沉浸路由收起导航栏(由外壳提供左上角浮动返回按钮)。
 private struct MobileDestinationChrome: ViewModifier {
     @Environment(AppEnvironment.self) private var env
     let route: NativeRoute
+    @State private var draftStatus = MobileDraftPreference.defaultValue
+    @State private var confirmingExit = false
+    @State private var exitToHome = false
+
+    private func deferExit(home: Bool) -> Bool {
+        if draftStatus == .clean { return false }
+        if draftStatus == .edited {
+            exitToHome = home
+            confirmingExit = true
+        }
+        return true
+    }
 
     func body(content: Content) -> some View {
         let path = env.hostedPath ?? route.mobileWebPath
@@ -229,9 +250,17 @@ private struct MobileDestinationChrome: ViewModifier {
                 .toolbar(standalone ? .hidden : .automatic, for: .tabBar)
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationBarBackButtonHidden(true)
+                .onPreferenceChange(MobileDraftPreference.self) { draftStatus = $0 }
+                .alert("放弃本次修改？", isPresented: $confirmingExit) {
+                    Button("继续编辑", role: .cancel) {}
+                    Button("放弃修改", role: .destructive) {
+                        if exitToHome { env.router.goHome() } else { env.router.popMobile() }
+                    }
+                }
                 .toolbar {
                     ToolbarItemGroup(placement: .topBarLeading) {
                         Button {
+                            if deferExit(home: false) { return }
                             if env.hostedBack?() != true { env.router.popMobile() }
                         } label: {
                             Image(systemName: "arrow.left")
@@ -240,6 +269,7 @@ private struct MobileDestinationChrome: ViewModifier {
                         }
                         .accessibilityLabel("返回")
                         Button {
+                            if deferExit(home: true) { return }
                             env.router.openMobile(nil)
                         } label: {
                             Image(systemName: "house.fill")

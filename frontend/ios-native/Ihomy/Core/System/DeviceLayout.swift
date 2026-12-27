@@ -12,7 +12,18 @@ final class DeviceLayoutStore {
     private(set) var idiom: UIUserInterfaceIdiom = UIDevice.current.userInterfaceIdiom
 
     var isPhone: Bool { idiom == .phone }
-    var isMobileLayout: Bool { isPhone || size.width <= 768 }
+    // iPad 旋转或分屏时仍更新 size 供内容排版，编辑/跟做结束后再切换导航栈。
+    private var recipeShell: (owner: UUID, mobile: Bool)?
+    var isMobileLayout: Bool { recipeShell?.mobile ?? (isPhone || size.width <= 768) }
+
+    func holdRecipeShell(_ owner: UUID) {
+        recipeShell = (owner, isMobileLayout)
+    }
+
+    func releaseRecipeShell(_ owner: UUID) {
+        if recipeShell?.owner == owner { recipeShell = nil }
+    }
+
     var isDesktopLayout: Bool { !isMobileLayout }
     var isLandscape: Bool { size.width > size.height }
     /// Web `isWide`:宽 ≥ 900 且屏幕短边 ≥ 600(平板 / PC);手机短边不足 600。

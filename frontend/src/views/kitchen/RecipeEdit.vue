@@ -4,7 +4,10 @@
       :items="[{ label: $t('kitchen.title'), to: '/kitchen' }, { label: isEdit ? $t('kitchen.editRecipe') : $t('kitchen.addRecipe') }]"
     />
 
-    <div class="form-wrap">
+    <el-empty v-if="loadError" :description="$t('kitchen.guide.loadFailed')"
+      ><el-button @click="load">{{ $t('kitchen.guide.retry') }}</el-button></el-empty
+    >
+    <div v-else class="form-wrap">
       <!-- 基础信息 -->
       <div class="form-section">
         <el-form label-position="top">
@@ -47,7 +50,7 @@
         </el-form>
       </div>
 
-      <!-- 素材 -->
+      <!-- 用料 -->
       <div class="form-section">
         <div class="section-header paper-heading">
           <h2>{{ $t('kitchen.ingredients') }}</h2>
@@ -65,7 +68,7 @@
         </div>
       </div>
 
-      <!-- 设备 -->
+      <!-- 厨具 -->
       <div class="form-section">
         <div class="section-header paper-heading">
           <h2>{{ $t('kitchen.equipment') }}</h2>
@@ -81,62 +84,50 @@
         </div>
       </div>
 
-      <!-- 步骤 -->
-      <div class="form-section">
-        <div class="section-header paper-heading">
-          <h2>{{ $t('kitchen.steps') }}</h2>
-          <el-button size="small" @click="addStep">
-            <el-icon><Plus /></el-icon> {{ $t('kitchen.addStep') }}
-          </el-button>
-        </div>
-        <div v-for="(st, i) in form.steps" :key="i" class="step-item-edit">
-          <div class="step-num">{{ i + 1 }}</div>
-          <div class="step-body-edit">
-            <el-input v-model="st.content" type="textarea" :rows="2" :placeholder="$t('kitchen.stepContent')" />
-            <div class="step-media-edit">
-              <div class="media-up">
-                <div class="media-label">{{ $t('kitchen.stepImage') }}</div>
-                <el-upload :show-file-list="false" :before-upload="(f) => uploadStepFile(f, i, 'image_url')" accept="image/*">
-                  <img v-if="st.image_url" :src="st.image_url" class="step-preview" alt="" />
-                  <el-button v-else size="small">+ {{ $t('kitchen.stepImage') }}</el-button>
-                </el-upload>
-              </div>
-              <div class="media-up">
-                <div class="media-label">{{ $t('kitchen.stepVideo') }}</div>
-                <el-upload :show-file-list="false" :before-upload="(f) => uploadStepFile(f, i, 'video_url')" accept="video/*">
-                  <video v-if="st.video_url" :src="st.video_url" class="step-preview" />
-                  <el-button v-else size="small">+ {{ $t('kitchen.stepVideo') }}</el-button>
-                </el-upload>
-              </div>
-            </div>
-          </div>
-          <el-button type="danger" circle size="small" @click="form.steps.splice(i, 1)">
-            <el-icon><Close /></el-icon>
-          </el-button>
-        </div>
-      </div>
+      <section class="form-section steps">
+        <h2 class="section-label">{{ $t('kitchen.steps') }}</h2>
+        <RecipeStepEditor
+          v-for="(step, i) in form.steps"
+          :key="stepId(step)"
+          v-model="form.steps[i]"
+          :number="i + 1"
+          :ingredients="form.ingredients"
+          @remove="removeStep(step)"
+          @busy="(yes) => trackUpload(step, yes)"
+        />
+        <el-button ref="addButton" class="add-step" plain :disabled="saving" @click="addStep">
+          <el-icon><Plus /></el-icon>{{ $t('kitchen.addStep') }}
+        </el-button>
+      </section>
 
       <!-- 提交 -->
       <div class="form-actions">
         <el-button @click="navigateBack(router)">{{ $t('kitchen.cancel') }}</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">{{ $t('kitchen.save') }}</el-button>
+        <el-button type="primary" :loading="saving" :disabled="pending.size > 0 || loading" @click="onSave">{{
+          pending.size ? $t('kitchen.guide.uploading') : $t('kitchen.save')
+        }}</el-button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, reactive, computed, onMounted, onScopeDispose, inject, nextTick } from 'vue'
+import RecipeStepEditor from './RecipeStepEditor.vue'
+import { recipeRows, recipeStep, asIngredient, hasStep, savedSteps } from './recipeSteps'
+import { localFilePath } from '@/utils/assetUrl'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Close } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import { kitchenApi, fileApi } from '@/api'
 import { dictText } from '@/utils/dict'
 
 const { t: $t } = useI18n()
+const releaseShell = inject('holdRecipeShell', null)?.()
+if (releaseShell) onScopeDispose(releaseShell)
 
 const route = useRoute()
 const router = useRouter()
@@ -157,30 +148,56 @@ const form = reactive({
   description: '',
   ingredients: [],
   equipment: [],
-  steps: [],
+  steps: [recipeStep()],
 })
-
+const loadError = ref(false)
+const pending = reactive(new Set())
+const addButton = ref(null)
+const stepIds = new WeakMap()
+let seq = 0
+let baseline = JSON.stringify(form)
+let saved = false
+function stepId(step) {
+  if (!stepIds.has(step)) stepIds.set(step, ++seq)
+  return stepIds.get(step)
+}
+function trackUpload(step, yes) {
+  if (yes) pending.add(step)
+  else pending.delete(step)
+}
 const addIngredient = () => form.ingredients.push({ name: '', quantity: '', unit: '' })
 const addEquipment = () => form.equipment.push({ name: '' })
-const addStep = () => form.steps.push({ content: '', image_url: '', video_url: '' })
-
-// 上传封面:返回 false 阻止 el-upload 默认提交
+async function addStep() {
+  form.steps.push(recipeStep())
+  await nextTick()
+  addButton.value?.$el?.previousElementSibling?.scrollIntoView?.({ block: 'nearest' })
+}
+async function removeStep(step) {
+  const i = form.steps.indexOf(step)
+  if (i === -1 || pending.has(step)) return
+  if (hasStep(step)) {
+    try {
+      await ElMessageBox.confirm($t('kitchen.guide.deleteStep', { n: i + 1 }), { type: 'warning' })
+    } catch {
+      return
+    }
+  }
+  form.steps.splice(i, 1)
+}
 const uploadFile = async (file, field) => {
-  const data = await fileApi.upload(file)
-  form[field] = data.url
+  trackUpload(field, true)
+  try {
+    const data = await fileApi.upload(file)
+    form[field] = data.url
+  } finally {
+    trackUpload(field, false)
+  }
   return false
 }
-
-// 上传步骤媒体
-const uploadStepFile = async (file, idx, field) => {
-  const data = await fileApi.upload(file)
-  if (form.steps[idx]) form.steps[idx][field] = data.url
-  return false
-}
-
 const load = async () => {
   if (!isEdit.value) return
   loading.value = true
+  loadError.value = false
   try {
     const r = await kitchenApi.detail(route.params.id)
     form.name = r.name || ''
@@ -189,23 +206,28 @@ const load = async () => {
     form.category = r.category || 'HOT'
     form.flavor = r.flavor || ''
     form.description = r.description || ''
-    form.ingredients = parseJson(r.ingredients, [])
-    form.equipment = parseJson(r.equipment, [])
-    form.steps = parseJson(r.steps, [])
-  } catch (e) {}
-  loading.value = false
-}
-
-const parseJson = (s, fallback) => {
-  if (!s) return Array.isArray(fallback) ? [...fallback] : fallback
-  try {
-    return JSON.parse(s)
-  } catch (e) {
-    return Array.isArray(fallback) ? [...fallback] : fallback
+    form.ingredients = recipeRows(r.ingredients).map(asIngredient)
+    form.equipment = recipeRows(r.equipment)
+    form.steps = recipeRows(r.steps).map(recipeStep)
+    if (!form.steps.length) form.steps.push(recipeStep())
+    baseline = JSON.stringify(form)
+  } catch {
+    loadError.value = true
+  } finally {
+    loading.value = false
   }
 }
+onBeforeRouteLeave(async () => {
+  if (saved || (!pending.size && JSON.stringify(form) === baseline)) return
+  try {
+    await ElMessageBox.confirm($t('kitchen.guide.discard'), { type: 'warning' })
+  } catch {
+    return false
+  }
+})
 
 const onSave = async () => {
+  if (saving.value || pending.size || loading.value || loadError.value) return
   if (!form.name.trim()) {
     ElMessage.warning($t('kitchen.nameRequired'))
     return
@@ -214,22 +236,21 @@ const onSave = async () => {
   try {
     const payload = {
       name: form.name,
-      coverImage: form.coverImage,
+      coverImage: localFilePath(form.coverImage) || form.coverImage,
       cuisine: form.cuisine,
       category: form.category,
       flavor: form.flavor,
       description: form.description,
       ingredients: JSON.stringify(form.ingredients.filter((i) => i.name)),
       equipment: JSON.stringify(form.equipment.filter((e) => e.name)),
-      steps: JSON.stringify(form.steps.filter((s) => s.content || s.image_url || s.video_url)),
+      stepVersion: 2,
+      steps: savedSteps(form.steps),
     }
-    if (isEdit.value) {
-      await kitchenApi.update(route.params.id, payload)
-    } else {
-      await kitchenApi.create(payload)
-    }
+    const result = isEdit.value ? await kitchenApi.update(route.params.id, payload) : await kitchenApi.create(payload)
+    const id = isEdit.value ? route.params.id : result?.id
+    saved = true
     ElMessage.success($t('common.saved'))
-    router.push('/kitchen')
+    router.replace(id ? '/kitchen/recipe/' + id : '/kitchen')
   } catch (e) {}
   saving.value = false
 }
@@ -242,9 +263,8 @@ onMounted(load)
   margin-bottom: 32px;
   padding: 20px;
   border-radius: 16px;
-  background: var(--el-bg-color, rgba(255, 255, 255, 0.6));
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
 }
 
 .section-header {
@@ -273,43 +293,27 @@ onMounted(load)
   align-items: center;
 }
 
-.step-item-edit {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 14px;
-  align-items: flex-start;
+.add-step {
+  width: 100%;
+  min-height: 48px;
 }
-.step-num {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--el-color-primary, #409eff);
-  color: var(--color-brand-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: 600;
-  margin-top: 6px;
+.form-wrap {
+  padding-bottom: calc(68px + env(safe-area-inset-bottom));
 }
-.step-body-edit {
-  flex: 1;
+.steps .section-label {
+  margin-top: 0;
 }
-.step-media-edit {
-  display: flex;
-  gap: 16px;
-  margin-top: 10px;
+.form-wrap :deep(.el-textarea__inner) {
+  font-size: 16px;
+  line-height: 1.55;
 }
-.media-up {
-  flex: 1;
+.form-actions .el-button {
+  min-width: 100px;
+  min-height: 48px;
 }
-.media-label {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  margin-bottom: 4px;
+.row-item :deep(.el-input) {
+  min-width: 0;
 }
-
 .form-actions {
   display: flex;
   justify-content: flex-end;
@@ -324,31 +328,34 @@ onMounted(load)
   border-radius: 8px;
 }
 
-.step-preview {
-  max-width: 200px;
-  max-height: 140px;
-  object-fit: cover;
-  border-radius: 8px;
-  display: block;
-}
-
 @media (max-width: 700px) {
+  .form-section {
+    padding: 14px;
+    margin-bottom: 16px;
+  }
   .form-row-3 {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 10px;
   }
-  .step-media-edit {
-    flex-direction: column;
+  .form-row-3 > :last-child {
+    grid-column: span 2;
   }
-}
-
-html.dark:not(.warm-paper-page) .form-section {
-  background: rgba(40, 44, 52, 0.6);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-html.warm-paper-page .form-section {
-  background-color: var(--color-card);
-  border-color: var(--color-border);
-  backdrop-filter: none;
+  .form-actions {
+    justify-content: center;
+  }
+  .form-actions .el-button {
+    flex: 1;
+    margin: 0;
+  }
+  .row-item {
+    gap: 5px;
+  }
+  .row-item :deep(.el-button) {
+    min-height: 44px;
+    min-width: 36px;
+  }
+  .row-item :deep(.el-input:first-child) {
+    min-width: 30%;
+  }
 }
 </style>

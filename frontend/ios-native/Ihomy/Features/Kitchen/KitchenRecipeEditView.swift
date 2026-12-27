@@ -1,8 +1,7 @@
 import SwiftUI
 import PhotosUI
-import UniformTypeIdentifiers
 
-/// 新增/编辑菜谱:基础信息、封面、素材、设备与步骤(步骤图/视频上传)。
+/// 新增/编辑菜谱，按步骤记录用料、火候、计时及照片、视频和语音。
 /// 对应 Web `RecipeEdit.vue`。
 struct KitchenRecipeEditView: View {
     @Environment(AppEnvironment.self) private var env
@@ -18,7 +17,7 @@ struct KitchenRecipeEditView: View {
     @State private var summary = ""
     @State private var ingredients: [KitchenRecipeIngredient] = []
     @State private var equipment: [KitchenRecipeEquipment] = []
-    @State private var steps: [KitchenRecipeStep] = []
+    @State private var steps = [KitchenRecipeStep()]
 
     @State private var loading = false
     @State private var saving = false
@@ -26,11 +25,13 @@ struct KitchenRecipeEditView: View {
     @State private var loadedRecipe: KitchenRecipeDetail?
     @State private var coverUploading = false
     @State private var coverItem: PhotosPickerItem?
-    @State private var uploadingMediaKey: String?
-
-    @State private var showStepFileImporter = false
-    @State private var stepImportIndex = 0
-    @State private var stepImportField = "image_url"
+    private struct StepTarget: Identifiable { let id: Int }
+    @State private var target: StepTarget?
+    @State private var removal: StepTarget?
+    @State private var activeMedia: String?
+    @State private var layoutOwner = UUID()
+    @State private var baseline: KitchenRecipeDraft?
+    @State private var confirmDiscard = false
 
     @State private var didLoad = false
     @State private var revision = 0
@@ -39,9 +40,29 @@ struct KitchenRecipeEditView: View {
     private var isEdit: Bool { recipeId != nil }
     private var isCompact: Bool { env.layout.size.width <= 700 }
     private var isMobile: Bool { env.layout.isMobileLayout }
-    private var busy: Bool { saving || coverUploading || uploadingMediaKey != nil }
+    private var busy: Bool { saving || coverUploading || target != nil }
+    private var draft: KitchenRecipeDraft {
+        KitchenRecipeDraft(
+            name: name, coverImage: coverImage, cuisine: cuisine, category: category, flavor: flavor, description: summary,
+            ingredients: ingredients.filter { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+            equipment: equipment.filter { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+            steps: steps.filter(\.hasContent)
+        )
+    }
+    private var draftStatus: MobileDraftPreference.Status {
+        if saving { return .saving }
+        if coverUploading || (baseline != nil && baseline != draft) { return .edited }
+        return .clean
+    }
+    private func back() {
+        if !kitchenPopLast(env: env) { dismiss() }
+    }
+    private func cancel() {
+        if draftStatus == .clean { back() }
+        else if !saving { confirmDiscard = true }
+    }
 
-    var body: some View {
+    private var form: some View {
         let palette = self.palette
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -76,27 +97,59 @@ struct KitchenRecipeEditView: View {
             .frame(maxWidth: .infinity)
         }
         .ihomyPageBackground(palette)
+    }
+
+    @ToolbarContentBuilder
+    private func editorToolbar(_ status: MobileDraftPreference.Status) -> some ToolbarContent {
+        if !isMobile && status != .clean {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("返回") { cancel() }.disabled(saving)
+            }
+        }
+        if !loading && !loadFailed && (!isEdit || loadedRecipe?.canEdit(viewer: env.session.user?.id, owner: env.session.isOwner) == true) {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("保存") { Task { await onSave() } }.disabled(busy)
+            }
+        }
+    }
+
+    var body: some View {
+        let status = draftStatus
+        form
         .navigationTitle(isEdit ? "编辑菜谱" : "添加菜谱")
         .navigationBarTitleDisplayMode(.inline)
+        .preference(key: MobileDraftPreference.self, value: status)
+        .navigationBarBackButtonHidden(isMobile || status != .clean)
+        .toolbar { editorToolbar(status) }
+        .alert("放弃本次修改？", isPresented: $confirmDiscard) {
+            Button("继续编辑", role: .cancel) {}
+            Button("放弃修改", role: .destructive) { back() }
+        }
         .task {
             guard !didLoad else { return }
             didLoad = true
-            if isEdit { await load() }
+            if isEdit { await load() } else { baseline = draft }
         }
-        .fileImporter(
-            isPresented: $showStepFileImporter,
-            allowedContentTypes: stepImportField == "image_url" ? [.image] : [.movie, .video],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                guard let url = urls.first else { return }
-                let index = stepImportIndex
-                let field = stepImportField
-                Task { await uploadStepFile(url: url, index: index, field: field) }
-            case .failure(let error):
-                env.showMobileToast(error.localizedDescription, style: .error)
+        .onAppear { env.layout.holdRecipeShell(layoutOwner) }
+        .onDisappear {
+            activeMedia = nil
+            env.layout.releaseRecipeShell(layoutOwner)
+        }
+        .sheet(item: $target) { item in
+            if steps.indices.contains(item.id) {
+                KitchenRecipeStepTools(index: item.id, step: steps[item.id], ingredients: ingredients) { updated in
+                    if steps.indices.contains(item.id) { steps[item.id] = updated }
+                }
             }
+        }
+        .confirmationDialog("删除这一步和附加内容？", isPresented: Binding(
+            get: { removal != nil }, set: { if !$0 { removal = nil } }
+        ), titleVisibility: .visible, presenting: removal) { item in
+            Button("删除步骤", role: .destructive) {
+                activeMedia = nil
+                if steps.indices.contains(item.id) { steps.remove(at: item.id) }
+            }
+            Button("取消", role: .cancel) {}
         }
     }
 
@@ -246,11 +299,11 @@ struct KitchenRecipeEditView: View {
         .kitchenEditorSection(palette)
     }
 
-    // MARK: - 素材
+    // MARK: - 用料
 
     private func ingredientsSection(_ palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("素材", addLabel: "添加素材", palette: palette) {
+            sectionHeader("用料", addLabel: "添加用料", palette: palette) {
                 ingredients.append(KitchenRecipeIngredient())
             }
             ForEach(ingredients.indices, id: \.self) { index in
@@ -275,16 +328,16 @@ struct KitchenRecipeEditView: View {
         .kitchenEditorSection(palette)
     }
 
-    // MARK: - 设备
+    // MARK: - 厨具
 
     private func equipmentSection(_ palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("设备", addLabel: "添加设备", palette: palette) {
+            sectionHeader("厨具", addLabel: "添加厨具", palette: palette) {
                 equipment.append(KitchenRecipeEquipment())
             }
             ForEach(equipment.indices, id: \.self) { index in
                 HStack(spacing: 8) {
-                    TextField("设备名", text: $equipment[index].name)
+                    TextField("厨具名", text: $equipment[index].name)
                         .kitchenEditorInput(palette)
                         .frame(maxWidth: .infinity)
                     removeRowButton(palette) {
@@ -302,136 +355,72 @@ struct KitchenRecipeEditView: View {
 
     private func stepsSection(_ palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            sectionHeader("步骤", addLabel: "添加步骤", palette: palette) {
-                steps.append(KitchenRecipeStep())
-            }
+            Text("步骤").font(.headline).foregroundStyle(palette.text)
             ForEach(steps.indices, id: \.self) { index in
-                HStack(alignment: .top, spacing: 12) {
-                    Text("\(index + 1)")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(palette.brandText)
-                        .frame(width: 28, height: 28)
-                        .background(palette.brand, in: Circle())
-                        .padding(.top, 4)
-                    VStack(alignment: .leading, spacing: 10) {
-                        ZStack(alignment: .topLeading) {
-                            if steps[index].content.isEmpty {
-                                Text("步骤说明")
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(palette.textTertiary)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 10)
-                                    .allowsHitTesting(false)
-                            }
-                            TextEditor(text: $steps[index].content)
-                                .font(.system(size: 14))
-                                .foregroundStyle(palette.text)
-                                .scrollContentBackground(.hidden)
-                                .frame(minHeight: 64, maxHeight: 130)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 4)
-                        }
-                        .background(palette.backgroundSecondary.opacity(0.35), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .strokeBorder(palette.border, lineWidth: 1)
-                        )
-                        if isCompact {
-                            VStack(alignment: .leading, spacing: 10) {
-                                stepMediaCell(index: index, field: "image_url", label: "步骤图", palette: palette)
-                                stepMediaCell(index: index, field: "video_url", label: "步骤视频", palette: palette)
-                            }
-                        } else {
-                            HStack(alignment: .top, spacing: 16) {
-                                stepMediaCell(index: index, field: "image_url", label: "步骤图", palette: palette)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                stepMediaCell(index: index, field: "video_url", label: "步骤视频", palette: palette)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    removeRowButton(palette) {
-                        if !busy, steps.indices.contains(index) {
-                            steps.remove(at: index)
-                        }
-                    }
-                    .disabled(busy)
-                    .padding(.top, 4)
-                }
+                if index > 0 { Divider() }
+                stepEditor(index, palette)
             }
+            Button {
+                steps.append(KitchenRecipeStep())
+            } label: {
+                Label("添加步骤", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 34)
+            }
+            .buttonStyle(WarmGhostButtonStyle(palette: palette))
         }
         .kitchenEditorSection(palette)
     }
 
-    private func stepMediaCell(index: Int, field: String, label: String, palette: ThemePalette) -> some View {
-        let key = "\(index):\(field)"
-        let uploading = uploadingMediaKey == key
-        let value = field == "image_url" ? steps[index].image_url : steps[index].video_url
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-            Button {
-                stepImportIndex = index
-                stepImportField = field
-                showStepFileImporter = true
-            } label: {
-                if !value.isEmpty {
-                    ZStack {
-                        if field == "image_url" {
-                            RemoteImage(path: value, contentMode: .fill, thumbnail: false)
-                                .frame(maxWidth: 200)
-                                .frame(height: 140)
-                                .clipped()
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        } else {
-                            HStack(spacing: 6) {
-                                Image(systemName: "play.rectangle.fill")
-                                    .font(.system(size: 16))
-                                    .foregroundStyle(palette.brand)
-                                Text("步骤视频")
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(palette.text)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(palette.backgroundSecondary.opacity(0.45), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(palette.border, lineWidth: 1)
-                            )
-                        }
-                        if uploading {
-                            Color.black.opacity(0.32)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            ProgressView()
-                                .tint(.white)
-                        }
-                    }
-                } else {
-                    HStack(spacing: 4) {
-                        if uploading {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "plus")
-                        }
-                        Text(uploading ? "上传中…" : (field == "image_url" ? "步骤图" : "步骤视频"))
-                    }
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(palette.text)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(palette.backgroundSecondary.opacity(0.45), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(palette.border, lineWidth: 1)
-                    )
+    private func stepEditor(_ index: Int, _ palette: ThemePalette) -> some View {
+        let step = steps[index]
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("第 \(index + 1) 步").font(.headline).foregroundStyle(palette.text)
+                Spacer()
+                Button {
+                    if step.hasContent { removal = StepTarget(id: index) }
+                    else { steps.remove(at: index) }
+                } label: {
+                    Image(systemName: "trash").frame(width: 44, height: 44)
                 }
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityLabel("删除第 \(index + 1) 步")
             }
-            .buttonStyle(.plain)
-            .disabled(uploadingMediaKey != nil || coverUploading)
+            TextField("写做法，或直接用下方加号录制", text: $steps[index].content, axis: .vertical)
+                .lineLimit(2...8)
+                .kitchenEditorInput(palette)
+            KitchenStepNotes(step: step)
+            if !step.image_url.isEmpty {
+                RemoteImage(path: step.image_url, contentMode: .fit, thumbnail: false)
+                    .frame(maxWidth: .infinity).frame(height: 170).clipped()
+                removeMedia("照片", palette) { steps[index].image_url = "" }
+            }
+            if !step.video_url.isEmpty {
+                KitchenStepPlayback(path: step.video_url, video: true, active: $activeMedia, height: 190)
+                removeMedia("视频", palette) { steps[index].video_url = "" }
+            }
+            if !step.audio_url.isEmpty {
+                KitchenStepPlayback(path: step.audio_url, video: false, active: $activeMedia)
+                removeMedia("语音", palette) { steps[index].audio_url = "" }
+            }
+            Button {
+                activeMedia = nil
+                target = StepTarget(id: index)
+            } label: {
+                Label("录制或添加内容", systemImage: "plus.circle.fill")
+                    .frame(maxWidth: .infinity, minHeight: 34)
+            }
+            .buttonStyle(WarmGhostButtonStyle(palette: palette))
+            .accessibilityLabel("第 \(index + 1) 步，录制或添加内容")
         }
+    }
+
+    private func removeMedia(_ label: String, _ palette: ThemePalette, action: @escaping () -> Void) -> some View {
+        Button("移除\(label)") {
+            activeMedia = nil
+            action()
+        }
+        .foregroundStyle(palette.danger)
+        .frame(minHeight: 44)
     }
 
     // MARK: - 底部操作
@@ -439,9 +428,7 @@ struct KitchenRecipeEditView: View {
     private func footer(_ palette: ThemePalette) -> some View {
         HStack(spacing: 10) {
             Spacer(minLength: 0)
-            Button("取消") {
-                if !kitchenPopLast(env: env) { dismiss() }
-            }
+            Button("取消") { cancel() }
             .buttonStyle(WarmGhostButtonStyle(palette: palette))
             .disabled(saving)
             Button(saving ? "保存中…" : "保存") {
@@ -549,7 +536,8 @@ struct KitchenRecipeEditView: View {
             summary = r.description ?? ""
             ingredients = r.ingredientList
             equipment = r.equipmentList
-            steps = r.stepList
+            steps = r.stepList.isEmpty ? [KitchenRecipeStep()] : r.stepList
+            baseline = draft
             loading = false
         } catch {
             guard token == revision else { return }
@@ -570,31 +558,21 @@ struct KitchenRecipeEditView: View {
         }
         saving = true
         defer { saving = false }
-        let filteredIngredients = ingredients.filter { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        let filteredEquipment = equipment.filter { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        let filteredSteps = steps.filter {
-            !$0.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.image_url.isEmpty || !$0.video_url.isEmpty
-        }
-        let payload = KitchenRecipeSaveRequest(
-            name: name,
-            coverImage: coverImage,
-            cuisine: cuisine,
-            category: category,
-            flavor: flavor,
-            description: summary,
-            ingredients: kitchenEncodeJSONArray(filteredIngredients),
-            equipment: kitchenEncodeJSONArray(filteredEquipment),
-            steps: kitchenEncodeJSONArray(filteredSteps)
-        )
+        let payload = draft.request
         do {
+            let savedID: String?
             if let recipeId {
                 let encoded = recipeId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? recipeId
                 try await env.api.putVoid("/kitchen/recipe/\(encoded)", body: payload)
+                savedID = recipeId
             } else {
-                try await env.api.postVoid("/kitchen/recipe", body: payload)
+                let saved: KitchenRecipeBrief = try await env.api.post("/kitchen/recipe", body: payload)
+                savedID = saved.id > 0 ? String(saved.id) : nil
             }
             env.showMobileToast("已保存", style: .success)
-            if !kitchenPopToHome(env: env) {
+            if let savedID {
+                kitchenShowSavedRecipe(env: env, id: savedID)
+            } else if !kitchenPopToHome(env: env) {
                 dismiss()
             }
         } catch {
@@ -625,58 +603,6 @@ struct KitchenRecipeEditView: View {
         }
     }
 
-    @MainActor
-    private func uploadStepFile(url: URL, index: Int, field: String) async {
-        let key = "\(index):\(field)"
-        guard uploadingMediaKey == nil else { return }
-        uploadingMediaKey = key
-        defer { uploadingMediaKey = nil }
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer {
-            if scoped { url.stopAccessingSecurityScopedResource() }
-        }
-        do {
-            let data = try Data(contentsOf: url)
-            guard !data.isEmpty else {
-                env.showMobileToast("文件读取失败", style: .error)
-                return
-            }
-            let filename = url.lastPathComponent.isEmpty ? (field == "image_url" ? "step.jpg" : "step.mp4") : url.lastPathComponent
-            let file = MultipartFile(field: "file", filename: filename, mimeType: kitchenMimeType(filename), data: data)
-            let response: KitchenUploadResponse = try await env.api.upload("/file/upload", files: [file])
-            guard let uploaded = response.url, !uploaded.isEmpty else {
-                env.showMobileToast("上传失败", style: .error)
-                return
-            }
-            guard steps.indices.contains(index) else { return }
-            if field == "image_url" {
-                steps[index].image_url = uploaded
-            } else {
-                steps[index].video_url = uploaded
-            }
-        } catch {
-            env.showMobileToast(apiMessage(error), style: .error)
-        }
-    }
-}
-
-// MARK: - 样式与 MIME
-
-private func kitchenMimeType(_ filename: String) -> String {
-    switch (filename as NSString).pathExtension.lowercased() {
-    case "jpg", "jpeg": return "image/jpeg"
-    case "png": return "image/png"
-    case "gif": return "image/gif"
-    case "webp": return "image/webp"
-    case "heic": return "image/heic"
-    case "heif": return "image/heif"
-    case "mp4": return "video/mp4"
-    case "mov": return "video/quicktime"
-    case "m4v": return "video/x-m4v"
-    case "avi": return "video/x-msvideo"
-    case "mkv": return "video/x-matroska"
-    default: return "application/octet-stream"
-    }
 }
 
 private extension View {

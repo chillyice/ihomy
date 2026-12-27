@@ -23,6 +23,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 
@@ -45,6 +48,25 @@ public class FileService {
 
     @Value("${file.url-prefix}")
     private String urlPrefix;
+
+    private static final Set<String> RECIPE_MEDIA = Set.of(
+            "jpg", "jpeg", "png", "webp", "heic", "heif", "gif", "avif",
+            "mp4", "mov", "m4v", "webm", "3gp", "m4a", "aac", "wav", "mp3", "ogg");
+
+    /** 步骤媒体按当前家庭分目录，不暴露原始文件名，也不进入通用音乐库。 */
+    public String uploadRecipeMedia(MultipartFile file, Long familyId) {
+        if (familyId == null) throw new BizException(ResultCode.FORBIDDEN);
+        String name = file.getOriginalFilename();
+        String type = file.getContentType();
+        String ext = name == null || !name.contains(".") ? ""
+                : name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        if (file.isEmpty() || !RECIPE_MEDIA.contains(ext) || (type != null
+                && !type.startsWith("image/") && !type.startsWith("video/") && !type.startsWith("audio/")
+                && !"application/octet-stream".equals(type))) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请选择照片、视频或语音文件");
+        }
+        return saveTo(file, UUID.randomUUID() + "." + ext, "recipes", familyId.toString(), null);
+    }
 
     /** 通用上传:音乐按内容类型识别进 music/,其余按月分类进 files/ */
     public String upload(byte[] bytes, String originalName, String contentType) {

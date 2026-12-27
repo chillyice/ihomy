@@ -33,6 +33,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         String location = Paths.get(uploadDir).toAbsolutePath().toUri().toString();
+        // 共享手机/平板退出或切换家庭后，重新请求录制内容必须经过家庭鉴权。
+        String recipes = Paths.get(uploadDir, "recipes").toAbsolutePath().toUri().toString();
+        registry.addResourceHandler(urlPrefix + "/recipes/**")
+                .addResourceLocations(recipes.endsWith("/") ? recipes : recipes + "/")
+                .setCacheControl(CacheControl.noStore());
         registry.addResourceHandler(urlPrefix + "/**")
                 .addResourceLocations(location)
                 .setCacheControl(CacheControl.maxAge(30, TimeUnit.DAYS).cachePrivate().immutable())

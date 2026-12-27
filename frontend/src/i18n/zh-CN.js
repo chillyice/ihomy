@@ -6,6 +6,7 @@ import assistant from './assistant/zh-CN'
 import windowHome from './windowHome/zh-CN'
 import windowTools from './windowTools/zh-CN'
 import windowDisplay from './windowDisplay/zh-CN'
+import guide from './kitchenGuide/zh-CN'
 
 export default {
   gardenEntry: {
@@ -7407,6 +7408,7 @@ export default {
     gotIt: '知道了',
   },
   kitchen: {
+    guide,
     title: '厨房',
     placeholder: '食谱教程（规划中）',
     menu: '菜单',
@@ -7423,16 +7425,16 @@ export default {
     category: '类别',
     flavor: '风味',
     description: '简介',
-    ingredients: '素材',
-    equipment: '设备',
+    ingredients: '用料',
+    equipment: '厨具',
     steps: '步骤',
-    addIngredient: '添加素材',
-    addEquipment: '添加设备',
+    addIngredient: '添加用料',
+    addEquipment: '添加厨具',
     addStep: '添加步骤',
     ingredientName: '食材名',
     ingredientQty: '用量',
     ingredientUnit: '单位',
-    equipmentName: '设备名',
+    equipmentName: '厨具名称',
     stepContent: '步骤说明',
     stepImage: '步骤图',
     stepVideo: '步骤视频',

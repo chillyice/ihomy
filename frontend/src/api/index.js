@@ -1045,6 +1045,11 @@ export const assistantApi = {
 }
 
 export const kitchenApi = {
+  uploadMedia: (file) => {
+    const form = new FormData()
+    form.append('file', file)
+    return request.post('/kitchen/media', form, { timeout: 300000 })
+  },
   menu: () => request.get('/kitchen/menu'),
   detail: (id) => request.get(`/kitchen/recipe/${id}`),
   create: (data) => request.post('/kitchen/recipe', data),
