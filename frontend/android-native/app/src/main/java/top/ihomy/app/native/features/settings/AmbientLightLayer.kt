@@ -67,9 +67,11 @@ internal fun SunInfo.positionAt(now: Long): SolarPosition? {
     return SolarPosition(currentSlot.altitude, currentSlot.azimuth ?: current?.azimuth ?: 180.0)
 }
 
-internal fun ambientAvailable(tablet: Boolean, debug: Boolean, suppressed: Boolean, routePath: String): Boolean =
-    (tablet || debug) && !suppressed && !protectedStandbyRoute(routePath) &&
-        routePath.substringBefore('?').substringBefore('#').trimEnd('/') != "/tools/color"
+internal fun ambientAvailable(tablet: Boolean, debug: Boolean, suppressed: Boolean, routePath: String): Boolean {
+    if (!(tablet || debug) || suppressed) return false
+    val path = routePath.substringBefore('?').substringBefore('#').trimEnd('/')
+    return path != "/tools/color" && path != "/tools/light-lab" && !quietContentRoute(path)
+}
 
 private suspend fun <T> readAmbient(request: suspend () -> T): T? = try {
     request()

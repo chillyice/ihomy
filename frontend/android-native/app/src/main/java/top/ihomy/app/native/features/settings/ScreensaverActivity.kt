@@ -70,12 +70,21 @@ internal fun lampIdleDelay(start: Long, lastInput: Long, now: Long, minutes: Int
 internal fun screensaverDelay(start: Long, lastInput: Long, now: Long, minutes: Int): Long =
     (minutes.coerceIn(1, 30) * 60_000L - (now - maxOf(start, lastInput)).coerceAtLeast(0L)).coerceAtLeast(0L)
 
-// 与 Web protectedStandbyRoute 保持一致。原生阅读、播放器、通话和编辑器额外让位。
+// 对齐 Web quietContentRoute。阅读正文、观看影片和沉浸内容都不叠光影或自动屏保。
+private val readerPage = Regex("/library/[^/]+/read")
+private val articlePage = Regex("/(?:blog|kitchen/recipe)/(?!edit$|new$)[^/]+")
+
+internal fun quietContentRoute(path: String): Boolean {
+    if (path == "/tools/gba" || path == "/chat" || path == "/vault" || path == "/wallpaper") return true
+    if (path.startsWith("/games/") || path.startsWith("/cinema/") || path.startsWith("/diary/book/") ||
+        path.startsWith("/tools/gba/") || path.startsWith("/library/read/") || path.startsWith("/chat/")) return true
+    return readerPage.matches(path) || articlePage.matches(path)
+}
+
+// 编辑中的表单和待发送的分享需要阻止自动屏保，仍应保留用户开启的光影。
 internal fun protectedStandbyRoute(raw: String): Boolean {
     val path = raw.substringBefore('?').substringBefore('#').trimEnd('/')
-    if (path in setOf("/tools/gba", "/chat", "/vault", "/wallpaper", "/share")) return true
-    if (listOf("/games/", "/cinema/", "/diary/book/", "/tools/gba/", "/tools/mindmap/",
-            "/library/read/", "/blog/", "/kitchen/recipe/", "/chat/").any { path.startsWith(it) }) return true
+    if (quietContentRoute(path) || path == "/share" || path.startsWith("/tools/mindmap/")) return true
     return path.split('/').any { it == "edit" || it == "new" }
 }
 

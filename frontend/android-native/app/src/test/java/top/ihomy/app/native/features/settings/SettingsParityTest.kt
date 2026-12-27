@@ -82,6 +82,26 @@ class SettingsParityTest {
     }
 
     @Test
+    fun tabletEditorsKeepLightWithoutStartingTheScreensaver() {
+        for (path in listOf(
+            "/library/new", "/library/edit/7", "/blog/edit", "/blog/edit/18", "/diary/edit/2?day=1",
+            "/kitchen/recipe/new", "/kitchen/recipe/9/edit", "/share", "/tools/mindmap/edit?file=17",
+        )) {
+            assertTrue(path, protectedStandbyRoute(path))
+            assertTrue(path, ambientAvailable(true, false, false, path))
+            assertFalse(path, ambientAvailable(false, false, false, path))
+        }
+        for (path in listOf(
+            "/kitchen/recipe/9", "/blog/18#comments", "/library/4/read/", "/library/read/4",
+            "/cinema/19", "/diary/book/4", "/vault", "/chat/9", "/tools/gba", "/games/ludo",
+        )) {
+            assertTrue(path, protectedStandbyRoute(path))
+            assertFalse(path, ambientAvailable(true, false, false, path))
+        }
+        assertFalse(ambientAvailable(true, false, false, "/tools/light-lab"))
+    }
+
+    @Test
     fun ambientEffectsRespectDeviceStateAndRestoreSavedPreferences() {
         assertFalse(ambientAvailable(false, false, false, "/"))
         assertTrue(ambientAvailable(true, false, false, "/"))
