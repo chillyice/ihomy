@@ -255,15 +255,15 @@ def inspect_tree(tree, label, package):
 FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/tools/format"}
 
 
-VIEWPORT_TOOLS = {"/kada", "/tools/light-lab", "/tools/gba", "/tools/flash", "/wallpaper"}
+VIEWPORT_TOOLS = {"/games", "/kada", "/tools/light-lab", "/tools/gba", "/tools/flash", "/wallpaper"}
 CARD_LOBBIES = {"/games/guandan", "/games/baohuang", "/games/gouji"}
 BOARDS = {"/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong"}
 CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES}, **{path: " board" for path in BOARDS},
-                 "/games/web/73004": " frame", "/games/play/73002": " movie",
+                 "/games": " categories", "/games/web/73004": " frame", "/games/play/73002": " movie",
                  "/games/mahjong3d": " rules", "/games/embed/bubble": " menu", "/wallpaper": " clock", "/kada": " product"}
 # 仅列入 WebView 中检查了具体内容的页面。普通页面仍以无障碍文字检测误跳转。
 CONTENT_VERIFIED = {
-    "tools-light-lab", "games-homestead", "wallpaper", "kada",
+    "tools-light-lab", "games-homestead", "wallpaper", "kada", "games",
     "games-pool", "games-eight-ball", "games-chinese-checkers", "games-gomoku", "games-mahjong",
     "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku", "games-mahjong3d",
     "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
@@ -290,7 +290,7 @@ def confirmed_render(log, path, mode, started):
                 "/games/spider": "/games/cards/spider"}.get(path, path)
     if path in FORMAT_LINKS:
         expected = "/bit-pouch/tools/format"
-    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie| rules| menu| clock| board| product)?\s*$", log)
+    rows = re.findall(r"(?m)^(\d+) (dawn|dusk) (/[a-z0-9/-]+) visible( card| frame| movie| rules| menu| clock| board| product| categories)?\s*$", log)
     if not rows:
         return False
     timestamp, appearance, current, proof = rows[-1]

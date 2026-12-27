@@ -223,7 +223,7 @@ fun WebContainerScreen(
         if (!immersive) PageHeader(
             title = title.ifBlank {
                 when (currentPath.substringBefore('?').trimEnd('/')) {
-                    "/games" -> "游戏厅"
+                    "/games" -> "小游戏"
                     "/ops" -> "运维管理"
                     "/app" -> "客户端下载"
                     else -> "ihomy"
@@ -235,6 +235,12 @@ fun WebContainerScreen(
                 Modifier
             },
             onBack = { handleBack() },
+            actions = {
+                // 首屏内容可能先于 WebView 的绘制回调出现，重试不遮挡正文和编辑区。
+                if (loading && slow) {
+                    EpButton(text = "重新加载", kind = EpButtonKind.Text, onClick = { retry() })
+                }
+            },
         )
         Box(modifier = Modifier.fillMaxSize()) {
             if (initialized && !rendererLost) key(url, retryCount) {
@@ -418,13 +424,15 @@ fun WebContainerScreen(
                 )
             }
             if (loading) {
-                Column(
-                    modifier = Modifier.align(androidx.compose.ui.Alignment.Center),
-                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                ) {
-                    LoadingState()
-                    if (slow) {
-                        EpButton(text = "重新加载", kind = EpButtonKind.Primary, onClick = { retry() })
+                if (!slow || immersive) {
+                    Column(
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.Center),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    ) {
+                        LoadingState()
+                        if (slow) {
+                            EpButton(text = "重新加载", kind = EpButtonKind.Primary, onClick = { retry() })
+                        }
                     }
                 }
                 if (progress in 1..99) {
@@ -501,7 +509,7 @@ private fun confirmHostedLayout(
             if (retries > 0) confirmHostedLayout(view, origin, expectedMode, retries - 1)
             return@postDelayed
         }
-        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format", "/wallpaper", "/kada") &&
+        if (route !in setOf("/tools/light-lab", "/tools/gba", "/tools/flash", "/bit-pouch/tools/format", "/wallpaper", "/kada", "/games") &&
             !Regex("/games/[a-z0-9/-]+").matches(route)
         ) return@postDelayed
         view.evaluateJavascript(
@@ -527,6 +535,18 @@ private fun confirmHostedLayout(
                         return null;
                     }
                     if (toggle.getAttribute('aria-pressed') !== String(wanted === 'light')) return null;
+                }
+                if (location.pathname === '/games') {
+                  const reachable = el => {
+                    if (!el || el.disabled) return false;
+                    const r = el.getBoundingClientRect();
+                    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                    return r.width > 0 && r.height > 0 && hit && el.contains(hit);
+                  };
+                  const cards = root.querySelectorAll('.game-cat-grid button.game-cat-card');
+                  if (!reachable(root.querySelector('.room-toolbar-btn')) || cards.length < 2 ||
+                      !reachable(cards[0]) || !cards[0].querySelector('.game-cat-name')?.innerText.trim() ||
+                      !cards[1].querySelector('.game-cat-meta')?.innerText.trim()) return null;
                 }
                 if (location.pathname === '/games/eight-ball' && !(() => {
                   const canvas = document.querySelector('.pool-table canvas.pool-surface');
@@ -696,6 +716,7 @@ private fun confirmHostedLayout(
                     "/games/guandan", "/games/baohuang", "/games/gouji" -> " card"
                     "/wallpaper" -> " clock"
                     "/kada" -> " product"
+                    "/games" -> " categories"
                     "/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong" -> " board"
                     "/games/mahjong3d" -> " rules"
                     "/games/embed/bubble" -> " menu"

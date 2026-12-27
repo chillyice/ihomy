@@ -167,6 +167,16 @@ class MatrixTests(unittest.TestCase):
             self.assertNotIn("解锁", record)
             self.assertNotIn("private", record)
 
+    def test_games_needs_current_categories_not_a_previous_page_or_retry(self):
+        proof = "73218 dawn /games visible"
+        self.assertIn("games", matrix.CONTENT_VERIFIED)
+        self.assertFalse(matrix.confirmed_render(proof, "/games", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + " product", "/games", "tablet-dawn", 73108))
+        self.assertTrue(matrix.confirmed_render(proof + " categories", "/games", "tablet-dawn", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + " categories", "/games", "tablet-dusk", 73108))
+        self.assertFalse(matrix.confirmed_render(proof + " categories", "/games", "tablet-dawn", 73300))
+        self.assertFalse(matrix.confirmed_render(proof + " categories", "/games/ludo", "tablet-dawn", 73108))
+
     def test_product_requires_visible_controls_and_requested_appearance(self):
         proof = "73218 dawn /kada visible"
         self.assertFalse(matrix.confirmed_render(proof, "/kada", "phone-dawn", 73108))
