@@ -1,79 +1,40 @@
 <template>
   <aside v-if="mode" class="order-sheet" :aria-label="t('work')">
     <header>
-      <template v-if="row">
-        <button type="button" class="back" :aria-label="t('back')" @click="backToList">‹</button>
-        <h2><MaterialIcon :code="row.outputs[0]?.item" /> {{ row.name }}</h2>
-        <small>Lv.{{ row.level }}</small>
-      </template>
-      <span v-else>{{ mode === 'pick' ? title : t('ledger') }}</span
+      <span>{{ t('ledger') }}</span
       ><button type="button" class="dismiss" data-panel-close :aria-label="t('hide')" @click="emit('hide')">×</button>
     </header>
-    <template v-if="mode === 'pick'">
-      <template v-if="!row">
-        <div v-if="rows.length > 6" class="filter">
-          <input type="search" v-model.trim="query" :placeholder="t('find')" :aria-label="t('find')" /><label
-            ><input type="checkbox" v-model="ready" />{{ t('ready') }}</label
-          >
-        </div>
-        <div ref="catalog" class="catalog order-scroll">
-          <button v-for="r in choices" :key="r.code" :data-state="r.state" @click="select(r)">
-            <MaterialIcon :code="r.outputs[0]?.item" />
-            <span
-              >{{ r.name
-              }}<small>{{
-                r.state === 'READY' ? t('ready') : r.state === 'LOCKED' ? t('requiresLevel', { n: r.level }) : r.tagText
-              }}</small></span
-            >
-          </button>
-        </div>
-        <p v-if="!choices.length">{{ t('empty') }}</p>
-      </template>
-      <template v-else>
-        <div class="order-scroll">
-          <OrderDetails v-model="count" v-bind="{ row, preview, plan, duration }" @inspect="emit('inspect', $event)" />
-        </div>
-        <div class="order-actions">
-          <button class="primary" :disabled="busy || row.state !== 'READY' || estimateCount > cap" @click="submit(start)">
-            {{ t('start') }}
-          </button>
-          <button :disabled="busy || full || !admission.allowed" @click="submit(enqueue)">{{ full ? t('full') : t('add') }}</button>
-        </div>
-      </template>
-    </template>
-    <template v-else>
-      <h2>{{ activity?.name || t('settled') }}</h2>
-      <template v-if="activity">
-        <div class="line">
-          <span>{{ activity.paused ? t('paused') : runs }}</span
-          ><b v-if="head?.times">{{ head.done }} / {{ head.times }}</b>
-        </div>
-        <WorkProgress v-if="timer" :timer="timer" :label="activity.name" />
-        <div v-if="left" class="line fine">
-          <span>{{ t('thisRound') }} {{ duration(left.cycle) }}</span
-          ><span v-if="left.total != null">{{ t('remaining') }} {{ duration(left.total) }}</span>
-        </div>
-        <p v-if="queue.length > 1">{{ t('queued', { n: queue.length - 1 }) }} · {{ queue[1].name }}</p>
-      </template>
-      <section>
-        <b class="fine">{{ t('received') }}</b>
-        <p v-if="!totals.length && !Object.keys(xp).length">{{ t('waiting') }}</p>
-        <div class="line" v-for="o in totals" :key="o.code">
-          <span><MaterialIcon :code="o.code" /> {{ o.name }}</span
-          ><b>+{{ o.qty }}</b>
-        </div>
-        <div v-for="(value, key) in xp" :key="key" class="line">
-          <span>{{ skillName(key) }} · {{ t('xp') }}</span
-          ><b>+{{ value }}</b>
-        </div>
-      </section>
+    <h2>{{ activity?.name || t('settled') }}</h2>
+    <template v-if="activity">
       <div class="line">
-        <button v-if="rows.length" @click="emit('pick')">{{ t('choose') }}</button
-        ><button v-if="activity" :disabled="busy" @click="stop">{{ t('stop') }}</button>
+        <span>{{ activity.paused ? t('paused') : runs }}</span
+        ><b v-if="head?.times">{{ head.done }} / {{ head.times }}</b>
       </div>
-      <button v-if="activity" class="link" @click="emit('details')">{{ t('queue') }} ›</button>
-      <button class="primary" @click="emit('hide')">{{ t('hide') }}</button>
+      <WorkProgress v-if="timer" :timer="timer" :label="activity.name" />
+      <div v-if="left" class="line fine">
+        <span>{{ t('thisRound') }} {{ duration(left.cycle) }}</span
+        ><span v-if="left.total != null">{{ t('remaining') }} {{ duration(left.total) }}</span>
+      </div>
+      <p v-if="queue.length > 1">{{ t('queued', { n: queue.length - 1 }) }} · {{ queue[1].name }}</p>
     </template>
+    <section>
+      <b class="fine">{{ t('received') }}</b>
+      <p v-if="!totals.length && !Object.keys(xp).length">{{ t('waiting') }}</p>
+      <div class="line" v-for="o in totals" :key="o.code">
+        <span><MaterialIcon :code="o.code" /> {{ o.name }}</span
+        ><b>+{{ o.qty }}</b>
+      </div>
+      <div v-for="(value, key) in xp" :key="key" class="line">
+        <span>{{ skillName(key) }} · {{ t('xp') }}</span
+        ><b>+{{ value }}</b>
+      </div>
+    </section>
+    <div class="line">
+      <button v-if="canPlay" @click="emit('pick')">{{ t('choose') }}</button
+      ><button v-if="activity" :disabled="busy" @click="stop">{{ t('stop') }}</button>
+    </div>
+    <button v-if="activity" class="link" @click="emit('details')">{{ t('queue') }} ›</button>
+    <button class="primary" @click="emit('hide')">{{ t('hide') }}</button>
   </aside>
   <template v-else-if="onSite">
     <button class="order-dock" @click="emit('progress')">
@@ -90,13 +51,10 @@
   </template>
 </template>
 <script setup>
-import { computed, inject, nextTick, ref, watch } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { homesteadApi } from '@/api'
-import OrderDetails from './OrderDetails.vue'
-import { queueAdmission } from '@/utils/games/homesteadPlan'
 import { workClock } from './workProgress'
-import { timeLeft, capFor, remainingRuns } from './sceneWork'
+import { timeLeft, remainingRuns } from './sceneWork'
 import WorkProgress from './WorkProgress.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import { orderMessages } from './orderMessages'
@@ -104,25 +62,19 @@ const { t } = useI18n({ useScope: 'local', messages: orderMessages })
 const props = defineProps({
   mode: String,
   onSite: Boolean,
-  rows: Array,
-  title: String,
+  canPlay: Boolean,
   activity: Object,
   timer: Object,
 
   totals: Array,
   xp: Object,
   queue: Array,
-  full: Boolean,
   busy: Boolean,
-  planWork: Function,
   duration: Function,
   skillName: Function,
-  start: Function,
-  enqueue: Function,
   stop: Function,
-  snapshot: Number,
 })
-const emit = defineEmits(['pick', 'hide', 'progress', 'details', 'inspect'])
+const emit = defineEmits(['pick', 'hide', 'progress', 'details'])
 const tick = inject(workClock, ref(0))
 const left = computed(() => timeLeft(props.timer, tick.value))
 const summary = computed(() =>
@@ -133,59 +85,5 @@ const summary = computed(() =>
 )
 const head = computed(() => props.queue[0])
 const runs = computed(() => (props.activity ? remainingRuns(head.value, t) : ''))
-
-const query = ref(''),
-  ready = ref(false),
-  selected = ref(''),
-  count = ref(0),
-  preview = ref(null)
-const choices = computed(() =>
-  props.rows.filter(
-    (r) =>
-      (!ready.value || r.state === 'READY') &&
-      [r.name, ...r.outputs.map((o) => o.name)].some((v) => v?.toLowerCase().includes(query.value.toLowerCase())),
-  ),
-)
-const row = computed(() => selected.value && props.rows.find((r) => r.code === selected.value))
-const estimateCount = computed(() => count.value || 1)
-const plan = computed(() => (row.value?.inputs.length ? props.planWork(row.value.code, estimateCount.value) : null))
-const cap = computed(() => capFor(plan.value))
-const admission = computed(() => queueAdmission(row.value?.state, count.value, plan.value?.atTail))
-const catalog = ref(null)
-let scrollTop = 0
-async function backToList() {
-  selected.value = ''
-  await nextTick()
-  if (catalog.value) catalog.value.scrollTop = scrollTop
-}
-function select(r) {
-  scrollTop = catalog.value.scrollTop
-  selected.value = r.code
-  count.value = 0
-}
-watch(
-  [() => props.mode === 'pick' && row.value?.code, () => props.snapshot],
-  async ([code], old, cleanup) => {
-    if (old?.[0] !== code) preview.value = null
-    if (!code) return
-    let valid = true
-    cleanup(() => {
-      valid = false
-    })
-    try {
-      const res = await homesteadApi.actionPreview(code, null)
-      if (valid) preview.value = res
-    } catch {
-      if (valid) preview.value = null
-    }
-  },
-  { immediate: true },
-)
-async function submit(send) {
-  if (props.busy || !row.value) return
-  const code = row.value.code
-  const result = await send(code, count.value, null)
-  if (result && props.mode === 'pick' && row.value?.code === code) emit('progress')
-}
 </script>
 <style scoped src="./sceneWork.css"></style>

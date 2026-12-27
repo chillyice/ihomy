@@ -31,7 +31,7 @@ const zh = {
     queued: '等待中{n}项',
     received: '本次队列已入账',
     waiting: '暂无入账',
-    choose: '另选工作',
+    choose: '动手再做',
     stop: '停工',
     queue: '管理队列',
   },
@@ -68,7 +68,7 @@ const zh = {
     queued: 'Waiting · {n}',
     received: 'Received this session',
     waiting: 'Awaiting settlement',
-    choose: 'Choose job',
+    choose: 'Play by hand',
     stop: 'Stop',
     queue: 'Manage queue',
   }
