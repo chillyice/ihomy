@@ -2,11 +2,51 @@
 import unittest
 
 from android_matrix import PAGES, select
-from web_matrix import destination, error_group, viewport, open_browser_context, response_kind
+from board_pixels import bubble_screenshot_ok
+from web_matrix import capture_bubble_menu, destination, error_group, viewport, open_browser_context, response_kind
 from matrix_fixture import health_link, instance_origin
 
 
 class WebMatrixTests(unittest.TestCase):
+    @staticmethod
+    def bubble_frame(sea=True, button=True):
+        from io import BytesIO
+        from PIL import Image
+        image = Image.new("RGB", (240, 150), (17, 136, 166) if sea else (243, 230, 215))
+        if button:
+            image.paste((243, 181, 27), (125, 68, 170, 82))
+        output = BytesIO()
+        image.save(output, "PNG")
+        return output.getvalue()
+
+    def test_bubble_frame_requires_both_stage_and_menu(self):
+        for sea in (True, False):
+            for button in (True, False):
+                with self.subTest(sea=sea, button=button):
+                    self.assertEqual(bubble_screenshot_ok(self.bubble_frame(sea, button)), sea and button)
+
+    def test_bubble_menu_stops_at_first_painted_frame(self):
+        from unittest.mock import Mock
+        ready = self.bubble_frame()
+        for blanks in range(3):
+            with self.subTest(blanks=blanks):
+                page = Mock()
+                page.screenshot.side_effect = [self.bubble_frame(False, False)] * blanks + [ready]
+                self.assertEqual(capture_bubble_menu(page), (ready, True))
+                self.assertEqual(page.screenshot.call_count, blanks + 1)
+                self.assertEqual(page.wait_for_timeout.call_count, blanks)
+                page.reload.assert_not_called()
+
+    def test_bubble_persistent_blank_is_reported_with_its_last_frame(self):
+        from unittest.mock import Mock
+        page = Mock()
+        paper, backdrop = self.bubble_frame(False, False), self.bubble_frame(button=False)
+        page.screenshot.side_effect = [paper, paper, backdrop]
+        self.assertEqual(capture_bubble_menu(page), (backdrop, False))
+        self.assertEqual(page.screenshot.call_count, 3)
+        self.assertEqual(page.wait_for_timeout.call_count, 2)
+        page.reload.assert_not_called()
+
     def test_login_restores_local_file_cookie_only_for_authenticated_sessions(self):
         from unittest.mock import Mock
         browser = Mock()

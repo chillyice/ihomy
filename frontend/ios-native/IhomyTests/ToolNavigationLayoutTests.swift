@@ -24,6 +24,19 @@ final class ToolNavigationLayoutTests: XCTestCase {
     }
 
     @MainActor
+    func testConversionPanesFitPortraitPadAndStackForNarrowOrAccessibleLayouts() throws {
+        let width = try XCTUnwrap(UnitToolLayout.entryWidth(content: 720, mobile: false, accessibility: false))
+        let right = 720 - UnitToolLayout.spacing - width
+        XCTAssertEqual(width / right, 5.0 / 4.0, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(right - UnitToolLayout.cardPadding * 2, 256)
+        XCTAssertNotNil(UnitToolLayout.entryWidth(content: 682, mobile: false, accessibility: false))
+        XCTAssertNil(UnitToolLayout.entryWidth(content: 681, mobile: false, accessibility: false))
+        XCTAssertNil(UnitToolLayout.entryWidth(content: 340, mobile: false, accessibility: false))
+        XCTAssertNil(UnitToolLayout.entryWidth(content: 850, mobile: true, accessibility: false))
+        XCTAssertNil(UnitToolLayout.entryWidth(content: 850, mobile: false, accessibility: true))
+    }
+
+    @MainActor
     func testUnitNameValueAndCopyButtonFitPhoneAndPad() async throws {
         let unit = try XCTUnwrap(ToolsUnitEngine.length.units.first { $0.id == "km" })
         for palette in [ThemePalettes.warmDawn, ThemePalettes.warmDusk] {

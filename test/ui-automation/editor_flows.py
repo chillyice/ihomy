@@ -529,12 +529,89 @@ def floor_plan(page, sandbox, expect):
         # Apple 安装提示有 4 秒延时。保持指针在页内直到延时结束，直接点击最下层。
         page.wait_for_timeout(4500)
         expect(page.locator(".install-prompt")).to_have_count(0)
+    touch = sandbox.form not in ("desktop", "mac")
+    overview = page.locator(".fp-thumb-map")
+    fit = page.locator(".fp-fit")
     for floor in ("-1F", "1F"):
         page.locator(".fp-floors").get_by_text(floor, exact=True).click()
         expect(page.locator(".fp-floor.on")).to_have_text(floor)
         page.wait_for_function(CONTENT_PROBES["item"])
         bounds = page.locator("svg.fp-svg polygon.fp-room").first.bounding_box()
         assert (bounds["height"] > bounds["width"]) == (floor == "-1F")
+        if floor == "-1F":
+            # 细长的地下室在 SVG 中左右留白。点左侧留白应居中到左墙，不能按整个控件宽度偏移。
+            edge = {"x": 20, "y": 45}
+            overview.tap(position=edge) if touch else overview.click(position=edge)
+            page.wait_for_function("""() => {
+                const svg = document.querySelector('.fp-canvas svg.fp-svg')
+                const box = svg.getBoundingClientRect()
+                const wall = svg.querySelector('polygon.fp-room').getBoundingClientRect().left
+                return Math.abs(wall - box.left - box.width / 2) < 3
+            }""")
+            fit.tap() if touch else fit.click()
+            page.wait_for_function(CONTENT_PROBES["item"])
+    # 切换楼层后从小地图定位，再按触摸或鼠标命中情况检查复位，不能被聊天浮窗盖住。
+    grip = page.locator(".fp-thumb-drag")
+    grip.tap() if touch else grip.click()
+    expect(overview).to_have_count(0)
+    grip.tap() if touch else grip.click()
+    expect(overview).to_be_visible()
+    point = {"x": 28, "y": 24}
+    overview.tap(position=point) if touch else overview.click(position=point)
+    page.wait_for_function("() => !(" + CONTENT_PROBES["item"] + ")()")
+    assert fit.evaluate("""button => {
+        const {left, top, width, height} = button.getBoundingClientRect()
+        return [.25, .5, .75].every(f =>
+            button.contains(document.elementFromPoint(left + width / 2, top + height * f)))
+    }"""), "户型复位键被其他悬浮控件遮挡"
+    fit.tap() if touch else fit.click()
+    page.wait_for_function(CONTENT_PROBES["item"])
+    # 用鼠标拖动时不可误触折叠。键盘仍能独立开关手柄。
+    start = grip.bounding_box()
+    x, y = start["x"] + start["width"] / 2, start["y"] + start["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x - 30, y + 60, steps=6)
+    page.mouse.up()
+    expect(overview).to_be_visible()
+    end = grip.bounding_box()
+    # 矮画布中缩略图可能已经到达纵向下界，水平方向应跟手，纵向不得越过底边。
+    assert end["x"] < start["x"] - 20
+    canvas = page.locator(".fp-canvas").bounding_box()
+    frame = page.locator(".fp-thumb").bounding_box()
+    assert frame["y"] + frame["height"] <= canvas["y"] + canvas["height"] + 1
+    if canvas["height"] > frame["height"] + 116:
+        assert end["y"] > start["y"] + 20
+    grip.press("Enter")
+    expect(overview).to_have_count(0)
+    grip.press("Enter")
+    expect(overview).to_be_visible()
+    if sandbox.form in ("phone", "iphone"):
+        # 手机横向超过 768px 仍有顶栏、底部导航和聊天入口。验证切层、复位不会触发页面滚动。
+        portrait = page.viewport_size
+        page.set_viewport_size({"width": 844, "height": 390})
+        page.wait_for_function(CONTENT_PROBES["item"])
+        page.wait_for_function("""() => {
+            const box = selector => document.querySelector(selector)?.getBoundingClientRect()
+            const top = box('.mobile-header'), bottom = box('.mobile-tabbar'), map = box('.fp-main')
+            if (!top || !bottom || !map || map.top < top.bottom - 1 || map.bottom > bottom.top + 1) return false
+            const buttons = [...document.querySelectorAll('.fp-fit, .fp-floor-row .fp-floor')]
+            return buttons.length === 3 && buttons.every(button => {
+                const b = button.getBoundingClientRect()
+                return button.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))
+            })
+        }""")
+        for floor in ("-1F", "1F"):
+            page.locator(".fp-floors").get_by_text(floor, exact=True).tap()
+            expect(page.locator(".fp-floor.on")).to_have_text(floor)
+            page.wait_for_function(CONTENT_PROBES["item"])
+        overview.tap(position={"x": 20, "y": 15})
+        page.wait_for_function("() => !(" + CONTENT_PROBES["item"] + ")()")
+        fit.tap()
+        page.wait_for_function(CONTENT_PROBES["item"])
+        assert abs(page.evaluate("window.scrollY")) < 2
+        page.set_viewport_size(portrait)
+        page.wait_for_function(CONTENT_PROBES["item"])
     assert not sandbox.actions
 
 

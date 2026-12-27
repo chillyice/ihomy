@@ -11,23 +11,11 @@ enum EditorFirstPaint {
             parts[2] == "mindmap" && (Int64(parts[3]) ?? 0) > 0
     }
 
-    // 隔离的脚本世界不与页面共享变量。早于应用加载监听，连第一次触摸和输入法组合也会停止恢复。
-    static func interactionGuard() -> WKUserScript {
-        WKUserScript(source: """
-            window.ihomyEditorUntouched = true
-            for (const name of ['pointerdown', 'touchstart', 'keydown', 'beforeinput', 'input', 'compositionstart', 'paste', 'drop', 'wheel']) {
-                document.addEventListener(name, () => { window.ihomyEditorUntouched = false },
-                    { capture: true, once: true, passive: true })
-            }
-            """, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient)
-    }
-
     enum Result { case loading, painted, blank, stop }
 
     // 仅在画布已经初始化、图标可见又没有用户操作时才采样。其他情况一律不以空帧判定。
     private static let indicator = """
-        if (window.ihomyEditorUntouched !== true || navigator.userActivation?.hasBeenActive ||
-            document.activeElement?.matches('input,textarea,[contenteditable=true]')) return null
+        if (window.ihomyStartupUntouched?.() !== true) return null
         const button = document.querySelector('.mm-topbar button')
         if (!button || !document.querySelector('.mm-canvas:not([inert]) svg .smm-node')) return []
         const r = button.getBoundingClientRect()
@@ -37,8 +25,8 @@ enum EditorFirstPaint {
         """
 
     static func toolbar(in view: WKWebView) async -> CGRect? {
-        guard let data = try? await view.callAsyncJavaScript(indicator, arguments: [:], in: nil,
-                                                              in: .defaultClient) as? [NSNumber] else { return nil }
+        let result = try? await view.callAsyncJavaScript(indicator, arguments: [:], in: nil, contentWorld: .defaultClient)
+        guard let data = result as? [NSNumber] else { return nil }
         guard data.count == 5, data[4].doubleValue > 0 else { return .zero }
         let scale = view.bounds.width / CGFloat(truncating: data[4])
         let rect = CGRect(x: CGFloat(truncating: data[0]) * scale, y: CGFloat(truncating: data[1]) * scale,

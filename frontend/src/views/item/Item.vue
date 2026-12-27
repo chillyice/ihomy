@@ -150,4 +150,17 @@ html.theme-warm :where(.gc-main) .fp-list {
     height: calc(100dvh - 120px);
   }
 }
+/* 横屏手机也使用 MobileLayout。外壳本身已为顶栏、底栏和安全区留白，
+   画板只占内容区，避免宽度越过 768px 后重新撑满整块屏幕。 */
+:global(.mobile-sub-content:has(> .fp-page)) {
+  min-height: 0;
+  height: 100dvh;
+}
+.mobile-sub-content > .fp-page {
+  height: 100%;
+}
+.mobile-sub-content .fp-page :deep(.fp-topbar) {
+  gap: 6px;
+  padding: 0 0 8px;
+}
 </style>

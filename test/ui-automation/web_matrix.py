@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from matrix_fixture import DEFAULT_INSTANCE, instance_origin, owner_session
 
 from android_matrix import MODES, PAGES, PROFILES, select
-from board_pixels import huarong_screenshot_ok
+from board_pixels import bubble_screenshot_ok, huarong_screenshot_ok
 
 REDIRECTS = {
     "/privacy": "/login", "/anniversary": "/plan", "/reminder": "/plan", "/tree": "/member",
@@ -288,7 +288,20 @@ CONTENT_PROBES = {
         return bright >= 4 && dark >= 4;
     }""",
     "games-embed-bubble": """() => {
-        return document.querySelector('.bb-home .bb-main')?.offsetWidth > 40;
+        const menu = document.querySelector('.bb-home');
+        const button = menu?.querySelector('.bb-main');
+        const image = menu?.querySelector('.bb-orbit img');
+        if (!button || button.disabled || !image?.complete || !image.naturalWidth) return false;
+        // 动画刚开始时菜单已经占位。等画面和按钮都可见，并确认点击不会落在遮罩上。
+        for (const node of [image, menu.querySelector('.bb-logo'), button, menu.querySelector('.bb-modes')]) {
+            if (!node || node.offsetWidth < 40 || node.offsetHeight < 10) return false;
+            for (let parent = node; parent; parent = parent.parentElement) {
+                const style = getComputedStyle(parent);
+                if (style.visibility !== 'visible' || Number(style.opacity) < 0.9) return false;
+            }
+        }
+        const rect = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
     }""",
     "games-petlink": """() => {
         return document.querySelector('.pl-layout .start-btn')?.offsetWidth > 40;
@@ -330,6 +343,17 @@ for game in ("2048", "huarong"):
 
 CONTENT_PROBES["item-map"] = CONTENT_PROBES["item"]
 CONTENT_PROBES["games-pool"] = CONTENT_PROBES["games-eight-ball"]
+
+
+def capture_bubble_menu(page):
+    """WebKit 偶尔在菜单可点之后才合成图层。只补采当前帧，不刷新页面或重新开局。"""
+    for attempt in range(3):
+        if attempt:
+            page.wait_for_timeout(250)
+        png = page.screenshot(animations="disabled")
+        if bubble_screenshot_ok(png):
+            return png, True
+    return png, False
 
 
 def review(context, base, mode, label, path, output):
@@ -402,10 +426,16 @@ def review(context, base, mode, label, path, output):
         if errors:
             flags.append("javascript")
         if path != "/vault" and page.url.startswith(base + "/"):
-            # Playwright 停用无限动画时会把元素复位到初始坐标。瀑布照片位于负坐标，须采集正在显示的帧。
-            png = page.screenshot(path=str(output / (label + ".png")), animations="allow" if label == "cascade" else "disabled")
-            if label == "games-huarong" and not huarong_screenshot_ok(png):
-                flags.append("incomplete-board")
+            if label == "games-embed-bubble":
+                png, painted = capture_bubble_menu(page)
+                (output / (label + ".png")).write_bytes(png)
+                if not painted:
+                    flags.append("incomplete-board")
+            else:
+                # 停用无限动画会把瀑布照片复位到负坐标，须采集正在显示的帧。
+                png = page.screenshot(path=str(output / (label + ".png")), animations="allow" if label == "cascade" else "disabled")
+                if label == "games-huarong" and not huarong_screenshot_ok(png):
+                    flags.append("incomplete-board")
         info.update(page=label, mode=mode, flags=flags, protected=path == "/vault", http=status, responseKinds=response_kinds,
                     errors=len(errors), errorGroups=Counter(errors), seconds=round(time.monotonic() - started, 1))
         (output / (label + ".json")).write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
