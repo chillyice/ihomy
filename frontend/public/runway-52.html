@@ -78,6 +78,9 @@ body.in-immersive .top-actions{display:none}
   .intro{display:none}
   .key{display:none}
 }
+/* 部分 Android WebView 会把棋盘和回合栏重复平铺，竖屏还会漏画桌面。
+   只将这两块分层，保留页面滚动、固定操作栏和原有布局。 */
+body .chart,body .turn-card{will-change:transform}
 </style>
 </head>
 <body>
