@@ -73,15 +73,11 @@ private struct ThemeSample: View {
                     .blur(radius: 2.5)
             }
         case .liquid:
-            RoundedRectangle(cornerRadius: 10)
-                .fill(LinearGradient(colors: [.white.opacity(0.72), .white.opacity(0.18)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.75), lineWidth: 1))
-                .frame(width: 27.6, height: 20.24)
-                .shadow(color: Color(hex: 0x142D5A, opacity: 0.22), radius: 5, y: 4)
-                .opacity(hovering ? 1 : 0.85)
-                .rotationEffect(.degrees(hovering ? -3 : -8))
-                .scaleEffect(hovering && !reduceMotion ? 1.12 : 1)
+            Image(systemName: "drop.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 34, height: 34)
+                .liquidSurface(in: Circle(), fallback: Color(uiColor: .secondarySystemGroupedBackground))
         }
     }
 
@@ -91,8 +87,8 @@ private struct ThemeSample: View {
             VStack(spacing: 7) {
                 ZStack(alignment: .bottomTrailing) {
                     Circle()
-                        .fill(ThemePalettes.palette(for: item, mode: .dawn).background)
-                        .overlay(Circle().fill(ThemePalettes.palette(for: item, mode: .dusk).background)
+                        .fill(item == .liquid ? Color(uiColor: .systemTeal) : ThemePalettes.palette(for: item, mode: .dawn).background)
+                        .overlay(Circle().fill(item == .liquid ? Color(uiColor: .systemIndigo) : ThemePalettes.palette(for: item, mode: .dusk).background)
                             .opacity(previewDusk ? 1 : 0))
                         .overlay { ZStack { detail } }
                         .clipShape(Circle())
@@ -159,7 +155,7 @@ private struct SettingsThemeCard: View {
         SettingsSectionCard(title: "主题") {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center, spacing: 22) {
-                    ForEach(IhomyThemeID.allCases) { item in
+                    ForEach(IhomyThemeID.available) { item in
                         ThemeSample(item: item, selected: env.theme.theme == item) {
                             env.theme.setTheme(item)
                         }

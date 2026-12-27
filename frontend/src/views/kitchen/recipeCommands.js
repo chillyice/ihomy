@@ -1,0 +1,171 @@
+const phrases = {
+  next: ['下一步', '下1步', '下步', '继续下一步', '下一个步骤', 'next', 'next step'],
+  prev: ['上一步', '上1步', '上步', '回到上一步', '前一步', 'back', 'previous', 'previous step', 'go back'],
+  repeat: [
+    '再来一遍',
+    '再读一遍',
+    '再读1遍',
+    '再说一遍',
+    '再听一遍',
+    '重复',
+    '重复这一步',
+    '重读',
+    '重听',
+    '读这一步',
+    '朗读这一步',
+    'repeat',
+    'repeat step',
+    'read again',
+    'say that again',
+  ],
+  ingredients: [
+    '用料',
+    '读用料',
+    '本步用料',
+    '读本步用料',
+    '读材料',
+    '需要什么材料',
+    '需要哪些材料',
+    'ingredients',
+    'read ingredients',
+    'step ingredients',
+  ],
+  all: ['全部用料', '读全部用料', '所有用料', '全部材料', '读全部材料', 'all ingredients', 'read all ingredients'],
+  audio: ['播放原声', '播放语音', '播放录音', '播放讲解', '听原声', 'play recording', 'play audio', 'play voice note'],
+  video: ['播放视频', '看视频', 'play video'],
+  start: ['开始计时', '开始倒计时', '计时', 'start timer', 'start the timer'],
+  pause: ['暂停计时', '暂停倒计时', 'pause timer', 'pause the timer'],
+  resume: ['恢复计时', '继续计时', '继续倒计时', 'resume timer', 'resume the timer'],
+  cancel: ['取消计时', '取消倒计时', '停止计时', 'stop timer', 'cancel timer', 'cancel the timer'],
+  time: ['还剩多久', '还要多久', '还有多久', '还剩多少时间', '剩余时间', 'time left', 'how much time is left', 'how much time left'],
+  ack: ['知道了', '收到', 'got it', 'dismiss timer'],
+  read: ['开启朗读', '继续朗读', '开始朗读', '朗读步骤', 'start reading', 'resume reading', 'read aloud'],
+  mute: ['关闭朗读', '暂停朗读', '停止朗读', 'stop reading', 'pause reading'],
+  micOff: [
+    '关闭语音',
+    '关闭麦克风',
+    '关闭语音控制',
+    '停止监听',
+    'turn off mic',
+    'turn off microphone',
+    'stop listening',
+    'turn off voice control',
+  ],
+  help: ['语音帮助', '口令帮助', '有哪些口令', '怎么说', 'voice help', 'help', 'commands'],
+}
+const actions = new Map(Object.entries(phrases).flatMap(([key, words]) => words.map((word) => [word, key])))
+const englishNumbers =
+  'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(
+    ' ',
+  )
+const tens = 'zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ')
+
+function count(text) {
+  if (/^[0-9]{1,5}$/.test(text)) return Number(text)
+  if (/^(?:[一二两三四五六七八九]|[一二三四五六七八九]?十[一二三四五六七八九]?)$/.test(text)) {
+    const digit = (s) => '零一二三四五六七八九'.indexOf(s.replace('两', '二'))
+    const [high, low] = text.split('十')
+    return low === undefined ? digit(high) : (digit(high) || 1) * 10 + digit(low)
+  }
+  if (englishNumbers.includes(text)) return englishNumbers.indexOf(text)
+  if (!/^[a-z]+(?:[ -][a-z]+)?$/.test(text)) return 0
+  const [high, low] = text.split(/[ -]/)
+  const units = low ? englishNumbers.indexOf(low) : 0
+  if (tens.indexOf(high) >= 2 && (low ? units > 0 && units < 10 : true)) return tens.indexOf(high) * 10 + units
+  return 0
+}
+
+// 只解析最终结果的一整句。保留否定词和小数点，避免把“不要下一步”“计时 1.5 分钟”误当成口令。
+export function cookCommand(transcript) {
+  if (!transcript || transcript.length > 80) return null
+  let text = transcript
+    .toLowerCase()
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .trim()
+    .replace(/^[。.！!？?；;]+|[。.！!？?；;]+$/g, '')
+  if (/[0-9][\s,，、､]+[0-9]/.test(text)) return null
+  if (/[一-龥]/.test(text)) {
+    text = text
+      .replace(/[\s，,、]/g, '')
+      .replace(/^(?:请|麻烦)?(?:帮我|给我)?/, '')
+      .replace(/吧$/, '')
+  } else {
+    text = text.replace(/[,\s]+/g, ' ').replace(/^please | please$/g, '')
+  }
+  const action = actions.get(text)
+  if (action) return { action }
+  const step = /^(?:跳到|回到|转到|读)?第(.+)步$/.exec(text) || /^(?:go to |read )?step (.+)$/.exec(text)
+  if (step) {
+    const value = count(step[1])
+    return value > 0 ? { action: 'step', value } : null
+  }
+  if (/^(?:开始)?(?:计时|倒计时)半分钟$/.test(text) || /^(?:set |start )?(?:a )?timer for half a minute$/.test(text)) {
+    return { action: 'start', value: 30 }
+  }
+  const mixed =
+    /^(?:开始)?(?:计时|倒计时)(.+?)分钟?(?:半|(.+?)秒钟?)$/.exec(text) ||
+    /^(?:set |start )?(?:a )?timer for (.+?) minutes? (?:and a half|(?:and )?(.+?) seconds?)$/.exec(text)
+  if (mixed) {
+    const minutes = mixed[1] === 'a' && text.includes('minute') ? 1 : count(mixed[1])
+    const seconds = mixed[2] ? count(mixed[2]) : 30
+    if (minutes < 1 || minutes >= 1440 || seconds < 1 || seconds >= 60) return null
+    return { action: 'start', value: minutes * 60 + seconds }
+  }
+  const timer =
+    /^(?:开始)?(?:计时|倒计时)(.+?)(分钟|秒钟|秒)$/.exec(text) ||
+    /^(?:(?:set |start )?(?:a )?timer (?:for )?)(.+?) (minutes?|seconds?)$/.exec(text) ||
+    /^(?:set |start )?(?:a )?(.+?)[ -](minutes?|seconds?) timer$/.exec(text)
+  if (!timer) return null
+  const value = count(timer[1]) * (/^(分钟|minute)/.test(timer[2]) ? 60 : 1)
+  return value > 0 && value <= 86399 ? { action: 'start', value } : null
+}
+
+export function cookingPrompts(t, english) {
+  const voice = (key, vars = {}) => t('kitchen.guide.voice.' + key, vars)
+  function duration(seconds) {
+    const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    return ['hour', 'minute', 'second']
+      .map((unit, i) => (parts[i] || (!seconds && i === 2) ? t('kitchen.guide.voice.' + unit, { n: parts[i] }, parts[i]) : ''))
+      .filter(Boolean)
+      .join(english ? ' ' : '')
+  }
+  function food(items, all) {
+    if (!items.length) return voice('empty')
+    const names = items.map(({ name, quantity, unit }) => [name, quantity, unit].filter(Boolean).join(english ? ' ' : ''))
+    return voice(all ? 'allFood' : 'stepFood', { items: names.join(english ? ', ' : '，') })
+  }
+  function step(item, index, total) {
+    const parts = [voice('progress', { n: index + 1, total })]
+    if (item.heat) {
+      const name = t('kitchen.guide.' + item.heat)
+      parts.push(item.heat === 'OFF' ? name : voice('heat', { name }))
+    }
+    if (item.ingredients.length) parts.push(food(item.ingredients, false))
+    if (item.content.trim()) parts.push(item.content.trim().replace(/[。.]+$/, ''))
+    if (item.timer_seconds) parts.push(voice('suggested', { time: duration(item.timer_seconds) }))
+    if (!item.content.trim()) {
+      if (item.audio_url) parts.push(voice('audio'))
+      else if (item.video_url) parts.push(voice('video'))
+      else if (item.image_url) parts.push(voice('photo'))
+    }
+    return parts.join(english ? '. ' : '。')
+  }
+  // 口令按当前状态执行，避免“开始”重置前一步的计时或“暂停”反而启动它。
+  function timer({ action, value }, suggested, owner, left, running) {
+    const n = owner + 1
+    const time = duration(left)
+    if (action === 'ack' && owner >= 0 && !left) return { message: voice('dismissed'), change: 'cancel' }
+    if (action === 'cancel' && owner >= 0) return { message: voice('canceled'), change: 'cancel' }
+    if (owner < 0) {
+      if (action !== 'start') return { message: voice('none') }
+      const seconds = value || suggested
+      if (!seconds) return { message: voice('needTime') }
+      return { message: voice('started', { time: duration(seconds) }), change: 'start', seconds }
+    }
+    if (!left) return { message: voice('done', { n }) }
+    if (action === 'pause' && running) return { message: voice('paused', { time }), change: 'pause' }
+    if (action === 'resume' && !running) return { message: voice('resumed', { time }), change: 'resume' }
+    return { message: voice(running ? 'left' : 'waiting', { n, time }) }
+  }
+  return { voice, step, food, timer, duration }
+}

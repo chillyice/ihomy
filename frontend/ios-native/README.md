@@ -44,6 +44,7 @@ Windows 开发机不能编译 Swift，推分支后在 GitHub Actions 手动触�
 
 模拟器测试和无签名编译无法验证签名、扩展共享容器、后台调度和真实权限弹窗。用签名匹配的 iPhone、测试服务、两户测试账号和非私人样本执行。先在 `Config/Local.xcconfig` 指向测试后端，检查扩展的请求也使用测试地址。
 
+- 在设置中打开健康数据，选择仅含虚构记录的 ZIP 或 XML，在预览时取消并确认没有提交。重新选择，开始后暂停再继续。切家、退出、关闭窗口后检查文件名和记录数均已清空。内嵌导入依赖同版本站点的 `/settings/health/import`，无需为导入开启 HealthKit。
 - 主程序打开站内 Web 页面，验证短期凭证过期后自动续期、站外跳转和切家。切家时延迟返回的请求不能覆盖新家庭。开启应用锁后检查冷启动、返回前台、取消验证及退出登录。检查跟随太阳的明暗切换和手动模式。
 - 在设置中验证 Wi-Fi 自动检查开关、24 小时内抑制重复成功查询以及断网启动。仅查询本仓库主分支成功的原生构建，构建成功不能证明已上架。导出诊断文本并检查其中仅有版本、后台刷新状态与分类计数，清空后再导出核对。没有采集完整崩溃堆栈或网页报错。
 - 从桌面添加小组件，在应用内切换家庭，再点旧提醒。小组件只能操作当前家庭当日未完成的提醒。退出或凭证失效后旧内容应消失。用系统分享扩展传入一项测试内容，回到应用核对接收结果。
@@ -53,7 +54,9 @@ Windows 开发机不能编译 Swift，推分支后在 GitHub Actions 手动触�
 
 ## TestFlight 签名与上传
 
-[`iOS Native TestFlight`](../../.github/workflows/ios-native-testflight.yml) 仅手动触发：用 App Store Connect API Key 自动管理描述文件，固定使用导入的 Apple Distribution 证书归档并上传 TestFlight。前置条件：
+[`iOS Native TestFlight`](../../.github/workflows/ios-native-testflight.yml) 仅手动触发。临时执行器归档时保留 App Group 等权限，避免为每台新机器生成开发证书。Xcode 在导出阶段使用已导入的 Apple Distribution 证书及 App Store Connect API Key 自动管理描述文件。默认 `upload=false`，校验主程序、分享扩展和小组件签名及权限后保留分发 IPA。只有手动勾选 `upload` 才会发往 TestFlight。
+
+运行前检查以下配置。
 
 1. App Store Connect 已有 App 记录，Bundle ID 为 `top.ihomy.app`。
 2. Developer 后台已有三个 App ID：`top.ihomy.app`、`top.ihomy.app.widgets`、`top.ihomy.app.share`，均已开启 App Groups 并关联 `group.top.ihomy.app`。
@@ -86,7 +89,7 @@ Ihomy/
     Config/AppConfig.swift
     Networking/              # HTTPClient、APIClient、APIEnvelope、APIError
     Auth/                    # SessionStore、KeychainStore、JWT、AuthModels
-    Theme/                   # ThemeStore、三主题六套色板
+    Theme/                   # ThemeStore、跨平台色板与 iOS 原生语义色
     DesignSystem/            # GlassSurface、表单与主按钮样式
     Models/                  # 各模块 DTO（随阶段补充）
   Features/
@@ -106,4 +109,4 @@ IhomyTests/                  # JWT / 响应包 / 会话与 401 重放单测
   `IHOMY_API_BASE = https:/$()/192.168.1.10:8080/api`（`//` 在 xcconfig 中是注释，用 `$()` 拆开）。
 - 主会话凭证只存 Keychain。App Group 的 `widget_token` 仅保存受限的 WIDGET 凭证，按账号和家庭验证。禁止将主会话、密码或令牌写入日志。
 - 后端契约沿用现有 REST 接口：成功码 0，业务失败 HTTP 200 + 非 0 业务码，鉴权 401 才清会话。
-- iOS 26 的 `glassEffect` 必须放在 `if #available(iOS 26.0, *)` 里，旧系统走 `ultraThinMaterial` 降级。
+- 仅 iOS / iPadOS 26 及以上原生客户端提供流动玻璃。设置和壁纸共用 `IhomyThemeID.available`，旧系统将历史选择迁移到暖居并保留晨暮偏好。系统降低透明度或关闭毛玻璃时使用实色控件，网页始终使用跨平台主题。

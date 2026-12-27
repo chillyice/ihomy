@@ -34,7 +34,7 @@ function variables(selector) {
 }
 
 describe('Web 与原生调色板', () => {
-  for (const theme of ['warm', 'guangchen', 'liquid']) {
+  for (const theme of ['warm', 'guangchen']) {
     for (const mode of ['Dawn', 'Dusk']) {
       const name = theme + mode
       it(name, () => {

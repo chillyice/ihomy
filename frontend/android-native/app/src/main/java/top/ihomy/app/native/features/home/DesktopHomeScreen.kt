@@ -111,7 +111,7 @@ private fun desktopRouteTitle(path: String): String = when {
 }
 
 /**
- * 非暖居主题(光尘 / 流动玻璃)平板首页:1:1 移植 frontend/src/views/Home.vue。
+ * 光尘主题平板首页:1:1 移植 frontend/src/views/Home.vue。
  * 自由布局画布(0~1 比例坐标),卡片可拖动 / 缩放 / 增删,布局本地 + 账号同步。
  *
  * 适配说明:原生主壳侧栏不在本模块权限内,Web 侧栏的编辑开关与拖入来源用

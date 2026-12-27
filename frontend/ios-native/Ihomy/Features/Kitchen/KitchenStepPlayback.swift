@@ -1,4 +1,5 @@
 import AVKit
+import Combine
 import SwiftUI
 
 struct KitchenStepNotes: View {
@@ -43,6 +44,7 @@ struct KitchenStepPlayback: View {
     let video: Bool
     @Binding var active: String?
     var height: CGFloat = 240
+    var onOutput: (Bool) -> Void = { _ in }
 
     @State private var player: AVPlayer?
     @State private var playing = false
@@ -61,11 +63,15 @@ struct KitchenStepPlayback: View {
                     VideoPlayer(player: player)
                         .frame(maxWidth: .infinity).frame(height: height)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .onReceive(player.publisher(for: \.timeControlStatus)) { state in
+                            if selected { onOutput(state != .paused) }
+                        }
                 } else {
                     action("\(playing ? "暂停" : "播放语音")   \(kitchenStepClock(position)) / \(kitchenStepClock(duration))",
                            icon: playing ? "pause.fill" : "play.fill") {
                         if playing { player.pause() } else { player.play() }
                         playing.toggle()
+                        onOutput(playing)
                     }
                 }
             } else if selected && !failed {
@@ -90,6 +96,7 @@ struct KitchenStepPlayback: View {
             player?.seek(to: .zero)
             playing = false
             position = 0
+            if selected { onOutput(false) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime)) { note in
             guard let item = player?.currentItem, (note.object as? AVPlayerItem) === item else { return }
@@ -97,8 +104,13 @@ struct KitchenStepPlayback: View {
             failed = true
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { player?.pause(); playing = false }
+            if phase != .active {
+                player?.pause()
+                playing = false
+                if selected { onOutput(false) }
+            }
         }
+        .onChange(of: failed) { _, failed in if failed && selected { onOutput(false) } }
         .onDisappear { release() }
     }
 
@@ -144,7 +156,11 @@ struct KitchenStepPlayback: View {
             duration = length.isFinite && length > 0 ? Int(ceil(length)) : 0
             let current = AVPlayer(playerItem: AVPlayerItem(asset: asset))
             player = current
-            if scenePhase == .active { current.play(); playing = true }
+            if scenePhase == .active {
+                onOutput(true)
+                current.play()
+                playing = true
+            }
             while !Task.isCancelled, player === current {
                 if current.currentItem?.status == .failed { throw APIError.invalidURL }
                 if !video, playing {

@@ -1,0 +1,120 @@
+import Foundation
+
+/// 只处理完整口令，不从一句话中提取局部匹配，也不提交识别内容。
+enum KitchenCookCommand: Equatable {
+    case next, previous, step(Int), repeatStep, ingredients, all, audio, video
+    case start(Int?), pause, resume, cancel, time, acknowledge, read, mute, micOff, help
+
+    static func parse(_ transcript: String) -> Self? {
+        guard transcript.count <= 80 else { return nil }
+        var text = transcript.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? transcript
+        guard text.range(of: #"[0-9][\s,，、､]+[0-9]"#, options: .regularExpression) == nil else { return nil }
+        text = text.filter { !$0.isWhitespace && !"，,、､".contains($0) }
+            .trimmingCharacters(in: CharacterSet(charactersIn: "。｡.！!？?；;"))
+            .replacingOccurrences(of: #"^(?:请|麻烦)?(?:帮我|给我)?"#, with: "", options: .regularExpression)
+        if text.hasSuffix("吧") { text.removeLast() }
+        switch text {
+        case "下一步", "下1步", "下步", "继续下一步", "下一个步骤": return .next
+        case "上一步", "上1步", "上步", "回到上一步", "前一步": return .previous
+        case "再来一遍", "再读一遍", "再读1遍", "再说一遍", "再听一遍", "重复", "重复这一步", "重读", "重听", "读这一步", "朗读这一步": return .repeatStep
+        case "用料", "读用料", "本步用料", "读本步用料", "读材料", "需要什么材料", "需要哪些材料": return .ingredients
+        case "全部用料", "读全部用料", "所有用料", "全部材料", "读全部材料": return .all
+        case "播放原声", "播放语音", "播放录音", "播放讲解", "听原声": return .audio
+        case "播放视频", "看视频": return .video
+        case "开始计时", "开始倒计时", "计时": return .start(nil)
+        case "暂停计时", "暂停倒计时": return .pause
+        case "恢复计时", "继续计时", "继续倒计时": return .resume
+        case "取消计时", "取消倒计时", "停止计时": return .cancel
+        case "还剩多久", "还要多久", "还有多久", "还剩多少时间", "剩余时间": return .time
+        case "知道了", "收到": return .acknowledge
+        case "开启朗读", "继续朗读", "开始朗读", "朗读步骤": return .read
+        case "关闭朗读", "暂停朗读", "停止朗读": return .mute
+        case "关闭语音", "关闭麦克风", "关闭语音控制", "停止监听": return .micOff
+        case "语音帮助", "口令帮助", "有哪些口令", "怎么说": return .help
+        default: break
+        }
+        if let prefix = ["跳到第", "回到第", "转到第", "读第", "第"].first(where: { text.hasPrefix($0) }),
+           text.hasSuffix("步"), let number = number(String(text.dropFirst(prefix.count).dropLast())) {
+            return .step(number)
+        }
+        if let prefix = ["开始倒计时", "开始计时", "倒计时", "计时"].first(where: { text.hasPrefix($0) }) {
+            let duration = String(text.dropFirst(prefix.count))
+            if duration == "半分钟" { return .start(30) }
+            if let unit = ["分钟", "秒钟", "秒"].first(where: { duration.hasSuffix($0) }),
+               let amount = number(String(duration.dropLast(unit.count))) {
+                let seconds = amount * (unit == "分钟" ? 60 : 1)
+                return seconds < 86400 ? .start(seconds) : nil
+            }
+            let parts = duration.components(separatedBy: "分")
+            guard parts.count == 2, let minutes = number(parts[0]), minutes < 1440 else { return nil }
+            let rest = parts[1].hasPrefix("钟") ? String(parts[1].dropFirst()) : parts[1]
+            if rest == "半" { return .start(minutes * 60 + 30) }
+            guard let unit = ["秒钟", "秒"].first(where: { rest.hasSuffix($0) }),
+                  let seconds = number(String(rest.dropLast(unit.count))), seconds < 60 else { return nil }
+            return .start(minutes * 60 + seconds)
+        }
+        return nil
+    }
+
+    private static func number(_ text: String) -> Int? {
+        guard !text.isEmpty, text.count <= 5 else { return nil }
+        if text.allSatisfy({ $0.isASCII && $0.isNumber }), let n = Int(text), n > 0 { return n }
+        let digits = ["一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9]
+        if text == "两" { return 2 }
+        if let digit = digits[text] { return digit }
+        let parts = text.components(separatedBy: "十")
+        guard parts.count == 2, let tens = parts[0].isEmpty ? 1 : digits[parts[0]],
+              let units = parts[1].isEmpty ? 0 : digits[parts[1]] else { return nil }
+        return tens * 10 + units
+    }
+}
+
+enum KitchenPrompts {
+    static func duration(_ seconds: Int) -> String {
+        var text = ""
+        if seconds >= 3600 { text += "\(seconds / 3600)小时" }
+        if seconds / 60 % 60 > 0 { text += "\(seconds / 60 % 60)分钟" }
+        if seconds % 60 > 0 || seconds == 0 { text += "\(seconds % 60)秒" }
+        return text
+    }
+
+    static func food(_ items: [KitchenRecipeIngredient], all: Bool) -> String {
+        let title = all ? "全部用料" : "本步用料"
+        if items.isEmpty { return "没有填写\(title)" }
+        return title + "，" + items.map { $0.name + $0.quantity + $0.unit }.joined(separator: "，")
+    }
+
+    static func step(_ item: KitchenRecipeStep, index: Int, total: Int) -> String {
+        var parts = ["第\(index + 1)步，共\(total)步"]
+        if let heat = KitchenRecipeStep.heatNames[item.heat] { parts.append(heat) }
+        if !item.ingredients.isEmpty { parts.append(food(item.ingredients, all: false)) }
+        let content = item.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !content.isEmpty { parts.append(content.trimmingCharacters(in: CharacterSet(charactersIn: "。."))) }
+        if item.timer_seconds > 0 { parts.append("建议计时\(duration(item.timer_seconds))") }
+        if content.isEmpty {
+            if !item.audio_url.isEmpty { parts.append("请听原声") }
+            else if !item.video_url.isEmpty { parts.append("请看步骤视频") }
+            else if !item.image_url.isEmpty { parts.append("请看步骤图片") }
+        }
+        return parts.joined(separator: "。")
+    }
+
+    // 重复的命令只播报状态，不能覆盖上一步的计时或把暂停误操作为继续。
+    static func timer(_ command: KitchenCookCommand, suggested: Int, owner: Int?, left: Int,
+                      running: Bool) -> (message: String, change: KitchenCookCommand?) {
+        guard let owner else {
+            guard case .start(let value) = command else { return ("还没有开始计时", nil) }
+            let seconds = value ?? suggested
+            if (1...86399).contains(seconds) { return ("开始计时\(duration(seconds))", .start(seconds)) }
+            return ("本步没有设置时间，可以说，计时三分钟", nil)
+        }
+        let number = "第\(owner + 1)步"
+        let remaining = "还剩\(duration(left))"
+        if command == .acknowledge && left == 0 { return ("已关闭提醒", .cancel) }
+        if command == .cancel { return ("计时已取消", .cancel) }
+        if left == 0 { return ("\(number)时间到", nil) }
+        if command == .pause && running { return ("计时已暂停，\(remaining)", .pause) }
+        if command == .resume && !running { return ("继续计时，\(remaining)", .resume) }
+        return (running ? "\(number)计时\(remaining)" : "\(number)计时已暂停，\(remaining)", nil)
+    }
+}

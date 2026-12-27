@@ -1,35 +1,39 @@
 import SwiftUI
 
-/// 玻璃材质容器:优先系统 Liquid Glass(iOS 26+),旧系统用 ultraThinMaterial,
-/// 开启「降低透明度」时退回实色卡片。
-struct GlassSurfaceModifier: ViewModifier {
+/// 仅用于流动玻璃主题的悬浮控件和设置预览。内容卡片使用系统分组背景。
+private struct LiquidSurface<S: Shape>: ViewModifier {
+    let shape: S
+    let tint: Color?
+    let interactive: Bool
+    let fallback: Color
     @Environment(\.ihomyGlassEnabled) private var glassEnabled
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var cornerRadius: CGFloat = 24
-    var fill: Color = .white
-
-    @ViewBuilder
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if reduceTransparency || !glassEnabled {
-            content
-                .background(fill, in: shape)
-                .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-        } else if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
+        if #available(iOS 26.0, *), glassEnabled && !reduceTransparency {
+            content.glassEffect(.regular.tint(tint).interactive(interactive && !reduceMotion), in: shape)
         } else {
             content
-                .background(.ultraThinMaterial, in: shape)
-                .overlay(shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
-                .shadow(color: .black.opacity(0.08), radius: 18, y: 8)
+                .background(fallback, in: shape)
+                .overlay(shape.stroke(Color(uiColor: .separator), lineWidth: 1).allowsHitTesting(false))
         }
     }
 }
 
 extension View {
-    func glassSurface(cornerRadius: CGFloat = 24, fill: Color = .white) -> some View {
-        modifier(GlassSurfaceModifier(cornerRadius: cornerRadius, fill: fill))
+    func liquidSurface<S: Shape>(in shape: S, tint: Color? = nil, interactive: Bool = false,
+                                 fallback: Color) -> some View {
+        modifier(LiquidSurface(shape: shape, tint: tint, interactive: interactive, fallback: fallback))
+    }
+
+    @ViewBuilder
+    func liquidControlGroup(_ enabled: Bool, spacing: CGFloat = 4) -> some View {
+        if #available(iOS 26.0, *), enabled {
+            GlassEffectContainer(spacing: spacing) { self }
+        } else {
+            self
+        }
     }
 
     func ihomyField(palette: ThemePalette) -> some View {
@@ -50,16 +54,21 @@ extension View {
 struct PrimaryActionButtonStyle: ButtonStyle {
     let palette: ThemePalette
 
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let label = configuration.label
             .font(palette.isWarm ? .system(size: 15, weight: .semibold) : .headline)
             .foregroundStyle(palette.brandText)
             .frame(maxWidth: .infinity)
             .padding(.vertical, palette.isWarm ? 11 : 13)
             .frame(minHeight: 44)
-            .background(
+        if palette.isLiquid {
+            label.liquidSurface(in: Capsule(), tint: palette.brand, interactive: true, fallback: palette.brand)
+        } else {
+            label.background(
                 palette.brand.opacity(configuration.isPressed ? 0.82 : 1),
                 in: RoundedRectangle(cornerRadius: palette.isWarm ? 11 : 14, style: .continuous)
             )
+        }
     }
 }

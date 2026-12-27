@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// 手机底部导航栏:逐段翻译 Web `MobileTabBar.vue`。
-/// 五格均分(指示条同轨道按百分比平移),中间拍摄键 50×50 上浮 34pt,长按任意格 550ms 进入配置。
+/// 暖居、光尘沿用 Web 底栏，流动玻璃使用原生悬浮胶囊。
+/// 五格均分，长按任意格 550ms 进入配置。经典底栏的拍摄键上浮，玻璃底栏的拍摄键内收。
 struct MobileTabBarView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.locale) private var locale
@@ -18,9 +18,50 @@ struct MobileTabBarView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Namespace private var selection
+
     var body: some View {
         let palette = env.theme.palette
-        let primary = env.theme.primaryColor
+        if palette.isLiquid {
+            // 五个自定义槽位共用一块玻璃，拍摄键与选中底色都在同一层内。
+            slots(palette)
+                .frame(height: 44)
+                .padding(4)
+                .liquidSurface(in: Capsule(), fallback: palette.card)
+                .padding(.horizontal, 12)
+                .frame(height: MobileChromeMetrics.tabBarHeight)
+                .animation(reduceMotion ? nil : .snappy, value: activeCode)
+        } else {
+            classicBar(palette)
+        }
+    }
+
+    private func slots(_ palette: ThemePalette) -> some View {
+        HStack(spacing: 0) {
+            ForEach(items) { item in
+                MobileTabSlotView(
+                    item: item,
+                    isActive: item.code == activeCode,
+                    capturing: capturing,
+                    isDark: env.theme.mode == .dusk,
+                    locale: locale,
+                    palette: palette,
+                    primary: env.theme.primaryColor,
+                    onPick: { onPick(item) },
+                    onEdit: onEdit
+                )
+                .background {
+                    if palette.isLiquid && item.code == activeCode && !item.capture {
+                        Capsule()
+                            .fill(palette.leafWash)
+                            .matchedGeometryEffect(id: "activeTab", in: selection)
+                    }
+                }
+            }
+        }
+    }
+
+    private func classicBar(_ palette: ThemePalette) -> some View {
         ZStack(alignment: .topLeading) {
             // 指示条与五格共用轨道:栏体左右安全区 padding 不参与百分比宽度计算。
             GeometryReader { proxy in
@@ -42,21 +83,7 @@ struct MobileTabBarView: View {
             }
             .allowsHitTesting(false)
 
-            HStack(spacing: 0) {
-                ForEach(items) { item in
-                    MobileTabSlotView(
-                        item: item,
-                        isActive: item.code == activeCode,
-                        capturing: capturing,
-                        isDark: env.theme.mode == .dusk,
-                        locale: locale,
-                        palette: palette,
-                        primary: primary,
-                        onPick: { onPick(item) },
-                        onEdit: onEdit
-                    )
-                }
-            }
+            slots(palette)
             .frame(height: 56)
         }
         .frame(height: 56)
@@ -115,7 +142,8 @@ private struct MobileTabSlotView: View {
     }
 
     private var tint: Color {
-        isActive ? palette.leafInk : palette.textSecondary
+        if palette.isLiquid { return isActive ? palette.brand : palette.text }
+        return isActive ? palette.leafInk : palette.textSecondary
     }
 
     var body: some View {
@@ -137,7 +165,7 @@ private struct MobileTabSlotView: View {
             VStack(spacing: 2) {
                 MobileTabIcon(symbol: symbol, tint: tint, isActive: isActive)
                 Text(label)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11, weight: palette.isLiquid && isActive ? .semibold : .regular))
                     .foregroundStyle(tint)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -167,14 +195,30 @@ private struct MobileTabSlotView: View {
             }
             onPick()
         } label: {
-            MobileCaptureCircle(
-                capturing: capturing,
-                palette: palette,
-                primary: primary,
-                isDark: isDark
-            )
-            .frame(width: 80, height: 80)
-            .contentShape(Rectangle())
+            if palette.isLiquid {
+                Group {
+                    if capturing {
+                        ProgressView().tint(palette.brandText)
+                    } else {
+                        Image(systemName: "camera.fill")
+                            .font(.title3)
+                            .foregroundStyle(palette.brandText)
+                    }
+                }
+                .frame(width: 44, height: 44)
+                .background(palette.brand, in: Circle())
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+            } else {
+                MobileCaptureCircle(
+                    capturing: capturing,
+                    palette: palette,
+                    primary: primary,
+                    isDark: isDark
+                )
+                .frame(width: 80, height: 80)
+                .contentShape(Rectangle())
+            }
         }
         .buttonStyle(MobileCaptureButtonStyle())
         .simultaneousGesture(

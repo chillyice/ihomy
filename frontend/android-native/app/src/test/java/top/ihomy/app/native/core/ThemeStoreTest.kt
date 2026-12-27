@@ -73,14 +73,32 @@ class ThemeStoreTest {
     }
 
     @Test
+    fun retiredGlassThemeMigratesWithoutChangingManualDusk() {
+        val prefs = InMemoryThemePreferences()
+        prefs.putString(ThemeStore.KEY_THEME, "liquid")
+        prefs.putString(ThemeStore.KEY_MODE, ThemePalettes.DUSK)
+        prefs.putBoolean(ThemeStore.KEY_AUTO_MODE, false)
+        val store = ThemeStore(prefs) { millisAtHour(9) }
+        assertEquals(listOf("warm", "guangchen"), ThemePalettes.themes.map { it.id })
+        assertEquals(ThemePalettes.WARM, store.theme.value)
+        assertEquals(ThemePalettes.WARM, prefs.getString(ThemeStore.KEY_THEME, null))
+        assertEquals(ThemePalettes.DUSK, store.mode.value)
+        assertFalse(store.autoMode.value)
+        store.setTheme(ThemePalettes.GUANGCHEN)
+        store.setTheme("liquid")
+        assertEquals(ThemePalettes.GUANGCHEN, store.theme.value)
+        assertEquals(ThemePalettes.warmDusk, ThemePalettes.palette("liquid", ThemePalettes.DUSK))
+    }
+
+    @Test
     fun setThemeIgnoresUnknownAndPersistsValid() {
         val prefs = InMemoryThemePreferences()
         val store = ThemeStore(prefs) { millisAtHour(9) }
         store.setTheme("nope")
         assertEquals(ThemePalettes.WARM, store.theme.value)
-        store.setTheme(ThemePalettes.LIQUID)
-        assertEquals(ThemePalettes.LIQUID, store.theme.value)
-        assertEquals(ThemePalettes.LIQUID, prefs.getString(ThemeStore.KEY_THEME, null))
+        store.setTheme(ThemePalettes.GUANGCHEN)
+        assertEquals(ThemePalettes.GUANGCHEN, store.theme.value)
+        assertEquals(ThemePalettes.GUANGCHEN, prefs.getString(ThemeStore.KEY_THEME, null))
     }
 
     @Test

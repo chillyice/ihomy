@@ -1,4 +1,6 @@
 import Foundation
+import SwiftUI
+import UIKit
 import XCTest
 @testable import Ihomy
 
@@ -18,13 +20,46 @@ final class ThemeStoreTests: XCTestCase {
         XCTAssertEqual(store.mode, .dawn)
         XCTAssertTrue(store.autoMode)
 
-        store.setTheme(.liquid)
+        store.setTheme(.guangchen)
         store.setMode(.dusk)
 
         let reloaded = ThemeStore(defaults: defaults)
-        XCTAssertEqual(reloaded.theme, .liquid)
+        XCTAssertEqual(reloaded.theme, .guangchen)
         XCTAssertEqual(reloaded.mode, .dusk)
         XCTAssertFalse(reloaded.autoMode)
+    }
+
+    @MainActor
+    func testNativeGlassAvailabilityAndPersistence() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("liquid", forKey: "ihomy.theme")
+        defaults.set("dusk", forKey: "ihomy.mode")
+        defaults.set(false, forKey: "ihomy.autoMode")
+        let store = ThemeStore(defaults: defaults)
+        XCTAssertEqual(store.mode, .dusk)
+        XCTAssertFalse(store.autoMode)
+        XCTAssertEqual(IhomyThemeID.resolve("unknown"), .warm)
+        XCTAssertEqual(IhomyThemeID.liquid.webTheme, .warm)
+        XCTAssertEqual(IhomyThemeID.guangchen.webTheme, .guangchen)
+        if #available(iOS 26.0, *) {
+            XCTAssertEqual(IhomyThemeID.available, [.warm, .guangchen, .liquid])
+            XCTAssertEqual(store.theme, .liquid)
+            XCTAssertTrue(store.palette.isLiquid)
+            store.setTheme(.warm)
+            XCTAssertFalse(store.palette.isLiquid)
+            store.setTheme(.liquid)
+            XCTAssertEqual(ThemeStore(defaults: defaults).theme, .liquid)
+        } else {
+            XCTAssertEqual(IhomyThemeID.available, [.warm, .guangchen])
+            XCTAssertEqual(store.theme, .warm)
+            XCTAssertEqual(defaults.string(forKey: "ihomy.theme"), "warm")
+            XCTAssertTrue(ThemePalettes.palette(for: .liquid, mode: .dusk).isWarmDusk)
+            store.setTheme(.guangchen)
+            store.setTheme(.liquid)
+            XCTAssertEqual(store.theme, .guangchen)
+            XCTAssertEqual(defaults.string(forKey: "ihomy.theme"), "guangchen")
+        }
     }
 
     @MainActor
@@ -45,8 +80,34 @@ final class ThemeStoreTests: XCTestCase {
         XCTAssertNil(sun.mode(at: midnight.addingTimeInterval(86400)))
     }
 
+    @MainActor
+    func testGlassBarKeepsTheSameInsetWithAndWithoutTransparency() throws {
+        guard #available(iOS 26.0, *) else { throw XCTSkip("流动玻璃需要 iOS 26") }
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let theme = ThemeStore(defaults: defaults)
+        theme.setTheme(.liquid)
+        let env = AppEnvironment(http: makeStubHTTPClient(), storage: MemorySessionStorage(), theme: theme)
+        let tabs = MobileNavigation.defaultTabs.map { code in
+            ResolvedMobileTab(code: code, title: code, titleKey: nil, path: "", shellTab: nil)
+        }
+        for width: CGFloat in [320, 390, 744] {
+            for glass in [true, false] {
+                let bar = MobileTabBarView(items: tabs, activeCode: "home", capturing: !glass,
+                                           onPick: { _ in }, onEdit: {})
+                    .environment(env)
+                    .environment(\.ihomyGlassEnabled, glass)
+                    .environment(\.colorScheme, glass ? .light : .dark)
+                let host = UIHostingController(rootView: bar)
+                let size = host.sizeThatFits(in: CGSize(width: width, height: 200))
+                XCTAssertEqual(size.width, width, accuracy: 1)
+                XCTAssertEqual(size.height, MobileChromeMetrics.tabBarHeight, accuracy: 1)
+            }
+        }
+    }
+
     func testPalettesExistForEveryThemeAndMode() {
-        for theme in IhomyThemeID.allCases {
+        for theme in IhomyThemeID.available {
             for mode in IhomyMode.allCases {
                 let palette = ThemePalettes.palette(for: theme, mode: mode)
                 XCTAssertFalse(String(describing: palette.background).isEmpty)

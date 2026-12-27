@@ -203,19 +203,17 @@ private fun AuthPage(
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
 
-    // .login-page 背景:浅色固定暖米渐变(135deg 三段),深色 bg→bg2→card,流动玻璃贴近极光底
+    // .login-page 背景:浅色固定暖米渐变(135deg 三段),深色 bg→bg2→card
     val pageBrush = when {
-        palette.isLiquid -> Brush.linearGradient(listOf(palette.bg, palette.bg2, palette.card))
         palette.isDark -> Brush.linearGradient(listOf(palette.bg, palette.bg2, palette.card))
         else -> Brush.linearGradient(
             listOf(Color(0xFFEDE4D3), Color(0xFFE2D8C4), Color(0xFFD6CBB4)),
         )
     }
-    val cardShape = RoundedCornerShape(if (palette.isLiquid) 30.dp else 16.dp)
+    val cardShape = RoundedCornerShape(16.dp)
     val cardBg = when {
         palette.isWarm -> palette.card
         palette.isDark -> palette.card.copy(alpha = 0.55f)
-        palette.isLiquid -> palette.card.copy(alpha = 0.72f)
         else -> Color.White.copy(alpha = 0.7f)
     }
     val cardBorder = when {
@@ -235,7 +233,7 @@ private fun AuthPage(
             .imePadding(),
     ) {
         // html.theme-warm .bg-blobs { display: none }
-        if (!palette.isWarm && !palette.isLiquid) {
+        if (!palette.isWarm) {
             LoginBlobs(palette)
         }
         val cardWidth = minOf(maxWidth - 32.dp, 400.dp).coerceAtLeast(0.dp)

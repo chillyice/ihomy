@@ -41,7 +41,7 @@ class InMemoryThemePreferences : ThemePreferences {
 }
 
 /**
- * 主题状态:theme(warm / guangchen / liquid)× mode(dawn / dusk)+ autoMode。
+ * 主题状态:theme(warm / guangchen)× mode(dawn / dusk)+ autoMode。
  * 自动模式使用 /public/sun-info 日表。日表不可用时按设备时间 06:00–18:00 兜底。
  */
 class ThemeStore(
@@ -49,7 +49,8 @@ class ThemeStore(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _theme = MutableStateFlow(
-        prefs.getString(KEY_THEME, ThemePalettes.WARM).let { if (it != null && ThemePalettes.isValidTheme(it)) it else ThemePalettes.WARM },
+        prefs.getString(KEY_THEME, ThemePalettes.WARM)?.takeIf(ThemePalettes::isValidTheme)
+            ?: ThemePalettes.WARM.also { prefs.putString(KEY_THEME, it) },
     )
     val theme: StateFlow<String> = _theme.asStateFlow()
 

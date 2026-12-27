@@ -1,13 +1,29 @@
 import Foundation
 import SwiftUI
+import UIKit
 import Observation
 
-enum IhomyThemeID: String, CaseIterable, Identifiable, Sendable {
+enum IhomyThemeID: String, Identifiable, Sendable {
     case warm
     case guangchen
     case liquid
 
     var id: String { rawValue }
+
+    /// 设置、壁纸及旧偏好共用此列表。保留 liquid 的存储标识，旧系统不能选中它。
+    static let available: [Self] = {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.0, *) { return [.warm, .guangchen, .liquid] }
+        #endif
+        return [.warm, .guangchen]
+    }()
+
+    static func resolve(_ rawValue: String?) -> Self {
+        available.first { $0.rawValue == rawValue } ?? .warm
+    }
+
+    /// 内嵌网页只认识跨平台主题，不能把原生主题写进 Web 偏好。
+    var webTheme: Self { self == .liquid ? .warm : self }
 
     var title: String {
         switch self {
@@ -23,7 +39,7 @@ enum IhomyMode: String, CaseIterable, Sendable {
     case dusk
 }
 
-/// 与 Web 端 main.css 对齐的语义色板(三主题 × 晨/暮 六套)。
+/// 暖居和光尘与 Web 同色，原生玻璃使用随系统外观变化的语义色。
 struct ThemePalette: Sendable {
     let background: Color
     let backgroundSecondary: Color
@@ -51,6 +67,7 @@ struct ThemePalette: Sendable {
     var blob5: Color = .clear
     var isWarm: Bool = false
     var isWarmDusk: Bool = false
+    var isLiquid: Bool = false
 }
 
 extension Color {
@@ -161,56 +178,36 @@ enum ThemePalettes {
         accent: Color(hex: 0xE0958A)
     )
 
-    static let liquidDawn = ThemePalette(
-        background: Color(hex: 0xDCE8FA),
-        backgroundSecondary: Color(hex: 0xCADBF2),
-        card: Color(hex: 0xF4F8FF),
-        cardSecondary: Color(hex: 0xE6EFFC),
-        text: Color(hex: 0x16263C),
-        textSecondary: Color(hex: 0x4F6280),
-        textTertiary: Color(hex: 0x6A7C96),
-        brand: Color(hex: 0x2F6FED),
-        brandText: Color(hex: 0xFFFFFF),
-        danger: Color(hex: 0xD1495B),
-        warning: Color(hex: 0xA86A12),
-        green: Color(hex: 0x2F8F72),
-        border: Color(hex: 0x16263C, opacity: 0.12),
-        leaf: Color(hex: 0x1F8A78),
-        leafInk: Color(hex: 0x1B6F61),
-        leafWash: Color(hex: 0x1F8A78, opacity: 0.14),
-        line: Color(hex: 0x16263C, opacity: 0.10),
-        accent: Color(hex: 0x2F6FED)
-    )
-
-    static let liquidDusk = ThemePalette(
-        background: Color(hex: 0x0B1424),
-        backgroundSecondary: Color(hex: 0x111D33),
-        card: Color(hex: 0x16233A),
-        cardSecondary: Color(hex: 0x1C2C48),
-        text: Color(hex: 0xE6EFFF),
-        textSecondary: Color(hex: 0xA8BCD9),
-        textTertiary: Color(hex: 0x8296B3),
-        brand: Color(hex: 0x6EA2FF),
-        brandText: Color(hex: 0x081426),
-        danger: Color(hex: 0xFF8A95),
-        warning: Color(hex: 0xF0C07A),
-        green: Color(hex: 0x7FD1B0),
-        border: Color(hex: 0xAAC8FF, opacity: 0.14),
-        leaf: Color(hex: 0x8AD3BF),
-        leafInk: Color(hex: 0x8AD3BF),
-        leafWash: Color(hex: 0x8AD3BF, opacity: 0.16),
-        line: Color(hex: 0xAAC8FF, opacity: 0.10),
-        accent: Color(hex: 0x8AB4FF)
+    // 让系统根据当前视图的 colorScheme、对比度及呈现层级解析颜色。
+    private static let liquid = ThemePalette(
+        background: Color(uiColor: .systemGroupedBackground),
+        backgroundSecondary: Color(uiColor: .secondarySystemGroupedBackground),
+        card: Color(uiColor: .secondarySystemGroupedBackground),
+        cardSecondary: Color(uiColor: .tertiarySystemGroupedBackground),
+        text: Color(uiColor: .label),
+        textSecondary: Color(uiColor: .secondaryLabel),
+        textTertiary: Color(uiColor: .secondaryLabel),
+        brand: Color(uiColor: .systemBlue),
+        brandText: .white,
+        danger: Color(uiColor: .systemRed),
+        warning: Color(uiColor: .systemOrange),
+        green: Color(uiColor: .systemGreen),
+        border: Color(uiColor: .separator),
+        leaf: Color(uiColor: .systemBlue),
+        leafInk: Color(uiColor: .systemBlue),
+        leafWash: Color(uiColor: .systemBlue).opacity(0.12),
+        line: Color(uiColor: .systemFill),
+        accent: Color(uiColor: .systemTeal),
+        isLiquid: true
     )
 
     static func palette(for theme: IhomyThemeID, mode: IhomyMode) -> ThemePalette {
-        switch (theme, mode) {
+        switch (IhomyThemeID.resolve(theme.rawValue), mode) {
         case (.warm, .dawn): return warmDawn
         case (.warm, .dusk): return warmDusk
         case (.guangchen, .dawn): return guangchenDawn
         case (.guangchen, .dusk): return guangchenDusk
-        case (.liquid, .dawn): return liquidDawn
-        case (.liquid, .dusk): return liquidDusk
+        case (.liquid, _): return liquid
         }
     }
 }
@@ -254,7 +251,7 @@ struct HomeSunDay: Decodable {
 @MainActor
 @Observable
 final class ThemeStore {
-    var theme: IhomyThemeID
+    private(set) var theme: IhomyThemeID
     var mode: IhomyMode
     var autoMode: Bool
 
@@ -268,7 +265,12 @@ final class ThemeStore {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        self.theme = defaults.string(forKey: Keys.theme).flatMap(IhomyThemeID.init(rawValue:)) ?? .warm
+        let stored = defaults.string(forKey: Keys.theme)
+        let resolved = IhomyThemeID.resolve(stored)
+        self.theme = resolved
+        if let stored, stored != resolved.rawValue {
+            defaults.set(resolved.rawValue, forKey: Keys.theme)
+        }
         self.mode = defaults.string(forKey: Keys.mode).flatMap(IhomyMode.init(rawValue:)) ?? .dawn
         self.autoMode = (defaults.object(forKey: Keys.autoMode) as? Bool) ?? true
     }
@@ -276,19 +278,19 @@ final class ThemeStore {
     var palette: ThemePalette { ThemePalettes.palette(for: theme, mode: mode) }
     var preferredColorScheme: ColorScheme { mode == .dusk ? .dark : .light }
 
-    /// Web `--color-primary`:与 `--color-brand` 不同(暖居晨更亮、暖居暮偏白,流动玻璃另有蓝白)。
+    /// Web `--color-primary`:与 `--color-brand` 不同(暖居晨更亮、暖居暮偏白,流动玻璃跟随系统标签色)。
     var primaryColor: Color {
         switch (theme, mode) {
         case (.warm, .dawn): return Color(hex: 0x8A6A4E)
         case (.warm, .dusk): return Color(hex: 0xEFE0C8)
         case (.guangchen, .dawn): return Color(hex: 0x3A2E22)
         case (.guangchen, .dusk): return Color(hex: 0xE8DCC8)
-        case (.liquid, .dawn): return Color(hex: 0x16304F)
-        case (.liquid, .dusk): return Color(hex: 0xE9F1FF)
+        case (.liquid, _): return palette.text
         }
     }
 
     func setTheme(_ newTheme: IhomyThemeID) {
+        guard IhomyThemeID.available.contains(newTheme) else { return }
         theme = newTheme
         defaults.set(newTheme.rawValue, forKey: Keys.theme)
     }

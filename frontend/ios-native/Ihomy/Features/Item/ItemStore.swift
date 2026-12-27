@@ -147,6 +147,18 @@ final class ItemStore {
         self.env = env
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    // 仅供 XCUITest 的内存户型，不登录、不调用房屋接口。
+    func loadMapFixture() throws {
+        let decoder = JSONDecoder()
+        houses = try decoder.decode([ItemHouse].self, from: Data(#"[{"id":1,"name":"测试住宅"}]"#.utf8))
+        currentHouseId = 1
+        let plan = #"{"houseId":1,"floor":1,"rooms":[{"id":11,"name":"厨房","houseId":1,"floor":1,"geometry":"[{\"x\":0,\"y\":0},{\"x\":420,\"y\":0},{\"x\":420,\"y\":310},{\"x\":0,\"y\":310}]"}]}"#
+        floorPlan = try decoder.decode(ItemFloorPlanResponse.self, from: Data(plan.utf8))
+        displayedFloor = floorKey
+    }
+    #endif
+
     // MARK: - 提示
 
     func showToast(_ text: String, style: MobileToastStyle = .success) {

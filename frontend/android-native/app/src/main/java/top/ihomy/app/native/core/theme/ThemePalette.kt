@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 data class ThemeOption(val id: String, val label: String)
 
 /**
- * ihomy 三主题 × 晨暮两档色板,移植自 main.css 的 --color-* / --leaf-* 与 iOS 原生工程。
+ * ihomy 暖居、光尘 × 晨暮两档色板,移植自 main.css 的 --color-* / --leaf-* 与 iOS 原生工程。
  * primary/accent/line 与 web 的 --color-primary / --color-accent / --color-line 同值。
  */
 data class Palette(
@@ -34,20 +34,17 @@ data class Palette(
 ) {
     /** 暖居主题有专门的纸纹 / 书布装帧 */
     val isWarm: Boolean get() = id == ThemePalettes.WARM
-    val isLiquid: Boolean get() = id == ThemePalettes.LIQUID
 }
 
 object ThemePalettes {
     const val WARM = "warm"
     const val GUANGCHEN = "guangchen"
-    const val LIQUID = "liquid"
     const val DAWN = "dawn"
     const val DUSK = "dusk"
 
     val themes: List<ThemeOption> = listOf(
         ThemeOption(WARM, "暖居"),
         ThemeOption(GUANGCHEN, "光尘"),
-        ThemeOption(LIQUID, "流动玻璃"),
     )
 
     fun isValidTheme(id: String): Boolean = themes.any { it.id == id }
@@ -56,7 +53,6 @@ object ThemePalettes {
         val dark = mode == DUSK
         return when (theme) {
             GUANGCHEN -> if (dark) guangchenDusk else guangchenDawn
-            LIQUID -> if (dark) liquidDusk else liquidDawn
             else -> if (dark) warmDusk else warmDawn
         }
     }
@@ -159,55 +155,5 @@ object ThemePalettes {
         leaf = Color(0xFFA6B784),
         leafInk = Color(0xFFC1D19E),
         leafWash = Color(0x26A6B784),
-    )
-
-    val liquidDawn = Palette(
-        dialogScrim = Color(0x520E1C32),
-        id = LIQUID,
-        isDark = false,
-        bg = Color(0xFFDCE8FA),
-        bg2 = Color(0xFFCADBF2),
-        card = Color(0xFFF4F8FF),
-        card2 = Color(0xFFE6EFFC),
-        text = Color(0xFF16263C),
-        text2 = Color(0xFF4F6280),
-        text3 = Color(0xFF6A7C96),
-        primary = Color(0xFF16304F),
-        accent = Color(0xFF2F6FED),
-        brand = Color(0xFF2F6FED),
-        brandText = Color(0xFFFFFFFF),
-        danger = Color(0xFFD1495B),
-        warning = Color(0xFFA86A12),
-        green = Color(0xFF2F8F72),
-        line = Color(0x1A16263C),
-        border = Color(0x1F16263C),
-        leaf = Color(0xFF1F8A78),
-        leafInk = Color(0xFF1B6F61),
-        leafWash = Color(0x241F8A78),
-    )
-
-    val liquidDusk = Palette(
-        dialogScrim = Color(0x94040A14),
-        id = LIQUID,
-        isDark = true,
-        bg = Color(0xFF0B1424),
-        bg2 = Color(0xFF111D33),
-        card = Color(0xFF16233A),
-        card2 = Color(0xFF1C2C48),
-        text = Color(0xFFE6EFFF),
-        text2 = Color(0xFFA8BCD9),
-        text3 = Color(0xFF8296B3),
-        primary = Color(0xFFE9F1FF),
-        accent = Color(0xFF8AB4FF),
-        brand = Color(0xFF6EA2FF),
-        brandText = Color(0xFF081426),
-        danger = Color(0xFFFF8A95),
-        warning = Color(0xFFF0C07A),
-        green = Color(0xFF7FD1B0),
-        line = Color(0x1AAAC8FF),
-        border = Color(0x24AAC8FF),
-        leaf = Color(0xFF8AD3BF),
-        leafInk = Color(0xFF8AD3BF),
-        leafWash = Color(0x298AD3BF),
     )
 }

@@ -399,8 +399,6 @@ private fun brandHover(palette: Palette): Color = when {
     palette.isWarm -> Color(0xFF7D5238)
     palette.id == ThemePalettes.GUANGCHEN && palette.isDark -> Color(0xFFE0C2AA)
     palette.id == ThemePalettes.GUANGCHEN -> Color(0xFF7A5B40)
-    palette.id == ThemePalettes.LIQUID && palette.isDark -> Color(0xFF85B2FF)
-    palette.id == ThemePalettes.LIQUID -> Color(0xFF245FD4)
     else -> palette.brand
 }
 
@@ -459,11 +457,7 @@ private fun ScheduleCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
-    val radius = when {
-        palette.isWarm -> 16.dp
-        palette.isLiquid -> 18.dp
-        else -> 10.dp
-    }
+    val radius = if (palette.isWarm) 16.dp else 10.dp
     val shape = RoundedCornerShape(radius)
     val shadowColor = if (palette.isDark) Color(0x66000000) else Color(0x1A3A2E22)
     val base = modifier

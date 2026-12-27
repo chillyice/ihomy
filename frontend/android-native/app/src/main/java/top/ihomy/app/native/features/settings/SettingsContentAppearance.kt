@@ -1883,22 +1883,6 @@ private fun DrawScope.drawThemeSample(themeId: String, hovering: Boolean) {
     val w = size.width
     val h = size.height
     when {
-        themeId == ThemePalettes.LIQUID -> rotate(if (hovering) -3f else -8f) {
-            val scale = if (hovering) 1.12f else 1f
-            val alpha = if (hovering) 1f else 0.85f
-            val chip = Size(w * 0.60f * scale, h * 0.44f * scale)
-            val top = Offset((w - chip.width) / 2f, (h - chip.height) / 2f)
-            val radius = CornerRadius(10.dp.toPx())
-            drawRoundRect(Color(0x24142D5A), top + Offset(0f, 3.dp.toPx()), chip, radius)
-            drawRoundRect(
-                brush = Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.72f * alpha), Color.White.copy(alpha = 0.18f * alpha)),
-                    start = top, end = top + Offset(chip.width * 0.5f, chip.height),
-                ),
-                topLeft = top, size = chip, cornerRadius = radius,
-            )
-            drawRoundRect(Color.White.copy(alpha = 0.75f * alpha), top, chip, radius, style = Stroke(1.dp.toPx()))
-        }
         !hovering -> Unit
         themeId == ThemePalettes.GUANGCHEN -> {
             drawCircle(

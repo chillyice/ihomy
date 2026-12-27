@@ -329,6 +329,25 @@ struct MobileBackToTopButton: View {
 
     var body: some View {
         let palette = env.theme.palette
+        Group {
+            if palette.isLiquid {
+                Button(action: action) {
+                    Image(systemName: "arrow.up")
+                        .font(.headline)
+                        .foregroundStyle(palette.text)
+                        .frame(width: MobileChromeMetrics.backToTopSize, height: MobileChromeMetrics.backToTopSize)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .liquidSurface(in: Circle(), interactive: true, fallback: palette.card)
+            } else {
+                classicButton(palette)
+            }
+        }
+        .accessibilityLabel(MobileLocale.t("回到顶部", "Back to top", locale: locale))
+    }
+
+    private func classicButton(_ palette: ThemePalette) -> some View {
         Button(action: action) {
             Text("↑")
                 .font(.system(size: 20))
@@ -342,7 +361,6 @@ struct MobileBackToTopButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(MobileBackToTopButtonStyle())
-        .accessibilityLabel(MobileLocale.t("回到顶部", "Back to top", locale: locale))
     }
 }
 
