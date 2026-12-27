@@ -61,8 +61,13 @@
           <el-button size="small" round type="primary" @click="navigateBack(router)">{{ $t('games.back') }}</el-button>
         </template>
         <template v-else-if="frameFailed">
-          <div class="wg-cover-title" role="alert">{{ $t('device.frameInterrupted') }}</div>
-          <el-button type="primary" round @click="reloadFrame">{{ $t('common.retry') }}</el-button>
+          <div class="wg-cover-title" role="alert">
+            {{ $t(needsAudio ? 'device.frameNeedsAudio' : 'device.frameInterrupted') }}
+          </div>
+          <div class="wg-retry">
+            <el-button v-if="needsAudio" round @click="copyPage">{{ $t('device.frameCopyLink') }}</el-button>
+            <el-button type="primary" round @click="reloadFrame">{{ $t('common.retry') }}</el-button>
+          </div>
         </template>
         <template v-else>
           <div class="wg-cover-spinner"></div>
@@ -96,6 +101,8 @@ import { gameMuted } from '@/utils/games/gameSound'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { useIframeFit } from '@/composables/useIframeFit'
 import { useFrameRecovery } from '@/composables/useFrameRecovery'
+import { copyText } from '@/utils/clipboard'
+import { ElMessage } from 'element-plus'
 
 const route = useRoute()
 const router = useRouter()
@@ -116,7 +123,7 @@ watch(gameMuted, sendMute)
 // 游戏内容比可视区高时等比缩小(useIframeFit 拉高 iframe 再 transform 缩回,不出游戏内滚动条)
 const { refit: refitFrame } = useIframeFit({ stage: stageEl, frame: frameEl })
 
-const { frameKey, frameLoaded, frameFailed, reloadFrame, markUsed } = useFrameRecovery(frameEl, () => {
+const { frameKey, frameLoaded, frameFailed, needsAudio, reloadFrame, markUsed } = useFrameRecovery(frameEl, () => {
   refitFrame()
   // iframe 页刚挂上时可能已经处在静音态:载入后补发一次(与「新游戏」同一条同源通道)
   sendMute()
@@ -137,6 +144,13 @@ const LOCAL_EMBEDDED = {
   trex: defineAsyncComponent(() => import('./embedded/TrexGame.vue')),
 }
 const localGame = computed(() => LOCAL_EMBEDDED[route.params.slug] || null)
+
+async function copyPage() {
+  // 只复制站内页面路径，排除查询参数、片段和临时会话。
+  const link = window.location.origin + window.location.pathname
+  if (await copyText(link)) ElMessage.success(t('common.copied'))
+  else ElMessage.error(t('common.copyFailed'))
+}
 
 const openExternal = () => {
   if (src.value) window.open(src.value, '_blank', 'noopener,noreferrer')
@@ -220,6 +234,18 @@ onBeforeUnmount(() => {
   background: var(--color-card, #fff);
   color: var(--color-text-secondary, #888);
   font-size: 13px;
+}
+.wg-cover-title[role='alert'] {
+  max-width: min(90%, 32em);
+  line-height: 1.65;
+  text-align: center;
+  color: var(--color-text, inherit);
+}
+.wg-retry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 8px;
 }
 .wg-cover-spinner {
   width: 26px;

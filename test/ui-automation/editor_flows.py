@@ -602,6 +602,18 @@ def mindmap(page, sandbox, expect):
 def embedded_display(page, sandbox, expect):
     # 仅验证页面容器和重建策略。独立的逐页用例加载实际引擎，此处用同源静态画布精确注入丢失事件。
     probe = CONTENT_PROBES["games-embed-space-cadet"]
+    # 不支持 Web Audio 的环境会报告 calledRun，却没有一帧内容。阻止空画布误报和复制临时参数。
+    expect(page.locator(".wg-cover [role=alert]")).to_contain_text("Web Audio")
+    assert not page.evaluate(probe)
+    page.evaluate("""() => {
+        history.replaceState(null, '', location.pathname + '?via=testing#transient')
+        Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+            writeText: async text => { window.qaCopiedLink = text }
+        }})
+    }""")
+    page.locator(".wg-cover").get_by_role("button", name="复制链接").click()
+    assert page.evaluate("() => window.qaCopiedLink === location.origin + location.pathname")
+    page.locator(".wg-cover").get_by_role("button", name="重试").click()
     page.wait_for_function(probe)
     frame = page.frame_locator(".wg-frame")
     canvas = frame.locator("canvas")
@@ -800,8 +812,19 @@ def run(args):
                             <canvas id="canvas" width="160" height="100"></canvas>
                             <script>
                             window.Module={calledRun:true}
-                            parent.qaFrameCount=(parent.qaFrameCount||0)+1
-                            document.getElementById('canvas').dataset.instance=String(parent.qaFrameCount)
+                            parent.qaFrameCount=(parent.qaFrameCount??-1)+1
+                            const canvas=document.getElementById('canvas')
+                            canvas.dataset.instance=String(parent.qaFrameCount)
+                            if(!parent.qaFrameCount) {
+                                canvas.removeAttribute('width')
+                                canvas.removeAttribute('height')
+                                Object.defineProperty(window,'AudioContext',{value:undefined})
+                                Object.defineProperty(window,'webkitAudioContext',{value:undefined})
+                            } else {
+                                const ctx=canvas.getContext('2d')
+                                ctx.fillStyle='#D3A471'
+                                ctx.fillRect(0,0,80,100)
+                            }
                             </script>"""))
                     if label == "tools-light-lab":
                         delay_webgl(page)

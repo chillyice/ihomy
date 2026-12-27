@@ -44,6 +44,27 @@ TITLES = {
     "mindmap-edit": "编辑脑图", "library-reader": "阅读器", "cinema-item": "视频详情",
     "health-detail": "活动详情", "item-map": "物品平面图", "share": "分享收件箱", "wish-shopping": "购物清单",
     "schedule-new": "新建日程", "schedule-record": "记录", "schedule-date": "指定日期", "schedule-task": "日程任务",
+    "app": "获取应用", "kada": "咔哒下载", "bit-pouch": "比特口袋下载", "wallpaper": "屏保与壁纸", "games": "游戏大厅",
+    "bit-pouch-tools": "比特口袋工具箱", "bit-pouch-tools-json": "JSON 格式化旧入口",
+    "bit-pouch-tools-markup": "标记语言格式化旧入口", "bit-pouch-tools-format": "格式化工具",
+    "bit-pouch-tools-time": "时间工具", "bit-pouch-tools-markdown": "比特口袋 Markdown",
+    "tools-gba": "掌机模拟器", "tools-flash": "Flash 播放器", "tools-light-lab": "光影实验室",
+    "tools-json": "JSON 工具旧链接", "tools-codec": "编码解码", "tools-base": "进制转换",
+    "tools-packet": "报文解析", "tools-subnet": "子网计算", "tools-hash": "摘要工具",
+    "tools-generator": "生成器", "tools-time": "时间工具旧链接", "tools-regex": "正则表达式",
+    "tools-text": "文本处理", "tools-ops": "运维工具", "tools-jwt": "JWT 工具", "tools-bit-pouch": "比特口袋入口",
+    "games-petlink": "宠物连连看", "games-sudoku": "数独", "games-arrow-escape": "箭头出逃",
+    "games-huarong": "华容道", "games-2048": "2048", "games-minesweeper": "扫雷", "games-cards": "纸牌大厅",
+    "games-solitaire": "经典纸牌", "games-spider": "蜘蛛纸牌", "games-tetris": "方块游戏",
+    "games-snake": "贪吃蛇", "games-homestead": "瓦舍炊烟", "games-pool": "台球旧入口",
+    "games-chinese-checkers": "跳棋", "games-gomoku": "五子棋", "games-eight-ball": "八球台球",
+    "games-mahjong": "麻将", "games-mahjong3d": "三维麻将", "games-ludo": "飞行棋",
+    "games-doudizhu": "斗地主", "games-guandan": "掼蛋", "games-baohuang": "保皇", "games-gouji": "够级",
+    "games-play": "掌机游戏播放", "games-flash": "Flash 游戏播放", "games-desktop": "桌面游戏",
+    "games-web": "网页游戏", "games-freecell": "空当接龙", "games-embed-xiangqi": "中国象棋",
+    "games-embed-reversi": "黑白棋", "games-embed-match3": "消消乐", "games-embed-bubble": "泡泡龙",
+    "games-embed-trex": "小恐龙快跑", "games-embed-space-cadet": "三维弹球",
+    "games-match": "游戏对局", "games-room": "游戏房间", "games-snake-match": "贪吃蛇对局",
 }
 TITLES.update({"settings-" + key: title for key, title in {
     "profile": "个人资料", "health": "健康设置", "privacy": "账号与家庭安全", "family": "家庭设置",
@@ -61,6 +82,12 @@ def cell(folder, report_dir, mode, name, ios=False):
     sidecar, image = directory / (name + ".json"), directory / (name + ".png")
     protected = name == "vault"
     flags = []
+    if ios and protected:
+        if image.exists() or not sidecar.is_file() or sidecar.is_symlink():
+            return None
+        if sidecar.read_bytes() != b'{"protected":true,"checked":true}':
+            return None
+        return {"flags": [], "protected": True}
     if not ios:
         if not sidecar.is_file():
             return None
@@ -89,8 +116,9 @@ def comparison_grid(web, android, ios, webkit, parent, key):
         if webkit:
             row.append(cell(webkit, parent, apple, key))
         if ios:
-            # 保险箱不进 iOS 截图库，不能把这个例外标为检查通过。
-            row.append({"excluded": True, "flags": []} if key == "vault" else cell(ios, parent, mode, key, True))
+            proof = cell(ios, parent, mode, key, True)
+            # 兼容早期不检查保险箱的归档，仅收到有效状态时标为已检查。
+            row.append({"excluded": True, "flags": []} if key == "vault" and not proof else proof)
         groups.append(row)
     if webkit:
         for shade in ("dawn", "dusk"):
@@ -153,7 +181,7 @@ main>p{margin-top:22px;max-width:980px;line-height:1.8}aside>small{margin:13px 1
 <small>报告生成 · __STAMP__</small></aside>
 <main><header><div class="title"><h1></h1><code></code></div><div class="modes" aria-label="设备与配色"></div></header>
 <div class="controls"><output aria-live="polite"></output><button id="prev">上一页</button><button id="next">下一页</button></div>
-<section></section><p><b>检查范围</b>　浏览器与 Android 使用隔离测试家庭。iPhone、iPad 应用在 Apple 模拟器中运行，采用固定响应。WebKit 列使用相应设备的视口和输入方式，不代表真机 Safari。各端包含各自的系统栏和安全区，平板方向可能不同。保险箱不留图。采集状态不代表已完成全部交互测试。点击图片打开原图，用左右方向键翻页。</p>
+<p id="scope" hidden></p><section></section><p><b>检查范围</b>　浏览器与 Android 使用隔离测试家庭。iPhone、iPad 应用在 Apple 模拟器中运行，采用固定响应。WebKit 列使用相应设备的视口和输入方式，不代表真机 Safari。各端包含各自的系统栏和安全区，平板方向可能不同。保险箱不留图。采集状态不代表已完成全部交互测试。点击图片打开原图，用左右方向键翻页。</p>
 </main><script>
 const data=__ROWS__, hasWebKit=__WEBKIT__, hasIos=__IOS__;
 const $=s=>document.querySelector(s), modes=['手机 · 浅色','手机 · 深色','平板 · 浅色','平板 · 深色'];
@@ -187,6 +215,16 @@ function render(scroll){
   $('h1').textContent=selected?.title||'没有匹配项';$('code').textContent=selected?.id||'';
   $('#prev').disabled=index<=0;$('#next').disabled=!selected||index>=list.length-1;
   $('output').textContent=(index+1)+' / '+list.length+'　当前列表需复核 '+list.filter(flagged).length+' 项';
+  const notes={
+    'settings-capabilities':'设备能力仅在原生应用中开放。浏览器沿用常规设置页。',
+    'settings-client':'客户端设置仅在原生应用中开放。浏览器沿用常规设置页。',
+    'kada':'咔哒独立记忆外观。这里分别核对像素 CRT 的浅色和深色。',
+    'app':'入口根据平台显示安装指引、安装状态或安卓安装包。',
+    'wallpaper':'壁纸有独立的自动配色。检查时固定为当前明暗模式。',
+    'vault':'仅记录页面是否进入了保护状态。没有采集保险箱内容。'
+  };
+  const note=selected ? notes[selected.id] : '';
+  $('#scope').hidden=!note;$('#scope').textContent=note||'';
   if(!selected)return;
   const device=mode<2?'iPhone':'iPad',rows=selected.grid[mode];
   const names=mode>=4?['PC · Chromium','Mac · WebKit']:['Web · Chromium','Android'];

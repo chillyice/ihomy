@@ -4,10 +4,15 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from matrix_report import cell, comparison_grid, generate
+from matrix_report import PAGES, TITLES, cell, comparison_grid, generate
 
 
 class MatrixReportTests(unittest.TestCase):
+    def test_every_registered_entry_has_a_display_title(self):
+        names = {name for group in PAGES.values() for name in group}
+        self.assertEqual(names, set(TITLES))
+        self.assertTrue(all(TITLES[key].strip() != key for key in names))
+
     def test_protected_skipped_and_undocumented_fields_excluded(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
@@ -25,6 +30,20 @@ class MatrixReportTests(unittest.TestCase):
             self.assertIn("overflow", html)
             for word in ("vault.png", "never-display-me", "private-data", "unlistedmessage"):
                 self.assertNotIn(word, html)
+            self.assertIsNone(cell(folder, folder, "phone-dawn", "vault", ios=True))
+
+    def test_apple_vault_accepts_only_the_fixed_marker_and_never_a_screenshot(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            first = folder / "phone-dawn"
+            first.mkdir()
+            marker = first / "vault.json"
+            marker.write_bytes(b'{"protected":true,"checked":true}')
+            self.assertEqual(cell(folder, folder, "phone-dawn", "vault", ios=True), {"flags": [], "protected": True})
+            (first / "vault.png").touch()
+            self.assertIsNone(cell(folder, folder, "phone-dawn", "vault", ios=True))
+            (first / "vault.png").unlink()
+            marker.write_bytes(b'{"protected":true,"checked":true,"value":"extra"}')
             self.assertIsNone(cell(folder, folder, "phone-dawn", "vault", ios=True))
 
     def test_desktop_and_mobile_keep_their_own_reference_and_vault_policy(self):

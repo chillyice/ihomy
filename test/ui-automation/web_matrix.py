@@ -258,9 +258,24 @@ CONTENT_PROBES = {
     }""",
     "games-embed-space-cadet": """() => {
         const doc = document.querySelector('.wg-frame')?.contentDocument;
-        return !document.querySelector('.wg-cover') && doc?.defaultView?.Module?.calledRun === true &&
-            doc.getElementById('status')?.hidden === true &&
-            doc.getElementById('canvas')?.width > 0 && doc.getElementById('canvas')?.offsetWidth > 40;
+        if (document.querySelector('.wg-cover')) return false;
+        const canvas = doc?.getElementById('canvas');
+        if (!canvas?.hasAttribute('width') || !canvas.hasAttribute('height') || canvas.offsetWidth <= 40 ||
+            !doc.getElementById('status')?.hidden || doc.defaultView?.Module?.calledRun !== true) return false;
+        const sample = doc.createElement('canvas');
+        sample.width = 16;
+        sample.height = 12;
+        const ctx = sample.getContext('2d');
+        if (!ctx) return false;
+        ctx.drawImage(canvas, 0, 0, 16, 12);
+        const rgba = ctx.getImageData(0, 0, 16, 12).data;
+        let bright = 0, dark = 0;
+        for (let i = 0; i < rgba.length; i += 4) {
+            const value = Math.max(rgba[i], rgba[i + 1], rgba[i + 2]);
+            if (value >= 70) bright++;
+            if (value <= 45) dark++;
+        }
+        return bright >= 4 && dark >= 4;
     }""",
     "games-embed-bubble": """() => {
         return document.querySelector('.bb-home .bb-main')?.offsetWidth > 40;
