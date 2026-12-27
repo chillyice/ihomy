@@ -368,6 +368,10 @@ def floor_plan(page, sandbox, expect):
         alert.get_by_role("button").click()
     expect(page.locator(".fp-edit-btn")).to_be_enabled()
     page.wait_for_function(CONTENT_PROBES["item"])
+    if sandbox.form in ("mac", "ipad"):
+        # Apple 安装提示有 4 秒延时。保持指针在页内直到延时结束，直接点击最下层。
+        page.wait_for_timeout(4500)
+        expect(page.locator(".install-prompt")).to_have_count(0)
     for floor in ("-1F", "1F"):
         page.locator(".fp-floors").get_by_text(floor, exact=True).click()
         expect(page.locator(".fp-floor.on")).to_have_text(floor)
