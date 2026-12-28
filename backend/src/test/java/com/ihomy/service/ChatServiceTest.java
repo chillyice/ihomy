@@ -55,8 +55,23 @@ class ChatServiceTest {
     @Mock
     private CircleService circleService;
 
+    @Mock private com.ihomy.mapper.StoreCaseMapper protections;
     @InjectMocks
     private ChatService service;
+
+    @Test void receiverOptInPreventsInsertAndDoesNotAffectOtherDirections() {
+        var chat = org.mockito.Mockito.spy(service);
+        org.mockito.Mockito.doNothing().when(chat).requireCanChat(7L,8L);
+        when(protections.communicationDenied(8L,7L,"DM_DENY")).thenReturn(true);
+        assertThatThrownBy(() -> chat.sendDm(7L,8L,"TEXT","hi",null)).hasMessage("BAD_TARGET");
+        org.mockito.Mockito.verifyNoInteractions(dmMapper);
+        assertThat(chat.declinesCall(8L,7L)).isFalse();
+        when(protections.communicationDenied(8L,7L,"CALL_DENY")).thenReturn(true);
+        assertThat(chat.declinesCall(8L,7L)).isTrue();
+        assertThat(chat.declinesCall(7L,8L)).isFalse();
+        when(protections.protectedViewers(7L, "ROOM_HIDE")).thenReturn(List.of(8L,9L));
+        assertThat(chat.hiddenViewers(7L)).containsExactlyInAnyOrder(8L,9L);
+    }
 
     @Test void reportChecksRecipientSenderAndCurrentRelationship() {
         ChatService chat = org.mockito.Mockito.spy(service);
@@ -170,7 +185,7 @@ class ChatServiceTest {
         last.setFamilyId(FAMILY);
         last.setSenderId(11L);
         when(messageMapper.selectOne(any())).thenReturn(last);
-        when(messageMapper.countUnreadByRoom(List.of(new UnreadRange(FAMILY, 0, 73001))))
+        when(messageMapper.countUnreadByRoom(List.of(new UnreadRange(FAMILY, 0, 73001)), List.of()))
                 .thenReturn(List.of(Map.of("familyId", FAMILY, "unread", 1L)));
 
         assertThat(service.unread(USER, FAMILY))
@@ -190,7 +205,7 @@ class ChatServiceTest {
 
         assertThat(service.unread(USER, FAMILY)).containsEntry("lastMsgId", 0L).containsEntry("unread", 0L);
         assertThat(service.unread(USER, FAMILY)).containsEntry("lastMsgId", 80L).containsEntry("unread", 0L);
-        verify(messageMapper, never()).countUnreadByRoom(any());
+        verify(messageMapper, never()).countUnreadByRoom(any(), any());
     }
 
     @Test
@@ -206,7 +221,7 @@ class ChatServiceTest {
         peer.put("self", false);
         when(circleService.connectedFamilies(FAMILY)).thenReturn(List.of(own, peer));
 
-        when(messageMapper.selectLastIds(List.of(FAMILY, PEER_FAMILY))).thenReturn(List.of(
+        when(messageMapper.selectLastIds(List.of(FAMILY, PEER_FAMILY), List.of())).thenReturn(List.of(
                 Map.of("familyId", FAMILY, "lastMsgId", 120L),
                 Map.of("familyId", PEER_FAMILY, "lastMsgId", 8L)));
 
@@ -217,7 +232,7 @@ class ChatServiceTest {
         when(readMapper.selectList(any())).thenReturn(List.of(read));
 
         when(messageMapper.countUnreadByRoom(List.of(
-                new UnreadRange(FAMILY, 100, 120), new UnreadRange(PEER_FAMILY, 0, 8))))
+                new UnreadRange(FAMILY, 100, 120), new UnreadRange(PEER_FAMILY, 0, 8)), List.of()))
                 .thenReturn(List.of(Map.of("familyId", FAMILY, "unread", 3L),
                         Map.of("familyId", PEER_FAMILY, "unread", 1L)));
 

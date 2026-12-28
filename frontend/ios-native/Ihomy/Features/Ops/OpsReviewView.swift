@@ -198,6 +198,14 @@ struct OpsReviewView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(palette.text)
                     .fixedSize(horizontal: false, vertical: true)
+                if kind == "REPORT", let ref = row.str("contentRef") {
+                    let type = row.strOrEmpty("contentType")
+                    let label = type == "BLOG" ? "博客" : (type == "PHOTO" ? "照片" : "评论")
+                    Text("\(label) · #\(ref) · 未附原文或照片")
+                        .font(.footnote)
+                        .foregroundStyle(palette.textSecondary)
+                        .textSelection(.enabled)
+                }
                 if kind == "REPORT", let ref = row.str("messageRef") {
                     let channel = row.strOrEmpty("messageChannel") == "DM" ? "私聊" : "家庭房间"
                     Text("\(channel) · 消息 #\(ref) · 未附正文")

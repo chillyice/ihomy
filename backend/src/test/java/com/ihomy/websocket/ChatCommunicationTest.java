@@ -50,6 +50,19 @@ class ChatCommunicationTest {
         }
     }
 
+    @Test void declinedInvitationReturnsBusyWithoutForwardingOrRecording() throws Exception {
+        when(session.getAttributes()).thenReturn(Map.of("userId", 1L, "familyId", 20L));
+        when(chat.sameFamily(1L,3L)).thenReturn(true);
+        when(chat.declinesCall(3L,1L)).thenReturn(true);
+        handler.handleTextMessage(session, new TextMessage("""
+            {"type":"call-signal","data":{"event":"invite","to":3,"callId":"sample"}}
+            """));
+        verify(session).sendMessage(argThat(m -> String.valueOf(m.getPayload()).contains("busy")));
+        verify(chat).sameFamily(1L,3L);
+        verify(chat).declinesCall(3L,1L);
+        verifyNoMoreInteractions(chat);
+    }
+
     @Test void foreignCallsCannotBeForwardedOrWrittenAndLogsExcludeInput() throws Exception {
         when(session.getAttributes()).thenReturn(Map.of("userId", 1L, "familyId", 20L, "username", "fixture-name"));
         var access = (Logger) Loggers.access();

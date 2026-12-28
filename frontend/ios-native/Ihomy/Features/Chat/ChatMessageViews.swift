@@ -498,6 +498,7 @@ private struct ChatMessageRow: View {
     let bodyMaxWidth: CGFloat
     let avatarSize: CGFloat
     let flash: Bool
+    @State private var protecting = false
     @State private var choosingReport = false
     @State private var reporting = false
     @State private var reportStatus: String?
@@ -571,6 +572,7 @@ private struct ChatMessageRow: View {
                     .accessibilityLabel("举报这条消息")
                     .disabled(reporting)
                     .confirmationDialog("举报这条消息", isPresented: $choosingReport, titleVisibility: .visible) {
+                        Button("通信保护") { protecting = true }
                         Button("骚扰") { reportMessage("ABUSE") }
                         Button("垃圾信息") { reportMessage("SPAM") }
                         Button("泄露隐私") { reportMessage("PRIVACY") }
@@ -578,6 +580,11 @@ private struct ChatMessageRow: View {
                         Button("取消", role: .cancel) {}
                     } message: {
                         Text("选择原因后提交给系统审核人。仅附消息编号、会话类型和相关账号信息，不附正文，不会自动屏蔽。")
+                    }
+                    .sheet(isPresented: $protecting) {
+                        if let peer = message.senderId {
+                            ChatProtectionSheet(peer: peer, actor: myId, family: myFamilyId)
+                        }
                     }
                     .alert("消息举报", isPresented: Binding(get: { reportStatus != nil }, set: { if !$0 { reportStatus = nil } })) {
                         Button("知道了") { reportStatus = nil }

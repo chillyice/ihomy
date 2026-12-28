@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import Communication from './Communication.vue'
 import { useI18n } from 'vue-i18n'
 import { storeApi } from '@/api'
 import { confirmAction } from './confirm'
@@ -17,6 +18,19 @@ const busy = ref(false),
   password = ref(''),
   checked = ref(false)
 const other = computed(() => props.profile.members.filter((m) => m.id !== props.user.id))
+const previous = computed(() => [
+  ...new Set(
+    props.profile.cases
+      .filter(
+        (e) =>
+          ['DM_DENY', 'CALL_DENY', 'ROOM_HIDE'].includes(e.kind) &&
+          e.state === 'ACTIVE' &&
+          e.actorId === props.user.id &&
+          !other.value.some((m) => m.id === e.subjectId),
+      )
+      .map((e) => e.subjectId),
+  ),
+])
 const me = computed(() => props.profile.members.find((m) => m.id === props.user.id))
 const records = computed(() =>
   props.profile.cases.filter((e) => ['OFFER', 'GUARDIAN', 'REPORT', 'DELETION', 'AGE', 'APPEAL'].includes(e.kind)),
@@ -25,7 +39,7 @@ function find(kind, id, state) {
   return props.profile.cases.some((e) => e.kind === kind && e.actorId === props.user.id && e.subjectId === id && e.state === state)
 }
 async function act(action, target, note) {
-  if (!(await confirmAction(t, t('store.' + action)))) return
+  if (!(await confirmAction(t, t('store.' + (note?.startsWith('OFF:') ? 'undo' : '') + action)))) return
   emit('act', action, target, note)
 }
 async function run(fn) {
@@ -88,6 +102,10 @@ async function submitAppeal(id) {
         ><span class="privacy-note">{{ t('store.oneUse') }}</span>
       </div>
     </section>
+    <section v-if="previous.length" class="card settings-card">
+      <div class="section-label">{{ t('store.communicationSafety') }}</div>
+      <Communication v-for="peer in previous" :key="peer" :profile="profile" :peer="peer" restore @change="act" />
+    </section>
     <section v-if="other.length" class="card settings-card">
       <div class="section-label">{{ t('store.members') }}</div>
       <p class="privacy-note">{{ t('store.scope') }}</p>
@@ -100,6 +118,7 @@ async function submitAppeal(id) {
             ></template
           >
           <div class="privacy-line">
+            <Communication :profile="profile" :peer="m.id" @change="act" />
             <el-button v-if="find('BLOCK', m.id, 'ACTIVE')" plain @click="act('UNBLOCK', m.id)">{{ t('store.UNBLOCK') }}</el-button>
             <el-button v-else plain @click="act('BLOCK', m.id)">{{ t('store.BLOCK') }}</el-button>
             <el-button v-if="me?.role === 'OWNER' && me.adult && m.adult && m.role === 'MEMBER'" plain @click="act('OFFER', m.id)">{{

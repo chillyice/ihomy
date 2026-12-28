@@ -32,6 +32,10 @@ public class StoreService {
     private final com.ihomy.mapper.StorePrivacyMapper privacy;
     private final StoreAccountService accounts;
     private final ChatService chat;
+    private final ContentReportService contentReports;
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    public record RoomPreference(long actor, long peer, boolean hidden) {}
 
     public record Command(@NotBlank @Size(max=24) String action, @Positive Long target,
                           @Size(max=240) String note, @Size(max=100) String password) {}
@@ -164,6 +168,32 @@ public class StoreService {
                 require("PENDING".equals(e.state()) && c.open() && c.self.adult() && "MEMBER".equals(c.self.role())
                         && "OWNER".equals(c.other(e.actorId()).role()));
                 cases.transition(e.id(),cmd.action().equals("ACCEPT") ? "ACCEPTED" : "DECLINED");
+            }
+            case "DM_DENY", "CALL_DENY", "ROOM_HIDE" -> {
+                String scope = ":" + c.user + ":" + c.family;
+                boolean enable = ("ON" + scope).equals(cmd.note());
+                require(target > 0 && target != c.user && (enable || ("OFF" + scope).equals(cmd.note())));
+                // Delivery is by account, including cross-household DMs. A revoked relationship must
+                // never trap a user in a setting that can no longer be turned off.
+                if (enable) {
+                    require(c.open() && (c.people.stream().anyMatch(m -> m.id()==target) || chat.canChat(c.user,target)));
+                } else {
+                    require(c.mine.stream().anyMatch(e -> e.actorId()==c.user && e.familyId()==0
+                            && e.subjectId()==target && e.kind().equals(cmd.action())));
+                }
+                save(c,cmd.action(),0,target,enable ? "ACTIVE" : "REVOKED","");
+                if ("ROOM_HIDE".equals(cmd.action())) events.publishEvent(new RoomPreference(c.user,target,enable));
+            }
+            case "REPORT_CONTENT" -> {
+                require(c.open() && target > 0 && cmd.note()!=null);
+                var parts = cmd.note().split(":",-1);
+                require(parts.length==4 && MessageReport.REASONS.contains(parts[0])
+                        && ContentReportService.TYPES.contains(parts[1])
+                        && Long.toString(c.user).equals(parts[2]) && Long.toString(c.family).equals(parts[3]));
+                var viewer = viewers.resolve();
+                require(Objects.equals(viewer.userId(), c.user) && Objects.equals(viewer.familyId(), c.family));
+                long author = contentReports.author(parts[1],target,viewer);
+                report(c,author,parts[0]+":"+parts[1]+":"+target);
             }
             case "REPORT_MESSAGE" -> {
                 require(c.open());

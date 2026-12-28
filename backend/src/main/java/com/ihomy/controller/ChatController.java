@@ -57,7 +57,7 @@ public class ChatController {
                                                      @RequestParam(required = false) Long beforeId,
                                                      @RequestParam(defaultValue = "50") int limit) {
         LoginUser user = current();
-        return Result.success(chatService.history(room(user, familyId), beforeId, limit));
+        return Result.success(chatService.history(user.getUserId(), room(user, familyId), beforeId, limit));
     }
 
     @Operation(summary = "未读数与最新消息")

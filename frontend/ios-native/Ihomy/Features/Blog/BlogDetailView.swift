@@ -316,6 +316,7 @@ struct BlogDetailView: View {
             .buttonStyle(.plain)
             .disabled(togglingLike)
 
+            ContentReportButton(kind: "BLOG", id: post.id, author: post.authorId)
             Button {
                 shareBlog(post)
             } label: {
@@ -459,6 +460,7 @@ struct BlogDetailView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                ContentReportButton(kind: "COMMENT", id: comment.id, author: comment.authorId)
                 if env.session.isLoggedIn && BlogFormat.canDeleteComment(comment, session: env.session) {
                     Button {
                         deletingCommentId = comment.id

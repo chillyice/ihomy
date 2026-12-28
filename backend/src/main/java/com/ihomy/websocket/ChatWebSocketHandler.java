@@ -153,6 +153,11 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             replyError(session, "BAD_SIGNAL");
             return;
         }
+        // Reject only a new incoming invitation. Never drop hangup or renegotiation of an existing call.
+        if ("invite".equals(event) && chatService.declinesCall(to, userId)) {
+            reply(session, envelope("call-signal", Map.of("event","busy","from",to,"to",userId,"callId",callId)));
+            return;
+        }
         if (CALL_EVENTS.contains(event)) {
             Map<String, Object> out = new java.util.LinkedHashMap<>();
             data.forEach((k, v) -> out.put(String.valueOf(k), v));
@@ -276,6 +281,21 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         sendToUsers(roomService.memberIds(familyId, roomId), "game-signal", out, null);
     }
 
+    // Refresh only the actor's connected devices, and only after the new filter is committed.
+    @org.springframework.transaction.event.TransactionalEventListener
+    public void roomPreference(com.ihomy.service.StoreService.RoomPreference event) {
+        sendToUser(event.actor(), "room-preference",
+                Map.of("peer", event.peer(), "mode", event.hidden() ? "ON" : "OFF"));
+    }
+
+    private Set<Long> hiddenViewers(Map<String, Object> envelope) {
+        if ("message".equals(envelope.get("type")) && envelope.get("data") instanceof Map<?,?> data
+                && data.get("senderId") instanceof Number sender) {
+            return chatService.hiddenViewers(sender.longValue());
+        }
+        return java.util.Collections.emptySet();
+    }
+
     /** 广播给同房间全部在线会话(本家) */
     private void broadcast(Long familyId, Map<String, Object> envelope) {
         Set<WebSocketSession> room = rooms.get(familyId);
@@ -283,8 +303,9 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         TextMessage msg = new TextMessage(toJson(envelope));
+        var hidden = hiddenViewers(envelope);
         for (WebSocketSession s : room) {
-            if (s.isOpen()) {
+            if (s.isOpen() && !hidden.contains(userIdOf(s))) {
                 sendQuietly(s, msg);
             }
         }
@@ -293,12 +314,13 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     /** 广播到某家庭房间:本家 + 同亲友圈家庭的在线会话(圈内可读可发言) */
     private void broadcastRoom(Long targetFamilyId, Map<String, Object> envelope) {
         TextMessage msg = new TextMessage(toJson(envelope));
+        var hidden = hiddenViewers(envelope);
         for (Map.Entry<Long, Set<WebSocketSession>> e : rooms.entrySet()) {
             if (!chatService.canAccessRoom(e.getKey(), targetFamilyId)) {
                 continue;
             }
             for (WebSocketSession s : e.getValue()) {
-                if (s.isOpen()) {
+                if (s.isOpen() && !hidden.contains(userIdOf(s))) {
                     sendQuietly(s, msg);
                 }
             }

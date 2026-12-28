@@ -10,6 +10,9 @@ public interface StoreCaseMapper {
     record Entry(long id, String kind, long familyId, long actorId, long subjectId, String state, String note) {}
     record Member(long id, String nickname, String role, boolean minor, boolean adult) {}
 
+    boolean communicationDenied(@Param("actor") long actor, @Param("subject") long subject, @Param("kind") String kind);
+    List<Long> hiddenSenders(@Param("actor") long actor);
+    List<Long> protectedViewers(@Param("subject") long subject, @Param("kind") String kind);
     List<Member> members(@Param("f") long family);
     List<Map<String,Object>> families(@Param("u") long user);
     boolean ops(@Param("u") long user);

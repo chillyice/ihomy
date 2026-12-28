@@ -1,3 +1,16 @@
+export function contentReportNote(target, user, reason) {
+  if (
+    !target ||
+    !['BLOG', 'PHOTO', 'COMMENT'].includes(target.kind) ||
+    !reasons.includes(reason) ||
+    ![target.actor, target.family, target.id].every((x) => Number.isSafeInteger(x) && x > 0) ||
+    target.actor !== user?.id ||
+    target.family !== user?.familyId
+  )
+    return null
+  return [reason, target.kind, target.actor, target.family].join(':')
+}
+
 const reasons = ['ABUSE', 'SPAM', 'PRIVACY', 'HARM']
 
 // Keep only the identifiers captured when the dialog opened. Never copy a chat payload.

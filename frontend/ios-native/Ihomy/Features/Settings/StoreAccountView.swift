@@ -472,6 +472,21 @@ struct StoreAccountContent: View {
                 }
             }
 
+            let previous = Set((profile.cases ?? []).compactMap { item -> Int64? in
+                guard item.actorId == profile.userId, item.state == "ACTIVE",
+                      CommunicationChoices.kinds.contains(item.kind ?? ""), let peer = item.subjectId,
+                      !others.contains(where: { $0.id == peer }) else { return nil }
+                return peer
+            })
+            if !previous.isEmpty {
+                SettingsSectionCard(title: "通信保护") {
+                    ForEach(previous.sorted(), id: \.self) { peer in
+                        CommunicationChoices(profile: profile, peer: peer, restoreOnly: true) { kind, note in
+                            Task { await act(kind, target: peer, note: note) }
+                        }.disabled(busy)
+                    }
+                }
+            }
             if !others.isEmpty {
                 SettingsSectionCard(title: "家庭成员") {
                     SettingsTipText(text: "屏蔽只在当前家庭的日程、任务列表和相册中隐藏相关内容，不拦截私聊和来电。举报会提交给系统审核人，不会自动屏蔽。也可在这里移交家长或进行监护配对。")
@@ -500,6 +515,9 @@ struct StoreAccountContent: View {
                             }
                             .buttonStyle(.plain)
                             if expandedMemberId == member.id {
+                                CommunicationChoices(profile: profile, peer: member.id) { kind, note in
+                                    Task { await act(kind, target: member.id, note: note) }
+                                }.disabled(busy)
                                 memberActions(member, me: me, palette: palette)
                             }
                             if member.id != others.last?.id {

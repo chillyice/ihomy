@@ -33,14 +33,19 @@ record MessageReport(String reason, String channel, long message, long actor, lo
     static Map<String,Object> reviewRow(Map<String,Object> row, long operator) {
         if (!"REPORT".equals(row.get("kind")) || !(row.get("note") instanceof String note)) return row;
         String[] parts = note.split(":", -1);
-        if (parts.length != 3 || !REASONS.contains(parts[0]) || !Set.of("DM","ROOM").contains(parts[1])
+        if (parts.length != 3 || !REASONS.contains(parts[0]) || !(Set.of("DM","ROOM").contains(parts[1]) || ContentReportService.TYPES.contains(parts[1]))
                 || !parts[2].matches("[1-9][0-9]{0,18}")) return row;
         Map<String,Object> result = new LinkedHashMap<>(row);
         result.put("note", parts[0]);
         if (operator > 0 && row.get("actor") instanceof Number actor && row.get("subject") instanceof Number subject
                 && operator != actor.longValue() && operator != subject.longValue()) {
-            result.put("messageChannel", parts[1]);
-            result.put("messageRef", parts[2]);
+            if (ContentReportService.TYPES.contains(parts[1])) {
+                result.put("contentType", parts[1]);
+                result.put("contentRef", parts[2]);
+            } else {
+                result.put("messageChannel", parts[1]);
+                result.put("messageRef", parts[2]);
+            }
         } else if (!(row.get("actor") instanceof Number author) || operator != author.longValue()) {
             // Preserve the queue cursor without identifying the reporter to the reported operator.
             result.remove("actor");

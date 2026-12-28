@@ -18,8 +18,8 @@ public interface ChatMessageMapper extends BaseMapper<ChatMessage> {
     record UnreadRange(long familyId, long afterId, long lastId) {}
 
     /** 仅传有新消息的房间，按 (family_id, id) 索引批量计数。 */
-    List<Map<String, Object>> countUnreadByRoom(@Param("ranges") List<UnreadRange> ranges);
+    List<Map<String, Object>> countUnreadByRoom(@Param("ranges") List<UnreadRange> ranges, @Param("hidden") List<Long> hidden);
 
     /** 各家庭房间最新消息 id([{familyId,lastMsgId}]) */
-    List<Map<String, Object>> selectLastIds(@Param("familyIds") List<Long> familyIds);
+    List<Map<String, Object>> selectLastIds(@Param("familyIds") List<Long> familyIds, @Param("hidden") List<Long> hidden);
 }

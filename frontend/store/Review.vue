@@ -126,6 +126,9 @@ onMounted(() => load())
           >{{ selected.household }} {{ selected.applicant }} #{{ selected.actor }}
           <span v-if="selected.subject">→ {{ selected.member }} #{{ selected.subject }}</span></strong
         >
+        <p v-if="selected.kind === 'REPORT' && selected.contentRef" class="privacy-note">
+          {{ t('store.' + selected.contentType) }} · #{{ selected.contentRef }}
+        </p>
         <p v-if="selected.kind === 'REPORT' && selected.messageRef" class="privacy-note">
           {{ t(selected.messageChannel === 'DM' ? 'store.reportDM' : 'store.reportRoom') }} ·
           {{ t('store.reportReference', { id: selected.messageRef }) }}

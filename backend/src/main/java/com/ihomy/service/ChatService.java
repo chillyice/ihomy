@@ -38,6 +38,15 @@ import java.util.stream.Collectors;
 public class ChatService {
 
     private final ChatMessageMapper messageMapper;
+    private final com.ihomy.mapper.StoreCaseMapper protections;
+
+    public boolean declinesCall(long receiver, long caller) {
+        return protections.communicationDenied(receiver, caller, "CALL_DENY");
+    }
+
+    public Set<Long> hiddenViewers(long sender) {
+        return new java.util.HashSet<>(protections.protectedViewers(sender, "ROOM_HIDE"));
+    }
     private final ChatDmMessageMapper dmMapper;
     private final ChatReadMapper readMapper;
     private final SysUserMapper sysUserMapper;
@@ -52,9 +61,11 @@ public class ChatService {
             java.util.Set.of("ALBUM", "PHOTO", "VIDEO", "BLOG", "DIARY", "BOOK", "WISH", "MATCH");
 
     /** 取某家庭最近 limit 条消息(倒序取再翻正),附带发送人昵称 */
-    public List<Map<String, Object>> history(Long familyId, Long beforeId, int limit) {
+    public List<Map<String, Object>> history(Long userId, Long familyId, Long beforeId, int limit) {
+        List<Long> hidden = protections.hiddenSenders(userId);
         List<ChatMessage> list = messageMapper.selectList(new LambdaQueryWrapper<ChatMessage>()
                 .eq(ChatMessage::getFamilyId, familyId)
+                .notIn(!hidden.isEmpty(), ChatMessage::getSenderId, hidden)
                 .lt(beforeId != null && beforeId > 0, ChatMessage::getId, beforeId)
                 .orderByDesc(ChatMessage::getId)
                 .last("LIMIT " + Math.min(Math.max(limit, 1), 200)));
@@ -72,7 +83,9 @@ public class ChatService {
 
     /** 当前用户在该家庭的未读数与最新消息摘要 */
     public Map<String, Object> unread(Long userId, Long familyId) {
+        List<Long> hidden = protections.hiddenSenders(userId);
         ChatMessage last = messageMapper.selectOne(new LambdaQueryWrapper<ChatMessage>()
+                .notIn(!hidden.isEmpty(), ChatMessage::getSenderId, hidden)
                 .eq(ChatMessage::getFamilyId, familyId)
                 .orderByDesc(ChatMessage::getId)
                 .last("LIMIT 1"));
@@ -81,7 +94,7 @@ public class ChatService {
                 .eq(ChatRead::getUserId, userId).eq(ChatRead::getFamilyId, familyId));
         long readId = read == null ? 0 : read.getLastReadMsgId();
         long count = lastId > readId
-                ? unreadCounts(List.of(new UnreadRange(familyId, readId, lastId))).getOrDefault(familyId, 0L)
+                ? unreadCounts(List.of(new UnreadRange(familyId, readId, lastId)), hidden).getOrDefault(familyId, 0L)
                 : 0L;
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("unread", count);
@@ -90,10 +103,10 @@ public class ChatService {
         return result;
     }
 
-    private Map<Long, Long> unreadCounts(List<UnreadRange> ranges) {
+    private Map<Long, Long> unreadCounts(List<UnreadRange> ranges, List<Long> hidden) {
         if (ranges.isEmpty()) return Map.of();
         Map<Long, Long> counts = new LinkedHashMap<>();
-        for (Map<String, Object> row : messageMapper.countUnreadByRoom(ranges)) {
+        for (Map<String, Object> row : messageMapper.countUnreadByRoom(ranges, hidden)) {
             if (row.get("familyId") instanceof Number id && row.get("unread") instanceof Number count) {
                 counts.put(id.longValue(), count.longValue());
             }
@@ -160,8 +173,9 @@ public class ChatService {
         List<Map<String, Object>> families = circleService.connectedFamilies(currentFamilyId);
         if (families.isEmpty()) return new ArrayList<>();
         List<Long> ids = families.stream().map(m -> ((Number) m.get("familyId")).longValue()).toList();
+        List<Long> hidden = protections.hiddenSenders(userId);
         Map<Long, Long> lastIds = new LinkedHashMap<>();
-        for (Map<String, Object> row : messageMapper.selectLastIds(ids)) {
+        for (Map<String, Object> row : messageMapper.selectLastIds(ids, hidden)) {
             Object fid = row.get("familyId");
             Object lid = row.get("lastMsgId");
             if (fid instanceof Number f && lid instanceof Number l) {
@@ -180,7 +194,7 @@ public class ChatService {
             long readId = readIds.getOrDefault(familyId, 0L);
             if (lastId > readId) ranges.add(new UnreadRange(familyId, readId, lastId));
         }
-        Map<Long, Long> counts = unreadCounts(ranges);
+        Map<Long, Long> counts = unreadCounts(ranges, hidden);
         List<Map<String, Object>> out = new ArrayList<>(families.size());
         for (Map<String, Object> f : families) {
             long familyId = ((Number) f.get("familyId")).longValue();
@@ -436,6 +450,12 @@ public class ChatService {
      */
     public Map<String, Object> sendDm(Long senderId, Long recipientId, String msgType, String content, String payload) {
         requireCanChat(senderId, recipientId);
+        if (protections.communicationDenied(recipientId, senderId, "DM_DENY"))
+            throw new IllegalArgumentException("BAD_TARGET");
+        return persistDm(senderId, recipientId, msgType, content, payload);
+    }
+
+    private Map<String, Object> persistDm(Long senderId, Long recipientId, String msgType, String content, String payload) {
         String type = msgType == null || msgType.isBlank() ? com.ihomy.common.ChatMsgType.TEXT : msgType;
         if (!com.ihomy.common.ChatMsgType.isKnown(type) || com.ihomy.common.ChatMsgType.CALL.equals(type)) {
             throw new IllegalArgumentException("BAD_TYPE");
@@ -539,9 +559,12 @@ public class ChatService {
         int dmSent = 0;
         int familySent = 0;
         List<Map<String, Object>> familyViews = new ArrayList<>();
-        if (memberIds != null) {
+        if (memberIds != null && !memberIds.isEmpty()) {
+            Set<Long> denied = new java.util.HashSet<>(protections.protectedViewers(senderId, "DM_DENY"));
             for (Long peerId : memberIds.stream().filter(java.util.Objects::nonNull).distinct().toList()) {
-                sendDm(senderId, peerId, com.ihomy.common.ChatMsgType.GAME_INVITE, content, json);
+                requireCanChat(senderId, peerId);
+                if (denied.contains(peerId)) continue;
+                persistDm(senderId, peerId, com.ihomy.common.ChatMsgType.GAME_INVITE, content, json);
                 dmSent++;
             }
         }

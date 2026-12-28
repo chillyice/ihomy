@@ -389,6 +389,9 @@ internal fun AlbumPhotoViewer(
                             }
                         }
                     }
+                    if (loggedIn && !playing) {
+                        top.ihomy.app.nativeclient.features.settings.ContentReportButton("PHOTO", current.id, current.authorId, onDark = true)
+                    }
                     if (loggedIn && !current.url.isBlank()) {
                         ViewerIconButton(
                             title = "分享",

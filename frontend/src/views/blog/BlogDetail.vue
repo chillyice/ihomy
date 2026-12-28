@@ -21,6 +21,7 @@
             <span>{{ likeState.liked ? $t('blog.liked') : $t('blog.like') }}</span>
             <span v-if="likeState.likeCount">({{ likeState.likeCount }})</span>
           </el-button>
+          <ContentReport kind="BLOG" :id="blog.id" :author-id="blog.authorId" />
           <el-button v-if="userStore.isLoggedIn" round @click="onShare">
             <el-icon><Share /></el-icon>
             <span>{{ $t('common.share') }}</span>
@@ -66,6 +67,7 @@
           <div class="c-body">{{ c.content }}</div>
           <div class="c-ops">
             <el-button v-if="userStore.isLoggedIn" text size="small" @click="setReply(c)">{{ $t('blog.reply') }}</el-button>
+            <ContentReport kind="COMMENT" :id="c.id" :author-id="c.authorId" />
             <el-tooltip v-if="canDelete(c)" :content="$t('common.delete')" placement="top" :show-after="300">
               <el-button text size="small" type="danger" @click="delComment(c)"
                 ><el-icon><Delete /></el-icon
@@ -78,6 +80,7 @@
               <span class="c-author">{{ r.authorName }}</span>
               <span v-if="r.replyToName" class="reply-to">{{ $t('blog.replyTo', { name: r.replyToName }) }}</span>
               <span class="reply-content">{{ r.content }}</span>
+              <ContentReport kind="COMMENT" :id="r.id" :author-id="r.authorId" />
               <el-tooltip v-if="canDelete(r)" :content="$t('common.delete')" placement="top" :show-after="300">
                 <el-button text size="small" type="danger" class="reply-del" @click="delComment(r)"
                   ><el-icon><Delete /></el-icon
@@ -97,6 +100,8 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { blogApi, likeApi, commentApi } from '@/api'
 import { recordDoing } from '@/utils/lastDoing'
+import ContentReport from '@/components/ContentReport.vue'
+import { usePrivacyMessages } from '@/views/usePrivacyMessages'
 import { useUserStore } from '@/stores/user'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
@@ -108,6 +113,7 @@ import { shareUrl, absoluteUrl } from '@/native/shareOut'
 
 const { t } = useI18n()
 const route = useRoute()
+usePrivacyMessages()
 const userStore = useUserStore()
 const blog = ref(null)
 const comments = ref([])

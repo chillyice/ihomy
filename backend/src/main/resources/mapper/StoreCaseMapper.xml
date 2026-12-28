@@ -4,6 +4,19 @@
     <sql id="entry">
         id, kind, family_id AS familyId, actor_id AS actorId, subject_id AS subjectId, state, note
     </sql>
+    <select id="communicationDenied" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM sys_store_case
+        WHERE actor_id=#{actor} AND family_id=0 AND kind=#{kind} AND subject_id=#{subject}
+          AND object_id=0 AND state='ACTIVE')
+    </select>
+    <select id="hiddenSenders" resultType="long">
+        SELECT subject_id FROM sys_store_case WHERE actor_id=#{actor} AND family_id=0
+          AND kind='ROOM_HIDE' AND state='ACTIVE'
+    </select>
+    <select id="protectedViewers" resultType="long">
+        SELECT actor_id FROM sys_store_case WHERE subject_id=#{subject} AND family_id=0
+          AND kind=#{kind} AND state='ACTIVE'
+    </select>
     <select id="members" resultType="com.ihomy.mapper.StoreCaseMapper$Member">
         SELECT u.id, COALESCE(NULLIF(u.nickname,''),CONCAT('#',u.id)) AS nickname, r.role_code AS role,
             IF(r.role_code='CHILD' OR v.state='MINOR' OR TIMESTAMPDIFF(YEAR,u.birthday,CURDATE()) &lt; 18,1,0) AS minor,

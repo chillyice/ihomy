@@ -486,11 +486,12 @@ private fun ChatMessageItem(
                     )
                     if (!mine && msg.id > 0L && msg.senderId > 0L && myId > 0L) {
                         var showReport by remember(msg.id, msg.senderId, msg.recipientId) { mutableStateOf(false) }
-                        Text("举报", color = palette.text2, fontSize = metaSize,
+                        Text("举报与保护", color = palette.text2, fontSize = metaSize,
                             modifier = Modifier.epClickable { showReport = true }.padding(horizontal = 8.dp, vertical = 4.dp))
                         if (showReport) {
-                            EpDialog(title = "举报这条消息", onDismiss = { showReport = false }, width = 360.dp) {
+                            EpDialog(title = "消息举报与通信保护", onDismiss = { showReport = false }, width = 360.dp) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    top.ihomy.app.nativeclient.features.settings.ChatProtection(msg.senderId)
                                     Text("选择原因后提交给系统审核人。仅附消息编号、会话类型和相关账号信息，不附正文，不会自动屏蔽。", color = palette.text2)
                                     for ((code, label) in listOf("ABUSE" to "骚扰", "SPAM" to "垃圾信息", "PRIVACY" to "泄露隐私", "HARM" to "危险内容")) {
                                         EpButton(text = label, plain = true, onClick = {

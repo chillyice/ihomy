@@ -3,11 +3,18 @@
 <mapper namespace="com.ihomy.mapper.ChatMessageMapper">
 
     <!-- 各家庭房间最新消息 id:聊天室列表一次算全部未读,不逐房查询 -->
+    <sql id="visibleSenders">
+        <if test="hidden != null and !hidden.isEmpty()">
+            AND sender_id NOT IN
+            <foreach collection="hidden" item="sender" open="(" separator="," close=")">#{sender}</foreach>
+        </if>
+    </sql>
     <select id="selectLastIds" resultType="map">
         SELECT family_id AS familyId, MAX(id) AS lastMsgId
         FROM family_chat_message
         WHERE family_id IN
         <foreach collection="familyIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        <include refid="visibleSenders"/>
         GROUP BY family_id
     </select>
 
@@ -16,9 +23,10 @@
         SELECT family_id AS familyId, COUNT(*) AS unread
         FROM family_chat_message
         WHERE
-        <foreach collection="ranges" item="r" separator=" OR ">
+        <foreach collection="ranges" item="r" separator=" OR " open="(" close=")">
             (family_id = #{r.familyId} AND id &gt; #{r.afterId} AND id &lt;= #{r.lastId})
         </foreach>
+        <include refid="visibleSenders"/>
         GROUP BY family_id
     </select>
 

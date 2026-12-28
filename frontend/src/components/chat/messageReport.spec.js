@@ -23,3 +23,14 @@ it('requires the same account and household at submission', () => {
   expect(reportNote(target, { ...user, familyId: 21 }, 'HARM')).toBeNull()
   expect(reportNote(target, { ...user, id: 7 }, 'HARM')).toBeNull()
 })
+
+import { contentReportNote } from './messageReport'
+it('binds content references to account and household without copying text', () => {
+  const target = { kind: 'COMMENT', actor: 7, family: 9, id: 55, text: 'private' }
+  const user = { id: 7, familyId: 9 }
+  expect(contentReportNote(target, user, 'HARM')).toBe('HARM:COMMENT:7:9')
+  for (const invalid of [{ actor: 8 }, { family: 3 }, { id: -1 }, { kind: 'DM' }]) {
+    expect(contentReportNote({ ...target, ...invalid }, user, 'HARM')).toBeNull()
+  }
+  expect(contentReportNote(target, user, 'unknown')).toBeNull()
+})

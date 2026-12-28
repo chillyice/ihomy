@@ -20,7 +20,11 @@ class StoreServiceTest {
     private final SecurityHelper security = mock(SecurityHelper.class);
     private final com.ihomy.mapper.StorePrivacyMapper privacy = mock(com.ihomy.mapper.StorePrivacyMapper.class);
     private final ChatService chat = mock(ChatService.class);
-    private final StoreService store = new StoreService(db,security,null,null,null,null,privacy,mock(StoreAccountService.class),chat);
+    private final ContentReportService reports = mock(ContentReportService.class);
+    private final com.ihomy.service.access.ViewerScopeResolver viewers = mock(com.ihomy.service.access.ViewerScopeResolver.class);
+    private final org.springframework.context.ApplicationEventPublisher events =
+            mock(org.springframework.context.ApplicationEventPublisher.class);
+    private final StoreService store = new StoreService(db,security,null,null,viewers,null,privacy,mock(StoreAccountService.class),chat,reports,events);
     private final Member owner = new Member(1,"A","OWNER",false,true);
     private final Member member = new Member(2,"B","MEMBER",false,true);
     private final Member child = new Member(3,"C","CHILD",true,false);
@@ -82,6 +86,37 @@ class StoreServiceTest {
         var conflict = MessageReport.reviewRow(row,2);
         org.junit.jupiter.api.Assertions.assertFalse(conflict.containsKey("messageRef") || conflict.containsKey("actor")
                 || conflict.containsKey("applicant"));
+    }
+
+    @Test void switchesAreOptInScopedToActorAndReversibleAfterLeaving() {
+        for (String kind : List.of("DM_DENY","CALL_DENY","ROOM_HIDE")) {
+            store.act(new StoreService.Command(kind,2L,"ON:1:11",null));
+            verify(db).save(new Entry(0,kind,0,1,2,"ACTIVE",""));
+            for (String bad : List.of("ON:1:22","ON:2:11","ON","ON:1:11:extra"))
+                assertThrows(BizException.class,()->store.act(new StoreService.Command(kind,2L,bad,null)));
+            assertThrows(BizException.class,()->store.act(new StoreService.Command(kind,1L,"ON:1:11",null)));
+            assertThrows(BizException.class,()->store.act(new StoreService.Command(kind,9L,"ON:1:11",null)));
+        }
+        verify(events).publishEvent(new StoreService.RoomPreference(1,2,true));
+        verifyNoMoreInteractions(events);
+        when(db.mine(1,11)).thenReturn(List.of(new Entry(3,"DM_DENY",0,1,9,"ACTIVE","")));
+        store.act(new StoreService.Command("DM_DENY",9L,"OFF:1:11",null));
+        verify(db).save(new Entry(0,"DM_DENY",0,1,9,"REVOKED",""));
+        verifyNoInteractions(privacy);
+    }
+
+    @Test void contentReportUsesVerifiedAuthorAndIndependentReview() {
+        var viewer = com.ihomy.service.access.ViewerScope.of(1L,11L,false);
+        when(viewers.resolve()).thenReturn(viewer);
+        when(reports.author("BLOG",101L,viewer)).thenReturn(2L);
+        store.act(new StoreService.Command("REPORT_CONTENT",101L,"SPAM:BLOG:1:11",null));
+        verify(privacy).record(eq("REPORT"),eq(1L),eq(11L),eq(2L),anyLong(),eq("PENDING"),eq("SPAM:BLOG:101"));
+        var row = java.util.Map.<String,Object>of("kind","REPORT","actor",1L,"subject",2L,"note","SPAM:BLOG:101");
+        assertEquals("101",MessageReport.reviewRow(row,3L).get("contentRef"));
+        assertFalse(MessageReport.reviewRow(row,2L).containsKey("contentRef"));
+        for (String bad : List.of("SPAM:DM:1:11","SPAM:BLOG:2:11","ABUSE:COMMENT:1:12","HARM:PHOTO:1:11:extra"))
+            assertThrows(BizException.class,()->store.act(new StoreService.Command("REPORT_CONTENT",101L,bad,null)));
+        verifyNoMoreInteractions(privacy);
     }
 
     @Test void foreignOrSelfBlocked() {

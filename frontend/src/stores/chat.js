@@ -234,6 +234,11 @@ export const useChatStore = defineStore('chat', {
         if (socket === s) this.onIncoming(data)
       })
       // 成员上下线/手动切换忙碌离开:同家庭房间广播,成员列表与聊天左列的头像点实时更新
+      s.on('room-preference', (data) => {
+        if (Number.isSafeInteger(data?.peer) && ['ON', 'OFF'].includes(data.mode)) {
+          this.applyRoomPreference(data.peer, data.mode === 'ON')
+        }
+      })
       s.on('presence', (data) => {
         if (socket === s) this.applyPresence(data)
       })
@@ -608,6 +613,20 @@ export const useChatStore = defineStore('chat', {
         if (gen === historyGen) historyPromise = null
       })
       return historyPromise
+    },
+
+    // 仅刷新群聊视图，不断开通话、重置私聊或清空草稿。旧请求不能把刚隐藏的消息合并回来。
+    applyRoomPreference(peer, hidden) {
+      historyGen += 1
+      historyPromise = null
+      if (hidden) {
+        this.messages = this.messages.filter((m) => m.senderId !== peer)
+        for (const key of Object.keys(this.roomMessages)) {
+          this.roomMessages[key] = this.roomMessages[key].filter((m) => m.senderId !== peer)
+        }
+      }
+      this.roomLoaded = {}
+      this.resync()
     },
 
     /** 断线重连后补拉:正在看就顺手推进已读,否则只回正角标;正在看的亲友圈房间单独补拉 */

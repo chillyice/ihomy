@@ -2080,6 +2080,20 @@ class ChatController(
                 }
                 onIncoming(msg)
             }
+            "room-preference" -> {
+                val obj = data as? JsonObject ?: return
+                val peer = obj.chatLong("peer") ?: return
+                val mode = obj.chatString("mode") ?: return
+                if (peer <= 0L || mode !in setOf("ON", "OFF")) return
+                // Invalidate only group history, never private messages, drafts or calls.
+                val groups = buckets.keys.filter { it == CHAT_BUCKET_HOME || it.startsWith(CHAT_ROOM_PREFIX) }
+                for (key in groups) {
+                    if (mode == "ON") buckets[key] = buckets[key].orEmpty().filterNot { it.senderId == peer }
+                    loadedBuckets.remove(key)
+                }
+                loadHome(force = true, markRead = paneVisible && !assistantActive && activeKey == CHAT_BUCKET_HOME)
+                activeRoomId?.let { loadRoomConversation(it, force = true, markReadAfter = paneVisible && !assistantActive) }
+            }
             "presence" -> {
                 val obj = data as? JsonObject ?: return
                 val userId = obj.chatLong("userId") ?: return

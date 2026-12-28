@@ -55,6 +55,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
+import top.ihomy.app.nativeclient.features.settings.ContentReportButton
 import top.ihomy.app.nativeclient.features.home.RecentActivityStore
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.EmptyState
@@ -360,6 +361,7 @@ fun BlogDetailScreen(
                                 )
                                 if (loggedIn) {
                                     RoundShareButton(onClick = { onShare() })
+                                    ContentReportButton("BLOG", current.id, current.authorId)
                                 }
                             }
                         }
@@ -609,6 +611,7 @@ private fun CommentItemView(
                     small = true,
                 )
             }
+            if (loggedIn) ContentReportButton("COMMENT", comment.id, comment.authorId)
             if (canDelete) {
                 EpButton(
                     text = "删除",
@@ -665,6 +668,7 @@ private fun CommentItemView(
                             lineHeight = 19.sp,
                             modifier = Modifier.weight(1f),
                         )
+                        if (loggedIn) ContentReportButton("COMMENT", r.id, r.authorId)
                         if (canDeleteReply(r)) {
                             Box(
                                 modifier = Modifier

@@ -438,8 +438,19 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                 }
             }
 
-            if (others.isNotEmpty()) {
+            val outside = cases.filter { row ->
+                row.string("kind") in communicationOptions.keys && row.string("state") == "ACTIVE" &&
+                    others.none { it.long("id") == row.long("subjectId") }
+            }
+            if (others.isNotEmpty() || outside.isNotEmpty()) {
                 SettingsCard(title = "成员与举报") {
+                    HintText("通信保护默认关闭，按账号跨家庭生效。拒收只影响新私聊，拒接只影响新来电。隐藏群聊不删除历史，取消后重新打开聊天可查看。")
+                    outside.forEach { row ->
+                        val key = row.string("kind").orEmpty()
+                        val peer = row.long("subjectId")
+                        EpButton(text = "#$peer · 取消${communicationOptions[key]}", small = true, plain = true, enabled = !busy,
+                            onClick = { actRaw(key, peer, "OFF:${p.long("userId")}:${p.long("familyId")}") })
+                    }
                     HintText("屏蔽后，在当前家庭的日程、任务列表和相册中隐藏这位家人的内容。其他页面和聊天不受影响。")
                     Spacer(Modifier.height(6.dp))
                     others.forEach { member ->
@@ -454,6 +465,12 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                                 HintText("#$id")
                             }
                             if (expanded) {
+                                CommunicationButtons(communicationOptions.keys.filter { findCase(it, id, "ACTIVE") }.toSet(), busy) { key, on ->
+                                    val state = if (on) "ON" else "OFF"
+                                    askConfirm(communicationOptions.getValue(key), "确认对这位成员${if (on) "开启" else "关闭"}此项账号级保护？") {
+                                        actRaw(key, id, "$state:${p.long("userId")}:${p.long("familyId")}")
+                                    }
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (findCase("BLOCK", id, "ACTIVE")) {
                                         EpButton(text = "解除屏蔽", onClick = { actConfirmed("UNBLOCK", id) }, plain = true, small = true)

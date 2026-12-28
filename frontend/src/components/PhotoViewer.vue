@@ -75,6 +75,7 @@
                 {{ s.label }}
               </button>
             </div>
+            <ContentReport kind="PHOTO" :id="current.id" :author-id="current.authorId" style="color: white" />
             <!-- 分享原图(系统分享面板):能打开查看器就说明当前账号有读权限 -->
             <button v-if="userStore.isLoggedIn && current.url" class="pv-icon-btn" :title="t('common.share')" @click="sharePhoto">
               <svg viewBox="0 0 24 24" width="22" height="22">
@@ -202,6 +203,8 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { usePlaybackLighting } from '@/utils/useSunLight'
+import ContentReport from '@/components/ContentReport.vue'
+import { usePrivacyMessages } from '@/views/usePrivacyMessages'
 import { useUserStore } from '@/stores/user'
 import { shareToChat } from '@/utils/chatShare'
 import { shareFiles } from '@/native/shareOut'
@@ -219,6 +222,7 @@ const props = defineProps({
 const emit = defineEmits(['update:visible', 'close', 'delete'])
 
 const { t } = useI18n()
+usePrivacyMessages()
 const userStore = useUserStore()
 usePlaybackLighting(() => props.visible)
 

@@ -52,6 +52,14 @@
           {{ t('store.' + reason) }}
         </el-button>
       </div>
+      <Communication
+        v-if="protection && selectedReport"
+        :profile="protection"
+        :peer="selectedReport.sender"
+        :busy="reporting"
+        @change="changeProtection"
+      />
+      <el-button v-else text :disabled="reporting" @click="changeProtection()">{{ t('store.communicationSafety') }}</el-button>
     </el-dialog>
   </div>
 </template>
@@ -61,6 +69,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Flag } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import Communication from '../../../store/Communication.vue'
 import { storeApi } from '@/api'
 import { usePrivacyMessages } from '@/views/usePrivacyMessages'
 import { reportNote, reportTarget } from './messageReport'
@@ -75,6 +84,31 @@ const chatStore = useChatStore()
 const { t } = usePrivacyMessages()
 const selectedReport = ref(null)
 const reporting = ref(false)
+const protection = ref(null)
+watch(
+  selectedReport,
+  () => {
+    protection.value = null
+  },
+  { flush: 'sync' },
+)
+async function changeProtection(kind, peer, note) {
+  const target = selectedReport.value
+  if (!target || reporting.value) return
+  reporting.value = true
+  try {
+    if (kind) await storeApi.act(kind, peer, note)
+    const p = await storeApi.profile()
+    if (selectedReport.value === target && target.actor === p.userId && target.family === p.familyId) protection.value = p
+  } catch {
+    if (selectedReport.value === target) {
+      protection.value = null
+      ElMessage.warning(t('store.retry'))
+    }
+  } finally {
+    reporting.value = false
+  }
+}
 const showReport = computed({
   get: () => !!selectedReport.value,
   set: (open) => {
