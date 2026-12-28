@@ -1,15 +1,26 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
-// One pointer release can move a room and several pieces of furniture.
-// Collect synchronous emissions as one edit, then persist in gesture order.
+// Canvas emits the room, linked walls and their furniture synchronously on one pointer release.
+export function planPayload(changes, side, key) {
+  const [houseId, floor] = key.split(':').map(Number)
+  const rooms = [],
+    furnitures = []
+  for (const change of changes) {
+    const data = change[side]
+    if (change.type === 'room') rooms.push({ id: change.id, geometry: data })
+    else if (change.type === 'furn') furnitures.push({ id: change.id, ...data })
+    else throw new Error('Unsupported floor plan change')
+  }
+  return { houseId, floor, rooms, furnitures }
+}
+
 export function usePlanHistory(planKey, write, reload) {
-  const past = ref([]),
-    future = ref([])
-  const pending = ref(0),
-    replaying = ref(false)
-  let batch = null,
-    generation = 0,
-    tail = Promise.resolve()
+  const past = ref([])
+  const future = ref([])
+  const busy = shallowRef(false)
+  let batch = null
+  let generation = 0
+
   function clear() {
     generation++
     batch = null
@@ -17,70 +28,61 @@ export function usePlanHistory(planKey, write, reload) {
     future.value = []
   }
   watch(planKey, clear, { flush: 'sync' })
-  async function apply(changes, side) {
-    for (const change of changes) await write(change.type, change.id, change[side])
-  }
-  const record = (changes) => {
-    if (replaying.value || !changes.length) return
-    if (batch) {
-      batch.push(...changes)
-      return tail
-    }
-    const group = (batch = [...changes])
+
+  async function commit(group, side, replay) {
+    const key = planKey.value
     const epoch = generation
-    pending.value++
-    future.value = []
-    queueMicrotask(() => {
-      if (batch === group) batch = null
-    })
-    tail = tail.then(async () => {
-      try {
-        await apply(group, 'after')
-        if (epoch !== generation) return false
+    busy.value = true
+    try {
+      // The current gesture is still collecting synchronous save events.
+      if (!replay) {
+        await Promise.resolve()
+        batch = null
+      }
+      await write(group, side, key)
+      if (epoch !== generation) return false
+      if (replay) {
+        const undo = side === 'before'
+        const source = undo ? past : future
+        const destination = undo ? future : past
+        destination.value.push(source.value.pop())
+        await reload()
+      } else {
+        future.value = []
         past.value.push(group)
         if (past.value.length > 50) past.value.shift()
-        return true
-      } catch {
-        if (epoch === generation) {
-          clear()
-          await reload()
-        }
-        return false
-      } finally {
-        pending.value--
       }
-    })
-    return tail
-  }
-  const busy = computed(() => !!pending.value || replaying.value)
-  async function step(redo) {
-    if (busy.value) return
-    const from = redo ? future : past,
-      to = redo ? past : future
-    const group = from.value.at(-1)
-    if (!group) return
-    const epoch = generation
-    replaying.value = true
-    try {
-      await apply(group, redo ? 'after' : 'before')
-      if (epoch === generation) to.value.push(from.value.pop())
+      return true
     } catch {
-      if (epoch === generation) clear()
-    } finally {
-      try {
-        if (epoch === generation) await reload()
-      } finally {
-        replaying.value = false
+      // A lost response can also mean the transaction committed. Re-read authoritative state.
+      if (epoch === generation) {
+        clear()
+        await reload()
       }
+      return false
+    } finally {
+      busy.value = false
     }
   }
-  return {
-    record,
-    step,
-    clear,
-    busy,
-    replaying,
-    canUndo: computed(() => !!past.value.length),
-    canRedo: computed(() => !!future.value.length),
+
+  function record(changes) {
+    if (!changes.length) return false
+    if (batch) {
+      batch.changes.push(...changes)
+      return batch.done
+    }
+    // Editing controls are inert for the duration of a request. Don't queue stale positions.
+    if (busy.value) return false
+    const group = [...changes]
+    batch = { changes: group, done: commit(group, 'after', false) }
+    return batch.done
   }
+
+  function step(redo) {
+    if (busy.value) return false
+    const group = (redo ? future : past).value.at(-1)
+    if (!group) return false
+    return commit(group, redo ? 'after' : 'before', true)
+  }
+  return { record, step, clear, busy, canUndo: computed(() => !!past.value.length), canRedo: computed(() => !!future.value.length) }
 }

@@ -1,4 +1,4 @@
-import { detectBoundary } from '@/utils/floorPlanGeom'
+import { detectBoundary, samePt } from '@/utils/floorPlanGeom'
 import { polyArea } from './floorPlanCanvasUtil'
 
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -29,6 +29,7 @@ function intersects(a, b, c, d) {
 }
 
 export function validOutline(points) {
+  if (!Array.isArray(points) || points.some((p) => !Number.isFinite(p?.x) || !Number.isFinite(p?.y))) return false
   const n = points.length
   if (n < 3 || !(polyArea(points) > 0.01)) return false
   for (let i = 0; i < n; i++) {
@@ -68,4 +69,32 @@ export function roomTemplate(w, h, cutW = 0, cutH = 0) {
 }
 export function placeTemplate(points, origin, scale) {
   return points.map((p) => ({ x: origin.x + p.x * scale, y: origin.y + p.y * scale }))
+}
+
+// A rectangle retains both right angles at the end of an edited wall.
+// Other outlines retain their individual endpoint editing behaviour.
+export function isRectangle(poly) {
+  if (poly.length !== 4) return false
+  return poly.every((p, i) => {
+    const a = poly[(i + 3) % 4],
+      b = poly[(i + 1) % 4]
+    const len = distance(a, p) * distance(b, p)
+    return len > 0 && Math.abs((a.x - p.x) * (b.x - p.x) + (a.y - p.y) * (b.y - p.y)) <= 1e-8 * len
+  })
+}
+
+export function resizeEdge(poly, index, length) {
+  const a = poly[index],
+    b = poly[(index + 1) % poly.length]
+  const len = distance(a, b)
+  if (!Number.isFinite(length) || length <= 0 || !len) return []
+  const factor = length / len - 1
+  const dx = (b.x - a.x) * factor,
+    dy = (b.y - a.y) * factor
+  const ends = isRectangle(poly) ? [b, poly[(index + 2) % poly.length]] : [b]
+  return ends.map((from) => ({ from, to: { x: from.x + dx, y: from.y + dy } }))
+}
+
+export function moveMatchingCorners(poly, moves) {
+  return poly.map((p) => (moves.find(({ from }) => from === p) ?? moves.find(({ from }) => samePt(from, p)))?.to ?? p)
 }

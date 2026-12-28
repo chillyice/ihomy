@@ -4,6 +4,10 @@
 
 ## 脚本清单
 
+### 户型图页面回归
+
+在安装前端依赖、Python Playwright 和 Chromium 后，从仓库根执行 `python test/automation/floor_plan_ui.py`。可附加 `--output <目录>` 保留截图。脚本在临时目录构建物品页并模拟请求，不使用真实账号或数据库。覆盖 320px 英文、375px 深色触屏和 1200px 桌面，检查绘制、补图、重试、调边长、联动撤销、楼层管理和桌面拆分合并。
+
 ### 本机专用测试实例
 
 从仓库根执行 `python test/automation/instance.py up`。首次启动使用 Docker Compose、JDK 21、Node 22.12 以上、Python 和 bcrypt。家圃的全量 DDL 默认取同级 `ihomy_games/home_garden_moments/db/schema.sql`，其他位置用 `--garden-schema PATH` 指定。前后端产物保存在 `data/automation/`。前端构建期间请避免并行运行其他前端构建。

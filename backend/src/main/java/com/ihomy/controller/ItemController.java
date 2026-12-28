@@ -2,6 +2,8 @@ package com.ihomy.controller;
 
 import com.ihomy.annotation.OperationLog;
 import com.ihomy.common.Result;
+import com.ihomy.dto.FloorPlanGeometryDTO;
+import com.ihomy.dto.FloorPlanReshapeDTO;
 import com.ihomy.dto.FurnitureDTO;
 import com.ihomy.dto.HouseDTO;
 import com.ihomy.dto.HouseShareDTO;
@@ -21,6 +23,7 @@ import com.ihomy.service.access.ViewerScope;
 import com.ihomy.service.access.ViewerScopeResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -244,6 +247,22 @@ public class ItemController {
     @PutMapping("/house/{id}/floor-plans")
     public Result<Void> houseFloorPlans(@PathVariable Long id, @RequestBody HouseDTO dto) {
         itemService.saveFloorPlans(id, viewer(), dto.getFloorPlans());
+        return Result.success();
+    }
+
+    @Operation(summary = "一次保存同层房间和家具的位置与尺寸")
+    @OperationLog(module = "ITEM", operationType = "UPDATE", description = "调整户型图房间和家具")
+    @PutMapping("/floor-plan/geometry")
+    public Result<Void> floorPlanGeometry(@Valid @RequestBody FloorPlanGeometryDTO dto) {
+        itemService.saveFloorPlanGeometry(viewer(), dto);
+        return Result.success();
+    }
+
+    @Operation(summary = "裁剪或粘合房间并迁移关联位置")
+    @OperationLog(module = "ITEM", operationType = "UPDATE", description = "裁剪或粘合户型图房间")
+    @PutMapping("/floor-plan/reshape")
+    public Result<Void> reshapeFloorPlan(@Valid @RequestBody FloorPlanReshapeDTO dto) {
+        itemService.reshapeFloorPlan(viewer(), dto);
         return Result.success();
     }
 

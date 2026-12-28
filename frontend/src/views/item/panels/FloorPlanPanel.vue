@@ -15,11 +15,40 @@
       v-model="currentHouseId"
       :placeholder="$t('item.pickHouse')"
       class="fp-house"
+      :disabled="savingEdit || drawingRoom"
       @change="onHouseChange"
     >
       <el-option v-for="h in houses" :key="h.id" :label="houseLabel(h)" :value="h.id" />
     </el-select>
+    <template v-if="mode === 'edit'">
+      <el-select
+        v-if="floors.length > 1"
+        :model-value="currentFloor"
+        class="fp-level-picker"
+        :disabled="drawingRoom || savingEdit"
+        :aria-label="$t('windowTools.chooseFloor')"
+        @change="switchFloor"
+      >
+        <el-option v-for="level in floors" :key="level" :label="level + 'F'" :value="level" />
+      </el-select>
+      <span v-else class="current-level">{{ currentFloor }}F</span>
+      <el-button
+        class="edit-fit manage-levels"
+        :disabled="savingEdit || drawingRoom || !planReady"
+        :title="$t('windowTools.manageFloors')"
+        :aria-label="$t('windowTools.manageFloors')"
+        @click="manageLevels = true"
+      >
+        <svg viewBox="0 0 24 24" class="fp-fit-ico" aria-hidden="true"><path d="M2 7 12 2l10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5" /></svg>
+        <span class="edit-wide">{{ $t('windowTools.manageFloors') }}</span>
+      </el-button>
+      <el-button :title="$t('item.fitView')" :aria-label="$t('item.fitView')" class="edit-fit" @click="canvasRef?.fit()">
+        <svg viewBox="0 0 24 24" class="fp-fit-ico"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
+      </el-button>
+      <span v-if="savingEdit" class="save-state" role="status">{{ $t('windowTools.savingPlanShort') }}</span>
+    </template>
     <el-input
+      v-else
       ref="searchInput"
       v-model="searchKeyword"
       :placeholder="$t('item.searchPh')"
@@ -36,6 +65,7 @@
       $t('windowTools.find')
     }}</el-button>
     <el-button
+      v-if="mode !== 'edit'"
       class="fp-voice"
       :disabled="!userStore.isLoggedIn"
       :class="{ recording: voiceRecording }"
@@ -57,7 +87,7 @@
         type="primary"
         class="fp-edit-btn"
         :aria-label="$t(mode === 'edit' ? 'item.done' : 'item.editFloorPlan')"
-        :disabled="!planReady"
+        :disabled="savingEdit || (!planReady && mode !== 'edit')"
         @click="toggleEdit"
       >
         <span class="edit-wide">{{ mode === 'edit' ? $t('item.done') : $t('item.editFloorPlan') }}</span
@@ -110,13 +140,31 @@
     </div>
     <el-button v-if="mapped.length > 1" circle :aria-label="$t('windowTools.nextItem')" @click="stepHit(1)">›</el-button>
   </div>
-  <div v-if="mode === 'edit' && !listMode && planReady" class="fp-edit-strip card">
-    <div class="edit-actions" role="group" :aria-label="$t('item.editFloorPlan')">
-      <button v-for="entry in drawTools" :key="entry.id" :aria-pressed="tool === entry.id" @click="selectTool(entry.id)">
+  <div v-if="mode === 'edit' && !listMode && planReady" class="fp-edit-strip card" :inert="savingEdit">
+    <div class="edit-actions" :lang="locale" role="group" :aria-label="$t('item.editFloorPlan')">
+      <button
+        v-for="entry in drawTools"
+        :key="entry.id"
+        class="draw-action"
+        :aria-label="$t('windowTools.' + entry.label)"
+        :title="$t('windowTools.' + entry.label)"
+        :aria-pressed="tool === entry.id"
+        @click="selectTool(entry.id)"
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="entry.icon" /></svg>
-        {{ $t('windowTools.' + entry.label) }}
+        <span>{{ $t('windowTools.' + entry.label) }}</span>
       </button>
       <button v-if="drawingRoom" :aria-pressed="snapDrawing" @click="snapDrawing = !snapDrawing">{{ $t('windowTools.snapTool') }}</button>
+      <button
+        v-else-if="tool === 'select'"
+        class="size-entry"
+        :aria-label="$t('windowTools.sizeRoom')"
+        :title="$t('windowTools.sizeRoom')"
+        @click="sizeOpen = true"
+      >
+        <span class="edit-wide">{{ $t('windowTools.sizeRoom') }}</span
+        ><span class="size-small">{{ $t('windowTools.sizeShort') }}</span>
+      </button>
       <span class="tool-divider"></span>
       <button
         v-for="redo in [false, true]"
@@ -140,16 +188,19 @@
       <button v-if="tool === 'draw-poly'" class="finish-shape" :disabled="!(canvasRef?.draftCount >= 3)" @click="canvasRef?.finishPoly()">
         {{ $t('windowTools.closeShape') }}
       </button>
-      <button :title="$t('windowTools.cancelDrawing')" :aria-label="$t('windowTools.cancelDrawing')" @click="tool = 'select'">×</button>
+      <button :title="$t('windowTools.cancelDrawing')" :aria-label="$t('windowTools.cancelDrawing')" @click="selectTool('select')">
+        ×
+      </button>
     </div>
-    <button v-else-if="tool === 'select' && !history.busy.value" class="size-entry" @click="sizeOpen = true">
-      {{ $t('windowTools.sizeRoom') }}
-    </button>
-    <span v-else-if="history.busy.value" role="status">{{ $t('windowTools.savingPlan') }}</span>
   </div>
   <RoomSizeDialog v-model="sizeOpen" @choose="chooseTemplate" />
   <!-- 户型图主视图 -->
-  <div v-if="!listMode" class="fp-main" :class="{ 'search-map-preview': focusedSearch && !mapOpen }">
+  <div
+    v-if="!listMode"
+    class="fp-main"
+    :inert="savingEdit || floorTransition.phase === 'exit'"
+    :class="{ 'search-map-preview': focusedSearch && !mapOpen }"
+  >
     <!-- 空态(游客:只提示登录,不给「+ 新建」入口,免得点进一个存不下的表单) -->
     <div v-if="housesFailed || failedPlan === planKey" class="fp-empty fp-status" role="alert">
       <span>{{ $t('common.loadFailed') }}</span>
@@ -165,7 +216,7 @@
 
     <template v-else>
       <!-- 编辑侧栏(酷家乐式) -->
-      <div v-if="mode === 'edit'" class="fp-sidebar">
+      <div v-if="mode === 'edit'" class="fp-sidebar" :inert="drawingRoom">
         <div class="fp-side-tabs">
           <div v-a11y-click :class="['fp-side-tab', { on: sidebarTab === 'rooms' }]" @click="sidebarTab = 'rooms'">
             {{ $t('item.rooms') }}
@@ -186,8 +237,8 @@
                     <circle cx="7" cy="19" r="2.8" />
                     <circle cx="17" cy="19" r="2.8" />
                     <line x1="8.5" y1="16.5" x2="20" y2="4" />
-                    <line x1="15.5" y1="16.5" x2="4" y2="4" />
-                  </svg>
+                    <line x1="15.5" y1="16.5" x2="4" y2="4" /></svg
+                  >{{ $t('item.cut') }}
                 </el-button>
               </el-tooltip>
               <!-- 粘合:胶水瓶 -->
@@ -198,8 +249,8 @@
                     <path
                       d="M9.3 6.1 h5.4 v2.5 c1.8 1 2.8 2.7 2.8 4.7 v5.4 a2.3 2.3 0 0 1 -2.3 2.3 H8.8 a2.3 2.3 0 0 1 -2.3 -2.3 v-5.4 c0 -2 1 -3.7 2.8 -4.7 Z"
                     />
-                    <line x1="8.5" y1="13.5" x2="15.5" y2="13.5" />
-                  </svg>
+                    <line x1="8.5" y1="13.5" x2="15.5" y2="13.5" /></svg
+                  >{{ $t('item.glue') }}
                 </el-button>
               </el-tooltip>
               <!-- 上传底图:微型简约户型图(三个小矩形拼起来) -->
@@ -209,8 +260,8 @@
                     <svg viewBox="0 0 24 24" class="fp-ico">
                       <rect x="4" y="4.5" width="16" height="6.5" />
                       <rect x="4" y="11" width="7.6" height="8.5" />
-                      <rect x="11.6" y="11" width="8.4" height="8.5" />
-                    </svg>
+                      <rect x="11.6" y="11" width="8.4" height="8.5" /></svg
+                    >{{ $t('windowTools.baseImage') }}
                   </el-button>
                 </el-upload>
               </el-tooltip>
@@ -226,8 +277,8 @@
                     <line x1="3.8" y1="16" x2="6.2" y2="19" />
                     <line x1="17.8" y1="5" x2="20.2" y2="8" />
                     <circle cx="5" cy="17.5" r="1.9" fill="currentColor" stroke="none" />
-                    <circle cx="19" cy="6.5" r="1.9" fill="currentColor" stroke="none" />
-                  </svg>
+                    <circle cx="19" cy="6.5" r="1.9" fill="currentColor" stroke="none" /></svg
+                  >{{ $t('item.calibrate') }}
                 </el-button>
               </el-tooltip>
               <!-- 尺子:测量两点距离;右下角小三角展示已保存尺子列表(点击跳转到对应户型图) -->
@@ -244,8 +295,8 @@
                       <line x1="10" y1="9" x2="10" y2="13.5" />
                       <line x1="13" y1="9" x2="13" y2="12.5" />
                       <line x1="16" y1="9" x2="16" y2="13.5" />
-                      <line x1="19" y1="9" x2="19" y2="12.5" />
-                    </svg>
+                      <line x1="19" y1="9" x2="19" y2="12.5" /></svg
+                    >{{ $t('item.ruler') }}
                   </el-button>
                 </el-tooltip>
                 <el-popover
@@ -284,8 +335,8 @@
                 >
                   <svg viewBox="0 0 24 24" class="fp-ico">
                     <rect x="4.5" y="8" width="10" height="9" rx="2" />
-                    <path d="M14 8.5 L19.5 3 M19.5 3 h-4.2 M19.5 3 v4.2" />
-                  </svg>
+                    <path d="M14 8.5 L19.5 3 M19.5 3 h-4.2 M19.5 3 v4.2" /></svg
+                  >{{ $t('item.adjustBg') }}
                 </el-button>
               </el-tooltip>
             </div>
@@ -427,9 +478,9 @@
         ref="canvasRef"
         :mode="mode"
         :tool="tool"
+        :show-thumb="mode !== 'edit'"
         :snap-drawing="snapDrawing"
         :preset="preset"
-        :inert="history.replaying.value"
         :rooms="floorPlan.rooms"
         :furnitures="floorDesigned ? floorPlan.furnitures : []"
         :items="floorDesigned ? floorPlan.items : []"
@@ -475,68 +526,27 @@
         <el-button type="primary" size="small">{{ $t('item.editFloorPlan') }}</el-button>
       </div>
 
-      <!-- 楼层切换器(左下角;编辑态常显,可加层) -->
-      <div v-if="floors.length > 1 || mode === 'edit'" :class="['fp-floors', { 'with-side': mode === 'edit' }]">
-        <template v-for="(f, fi) in floors" :key="f">
-          <div class="fp-floor-row">
-            <input
-              v-if="renamingFloor === f"
-              ref="renameInputEl"
-              v-model="renameValue"
-              class="fp-floor-input"
-              :title="$t('item.floorRename')"
-              @keyup.enter="confirmRenameFloor(f)"
-              @keyup.esc="renamingFloor = null"
-              @blur="confirmRenameFloor(f)"
-            />
-            <template v-else>
-              <div v-a11y-click :class="['fp-floor', { on: f === currentFloor }]" @click="switchFloor(f)">{{ f }}F</div>
-              <div v-if="mode === 'edit' && floors.length > 1" class="fp-floor-arrows">
-                <div
-                  v-a11y-click
-                  v-if="fi > 0"
-                  class="fp-floor fp-floor-arrow"
-                  :title="$t('item.floorUp')"
-                  @click.stop="swapFloor(f, floors[fi - 1])"
-                >
-                  ↑
-                </div>
-                <div
-                  v-a11y-click
-                  v-if="fi < floors.length - 1"
-                  class="fp-floor fp-floor-arrow"
-                  @click.stop="swapFloor(f, floors[fi + 1])"
-                  :title="$t('item.floorDown')"
-                >
-                  ↓
-                </div>
-              </div>
-              <div
-                v-a11y-click
-                v-if="mode === 'edit'"
-                class="fp-floor fp-floor-arrow"
-                :title="$t('item.floorRename')"
-                @click.stop="startRenameFloor(f)"
-              >
-                ✎
-              </div>
-              <div
-                v-a11y-click
-                v-if="mode === 'edit' && floors.length > 1"
-                class="fp-floor fp-floor-arrow fp-floor-del"
-                :title="$t('item.floorDelete')"
-                @click.stop="deleteFloor(f)"
-              >
-                🗑
-              </div>
-            </template>
-          </div>
-        </template>
-        <div v-a11y-click v-if="mode === 'edit'" class="fp-floor" @click="addFloor">+</div>
+      <div v-if="mode !== 'edit' && floors.length > 1" class="fp-floors">
+        <button
+          v-for="f in floors"
+          :key="f"
+          class="fp-floor"
+          :class="{ on: f === currentFloor }"
+          :aria-pressed="f === currentFloor"
+          @click="switchFloor(f)"
+        >
+          {{ f }}F
+        </button>
       </div>
-
       <!-- 适配视图:缩放平移后一键回到全景(撤销/保存不再自动重置视图) -->
-      <button type="button" class="fp-fit" :aria-label="$t('item.fitView')" :title="$t('item.fitView')" @click="canvasRef?.fit()">
+      <button
+        v-if="mode !== 'edit'"
+        type="button"
+        class="fp-fit"
+        :aria-label="$t('item.fitView')"
+        :title="$t('item.fitView')"
+        @click="canvasRef?.fit()"
+      >
         <svg viewBox="0 0 24 24" class="fp-fit-ico">
           <path
             d="M4 9 V6.5 A2.5 2.5 0 0 1 6.5 4 H9 M15 4 h2.5 A2.5 2.5 0 0 1 20 6.5 V9 M20 15 v2.5 a2.5 2.5 0 0 1 -2.5 2.5 H15 M9 20 H6.5 A2.5 2.5 0 0 1 4 17.5 V15"
@@ -576,6 +586,71 @@
     </template>
   </div>
 
+  <el-dialog
+    v-model="manageLevels"
+    append-to-body
+    class="dialog-sm"
+    :title="$t('windowTools.manageFloors')"
+    :close-on-click-modal="false"
+    :show-close="!levelBusy"
+    :close-on-press-escape="!levelBusy"
+    @closed="renamingFloor = null"
+  >
+    <div class="level-manager" :inert="levelBusy">
+      <div v-for="(f, i) in floors" :key="f" class="level-line">
+        <template v-if="renamingFloor === f">
+          <input
+            v-model="renameValue"
+            class="fp-floor-input"
+            :aria-label="$t('item.floorRename')"
+            @keydown.enter.prevent="changeLevel(() => confirmRenameFloor(f))"
+            @keydown.esc.stop="renamingFloor = null"
+          />
+          <el-button text @click="renamingFloor = null">{{ $t('common.cancel') }}</el-button>
+          <el-button type="primary" @click="changeLevel(() => confirmRenameFloor(f))">{{ $t('common.confirm') }}</el-button>
+        </template>
+        <template v-else>
+          <button class="fp-floor" :class="{ on: f === currentFloor }" :aria-pressed="f === currentFloor" @click="openLevel(f)">
+            {{ f }}F
+          </button>
+          <button
+            class="floor-action"
+            :disabled="i === 0"
+            :aria-label="$t('item.floorUp')"
+            :title="$t('item.floorUp')"
+            @click="changeLevel(() => swapFloor(f, floors[i - 1]))"
+          >
+            <el-icon><ArrowUp /></el-icon>
+          </button>
+          <button
+            class="floor-action"
+            :disabled="i === floors.length - 1"
+            :aria-label="$t('item.floorDown')"
+            :title="$t('item.floorDown')"
+            @click="changeLevel(() => swapFloor(f, floors[i + 1]))"
+          >
+            <el-icon><ArrowDown /></el-icon>
+          </button>
+          <button class="floor-action" :aria-label="$t('item.floorRename')" :title="$t('item.floorRename')" @click="startRenameFloor(f)">
+            <el-icon><Edit /></el-icon>
+          </button>
+          <button
+            class="floor-action danger"
+            :disabled="floors.length === 1"
+            :aria-label="$t('item.floorDelete')"
+            :title="$t('item.floorDelete')"
+            @click="changeLevel(() => deleteFloor(f))"
+          >
+            <el-icon><Delete /></el-icon>
+          </button>
+        </template>
+      </div>
+    </div>
+    <template #footer>
+      <el-button class="level-new" :loading="levelBusy" @click="changeLevel(addFloor)">+ {{ $t('windowTools.newFloor') }}</el-button>
+      <el-button type="primary" :disabled="levelBusy" @click="manageLevels = false">{{ $t('item.done') }}</el-button>
+    </template>
+  </el-dialog>
   <AiRegisterDialog
     v-model="aiDlg"
     v-model:text="aiText"
@@ -588,16 +663,32 @@
   />
   <ItemFormDialog ref="itemDialogRef" :houses="houses" :rooms="rooms" :furnitures="furnitures" :item-types="itemTypes" @saved="loadItems" />
   <BatchFurnDialog ref="batchFurnDialogRef" :selected-ids="selectedIds" :furnitures="furnitures" :rooms="rooms" @applied="onBatchApplied" />
-  <RoomDialog ref="roomDialogRef" :houses="houses" @saved="onRoomSaved" />
+  <RoomReshapeDialog
+    v-if="reshapeDraft"
+    :draft="reshapeDraft"
+    :busy="reshaping"
+    :scale="floorPlan.scale || 100"
+    @cancel="reshapeDraft = null"
+    @confirm="saveReshape"
+  />
+  <RoomDialog
+    ref="roomDialogRef"
+    :rooms="[...rooms, ...floorPlan.rooms]"
+    :houses="houses"
+    :scale="floorPlan.scale || 100"
+    :unplaced="unplacedRooms"
+    @saved="onRoomSaved"
+    @resume="resumeDrawing"
+  />
   <FurDialog ref="furDialogRef" :rooms="rooms" :furniture-types="furnitureTypes" @saved="onFurSaved" />
   <FurnItemsDialog ref="furnItemsDialogRef" :floor-plan="floorPlan" :item-types="itemTypes" @saved="loadFloorPlan" />
   <HouseDialog ref="houseDialogRef" @saved="loadHouses" />
 </template>
 
 <script setup>
-import { validOutline } from '../roomDraft'
+import { validOutline, isRectangle, resizeEdge, moveMatchingCorners } from '../roomDraft'
 import RoomSizeDialog from '../dialogs/RoomSizeDialog.vue'
-import { usePlanHistory } from '../usePlanHistory'
+import { planPayload, usePlanHistory } from '../usePlanHistory'
 import { placePath, groupLocations, hasFloor } from '../itemLocation'
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -605,11 +696,11 @@ import { navigateBack } from '@/utils/appBack'
 import { useItemSearchStore } from '@/stores/itemSearch'
 import { useThemeStore } from '@/stores/theme'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, CopyDocument, Delete, Edit, Microphone } from '@element-plus/icons-vue'
+import { ArrowUp, ArrowDown, Search, CopyDocument, Delete, Edit, Microphone } from '@element-plus/icons-vue'
 import { itemApi, fileApi, aiApi } from '@/api'
 import { useI18n } from 'vue-i18n'
 import { furnitureIcon } from '@/utils/furnitureIcon'
-import { splitPoly, mergePolys, pointInPoly, polyBBox, samePt, pickDefaultFloor } from '@/utils/floorPlanGeom'
+import { splitPoly, mergePolys, pickDefaultFloor } from '@/utils/floorPlanGeom'
 import { useVoiceRecorder } from '@/composables/useVoiceRecorder'
 import { useUserStore } from '@/stores/user'
 import FloorPlanCanvas from '../FloorPlanCanvas.vue'
@@ -617,6 +708,7 @@ import PageToolbar from '@/components/PageToolbar.vue'
 import AiRegisterDialog from '../dialogs/AiRegisterDialog.vue'
 import ItemFormDialog from '../dialogs/ItemFormDialog.vue'
 import BatchFurnDialog from '../dialogs/BatchFurnDialog.vue'
+import RoomReshapeDialog from '../dialogs/RoomReshapeDialog.vue'
 import RoomDialog from '../dialogs/RoomDialog.vue'
 import FurDialog from '../dialogs/FurDialog.vue'
 import FurnItemsDialog from '../dialogs/FurnItemsDialog.vue'
@@ -630,7 +722,7 @@ const props = defineProps({
 })
 const listMode = defineModel('listMode', { default: false })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const userStore = useUserStore()
 const itemTypes = ['KITCHENWARE', 'INGREDIENT', 'DAILY', 'CLOTHES', 'TOOL', 'OTHER']
 const furnitureTypes = ['衣柜', '床', '冰箱', '书桌', '沙发', '茶几', '柜子', '餐桌', '书架', '其他']
@@ -760,6 +852,7 @@ const libraryFurnitures = computed(() => furnitures.value.filter((f) => !f.roomI
 // 家具当前所在房间名 / 存放物品数(侧栏家具列表展示)
 const furnRoomName = (f) => floorPlan.value.rooms.find((r) => Number(r.id) === Number(f.roomId))?.name || ''
 const furnItemCount = (f) => floorPlan.value.items.filter((it) => Number(it.furnitureId) === Number(f.id)).length
+const unplacedRooms = computed(() => floorPlan.value.rooms.filter((r) => !r.geometry || r.geometry.trim() === '[]'))
 const currentHouse = computed(() => houses.value.find((h) => h.id === currentHouseId.value))
 // 解析某房子的 floorPlans JSON(缺失或脏数据一律返回空对象)
 const floorPlansOf = (house) => {
@@ -1113,41 +1206,35 @@ const onEditEdge = async (roomId, edgeIdx) => {
   } catch {
     return
   }
-  if (poly.length < 3) return
+  if (!validOutline(poly) || !poly[edgeIdx]) return
+  const key = planKey.value
   const a = poly[edgeIdx]
-  const bIdx = (edgeIdx + 1) % poly.length
-  const b = poly[bIdx]
+  const b = poly[(edgeIdx + 1) % poly.length]
   const scale = floorPlan.value.scale || 100
   const curLen = Math.hypot(b.x - a.x, b.y - a.y) / scale
-  try {
-    const { value } = await ElMessageBox.prompt(t('item.edgeLenPrompt'), t('item.editEdgeLen'), {
+  const result = await ElMessageBox.prompt(
+    t(isRectangle(poly) ? 'windowTools.rectangleLength' : 'item.edgeLenPrompt'),
+    t('item.editEdgeLen'),
+    {
       inputValue: curLen.toFixed(2),
-      closeOnClickModal: true,
-    })
-    const meters = Number(value)
-    if (!Number.isFinite(meters) || meters <= 0) return
-    const px = meters * scale
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
-    const nb = { x: a.x + ((b.x - a.x) / len) * px, y: a.y + ((b.y - a.y) / len) * px }
-    poly[bIdx] = nb
-    // 共享墙角联动:与其他房间重合于被移动端点的顶点一起挪,墙体保持相连
-    const saves = [{ id: roomId, geometry: JSON.stringify(poly) }]
-    for (const r of floorPlan.value.rooms) {
-      if (r.id === roomId) continue
-      let rp
-      try {
-        rp = JSON.parse(r.geometry || '[]')
-      } catch {
-        continue
-      }
-      if (!rp.some((v) => samePt(v, b))) continue
-      rp.forEach((v, j) => {
-        if (samePt(v, b)) rp[j] = { ...nb }
-      })
-      saves.push({ id: r.id, geometry: JSON.stringify(rp) })
+      inputValidator: (value) => (Number.isFinite(Number(value) * scale) && Number(value) > 0) || t('windowTools.invalidLength'),
+    },
+  ).catch(() => null)
+  if (!result || key !== planKey.value || savingEdit.value || result.value === curLen.toFixed(2)) return
+  const moves = resizeEdge(poly, edgeIdx, Number(result.value) * scale)
+  const saves = []
+  for (const r of floorPlan.value.rooms) {
+    let before
+    try {
+      before = r.id === roomId ? poly : JSON.parse(r.geometry || '[]')
+    } catch {
+      continue
     }
-    if (await onSaveRoomsBatch(saves)) ElMessage.success(t('common.success'))
-  } catch (e) {}
+    if (!Array.isArray(before) || before.some((p) => !p)) continue
+    const after = moveMatchingCorners(before, moves)
+    if (after.some((p, i) => p !== before[i])) saves.push({ id: r.id, geometry: JSON.stringify(after) })
+  }
+  if (await onSaveRoomsBatch(saves)) ElMessage.success(t('common.success'))
 }
 const onDuplicateRoom = (roomId) => {
   const room = floorPlan.value.rooms.find((r) => r.id === roomId)
@@ -1193,21 +1280,43 @@ const switchFloor = async (f) => {
     if (alive && seq === switchSeq) floorTransition.value = { direction, phase: '' }
   }, 550)
 }
-const addFloor = async () => {
-  const newFloor = Math.max(...floors.value) + 1
-  currentFloor.value = newFloor
-  // 持久化空楼层到 floorPlans JSON,防止切走后消失
-  const house = currentHouse.value
-  if (house) {
-    const fp = floorPlansOf(house)
-    if (!fp[newFloor]) {
-      fp[newFloor] = { scale: 100 }
-      await itemApi.saveFloorPlans(house.id, JSON.stringify(fp))
-      loadHouses()
-    }
+const manageLevels = ref(false)
+const levelBusy = ref(false)
+async function openLevel(level) {
+  manageLevels.value = false
+  await switchFloor(level)
+}
+async function changeLevel(action) {
+  if (levelBusy.value) return
+  levelBusy.value = true
+  try {
+    await action()
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') await loadHouses()
+  } finally {
+    levelBusy.value = false
   }
-  await loadFloorPlan()
-  fitKey.value++
+}
+const addFloor = async () => {
+  const house = currentHouse.value
+  if (!house || history.busy.value) return
+  const key = planKey.value
+  const newFloor = Math.max(...floors.value) + 1
+  const fp = floorPlansOf(house)
+  fp[newFloor] = { scale: 100 }
+  const json = JSON.stringify(fp)
+  try {
+    await itemApi.saveFloorPlans(house.id, json)
+    if (!alive || key !== planKey.value) return
+    house.floorPlans = json
+    manageLevels.value = false
+    currentFloor.value = newFloor
+    floorTouched.value = true
+    await loadFloorPlan()
+    fitKey.value++
+  } catch {
+    ElMessage.error(t('windowTools.addFloorFailed'))
+  }
 }
 // 楼层互换显示顺序(不改房间floor字段,只改floorPlans.floorOrder)
 const swapFloor = async (a, b) => {
@@ -1229,11 +1338,25 @@ const swapFloor = async (a, b) => {
   if (ai === -1 || bi === -1) return
   ;[order[ai], order[bi]] = [order[bi], order[ai]]
   fp.floorOrder = order
-  await itemApi.saveFloorPlans(house.id, JSON.stringify(fp))
-  loadHouses()
+  const json = JSON.stringify(fp)
+  await itemApi.saveFloorPlans(house.id, json)
+  house.floorPlans = json
 }
-const toggleEdit = () => {
-  if (!userStore.isLoggedIn) return
+const confirmDiscard = async () => {
+  if (!editingPoints.value) return true
+  try {
+    await ElMessageBox.confirm(t('windowTools.discardOutline'), t('item.editFloorPlan'), {
+      confirmButtonText: t('windowTools.discardDrawing'),
+      cancelButtonText: t('windowTools.keepDrawing'),
+      type: 'warning',
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+const toggleEdit = async () => {
+  if (!userStore.isLoggedIn || savingEdit.value || !(await confirmDiscard())) return
   if (mode.value !== 'edit') clearSearch()
   mode.value = mode.value === 'edit' ? 'view' : 'edit'
   tool.value = 'select'
@@ -1249,9 +1372,13 @@ const startRenameFloor = (f) => {
 }
 const confirmRenameFloor = async (oldF) => {
   if (renamingFloor.value !== oldF) return
-  const nf = parseInt(renameValue.value, 10)
-  renamingFloor.value = null
-  if (Number.isNaN(nf) || nf === oldF) return
+  const nf = Number(renameValue.value)
+  if (!renameValue.value.trim() || !Number.isSafeInteger(nf) || nf < -2147483648 || nf > 2147483647)
+    return ElMessage.warning(t('windowTools.floorRequired'))
+  if (nf === oldF) {
+    renamingFloor.value = null
+    return
+  }
   if (floors.value.includes(nf)) {
     ElMessage.error(t('item.floorRenameExists'))
     return
@@ -1269,8 +1396,10 @@ const confirmRenameFloor = async (oldF) => {
   const allRooms = await itemApi.rooms(house.id)
   const rooms = allRooms.filter((r) => r.floor === oldF)
   await Promise.all(rooms.map((r) => itemApi.updateRoom(r.id, { floor: nf, note: r.note })))
+  renamingFloor.value = null
+  house.floorPlans = JSON.stringify(fp2)
   if (currentFloor.value === oldF) currentFloor.value = nf
-  loadHouses()
+  await loadRooms()
   await loadFloorPlan()
   ElMessage.success(t('item.floorRenamed', { n: rooms.length }))
 }
@@ -1306,7 +1435,8 @@ const deleteFloor = async (f) => {
 }
 const sizeOpen = ref(false)
 const preset = ref(null)
-function selectTool(id) {
+async function selectTool(id) {
+  if (tool.value !== id && !(await confirmDiscard())) return
   preset.value = null
   tool.value = id
 }
@@ -1324,15 +1454,27 @@ const drawTools = [
   { id: 'draw-rect', label: 'rectTool', icon: 'M3 5H21V19H3Z' },
   { id: 'draw-poly', label: 'polyTool', icon: 'M3 5H13V10H21V20H3Z' },
 ]
+// If refresh after an uncertain write fails, don't leave optimistic coordinates editable.
+async function reconcilePlan() {
+  const key = planKey.value
+  const refresh = loadFloorPlan()
+  const seq = floorPlanSeq
+  if (!(await refresh) && alive && seq === floorPlanSeq && key === planKey.value) {
+    loadedPlan.value = null
+    failedPlan.value = key
+  }
+}
 const history = usePlanHistory(
   planKey,
-  (type, id, data) => {
-    if (type === 'room') return itemApi.saveRoomGeometry(id, data)
-    if (type === 'furn') return itemApi.saveFurnitureGeometry(id, data)
-    return itemApi.saveItemPlace(id, data)
+  (group, side, key) => {
+    if (group.length === 1 && group[0].type === 'item') return itemApi.saveItemPlace(group[0].id, group[0][side])
+    return itemApi.saveFloorGeometry(planPayload(group, side, key))
   },
-  loadFloorPlan,
+  reconcilePlan,
 )
+const reshapeDraft = ref(null)
+const reshaping = ref(false)
+const savingEdit = computed(() => history.busy.value || levelBusy.value || reshaping.value)
 const editingPoints = computed(() => tool.value === 'draw-poly' && !!(canvasRef.value?.draftCount || canvasRef.value?.canRestore))
 const stepLabel = (redo) =>
   t(
@@ -1351,11 +1493,15 @@ const canStep = (redo) =>
       : !!canvasRef.value.draftCount
     : !history.busy.value && (redo ? history.canRedo.value : history.canUndo.value)
 const stepEdit = (redo) => {
-  if (!canStep(redo)) return
+  if (savingEdit.value || !canStep(redo)) return
   if (editingPoints.value) canvasRef.value.stepDraft(redo)
-  else history.step(redo)
+  else {
+    canvasRef.value?.cancelPending()
+    history.step(redo)
+  }
 }
 watch(planKey, () => {
+  reshapeDraft.value = null
   canvasRef.value?.cancelPending()
   tool.value = 'select'
   sizeOpen.value = false
@@ -1397,8 +1543,20 @@ const onSelectFurniture = (id) => {
 }
 // ---- 家具物品管理(编辑模式双击家具) ----
 const onEditFurnitureItems = (fId) => furnItemsDialogRef.value?.open(fId)
+async function resumeDrawing(points) {
+  tool.value = 'draw-poly'
+  await nextTick()
+  canvasRef.value?.resumeOutline(points)
+}
 const onCreateRoom = (geometry) => {
-  roomDialogRef.value?.open({ houseId: currentHouseId.value, name: '', floor: currentFloor.value, note: '', _geometry: geometry })
+  roomDialogRef.value?.open({
+    houseId: currentHouseId.value,
+    name: '',
+    floor: currentFloor.value,
+    note: '',
+    _geometry: geometry,
+    _drawing: true,
+  })
   tool.value = 'select'
 }
 // 从画布拖放摆放库内家具:指定房间+精确坐标(未设计楼层拦截,避免摆到看不见的默认坐标)
@@ -1492,114 +1650,62 @@ const commitEditFurnName = async () => {
 }
 
 // ---- 裁剪(拆分)/ 粘合(合并) ----
-const nextRoomName = (base, seq) => {
-  let n = seq
-  while (rooms.value.some((r) => r.name === `${base}${n}`)) n++
-  return `${base}${n}`
+function previewReshape(sources, targets) {
+  if (savingEdit.value || reshapeDraft.value) return
+  if (targets.some(({ poly }) => !validOutline(poly))) {
+    ElMessage.warning(t('windowTools.invalidWall'))
+    return
+  }
+  reshapeDraft.value = {
+    houseId: currentHouseId.value,
+    floor: currentFloor.value,
+    sources: sources.map(({ id, geometry }) => ({ id, geometry })),
+    targets,
+  }
 }
-// 家具按中心点分配到新房间
-const moveFurnToRoom = async (f, roomId) => {
-  await itemApi.updateFurniture(f.id, { roomId, name: f.name, type: f.type, note: f.note, x: f.x, y: f.y, w: f.w, h: f.h })
-}
-// 散放物品转移到新房间,并按新房间包围盒重算相对坐标
-const moveScatteredItem = async (it, fromBBox, newPoly, newRoomId) => {
-  const ax = fromBBox.minX + (it.relX || 0.5) * (fromBBox.maxX - fromBBox.minX)
-  const ay = fromBBox.minY + (it.relY || 0.5) * (fromBBox.maxY - fromBBox.minY)
-  const tb = polyBBox(newPoly)
-  const relX = Math.max(0, Math.min(1, (ax - tb.minX) / (tb.maxX - tb.minX || 1)))
-  const relY = Math.max(0, Math.min(1, (ay - tb.minY) / (tb.maxY - tb.minY || 1)))
-  await itemApi.update(it.id, {
-    roomId: newRoomId,
-    relX,
-    relY,
-    name: it.name,
-    aliases: it.aliases,
-    position: it.position,
-    imageUrl: it.image_url,
-    type: it.type,
-    quantity: it.quantity,
-    unit: it.unit,
-    note: it.note,
-  })
-}
-const onCutRoom = async ({ roomId, a, b }) => {
+function onCutRoom({ roomId, a, b }) {
   const room = floorPlan.value.rooms.find((r) => r.id === roomId)
   if (!room) return
-  let poly
-  try {
-    poly = JSON.parse(room.geometry || '[]')
-  } catch {
-    return
-  }
-  if (poly.length < 3) return
-  const [poly1, poly2] = splitPoly(poly, a.edgeIdx, a.point, b.edgeIdx, b.point)
-  const houseId = room.house_id ?? room.houseId
-  const name1 = nextRoomName(room.name, 1)
-  const name2 = nextRoomName(room.name, 2)
-  // 两个新房间互不依赖:并行创建
-  const [r1, r2] = await Promise.all([
-    itemApi.addRoom({ houseId, name: name1, floor: room.floor, note: room.note }),
-    itemApi.addRoom({ houseId, name: name2, floor: room.floor, note: room.note }),
-  ])
-  // 家具按中心分配;散放物品按绝对位置分配并重算相对坐标
-  const bbox = polyBBox(poly)
-  // 新房间几何/家具/物品迁移互不依赖:并行;删原房间必须最后(后端删房间会把家具移入库)
-  await Promise.all([
-    itemApi.saveRoomGeometry(r1.id, JSON.stringify(poly1)),
-    itemApi.saveRoomGeometry(r2.id, JSON.stringify(poly2)),
-    ...floorPlan.value.furnitures
-      .filter((x) => x.roomId === roomId && x.x != null)
-      .map((f) => moveFurnToRoom(f, pointInPoly({ x: f.x + f.w / 2, y: f.y + f.h / 2 }, poly1) ? r1.id : r2.id)),
-    ...floorPlan.value.items
-      .filter((x) => x.roomId === roomId && x.furnitureId == null)
-      .map((it) => {
-        const ax = bbox.minX + (it.relX || 0.5) * (bbox.maxX - bbox.minX)
-        const ay = bbox.minY + (it.relY || 0.5) * (bbox.maxY - bbox.minY)
-        const target = pointInPoly({ x: ax, y: ay }, poly1) ? { poly: poly1, id: r1.id } : { poly: poly2, id: r2.id }
-        return moveScatteredItem(it, bbox, target.poly, target.id)
-      }),
-  ])
-  history.clear()
-  await itemApi.removeRoom(roomId)
-  ElMessage.success(t('common.success'))
-  tool.value = 'select'
-  loadRooms()
-  loadFloorPlan()
+  const parts = splitPoly(JSON.parse(room.geometry), a.edgeIdx, a.point, b.edgeIdx, b.point)
+  const names = new Set(floorPlan.value.rooms.map((r) => r.name))
+  let seq = 1
+  const targets = parts.map((poly) => {
+    let name
+    do {
+      const suffix = String(seq++)
+      name = room.name.slice(0, 50 - suffix.length) + suffix
+    } while (names.has(name))
+    return { name, poly }
+  })
+  previewReshape([room], targets)
 }
-const onGlueRooms = async ({ roomAId, roomBId }) => {
-  const A = floorPlan.value.rooms.find((r) => r.id === roomAId)
-  const B = floorPlan.value.rooms.find((r) => r.id === roomBId)
-  if (!A || !B) return
-  let polyA
-  let polyB
+function onGlueRooms({ roomAId, roomBId }) {
+  const first = floorPlan.value.rooms.find((r) => r.id === roomAId)
+  const second = floorPlan.value.rooms.find((r) => r.id === roomBId)
+  if (!first || !second) return
+  const poly = mergePolys(JSON.parse(first.geometry), JSON.parse(second.geometry))
+  if (!poly) return ElMessage.warning(t('item.glueNoSharedEdge'))
+  previewReshape([first, second], [{ name: (first.name + '-' + second.name).slice(0, 50), poly }])
+}
+
+async function saveReshape(targets) {
+  if (!reshapeDraft.value || savingEdit.value) return
+  const { houseId, floor, sources } = reshapeDraft.value
+  reshaping.value = true
   try {
-    polyA = JSON.parse(A.geometry || '[]')
-    polyB = JSON.parse(B.geometry || '[]')
+    await itemApi.reshapeRooms({ houseId, floor, sources, targets })
+    ElMessage.success(t('common.success'))
   } catch {
-    return
+    // The request interceptor reports the error. A lost response may follow a committed change.
+  } finally {
+    reshapeDraft.value = null
+    tool.value = 'select'
+    history.clear()
+    if (alive && currentHouseId.value === houseId && currentFloor.value === floor) {
+      await Promise.allSettled([loadRooms(), reconcilePlan()])
+    }
+    reshaping.value = false
   }
-  const merged = mergePolys(polyA, polyB)
-  if (!merged) {
-    ElMessage.warning(t('item.glueNoSharedEdge'))
-    return
-  }
-  // B 的家具归 A;散放物品按绝对位置重算相对合并包围盒的坐标
-  const bboxB = polyBBox(polyB)
-  // 迁移/A 改名/A 合并几何互不依赖:并行;删 B 必须最后(后端删房间会把家具移入库)
-  await Promise.all([
-    ...floorPlan.value.furnitures.filter((x) => x.roomId === roomBId && x.x != null).map((f) => moveFurnToRoom(f, roomAId)),
-    ...floorPlan.value.items
-      .filter((x) => x.roomId === roomBId && x.furnitureId == null)
-      .map((it) => moveScatteredItem(it, bboxB, merged, roomAId)),
-    itemApi.updateRoom(roomAId, { name: `${A.name}-${B.name}`, floor: A.floor, note: A.note }),
-    itemApi.saveRoomGeometry(roomAId, JSON.stringify(merged)),
-  ])
-  history.clear()
-  await itemApi.removeRoom(roomBId)
-  ElMessage.success(t('common.success'))
-  tool.value = 'select'
-  loadRooms()
-  loadFloorPlan()
 }
 
 // ---- 搜索(关键词优先,无命中时 AI 语义找物兜底) ----
@@ -1894,11 +2000,16 @@ const openRoom = async (row) => {
       : { houseId: props.roomHouseFilter || currentHouseId.value, name: '', floor: currentFloor.value, note: '' },
   )
 }
-const onRoomSaved = ({ floor }) => {
+const onRoomSaved = ({ floor, houseId }) => {
+  if (houseId !== currentHouseId.value) {
+    loadRooms()
+    return
+  }
   // 画在别的楼层时保存后自动切过去(楼层入口)
   if (floor != null && floor !== currentFloor.value) currentFloor.value = floor
+  floorTouched.value = true
   loadRooms()
-  loadFloorPlan()
+  reconcilePlan()
 }
 const removeRoom = async (row) => {
   await ElMessageBox.confirm(t('item.deleteRoomMoveLib'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
@@ -1988,6 +2099,7 @@ watch(listMode, (v) => {
 const onKeydown = (e) => {
   if (
     mode.value !== 'edit' ||
+    savingEdit.value ||
     e.defaultPrevented ||
     e.isComposing ||
     e.target?.closest?.('input,textarea,select,[contenteditable=true],[role=dialog]') ||
@@ -1995,6 +2107,10 @@ const onKeydown = (e) => {
   )
     return
   if (e.key === 'Escape') {
+    if (editingPoints.value) {
+      selectTool('select')
+      return
+    }
     canvasRef.value?.cancelPending()
     tool.value = 'select'
     return
@@ -2168,6 +2284,28 @@ defineExpose({
   gap: 12px;
   padding: 10px 16px;
 }
+.fp-level-picker {
+  width: 88px;
+  flex-shrink: 0;
+}
+.fp-topbar .edit-fit {
+  padding: 0;
+  width: 38px;
+  height: 36px;
+}
+.current-level {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+.save-state {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.fp-sidebar[inert] {
+  opacity: 0.64;
+}
 .fp-house {
   width: 180px;
 }
@@ -2305,6 +2443,9 @@ defineExpose({
   background: var(--color-brand);
   color: var(--color-card);
 }
+.size-small {
+  display: none;
+}
 .fp-edit-strip .size-entry {
   background: rgba(var(--color-brand-rgb), 0.1);
   color: var(--color-brand);
@@ -2411,14 +2552,25 @@ defineExpose({
   margin-left: 0 !important;
   margin-bottom: 8px;
 }
+@media (max-width: 459px) {
+  .edit-actions:lang(en) .draw-action span {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .edit-actions:not(:lang(en)) .draw-action svg {
+    display: none;
+  }
+}
 .fp-tools {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
 }
 .fp-tools :deep(.el-button) {
-  width: 36px;
+  width: 100%;
+  font-size: 12px;
   height: 36px;
   padding: 0;
 }
@@ -2426,11 +2578,15 @@ defineExpose({
   margin-left: 0;
 }
 .fp-tools :deep(.el-upload) {
+  width: 100%;
   display: inline-flex;
+}
+.fp-tools .fp-ico {
+  margin-inline-end: 5px;
 }
 .fp-ruler-btn {
   position: relative;
-  width: 36px;
+  width: 100%;
   height: 36px;
 }
 .fp-ruler-caret {
@@ -2636,10 +2792,58 @@ defineExpose({
   gap: 4px;
   z-index: var(--z-content);
 }
-.fp-floors.with-side {
-  left: 227px;
-} /* 避让编辑侧栏(220px+1px边框),留 6px 间隙贴近侧栏 */
+.fp-topbar .edit-fit.manage-levels {
+  width: auto;
+  padding-inline: 9px;
+  gap: 6px;
+}
+.fp-topbar .manage-levels .edit-wide {
+  margin-left: 6px;
+}
+.level-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+.level-line .fp-floor,
+.level-line .fp-floor-input {
+  margin-right: auto;
+  min-width: 50px;
+  width: auto;
+  max-width: 90px;
+  height: 42px;
+}
+.level-line .fp-floor-input {
+  width: 84px;
+}
+.floor-action {
+  width: 40px;
+  height: 42px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  font-size: 17px;
+}
+.floor-action:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.floor-action:hover:not(:disabled) {
+  background: rgba(var(--color-brand-rgb), 0.1);
+  color: var(--color-brand);
+}
+.floor-action.danger:hover:not(:disabled) {
+  color: var(--color-danger);
+}
 .fp-floor {
+  border: 0;
   width: 36px;
   height: 36px;
   border-radius: 8px;
@@ -2669,41 +2873,6 @@ defineExpose({
 .fp-floor.on:hover {
   background: var(--color-brand-hover);
 }
-.fp-floor-arrow {
-  width: 20px;
-  height: 20px;
-  font-size: 11px;
-  border-radius: 4px;
-  background: rgba(var(--color-brand-rgb), 0.12);
-  color: var(--color-text-secondary);
-  box-shadow: none;
-}
-.fp-floor-arrows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.fp-floor-arrows .fp-floor-arrow {
-  width: 17px;
-  height: 17px;
-  font-size: 9px;
-} /* 上下移纵向堆叠:两钮加间距与 36px 芯片等高 */
-.fp-floor-arrow:hover {
-  background: rgba(var(--color-brand-rgb), 0.25);
-  color: var(--color-text);
-}
-.fp-floor-del {
-  font-size: 10px;
-}
-.fp-floor-del:hover {
-  background: rgba(211, 88, 66, 0.16);
-  color: var(--color-danger);
-}
-.fp-floor-row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
 .fp-floor-input {
   width: 46px;
   height: 28px;
@@ -2714,7 +2883,6 @@ defineExpose({
   text-align: center;
   font-size: 12px;
   font-weight: 600;
-  outline: none;
 }
 .fp-fit {
   position: absolute;
@@ -2880,11 +3048,10 @@ defineExpose({
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
-.mobile-sub-content .fp-floor-row,
 .mobile-sub-content .fp-floors > .fp-floor {
   flex-shrink: 0;
 }
-.mobile-sub-content .fp-floors:not(.with-side) .fp-floor {
+.mobile-sub-content .fp-floors .fp-floor {
   width: 44px;
   height: 44px;
 }
@@ -2894,7 +3061,7 @@ defineExpose({
   }
 }
 @media (max-height: 380px) {
-  .mobile-sub-content .fp-floors:not(.with-side) {
+  .mobile-sub-content .fp-floors {
     flex-direction: row;
     max-width: calc(100% - 94px);
     max-height: none;
@@ -2908,9 +3075,34 @@ defineExpose({
   .fp-sidebar {
     display: none;
   }
-  .fp-floors.with-side {
-    left: 12px;
-  } /* 移动端侧栏隐藏,楼层切换器回到画布左下角 */
+
+  .fp-level-picker {
+    width: 70px;
+  }
+  .fp-topbar .el-button.edit-fit {
+    width: 34px;
+    margin: 0;
+    padding: 0;
+  }
+  .fp-topbar:has(.edit-fit) .fp-house {
+    flex: 1;
+    min-width: 0;
+  }
+  .fp-topbar .save-state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .size-small {
+    display: inline;
+  }
+  .edit-actions button svg {
+    flex-shrink: 0;
+  }
+  .fp-topbar .edit-fit {
+    width: 34px;
+  }
   .fp-edit-btn {
     padding-inline: 10px;
     margin-left: 0;

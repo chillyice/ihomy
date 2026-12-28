@@ -7,6 +7,8 @@ import tools.jackson.databind.ObjectMapper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
 import com.ihomy.common.ResultCode;
+import com.ihomy.dto.FloorPlanGeometryDTO;
+import com.ihomy.dto.FloorPlanReshapeDTO;
 import com.ihomy.dto.FurnitureDTO;
 import com.ihomy.dto.HouseDTO;
 import com.ihomy.dto.ItemDTO;
@@ -26,11 +28,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 物品定位业务(V5.0,1期):房子/房间/家具/物品 CRUD + 跨级搜索。
@@ -534,6 +539,182 @@ public class ItemService {
                 .set(House::getFloorPlans, floorPlans));
     }
 
+    /** 按一次操作提交。先锁定并核对所有来源和目标，再用只含变化字段的实体批量更新。 */
+    @Transactional
+    public void saveFloorPlanGeometry(ViewerScope viewer, FloorPlanGeometryDTO dto) {
+        House house = houseShareService.requireWritable(dto.houseId(), viewer);
+        if (dto.rooms().isEmpty() && dto.furnitures().isEmpty()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请选择要调整的房间或家具");
+        }
+        Set<Long> roomIds = new HashSet<>();
+        List<Room> roomChanges = new ArrayList<>();
+        for (var change : dto.rooms()) {
+            if (!roomIds.add(change.id())) throw new BizException(ResultCode.BAD_REQUEST, "房间不能重复");
+            new FloorPlanShape(mapper, change.geometry());
+            Room patch = new Room();
+            patch.setId(change.id());
+            patch.setGeometry(change.geometry());
+            roomChanges.add(patch);
+        }
+
+        Set<Long> furnitureIds = new HashSet<>();
+        List<Furniture> furnitureChanges = new ArrayList<>();
+        for (var change : dto.furnitures()) {
+            if (!furnitureIds.add(change.id())) throw new BizException(ResultCode.BAD_REQUEST, "家具不能重复");
+            if (change.roomId() != null) roomIds.add(change.roomId());
+            Furniture patch = new Furniture();
+            patch.setId(change.id());
+            patch.setRoomId(change.roomId());
+            patch.setX(change.x());
+            patch.setY(change.y());
+            patch.setW(change.w());
+            patch.setH(change.h());
+            furnitureChanges.add(patch);
+        }
+
+        // 不能只校验请求里的目标房间。家具库、其他房子和楼层的家具不可借此移入。
+        if (!furnitureIds.isEmpty()) {
+            List<Furniture> sources = furnitureMapper.selectList(new LambdaQueryWrapper<Furniture>()
+                    .select(Furniture::getId, Furniture::getFamilyId, Furniture::getRoomId)
+                    .in(Furniture::getId, furnitureIds).orderByAsc(Furniture::getId).last("FOR UPDATE"));
+            if (sources.size() != furnitureIds.size()) throw new BizException(ResultCode.NOT_FOUND);
+            for (Furniture source : sources) {
+                if (source.getRoomId() == null || !house.getFamilyId().equals(source.getFamilyId())) {
+                    throw new BizException(ResultCode.NOT_FOUND);
+                }
+                roomIds.add(source.getRoomId());
+            }
+        }
+        List<Room> rooms = roomMapper.selectList(new LambdaQueryWrapper<Room>()
+                .select(Room::getId, Room::getHouseId, Room::getFamilyId, Room::getFloor)
+                .in(Room::getId, roomIds).orderByAsc(Room::getId).last("FOR UPDATE"));
+        if (rooms.size() != roomIds.size()) throw new BizException(ResultCode.NOT_FOUND);
+        for (Room room : rooms) {
+            if (!house.getId().equals(room.getHouseId()) || !house.getFamilyId().equals(room.getFamilyId())
+                    || !dto.floor().equals(room.getFloor())) {
+                throw new BizException(ResultCode.NOT_FOUND);
+            }
+        }
+        if (!roomChanges.isEmpty()) roomMapper.updateById(roomChanges);
+        if (!furnitureChanges.isEmpty()) furnitureMapper.updateById(furnitureChanges);
+    }
+
+    /** 裁剪和粘合均保留第一间房。依赖由服务端完整读取，不能以当前用户可见的户型图替代。 */
+    @Transactional
+    public void reshapeFloorPlan(ViewerScope viewer, FloorPlanReshapeDTO dto) {
+        House house = houseShareService.requireWritable(dto.houseId(), viewer);
+        int n = dto.sources().size();
+        if ((n != 1 && n != 2) || dto.targets().size() != 3 - n) {
+            throw new BizException(ResultCode.BAD_REQUEST, "仅支持一间拆成两间或两间合为一间");
+        }
+        List<Long> sourceIds = dto.sources().stream().map(FloorPlanGeometryDTO.RoomChange::id).toList();
+        if (new HashSet<>(sourceIds).size() != n) throw new BizException(ResultCode.BAD_REQUEST, "来源房间不能重复");
+
+        // 与联动拖动一致，先锁家具再锁房间，按主键排序。未摆放的家具同样属于房间。
+        List<Furniture> furniture = furnitureMapper.selectList(new LambdaQueryWrapper<Furniture>()
+                .in(Furniture::getRoomId, sourceIds).orderByAsc(Furniture::getId).last("FOR UPDATE"));
+        Map<Long, Room> rooms = new LinkedHashMap<>();
+        for (Room r : roomMapper.selectList(new LambdaQueryWrapper<Room>()
+                .in(Room::getId, sourceIds).orderByAsc(Room::getId).last("FOR UPDATE"))) {
+            if (!house.getId().equals(r.getHouseId()) || !house.getFamilyId().equals(r.getFamilyId())
+                    || !dto.floor().equals(r.getFloor())) throw new BizException(ResultCode.NOT_FOUND);
+            rooms.put(r.getId(), r);
+        }
+        Map<Long, FloorPlanShape> origins = new LinkedHashMap<>();
+        for (var source : dto.sources()) {
+            Room r = rooms.get(source.id());
+            if (r == null) throw new BizException(ResultCode.NOT_FOUND);
+            var expected = new FloorPlanShape(mapper, source.geometry());
+            if (r.getGeometry() == null || !expected.sameVertices(new FloorPlanShape(mapper, r.getGeometry()))) {
+                throw new BizException(ResultCode.CONFLICT, "房间已调整，请刷新户型图后重试");
+            }
+            origins.put(source.id(), expected);
+        }
+        List<FloorPlanShape> targets = dto.targets().stream().map(t -> new FloorPlanShape(mapper, t.geometry())).toList();
+        Room first = rooms.get(sourceIds.getFirst());
+        if (n == 1) FloorPlanShape.validatePartition(origins.get(first.getId()), targets.get(0), targets.get(1));
+        else FloorPlanShape.validatePartition(targets.getFirst(), origins.get(first.getId()), origins.get(sourceIds.get(1)));
+
+        Map<Long, Integer> furnitureTargets = new LinkedHashMap<>();
+        for (Furniture f : furniture) {
+            if (!house.getFamilyId().equals(f.getFamilyId())) throw new BizException(ResultCode.NOT_FOUND);
+            furnitureTargets.put(f.getId(), FloorPlanShape.destination(targets, FloorPlanShape.center(f)));
+        }
+        List<Item> items = lockReshapeItems(house, viewer, sourceIds, furnitureTargets.keySet());
+
+        Room retained = new Room();
+        retained.setId(first.getId());
+        retained.setName(dto.targets().getFirst().name().trim());
+        retained.setGeometry(dto.targets().getFirst().geometry());
+        roomMapper.updateById(retained);
+        List<Long> targetIds = new ArrayList<>();
+        targetIds.add(first.getId());
+        if (n == 1) {
+            var target = dto.targets().get(1);
+            Room added = new Room();
+            added.setFamilyId(house.getFamilyId());
+            added.setHouseId(house.getId());
+            added.setFloor(dto.floor());
+            added.setName(target.name().trim());
+            added.setGeometry(target.geometry());
+            added.setSortOrder(first.getSortOrder());
+            added.setCreatedBy(viewer.userId());
+            roomMapper.insert(added);
+            targetIds.add(Objects.requireNonNull(added.getId()));
+        }
+
+        List<Furniture> moved = new ArrayList<>();
+        for (Furniture f : furniture) {
+            Long dest = targetIds.get(furnitureTargets.get(f.getId()));
+            if (dest.equals(f.getRoomId())) continue;
+            Furniture patch = new Furniture();
+            patch.setId(f.getId());
+            patch.setRoomId(dest);
+            moved.add(patch);
+        }
+        List<Item> reanchored = new ArrayList<>();
+        for (Item item : items) {
+            Item patch = new Item();
+            patch.setId(item.getId());
+            if (item.getFurnitureId() != null) {
+                // 家具上的物品仍以家具为锚，不改相对坐标，也不补写原先为空的房间冗余列。
+                Long dest = targetIds.get(furnitureTargets.get(item.getFurnitureId()));
+                if (item.getRoomId() == null || dest.equals(item.getRoomId())) continue;
+                patch.setRoomId(dest);
+            } else {
+                Point2D point = origins.get(item.getRoomId()).position(item);
+                int target = FloorPlanShape.destination(targets, point);
+                patch.setRoomId(targetIds.get(target));
+                targets.get(target).reanchor(patch, point);
+            }
+            reanchored.add(patch);
+        }
+        if (!moved.isEmpty()) furnitureMapper.updateById(moved);
+        if (!reanchored.isEmpty()) itemMapper.updateById(reanchored);
+        // 已迁完全部依赖，不能复用 roomDelete 的清空归属逻辑。
+        if (n == 2) roomMapper.deleteById(sourceIds.get(1));
+    }
+
+    private List<Item> lockReshapeItems(House house, ViewerScope viewer, List<Long> sourceIds, Set<Long> furnitureIds) {
+        LambdaQueryWrapper<Item> query = new LambdaQueryWrapper<Item>()
+                .select(Item::getId, Item::getFamilyId, Item::getRoomId, Item::getFurnitureId,
+                        Item::getRelX, Item::getRelY, Item::getCreatedBy, Item::getVisibility)
+                .eq(Item::getFamilyId, house.getFamilyId())
+                .and(q -> {
+                    q.in(Item::getRoomId, sourceIds);
+                    if (!furnitureIds.isEmpty()) q.or().in(Item::getFurnitureId, furnitureIds);
+                }).orderByAsc(Item::getId).last("FOR UPDATE");
+        List<Item> items = itemMapper.selectList(query);
+        for (Item i : items) {
+            if (i.getFurnitureId() != null && !furnitureIds.contains(i.getFurnitureId())) {
+                throw new BizException(ResultCode.NOT_FOUND);
+            }
+            // 房屋写权限已一次校验，物品仍按本家或受邀家庭的编辑准入逐条核对，不暴露依赖明细。
+            assertItemAccess(i, house, viewer);
+        }
+        return items;
+    }
+
     public void saveRoomGeometry(Long id, ViewerScope viewer, String geometry) {
         requireRoomWritable(requireRoom(id), viewer);
         roomMapper.update(null, new LambdaUpdateWrapper<Room>()
@@ -648,11 +829,15 @@ public class ItemService {
 
     private void assertEditable0(Item i, ViewerScope viewer) {
         House house = houseShareService.houseOf(i.getFurnitureId(), i.getRoomId());
+        if (house != null && !house.getFamilyId().equals(viewer.familyId())
+                && !houseShareService.canWrite(house.getId(), house.getFamilyId(), viewer)) {
+            throw new BizException(ResultCode.NOT_FOUND);
+        }
+        assertItemAccess(i, house, viewer);
+    }
+
+    private void assertItemAccess(Item i, House house, ViewerScope viewer) {
         if (house != null && !house.getFamilyId().equals(viewer.familyId())) {
-            // 协作:房子得写权限,且不能动别人录的私密物品
-            if (!houseShareService.canWrite(house.getId(), house.getFamilyId(), viewer)) {
-                throw new BizException(ResultCode.NOT_FOUND);
-            }
             if (DictConst.VIS_PRIVATE.equals(i.getVisibility())
                     && !Objects.equals(viewer.userId(), i.getCreatedBy())) {
                 throw new BizException(ResultCode.NOT_FOUND);
