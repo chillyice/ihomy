@@ -65,7 +65,8 @@ import top.ihomy.app.nativeclient.features.book.LoanNetWorth
 import top.ihomy.app.nativeclient.features.book.loadLoanNetWorth
 import top.ihomy.app.nativeclient.features.book.FinanceProduct
 import top.ihomy.app.nativeclient.features.book.syncLoanRepays
-import top.ihomy.app.nativeclient.features.item.AiFindResponse
+import top.ihomy.app.nativeclient.features.item.onMap
+import top.ihomy.app.nativeclient.features.item.locationLabel
 import top.ihomy.app.nativeclient.features.item.FloorPlanData
 import top.ihomy.app.nativeclient.features.item.House
 import top.ihomy.app.nativeclient.features.item.ItemRow
@@ -213,16 +214,19 @@ internal fun DesktopHomeScreen(
     val weatherDetail = if (widgets.any { it.id == "weather" }) rememberHomeWeather(retryKey, forecast = true) else null
     val weatherNow = weatherDetail?.now
 
-    var itemKeyword by remember { mutableStateOf("") }
-    var searchResults by remember { mutableStateOf<List<ItemRow>>(emptyList()) }
-    var searchSource by remember { mutableStateOf("") }
-    var searched by remember { mutableStateOf(false) }
-    var aiSearching by remember { mutableStateOf(false) }
-    var matchIdx by remember { mutableIntStateOf(0) }
-    var itemHouses by remember { mutableStateOf<List<House>>(emptyList()) }
-    var itemHouseId by remember { mutableStateOf<Long?>(null) }
-    var itemFloor by remember { mutableIntStateOf(1) }
-    var itemFloorPlan by remember { mutableStateOf<FloorPlanData?>(null) }
+    val itemAccount = Triple(user?.id, user?.familyId, user?.role)
+    var searchAttempt by remember(itemAccount) { mutableIntStateOf(0) }
+    var planAttempt by remember(itemAccount) { mutableIntStateOf(0) }
+    var itemKeyword by remember(itemAccount) { mutableStateOf("") }
+    var searchResults by remember(itemAccount) { mutableStateOf<List<ItemRow>>(emptyList()) }
+    var searchSource by remember(itemAccount) { mutableStateOf("") }
+    var searched by remember(itemAccount) { mutableStateOf(false) }
+    var aiSearching by remember(itemAccount) { mutableStateOf(false) }
+    var matchIdx by remember(itemAccount) { mutableIntStateOf(0) }
+    var itemHouses by remember(itemAccount) { mutableStateOf<List<House>>(emptyList()) }
+    var itemHouseId by remember(itemAccount) { mutableStateOf<Long?>(null) }
+    var itemFloor by remember(itemAccount) { mutableIntStateOf(1) }
+    var itemFloorPlan by remember(itemAccount) { mutableStateOf<FloorPlanData?>(null) }
 
     val dailyPrefs = remember { readDailyPrefs(context) }
     var dailyImage by remember { mutableStateOf<HomeDailyImage?>(null) }
@@ -231,13 +235,15 @@ internal fun DesktopHomeScreen(
     val hasDaily = widgets.any { it.id == "daily" }
 
     suspend fun loadFloorPlanPreview(houseId: Long, floor: Int) {
+        val attempt = ++planAttempt
+        itemFloorPlan = null
         val data = runCatching {
             env.api.get<FloorPlanData>(
                 "/item/floor-plan",
                 mapOf("houseId" to houseId.toString(), "floor" to floor.toString()),
             )
         }.getOrNull()
-        itemFloorPlan = data
+        if (attempt == planAttempt && houseId == itemHouseId && floor == itemFloor) itemFloorPlan = data
     }
 
     LaunchedEffect(retryKey, user?.id, loggedIn, morningAgendaRevision.intValue) {
@@ -246,7 +252,7 @@ internal fun DesktopHomeScreen(
         }
     }
 
-    LaunchedEffect(retryKey, user?.id, loggedIn) {
+    LaunchedEffect(retryKey, itemAccount, loggedIn) {
         coroutineScope {
             launch {
                 home = runCatching { env.homeGet<PublicHome>("/public/home") }.getOrNull()
@@ -310,6 +316,10 @@ internal fun DesktopHomeScreen(
                 val houses = runCatching { env.api.get<List<House>>("/item/house/list") }
                     .getOrDefault(emptyList())
                 itemHouses = houses
+                if (houses.none { it.id == itemHouseId }) {
+                    itemHouseId = null
+                    itemFloorPlan = null
+                }
                 if (houses.isNotEmpty() && itemHouseId == null) {
                     val house = houses.first()
                     itemHouseId = house.id
@@ -340,8 +350,9 @@ internal fun DesktopHomeScreen(
     // ---------- 寻物搜索 ----------
     val currentMatch = searchResults.getOrNull(matchIdx)
 
-    fun clearItemSearch() {
-        itemKeyword = ""
+    fun clearItemSearch(next: String = "") {
+        ++searchAttempt
+        itemKeyword = next
         searchResults = emptyList()
         matchIdx = 0
         searched = false
@@ -352,6 +363,7 @@ internal fun DesktopHomeScreen(
     fun focusMatch(idx: Int) {
         val item = searchResults.getOrNull(idx) ?: return
         matchIdx = idx
+        if (!item.onMap()) return
         var switched = false
         val hid = item.houseId
         if (hid != null && hid != itemHouseId) {
@@ -363,7 +375,8 @@ internal fun DesktopHomeScreen(
             itemFloor = floor
             switched = true
         }
-        if (switched) {
+        if (switched || itemFloorPlan?.items?.none { it.id == item.id } != false) {
+            itemFloorPlan = null
             val targetHouse = itemHouseId
             if (targetHouse != null) {
                 scope.launch { loadFloorPlanPreview(targetHouse, itemFloor) }
@@ -395,33 +408,26 @@ internal fun DesktopHomeScreen(
 
     fun searchItems() {
         val kw = itemKeyword.trim()
-        if (kw.isEmpty()) {
-            clearItemSearch()
-            return
-        }
-        searched = true
-        searchSource = "keyword"
+        if (kw.isEmpty()) return clearItemSearch()
+        val attempt = ++searchAttempt
+        searched = false
+        searchResults = emptyList()
+        aiSearching = true
         scope.launch {
-            searchResults = runCatching {
-                env.api.get<List<ItemRow>>("/item/list", mapOf("keyword" to kw))
-            }.getOrDefault(emptyList())
-            if (searchResults.isNotEmpty()) {
-                focusInitialMatch()
-                return@launch
-            }
-            aiSearching = true
             try {
-                val r = runCatching {
-                    env.api.get<AiFindResponse>("/item/ai/find", mapOf("query" to kw))
-                }.getOrNull()
-                if (!r?.matches.isNullOrEmpty()) {
-                    searchResults = r?.matches.orEmpty()
-                    searchSource = "ai"
-                }
+                val (hits, semantic) = env.homeItemSearch(kw)
+                if (attempt != searchAttempt) return@launch
+                searchSource = if (semantic) "ai" else "keyword"
+                searchResults = hits
+                searched = true
+                focusInitialMatch()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (attempt == searchAttempt) toast("寻物失败，请重试")
             } finally {
-                aiSearching = false
+                if (attempt == searchAttempt) aiSearching = false
             }
-            if (searchResults.isNotEmpty()) focusInitialMatch() else matchIdx = 0
         }
     }
 
@@ -766,7 +772,7 @@ internal fun DesktopHomeScreen(
                                 tiny = tiny,
                                 editMode = editMode,
                                 keyword = itemKeyword,
-                                onKeyword = { itemKeyword = it },
+                                onKeyword = { clearItemSearch(it) },
                                 onSearch = { searchItems() },
                                 onClear = { clearItemSearch() },
                                 onVoice = { toast("麦克风不可用") },
@@ -781,8 +787,8 @@ internal fun DesktopHomeScreen(
                                 hasFloorPlan = itemFloorPlan?.let {
                                     it.rooms.isNotEmpty() || !it.imageUrl.isNullOrBlank() || it.items.isNotEmpty()
                                 } == true,
-                                hitIds = searchResults.map { it.id }.toSet(),
-                                hitRoomIds = searchResults.mapNotNull { it.roomId }.toSet(),
+                                hitIds = setOfNotNull(currentMatch?.id),
+                                hitRoomIds = setOfNotNull(currentMatch?.roomId),
                                 searching = aiSearching,
                                 searched = searched,
                                 results = searchResults,
@@ -792,6 +798,7 @@ internal fun DesktopHomeScreen(
                                 onPrev = { prevMatch() },
                                 onNext = { nextMatch() },
                                 onOpenItem = { open("/item") },
+                                onOpenMatch = { open(it.homeItemLink()) },
                             )
                             "wish" -> DesktopWishContent(
                                 wishes = wishes,
@@ -1500,6 +1507,7 @@ private fun DesktopSearchContent(
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onOpenItem: () -> Unit,
+    onOpenMatch: (ItemRow) -> Unit,
 ) {
     val palette = LocalPalette.current
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1565,7 +1573,7 @@ private fun DesktopSearchContent(
                 }
             }
             Box(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                if (hasFloorPlan) {
+                if (hasFloorPlan && currentMatch?.onMap() != false) {
                     HomeFloorPlanCanvas(
                         preview = preview,
                         hitIds = hitIds,
@@ -1582,7 +1590,7 @@ private fun DesktopSearchContent(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "暂无户型图 · 到「寻物」管理页绘制",
+                            text = if (currentMatch != null) currentMatch.locationLabel() else "暂无户型图 · 到「寻物」管理页绘制",
                             color = palette.text3,
                             fontSize = 11.5.sp,
                             textAlign = TextAlign.Center,
@@ -1597,6 +1605,7 @@ private fun DesktopSearchContent(
                         .fillMaxWidth()
                         .padding(top = 6.dp)
                         .clip(RoundedCornerShape(9.dp))
+                        .clickable(enabled = !editMode) { onOpenMatch(currentMatch) }
                         .background(palette.card2.copy(alpha = 0.8f))
                         .padding(horizontal = 8.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1616,11 +1625,7 @@ private fun DesktopSearchContent(
                                 Text("✨ AI", color = palette.primary, fontSize = 10.sp)
                             }
                         }
-                        val loc = listOfNotNull(
-                            currentMatch.houseName,
-                            currentMatch.roomName,
-                            currentMatch.furnitureName,
-                        ).filter { it.isNotBlank() }.joinToString(" · ")
+                        val loc = homeItemPath(currentMatch)
                         if (loc.isNotBlank()) {
                             Text(
                                 text = loc,
@@ -1635,7 +1640,7 @@ private fun DesktopSearchContent(
             }
             if (searching && hasFloorPlan) {
                 Text(
-                    text = "✨ AI 找物中…",
+                    text = "正在查找…",
                     color = palette.text3,
                     fontSize = 11.sp,
                     modifier = Modifier.padding(top = 6.dp),

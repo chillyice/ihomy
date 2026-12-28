@@ -947,13 +947,10 @@ internal fun HomeTrendChart(rows: List<HomeTrendRow>, modifier: Modifier = Modif
     }
 }
 
-/** 暖居 / 桌面通用的寻物结果行点击。 */
+/** 两个首页都保留楼层和收纳说明，文字记录不显示虚构的房屋。 */
 internal fun homeItemPath(row: top.ihomy.app.nativeclient.features.item.ItemRow): String =
-    listOfNotNull(
-        row.houseName?.takeIf { it.isNotBlank() },
-        row.roomName?.takeIf { it.isNotBlank() },
-        row.furnitureName?.takeIf { it.isNotBlank() } ?: row.position.takeIf { it.isNotBlank() },
-    ).joinToString(" / ")
+    listOfNotNull(row.houseName, row.floor?.let { "${it}F" }, row.roomName, row.furnitureName, row.position)
+        .filter(String::isNotBlank).joinToString(" › ").ifBlank { "尚未记录位置" }
 
 /** web utils/format 的 sleepBars 高度(供桌面健康卡用) */
 internal fun homeSleepBarHeight(value: Number?, max: Number): Float {

@@ -36,6 +36,8 @@ struct ItemAudienceState {
 
 struct ItemHouseShareState {
     var candidates: [ItemFamilyBrief] = []
+    var original: [ItemHouseShare] = []
+    var version: Int64?
     var checked: Set<Int64> = []
     var loaded: Bool = false
     var errorText: String?
@@ -48,13 +50,6 @@ struct ItemSavedRuler: Identifiable {
     let floor: Int
     let meters: String
     let ruler: ItemRuler
-}
-
-private enum ItemUndoEntry {
-    case room(Int64, String?)
-    case rooms([(Int64, String?)])
-    case furniture(Int64, ItemFurnitureGeometryRequest)
-    case item(Int64, ItemPlaceRequest)
 }
 
 /// 物品定位与户型图状态中心:对齐 Web `FloorPlanPanel.vue` + 列表 Tab 的全部数据与动作。
@@ -98,11 +93,17 @@ final class ItemStore {
     var keyword = ""
     var roomFilter: Int64?
     var roomHouseFilter: Int64?
+    var tidyFilter: ItemTidyFilter = .all
+    var listAnchor: Int64?
     var selectMode = false
     var selectedIds: Set<Int64> = []
 
     // 户型图画布编辑
-    var editMode = false
+    var lockedFurniture: Set<Int64> = []
+    var pendingFurniture: ItemPlacementSeed?
+    var editMode = false {
+        didSet { if !editMode { lockedFurniture.removeAll() } }
+    }
     var tool: ItemFloorTool = .select
     var sidebarTab: ItemSidebarTab = .rooms
     var selectedRoomId: Int64?
@@ -137,11 +138,37 @@ final class ItemStore {
     var toastStyle: MobileToastStyle = .normal
     @ObservationIgnored private var toastTask: Task<Void, Never>?
 
-    // 撤销
-    private var undoStack: [ItemUndoEntry] = []
-    private var lastRoomGeom: [Int64: String] = [:]
-    private var drawSeq = 0
-    @ObservationIgnored private var imageTask: Task<Void, Never>?
+    var undoStack = [ItemAdjustment]()
+    var redoStack = [ItemAdjustment]()
+    var sketch = ItemSketch()
+    var template: [CGPoint]?
+    var drawTarget: Int64?
+    var placement: ItemPlacement?
+    var reshape: ItemReshape?
+    var inspect: ItemInspection?
+    var sizeSheet = false
+    var segmentSheet = false
+    var imageVisible = true
+    var undoUntil: Date?
+    var viewportByFloor = [String: ItemViewport]()
+    var activeFilter = "all"
+    var locationGroup: ItemSearchScope?
+    var submittedHouse: Int64?
+    private var submittedKeyword = ""
+    var returnToList = false
+    var resultAnchor: Int64?
+    var selectedRows: [Int64:ItemRow] = [:]
+    var contentEpoch = 0
+    var question: ItemQuestion?
+    var needsRefresh = false
+    var writing = false
+    var checking = false
+    var refreshing = false
+    @ObservationIgnored var undoTimer: Task<Void,Never>?
+    @ObservationIgnored private var imageTask: Task<Void,Never>?
+    @ObservationIgnored private var inventoryRevision = 0
+    @ObservationIgnored private var initialRevision = 0
+    @ObservationIgnored private var focusRevision = 0
 
     init(env: AppEnvironment) {
         self.env = env
@@ -151,10 +178,13 @@ final class ItemStore {
     // 仅供 XCUITest 的内存户型，不登录、不调用房屋接口。
     func loadMapFixture() throws {
         let decoder = JSONDecoder()
-        houses = try decoder.decode([ItemHouse].self, from: Data(#"[{"id":1,"name":"测试住宅"}]"#.utf8))
+        houses = try decoder.decode([ItemHouse].self, from: Data(#"[{"id":1,"name":"测试住宅","planVersion":1}]"#.utf8))
         currentHouseId = 1
-        let plan = #"{"houseId":1,"floor":1,"rooms":[{"id":11,"name":"厨房","houseId":1,"floor":1,"geometry":"[{\"x\":0,\"y\":0},{\"x\":420,\"y\":0},{\"x\":420,\"y\":310},{\"x\":0,\"y\":310}]"}]}"#
+        let plan = #"{"houseId":1,"floor":1,"planVersion":1,"capabilities":["ITEM_REQUEST_V1"],"rooms":[{"id":11,"name":"厨房","houseId":1,"floor":1,"geometry":"[{\"x\":0,\"y\":0},{\"x\":420,\"y\":0},{\"x\":420,\"y\":310},{\"x\":0,\"y\":310}]"}]}"#
         floorPlan = try decoder.decode(ItemFloorPlanResponse.self, from: Data(plan.utf8))
+        allRooms = floorPlan?.safeRooms ?? []
+        let cabinets = #"[{"id":8,"name":"测试餐柜","roomId":11,"type":"柜子"}]"#
+        allFurnitures = try decoder.decode([ItemFurniture].self, from: Data(cabinets.utf8))
         displayedFloor = floorKey
     }
     #endif
@@ -179,6 +209,7 @@ final class ItemStore {
     var isOwner: Bool { env.session.isOwner }
 
     func canModify(_ row: ItemRow) -> Bool {
+        if let canEdit = row.canEdit { return isLoggedIn && canEdit == 1 }
         let family = env.session.user?.familyId
         let grants = Set(houses.filter { $0.familyId != nil && $0.familyId != family }.map { $0.id })
         return isLoggedIn && canModifyHouseItem(
@@ -211,7 +242,8 @@ final class ItemStore {
     }
 
     var libraryFurnitures: [ItemFurniture] {
-        allFurnitures.filter { $0.roomId == nil }
+        guard let family = currentHouse?.ownerFamilyId ?? currentHouse?.familyId else { return [] }
+        return allFurnitures.filter { $0.roomId == nil && $0.familyId == family }
     }
 
     func floors(for house: ItemHouse?) -> [Int] {
@@ -241,10 +273,10 @@ final class ItemStore {
     // 与 Web 一样，浏览时只标出搜索命中或选中家具内的物品，命中测试使用同一份列表。
     var visibleFloorItems: [ItemFloorItem] {
         guard floorReady, floorDesigned else { return [] }
-        let matches = Set(searchResults.map(\.id))
+        if editMode { return [] }
         return (floorPlan?.safeItems ?? []).filter { item in
-            matches.contains(item.id) || focusedItemId == item.id ||
-                (selectedFurnitureId != nil && selectedFurnitureId == item.furnitureId)
+            if let focusedItemId { return item.id == focusedItemId }
+            return selectedFurnitureId != nil && selectedFurnitureId == item.furnitureId
         }
     }
 
@@ -280,123 +312,164 @@ final class ItemStore {
 
     private func applyFloorConfig() {
         let cfg = floorDoc().config(floor: currentFloor)
-        floorOpacity = cfg.opacity
+        floorOpacity = cfg.opacity ?? 1
+        imageVisible = cfg.imageVisible ?? true
         floorImg = cfg.img ?? ItemImgTransform()
         floorScale = (cfg.scale ?? 0) > 0 ? (cfg.scale ?? 100) : (floorPlan?.scaleValue ?? 100)
         currentRulers = cfg.rulers ?? []
     }
 
-    private func persistDoc(_ doc: ItemFloorPlanDoc) async throws {
-        guard let hid = currentHouseId else { return }
-        let json = doc.jsonString()
-        try await env.api.putVoid("/item/house/\(hid)/floor-plans", body: ItemFloorPlansRequest(floorPlans: json))
-        if let idx = houses.firstIndex(where: { $0.id == hid }) {
-            houses[idx].floorPlans = json
+    // 初次加载和写后刷新分别处理，后者失败时只能重读。
+    func invalidateItemContent() async {
+        answer(false)
+        contentEpoch += 1
+        initialRevision += 1
+        inventoryRevision += 1
+        focusRevision += 1
+        clearSearch()
+        houses = []
+        allRooms = []
+        allFurnitures = []
+        items = []
+        selectedIds.removeAll()
+        selectedRows.removeAll()
+        tidyFilter = .all
+        listAnchor = nil
+        returnToList = false
+        selectMode = false
+        roomHouseFilter = nil
+        roomFilter = nil
+        viewportByFloor.removeAll()
+        editMode = false
+        needsRefresh = false
+        resetFloor()
+        await loadInitial()
+    }
+
+    private func updateSelection(_ list: [ItemRow], all: Bool) {
+        if all { selectedRows.removeAll() }
+        for row in list where selectedIds.contains(row.id) {
+            if canModify(row) { selectedRows[row.id] = row } else { selectedRows[row.id] = nil }
         }
-        if let cfgIdx = floorPlan?.houseId, cfgIdx == hid, currentHouseId == hid, floorReady {
-            let cfg = doc.config(floor: currentFloor)
-            floorOpacity = cfg.opacity
-            floorImg = cfg.img ?? ItemImgTransform()
-            if let s = cfg.scale, s > 0 { floorScale = s }
-            currentRulers = cfg.rulers ?? []
+        selectedIds.formIntersection(selectedRows.keys)
+    }
+
+    private func catalog() async throws {
+        let session = env.session.sessionGeneration
+        initialRevision += 1
+        let seq = initialRevision
+        async let list: [ItemHouse] = env.api.get("/item/house/list")
+        async let rooms: [ItemRoom] = env.api.get("/item/room/list")
+        async let furniture: [ItemFurniture] = env.api.get("/item/furniture/list")
+        async let inventory: [ItemRow] = env.api.get("/item/list")
+        let data = try await (list,rooms,furniture,inventory)
+        guard session == env.session.sessionGeneration, seq == initialRevision, !Task.isCancelled else {
+            throw CancellationError()
+        }
+        (houses,allRooms,allFurnitures,items) = data
+        updateSelection(items,all: true)
+        if currentHouseId == nil || !houses.contains(where: { $0.id == currentHouseId }) {
+            currentHouseId = houses.first?.id
+            floorTouched = false
+        }
+        if currentHouseId == nil { resetFloor(); return }
+        if !floorTouched || !floors.contains(currentFloor) {
+            currentFloor = ItemFloorPlanDoc.pickDefaultFloor(floorPlans: currentHouse?.floorPlans,
+                                                            extraFloors: roomsInHouse.map(\.floorValue))
         }
     }
 
-    private func updateHouseFloorPlansLocal(_ json: String) {
-        guard let hid = currentHouseId, let idx = houses.firstIndex(where: { $0.id == hid }) else { return }
-        houses[idx].floorPlans = json
-    }
-
-    // MARK: - 初始加载
-
-    func loadInitial() async {
-        guard isLoggedIn else {
-            houses = []
-            allRooms = []
-            allFurnitures = []
-            items = []
-            resetFloor()
-            return
-        }
+    func loadInitial(selected: Int64? = nil) async {
+        guard isLoggedIn else { resetFloor(); return }
         loading = true
         housesError = nil
         defer { loading = false }
         do {
-            houses = try await env.api.get("/item/house/list")
-            if currentHouseId == nil || !houses.contains(where: { $0.id == currentHouseId }) {
-                currentHouseId = houses.first?.id
-                floorTouched = false
-            }
-            async let rooms: Void = loadAllRooms()
-            async let furniture: Void = loadAllFurnitures()
-            async let inventory: Void = loadItems()
-            _ = await (rooms, furniture, inventory)
-            guard !Task.isCancelled else { return }
-            if let hid = currentHouseId {
-                if !floorTouched {
-                    let house = houses.first(where: { $0.id == hid })
-                    let extra = allRooms.filter { $0.houseId == hid }.map { $0.floorValue }
-                    currentFloor = ItemFloorPlanDoc.pickDefaultFloor(floorPlans: house?.floorPlans, extraFloors: extra)
+            try await catalog()
+            // 首页仅传 ID。目录已经按当前账号重新过滤，撤权时不复用卡片内容。
+            if let selected, keyword.isEmpty, !searched {
+                searched = true
+                if let row = items.first(where: { $0.id == selected }) {
+                    keyword = row.name ?? ""
+                    searchResults = [row]
+                    submittedHouse = row.houseId ?? currentHouseId
+                    submittedKeyword = keyword
+                    if row.canLocate {
+                        await locateItem(row)
+                        return
+                    }
+                } else {
+                    showToast("物品已变化，请重新查找", style: .warning)
                 }
-                await loadFloorPlan()
-            } else {
-                resetFloor()
             }
+            if currentHouseId != nil { await loadFloorPlan() }
+        } catch is CancellationError {
+            return
         } catch {
             housesError = apiMessage(error)
         }
     }
 
     func refreshAll() async {
-        await loadInitial()
+        if needsRefresh { await reloadAfterWrite() } else { await loadInitial() }
     }
 
-    private func refreshListsAfterMutation() async {
-        await loadAllRooms()
-        await loadAllFurnitures()
-        await loadItems()
-        await loadFloorPlan()
+    @discardableResult
+    func reloadAfterWrite(history: Bool = false) async -> Bool {
+        guard !refreshing else { return false }
+        refreshing = true
+        defer { refreshing = false }
+        let epoch = contentEpoch
+        let previous = floorPlan
+        if !history { clearHistory() }
+        do {
+            try await catalog()
+            if currentHouseId != nil {
+                guard await loadFloorPlan() else { throw ItemIssue("图纸刷新失败") }
+            }
+            if searched && !keyword.isEmpty {
+                let active = focusedItemId
+                await search(activate: false)
+                if let active, searchResults.contains(where: { $0.id == active && $0.canLocate }),
+                    floorPlan?.safeItems.contains(where: { $0.id == active }) == true {
+                    focusedItemId = active
+                }
+            }
+            guard epoch == contentEpoch else { return false }
+            needsRefresh = false
+            if history && floorPlan?.follows(previous) != true {
+                clearHistory()
+                showToast("户型已有其他调整，已按最新状态刷新", style: .warning)
+                return false
+            }
+            return true
+        } catch {
+            guard epoch == contentEpoch else { return false }
+            clearHistory()
+            needsRefresh = true
+            showToast("已保存，请重新读取最新数据",style: .warning)
+            return false
+        }
     }
 
     func loadHousesOnly() async {
-        guard isLoggedIn else { return }
-        if let list: [ItemHouse] = try? await env.api.get("/item/house/list") {
-            houses = list
-            if let hid = currentHouseId, !houses.contains(where: { $0.id == hid }) {
-                currentHouseId = houses.first?.id
-                floorTouched = false
-            }
-        }
-    }
-
-    func loadAllRooms() async {
-        guard isLoggedIn else { return }
-        do {
-            allRooms = try await env.api.get("/item/room/list")
-        } catch {
-            // 保留旧数据,避免全页闪空
-        }
-    }
-
-    func loadAllFurnitures() async {
-        guard isLoggedIn else { return }
-        do {
-            allFurnitures = try await env.api.get("/item/furniture/list")
-        } catch {}
+        do { try await catalog() } catch { handleItemError(error) }
     }
 
     func loadItems() async {
         guard isLoggedIn else { return }
+        inventoryRevision += 1
+        let revision = inventoryRevision
         itemsLoading = true
-        defer { itemsLoading = false }
+        defer { if revision == inventoryRevision { itemsLoading = false } }
         do {
-            let kw = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
-            let query: [URLQueryItem] = kw.isEmpty ? [] : [URLQueryItem(name: "keyword", value: kw)]
-            items = try await env.api.get("/item/list", query: query)
-            selectedIds.formIntersection(items.filter { canModify($0) }.map { $0.id })
+            let rows: [ItemRow] = try await env.api.get("/item/list")
+            guard revision == inventoryRevision else { return }
+            items = rows
+            updateSelection(rows,all: true)
         } catch {
-            items = []
-            selectedIds.removeAll()
+            guard revision == inventoryRevision else { return }
+            handleItemError(error)
         }
     }
 
@@ -416,8 +489,17 @@ final class ItemStore {
         focusedItemId = nil
         pendingPresetType = nil
         pendingLibraryFurnitureId = nil
-        undoStack.removeAll()
-        lastRoomGeom.removeAll()
+        pendingFurniture = nil
+        lockedFurniture.removeAll()
+        clearHistory()
+        sketch.clear()
+        template = nil
+        drawTarget = nil
+        placement = nil
+        inspect = nil
+        reshape = nil
+        undoUntil = nil
+        undoTimer?.cancel()
     }
 
     @discardableResult
@@ -444,6 +526,18 @@ final class ItemStore {
                 floorError = "户型图与当前楼层不一致，请重试"
                 return false
             }
+            if displayedFloor == target && floorPlan?.planVersion != fp.planVersion && !refreshing {
+                clearHistory()
+            }
+            if let idx = houses.firstIndex(where: { $0.id == target.house }) { houses[idx].planVersion = fp.planVersion }
+            undoTimer?.cancel()
+            if let seconds = fp.undo?.undoSeconds, seconds > 0 {
+                undoUntil = Date().addingTimeInterval(TimeInterval(seconds))
+                undoTimer = Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(min(600,seconds))) } catch { return }
+                    self?.undoUntil = nil
+                }
+            } else { undoUntil = nil }
             let imageChanged = floorPlan?.imageUrl != fp.imageUrl
             floorPlan = fp
             displayedFloor = target
@@ -452,6 +546,10 @@ final class ItemStore {
             return true
         } catch {
             guard !Task.isCancelled, revision == floorRevision, target == floorKey else { return false }
+            if let code = (error as? APIError)?.itemStatus, [401,403,404].contains(code), displayedFloor != nil {
+                await invalidateItemContent()
+                return false
+            }
             floorError = apiMessage(error)
             return false
         }
@@ -483,7 +581,7 @@ final class ItemStore {
     // MARK: - 房子切换与楼层
 
     func selectHouse(_ id: Int64) async {
-        guard id != currentHouseId, let house = houses.first(where: { $0.id == id }) else { return }
+        guard id != currentHouseId, let house = houses.first(where: { $0.id == id }), await discardIfNeeded() else { return }
         currentHouseId = id
         floorTouched = false
         selectedRoomId = nil
@@ -499,7 +597,7 @@ final class ItemStore {
     }
 
     func switchFloor(_ f: Int) async {
-        guard f != currentFloor else { return }
+        guard f != currentFloor, await discardIfNeeded() else { return }
         floorTouched = true
         currentFloor = f
         selectedRoomId = nil
@@ -508,208 +606,54 @@ final class ItemStore {
         if await loadFloorPlan() { fitToken += 1 }
     }
 
-    func addFloor() async {
-        let maxFloor = floors.max() ?? 1
-        let newFloor = maxFloor + 1
-        var doc = floorDoc()
-        if !doc.floorKeys().contains(newFloor) {
-            doc.setConfig(floor: newFloor, ItemFloorConfig(scale: 100))
-            do {
-                try await persistDoc(doc)
-            } catch {
-                showToast(apiMessage(error), style: .error)
-                return
-            }
-        }
-        floorTouched = true
-        currentFloor = newFloor
-        if await loadFloorPlan() { fitToken += 1 }
+    func addFloor(_ number: Int? = nil) async {
+        let top = floors.max() ?? 1
+        let target = number ?? (top < Int(Int32.max) ? top + 1 : (1...(floors.count + 1)).first { !floors.contains($0) } ?? 1)
+        guard Int32(exactly: target) != nil else { showToast("请输入有效的整数层号",style: .warning); return }
+        guard !floors.contains(target) else { showToast("楼层号已存在",style: .warning); return }
+        guard await discardIfNeeded() else { return }
+        await level("ADD",target: target,next: target)
     }
 
     func swapFloor(_ a: Int, _ b: Int) async {
-        guard a != b else { return }
-        let allFloors = floors
-        var doc = floorDoc()
-        var order = doc.floorOrder() ?? allFloors
-        for f in allFloors where !order.contains(f) { order.append(f) }
-        order = order.filter { allFloors.contains($0) }
-        guard let ai = order.firstIndex(of: a), let bi = order.firstIndex(of: b) else { return }
-        order.swapAt(ai, bi)
-        doc.setFloorOrder(order)
-        do {
-            try await persistDoc(doc)
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+        var order = floors
+        guard a != b, let i = order.firstIndex(of: a), let j = order.firstIndex(of: b) else { return }
+        order.swapAt(i,j)
+        await level("ORDER",order: order)
     }
 
-    func renameFloor(from oldF: Int, to newF: Int) async {
-        guard newF != oldF else { return }
-        if floors.contains(newF) {
-            showToast("该楼层号已存在", style: .error)
-            return
-        }
-        guard let house = currentHouse else { return }
-        var doc = floorDoc()
-        var next: [String: Any] = [:]
-        // 通过重编码逐层迁移,保留其余配置
-        var newRaw: [String: Any] = [:]
-        for key in doc.floorKeys() {
-            let cfg = doc.config(floor: key)
-            let targetKey = key == oldF ? newF : key
-            if let data = try? JSONEncoder().encode(cfg),
-               let obj = try? JSONSerialization.jsonObject(with: data) {
-                newRaw[String(targetKey)] = obj
-            }
-        }
-        next = newRaw
-        if let order = doc.floorOrder() {
-            next["floorOrder"] = order.map { $0 == oldF ? newF : $0 }
-        }
-        doc = ItemFloorPlanDoc(raw: nil)
-        // 直接写入临时 JSON,复用接口
-        let json: String = {
-            guard JSONSerialization.isValidJSONObject(next),
-                  let data = try? JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]),
-                  let text = String(data: data, encoding: .utf8) else { return "{}" }
-            return text
-        }()
-        do {
-            try await env.api.putVoid("/item/house/\(house.id)/floor-plans", body: ItemFloorPlansRequest(floorPlans: json))
-            updateHouseFloorPlansLocal(json)
-            let rooms = try await env.api.get("/item/room/list", query: [URLQueryItem(name: "houseId", value: String(house.id))]) as [ItemRoom]
-            let targetRooms = rooms.filter { $0.floorValue == oldF }
-            for room in targetRooms {
-                try await env.api.putVoid("/item/room/\(room.id)", body: ItemRoomRequest(houseId: room.houseId, name: room.name, floor: newF, note: room.note))
-            }
-            if currentFloor == oldF { currentFloor = newF }
-            await loadHousesOnly()
-            await loadAllRooms()
-            await loadFloorPlan()
-            showToast("楼层号已更新，已迁移 \(targetRooms.count) 个房间", style: .success)
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+    func renameFloor(from old: Int, to new: Int) async {
+        guard old != new else { return }
+        guard !floors.contains(new) else { showToast("楼层号已存在",style: .warning); return }
+        guard await discardIfNeeded() else { return }
+        await level("RENUMBER",floor: old,target: new,next: currentFloor == old ? new : nil)
     }
 
     func deleteFloor(_ floor: Int) async {
-        guard floors.count > 1, let house = currentHouse else { return }
-        do {
-            let rooms: [ItemRoom] = try await env.api.get("/item/room/list", query: [URLQueryItem(name: "houseId", value: String(house.id))])
-            let floorRooms = rooms.filter { $0.floorValue == floor }
-            for r in floorRooms {
-                try await env.api.deleteVoid("/item/room/\(r.id)")
-            }
-            var doc = floorDoc()
-            let order = doc.floorOrder()
-            let keys = doc.floorKeys().filter { $0 != floor }
-            var newRaw: [String: Any] = [:]
-            for key in keys {
-                let cfg = doc.config(floor: key)
-                if let data = try? JSONEncoder().encode(cfg),
-                   let obj = try? JSONSerialization.jsonObject(with: data) {
-                    newRaw[String(key)] = obj
-                }
-            }
-            if let order {
-                let nextOrder = order.filter { $0 != floor }
-                if nextOrder.count > 1 { newRaw["floorOrder"] = nextOrder }
-            }
-            let json: String = {
-                guard JSONSerialization.isValidJSONObject(newRaw),
-                      let data = try? JSONSerialization.data(withJSONObject: newRaw, options: [.sortedKeys]),
-                      let text = String(data: data, encoding: .utf8) else { return "{}" }
-                return text
-            }()
-            doc = ItemFloorPlanDoc(raw: json)
-            try await env.api.putVoid("/item/house/\(house.id)/floor-plans", body: ItemFloorPlansRequest(floorPlans: json))
-            updateHouseFloorPlansLocal(json)
-            await loadHousesOnly()
-            await loadAllRooms()
-            await loadAllFurnitures()
-            await loadItems()
-            showToast("楼层已删除", style: .success)
-            if currentFloor == floor {
-                let houseNow = currentHouse
-                let extra = allRooms.filter { $0.houseId == house.id }.map { $0.floorValue }
-                var target = ItemFloorPlanDoc.pickDefaultFloor(floorPlans: houseNow?.floorPlans, extraFloors: extra)
-                if target == floor { target = floors.first(where: { $0 != floor }) ?? 1 }
-                floorTouched = true
-                currentFloor = target
-            }
-            if await loadFloorPlan() { fitToken += 1 }
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+        let rest = floors.filter { $0 != floor }
+        guard !rest.isEmpty else { showToast("至少保留一个楼层",style: .warning); return }
+        guard await discardIfNeeded() else { return }
+        let next = rest.contains(1) ? 1 : rest.max()
+        await level("DELETE_FLOOR",floor: floor,next: currentFloor == floor ? next : nil)
     }
 
-    // MARK: - 户型图配置保存
-
     func saveOpacity(_ value: Double) async {
-        var doc = floorDoc()
-        var cfg = doc.config(floor: currentFloor)
-        cfg.opacity = value
-        doc.setConfig(floor: currentFloor, cfg)
-        do {
-            try await persistDoc(doc)
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+        if !(await level("PATCH",patch: ItemFields(["opacity":value]))) { applyFloorConfig() }
     }
 
     func saveImageTransform(_ img: ItemImgTransform) async {
-        var doc = floorDoc()
-        var cfg = doc.config(floor: currentFloor)
-        cfg.img = img
-        doc.setConfig(floor: currentFloor, cfg)
-        do {
-            try await persistDoc(doc)
-            floorImg = img
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+        if !(await level("PATCH",patch: ItemFields(["img":img]))) { applyFloorConfig() }
     }
 
     func saveRulers(_ rulers: [ItemRuler], floor: Int? = nil, houseId: Int64? = nil) async {
-        let targetFloor = floor ?? currentFloor
-        let targetHouse = houseId ?? currentHouseId
-        guard let targetHouse else { return }
-        let sourceHouse = houses.first(where: { $0.id == targetHouse })
-        var doc = ItemFloorPlanDoc(raw: sourceHouse?.floorPlans)
-        var cfg = doc.config(floor: targetFloor)
-        cfg.rulers = rulers.isEmpty ? nil : rulers
-        doc.setConfig(floor: targetFloor, cfg)
-        do {
-            try await env.api.putVoid("/item/house/\(targetHouse)/floor-plans", body: ItemFloorPlansRequest(floorPlans: doc.jsonString()))
-            if let idx = houses.firstIndex(where: { $0.id == targetHouse }) {
-                houses[idx].floorPlans = doc.jsonString()
-            }
-            if targetHouse == currentHouseId && targetFloor == currentFloor {
-                currentRulers = rulers
-            }
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+        await level("PATCH",house: houseId,floor: floor,patch: ItemFields(["rulers":rulers]))
     }
 
     func deleteSavedRuler(_ ruler: ItemSavedRuler) async {
-        let house = houses.first(where: { $0.id == ruler.houseId })
-        var doc = ItemFloorPlanDoc(raw: house?.floorPlans)
-        var cfg = doc.config(floor: ruler.floor)
+        let source = houses.first { $0.id == ruler.houseId }
+        let cfg = ItemFloorPlanDoc(raw: source?.floorPlans).config(floor: ruler.floor)
         let rest = (cfg.rulers ?? []).filter { $0.id != ruler.id }
-        cfg.rulers = rest.isEmpty ? nil : rest
-        doc.setConfig(floor: ruler.floor, cfg)
-        do {
-            try await env.api.putVoid("/item/house/\(ruler.houseId)/floor-plans", body: ItemFloorPlansRequest(floorPlans: doc.jsonString()))
-            if let idx = houses.firstIndex(where: { $0.id == ruler.houseId }) {
-                houses[idx].floorPlans = doc.jsonString()
-            }
-            if ruler.houseId == currentHouseId && ruler.floor == currentFloor {
-                currentRulers = rest
-            }
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+        await saveRulers(rest,floor: ruler.floor,houseId: ruler.houseId)
     }
 
     func jumpToRuler(_ ruler: ItemSavedRuler) async {
@@ -723,369 +667,226 @@ final class ItemStore {
     }
 
     func calibrate(pxDist: CGFloat, meters: Double) async {
-        guard meters > 0, pxDist > 0 else { return }
-        var doc = floorDoc()
-        var cfg = doc.config(floor: currentFloor)
-        cfg.scale = Double(pxDist) / meters
-        doc.setConfig(floor: currentFloor, cfg)
-        do {
-            try await persistDoc(doc)
-            floorScale = Double(pxDist) / meters
-            showToast("已标定比例尺", style: .success)
+        let next = Double(pxDist)/meters
+        guard next.isFinite, meters > 0, pxDist > 0 else { showToast("请输入有效距离",style: .warning); return }
+        let raw = outlines.values.reduce(0.0) { $0 + Double(ItemGeometry.area($1)) }
+        let oldArea = String(format: "%.2f",raw/floorScale/floorScale)
+        let newArea = String(format: "%.2f",raw/next/next)
+        let text = "每米 \(ItemGeometry.measure(floorScale)) → \(ItemGeometry.measure(next)) 个画布单位\n" +
+            "估算总面积 \(oldArea) → \(newArea) m²。图形位置保持不变。"
+        guard await ask("核对比例尺",text,button: "应用") else { return }
+        if await level("PATCH",patch: ItemFields(["scale":next])) {
+            showToast("已标定比例尺",style: .success)
             tool = .select
-        } catch {
-            showToast(apiMessage(error), style: .error)
         }
     }
 
-    func uploadFloorImage(data: Data, filename: String, mimeType: String) async {
-        guard let target = floorKey, floorReady else { return }
+    @discardableResult
+    func uploadFloorImage(data: Data, filename: String, mimeType: String) async -> Bool {
+        guard let target = floorKey, floorReady, canWritePlan else { return false }
         do {
             let resp: ItemUploadResponse = try await env.api.upload(
-                "/file/upload",
-                fields: [:],
-                files: [MultipartFile(field: "file", filename: filename, mimeType: mimeType, data: data)]
-            )
-            guard let url = resp.url, !url.isEmpty else {
-                showToast("上传失败", style: .error)
-                return
-            }
-            guard target == floorKey, !Task.isCancelled else { return }
-            var doc = floorDoc()
-            var cfg = doc.config(floor: currentFloor)
-            cfg.imageUrl = url
-            cfg.img = ItemImgTransform()
-            doc.setConfig(floor: currentFloor, cfg)
-            try await persistDoc(doc)
-            guard target == floorKey, !Task.isCancelled else { return }
-            floorImg = ItemImgTransform()
-            await loadHousesOnly()
-            guard target == floorKey, !Task.isCancelled else { return }
-            if await loadFloorPlan() { fitToken += 1 }
-            showToast("上传成功", style: .success)
-        } catch {
-            showToast(apiMessage(error), style: .error)
+                "/item/media",fields: [:],files: [MultipartFile(field: "file", filename: filename, mimeType: mimeType, data: data)])
+            guard let url = resp.url, !url.isEmpty, target == floorKey, !Task.isCancelled else { return false }
+            let patch = ItemFields(["imageUrl":url,"img":ItemClear(),"imageVisible":true])
+            guard await level("PATCH",patch: patch) else { return false }
+            fitToken += 1
+            showToast("底图已更新",style: .success)
+            return true
+        } catch { handleItemError(error); return false }
+    }
+
+    func removeImage() async {
+        if await ask("移除本层底图","保留轮廓、标尺、家具和物品。",button: "移除") {
+            await level("PATCH",patch: ItemFields(["imageUrl":ItemClear(),"img":ItemClear()]))
         }
     }
 
-    func updateFloorImageUrl(_ url: String, floor: Int? = nil) async {
-        let targetFloor = floor ?? currentFloor
-        var doc = floorDoc()
-        var cfg = doc.config(floor: targetFloor)
-        cfg.imageUrl = url
-        doc.setConfig(floor: targetFloor, cfg)
+    @discardableResult
+    func saveHouse(existing: ItemHouse?, name: String, address: String) async -> Bool {
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { showToast("请填写房子名",style: .warning); return false }
+        let fields = ItemFields(["name":title,"address":address])
         do {
-            try await persistDoc(doc)
-            if await loadFloorPlan() { fitToken += 1 }
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
-    }
-
-    // MARK: - 房子 CRUD
-
-    func saveHouse(existing: ItemHouse?, name: String, address: String) async {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            showToast("请填写房子名", style: .warning)
-            return
-        }
-        do {
-            let body = ItemHouseRequest(name: trimmed, address: address)
-            if let existing {
-                try await env.api.putVoid("/item/house/\(existing.id)", body: body)
+            if let id = existing?.id {
+                try await write("/item/house/\(id)",fields,house: id)
             } else {
-                let created: ItemHouse = try await env.api.post("/item/house", body: body)
-                if currentHouseId == nil { currentHouseId = created.id }
+                let id = try await write("/item/house",fields,method: .create)
+                if currentHouseId == nil { currentHouseId = id }
             }
-            await loadHousesOnly()
-            showToast("操作成功", style: .success)
-            if let createdHouse = currentHouse, createdHouse.id == currentHouseId {
-                await loadFloorPlan()
-            }
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+            await reloadAfterWrite()
+            return true
+        } catch { handleItemError(error); return false }
     }
 
     func deleteHouse(_ house: ItemHouse) async {
         do {
-            try await env.api.deleteVoid("/item/house/\(house.id)")
-            showToast("操作成功", style: .success)
-            if currentHouseId == house.id {
-                currentHouseId = nil
-                resetFloor()
-                floorTouched = false
-            }
-            await loadInitial()
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+            try await write("/item/house/\(house.id)",ItemFields(),house: house.id,method: .delete)
+            if currentHouseId == house.id { currentHouseId = nil; resetFloor(); floorTouched = false }
+            await reloadAfterWrite()
+        } catch { handleItemError(error) }
     }
 
-    // MARK: - 房间 CRUD
-
     func saveRoom(existing: ItemRoom?, houseId: Int64?, name: String, floor: Int, note: String, geometry: String? = nil) async -> ItemRoom? {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            showToast("请填写房间名", style: .warning)
-            return nil
-        }
-        if existing == nil && houseId == nil {
-            showToast("请选择房子", style: .warning)
-            return nil
-        }
+        guard let hid = existing?.houseId ?? houseId else { showToast("请选择房子",style: .warning); return nil }
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { showToast("请填写房间名",style: .warning); return nil }
         do {
-            var saved: ItemRoom
+            let known = versions
+            guard Int32(exactly: floor) != nil else { throw ItemIssue("请输入有效的整数层号，可用负数和 0") }
+            guard title.utf16.count <= 50, note.utf16.count <= 255 else { throw ItemIssue("房间名最多 50 个字符，备注最多 255 个字符") }
+            var fields = ItemFields(["name":title,"houseId":hid,"floor":floor,"note":note])
+            if let geometry {
+                let shape = ItemGeometry.parse(geometry).map(ItemGeometry.toCG)
+                guard ItemGeometry.badWall(shape) == nil else { throw ItemIssue("请检查轮廓后重试") }
+                let nearby = allRooms.filter {
+                    $0.houseId == hid && $0.floorValue == floor && $0.id != existing?.id &&
+                    ItemGeometry.overlaps(shape,ItemGeometry.parse($0.geometry).map(ItemGeometry.toCG))
+                }
+                if !nearby.isEmpty {
+                    let rooms = nearby.map(\.displayName).joined(separator: "、")
+                    guard await ask("与其他房间重叠", rooms,button: "仍然保存") else { return nil }
+                }
+                fields["geometry"] = geometry
+            }
+            let id: Int64?
             if let existing {
-                try await env.api.putVoid("/item/room/\(existing.id)", body: ItemRoomRequest(houseId: existing.houseId, name: trimmed, floor: floor, note: note))
-                saved = existing
-                saved.name = trimmed
-                saved.floor = floor
-                saved.note = note
-            } else {
-                let req = ItemRoomRequest(houseId: houseId, name: trimmed, floor: floor, note: note)
-                saved = try await env.api.post("/item/room", body: req)
-            }
-            if let geometry, !geometry.isEmpty, geometry != "[]" {
-                try await env.api.putVoid("/item/room/\(saved.id)/geometry", body: ItemRoomGeometryRequest(geometry: geometry))
-                saved.geometry = geometry
-            }
-            showToast("操作成功", style: .success)
-            await loadAllRooms()
-            await loadHousesOnly()
-            await loadFloorPlan()
-            return saved
-        } catch {
-            showToast(apiMessage(error), style: .error)
-            return nil
-        }
+                id = existing.id
+                if let geometry {
+                    try await write("/item/room/\(existing.id)/geometry",ItemFields(["geometry":geometry]),house: hid)
+                } else {
+                    if existing.floorValue != floor {
+                        let epoch = contentEpoch
+                        let impact = try await preview("MOVE_ROOMS", house: hid, floor: existing.floorValue, roomIds: [existing.id], target: floor)
+                        guard epoch == contentEpoch, await ask("移至 \(floor)F",impact.summary + "\n此操作不能撤销。",button: "确认") else { return nil }
+                        fields["previewId"] = impact.previewId
+                    }
+                    try await write("/item/room/\(existing.id)",fields,house: hid,expected: known)
+                }
+            } else { id = try await write("/item/room",fields,house: hid,method: .create) }
+            guard let id else { throw ItemIssue("请重新读取房间") }
+            if geometry != nil { sketch.clear(); drawTarget = nil; template = nil; tool = .select; selectedRoomId = id }
+            await reloadAfterWrite()
+            return allRooms.first { $0.id == id } ?? ItemRoom(id: id,familyId: nil,houseId: hid,name: title,
+                floor: floor,sortOrder: nil,note: note,geometry: geometry)
+        } catch { handleItemError(error); return nil }
     }
 
     func deleteRoom(_ room: ItemRoom) async {
-        do {
-            try await env.api.deleteVoid("/item/room/\(room.id)")
-            showToast("操作成功", style: .success)
-            if selectedRoomId == room.id { selectedRoomId = nil }
-            await refreshListsAfterMutation()
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+        await level("DELETE_ROOMS",house: room.houseId,floor: room.floorValue,ids: [room.id])
     }
 
     func updateRoomFloor(_ roomId: Int64, floor: Int) async {
-        guard let room = allRooms.first(where: { $0.id == roomId }) ?? floorPlan?.safeRooms.first(where: { $0.id == roomId }) else { return }
-        do {
-            try await env.api.putVoid("/item/room/\(roomId)", body: ItemRoomRequest(houseId: room.houseId, name: room.name, floor: floor, note: room.note))
-            await refreshListsAfterMutation()
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+        guard let room = allRooms.first(where: { $0.id == roomId }) else { return }
+        await level("MOVE_ROOMS",house: room.houseId,floor: room.floorValue,ids: [room.id],target: floor)
     }
 
     func renameRoom(_ roomId: Int64, to name: String) async {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        guard let room = floorPlan?.safeRooms.first(where: { $0.id == roomId }) ?? allRooms.first(where: { $0.id == roomId }) else { return }
-        if trimmed == room.displayName { return }
-        do {
-            try await env.api.putVoid("/item/room/\(roomId)", body: ItemRoomRequest(houseId: room.houseId, name: trimmed, floor: room.floorValue, note: room.note))
-            await refreshListsAfterMutation()
-            showToast("操作成功", style: .success)
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+        guard let room = allRooms.first(where: { $0.id == roomId }) else { return }
+        _ = await saveRoom(existing: room,houseId: room.houseId,name: name,floor: room.floorValue,note: room.note ?? "")
     }
 
-    // MARK: - 家具 CRUD
-
     func saveFurniture(existing: ItemFurniture?, roomId: Int64?, name: String, type: String, note: String) async -> ItemFurniture? {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            showToast("请填写家具名", style: .warning)
-            return nil
-        }
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { showToast("请填写家具名",style: .warning); return nil }
         do {
-            var saved: ItemFurniture
-            if let existing {
-                try await env.api.putVoid("/item/furniture/\(existing.id)", body: ItemFurnitureRequest(
-                    roomId: roomId, name: trimmed, type: type, note: note,
-                    x: existing.x, y: existing.y, w: existing.w, h: existing.h
-                ))
-                saved = existing
-                saved.roomId = roomId
-                saved.name = trimmed
-                saved.type = type
-                saved.note = note
-            } else {
-                let req = ItemFurnitureRequest(roomId: roomId, name: trimmed, type: type, note: note)
-                saved = try await env.api.post("/item/furniture", body: req)
+            guard title.utf16.count <= 50, type.utf16.count <= 20, note.utf16.count <= 255 else {
+                throw ItemIssue("家具名最多 50 个字符，类型最多 20 个，备注最多 255 个")
             }
-            showToast("操作成功", style: .success)
-            await refreshListsAfterMutation()
-            return saved
-        } catch {
-            showToast(apiMessage(error), style: .error)
-            return nil
-        }
+            let hid = allRooms.first { $0.id == (roomId ?? existing?.roomId) }?.houseId
+            var fields = ItemFields(["name":title,"type":type,"note":note])
+            fields["roomId"] = roomId
+            let id: Int64?
+            if let f = existing {
+                if f.roomId != roomId, f.hasGeometry { throw ItemIssue("请在图上调整家具归属，或先放回家具库") }
+                id = f.id
+                try await write("/item/furniture/\(f.id)",fields,house: hid)
+            } else { id = try await write("/item/furniture",fields,house: hid,method: .create) }
+            guard let id else { return nil }
+            await reloadAfterWrite()
+            return allFurnitures.first { $0.id == id } ?? ItemFurniture(id: id,familyId: nil,roomId: roomId,
+                name: title,type: type,x: nil,y: nil,w: nil,h: nil,note: note)
+        } catch { handleItemError(error); return nil }
     }
 
     func renameFurniture(_ id: Int64, to name: String) async {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        guard let f = floorPlan?.safeFurnitures.first(where: { $0.id == id }) ?? allFurnitures.first(where: { $0.id == id }) else { return }
-        if trimmed == f.displayName { return }
-        do {
-            try await env.api.putVoid("/item/furniture/\(id)", body: ItemFurnitureRequest(
-                roomId: f.roomId, name: trimmed, type: f.type, note: f.note, x: f.x, y: f.y, w: f.w, h: f.h
-            ))
-            showToast("操作成功", style: .success)
-            await refreshListsAfterMutation()
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+        guard let f = allFurnitures.first(where: { $0.id == id }) else { return }
+        _ = await saveFurniture(existing: f,roomId: f.roomId,name: name,type: f.type ?? "",note: f.note ?? "")
     }
 
-    func deleteFurniture(_ furniture: ItemFurniture) async {
-        do {
-            try await env.api.deleteVoid("/item/furniture/\(furniture.id)")
-            showToast("操作成功", style: .success)
-            if selectedFurnitureId == furniture.id { selectedFurnitureId = nil }
-            await refreshListsAfterMutation()
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
+    func deleteFurniture(_ f: ItemFurniture) async { await shelve(f,delete: true) }
+    func unplaceFurniture(_ f: ItemFurniture) async { await shelve(f,delete: false) }
+
+    private func destinationHouse(_ furniture: Int64?, _ room: Int64?) -> Int64? {
+        let target = furniture == nil ? room : allFurnitures.first { $0.id == furniture }?.roomId
+        return allRooms.first { $0.id == target }?.houseId
     }
 
-    func unplaceFurniture(_ furniture: ItemFurniture) async {
-        do {
-            try await env.api.putVoid("/item/furniture/\(furniture.id)/unplace", body: ItemFurnitureRequest(roomId: nil, name: furniture.name, type: furniture.type, note: furniture.note, x: furniture.x, y: furniture.y, w: furniture.w, h: furniture.h))
-            await refreshListsAfterMutation()
-        } catch {
-            showToast(apiMessage(error), style: .error)
+    func saveItem(existing: ItemRow?, draft: ItemDraft, expected: [Int64:Int64], clearPin: Bool) async throws -> Int64 {
+        let body = try draft.patch(existing: existing,clearPin: clearPin)
+        let destination = destinationHouse(draft.furnitureId, draft.roomId)
+        let id: Int64
+        if let row = existing {
+            guard canModify(row) else { throw ItemIssue("当前物品仅可查看") }
+            try await write("/item/\(row.id)",body,house: destination,expected: expected,
+                            sources: Set([row.houseId].compactMap { $0 }))
+            id = row.id
+        } else {
+            guard let created = try await write("/item",body,house: destination,method: .create,expected: expected) else { throw ItemIssue("没有收到物品编号") }
+            id = created
         }
-    }
-
-    func placeLibraryFurniture(_ f: ItemFurniture, roomId: Int64, x: Double, y: Double) async {
-        do {
-            try await env.api.putVoid("/item/furniture/\(f.id)", body: ItemFurnitureRequest(
-                roomId: roomId, name: f.name, type: f.type, note: f.note,
-                x: x - 100, y: y - 50, w: 200, h: 100
-            ))
-            showToast("操作成功", style: .success)
-            await refreshListsAfterMutation()
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
-    }
-
-    func placePending(at point: CGPoint) async {
-        let targetRoom = (floorPlan?.safeRooms ?? []).first { room in
-            ItemGeometry.pointInPoly(point, ItemGeometry.parse(room.geometry).map(ItemGeometry.toCG))
-        }
-        if let type = pendingPresetType {
-            pendingPresetType = nil
-            pendingLibraryFurnitureId = nil
-            guard let targetRoom else {
-                showToast("请把家具放进房间内", style: .warning)
-                return
-            }
-            await createFurnitureFromPreset(type: type, roomId: targetRoom.id, center: point)
-            return
-        }
-        if let fid = pendingLibraryFurnitureId, let f = allFurnitures.first(where: { $0.id == fid }) {
-            pendingPresetType = nil
-            pendingLibraryFurnitureId = nil
-            guard let targetRoom else {
-                showToast("请把家具放进房间内", style: .warning)
-                return
-            }
-            await placeLibraryFurniture(f, roomId: targetRoom.id, x: Double(point.x), y: Double(point.y))
-        }
-    }
-
-    func createFurnitureFromPreset(type: String, roomId: Int64?, center: CGPoint) async {
-        guard let roomId else {
-            showToast("请先画一个房间再摆放家具", style: .warning)
-            return
-        }
-        let size = ItemDict.presetSize(type)
-        let seq = allFurnitures.filter { $0.type == type }.count + 1
-        do {
-            let req = ItemFurnitureRequest(
-                roomId: roomId, name: "\(type)\(seq)", type: type, note: "",
-                x: Double(center.x - size.width / 2), y: Double(center.y - size.height / 2),
-                w: Double(size.width), h: Double(size.height)
-            )
-            let _: ItemFurniture = try await env.api.post("/item/furniture", body: req)
-            showToast("操作成功", style: .success)
-            await refreshListsAfterMutation()
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
-    }
-
-    // MARK: - 物品 CRUD
-
-    func saveItem(id: Int64?, body: ItemSaveRequest) async -> Int64? {
-        do {
-            let itemId: Int64?
-            if let id {
-                try await env.api.putVoid("/item/\(id)", body: body)
-                itemId = id
+        let old = ItemDraft(row: existing)
+        let changedPin = existing != nil && old.pin != draft.pin && old.furnitureId == draft.furnitureId &&
+            (old.furnitureId != nil || old.roomId == draft.roomId) && existing?.houseId == currentHouseId && existing?.floor == currentFloor
+        if await reloadAfterWrite(history: changedPin), changedPin {
+            if let fresh = floorPlan?.safeItems.first(where: { $0.id == id }),
+                let version = existing?.locationVersion, version < Int64.max, fresh.locationVersion == version + 1,
+                fresh.furnitureId == draft.furnitureId, fresh.furnitureId != nil || fresh.roomId == draft.roomId {
+                if old.pin != fresh.confirmedPin { remember(.pin(id, old.pin, fresh.confirmedPin)) }
             } else {
-                let resp: ItemIdResponse = try await env.api.post("/item", body: body)
-                itemId = resp.id
+                clearHistory()
             }
-            showToast("操作成功", style: .success)
-            await refreshListsAfterMutation()
-            return itemId
-        } catch {
-            showToast(apiMessage(error), style: .error)
-            return nil
         }
+        return id
     }
 
     func deleteItem(id: Int64) async {
-        do {
-            try await env.api.deleteVoid("/item/\(id)")
-            showToast("操作成功", style: .success)
-            await loadItems()
-            await loadFloorPlan()
-        } catch {
-            showToast(apiMessage(error), style: .error)
+        guard let row = itemById(id), canModify(row), let version = row.locationVersion else {
+            showToast("请刷新物品信息后再操作",style: .warning); return
         }
+        do {
+            try await write("/item/\(id)",ItemFields(["expectedLocationVersion":version]),house: row.houseId,method: .delete)
+            await reloadAfterWrite()
+        } catch { handleItemError(error) }
     }
 
-    func batchAssignFurniture(ids: [Int64], furnitureId: Int64?) async -> Bool {
-        let writable = Set(items.filter { canModify($0) }.map { $0.id })
-        guard !ids.isEmpty, Set(ids).isSubset(of: writable) else {
-            showToast("所选物品包含只读条目，请重新选择", style: .warning)
-            return false
+    func batchAssignFurniture(ids: [Int64], furnitureId: Int64?, roomId: Int64? = nil, position: String? = nil) async -> Bool {
+        let rows = ids.compactMap { selectedRows[$0] ?? itemById($0) }
+        guard !rows.isEmpty, rows.count == ids.count, rows.allSatisfy(canModify) else {
+            showToast("所选物品包含只读条目，请重新选择",style: .warning); return false
         }
         do {
-            try await env.api.putVoid("/item/batch/furniture", body: ItemBatchFurnitureRequest(ids: ids, furnitureId: furnitureId))
-            showToast("操作成功", style: .success)
-            await refreshListsAfterMutation()
+            let body = try rows.map { try ItemFields.relocate($0,room: roomId,furniture: furnitureId,position: position) }
+            try await write("/item/locations",ItemFields(["items":body]),house: destinationHouse(furnitureId, roomId),
+                            sources: Set(rows.compactMap(\.houseId)))
+            await reloadAfterWrite()
             return true
-        } catch {
-            showToast(apiMessage(error), style: .error)
-            return false
-        }
+        } catch { handleItemError(error); return false }
     }
 
     func toggleSelectMode() {
         selectMode.toggle()
-        if !selectMode { selectedIds.removeAll() }
+        if !selectMode { selectedIds.removeAll(); selectedRows.removeAll() }
     }
 
     func togglePick(_ id: Int64) {
         guard let row = itemById(id), canModify(row) else { return }
-        if selectedIds.contains(id) { selectedIds.remove(id) } else { selectedIds.insert(id) }
+        if selectedIds.contains(id) { selectedIds.remove(id); selectedRows[id] = nil }
+        else { selectedIds.insert(id); selectedRows[id] = row }
     }
 
     func itemById(_ id: Int64) -> ItemRow? {
-        items.first(where: { $0.id == id })
+        searchResults.first(where: { $0.id == id }) ?? items.first(where: { $0.id == id })
     }
 
     // MARK: - 分享受众 / 房子共享
@@ -1124,27 +925,31 @@ final class ItemStore {
 
     func openHouseShare(houseId: Int64) async -> ItemHouseShareState {
         var state = ItemHouseShareState()
+        state.version = versions[houseId]
         do {
-            let families: [ItemFamilyBrief] = try await env.api.get("/auth/families")
+            async let families: [ItemFamilyBrief] = env.api.get("/auth/families")
+            async let shares: [ItemHouseShare] = env.api.get("/item/house/\(houseId)/shares")
             let current = env.session.user?.familyId
-            state.candidates = families.filter { $0.familyId != current }
-            let shares: [ItemHouseShare] = try await env.api.get("/item/house/\(houseId)/shares")
-            state.checked = Set(shares.map { $0.familyId })
-            state.loaded = true
+            let (mine, original) = try await (families, shares)
+            state.candidates = mine.filter { $0.familyId != current }
+            state.original = original
+            state.checked = Set(original.map(\.familyId)).intersection(state.candidates.map(\.familyId))
         } catch {
             state.errorText = apiMessage(error)
         }
+        state.loaded = true
         return state
     }
 
-    func saveHouseShares(houseId: Int64, familyIds: [Int64]) async -> Bool {
+    func saveHouseShares(houseId: Int64, familyIds: [Int64], version: Int64) async -> Bool {
         do {
-            try await env.api.putVoid("/item/house/\(houseId)/shares", body: ItemHouseSharesRequest(familyIds: familyIds))
+            let fields = ItemFields(["familyIds": familyIds.sorted()])
+            try await write("/item/house/\(houseId)/shares", fields, house: houseId, expected: [houseId: version])
             showToast("操作成功", style: .success)
-            await loadHousesOnly()
+            await reloadAfterWrite()
             return true
         } catch {
-            showToast(apiMessage(error), style: .error)
+            handleItemError(error)
             return false
         }
     }
@@ -1154,7 +959,7 @@ final class ItemStore {
     func uploadImage(data: Data, filename: String = "item.jpg", mimeType: String = "image/jpeg") async -> String? {
         do {
             let resp: ItemUploadResponse = try await env.api.upload(
-                "/file/upload",
+                "/item/media",
                 fields: [:],
                 files: [MultipartFile(field: "file", filename: filename, mimeType: mimeType, data: data)]
             )
@@ -1166,6 +971,10 @@ final class ItemStore {
     }
 
     func transcribe(data: Data, filename: String = "voice.wav", mimeType: String = "audio/wav") async -> String? {
+        let session = env.session.sessionGeneration, start = contentEpoch
+        guard await ask("发送录音转文字", "本次录音将经本站发送给家庭配置的语音服务，可能使用备用服务。取消不会发送。",
+                        button: "同意发送"),
+              session == env.session.sessionGeneration, start == contentEpoch else { return nil }
         do {
             let resp: ItemTranscribeResponse = try await env.api.upload(
                 "/ai/transcribe",
@@ -1179,20 +988,56 @@ final class ItemStore {
         }
     }
 
-    func aiPut(text: String) async -> String? {
-        do {
-            let resp: ItemAiPutResponse = try await env.api.post("/item/ai/put", body: ItemAiPutRequest(text: text))
-            await refreshListsAfterMutation()
-            return resp.reply ?? ""
-        } catch {
-            showToast(apiMessage(error), style: .error)
-            return nil
+    func parseRegistration(text: String) async throws -> ItemRegistration {
+        try await env.api.post("/item/ai/put-preview",body: ItemAiPutRequest(text: text))
+    }
+
+    var scopedHits: [ItemRow] {
+        searchResults.filter { row in
+            switch activeFilter {
+            case "home": row.houseId == submittedHouse
+            case "unmarked": row.locationLevel != "point"
+            case "adjust": row.requiresAdjustment
+            case "unplaced": !row.canLocate
+            case "all": true
+            default: row.locationLevel == activeFilter
+            }
         }
+    }
+
+    var filteredHits: [ItemRow] {
+        guard let locationGroup else { return scopedHits }
+        return scopedHits.filter(locationGroup.contains)
+    }
+
+    var itemDirectory: ItemDirectory {
+        ItemDirectory(
+            rows: searched && !keyword.isEmpty ? filteredHits : items, furniture: allFurnitures,
+            filter: tidyFilter, selected: selectedIds, writable: { canModify($0) }
+        )
+    }
+
+    var mapMatches: [ItemRow] {
+        (returnToList ? itemDirectory.rows : filteredHits).filter(\.canLocate)
+    }
+
+    func backToList() {
+        focusRevision += 1
+        listMode = true
+        returnToList = false
+        listAnchor = focusedItemId ?? resultAnchor
+    }
+
+    func stepHit(_ step: Int) async {
+        let options = mapMatches
+        guard !options.isEmpty else { return }
+        let i = options.firstIndex { $0.id == focusedItemId } ?? (step > 0 ? -1 : 0)
+        await locateItem(options[(i+step+options.count)%options.count])
     }
 
     // MARK: - 搜索(关键词 + AI 兜底)
 
-    func search() async {
+    func search(activate: Bool = true) async {
         guard isLoggedIn else { return }
         let query = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else {
@@ -1201,6 +1046,14 @@ final class ItemStore {
         }
         searchSeq += 1
         let seq = searchSeq
+        if submittedKeyword != query {
+            submittedHouse = currentHouseId
+            activeFilter = "all"
+            locationGroup = nil
+            resultAnchor = nil
+        }
+        submittedKeyword = query
+        focusRevision += 1
         focusedItemId = nil
         searchBusy = true
         searchError = false
@@ -1214,17 +1067,18 @@ final class ItemStore {
             searchSource = "keyword"
             if rows.isEmpty {
                 aiSearching = true
-                if let r: ItemAiFindResponse = try? await env.api.post("/item/ai/find", body: ItemAiTextRequest(query: query)) {
-                    rows = r.matches ?? []
-                    if !rows.isEmpty { searchSource = "ai" }
-                }
+                let r: ItemAiFindResponse = try await env.api.post("/item/ai/find", body: ItemAiTextRequest(query: query))
                 guard seq == searchSeq else { return }
+                rows = r.matches ?? []
+                if !rows.isEmpty { searchSource = "ai" }
             }
-            searchResults = rows
+            searchResults = rows.orderedItems(query: query, houseId: submittedHouse)
+            if let current = locationGroup, !scopedHits.itemScopes.contains(current) { locationGroup = nil }
             searched = true
-            if !rows.isEmpty {
-                await autoSwitchToHits()
-                if seq == searchSeq && floorReady { focusFirstHit() }
+            searchBusy = false
+            aiSearching = false
+            if !listMode && activate, let first = filteredHits.first(where: { $0.canLocate }) {
+                await locateItem(first)
             }
         } catch {
             guard seq == searchSeq else { return }
@@ -1237,10 +1091,33 @@ final class ItemStore {
         }
     }
 
+    func stopSearch() {
+        searchSeq += 1
+        focusRevision += 1
+        searchBusy = false
+        aiSearching = false
+        searchError = false
+        searched = false
+        searchResults = []
+        focusedItemId = nil
+    }
+
+    func updateKeyword(_ value: String) {
+        if value == keyword { return }
+        stopSearch()
+        keyword = String(value.prefix(100))
+    }
+
     func clearSearch() {
+        submittedHouse = nil
+        submittedKeyword = ""
+        locationGroup = nil
         focusedItemId = nil
         selectedFloorItemId = nil
         searchSeq += 1
+        focusRevision += 1
+        activeFilter = "all"
+        resultAnchor = nil
         searchBusy = false
         aiSearching = false
         searchError = false
@@ -1250,288 +1127,42 @@ final class ItemStore {
         searchSource = ""
     }
 
-    private func autoSwitchToHits() async {
-        let hits = searchResults.filter { $0.houseId != nil && $0.floor != nil }
-        guard let first = hits.first, let targetHouse = first.houseId else { return }
+    func locateItem(_ row: ItemRow) async {
+        resultAnchor = row.id
+        guard row.canLocate, let house = row.houseId, let floor = row.floor,
+              houses.contains(where: { $0.id == house }) else {
+            focusedItemId = nil
+            showToast(row.searchPath,style: .normal)
+            return
+        }
+        guard await discardIfNeeded() else { return }
+        if listMode { returnToList = true; listMode = false; listAnchor = row.id }
+        focusRevision += 1
+        let seq = focusRevision
         floorTouched = true
-        let floorsWithHits = Array(Set(hits.filter { $0.houseId == targetHouse }.compactMap { $0.floor }))
-        guard !floorsWithHits.isEmpty else { return }
-        let targetFloor = floorsWithHits.contains(1) ? 1 : (floorsWithHits.max() ?? 1)
-        if currentHouseId == targetHouse {
-            if currentFloor != targetFloor {
-                currentFloor = targetFloor
-                await loadFloorPlan()
+        currentHouseId = house
+        currentFloor = floor
+        focusedItemId = nil
+        let loaded = await loadFloorPlan()
+        guard seq == focusRevision else { return }
+        guard loaded else {
+            if returnToList { backToList() }
+            return
+        }
+        guard let actual = floorPlan?.safeItems.first(where: { $0.id == row.id }),
+              actual.locationVersion == row.locationVersion,
+              row.planVersion == nil || row.planVersion == floorPlan?.planVersion else {
+            showToast("物品位置已变动，请重新查找",style: .warning)
+            searchResults.removeAll { $0.id == row.id }
+            if returnToList {
+                backToList()
+                await loadItems()
             }
             return
         }
-        currentHouseId = targetHouse
-        currentFloor = targetFloor
-        await loadFloorPlan()
-    }
-
-    private func focusFirstHit() {
-        guard let hit = searchResults.first(where: {
-            $0.houseId == currentHouseId && ($0.floor ?? currentFloor) == currentFloor
-        }) else { return }
-        focusedItemId = hit.id
-        focusToken += 1
-    }
-
-    func locateItem(_ row: ItemRow) async {
-        guard let houseId = row.houseId else { return }
-        floorTouched = true
-        currentHouseId = houseId
-        currentFloor = row.floor ?? 1
-        guard await loadFloorPlan() else { return }
+        selectedRoomId = row.roomId
         selectedFurnitureId = row.furnitureId
         focusedItemId = row.id
         focusToken += 1
-    }
-
-    // MARK: - 户型图几何保存与撤销
-
-    private func pushUndo(_ entry: ItemUndoEntry) {
-        undoStack.append(entry)
-        if undoStack.count > 50 { undoStack.removeFirst() }
-    }
-
-    var canUndo: Bool { !undoStack.isEmpty }
-
-    func saveRoomGeometry(roomId: Int64, points: [CGPoint]) async throws {
-        let geometry = ItemGeometry.encodeCG(points)
-        let room = floorPlan?.safeRooms.first(where: { $0.id == roomId })
-        let prev = lastRoomGeom[roomId] ?? room?.geometry
-        pushUndo(.room(roomId, prev))
-        lastRoomGeom[roomId] = geometry
-        try await env.api.putVoid("/item/room/\(roomId)/geometry", body: ItemRoomGeometryRequest(geometry: geometry))
-        if let idx = floorPlan?.rooms?.firstIndex(where: { $0.id == roomId }) {
-            floorPlan?.rooms?[idx].geometry = geometry
-        }
-        if let idx = allRooms.firstIndex(where: { $0.id == roomId }) {
-            allRooms[idx].geometry = geometry
-        }
-    }
-
-    func saveRoomsBatch(_ changes: [(id: Int64, points: [CGPoint])]) async throws {
-        var entries: [(Int64, String?)] = []
-        for ch in changes {
-            let geometry = ItemGeometry.encodeCG(ch.points)
-            let room = floorPlan?.safeRooms.first(where: { $0.id == ch.id })
-            let prev = lastRoomGeom[ch.id] ?? room?.geometry
-            entries.append((ch.id, prev))
-        }
-        pushUndo(.rooms(entries))
-        for ch in changes {
-            let geometry = ItemGeometry.encodeCG(ch.points)
-            lastRoomGeom[ch.id] = geometry
-            if let idx = floorPlan?.rooms?.firstIndex(where: { $0.id == ch.id }) {
-                floorPlan?.rooms?[idx].geometry = geometry
-            }
-            if let idx = allRooms.firstIndex(where: { $0.id == ch.id }) {
-                allRooms[idx].geometry = geometry
-            }
-        }
-        for ch in changes {
-            try await env.api.putVoid("/item/room/\(ch.id)/geometry", body: ItemRoomGeometryRequest(geometry: ItemGeometry.encodeCG(ch.points)))
-        }
-    }
-
-    func saveFurnitureGeometry(id: Int64, x: Double, y: Double, w: Double, h: Double, roomId: Int64?, type: String?, pushUndo: Bool = true) async throws {
-        let f = floorPlan?.safeFurnitures.first(where: { $0.id == id }) ?? allFurnitures.first(where: { $0.id == id })
-        if pushUndo, let f {
-            self.pushUndo(.furniture(id, ItemFurnitureGeometryRequest(
-                x: f.x ?? 0, y: f.y ?? 0, w: f.w ?? 0, h: f.h ?? 0, roomId: f.roomId, type: f.type
-            )))
-        }
-        let body = ItemFurnitureGeometryRequest(x: x, y: y, w: w, h: h, roomId: roomId, type: type)
-        try await env.api.putVoid("/item/furniture/\(id)/geometry", body: body)
-        if let idx = floorPlan?.furnitures?.firstIndex(where: { $0.id == id }) {
-            floorPlan?.furnitures?[idx].x = x
-            floorPlan?.furnitures?[idx].y = y
-            floorPlan?.furnitures?[idx].w = w
-            floorPlan?.furnitures?[idx].h = h
-            if let roomId { floorPlan?.furnitures?[idx].roomId = roomId }
-            if let type { floorPlan?.furnitures?[idx].type = type }
-        }
-        if let idx = allFurnitures.firstIndex(where: { $0.id == id }) {
-            allFurnitures[idx].x = x
-            allFurnitures[idx].y = y
-            allFurnitures[idx].w = w
-            allFurnitures[idx].h = h
-            if let roomId { allFurnitures[idx].roomId = roomId }
-            if let type { allFurnitures[idx].type = type }
-        }
-    }
-
-    func saveItemPlace(id: Int64, relX: Double, relY: Double, pushUndo: Bool = true) async throws {
-        let current = floorPlan?.safeItems.first(where: { $0.id == id })
-        if pushUndo, let current {
-            self.pushUndo(.item(id, ItemPlaceRequest(relX: current.relX ?? 0.5, relY: current.relY ?? 0.5)))
-        }
-        try await env.api.putVoid("/item/\(id)/place", body: ItemPlaceRequest(relX: relX, relY: relY))
-        if let idx = floorPlan?.items?.firstIndex(where: { $0.id == id }) {
-            floorPlan?.items?[idx].relX = relX
-            floorPlan?.items?[idx].relY = relY
-        }
-    }
-
-    func undo() async {
-        guard let entry = undoStack.popLast() else {
-            showToast("没有可撤销的操作", style: .normal)
-            return
-        }
-        do {
-            switch entry {
-            case .room(let id, let prev):
-                let geom = prev ?? "[]"
-                try await env.api.putVoid("/item/room/\(id)/geometry", body: ItemRoomGeometryRequest(geometry: geom))
-                lastRoomGeom[id] = geom
-            case .rooms(let items):
-                for item in items where item.1 != nil {
-                    try await env.api.putVoid("/item/room/\(item.0)/geometry", body: ItemRoomGeometryRequest(geometry: item.1!))
-                    lastRoomGeom[item.0] = item.1
-                }
-            case .furniture(let id, let data):
-                try await env.api.putVoid("/item/furniture/\(id)/geometry", body: data)
-            case .item(let id, let data):
-                try await env.api.putVoid("/item/\(id)/place", body: data)
-            }
-            await loadFloorPlan()
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
-    }
-
-    /// 编辑边长并联动共享墙角。
-    func editEdgeLength(roomId: Int64, edgeIdx: Int, meters: Double) async {
-        guard meters > 0, let fp = floorPlan, let room = fp.safeRooms.first(where: { $0.id == roomId }) else { return }
-        let poly = ItemGeometry.parse(room.geometry).map(ItemGeometry.toCG)
-        guard poly.count >= 3, edgeIdx >= 0, edgeIdx < poly.count else { return }
-        let a = poly[edgeIdx]
-        let bIdx = (edgeIdx + 1) % poly.count
-        let b = poly[bIdx]
-        let px = CGFloat(meters) * CGFloat(floorScale)
-        let len = hypot(b.x - a.x, b.y - a.y)
-        guard len > 0 else { return }
-        let nb = CGPoint(x: a.x + (b.x - a.x) / len * px, y: a.y + (b.y - a.y) / len * px)
-        var changes: [(id: Int64, points: [CGPoint])] = []
-        var first = poly
-        first[bIdx] = nb
-        changes.append((room.id, first))
-        for r in fp.safeRooms where r.id != roomId {
-            let rp = ItemGeometry.parse(r.geometry).map(ItemGeometry.toCG)
-            guard rp.contains(where: { ItemGeometry.sameCG($0, b) }) else { continue }
-            let np = rp.map { ItemGeometry.sameCG($0, b) ? nb : $0 }
-            changes.append((r.id, np))
-        }
-        do {
-            if changes.count > 1 {
-                try await saveRoomsBatch(changes)
-            } else {
-                try await saveRoomGeometry(roomId: roomId, points: first)
-            }
-            showToast("操作成功", style: .success)
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
-    }
-
-    /// 裁剪房间:创建两个新房间、迁移家具与散放物品、删除原房间。
-    func cutRoom(roomId: Int64, iA: Int, pA: CGPoint, iB: Int, pB: CGPoint) async {
-        guard let fp = floorPlan, let room = fp.safeRooms.first(where: { $0.id == roomId }) else { return }
-        let poly = ItemGeometry.parse(room.geometry).map(ItemGeometry.toCG)
-        guard poly.count >= 3 else { return }
-        let parts = ItemGeometry.splitPoly(poly, iA: iA, pA: pA, iB: iB, pB: pB)
-        guard parts.count == 2, parts[0].count >= 3, parts[1].count >= 3 else {
-            showToast("无法这样裁剪房间", style: .warning)
-            return
-        }
-        guard let houseId = room.houseId ?? currentHouseId else { return }
-        let baseName = room.displayName
-        let name1 = nextRoomName(baseName: baseName, seq: 1)
-        let name2 = nextRoomName(baseName: baseName, seq: 2)
-        let sourceBBox = ItemGeometry.polyBBox(poly)
-        do {
-            let r1: ItemRoom = try await env.api.post("/item/room", body: ItemRoomRequest(houseId: houseId, name: name1, floor: room.floorValue, note: room.note))
-            let r2: ItemRoom = try await env.api.post("/item/room", body: ItemRoomRequest(houseId: houseId, name: name2, floor: room.floorValue, note: room.note))
-            try await env.api.putVoid("/item/room/\(r1.id)/geometry", body: ItemRoomGeometryRequest(geometry: ItemGeometry.encodeCG(parts[0])))
-            try await env.api.putVoid("/item/room/\(r2.id)/geometry", body: ItemRoomGeometryRequest(geometry: ItemGeometry.encodeCG(parts[1])))
-            for f in fp.safeFurnitures where f.roomId == roomId && f.x != nil && f.y != nil {
-                let center = CGPoint(x: (f.x ?? 0) + (f.w ?? 0) / 2, y: (f.y ?? 0) + (f.h ?? 0) / 2)
-                let target = ItemGeometry.pointInPoly(center, parts[0]) ? r1.id : r2.id
-                try await env.api.putVoid("/item/furniture/\(f.id)", body: ItemFurnitureRequest(
-                    roomId: target, name: f.name, type: f.type, note: f.note, x: f.x, y: f.y, w: f.w, h: f.h
-                ))
-            }
-            for it in fp.safeItems where it.roomId == roomId && it.furnitureId == nil {
-                let ax = sourceBBox.minX + CGFloat(it.relX ?? 0.5) * sourceBBox.width
-                let ay = sourceBBox.minY + CGFloat(it.relY ?? 0.5) * sourceBBox.height
-                let targetParts = ItemGeometry.pointInPoly(CGPoint(x: ax, y: ay), parts[0]) ? (parts[0], r1.id) : (parts[1], r2.id)
-                let tb = ItemGeometry.polyBBox(targetParts.0)
-                let relX = Double(max(0, min(1, (ax - tb.minX) / max(tb.width, 1))))
-                let relY = Double(max(0, min(1, (ay - tb.minY) / max(tb.height, 1))))
-                try await env.api.putVoid("/item/\(it.id)", body: itemMoveBody(it, roomId: targetParts.1, relX: relX, relY: relY))
-            }
-            try await env.api.deleteVoid("/item/room/\(roomId)")
-            showToast("操作成功", style: .success)
-            tool = .select
-            selectedRoomId = nil
-            await refreshListsAfterMutation()
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
-    }
-
-    private func nextRoomName(baseName: String, seq: Int) -> String {
-        var n = seq
-        let names = Set(allRooms.map { $0.displayName } + (floorPlan?.safeRooms ?? []).map { $0.displayName })
-        while names.contains("\(baseName)\(n)") { n += 1 }
-        return "\(baseName)\(n)"
-    }
-
-    private func itemMoveBody(_ it: ItemFloorItem, roomId: Int64, relX: Double, relY: Double) -> ItemSaveRequest {
-        ItemSaveRequest(
-            furnitureId: it.furnitureId, roomId: roomId, name: it.name, aliases: it.aliases,
-            position: it.position, imageUrl: it.imageUrl, type: it.type, quantity: it.quantity,
-            unit: it.unit, note: it.note, storedAt: it.storedAt, shelfLife: it.shelfLife,
-            shelfLifeUnit: it.shelfLifeUnit, relX: relX, relY: relY, visibility: it.visibility
-        )
-    }
-
-    func glueRooms(roomAId: Int64, roomBId: Int64) async {
-        guard let fp = floorPlan, let A = fp.safeRooms.first(where: { $0.id == roomAId }), let B = fp.safeRooms.first(where: { $0.id == roomBId }) else { return }
-        let polyA = ItemGeometry.parse(A.geometry).map(ItemGeometry.toCG)
-        let polyB = ItemGeometry.parse(B.geometry).map(ItemGeometry.toCG)
-        guard let merged = ItemGeometry.mergePolys(polyA, polyB) else {
-            showToast("这两个房间没有贴合的边，无法粘合", style: .warning)
-            return
-        }
-        let bboxB = ItemGeometry.polyBBox(polyB)
-        let mergedBBox = ItemGeometry.polyBBox(merged)
-        do {
-            for f in fp.safeFurnitures where f.roomId == roomBId && f.x != nil {
-                try await env.api.putVoid("/item/furniture/\(f.id)", body: ItemFurnitureRequest(
-                    roomId: roomAId, name: f.name, type: f.type, note: f.note, x: f.x, y: f.y, w: f.w, h: f.h
-                ))
-            }
-            for it in fp.safeItems where it.roomId == roomBId && it.furnitureId == nil {
-                let ax = bboxB.minX + CGFloat(it.relX ?? 0.5) * bboxB.width
-                let ay = bboxB.minY + CGFloat(it.relY ?? 0.5) * bboxB.height
-                let relX = Double(max(0, min(1, (ax - mergedBBox.minX) / max(mergedBBox.width, 1))))
-                let relY = Double(max(0, min(1, (ay - mergedBBox.minY) / max(mergedBBox.height, 1))))
-                try await env.api.putVoid("/item/\(it.id)", body: itemMoveBody(it, roomId: roomAId, relX: relX, relY: relY))
-            }
-            try await env.api.putVoid("/item/room/\(roomAId)", body: ItemRoomRequest(
-                houseId: A.houseId, name: "\(A.displayName)-\(B.displayName)", floor: A.floorValue, note: A.note
-            ))
-            try await env.api.putVoid("/item/room/\(roomAId)/geometry", body: ItemRoomGeometryRequest(geometry: ItemGeometry.encodeCG(merged)))
-            try await env.api.deleteVoid("/item/room/\(roomBId)")
-            showToast("操作成功", style: .success)
-            tool = .select
-            selectedRoomId = nil
-            await refreshListsAfterMutation()
-        } catch {
-            showToast(apiMessage(error), style: .error)
-        }
     }
 }

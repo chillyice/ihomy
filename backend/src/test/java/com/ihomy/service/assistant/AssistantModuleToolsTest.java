@@ -30,7 +30,7 @@ class AssistantModuleToolsTest {
     private final PointsService points = mock(PointsService.class);
     private final HealthQueryService health = mock(HealthQueryService.class);
     private final ItemLocalParser itemParser = mock(ItemLocalParser.class);
-    private final ItemService items = mock(ItemService.class);
+    private final ItemWriteService items = mock(ItemWriteService.class);
 
     private final AssistantReadTools reads = new AssistantReadTools(plans, anniversaries, tasks, book, bookAccess, accounts,
             library, null, null, null, recipes, iot, points, null, health);
@@ -98,11 +98,51 @@ class AssistantModuleToolsTest {
         when(security.hasPermission("iot:control")).thenReturn(false);
         assertThrows(BizException.class, () -> tools.prepare("iot_control", Map.of("device", "客厅灯", "action", "ON")));
 
-        when(itemParser.findLocal(any(), anyString())).thenReturn(List.of(
-                Map.of("id", 5L, "name", "牛奶", "quantity", 1, "unit", "瓶", "family_id", 3L)));
+        when(itemParser.ownNamed(any(), anyString())).thenReturn(List.of(
+                Map.of("id", 5L, "name", "牛奶", "quantity", 1, "unit", "瓶", "family_id", 3L,
+                        "house_id", 91L, "plan_version", 1L, "location_version", 4L)));
         assertThrows(BizException.class, () -> tools.prepare("take_item", Map.of("name", "牛奶", "amount", 2)));
         var saved = tools.prepare("take_item", Map.of("name", "牛奶", "amount", 1));
         assertEquals(5L, ((Number) saved.get("itemId")).longValue());
+        verifyNoInteractions(items);
+        tools.execute("take_item", saved);
+        verify(items).apply(any(), eq("TAKE"), eq(5L), argThat(x ->
+                x instanceof com.ihomy.dto.ItemTakeDTO dto && dto.getExpectedLocationVersion() == 4L
+                && dto.getRequestId().equals(saved.get("requestId"))
+                && dto.getExpectedPlanVersions().equals(Map.of(91L, 1L))));
+        when(itemParser.ownNamed(any(), anyString())).thenReturn(List.of(Map.of("id", 5L, "location_version", 5L)));
+        assertThrows(BizException.class, () -> tools.execute("take_item", saved));
+        verifyNoMoreInteractions(items);
+    }
+
+    @Test
+    void createItemUsesConfirmedHouseAndDoesNotGuessOrMoveAnExistingKey() {
+        var input = Map.<String, Object>of("name", "钥匙", "position", "玄关柜");
+        when(itemParser.parsePut(eq(3L), anyString())).thenReturn(
+                new ItemLocalParser.PutPlan("钥匙", null, "OTHER", null, null, null, 2L, 8L, true));
+        when(items.assistantPlace(any(), eq(2L))).thenReturn(
+                new ItemWriteService.AssistantPlace(5, 6, "松风家 › 1F › 玄关"));
+        var saved = tools.prepare("put_item", input);
+        assertTrue(tools.preview("put_item", saved).contains("松风家 › 1F › 玄关"));
+        verify(items).assistantPlace(any(), eq(2L));
+        verify(items, never()).apply(any(), any(), any(), any());
+        var created = new com.ihomy.entity.Item();
+        created.setId(42L);
+        when(items.apply(any(), eq("ITEM_NEW"), isNull(), any())).thenReturn(created);
+        tools.execute("put_item", saved);
+        verify(items).apply(any(), eq("ITEM_NEW"), isNull(), argThat(x ->
+                x instanceof com.ihomy.dto.ItemDTO dto && dto.getFurnitureId() == 8L
+                && dto.getExpectedPlanVersions().equals(Map.of(5L, 6L))
+                && dto.getRequestId().equals(saved.get("requestId")) && "NONE".equals(dto.getMarkSource())));
+        when(itemParser.ownNamed(any(), eq("钥匙"))).thenReturn(List.of(Map.of("id", 42L)));
+        assertThrows(BizException.class, () -> tools.prepare("put_item", input));
+        assertThrows(BizException.class, () -> tools.execute("put_item", saved));
+        when(itemParser.ownNamed(any(), eq("钥匙"))).thenReturn(List.of());
+        when(itemParser.parsePut(eq(3L), anyString())).thenReturn(
+                new ItemLocalParser.PutPlan("钥匙", null, "OTHER", null, null, null, null, null, true));
+        assertThrows(BizException.class, () -> tools.prepare("put_item", input));
+        assertThrows(BizException.class, () -> tools.execute("put_item", saved));
+        verifyNoMoreInteractions(items);
     }
 
     @Test

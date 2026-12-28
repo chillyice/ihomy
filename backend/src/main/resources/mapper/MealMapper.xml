@@ -17,7 +17,7 @@
         WHERE family_id=#{family} AND meal_day=#{day} AND slot=#{slot} AND revision=#{revision}
     </update>
     <update id="restore">
-        UPDATE family_item SET quantity=quantity+#{amount}
+        UPDATE family_item SET quantity=quantity+#{amount}, location_version=location_version+1
         WHERE id=#{id} AND family_id=#{family} AND type='INGREDIENT' AND visibility='FAMILY'
         AND quantity IS NOT NULL AND quantity+#{amount} &lt;= 99999999.99
     </update>

@@ -47,15 +47,17 @@ public class FileAccessService {
         if (path == null) return false;
         // 步骤媒体只供当前家庭预览和播放。即使被填作公开头像也不能走游客放行。
         boolean recipe = RecipeSteps.isMediaPath(path);
-        if (authenticated(request, recipe ? path : null)) return true;
-        return !recipe && publicPath(path);
+        if (authenticated(request, path, recipe)) return true;
+        return !recipe && publicPath(path) && layoutAllowed(path,null,null);
     }
 
     /** 登录态:SecurityContext(Bearer)或有效 cookie 令牌 */
-    private boolean authenticated(HttpServletRequest request, String recipePath) {
+    private boolean authenticated(HttpServletRequest request, String path, boolean recipe) {
+        String recipePath = recipe ? path : null;
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof LoginUser user)
             return matchesFamily(recipePath, user.getFamilyId())
+                    && layoutAllowed(path,user.getFamilyId(),user.getUserId())
                     && "ACTIVE".equals(privacy.accessState(user.getUserId(),user.getFamilyId()));
 
         String token = authCookie.read(request);
@@ -67,9 +69,35 @@ public class FileAccessService {
             return ("ACCESS".equals(type) || "WALLPAPER".equals(type))
                     && !Boolean.TRUE.equals(claims.get("pwdChange"))
                     && matchesFamily(recipePath, familyId)
+                    && layoutAllowed(path,familyId,Long.valueOf(claims.getSubject()))
                     && "ACTIVE".equals(privacy.accessState(Long.valueOf(claims.getSubject()), familyId));
         } catch (Exception e) {
             return false; // 过期/篡改 → 游客
+        }
+    }
+
+    private boolean layoutAllowed(String path, Long familyId, Long userId) {
+        String original = path.replaceFirst("/@thumbnails-v2/([^/]+)\\.(?:png|jpg)$","/$1");
+        String lower = original.toLowerCase(java.util.Locale.ROOT);
+        // 通用上传、相册复用和历史路径。音视频、安装包等请求不扫描户型配置。
+        boolean itemMedia = ItemMedia.dedicated(original);
+        if (!itemMedia && !lower.startsWith("/files/files/") && !lower.matches(".+[.](jpg|jpeg|webp|png|bmp|heic|gif|avif|svg|pdf)$"))
+            return true;
+        String stem = lower.endsWith("_thumb.jpg") ? original.substring(0, original.length()-10)+"." : null;
+        try {
+            int level = fileAccessMapper.layoutMedia(original, stem, familyId, userId);
+            if (!itemMedia) return level != 1;
+            if (level != 0) return level == 2;
+            if (ItemMedia.staged(original, familyId, userId)) return true;
+            if (stem != null) {
+                for (String extension : java.util.List.of("png","jpg","webp","gif","bmp","heic","avif")) {
+                    if (ItemMedia.staged(stem + extension, familyId, userId)) return true;
+                }
+            }
+            return false;
+        } catch (RuntimeException e) {
+            log.warn("物品图片权限核对失败", e);
+            return false;
         }
     }
 

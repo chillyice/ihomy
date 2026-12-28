@@ -10,6 +10,7 @@ import i18n from '@/i18n'
 import { rewriteAssetUrls } from '@/utils/assetUrl'
 import { createNetFailGate } from '@/utils/netFailGate'
 import { recordActivityWrite } from './activity'
+import { prepareItemResponse } from './itemNumbers'
 
 // 基址:Web/开发走同源相对路径;Capacitor 壳内由 .env.app 注入服务端绝对地址
 // (壳内页面 origin 是 https://localhost,相对路径会打到壳自己)
@@ -82,6 +83,7 @@ request.interceptors.request.use(async (config) => {
     config.headers.Authorization = `Bearer ${userStore.token}`
   }
   // 记录本次实际携带的令牌,响应 401 时可判断"是否已被其他请求续期过"
+  prepareItemResponse(config)
   config._sentToken = userStore.token || ''
   return config
 })

@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -48,6 +50,7 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.auth.FamilySummary
 import top.ihomy.app.nativeclient.core.config.AppConfig
+import kotlinx.serialization.json.*
 import top.ihomy.app.nativeclient.core.design.AudiencePicker
 import top.ihomy.app.nativeclient.core.design.ChoiceChip
 import top.ihomy.app.nativeclient.core.design.EpButton
@@ -142,8 +145,14 @@ fun ChoiceDialog(
     clearLabel: String = "留空（移出家具）",
 ) {
     val palette = LocalPalette.current
+    var query by remember { mutableStateOf("") }
+    val filtered = options.filter { it.second.contains(query.trim(), ignoreCase = true) }
     EpDialog(title = title, onDismiss = onDismiss, width = 360.dp) {
         Column(modifier = Modifier.fillMaxWidth()) {
+            if (options.size > 6) {
+                EpInput(query, { query = it }, placeholder = "输入名称筛选", clearable = true)
+                if (filtered.isEmpty()) PlanNote("没有匹配项")
+            }
             if (allowClear) {
                 val active = selected == null
                 Row(
@@ -163,7 +172,7 @@ fun ChoiceDialog(
                     )
                 }
             }
-            options.forEach { (key, label) ->
+            filtered.forEach { (key, label) ->
                 val active = key == selected
                 Row(
                     modifier = Modifier
@@ -203,6 +212,7 @@ fun HouseEditDialog(house: House?, onDismiss: () -> Unit, onSaved: () -> Unit) {
     val env = LocalEnvironment.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val commands = LocalItemCommands.current
     var name by remember(house?.id) { mutableStateOf(house?.name.orEmpty()) }
     var address by remember(house?.id) { mutableStateOf(house?.address.orEmpty()) }
     var saving by remember { mutableStateOf(false) }
@@ -228,9 +238,9 @@ fun HouseEditDialog(house: House?, onDismiss: () -> Unit, onSaved: () -> Unit) {
                                 address = address.trim().ifBlank { null },
                             )
                             if (house != null) {
-                                env.api.put<Unit, HousePayload>("/item/house/${house.id}", body)
+                                commands.write("/item/house/${house.id}", body.itemFields(), house.id)
                             } else {
-                                env.api.post<House, HousePayload>("/item/house", body)
+                                commands.write("/item/house", body.itemFields(), method = "CREATE")
                             }
                             context.itemToast("操作成功")
                             onSaved()
@@ -268,13 +278,19 @@ fun RoomEditDialog(
     presetFloor: Int? = null,
     presetNote: String = "",
     presetGeometry: String? = null,
+    unplaced: List<Room> = emptyList(),
+    planScale: Double = 100.0,
+    onDrawn: (Long) -> Unit = {},
     onDismiss: () -> Unit,
     onSaved: (Int) -> Unit,
 ) {
     val env = LocalEnvironment.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val commands = LocalItemCommands.current
     val geometry = presetGeometry
+    var original by remember(room, geometry) { mutableStateOf(room) }
+    val expected = remember { commands.snapshot() }
     var houseId by remember(room?.id, presetHouseId) {
         mutableStateOf(room?.houseId ?: presetHouseId ?: houses.firstOrNull()?.id)
     }
@@ -296,7 +312,7 @@ fun RoomEditDialog(
     }
 
     EpDialog(
-        title = if (room != null) "编辑房间" else "添加房间",
+        title = when { geometry != null && original != null -> "补画房间"; room != null -> "编辑房间"; else -> "添加房间" },
         onDismiss = { if (!saving) onDismiss() },
         width = 420.dp,
         footer = {
@@ -309,40 +325,33 @@ fun RoomEditDialog(
                         context.itemToast("请选择房子")
                         return@EpButton
                     }
-                    if (name.isBlank()) {
+                    if (name.isBlank() && (geometry == null || original == null)) {
                         context.itemToast("请填写房间名")
                         return@EpButton
                     }
-                    val floor = floorText.trim().toIntOrNull()?.coerceIn(-2, 99) ?: 1
+                    val floor = floorText.trim().toIntOrNull() ?: run { context.itemToast("请输入整数楼层"); return@EpButton }
                     saving = true
                     scope.launch {
                         try {
-                            if (room != null) {
-                                env.api.put<Unit, RoomPayload>(
-                                    "/item/room/${room.id}",
-                                    RoomPayload(houseId = houseId, name = name.trim(), floor = floor, note = note.trim().ifBlank { null }),
-                                )
-                                if (geometry != null) {
-                                    env.api.put<Unit, RoomGeometryPayload>("/item/room/${room.id}/geometry", RoomGeometryPayload(geometry))
+                            val target = original
+                            val payload = RoomPayload(houseId, name.trim(), floor, note = note.trim(), geometry = geometry)
+                            val createdId = when {
+                                target != null && geometry != null ->
+                                    commands.write("/item/room/${target.id}/geometry", RoomGeometryPayload(geometry).itemFields(), houseId, expected = expected)
+                                target != null -> {
+                                    val fields = payload.itemFields()
+                                    val change = if (target.floor == floor) fields else {
+                                        val hid = target.houseId ?: itemError("请先选择房屋")
+                                        val impact = commands.preview(hid, target.floor, "MOVE_ROOMS", listOf(target.id), targetFloor = floor)
+                                        if (!commands.ask("移至 ${floor}F", impact.description() + "\n此操作不能撤销")) return@launch
+                                        fields.withFields { put("previewId", impact.previewId) }
+                                    }
+                                    commands.write("/item/room/${target.id}", change, houseId, expected = expected)
                                 }
-                            } else {
-                                val created = env.api.post<Room, RoomPayload>(
-                                    "/item/room",
-                                    RoomPayload(
-                                        houseId = houseId,
-                                        name = name.trim(),
-                                        floor = floor,
-                                        note = note.trim().ifBlank { null },
-                                    ),
-                                )
-                                if (geometry != null) {
-                                    env.api.put<Unit, RoomGeometryPayload>(
-                                        "/item/room/${created.id}/geometry",
-                                        RoomGeometryPayload(geometry),
-                                    )
-                                }
+                                else -> commands.write("/item/room", payload.itemFields(), houseId, "CREATE", expected)
                             }
                             context.itemToast("操作成功")
+                            if (geometry != null) (target?.id ?: createdId)?.let(onDrawn)
                             onSaved(floor)
                             onDismiss()
                         } catch (e: Exception) {
@@ -360,26 +369,37 @@ fun RoomEditDialog(
     ) {
         if (geometry == null) {
             EpField("房子") {
-                PickerField(
+                if (room != null) PlanNote(houseName) else PickerField(
                     value = houseName,
                     placeholder = "请选择房子",
                     onClick = { if (houses.isNotEmpty()) showHousePick = true },
                 )
             }
         }
-        EpField("房间") {
-            EpInput(value = name, onValueChange = { name = it }, placeholder = "如：客厅/主卧/厨房")
+        if (geometry != null) {
+            val shape = parsePoly(geometry)
+            PlanSketch(listOf(shape))
+            PlanNote("$houseName › ${floorText}F · ${fmtArea((polyArea(shape)/planScale/planScale).toFloat())} m²")
+            if (unplaced.isNotEmpty()) {
+                PlanOptions(listOf("新建") + unplaced.map { "补画 · ${it.name}" },
+                    unplaced.indexOfFirst { it.id == original?.id } + 1) { original = unplaced.getOrNull(it-1) }
+            }
         }
-        EpField("楼层") {
-            EpInput(
-                value = floorText,
-                onValueChange = { floorText = it.filter { ch -> ch.isDigit() || ch == '-' }.take(3) },
-                placeholder = "1",
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
-            )
-        }
-        EpField("备注") {
-            EpInput(value = note, onValueChange = { note = it }, singleLine = false, minHeight = 64.dp, maxLines = 3)
+        if (geometry != null && original != null) {
+            PlanNote("保留 ${original?.name} 的备注、家具、物品和原编号，只补充轮廓。", true)
+        } else {
+            if (room == null) PlanOptions(listOf("书房","卧室","客厅","厨房","玄关"), -1) {
+                name = listOf("书房","卧室","客厅","厨房","玄关")[it]
+            }
+            EpField("房间") {
+                EpInput(value = name, onValueChange = { name = it.take(50) }, placeholder = "如：客厅/主卧/厨房")
+            }
+            if (geometry == null) EpField("楼层") {
+                EpInput(value = floorText, onValueChange = { floorText = it.filter { ch -> ch.isDigit() || ch == '-' }.take(11) }, placeholder = "1")
+            }
+            EpField("备注") {
+                EpInput(value = note, onValueChange = { note = it.take(255) }, singleLine = false, minHeight = 64.dp, maxLines = 3)
+            }
         }
     }
 }
@@ -391,6 +411,7 @@ fun RoomEditDialog(
 fun FurnitureEditDialog(
     furniture: Furniture?,
     rooms: List<Room>,
+    houses: List<House>,
     presetRoomId: Long? = null,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
@@ -398,19 +419,24 @@ fun FurnitureEditDialog(
     val env = LocalEnvironment.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var roomId by remember(furniture?.id, presetRoomId) { mutableStateOf(furniture?.roomId ?: presetRoomId) }
+    val commands = LocalItemCommands.current
+    var roomId by remember(furniture?.id, presetRoomId) { mutableStateOf(if (furniture == null) presetRoomId else furniture.roomId) }
     var name by remember(furniture?.id) { mutableStateOf(furniture?.name.orEmpty()) }
     var type by remember(furniture?.id) { mutableStateOf(furniture?.type.orEmpty()) }
     var note by remember(furniture?.id) { mutableStateOf(furniture?.note.orEmpty()) }
     var showRoomPick by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val palette = LocalPalette.current
-    val roomName = rooms.firstOrNull { it.id == roomId }?.name.orEmpty()
+    val original = rooms.find { it.id == furniture?.roomId }
+    val placed = furniture?.let { it.x != null || it.y != null } == true
+    val candidates = rooms.filter { original == null || it.houseId == original.houseId }
+    fun display(r: Room): String = listOfNotNull(houses.find { it.id == r.houseId }?.name, "${r.floor}F", r.name).joinToString(" · ")
+    val roomName = rooms.firstOrNull { it.id == roomId }?.let { display(it) }.orEmpty()
 
     if (showRoomPick) {
         ChoiceDialog(
             title = "请选择房间",
-            options = rooms.map { it.id as Long? to it.name },
+            options = candidates.map { it.id as Long? to display(it) },
             selected = roomId,
             onDismiss = { showRoomPick = false },
             onSelect = { roomId = it },
@@ -438,19 +464,17 @@ fun FurnitureEditDialog(
                         try {
                             val cleanType = type.trim().ifBlank { null }
                             val cleanNote = note.trim().ifBlank { null }
-                            if (furniture != null) {
-                                env.api.put<Unit, FurniturePayload>(
-                                    "/item/furniture/${furniture.id}",
-                                    FurniturePayload(roomId = roomId, name = name.trim(), type = cleanType, note = cleanNote),
-                                )
-                                if (roomId == null && furniture.roomId != null) {
-                                    env.api.put<Unit>("/item/furniture/${furniture.id}/unplace")
+                            val fields = FurniturePayload(roomId = roomId, name = name.trim(), type = cleanType, note = cleanNote ?: "").itemFields()
+                            val hid = rooms.firstOrNull { it.id == roomId }?.houseId
+                            when {
+                                furniture == null -> commands.write("/item/furniture", fields, hid, "CREATE")
+                                roomId == null && furniture.roomId != null -> {
+                                    if (name.trim() != furniture.name || cleanType != furniture.type || cleanNote != furniture.note?.ifBlank { null }) {
+                                        itemError("请先保存名称或备注，再移回家具库")
+                                    }
+                                    if (!commands.shelve(furniture.id, rooms.find { it.id == furniture.roomId }, false)) return@launch
                                 }
-                            } else {
-                                env.api.post<Furniture, FurniturePayload>(
-                                    "/item/furniture",
-                                    FurniturePayload(roomId = roomId, name = name.trim(), type = cleanType, note = cleanNote),
-                                )
+                                else -> commands.write("/item/furniture/${furniture.id}", fields, hid)
                             }
                             context.itemToast("操作成功")
                             onSaved()
@@ -469,7 +493,7 @@ fun FurnitureEditDialog(
         },
     ) {
         EpField("房间") {
-            PickerField(
+            if (placed) PlanNote(roomName + "\n已摆放的家具请在图上移动，或先放回家具库。") else PickerField(
                 value = roomName,
                 placeholder = "请选择房间",
                 onClick = { if (rooms.isNotEmpty()) showRoomPick = true },
@@ -477,11 +501,11 @@ fun FurnitureEditDialog(
             )
         }
         EpField("家具") {
-            EpInput(value = name, onValueChange = { name = it }, placeholder = "如：柜子/茶几/冰箱")
+            EpInput(value = name, onValueChange = { name = it.take(50) }, placeholder = "如：柜子/茶几/冰箱")
         }
         EpField("类型") {
             Column(modifier = Modifier.fillMaxWidth()) {
-                EpInput(value = type, onValueChange = { type = it }, placeholder = "类型")
+                EpInput(value = type, onValueChange = { type = it.take(20) }, placeholder = "类型")
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -494,7 +518,7 @@ fun FurnitureEditDialog(
             }
         }
         EpField("备注") {
-            EpInput(value = note, onValueChange = { note = it }, singleLine = false, minHeight = 64.dp, maxLines = 3)
+            EpInput(value = note, onValueChange = { note = it.take(255) }, singleLine = false, minHeight = 64.dp, maxLines = 3)
         }
     }
 }
@@ -518,16 +542,21 @@ data class ItemFormSeed(
     val shelfLife: Int? = null,
     val shelfLifeUnit: String? = null,
     val visibility: String = "FAMILY",
-    val compact: Boolean = false,
+    val familyId: Long? = null,
+    val locationVersion: Long? = null,
+    val relX: Double? = null,
+    val relY: Double? = null,
+    val markSource: String? = null,
 
 )
 
 fun itemRowToSeed(row: ItemRow, rooms: List<Room>): ItemFormSeed {
     val furn = row.furnitureId
-    val roomId = row.roomId ?: row.itemRoomId
+    val roomId = if (furn != null) row.roomId else row.roomId ?: row.itemRoomId
     val houseId = row.houseId ?: rowsHouseId(row, rooms)
     return ItemFormSeed(
         id = row.id,
+        familyId = row.familyId,
         houseId = houseId,
         roomId = roomId,
         furnitureId = furn,
@@ -543,13 +572,13 @@ fun itemRowToSeed(row: ItemRow, rooms: List<Room>): ItemFormSeed {
         shelfLife = row.shelfLife,
         shelfLifeUnit = row.shelfLifeUnit,
         visibility = row.visibility.ifBlank { "FAMILY" },
-        compact = false,
+        locationVersion = row.locationVersion, relX = row.relX, relY = row.relY, markSource = row.markSource,
 
     )
 }
 
 private fun rowsHouseId(row: ItemRow, rooms: List<Room>): Long? {
-    val rid = row.roomId ?: row.itemRoomId ?: return null
+    val rid = row.roomId ?: row.itemRoomId?.takeIf { row.furnitureId == null } ?: return null
     return rooms.firstOrNull { it.id == rid }?.houseId
 }
 
@@ -558,18 +587,19 @@ fun floorItemToSeed(item: FloorItem?, furnitureId: Long, floorPlan: FloorPlanDat
     return if (item == null) {
         ItemFormSeed(
             furnitureId = furnitureId,
+            houseId = floorPlan.houseId,
             roomId = furn?.roomId,
             name = "",
             type = "OTHER",
             visibility = "FAMILY",
-            compact = true,
-
         )
     } else {
         ItemFormSeed(
             id = item.id,
-            houseId = null,
-            roomId = item.roomId ?: furn?.roomId,
+            familyId = item.familyId,
+            houseId = floorPlan.houseId,
+            roomId = furn?.roomId,
+            locationVersion = item.locationVersion, relX = item.relX, relY = item.relY, markSource = item.markSource,
             furnitureId = furnitureId,
             name = item.name,
             aliases = item.aliases,
@@ -583,8 +613,6 @@ fun floorItemToSeed(item: FloorItem?, furnitureId: Long, floorPlan: FloorPlanDat
             shelfLifeUnit = item.shelfLifeUnit,
             note = item.note.orEmpty(),
             visibility = item.visibility?.ifBlank { "FAMILY" } ?: "FAMILY",
-            compact = true,
-
         )
     }
 }
@@ -597,27 +625,47 @@ fun ItemFormDialog(
     rooms: List<Room>,
     furnitures: List<Furniture>,
     onDismiss: () -> Unit,
+    onPinSaved: ((Long) -> Unit)? = null,
     onSaved: () -> Unit,
 ) {
     val env = LocalEnvironment.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val commands = LocalItemCommands.current
     val palette = LocalPalette.current
 
-    var houseId by remember(seed.id, seed.houseId) { mutableStateOf(seed.houseId ?: houses.firstOrNull()?.id) }
+    val family = env.session.currentUserSnapshot()?.familyId
+    val destinations = remember(houses,rooms,furnitures,family,seed.familyId) {
+        itemTargets(houses,rooms,furnitures,family).filter { it.accepts(seed.familyId) }
+    }
+    var details by remember(seed.id) { mutableStateOf(seed.type == "INGREDIENT" || seed.id == null && seed.note.isNotBlank()) }
+    var houseId by remember(seed.id, seed.houseId) { mutableStateOf(seed.houseId) }
     var roomId by remember(seed.id, seed.roomId) { mutableStateOf(seed.roomId) }
     var furnitureId by remember(seed.id, seed.furnitureId) { mutableStateOf(seed.furnitureId) }
     var name by remember(seed.id) { mutableStateOf(seed.name) }
     var imageUrl by remember(seed.id) { mutableStateOf(seed.imageUrl) }
     var type by remember(seed.id) { mutableStateOf(seed.type.ifBlank { "OTHER" }) }
     var position by remember(seed.id) { mutableStateOf(seed.position) }
+    var aliases by remember(seed.id) { mutableStateOf(seed.aliases.orEmpty()) }
+    var quantity by remember(seed.id) { mutableStateOf(itemQuantityText(seed.quantity)) }
+    var unit by remember(seed.id) { mutableStateOf(seed.unit.orEmpty()) }
+    var stored by remember(seed.id) { mutableStateOf(seed.storedAt.orEmpty().replace('T',' ')) }
+    var expiry by remember(seed.id) { mutableStateOf(seed.shelfLife?.toString().orEmpty()) }
+    var expiryUnit by remember(seed.id) { mutableStateOf(seed.shelfLifeUnit) }
+    val expected = remember(seed.id) { commands.snapshot() }
+    val atOriginal = seed.sameAnchor(roomId, furnitureId)
+    var cleared by remember(seed.id) { mutableStateOf(false) }
+    var pin by remember(seed.id, roomId, furnitureId) {
+        mutableStateOf(if (!cleared && atOriginal && seed.relX != null && seed.relY != null) seed.relX to seed.relY else null)
+    }
+    var source by remember(seed.id, roomId, furnitureId) { mutableStateOf(if (!cleared && atOriginal) seed.markSource else "NONE") }
+    var showPin by remember { mutableStateOf(false) }
+    var initialAudience by remember(seed.id) { mutableStateOf<List<Long>>(emptyList()) }
     var note by remember(seed.id) { mutableStateOf(seed.note) }
     var visibility by remember(seed.id) { mutableStateOf(seed.visibility.ifBlank { "FAMILY" }) }
     var uploading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var showHousePick by remember { mutableStateOf(false) }
-    var showRoomPick by remember { mutableStateOf(false) }
-    var showFurnPick by remember { mutableStateOf(false) }
+    var showDestinations by remember { mutableStateOf(false) }
 
     var audienceLoaded by remember(seed.id) { mutableStateOf(false) }
     var audienceFamilies by remember { mutableStateOf<List<ShareFamily>>(emptyList()) }
@@ -639,6 +687,7 @@ fun ItemFormDialog(
         } catch (_: Exception) {
             audienceCanShare = false
         }
+        initialAudience = audienceSelected
         audienceLoaded = true
     }
 
@@ -667,7 +716,7 @@ fun ItemFormDialog(
                         file.asRequestBody(mime.toMediaTypeOrNull()),
                     )
                 }
-                val uploaded = env.api.postMultipart<UploadResult>("/file/upload", listOf(part))
+                val uploaded = env.api.postMultipart<UploadResult>("/item/media", listOf(part))
                 imageUrl = uploaded.url
             } catch (e: Exception) {
                 context.itemToast(itemErrorText(e, "图片上传失败"))
@@ -678,57 +727,40 @@ fun ItemFormDialog(
         }
     }
 
-    val roomOptions = rooms.filter { it.houseId == houseId }
-    val furnOptions = furnitures.filter { it.roomId == roomId }
-    val houseName = houses.firstOrNull { it.id == houseId }?.name.orEmpty()
-    val roomName = rooms.firstOrNull { it.id == roomId }?.name.orEmpty()
-    val furnName = furnitures.firstOrNull { it.id == furnitureId }?.name.orEmpty()
-
-    if (showHousePick) {
+    val selectedKey = furnitureId ?: roomId?.let { -it }
+    val target = destinations.firstOrNull { it.key == selectedKey }
+    if (showDestinations) {
         ChoiceDialog(
-            title = "请选择房子",
-            options = houses.map { it.id as Long? to it.name },
-            selected = houseId,
-            onDismiss = { showHousePick = false },
-            onSelect = { picked ->
-                if (picked != houseId) {
-                    houseId = picked
-                    roomId = null
-                    furnitureId = null
-                }
+            title = "选择位置",
+            options = destinations.map { it.key to it.title },
+            selected = selectedKey,
+            onDismiss = { showDestinations = false },
+            onSelect = { key ->
+                val selected = destinations.first { it.key == key }
+                houseId = selected.room?.houseId
+                roomId = selected.room?.id
+                furnitureId = selected.cabinet?.id
             },
         )
     }
-    if (showRoomPick) {
-        ChoiceDialog(
-            title = "请选择房间",
-            options = roomOptions.map { it.id as Long? to it.name },
-            selected = roomId,
-            onDismiss = { showRoomPick = false },
-            onSelect = { picked ->
-                roomId = picked
-                furnitureId = null
-            },
-            allowClear = true,
-            clearLabel = "不选择房间",
-        )
+    val selectedRoom = rooms.firstOrNull { it.id == roomId }
+    val cabinet = furnitures.firstOrNull { it.id == furnitureId }
+    val canPin = selectedRoom != null && parsePoly(selectedRoom.geometry).isNotEmpty() &&
+        (furnitureId == null || cabinet != null && fitFurniture(cabinet, parsePoly(selectedRoom.geometry)))
+    if (showPin && selectedRoom != null && canPin) {
+        PinDialog(selectedRoom, cabinet, floorLevelScale(parseFloorPlans(houses.find { it.id == houseId }?.floorPlans),selectedRoom.floor),
+            if (source == "MANUAL") pin else null,
+            if (source == null) pin else null,
+            onDismiss = { showPin = false }) {
+            pin = it
+            source = "MANUAL"
+            showPin = false
+        }
     }
-    if (showFurnPick) {
-        ChoiceDialog(
-            title = "请选择家具",
-            options = furnOptions.map { it.id as Long? to it.name },
-            selected = furnitureId,
-            onDismiss = { showFurnPick = false },
-            onSelect = { furnitureId = it },
-            allowClear = true,
-            clearLabel = "不选择家具",
-        )
-    }
-
     EpDialog(
         title = if (seed.id != null) "编辑物品" else "添加物品",
         onDismiss = { if (!saving) onDismiss() },
-        width = if (seed.compact) 420.dp else 480.dp,
+        width = 480.dp,
         footer = {
             EpButton(text = "取消", onClick = onDismiss, enabled = !saving, dialog = true, kind = EpButtonKind.Default)
             EpButton(
@@ -742,31 +774,27 @@ fun ItemFormDialog(
                     saving = true
                     scope.launch {
                         try {
-                            val body = ItemPayload(
-                                furnitureId = furnitureId,
-                                roomId = roomId,
-                                name = name.trim(),
-                                aliases = seed.aliases,
-                                position = position.trim().ifBlank { null },
-                                imageUrl = if (seed.compact) seed.imageUrl.ifBlank { null } else imageUrl.trim().ifBlank { null },
-                                type = type.ifBlank { "OTHER" },
-                                visibility = visibility,
-                                quantity = seed.quantity,
-                                unit = seed.unit,
-                                note = note.trim().ifBlank { null },
-                                storedAt = seed.storedAt,
-                                shelfLife = seed.shelfLife,
-                                shelfLifeUnit = seed.shelfLifeUnit,
-                                relX = if (furnitureId != null && (seed.id == null || furnitureId != seed.furnitureId)) 0.5 else null,
-                                relY = if (furnitureId != null && (seed.id == null || furnitureId != seed.furnitureId)) 0.5 else null,
-                            )
-                            val savedId: Long = if (seed.id != null) {
-                                env.api.put<Unit, ItemPayload>("/item/${seed.id}", body)
-                                seed.id
-                            } else {
-                                env.api.post<FloorItem, ItemPayload>("/item", body).id
+                            if (!atOriginal && target == null) itemError("原位置已不可用，请重新选择")
+                            if (!validItemQuantity(quantity)) itemError("数量应小于 100000000，最多两位小数")
+                            if (expiry.isNotBlank() && expiry != seed.shelfLife?.toString() && (expiry.toIntOrNull() ?: 0) <= 0) {
+                                itemError("保质期请填写正整数")
                             }
-                            if (savedId > 0 && audienceLoaded && audienceCanShare) {
+                            val draft = seed.copy(
+                                name = name, houseId = houseId, roomId = roomId, furnitureId = furnitureId,
+                                aliases = aliases, imageUrl = imageUrl, position = position, type = type,
+                                quantity = quantity.toDoubleOrNull(), unit = unit, visibility = visibility, note = note,
+                                relX = pin?.first, relY = pin?.second, markSource = source, storedAt = stored,
+                                shelfLife = expiry.toIntOrNull(), shelfLifeUnit = if (expiry.isBlank()) seed.shelfLifeUnit.takeIf { seed.shelfLife == null } else expiryUnit ?: "DAY",
+                            )
+                            val body = seed.patch(draft)
+                            val savedId = if (seed.id != null) {
+                                if (body.size > 1 || audienceSelected != initialAudience) {
+                                    commands.write("/item/${seed.id}", body, selectedRoom?.houseId, expected = expected, sources = setOfNotNull(seed.houseId))
+                                }
+                                seed.id
+                            } else commands.write("/item", body, selectedRoom?.houseId, "CREATE", expected) ?: 0L
+                            if (savedId > 0 && audienceLoaded && audienceCanShare &&
+                                (audienceSelected != initialAudience || seed.id == null || visibility != seed.visibility)) {
                                 val picked = if (needsAudience(visibility)) audienceSelected else emptyList()
                                 try {
                                     val res = env.api.put<AudienceSaveResponse, AudiencePayload>(
@@ -781,7 +809,9 @@ fun ItemFormDialog(
                                 }
                             }
                             context.itemToast("操作成功")
-                            onSaved()
+                            if (seed.id != null && atOriginal && onPinSaved != null && "markSource" in body) {
+                                onPinSaved(seed.id)
+                            } else onSaved()
                             onDismiss()
                         } catch (e: Exception) {
                             context.itemToast(itemErrorText(e, "保存失败"))
@@ -797,35 +827,54 @@ fun ItemFormDialog(
             )
         },
     ) {
-        if (!seed.compact) {
-            EpField("房子") {
-                PickerField(
-                    value = houseName,
-                    placeholder = "请选择房子",
-                    onClick = { if (houses.isNotEmpty()) showHousePick = true },
-                )
-            }
-            EpField("房间") {
-                PickerField(
-                    value = roomName,
-                    placeholder = "请选择房间",
-                    onClick = { if (roomOptions.isNotEmpty()) showRoomPick = true },
-                    onClear = if (roomId != null) ({ roomId = null; furnitureId = null }) else null,
-                )
-            }
-            EpField("家具") {
-                PickerField(
-                    value = furnName,
-                    placeholder = "请选择家具",
-                    onClick = { if (furnOptions.isNotEmpty()) showFurnPick = true },
-                    onClear = if (furnitureId != null) ({ furnitureId = null }) else null,
-                )
-            }
-        }
         EpField("物品名") {
-            EpInput(value = name, onValueChange = { name = it }, placeholder = "如：工具箱")
+            EpInput(value = name, onValueChange = { name = it.take(100) }, placeholder = "如：工具箱")
         }
-        if (!seed.compact) {
+        EpField("所在位置") {
+            PickerField(
+                value = target?.title.orEmpty(),
+                placeholder = "选择房间或家具",
+                onClick = { showDestinations = true },
+            )
+        }
+        EpField("收纳说明") {
+            EpInput(value = position, onValueChange = { position = it.take(50) }, placeholder = "如：最上层抽屉/台面/挂墙")
+        }
+        if (!atOriginal && seed.id != null) {
+            val previous = destinations.firstOrNull { it.key == (seed.furnitureId ?: seed.roomId?.let { room -> -room }) }
+            PlanNote("原位置 · ${previous?.title.orEmpty()}  ${seed.position}\n请核对位置说明。改放后需要重新标点。", true)
+        }
+        when {
+            source == "MANUAL" && canPin -> PlanNote("已手动标记位置", true)
+            pin != null -> PlanNote("原坐标待确认，仅显示已知房间或家具")
+            !canPin -> PlanNote("可先填写文字，绘制房间并摆好家具后再标点。")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (canPin) EpButton(if (source == "MANUAL") "调整标点" else "图上标点", { showPin = true })
+            if (pin != null) EpButton("清除标点", { pin = null; source = "NONE"; cleared = true })
+        }
+        EpField("可见范围") {
+            VisibilityPickerButton(value = visibility, onChange = { visibility = it })
+        }
+        if (needsAudience(visibility) && audienceCanShare) {
+            AudiencePicker(
+                selected = audienceSelected,
+                families = audienceFamilies,
+                onToggle = { familyId ->
+                    audienceSelected = if (familyId in audienceSelected) {
+                        audienceSelected - familyId
+                    } else {
+                        audienceSelected + familyId
+                    }
+                },
+            )
+        }
+        EpButton(
+            text = if (details) "收起详细资料  ▴" else "详细资料  ▾  图片、分类、数量与备注",
+            onClick = { details = !details },
+            kind = EpButtonKind.Text,
+        )
+        if (details) {
             EpField("物品图片") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (imageUrl.isNotBlank()) {
@@ -871,39 +920,29 @@ fun ItemFormDialog(
                     }
                 }
             }
-        }
-        EpField("类型") {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ITEM_TYPES.forEach { tp ->
-                    ChoiceChip(text = itemTypeLabel(tp), selected = type == tp, onClick = { type = tp })
+            EpField("类型") {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ITEM_TYPES.forEach { tp ->
+                        ChoiceChip(text = itemTypeLabel(tp), selected = type == tp, onClick = { type = tp })
+                    }
                 }
             }
-        }
-        EpField("位置") {
-            EpInput(value = position, onValueChange = { position = it }, placeholder = "如：最上层抽屉/台面/挂墙")
-        }
-        EpField("备注") {
-            EpInput(value = note, onValueChange = { note = it }, singleLine = false, minHeight = 64.dp, maxLines = 3)
-        }
-        EpField("可见范围") {
-            VisibilityPickerButton(value = visibility, onChange = { visibility = it })
-        }
-        if (needsAudience(visibility) && audienceCanShare) {
-            AudiencePicker(
-                selected = audienceSelected,
-                families = audienceFamilies,
-                onToggle = { familyId ->
-                    audienceSelected = if (familyId in audienceSelected) {
-                        audienceSelected - familyId
-                    } else {
-                        audienceSelected + familyId
-                    }
-                },
-            )
+            EpField("别名") { EpInput(value = aliases, onValueChange = { aliases = it.take(200) }, placeholder = "多个别名用逗号分隔") }
+            PlanNumber("数量", quantity) { quantity = it }
+            EpField("单位") { EpInput(value = unit, onValueChange = { unit = it.take(20) }, placeholder = "件、盒、把") }
+            if (type == "INGREDIENT" || stored.isNotBlank() || expiry.isNotBlank()) {
+                EpField("存放时间") { EpInput(stored, { stored = it.take(19) }, placeholder = "2026-01-01 09:00:00") }
+                PlanNumber("保质期", expiry) { expiry = it }
+                val units = listOf("DAY", "MONTH", "YEAR")
+                PlanOptions(listOf("天","月","年"), units.indexOf(expiryUnit ?: "DAY")) { expiryUnit = units[it] }
+            }
+            EpField("备注") {
+                EpInput(value = note, onValueChange = { note = it.take(500) }, singleLine = false, minHeight = 64.dp, maxLines = 3)
+            }
         }
         if (visibility.isNotBlank() && palette.isDark) {
             // 保持与浅色一致的底部留白
@@ -917,24 +956,30 @@ fun FurnItemEditDialog(
     item: FloorItem?,
     furnitureId: Long,
     floorPlan: FloorPlanData,
+    houses: List<House>,
+    rooms: List<Room>,
+    furnitures: List<Furniture>,
     onDismiss: () -> Unit,
+    onPinSaved: ((Long) -> Unit)? = null,
     onSaved: () -> Unit,
 ) {
     ItemFormDialog(
         seed = floorItemToSeed(item, furnitureId, floorPlan),
-        houses = emptyList(),
-        rooms = emptyList(),
-        furnitures = floorPlan.furnitures,
+        houses = houses,
+        rooms = rooms,
+        furnitures = furnitures,
         onDismiss = onDismiss,
+        onPinSaved = onPinSaved,
         onSaved = onSaved,
     )
 }
 
-// ---------- 批量编辑所属家具 ----------
+// ---------- 批量改放 ----------
 
 @Composable
 fun BatchFurnDialog(
-    selectedIds: List<Long>,
+    selected: List<ItemRow>,
+    houses: List<House>,
     furnitures: List<Furniture>,
     rooms: List<Room>,
     onDismiss: () -> Unit,
@@ -943,30 +988,33 @@ fun BatchFurnDialog(
     val env = LocalEnvironment.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val palette = LocalPalette.current
-    var furnitureId by remember { mutableStateOf<Long?>(null) }
+    val commands = LocalItemCommands.current
+    val expected = remember { commands.snapshot() }
+    val family = env.session.currentUserSnapshot()?.familyId
+    val choices = remember(houses,rooms,furnitures,selected,family) {
+        itemTargets(houses,rooms,furnitures,family).filter { d -> selected.all { d.accepts(it.familyId) } }
+    }
+    var key by remember { mutableStateOf<Long?>(null) }
+    var picked by remember { mutableStateOf(false) }
     var showPick by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    val labelOf = { f: Furniture ->
-        val rn = rooms.firstOrNull { it.id == f.roomId }?.name
-        if (f.roomId != null && rn != null) "${f.name}（$rn）" else "${f.name}（仓库）"
-    }
-    val currentLabel = furnitures.firstOrNull { it.id == furnitureId }?.let(labelOf).orEmpty()
-
+    val target = choices.firstOrNull { picked && it.key == key }
+    val cabinet = target?.cabinet?.id
+    val room = target?.room?.id
+    val affected = selected.filter { it.furnitureId != cabinet || (cabinet == null && it.roomId != room) }
+    val markers = affected.count { it.markSource == "MANUAL" }
     if (showPick) {
         ChoiceDialog(
-            title = "请选择家具",
-            options = furnitures.map { it.id as Long? to labelOf(it) },
-            selected = furnitureId,
+            title = "选择位置",
+            options = choices.map { it.key to it.title },
+            selected = key.takeIf { picked },
             onDismiss = { showPick = false },
-            onSelect = { furnitureId = it },
-            allowClear = true,
-            clearLabel = "留空（移出家具 / 解除归属）",
+            onSelect = { key = it; picked = true },
         )
     }
 
     EpDialog(
-        title = "编辑所属家具",
+        title = "批量改放",
         onDismiss = { if (!saving) onDismiss() },
         width = 420.dp,
         footer = {
@@ -978,10 +1026,14 @@ fun BatchFurnDialog(
                     saving = true
                     scope.launch {
                         try {
-                            env.api.put<Unit, ItemBatchPayload>(
-                                "/item/batch/furniture",
-                                ItemBatchPayload(ids = selectedIds, furnitureId = furnitureId),
-                            )
+                            if (selected.isEmpty() || selected.any { it.canEdit != 1 }) itemError("当前无法移放所选物品")
+                            if (target == null) itemError("请选择目标位置")
+                            if (!commands.ask("核对移动范围",
+                                    "移至 ${target.title}\n已选 ${selected.size} 件，${affected.size} 件更换归属，$markers 个标点会清除。\n原收纳说明保留。"
+                                )) return@launch
+                            commands.write("/item/locations", buildJsonObject {
+                                put("items", JsonArray(selected.map { locationChange(it,room,cabinet) }))
+                            }, target.room?.houseId, expected = expected, sources = selected.mapNotNull { it.houseId }.toSet())
                             context.itemToast("操作成功")
                             onApplied()
                             onDismiss()
@@ -995,23 +1047,18 @@ fun BatchFurnDialog(
                 kind = EpButtonKind.Primary,
                 dialog = true,
                 loading = saving,
+                enabled = !saving && target != null && affected.isNotEmpty(),
             )
         },
     ) {
-        EpField("家具") {
-            PickerField(
-                value = currentLabel,
-                placeholder = "请选择家具",
-                onClick = { showPick = true },
-                onClear = if (furnitureId != null) ({ furnitureId = null }) else null,
-            )
+        PlanNote("已选 ${selected.size} 件")
+        if (choices.isEmpty()) PlanNote("这些物品归属不同家庭，请分开移动。", true)
+        else EpField("目标位置") {
+            PickerField(value = target?.title.orEmpty(), placeholder = "选择房间、家具或暂无位置", onClick = { showPick = true })
         }
-        Text(
-            text = "选择家具后，所选物品将归入该家具；留空则移出家具（解除归属）",
-            color = palette.text2,
-            fontSize = 12.sp,
-            lineHeight = 19.sp,
-        )
+        if (target != null) {
+            PlanNote(if (affected.isEmpty()) "已全部放在这个位置" else "${affected.size} 件更换位置，$markers 个标点会清除，保留原文字。")
+        }
     }
 }
 
@@ -1028,21 +1075,36 @@ fun HouseShareDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val palette = LocalPalette.current
-    var candidates by remember { mutableStateOf<List<FamilySummary>>(emptyList()) }
-    var checked by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    var loading by remember { mutableStateOf(true) }
-    var saving by remember { mutableStateOf(false) }
+    val commands = LocalItemCommands.current
+    val expected = remember(house.id) { commands.snapshot() }
+    var candidates by remember(house.id) { mutableStateOf<List<FamilySummary>>(emptyList()) }
+    var original by remember(house.id) { mutableStateOf<List<HouseShare>>(emptyList()) }
+    var checked by remember(house.id) { mutableStateOf<Set<Long>>(emptySet()) }
+    var loading by remember(house.id) { mutableStateOf(true) }
+    var failed by remember(house.id) { mutableStateOf(false) }
+    var retry by remember(house.id) { mutableStateOf(0) }
+    var saving by remember(house.id) { mutableStateOf(false) }
+    val removed = original.filterNot { it.familyId in checked }
+    val canSave = !loading && !failed && !saving && checked != original.map { it.familyId }.toSet()
+    val revokeNames = removed.joinToString("、") { it.familyName?.takeIf(String::isNotBlank) ?: "家庭 ${it.familyId}" }
 
-    LaunchedEffect(house.id) {
+    LaunchedEffect(house.id, retry) {
         loading = true
+        failed = false
         try {
-            val currentFamilyId = env.session.currentUserSnapshot()?.familyId
-            val families = env.api.get<List<FamilySummary>>("/auth/families")
-            candidates = families.filter { it.familyId != currentFamilyId }
-            val shares = env.api.get<List<HouseShare>>("/item/house/${house.id}/shares")
-            checked = shares.map { it.familyId }.toSet()
+            val current = env.session.currentUserSnapshot()?.familyId
+            coroutineScope {
+                val families = async { env.api.get<List<FamilySummary>>("/auth/families") }
+                val shares = async { env.api.get<List<HouseShare>>("/item/house/${house.id}/shares") }
+                candidates = families.await().filterNot { it.familyId == current }
+                original = shares.await()
+            }
+            val allowed = candidates.map { it.familyId }.toSet()
+            checked = original.map { it.familyId }.toSet().intersect(allowed)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
-            candidates = emptyList()
+            failed = true
         } finally {
             loading = false
         }
@@ -1057,13 +1119,15 @@ fun HouseShareDialog(
             EpButton(
                 text = "确定",
                 onClick = {
-                    if (saving) return@EpButton
+                    if (!canSave) return@EpButton
                     saving = true
+                    val chosen = checked.sorted()
                     scope.launch {
                         try {
-                            env.api.put<Unit, HouseSharePayload>(
+                            if (removed.isNotEmpty() && !commands.ask("撤销房屋协作？", "以下家庭将不能再共同维护「${house.name}」：$revokeNames")) return@launch
+                            commands.write(
                                 "/item/house/${house.id}/shares",
-                                HouseSharePayload(familyIds = checked.toList()),
+                                HouseSharePayload(familyIds = chosen).itemFields(), house.id, expected = expected,
                             )
                             context.itemToast("操作成功")
                             onSaved()
@@ -1078,6 +1142,7 @@ fun HouseShareDialog(
                 kind = EpButtonKind.Primary,
                 dialog = true,
                 loading = saving,
+                enabled = canSave,
             )
         },
     ) {
@@ -1090,8 +1155,14 @@ fun HouseShareDialog(
             lineHeight = 21.sp,
             modifier = Modifier.padding(bottom = 14.dp),
         )
+        if (!loading && !failed && removed.isNotEmpty()) {
+            PlanNote("将撤销协作：$revokeNames", true)
+        }
         if (loading) {
             Text(text = "加载中...", color = palette.text2, fontSize = 13.sp)
+        } else if (failed) {
+            PlanNote("暂时无法读取共享清单，未更改任何授权。", true)
+            EpButton("重新读取", onClick = { retry++ })
         } else if (candidates.isEmpty()) {
             Text(text = "你还没有加入其他家庭，暂时没有可共享的对象", color = palette.text2, fontSize = 13.sp)
         } else {
@@ -1105,8 +1176,9 @@ fun HouseShareDialog(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
+                            .heightIn(min = 48.dp)
                             .epClickable {
-                                checked = if (on) checked - f.familyId else checked + f.familyId
+                                if (!saving) checked = if (on) checked - f.familyId else checked + f.familyId
                             }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1140,81 +1212,57 @@ fun HouseShareDialog(
 
 // ---------- AI 登记 ----------
 
-@Composable
-fun AiRegisterDialog(
-    text: String,
-    onTextChange: (String) -> Unit,
-    reply: String?,
-    putting: Boolean,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    EpDialog(
-        title = "AI 智能登记物品",
-        onDismiss = { if (!putting) onDismiss() },
-        width = 480.dp,
-        footer = {
-            EpButton(text = "取消", onClick = onDismiss, enabled = !putting, dialog = true, kind = EpButtonKind.Default)
-            EpButton(
-                text = "登记",
-                onClick = onConfirm,
-                enabled = !putting && text.isNotBlank(),
-                kind = EpButtonKind.Primary,
-                dialog = true,
-                loading = putting,
-            )
-        },
-    ) {
-        Text(
-            text = "用一句话描述物品和位置(如\"把剪刀放在厨房上层的抽屉里\");之前登记过的会自动更新位置,新物品则新增一条,登记后还能随时手动修正。",
-            color = palette.text2,
-            fontSize = 13.sp,
-            lineHeight = 21.sp,
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
-        EpInput(
-            value = text,
-            onValueChange = { onTextChange(it.take(200)) },
-            singleLine = false,
-            minHeight = 84.dp,
-            maxLines = 4,
-            maxLength = 200,
-            placeholder = "如:把剪刀放在厨房上层的抽屉里",
-        )
-        if (!reply.isNullOrBlank()) {
-            Text(
-                text = reply,
-                color = palette.text,
-                fontSize = 13.sp,
-                lineHeight = 20.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.card2)
-                    .border(1.dp, palette.border, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        }
-    }
-}
-
 // ---------- 家具下的物品管理 ----------
 
 @Composable
 fun FurnItemsDialog(
     furnitureId: Long,
     floorPlan: FloorPlanData,
+    houses: List<House>,
+    rooms: List<Room>,
+    furnitures: List<Furniture>,
+    nearbyIds: Set<Long>,
+    onShowPoint: ((Long) -> Unit)?,
     onDismiss: () -> Unit,
+    onPinSaved: ((Long) -> Unit)? = null,
     onSaved: () -> Unit,
 ) {
     val env = LocalEnvironment.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val commands = LocalItemCommands.current
     val palette = LocalPalette.current
     val furniture = floorPlan.furnitures.firstOrNull { it.id == furnitureId }
-    val items = floorPlan.items.filter { it.furnitureId == furnitureId }
+    val user = env.session.currentUserSnapshot()
+    val owners = houses.filter { it.shared }.map { it.id }.toSet()
+    val all = floorPlan.items.filter { it.furnitureId == furnitureId }
+    val editable = all.filter { row ->
+        canModifyHouseItem(
+            user?.id, user?.familyId, env.session.isOwner, row.familyId, row.createdBy,
+            row.visibility, floorPlan.houseId, owners,
+        )
+    }.mapTo(mutableSetOf()) { it.id }
+    var nearby by remember { mutableStateOf(nearbyIds.isNotEmpty()) }
+    var query by remember { mutableStateOf("") }
+    var multi by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var batch by remember { mutableStateOf(false) }
+    val items = all.filter { row ->
+        (!nearby || row.id in nearbyIds) && listOfNotNull(row.name,row.aliases,row.position,row.note)
+            .any { it.contains(query.trim(),ignoreCase = true) }
+    }
+    if (batch) {
+        val selected = all.filter { it.id in picked && it.id in editable }.map {
+            ItemRow(id = it.id, familyId = it.familyId, houseId = floorPlan.houseId,
+                roomId = furniture?.roomId, furnitureId = furnitureId, locationVersion = it.locationVersion,
+                markSource = it.markSource, canEdit = 1, name = it.name)
+        }
+        if (selected.isNotEmpty() && selected.size == picked.size) BatchFurnDialog(
+            selected, houses, furnitures, rooms,
+            onDismiss = { batch = false },
+            onApplied = { multi = false; picked = emptySet(); onSaved() },
+        ) else LaunchedEffect(Unit) { batch = false; picked = emptySet() }
+    }
     var showItemDialog by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<FloorItem?>(null) }
     var deletingItem by remember { mutableStateOf<FloorItem?>(null) }
@@ -1228,10 +1276,14 @@ fun FurnItemsDialog(
     if (showItemDialog) {
         FurnItemEditDialog(
             item = editingItem,
+            houses = houses,
+            rooms = rooms,
+            furnitures = furnitures,
             furnitureId = furnitureId,
             floorPlan = floorPlan,
             onDismiss = { showItemDialog = false; editingItem = null },
-            onSaved = { onSaved() },
+            onPinSaved = onPinSaved,
+            onSaved = onSaved,
         )
     }
     deletingItem?.let { target ->
@@ -1245,7 +1297,7 @@ fun FurnItemsDialog(
                 deletingBusy = true
                 scope.launch {
                     try {
-                        env.api.delete<Unit>("/item/${target.id}")
+                        commands.write("/item/${target.id}", buildJsonObject { put("expectedLocationVersion", target.locationVersion) }, floorPlan.houseId, "DELETE")
                         context.itemToast("操作成功")
                         deletingItem = null
                         onSaved()
@@ -1260,12 +1312,26 @@ fun FurnItemsDialog(
     }
 
     EpDialog(
-        title = if (furniture != null) "${furniture.name} - 物品" else "物品",
+        title = "${furniture?.name ?: "柜内物品"} · ${all.size} 件",
         onDismiss = onDismiss,
         width = 560.dp,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        if (all.isNotEmpty()) EpInput(query, { query = it }, placeholder = "搜索柜内物品", clearable = true)
+        if (nearby) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("附近标点 · ${items.size} 件", color = palette.text, modifier = Modifier.weight(1f))
+                EpButton("显示全部", { nearby = false }, kind = EpButtonKind.Text)
+            }
+        }
+        if (multi) {
+            val hidden = picked.size - items.count { it.id in picked }
+            PlanNote("已选 ${picked.size} 件" + if (hidden > 0) "，其中 $hidden 件被筛选隐藏" else "")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EpButton("退出多选", { multi = false; picked = emptySet() })
+                EpButton("批量改放", { batch = true }, enabled = picked.isNotEmpty(), kind = EpButtonKind.Primary)
+            }
+        } else Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1287,16 +1353,20 @@ fun FurnItemsDialog(
                 small = true,
                 enabled = furniture != null,
             )
+            if (editable.isNotEmpty()) EpButton("多选", { multi = true }, small = true)
         }
         if (items.isEmpty()) {
             Text(
-                text = "还没有物品，点右上角添加吧",
+                text = if (all.isEmpty()) "柜里还没有物品，可直接添加" else "没有匹配项",
                 color = palette.text2,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(vertical = 12.dp),
             )
         } else {
             items.forEach { it ->
+                val allowed = it.id in editable
+                val checked = it.id in picked
+                val exact = it.markSource == "MANUAL" && itemAnchor(it,furnitures,rooms)?.level == "point"
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1304,32 +1374,29 @@ fun FurnItemsDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (!it.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = AppConfig.fileUrl(it.imageUrl),
+                            contentDescription = it.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)),
+                        )
+                    }
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = it.name,
-                                color = palette.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            EpTag(text = itemTypeLabel(it.type), kind = EpTagKind.Default)
-                        }
-                        val sub = listOfNotNull(it.position?.takeIf { v -> v.isNotBlank() }, it.note?.takeIf { v -> v.isNotBlank() })
-                        if (sub.isNotEmpty()) {
-                            Text(
-                                text = sub.joinToString(" · "),
-                                color = palette.text2,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        Text(it.name, color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        val sub = listOfNotNull(it.position?.takeIf(String::isNotBlank), it.note?.takeIf(String::isNotBlank))
+                        if (sub.isNotEmpty()) Text(sub.joinToString(" · "), color = palette.text2, fontSize = 12.sp)
+                        if (exact && onShowPoint != null && !multi) {
+                            EpButton("查看标点", { onShowPoint(it.id) }, small = true, kind = EpButtonKind.Text)
                         }
                     }
-                    EpButton(text = "编辑", onClick = { editingItem = it; showItemDialog = true }, small = true, kind = EpButtonKind.Text)
-                    EpButton(text = "删除", onClick = { deletingItem = it }, small = true, kind = EpButtonKind.DangerText)
+                    if (!allowed) EpTag(text = "只读", kind = EpTagKind.Info)
+                    else if (multi) ChoiceChip(text = if (checked) "已选" else "选择", selected = checked,
+                        onClick = { picked = if (checked) picked-it.id else picked+it.id })
+                    else {
+                        EpButton(text = "编辑", onClick = { editingItem = it; showItemDialog = true }, small = true, kind = EpButtonKind.Text)
+                        EpButton(text = "删除", onClick = { deletingItem = it }, small = true, kind = EpButtonKind.DangerText)
+                    }
                 }
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.border))
             }
@@ -1363,14 +1430,9 @@ fun FurnItemsDialog(
                             savingFurn = true
                             scope.launch {
                                 try {
-                                    env.api.put<Unit, FurniturePayload>(
-                                        "/item/furniture/${furnitureId}",
-                                        FurniturePayload(
-                                            name = editName.trim(),
-                                            type = editType.trim().ifBlank { null },
-                                            note = editNote.trim().ifBlank { null },
-                                        ),
-                                    )
+                                    commands.write("/item/furniture/$furnitureId", FurniturePayload(
+                                        name = editName.trim(), type = editType.trim().ifBlank { null }, note = editNote.trim()
+                                    ).itemFields(), floorPlan.houseId)
                                     context.itemToast("操作成功")
                                     showFurnEdit = false
                                     onSaved()

@@ -22,6 +22,7 @@ public class House {
     private String name;
     private String address;
     private String floorPlans;
+    private Long planVersion;
     private Integer sortOrder;
     private Long createdBy;
     private LocalDateTime createdAt;

@@ -10,7 +10,7 @@ export const pickDefaultFloor = (floorPlans, extraFloors = []) => {
     try {
       const fp = JSON.parse(floorPlans)
       Object.keys(fp).forEach((k) => {
-        if (k !== 'floorOrder') set.add(Number(k))
+        if (/^-?\d+$/.test(k) && Number.isSafeInteger(Number(k))) set.add(Number(k))
       })
     } catch {}
   }

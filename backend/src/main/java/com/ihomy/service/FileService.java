@@ -53,6 +53,15 @@ public class FileService {
             "jpg", "jpeg", "png", "webp", "heic", "heif", "gif", "avif",
             "mp4", "mov", "m4v", "webm", "3gp", "m4a", "aac", "wav", "mp3", "ogg");
 
+    /** 物品照片和户型底图使用独立目录，避免未绑定时经通用图片权限读取。 */
+    public String uploadItemImage(MultipartFile file, Long familyId, Long userId) {
+        String ext = ItemMedia.extension(file);
+        String url = saveTo(file, UUID.randomUUID() + "." + ext, ItemMedia.DIRECTORY,
+                ItemMedia.folder(familyId, userId), null);
+        generateThumbIfImage(url, "image/" + ext);
+        return url;
+    }
+
     /** 步骤媒体按当前家庭分目录，不暴露原始文件名，也不进入通用音乐库。 */
     public String uploadRecipeMedia(MultipartFile file, Long familyId) {
         if (familyId == null) throw new BizException(ResultCode.FORBIDDEN);
@@ -502,7 +511,7 @@ public class FileService {
             String rel = url.substring(prefix.length()).replace('\\', '/').replaceFirst("^/+", "");
             Path source = root.resolve(rel).normalize();
             if (!source.startsWith(root) || !Files.exists(source)) return;
-            if (rel.startsWith("pictures/")) {
+            if (rel.startsWith("pictures/") || rel.startsWith(ItemMedia.DIRECTORY + "/")) {
                 try (var input = ImageIO.createImageInputStream(source.toFile())) {
                     PhotoThumbnail.Encoded preview = PhotoThumbnail.create(input);
                     if (preview == null) return;

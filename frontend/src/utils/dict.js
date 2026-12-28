@@ -83,3 +83,6 @@ export const moonPhaseText = (t, code) => {
   const msg = t(key)
   return msg === key ? '' : msg
 }
+
+export const ITEM_MARK_SOURCE = Object.freeze({ NONE: 'NONE', MANUAL: 'MANUAL' })
+export const ITEM_OPERATION_STATUS = Object.freeze({ PENDING: 'PENDING', SAVED: 'SAVED', UNDONE: 'UNDONE' })

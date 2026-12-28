@@ -50,6 +50,11 @@ public final class BackupTableSpec {
         return table == null || NEVER_DUMP.contains(table);
     }
 
+    /** 恢复到空库也需要业务表结构。请求回执和撤销快照仅在原实例有效。 */
+    public static boolean schemaOnly(String table) {
+        return "family_item_operation".equals(table);
+    }
+
     /** 某类备份是否包含该表;POLICY 由调用方传显式表清单,这里按全量处理 */
     public static boolean includeInDump(String table, BackupKind kind) {
         if (table == null || kind == null) return false;
@@ -67,6 +72,7 @@ public final class BackupTableSpec {
      */
     public static FamilyFilter familyFilter(String table, Set<String> columns) {
         if (table == null || columns == null) return null;
+        if (schemaOnly(table)) return new FamilyFilter("1 = 0", 0);
         if (NEVER_DUMP.contains(table) || FAMILY_GLOBAL_SKIP.contains(table)) return null;
         if (Set.of("sys_ai_conversation", "sys_ai_message", "sys_ai_action").contains(table)) return null;
         if ("sys_store_case".equals(table)) return null; // 举报身份、注销与监护审核不得随单家庭导出

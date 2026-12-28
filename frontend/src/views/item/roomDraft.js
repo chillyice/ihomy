@@ -1,11 +1,32 @@
-import { detectBoundary, samePt } from '@/utils/floorPlanGeom'
+import { detectBoundary, samePt, projectToSegment } from '@/utils/floorPlanGeom'
 import { polyArea } from './floorPlanCanvasUtil'
 
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 
+// 收集落点附近的可选目标。绘图时共墙只需一个坐标，选中时需要区分房间。
+export function nearbySnaps(raw, rooms, zoom, touch = false, selecting = false) {
+  const radius = (touch ? 18 : 12) / zoom
+  const corners = [],
+    edges = []
+  for (const { id, name, poly } of rooms) {
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i],
+        b = poly[(i + 1) % poly.length]
+      const dist = distance(raw, a)
+      if (dist < radius) corners.push({ id, name, kind: 'vertex', index: i, point: { ...a }, dist })
+      const hit = projectToSegment(raw, a, b)
+      if (hit.dist < radius && distance(a, b) > 0.001) {
+        edges.push({ id, name, kind: 'edge', index: i, point: hit.point, dist: hit.dist, at: distance(a, hit.point) / distance(a, b) })
+      }
+    }
+  }
+  const pool = (corners.length ? corners : edges).sort((a, b) => a.dist - b.dist)
+  return selecting ? pool : pool.filter((c, i) => pool.findIndex((other) => distance(other.point, c.point) < 0.001) === i)
+}
+
 // Screen-space tolerances keep snapping consistent across zoom levels.
-export function draftPoint(raw, points, rooms, zoom, snap) {
-  const radius = 10 / zoom
+export function draftPoint(raw, points, rooms, zoom, snap, touch = false) {
+  const radius = (touch ? 18 : 12) / zoom
   const first = points[0]
   if (points.length >= 3 && distance(first, raw) <= radius) return first
   if (!snap) return raw
@@ -47,7 +68,7 @@ export function validOutline(points) {
 }
 
 // Coordinates in metres relative to the bounding box's top-left corner.
-export function roomTemplate(w, h, cutW = 0, cutH = 0) {
+export function roomTemplate(w, h, cutW = 0, cutH = 0, corner = 'ne') {
   if (![w, h, cutW, cutH].every(Number.isFinite) || w <= 0 || h <= 0 || cutW < 0 || cutH < 0 || cutW >= w || cutH >= h || !!cutW !== !!cutH)
     return []
   const corners = cutW
@@ -65,7 +86,11 @@ export function roomTemplate(w, h, cutW = 0, cutH = 0) {
         [w, h],
         [0, h],
       ]
-  return corners.map(([x, y]) => ({ x, y }))
+  if (!cutW) return corners.map(([x, y]) => ({ x, y }))
+  return corners.map(([x, y]) => ({
+    x: corner.endsWith('w') ? w - x : x,
+    y: corner.startsWith('s') ? h - y : y,
+  }))
 }
 export function placeTemplate(points, origin, scale) {
   return points.map((p) => ({ x: origin.x + p.x * scale, y: origin.y + p.y * scale }))
@@ -83,7 +108,11 @@ export function isRectangle(poly) {
   })
 }
 
-export function resizeEdge(poly, index, length) {
+export function resizeEdge(poly, index, length, fixed = 'start') {
+  if (fixed === 'end') {
+    const reverse = [...poly].reverse()
+    return resizeEdge(reverse, (2 * poly.length - index - 2) % poly.length, length)
+  }
   const a = poly[index],
     b = poly[(index + 1) % poly.length]
   const len = distance(a, b)
@@ -97,4 +126,26 @@ export function resizeEdge(poly, index, length) {
 
 export function moveMatchingCorners(poly, moves) {
   return poly.map((p) => (moves.find(({ from }) => from === p) ?? moves.find(({ from }) => samePt(from, p)))?.to ?? p)
+}
+
+// An unfinished line may be collinear, but must not reverse or cross any committed segment.
+export function badSegment(points, p, closing = false) {
+  const b = points.at(-1),
+    a = points.at(-2)
+  if (!b) return -1
+  if (distance(p, b) < 0.01) return points.length - 1
+  if (a && Math.abs(cross(a, b, p)) < 1e-8 && (a.x - b.x) * (p.x - b.x) + (a.y - b.y) * (p.y - b.y) > 0) return points.length - 2
+  for (let i = closing ? 1 : 0; i < points.length - 2; i++) {
+    if (intersects(points[i], points[i + 1], b, p)) return i
+  }
+  return -1
+}
+
+export function nextVertex(origin, metres, degrees, scale) {
+  if (!origin || !Number.isFinite(metres) || metres <= 0 || !Number.isFinite(degrees)) return null
+  const rad = (degrees * Math.PI) / 180
+  return {
+    x: origin.x + Math.round(Math.cos(rad) * metres * scale * 1e6) / 1e6,
+    y: origin.y + Math.round(Math.sin(rad) * metres * scale * 1e6) / 1e6,
+  }
 }

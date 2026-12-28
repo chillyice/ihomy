@@ -8,6 +8,43 @@
       相册令牌只是地址。照片和实况短片同时验证照片、相册和家庭公开状态，自动封面沿用照片规则。
       保险箱 family_vault_item 刻意不进本 SQL:密码库文件一律需登录。
     -->
+    <!-- 登录亦须核对物品与底图。以当前家庭实时授权为准，缩略图复用原图判定。 -->
+    <select id="layoutMedia" resultType="int">
+        SELECT COALESCE(MIN(grant_level),0) FROM (
+            SELECT CASE
+                WHEN i.family_id = #{familyId} AND (i.visibility &lt;&gt; 'PRIVATE' OR i.created_by = #{userId}
+                    OR EXISTS (SELECT 1 FROM sys_user_role ur JOIN sys_role sr ON sr.id=ur.role_id
+                               WHERE ur.family_id=#{familyId} AND ur.user_id=#{userId} AND sr.role_code='OWNER')) THEN 2
+                WHEN (i.visibility &lt;&gt; 'PRIVATE' OR i.created_by = #{userId}) AND EXISTS (
+                    SELECT 1 FROM family_house_share s JOIN family_house h ON h.id=s.house_id
+                    WHERE s.house_id=r.house_id AND s.grantee_family_id=#{familyId} AND h.family_id=i.family_id) THEN 2
+                WHEN i.visibility IN ('CIRCLE','PUBLIC') AND EXISTS (
+                    SELECT 1 FROM content_audience a WHERE a.content_type='item' AND a.content_id=i.id
+                        AND a.target_type='FAMILY' AND a.target_id=#{familyId}) THEN 2
+                ELSE 1 END AS grant_level
+            FROM family_item i
+            LEFT JOIN family_furniture f ON f.id=i.furniture_id AND f.family_id=i.family_id
+            LEFT JOIN family_room r ON r.id=IF(i.furniture_id IS NULL,i.room_id,f.room_id) AND r.family_id=i.family_id
+            WHERE i.image_url=#{path}
+            <if test="stem != null">
+                OR i.image_url LIKE CONCAT(#{stem},'%')
+                    AND SUBSTRING_INDEX(i.image_url,'.',-1) != '' AND
+                    LEFT(i.image_url,CHAR_LENGTH(i.image_url)-CHAR_LENGTH(SUBSTRING_INDEX(i.image_url,'.',-1)))=#{stem}
+            </if>
+            UNION ALL
+            SELECT IF(h.family_id=#{familyId} OR EXISTS (SELECT 1 FROM family_house_share s
+                    WHERE s.house_id=h.id AND s.grantee_family_id=#{familyId}),2,1) AS grant_level
+            FROM family_house h
+            JOIN JSON_TABLE(IF(JSON_VALID(h.floor_plans),h.floor_plans,'{}'),'$.*'
+                 COLUMNS (url VARCHAR(500) PATH '$.imageUrl' NULL ON ERROR)) images ON images.url IS NOT NULL
+            WHERE JSON_CONTAINS_PATH(IF(JSON_VALID(h.floor_plans),h.floor_plans,'{}'),'one','$.*.imageUrl') = 1
+              AND (images.url=#{path}
+            <if test="stem != null">
+                OR LEFT(images.url,CHAR_LENGTH(images.url)-CHAR_LENGTH(SUBSTRING_INDEX(images.url,'.',-1)))=#{stem}
+            </if>)
+        ) restricted
+    </select>
+
     <select id="countPublicHits" resultType="int">
         SELECT COUNT(1) FROM (
             SELECT 1

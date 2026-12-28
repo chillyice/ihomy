@@ -8,14 +8,36 @@
     </div>
     <router-link v-else-if="!focusedSearch" to="/item?focus=search">{{ $t('windowTools.find') }}</router-link>
   </header>
+  <el-dialog
+    v-if="unknown"
+    :model-value="unknown"
+    :title="$t('windowTools.resultPending')"
+    width="min(420px,92vw)"
+    append-to-body
+    :close-on-click-modal="false"
+    :close-on-press-escape="false"
+    :show-close="false"
+  >
+    <p role="status">{{ $t(retry ? 'windowTools.uncertainHint' : 'windowTools.pendingPlan') }}</p>
+    <template #footer
+      ><el-button type="primary" :loading="!retry" @click="resumeWrite">{{ $t('windowTools.retryReceipt') }}</el-button></template
+    >
+  </el-dialog>
+  <div v-if="notice" role="alert" class="write-notice">
+    <span>{{ $t('windowTools.' + notice) }}</span>
+    <el-button type="primary" text @click="writes.reload(notice === 'confirmedOffline')">{{ $t('windowTools.reloadPlan') }}</el-button>
+  </div>
   <!-- 顶栏 -->
   <PageToolbar root-class="fp-topbar" :holder-margin="0" always>
     <el-select
-      v-if="!focusedSearch || mapOpen"
+      v-if="houses.length && !listMode && (!focusedSearch || mapOpen)"
       v-model="currentHouseId"
+      :filterable="houses.length > 8"
+      :aria-label="$t('item.pickHouse')"
+      :title="houseLabel(currentHouse)"
       :placeholder="$t('item.pickHouse')"
       class="fp-house"
-      :disabled="savingEdit || drawingRoom"
+      :disabled="savingEdit || drawingRoom || !!pendingFurniture"
       @change="onHouseChange"
     >
       <el-option v-for="h in houses" :key="h.id" :label="houseLabel(h)" :value="h.id" />
@@ -25,7 +47,7 @@
         v-if="floors.length > 1"
         :model-value="currentFloor"
         class="fp-level-picker"
-        :disabled="drawingRoom || savingEdit"
+        :disabled="drawingRoom || savingEdit || !!pendingFurniture"
         :aria-label="$t('windowTools.chooseFloor')"
         @change="switchFloor"
       >
@@ -34,7 +56,7 @@
       <span v-else class="current-level">{{ currentFloor }}F</span>
       <el-button
         class="edit-fit manage-levels"
-        :disabled="savingEdit || drawingRoom || !planReady"
+        :disabled="savingEdit || drawingRoom || !!pendingFurniture || !planReady"
         :title="$t('windowTools.manageFloors')"
         :aria-label="$t('windowTools.manageFloors')"
         @click="manageLevels = true"
@@ -45,8 +67,11 @@
       <el-button :title="$t('item.fitView')" :aria-label="$t('item.fitView')" class="edit-fit" @click="canvasRef?.fit()">
         <svg viewBox="0 0 24 24" class="fp-fit-ico"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
       </el-button>
-      <span v-if="savingEdit" class="save-state" role="status">{{ $t('windowTools.savingPlanShort') }}</span>
+      <span v-if="!notice && !reviewing && !unknown && (writes.busy.value || savedEdit)" class="save-state" role="status">{{
+        $t(writes.busy.value && !savedEdit ? 'windowTools.savingPlanShort' : 'windowTools.saved')
+      }}</span>
     </template>
+    <strong v-else-if="listMode" class="fp-list-label">{{ $t('windowTools.managePlaces') }}</strong>
     <el-input
       v-else
       ref="searchInput"
@@ -65,7 +90,7 @@
       $t('windowTools.find')
     }}</el-button>
     <el-button
-      v-if="mode !== 'edit'"
+      v-if="mode !== 'edit' && !listMode"
       class="fp-voice"
       :disabled="!userStore.isLoggedIn"
       :class="{ recording: voiceRecording }"
@@ -76,18 +101,27 @@
       <el-icon><Microphone /></el-icon>
     </el-button>
     <div class="fp-top-actions">
-      <el-button v-if="focusedSearch" @click="mapOpen ? navigateBack(router) : showMap()">{{
+      <el-button v-if="focusedSearch" @click="mapOpen ? returnResults() : showMap()">{{
         $t(mapOpen ? 'windowTools.backResults' : 'windowTools.browseMap')
       }}</el-button>
-      <el-button v-else-if="mode !== 'edit'" @click="listMode = !listMode">{{
-        listMode ? $t('item.done') : $t('item.listView')
+      <el-button v-else-if="mode !== 'edit' && userStore.isLoggedIn" @click="toggleList">{{
+        listMode ? $t('item.done') : $t(listOrigin ? 'windowTools.listReturn' : 'item.listView')
       }}</el-button>
       <el-button
         v-if="!focusedSearch && !listMode && houses.length && userStore.isLoggedIn"
         type="primary"
         class="fp-edit-btn"
         :aria-label="$t(mode === 'edit' ? 'item.done' : 'item.editFloorPlan')"
-        :disabled="savingEdit || (!planReady && mode !== 'edit')"
+        :disabled="savingEdit || (!planReady && mode !== 'edit') || !supported"
+        :title="
+          !planReady
+            ? failedPlan === planKey
+              ? $t('common.loadFailed')
+              : $t('common.loading')
+            : !supported
+              ? $t('windowTools.oldService')
+              : ''
+        "
         @click="toggleEdit"
       >
         <span class="edit-wide">{{ mode === 'edit' ? $t('item.done') : $t('item.editFloorPlan') }}</span
@@ -98,44 +132,113 @@
 
   <section
     v-if="focusedSearch"
+    ref="resultPane"
     class="card search-summary"
-    :class="{ 'showing-map': mapOpen && (!searched || mapped.length) && !searchBusy && !searchFailure }"
+    @scroll.passive="saveOffset"
+    :class="{ 'showing-map': mapOpen && (!searched || activeItem || locating) && !searchBusy && !searchFailure }"
     aria-live="polite"
   >
-    <strong
-      >{{ $t('item.searchResults') }}<template v-if="searchResults.length"> · {{ searchResults.length }}</template></strong
-    >
-    <p v-if="!userStore.isLoggedIn">{{ $t('item.guestEmpty') }}</p>
-    <p v-else-if="searchBusy">{{ $t(aiSearching ? 'item.aiSearching' : 'common.loading') }}</p>
-    <p v-else-if="searchFailure">
-      {{ $t('windowTools.searchFailed') }} <el-button text @click="onSearch">{{ $t('common.retry') }}</el-button>
+    <div class="summary-head">
+      <strong
+        >{{ $t('item.searchResults') }}<template v-if="searched"> · {{ visibleResults.length }}</template></strong
+      >
+      <span v-if="searchResults.length" class="fp-src-tag" :class="{ ai: searchSource === 'ai' }">{{
+        $t(searchSource === 'ai' ? 'item.aiFindTag' : 'item.keywordTag')
+      }}</span>
+    </div>
+    <p v-if="searchBusy">
+      {{ $t(aiSearching ? 'item.aiSearching' : 'common.loading') }}
+      <el-button v-if="aiSearching" text @click="stopSearch">{{ $t('windowTools.stopLooking') }}</el-button>
     </p>
-    <p v-else-if="!searchResults.length">{{ $t(searched ? 'item.noResults' : 'windowTools.query') }}</p>
-    <span v-if="searchResults.length" class="fp-src-tag" :class="{ ai: searchSource === 'ai' }">{{
-      $t(searchSource === 'ai' ? 'item.aiFindTag' : 'item.keywordTag')
-    }}</span>
-    <el-select v-if="locations.length > 1" v-model="locationKey" class="result-filter" :aria-label="$t('windowTools.filterLocation')">
-      <el-option value="all" :label="$t('windowTools.allLocations')" />
-      <el-option v-for="group in locations" :key="group.key" :value="group.key" :label="group.label + ' · ' + group.count" />
-    </el-select>
-    <article v-for="it in visibleResults" :key="it.id" :class="{ selected: activeId === it.id }">
-      <img v-if="it.image_url" :src="it.image_url" loading="lazy" alt="" />
-      <div>
-        <strong>{{ it.name }}</strong>
-        <p>{{ locationText(it) }}</p>
-        <b v-if="it.position">{{ it.position }}</b>
-        <p v-if="activeId === it.id && missingMarker">{{ $t('windowTools.noMarker') }}</p>
+    <p v-else-if="searchFailure">
+      {{ $t(semanticFailure ? 'windowTools.semanticOffline' : 'windowTools.searchFailed') }}
+      <el-button text @click="onSearch">{{ $t('common.retry') }}</el-button>
+    </p>
+    <div v-else-if="!searchResults.length" class="finder-empty">
+      <svg viewBox="0 0 96 76" width="92" aria-hidden="true">
+        <path d="M10 55V24L36 8L65 24V52H47V33H29V55ZM45 13V6H55V19" />
+        <path d="M8 63h40M61 35h9M65 31v8" />
+        <circle cx="67" cy="48" r="15" />
+        <path d="M78 59l11 11" />
+      </svg>
+      <p>{{ searched ? $t('windowTools.resultNone', { q: submitted }) : $t('windowTools.query') }}</p>
+      <el-button v-if="searched" type="primary" plain @click="openItem({ name: submitted.slice(0, 100) })">{{
+        $t('item.addItem')
+      }}</el-button>
+      <el-button text @click="openAiRegister">{{ $t('windowTools.registerWords') }}</el-button>
+    </div>
+    <template v-if="searchResults.length">
+      <div class="search-scopes" role="group" :aria-label="$t('windowTools.itemArea')">
+        <button
+          v-for="(label, filter) in { all: 'anyResult', house: 'thisHouse', unmarked: 'noPoint' }"
+          :key="filter"
+          :aria-pressed="searchArea === filter"
+          :disabled="filter === 'house' && !currentHouseId"
+          @click="filterArea(filter)"
+        >
+          {{ $t('windowTools.' + label) }}
+        </button>
       </div>
-      <el-button v-if="canLocate(it)" text type="primary" :aria-label="$t('windowTools.onMap') + ' ' + it.name" @click="showMap(it)">{{
-        $t('windowTools.onMap')
+      <el-select
+        v-if="locations.length"
+        :model-value="locationKey"
+        @change="filterGroup"
+        class="result-filter"
+        :aria-label="$t('windowTools.filterLocation')"
+      >
+        <el-option value="all" :label="$t('windowTools.allLocations')" />
+        <el-option v-for="group in locations" :key="group.key" :value="group.key" :label="group.label + ' · ' + group.count" />
+      </el-select>
+      <p v-if="!visibleResults.length">
+        {{ $t('windowTools.filterNone') }} <el-button text @click="filterArea('all')">{{ $t('windowTools.resetFilters') }}</el-button>
+      </p>
+    </template>
+    <article
+      v-for="it in visibleResults"
+      :key="it.id"
+      :data-result="it.id"
+      :class="{ selected: sameId(activeId, it.id) || sameId(pendingFocus, it.id) }"
+    >
+      <img
+        v-if="it.image_url && !brokenImages.has(it.id)"
+        :src="it.image_url"
+        @error="brokenImages.add(it.id)"
+        loading="lazy"
+        :alt="it.name"
+      />
+      <span v-else class="result-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="23"><path d="M3 7l9-4 9 4v11l-9 4-9-4ZM3 7l9 4 9-4m-9 4v11M7.5 5l9 4V13" /></svg>
+      </span>
+      <div>
+        <strong>{{ it.name }}</strong> <small class="accuracy">{{ $t('windowTools.' + levelCaption(it)) }}</small>
+        <b v-if="it.position">{{ it.position }}</b>
+        <p>{{ locationText(it) }}</p>
+        <p v-if="sameId(pendingFocus, it.id)">{{ $t('windowTools.resultPendingLocation') }}</p>
+        <p v-else-if="sameId(activeId, it.id) && missingMarker">{{ $t('windowTools.noMarker') }}</p>
+      </div>
+      <el-button text type="primary" :aria-label="resultAction(it) + ' ' + it.name" @click="openResult(it)">{{
+        resultAction(it)
       }}</el-button>
     </article>
+    <el-button v-if="searchResults.length && userStore.isLoggedIn" text class="result-register" @click="openAiRegister">{{
+      $t('windowTools.registerWords')
+    }}</el-button>
   </section>
   <div v-if="mapOpen && activeItem" class="card map-current" aria-live="polite">
     <el-button v-if="mapped.length > 1" circle :aria-label="$t('windowTools.prevItem')" @click="stepHit(-1)">‹</el-button>
     <div>
-      <strong>{{ activeItem.name }} · {{ mapped.indexOf(activeItem) + 1 }} / {{ mapped.length }}</strong>
-      <div>{{ fullPath(activeItem) }}</div>
+      <button
+        class="map-current-toggle"
+        :aria-expanded="!resultCompact"
+        :title="$t(resultCompact ? 'windowTools.resultExpand' : 'windowTools.resultCollapse')"
+        @click="resultCompact = !resultCompact"
+      >
+        <strong>{{ activeItem.name }}</strong> · {{ mapped.indexOf(activeItem) + 1 }} / {{ mapped.length }}
+        <span aria-hidden="true">{{ resultCompact ? '⌄' : '⌃' }}</span>
+      </button>
+      <div v-if="!resultCompact">
+        <b v-if="activeItem.position">{{ activeItem.position }} · </b>{{ locationText(activeItem) }}
+      </div>
       <small v-if="missingMarker">{{ $t('windowTools.noMarker') }}</small>
     </div>
     <el-button v-if="mapped.length > 1" circle :aria-label="$t('windowTools.nextItem')" @click="stepHit(1)">›</el-button>
@@ -177,15 +280,39 @@
         <svg viewBox="0 0 24 24" aria-hidden="true" :class="{ mirror: redo }"><path d="M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v2" /></svg>
       </button>
     </div>
+    <div v-if="!drawingRoom" class="extra-actions">
+      <button v-if="canRestoreShape && tool === 'select'" class="undo-reshape" @click="undoReshape">{{ $t(undoShapeLabel) }}</button>
+      <button v-if="tool !== 'select'" @click="selectTool('select')">{{ $t('windowTools.stopTool') }}</button>
+      <button v-else :aria-pressed="dimensions" class="dim-switch" @click="dimensions = !dimensions">
+        {{ $t('windowTools.dimensions') }}
+      </button>
+      <button v-if="tool === 'select'" class="snap-switch" :aria-pressed="snapDrawing" @click="snapDrawing = !snapDrawing">
+        {{ $t('windowTools.snapTool') }}
+      </button>
+      <button :aria-label="$t('windowTools.zoomOut')" @click="canvasRef?.zoomBy(1 / 1.2)">−</button>
+      <button :aria-label="$t('windowTools.zoomIn')" @click="canvasRef?.zoomBy(1.2)">+</button>
+      <button v-if="!pendingFurniture" class="drawer-switch" :aria-pressed="drawer" @click="toggleTools">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 12h16M9 8h6M9 16h6" /></svg>
+        {{ $t('windowTools.tools') }}
+      </button>
+    </div>
     <div v-if="drawingRoom" class="draft-info">
-      <span v-if="preset">{{ $t('windowTools.shapeHelp') }}</span>
+      <span v-if="canvasRef?.draftWarning" role="alert">{{ $t('windowTools.' + canvasRef.draftWarning) }}</span>
+      <span v-else-if="canvasRef?.rectFirst">{{ $t('windowTools.firstCorner') }}</span>
+      <span v-else-if="preset">{{ $t('windowTools.shapeHelp') }}</span>
       <span v-else-if="canvasRef?.draftError" role="alert">{{ $t('windowTools.invalidShape') }}</span>
       <span v-else-if="canvasRef?.measurements || canvasRef?.draftCount" class="draft-metrics">
         <span v-if="canvasRef.draftCount">{{ $t('windowTools.vertexCount', { n: canvasRef.draftCount }) }}</span>
         <b>{{ canvasRef.measurements }}</b>
       </span>
-      <span v-else>{{ $t(tool === 'draw-poly' ? 'windowTools.polyHelp' : 'windowTools.rectHelp') }}</span>
-      <button v-if="tool === 'draw-poly'" class="finish-shape" :disabled="!(canvasRef?.draftCount >= 3)" @click="canvasRef?.finishPoly()">
+      <span v-else>{{ $t(tool === 'draw-poly' ? 'windowTools.polyHelp' : 'windowTools.freeDraw') }}</span>
+      <button v-if="tool === 'draw-poly' && canvasRef?.draftCount" @click="segmentOpen = true">{{ $t('windowTools.segment') }}</button>
+      <button
+        v-if="tool === 'draw-poly'"
+        class="finish-shape"
+        :disabled="!(canvasRef?.draftCount >= 3) || !!canvasRef?.draftWarning"
+        @click="canvasRef?.finishPoly()"
+      >
         {{ $t('windowTools.closeShape') }}
       </button>
       <button :title="$t('windowTools.cancelDrawing')" :aria-label="$t('windowTools.cancelDrawing')" @click="selectTool('select')">
@@ -193,15 +320,21 @@
       </button>
     </div>
   </div>
+  <SegmentDialog v-model="segmentOpen" @add="(m, deg) => canvasRef?.addSegment(m, deg)" />
   <RoomSizeDialog v-model="sizeOpen" @choose="chooseTemplate" />
   <!-- 户型图主视图 -->
   <div
     v-if="!listMode"
     class="fp-main"
     :inert="savingEdit || floorTransition.phase === 'exit'"
-    :class="{ 'search-map-preview': focusedSearch && !mapOpen }"
+    :class="{
+      'search-map-preview': focusedSearch && !mapOpen,
+      'has-inspector': inspector || pendingFurniture,
+      'show-tools': drawer,
+      'editing-plan': mode === 'edit',
+    }"
   >
-    <!-- 空态(游客:只提示登录,不给「+ 新建」入口,免得点进一个存不下的表单) -->
+    <!-- 读取失败或尚未加载时，不引导重复创建房屋。 -->
     <div v-if="housesFailed || failedPlan === planKey" class="fp-empty fp-status" role="alert">
       <span>{{ $t('common.loadFailed') }}</span>
       <el-button type="primary" @click="housesFailed ? loadHouses() : loadFloorPlan()">{{ $t('common.retry') }}</el-button>
@@ -209,15 +342,16 @@
     <div v-else-if="housesLoading || (houses.length && !planReady)" class="fp-empty fp-status" role="status">
       {{ $t('common.loading') }}
     </div>
-    <div v-a11y-click v-else-if="!houses.length" class="fp-empty" @click="userStore.isLoggedIn && openHouse()">
-      <div v-if="userStore.isLoggedIn" class="fp-empty-plus">+</div>
-      <div class="fp-empty-text">{{ userStore.isGuest ? $t('item.guestEmpty') : $t('item.emptyFloorPlan') }}</div>
+    <div v-else-if="!houses.length" class="fp-empty fp-status">
+      <span class="fp-empty-text">{{ $t('windowTools.firstHouseHelp') }}</span>
+      <el-button type="primary" @click="openHouse()"><span aria-hidden="true">＋</span>{{ $t('windowTools.firstHouse') }}</el-button>
     </div>
 
     <template v-else>
       <!-- 编辑侧栏(酷家乐式) -->
-      <div v-if="mode === 'edit'" class="fp-sidebar" :inert="drawingRoom">
+      <div v-if="mode === 'edit'" class="fp-sidebar" :inert="drawingRoom || !!pendingFurniture">
         <div class="fp-side-tabs">
+          <button v-if="drawer" class="close-tools" :aria-label="$t('common.close')" @click="drawer = false">×</button>
           <div v-a11y-click :class="['fp-side-tab', { on: sidebarTab === 'rooms' }]" @click="sidebarTab = 'rooms'">
             {{ $t('item.rooms') }}
           </div>
@@ -226,13 +360,26 @@
           </div>
         </div>
         <div class="fp-side-body">
+          <div class="touch-helpers">
+            <button :aria-pressed="dimensions" @click="dimensions = !dimensions">{{ $t('windowTools.dimensions') }}</button>
+            <button v-if="tool === 'select'" class="snap-switch" :aria-pressed="snapDrawing" @click="snapDrawing = !snapDrawing">
+              {{ $t('windowTools.snapTool') }}
+            </button>
+            <button :aria-label="$t('windowTools.zoomOut')" @click="canvasRef?.zoomBy(1 / 1.2)">−</button>
+            <button :aria-label="$t('windowTools.zoomIn')" @click="canvasRef?.zoomBy(1.2)">+</button>
+          </div>
           <!-- 房间 tab -->
           <template v-if="sidebarTab === 'rooms'">
+            <el-button text type="primary" v-if="canRestoreShape" @click="undoReshape">{{ $t(undoShapeLabel) }}</el-button>
             <div class="fp-tool-hint">{{ $t(toolHintKey) }}</div>
             <div class="fp-tools">
               <!-- 裁剪:剪刀(与画布 hover 剪刀同款) -->
               <el-tooltip :content="$t('item.cutTip')" placement="top" :show-after="300">
-                <el-button :type="tool === 'cut' ? 'primary' : ''" class="fp-tool-ico" @click="tool = tool === 'cut' ? 'select' : 'cut'">
+                <el-button
+                  :type="tool === 'cut' ? 'primary' : ''"
+                  class="fp-tool-ico"
+                  @click="selectTool(tool === 'cut' ? 'select' : 'cut')"
+                >
                   <svg viewBox="0 0 24 24" class="fp-ico">
                     <circle cx="7" cy="19" r="2.8" />
                     <circle cx="17" cy="19" r="2.8" />
@@ -243,7 +390,11 @@
               </el-tooltip>
               <!-- 粘合:胶水瓶 -->
               <el-tooltip :content="$t('item.glueTip')" placement="top" :show-after="300">
-                <el-button :type="tool === 'glue' ? 'primary' : ''" class="fp-tool-ico" @click="tool = tool === 'glue' ? 'select' : 'glue'">
+                <el-button
+                  :type="tool === 'glue' ? 'primary' : ''"
+                  class="fp-tool-ico"
+                  @click="selectTool(tool === 'glue' ? 'select' : 'glue')"
+                >
                   <svg viewBox="0 0 24 24" class="fp-ico">
                     <rect x="9.7" y="2.5" width="4.6" height="3.6" rx="1" />
                     <path
@@ -270,7 +421,7 @@
                 <el-button
                   :type="tool === 'calibrate' ? 'primary' : ''"
                   class="fp-tool-ico"
-                  @click="tool = tool === 'calibrate' ? 'select' : 'calibrate'"
+                  @click="selectTool(tool === 'calibrate' ? 'select' : 'calibrate')"
                 >
                   <svg viewBox="0 0 24 24" class="fp-ico">
                     <line x1="5" y1="17.5" x2="19" y2="6.5" stroke-dasharray="3 2.4" />
@@ -287,7 +438,7 @@
                   <el-button
                     :type="tool === 'ruler' ? 'primary' : ''"
                     class="fp-tool-ico"
-                    @click="tool = tool === 'ruler' ? 'select' : 'ruler'"
+                    @click="selectTool(tool === 'ruler' ? 'select' : 'ruler')"
                   >
                     <svg viewBox="0 0 24 24" class="fp-ico">
                       <rect x="4" y="9" width="16" height="6" rx="1" />
@@ -331,7 +482,7 @@
                 <el-button
                   :type="tool === 'image' ? 'primary' : ''"
                   class="fp-tool-ico"
-                  @click="tool = tool === 'image' ? 'select' : 'image'"
+                  @click="selectTool(tool === 'image' ? 'select' : 'image')"
                 >
                   <svg viewBox="0 0 24 24" class="fp-ico">
                     <rect x="4.5" y="8" width="10" height="9" rx="2" />
@@ -342,7 +493,21 @@
             </div>
             <div v-if="floorPlan.imageUrl" class="fp-opacity-row">
               <span class="fp-opacity-label">{{ $t('item.floorPlanOpacity') }}</span>
-              <el-slider v-model="floorPlanOpacity" :min="0.1" :max="1" :step="0.05" size="small" @change="saveOpacity" />
+              <el-slider
+                :aria-label="$t('item.floorPlanOpacity')"
+                v-model="floorPlanOpacity"
+                :min="0.1"
+                :max="1"
+                :step="0.05"
+                size="small"
+                @change="saveOpacity"
+              />
+            </div>
+            <div v-if="floorPlan.imageUrl" class="image-tools">
+              <el-button text @click="patchLevel({ imageVisible: !imageVisible })">{{
+                $t(imageVisible ? 'windowTools.hideBg' : 'windowTools.showBg')
+              }}</el-button>
+              <el-button text type="danger" @click="removeImage">{{ $t('windowTools.removeBg') }}</el-button>
             </div>
             <!-- 已有房间列表 -->
             <template v-if="floorPlan.rooms.length">
@@ -358,18 +523,43 @@
                   }}</el-button>
                 </template>
               </div>
+              <el-select
+                v-if="roomSelectMode && floors.length > 1"
+                :model-value="null"
+                @change="moveRooms"
+                :disabled="!selectedRoomIds.length"
+                :placeholder="$t('windowTools.floorMove')"
+              >
+                <el-option v-for="level in floors.filter((f) => f !== currentFloor)" :key="level" :value="level" :label="level + 'F'" />
+              </el-select>
               <div v-for="r in floorPlan.rooms" :key="r.id" class="fp-side-row">
-                <!-- 常驻占位:多选模式切换时行高不变(非多选仅隐藏,保留空间) -->
-                <el-checkbox v-model="selectedRoomIds" :value="r.id" class="fp-side-check" :class="{ 'is-off': !roomSelectMode }" />
-                <span class="fp-side-name">{{ r.name }}</span>
-                <span class="fp-side-icons">
+                <el-checkbox
+                  v-if="roomSelectMode"
+                  :model-value="selectedRoomIds.includes(r.id)"
+                  :aria-label="r.name"
+                  class="fp-side-check"
+                  @change="(checked) => (selectedRoomIds = updateSelection(selectedRoomIds, r.id, checked))"
+                />
+                <button
+                  class="fp-side-name select-side"
+                  :title="r.name"
+                  :aria-pressed="roomSelectMode ? selectedRoomIds.includes(r.id) : chosenRoom?.id === r.id"
+                  :class="{ active: roomSelectMode ? selectedRoomIds.includes(r.id) : chosenRoom?.id === r.id }"
+                  @click="selectSideRoom(r)"
+                >
+                  {{ r.name }}
+                </button>
+                <el-button v-if="!roomSelectMode && unplacedRooms.includes(r)" text @click="drawExisting(r)">{{
+                  $t('windowTools.roomDraw')
+                }}</el-button>
+                <span v-if="!roomSelectMode" class="fp-side-icons">
                   <el-tooltip :content="$t('item.duplicate')" placement="top" :show-after="300">
                     <el-button size="small" text @click="onDuplicateRoom(r.id)"
                       ><el-icon><CopyDocument /></el-icon
                     ></el-button>
                   </el-tooltip>
                   <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
-                    <el-button size="small" text type="danger" @click="removeRoom({ id: r.id })"
+                    <el-button size="small" text type="danger" @click="removeRoom(r)"
                       ><el-icon><Delete /></el-icon
                     ></el-button>
                   </el-tooltip>
@@ -379,96 +569,61 @@
           </template>
           <!-- 家具 tab(家具库已合并进来) -->
           <template v-else-if="sidebarTab === 'furnitures'">
-            <el-button type="primary" size="small" class="fp-tool-btn" @click="openFurniture()">{{ $t('item.addFurniture') }}</el-button>
             <div class="fp-side-head">{{ $t('item.furnPresets') }}</div>
+            <div class="fp-tool-hint">{{ $t('windowTools.furnEg') }}</div>
             <div class="fp-presets">
-              <div v-for="p in furnPresets" :key="p.type" class="fp-preset" draggable="true" @dragstart="onPresetDragStart($event, p)">
-                <svg viewBox="0 0 24 24" class="fp-preset-ico">
+              <button
+                v-for="p in furnPresets"
+                :key="p.type"
+                class="fp-preset"
+                draggable="true"
+                @dragstart="onPresetDragStart($event, p)"
+                @click="beginPlace(p)"
+              >
+                <svg viewBox="0 0 24 24" class="fp-preset-ico" aria-hidden="true">
                   <component :is="pt.tag" v-for="(pt, i) in furnitureIcon(p.type)" :key="i" v-bind="pt.attrs" />
                 </svg>
-                <span class="fp-preset-name">{{ p.type }}</span>
-              </div>
+                <span class="fp-preset-name">{{ p.w ? presetName(p.type) : $t('windowTools.furnCustom') }}</span>
+                <small v-if="p.w">{{ p.w }}×{{ p.h }} cm</small>
+              </button>
             </div>
-
-            <div class="fp-side-head">{{ $t('item.placedFurniture') }}</div>
-            <div v-for="f in floorFurnitures" :key="f.id" class="fp-side-furn">
-              <div class="fp-side-row">
-                <svg viewBox="0 0 24 24" class="fp-side-furn-ico">
-                  <component :is="pt.tag" v-for="(pt, i) in furnitureIcon(f.type)" :key="i" v-bind="pt.attrs" />
-                </svg>
-                <el-input
-                  v-if="editingFurnId === f.id"
-                  v-model="editingFurnName"
-                  size="small"
-                  class="fp-side-rename"
-                  :ref="setFurnNameInput"
-                  @keyup.enter="commitEditFurnName"
-                  @blur="commitEditFurnName"
-                />
-                <span v-a11y-click v-else class="fp-side-name fp-side-name-editable" @click="startEditFurnName(f)">{{ f.name }}</span>
-                <span class="fp-side-icons">
-                  <el-tooltip :content="$t('common.edit')" placement="top" :show-after="300">
-                    <el-button size="small" text @click="openFurniture(f)"
-                      ><el-icon><Edit /></el-icon
-                    ></el-button>
-                  </el-tooltip>
-                  <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
-                    <el-button size="small" text type="danger" @click="unplaceFurniture(f)"
-                      ><el-icon><Delete /></el-icon
-                    ></el-button>
-                  </el-tooltip>
-                </span>
+            <el-input v-model="furnitureQuery" clearable :prefix-icon="Search" :placeholder="$t('windowTools.furnShow')" />
+            <template v-for="section in furnitureSections" :key="section.title">
+              <div v-if="section.rows.length || !section.drawn" class="fp-side-head">
+                {{ $t(section.title) }} · {{ section.rows.length }}
               </div>
-              <div class="fp-side-meta">
-                <span v-if="furnRoomName(f)" class="fp-side-room">{{ furnRoomName(f) }}</span>
-                <span v-if="f.note" class="fp-side-note">{{ f.note }}</span>
-                <span class="fp-side-count">{{ furnItemCount(f) }} {{ $t('item.itemsCount') }}</span>
+              <div
+                v-for="f in section.rows"
+                :key="f.id"
+                class="fp-side-furn"
+                :draggable="!section.drawn"
+                @dragstart="!section.drawn && onLibFurnDragStart($event, f)"
+              >
+                <div class="fp-side-row">
+                  <svg viewBox="0 0 24 24" class="fp-side-furn-ico" aria-hidden="true">
+                    <component :is="pt.tag" v-for="(pt, i) in furnitureIcon(f.type)" :key="i" v-bind="pt.attrs" />
+                  </svg>
+                  <button
+                    class="fp-side-name select-side"
+                    :class="{ active: chosenFurniture?.id === f.id }"
+                    :title="f.name"
+                    @click="section.drawn ? selectFurn(f) : beginPlace(f)"
+                  >
+                    {{ f.name }}
+                  </button>
+                  <el-button text :aria-label="$t('common.edit')" @click="openFurniture(f)"
+                    ><el-icon><Edit /></el-icon
+                  ></el-button>
+                </div>
+                <div class="fp-side-meta">
+                  <span class="fp-side-room">{{ furnRoomName(f) || presetName(f.type) }}</span>
+                  <button v-if="!section.drawn" class="place-entry" @click="beginPlace(f)">{{ $t('windowTools.furnPlace') }}</button>
+                  <span v-else-if="locked.includes(f.id)">{{ $t('windowTools.furnUnlock') }}</span>
+                  <span v-else class="fp-side-count">{{ furnItemCount(f) }} {{ $t('item.itemsCount') }}</span>
+                </div>
               </div>
-            </div>
-            <div v-if="!floorFurnitures.length" class="fp-tool-hint">{{ $t('item.emptyItems') }}</div>
-
-            <div class="fp-side-head">{{ $t('item.library') }}</div>
-            <div v-if="libraryFurnitures.length" class="desktop-hint fp-drag-hint">{{ $t('item.dragFurnHint') }}</div>
-            <div
-              v-for="f in libraryFurnitures"
-              :key="f.id"
-              class="fp-side-furn"
-              draggable="true"
-              @dragstart="onLibFurnDragStart($event, f)"
-            >
-              <div class="fp-side-row">
-                <svg viewBox="0 0 24 24" class="fp-side-furn-ico">
-                  <component :is="pt.tag" v-for="(pt, i) in furnitureIcon(f.type)" :key="i" v-bind="pt.attrs" />
-                </svg>
-                <el-input
-                  v-if="editingFurnId === f.id"
-                  v-model="editingFurnName"
-                  size="small"
-                  class="fp-side-rename"
-                  :ref="setFurnNameInput"
-                  @keyup.enter="commitEditFurnName"
-                  @blur="commitEditFurnName"
-                />
-                <span v-a11y-click v-else class="fp-side-name fp-side-name-editable" @click="startEditFurnName(f)">{{ f.name }}</span>
-                <span class="fp-side-icons">
-                  <el-tooltip :content="$t('common.edit')" placement="top" :show-after="300">
-                    <el-button size="small" text @click="openFurniture(f)"
-                      ><el-icon><Edit /></el-icon
-                    ></el-button>
-                  </el-tooltip>
-                  <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
-                    <el-button size="small" text type="danger" @click="removeFurniture(f)"
-                      ><el-icon><Delete /></el-icon
-                    ></el-button>
-                  </el-tooltip>
-                </span>
-              </div>
-              <div class="fp-side-meta">
-                <span v-if="f.note" class="fp-side-note">{{ f.note }}</span>
-                <span class="fp-side-count">{{ furnItemCount(f) }} {{ $t('item.itemsCount') }}</span>
-              </div>
-            </div>
-            <div v-if="!libraryFurnitures.length" class="fp-tool-hint">{{ $t('item.emptyItems') }}</div>
+            </template>
+            <el-button text type="primary" class="fp-tool-btn" @click="openFurniture()">{{ $t('item.addFurniture') }}</el-button>
           </template>
         </div>
       </div>
@@ -478,13 +633,13 @@
         ref="canvasRef"
         :mode="mode"
         :tool="tool"
-        :show-thumb="mode !== 'edit'"
+        :show-thumb="mode !== 'edit' && !focusedSearch"
         :snap-drawing="snapDrawing"
         :preset="preset"
         :rooms="floorPlan.rooms"
         :furnitures="floorDesigned ? floorPlan.furnitures : []"
         :items="floorDesigned ? floorPlan.items : []"
-        :image-url="floorPlan.imageUrl"
+        :image-url="imageVisible ? floorPlan.imageUrl : null"
         :opacity="floorPlanOpacity"
         :highlight-item-ids="highlightItemIds"
         :selected-furniture-id="selectedFurnitureId"
@@ -492,17 +647,23 @@
         :image-transform="floorPlanImg"
         :fit-key="fitKey"
         :rulers="currentRulers"
-        @save-room="onSaveRoomGeometry"
-        @save-rooms="onSaveRoomsBatch"
+        :selection="selection"
+        :isolated="isolated"
+        :dimensions="dimensions"
+        :locked="locked"
+        :room-preview="roomPreview"
+        :placement="placement"
+        @point-at="placePoint"
+        @pick="pick"
+        @transform-room="transform"
         @save-furniture="onSaveFurnitureGeometry"
-        @save-item="onSaveItemPlace"
+        @open-pins="(id, ids) => furnItemsDialogRef?.open(id, ids)"
         @create-room="onCreateRoom"
         @create-furniture="onCreateFurniture"
         @select-furniture="onSelectFurniture"
         @edit-furniture-items="onEditFurnitureItems"
         @calibrate="onCalibrate"
         @calibrate-confirm="onCalibrateConfirm"
-        @edit-edge="onEditEdge"
         @delete-furniture="(id) => unplaceFurniture({ id })"
         @rename-room="onRenameRoom"
         @rename-furniture="onRenameFurniture"
@@ -514,6 +675,51 @@
         :floor-transition="floorTransition"
       />
 
+      <FurnitureInspector
+        v-if="pendingFurniture || (inspector && chosenFurniture)"
+        v-model:draft="pendingFurniture"
+        :key="pendingFurniture ? 'place' : chosenFurniture?.id"
+        :furn="chosenFurniture"
+        :room="floorPlan.rooms.find((r) => r.id === chosenFurniture?.roomId)"
+        :scale="scale"
+        :floors="floors"
+        :floor="currentFloor"
+        :placement="placement"
+        :types="furnitureTypes"
+        :preset-name="presetName"
+        :count="chosenFurniture ? furnItemCount(chosenFurniture) : 0"
+        :locked="locked.includes(chosenFurniture?.id)"
+        @adjust="beginPlace(chosenFurniture)"
+        @nudge="nudgeFurniture"
+        @level="moveToFloor"
+        @confirm="confirmPlace"
+        @close="pendingFurniture ? finishPlace() : pick(null)"
+        @lock="toggleLock(chosenFurniture.id)"
+        @contents="onEditFurnitureItems(chosenFurniture.id)"
+        @edit="openFurniture(chosenFurniture)"
+        @record="recordHere(chosenFurniture.roomId, chosenFurniture.id)"
+        @unplace="unplaceFurniture(chosenFurniture)"
+        @remove="removeFurniture(chosenFurniture)"
+      />
+      <RoomInspector
+        v-if="inspector && chosenRoom"
+        :key="chosenRoom.id"
+        :room="chosenRoom"
+        :selected="selection"
+        :scale="scale"
+        :rooms="floorPlan.rooms"
+        :furnitures="floorPlan.furnitures"
+        v-model:isolated="isolated"
+        @pick="pick"
+        @transform="transform"
+        @preview="roomPreview = $event"
+        @nudge="moveRoom"
+        @again="selectTool('draw-rect')"
+        @rename="openRoom(chosenRoom)"
+        @copy="onDuplicateRoom(chosenRoom.id)"
+        @clear="clearOutline(chosenRoom)"
+        @record="recordHere(chosenRoom.id)"
+      />
       <!-- 空楼层/未设计引导:无房间,或只录了房间数据还没画户型图(有底图或任一房间有形状才算已设计) -->
       <div
         v-a11y-click
@@ -568,9 +774,15 @@
           :key="it.id"
           class="fp-result"
           :class="{ on: activeId === it.id }"
-          @click="locateItem(it)"
+          @click="openResult(it)"
         >
-          <img v-if="it.image_url" :src="it.image_url" class="fp-result-ava" :alt="it.name || ''" />
+          <img
+            v-if="it.image_url && !brokenImages.has(it.id)"
+            :src="it.image_url"
+            @error="brokenImages.add(it.id)"
+            class="fp-result-ava"
+            :alt="it.name || ''"
+          />
           <div class="fp-result-text">
             <span class="fp-result-name">{{ it.name }}</span>
             <span class="fp-result-path">{{ fullPath(it) }}</span>
@@ -578,10 +790,13 @@
         </div>
       </div>
       <div v-else-if="!focusedSearch && searchFailure" class="fp-results fp-search-hint">
-        {{ $t('windowTools.searchFailed') }} <el-button text @click="onSearch">{{ $t('common.retry') }}</el-button>
+        {{ $t(semanticFailure ? 'windowTools.semanticOffline' : 'windowTools.searchFailed') }}
+        <el-button text @click="onSearch">{{ $t('common.retry') }}</el-button>
       </div>
       <!-- 关键词无命中 → AI 语义找物兜底(俗称/别名/自然语言) -->
-      <div v-else-if="!focusedSearch && aiSearching" class="fp-results fp-search-hint">✨ {{ $t('item.aiSearching') }}</div>
+      <div v-else-if="!focusedSearch && aiSearching" class="fp-results fp-search-hint">
+        {{ $t('item.aiSearching') }} <el-button text @click="stopSearch">{{ $t('windowTools.stopLooking') }}</el-button>
+      </div>
       <div v-else-if="!focusedSearch && searched" class="fp-results fp-search-hint">{{ $t('item.noResults') }}</div>
     </template>
   </div>
@@ -647,57 +862,130 @@
       </div>
     </div>
     <template #footer>
-      <el-button class="level-new" :loading="levelBusy" @click="changeLevel(addFloor)">+ {{ $t('windowTools.newFloor') }}</el-button>
+      <el-input-number
+        v-model="newFloor"
+        :aria-label="$t('windowTools.floorToAdd')"
+        :controls="false"
+        :precision="0"
+        style="width: 72px; margin-right: 6px"
+      /><el-button class="level-new" :loading="levelBusy" @click="changeLevel(addFloor)">+ {{ $t('windowTools.newFloor') }}</el-button>
       <el-button type="primary" :disabled="levelBusy" @click="manageLevels = false">{{ $t('item.done') }}</el-button>
     </template>
   </el-dialog>
-  <AiRegisterDialog
-    v-model="aiDlg"
-    v-model:text="aiText"
-    :reply="aiReply"
-    :putting="aiPutting"
-    :recording="voiceRecording"
-    :processing="voiceProcessing"
-    @voice="toggleVoicePut"
-    @confirm="confirmAiPut"
-  />
-  <ItemFormDialog ref="itemDialogRef" :houses="houses" :rooms="rooms" :furnitures="furnitures" :item-types="itemTypes" @saved="loadItems" />
-  <BatchFurnDialog ref="batchFurnDialogRef" :selected-ids="selectedIds" :furnitures="furnitures" :rooms="rooms" @applied="onBatchApplied" />
-  <RoomReshapeDialog
-    v-if="reshapeDraft"
-    :draft="reshapeDraft"
-    :busy="reshaping"
-    :scale="floorPlan.scale || 100"
-    @cancel="reshapeDraft = null"
-    @confirm="saveReshape"
-  />
-  <RoomDialog
-    ref="roomDialogRef"
-    :rooms="[...rooms, ...floorPlan.rooms]"
-    :houses="houses"
-    :scale="floorPlan.scale || 100"
-    :unplaced="unplacedRooms"
-    @saved="onRoomSaved"
-    @resume="resumeDrawing"
-  />
-  <FurDialog ref="furDialogRef" :rooms="rooms" :furniture-types="furnitureTypes" @saved="onFurSaved" />
-  <FurnItemsDialog ref="furnItemsDialogRef" :floor-plan="floorPlan" :item-types="itemTypes" @saved="loadFloorPlan" />
-  <HouseDialog ref="houseDialogRef" @saved="loadHouses" />
+  <div :key="contextEpoch" class="dialog-host">
+    <AiRegisterDialog
+      v-model="aiDlg"
+      v-model:text="aiText"
+      :houses="houses"
+      :rooms="rooms"
+      :furnitures="furnitures"
+      :recording="voiceRecording"
+      :processing="voiceProcessing"
+      @voice="toggleVoicePut"
+      @manual="openItem"
+      @saved="history.clear()"
+    />
+    <el-dialog :model-value="!!viewing" append-to-body :title="viewing?.name" width="min(94vw,420px)" @close="viewing = null">
+      <template v-if="viewing">
+        <img
+          v-if="viewing.image_url && !brokenImages.has(viewing.id)"
+          class="record-photo"
+          :src="viewing.image_url"
+          :alt="viewing.name"
+          @error="brokenImages.add(viewing.id)"
+        />
+        <p>
+          <strong>{{ viewing.position || $t('windowTools.itemNoText') }}</strong>
+        </p>
+        <p>{{ locationText(viewing) }}</p>
+        <p v-if="viewing.aliases">{{ $t('windowTools.otherNames') }} · {{ viewing.aliases }}</p>
+        <p v-if="viewing.note" class="record-note">{{ viewing.note }}</p>
+        <el-button v-if="canEditItem(viewing)" type="primary" @click="editRecord">{{ $t('windowTools.fixPlace') }}</el-button>
+        <span v-else>{{ $t('windowTools.readItem') }}</span>
+      </template>
+    </el-dialog>
+    <!-- 全局弹窗共用层级。柜内清单需先挂载，后续表单和标点窗依次在其上层。 -->
+    <FurnItemsDialog
+      ref="furnItemsDialogRef"
+      :floor-plan="floorPlan"
+      :allow-focus="mode === 'view' && !focusedSearch"
+      @focus="showCabinetSpot"
+      @add="(cabinet) => recordHere(cabinet.roomId, cabinet.id)"
+      @edit="openItem"
+      @edit-cabinet="openFurniture"
+      @batch="batchInCabinet"
+      @remove="removeItem"
+    />
+    <PlanImageDialog ref="importRef" :name="currentHouse?.name" :floor="currentFloor" @uploaded="setBackground" />
+    <ItemFormDialog
+      ref="itemDialogRef"
+      :houses="houses"
+      :rooms="rooms"
+      :furnitures="furnitures"
+      :item-types="itemTypes"
+      @saved="onItemSaved"
+    />
+    <BatchFurnDialog ref="batchFurnDialogRef" :houses="houses" :furnitures="furnitures" :rooms="rooms" @applied="onBatchApplied" />
+    <RoomReshapeDialog
+      v-if="reshapeDraft"
+      :draft="reshapeDraft"
+      :busy="reshaping"
+      :scale="floorPlan.scale || 100"
+      @cancel="reshapeDraft = null"
+      @confirm="saveReshape"
+    />
+    <RoomDialog
+      ref="roomDialogRef"
+      :rooms="[...rooms, ...floorPlan.rooms]"
+      :houses="houses"
+      :scale="floorPlan.scale || 100"
+      :unplaced="unplacedRooms"
+      @saved="onRoomSaved"
+      @resume="resumeDrawing"
+    />
+    <FurDialog ref="furDialogRef" :rooms="rooms" :houses="houses" :furniture-types="furnitureTypes" @saved="onFurSaved" />
+    <HouseDialog ref="houseDialogRef" />
+    <HouseShareDialog ref="shareDialogRef" />
+  </div>
 </template>
 
 <script setup>
-import { validOutline, isRectangle, resizeEdge, moveMatchingCorners } from '../roomDraft'
+import { validOutline } from '../roomDraft'
+import { polysOverlap, polyArea, insideOrOn } from '../floorPlanCanvasUtil'
+import { outlineOf, placed, centerOf, fitsRoom } from '../planEdit'
+import FurnitureInspector from '../FurnitureInspector.vue'
+import { useFurnishing, furnPresets } from '../useFurnishing'
+import { useRoomEditor } from '../useRoomEditor'
+import { provideItemWrites, responseCode, describePlanImpact } from '../itemWrites'
+import RoomInspector from '../RoomInspector.vue'
+import SegmentDialog from '../dialogs/SegmentDialog.vue'
 import RoomSizeDialog from '../dialogs/RoomSizeDialog.vue'
-import { planPayload, usePlanHistory } from '../usePlanHistory'
-import { placePath, groupLocations, hasFloor } from '../itemLocation'
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { followsPlanRevision, planPayload, usePlanHistory } from '../usePlanHistory'
+import {
+  placePath,
+  filterMatches,
+  locationFilters,
+  levelOf,
+  levelCaption,
+  levelAction,
+  canSeePlan,
+  orderMatches,
+  sameId,
+  canEditItem,
+  normalizedItem,
+  isManual,
+  updateSelection,
+} from '../itemLocation'
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, inject } from 'vue'
+import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { navigateBack } from '@/utils/appBack'
+import { useAppBack } from '@/composables/useAppBack'
 import { useItemSearchStore } from '@/stores/itemSearch'
 import { useThemeStore } from '@/stores/theme'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowUp, ArrowDown, Search, CopyDocument, Delete, Edit, Microphone } from '@element-plus/icons-vue'
-import { itemApi, fileApi, aiApi } from '@/api'
+import PlanImageDialog from '../dialogs/PlanImageDialog.vue'
+import { itemApi, aiApi } from '@/api'
 import { useI18n } from 'vue-i18n'
 import { furnitureIcon } from '@/utils/furnitureIcon'
 import { splitPoly, mergePolys, pickDefaultFloor } from '@/utils/floorPlanGeom'
@@ -713,6 +1001,7 @@ import RoomDialog from '../dialogs/RoomDialog.vue'
 import FurDialog from '../dialogs/FurDialog.vue'
 import FurnItemsDialog from '../dialogs/FurnItemsDialog.vue'
 import HouseDialog from '../dialogs/HouseDialog.vue'
+import HouseShareDialog from '../dialogs/HouseShareDialog.vue'
 
 const props = defineProps({
   tab: { type: String, default: 'houses' },
@@ -721,22 +1010,17 @@ const props = defineProps({
   roomHouseFilter: { type: [Number, String], default: null },
 })
 const listMode = defineModel('listMode', { default: false })
+const listOrigin = ref(false)
+function toggleList() {
+  if (!listMode.value) clearSearch()
+  listOrigin.value = false
+  listMode.value = !listMode.value
+}
 
 const { t, locale } = useI18n()
 const userStore = useUserStore()
 const itemTypes = ['KITCHENWARE', 'INGREDIENT', 'DAILY', 'CLOTHES', 'TOOL', 'OTHER']
 const furnitureTypes = ['衣柜', '床', '冰箱', '书桌', '沙发', '茶几', '柜子', '餐桌', '书架', '其他']
-// 预设家具(画布 px,默认 100px/m):拖入画布自动关联房间、按类型序号命名
-const furnPresets = [
-  { type: '衣柜', w: 120, h: 60 },
-  { type: '床', w: 150, h: 200 },
-  { type: '书桌', w: 120, h: 60 },
-  { type: '餐桌', w: 140, h: 80 },
-  { type: '沙发', w: 180, h: 90 },
-  { type: '茶几', w: 90, h: 50 },
-  { type: '冰箱', w: 70, h: 70 },
-  { type: '柜子', w: 80, h: 40 },
-]
 
 // ---- 户型图状态 ----
 const mode = ref('view') // view | edit
@@ -803,10 +1087,15 @@ const rooms = ref([])
 const furnitures = ref([])
 // 物品多选 + 批量设置所属家具
 const selectMode = ref(false)
-const selectedIds = ref([])
+const pickedRows = ref(new Map())
+const selectedIds = computed(() => [...pickedRows.value.keys()])
 // 房间批量编辑
 const roomSelectMode = ref(false)
 const selectedRoomIds = ref([])
+watch([mode, planKey, sidebarTab], () => {
+  roomSelectMode.value = false
+  selectedRoomIds.value = []
+})
 
 const itemDialogRef = ref(null)
 const batchFurnDialogRef = ref(null)
@@ -814,46 +1103,94 @@ const roomDialogRef = ref(null)
 const furDialogRef = ref(null)
 const furnItemsDialogRef = ref(null)
 const houseDialogRef = ref(null)
+const shareDialogRef = ref(null)
 
-const editingFurnId = ref(null) // 侧栏家具名内联编辑中的家具 id
-const editingFurnName = ref('')
-let furnNameInput = null
-const setFurnNameInput = (el) => {
-  furnNameInput = el
-}
-
-const locationKey = ref('all')
-const activeId = ref(null)
-const missingMarker = ref(false)
+const locationKey = ref('all'),
+  searchArea = ref('all')
+const activeId = ref(null),
+  pendingFocus = ref(null),
+  resultPane = ref(null),
+  resultCompact = ref(false)
+const brokenImages = ref(new Set()),
+  viewing = ref(null),
+  missingMarker = ref(false)
+const locating = computed(() => pendingFocus.value != null)
 const locationText = (it) => placePath(it) || t('windowTools.noLocation')
-const fullPath = (it) => [placePath(it), it.position].filter(Boolean).join(' › ') || t('windowTools.noLocation')
-const locations = computed(() => groupLocations(searchResults.value, t('windowTools.noLocation')))
-const visibleResults = computed(() => locations.value.find((g) => g.key === locationKey.value)?.items ?? searchResults.value)
-const canLocate = (it) => hasFloor(it) && houses.value.some((h) => Number(h.id) === Number(it.house_id))
+const fullPath = (it) => [it.position, placePath(it)].filter(Boolean).join(' · ') || t('windowTools.noLocation')
+const filteredResults = computed(() => filterMatches(searchResults.value, searchArea.value, currentHouseId.value))
+const locations = computed(() => locationFilters(filteredResults.value, t('windowTools.noLocation')))
+const visibleResults = computed(() => locations.value.find((g) => g.key === locationKey.value)?.items ?? filteredResults.value)
+const canLocate = (it) => canSeePlan(it) && levelOf(it) !== 'text' && houses.value.some((h) => sameId(h.id, it.house_id))
 const mapped = computed(() => visibleResults.value.filter(canLocate))
-const activeItem = computed(() => mapped.value.find((it) => it.id === activeId.value))
-const stepHit = (delta) =>
-  showMap(mapped.value[(mapped.value.indexOf(activeItem.value) + delta + mapped.value.length) % mapped.value.length])
-const highlightItemIds = computed(() => (activeItem.value ? [activeId.value] : visibleResults.value.map((it) => it.id)))
+const activeItem = computed(() => mapped.value.find((it) => sameId(it.id, activeId.value)))
+const cabinetSpot = ref(null)
+const highlightItemIds = computed(() => (cabinetSpot.value != null ? [cabinetSpot.value] : activeItem.value ? [activeItem.value.id] : []))
+watch(
+  [planKey, mode, floorPlan, searchResults, selectedFurnitureId],
+  () => {
+    cabinetSpot.value = null
+  },
+  { flush: 'sync' },
+)
+const resultAction = (it) => t('windowTools.' + (canLocate(it) ? levelAction(it) : 'readNote'))
+const openResult = (it) => {
+  if (canLocate(it)) return focusedSearch.value ? showMap(it) : locateItem(it)
+  viewing.value = it
+}
+function editRecord() {
+  const item = viewing.value
+  viewing.value = null
+  openItem(item)
+}
+function stepHit(delta) {
+  if (!mapped.value.length) return
+  const i = mapped.value.indexOf(activeItem.value)
+  return showMap(mapped.value[(i + delta + mapped.value.length) % mapped.value.length])
+}
+function saveOffset() {
+  if (focusedSearch.value && resultPane.value && !searchBusy.value && !mapOpen.value) searchMemory.offset = resultPane.value.scrollTop
+}
+function restoreOffset() {
+  const pane = resultPane.value
+  if (pane && !mapOpen.value) pane.scrollTop = searchMemory.offset || 0
+}
+function filterArea(value) {
+  searchArea.value = value
+  searchMemory.area = value
+  filterGroup('all')
+}
+function filterGroup(value) {
+  locationKey.value = value
+  searchMemory.group = value
+  searchMemory.selection = null
+  searchMemory.offset = 0
+  clearFocus()
+  if (mapOpen.value && mapped.value.length) locateItem(mapped.value[0])
+}
+let focusSeq = 0
+function clearFocus() {
+  ++focusSeq
+  activeId.value = null
+  pendingFocus.value = null
+  selectedFurnitureId.value = null
+  viewing.value = null
+  missingMarker.value = false
+}
 watch(
   planKey,
   () => {
     activeId.value = null
+    selectedFurnitureId.value = null
   },
   { flush: 'sync' },
 )
-watch(locationKey, () => {
-  activeId.value = null
-  searchMemory.selection = null
-})
 
-const floorFurnitures = computed(() => floorPlan.value.furnitures)
 const libraryFurnitures = computed(() => furnitures.value.filter((f) => !f.roomId))
 // 家具当前所在房间名 / 存放物品数(侧栏家具列表展示)
-const furnRoomName = (f) => floorPlan.value.rooms.find((r) => Number(r.id) === Number(f.roomId))?.name || ''
-const furnItemCount = (f) => floorPlan.value.items.filter((it) => Number(it.furnitureId) === Number(f.id)).length
+const furnRoomName = (f) => floorPlan.value.rooms.find((r) => sameId(r.id, f.roomId))?.name || ''
+const furnItemCount = (f) => floorPlan.value.items.filter((it) => sameId(it.furnitureId, f.id)).length
 const unplacedRooms = computed(() => floorPlan.value.rooms.filter((r) => !r.geometry || r.geometry.trim() === '[]'))
-const currentHouse = computed(() => houses.value.find((h) => h.id === currentHouseId.value))
+const currentHouse = computed(() => houses.value.find((h) => sameId(h.id, currentHouseId.value)))
 // 解析某房子的 floorPlans JSON(缺失或脏数据一律返回空对象)
 const floorPlansOf = (house) => {
   if (house && house.floorPlans) {
@@ -878,7 +1215,7 @@ const floors = computed(() => {
     try {
       const fp = floorPlansOf(house)
       Object.keys(fp).forEach((k) => {
-        if (k !== 'floorOrder') set.add(Number(k))
+        if (/^-?\d+$/.test(k)) set.add(Number(k))
       })
       // 按 floorOrder 排序(若配置了)
       const order = fp.floorOrder || []
@@ -920,27 +1257,18 @@ watch(
   },
   { immediate: true },
 )
-const saveOpacity = async (val) => {
-  const house = currentHouse.value
-  const floorPlans = floorPlansOf(house)
-  const cur = floorPlans[currentFloor.value] || {}
-  floorPlans[currentFloor.value] = { ...cur, opacity: val }
-  const json = JSON.stringify(floorPlans)
-  await itemApi.saveFloorPlans(currentHouseId.value, json)
-  // 回写本地(否则切层回来 watch 从旧 floorPlans 解析,opacity 回退)
-  if (house) house.floorPlans = json
+const imageVisible = computed(() => floorPlansOf(currentHouse.value)[currentFloor.value]?.imageVisible !== false)
+async function patchLevel(patch, floor = currentFloor.value, houseId = currentHouseId.value) {
+  try {
+    await writes.write('levels', { houseId, action: 'PATCH', floor, patch }, houseId, { houseId })
+    return true
+  } catch {
+    if (!notice.value) await writes.reload()
+    return false
+  }
 }
-const onSaveImageTransform = async (img) => {
-  const house = currentHouse.value
-  const floorPlans = floorPlansOf(house)
-  const cur = floorPlans[currentFloor.value] || {}
-  floorPlans[currentFloor.value] = { ...cur, img }
-  const json = JSON.stringify(floorPlans)
-  await itemApi.saveFloorPlans(currentHouseId.value, json)
-  // 回写本地(否则切层回来 watch 从旧 floorPlans 解析,底图位置回退)
-  if (house) house.floorPlans = json
-  floorPlanImg.value = { ...img }
-}
+const saveOpacity = (val) => patchLevel({ opacity: val })
+const onSaveImageTransform = (img) => patchLevel({ img })
 
 // ---- 数据加载 ----
 /** 房子显示名:协作共享来的房子追一句「共享自 X」,免得和自家房子同名混在一起 */
@@ -977,8 +1305,15 @@ const defaultFloorOf = (house) =>
     house?.floorPlans,
     rooms.value.filter((r) => r.houseId === house?.id).map((r) => r.floor),
   )
+let roomsSeq = 0,
+  furnSeq = 0,
+  itemsSeq = 0
 const loadRooms = async () => {
-  rooms.value = await itemApi.rooms(props.roomHouseFilter)
+  const account = identity.value,
+    seq = ++roomsSeq
+  const rows = await itemApi.rooms()
+  if (!alive || account !== identity.value || seq !== roomsSeq) return
+  rooms.value = rows
   // 默认楼层兜底:loadHouses 阶段 rooms 还没到位,默认层只按 floorPlans 键计算,
   // 会漏掉"房间存在但楼层不在楼层配置里"的 1 楼;房间到位后重算一次(用户手动切过层则不覆盖)。
   if (!defaultFloorDone && !floorTouched.value && currentHouseId.value) {
@@ -994,14 +1329,27 @@ const loadRooms = async () => {
   loadItems()
 }
 const loadFurnitures = async () => {
-  furnitures.value = await itemApi.furnitures(props.roomFilter)
-  if (props.tab === 'items') loadItems()
+  const account = identity.value,
+    seq = ++furnSeq
+  const rows = await itemApi.furnitures()
+  if (!alive || account !== identity.value || seq !== furnSeq) return
+  furnitures.value = rows
 }
 const loadItems = async () => {
-  items.value = await itemApi.list({ keyword: props.keyword || undefined })
+  const account = identity.value,
+    seq = ++itemsSeq
+  const rows = await itemApi.list({ keyword: props.keyword || undefined })
+  if (alive && account === identity.value && seq === itemsSeq) items.value = rows
 }
 
 let floorPlanSeq = 0
+function alignCatalog(data) {
+  // Keep the room/library selectors up to date without reloading every item after each wall drag.
+  const latestRooms = new Map(data.rooms.map((r) => [String(r.id), r]))
+  const latestFurniture = new Map(data.furnitures.map((f) => [String(f.id), f]))
+  rooms.value = rooms.value.map((r) => (latestRooms.has(String(r.id)) ? { ...r, ...latestRooms.get(String(r.id)) } : r))
+  furnitures.value = furnitures.value.map((f) => (latestFurniture.has(String(f.id)) ? { ...f, ...latestFurniture.get(String(f.id)) } : f))
+}
 const loadFloorPlan = async () => {
   const seq = ++floorPlanSeq
   const key = planKey.value
@@ -1014,10 +1362,21 @@ const loadFloorPlan = async () => {
   try {
     const data = await itemApi.floorPlan(currentHouseId.value, currentFloor.value)
     if (!alive || seq !== floorPlanSeq || key !== planKey.value) return false
+    if (data.houseId != null && String(currentHouseId.value) !== String(data.houseId)) return false
+    if (
+      currentHouse.value &&
+      currentHouse.value.planVersion != null &&
+      data.planVersion > currentHouse.value.planVersion &&
+      !writes.busy.value
+    )
+      history.clear()
     floorPlan.value = data
+    alignCatalog(data)
+    if (currentHouse.value && data.planVersion != null) currentHouse.value.planVersion = data.planVersion
     loadedPlan.value = key
     return true
-  } catch {
+  } catch (e) {
+    if (alive && seq === floorPlanSeq && key === planKey.value && clearIfDenied(e)) return false
     // 同层刷新失败时由请求拦截器提示，保留已经打开的图；跨层失败绝不展示其他房间。
     if (alive && seq === floorPlanSeq && key === planKey.value && !planReady.value) failedPlan.value = key
     return false
@@ -1074,17 +1433,7 @@ const savedRulers = computed(() => {
   return out
 })
 // 写回某楼层 rulers(空数组则移除键),复用 saveFloorPlans 持久化
-const updateFloorRulers = async (houseId, floor, rulers) => {
-  const house = houses.value.find((h) => h.id === houseId)
-  if (!house) return
-  const fp = floorPlansOf(house)
-  const next = { ...(fp[floor] || {}), rulers }
-  if (!rulers || !rulers.length) delete next.rulers
-  fp[floor] = next
-  const json = JSON.stringify(fp)
-  await itemApi.saveFloorPlans(houseId, json)
-  house.floorPlans = json // 本地回写,currentRulers/savedRulers 即时刷新
-}
+const updateFloorRulers = (houseId, floor, rulers) => patchLevel({ rulers: rulers?.length ? rulers : null }, floor, houseId)
 const onSaveRulers = (rulers) => updateFloorRulers(currentHouseId.value, currentFloor.value, rulers)
 // 跳转到尺子所在房子+楼层(保持编辑态),并居中聚焦该尺子
 const jumpToRuler = async (r) => {
@@ -1119,146 +1468,105 @@ const onHouseChange = async () => {
   currentFloor.value = defaultFloorOf(currentHouse.value)
   await loadFloorPlan()
 }
-// PDF 底图:渲染第一页为 PNG 再上传(SVG image 不支持 PDF)
-const pdfToImage = async (file) => {
-  const pdfjs = await import('pdfjs-dist')
-  const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
-  // 加版本查询:防 nginx 修 .mjs MIME 前浏览器按旧 content-type 缓存 worker(模块脚本 MIME 错即拒载)
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl + '?v=2'
-  const buf = await file.arrayBuffer()
-  const pdf = await pdfjs.getDocument({ data: buf }).promise
-  const page = await pdf.getPage(1)
-  const viewport = page.getViewport({ scale: 2 })
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.min(viewport.width, 4000)
-  canvas.height = Math.round(viewport.height * (canvas.width / viewport.width))
-  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
-  return new Promise((resolve) =>
-    canvas.toBlob((b) => {
-      resolve(new File([b], 'floor-plan.png', { type: 'image/png' }))
-    }, 'image/png'),
-  )
-}
-const uploadFloorPlan = async (file) => {
-  try {
-    const img = file.type === 'application/pdf' ? await pdfToImage(file) : file
-    const data = await fileApi.upload(img)
-    const house = currentHouse.value
-    const floorPlans = floorPlansOf(house)
-    const cur = floorPlans[currentFloor.value] || {}
-    floorPlans[currentFloor.value] = { ...cur, imageUrl: data.url }
-    await itemApi.saveFloorPlans(currentHouseId.value, JSON.stringify(floorPlans))
-    ElMessage.success(t('common.success'))
-    loadHouses()
-    await loadFloorPlan()
-    fitKey.value++
-  } catch (e) {
-    console.error(e)
-  }
+const importRef = ref(null)
+function uploadFloorPlan(file) {
+  importRef.value?.open(file)
   return false
 }
-const onCalibrate = async (pxDist) => {
-  try {
-    const { value } = await ElMessageBox.prompt(t('item.calibratePrompt'), t('item.calibrate'), {
-      inputValue: '1.0',
-      closeOnClickModal: true,
-    })
-    const meters = Number(value)
-    if (!Number.isFinite(meters) || meters <= 0) return
-    const scale = pxDist / meters
-    const house = currentHouse.value
-    const floorPlans = floorPlansOf(house)
-    const cur = floorPlans[currentFloor.value] || {}
-    floorPlans[currentFloor.value] = { ...cur, scale }
-    await itemApi.saveFloorPlans(currentHouseId.value, JSON.stringify(floorPlans))
-    ElMessage.success(t('common.success'))
-    tool.value = 'select'
-    loadHouses()
-    loadFloorPlan()
-  } catch (e) {}
+async function setBackground(url, done) {
+  const ok = await patchLevel({ imageUrl: url, img: { x: 0, y: 0, k: 1 }, opacity: 1, imageVisible: true })
+  if (ok) {
+    fitKey.value++
+    drawer.value = false
+  }
+  done(ok)
 }
-const onCalibrateConfirm = async (pxDist) => {
-  try {
-    const { value } = await ElMessageBox.prompt(t('item.calibratePrompt'), t('item.calibrate'), {
-      inputValue: '1.0',
-      closeOnClickModal: true,
-    })
-    const meters = Number(value)
-    if (!Number.isFinite(meters) || meters <= 0) return
-    const scale = pxDist / meters
-    const house = currentHouse.value
-    const floorPlans = floorPlansOf(house)
-    const cur = floorPlans[currentFloor.value] || {}
-    floorPlans[currentFloor.value] = { ...cur, scale }
-    await itemApi.saveFloorPlans(currentHouseId.value, JSON.stringify(floorPlans))
-    ElMessage.success(t('common.success'))
+async function removeImage() {
+  if (!(await confirmAction(t('windowTools.removeBgConfirm', { floor: currentFloor.value })))) return
+  if (await patchLevel({ imageUrl: null, img: null, opacity: null, imageVisible: null })) {
     tool.value = 'select'
-    loadHouses()
-    loadFloorPlan()
-  } catch (e) {}
+    fitKey.value++
+  }
 }
-const onEditEdge = async (roomId, edgeIdx) => {
-  const room = floorPlan.value.rooms.find((r) => r.id === roomId)
-  if (!room) return
-  let poly
-  try {
-    poly = JSON.parse(room.geometry || '[]')
-  } catch {
+async function onCalibrate(pxDist) {
+  if (!Number.isFinite(pxDist) || pxDist <= 0) return ElMessage.warning(t('windowTools.scaleInvalid'))
+  const old = scale.value
+  const { value } = await ElMessageBox.prompt(t('item.calibratePrompt'), t('item.calibrate'), {
+    inputValue: '1.0',
+    closeOnClickModal: false,
+    inputValidator: (v) => (Number.isFinite(Number(v)) && Number(v) > 0 && pxDist / Number(v) <= 1e6) || t('windowTools.scaleInvalid'),
+  }).catch(() => ({}))
+  if (!value) return
+  const next = Number((pxDist / Number(value)).toFixed(6))
+  if (!(next > 0)) return ElMessage.warning(t('windowTools.scaleInvalid'))
+  const drawn = floorPlan.value.rooms.filter((r) => outlineOf(r).length >= 3)
+  const area = drawn.reduce((sum, r) => sum + polyArea(outlineOf(r)), 0)
+  if (
+    !(await confirmAction(
+      t('windowTools.scaleDiff', {
+        from: Number(old.toFixed(3)),
+        to: Number(next.toFixed(3)),
+        n: drawn.length,
+        old: (area / old ** 2).toFixed(2),
+        next: (area / next ** 2).toFixed(2),
+      }),
+    ))
+  )
+    return
+  if (await patchLevel({ scale: next })) {
+    tool.value = 'select'
+    history.clear()
+  }
+}
+const onCalibrateConfirm = onCalibrate
+const copyName = ref('')
+const drawTarget = ref(null)
+function onDuplicateRoom(id) {
+  const r = floorPlan.value.rooms.find((x) => x.id === id),
+    poly = r && outlineOf(r)
+  if (!validOutline(poly)) return
+  const x = Math.min(...poly.map((p) => p.x)),
+    y = Math.min(...poly.map((p) => p.y))
+  copyName.value = (r.name + t('item.duplicateSuffix')).slice(0, 50)
+  drawTarget.value = null
+  chooseTemplate(poly.map((p) => ({ x: (p.x - x) / scale.value, y: (p.y - y) / scale.value })))
+}
+function drawExisting(r) {
+  drawTarget.value = r.id
+  copyName.value = ''
+  tool.value = 'draw-rect'
+}
+function selectSideRoom(r) {
+  if (roomSelectMode.value) {
+    selectedRoomIds.value = updateSelection(selectedRoomIds.value, r.id, !selectedRoomIds.value.includes(r.id))
     return
   }
-  if (!validOutline(poly) || !poly[edgeIdx]) return
+  if (!validOutline(outlineOf(r))) return drawExisting(r)
+  tool.value = 'select'
+  pick({ kind: 'room', id: r.id })
+  nextTick(() => canvasRef.value?.focusRoom(r.id))
+}
+const viewByFloor = new Map()
+function rememberView() {
+  const v = canvasRef.value?.snapshotView()
+  if (v && planReady.value) {
+    if (viewByFloor.size >= 50) viewByFloor.delete(viewByFloor.keys().next().value)
+    viewByFloor.set(planKey.value, v)
+  }
+}
+async function restoreView() {
   const key = planKey.value
-  const a = poly[edgeIdx]
-  const b = poly[(edgeIdx + 1) % poly.length]
-  const scale = floorPlan.value.scale || 100
-  const curLen = Math.hypot(b.x - a.x, b.y - a.y) / scale
-  const result = await ElMessageBox.prompt(
-    t(isRectangle(poly) ? 'windowTools.rectangleLength' : 'item.edgeLenPrompt'),
-    t('item.editEdgeLen'),
-    {
-      inputValue: curLen.toFixed(2),
-      inputValidator: (value) => (Number.isFinite(Number(value) * scale) && Number(value) > 0) || t('windowTools.invalidLength'),
-    },
-  ).catch(() => null)
-  if (!result || key !== planKey.value || savingEdit.value || result.value === curLen.toFixed(2)) return
-  const moves = resizeEdge(poly, edgeIdx, Number(result.value) * scale)
-  const saves = []
-  for (const r of floorPlan.value.rooms) {
-    let before
-    try {
-      before = r.id === roomId ? poly : JSON.parse(r.geometry || '[]')
-    } catch {
-      continue
-    }
-    if (!Array.isArray(before) || before.some((p) => !p)) continue
-    const after = moveMatchingCorners(before, moves)
-    if (after.some((p, i) => p !== before[i])) saves.push({ id: r.id, geometry: JSON.stringify(after) })
-  }
-  if (await onSaveRoomsBatch(saves)) ElMessage.success(t('common.success'))
+  await nextTick()
+  if (alive && key === planKey.value && viewByFloor.has(key)) canvasRef.value?.restoreView(viewByFloor.get(key))
 }
-const onDuplicateRoom = (roomId) => {
-  const room = floorPlan.value.rooms.find((r) => r.id === roomId)
-  if (!room) return
-  let poly
-  try {
-    poly = JSON.parse(room.geometry || '[]')
-  } catch {
-    return
-  }
-  if (poly.length < 3) return
-  const shifted = poly.map((p) => ({ x: p.x + 40, y: p.y + 40 }))
-  roomDialogRef.value?.open({
-    houseId: currentHouseId.value,
-    name: `${room.name}${t('item.duplicateSuffix')}`,
-    floor: currentFloor.value,
-    note: room.note || '',
-    _geometry: JSON.stringify(shifted),
-  })
-}
-const switchFloor = async (f) => {
+const switchFloor = async (f, keepPlacement = false) => {
+  if (!keepPlacement && pendingFurniture.value && !(await confirmDiscard())) return
+  const retained = keepPlacement ? pendingFurniture.value : null
   floorTouched.value = true
   const seq = ++switchSeq
-  const from = planKey.value
+  const from = planKey.value,
+    oldFloor = currentFloor.value
+  rememberView()
   if (f === currentFloor.value) {
     floorTransition.value = { direction: 'down', phase: '' }
     return
@@ -1266,7 +1574,7 @@ const switchFloor = async (f) => {
   const direction = f > currentFloor.value ? 'up' : 'down'
   // Phase 1: exit animation (old content visible, 400ms)
   floorTransition.value = { direction, phase: 'exit' }
-  await new Promise((r) => setTimeout(r, 420))
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && mode.value !== 'edit') await new Promise((r) => setTimeout(r, 200))
   if (!alive || seq !== switchSeq) return
   if (from !== planKey.value) {
     floorTransition.value = { direction, phase: '' }
@@ -1274,6 +1582,16 @@ const switchFloor = async (f) => {
   }
   currentFloor.value = f
   const loaded = await loadFloorPlan()
+  if (!loaded && alive && seq === switchSeq && currentHouseId.value) {
+    currentFloor.value = oldFloor
+    await loadFloorPlan()
+    ElMessage.warning(t('windowTools.skipFloor'))
+  }
+  if (retained && alive && seq === switchSeq) {
+    pendingFurniture.value = retained
+    tool.value = 'place'
+  }
+  if (alive && seq === switchSeq) await restoreView()
   if (!alive || seq !== switchSeq) return
   floorTransition.value = { direction, phase: loaded ? 'enter' : '' }
   setTimeout(() => {
@@ -1297,59 +1615,67 @@ async function changeLevel(action) {
     levelBusy.value = false
   }
 }
-const addFloor = async () => {
-  const house = currentHouse.value
-  if (!house || history.busy.value) return
-  const key = planKey.value
-  const newFloor = Math.max(...floors.value) + 1
-  const fp = floorPlansOf(house)
-  fp[newFloor] = { scale: 100 }
-  const json = JSON.stringify(fp)
-  try {
-    await itemApi.saveFloorPlans(house.id, json)
-    if (!alive || key !== planKey.value) return
-    house.floorPlans = json
-    manageLevels.value = false
-    currentFloor.value = newFloor
-    floorTouched.value = true
-    await loadFloorPlan()
-    fitKey.value++
-  } catch {
-    ElMessage.error(t('windowTools.addFloorFailed'))
-  }
+const newFloor = ref(2)
+watch(manageLevels, (open) => {
+  if (open) newFloor.value = Math.max(...floors.value) + 1
+})
+function confirmAction(message) {
+  return ElMessageBox.confirm(message, t('windowTools.reviewChanges'), {
+    type: 'warning',
+    closeOnClickModal: false,
+    customClass: 'item-change-review',
+  }).then(
+    () => true,
+    () => false,
+  )
 }
-// 楼层互换显示顺序(不改房间floor字段,只改floorPlans.floorOrder)
-const swapFloor = async (a, b) => {
-  if (a === b) return
-  const house = currentHouse.value
-  if (!house) return
-  const fp = floorPlansOf(house)
-  // 从 floors computed 推导完整楼层列表(包含所有层)
-  const allFloors = [...floors.value]
-  let order = fp.floorOrder || [...allFloors]
-  // 确保 order 包含所有楼层
-  allFloors.forEach((f) => {
-    if (!order.includes(f)) order.push(f)
+const describeImpact = (info) => describePlanImpact(info, t)
+async function levelChange(data, message = '', nextFloor = null, houseId = currentHouseId.value) {
+  const intent = { houseId, floor: currentFloor.value, ...data }
+  if (message) {
+    const info = await writes.preview(intent)
+    if (!(await confirmAction(message + '\n' + describeImpact(info)))) return false
+    intent.previewId = info.previewId
+  }
+  await writes.write('levels', intent, houseId, {
+    houseId,
+    after: () => {
+      history.clear()
+      if (nextFloor != null && currentHouseId.value === houseId) {
+        currentFloor.value = nextFloor
+        floorTouched.value = true
+        fitKey.value++
+      }
+    },
   })
-  // 兼容:order 中有已不存在的楼层则移除
-  order = order.filter((f) => allFloors.includes(f))
-  const ai = order.indexOf(a)
-  const bi = order.indexOf(b)
-  if (ai === -1 || bi === -1) return
-  ;[order[ai], order[bi]] = [order[bi], order[ai]]
-  fp.floorOrder = order
-  const json = JSON.stringify(fp)
-  await itemApi.saveFloorPlans(house.id, json)
-  house.floorPlans = json
+  return true
+}
+const addFloor = async () => {
+  const to = newFloor.value
+  if (!Number.isInteger(to)) return ElMessage.warning(t('windowTools.floorRequired'))
+  if (floors.value.includes(to)) return ElMessage.warning(t('item.floorRenameExists'))
+  if (await levelChange({ action: 'ADD', targetFloor: to }, '', to)) manageLevels.value = false
+}
+async function swapFloor(a, b) {
+  const order = [...floors.value],
+    i = order.indexOf(a),
+    j = order.indexOf(b)
+  if (i < 0 || j < 0) return
+  ;[order[i], order[j]] = [order[j], order[i]]
+  await levelChange({ action: 'ORDER', floorOrder: order })
 }
 const confirmDiscard = async () => {
-  if (!editingPoints.value) return true
+  if (!editingPoints.value && !canvasRef.value?.rectFirst && !pendingFurniture.value && !preset.value) return true
   try {
-    await ElMessageBox.confirm(t('windowTools.discardOutline'), t('item.editFloorPlan'), {
-      confirmButtonText: t('windowTools.discardDrawing'),
-      cancelButtonText: t('windowTools.keepDrawing'),
-      type: 'warning',
-    })
+    await ElMessageBox.confirm(
+      t(pendingFurniture.value ? 'windowTools.draftFurn' : 'windowTools.discardOutline'),
+      t('item.editFloorPlan'),
+      {
+        confirmButtonText: t('windowTools.discardDrawing'),
+        cancelButtonText: t('windowTools.keepDrawing'),
+        type: 'warning',
+      },
+    )
     return true
   } catch {
     return false
@@ -1358,8 +1684,17 @@ const confirmDiscard = async () => {
 const toggleEdit = async () => {
   if (!userStore.isLoggedIn || savingEdit.value || !(await confirmDiscard())) return
   if (mode.value !== 'edit') clearSearch()
-  mode.value = mode.value === 'edit' ? 'view' : 'edit'
+  pendingFurniture.value = null
+  drawTarget.value = null
+  copyName.value = ''
+  canvasRef.value?.cancelPending()
+  const leaving = mode.value === 'edit'
+  mode.value = leaving ? 'view' : 'edit'
   tool.value = 'select'
+  if (leaving) {
+    pick(null)
+    loadItems()
+  }
 }
 // 楼层改号:房间 floor 字段与 floorPlans 键/floorOrder 一体重映射(2楼→12楼、1楼→-1楼);
 // 内联输入而非 ElMessageBox(全站 MessageBox 样式缺陷修复前弹窗不可见)
@@ -1383,62 +1718,208 @@ const confirmRenameFloor = async (oldF) => {
     ElMessage.error(t('item.floorRenameExists'))
     return
   }
-  const house = currentHouse.value
-  if (!house) return
-  const fp = floorPlansOf(house)
-  const fp2 = {}
-  Object.keys(fp).forEach((k) => {
-    if (k !== 'floorOrder') fp2[Number(k) === oldF ? String(nf) : k] = fp[k]
-  })
-  if (Array.isArray(fp.floorOrder)) fp2.floorOrder = fp.floorOrder.map((x) => (Number(x) === oldF ? nf : x))
-  await itemApi.saveFloorPlans(house.id, JSON.stringify(fp2))
-  // floorPlan.rooms 只含当前层的房间,改号必须按 houseId 拉全量房间再过滤迁移
-  const allRooms = await itemApi.rooms(house.id)
-  const rooms = allRooms.filter((r) => r.floor === oldF)
-  await Promise.all(rooms.map((r) => itemApi.updateRoom(r.id, { floor: nf, note: r.note })))
-  renamingFloor.value = null
-  house.floorPlans = JSON.stringify(fp2)
-  if (currentFloor.value === oldF) currentFloor.value = nf
-  await loadRooms()
-  await loadFloorPlan()
-  ElMessage.success(t('item.floorRenamed', { n: rooms.length }))
+  const ok = await levelChange(
+    { action: 'RENUMBER', floor: oldF, targetFloor: nf },
+    t('windowTools.renameConfirm', { from: oldF, to: nf }),
+    oldF === currentFloor.value ? nf : null,
+  )
+  if (ok) renamingFloor.value = null
 }
-// 删除楼层:房间复用 roomDelete 级联(家具进家具库/物品保留/散放物品清归属),floorPlans 移除该层键+floorOrder 同步;
-// 最后一个楼层不可删(按钮已隐藏,此处兜底);删的是当前层则按默认楼层规则(有1楼选1楼,无1楼选最高层)落回剩余楼层
-const deleteFloor = async (f) => {
-  if (floors.value.length <= 1) return
-  const house = currentHouse.value
-  if (!house) return
-  const allRooms = await itemApi.rooms(house.id)
-  const floorRooms = allRooms.filter((r) => r.floor === f) // 不叫 rooms:遮蔽外层 rooms ref
-  const msg = floorRooms.length
-    ? t('item.floorDeleteConfirmRooms', { floor: f, n: floorRooms.length })
-    : t('item.floorDeleteConfirm', { floor: f })
-  await ElMessageBox.confirm(msg, t('common.warning'), { type: 'warning', closeOnClickModal: true })
-  await Promise.all(floorRooms.map((r) => itemApi.removeRoom(r.id)))
-  const fp = floorPlansOf(house)
-  const fp2 = {}
-  Object.keys(fp).forEach((k) => {
-    if (k !== 'floorOrder' && Number(k) !== f) fp2[k] = fp[k]
-  })
-  if (Array.isArray(fp.floorOrder)) {
-    const order = fp.floorOrder.filter((x) => Number(x) !== f)
-    if (order.length > 1) fp2.floorOrder = order // 只剩一层无需显示顺序配置
+async function deleteFloor(floor) {
+  const rest = floors.value.filter((f) => f !== floor)
+  if (!rest.length) return
+  const to = currentFloor.value === floor ? (rest.includes(1) ? 1 : Math.max(...rest)) : null
+  if (await levelChange({ action: 'DELETE_FLOOR', floor }, t('item.floorDeleteConfirm', { floor }) + ' ' + t('windowTools.noUndo'), to))
+    manageLevels.value = false
+}
+async function moveRooms(to) {
+  if (!selectedRoomIds.value.length) return
+  if (
+    await levelChange(
+      { action: 'MOVE_ROOMS', roomIds: [...selectedRoomIds.value], targetFloor: to },
+      t('windowTools.moveFloorHint', { floor: to }) + ' ' + t('windowTools.noUndo'),
+      to,
+    )
+  ) {
+    selectedRoomIds.value = []
+    roomSelectMode.value = false
   }
-  const json = JSON.stringify(fp2)
-  await itemApi.saveFloorPlans(house.id, json)
-  house.floorPlans = json // 本地回写:defaultFloorOf/floors 从 floorPlans 解析
-  rooms.value = rooms.value.filter((r) => !(r.houseId === house.id && r.floor === f)) // 本地同步被删房间,默认层计算不误判
-  loadHouses() // 刷新 houses + rooms + furnitures + items(家具进库后侧栏/列表要更新)
-  ElMessage.success(t('item.floorDeleted'))
-  if (currentFloor.value === f) await switchFloor(defaultFloorOf(house))
 }
 const sizeOpen = ref(false)
+const segmentOpen = ref(false)
+const savedEdit = ref(false)
+const structureBusy = ref(false)
+const identity = computed(() =>
+  [userStore.isLoggedIn, userStore.userInfo?.id, userStore.userInfo?.familyId, userStore.userInfo?.role].join('/'),
+)
+const writes = provideItemWrites({
+  houses,
+  currentHouseId,
+  floorPlan,
+  planReady,
+  savedEdit,
+  refresh: refreshAll,
+  reset: resetContext,
+  identity,
+})
+const { unknown, retry, notice, supported } = writes
+function resumeWrite() {
+  const again = retry.value
+  retry.value = null
+  again?.(true)
+}
+const contextEpoch = ref(0),
+  checkingAccess = ref(false)
+async function checkOnResume(event) {
+  if (
+    document.hidden ||
+    (event?.type === 'pageshow' && !event.persisted) ||
+    !userStore.isLoggedIn ||
+    !alive ||
+    !houses.value.length ||
+    writes.busy.value ||
+    checkingAccess.value ||
+    notice.value === 'confirmedOffline'
+  )
+    return
+  const session = contextEpoch.value,
+    key = planKey.value
+  checkingAccess.value = true
+  try {
+    const fresh = await itemApi.houses()
+    if (!alive || session !== contextEpoch.value || writes.busy.value || key !== planKey.value) return
+    const byId = new Map(fresh.map((h) => [String(h.id), h.planVersion]))
+    if (houses.value.some((h) => !byId.has(String(h.id)))) {
+      clearIfDenied({ code: 404 })
+      return
+    }
+    const changed = houses.value.some((h) => h.planVersion != null && h.planVersion !== byId.get(String(h.id)))
+    if (changed) {
+      if (mode.value === 'edit' || unsavedItem()) {
+        history.clear()
+        notice.value = 'conflictPlan'
+      } else {
+        viewing.value = null
+        await writes.reload()
+      }
+    } else if (notice.value === 'reloadLocked') notice.value = ''
+  } catch (e) {
+    if (alive && contextEpoch.value === session && !clearIfDenied(e)) notice.value = 'reloadLocked'
+  } finally {
+    if (session === contextEpoch.value) checkingAccess.value = false
+  }
+}
+function resetContext() {
+  listOrigin.value = false
+  contextEpoch.value++
+  checkingAccess.value = false
+  aiDlg.value = false
+  aiText.value = ''
+  cancelVoice()
+  viewByFloor.clear()
+  ++switchSeq
+  ++housesSeq
+  ++searchSeq
+  ++floorPlanSeq
+  ++roomsSeq
+  ++furnSeq
+  ++itemsSeq
+  history.clear()
+  clearSearch()
+  searchMemory.$reset?.()
+  pickedRows.value.clear()
+  selectMode.value = false
+  selectedRoomIds.value = []
+  reshapeDraft.value = null
+  mode.value = 'view'
+  tool.value = 'select'
+  manageLevels.value = false
+  pendingFurniture.value = null
+  preset.value = null
+  pick(null)
+  houses.value = []
+  rooms.value = []
+  furnitures.value = []
+  items.value = []
+  currentHouseId.value = null
+  currentFloor.value = 1
+  floorTouched.value = false
+  loadedPlan.value = null
+  floorPlan.value = { rooms: [], items: [], furnitures: [], scale: 100 }
+}
+watch(identity, () => {
+  writes.invalidate()
+  resetContext()
+  if (userStore.isLoggedIn) loadHouses()
+})
+async function refreshAll(method, confirmed = false) {
+  if (!confirmed) {
+    history.clear()
+    savedEdit.value = false
+    pick(null)
+    reshapeDraft.value = null
+  }
+  if (method === 'saveFloorGeometry') return loadFloorPlan()
+  const account = identity.value,
+    seq = ++housesSeq
+  const id = currentHouseId.value,
+    level = currentFloor.value,
+    key = planKey.value
+  const req = ++floorPlanSeq
+  ++roomsSeq
+  ++itemsSeq
+  ++furnSeq
+  const [hs, rs, fs, rows, data] = await Promise.all([
+    itemApi.houses(),
+    itemApi.rooms(),
+    itemApi.furnitures(),
+    itemApi.list({ keyword: props.keyword || undefined }),
+    id != null ? itemApi.floorPlan(id, level) : null,
+  ])
+  if (!alive || seq !== housesSeq || req !== floorPlanSeq || account !== identity.value || key !== planKey.value) return false
+  houses.value = hs
+  rooms.value = rs
+  furnitures.value = fs
+  items.value = rows
+  if (!data && hs.length) {
+    currentHouseId.value = hs[0].id
+    currentFloor.value = defaultFloorOf(hs[0])
+    return loadFloorPlan()
+  }
+  if (data) {
+    if (data.houseId != null && String(data.houseId) !== String(id)) return false
+    floorPlan.value = data
+    alignCatalog(data)
+    if (currentHouse.value && data.planVersion != null) currentHouse.value.planVersion = data.planVersion
+    loadedPlan.value = key
+    failedPlan.value = null
+  }
+  if (searchResults.value.length && searched.value) await runSearch(true)
+  return true
+}
+function clearIfDenied(e) {
+  if ([401, 403, 404].includes(responseCode(e))) {
+    writes.invalidate()
+    resetContext()
+    notice.value = 'revokedPlan'
+    return true
+  }
+  return false
+}
 const preset = ref(null)
 async function selectTool(id) {
-  if (tool.value !== id && !(await confirmDiscard())) return
+  drawer.value = false
+  if (tool.value === id && !preset.value) return
+  if (!(await confirmDiscard())) return
+  canvasRef.value?.cancelPending()
+  if (!id.startsWith('draw-')) {
+    drawTarget.value = null
+    copyName.value = ''
+  }
+  pendingFurniture.value = null
   preset.value = null
   tool.value = id
+  if (id === 'select') pick(null)
 }
 function chooseTemplate(shape) {
   preset.value = shape
@@ -1446,6 +1927,7 @@ function chooseTemplate(shape) {
 }
 watch(tool, () => {
   if (tool.value !== 'draw-rect') preset.value = null
+  if (tool.value !== 'draw-poly') segmentOpen.value = false
 })
 const snapDrawing = ref(true)
 const drawingRoom = computed(() => ['draw-poly', 'draw-rect'].includes(tool.value))
@@ -1467,14 +1949,122 @@ async function reconcilePlan() {
 const history = usePlanHistory(
   planKey,
   (group, side, key) => {
-    if (group.length === 1 && group[0].type === 'item') return itemApi.saveItemPlace(group[0].id, group[0][side])
-    return itemApi.saveFloorGeometry(planPayload(group, side, key))
+    if (group.length === 1 && group[0].type === 'item') {
+      const change = group[0],
+        source = floorPlan.value.items.find((i) => sameId(i.id, change.id))
+      return writes.write('locations', { items: [{ id: change.id, expectedLocationVersion: source?.locationVersion, ...change[side] }] })
+    }
+    const payload = planPayload(group, side, key)
+    if (side === 'before') payload.pins = group.flatMap((change) => change.pins || [])
+    return writes.write('saveFloorGeometry', payload)
   },
-  reconcilePlan,
+  async (failed) => {
+    if (!notice.value && !writes.busy.value && (failed || !planReady.value)) await reconcilePlan()
+  },
+  () => (!notice.value && planReady.value ? floorPlan.value.planVersion : null),
 )
+const {
+  selection,
+  isolated,
+  preview: roomPreview,
+  dimensions,
+  drawer,
+  locked,
+  reviewing,
+  scale,
+  room: chosenRoom,
+  furniture: chosenFurniture,
+  inspector,
+  pick,
+  toggleLock,
+  transform,
+  moveRoom,
+} = useRoomEditor({ floorPlan, planKey, history, canvasRef, mode, tool })
 const reshapeDraft = ref(null)
 const reshaping = ref(false)
-const savingEdit = computed(() => history.busy.value || levelBusy.value || reshaping.value)
+const savingEdit = computed(
+  () =>
+    checkingAccess.value ||
+    writes.busy.value ||
+    !!notice.value ||
+    history.busy.value ||
+    levelBusy.value ||
+    reshaping.value ||
+    reviewing.value ||
+    structureBusy.value,
+)
+const {
+  pendingFurniture,
+  placement,
+  furnitureQuery,
+  furnitureSections,
+  selectFurn,
+  beginPlace,
+  finishPlace,
+  nudgeFurniture,
+  placePoint,
+  confirmPlace,
+  moveToFloor,
+  onSaveFurnitureGeometry,
+  onPlaceFurnitureFromDrop,
+  onCreateFurniture,
+  presetName,
+} = useFurnishing({
+  floorPlan,
+  currentFloor,
+  scale,
+  furnitures,
+  libraryFurnitures,
+  canvasRef,
+  pick,
+  chosenFurniture,
+  locked,
+  tool,
+  drawer,
+  history,
+  switchFloor,
+  busy: savingEdit,
+  planReady,
+  writePlacement: (id, box) => saveStructure(() => writes.write('placeFurniture', { ...box, action: 'PLACE' }, id)),
+  saveNew: (data) => saveStructure(() => writes.write('addFurniture', data)),
+  refresh: () => nextTick(),
+})
+async function saveStructure(write) {
+  if (savingEdit.value) return false
+  structureBusy.value = true
+  try {
+    await write()
+    savedEdit.value = true
+    return true
+  } finally {
+    structureBusy.value = false
+  }
+}
+function toggleTools() {
+  const open = !drawer.value
+  if (pendingFurniture.value) return
+  if (open) pick(null)
+  drawer.value = open
+}
+async function clearOutline(r) {
+  if (await levelChange({ action: 'CLEAR', roomIds: [r.id] }, t('windowTools.clearRoomHint', { name: r.name }))) pick(null)
+}
+function recordHere(roomId, furnitureId = null) {
+  itemDialogRef.value?.open({
+    houseId: currentHouseId.value,
+    roomId,
+    furnitureId,
+    name: '',
+    aliases: '',
+    position: '',
+    image_url: '',
+    type: 'OTHER',
+    quantity: null,
+    unit: '',
+    note: '',
+    visibility: 'FAMILY',
+  })
+}
 const editingPoints = computed(() => tool.value === 'draw-poly' && !!(canvasRef.value?.draftCount || canvasRef.value?.canRestore))
 const stepLabel = (redo) =>
   t(
@@ -1491,7 +2081,7 @@ const canStep = (redo) =>
     ? redo
       ? canvasRef.value.canRestore
       : !!canvasRef.value.draftCount
-    : !history.busy.value && (redo ? history.canRedo.value : history.canUndo.value)
+    : !pendingFurniture.value && !history.busy.value && (redo ? history.canRedo.value : history.canUndo.value)
 const stepEdit = (redo) => {
   if (savingEdit.value || !canStep(redo)) return
   if (editingPoints.value) canvasRef.value.stepDraft(redo)
@@ -1502,6 +2092,10 @@ const stepEdit = (redo) => {
 }
 watch(planKey, () => {
   reshapeDraft.value = null
+  savedEdit.value = false
+  pendingFurniture.value = null
+  drawTarget.value = null
+  copyName.value = ''
   canvasRef.value?.cancelPending()
   tool.value = 'select'
   sizeOpen.value = false
@@ -1509,71 +2103,55 @@ watch(planKey, () => {
 watch(sidebarTab, () => {
   tool.value = 'select'
 })
-const onSaveRoomsBatch = (list) => {
-  // Check all rooms before committing a shared wall movement.
-  if (list.some(({ geometry }) => !validOutline(JSON.parse(geometry)))) {
-    ElMessage.warning(t('windowTools.invalidWall'))
-    floorPlan.value.rooms = [...floorPlan.value.rooms]
-    return false
-  }
-  const changes = []
-  for (const { id, geometry } of list) {
-    const room = floorPlan.value.rooms.find((r) => r.id === id)
-    if (!room || room.geometry === geometry) continue
-    changes.push({ type: 'room', id, before: room.geometry, after: geometry })
-    room.geometry = geometry
-  }
-  return history.record(changes)
-}
-const onSaveRoomGeometry = (id, geometry) => onSaveRoomsBatch([{ id, geometry }])
-const onSaveFurnitureGeometry = (id, data, prev) => {
-  const f = floorPlan.value.furnitures.find((x) => x.id === id)
-  if (!f) return
-  const before = prev || { x: f.x, y: f.y, w: f.w, h: f.h, roomId: f.roomId }
-  if (Object.keys(data).every((key) => before[key] === data[key])) return
-  Object.assign(f, data)
-  return history.record([{ type: 'furn', id, before, after: { ...data } }])
-}
-const onSaveItemPlace = (id, data, prev) => {
-  if (!prev) return itemApi.saveItemPlace(id, data)
-  return history.record([{ type: 'item', id, before: { ...prev }, after: { ...data } }])
+async function showCabinetSpot(it) {
+  clearSearch()
+  selectedFurnitureId.value = it.furnitureId
+  cabinetSpot.value = it.id
+  await nextTick()
+  if (!canvasRef.value?.focusItem(it.id)) ElMessage.info(t('windowTools.noMarker'))
 }
 const onSelectFurniture = (id) => {
-  selectedFurnitureId.value = selectedFurnitureId.value === id ? null : id
+  selectedFurnitureId.value = id
+  onEditFurnitureItems(id)
 }
 // ---- 家具物品管理(编辑模式双击家具) ----
 const onEditFurnitureItems = (fId) => furnItemsDialogRef.value?.open(fId)
-async function resumeDrawing(points) {
+async function resumeDrawing(points, existing, name) {
+  drawTarget.value = existing || null
+  copyName.value = name || ''
   tool.value = 'draw-poly'
   await nextTick()
   canvasRef.value?.resumeOutline(points)
 }
-const onCreateRoom = (geometry) => {
+const onCreateRoom = async (geometry) => {
+  const shape = JSON.parse(geometry)
+  if (!validOutline(shape)) return
+  const collisions = floorPlan.value.rooms.filter((r) => polysOverlap(outlineOf(r), shape))
+  if (collisions.length) {
+    const ok = await ElMessageBox.confirm(
+      t('windowTools.overlapConfirm', { names: collisions.map((r) => r.name).join('、') }),
+      t('windowTools.reviewChanges'),
+      { type: 'warning' },
+    ).then(
+      () => true,
+      () => false,
+    )
+    if (!ok) return resumeDrawing(shape)
+  }
   roomDialogRef.value?.open({
     houseId: currentHouseId.value,
-    name: '',
+    name: copyName.value,
+    _existingId: drawTarget.value,
     floor: currentFloor.value,
     note: '',
     _geometry: geometry,
     _drawing: true,
   })
+  drawTarget.value = null
+  copyName.value = ''
   tool.value = 'select'
 }
 // 从画布拖放摆放库内家具:指定房间+精确坐标(未设计楼层拦截,避免摆到看不见的默认坐标)
-const onPlaceFurnitureFromDrop = async ({ id, roomId, x, y }) => {
-  if (!floorDesigned.value) return ElMessage.warning(t('item.noFloorPlanYet'))
-  const f = furnitures.value.find((x) => x.id === id)
-  if (!f) return
-  const rid = roomId || floorPlan.value.rooms[0]?.id
-  if (!rid) {
-    ElMessage.warning(t('item.drawRoomFirst'))
-    return
-  }
-  await itemApi.updateFurniture(f.id, { roomId: rid, name: f.name, type: f.type, note: f.note, x: x - 100, y: y - 50, w: 200, h: 100 })
-  ElMessage.success(t('common.success'))
-  loadRooms()
-  loadFloorPlan()
-}
 // ---- 预设家具拖入 ----
 const onPresetDragStart = (e, p) => {
   e.dataTransfer.setData('text/furn-type', p.type)
@@ -1584,21 +2162,6 @@ const onLibFurnDragStart = (e, f) => {
   e.dataTransfer.setData('text/furn-id', String(f.id))
   e.dataTransfer.effectAllowed = 'move'
 }
-const onCreateFurniture = async ({ type, roomId, x, y }) => {
-  if (!roomId) {
-    ElMessage.warning(t('item.dropInRoomFirst'))
-    return
-  }
-  const preset = furnPresets.find((p) => p.type === type)
-  const w = preset ? preset.w : 100
-  const h = preset ? preset.h : 100
-  const seq = furnitures.value.filter((f) => f.type === type).length + 1
-  await itemApi.addFurniture({ roomId, name: `${type}${seq}`, type, x: x - w / 2, y: y - h / 2, w, h })
-  ElMessage.success(t('common.success'))
-  loadRooms()
-  loadFloorPlan()
-}
-
 // ---- 双击名称改名 ----
 const onRenameRoom = async (id) => {
   const room = floorPlan.value.rooms.find((r) => r.id === id)
@@ -1609,7 +2172,7 @@ const onRenameRoom = async (id) => {
       closeOnClickModal: true,
     })
     if (!value || value === room.name) return
-    await itemApi.updateRoom(id, { name: value, floor: room.floor, note: room.note })
+    await writes.write('updateRoom', { name: value, floor: room.floor, note: room.note }, id)
     ElMessage.success(t('common.success'))
     loadRooms()
     loadFloorPlan()
@@ -1618,7 +2181,7 @@ const onRenameRoom = async (id) => {
 const doRenameFurniture = async (id, name) => {
   const f = floorPlan.value.furnitures.find((x) => x.id === id) || furnitures.value.find((x) => x.id === id)
   if (!f || !name || name === f.name) return
-  await itemApi.updateFurniture(id, { roomId: f.roomId, name, type: f.type, note: f.note, x: f.x, y: f.y, w: f.w, h: f.h })
+  await writes.write('updateFurniture', { name }, id)
   ElMessage.success(t('common.success'))
   loadRooms()
   loadFloorPlan()
@@ -1635,32 +2198,59 @@ const onRenameFurniture = async (id) => {
     await doRenameFurniture(id, value)
   } catch (e) {}
 }
-// 侧栏家具名内联改名:点击名称变输入框,回车/失焦保存(不再弹对话框)
-const startEditFurnName = (f) => {
-  editingFurnId.value = f.id
-  editingFurnName.value = f.name
-  nextTick(() => furnNameInput?.focus())
+const canRestoreShape = ref(false)
+const undoShapeLabel = computed(() => (floorPlan.value.undo?.action === 'SPLIT' ? 'windowTools.undoSplit' : 'windowTools.undoMerge'))
+let restoreExpiry
+watch(
+  () => floorPlan.value.undo,
+  (op) => {
+    clearTimeout(restoreExpiry)
+    canRestoreShape.value = !!op?.requestId && op.undoSeconds > 0
+    if (canRestoreShape.value)
+      restoreExpiry = setTimeout(() => {
+        canRestoreShape.value = false
+      }, op.undoSeconds * 1000)
+  },
+)
+onBeforeUnmount(() => clearTimeout(restoreExpiry))
+async function undoReshape() {
+  const undo = floorPlan.value.undo
+  if (!undo || !canRestoreShape.value || !(await confirmAction(t('windowTools.undoStructure')))) return
+  try {
+    await writes.write('undoReshape', {}, undo.requestId)
+    history.clear()
+    pick(null)
+  } catch {
+    canRestoreShape.value = false
+  }
 }
-const commitEditFurnName = async () => {
-  const id = editingFurnId.value
-  if (id == null) return
-  editingFurnId.value = null
-  const name = (editingFurnName.value || '').trim()
-  await doRenameFurniture(id, name)
-}
-
-// ---- 裁剪(拆分)/ 粘合(合并) ----
-function previewReshape(sources, targets) {
+async function previewReshape(sources, targets) {
   if (savingEdit.value || reshapeDraft.value) return
   if (targets.some(({ poly }) => !validOutline(poly))) {
     ElMessage.warning(t('windowTools.invalidWall'))
     return
   }
+  const houseId = currentHouseId.value,
+    floor = currentFloor.value,
+    key = planKey.value
+  const roomIds = sources.map((s) => s.id)
+  const info = await writes.preview({ houseId, floor, action: 'RESHAPE', roomIds })
+  if (key !== planKey.value || !alive) return
+  const furniture = floorPlan.value.furnitures
+    .filter((f) => roomIds.includes(f.roomId))
+    .map((f) => {
+      const point = placed(f) ? centerOf(f) : null
+      const index = point ? targets.findIndex((t) => insideOrOn(point, t.poly)) : -1
+      return { id: f.id, name: f.name, assigned: Math.max(index, 0), outside: !!point && (index < 0 || !fitsRoom(f, targets[index].poly)) }
+    })
   reshapeDraft.value = {
-    houseId: currentHouseId.value,
-    floor: currentFloor.value,
-    sources: sources.map(({ id, geometry }) => ({ id, geometry })),
+    houseId,
+    floor,
+    sources: sources.map(({ id, geometry, name, note }) => ({ id, geometry, name, note })),
     targets,
+    previewId: info.previewId,
+    summary: describeImpact(info),
+    furniture,
   }
 }
 function onCutRoom({ roomId, a, b }) {
@@ -1688,144 +2278,189 @@ function onGlueRooms({ roomAId, roomBId }) {
   previewReshape([first, second], [{ name: (first.name + '-' + second.name).slice(0, 50), poly }])
 }
 
-async function saveReshape(targets) {
+async function saveReshape({ targets, assignments, retain }) {
   if (!reshapeDraft.value || savingEdit.value) return
-  const { houseId, floor, sources } = reshapeDraft.value
+  const { houseId, floor, sources, previewId } = reshapeDraft.value
   reshaping.value = true
+  const ordered = retain === sources[0].id ? sources : [...sources].reverse()
   try {
-    await itemApi.reshapeRooms({ houseId, floor, sources, targets })
-    ElMessage.success(t('common.success'))
-  } catch {
-    // The request interceptor reports the error. A lost response may follow a committed change.
-  } finally {
+    await writes.write('reshapeRooms', {
+      houseId,
+      floor,
+      sources: ordered.map(({ id, geometry }) => ({ id, geometry })),
+      targets,
+      previewId,
+      assignments,
+    })
+    history.clear()
     reshapeDraft.value = null
     tool.value = 'select'
-    history.clear()
-    if (alive && currentHouseId.value === houseId && currentFloor.value === floor) {
-      await Promise.allSettled([loadRooms(), reconcilePlan()])
+    pick({ kind: 'room', id: retain })
+    await nextTick()
+    canvasRef.value?.focusRoom(retain)
+  } catch (e) {
+    if (responseCode(e) === 409) {
+      reshapeDraft.value = null
+      history.clear()
+      tool.value = 'select'
     }
+  } finally {
     reshaping.value = false
   }
 }
 
-// ---- 搜索(关键词优先,无命中时 AI 语义找物兜底) ----
-const searched = ref(false)
-const searchSource = ref('') // 'keyword' | 'ai'
-const aiSearching = ref(false)
+// 普通搜索与语义查询分开处理，地图读取不阻塞文字结果。
+const searched = ref(false),
+  semanticFailure = ref(false),
+  submitted = ref('')
+const searchSource = ref(''),
+  aiSearching = ref(false)
+let searchAbort
+function stopSearch() {
+  ++searchSeq
+  searchAbort?.abort()
+  searchAbort = null
+  aiSearching.value = searchBusy.value = false
+  searched.value = true
+}
 const onSearch = () => runSearch(false)
-const runSearch = async (restoring) => {
+async function runSearch(restoring = false) {
   if (!userStore.isLoggedIn) return
   const query = searchKeyword.value.trim()
-  if (!query) {
-    clearSearch()
-    return
-  }
+  if (!query) return clearSearch()
   const seq = ++searchSeq
+  const selected = restoring ? (activeId.value ?? searchMemory.selection) : null
+  searchAbort?.abort()
+  const controller = new AbortController()
+  searchAbort = controller
   if (focusedSearch.value) {
     searchMemory.submitted = query
-    if (!restoring) searchMemory.selection = null
+    if (!restoring) {
+      searchMemory.selection = null
+      searchMemory.offset = 0
+      searchMemory.area = searchMemory.group = 'all'
+      searchMemory.house = currentHouseId.value
+    }
   }
-  activeId.value = null
-  locationKey.value = 'all'
+  clearFocus()
+  const house = focusedSearch.value ? (searchMemory.house ?? currentHouseId.value) : currentHouseId.value
+  locationKey.value = restoring ? searchMemory.group || 'all' : 'all'
+  searchArea.value = restoring ? searchMemory.area || 'all' : 'all'
+  submitted.value = query
   searchResults.value = []
   searched.value = false
   searchBusy.value = true
-  searchFailure.value = aiSearching.value = false
+  searchFailure.value = aiSearching.value = semanticFailure.value = false
   try {
-    let rows = await itemApi.list({ keyword: query })
+    let rows = await itemApi.list({ keyword: query }, controller.signal)
     if (seq !== searchSeq) return
     searchSource.value = 'keyword'
     if (!rows.length) {
       aiSearching.value = true
-      const r = await itemApi.aiFind({ query }).catch(() => null)
+      const response = await itemApi.aiFind({ query }, controller.signal)
       if (seq !== searchSeq) return
-      rows = r?.matches || []
+      rows = response?.matches || []
       if (rows.length) searchSource.value = 'ai'
     }
-    searchResults.value = rows
+    searchResults.value = orderMatches(rows, query, house)
+    if (!locations.value.some((g) => g.key === locationKey.value)) locationKey.value = 'all'
     searched.value = true
-    if (mapOpen.value && !restoring && mapped.value.length) {
-      await showMap(mapped.value[0])
-    } else if (!focusedSearch.value && rows.length) {
-      await autoSwitchToHits()
-      if (seq === searchSeq) await focusFirstHit()
+    searchBusy.value = aiSearching.value = false
+    const keep = visibleResults.value.find((row) => sameId(row.id, selected))
+    if (keep && !mapOpen.value) activeId.value = keep.id
+    if (restoring && focusedSearch.value) await nextTick(restoreOffset)
+    if (seq !== searchSeq) return
+    const first = keep && canLocate(keep) ? keep : mapped.value[0]
+    if (mapOpen.value || !focusedSearch.value) {
+      if (first && (!selected || keep)) await locateItem(first, restoring)
+      else if (restoring && selected && focusedSearch.value) await returnResults()
     }
-  } catch {
-    if (seq === searchSeq) searchFailure.value = true
+  } catch (e) {
+    if (seq !== searchSeq) return
+    if (clearIfDenied(e)) return
+    searchFailure.value = true
+    semanticFailure.value = aiSearching.value
   } finally {
-    if (seq === searchSeq) aiSearching.value = searchBusy.value = false
+    if (seq === searchSeq) {
+      searchAbort = null
+      aiSearching.value = searchBusy.value = false
+    }
   }
 }
-// 搜索命中后实时定位:切到第一个命中的房子+楼层(命中楼层里有 1 楼优先 1 楼,
-// 没有 1 楼取最高层),命中物品随即高亮+居中显示在户型图上,跨房子也直接切过去。
-const autoSwitchToHits = async () => {
-  floorTouched.value = true
-  // floor/house_id 先判非空再 Number(Number(null)=0 会被当成 0 楼层)
-  const hits = mapped.value
-  if (!hits.length) return
-  const targetHouse = Number(hits[0].house_id)
-  const floorsWithHits = [...new Set(hits.filter((it) => Number(it.house_id) === targetHouse).map((it) => Number(it.floor)))]
-  if (!floorsWithHits.length) return
-  const target = floorsWithHits.includes(1) ? 1 : Math.max(...floorsWithHits)
-  if (Number(currentHouseId.value) === targetHouse) {
-    if (target !== currentFloor.value) await switchFloor(target)
-    return
-  }
-  // 跨房子:直接切房+切层+重载(搜索定位走即时跳转,不走楼层切换动画;
-  // 不触发 fitKey 适配,交给下方 focusFirstHit 直接定位到命中物品)
-  currentHouseId.value = targetHouse
-  currentFloor.value = target
-  await loadFloorPlan()
-}
-// 搜索后放大居中到当前房子当前楼层的第一个命中物品
-const focusFirstHit = async () => {
-  await nextTick() // 等切房/切层后 floorPlan.items 传入画布再定位,避免读到旧楼层数据
-  const hit = searchResults.value.find(
-    (it) =>
-      it.house_id != null &&
-      it.floor != null &&
-      Number(it.house_id) === Number(currentHouseId.value) &&
-      Number(it.floor) === Number(currentFloor.value),
-  )
-  if (hit) focusHit(hit)
-}
-const focusHit = (it) => {
-  activeId.value = it.id
-  missingMarker.value = !canvasRef.value?.focusItem(it.id)
-}
-const clearSearch = () => {
-  searchSeq++
-  searchBusy.value = aiSearching.value = searchFailure.value = false
-  if (focusedSearch.value) {
-    searchMemory.submitted = ''
-    searchMemory.selection = null
-  }
-  searchKeyword.value = ''
-  activeId.value = null
-  locationKey.value = 'all'
+function clearSearch() {
+  stopSearch()
+  clearFocus()
+  if (focusedSearch.value) searchMemory.$reset()
+  searchFailure.value = semanticFailure.value = searched.value = false
+  searchKeyword.value = submitted.value = ''
+  locationKey.value = searchArea.value = 'all'
   searchResults.value = []
-  searched.value = false
   searchSource.value = ''
 }
-const locateItem = async (it) => {
+async function locateItem(it, rechecking = false) {
+  if (!canLocate(it)) return false
+  const seq = ++focusSeq,
+    search = searchSeq
+  const house = houses.value.find((h) => sameId(h.id, it.house_id))
+  const active = () => alive && seq === focusSeq && search === searchSeq
   floorTouched.value = true
-  if (!canLocate(it)) return
-  const seq = searchSeq
-  if (currentHouseId.value !== Number(it.house_id)) {
-    currentHouseId.value = Number(it.house_id)
+  pendingFocus.value = it.id
+  activeId.value = null
+  missingMarker.value = false
+  selectedFurnitureId.value = null
+  currentHouseId.value = house.id
+  currentFloor.value = Number(it.floor)
+  try {
+    if (!(await loadFloorPlan()) || !active()) {
+      if (active() && focusedSearch.value) await returnResults()
+      return false
+    }
+    await nextTick()
+    if (!active()) return false
+    const record = floorPlan.value.items.find((x) => sameId(x.id, it.id))
+    if (!record) {
+      // 已失效的选择必须从画布和列表一起清掉，避免在错误的楼层标注旧位置。
+      searchResults.value = searchResults.value.filter((row) => !sameId(it.id, row.id))
+      if (focusedSearch.value) {
+        searchMemory.selection = null
+        await returnResults()
+      }
+      ElMessage.info(t('windowTools.itemChanged'))
+      if (!rechecking && active() && submitted.value && focusedSearch.value) void runSearch(true)
+      return false
+    }
+    activeId.value = it.id
+    selectedFurnitureId.value = record.furnitureId ?? null
+    missingMarker.value = !canvasRef.value?.focusItem(record.id)
+    if (focusedSearch.value) searchMemory.selection = it.id
+    if (mapOpen.value) {
+      await nextTick()
+      if (active()) resultPane.value?.querySelector('article.selected')?.scrollIntoView?.({ block: 'nearest' })
+    }
+    return !missingMarker.value
+  } finally {
+    if (seq === focusSeq) pendingFocus.value = null
   }
-  if (it.floor != null) currentFloor.value = Number(it.floor)
-  selectedFurnitureId.value = it.furniture_id || null
-  if (!(await loadFloorPlan())) return
-  await nextTick() // 等 floorPlan.items 传入画布再定位,避免读到旧楼层数据
-  // 放大居中到命中物品(物品无锚点时画布内回退家具/房间中心)
-  if (seq === searchSeq) focusHit(it)
 }
-
-const showMap = async (item) => {
-  searchMemory.selection = item?.id ?? null
-  if (!mapOpen.value) await router.push({ path: route.path, query: { ...route.query, view: 'map' } })
-  if (item) await locateItem(item)
+async function returnResults() {
+  if (mapOpen.value) {
+    const query = { ...route.query }
+    delete query.view
+    if (searchMemory.openedMap) return navigateBack(router)
+    await router.replace({ path: route.path, query })
+  }
+  await nextTick(restoreOffset)
+}
+async function showMap(item) {
+  saveOffset()
+  const next = item ?? activeItem.value ?? mapped.value[0]
+  const ticket = ++focusSeq
+  searchMemory.selection = next?.id ?? null
+  if (!mapOpen.value) {
+    searchMemory.openedMap = true
+    await router.push({ path: route.path, query: { ...route.query, view: 'map' } })
+  }
+  if (ticket === focusSeq && next) await locateItem(next)
 }
 watch(
   () => [focusedSearch.value, mapOpen.value],
@@ -1834,44 +2469,45 @@ watch(
       listMode.value = false
       mode.value = 'view'
       await nextTick()
-      searchInput.value?.focus()
+      if (!searchMemory.submitted) searchInput.value?.focus()
+      else restoreOffset()
     }
   },
   { immediate: true },
 )
 
-// ---- AI 智能登记(自然语言放物:已有同名/别名物品更新位置,否则新增) ----
+// 语音和文字登记共用预览；实际改放和新建分别调用位置事务与物品表单。
 const aiDlg = ref(false)
 const aiText = ref('')
-const aiReply = ref('')
-const aiPutting = ref(false)
 const openAiRegister = () => {
   aiText.value = ''
-  aiReply.value = ''
   aiDlg.value = true
-}
-const confirmAiPut = async () => {
-  const text = aiText.value.trim()
-  if (!text || aiPutting.value) return
-  aiPutting.value = true
-  try {
-    const r = await itemApi.aiPut({ text })
-    aiReply.value = r.reply
-    ElMessage.success(r.reply)
-    // 刷新列表与画布数据(登记后物品出现在对应楼层)
-    await loadItems()
-    await loadFloorPlan()
-  } catch (e) {
-    // AI 未配置/识别失败:拦截器已提示,保留输入便于修改重发
-  } finally {
-    aiPutting.value = false
-  }
 }
 
 // ---- 语音输入:录音 → 转写 → 找物/放物(走 /ai/transcribe,当前家庭 ASR 模型) ----
 const { recording: voiceRecording, start: voiceStart, stop: voiceStop } = useVoiceRecorder()
 const voiceProcessing = ref(false)
 let voiceTimer = null
+let voiceMode = null,
+  voiceSession = 0,
+  openingMic = false
+function cancelVoice() {
+  ++voiceSession
+  voiceMode = null
+  clearTimeout(voiceTimer)
+  if (voiceRecording.value) void voiceStop()
+  if (!openingMic) voiceProcessing.value = false
+}
+function hideVoice() {
+  if (document.hidden) cancelVoice()
+}
+watch(
+  aiDlg,
+  (open) => {
+    if ((!open && voiceMode === 'put') || (open && voiceMode === 'search')) cancelVoice()
+  },
+  { flush: 'sync' },
+)
 
 const toggleVoiceSearch = async () => {
   if (voiceRecording.value) {
@@ -1890,42 +2526,59 @@ const toggleVoicePut = async () => {
   await beginVoice('put')
 }
 const beginVoice = async (mode) => {
+  if (openingMic || document.hidden) return
+  const current = ++voiceSession
+  voiceMode = mode
+  openingMic = voiceProcessing.value = true
   try {
     await voiceStart()
-    if (!alive) {
+    if (!alive || voiceSession !== current || document.hidden || (mode === 'put' && !aiDlg.value)) {
       await voiceStop()
       return
     }
     clearTimeout(voiceTimer)
-    // 短语音场景 10s 自动结束兜底,防误触长时间录音
     voiceTimer = setTimeout(() => {
-      if (voiceRecording.value) finishVoice(mode)
+      if (voiceRecording.value && current === voiceSession) void finishVoice(mode)
     }, 10000)
-  } catch (e) {
-    ElMessage.warning(t('item.voiceDenied'))
+  } catch {
+    if (current === voiceSession && alive) ElMessage.warning(t('item.voiceDenied'))
+  } finally {
+    openingMic = voiceProcessing.value = false
   }
 }
 const finishVoice = async (mode) => {
   clearTimeout(voiceTimer)
   if (!voiceRecording.value) return
   voiceProcessing.value = true
+  const account = identity.value,
+    context = contextEpoch.value,
+    current = voiceSession
+  const input = mode === 'put' ? aiText : searchKeyword,
+    previous = input.value
   try {
     const blob = await voiceStop()
+    if (current !== voiceSession || !alive || document.hidden) return
     const file = new File([blob], 'voice.wav', { type: 'audio/wav' })
     const r = await aiApi.transcribe(file, null)
-    if (!alive) return
+    if (
+      !alive ||
+      current !== voiceSession ||
+      previous !== input.value ||
+      identity.value !== account ||
+      contextEpoch.value !== context ||
+      (mode === 'put' && !aiDlg.value)
+    )
+      return
     const text = (r.text || '').trim()
     if (!text) {
       ElMessage.warning(t('item.voiceEmpty'))
       return
     }
     if (mode === 'put') {
-      aiText.value = text
-      aiReply.value = ''
+      aiText.value = (previous + text).slice(0, 200)
     } else if (classifyVoice(text) === 'put') {
       // 语音里是「放」语义:进 AI 登记弹窗预填,人工确认后再落库(放物会改数据)
       aiText.value = text
-      aiReply.value = ''
       aiDlg.value = true
     } else {
       // 找物语义:切回户型图视图,复用关键词优先 + AI 找物兜底
@@ -1936,7 +2589,10 @@ const finishVoice = async (mode) => {
   } catch (e) {
     // 转写失败/未配置:拦截器已 toast 提示,这里不再重复
   } finally {
-    voiceProcessing.value = false
+    if (current === voiceSession) {
+      voiceProcessing.value = false
+      voiceMode = null
+    }
   }
 }
 // 意图分流:问位置(找/哪)→找物;放置动词(放/摆/搁/塞/挂)→放物;其余默认找物
@@ -1947,49 +2603,38 @@ const classifyVoice = (text) => {
   return 'find'
 }
 
-// ---- 旧 CRUD ----
-const openItem = (row) => {
-  itemDialogRef.value?.open(
-    row
-      ? {
-          id: row.id,
-          houseId: row.house_id,
-          roomId: row.room_id,
-          furnitureId: row.furniture_id,
-          name: row.name,
-          aliases: row.aliases,
-          position: row.position,
-          image_url: row.image_url,
-          type: row.type,
-          quantity: row.quantity != null ? Number(row.quantity) : null,
-          unit: row.unit,
-          note: row.note,
-          storedAt: row.stored_at || '',
-          shelfLife: row.shelf_life != null ? Number(row.shelf_life) : null,
-          shelfLifeUnit: row.shelf_life_unit || '',
-          visibility: row.visibility || 'FAMILY',
-        }
-      : {
-          houseId: null,
-          roomId: null,
-          furnitureId: null,
-          name: '',
-          aliases: '',
-          position: '',
-          image_url: '',
-          type: 'OTHER',
-          quantity: null,
-          unit: '',
-          note: '',
-          visibility: 'FAMILY',
-        },
-  )
+// 所有入口共用同一表单。原始标点、时间和可见范围传完整，保存只发差异。
+const openItem = (row = {}) => {
+  if (canEditItem(row)) itemDialogRef.value?.open(row)
+}
+function onItemSaved({ id, before, body, previousVersion }) {
+  if (!before.id || body.replaceAnchor || notice.value) {
+    history.clear()
+    return
+  }
+  if (!sameId(before.houseId, currentHouseId.value)) return
+  if (!planReady.value || !followsPlanRevision(previousVersion, floorPlan.value.planVersion)) {
+    history.clear()
+    return
+  }
+  const fresh = floorPlan.value.items.find((it) => sameId(id, it.id))
+  if (body.markSource && fresh) {
+    if (!followsPlanRevision(before.locationVersion, fresh.locationVersion)) {
+      history.clear()
+      return
+    }
+    const mark = (x) => (isManual(x) ? { relX: x.relX, relY: x.relY, markSource: 'MANUAL' } : { markSource: 'NONE' })
+    history.remember([{ type: 'item', id, before: mark(before), after: mark(fresh) }])
+  }
 }
 const removeItem = async (row) => {
-  await ElMessageBox.confirm(t('item.deleteItemConfirm'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
-  await itemApi.remove(row.id)
-  ElMessage.success(t('common.success'))
-  loadItems()
+  if (!canEditItem(row) || !(await confirmAction(t('item.deleteItemConfirm')))) return
+  await writes.write('remove', { expectedLocationVersion: normalizedItem(row).locationVersion }, row.id, {
+    houseId: normalizedItem(row).houseId ?? null,
+  })
+  history.clear()
+  pickedRows.value.delete(row.id)
+  if (!notice.value) ElMessage.success(t('common.success'))
 }
 
 const openRoom = async (row) => {
@@ -2000,101 +2645,118 @@ const openRoom = async (row) => {
       : { houseId: props.roomHouseFilter || currentHouseId.value, name: '', floor: currentFloor.value, note: '' },
   )
 }
-const onRoomSaved = ({ floor, houseId }) => {
-  if (houseId !== currentHouseId.value) {
-    loadRooms()
-    return
-  }
-  // 画在别的楼层时保存后自动切过去(楼层入口)
-  if (floor != null && floor !== currentFloor.value) currentFloor.value = floor
+const onRoomSaved = async ({ floor, houseId, id, drawn }) => {
+  history.clear()
+  if (notice.value || houseId !== currentHouseId.value) return
+  if (floor != null && floor !== currentFloor.value) await switchFloor(floor)
   floorTouched.value = true
-  loadRooms()
-  reconcilePlan()
+  if (drawn && id && mode.value === 'edit') {
+    pick({ kind: 'room', id })
+    await nextTick()
+    canvasRef.value?.focusRoom(id)
+  }
 }
 const removeRoom = async (row) => {
-  await ElMessageBox.confirm(t('item.deleteRoomMoveLib'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
-  history.clear()
-  await itemApi.removeRoom(row.id)
-  ElMessage.success(t('common.success'))
-  loadRooms()
-  loadFloorPlan()
+  const r = rooms.value.find((o) => o.id === row.id) ?? row
+  if (
+    await levelChange(
+      { action: 'DELETE_ROOMS', floor: r.floor, roomIds: [r.id] },
+      t('item.deleteRoomMoveLib') + ' ' + t('windowTools.noUndo'),
+      null,
+      r.houseId,
+    )
+  )
+    pick(null)
 }
-const batchDeleteRooms = async () => {
+async function batchDeleteRooms() {
   if (!selectedRoomIds.value.length) return
-  await ElMessageBox.confirm(t('item.deleteRoomMoveLib'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
-  for (const id of selectedRoomIds.value) {
-    history.clear()
-    await itemApi.removeRoom(id)
+  if (
+    await levelChange(
+      { action: 'DELETE_ROOMS', roomIds: [...selectedRoomIds.value] },
+      t('item.deleteRoomMoveLib') + ' ' + t('windowTools.noUndo'),
+    )
+  ) {
+    roomSelectMode.value = false
+    selectedRoomIds.value = []
+    pick(null)
   }
-  ElMessage.success(t('common.success'))
-  roomSelectMode.value = false
-  selectedRoomIds.value = []
-  loadRooms()
-  loadFloorPlan()
 }
-
 const openFurniture = (row) => {
   furDialogRef.value?.open(
     row
-      ? { id: row.id, roomId: row.roomId, name: row.name, type: row.type, note: row.note }
-      : { roomId: props.roomFilter || floorPlan.value.rooms[0]?.id || null, name: '', type: '衣柜', note: '' },
+      ? { id: row.id, roomId: row.roomId, name: row.name, type: row.type, note: row.note, _placed: row.x != null || row.y != null }
+      : { roomId: props.roomFilter || null, name: '', type: t('windowTools.furn0'), note: '' },
   )
 }
-const onFurSaved = () => {
-  loadRooms()
-  loadFloorPlan()
-}
-const removeFurniture = async (row) => {
-  await ElMessageBox.confirm(t('item.deleteFurnitureConfirm'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
+const onFurSaved = () => history.clear()
+async function removeCabinet(row, back) {
+  const f = furnitures.value.find((o) => o.id === row.id) ?? row
+  const room = rooms.value.find((o) => o.id === f.roomId)
+  const intent = { action: back ? 'LIBRARY' : 'DELETE' }
+  let hint = back
+    ? t('item.unplaceFurnitureConfirm')
+    : t('windowTools.furnitureRemoveHint', { name: f.name }) + ' ' + t('windowTools.noUndo')
+  if (room) {
+    const info = await writes.preview({
+      houseId: room.houseId,
+      floor: room.floor,
+      furnitureId: f.id,
+      action: back ? 'LIBRARY' : 'DELETE_FURNITURE',
+    })
+    intent.previewId = info.previewId
+    hint += ' ' + describeImpact(info)
+  }
+  if (!(await confirmAction(hint))) return
+  await writes.write('placeFurniture', intent, row.id, { houseId: room?.houseId })
   history.clear()
-  await itemApi.removeFurniture(row.id)
-  ElMessage.success(t('common.success'))
-  loadRooms()
-  loadFloorPlan()
+  pick(null)
 }
-const unplaceFurniture = async (row) => {
-  await ElMessageBox.confirm(t('item.unplaceFurnitureConfirm'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
-  history.clear()
-  await itemApi.unplaceFurniture(row.id)
-  ElMessage.success(t('common.success'))
-  loadRooms()
-  loadFloorPlan()
-}
+const removeFurniture = (row) => removeCabinet(row, false)
+const unplaceFurniture = (row) => removeCabinet(row, true)
 
-// ---- 物品多选 + 批量设置所属家具 ----
+// 跨筛选保留选中时同时保留当时的版本。不可用最新版本替换旧选择。
 const toggleSelect = () => {
   selectMode.value = !selectMode.value
-  if (!selectMode.value) selectedIds.value = []
+  if (!selectMode.value) pickedRows.value.clear()
 }
 const togglePick = (it) => {
-  const i = selectedIds.value.indexOf(it.id)
-  if (i >= 0) selectedIds.value.splice(i, 1)
-  else selectedIds.value.push(it.id)
+  if (!canEditItem(it)) return
+  if (pickedRows.value.has(it.id)) pickedRows.value.delete(it.id)
+  else pickedRows.value.set(it.id, { ...it })
 }
-const openBatchFurniture = () => {
+const openBatchFurniture = (hidden = 0) => {
   if (!selectedIds.value.length) return ElMessage.warning(t('item.batchSelectFirst'))
-  batchFurnDialogRef.value?.open()
+  batchFurnDialogRef.value?.open([...pickedRows.value.values()], hidden)
 }
+const batchInCabinet = (rows, hidden) => batchFurnDialogRef.value?.open(rows, hidden)
 const onBatchApplied = () => {
-  selectedIds.value = []
+  pickedRows.value.clear()
   selectMode.value = false
-  loadItems()
+  furnItemsDialogRef.value?.reset()
+  history.clear()
 }
-
 const openHouse = (row) => {
   houseDialogRef.value?.open(row ? { id: row.id, name: row.name, address: row.address } : { name: '', address: '' })
 }
 const removeHouse = async (row) => {
   // 共享来的房子属于对方家庭,只能由房主家庭删;列表里也不给入口,直接调也不走
   if (row?.shared) return
-  await ElMessageBox.confirm(t('item.deleteHouseConfirm'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
-  await itemApi.removeHouse(row.id)
-  ElMessage.success(t('common.success'))
-  loadHouses()
+  if (!(await confirmAction(t('item.deleteHouseConfirm')))) return
+  await writes.write('removeHouse', {}, row.id, {
+    houseId: row.id,
+    after: () => {
+      if (sameId(currentHouseId.value, row.id)) {
+        currentHouseId.value = null
+        loadedPlan.value = null
+        floorPlan.value = { items: [], rooms: [], furnitures: [], scale: 100 }
+      }
+    },
+  })
+  if (!notice.value) ElMessage.success(t('common.success'))
 }
 
 watch(listMode, (v) => {
-  if (!v) loadFloorPlan()
+  if (!v && !listOrigin.value) loadFloorPlan()
 })
 const onKeydown = (e) => {
   if (
@@ -2106,8 +2768,22 @@ const onKeydown = (e) => {
     document.querySelector('.el-overlay:not([style*="display: none"]) [role=dialog]')
   )
     return
+  if (e.key.startsWith('Arrow') && tool.value === 'select' && inspector.value && !e.target?.closest?.('button,[role=combobox]')) {
+    const delta = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]
+    if (delta) {
+      e.preventDefault()
+      if (chosenRoom.value) moveRoom(...delta)
+      else nudgeFurniture(...delta)
+    }
+    return
+  }
   if (e.key === 'Escape') {
-    if (editingPoints.value) {
+    if (canvasRef.value?.closeSnaps()) return
+    if (drawer.value || inspector.value) {
+      pick(null)
+      return
+    }
+    if (editingPoints.value || canvasRef.value?.rectFirst || pendingFurniture.value || preset.value) {
       selectTool('select')
       return
     }
@@ -2129,24 +2805,127 @@ const onKeydown = (e) => {
     stepEdit(false)
   }
 }
+const unsavedItem = () => !!itemDialogRef.value?.dirty
+const holdShell = inject('holdPageShell', null)
+watch(
+  () => mode.value === 'edit' || listMode.value || unsavedItem() || !!viewing.value || mapOpen.value || focusedSearch.value,
+  (active, _, cleanup) => {
+    if (active && holdShell) cleanup(holdShell())
+  },
+  { immediate: true },
+)
+const leaveEditor = async () => {
+  if (writes.busy.value || history.busy.value || structureBusy.value || levelBusy.value || reshaping.value) return false
+  if (unsavedItem() && !(await confirmAction(t('windowTools.itemUnsaved')))) return false
+  return confirmDiscard()
+}
+const warnUnsubmitted = (e) => {
+  if (
+    !unsavedItem() &&
+    !editingPoints.value &&
+    !canvasRef.value?.rectFirst &&
+    !pendingFurniture.value &&
+    !preset.value &&
+    !writes.busy.value
+  )
+    return
+  e.preventDefault()
+  e.returnValue = ''
+}
+// 浏览器历史和移动壳共用返回事件。直接点击导航离开只处理未保存输入。
+const entry = typeof window !== 'undefined' ? window.history.state : null
+const origin =
+  focusedSearch.value && entry?.itemOrigin === 'home'
+    ? '/home'
+    : focusedSearch.value && /^\/chat(?:\?|$)/.test(entry?.back || '')
+      ? entry.back
+      : null
+async function backInEditor() {
+  if (canvasRef.value?.closeSnaps()) return
+  if (drawer.value || inspector.value) {
+    pick(null)
+    drawer.value = false
+    return
+  }
+  if (tool.value !== 'select' || pendingFurniture.value || preset.value) {
+    await selectTool('select')
+    return
+  }
+  await toggleEdit()
+}
+useAppBack(() => {
+  if (!alive || route.path !== '/item') return false
+  if (writes.busy.value || history.busy.value || structureBusy.value || levelBusy.value || reshaping.value) return true
+  const input = document.activeElement
+  if ((mode.value === 'edit' || listMode.value || listOrigin.value) && input?.matches('input,textarea,[contenteditable=true]')) {
+    input.blur()
+    return true
+  }
+  if (mode.value === 'edit') return backInEditor()
+  if (listOrigin.value || listMode.value) {
+    toggleList()
+    return true
+  }
+  if (!focusedSearch.value) return false
+  if (mapOpen.value && searchMemory.openedMap) {
+    searchMemory.openedMap = false
+    return false
+  }
+  if (!origin) return false
+  if (origin === '/home' && searchMemory.submitted)
+    searchMemory.resumeCard = { word: searchMemory.submitted, id: activeId.value ?? searchMemory.selection }
+  return router.replace(origin)
+})
+onBeforeRouteLeave(leaveEditor)
+onBeforeRouteUpdate(async () => {
+  if (!(await leaveEditor())) return false
+  if (mode.value === 'edit') {
+    canvasRef.value?.cancelPending()
+    mode.value = 'view'
+    tool.value = 'select'
+  }
+  return true
+})
 onMounted(() => {
   loadHouses().then(async () => {
     if (!alive || !focusedSearch.value || !searchMemory.submitted || searchMemory.query.trim() !== searchMemory.submitted) return
+    if (searchMemory.area === 'house' && houses.value.some((h) => sameId(searchMemory.house, h.id)))
+      currentHouseId.value = houses.value.find((h) => sameId(searchMemory.house, h.id)).id
     await runSearch(true)
-    const item = searchResults.value.find((row) => row.id === searchMemory.selection)
-    if (alive && mapOpen.value && item && houses.value.some((h) => Number(h.id) === Number(item.house_id))) await locateItem(item)
   })
+  document.addEventListener('visibilitychange', checkOnResume)
+  document.addEventListener('visibilitychange', hideVoice)
+  window.addEventListener('pageshow', checkOnResume)
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('beforeunload', warnUnsubmitted)
 })
 onBeforeUnmount(() => {
+  saveOffset()
   alive = false
   searchSeq++
-  clearTimeout(voiceTimer)
+  searchAbort?.abort()
+  cancelVoice()
+  document.removeEventListener('visibilitychange', hideVoice)
+  document.removeEventListener('visibilitychange', checkOnResume)
+  window.removeEventListener('pageshow', checkOnResume)
   window.removeEventListener('keydown', onKeydown)
-  if (voiceRecording.value) voiceStop()
+  window.removeEventListener('beforeunload', warnUnsubmitted)
 })
 
+async function locateFromList(row) {
+  if (!canLocate(row)) {
+    viewing.value = row
+    return
+  }
+  listOrigin.value = true
+  clearSearch()
+  searchResults.value = [row]
+  listMode.value = false
+  await nextTick()
+  await locateItem(row)
+}
 defineExpose({
+  locateFromList,
   houses,
   rooms,
   furnitures,
@@ -2160,6 +2939,7 @@ defineExpose({
   loadItems,
   loadFloorPlan,
   openHouse,
+  openHouseShare: (row) => shareDialogRef.value?.open(row),
   openRoom,
   openFurniture,
   openItem,
@@ -2175,8 +2955,155 @@ defineExpose({
 </script>
 
 <style scoped>
+.summary-head,
+.search-scopes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.summary-head {
+  justify-content: space-between;
+}
+.search-scopes {
+  margin-top: 12px;
+}
+.search-scopes button,
+.map-current-toggle {
+  font: inherit;
+  cursor: pointer;
+  min-height: 36px;
+  border: 0;
+  color: var(--color-text);
+  background: var(--color-card-2);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.search-scopes button[aria-pressed='true'] {
+  color: var(--color-brand);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.search-scopes button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.search-scopes button:focus-visible,
+.map-current-toggle:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+.map-current-toggle {
+  padding: 0 4px;
+  max-width: 100%;
+  text-align: left;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.result-icon {
+  display: grid;
+  place-items: center;
+  background: var(--color-card-2);
+  border-radius: 11px;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  color: var(--color-brand);
+}
+.result-icon svg,
+.finder-empty svg {
+  display: block;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.finder-empty {
+  padding: 22px 0 10px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.finder-empty svg {
+  margin: 0 auto 15px;
+  color: var(--color-brand);
+  stroke-width: 2;
+}
+.finder-empty .el-button {
+  margin: 10px 0 0;
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+}
+.result-register {
+  margin-top: 10px;
+}
+.record-photo {
+  width: 100%;
+  max-height: 30dvh;
+  object-fit: contain;
+}
+.record-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.accuracy {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.search-summary article .accuracy {
+  display: block;
+  margin-top: 3px;
+}
+.search-summary article strong {
+  font-size: 16px;
+}
+.search-summary article .result-icon,
+.search-summary article img {
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.search-summary article > [type='button']:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (max-width: 480px) {
+  .search-summary.card {
+    padding-inline: 12px;
+  }
+  .search-summary .search-scopes button {
+    min-height: 44px;
+  }
+  .search-summary article .result-icon,
+  .search-summary article img {
+    width: 36px;
+    height: 36px;
+  }
+  .search-summary.card article > button.el-button {
+    padding-inline: 7px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 350px) {
+  .search-summary.card article {
+    gap: 7px;
+  }
+  .search-summary.card article .result-icon {
+    display: none;
+  }
+}
+.search-summary article > div > p {
+  margin-bottom: 0;
+}
+.search-summary article b {
+  display: block;
+  line-height: 1.55;
+  margin-top: 3px;
+}
 .search-summary {
-  padding: 18px;
+  padding: 16px;
   align-self: start;
   color: var(--color-text);
 }
@@ -2203,6 +3130,7 @@ defineExpose({
   min-width: 0;
 }
 .search-summary article img {
+  flex-shrink: 0;
   width: 44px;
   height: 44px;
   object-fit: cover;
@@ -2228,12 +3156,17 @@ defineExpose({
   border-radius: 10px;
   padding-inline: 8px;
 }
-.search-summary article .el-button {
+.search-summary article > button.el-button {
+  line-height: 1.45;
+  flex-shrink: 0;
   padding: 4px;
   white-space: normal;
-  max-width: 76px;
+  max-width: min(105px, 40%);
   height: auto;
-  min-height: 40px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 1px solid var(--color-border);
+  font-size: 13px;
 }
 .map-current {
   padding: 10px 12px;
@@ -2274,7 +3207,7 @@ defineExpose({
   }
   .search-summary {
     min-width: 0;
-    max-height: 65dvh;
+    max-height: 100%;
     overflow: auto;
   }
 }
@@ -2330,6 +3263,10 @@ defineExpose({
     box-shadow: 0 0 0 6px rgba(231, 76, 60, 0);
   }
 }
+.fp-list-label {
+  flex: 1;
+  min-width: 0;
+}
 .fp-top-actions {
   margin-left: auto;
   display: flex;
@@ -2356,16 +3293,11 @@ defineExpose({
   cursor: default;
   color: var(--color-text-secondary);
 }
-.fp-empty-plus {
-  width: 96px;
-  height: 96px;
-  border: 2px dashed var(--color-brand);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 48px;
-  color: var(--color-brand);
+.fp-status button {
+  min-height: 44px;
+}
+.fp-status {
+  text-align: center;
 }
 .fp-empty-text {
   margin-top: 16px;
@@ -2379,7 +3311,7 @@ defineExpose({
   transform: translate(-50%, -50%);
   text-align: center;
   cursor: pointer;
-  z-index: 4;
+  z-index: var(--z-content);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2455,7 +3387,8 @@ defineExpose({
   border-left: 1px solid var(--color-border);
   margin-inline: 4px;
 }
-.edit-actions svg {
+.edit-actions svg,
+.extra-actions svg {
   width: 17px;
   height: 17px;
   fill: none;
@@ -2504,7 +3437,8 @@ defineExpose({
   }
 }
 .fp-sidebar {
-  width: 220px;
+  width: 244px;
+  min-height: 0;
   flex-shrink: 0;
   border-right: 1px solid var(--color-border);
   background: var(--color-card);
@@ -2602,7 +3536,7 @@ defineExpose({
   border-radius: 3px 0 5px 0;
   cursor: pointer;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
-  z-index: 2;
+  z-index: var(--z-content);
 }
 .fp-ruler-caret svg {
   width: 7px;
@@ -2619,7 +3553,11 @@ defineExpose({
   stroke-linejoin: round;
 }
 .fp-side-head {
-  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--color-text-secondary);
@@ -2634,7 +3572,7 @@ defineExpose({
 }
 .fp-presets {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin: 8px 0 12px;
 }
@@ -2712,17 +3650,29 @@ defineExpose({
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fp-side-name-editable {
-  cursor: text;
+.select-side,
+.close-tools,
+.place-entry {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  text-align: start;
+  padding: 4px;
+  cursor: pointer;
+  min-height: 34px;
 }
-.fp-side-name-editable:hover {
+.select-side.active,
+.select-side:hover,
+.place-entry {
   color: var(--color-brand);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  font-weight: 600;
 }
-.fp-side-rename {
-  flex: 1;
-  min-width: 0;
+.close-tools {
+  color: var(--color-text-secondary);
+  order: 3;
+  min-width: 40px;
+  text-align: center;
+  font-size: 22px;
 }
 .fp-side-furn {
   padding: 6px 0;
@@ -3004,9 +3954,6 @@ defineExpose({
   height: 20px;
   margin-right: 6px;
 }
-.fp-side-check.is-off {
-  visibility: hidden;
-}
 .fp-side-check :deep(.el-checkbox__input) {
   margin-right: 0;
 }
@@ -3104,6 +4051,8 @@ defineExpose({
     width: 34px;
   }
   .fp-edit-btn {
+    min-width: 44px;
+    min-height: 44px;
     padding-inline: 10px;
     margin-left: 0;
   }
@@ -3124,6 +4073,288 @@ defineExpose({
   .fp-topbar {
     gap: 5px;
     padding-inline: 4px;
+  }
+}
+.touch-helpers {
+  display: none;
+}
+@media (max-width: 675px) {
+  .touch-helpers {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  .touch-helpers button {
+    cursor: pointer;
+    min-height: 38px;
+    min-width: 40px;
+    flex: auto;
+    background: var(--color-card-2);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+  }
+  .touch-helpers [aria-pressed='true'] {
+    color: var(--color-brand);
+    border-color: currentColor;
+  }
+}
+.dialog-host {
+  display: contents;
+}
+.image-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.image-tools :deep(.el-button) {
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.undo-reshape {
+  font-weight: 600;
+  color: var(--color-brand);
+}
+.write-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 4px 10px;
+  color: var(--el-color-warning);
+  background: var(--color-card);
+}
+.fp-main {
+  min-height: 0;
+  min-width: 0;
+}
+.fp-main.editing-plan {
+  border: 1px solid var(--color-border);
+}
+.fp-side-body {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.fp-side-row :deep(.el-button) {
+  min-width: 26px;
+  padding: 4px;
+}
+.fp-preset {
+  min-width: 0;
+  font: inherit;
+  color: var(--color-text);
+  border-style: solid;
+}
+.fp-preset small {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.15px;
+  font-variant-numeric: tabular-nums;
+}
+.fp-preset-name {
+  font-size: 12px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.fp-edit-strip .extra-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.fp-edit-strip .extra-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.fp-edit-strip .extra-actions .drawer-switch {
+  display: none;
+}
+.fp-edit-strip .draft-info {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.draft-info > span {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.draft-info [role='alert'] {
+  font-weight: 600;
+}
+.fp-edit-strip button:focus-visible,
+.fp-sidebar button:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .fp-main.has-inspector .fp-sidebar {
+    display: none;
+  }
+  .fp-edit-strip:has(+ .has-inspector) .extra-actions .drawer-switch {
+    display: flex;
+  }
+}
+@media (max-width: 899px) {
+  .fp-edit-strip .extra-actions .drawer-switch {
+    display: flex;
+    background: rgba(var(--color-brand-rgb), 0.1);
+    color: var(--color-brand);
+  }
+  .fp-main.editing-plan .fp-sidebar {
+    display: none;
+  }
+  .fp-main.editing-plan.show-tools .fp-sidebar {
+    display: flex;
+    width: min(42%, 254px);
+  }
+  .fp-side-row button {
+    min-height: 44px;
+  }
+  .fp-side-row .fp-side-icons :deep(.el-button) {
+    min-width: 40px;
+    min-height: 44px;
+  }
+  .fp-side-row .fp-side-check {
+    width: 24px;
+    min-height: 44px;
+  }
+  .fp-tools :deep(.el-button) {
+    min-height: 44px;
+  }
+  .fp-side-tab {
+    min-height: 44px;
+  }
+  .fp-edit-strip .edit-actions {
+    width: auto;
+    flex: 1;
+    justify-content: flex-start;
+    scrollbar-width: thin;
+    min-width: 0;
+  }
+  .fp-edit-strip .edit-actions,
+  .fp-edit-strip .extra-actions {
+    gap: 2px;
+  }
+  .fp-edit-strip button {
+    padding-inline: 6px;
+    min-width: 32px;
+    min-height: 38px;
+    justify-content: center;
+  }
+}
+@media (max-width: 899px) and (orientation: portrait), (max-width: 600px) and (min-height: 470px) {
+  .fp-main.editing-plan {
+    flex-direction: column;
+  }
+  .fp-main.editing-plan.show-tools .fp-sidebar {
+    order: 2;
+    width: 100%;
+    flex: 0 0 62%;
+    border-right: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 14px 14px 0 0;
+  }
+  .fp-side-body {
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .fp-presets {
+    grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  }
+}
+@media (max-width: 675px) {
+  .fp-edit-strip .edit-actions {
+    justify-content: space-between;
+  }
+  .fp-edit-strip .extra-actions button:not(.drawer-switch) {
+    display: none;
+  }
+  .fp-edit-strip .extra-actions .drawer-switch svg {
+    display: none;
+  }
+  .fp-edit-strip .draw-action svg {
+    display: none;
+  }
+  .fp-edit-strip .edit-actions:lang(en) .draw-action svg {
+    display: block;
+  }
+  .fp-edit-strip .edit-actions:lang(en) .draw-action span {
+    display: none;
+  }
+  .fp-edit-strip .tool-divider {
+    display: none;
+  }
+  .fp-edit-strip button {
+    min-width: clamp(34px, 11vw, 44px);
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+  .fp-topbar:has(.edit-fit) .fp-edit-btn,
+  .fp-topbar:has(.edit-fit) .el-button.edit-fit {
+    height: 44px;
+    min-width: 44px;
+    flex-shrink: 0;
+  }
+  .fp-topbar:has(.edit-fit) .fp-edit-btn {
+    padding-inline: 6px;
+  }
+  .fp-topbar:has(.edit-fit) .fp-house :deep(.el-select__wrapper),
+  .fp-topbar:has(.edit-fit) .fp-level-picker :deep(.el-select__wrapper) {
+    height: 44px;
+    padding-inline: 7px;
+  }
+  .fp-topbar:has(.edit-fit) .fp-level-picker {
+    width: 62px;
+  }
+  .fp-edit-strip .draft-info {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .fp-edit-strip .edit-actions {
+    gap: 0;
+  }
+  .fp-edit-strip button {
+    min-width: 30px;
+    padding-inline: 4px;
+  }
+}
+@media (max-height: 469px) and (orientation: landscape) {
+  .fp-edit-strip {
+    padding-block: 1px;
+    gap: 2px;
+  }
+  .fp-edit-strip button {
+    min-height: 32px;
+  }
+  .fp-edit-strip .edit-actions {
+    flex: 0 1 auto;
+  }
+  .fp-edit-strip .edit-actions .draw-action span {
+    display: none;
+  }
+  .fp-edit-strip .edit-actions .draw-action svg {
+    display: block;
+  }
+  .fp-edit-strip .draft-info {
+    width: auto;
+    flex: 1;
+    justify-content: flex-end;
+    gap: 3px;
+  }
+  .fp-edit-strip .draft-info > span {
+    font-size: 11px;
   }
 }
 </style>

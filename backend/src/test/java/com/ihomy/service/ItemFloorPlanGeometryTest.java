@@ -38,7 +38,7 @@ class ItemFloorPlanGeometryTest {
             """.trim();
     private static final RoomChange ROOM = new RoomChange(10L, TRIANGLE);
     private static final FurnitureChange DESK = new FurnitureChange(
-            20L, BigDecimal.TEN, new BigDecimal("-0.123"), BigDecimal.ONE, BigDecimal.TEN, 11L);
+            20L, new BigDecimal("-1"), new BigDecimal("0.12"), BigDecimal.ONE, BigDecimal.TEN, 11L);
     private final RoomMapper rooms = mock(RoomMapper.class);
     private final FurnitureMapper furniture = mock(FurnitureMapper.class);
     private final HouseShareService shares = mock(HouseShareService.class);
@@ -66,6 +66,7 @@ class ItemFloorPlanGeometryTest {
         r.setHouseId(houseId);
         r.setFamilyId(2L);
         r.setFloor(floor);
+        r.setGeometry(TRIANGLE);
         return r;
     }
 
@@ -165,6 +166,14 @@ class ItemFloorPlanGeometryTest {
             assertThat(validator.validate(new FloorPlanGeometryDTO(1L, -1,
                     List.of(new RoomChange(0L, TRIANGLE)), List.of(invalid)))).hasSize(5);
         }
+    }
+
+    @Test
+    void aPieceCrossingOutsideTheTargetMustNotBeSaved() {
+        when(furniture.selectList(any())).thenReturn(List.of(desk(10L)));
+        when(rooms.selectList(any())).thenReturn(List.of(room(10, 1, -1), room(11, 1, -1)));
+        var invalid = new FurnitureChange(20L, DESK.x(), new BigDecimal("-0.123"), DESK.w(), DESK.h(), 11L);
+        reject(List.of(ROOM), List.of(invalid),ResultCode.BAD_REQUEST);
     }
 
     @Test

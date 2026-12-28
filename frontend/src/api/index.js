@@ -975,13 +975,18 @@ export const storageApi = {
 
 // 物品定位(房子/房间/家具/物品四级 + 跨级搜索)
 export const itemApi = {
+  uploadImage: (file) => {
+    const form = new FormData()
+    form.append('file', file)
+    return request.post('/item/media', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+  },
   houses: () => request.get('/item/house/list'),
   addHouse: (data) => request.post('/item/house', data),
   updateHouse: (id, data) => request.put(`/item/house/${id}`, data),
-  removeHouse: (id) => request.delete(`/item/house/${id}`),
+  removeHouse: (id, data) => request.delete(`/item/house/${id}`, { data }),
   // 房子协作共享:把房子授权给自己所属的另一个家庭共同维护
   houseShares: (id) => request.get(`/item/house/${id}/shares`),
-  saveHouseShares: (id, familyIds) => request.put(`/item/house/${id}/shares`, { familyIds }),
+  saveHouseShares: (id, data) => request.put(`/item/house/${id}/shares`, data),
   revokeHouseShare: (id, familyId) => request.delete(`/item/house/${id}/shares/${familyId}`),
   rooms: (houseId) => request.get('/item/room/list', { params: { houseId } }),
   addRoom: (data) => request.post('/item/room', data),
@@ -993,22 +998,29 @@ export const itemApi = {
   updateFurniture: (id, data) => request.put(`/item/furniture/${id}`, data),
   removeFurniture: (id) => request.delete(`/item/furniture/${id}`),
   unplaceFurniture: (id) => request.put(`/item/furniture/${id}/unplace`),
-  list: (params) => request.get('/item/list', { params }),
+  list: (params, signal) => request.get('/item/list', { params, signal }),
   create: (data) => request.post('/item', data),
   update: (id, data) => request.put(`/item/${id}`, data),
-  remove: (id) => request.delete(`/item/${id}`),
+  remove: (id, data) => request.delete(`/item/${id}`, { data }),
   take: (id, amount) => request.post(`/item/${id}/take`, { amount }),
   batchAssignFurniture: (data) => request.put('/item/batch/furniture', data),
   floorPlan: (houseId, floor) => request.get('/item/floor-plan', { params: { houseId, floor } }),
   reshapeRooms: (data) => request.put('/item/floor-plan/reshape', data),
+  preview: (data) => request.post('/item/floor-plan/preview', data),
+  levels: (id, data) => request.put(`/item/house/${id}/levels`, data),
+  drawRoom: (id, data) => request.put(`/item/room/${id}/geometry`, data),
+  placeFurniture: (id, data) => request.put(`/item/furniture/${id}/placement`, data),
+  locations: (data) => request.put('/item/locations', data),
+  operation: (id) => request.get(`/item/operations/${id}`, { isBackgroundRead: () => true }),
+  undoReshape: (id, data) => request.post(`/item/operations/${id}/undo`, data),
+  putPreview: (data) => request.post('/item/ai/put-preview', data),
   saveFloorGeometry: (data) => request.put('/item/floor-plan/geometry', data),
   saveFloorPlans: (id, floorPlans) => request.put(`/item/house/${id}/floor-plans`, { floorPlans }),
   saveRoomGeometry: (id, geometry) => request.put(`/item/room/${id}/geometry`, { geometry }),
   saveFurnitureGeometry: (id, data) => request.put(`/item/furniture/${id}/geometry`, data),
   saveItemPlace: (id, data) => request.put(`/item/${id}/place`, data),
-  // AI 语义(3期):自然语言找物/放物(前端交互入口计入规划,见需求设计说明书 §9)
-  aiFind: (data) => request.post('/item/ai/find', data),
-  aiPut: (data) => request.post('/item/ai/put', data),
+  // 语义找物只读，登记使用上面的 putPreview 后再确认。
+  aiFind: (data, signal) => request.post('/item/ai/find', data, { signal }),
 }
 
 // AI 接入:能力状态/模型池/功能绑定/对话/图片生成/语音识别(按家庭模型池+功能绑定)

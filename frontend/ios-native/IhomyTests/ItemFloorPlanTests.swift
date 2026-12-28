@@ -50,7 +50,11 @@ final class ItemFloorPlanTests: XCTestCase {
         XCTAssertTrue(store.visibleFloorItems.isEmpty)
         store.pendingPresetType = "DESK"
         StubURLProtocol.handler = { _ in stubJSON(#"{"code":500,"message":"QA unavailable"}"#) }
-        await store.switchFloor(-2)
+        try await reviewFloorSwitch(store, confirm: false)
+        XCTAssertEqual(store.currentFloor, -1)
+        XCTAssertEqual(store.pendingPresetType, "DESK")
+        XCTAssertTrue(store.floorReady)
+        try await reviewFloorSwitch(store, confirm: true)
         XCTAssertFalse(store.floorReady)
         XCTAssertFalse(store.floorLoading)
         XCTAssertNotNil(store.floorError)
@@ -65,6 +69,108 @@ final class ItemFloorPlanTests: XCTestCase {
         XCTAssertTrue(store.floorReady)
         XCTAssertNil(store.floorError)
         XCTAssertEqual(store.floorPlan?.safeRooms.first?.id, 23)
+    }
+
+    @MainActor
+    func testHouseGrantReadFailureAndUnlistedGrantAreNotAnEmptySelection() async throws {
+        defer { StubURLProtocol.handler = nil }
+        let store = try makeStore()
+        store.houses[0].planVersion = 7
+        StubURLProtocol.handler = { request in
+            if request.url?.path == "/api/auth/families" {
+                return stubJSON(#"{"code":0,"data":[{"familyId":2,"name":"甲"}]}"#)
+            }
+            return stubJSON(#"{"code":0,"data":[{"familyId":2},{"familyId":3}]}"#)
+        }
+        let loaded = await store.openHouseShare(houseId: 1)
+        XCTAssertTrue(loaded.loaded)
+        XCTAssertNil(loaded.errorText)
+        XCTAssertEqual(loaded.version, 7)
+        XCTAssertEqual(loaded.checked, Set([2]))
+        XCTAssertEqual(loaded.original.map(\.familyId), [2,3])
+        StubURLProtocol.handler = { _ in stubJSON(#"{"code":500,"message":"QA unavailable"}"#) }
+        let failed = await store.openHouseShare(houseId: 1)
+        XCTAssertTrue(failed.loaded)
+        XCTAssertNotNil(failed.errorText)
+        XCTAssertTrue(failed.candidates.isEmpty)
+    }
+
+    @MainActor
+    func testMapOpenedFromInventoryKeepsFilterSelectionAndRowAfterReturn() async throws {
+        let store = try makeStore()
+        let rows = #"""
+            [
+                {"id":10,"room_id":11,"house_id":1,"floor":1,"location_level":"room","can_map":1,"can_edit":1,"check_mark":true},
+                {"id":11,"room_id":11,"house_id":1,"floor":1,"location_level":"room","can_map":1,"can_edit":1},
+                {"id":12,"room_id":11,"house_id":1,"floor":1,"location_level":"room","can_map":1,"can_edit":1,"check_mark":true}
+            ]
+            """#
+        store.items = try JSONDecoder().decode([ItemRow].self, from: Data(rows.utf8))
+        store.listMode = true
+        store.selectMode = true
+        store.togglePick(11)
+        store.tidyFilter = .mark
+        StubURLProtocol.handler = { _ in
+            stubJSON(#"{"code":0,"data":{"houseId":1,"floor":1,"rooms":[{"id":11,"floor":1}],"items":[{"id":10,"roomId":11},{"id":12,"roomId":11}]}}"#)
+        }
+        defer { StubURLProtocol.handler = nil }
+        await store.locateItem(store.items[0])
+        XCTAssertTrue(store.returnToList)
+        XCTAssertFalse(store.listMode)
+        XCTAssertEqual(store.mapMatches.map(\.id), [10, 12])
+        XCTAssertEqual(store.focusedItemId, 10)
+        await store.stepHit(1)
+        XCTAssertEqual(store.focusedItemId, 12)
+        store.backToList()
+        XCTAssertTrue(store.listMode)
+        XCTAssertEqual(store.listAnchor, 12)
+        XCTAssertEqual(store.selectedIds, [11])
+        XCTAssertEqual(store.itemDirectory.hidden, 1)
+        StubURLProtocol.handler = { _ in stubJSON(#"{"code":500,"message":"QA unavailable"}"#) }
+        await store.locateItem(store.items[0])
+        XCTAssertTrue(store.listMode)
+        XCTAssertFalse(store.returnToList)
+        XCTAssertEqual(store.listAnchor, 10)
+        XCTAssertEqual(store.tidyFilter, .mark)
+    }
+
+    @MainActor
+    func testCancelledConfirmationCannotCloseTheNextDraftQuestion() async throws {
+        let store = try makeStore()
+        let pending = Task { @MainActor in await store.ask("放弃草稿", "旧操作") }
+        for _ in 0..<100 where store.question == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let oldId = try XCTUnwrap(store.question?.id)
+        pending.cancel()
+        for _ in 0..<100 where store.question != nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertNil(store.question)
+        store.answer(false, id: oldId)
+        let accepted = await pending.value
+        XCTAssertFalse(accepted)
+
+        let next = Task { @MainActor in await store.ask("确认位置", "新操作") }
+        for _ in 0..<100 where store.question == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let newId = try XCTUnwrap(store.question?.id)
+        store.answer(false, id: oldId)
+        XCTAssertEqual(store.question?.id, newId)
+        store.answer(true, id: newId)
+        let resolved = await next.value
+        XCTAssertTrue(resolved)
+    }
+
+    @MainActor
+    private func reviewFloorSwitch(_ store: ItemStore, confirm: Bool) async throws {
+        let task = Task { @MainActor in await store.switchFloor(-2) }
+        for _ in 0..<100 {
+            if let question = store.question {
+                XCTAssertEqual(store.currentFloor, -1)
+                store.answer(confirm, id: question.id)
+                await task.value
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        task.cancel()
+        XCTFail("换层前没有询问是否放弃未摆放的家具")
     }
 
     func testMinimapTapCentersTheSamePointAtEveryZoomAndClampsLetterboxing() throws {

@@ -1437,6 +1437,11 @@ INSERT INTO `sys_dict_item` (`dict_group`, `dict_value`, `meaning`) VALUES
 ('item_type', 'CLOTHES',     '衣服'),
 ('item_type', 'TOOL',        '工具'),
 ('item_type', 'OTHER',       '其他'),
+('item_mark_source', 'NONE', '未标点'),
+('item_mark_source', 'MANUAL', '手动标点'),
+('item_operation_status', 'PENDING', '提交中'),
+('item_operation_status', 'SAVED', '已保存'),
+('item_operation_status', 'UNDONE', '已撤销'),
 -- 电子图书字典(V7.1)
 ('book_format', 'EPUB', 'EPUB'),
 ('book_format', 'PDF',  'PDF'),
@@ -1561,12 +1566,14 @@ CREATE TABLE `family_house` (
   `name`        VARCHAR(50)  NOT NULL COMMENT '房子名(如 自住房/度假屋)',
   `address`     VARCHAR(200) DEFAULT NULL COMMENT '地址(可选)',
   `floor_plans` TEXT         DEFAULT NULL COMMENT '楼层户型图配置(JSON,key=楼层号:{imageUrl,scale},默认scale=100px/m)',
+  `plan_version` BIGINT NOT NULL DEFAULT 0 COMMENT '房屋布局版本',
   `sort_order`  INT          NOT NULL DEFAULT 0 COMMENT '排序',
   `created_by`  BIGINT       DEFAULT NULL COMMENT '创建人ID',
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  KEY `idx_family` (`family_id`)
+  KEY `idx_family` (`family_id`),
+  KEY `idx_house_image` ((JSON_CONTAINS_PATH(IF(JSON_VALID(floor_plans),floor_plans,'{}'),'one','$.*.imageUrl')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='房子表(物品定位)';
 
 -- ------------------------------------------------------------
@@ -1638,14 +1645,43 @@ CREATE TABLE `family_item` (
   `shelf_life_unit` VARCHAR(10)  DEFAULT NULL COMMENT '保质期单位:HOUR小时/DAY天/MONTH月(食材,录入默认天)',
   `rel_x`         DECIMAL(5,4) DEFAULT NULL COMMENT '相对锚点包围盒X(0~1,锚家具或房间)',
   `rel_y`         DECIMAL(5,4) DEFAULT NULL COMMENT '相对锚点包围盒Y(0~1,锚家具或房间)',
+  `location_version` BIGINT NOT NULL DEFAULT 0 COMMENT '物品位置版本',
+  `mark_source` VARCHAR(12) DEFAULT NULL COMMENT '标点来源，空为旧数据，NONE无标点，MANUAL手动',
   `created_by`    BIGINT       DEFAULT NULL COMMENT '创建人ID',
   `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   KEY `idx_furniture` (`furniture_id`),
+  KEY `idx_item_room` (`room_id`,`furniture_id`,`id`),
+  KEY `idx_item_image` (`image_url`(191)),
   KEY `idx_family_type` (`family_id`, `type`),
   KEY `idx_family_visibility` (`family_id`, `visibility`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='物品表(物品定位)';
+
+DROP TABLE IF EXISTS `family_item_operation`;
+CREATE TABLE `family_item_operation` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `family_id` BIGINT NOT NULL COMMENT '资源归属家庭',
+  `actor_family_id` BIGINT NOT NULL COMMENT '操作时所在家庭',
+  `user_id` BIGINT NOT NULL COMMENT '操作者',
+  `house_id` BIGINT DEFAULT NULL COMMENT '主要房屋',
+  `request_id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '请求UUID',
+  `action` VARCHAR(32) NOT NULL COMMENT '物品或户型动作',
+  `payload_hash` CHAR(64) CHARACTER SET ascii NOT NULL COMMENT '规范化参数摘要',
+  `status` VARCHAR(12) NOT NULL COMMENT 'PENDING/SAVED/UNDONE',
+  `scope_ids` JSON DEFAULT NULL COMMENT '关联房屋与物品ID，用于重验权限',
+  `result_id` BIGINT DEFAULT NULL COMMENT '新建或保留的对象ID',
+  `plan_version` BIGINT DEFAULT NULL COMMENT '提交后的房屋版本',
+  `undo_data` MEDIUMTEXT DEFAULT NULL COMMENT '拆并恢复字段，最多保留十分钟',
+  `undo_until` DATETIME(3) DEFAULT NULL COMMENT '可恢复至',
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '写入时间',
+  `expires_at` DATETIME(3) NOT NULL COMMENT '回执到期时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_item_request` (`request_id`),
+  KEY `idx_item_actor` (`house_id`,`actor_family_id`,`user_id`,`plan_version`,`id` DESC),
+  KEY `idx_item_expires` (`expires_at`),
+  KEY `idx_item_undo` (`undo_until`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='物品与户型写入回执（临时，不参与恢复）';
 
 -- ------------------------------------------------------------
 -- 47. 天气 API 凭证(V9.53 起多天气源 provider):多环境凭证账本,同时仅一条 status=1 启用

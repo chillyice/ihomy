@@ -29,6 +29,31 @@ class BackupTableSpecTest {
     }
 
     @Test
+    void restoreItemTablesWithoutOldReceiptsOrUndoPayloads() {
+        String table = "family_item_operation";
+        assertThat(BackupTableSpec.includeInDump(table, BackupKind.FULL)).isTrue();
+        assertThat(BackupTableSpec.includeInDump(table, BackupKind.CONTENT)).isFalse();
+        assertThat(BackupTableSpec.schemaOnly(table)).isTrue();
+        assertThat(BackupTableSpec.schemaOnly("family_item")).isFalse();
+        assertThat(BackupTableSpec.familyFilter(table, Set.of("family_id")))
+                .isEqualTo(new BackupTableSpec.FamilyFilter("1 = 0", 0));
+    }
+
+    @Test
+    void collectOnlyAttachedPlanImages() {
+        Set<String> refs = new java.util.LinkedHashSet<>();
+        String file = "/files/item-media/17_21/1711188_03f6c970-dfd4-4db8-a8fa-118936634745.png";
+        BackupDumpWriter.collectFileRefs(file, false, 17L, refs);
+        BackupDumpWriter.collectPlanImages("{broken", refs);
+        assertThat(refs).isEmpty();
+        BackupDumpWriter.collectPlanImages("{\"-1\":{\"imageUrl\":\"" + file + "\"},"
+                + "\"0\":{\"imageUrl\":\"/files/files/202607/110_底图.jpg\"},"
+                + "\"2\":{\"imageUrl\":\"/files/files/202608/../outside.png\"},"
+                + "\"unknown\":{\"imageUrl\":\"/files/files/202607/unrelated.jpg\"}}", refs);
+        assertThat(refs).containsExactlyInAnyOrder(file.substring(7), "files/202607/110_底图.jpg");
+    }
+
+    @Test
     void tierSelection() {
         assertThat(BackupTableSpec.includeInDump("sys_user", BackupKind.BASIC)).isTrue();
         assertThat(BackupTableSpec.includeInDump("content_photo", BackupKind.BASIC)).isFalse();

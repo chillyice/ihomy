@@ -1,7 +1,5 @@
 package com.ihomy.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.ihomy.common.AiConst;
@@ -9,7 +7,6 @@ import com.ihomy.common.BizException;
 import com.ihomy.common.ResultCode;
 import com.ihomy.entity.Furniture;
 import com.ihomy.entity.House;
-import com.ihomy.entity.Item;
 import com.ihomy.entity.Room;
 import com.ihomy.mapper.FurnitureMapper;
 import com.ihomy.mapper.HouseMapper;
@@ -17,7 +14,6 @@ import com.ihomy.mapper.ItemMapper;
 import com.ihomy.mapper.RoomMapper;
 import com.ihomy.service.access.ContentAccessService;
 import com.ihomy.service.access.ContentAccessService.VisibleFilter;
-import com.ihomy.service.access.ContentKind;
 import com.ihomy.service.access.ViewerScope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,7 +34,7 @@ import java.util.stream.Collectors;
  * 找物/放物默认走 ItemLocalParser 本地规则(零 token 离线);绑定 LLM 时本地覆盖不了才回 aiService.chatJson。
  * 找物:本地反向闭集匹配,或 LLM 提取关键词后内存打分(名称>别名>位置/家具/房间/房子);
  * 放物:本地正则抽取「把X放Y(的Z)里」,或 LLM 解析五级粒度目标(roomId/furnitureId 必须从上下文清单选防编造);
- * 落库统一走 executePut(命中同名/别名且 move 则 UPDATE,否则 INSERT)。
+ * 收纳只解析并返回候选项，确认后客户端走物品写入事务。
  */
 @Slf4j
 @Service
@@ -88,7 +84,15 @@ public class ItemAiService {
         // 协作共享的房子也参与找物:否则「我爱我家」的成员问「和岳府的钥匙在哪」会空手而归
         List<Long> sharedHouseIds = viewer.familyId() == null
                 ? List.of() : houseShareService.sharedHouseIds(viewer.familyId());
-        return find(contentAccess.visibleFilter(viewer), query, sharedHouseIds);
+        return withLocations(find(contentAccess.visibleFilter(viewer), query, sharedHouseIds));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String,Object> withLocations(Map<String,Object> found) {
+        var result = new LinkedHashMap<>(found);
+        if (found.get("matches") instanceof List<?> rows)
+            result.put("matches", ItemLocationInfo.describe((List<Map<String,Object>>) rows, mapper, roomMapper, furnitureMapper));
+        return result;
     }
 
     /** 助手的找物工具只搜本家庭，在数据库检索与匹配排序前就排除其他家庭分享的物品。 */
@@ -144,7 +148,7 @@ public class ItemAiService {
         List<String> keywords = parsed.isEmpty() ? List.of(q.trim()) : parsed; // AI 拆解失败回退原文
 
         List<Map<String, Object>> matches = itemMapper.selectItemByFamily(familyId, null, null, null, null,
-                        filter, sharedHouseIds, null)
+                        filter, sharedHouseIds, null, null)
                 .stream()
                 .filter(row -> type == null || type.equals(str(row.get("type"))))
                 .map(row -> Map.entry(score(row, keywords), row))
@@ -196,10 +200,14 @@ public class ItemAiService {
         Long familyId = viewer.familyId();
         String q = requireText(text, "请描述物品放置位置");
         FamilyAiConfigService.Chain chain = familyAiConfigService.resolveChain(familyId, AiConst.FEATURE_ITEM_PUT);
-        // 本地规则优先:能解析直接落库(无论主模型是 LOCAL 还是 LLM)
+        // 本地规则优先，预览不产生业务写入。
         ItemLocalParser.PutPlan localPlan = itemLocalParser.parsePut(familyId, q);
         if (localPlan != null) {
-            return executePut(viewer, localPlan);
+            return previewPut(viewer, localPlan);
+        }
+        if (!isLlm(chain.primary()) && !isLlm(chain.fallback())) {
+            var draft = itemLocalParser.textOnly(q);
+            if (draft != null) return previewPut(viewer, draft);
         }
         return putViaLlm(viewer, q, chain);
     }
@@ -228,7 +236,7 @@ public class ItemAiService {
         return c != null && AiConst.TYPE_LLM.equals(c.type());
     }
 
-    /** LLM 放物兜底:解析五级粒度目标(防编造),再走统一落库 */
+    /** LLM 放物兜底:解析五级粒度目标，返回需要用户核对的草稿 */
     private Map<String, Object> llmPut(ViewerScope viewer, String q, FamilyAiConfigService.AiConfig cfg) {
         Long familyId = viewer.familyId();
         JsonNode plan = aiService.chatJson(familyId, AiConst.FEATURE_ITEM_PUT, cfg, putSystemPrompt(),
@@ -267,67 +275,23 @@ public class ItemAiService {
             roomId = furniture.getRoomId();
         }
 
-        return executePut(viewer, new ItemLocalParser.PutPlan(
+        return previewPut(viewer, new ItemLocalParser.PutPlan(
                 name, aliases, type, position, quantity, unit, roomId, furnitureId, move));
     }
 
-    /** 统一落库:命中同名/别名且 move 则 UPDATE(挪位),否则 INSERT */
-    private Map<String, Object> executePut(ViewerScope viewer, ItemLocalParser.PutPlan p) {
-        Long userId = viewer.userId();
-        Long familyId = viewer.familyId();
-        Item existing = findByNameOrAlias(viewer, p.name());
-        boolean moved;
-        Long itemId;
-        String itemName;
-        if (existing != null && p.move()) {
-            LambdaUpdateWrapper<Item> uw = new LambdaUpdateWrapper<Item>()
-                    .eq(Item::getId, existing.getId())
-                    .set(Item::getRoomId, p.roomId())
-                    .set(Item::getFurnitureId, p.furnitureId())
-                    .set(Item::getPosition, p.position());
-            // 只有换了家具才把画布内相对坐标重置到中心(0.5);仅仅改文字位置描述时保留原摆放坐标
-            if (!Objects.equals(existing.getFurnitureId(), p.furnitureId())) {
-                uw.set(Item::getRelX, BigDecimal.valueOf(0.5)).set(Item::getRelY, BigDecimal.valueOf(0.5));
-            }
-            itemMapper.update(null, uw);
-            moved = true;
-            itemId = existing.getId();
-            itemName = existing.getName();
-        } else {
-            Item item = new Item();
-            item.setFamilyId(familyId);
-            item.setFurnitureId(p.furnitureId());
-            item.setRoomId(p.roomId());
-            item.setName(p.name());
-            item.setAliases(p.aliases());
-            item.setPosition(p.position());
-            item.setType(p.type());
-            item.setQuantity(p.quantity());
-            item.setUnit(p.unit());
-            if (p.furnitureId() != null || p.roomId() != null) {
-                item.setRelX(BigDecimal.valueOf(0.5));
-                item.setRelY(BigDecimal.valueOf(0.5));
-            }
-            item.setCreatedBy(userId);
-            itemMapper.insert(item);
-            moved = false;
-            itemId = item.getId();
-            itemName = p.name();
-        }
-
-        // 落库成功后把(规范词, 别名)写回同义词表(LLM 学习,已存在自动跳过;LOCAL 的 aliases 本就来自同义词表,幂等)
-        learnSynonyms(p.name(), p.aliases());
-
-        String loc = locationDesc(p.roomId(), p.furnitureId(), p.position());
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("moved", moved);
-        result.put("itemId", itemId);
-        result.put("name", itemName);
-        result.put("location", loc);
-        result.put("reply", loc == null
-                ? (moved ? "已更新「" + itemName + "」,但没有识别到具体位置" : "已记录「" + itemName + "」,但没有识别到具体位置,可稍后在列表中补充")
-                : (moved ? "已把「" + itemName + "」移到 " + loc : "已记录「" + itemName + "」,放在 " + loc));
-        log.info("[AI放物] family={} item={} moved={} location={}", familyId, itemName, moved, loc);
+    private Map<String,Object> previewPut(ViewerScope viewer, ItemLocalParser.PutPlan p) {
+        List<Long> shared = houseShareService.sharedHouseIds(viewer.familyId());
+        var candidates = itemMapper.selectItemByFamily(viewer.familyId(),p.name(),null,null,null,
+                contentAccess.visibleFilter(viewer),shared,null,null).stream()
+                .filter(ItemLocationInfo::editable)
+                .filter(row -> p.name().equalsIgnoreCase(str(row.get("name")).trim()) ||
+                        java.util.Arrays.stream(str(row.get("aliases")).split("[,，/|、]"))
+                                .map(String::trim).anyMatch(p.name()::equalsIgnoreCase))
+                .toList();
+        var result = new LinkedHashMap<String,Object>();
+        result.put("plan",p);
+        result.put("matches",ItemLocationInfo.describe(candidates, mapper, roomMapper, furnitureMapper));
+        result.put("requiresConfirmation",true);
         return result;
     }
 
@@ -336,55 +300,6 @@ public class ItemAiService {
         String canonicals = synonymService.canonicalList();
         if (canonicals.isEmpty()) return PUT_SYSTEM_PROMPT;
         return PUT_SYSTEM_PROMPT + "\n家庭里常用的物品叫法(物品名优先从中复用,勿另造同义新词):" + canonicals;
-    }
-
-    /** 把(规范词, 别名)写回同义词表:逐个别名 upsert(source=LLM),已存在幂等跳过 */
-    private void learnSynonyms(String name, String aliases) {
-        if (name == null || name.isBlank() || aliases == null || aliases.isBlank()) return;
-        for (String a : aliases.split("[,，/|、]")) {
-            String al = a.trim();
-            if (!al.isEmpty()) synonymService.upsert(name, al, "LLM");
-        }
-    }
-
-    /** 同名或别名命中(忽略大小写;优先精确同名),只在本成员看得见的物品里找 */
-    private Item findByNameOrAlias(ViewerScope viewer, String name) {
-        LambdaQueryWrapper<Item> qw = new LambdaQueryWrapper<>();
-        qw.eq(Item::getFamilyId, viewer.familyId());
-        contentAccess.applyVisible(qw, ContentKind.ITEM, viewer,
-                Item::getFamilyId, Item::getCreatedBy, Item::getVisibility);
-        List<Item> items = itemMapper.selectList(qw);
-        String lower = name.toLowerCase(Locale.ROOT);
-        Item aliasHit = null;
-        for (Item it : items) {
-            if (it.getName() != null && it.getName().trim().toLowerCase(Locale.ROOT).equals(lower)) {
-                return it;
-            }
-            if (aliasHit == null && it.getAliases() != null && it.getAliases().contains(name)) {
-                aliasHit = it;
-            }
-        }
-        return aliasHit;
-    }
-
-    private String locationDesc(Long roomId, Long furnitureId, String position) {
-        StringBuilder sb = new StringBuilder();
-        if (roomId != null) {
-            Room r = roomMapper.selectById(roomId);
-            if (r != null) sb.append(r.getName());
-        }
-        if (furnitureId != null) {
-            Furniture f = furnitureMapper.selectById(furnitureId);
-            if (f != null) {
-                if (sb.length() > 0) sb.append("/");
-                sb.append(f.getName());
-            }
-        }
-        if (position != null && !position.isBlank()) {
-            if (sb.length() > 0) sb.append("/");
-            sb.append(position);
-        }
-        return sb.length() > 0 ? sb.toString() : null;
     }
 
     // ---------- 上下文 ----------
@@ -418,7 +333,8 @@ public class ItemAiService {
                 })
                 .toList());
         ctx.put("items", itemMapper.selectItemByFamily(familyId, null, null, null, null,
-                        contentAccess.visibleFilter(viewer), null, CONTEXT_LIMIT).stream()
+                        contentAccess.visibleFilter(viewer), null, CONTEXT_LIMIT, null).stream()
+                .filter(ItemLocationInfo::editable)
                 .map(row -> {
                     // 紧凑"名称(别名1/别名2)"文本:省 id(AI 无需回传物品 id,后端按名称/别名匹配)与 JSON 键名 token
                     String name = str(row.get("name"));

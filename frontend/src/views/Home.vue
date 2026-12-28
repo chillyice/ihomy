@@ -252,16 +252,19 @@
                 />
                 <div v-else class="fp-no-plan">{{ $t('home.dashboard.noFloorPlan') }}</div>
                 <!-- 当前命中物品 -->
-                <div v-if="currentMatch" class="fp-match-chip">
+                <button
+                  v-if="currentMatch"
+                  class="fp-match-chip"
+                  :title="compactPlace(currentMatch)"
+                  @click.stop="openItemResult(currentMatch)"
+                >
                   <span class="fm-name">{{ currentMatch.name }}<em v-if="searchSource === 'ai'" class="fm-src">✨ AI</em></span>
-                  <span class="fm-loc">{{
-                    [currentMatch.house_name, currentMatch.room_name, currentMatch.furniture_name].filter(Boolean).join(' · ')
-                  }}</span>
-                </div>
+                  <span class="fm-loc">{{ compactPlace(currentMatch) || $t('windowTools.noLocation') }}</span>
+                </button>
                 <!-- 搜索进行/无结果提示(与物品定位页语义一致) -->
-                <div v-if="aiSearching && hasFloorPlan" class="fp-search-hint">{{ $t('home.dashboard.aiSearching') }}</div>
-                <div v-else-if="searched && !searchResults.length && hasFloorPlan" class="fp-search-hint">
-                  {{ $t('home.dashboard.noItemHit') }}
+                <div v-if="aiSearching" class="fp-search-hint">{{ $t('home.dashboard.aiSearching') }}</div>
+                <div v-else-if="searched && !searchResults.length" class="fp-search-hint">
+                  {{ itemFindError ? $t('windowTools.' + itemFindError) : $t('home.dashboard.noItemHit') }}
                 </div>
                 <!-- 上/下一个 命中导航(左右箭头) -->
                 <div v-if="searchResults.length > 1" class="fp-nav">
@@ -492,6 +495,8 @@ import { sleepText, formatMetric } from '@/utils/healthMetrics'
 import { summarizePortfolio } from '@/utils/finance'
 import { formatRelativeTime } from '@/utils/datetime'
 import { pickDefaultFloor } from '@/utils/floorPlanGeom'
+import { canSeePlan, compactPlace, sameId } from '@/utils/itemLookup'
+import { useHomeItemSearch } from '@/composables/useHomeItemSearch'
 import { dictText } from '@/utils/dict'
 import { showCoverBanner } from '@/utils/shareLanding'
 import { syncPref, writePref } from '@/utils/userPref'
@@ -595,11 +600,20 @@ const financeHolding = computed(() => {
 })
 const { assetCard, assetError, loadAssets, clearAssets } = useNetWorth()
 const wishes = ref([])
-const itemKeyword = ref('')
-const searchResults = ref([])
-const searchSource = ref('') // 'keyword' | 'ai'
-const searched = ref(false)
-const aiSearching = ref(false)
+const {
+  itemKeyword,
+  rows: searchResults,
+  source: searchSource,
+  searched,
+  searching: aiSearching,
+  search: searchItems,
+  failure: itemFindError,
+  openItemResult,
+  clearItemSearch,
+} = useHomeItemSearch(
+  () => itemHouseId.value,
+  (idx) => focusMatch(idx),
+)
 const todayRecipes = ref([])
 
 const loadPoints = async () => {
@@ -661,47 +675,7 @@ const loadHealth = async () => {
     healthSummary.value = await healthApi.summary(7)
   } catch (e) {}
 }
-const searchItems = async () => {
-  const kw = itemKeyword.value.trim()
-  if (!kw) {
-    clearItemSearch()
-    return
-  }
-  searched.value = true
-  searchSource.value = 'keyword'
-  try {
-    searchResults.value = await itemApi.list({ keyword: kw })
-  } catch (e) {
-    searchResults.value = []
-  }
-  if (searchResults.value.length) {
-    await focusInitialMatch()
-    return
-  }
-  // 关键词无命中 → AI 找物兜底(俗称/别名/自然语言),与物品定位页 onSearch 口径一致;AI 不可用静默保持无结果
-  aiSearching.value = true
-  try {
-    const r = await itemApi.aiFind({ query: kw })
-    if (r.matches && r.matches.length) {
-      searchResults.value = r.matches
-      searchSource.value = 'ai'
-    }
-  } catch (e) {
-    // AI 未配置/调用失败:保持关键词搜索的无结果状态,不弹错误
-  } finally {
-    aiSearching.value = false
-  }
-  if (searchResults.value.length) await focusInitialMatch()
-  else matchIdx.value = 0
-}
-const clearItemSearch = () => {
-  itemKeyword.value = ''
-  searchResults.value = []
-  matchIdx.value = 0
-  searched.value = false
-  searchSource.value = ''
-  aiSearching.value = false
-}
+
 const loadTodayRecipes = async () => {
   // 菜谱对游客开放(后端未登录时按演示家庭取数),故不限定登录态
   try {
@@ -1133,64 +1107,46 @@ const floorPlanImg = ref({ x: 0, y: 0, k: 1 })
 // 底图不透明度/变换(平移缩放)存于楼层配置 houses[i].floorPlans[floor] 内,
 // 与物品定位页 floorPlanOpacity/floorPlanImg 口径一致——首页预览必须同样应用,否则底图按 k=1 自然比例渲染,与户型图错位。
 const applyFloorConfig = () => {
-  const house = itemHouses.value.find((h) => Number(h.id) === Number(itemHouseId.value))
+  const house = itemHouses.value.find((h) => sameId(h.id, itemHouseId.value))
   let opacity = 1
   let img = { x: 0, y: 0, k: 1 }
   if (house && house.floorPlans) {
     try {
       const cfg = JSON.parse(house.floorPlans)[itemFloor.value]
-      opacity = cfg?.opacity ?? 1
+      opacity = cfg?.imageVisible === false ? 0 : (cfg?.opacity ?? 1)
       if (cfg?.img) img = { ...cfg.img }
     } catch {}
   }
   floorPlanOpacity.value = opacity
   floorPlanImg.value = img
 }
-const fpHighlight = computed(() => searchResults.value.map((r) => r.id))
+const fpHighlight = computed(() => (currentMatch.value && canSeePlan(currentMatch.value) ? [currentMatch.value.id] : []))
 const hasFloorPlan = computed(() => homeFloorPlan.value.rooms.length || homeFloorPlan.value.imageUrl || homeFloorPlan.value.items.length)
 // 命中导航:上/下一个 + 放大居中(与 item 页 focusItem 同款:切到命中房子/楼层 → 重载户型图 → 聚焦)
 const matchIdx = ref(0)
 const fpCanvasRef = ref(null)
 const currentMatch = computed(() => searchResults.value[matchIdx.value] || null)
-const focusMatch = async (idx) => {
+const focusMatch = async (idx, refresh = false) => {
   const it = searchResults.value[idx]
   if (!it) return
   matchIdx.value = idx
-  let switched = false
-  if (it.house_id != null && Number(it.house_id) !== Number(itemHouseId.value)) {
-    itemHouseId.value = Number(it.house_id)
-    switched = true
-  }
-  if (it.floor != null && Number(it.floor) !== Number(itemFloor.value)) {
+  if (!canSeePlan(it)) return
+  const house = itemHouses.value.find((h) => sameId(h.id, it.house_id))
+  if (!house) return
+  if (
+    refresh ||
+    !sameId(house.id, itemHouseId.value) ||
+    Number(it.floor) !== itemFloor.value ||
+    !hasFloorPlan.value ||
+    (it.plan_version != null && !sameId(it.plan_version, homeFloorPlan.value.planVersion))
+  ) {
+    itemHouseId.value = house.id
     itemFloor.value = Number(it.floor)
-    switched = true
+    await loadFloorPlanPreview()
   }
-  if (switched) await loadFloorPlanPreview()
   await nextTick()
-  fpCanvasRef.value?.focusItem(it.id)
-}
-// 搜索命中后的初始定位:与物品定位页 autoSwitchToHits/focusFirstHit 口径一致——
-// 优先当前房子当前楼层,其次当前房子的其他楼层(有 1 楼取 1 楼,否则最高层),最后才跨房子取第一个命中。
-const pickInitialMatch = () => {
-  const hits = searchResults.value
-  if (!hits.length) return -1
-  const inHouse = (it) => it.house_id != null && Number(it.house_id) === Number(itemHouseId.value)
-  const onFloor = (it, f) => it.floor != null && !Number.isNaN(Number(it.floor)) && Number(it.floor) === Number(f)
-  let i = hits.findIndex((it) => inHouse(it) && onFloor(it, itemFloor.value))
-  if (i >= 0) return i
-  const houseHits = hits.filter(inHouse)
-  const floors = [...new Set(houseHits.filter((it) => it.floor != null && !Number.isNaN(Number(it.floor))).map((it) => Number(it.floor)))]
-  if (floors.length) {
-    const target = floors.includes(1) ? 1 : Math.max(...floors)
-    i = hits.findIndex((it) => inHouse(it) && onFloor(it, target))
-    if (i >= 0) return i
-  }
-  return 0
-}
-const focusInitialMatch = async () => {
-  const idx = pickInitialMatch()
-  if (idx >= 0) await focusMatch(idx)
-  else matchIdx.value = 0
+  const canvas = Array.isArray(fpCanvasRef.value) ? fpCanvasRef.value[0] : fpCanvasRef.value
+  if (currentMatch.value === it) canvas?.focusItem(it.id)
 }
 const prevMatch = () => {
   if (matchIdx.value > 0) focusMatch(matchIdx.value - 1)
@@ -1211,20 +1167,56 @@ const defaultFloorOfPreview = async (house) => {
 const loadItemHouses = async () => {
   if (!userStore.isLoggedIn) return
   try {
-    itemHouses.value = (await itemApi.houses()) || []
-    if (itemHouses.value.length && !itemHouseId.value) {
+    const ticket = ++homeSequence
+    const list = (await itemApi.houses()) || []
+    if (ticket !== homeSequence || !userStore.isLoggedIn) return
+    itemHouses.value = list
+    if (!itemHouses.value.some((h) => sameId(h.id, itemHouseId.value))) {
+      itemHouseId.value = null
+      clearHomePlan()
+    }
+    if (currentMatch.value && canSeePlan(currentMatch.value)) {
+      await focusMatch(matchIdx.value, true)
+    } else if (itemHouses.value.length && !itemHouseId.value) {
       const house = itemHouses.value[0]
       itemHouseId.value = house.id
-      itemFloor.value = await defaultFloorOfPreview(house)
+      const suggested = await defaultFloorOfPreview(house)
+      if (!sameId(house.id, itemHouseId.value) || currentMatch.value) return
+      itemFloor.value = suggested
+      await loadFloorPlanPreview()
+    } else if (itemHouseId.value) {
       await loadFloorPlanPreview()
     }
   } catch (e) {}
 }
+let previewSequence = 0,
+  homeSequence = 0
+const clearHomePlan = () => {
+  homeFloorPlan.value = { items: [], rooms: [], furnitures: [], imageUrl: null, scale: 100 }
+}
+watch(
+  () => [userStore.isLoggedIn, userStore.userInfo?.familyId, userStore.userInfo?.id, userStore.userInfo?.role].join('/'),
+  () => {
+    ++previewSequence
+    ++homeSequence
+    itemHouseId.value = null
+    itemHouses.value = []
+    clearHomePlan()
+  },
+  { flush: 'sync' },
+)
+onBeforeUnmount(() => {
+  ++previewSequence
+  ++homeSequence
+})
 const loadFloorPlanPreview = async () => {
+  const request = ++previewSequence
+  clearHomePlan()
   if (!itemHouseId.value) return
   applyFloorConfig()
   try {
     const data = await itemApi.floorPlan(itemHouseId.value, itemFloor.value)
+    if (request !== previewSequence) return
     homeFloorPlan.value = data
     fpFitKey.value++
   } catch (e) {}
@@ -2838,6 +2830,10 @@ html.dark .fp-wrap {
 }
 /* 当前命中物品 */
 .fp-match-chip {
+  font: inherit;
+  text-align: left;
+  min-height: 40px;
+  cursor: pointer;
   position: absolute;
   left: 8px;
   top: 8px;
@@ -2852,7 +2848,7 @@ html.dark .fp-wrap {
   border: 1px solid rgba(255, 255, 255, 0.5);
   box-shadow: 0 4px 12px rgba(58, 46, 34, 0.14);
   z-index: 2;
-  pointer-events: none;
+  pointer-events: auto;
 }
 html.dark .fp-match-chip {
   background: rgba(var(--color-card-rgb), 0.72);

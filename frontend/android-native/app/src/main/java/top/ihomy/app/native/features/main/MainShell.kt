@@ -155,6 +155,7 @@ import top.ihomy.app.nativeclient.features.home.homeGet
 import top.ihomy.app.nativeclient.features.home.RecentlyActiveCard
 import top.ihomy.app.nativeclient.features.iot.IotScreen
 import top.ihomy.app.nativeclient.features.item.ItemScreen
+import top.ihomy.app.nativeclient.features.item.LocalItemEditorFocus
 import top.ihomy.app.nativeclient.features.kitchen.KitchenIngredientsScreen
 import top.ihomy.app.nativeclient.features.kitchen.KitchenScreen
 import top.ihomy.app.nativeclient.features.kitchen.RecipeDetailScreen
@@ -367,7 +368,9 @@ fun MainShell(
     }
     val routeName = stack.lastOrNull()?.let { routeTitleOf(it) } ?: "Home"
     val immersive = top is NativeRoute.LibraryReader || NativeRoutes.isImmersive(routePath)
-    val hideTabBar = immersive || routePath == "/login" || routePath == "/reset-password"
+    val itemFocus = remember(top) { mutableStateOf(false) }
+    val editingPlan = top is NativeRoute.Item && itemFocus.value
+    val hideTabBar = immersive || editingPlan || routePath == "/login" || routePath == "/reset-password"
 
     LaunchedEffect(gates, routePath) {
         // 开关变更同时清理返回栈。站内 WebView 的 history.pushState 也须应用相同限制。
@@ -376,6 +379,7 @@ fun MainShell(
     }
 
     CompositionLocalProvider(
+        LocalItemEditorFocus provides itemFocus,
         LocalNavGates provides gates,
         LocalWindowDesk provides remember(user?.id, user?.familyId) { WindowDeskScene() },
         LocalGoHome provides goHome,
@@ -390,7 +394,7 @@ fun MainShell(
         ChatGlobalHost(
             onOpenWeb = openWeb,
             modifier = Modifier.fillMaxSize(),
-            standalone = top is NativeRoute.RecipeEdit || NativeRoutes.isStandalone(routePath) || !isModuleEnabled(gates, "chat"),
+            standalone = editingPlan || top is NativeRoute.RecipeEdit || NativeRoutes.isStandalone(routePath) || !isModuleEnabled(gates, "chat"),
             immersive = immersive,
             routePath = routePath,
             routeName = routeName,
@@ -416,7 +420,7 @@ fun MainShell(
                         ) {
                             PhoneWindowDesk(user, modules, if (top == null) "/$shellTab" else routePath, openWeb)
                         }
-                        if (!immersive) MusicGlobalMiniPlayer(
+                        if (!immersive && !editingPlan) MusicGlobalMiniPlayer(
                             onOpenMusic = {
                                 pushRoute(NativeRoute.Music)
                             },
@@ -468,7 +472,7 @@ fun MainShell(
                     )
                 }
             }
-            val overlayBusy = immersive || mobileTabsState.editorOpen || capturing ||
+            val overlayBusy = immersive || editingPlan || mobileTabsState.editorOpen || capturing ||
                 ChatNavState.floatPanelOpen || LocalChatController.current?.callInCall == true
             val showMorning = top == null && shellTab == "home" && deepLinkRaw == null && !overlayBusy
             var morningVisible by remember(showMorning) { mutableStateOf(false) }
@@ -800,6 +804,7 @@ private fun RouteScreen(
             onOpenWeb = openWeb,
             initialSearch = route.search,
             initialMap = route.map,
+            initialItemId = route.itemId,
         )
         is NativeRoute.Book -> BookScreen(onBack = onBack, onOpenWeb = openWeb, initialTab = route.tab, initialIntent = route.intent)
         is NativeRoute.Chat -> ChatScreen(

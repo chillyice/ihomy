@@ -78,8 +78,8 @@ struct RouteDestination: View {
             LoanListView()
         case .item:
             ItemListView()
-        case .itemAction(let search, let map):
-            ItemListView(initialSearch: search, initialMap: map)
+        case .itemAction(let search, let map, let itemId):
+            ItemListView(initialSearch: search, initialMap: map, initialItemId: itemId)
         case .iot:
             IoTListView()
         case .health:

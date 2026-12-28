@@ -106,11 +106,11 @@
           <span class="gc-tile-icon">{{ w.icon }}</span>
           <span v-if="w.span >= 2" class="gc-tile-label">{{ w.label }}</span>
         </div>
-        <template v-else-if="cardData[cardKey(w)]?.status.value === 'loading'">
+        <template v-else-if="w.id !== 'item' && cardData[cardKey(w)]?.status.value === 'loading'">
           <h3 class="gc-card-h3">{{ w.label }}</h3>
           <div class="gc-empty" role="status">{{ $t('common.loading') }}</div>
         </template>
-        <template v-else-if="cardData[cardKey(w)]?.status.value === 'error'">
+        <template v-else-if="w.id !== 'item' && cardData[cardKey(w)]?.status.value === 'error'">
           <h3 class="gc-card-h3">{{ w.label }}</h3>
           <div class="gc-empty" role="status">
             {{ $t('common.loadFailed') }}
@@ -238,6 +238,7 @@
                 <image
                   v-if="itemFloorPlanView.imageUrl"
                   :href="itemFloorPlanView.imageUrl"
+                  :opacity="previewOpacity"
                   :transform="itemFloorPlanView.imgTransform"
                   class="gc-item-bg"
                 />
@@ -246,7 +247,15 @@
                   <text :x="r.cx" :y="r.cy" class="gc-item-room-label">{{ r.name }}</text>
                 </g>
                 <g v-for="f in itemFloorPlanView.furnitures" :key="f.id">
-                  <rect :x="f.x" :y="f.y" :width="f.w" :height="f.h" rx="2" class="gc-item-furn" />
+                  <rect
+                    :x="f.x"
+                    :y="f.y"
+                    :width="f.w"
+                    :height="f.h"
+                    rx="2"
+                    class="gc-item-furn"
+                    :class="{ hit: itemHitFurnitureIds.includes(f.id) }"
+                  />
                   <text v-if="f.w > 26 && f.h > 16" :x="f.x + f.w / 2" :y="f.y + f.h / 2" class="gc-item-furn-label">{{ f.name }}</text>
                 </g>
                 <g v-for="it in itemFloorPlanView.items" :key="it.id">
@@ -254,20 +263,31 @@
                   <text :x="it.ax" :y="it.ay - 9" class="gc-item-dot-label">{{ it.name }}</text>
                 </g>
               </svg>
-              <div v-else class="gc-empty gc-empty-link">{{ $t('warm.goRegisterFloor') }}</div>
+              <span v-else-if="itemMapData.status.value === 'loading'" class="gc-empty" role="status">{{ $t('common.loading') }}</span>
+              <button
+                v-else-if="itemMapData.status.value === 'error'"
+                type="button"
+                class="gc-empty gc-empty-link"
+                @click.stop="itemMapData.retry()"
+              >
+                {{ $t('common.retry') }}
+              </button>
+              <div v-else-if="!itemResults.length" class="gc-empty gc-empty-link">{{ $t('warm.goRegisterFloor') }}</div>
               <div v-if="itemResults.length" class="gc-item-results" @click.stop>
                 <div
                   v-for="it in itemResults.slice(0, 5)"
                   :key="it.id"
                   class="gc-row"
                   v-a11y-click
-                  @click="!editMode && $router.push('/item')"
+                  @click="!editMode && openItemResult(it)"
                 >
                   <span class="gc-ic">📦</span><span class="gc-val">{{ it.name }}</span
                   ><span class="gc-muted">{{ itemPathOf(it) }}</span>
                 </div>
               </div>
-              <div v-else-if="itemSearched && !itemSearching" class="gc-item-nohit">{{ $t('warm.noItemHit') }}</div>
+              <div v-else-if="itemSearched && !itemSearching" class="gc-item-nohit">
+                {{ itemFindError ? $t('windowTools.' + itemFindError) : $t('warm.noItemHit') }}
+              </div>
             </div>
           </template>
 
@@ -279,23 +299,28 @@
                 :key="it.id"
                 class="gc-row"
                 v-a11y-click
-                @click="!editMode && $router.push('/item')"
+                @click="!editMode && openItemResult(it)"
               >
                 <span class="gc-ic">📦</span><span class="gc-val">{{ it.name }}</span
                 ><span class="gc-muted">{{ itemPathOf(it) }}</span>
               </div>
             </div>
-            <div v-else-if="itemSearched && !itemSearching" class="gc-empty">{{ $t('warm.noItems') }}</div>
+            <div v-else-if="itemSearched && !itemSearching" class="gc-empty">
+              {{ itemFindError ? $t('windowTools.' + itemFindError) : $t('warm.noItems') }}
+            </div>
+            <div v-else-if="itemListData.status.value === 'loading'" class="gc-empty" role="status">{{ $t('common.loading') }}</div>
+            <button
+              v-else-if="itemListData.status.value === 'error'"
+              type="button"
+              class="gc-empty gc-empty-link"
+              @click.stop="itemListData.retry()"
+            >
+              {{ $t('common.retry') }}
+            </button>
             <div v-else-if="items.length" class="gc-list">
-              <div
-                v-for="it in items.slice(0, nItem(w))"
-                :key="it.id"
-                class="gc-row"
-                v-a11y-click
-                @click="!editMode && $router.push('/item')"
-              >
+              <div v-for="it in items.slice(0, nItem(w))" :key="it.id" class="gc-row" v-a11y-click @click="!editMode && openItemResult(it)">
                 <span class="gc-ic">📦</span><span class="gc-val">{{ it.name }}</span
-                ><span class="gc-tag">{{ it.room_name || it.house_name || '—' }}</span>
+                ><span class="gc-tag">{{ itemPathOf(it) }}</span>
               </div>
             </div>
             <div v-else class="gc-empty gc-empty-link" v-a11y-click @click="!editMode && $router.push('/item')">
@@ -430,6 +455,8 @@ import PhotoCarousel from './widgets/PhotoCarousel.vue'
 import { useHomeFeed } from '@/composables/useHomeFeed'
 import { useHomeCardData } from '@/composables/useHomeCardData'
 import { pickDefaultFloor } from '@/utils/floorPlanGeom'
+import { compactPlace, levelForPreview, canSeePlan, sameId } from '@/utils/itemLookup'
+import { useHomeItemSearch } from '@/composables/useHomeItemSearch'
 import { summarizePortfolio } from '@/utils/finance'
 import { dictText } from '@/utils/dict'
 import { parseWarmLayout } from '@/utils/warmHomeLayout'
@@ -1040,17 +1067,34 @@ const itemHouse = ref(null)
 const itemFloorPlan = ref({ rooms: [], furnitures: [], items: [], imageUrl: null, scale: 100 })
 const itemImgTransform = ref(null) // 底图变换 {x,y,k}
 const itemImgSize = ref({ w: 0, h: 0 })
-const itemKeyword = ref('')
-const itemResults = ref([])
-const itemSearched = ref(false)
-const itemSearching = ref(false)
+const {
+  itemKeyword,
+  rows: itemResults,
+  searched: itemSearched,
+  searching: itemSearching,
+  failure: itemFindError,
+  search: onItemSearch,
+  openItemResult,
+  clearItemSearch,
+} = useHomeItemSearch(() => itemHouse.value?.id)
+const floorPreview = ref(null)
+const previewOpacity = ref(1)
 const { recording: itemVoiceRecording, start: itemVoiceStart, stop: itemVoiceStop } = useVoiceRecorder()
 const itemVoiceProcessing = ref(false)
 let itemVoiceTimer = null
 
-const defaultFloorOfHouse = (house) => pickDefaultFloor(house?.floorPlans)
+const defaultFloorOfHouse = (house, rooms) =>
+  pickDefaultFloor(
+    house?.floorPlans,
+    rooms.map((r) => r.floor),
+  )
 const applyItemFloorPlan = ({ house, floor, data }) => {
   itemHouse.value = house
+  previewOpacity.value = 1
+  if (house && !floorPreview.value)
+    void import('@/views/item/previewPlan').then((m) => {
+      floorPreview.value = m.previewPlan
+    })
   itemImgTransform.value = null
   itemImgSize.value = { w: 0, h: 0 }
   if (!house) {
@@ -1062,6 +1106,7 @@ const applyItemFloorPlan = ({ house, floor, data }) => {
     try {
       const cfg = JSON.parse(house.floorPlans)[floor]
       if (cfg?.img) itemImgTransform.value = { ...cfg.img }
+      previewOpacity.value = cfg?.imageVisible === false ? 0 : (cfg?.opacity ?? 1)
     } catch {}
   }
   if (data?.imageUrl) {
@@ -1074,38 +1119,20 @@ const applyItemFloorPlan = ({ house, floor, data }) => {
   }
 }
 const itemShowFloorPlan = (w) => w.row >= 3
-const itemPathOf = (it) => [it.house_name, it.room_name, it.furniture_name || it.position].filter(Boolean).join(' / ')
-const itemHitIds = computed(() => itemResults.value.map((r) => r.id))
-const itemHitRoomIds = computed(() => {
-  const hit = new Set(itemHitIds.value)
-  const ids = new Set()
-  ;(itemFloorPlan.value.items || []).forEach((it) => {
-    if (hit.has(it.id) && it.roomId != null) ids.add(Number(it.roomId))
-  })
-  return [...ids]
-})
-const onItemSearch = async () => {
-  const kw = (itemKeyword.value || '').trim()
-  if (!kw) {
-    clearItemSearch()
-    return
-  }
-  itemSearched.value = true
-  itemResults.value = await itemApi.list({ keyword: kw }).catch(() => [])
-  if (itemResults.value.length) return
-  itemSearching.value = true
-  try {
-    const r = await itemApi.aiFind({ query: kw }).catch(() => null)
-    if (r?.matches?.length) itemResults.value = r.matches
-  } finally {
-    itemSearching.value = false
-  }
-}
-const clearItemSearch = () => {
-  itemKeyword.value = ''
-  itemResults.value = []
-  itemSearched.value = false
-}
+const itemPathOf = (it) => compactPlace(it) || '—'
+const itemHitIds = computed(() => itemResults.value.slice(0, 1).map((r) => r.id))
+const itemHitRoomIds = computed(() =>
+  itemResults.value
+    .slice(0, 1)
+    .filter((it) => levelForPreview(it) === 'room')
+    .map((it) => it.room_id),
+)
+const itemHitFurnitureIds = computed(() =>
+  itemResults.value
+    .slice(0, 1)
+    .filter((it) => levelForPreview(it) === 'furniture')
+    .map((it) => it.furniture_id),
+)
 const toggleItemVoice = async () => {
   if (itemVoiceRecording.value) {
     await finishItemVoice()
@@ -1145,58 +1172,10 @@ const finishItemVoice = async () => {
 // 户型图 SVG 视图模型:解析房间多边形/家具/物品绝对坐标,自适应包围盒
 const itemFloorPlanView = computed(() => {
   const fp = itemFloorPlan.value
-  const rooms = (fp.rooms || [])
-    .map((r) => {
-      let poly = []
-      try {
-        poly = JSON.parse(r.geometry || '[]')
-      } catch {}
-      if (!Array.isArray(poly)) poly = []
-      return { id: r.id, name: r.name, poly }
-    })
-    .filter((r) => r.poly.length >= 3)
-  const hasFurn = (fp.furnitures || []).some((f) => f.x != null)
-  if (!rooms.length && !hasFurn && !fp.imageUrl) return null
-
-  const roomBox = {}
-  const roomPts = []
-  for (const r of rooms) {
-    const xs = r.poly.map((p) => p.x),
-      ys = r.poly.map((p) => p.y)
-    const box = { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) }
-    roomBox[r.id] = box
-    roomPts.push({
-      id: r.id,
-      name: r.name,
-      points: r.poly.map((p) => `${p.x},${p.y}`).join(' '),
-      cx: (box.minX + box.maxX) / 2,
-      cy: (box.minY + box.maxY) / 2,
-    })
-  }
-  const furnitures = (fp.furnitures || [])
-    .filter((f) => f.x != null)
-    .map((f) => ({ id: f.id, name: f.name, x: f.x, y: f.y, w: f.w, h: f.h }))
-  const furnitureById = Object.fromEntries(furnitures.map((f) => [f.id, f]))
-  const items = (fp.items || [])
-    .map((it) => {
-      const fid = it.furnitureId,
-        rid = it.roomId
-      const relX = Number(it.relX ?? 0.5),
-        relY = Number(it.relY ?? 0.5)
-      let ax = null,
-        ay = null
-      if (fid != null && furnitureById[fid]) {
-        const f = furnitureById[fid]
-        ax = f.x + relX * f.w
-        ay = f.y + relY * f.h
-      } else if (rid != null && roomBox[rid]) {
-        const b = roomBox[rid]
-        ax = b.minX + relX * (b.maxX - b.minX)
-        ay = b.minY + relY * (b.maxY - b.minY)
-      }
-      return { id: it.id, name: it.name, ax, ay }
-    })
-    .filter((it) => it.ax != null)
+  if (!floorPreview.value || (mapHit.value && (!sameId(mapHit.value.house_id, fp.houseId) || Number(mapHit.value.floor) !== fp.floor)))
+    return null
+  const { rooms, roomPts, furnitures, items } = floorPreview.value(fp, itemHitIds.value)
+  if (!rooms.length && !furnitures.length && !fp.imageUrl) return null
 
   let minX = Infinity,
     minY = Infinity,
@@ -1259,14 +1238,28 @@ const bindCard = (visible, request, target, initial, transform = (value) => valu
     },
   )
 const itemListData = bindCard(hasItemList, () => itemApi.list({ limit: 5 }), items, [])
+// 先显示文字，卡片的图纸单独加载。跨房屋和跨层按第一条有效命中切换，旧图不随快查串到下一条。
+const mapHit = computed(() => itemResults.value[0])
+const mapScope = computed(() =>
+  [scope.value, mapHit.value?.id, mapHit.value?.house_id, mapHit.value?.floor, mapHit.value?.plan_version].join('/'),
+)
 const itemMapData = useHomeCardData(
   hasMap,
-  scope,
+  mapScope,
   async () => {
-    const [house] = await itemApi.houses()
+    const row = mapHit.value
+    if (row && !canSeePlan(row)) return {}
+    const homes = await itemApi.houses()
+    const house = row ? homes.find((h) => sameId(h.id, row.house_id)) : homes[0]
     if (!house) return {}
-    const floor = defaultFloorOfHouse(house)
-    return { house, floor, data: await itemApi.floorPlan(house.id, floor) }
+    const floor = row ? Number(row.floor) : defaultFloorOfHouse(house, (await itemApi.rooms(house.id)) || [])
+    const data = await itemApi.floorPlan(house.id, floor)
+    if (
+      row &&
+      (!data.items?.some((it) => sameId(row.id, it.id)) || (row.plan_version != null && !sameId(row.plan_version, data.planVersion)))
+    )
+      return {}
+    return { house, floor, data }
   },
   applyItemFloorPlan,
   () => applyItemFloorPlan({}),
@@ -2043,6 +2036,11 @@ html.theme-warm.dark .gc-home {
   font-size: 12px;
   text-anchor: middle;
   pointer-events: none;
+}
+.gc-item-furn.hit {
+  fill: rgba(var(--color-brand-rgb), 0.24);
+  stroke: var(--color-brand);
+  stroke-width: 3px;
 }
 .gc-item-furn {
   fill: rgba(var(--color-brand-rgb), 0.2);

@@ -19,7 +19,19 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class BackupModuleCoverageTest {
 
-    private static final Pattern CREATE_TABLE = Pattern.compile("^CREATE TABLE `([a-z0-9_]+)`");
+    private static final Pattern CREATE_TABLE = Pattern.compile(
+            "^CREATE TABLE (?:IF NOT EXISTS )?`([a-z0-9_]+)`");
+
+    @Test
+    void itemOperationTableIsCheckedWithEitherDdlForm() {
+        for (String prefix : java.util.List.of("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ")) {
+            Matcher match = CREATE_TABLE.matcher(prefix + "`family_item_operation` (");
+            assertThat(match.find()).isTrue();
+            assertThat(match.group(1)).isEqualTo("family_item_operation");
+        }
+        assertThat(CREATE_TABLE.matcher("DROP TABLE IF EXISTS `family_item_operation`;").find()).isFalse();
+        assertThat(BackupModule.allTables()).contains("family_item_operation");
+    }
 
     @Test
     void everySchemaTableBelongsToAModule() throws Exception {

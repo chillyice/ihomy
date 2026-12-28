@@ -6,7 +6,13 @@
 
 ### 户型图页面回归
 
-在安装前端依赖、Python Playwright 和 Chromium 后，从仓库根执行 `python test/automation/floor_plan_ui.py`。可附加 `--output <目录>` 保留截图。脚本在临时目录构建物品页并模拟请求，不使用真实账号或数据库。覆盖 320px 英文、375px 深色触屏和 1200px 桌面，检查绘制、补图、重试、调边长、联动撤销、楼层管理和桌面拆分合并。
+在已完成迁移的测试库，用只读连接执行 [位置核对 SQL](../../scripts/item-location-audit.sql)。每个家庭仅输出汇总计数。旧中心点与明确标注的中心点分开核对，双重关联、缺失或跨家庭引用、坐标不完整及未知来源分别统计。各列可能重叠。家具回库和仅文字位置可以是正常数据，图形边界需在“待整理”中复查。脚本不修复数据。
+
+在安装前端依赖、Python Playwright 和 Chromium 后，从仓库根执行 `python test/automation/floor_plan_ui.py`。可附加 `--output <目录>` 保留截图。脚本在临时目录构建物品页并模拟请求，不使用真实账号或数据库。覆盖 320px 英文、375px 深色触屏和 1200px 桌面，检查绘制、补图、重试、调边长、联动撤销、楼层管理和桌面拆分合并。补充检查游客入口零请求、同名登记预览不写入、切换归属家庭后目标重选、近邻标点、连续触摸和复选框状态。真实登录、事务、跨端和性能按[物品用例 §24](../cases/功能测试用例.md#24-物品定位与户型图item)另验。
+
+在同样环境下执行 `python test/automation/item_perf.py --output <结果目录>`，可复测 30 间房、150 件家具和 1,000 个手动点的 20 秒拖动，并采样模拟 100 ms 请求的冷、暖查询各 30 次。使用 `--frontend <另一个工作树的 frontend 路径>` 对照旧版。脚本只在临时目录打包，输出分位数、请求数和界面截图。390 px 档为 Chromium 触摸视口，参考手机仍需在设备上另测。以同机、同依赖、空闲时运行的结果比较。
+
+在装有 Xcode 和 XcodeGen 的 Mac 上执行 `python3 test/automation/item_ios.py`。脚本从 iOS 17 及以上的可用模拟器中分别选择 iPhone 和 iPad，顺序运行 ItemFloorPlanTests、ItemPlanContractTests 和 ItemMapTests，保留各自的日志与 xcresult。也可用 `--phone` 和 `--tablet` 指定 UDID。界面用例使用 Debug 内存户型。S13 还需在测试实例上登录，核对 Web 摆柜、Android 登记、iOS 搜索和改放后的回读。
 
 ### 本机专用测试实例
 

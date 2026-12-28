@@ -59,6 +59,7 @@ test/
 
 - **要跑全站用例**:看 `cases/功能测试用例.md`——§0.1 测试环境与账号矩阵 → §1~33 各域用例 → §34 风险点与易漏点 → 附录 A 统计。
 - **要跑登录冒烟**:`automation/smoke_login.py`(用法见 `automation/README.md`)。
+- 户型编辑与寻物回归从 [§24](cases/功能测试用例.md#24-物品定位与户型图item) 的 ITEM-001 至 ITEM-010、ITEM-D01 至 ITEM-D13、ITEM-S01 至 ITEM-S13 开始。用 `python test/automation/floor_plan_ui.py` 验证浏览器交互。原生用例见 Android 的 `FloorPlanViewportTest`、`ItemPlanContractTest` 和 iOS 的 `ItemFloorPlanTests`、`ItemPlanContractTests`、`ItemMapTests`。故障注入、迁移与恢复仅可在隔离空库演练。
 - **要执行脑图 GUI 回归**:对照 `cases/功能测试用例.md` §32 的 MM-101~133,证据截图规范见 `ui-automation/README.md`。
 - **要写测试报告/结果**:模板见 `reports/README.md`、`results/README.md`。
 

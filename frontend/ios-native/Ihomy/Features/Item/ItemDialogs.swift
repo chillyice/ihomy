@@ -4,7 +4,7 @@ import UIKit
 
 // MARK: - 共用表单组件
 
-private struct ItemSheetHeader: View {
+struct ItemSheetHeader: View {
     @Environment(AppEnvironment.self) private var env
     let title: String
     var cancelTitle: String = "取消"
@@ -21,7 +21,8 @@ private struct ItemSheetHeader: View {
                 Button(cancelTitle, action: onCancel)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(palette.textSecondary)
-                    .padding(.vertical, 6)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             Spacer(minLength: 4)
             Text(title)
@@ -33,16 +34,17 @@ private struct ItemSheetHeader: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(confirmDisabled ? palette.textTertiary : palette.brand)
                 .disabled(confirmDisabled)
-                .padding(.vertical, 6)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 4)
         .background(palette.card)
         .overlay(alignment: .bottom) { Rectangle().fill(palette.line).frame(height: 1) }
     }
 }
 
-private struct ItemFormField<Content: View>: View {
+struct ItemFormField<Content: View>: View {
     @Environment(AppEnvironment.self) private var env
     let label: String
     @ViewBuilder var content: () -> Content
@@ -61,7 +63,7 @@ private struct ItemFormField<Content: View>: View {
     }
 }
 
-private struct ItemInputModifier: ViewModifier {
+struct ItemInputModifier: ViewModifier {
     @Environment(AppEnvironment.self) private var env
     var minHeight: CGFloat = 40
 
@@ -78,13 +80,13 @@ private struct ItemInputModifier: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func itemInputBox(minHeight: CGFloat = 40) -> some View {
         modifier(ItemInputModifier(minHeight: minHeight))
     }
 }
 
-private struct ItemIntMenu: View {
+struct ItemIntMenu: View {
     @Environment(AppEnvironment.self) private var env
     let placeholder: String
     let options: [(id: Int64, label: String)]
@@ -235,222 +237,172 @@ struct ItemFormSheet: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
     let store: ItemStore
-    var existing: ItemRow?
-
-    @State private var houseId: Int64?
-    @State private var roomId: Int64?
-    @State private var furnitureId: Int64?
-    @State private var name: String
-    @State private var position: String
-    @State private var note: String
-    @State private var type: String
-    @State private var visibility: String
-    @State private var imageUrl: String?
-    @State private var photoItem: PhotosPickerItem?
-    @State private var uploading = false
+    let existing: ItemRow?
+    @State private var draft: ItemDraft
+    @State private var more = false
+    @State private var expected: [Int64:Int64]
     @State private var saving = false
+    @State private var uploading = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var editingPin = false
+    @State private var cleared = false
     @State private var audience = ItemAudienceState()
+    @State private var originalAudience = Set<Int64>()
+    @State private var message = ""
 
-    init(store: ItemStore, existing: ItemRow? = nil) {
+    init(store: ItemStore, existing: ItemRow?, defaultFurniture: Int64? = nil, defaultRoom: Int64? = nil, seed: ItemDraft? = nil) {
         self.store = store
         self.existing = existing
-        _houseId = State(initialValue: existing?.houseId)
-        _roomId = State(initialValue: existing?.roomId)
-        _furnitureId = State(initialValue: existing?.furnitureId)
-        _name = State(initialValue: existing?.name ?? "")
-        _position = State(initialValue: existing?.position ?? "")
-        _note = State(initialValue: existing?.note ?? "")
-        _type = State(initialValue: existing?.type ?? "OTHER")
-        _visibility = State(initialValue: existing?.visibility ?? "FAMILY")
-        _imageUrl = State(initialValue: existing?.imageUrl)
+        let room = store.allFurnitures.first { $0.id == defaultFurniture }?.roomId
+        _draft = State(initialValue: seed ?? ItemDraft(row: existing,defaultRoom: room ?? defaultRoom,defaultFurniture: defaultFurniture))
+        _more = State(initialValue: existing?.type == "INGREDIENT" || seed?.type == "INGREDIENT" || seed?.note.isEmpty == false)
+        _expected = State(initialValue: store.versions)
     }
 
     private var palette: ThemePalette { env.theme.palette }
-    private var roomsOfHouse: [ItemRoom] {
-        guard let houseId else { return store.allRooms }
-        return store.allRooms.filter { $0.houseId == houseId }
+    private var room: ItemRoom? { store.allRooms.first { $0.id == draft.roomId } }
+    private var cabinet: ItemFurniture? { store.allFurnitures.first { $0.id == draft.furnitureId } }
+    private var scale: Double {
+        guard let room,let house = store.houses.first(where: { $0.id == room.houseId }) else { return 100 }
+        return max(0.01,ItemFloorPlanDoc(raw: house.floorPlans).config(floor: room.floorValue).scale ?? 100)
     }
-    private var furnOfRoom: [ItemFurniture] {
-        guard let roomId else { return [] }
-        return store.allFurnitures.filter { $0.roomId == roomId }
+    private var shape: [CGPoint] {
+        let path = ItemGeometry.parse(room?.geometry).map(ItemGeometry.toCG)
+        if draft.furnitureId != nil {
+            guard let box = cabinet?.box, ItemGeometry.fits(box,path) else { return [] }
+            return ItemGeometry.corners(box)
+        }
+        return path
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            ItemSheetHeader(
-                title: existing == nil ? "添加物品" : "编辑物品",
-                confirmTitle: saving ? "保存中…" : "确定",
-                confirmDisabled: saving || uploading,
-                onCancel: { dismiss() },
-                onConfirm: { Task { await save() } }
-            )
+            ItemSheetHeader(title: existing == nil ? "添加物品" : "编辑物品",confirmTitle: saving ? "保存中…" : "保存",
+                confirmDisabled: saving || uploading || draft.name.isEmpty,
+                onCancel: { if !saving { dismiss() } },onConfirm: { Task { await save() } })
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    ItemFormField(label: "房子") {
-                        ItemIntMenu(
-                            placeholder: "请选择房子",
-                            options: store.houses.map { ($0.id, store.houseLabel($0)) },
-                            selection: Binding(get: { houseId }, set: { newValue in
-                                houseId = newValue
-                                roomId = nil
-                                furnitureId = nil
-                            })
-                        )
+                VStack(alignment: .leading,spacing: 12) {
+                    if !message.isEmpty { Text(message).foregroundStyle(palette.danger).font(.footnote) }
+                    field("名称","如备用钥匙",$draft.name)
+                    ItemDestination(store: store,room: draft.roomId,furniture: draft.furnitureId,family: existing?.familyId) { rid,fid in
+                        draft.select(room: rid,furniture: fid,restoring: cleared ? nil : existing)
                     }
-                    ItemFormField(label: "房间") {
-                        ItemIntMenu(
-                            placeholder: "请选择房间",
-                            options: roomsOfHouse.map { ($0.id, $0.displayName) },
-                            selection: Binding(get: { roomId }, set: { newValue in
-                                roomId = newValue
-                                furnitureId = nil
-                            })
-                        )
-                    }
-                    ItemFormField(label: "家具") {
-                        ItemIntMenu(
-                            placeholder: "请选择家具",
-                            options: furnOfRoom.map { ($0.id, $0.displayName) },
-                            selection: $furnitureId
-                        )
-                    }
-                    ItemFormField(label: "物品名") {
-                        TextField("如：工具箱", text: $name)
-                            .itemInputBox()
-                    }
-                    ItemFormField(label: "物品图片") {
-                        HStack(spacing: 10) {
-                            PhotosPicker(selection: $photoItem, matching: .images) {
-                                if let imageUrl, !imageUrl.isEmpty {
-                                    RemoteImage(path: imageUrl)
-                                        .frame(width: 140, height: 98)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(palette.border))
-                                } else {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: "plus")
-                                        Text("物品图片")
-                                    }
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(palette.brand)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 9)
-                                    .background(palette.backgroundSecondary.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                }
-                            }
-                            if uploading { ProgressView().tint(palette.brand) }
-                            if imageUrl?.isEmpty == false {
-                                Button("移除") { imageUrl = nil }
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(palette.danger)
-                            }
+                    field("位置说明","如左侧第二层",$draft.position)
+                    if let existing, !draft.sameAnchor(existing) {
+                        Text("原位置 · " + existing.searchPath).font(.footnote)
+                        if existing.markSource == "MANUAL" {
+                            Text("改放后原标点会清除，可在新位置重新标点。").font(.footnote)
                         }
                     }
-                    ItemFormField(label: "类型") {
-                        ItemStringMenu(
-                            placeholder: "类型",
-                            options: ItemDict.itemTypes.map { ItemDict.itemTypeLabel($0) + "\u{1F}" + $0 },
-                            selection: Binding(
-                                get: { type.isEmpty ? "OTHER\u{1F}其他" : "\(type)\u{1F}\(ItemDict.itemTypeLabel(type))" },
-                                set: { raw in type = raw.components(separatedBy: "\u{1F}").last ?? "OTHER" }
-                            )
-                        )
+                    pinControls
+                    ItemFormField(label: "可见性") { ItemVisibilityPicker(value: $draft.visibility) }
+                    if draft.visibility == "CIRCLE" {
+                        ItemAudiencePicker(state: audience,selected: $audience.selected)
                     }
-                    ItemFormField(label: "位置") {
-                        TextField("如：最上层抽屉/台面/挂墙", text: $position)
-                            .itemInputBox()
+                    DisclosureGroup("图片、别名、数量与更多资料",isExpanded: $more) {
+                        VStack(alignment: .leading,spacing: 12) {
+                            field("别名","多个名字用逗号分隔",$draft.aliases)
+                    ItemFormField(label: "类别") {
+                        Picker("类别",selection: $draft.type) {
+                            ForEach(ItemDict.itemTypes,id: \.self) { Text(ItemDict.itemTypeLabel($0)).tag($0) }
+                        }.labelsHidden()
                     }
-                    ItemFormField(label: "备注") {
-                        TextEditor(text: $note)
-                            .font(.system(size: 14))
-                            .foregroundStyle(palette.text)
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: 68)
-                            .padding(6)
-                            .background(palette.backgroundSecondary.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(palette.border, lineWidth: 1))
+                    field("数量","数量",$draft.quantity,.decimalPad)
+                    field("单位","如件、盒",$draft.unit)
+                    if draft.type == "INGREDIENT" || !draft.storedAt.isEmpty || !draft.shelfLife.isEmpty { lifetime }
+                    photo
+                    field("备注","补充说明",$draft.note)
+                        }.padding(.top,8)
                     }
-                    ItemFormField(label: "可见范围") {
-                        ItemVisibilityPicker(value: $visibility)
-                    }
-                    if visibility == "CIRCLE" {
-                        ItemFormField(label: "分享给哪些家庭") {
-                            ItemAudiencePicker(state: audience, selected: $audience.selected)
-                        }
-                    }
-                    if existing != nil, let expiry = existing?.expiryText, !expiry.isEmpty {
-                        HStack(spacing: 6) {
-                            Image(systemName: "clock")
-                            Text("保质期提醒：\(expiry)")
-                        }
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.warning)
-                    }
-                }
-                .padding(16)
-            }
+                }.padding(16)
+            }.scrollDismissesKeyboard(.interactively)
         }
         .background(palette.background.ignoresSafeArea())
-        .task {
-            audience = await store.fetchAudience(itemId: existing?.id, applyDefaults: existing == nil)
-        }
-        .onChange(of: photoItem) { _, newItem in
-            guard let newItem else { return }
-            Task {
-                uploading = true
-                defer { uploading = false }
-                if let data = try? await newItem.loadTransferable(type: Data.self) {
-                    if let url = await store.uploadImage(data: data, filename: "item.jpg", mimeType: "image/jpeg") {
-                        imageUrl = url
-                    }
-                }
-                photoItem = nil
+        .interactiveDismissDisabled(saving || uploading)
+        .itemFeedback(store)
+        .sheet(isPresented: $editingPin) {
+            ItemPinSheet(store: store,shape: shape,scale: scale,pin: draft.pin,
+                         reference: !cleared && draft.sameAnchor(existing) ? ItemGeometry.historical(existing,in: shape) : nil) {
+                draft.pin = $0
+                cleared = false
             }
         }
-        .onChange(of: visibility) { _, val in
-            if val == "CIRCLE" && !audience.loaded {
-                Task { audience = await store.fetchAudience(itemId: existing?.id, applyDefaults: existing == nil) }
+        .task {
+            audience = await store.fetchAudience(itemId: existing?.id,applyDefaults: existing == nil)
+            originalAudience = audience.selected
+        }
+        .onChange(of: photoItem) { _,picked in
+            guard let picked else { return }
+            Task {
+                uploading = true
+                defer { uploading = false; photoItem = nil }
+                if let data = try? await picked.loadTransferable(type: Data.self),
+                   let url = await store.uploadImage(data: data,filename: "item.jpg",mimeType: "image/jpeg") {
+                    draft.imageUrl = url
+                } else { message = "图片上传失败，请重新选择" }
+            }
+        }
+    }
+
+    private func field(_ title: String,_ hint: String,_ value: Binding<String>,_ keyboard: UIKeyboardType = .default) -> some View {
+        ItemFormField(label: title) { TextField(hint,text: value).keyboardType(keyboard).itemInputBox() }
+    }
+
+    @ViewBuilder private var pinControls: some View {
+        HStack {
+            if shape.count >= 3 {
+                Button(draft.pin == nil ? "标记位置" : "调整标点") { editingPin = true }.buttonStyle(.bordered)
+            } else { Text("可先保存文字位置，画好轮廓或摆好家具后再标点。").font(.footnote) }
+            Spacer()
+            if draft.pin != nil || (!cleared && draft.sameAnchor(existing) && existing?.relX != nil) {
+                Button("清除标点",role: .destructive) { draft.pin = nil; cleared = true }
+            }
+        }.frame(minHeight: 44)
+    }
+
+    @ViewBuilder private var lifetime: some View {
+        field("存放时间","yyyy-MM-dd HH:mm:ss",$draft.storedAt)
+        ItemFormField(label: "保质期") {
+            HStack {
+                TextField("天数或月数",text: $draft.shelfLife).keyboardType(.numberPad).itemInputBox()
+                Picker("单位",selection: Binding(get: { draft.shelfLifeUnit.isEmpty ? "DAY" : draft.shelfLifeUnit },
+                                                set: { draft.shelfLifeUnit = $0 })) {
+                    Text("天").tag("DAY"); Text("月").tag("MONTH"); Text("年").tag("YEAR")
+                }.labelsHidden()
+            }
+        }
+    }
+
+    @ViewBuilder private var photo: some View {
+        ItemFormField(label: "图片") {
+            HStack {
+                PhotosPicker(selection: $photoItem,matching: .images) {
+                    if draft.imageUrl.isEmpty { Label("选择图片",systemImage: "photo") }
+                    else { RemoteImage(path: draft.imageUrl).frame(width: 108,height: 74).clipShape(RoundedRectangle(cornerRadius: 8)) }
+                }.disabled(uploading)
+                if uploading { ProgressView() }
+                else if !draft.imageUrl.isEmpty { Button("移除",role: .destructive) { draft.imageUrl = "" } }
             }
         }
     }
 
     private func save() async {
-        guard !saving, !uploading else { return }
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            store.showToast("请填写物品名", style: .warning)
-            return
-        }
+        guard !saving && !uploading else { return }
         saving = true
         defer { saving = false }
-        let body = ItemSaveRequest(
-            furnitureId: furnitureId,
-            roomId: roomId,
-            name: trimmed,
-            aliases: existing?.aliases,
-            position: position.isEmpty ? nil : position,
-            imageUrl: imageUrl,
-            type: type,
-            quantity: existing?.quantity,
-            unit: existing?.unit,
-            note: note.isEmpty ? nil : note,
-            storedAt: existing?.storedAt,
-            shelfLife: existing?.shelfLife,
-            shelfLifeUnit: existing?.shelfLifeUnit,
-            relX: existing?.furnitureId == furnitureId ? existing?.relX : (furnitureId == nil ? nil : 0.5),
-            relY: existing?.furnitureId == furnitureId ? existing?.relY : (furnitureId == nil ? nil : 0.5),
-            visibility: visibility
-        )
-        guard let itemId = await store.saveItem(id: existing?.id, body: body) else { return }
-        if audience.loaded && audience.canShare {
-            let picked = visibility == "CIRCLE" ? Array(audience.selected) : []
-            if let targetCount = await store.saveAudience(itemId: itemId, familyIds: picked) {
-                if !picked.isEmpty && targetCount == 0 {
-                    store.showToast("没有可分享的目标家庭", style: .normal)
-                }
+        do {
+            if draft.visibility == "CIRCLE" && existing?.visibility != "CIRCLE" && (!audience.loaded || !audience.canShare) {
+                throw ItemIssue("请先确认分享范围")
             }
-        }
-        dismiss()
+            let id = try await store.saveItem(existing: existing,draft: draft,expected: expected,clearPin: cleared)
+            if audience.loaded && audience.canShare &&
+                (existing?.visibility != draft.visibility || audience.selected != originalAudience) &&
+                (existing?.visibility == "CIRCLE" || draft.visibility == "CIRCLE") {
+                let targets = draft.visibility == "CIRCLE" ? Array(audience.selected) : []
+                _ = await store.saveAudience(itemId: id,familyIds: targets)
+            }
+            dismiss()
+        } catch { message = error.localizedDescription }
     }
 }
 
@@ -509,8 +461,7 @@ struct ItemHouseSheet: View {
         }
         saving = true
         defer { saving = false }
-        await store.saveHouse(existing: existing, name: trimmed, address: address)
-        dismiss()
+        if await store.saveHouse(existing: existing, name: trimmed, address: address) { dismiss() }
     }
 }
 
@@ -524,11 +475,13 @@ struct ItemRoomSheet: View {
     var initialHouseId: Int64?
     var initialFloor: Int
     var initialGeometry: [CGPoint]?
+    @State private var attachTo: Int64?
     var initialName: String = ""
 
     @State private var houseId: Int64?
     @State private var name: String
-    @State private var floor: Int
+    @State private var floorText: String
+    private var floor: Int { Int(floorText) ?? initialFloor }
     @State private var note: String
     @State private var saving = false
 
@@ -538,10 +491,11 @@ struct ItemRoomSheet: View {
         self.initialHouseId = initialHouseId
         self.initialFloor = initialFloor
         self.initialGeometry = initialGeometry
+        _attachTo = State(initialValue: initialGeometry == nil ? nil : existing?.id)
         self.initialName = initialName
         _houseId = State(initialValue: existing?.houseId ?? initialHouseId)
         _name = State(initialValue: existing?.name ?? initialName)
-        _floor = State(initialValue: existing?.floor ?? initialFloor)
+        _floorText = State(initialValue: String(existing?.floor ?? initialFloor))
         _note = State(initialValue: existing?.note ?? "")
     }
 
@@ -550,7 +504,8 @@ struct ItemRoomSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             ItemSheetHeader(
-                title: existing == nil ? "添加房间" : "编辑房间",
+                title: initialGeometry != nil ? "保存轮廓" : existing == nil ? "添加房间" : "编辑房间",
+                cancelTitle: initialGeometry == nil ? "取消" : "返回修改",
                 confirmTitle: saving ? "保存中…" : "确定",
                 confirmDisabled: saving,
                 onCancel: { dismiss() },
@@ -558,52 +513,47 @@ struct ItemRoomSheet: View {
             )
             ScrollView {
                 VStack(spacing: 12) {
-                    if initialGeometry == nil {
+                    if let shape = initialGeometry {
+                        ItemShapePreview(paths: [shape])
+                        Text(store.currentHouseLabel + " · \(floor)F   " +
+                             String(format: "%.2f m²",ItemGeometry.area(shape)/store.floorScale/store.floorScale))
+                        let choices = store.roomsInHouse.filter { $0.floorValue == floor && ItemGeometry.parse($0.geometry).isEmpty }
+                        if !choices.isEmpty {
+                            ItemFormField(label: "补画给") {
+                                ItemIntMenu(placeholder: "新建房间",options: choices.map { ($0.id,$0.displayName) },
+                                            selection: $attachTo,clearable: true)
+                            }
+                        }
+                    } else if existing == nil {
                         ItemFormField(label: "房子") {
-                            ItemIntMenu(
-                                placeholder: "请选择房子",
-                                options: store.houses.map { ($0.id, store.houseLabel($0)) },
-                                selection: $houseId
-                            )
+                            ItemIntMenu(placeholder: "请选择房子",options: store.houses.map { ($0.id,store.houseLabel($0)) },
+                                        selection: $houseId)
                         }
                     }
-                    ItemFormField(label: "房间") {
-                        TextField("如：客厅/主卧/厨房", text: $name)
-                            .itemInputBox()
-                    }
-                    ItemFormField(label: "楼层") {
-                        HStack(spacing: 10) {
-                            Button {
-                                floor = max(-2, floor - 1)
-                            } label: {
-                                Image(systemName: "minus")
-                                    .frame(width: 32, height: 32)
-                                    .background(palette.backgroundSecondary, in: RoundedRectangle(cornerRadius: 8))
+                    if initialGeometry == nil {
+                        ItemFormField(label: "楼层") {
+                            HStack {
+                                TextField("整数层号，可用负数或 0", text: $floorText)
+                                    .keyboardType(.numbersAndPunctuation).itemInputBox()
+                                Stepper("楼层 \(floor)F", value: Binding(get: { floor }, set: { floorText = String($0) }),
+                                        in: Int(Int32.min)...Int(Int32.max)).labelsHidden()
                             }
-                            .buttonStyle(.plain)
-                            Text("\(floor) 楼")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(palette.text)
-                                .frame(minWidth: 56)
-                            Button {
-                                floor = min(99, floor + 1)
-                            } label: {
-                                Image(systemName: "plus")
-                                    .frame(width: 32, height: 32)
-                                    .background(palette.backgroundSecondary, in: RoundedRectangle(cornerRadius: 8))
-                            }
-                            .buttonStyle(.plain)
-                            Spacer()
                         }
                     }
-                    ItemFormField(label: "备注") {
-                        TextField("", text: $note)
-                            .itemInputBox()
-                    }
-                    if initialGeometry != nil {
-                        Text("保存后将按当前画布形状生成房间。")
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textTertiary)
+                    if attachTo != nil {
+                        Text("只更新本房间的轮廓，保留原编号、备注、家具和物品。").font(.subheadline)
+                    } else {
+                        ItemFormField(label: "房间") { TextField("如客厅、主卧、厨房",text: $name).itemInputBox() }
+                        if existing == nil {
+                            ScrollView(.horizontal,showsIndicators: false) {
+                                HStack {
+                                    ForEach(["客厅","书房","玄关","卧室","厨房","卫生间","阳台"],id: \.self) { title in
+                                        Button(title) { name = title }.buttonStyle(.bordered)
+                                    }
+                                }
+                            }
+                        }
+                        ItemFormField(label: "备注") { TextField("补充说明",text: $note).itemInputBox() }
                     }
                 }
                 .padding(16)
@@ -616,7 +566,10 @@ struct ItemRoomSheet: View {
     }
 
     private func save() async {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !saving else { return }
+        guard Int32(floorText) != nil else { store.showToast("请输入有效的整数层号，可用负数和 0",style: .warning); return }
+        let target = initialGeometry == nil ? existing : store.allRooms.first { $0.id == attachTo }
+        let trimmed = (target != nil && initialGeometry != nil ? target?.displayName ?? "" : name).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             store.showToast("请填写房间名", style: .warning)
             return
@@ -628,11 +581,9 @@ struct ItemRoomSheet: View {
         saving = true
         defer { saving = false }
         let geometry = initialGeometry.map { ItemGeometry.encodeCG($0) }
-        if let saved = await store.saveRoom(existing: existing, houseId: houseId, name: trimmed, floor: floor, note: note, geometry: geometry) {
-            if saved.floorValue != store.currentFloor {
-                store.currentFloor = saved.floorValue
-                await store.loadFloorPlan()
-                store.fitToken += 1
+        if let saved = await store.saveRoom(existing: target, houseId: houseId, name: trimmed, floor: floor, note: note, geometry: geometry) {
+            if saved.houseId == store.currentHouseId, saved.floorValue != store.currentFloor {
+                await store.switchFloor(saved.floorValue)
             }
             dismiss()
         }
@@ -658,7 +609,7 @@ struct ItemFurnitureSheet: View {
         self.store = store
         self.existing = existing
         self.initialRoomId = initialRoomId
-        _roomId = State(initialValue: existing?.roomId ?? initialRoomId)
+        _roomId = State(initialValue: existing == nil ? initialRoomId : existing?.roomId)
         _name = State(initialValue: existing?.name ?? "")
         _type = State(initialValue: existing?.type ?? "衣柜")
         _note = State(initialValue: existing?.note ?? "")
@@ -678,12 +629,16 @@ struct ItemFurnitureSheet: View {
             ScrollView {
                 VStack(spacing: 12) {
                     ItemFormField(label: "房间") {
-                        ItemIntMenu(
-                            placeholder: "请选择房间",
-                            options: store.allRooms.map { ($0.id, $0.displayName) },
-                            selection: $roomId,
-                            clearable: true
-                        )
+                        if existing?.hasGeometry == true {
+                            let room = store.allRooms.first { $0.id == existing?.roomId }
+                            Text(room.map { store.destinationLabel($0) } ?? "待核对房间")
+                            Text("已摆放的家具请在图上移动，或先放回家具库。").font(.footnote)
+                        } else {
+                            let house = store.allRooms.first { $0.id == existing?.roomId }?.houseId
+                            let rooms = store.allRooms.filter { house == nil || $0.houseId == house }
+                            ItemIntMenu(placeholder: "放入家具库", options: rooms.map { ($0.id, store.destinationLabel($0)) },
+                                        selection: $roomId, clearable: existing?.roomId == nil)
+                        }
                     }
                     ItemFormField(label: "家具") {
                         TextField("如：柜子/茶几/冰箱", text: $name)
@@ -723,7 +678,7 @@ struct ItemFurnitureSheet: View {
         .background(palette.background.ignoresSafeArea())
         .onAppear {
             if roomId == nil && existing == nil {
-                roomId = store.roomFilter ?? store.floorPlan?.safeRooms.first?.id
+                roomId = store.roomFilter
             }
         }
     }
@@ -755,8 +710,14 @@ struct ItemFurnitureItemsSheet: View {
     @State private var editType = ""
     @State private var editNote = ""
     @State private var showAddItem = false
-    @State private var editItem: ItemFloorItem?
-    @State private var pendingDelete: ItemFloorItem?
+    @State private var editItem: ItemRow?
+    var nearby: Set<Int64> = []
+    @State private var showAll = false
+    @State private var batch = false
+    @State private var picking = false
+    @State private var chosen = Set<Int64>()
+    @State private var cabinetSearch = ""
+    @State private var pendingDelete: ItemRow?
     @State private var showDeleteConfirm = false
     @State private var reloadToken = 0
 
@@ -766,9 +727,12 @@ struct ItemFurnitureItemsSheet: View {
         _ = reloadToken
         return store.floorPlan?.safeFurnitures.first(where: { $0.id == furnitureId }) ?? store.allFurnitures.first(where: { $0.id == furnitureId })
     }
-    private var furnItems: [ItemFloorItem] {
+    private var furnItems: [ItemRow] {
         _ = reloadToken
-        return (store.floorPlan?.safeItems ?? []).filter { $0.furnitureId == furnitureId }
+        return store.items.filter { row in
+            row.furnitureId == furnitureId && (showAll || nearby.isEmpty || nearby.contains(row.id)) && (cabinetSearch.isEmpty ||
+                [row.name,row.aliases,row.position].compactMap { $0 }.joined(separator: " ").localizedCaseInsensitiveContains(cabinetSearch))
+        }
     }
     private var title: String {
         if let f = furniture { return "\(f.displayName) - 物品" }
@@ -807,8 +771,22 @@ struct ItemFurnitureItemsSheet: View {
                         .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                         Spacer()
                     }
+                    if !nearby.isEmpty {
+                        Button(showAll ? "仅看附近的标点" : "显示柜内全部物品") { showAll.toggle() }
+                    }
+                    HStack {
+                        TextField("查找柜内物品",text: $cabinetSearch).itemInputBox()
+                        Button(picking ? "取消" : "多选") { picking.toggle(); chosen = [] }
+                    }
+                    if picking {
+                        let hidden = chosen.subtracting(Set(furnItems.map(\.id))).count
+                        Button("改放 \(chosen.count) 件 · 当前隐藏 \(hidden) 件") { batch = true }
+                            .disabled(chosen.isEmpty || chosen.count > 200)
+                        if chosen.count > 200 { Text("一次最多改放 200 件").font(.footnote) }
+                    }
+                    Text("共 \(furnItems.count) 件").font(.footnote)
                     if furnItems.isEmpty {
-                        Text("--")
+                        Text(cabinetSearch.isEmpty ? "还没有物品" : "没有匹配的物品")
                             .font(.system(size: 13))
                             .foregroundStyle(palette.textTertiary)
                             .frame(maxWidth: .infinity)
@@ -817,6 +795,14 @@ struct ItemFurnitureItemsSheet: View {
                         VStack(spacing: 0) {
                             ForEach(furnItems) { it in
                                 HStack(spacing: 8) {
+                                    if picking && store.canModify(it) {
+                                        Button {
+                                            if chosen.contains(it.id) { chosen.remove(it.id) } else { chosen.insert(it.id) }
+                                        } label: {
+                                            Image(systemName: chosen.contains(it.id) ? "checkmark.circle.fill" : "circle")
+                                                .frame(width: 36,height: 40)
+                                        }.accessibilityLabel(chosen.contains(it.id) ? "取消选择" : "选择")
+                                    }
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(it.displayName)
                                             .font(.system(size: 14, weight: .medium))
@@ -826,21 +812,31 @@ struct ItemFurnitureItemsSheet: View {
                                             .foregroundStyle(palette.textTertiary)
                                     }
                                     Spacer(minLength: 4)
-                                    Button {
-                                        editItem = it
-                                    } label: {
-                                        Image(systemName: "pencil").frame(width: 28, height: 28)
+                                    if !picking && it.canLocate {
+                                        Button {
+                                            dismiss()
+                                            Task { await store.locateItem(it) }
+                                        } label: {
+                                            Image(systemName: "mappin.and.ellipse").frame(width: 36,height: 40)
+                                        }.accessibilityLabel("查看" + it.precision)
                                     }
-                                    .buttonStyle(.plain)
-                                    .foregroundStyle(palette.brand)
-                                    Button {
-                                        pendingDelete = it
-                                        showDeleteConfirm = true
-                                    } label: {
-                                        Image(systemName: "trash").frame(width: 28, height: 28)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .foregroundStyle(palette.danger)
+                                    if !picking && store.canModify(it) {
+                                        Button {
+                                            editItem = it
+                                        } label: {
+                                            Image(systemName: "pencil").frame(width: 28, height: 28)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .foregroundStyle(palette.brand)
+                                        Button {
+                                            pendingDelete = it
+                                            showDeleteConfirm = true
+                                        } label: {
+                                            Image(systemName: "trash").frame(width: 28, height: 28)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .foregroundStyle(palette.danger)
+                                    } else if !store.canModify(it) { Text("只读").font(.caption) }
                                 }
                                 .padding(.vertical, 8)
                                 if it.id != furnItems.last?.id {
@@ -881,15 +877,18 @@ struct ItemFurnitureItemsSheet: View {
             }
         }
         .background(palette.background.ignoresSafeArea())
-        .sheet(isPresented: $showAddItem) {
-            ItemFurnitureItemSheet(store: store, item: nil, furnitureId: furnitureId) {
+        .sheet(isPresented: $batch) {
+            ItemBatchFurnitureSheet(store: store, selectedIds: chosen.sorted()) {
+                chosen = []
+                picking = false
                 reloadToken += 1
             }
         }
+        .sheet(isPresented: $showAddItem) {
+            ItemFormSheet(store: store,existing: nil,defaultFurniture: furnitureId)
+        }
         .sheet(item: $editItem) { it in
-            ItemFurnitureItemSheet(store: store, item: it, furnitureId: furnitureId) {
-                reloadToken += 1
-            }
+            ItemFormSheet(store: store,existing: it)
         }
         .alert("确定删除该物品吗？", isPresented: $showDeleteConfirm, presenting: pendingDelete) { item in
             Button("删除", role: .destructive) { Task { await delete(item) } }
@@ -910,136 +909,14 @@ struct ItemFurnitureItemsSheet: View {
         }
     }
 
-    private func delete(_ item: ItemFloorItem) async {
+    private func delete(_ item: ItemRow) async {
         pendingDelete = nil
         await store.deleteItem(id: item.id)
         reloadToken += 1
     }
 }
 
-struct ItemFurnitureItemSheet: View {
-    @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
-    let store: ItemStore
-    let item: ItemFloorItem?
-    let furnitureId: Int64
-    let onSaved: () -> Void
-
-    @State private var name: String
-    @State private var type: String
-    @State private var position: String
-    @State private var note: String
-    @State private var visibility: String
-    @State private var audience = ItemAudienceState()
-    @State private var saving = false
-
-    init(store: ItemStore, item: ItemFloorItem?, furnitureId: Int64, onSaved: @escaping () -> Void) {
-        self.store = store
-        self.item = item
-        self.furnitureId = furnitureId
-        self.onSaved = onSaved
-        _name = State(initialValue: item?.name ?? "")
-        _type = State(initialValue: item?.type ?? "OTHER")
-        _position = State(initialValue: item?.position ?? "")
-        _note = State(initialValue: item?.note ?? "")
-        _visibility = State(initialValue: item?.visibility ?? "FAMILY")
-    }
-
-    private var palette: ThemePalette { env.theme.palette }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ItemSheetHeader(
-                title: item == nil ? "添加物品" : "编辑物品",
-                confirmTitle: saving ? "保存中…" : "确定",
-                confirmDisabled: saving,
-                onCancel: { dismiss() },
-                onConfirm: { Task { await save() } }
-            )
-            ScrollView {
-                VStack(spacing: 12) {
-                    ItemFormField(label: "物品名") { TextField("", text: $name).itemInputBox() }
-                    ItemFormField(label: "类型") {
-                        ItemStringMenu(
-                            placeholder: "类型",
-                            options: ItemDict.itemTypes.map { ItemDict.itemTypeLabel($0) + "\u{1F}" + $0 },
-                            selection: Binding(
-                                get: { type.isEmpty ? "OTHER\u{1F}其他" : "\(type)\u{1F}\(ItemDict.itemTypeLabel(type))" },
-                                set: { raw in type = raw.components(separatedBy: "\u{1F}").last ?? "OTHER" }
-                            )
-                        )
-                    }
-                    ItemFormField(label: "位置") { TextField("", text: $position).itemInputBox() }
-                    ItemFormField(label: "备注") {
-                        TextEditor(text: $note)
-                            .font(.system(size: 14))
-                            .foregroundStyle(palette.text)
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: 68)
-                            .padding(6)
-                            .background(palette.backgroundSecondary.opacity(0.7), in: RoundedRectangle(cornerRadius: 10))
-                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(palette.border, lineWidth: 1))
-                    }
-                    ItemFormField(label: "可见范围") { ItemVisibilityPicker(value: $visibility) }
-                    if visibility == "CIRCLE" {
-                        ItemFormField(label: "分享给哪些家庭") {
-                            ItemAudiencePicker(state: audience, selected: $audience.selected)
-                        }
-                    }
-                }
-                .padding(16)
-            }
-        }
-        .background(palette.background.ignoresSafeArea())
-        .task {
-            audience = await store.fetchAudience(itemId: item?.id, applyDefaults: item == nil)
-        }
-    }
-
-    private func save() async {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            store.showToast("请填写物品名", style: .warning)
-            return
-        }
-        saving = true
-        defer { saving = false }
-        let furn = store.floorPlan?.safeFurnitures.first(where: { $0.id == furnitureId }) ?? store.allFurnitures.first(where: { $0.id == furnitureId })
-        let roomId = furn?.roomId
-        let original = item.flatMap { store.itemById($0.id) }
-        let body = ItemSaveRequest(
-            furnitureId: furnitureId,
-            roomId: roomId,
-            name: trimmed,
-            aliases: item?.aliases ?? original?.aliases,
-            position: position.isEmpty ? nil : position,
-            imageUrl: item?.imageUrl ?? original?.imageUrl,
-            type: type,
-            quantity: item?.quantity ?? original?.quantity,
-            unit: item?.unit ?? original?.unit,
-            note: note.isEmpty ? nil : note,
-            storedAt: item?.storedAt ?? original?.storedAt,
-            shelfLife: item?.shelfLife ?? original?.shelfLife,
-            shelfLifeUnit: item?.shelfLifeUnit ?? original?.shelfLifeUnit,
-            relX: item == nil ? 0.5 : (item?.relX ?? original?.relX),
-            relY: item == nil ? 0.5 : (item?.relY ?? original?.relY),
-            visibility: visibility
-        )
-        guard let itemId = await store.saveItem(id: item?.id, body: body) else { return }
-        if audience.loaded && audience.canShare {
-            let picked = visibility == "CIRCLE" ? Array(audience.selected) : []
-            if let targetCount = await store.saveAudience(itemId: itemId, familyIds: picked) {
-                if !picked.isEmpty && targetCount == 0 {
-                    store.showToast("没有可分享的目标家庭", style: .normal)
-                }
-            }
-        }
-        onSaved()
-        dismiss()
-    }
-}
-
-// MARK: - 房子共享(HouseShareDialog)
+// MARK: - 房屋协作
 
 struct ItemHouseShareSheet: View {
     @Environment(AppEnvironment.self) private var env
@@ -1053,12 +930,23 @@ struct ItemHouseShareSheet: View {
 
     private var palette: ThemePalette { env.theme.palette }
 
+    private var removed: [ItemHouseShare] {
+        state.original.filter { !checked.contains($0.familyId) }
+    }
+    private var revokeNames: String {
+        removed.map { $0.familyName ?? "家庭 \($0.familyId)" }.joined(separator: "、")
+    }
+    private var canSave: Bool {
+        state.loaded && state.errorText == nil && state.version != nil && !saving &&
+            checked != Set(state.original.map(\.familyId))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ItemSheetHeader(
                 title: "共享给其他家庭",
                 confirmTitle: saving ? "保存中…" : "确定",
-                confirmDisabled: saving,
+                confirmDisabled: !canSave,
                 onCancel: { dismiss() },
                 onConfirm: { Task { await save() } }
             )
@@ -1068,6 +956,13 @@ struct ItemHouseShareSheet: View {
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
                         .lineSpacing(3)
+                    if state.loaded, state.errorText == nil {
+                        if state.version == nil {
+                            Text("请升级服务后调整协作").foregroundStyle(palette.textSecondary)
+                        } else if !removed.isEmpty {
+                            Text("将撤销协作：\(revokeNames)").foregroundStyle(palette.danger)
+                        }
+                    }
                     if !state.loaded {
                         LoadingBlock()
                     } else if let error = state.errorText {
@@ -1094,7 +989,7 @@ struct ItemHouseShareSheet: View {
                                         }
                                         Spacer(minLength: 4)
                                     }
-                                    .padding(.vertical, 10)
+                                    .frame(minHeight: 44)
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
@@ -1112,19 +1007,25 @@ struct ItemHouseShareSheet: View {
             }
         }
         .background(palette.background.ignoresSafeArea())
+        .interactiveDismissDisabled(saving || store.question != nil)
+        .itemFeedback(store)
         .task { await load() }
     }
 
     private func load() async {
+        state = ItemHouseShareState()
         state = await store.openHouseShare(houseId: house.id)
         checked = state.checked
     }
 
     private func save() async {
-        guard !saving else { return }
+        guard canSave, let version = state.version else { return }
         saving = true
         defer { saving = false }
-        if await store.saveHouseShares(houseId: house.id, familyIds: Array(checked)) {
+        if !removed.isEmpty {
+            guard await store.ask("撤销房屋协作？", "以下家庭将不能再共同维护「\(house.displayName)」：\(revokeNames)", button: "撤销协作") else { return }
+        }
+        if await store.saveHouseShares(houseId: house.id, familyIds: Array(checked), version: version) {
             dismiss()
         }
     }
@@ -1133,12 +1034,22 @@ struct ItemHouseShareSheet: View {
 // MARK: - AI 智能登记(AiRegisterDialog)
 
 struct ItemAiRegisterSheet: View {
+    @Environment(\.scenePhase) private var scene
+    @State private var voiceSession = 0
+    @State private var picked = false
+    @State private var manual: ItemDraft?
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
     let store: ItemStore
 
     @State private var text: String
     @State private var reply = ""
+    @State private var registration: ItemRegistration?
+    @State private var chosen: Int64?
+    @State private var toRoom: Int64?
+    @State private var toFurniture: Int64?
+    @State private var location = ""
+    @State private var expected = [Int64:Int64]()
     @State private var putting = false
     @State private var processing = false
     @State private var voice = WarmVoiceRecorder()
@@ -1151,18 +1062,70 @@ struct ItemAiRegisterSheet: View {
         _text = State(initialValue: initialText)
     }
 
+    private var selected: ItemRow? {
+        registration?.matches?.first(where: { $0.id == chosen })
+    }
+
+    private var validTarget: Bool {
+        guard picked else { return false }
+        let room = store.allRooms.first { $0.id == toRoom }
+        let cabinet = store.allFurnitures.first { $0.id == toFurniture }
+        guard toRoom == room?.id, toFurniture == cabinet?.id else { return false }
+        return ItemRegistration.accepts(owner: selected?.familyId,home: env.session.user?.familyId,
+                                         room: room,furniture: cabinet)
+    }
+
+    private var ready: Bool {
+        guard !processing, !putting, !voice.recording, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              text.utf16.count <= 200 else { return false }
+        return registration == nil || (chosen != nil && validTarget && location.utf16.count <= 50)
+    }
+
+    private func select(_ id: Int64) {
+        let proposed = registration?.plan.position ?? ""
+        if location.isEmpty || location == (proposed.isEmpty ? selected?.position ?? "" : proposed) {
+            location = proposed.isEmpty ? registration?.matches?.first(where: { $0.id == id })?.position ?? "" : proposed
+        }
+        chosen = id
+        if !validTarget { toRoom = nil; toFurniture = nil; picked = false }
+    }
+
+    private func editManually() {
+        var seed = ItemDraft(row: nil,defaultRoom: validTarget ? toRoom : nil,
+                             defaultFurniture: validTarget ? toFurniture : nil)
+        if let plan = registration?.plan {
+            seed.name = plan.name ?? ""
+            seed.type = plan.type ?? "OTHER"
+            seed.aliases = plan.aliases ?? ""
+            seed.quantity = plan.quantity.map { String($0) } ?? "1"
+            seed.unit = plan.unit ?? ""
+            seed.position = location
+        } else { seed.note = text }
+        manual = seed
+    }
+
     var body: some View {
+        if let manual { ItemFormSheet(store: store,existing: nil,seed: manual) }
+        else {
+            previewForm.itemFeedback(store)
+                .interactiveDismissDisabled(putting || store.question != nil)
+                .onDisappear { cancelVoice() }
+                .onChange(of: scene) { _,phase in if phase == .background { cancelVoice() } }
+        }
+    }
+
+    private var previewForm: some View {
         VStack(spacing: 0) {
             ItemSheetHeader(
                 title: "AI 智能登记物品",
-                confirmTitle: putting ? "登记中…" : "登记",
-                confirmDisabled: putting || processing || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                onCancel: { stopAutoTimer(); _ = voice.stop(); dismiss() },
+                confirmTitle: putting ? "处理中…" : registration == nil ? "预览" : chosen == 0 ? "核对新物品" : "确认移动",
+                confirmDisabled: !ready,
+                onCancel: { if !putting { dismiss() } },
                 onConfirm: { Task { await confirmPut() } }
             )
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("用一句话描述物品和位置(如\"把剪刀放在厨房上层的抽屉里\");之前登记过的会自动更新位置,新物品则新增一条,登记后还能随时手动修正。")
+                    Text("用文字或语音说明放置位置。先核对物品与目的地，确认时才会保存。")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
                         .lineSpacing(3)
@@ -1186,8 +1149,18 @@ struct ItemAiRegisterSheet: View {
                         }
                         .onChange(of: text) { _, newValue in
                             if newValue.count > 200 { text = String(newValue.prefix(200)) }
+                        registration = nil
+                        chosen = nil
+                        picked = false
+                        toRoom = nil; toFurniture = nil
+                        location = ""
+                        reply = ""
                         }
                     HStack {
+                        if registration == nil {
+                            Button("手动新增") { editManually() }
+                                .disabled(processing || voice.recording || putting).frame(minHeight: 44)
+                        }
                         Spacer()
                         Button {
                             Task { await toggleVoice() }
@@ -1204,7 +1177,40 @@ struct ItemAiRegisterSheet: View {
                             .foregroundStyle(voice.recording ? palette.danger : palette.brand)
                         }
                         .buttonStyle(.plain)
-                        .disabled(processing)
+                        .disabled(processing || putting).frame(minHeight: 44)
+                    }
+                    if let registration {
+                        Text("确认要登记的物品").font(.headline)
+                        ForEach(registration.matches ?? []) { row in
+                            Button {
+                                select(row.id)
+                            } label: {
+                                Label(row.displayName + " · " + row.searchPath,systemImage: chosen == row.id ? "checkmark.circle.fill" : "circle")
+                                    .multilineTextAlignment(.leading).frame(minHeight: 44)
+                            }.disabled(!store.canModify(row))
+                        }
+                        Button {
+                            select(0)
+                        } label: {
+                            Label("新建「\(registration.plan.name ?? "")」",systemImage: chosen == 0 ? "checkmark.circle.fill" : "circle")
+                                .frame(minHeight: 44)
+                        }
+                        ItemDestination(store: store,room: toRoom,furniture: toFurniture,
+                                        family: selected?.familyId,awaitingChoice: !validTarget) { rid,fid in
+                            toRoom = rid; toFurniture = fid; picked = true
+                        }
+                        if !validTarget {
+                            Text("请核对目标房间或家具。也可以选“仅文字位置”。").font(.footnote)
+                        }
+                        if let selected {
+                            Text("原位置 · " + selected.searchPath).font(.footnote)
+                            if selected.markSource == "MANUAL", validTarget,
+                               selected.furnitureId != toFurniture || (toFurniture == nil && selected.roomId != toRoom) {
+                                Text("改放后原标点会清除。").font(.footnote)
+                            }
+                        }
+                        if location.utf16.count > 50 { Text("位置说明最多 50 个字符。").font(.footnote) }
+                        TextField("位置说明",text: $location).itemInputBox()
                     }
                     if !reply.isEmpty {
                         Text(reply)
@@ -1222,30 +1228,40 @@ struct ItemAiRegisterSheet: View {
         .background(palette.background.ignoresSafeArea())
     }
 
+    private func cancelVoice() {
+        voiceSession += 1
+        stopAutoTimer()
+        if processing { store.answer(false) }
+        processing = false
+        _ = voice.stop()
+    }
+
     private func stopAutoTimer() {
         autoStopTask?.cancel()
         autoStopTask = nil
     }
 
     private func toggleVoice() async {
+        guard !processing, !putting else { return }
         if voice.recording {
             stopAutoTimer()
             await finishVoice()
             return
         }
+        let session = voiceSession
+        processing = true
+        defer { if session == voiceSession { processing = false } }
         do {
             try await voice.start()
+            guard session == voiceSession, scene != .background else { _ = voice.stop(); return }
             autoStopTask?.cancel()
             autoStopTask = Task {
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
                 guard !Task.isCancelled else { return }
-                if voice.recording {
-                    await MainActor.run { _ = voice.stop() }
-                    await finishVoiceData()
-                }
+                if voice.recording && session == voiceSession { await finishVoice() }
             }
         } catch {
-            store.showToast("无法使用麦克风，请检查浏览器权限", style: .warning)
+            if session == voiceSession { reply = "无法使用麦克风，请在系统设置中检查权限。也可以直接输入文字。" }
         }
     }
 
@@ -1254,18 +1270,15 @@ struct ItemAiRegisterSheet: View {
         await processVoiceData(data)
     }
 
-    private func finishVoiceData() async {
-        await processVoiceData(voice.stop())
-    }
-
     private func processVoiceData(_ data: Data?) async {
         guard let data, !data.isEmpty else {
             store.showToast("没听清，请再说一次", style: .warning)
             return
         }
         processing = true
-        defer { processing = false }
-        if let result = await store.transcribe(data: data) {
+        let session = voiceSession
+        defer { if session == voiceSession { processing = false } }
+        if let result = await store.transcribe(data: data), session == voiceSession {
             if result.isEmpty {
                 store.showToast("没听清，请再说一次", style: .warning)
             } else {
@@ -1276,73 +1289,89 @@ struct ItemAiRegisterSheet: View {
 
     private func confirmPut() async {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty, !putting else { return }
+        guard ready else { return }
         putting = true
         defer { putting = false }
-        if let r = await store.aiPut(text: value) {
-            reply = r
-            if !r.isEmpty { store.showToast(r, style: .success) }
-        }
+        do {
+            if let result = registration {
+                guard validTarget else { throw ItemIssue("请先选择目的地") }
+                guard let chosen else { throw ItemIssue("请选择要移动的物品，或明确新建") }
+                if chosen == 0 {
+                    editManually()
+                    return
+                } else {
+                    guard let row = result.matches?.first(where: { $0.id == chosen }),store.canModify(row) else {
+                        throw ItemIssue("请重新选择可编辑的物品")
+                    }
+                    let move = try ItemFields.relocate(row,room: toRoom,furniture: toFurniture,position: location,clearIfBlank: true)
+                    try await store.write("/item/locations",ItemFields(["items":[move]]),expected: expected)
+                    await store.reloadAfterWrite()
+                }
+                dismiss()
+            } else {
+                let snapshot = store.versions
+                let parsed = try await store.parseRegistration(text: value)
+                guard value == text.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+                guard parsed.requiresConfirmation == true, parsed.plan.name?.isEmpty == false else {
+                    throw ItemIssue("无法解析，请手动填写")
+                }
+                registration = parsed
+                expected = snapshot
+                let options = parsed.matches ?? []
+                let target = parsed.uniqueTarget(rooms: store.allRooms,furniture: store.allFurnitures)
+                toRoom = target?.room
+                toFurniture = target?.furniture
+                picked = target != nil
+                location = parsed.plan.position ?? ""
+                if options.count == 1, let row = options.first, store.canModify(row) { select(row.id) }
+                else if options.isEmpty { select(0) }
+                reply = options.count > 1 ? "有多件同名物品，请核对原位置。" : "尚未写入，取消不会改变已有位置。"
+            }
+        } catch { reply = error.localizedDescription }
     }
 }
 
 // MARK: - 批量编辑所属家具(BatchFurnDialog)
 
 struct ItemBatchFurnitureSheet: View {
-    @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
     let store: ItemStore
     let selectedIds: [Int64]
     let onApplied: () -> Void
-
     @State private var furnitureId: Int64?
-    @State private var saving = false
+    @State private var roomId: Int64?
+    @State private var position = ""
+    @State private var selected = false
 
-    private var palette: ThemePalette { env.theme.palette }
-
-    private func furnLabel(_ f: ItemFurniture) -> String {
-        if let rid = f.roomId, let room = store.allRooms.first(where: { $0.id == rid }) {
-            return "\(f.displayName)（\(room.displayName)）"
-        }
-        return "\(f.displayName)（仓库）"
-    }
+    private var rows: [ItemRow] { selectedIds.compactMap { store.selectedRows[$0] ?? store.itemById($0) } }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ItemSheetHeader(
-                title: "编辑所属家具",
-                confirmTitle: saving ? "保存中…" : "确定",
-                confirmDisabled: saving || selectedIds.isEmpty,
-                onCancel: { dismiss() },
-                onConfirm: { Task { await apply() } }
-            )
-            VStack(alignment: .leading, spacing: 10) {
-                ItemFormField(label: "家具") {
-                    ItemIntMenu(
-                        placeholder: "请选择家具",
-                        options: store.allFurnitures.map { ($0.id, furnLabel($0)) },
-                        selection: $furnitureId,
-                        clearable: true
-                    )
-                }
-                Text("选择家具后，所选物品将归入该家具；留空则移出家具（解除归属）")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textTertiary)
-                    .lineSpacing(2)
+        let families = Set(rows.compactMap(\.familyId))
+        let lost = rows.filter { row in
+            row.markSource == "MANUAL" && (row.furnitureId != furnitureId || (furnitureId == nil && row.roomId != roomId))
+        }.count
+        ItemPlanPanel(store: store,title: "批量改放 · \(rows.count) 件",confirm: "确认",
+                      disabled: !selected || families.count > 1 || rows.count > 200 || rows.count != selectedIds.count || position.utf16.count > 50,apply: apply) {
+            if families.count > 1 { Text("无法跨归属家庭改放，请分开选择。") }
+            ItemDestination(store: store,room: roomId,furniture: furnitureId,family: families.first) { rid,fid in
+                roomId = rid; furnitureId = fid; selected = true
             }
-            .padding(16)
-            Spacer()
+            TextField("新位置说明，留空保留原说明",text: $position).itemInputBox()
+            if selected { Text("将清除 \(lost) 个旧标点，未改放的物品保留原标点。").font(.footnote) }
+            if rows.count > 200 { Text("一次最多改放 200 件。") }
+            if position.utf16.count > 50 { Text("位置说明最多 50 个字符。") }
+            ForEach(rows) { row in
+                Text(row.displayName + " · " + row.searchPath).font(.subheadline)
+            }
         }
-        .background(palette.background.ignoresSafeArea())
     }
 
-    private func apply() async {
-        guard !saving else { return }
-        saving = true
-        defer { saving = false }
-        if await store.batchAssignFurniture(ids: selectedIds, furnitureId: furnitureId) {
-            onApplied()
-            dismiss()
+    private func apply() {
+        Task {
+            if await store.batchAssignFurniture(ids: selectedIds,furnitureId: furnitureId,roomId: roomId,position: position) {
+                onApplied()
+                dismiss()
+            }
         }
     }
 }

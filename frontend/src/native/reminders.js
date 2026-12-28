@@ -48,6 +48,7 @@ function minutesOf(time) {
 
 /** 通知权限被拒的引导:每次会话最多弹一次,不静默失败也不反复打扰 */
 let permissionGuideShown = false
+let permissionRequested = false
 function showPermissionGuide() {
   if (permissionGuideShown) return
   permissionGuideShown = true
@@ -143,6 +144,12 @@ async function doSync() {
   try {
     const perm = await LocalNotifications.checkPermissions()
     if (perm.display !== 'granted') {
+      // 权限对话框关闭也会触发回到前台。拒绝后只复查状态，避免反复抢走画布的触摸和系统返回。
+      if (permissionRequested || perm.display === 'denied') {
+        showPermissionGuide()
+        return { registered: 0, cancelled: 0, reason: 'permission' }
+      }
+      permissionRequested = true
       const req = await LocalNotifications.requestPermissions()
       if (req.display !== 'granted') {
         showPermissionGuide()

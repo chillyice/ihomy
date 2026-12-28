@@ -130,6 +130,20 @@ class HouseShareServiceTest {
     }
 
     @Test
+    void missingSharesAreNotAnExplicitRevocation() {
+        when(houseMapper.selectById(1L)).thenReturn(house());
+        var owner = ViewerScope.of(6L, OWNER_FAMILY, true);
+        assertThatThrownBy(() -> service.replaceShares(1L, owner, 6L, null))
+                .isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> service.replaceShares(1L, owner, 6L, java.util.Arrays.asList((Long) null)))
+                .isInstanceOf(BizException.class);
+        verify(houseShareMapper, never()).delete(any());
+        service.replaceShares(1L, owner, 6L, List.of());
+        verify(houseShareMapper).delete(any());
+        verify(houseShareMapper, never()).insert(any(HouseShare.class));
+    }
+
+    @Test
     void replaceSharesDropsOwnFamilyAndInsertsTargets() {
         when(houseMapper.selectById(1L)).thenReturn(house());
         when(sysUserRoleMapper.selectList(any())).thenReturn(List.of(role(OWNER_FAMILY), role(GRANTEE_FAMILY)));

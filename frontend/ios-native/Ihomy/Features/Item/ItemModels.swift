@@ -75,6 +75,109 @@ func canModifyHouseItem(
     return sharedHouses.contains(houseId) && !anotherPrivate
 }
 
+struct ItemSearchScope: Hashable {
+    let house: Int64?
+    let floor: Int?
+    let room: Int64?
+    let title: String
+
+    func contains(_ row: ItemRow) -> Bool {
+        guard house == row.houseId else { return false }
+        if let floor, floor != row.floor { return false }
+        if let room, room != row.roomId { return false }
+        return true
+    }
+}
+
+extension Array where Element == ItemRow {
+    /// 匹配度优先，同一匹配度内优先当前房屋，再按服务端给出的顺序。
+    func orderedItems(query: String, houseId: Int64? = nil) -> [ItemRow] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        func rank(_ row: ItemRow) -> Int {
+            let name = row.name?.lowercased() ?? ""
+            let aliases = row.aliases?.lowercased() ?? ""
+            if name == term { return 0 }
+            let terms = aliases.split(whereSeparator: { ",，/、|".contains($0) })
+            if terms.contains(where: { $0.trimmingCharacters(in: .whitespaces) == term }) { return 1 }
+            if name.contains(term) { return 2 }
+            if aliases.contains(term) { return 3 }
+            let parts = [row.position, row.furnitureName, row.roomName, row.houseName]
+            return 4 + (parts.firstIndex { $0?.lowercased().contains(term) == true } ?? 4)
+        }
+        var seen = Set<Int64>()
+        let ranked = filter { seen.insert($0.id).inserted }.map { row in
+            (row: row, rank: rank(row), local: houseId != nil && row.houseId == houseId)
+        }
+        return ranked.sorted { a, b in
+            if a.rank != b.rank { return a.rank < b.rank }
+            return a.local && !b.local
+        }.map(\.row)
+    }
+
+    var itemScopes: [ItemSearchScope] {
+        var seen = Set<ItemSearchScope>()
+        var result: [ItemSearchScope] = []
+        func add(_ key: ItemSearchScope) {
+            if seen.insert(key).inserted { result.append(key) }
+        }
+        for row in self {
+            let home = row.houseName ?? "未关联房屋"
+            add(ItemSearchScope(house: row.houseId, floor: nil, room: nil, title: home))
+            guard let house = row.houseId, let floor = row.floor else { continue }
+            let label = "\(home) › \(floor)F"
+            add(ItemSearchScope(house: house, floor: floor, room: nil, title: label))
+            if let room = row.roomId {
+                let name = row.roomName ?? "房间"
+                add(ItemSearchScope(house: house, floor: floor, room: room, title: "\(label) › \(name)"))
+            }
+        }
+        return result
+    }
+}
+
+enum ItemTidyFilter: String, CaseIterable {
+    case all = "全部物品"
+    case review = "待整理"
+    case missing = "无归属"
+    case unplaced = "家具未摆放"
+    case mark = "标点待核对"
+    case outside = "家具越界"
+    case anchor = "归属待核对"
+}
+
+struct ItemDirectory {
+    let rows: [ItemRow]
+    let reasons: [Int64: [ItemTidyFilter]]
+    let hidden: Int
+
+    init(
+        rows: [ItemRow], furniture: [ItemFurniture], filter: ItemTidyFilter,
+        selected: Set<Int64>, writable: (ItemRow) -> Bool
+    ) {
+        let unplaced = Set(furniture.filter { !$0.hasGeometry }.map(\.id))
+        var warnings: [Int64: [ItemTidyFilter]] = [:]
+        var visible: [ItemRow] = []
+        var shown = 0
+        for row in rows {
+            var issues: [ItemTidyFilter] = []
+            if writable(row) {
+                if row.furnitureId == nil && row.roomId == nil { issues.append(.missing) }
+                if let id = row.furnitureId, unplaced.contains(id) { issues.append(.unplaced) }
+                if row.checkMark == true { issues.append(.mark) }
+                if row.outside == true { issues.append(.outside) }
+                if row.checkAnchor == 1 { issues.append(.anchor) }
+            }
+            guard filter == .all || (filter == .review && !issues.isEmpty) || issues.contains(filter) else { continue }
+            if !issues.isEmpty { warnings[row.id] = issues }
+            visible.append(row)
+            if selected.contains(row.id) { shown += 1 }
+        }
+        self.rows = visible
+        reasons = warnings
+        hidden = max(0, selected.count - shown)
+    }
+}
+
 struct ItemRow: Decodable, Identifiable {
     let id: Int64
     let familyId: Int64?
@@ -102,6 +205,15 @@ struct ItemRow: Decodable, Identifiable {
     let relX: Double?
     let relY: Double?
     let itemRoomId: Int64?
+    var locationVersion: Int64?
+    var planVersion: Int64?
+    var markSource: String?
+    var locationLevel: String?
+    var canEdit: Int?
+    var canMap: Int?
+    var checkMark: Bool?
+    var outside: Bool?
+    var checkAnchor: Int?
 
     enum CodingKeys: String, CodingKey {
         case id, name, aliases, position, type, visibility, quantity, unit, note
@@ -122,17 +234,41 @@ struct ItemRow: Decodable, Identifiable {
         case relX = "rel_x"
         case relY = "rel_y"
         case itemRoomId = "item_room_id"
+        case planVersion = "plan_version"
+        case locationVersion = "location_version"
+        case markSource = "mark_source"
+        case locationLevel = "location_level"
+        case canEdit = "can_edit"
+        case canMap = "can_map"
+        case checkMark = "check_mark"
+        case outside
+        case checkAnchor = "check_anchor"
     }
 
     var displayName: String { name?.isEmpty == false ? name! : "未命名物品" }
 
+    var canLocate: Bool {
+        canMap == 1 && houseId != nil && floor != nil && ["point", "room", "furniture"].contains(locationLevel ?? "")
+    }
+
+    var precision: String {
+        switch locationLevel {
+        case "point": return "准确标点"
+        case "furniture": return "定位到家具"
+        case "room": return "定位到房间"
+        default: return "文字位置"
+        }
+    }
+
+    var requiresAdjustment: Bool { outside == true || checkMark == true || checkAnchor == 1 }
+
     var locationText: String {
-        let parts = [houseName, roomName, furnitureName].compactMap { $0 }.filter { !$0.isEmpty }
+        let parts = [houseName, floor.map { "\($0)F" }, roomName, furnitureName].compactMap { $0 }.filter { !$0.isEmpty }
         return parts.isEmpty ? "暂未定位" : parts.joined(separator: " / ")
     }
 
     var searchPath: String {
-        let parts = [houseName, roomName, furnitureName, position].compactMap { $0 }.filter { !$0.isEmpty }
+        let parts = [houseName, floor.map { "\($0)F" }, roomName, furnitureName, position].compactMap { $0 }.filter { !$0.isEmpty }
         return parts.isEmpty ? "暂未定位" : parts.joined(separator: " › ")
     }
 
@@ -149,12 +285,12 @@ struct ItemRow: Decodable, Identifiable {
         guard let days = shelfLife, days > 0 else { return nil }
         let base = storedAt?.isEmpty == false ? storedAt! : createdAt
         guard let base, let date = IhomyDate.date(String(base.prefix(10))) else { return nil }
-        let due = Calendar.current.date(byAdding: .day, value: Int(days), to: date) ?? date
+        let component: Calendar.Component = shelfLifeUnit == "YEAR" ? .year : shelfLifeUnit == "MONTH" ? .month : .day
+        let due = Calendar.current.date(byAdding: component,value: Int(days),to: date) ?? date
         let left = IhomyDate.daysBetween(from: Date(), to: due)
-        let unit = shelfLifeUnit ?? "天"
         if left < 0 { return "已过期 \(-left) 天" }
         if left == 0 { return "今天到期" }
-        if left <= 7 { return "还有 \(unit == "天" ? "\(left) 天" : "\(left)\(unit)") 到期" }
+        if left <= 7 { return "还有 \(left) 天到期" }
         return nil
     }
 }
@@ -173,6 +309,7 @@ struct ItemHouse: Decodable, Identifiable {
     let shared: Bool?
     let ownerFamilyId: Int64?
     let ownerFamilyName: String?
+    var planVersion: Int64?
 
     var displayName: String { name?.isEmpty == false ? name! : "未命名房子" }
     var isShared: Bool { shared == true }
@@ -205,7 +342,14 @@ struct ItemFurniture: Decodable, Identifiable {
     var note: String?
 
     var displayName: String { name?.isEmpty == false ? name! : "未命名家具" }
-    var hasGeometry: Bool { x != nil && y != nil && w != nil && h != nil }
+    var hasGeometry: Bool {
+        guard roomId != nil, let x, let y, let w, let h else { return false }
+        return x.isFinite && y.isFinite && w.isFinite && h.isFinite && w > 0 && h > 0
+    }
+    var box: CGRect? {
+        guard hasGeometry, let x, let y, let w, let h else { return nil }
+        return CGRect(x: x, y: y, width: w, height: h)
+    }
 }
 
 /// 户型图接口返回的物品(camelCase)。
@@ -227,9 +371,15 @@ struct ItemFloorItem: Decodable, Identifiable {
     var visibility: String?
     var relX: Double?
     var relY: Double?
+    var markSource: String?
+    var locationVersion: Int64?
 
     var displayName: String { name?.isEmpty == false ? name! : "未命名物品" }
     var typeLabel: String { ItemDict.itemTypeLabel(type) }
+    var confirmedPin: ItemPoint? {
+        guard markSource == "MANUAL", let x = relX, let y = relY, (0...1).contains(x), (0...1).contains(y) else { return nil }
+        return ItemPoint(x: x, y: y)
+    }
 }
 
 struct ItemFloorPlanResponse: Decodable {
@@ -241,10 +391,19 @@ struct ItemFloorPlanResponse: Decodable {
     var rooms: [ItemRoom]?
     var furnitures: [ItemFurniture]?
     var items: [ItemFloorItem]?
+    var capabilities: [String]?
+    var planVersion: Int64?
+    var undo: ItemReceipt?
 
     var safeRooms: [ItemRoom] { rooms ?? [] }
     var safeFurnitures: [ItemFurniture] { furnitures ?? [] }
     var safeItems: [ItemFloorItem] { items ?? [] }
+
+    // 保存至回读之间又出现其他改动时，不能借最新版本重放旧历史。
+    func follows(_ previous: ItemFloorPlanResponse?) -> Bool {
+        guard let previous, let houseId, let floor, let version = previous.planVersion, version < Int64.max else { return false }
+        return houseId == previous.houseId && floor == previous.floor && planVersion == version + 1
+    }
     var scaleValue: Double { (scale ?? 0) > 0 ? (scale ?? 100) : 100 }
 }
 
@@ -268,7 +427,8 @@ struct ItemImgTransform: Codable, Equatable {
 }
 
 struct ItemFloorConfig: Codable, Equatable {
-    var opacity: Double = 1
+    var opacity: Double?
+    var imageVisible: Bool?
     var imageUrl: String?
     var scale: Double?
     var img: ItemImgTransform?
@@ -414,6 +574,7 @@ struct ItemRoomRequest: Encodable {
     var name: String?
     var floor: Int?
     var note: String?
+    var geometry: String?
 }
 
 struct ItemFurnitureRequest: Encodable {
@@ -464,7 +625,6 @@ struct ItemFurnitureGeometryRequest: Encodable {
     }
 }
 struct ItemPlaceRequest: Encodable { let relX: Double; let relY: Double }
-struct ItemHouseSharesRequest: Encodable { let familyIds: [Int64] }
 struct ItemAudienceSaveRequest: Encodable { let targetFamilyIds: [Int64] }
 struct ItemIdResponse: Decodable { let id: Int64? }
 struct ItemAiTextRequest: Encodable { let query: String }

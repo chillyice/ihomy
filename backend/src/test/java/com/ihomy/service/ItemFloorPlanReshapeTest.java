@@ -7,6 +7,7 @@ import com.ihomy.common.DictConst;
 import com.ihomy.common.ResultCode;
 import com.ihomy.dto.FloorPlanGeometryDTO.RoomChange;
 import com.ihomy.dto.FloorPlanReshapeDTO;
+import com.ihomy.dto.ItemLevelDTO;
 import com.ihomy.dto.FloorPlanReshapeDTO.Target;
 import com.ihomy.entity.Furniture;
 import com.ihomy.entity.House;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -103,6 +105,46 @@ class ItemFloorPlanReshapeTest {
     }
 
     @Test
+    void singleCabinetPreviewAndLockIncludeOnlyItsRoomAndRecheckVisibility() {
+        var impact = new PlanImpact(rooms, furniture, items, service, shares);
+        var house = shares.requireWritable(1L, VIEWER);
+        house.setPlanVersion(5L);
+        var parent = room(10, LEFT);
+        parent.setName("玄关");
+        var other = room(11, RIGHT);
+        other.setName("厨房");
+        var cabinet = new Furniture();
+        cabinet.setId(20L);
+        cabinet.setFamilyId(2L);
+        cabinet.setRoomId(10L);
+        var key = item(30, 10, null);
+        key.setRoomId(null);
+        key.setFurnitureId(20L);
+        when(furniture.selectList(any())).thenReturn(List.of(cabinet));
+        when(items.selectList(any())).thenReturn(List.of(key));
+        when(rooms.selectList(any())).thenReturn(List.of(parent, other))
+                .thenReturn(List.of(parent, other)).thenReturn(List.of(parent))
+                .thenReturn(List.of(parent, other));
+        var move = new ItemLevelDTO();
+        move.setHouseId(1L);
+        move.setFloor(-1);
+        move.setAction("LIBRARY");
+        move.setFurnitureId(20L);
+        move.setExpectedPlanVersion(5L);
+
+        var affected = impact.preview(VIEWER, move);
+        assertThat(affected.get("rooms")).isEqualTo(List.of(java.util.Map.of("id",10L,"name","玄关")));
+        assertThat(affected.get("itemCount")).isEqualTo(1);
+        assertThat(affected.get("scatterCount")).isEqualTo(0L);
+        move.setPreviewId((String) affected.get("previewId"));
+        assertThat(impact.check(house, VIEWER, move).roomIds()).containsExactly(10L);
+
+        key.setVisibility("PRIVATE");
+        assertThatThrownBy(() -> impact.preview(VIEWER, move)).isInstanceOf(BizException.class)
+                .hasMessage("当前不能完成这一调整，请刷新后再试");
+    }
+
+    @Test
     void splitPreservesZeroAnchorAndMovesFurnitureByCenterWithAttachedItems() {
         Furniture desk = new Furniture();
         desk.setId(20L);
@@ -128,7 +170,8 @@ class ItemFloorPlanReshapeTest {
         moved.setId(20L);
         moved.setRoomId(11L);
         verify(furniture).updateById(List.of(moved));
-        verify(items).updateById(List.of(patch(30, 11, null), patch(31, 11, "0.5000"),
+        verify(items).update(org.mockito.ArgumentMatchers.isNull(), any(com.baomidou.mybatisplus.core.conditions.Wrapper.class));
+        verify(items).updateById(List.of(patch(31, 11, "0.5000"),
                 patch(32, 10, "0.0000"), patch(33, 10, null)));
         verify(rooms, never()).deleteById(any(Long.class));
     }
@@ -137,6 +180,7 @@ class ItemFloorPlanReshapeTest {
         Item i = new Item();
         i.setId(id);
         i.setRoomId(roomId);
+        i.setLocationVersion(1L);
         if (x != null) {
             i.setRelX(new BigDecimal(x));
             i.setRelY(new BigDecimal("0.0000"));

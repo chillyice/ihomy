@@ -25,6 +25,12 @@ import top.ihomy.app.nativeclient.AppEnvironment
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.net.ApiEnvelopeParser
 import top.ihomy.app.nativeclient.features.item.FloorPlanData
+import top.ihomy.app.nativeclient.features.item.ItemRow
+import top.ihomy.app.nativeclient.features.item.orderItems
+import top.ihomy.app.nativeclient.features.item.AiFindPayload
+import top.ihomy.app.nativeclient.features.item.AiFindResponse
+import top.ihomy.app.nativeclient.features.item.itemAnchor
+import top.ihomy.app.nativeclient.features.item.onMap
 import top.ihomy.app.nativeclient.features.settings.readFeatureGates
 import java.util.Locale
 import java.time.LocalDate
@@ -468,25 +474,17 @@ internal fun buildFloorPlanPreview(data: FloorPlanData?, cfg: JsonObject? = null
         val h = f.h?.toFloat() ?: return@mapNotNull null
         FpFurniture(f.id, f.name, x, y, w, h)
     }
-    val furnitureById = furnitures.associateBy { it.id }
-    val roomById = rooms.associateBy { it.id }
-    val items = data.items.mapNotNull { it ->
-        val relX = (it.relX ?: 0.5).toFloat()
-        val relY = (it.relY ?: 0.5).toFloat()
-        val fid = it.furnitureId
-        val rid = it.roomId
-        var ax: Float? = null
-        var ay: Float? = null
-        if (fid != null && furnitureById[fid] != null) {
-            val f = furnitureById[fid]!!
-            ax = f.x + relX * f.w
-            ay = f.y + relY * f.h
-        } else if (rid != null && roomById[rid] != null) {
-            val b = roomById[rid]!!
-            ax = b.minX + relX * (b.maxX - b.minX)
-            ay = b.minY + relY * (b.maxY - b.minY)
-        }
-        if (ax == null || ay == null) null else FpItem(it.id, it.name, ax, ay)
+    // 房间/家具只能高亮范围。缩略图与编辑器共用标点可信度与轮廓校验。
+    val roomIndex = data.rooms.associateBy { it.id }
+    val cabinetIndex = data.furnitures.associateBy { it.id }
+    val outlines = data.rooms.associate { it.id to top.ihomy.app.nativeclient.features.item.parsePoly(it.geometry) }
+    val items = data.items.mapNotNull { item ->
+        if (item.markSource != "MANUAL") return@mapNotNull null
+        val cabinet = item.furnitureId?.let { cabinetIndex[it] ?: return@mapNotNull null }
+        val room = roomIndex[if (cabinet != null) cabinet.roomId else item.roomId] ?: return@mapNotNull null
+        val point = itemAnchor(item, cabinet, room, outlines[room.id].orEmpty())
+            ?.takeIf { it.level == "point" }?.point ?: return@mapNotNull null
+        FpItem(item.id, item.name, point.x, point.y)
     }
     var minX = Float.POSITIVE_INFINITY
     var minY = Float.POSITIVE_INFINITY
@@ -1029,3 +1027,13 @@ internal fun desktopJson(widgets: List<DesktopWidget>): String {
 }
 
 internal fun homeHourNow(): Int = LocalTime.now().hour
+
+internal fun ItemRow.homeItemLink(): String = "/item?focus=search&itemId=$id" + if (onMap()) "&view=map" else ""
+
+/** 先返回文字直查，仅在确实没有命中时询问语义服务。 */
+internal suspend fun AppEnvironment.homeItemSearch(keyword: String): Pair<List<ItemRow>, Boolean> {
+    val direct = api.get<List<ItemRow>>("/item/list", mapOf("keyword" to keyword))
+    if (direct.isNotEmpty()) return direct.orderItems(keyword) to false
+    val fallback = api.post<AiFindResponse, AiFindPayload>("/item/ai/find", AiFindPayload(keyword))
+    return fallback.matches.orderItems(keyword) to true
+}

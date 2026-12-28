@@ -2,7 +2,9 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 // Canvas emits the room, linked walls and their furniture synchronously on one pointer release.
 export function planPayload(changes, side, key) {
-  const [houseId, floor] = key.split(':').map(Number)
+  const [raw, level] = key.split(':')
+  const houseId = Number.isSafeInteger(Number(raw)) ? Number(raw) : raw
+  const floor = Number(level)
   const rooms = [],
     furnitures = []
   for (const change of changes) {
@@ -14,7 +16,15 @@ export function planPayload(changes, side, key) {
   return { houseId, floor, rooms, furnitures }
 }
 
-export function usePlanHistory(planKey, write, reload) {
+// 每次同房屋事务恰好推进一版。保存和回读之间若还有别人的改动，旧撤销绝不能套用新版本。
+export function followsPlanRevision(before, after) {
+  if (before == null || after == null) return false
+  if (typeof before === 'number' && !Number.isSafeInteger(before)) return false
+  if (typeof after === 'number' && !Number.isSafeInteger(after)) return false
+  return /^\d+$/.test(before) && /^\d+$/.test(after) && BigInt(after) === BigInt(before) + 1n
+}
+
+export function usePlanHistory(planKey, write, reload, revision) {
   const past = ref([])
   const future = ref([])
   const busy = shallowRef(false)
@@ -39,8 +49,13 @@ export function usePlanHistory(planKey, write, reload) {
         await Promise.resolve()
         batch = null
       }
+      const version = revision?.()
       await write(group, side, key)
       if (epoch !== generation) return false
+      if (revision && !followsPlanRevision(version, revision())) {
+        clear()
+        return true
+      }
       if (replay) {
         const undo = side === 'before'
         const source = undo ? past : future
@@ -48,16 +63,14 @@ export function usePlanHistory(planKey, write, reload) {
         destination.value.push(source.value.pop())
         await reload()
       } else {
-        future.value = []
-        past.value.push(group)
-        if (past.value.length > 50) past.value.shift()
+        remember(group)
       }
       return true
     } catch {
       // A lost response can also mean the transaction committed. Re-read authoritative state.
       if (epoch === generation) {
         clear()
-        await reload()
+        await reload(true)
       }
       return false
     } finally {
@@ -65,6 +78,13 @@ export function usePlanHistory(planKey, write, reload) {
     }
   }
 
+  // A marker can also be saved atomically with a metadata edit in the item dialog.
+  function remember(group) {
+    if (!group.length) return
+    future.value = []
+    past.value.push(group)
+    if (past.value.length > 50) past.value.shift()
+  }
   function record(changes) {
     if (!changes.length) return false
     if (batch) {
@@ -84,5 +104,13 @@ export function usePlanHistory(planKey, write, reload) {
     if (!group) return false
     return commit(group, redo ? 'after' : 'before', true)
   }
-  return { record, step, clear, busy, canUndo: computed(() => !!past.value.length), canRedo: computed(() => !!future.value.length) }
+  return {
+    record,
+    remember,
+    step,
+    clear,
+    busy,
+    canUndo: computed(() => !!past.value.length),
+    canRedo: computed(() => !!future.value.length),
+  }
 }

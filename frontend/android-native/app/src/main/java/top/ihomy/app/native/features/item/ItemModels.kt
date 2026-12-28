@@ -36,6 +36,7 @@ data class House(
     val shared: Boolean = false,
     val ownerFamilyId: Long? = null,
     val ownerFamilyName: String? = null,
+    val planVersion: Long? = null,
 )
 
 @Serializable
@@ -91,6 +92,8 @@ data class FloorItem(
     val shelfLifeUnit: String? = null,
     val relX: Double? = null,
     val relY: Double? = null,
+    val locationVersion: Long? = null,
+    val markSource: String? = null,
     val createdBy: Long? = null,
     val createdAt: String? = null,
     val updatedAt: String? = null,
@@ -124,6 +127,15 @@ data class ItemRow(
     @SerialName("furniture_id") val furnitureId: Long? = null,
     @SerialName("furniture_name") val furnitureName: String? = null,
     @SerialName("house_name") val houseName: String? = null,
+    @SerialName("plan_version") val planVersion: Long? = null,
+    @SerialName("location_version") val locationVersion: Long? = null,
+    @SerialName("mark_source") val markSource: String? = null,
+    @SerialName("location_level") val locationLevel: String? = null,
+    @SerialName("can_map") val canMap: Int? = null,
+    @SerialName("can_edit") val canEdit: Int? = null,
+    @SerialName("check_anchor") val checkAnchor: Int? = null,
+    @SerialName("check_mark") val checkMark: Boolean? = null,
+    @SerialName("outside") val outside: Boolean? = null,
 )
 
 /** 对齐 ItemService.assertEditable0。亲友圈分享只读，跨家庭修改还需该房子的协作授权。 */
@@ -153,6 +165,9 @@ data class FloorPlanData(
     val rooms: List<Room> = emptyList(),
     val furnitures: List<Furniture> = emptyList(),
     val items: List<FloorItem> = emptyList(),
+    val planVersion: Long? = null,
+    val capabilities: List<String> = emptyList(),
+    val undo: PlanReceipt? = null,
 )
 
 @Serializable
@@ -172,6 +187,9 @@ data class AiFindResponse(
 
 @Serializable
 data class AiPutResponse(
+    val requiresConfirmation: Boolean = false,
+    val plan: PutDraft? = null,
+    val matches: List<ItemRow> = emptyList(),
     val moved: Boolean = false,
     val itemId: Long? = null,
     val name: String? = null,
@@ -493,10 +511,10 @@ fun parsePoly(geometry: String?): List<Pt> {
     if (geometry.isNullOrBlank()) return emptyList()
     return try {
         val arr = Json.parseToJsonElement(geometry) as? JsonArray ?: return emptyList()
-        arr.mapNotNull { el ->
-            val obj = el as? JsonObject ?: return@mapNotNull null
-            val x = (obj["x"] as? JsonPrimitive)?.floatOrNull ?: return@mapNotNull null
-            val y = (obj["y"] as? JsonPrimitive)?.floatOrNull ?: return@mapNotNull null
+        arr.map { el ->
+            val obj = el as? JsonObject ?: return emptyList()
+            val x = (obj["x"] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() } ?: return emptyList()
+            val y = (obj["y"] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() } ?: return emptyList()
             Pt(x, y)
         }
     } catch (_: Exception) {
@@ -787,7 +805,9 @@ fun rectCorners(f: Furniture): List<Pt> {
 }
 
 /** 家具是否已摆放到画布(roomId 非空且坐标齐全)。 */
-fun Furniture.placed(): Boolean = roomId != null && x != null && y != null && w != null && h != null
+fun Furniture.placed(): Boolean =
+    roomId != null && x?.isFinite() == true && y?.isFinite() == true &&
+        w?.isFinite() == true && h?.isFinite() == true && w > 0 && h > 0
 
 fun Furniture.fx(): Float = (x ?: 0.0).toFloat()
 fun Furniture.fy(): Float = (y ?: 0.0).toFloat()
@@ -797,7 +817,7 @@ fun Furniture.fh(): Float = (h ?: 0.0).toFloat()
 fun clamp(v: Float, lo: Float, hi: Float): Float = max(lo, min(hi, v))
 
 fun fmtMeters(v: Float): String {
-    val s = String.format(java.util.Locale.US, "%.2f", v)
+    val s = String.format(java.util.Locale.US, "%.3f", v)
     return s.trimEnd('0').trimEnd('.')
 }
 

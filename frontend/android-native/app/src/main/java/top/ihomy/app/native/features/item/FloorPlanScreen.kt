@@ -6,13 +6,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.graphics.pdf.PdfRenderer
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -29,12 +25,14 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -106,6 +104,8 @@ import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.core.design.paperGround
 import top.ihomy.app.nativeclient.core.models.UploadResult
 import top.ihomy.app.nativeclient.core.net.ApiError
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -124,7 +124,18 @@ private enum class FpTool(val label: String) {
     Image("调整底图"),
 }
 
-private data class FpPlacement(val type: String? = null, val furniture: Furniture? = null)
+internal data class FpPlacement(
+    val type: String? = null, val furniture: Furniture? = null,
+    val template: List<Pt>? = null, val copyName: String? = null,
+    val sourceScale: Double = 100.0,
+    val destination: Pair<Long, Int>? = null,
+) {
+    fun onLevelChange(houseId: Long?, floor: Int): FpPlacement? =
+        takeIf { destination == (houseId to floor) }
+
+    val label: String get() = copyName ?: type ?: furniture?.name ?: "房间轮廓"
+    fun dimensions(scale: Double): Pair<Float, Float> = furnitureDimensions(furniture, type, sourceScale, scale)
+}
 
 private data class FpRoomSeed(
     val presetName: String = "",
@@ -156,7 +167,6 @@ private data class FpConfirm(
     val onConfirm: () -> Unit,
 )
 
-private data class AbsItem(val item: FloorItem, val ax: Float, val ay: Float)
 
 private data class GlueStart(
     val roomAId: Long,
@@ -166,8 +176,10 @@ private data class GlueStart(
     val t: Pt,
 )
 
+@Serializable
 private data class FpRoomSnap(val id: Long, val geometry: String)
 
+@Serializable
 private data class FpFurnSnap(
     val id: Long,
     val x: Double,
@@ -183,6 +195,8 @@ private data class FpHistoryEntry(
     val afterRooms: List<FpRoomSnap> = emptyList(),
     val beforeFurn: List<FpFurnSnap> = emptyList(),
     val afterFurn: List<FpFurnSnap> = emptyList(),
+    val pins: List<JsonObject> = emptyList(),
+    val pinStep: ItemPinStep? = null,
 )
 
 private data class FpSnapLine(val a: Pt, val b: Pt)
@@ -224,7 +238,6 @@ private data class FpSnapTargets(
 
 private class FpCanvasCallbacks(
     val onSaveRoom: (Long, List<Pt>) -> Unit,
-    val onSaveRooms: (List<Pair<Long, List<Pt>>>) -> Unit,
     val onSaveRoomMove: (Long, List<Pt>, List<Furniture>) -> Unit,
     val onSaveFurniture: (Long, Float, Float, Float, Float, Long?) -> Unit,
     val onSaveImageTransform: (ImageTransform) -> Unit,
@@ -236,9 +249,11 @@ private class FpCanvasCallbacks(
     val onCalibrate: (Float) -> Unit,
     val onEditEdge: (Long, Int) -> Unit,
     val onRenameRoom: (Long) -> Unit,
-    val onRenameFurniture: (Long) -> Unit,
+    val onCorner: (Long, Int) -> Unit,
     val onSelectFurniture: (Long?) -> Unit,
+    val onManageFurniture: (Long) -> Unit,
     val onEditFurnitureItems: (Long) -> Unit,
+    val onOpenPins: (Long, Set<Long>) -> Unit,
     val onPlace: (Pt, Long?) -> Unit,
     val onToast: (String) -> Unit,
 )
@@ -256,6 +271,7 @@ private data class FpCanvasData(
     val rulers: List<PlanRuler>,
     val highlightIds: Set<Long>,
     val selectedFurnitureId: Long?,
+    val lockedFurniture: Set<Long>,
     val placement: FpPlacement?,
     val floorDesigned: Boolean,
 )
@@ -267,13 +283,14 @@ private fun houseDisplayName(h: House): String =
     if (h.shared) "${h.name} · 共享自 ${h.ownerFamilyName ?: "-"}" else h.name
 
 private fun toolHintOf(tool: FpTool): String = when (tool) {
-    FpTool.DrawRect, FpTool.DrawPoly -> "拖拽拉矩形，或逐点描绘（双击闭合）"
+    FpTool.DrawRect -> "拖动对角，或点起点再点对角。尺寸可继续调整。"
+    FpTool.DrawPoly -> "沿墙依次点按。点起点或「闭合」完成，撤销优先退一点。"
     FpTool.Cut -> "在房间边或顶点上下刀,再点击另一条边或顶点(自动吸附),沿连线把房间拆成两个(连线不能穿过顶点或跨出房间)"
     FpTool.Glue -> "两个房间的边贴合后,点贴合边或其端点,再点共享段上任意处,把两个房间合并成一个"
     FpTool.Calibrate -> "在底图上点两个点(如已知长度的墙),输入两点间真实距离(米),自动换算画布比例尺,面积与边长更准确"
     FpTool.Ruler -> "点两点测量距离（自动吸附房间边角与家具），可连续测多次，结果以米显示"
     FpTool.Image -> "拖动底图移动位置，拖四角等比缩放，把底图尺寸与画好的房间对齐（底图分辨率和画布比例尺往往不一致）"
-    FpTool.Select -> "拖动房间/家具移动，拖房间顶点或边中点改形状，点选家具后拖四角/边中点缩放；双击家具管理物品"
+    FpTool.Select -> "拖动房间、墙角或家具。点墙边可精调尺寸，点家具查看物品或改位置。"
 }
 
 private fun fmtRulerM(px: Float, scale: Double): String {
@@ -286,26 +303,8 @@ private fun edgeLenM(scale: Double, a: Pt, b: Pt): String {
     return fmtRulerM(px, scale)
 }
 
-private fun relOrHalf(v: Double?): Float = ((v ?: 0.0).takeIf { it != 0.0 } ?: 0.5).toFloat()
-
-private fun absoluteItem(it: FloorItem, furnitures: List<Furniture>, rooms: List<Room>): AbsItem {
-    val f = it.furnitureId?.let { fid -> furnitures.firstOrNull { it.id == fid } }
-    if (f != null && f.placed()) {
-        return AbsItem(it, f.fx() + relOrHalf(it.relX) * f.fw(), f.fy() + relOrHalf(it.relY) * f.fh())
-    }
-    val rid = it.roomId
-    if (rid != null) {
-        val room = rooms.firstOrNull { it.id == rid }
-        if (room != null) {
-            val poly = parsePoly(room.geometry)
-            if (poly.size >= 3) {
-                val bb = polyBBox(poly)
-                return AbsItem(it, bb.minX + relOrHalf(it.relX) * bb.w, bb.minY + relOrHalf(it.relY) * bb.h)
-            }
-        }
-    }
-    return AbsItem(it, 0f, 0f)
-}
+private fun absoluteItem(it: FloorItem, furnitures: List<Furniture>, rooms: List<Room>): PlanPin? =
+    itemAnchor(it, furnitures, rooms)?.takeIf { a -> a.level == "point" }?.let { a -> PlanPin(it, a.point) }
 
 private fun posInPoly(p: Pt, poly: List<Pt>): Boolean =
     if (poly.size < 3) false else pointInPoly(p, poly)
@@ -317,6 +316,11 @@ private fun roomIdAt(p: Pt, rooms: List<Room>, polys: Map<Long, List<Pt>>): Long
     }
     return null
 }
+
+private fun furnitureHits(p: Pt, furnitures: List<Furniture>): List<Furniture> =
+    furnitures.filter { f ->
+        f.placed() && p.x in f.fx()..(f.fx()+f.fw()) && p.y in f.fy()..(f.fy()+f.fh())
+    }
 
 private fun furnitureAtPoint(p: Pt, furnitures: List<Furniture>): Furniture? {
     for (f in furnitures.asReversed()) {
@@ -725,74 +729,12 @@ private fun manifestDeclaresRecordAudio(context: Context): Boolean = try {
     false
 }
 
-private fun voiceIntentOf(text: String): String {
+internal fun voiceIntentOf(text: String): String {
     val t = text.trim()
     if (Regex("[找哪]").containsMatchIn(t)) return "find"
     if (Regex("[放摆搁塞挂]").containsMatchIn(t)) return "put"
     return "find"
 }
-
-/** 把 PDF 首页渲染为 PNG 临时文件(Web: scale 2,宽度上限 4000,高度等比,白底)。 */
-private fun renderPdfFirstPageToPng(pdfFile: File, outFile: File): File {
-    var fd: ParcelFileDescriptor? = null
-    var renderer: PdfRenderer? = null
-    var page: PdfRenderer.Page? = null
-    var bitmap: Bitmap? = null
-    try {
-        val pfd = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)
-        fd = pfd
-        val r = PdfRenderer(pfd)
-        renderer = r
-        if (r.pageCount <= 0) error("PDF 没有页面")
-        val p = r.openPage(0)
-        page = p
-        val pageW = max(p.width, 1)
-        val pageH = max(p.height, 1)
-        val targetW = min(pageW * 2, 4000).coerceAtLeast(1)
-        val targetH = max((pageH.toLong() * targetW / pageW).toInt(), 1)
-        val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-        bitmap = bmp
-        bmp.eraseColor(AndroidColor.WHITE)
-        p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-        outFile.outputStream().use { out ->
-            if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out)) error("PDF 渲染失败")
-        }
-        return outFile
-    } finally {
-        runCatching { page?.close() }
-        runCatching { renderer?.close() }
-        runCatching { fd?.close() }
-        bitmap?.recycle()
-    }
-}
-
-private fun movedItemRel(it: FloorItem, fromBBox: BBox, newPoly: List<Pt>): Pair<Double, Double> {
-    val ax = fromBBox.minX + relOrHalf(it.relX) * fromBBox.w
-    val ay = fromBBox.minY + relOrHalf(it.relY) * fromBBox.h
-    val tb = polyBBox(newPoly)
-    val rx = clamp((ax - tb.minX) / (if (tb.w != 0f) tb.w else 1f), 0f, 1f).toDouble()
-    val ry = clamp((ay - tb.minY) / (if (tb.h != 0f) tb.h else 1f), 0f, 1f).toDouble()
-    return rx to ry
-}
-
-private fun buildItemMovePayload(it: FloorItem, roomId: Long, relX: Double, relY: Double): ItemPayload = ItemPayload(
-    furnitureId = it.furnitureId,
-    roomId = roomId,
-    name = it.name,
-    aliases = it.aliases,
-    position = it.position,
-    imageUrl = it.imageUrl,
-    type = it.type,
-    visibility = it.visibility,
-    quantity = it.quantity,
-    unit = it.unit,
-    note = it.note,
-    storedAt = it.storedAt,
-    shelfLife = it.shelfLife,
-    shelfLifeUnit = it.shelfLifeUnit,
-    relX = relX,
-    relY = relY,
-)
 
 private fun imageRectWorldOf(imgSize: IntSize?, img: ImageTransform): BBox? {
     val sz = imgSize ?: return null
@@ -812,12 +754,15 @@ fun FloorPlanScreen(
     onOpenList: () -> Unit,
     focusedSearch: Boolean = false,
     initialMap: Boolean = false,
+    initialResult: ItemRow? = null,
+    initialItemId: Long? = null,
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val device = LocalDeviceLayout.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val commands = LocalItemCommands.current
     val loggedIn = env.session.isLoggedIn
     val isTablet = device.isTablet
 
@@ -833,8 +778,14 @@ fun FloorPlanScreen(
     var floorTouched by remember { mutableStateOf(false) }
     var planSeq by remember { mutableIntStateOf(0) }
     var editMode by remember { mutableStateOf(false) }
+    val itemFocus = LocalItemEditorFocus.current
+    androidx.compose.runtime.DisposableEffect(editMode, itemFocus) {
+        itemFocus?.value = editMode
+        onDispose { itemFocus?.value = false }
+    }
+    var manageLevels by remember(currentHouseId, editMode) { mutableStateOf(false) }
     var tool by remember { mutableStateOf(FpTool.Select) }
-    var finishPolyKey by remember { mutableIntStateOf(0) }
+    val sketch = remember { RoomSketch() }
     var sidebarTab by remember { mutableStateOf("rooms") }
     var opacity by remember { mutableFloatStateOf(1f) }
     var imageTransform by remember { mutableStateOf(ImageTransform()) }
@@ -846,6 +797,16 @@ fun FloorPlanScreen(
     var focusSeq by remember { mutableIntStateOf(0) }
     var selectedFurnitureId by remember { mutableStateOf<Long?>(null) }
     var placement by remember { mutableStateOf<FpPlacement?>(null) }
+    var previewFurn by remember { mutableStateOf<Furniture?>(null) }
+    var manageFurniture by remember { mutableStateOf<Furniture?>(null) }
+    var lockedFurniture by remember(currentHouseId, currentFloor, editMode) { mutableStateOf(emptySet<Long>()) }
+    var sizeDialog by remember { mutableStateOf(false) }
+    var wallDialog by remember { mutableStateOf<Pair<Long,Int>?>(null) }
+    var reshape by remember { mutableStateOf<ReshapeChoice?>(null) }
+    var drawTarget by remember { mutableStateOf<Room?>(null) }
+    var selectedRoom by remember { mutableStateOf<Room?>(null) }
+    var drawnRoom by remember(currentHouseId, currentFloor, editMode) { mutableStateOf<Long?>(null) }
+    var chooseMove by remember { mutableStateOf(false) }
     var selectedRoomIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var roomSelectMode by remember { mutableStateOf(false) }
     var showHousePick by remember { mutableStateOf(false) }
@@ -855,9 +816,14 @@ fun FloorPlanScreen(
     var editingFurniture by remember { mutableStateOf<Furniture?>(null) }
     var furnPresetRoomId by remember { mutableStateOf<Long?>(null) }
     var furnItemsId by remember { mutableStateOf<Long?>(null) }
+    var nearbyIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var prompt by remember { mutableStateOf<FpPrompt?>(null) }
     var confirm by remember { mutableStateOf<FpConfirm?>(null) }
     var uploading by remember { mutableStateOf(false) }
+    var imageSource by remember { mutableStateOf<PlanImageSource?>(null) }
+    var imageTarget by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+    var cornerDialog by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+    var segmentDialog by remember { mutableStateOf(false) }
 
     var undoStack by remember { mutableStateOf<List<FpHistoryEntry>>(emptyList()) }
     var redoStack by remember { mutableStateOf<List<FpHistoryEntry>>(emptyList()) }
@@ -865,13 +831,12 @@ fun FloorPlanScreen(
 
     var aiDlg by remember { mutableStateOf(false) }
     var aiText by remember { mutableStateOf("") }
-    var aiReply by remember { mutableStateOf("") }
-    var aiPutting by remember { mutableStateOf(false) }
 
     var voiceListening by remember { mutableStateOf(false) }
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     var voiceTimeoutJob by remember { mutableStateOf<Job?>(null) }
 
+    var homeSelection by remember(initialItemId) { mutableStateOf(initialItemId) }
     var searchKeyword by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<ItemRow>>(emptyList()) }
     var searchSource by remember { mutableStateOf("") }
@@ -880,12 +845,31 @@ fun FloorPlanScreen(
     var aiSearching by remember { mutableStateOf(false) }
     var searchFailure by remember { mutableStateOf(false) }
     var searchSeq by remember { mutableIntStateOf(0) }
+    var searchJob by remember { mutableStateOf<Job?>(null) }
+    val resultScroll = rememberLazyListState()
+    var resultArea by remember { mutableIntStateOf(0) }
+    var resultGroup by remember { mutableStateOf<ItemScope?>(null) }
+    var searchHouse by remember { mutableStateOf<Long?>(null) }
+    var textRecord by remember { mutableStateOf<ItemRow?>(null) }
+    var editRecord by remember { mutableStateOf<ItemFormSeed?>(null) }
+    val scoped = remember(searchResults, resultArea, searchHouse) {
+        when (resultArea) {
+            1 -> searchResults.filter { it.houseId == searchHouse }
+            2 -> searchResults.filter { it.locationLevel != "point" }
+            else -> searchResults
+        }
+    }
+    val resultScopes = remember(scoped) { itemScopes(scoped) }
+    val visibleRows = remember(scoped, resultGroup) {
+        resultGroup?.let { g -> scoped.filter(g::contains) } ?: scoped
+    }
     var mapOpen by remember(focusedSearch, initialMap) { mutableStateOf(focusedSearch && initialMap) }
     val showResults = focusedSearch && !mapOpen
-    val goBack: () -> Unit = { if (mapOpen) mapOpen = false else onBack() }
-    BackHandler(enabled = mapOpen) { mapOpen = false }
+    val goBack: () -> Unit = { if (mapOpen && initialResult == null && initialItemId == null) mapOpen = false else onBack() }
+    BackHandler(enabled = mapOpen) { goBack() }
 
     val currentHouse = houses.firstOrNull { it.id == currentHouseId }
+    val floorViews = remember(currentHouseId, currentHouse?.floorPlans, editMode) { FloorPlanViews() }
     val floorRoot = parseFloorPlans(currentHouse?.floorPlans)
     val floors = floorsOf(currentHouse?.floorPlans, allRooms.filter { it.houseId == currentHouseId }.map { it.floor }, currentFloor)
     val currentRulers = floorLevelRulers(floorRoot, currentFloor)
@@ -906,7 +890,12 @@ fun FloorPlanScreen(
     }
     val floorDesigned = !floorPlan.imageUrl.isNullOrBlank() || floorPlan.rooms.any { parsePoly(it.geometry).size >= 3 }
 
-    suspend fun loadPlanFor(houseId: Long, floor: Int): Boolean {
+    fun clearHistory() {
+        undoStack = emptyList()
+        redoStack = emptyList()
+    }
+
+    suspend fun loadPlanFor(houseId: Long, floor: Int, ownStep: Boolean = false): Boolean {
         if (houseId != currentHouseId || floor != currentFloor) return false
         val seq = ++planSeq
         val key = houseId to floor
@@ -918,7 +907,13 @@ fun FloorPlanScreen(
             )
             if (seq != planSeq || currentHouseId != houseId || currentFloor != floor) return false
             val root = parseFloorPlans(houses.firstOrNull { it.id == houseId }?.floorPlans)
+            if (fp.houseId != houseId || fp.floor != floor) return false
+            if (loadedPlan == key && fp.planVersion != floorPlan.planVersion && (!ownStep || !fp.follows(floorPlan))) {
+                clearHistory()
+            }
+            commands.observe(fp)
             floorPlan = fp
+            houses = houses.map { if (it.id == houseId) it.copy(planVersion = fp.planVersion) else it }
             opacity = floorLevelOpacity(root, floor)
             imageTransform = floorLevelImageTransform(root, floor)
             loadedPlan = key
@@ -927,6 +922,10 @@ fun FloorPlanScreen(
             throw e
         } catch (e: Exception) {
             if (seq == planSeq && currentHouseId == houseId && currentFloor == floor) {
+                if ((e as? ApiError)?.itemStatus in setOf(401, 403, 404) && loadedPlan != null) {
+                    commands.invalidate()
+                    return false
+                }
                 val reason = fpErrorText(e, "加载失败")
                 if (loadedPlan != key) loadError = reason else context.itemToast(reason)
             }
@@ -941,28 +940,58 @@ fun FloorPlanScreen(
         plan: Boolean = true,
     ) {
         try {
-            if (housesToo) houses = env.api.get("/item/house/list")
+            if (housesToo) {
+                houses = env.api.get("/item/house/list")
+                commands.catalog(houses)
+            }
             if (roomsToo) allRooms = env.api.get("/item/room/list")
             if (furnituresToo) allFurnitures = env.api.get("/item/furniture/list")
             val hid = currentHouseId
-            if (plan && hid != null) loadPlanFor(hid, currentFloor)
+            if (plan && hid != null && !loadPlanFor(hid, currentFloor) && hid == currentHouseId) commands.refreshFailed()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            commands.refreshFailed()
             context.itemToast(fpErrorText(e, "加载失败"))
         }
     }
 
-    suspend fun putFloorPlans(houseId: Long, raw: String): Boolean {
-        val prev = houses.firstOrNull { it.id == houseId }?.floorPlans
-        houses = houses.map { if (it.id == houseId) it.copy(floorPlans = raw) else it }
+    suspend fun patchLevel(houseId: Long, floor: Int, patch: JsonObject): Boolean {
         return try {
-            env.api.put<Unit, FloorPlansPayload>("/item/house/$houseId/floor-plans", FloorPlansPayload(raw))
+            commands.levels(houseId, floor, "PATCH", patch = patch)
+            reloadData(housesToo = true, plan = true)
             true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            houses = houses.map { if (it.id == houseId) it.copy(floorPlans = prev) else it }
             context.itemToast(fpErrorText(e, "保存失败"))
+            opacity = floorLevelOpacity(floorRoot, currentFloor)
+            imageTransform = floorLevelImageTransform(floorRoot, currentFloor)
             false
+        }
+    }
+
+    fun saveLevel(
+        house: House, floor: Int, action: String, target: Int? = null,
+        order: List<Int>? = null, ids: List<Long> = emptyList(), next: Int? = null,
+    ) {
+        if (commands.active || historyBusy) return
+        scope.launch {
+            try {
+                if (!commands.levels(house.id, floor, action, target, order, ids)) return@launch
+                if (currentHouseId != house.id) return@launch
+                next?.let { currentFloor = it }
+                floorTouched = true
+                selectedRoomIds = emptySet()
+                roomSelectMode = false
+                undoStack = emptyList()
+                redoStack = emptyList()
+                reloadData(true, true, true)
+                fitKey++
+                context.itemToast("更改已保存")
+            } catch (e: ApiError) {
+                context.itemToast(e.userMessage)
+            }
         }
     }
 
@@ -984,233 +1013,203 @@ fun FloorPlanScreen(
     )
 
     fun pushHistory(entry: FpHistoryEntry) {
-        if (entry.beforeRooms.isEmpty() && entry.beforeFurn.isEmpty()) return
+        if (entry.beforeRooms.isEmpty() && entry.beforeFurn.isEmpty() && entry.pinStep == null) return
         undoStack = (undoStack + entry).takeLast(50)
         redoStack = emptyList()
     }
 
-    fun clearHistory() {
-        undoStack = emptyList()
-        redoStack = emptyList()
-    }
-
-    fun applyRoomSnaps(snaps: List<FpRoomSnap>) {
-        if (snaps.isEmpty()) return
-        val map = snaps.associate { it.id to it.geometry }
-        floorPlan = floorPlan.copy(rooms = floorPlan.rooms.map { r -> map[r.id]?.let { r.copy(geometry = it) } ?: r })
-        allRooms = allRooms.map { r -> map[r.id]?.let { r.copy(geometry = it) } ?: r }
-    }
-
-    fun applyFurnSnaps(snaps: List<FpFurnSnap>) {
-        if (snaps.isEmpty()) return
-        val map = snaps.associateBy { it.id }
-        floorPlan = floorPlan.copy(
-            furnitures = floorPlan.furnitures.map { f ->
-                map[f.id]?.let { s -> f.copy(x = s.x, y = s.y, w = s.w, h = s.h, roomId = s.roomId) } ?: f
-            },
-        )
-        allFurnitures = allFurnitures.map { f ->
-            map[f.id]?.let { s -> f.copy(x = s.x, y = s.y, w = s.w, h = s.h, roomId = s.roomId) } ?: f
-        }
-    }
-
-    fun runHistory(redo: Boolean) {
-        if (historyBusy) return
-        val source = if (redo) redoStack else undoStack
-        if (source.isEmpty()) {
-            context.itemToast(if (redo) "没有可重做的操作" else "没有可撤销的操作")
+    fun geometry(entry: FpHistoryEntry, step: Int = 0, review: String? = null, onSaved: () -> Unit = {}) {
+        val hid = currentHouseId ?: return
+        val level = currentFloor
+        if (!planReady || commands.active || historyBusy) return
+        val previous = step < 0
+        val rooms = if (previous) entry.beforeRooms else entry.afterRooms
+        val furniture = if (previous) entry.beforeFurn else entry.afterFurn
+        val prior = floorPlan
+        val pinChange = entry.pinStep?.payload(prior, redo = step > 0)
+        if (entry.pinStep != null && pinChange == null) {
+            clearHistory()
+            context.itemToast("位置已更新，请按最新结果操作")
             return
         }
-        val entry = source.last()
-        if (redo) {
-            redoStack = redoStack.dropLast(1)
-            undoStack = (undoStack + entry).takeLast(50)
-        } else {
-            undoStack = undoStack.dropLast(1)
-            redoStack = (redoStack + entry).takeLast(50)
+        if (rooms.isEmpty() && furniture.isEmpty() && pinChange == null) return
+        val ids = rooms.map { it.id }.toSet()
+        val pins = floorPlan.items.mapNotNull { item ->
+            if (item.furnitureId != null || item.roomId !in ids || item.markSource != "MANUAL" ||
+                item.relX == null || item.relY == null) return@mapNotNull null
+            buildJsonObject {
+                put("id", item.id)
+                put("roomId", item.roomId)
+                put("relX", item.relX)
+                put("relY", item.relY)
+            }
         }
-        val rooms = if (redo) entry.afterRooms else entry.beforeRooms
-        val furns = if (redo) entry.afterFurn else entry.beforeFurn
-        applyRoomSnaps(rooms)
-        applyFurnSnaps(furns)
+        val payload = buildJsonObject {
+            put("houseId", hid)
+            put("floor", level)
+            put("rooms", itemJson.encodeToJsonElement(rooms))
+            put("furnitures", itemJson.encodeToJsonElement(furniture))
+            if (previous && entry.pins.isNotEmpty()) put("pins", JsonArray(entry.pins))
+        }
+        val expected = commands.snapshot()
         historyBusy = true
         scope.launch {
             try {
-                rooms.forEach { snap ->
-                    env.api.put<Unit, RoomGeometryPayload>(
-                        "/item/room/${snap.id}/geometry",
-                        RoomGeometryPayload(snap.geometry),
-                    )
+                if (review != null && !commands.ask("核对本次调整", review)) return@launch
+                if (pinChange != null) commands.write("/item/locations", pinChange, hid, expected = expected)
+                else commands.write("/item/floor-plan/geometry", payload, hid, expected = expected)
+                onSaved()
+                if (currentHouseId != hid || currentFloor != level) return@launch
+                if (!loadPlanFor(hid, level, ownStep = true)) {
+                    clearHistory()
+                    commands.refreshFailed()
+                    return@launch
                 }
-                furns.forEach { snap ->
-                    env.api.put<Unit, FurniturePayload>(
-                        "/item/furniture/${snap.id}/geometry",
-                        FurniturePayload(roomId = snap.roomId, x = snap.x, y = snap.y, w = snap.w, h = snap.h),
-                    )
+                if (!floorPlan.follows(prior)) {
+                    clearHistory()
+                    context.itemToast("户型已有其他调整，已按最新状态刷新")
+                    return@launch
                 }
-            } catch (e: Exception) {
-                context.itemToast(fpErrorText(e, "保存失败"))
-                undoStack = emptyList()
-                redoStack = emptyList()
-                reloadData(roomsToo = true, furnituresToo = true, plan = true)
+                val loadedRooms = floorPlan.rooms.associateBy { it.id }
+                val loadedFurn = floorPlan.furnitures.associateBy { it.id }
+                allRooms = allRooms.map { loadedRooms[it.id] ?: it }
+                allFurnitures = allFurnitures.map { loadedFurn[it.id] ?: it }
+                when (step) {
+                    -1 -> {
+                        undoStack = undoStack.dropLast(1)
+                        redoStack = (redoStack + entry).takeLast(50)
+                    }
+                    1 -> {
+                        redoStack = redoStack.dropLast(1)
+                        undoStack = (undoStack + entry).takeLast(50)
+                    }
+                    else -> pushHistory(entry.copy(
+                        afterRooms = entry.afterRooms.map { snap ->
+                            loadedRooms[snap.id]?.geometry?.let { FpRoomSnap(snap.id, it) } ?: snap
+                        },
+                        afterFurn = entry.afterFurn.map { snap -> loadedFurn[snap.id]?.let(::furnSnapOf) ?: snap },
+                        pins = pins,
+                    ))
+                }
+            } catch (e: ApiError) {
+                context.itemToast(e.userMessage)
             } finally {
                 historyBusy = false
             }
         }
     }
 
-    fun applyRoomGeometry(id: Long, poly: List<Pt>) {
-        val geo = polyToJson(poly)
-        val before = roomSnapOf(id)
-        if (before != null && before.geometry != geo) {
-            pushHistory(FpHistoryEntry(beforeRooms = listOf(before), afterRooms = listOf(FpRoomSnap(id, geo))))
+    fun runHistory(redo: Boolean) {
+        if (historyBusy || commands.active) return
+        val entry = (if (redo) redoStack else undoStack).lastOrNull()
+        if (entry != null) {
+            geometry(entry, if (redo) 1 else -1)
+            return
         }
-        floorPlan = floorPlan.copy(rooms = floorPlan.rooms.map { if (it.id == id) it.copy(geometry = geo) else it })
-        allRooms = allRooms.map { if (it.id == id) it.copy(geometry = geo) else it }
-        scope.launch {
-            try {
-                env.api.put<Unit, RoomGeometryPayload>("/item/room/$id/geometry", RoomGeometryPayload(geo))
-            } catch (e: Exception) {
-                context.itemToast(fpErrorText(e, "保存失败"))
-                reloadData(roomsToo = true, plan = true)
+        val receipt = floorPlan.undo
+        if (!redo && receipt != null && (receipt.undoSeconds ?: 0) > 0) {
+            val hid = currentHouseId ?: return
+            scope.launch {
+                try {
+                    if (!commands.ask("撤销上次拆分或合并", "将恢复原房间与物品归属，此操作不能重做。")) return@launch
+                    commands.write("/item/operations/${receipt.requestId}/undo", buildJsonObject {}, hid, "POST")
+                    clearHistory()
+                    reloadData(true, true, true)
+                } catch (e: ApiError) {
+                    context.itemToast(e.userMessage)
+                }
             }
-        }
+        } else context.itemToast(if (redo) "没有可重做的操作" else "没有可撤销的操作")
     }
 
-    fun applyRoomGeometries(list: List<Pair<Long, List<Pt>>>) {
-        if (list.isEmpty()) return
-        val map = list.associate { (id, poly) -> id to polyToJson(poly) }
-        val changedBefore = mutableListOf<FpRoomSnap>()
-        val changedAfter = mutableListOf<FpRoomSnap>()
-        list.forEach { (id, _) ->
-            val geo = map[id] ?: return@forEach
-            val b = roomSnapOf(id) ?: return@forEach
-            if (b.geometry != geo) {
-                changedBefore.add(b)
-                changedAfter.add(FpRoomSnap(id, geo))
-            }
+    fun applyOutline(id: Long, poly: List<Pt>, movedFurn: List<Furniture>? = null, isolated: Boolean = false) {
+        val originals = floorPlan.rooms.associate { it.id to parsePoly(it.geometry) }
+        val result = planChange(originals, id, poly, isolated || movedFurn != null)
+        if (!result.valid) {
+            context.itemToast("轮廓自交、反向或边长过短，请调整后再试")
+            return
         }
-        if (changedBefore.isNotEmpty()) {
-            pushHistory(FpHistoryEntry(beforeRooms = changedBefore, afterRooms = changedAfter))
+        val diff = result.changes.filter { (rid, points) -> originals[rid] != points }
+        if (diff.isEmpty()) return
+        val old = movedFurn.orEmpty().mapNotNull { currentFurnOf(it.id)?.let(::furnSnapOf) }
+        val next = movedFurn.orEmpty().map(::furnSnapOf)
+        val affected = result.review + result.overlaps
+        val outside = floorPlan.furnitures.count { f ->
+            val shape = diff[f.roomId]
+            shape != null && f.placed() && !fitFurniture(movedFurn?.find { it.id == f.id } ?: f, shape)
         }
-        floorPlan = floorPlan.copy(rooms = floorPlan.rooms.map { r -> map[r.id]?.let { r.copy(geometry = it) } ?: r })
-        allRooms = allRooms.map { r -> map[r.id]?.let { r.copy(geometry = it) } ?: r }
-        scope.launch {
-            try {
-                list.forEach { (id, poly) ->
-                    env.api.put<Unit, RoomGeometryPayload>("/item/room/$id/geometry", RoomGeometryPayload(polyToJson(poly)))
-                }
-            } catch (e: Exception) {
-                context.itemToast(fpErrorText(e, "保存失败"))
-                reloadData(roomsToo = true, plan = true)
-            }
+        val review = if (affected.isEmpty() && outside == 0) null else buildString {
+            if (result.review.isNotEmpty()) append("共边分段、断开或涉及多间房，仅同步明确的完整共墙。\n")
+            if (result.overlaps.isNotEmpty()) append("调整后房间存在重叠。\n")
+            if (outside > 0) append("有 $outside 件家具超出边界，可在家具列表重新摆放。\n")
+            append(floorPlan.rooms.filter { it.id in affected || it.id in diff }.joinToString("、") { it.name })
         }
+        geometry(FpHistoryEntry(
+            beforeRooms = diff.keys.mapNotNull(::roomSnapOf),
+            afterRooms = diff.map { (key, p) -> FpRoomSnap(key, polyToJson(p)) },
+            beforeFurn = old, afterFurn = next,
+        ), review = review)
     }
 
-    fun applyFurnitureGeometry(id: Long, x: Float, y: Float, w: Float, h: Float, roomIdOpt: Long?) {
-        val existing = currentFurnOf(id) ?: return
-        val rid = roomIdOpt ?: existing.roomId
-        val updated = existing.copy(x = x.toDouble(), y = y.toDouble(), w = w.toDouble(), h = h.toDouble(), roomId = rid)
-        val before = furnSnapOf(existing)
-        val after = furnSnapOf(updated)
-        if (before != after) {
-            pushHistory(FpHistoryEntry(beforeFurn = listOf(before), afterFurn = listOf(after)))
+    fun applyFurnitureGeometry(id: Long, x: Float, y: Float, w: Float, h: Float, roomIdOpt: Long?, onSaved: () -> Unit = {}) {
+        val f = currentFurnOf(id) ?: return
+        val target = roomIdOpt ?: f.roomId ?: return
+        val room = floorPlan.rooms.find { it.id == target } ?: return
+        val next = f.copy(x=x.toDouble(), y=y.toDouble(), w=w.toDouble(), h=h.toDouble(), roomId=target)
+        if (!fitFurniture(next, parsePoly(room.geometry))) {
+            context.itemToast("家具需完整放在房间内")
+            return
         }
-        floorPlan = floorPlan.copy(
-            furnitures = floorPlan.furnitures.map { if (it.id == id) updated else it },
-        )
-        allFurnitures = allFurnitures.map { if (it.id == id) updated else it }
-        scope.launch {
-            try {
-                env.api.put<Unit, FurniturePayload>(
-                    "/item/furniture/$id/geometry",
-                    FurniturePayload(roomId = rid, x = x.toDouble(), y = y.toDouble(), w = w.toDouble(), h = h.toDouble()),
-                )
-            } catch (e: Exception) {
-                context.itemToast(fpErrorText(e, "保存失败"))
-                reloadData(furnituresToo = true, plan = true)
-            }
-        }
-    }
-
-    fun applyRoomMoveWithFurniture(roomId: Long, poly: List<Pt>, movedFurn: List<Furniture>) {
-        val geo = polyToJson(poly)
-        val beforeRoom = roomSnapOf(roomId)
-        val afterRoom = FpRoomSnap(roomId, geo)
-        val roomChanged = beforeRoom == null || beforeRoom.geometry != geo
-        val beforeFurn = movedFurn.mapNotNull { u -> currentFurnOf(u.id)?.let { furnSnapOf(it) } }
-        val afterFurn = movedFurn.mapNotNull { u ->
-            val orig = currentFurnOf(u.id) ?: return@mapNotNull null
-            furnSnapOf(
-                orig.copy(
-                    x = u.x ?: orig.x,
-                    y = u.y ?: orig.y,
-                    w = u.w ?: orig.w,
-                    h = u.h ?: orig.h,
-                    roomId = u.roomId ?: orig.roomId,
-                ),
-            )
-        }
-        val furnChanged = beforeFurn.isNotEmpty() && beforeFurn != afterFurn
-        if (roomChanged || furnChanged) {
-            pushHistory(
-                FpHistoryEntry(
-                    beforeRooms = if (beforeRoom != null && roomChanged) listOf(beforeRoom) else emptyList(),
-                    afterRooms = if (roomChanged) listOf(afterRoom) else emptyList(),
-                    beforeFurn = if (furnChanged) beforeFurn else emptyList(),
-                    afterFurn = if (furnChanged) afterFurn else emptyList(),
-                ),
-            )
-        }
-        if (roomChanged) {
-            floorPlan = floorPlan.copy(rooms = floorPlan.rooms.map { if (it.id == roomId) it.copy(geometry = geo) else it })
-            allRooms = allRooms.map { if (it.id == roomId) it.copy(geometry = geo) else it }
-        }
-        if (beforeFurn.isNotEmpty()) {
-            val byId = afterFurn.associateBy { it.id }
-            floorPlan = floorPlan.copy(
-                furnitures = floorPlan.furnitures.map { f ->
-                    byId[f.id]?.let { s -> f.copy(x = s.x, y = s.y, w = s.w, h = s.h, roomId = s.roomId) } ?: f
-                },
-            )
-            allFurnitures = allFurnitures.map { f ->
-                byId[f.id]?.let { s -> f.copy(x = s.x, y = s.y, w = s.w, h = s.h, roomId = s.roomId) } ?: f
-            }
-        }
-        scope.launch {
-            try {
-                if (roomChanged) {
-                    env.api.put<Unit, RoomGeometryPayload>("/item/room/$roomId/geometry", RoomGeometryPayload(geo))
-                }
-                afterFurn.forEach { s ->
-                    env.api.put<Unit, FurniturePayload>(
-                        "/item/furniture/${s.id}/geometry",
-                        FurniturePayload(roomId = s.roomId, x = s.x, y = s.y, w = s.w, h = s.h),
-                    )
-                }
-            } catch (e: Exception) {
-                context.itemToast(fpErrorText(e, "保存失败"))
-                reloadData(roomsToo = true, furnituresToo = true, plan = true)
-            }
-        }
+        if (id in lockedFurniture) return
+        if (next == f) { onSaved(); return }
+        geometry(FpHistoryEntry(
+            beforeFurn = listOf(furnSnapOf(f)), afterFurn = listOf(furnSnapOf(next))
+        ), review = if (target != f.roomId) "将 ${f.name} 和柜内物品移至 ${room.name}" else null, onSaved = onSaved)
     }
 
     fun applyImageTransform(img: ImageTransform) {
         val hid = currentHouseId ?: return
         imageTransform = img
-        val raw = floorPlansWithImageTransform(houses.firstOrNull { it.id == hid }?.floorPlans, currentFloor, img)
-        scope.launch { putFloorPlans(hid, raw) }
+        scope.launch { patchLevel(hid, currentFloor, buildJsonObject { put("img", buildJsonObject { put("x", img.x); put("y", img.y); put("k", img.k) }) }) }
     }
 
     fun applyRulers(list: List<PlanRuler>) {
         val hid = currentHouseId ?: return
-        val raw = floorPlansWithRulers(houses.firstOrNull { it.id == hid }?.floorPlans, currentFloor, list)
-        scope.launch { putFloorPlans(hid, raw) }
+        scope.launch { patchLevel(hid, currentFloor, buildJsonObject { put("rulers", itemJson.encodeToJsonElement(list)) }) }
+    }
+
+    fun whenReadyToLeave(close: () -> Unit) {
+        if (historyBusy || commands.active || uploading) return
+        if (!sketch.dirty && placement == null) close()
+        else confirm = FpConfirm("放弃当前草稿？", "已保存的房间和物品不受影响。") {
+            sketch.clear()
+            drawTarget = null
+            placement = null
+            close()
+        }
     }
 
     fun toggleEdit() {
+        if (historyBusy || commands.active) return
+        if (!editMode && "ITEM_REQUEST_V1" !in floorPlan.capabilities) {
+            context.itemToast("请升级服务后再编辑户型")
+            return
+        }
+        if (editMode && (sketch.dirty || placement != null)) {
+            whenReadyToLeave { editMode = false; tool = FpTool.Select; selectedFurnitureId = null }
+            return
+        }
         editMode = !editMode
         if (editMode) {
+            searchJob?.cancel()
+            aiSearching = false
+            searchBusy = false
+            searchFailure = false
+            searchSeq++
+            searchResults = emptyList()
+            searchKeyword = ""
+            searched = false
+            focusItemId = null
             tool = FpTool.Select
             placement = null
             selectedFurnitureId = null
@@ -1224,14 +1223,25 @@ fun FloorPlanScreen(
     }
 
     fun pickTool(next: FpTool) {
-        placement = null
-        val wasPoly = tool == FpTool.DrawPoly
-        tool = if (tool == next) FpTool.Select else next
-        if (wasPoly && tool != FpTool.DrawPoly) finishPolyKey++
+        whenReadyToLeave {
+            drawTarget = null
+            tool = if (tool == next) FpTool.Select else next
+            selectedFurnitureId = null
+        }
+    }
+
+    fun step(redo: Boolean) {
+        if (sketch.dirty) sketch.step(redo) else runHistory(redo)
     }
 
     fun clearSearch(keepKeyword: Boolean = false) {
         searchSeq++
+        searchJob?.cancel()
+        homeSelection = null
+        focusItemId = null
+        selectedFurnitureId = null
+        resultArea = 0
+        resultGroup = null
         if (!keepKeyword) searchKeyword = ""
         searchResults = emptyList()
         searched = false
@@ -1254,12 +1264,11 @@ fun FloorPlanScreen(
     }
 
     suspend fun autoSwitchToHits(rows: List<ItemRow>) {
-        val hits = rows.filter { it.houseId != null && it.floor != null }
+        val hits = rows.filter { it.onMap() && houses.any { h -> h.id == it.houseId } }
         if (hits.isEmpty()) return
         floorTouched = true
         val targetHouse = hits.first().houseId ?: return
-        val floorsWithHits = hits.filter { it.houseId == targetHouse }.mapNotNull { it.floor }.toSet()
-        val targetFloor = if (1 in floorsWithHits) 1 else (floorsWithHits.maxOrNull() ?: currentFloor)
+        val targetFloor = hits.first().floor ?: return
         if (currentHouseId == targetHouse && currentFloor == targetFloor) return
         currentHouseId = targetHouse
         currentFloor = targetFloor
@@ -1268,39 +1277,41 @@ fun FloorPlanScreen(
     }
 
     fun focusFirstHit(rows: List<ItemRow>) {
-        val hit = rows.firstOrNull { it.houseId == currentHouseId && it.floor == currentFloor } ?: return
+        val hit = rows.firstOrNull { it.onMap() && it.houseId == currentHouseId && it.floor == currentFloor } ?: return
         requestFocusItem(hit.id)
     }
 
     fun startSearch() {
         if (!loggedIn) return
+        homeSelection = null
         val query = searchKeyword.trim()
         if (query.isEmpty()) {
             clearSearch()
             return
         }
         if (focusedSearch) mapOpen = false
-        val seq = ++searchSeq
-        searchResults = emptyList()
+        clearSearch(keepKeyword = true)
+        val seq = searchSeq
+        searchHouse = currentHouseId
         searched = false
         searchSource = ""
         searchBusy = true
         searchFailure = false
         aiSearching = false
-        scope.launch {
+        searchJob = scope.launch {
+            if (focusedSearch) resultScroll.scrollToItem(0)
             try {
                 var rows = env.api.get<List<ItemRow>>("/item/list", mapOf("keyword" to query))
                 if (seq != searchSeq) return@launch
                 searchSource = "keyword"
                 if (rows.isEmpty()) {
                     aiSearching = true
-                    val ai = runCatching {
-                        env.api.post<AiFindResponse, AiFindPayload>("/item/ai/find", AiFindPayload(query))
-                    }.getOrNull()
+                    val ai = env.api.post<AiFindResponse, AiFindPayload>("/item/ai/find", AiFindPayload(query))
                     if (seq != searchSeq) return@launch
-                    rows = ai?.matches ?: emptyList()
+                    rows = ai.matches
                     if (rows.isNotEmpty()) searchSource = "ai"
                 }
+                rows = rows.orderItems(query, searchHouse)
                 searchResults = rows
                 searched = true
                 if (rows.isNotEmpty() && !focusedSearch) {
@@ -1309,6 +1320,7 @@ fun FloorPlanScreen(
                     focusFirstHit(rows)
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 if (seq == searchSeq) searchFailure = true
             } finally {
                 if (seq == searchSeq) {
@@ -1320,97 +1332,83 @@ fun FloorPlanScreen(
     }
 
     fun locateItem(row: ItemRow) {
-        val hid = row.houseId ?: return
-        if (houses.none { it.id == hid }) return
+        val hid = row.houseId
+        if (!row.onMap() || hid == null || houses.none { it.id == hid }) {
+            textRecord = row
+            return
+        }
+        val ticket = ++searchSeq
+        searchJob?.cancel()
+        searchBusy = false
+        aiSearching = false
+        focusItemId = null
+        focusSeq++
         if (focusedSearch) mapOpen = true
         val fl = row.floor ?: currentFloor
         floorTouched = true
         currentHouseId = hid
         currentFloor = fl
-        selectedFurnitureId = row.furnitureId
+        selectedFurnitureId = null
         scope.launch {
-            if (loadPlanFor(hid, fl)) requestFocusItem(row.id)
+            if (loadPlanFor(hid, fl)) {
+                if (ticket != searchSeq) return@launch
+                if (floorPlan.items.any { it.id == row.id } && (row.planVersion == null || row.planVersion == floorPlan.planVersion)) requestFocusItem(row.id)
+                else {
+                    context.itemToast("物品位置已变动，请重新查找")
+                    mapOpen = false
+                    searchResults = searchResults.filterNot { it.id == row.id }
+                    if (searchKeyword.isNotBlank()) startSearch()
+                }
+            } else if (ticket == searchSeq && currentHouseId == hid && currentFloor == fl) {
+                mapOpen = false
+                context.itemToast("地图读取失败，已保留文字位置")
+            }
+        }
+    }
+
+    fun rememberPin(id: Long) {
+        val hid = currentHouseId ?: return
+        val level = currentFloor
+        val prior = floorPlan
+        historyBusy = true
+        scope.launch {
+            try {
+                if (!loadPlanFor(hid, level, ownStep = true)) {
+                    clearHistory()
+                    if (hid == currentHouseId && level == currentFloor) commands.refreshFailed()
+                    return@launch
+                }
+                val change = ItemPinStep.from(prior, floorPlan, id)
+                if (change == null) clearHistory() else pushHistory(FpHistoryEntry(pinStep = change))
+                if (searched && searchKeyword.isNotBlank()) startSearch()
+            } finally {
+                historyBusy = false
+            }
         }
     }
 
     fun promptCalibrate(pxDist: Float) {
-        prompt = FpPrompt(
-            title = "标定",
-            message = "输入两点之间的实际距离（米）",
-            initial = "1.0",
-            keyboardType = KeyboardType.Decimal,
-            onConfirm = { value ->
-                val meters = value.trim().toDoubleOrNull()
-                if (meters != null && meters > 0.0) {
-                    val hid = currentHouseId
-                    if (hid != null) {
-                        val raw = floorPlansWithScale(
-                            houses.firstOrNull { it.id == hid }?.floorPlans,
-                            currentFloor,
-                            pxDist.toDouble() / meters,
-                        )
-                        tool = FpTool.Select
-                        scope.launch {
-                            if (putFloorPlans(hid, raw)) {
-                                context.itemToast("操作成功")
-                                reloadData(housesToo = true, plan = true)
-                            }
+        val houseId = currentHouseId ?: return
+        val floor = currentFloor
+        prompt = FpPrompt("标定", "两点间的实际距离（米）", "1.0", KeyboardType.Decimal) { value ->
+            val metres = planMetres(value)
+            if (metres == null) context.itemToast("距离需大于零，最多三位小数")
+            else {
+                val newScale = pxDist.toDouble() / metres
+                val oldScale = floorPlan.scale
+                scope.launch {
+                    if (newScale.isFinite() && newScale > 0 && commands.ask("核对比例尺", "每米 ${fmtMeters(oldScale.toFloat())} → ${fmtMeters(newScale.toFloat())} 个画布单位\n轮廓和家具不移动，尺寸及面积会重新计算。")) {
+                        if (patchLevel(houseId, floor, buildJsonObject { put("scale", newScale) })) {
+                            tool = FpTool.Select
+                            clearHistory()
                         }
                     }
                 }
-            },
-        )
+            }
+        }
     }
 
-    fun promptEditEdge(roomId: Long, edgeIdx: Int) {
-        val room = floorPlan.rooms.firstOrNull { it.id == roomId } ?: return
-        val poly = parsePoly(room.geometry)
-        if (poly.size < 2) return
-        val i = ((edgeIdx % poly.size) + poly.size) % poly.size
-        val a = poly[i]
-        val b = poly[(i + 1) % poly.size]
-        val len = hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble()).toFloat()
-        if (len < 0.001f) return
-        val sc = if (floorPlan.scale > 0.0) floorPlan.scale else 100.0
-        prompt = FpPrompt(
-            title = "调整边长",
-            message = "输入边长（米，保持边方向）",
-            initial = String.format(Locale.US, "%.2f", len / sc),
-            keyboardType = KeyboardType.Decimal,
-            onConfirm = { value ->
-                val meters = value.trim().toDoubleOrNull()
-                if (meters != null && meters > 0.0) {
-                    val targetLen = meters.toFloat() * sc.toFloat()
-                    val nx = (b.x - a.x) / len
-                    val ny = (b.y - a.y) / len
-                    val newB = Pt(a.x + nx * targetLen, a.y + ny * targetLen)
-                    val delta = Pt(newB.x - b.x, newB.y - b.y)
-                    val changes = mutableListOf<Pair<Long, List<Pt>>>()
-                    floorPlan.rooms.forEach { r ->
-                        val rp = parsePoly(r.geometry)
-                        if (rp.isEmpty()) return@forEach
-                        var changed = false
-                        val out = rp.mapIndexed { idx, p ->
-                            if (r.id == roomId && idx == (i + 1) % rp.size) {
-                                changed = true
-                                newB
-                            } else if (r.id != roomId && samePt(p, b)) {
-                                changed = true
-                                Pt(p.x + delta.x, p.y + delta.y)
-                            } else {
-                                p
-                            }
-                        }
-                        if (changed) changes.add(r.id to out)
-                    }
-                    if (changes.isNotEmpty()) {
-                        applyRoomGeometries(changes)
-                        context.itemToast("操作成功")
-                    }
-                }
-            },
-        )
-    }
+    fun promptEditEdge(roomId: Long, edgeIdx: Int) { wallDialog = roomId to edgeIdx }
 
     fun promptRenameRoom(roomId: Long) {
         val room = floorPlan.rooms.firstOrNull { it.id == roomId } ?: return
@@ -1423,10 +1421,7 @@ fun FloorPlanScreen(
                 if (name.isNotEmpty() && name != room.name) {
                     scope.launch {
                         try {
-                            env.api.put<Unit, RoomPayload>(
-                                "/item/room/${room.id}",
-                                RoomPayload(name = name, floor = room.floor, note = room.note),
-                            )
+                            commands.write("/item/room/${room.id}", RoomPayload(name = name, floor = room.floor, note = room.note).itemFields(), room.houseId)
                             context.itemToast("操作成功")
                             reloadData(roomsToo = true, plan = true)
                         } catch (e: Exception) {
@@ -1438,369 +1433,151 @@ fun FloorPlanScreen(
         )
     }
 
-    fun promptRenameFurniture(furnitureId: Long) {
-        val f = floorPlan.furnitures.firstOrNull { it.id == furnitureId } ?: allFurnitures.firstOrNull { it.id == furnitureId } ?: return
-        prompt = FpPrompt(
-            title = "编辑家具",
-            message = "输入新名称",
-            initial = f.name,
-            onConfirm = { value ->
-                val name = value.trim()
-                if (name.isNotEmpty() && name != f.name) {
-                    scope.launch {
-                        try {
-                            env.api.put<Unit, FurniturePayload>(
-                                "/item/furniture/${f.id}",
-                                FurniturePayload(
-                                    roomId = f.roomId,
-                                    name = name,
-                                    type = f.type,
-                                    note = f.note,
-                                    x = f.x,
-                                    y = f.y,
-                                    w = f.w,
-                                    h = f.h,
-                                ),
-                            )
-                            context.itemToast("操作成功")
-                            reloadData(furnituresToo = true, plan = true)
-                        } catch (e: Exception) {
-                            context.itemToast(fpErrorText(e, "保存失败"))
-                        }
-                    }
-                }
-            },
-        )
+    fun reviewReshape(input: List<Room>, targets: List<List<Pt>>) {
+        if (targets.any { badWall(it, true) != null }) {
+            context.itemToast("轮廓无效，请重新选择墙边")
+            return
+        }
+        val hid = currentHouseId ?: return
+        val floor = currentFloor
+        scope.launch {
+            try {
+                val impact = commands.preview(hid, floor, "RESHAPE", input.map { it.id })
+                if (hid == currentHouseId && floor == currentFloor) reshape = ReshapeChoice(input, targets, impact)
+            } catch (e: ApiError) {
+                context.itemToast(e.userMessage)
+            }
+        }
     }
 
     fun cutRoom(roomId: Long, a: BoundaryHit, b: BoundaryHit) {
         val room = floorPlan.rooms.firstOrNull { it.id == roomId } ?: return
         val poly = parsePoly(room.geometry)
-        if (poly.size < 3) return
-        if (a.roomId != roomId || b.roomId != roomId) return
+        if (poly.size < 3 || a.roomId != roomId || b.roomId != roomId) return
         if (!cutPlanValid(poly, a.index, a.point, b.index, b.point)) return
-        val (poly1, poly2) = splitPoly(poly, a.index, a.point, b.index, b.point)
-        val base = room.name
-        fun nextName(seq: Int): String {
-            var n = seq
-            while (allRooms.any { it.name == "$base$n" } || floorPlan.rooms.any { it.name == "$base$n" }) n++
-            return "$base$n"
-        }
-        val name1 = nextName(1)
-        val name2 = nextName(2)
-        val bbox = polyBBox(poly)
-        val oldFurn = floorPlan.furnitures.filter { it.roomId == roomId && it.x != null && it.w != null && it.h != null && it.y != null }
-        val oldItems = floorPlan.items.filter { it.roomId == roomId && it.furnitureId == null }
-        val houseId = room.houseId ?: currentHouseId ?: return
-        scope.launch {
-            try {
-                val r1 = env.api.post<Room, RoomPayload>(
-                    "/item/room",
-                    RoomPayload(houseId = houseId, name = name1, floor = room.floor, note = room.note),
-                )
-                val r2 = env.api.post<Room, RoomPayload>(
-                    "/item/room",
-                    RoomPayload(houseId = houseId, name = name2, floor = room.floor, note = room.note),
-                )
-                env.api.put<Unit, RoomGeometryPayload>("/item/room/${r1.id}/geometry", RoomGeometryPayload(polyToJson(poly1)))
-                env.api.put<Unit, RoomGeometryPayload>("/item/room/${r2.id}/geometry", RoomGeometryPayload(polyToJson(poly2)))
-                oldFurn.forEach { f ->
-                    val center = Pt(f.fx() + f.fw() / 2f, f.fy() + f.fh() / 2f)
-                    val targetRoom = if (pointInPoly(center, poly1)) r1.id else r2.id
-                    env.api.put<Unit, FurniturePayload>(
-                        "/item/furniture/${f.id}",
-                        FurniturePayload(roomId = targetRoom, name = f.name, type = f.type, note = f.note, x = f.x, y = f.y, w = f.w, h = f.h),
-                    )
-                }
-                oldItems.forEach { it ->
-                    val ax = bbox.minX + relOrHalf(it.relX) * bbox.w
-                    val ay = bbox.minY + relOrHalf(it.relY) * bbox.h
-                    val targetPoly = if (pointInPoly(Pt(ax, ay), poly1)) poly1 else poly2
-                    val targetRoom = if (targetPoly === poly1) r1.id else r2.id
-                    val (rx, ry) = movedItemRel(it, bbox, targetPoly)
-                    env.api.put<Unit, ItemPayload>("/item/${it.id}", buildItemMovePayload(it, targetRoom, rx, ry))
-                }
-                env.api.delete<Unit>("/item/room/${room.id}")
-                context.itemToast("操作成功")
-                tool = FpTool.Select
-                clearHistory()
-                reloadData(roomsToo = true, furnituresToo = true, plan = true)
-            } catch (e: Exception) {
-                context.itemToast(fpErrorText(e, "保存失败"))
-                reloadData(roomsToo = true, furnituresToo = true, plan = true)
-            }
-        }
+        val (left, right) = splitPoly(poly, a.index, a.point, b.index, b.point)
+        reviewReshape(listOf(room), listOf(left, right))
     }
 
     fun glueRooms(roomAId: Long, roomBId: Long) {
-        val A = floorPlan.rooms.firstOrNull { it.id == roomAId } ?: return
-        val B = floorPlan.rooms.firstOrNull { it.id == roomBId } ?: return
-        val polyA = parsePoly(A.geometry)
-        val polyB = parsePoly(B.geometry)
-        val merged = mergePolys(polyA, polyB)
+        val a = floorPlan.rooms.firstOrNull { it.id == roomAId } ?: return
+        val b = floorPlan.rooms.firstOrNull { it.id == roomBId } ?: return
+        val merged = mergePolys(parsePoly(a.geometry), parsePoly(b.geometry))
         if (merged == null) {
-            context.itemToast("这两个房间没有贴合的边,无法粘合")
+            context.itemToast("请选择有贴合边的两个房间")
             return
         }
-        val bboxB = polyBBox(polyB)
-        val oldFurn = floorPlan.furnitures.filter { it.roomId == roomBId && it.x != null && it.y != null && it.w != null && it.h != null }
-        val oldItems = floorPlan.items.filter { it.roomId == roomBId && it.furnitureId == null }
+        reviewReshape(listOf(a, b), listOf(merged))
+    }
+
+    fun requestRoom(poly: List<Pt>, name: String = "") {
+        if (badWall(poly, true) != null) {
+            if (sketch.poly == poly) sketch.invalid = badWall(poly, true)
+            context.itemToast("墙边自交或过短，请退一点再调整")
+            return
+        }
+        val overlap = floorPlan.rooms.filter { interiorOverlap(poly, parsePoly(it.geometry)) }
+        val hid = currentHouseId
+        val floor = currentFloor
         scope.launch {
-            try {
-                oldFurn.forEach { f ->
-                    env.api.put<Unit, FurniturePayload>(
-                        "/item/furniture/${f.id}",
-                        FurniturePayload(roomId = roomAId, name = f.name, type = f.type, note = f.note, x = f.x, y = f.y, w = f.w, h = f.h),
-                    )
-                }
-                oldItems.forEach { it ->
-                    val (rx, ry) = movedItemRel(it, bboxB, merged)
-                    env.api.put<Unit, ItemPayload>("/item/${it.id}", buildItemMovePayload(it, roomAId, rx, ry))
-                }
-                env.api.put<Unit, RoomPayload>(
-                    "/item/room/${A.id}",
-                    RoomPayload(name = "${A.name}-${B.name}", floor = A.floor, note = A.note),
-                )
-                env.api.put<Unit, RoomGeometryPayload>("/item/room/${A.id}/geometry", RoomGeometryPayload(polyToJson(merged)))
-                env.api.delete<Unit>("/item/room/${B.id}")
-                context.itemToast("操作成功")
-                tool = FpTool.Select
-                clearHistory()
-                reloadData(roomsToo = true, furnituresToo = true, plan = true)
-            } catch (e: Exception) {
-                context.itemToast(fpErrorText(e, "保存失败"))
-                reloadData(roomsToo = true, furnituresToo = true, plan = true)
-            }
+            if (overlap.isNotEmpty() && !commands.ask("轮廓重叠", "与 ${overlap.joinToString("、") { it.name }} 重叠，继续保存吗？")) return@launch
+            if (currentHouseId != hid || floor != currentFloor) return@launch
+            roomSeed = FpRoomSeed(presetName = name, presetFloor = floor, presetGeometry = polyToJson(poly), houseId = hid)
         }
     }
 
-    fun handlePlace(world: Pt, roomId: Long?) {
-        val pl = placement ?: return
-        val f = pl.furniture
-        if (f != null) {
-            if (!floorDesigned) {
-                context.itemToast("当前楼层还没有设计户型图,请先编辑绘制房间")
-                return
-            }
-            val rid = roomId ?: floorPlan.rooms.firstOrNull()?.id
-            if (rid == null) {
-                context.itemToast("请先画一个房间再摆放家具")
-                return
-            }
-            scope.launch {
-                try {
-                    env.api.put<Unit, FurniturePayload>(
-                        "/item/furniture/${f.id}",
-                        FurniturePayload(
-                            roomId = rid,
-                            name = f.name,
-                            type = f.type,
-                            note = f.note,
-                            x = (world.x - 100f).toDouble(),
-                            y = (world.y - 50f).toDouble(),
-                            w = 200.0,
-                            h = 100.0,
-                        ),
-                    )
-                    context.itemToast("操作成功")
-                    placement = null
-                    reloadData(furnituresToo = true, plan = true)
-                } catch (e: Exception) {
-                    context.itemToast(fpErrorText(e, "保存失败"))
-                }
-            }
-        } else {
-            val type = pl.type ?: return
-            if (roomId == null) {
-                context.itemToast("请拖到房间里")
-                return
-            }
-            val preset = FURN_PRESETS.firstOrNull { it.type == type }
-            val w = preset?.w ?: 100f
-            val h = preset?.h ?: 100f
-            val seq = allFurnitures.count { it.type == type } + 1
-            scope.launch {
-                try {
-                    env.api.post<Furniture, FurniturePayload>(
-                        "/item/furniture",
-                        FurniturePayload(
-                            roomId = roomId,
-                            name = "$type$seq",
-                            type = type,
-                            x = (world.x - w / 2f).toDouble(),
-                            y = (world.y - h / 2f).toDouble(),
-                            w = w.toDouble(),
-                            h = h.toDouble(),
-                        ),
-                    )
-                    context.itemToast("操作成功")
-                    placement = null
-                    reloadData(furnituresToo = true, plan = true)
-                } catch (e: Exception) {
-                    context.itemToast(fpErrorText(e, "保存失败"))
-                }
+    fun handlePlace(world: Pt) {
+        val candidate = placement ?: return
+        if (candidate.template != null) {
+            val shape = candidate.template.map { Pt(world.x + it.x, world.y + it.y) }
+            requestRoom(shape, candidate.copyName.orEmpty())
+            return
+        }
+        val options = placementRooms(floorPlan.rooms, world)
+        if (options.isEmpty()) {
+            context.itemToast("请先在已绘制的房间内选择位置")
+            return
+        }
+        val (width, depth) = candidate.dimensions(floorPlan.scale)
+        val f = candidate.furniture ?: if (candidate.type == "自定义") Furniture(type = "其他")
+            else Furniture(name = candidate.type.orEmpty(), type = candidate.type)
+        previewFurn = f.copy(roomId = options.singleOrNull()?.id, x = (world.x-width/2).toDouble(), y = (world.y-depth/2).toDouble(),
+            w = width.toDouble(), h = depth.toDouble())
+    }
+
+    fun armFurniture(f: Furniture, floor: Int) {
+        if (f.id in lockedFurniture) return
+        val hid = currentHouseId ?: return
+        if (floor != currentFloor && allRooms.none { it.houseId == hid && it.floor == floor && parsePoly(it.geometry).size >= 3 }) {
+            context.itemToast("请先在目标层绘制房间")
+            return
+        }
+        val state = FpPlacement(furniture = f, sourceScale = floorPlan.scale)
+        tool = FpTool.Select
+        selectedFurnitureId = null
+        if (floor == currentFloor) {
+            placement = state
+            return
+        }
+        val version = floorPlan.planVersion
+        floorTouched = true
+        currentFloor = floor
+        scope.launch {
+            if (loadPlanFor(hid, floor)) {
+                if (floorPlan.planVersion != version) {
+                    commands.invalidate()
+                    context.itemToast("户型已有变化，请重新选择家具")
+                } else if (editMode && tool == FpTool.Select) placement = state.copy(destination = hid to floor)
             }
         }
     }
 
     fun openRenameFloor(old: Int) {
-        prompt = FpPrompt(
-            title = "改楼层号",
-            message = "输入新的楼层号（整数，可为负数，如 -1 表示地下层）",
-            initial = old.toString(),
-            onConfirm = { value ->
-                val nf = value.trim().toIntOrNull()
-                if (nf != null && nf != old) {
-                    if (floors.contains(nf)) {
-                        context.itemToast("该楼层号已存在")
-                    } else {
-                        val house = currentHouse
-                        if (house != null) {
-                            scope.launch {
-                                try {
-                                    val raw = floorPlansRenameFloor(house.floorPlans, old, nf)
-                                    if (!putFloorPlans(house.id, raw)) return@launch
-                                    val hr = env.api.get<List<Room>>("/item/room/list", mapOf("houseId" to house.id.toString()))
-                                    val moved = hr.filter { it.floor == old }
-                                    moved.forEach { r ->
-                                        env.api.put<Unit, RoomPayload>(
-                                            "/item/room/${r.id}",
-                                            RoomPayload(name = r.name, floor = nf, note = r.note),
-                                        )
-                                    }
-                                    floorTouched = true
-                                    if (currentFloor == old) currentFloor = nf
-                                    allRooms = env.api.get("/item/room/list")
-                                    clearHistory()
-                                    loadPlanFor(house.id, currentFloor)
-                                    context.itemToast("楼层号已更新，已迁移 ${moved.size} 个房间")
-                                } catch (e: Exception) {
-                                    context.itemToast(fpErrorText(e, "保存失败"))
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-        )
+        val house = currentHouse ?: return
+        prompt = FpPrompt("修改楼层编号", "输入整数，支持负数与 0", old.toString(), KeyboardType.Text) { value ->
+            val target = value.trim().toIntOrNull()
+            when {
+                target == null -> context.itemToast("请输入整数")
+                target == old -> Unit
+                target in floors -> context.itemToast("楼层号已存在")
+                else -> saveLevel(house, old, "RENUMBER", target, next = if (currentFloor == old) target else null)
+            }
+        }
     }
 
     fun requestDeleteFloor(f: Int) {
-        if (floors.size <= 1) return
         val house = currentHouse ?: return
-        val floorRooms = allRooms.filter { it.houseId == house.id && it.floor == f }
-        val msg = if (floorRooms.isEmpty()) {
-            "确定删除 ${f} 楼？"
-        } else {
-            "确定删除 ${f} 楼？该层的 ${floorRooms.size} 个房间将一并删除，房间内家具移入家具库（物品保留）"
-        }
-        confirm = FpConfirm(message = msg) {
-            scope.launch {
-                try {
-                    val hr = env.api.get<List<Room>>("/item/room/list", mapOf("houseId" to house.id.toString()))
-                    val toDelete = hr.filter { it.floor == f }
-                    toDelete.forEach { env.api.delete<Unit>("/item/room/${it.id}") }
-                    val houseNow = houses.firstOrNull { it.id == house.id } ?: house
-                    val raw = floorPlansDeleteFloor(houseNow.floorPlans, f)
-                    if (!putFloorPlans(house.id, raw)) return@launch
-                    allRooms = allRooms.filter { !(it.houseId == house.id && it.floor == f) }
-                    runCatching { allFurnitures = env.api.get("/item/furniture/list") }
-                    clearHistory()
-                    context.itemToast("楼层已删除")
-                    if (currentFloor == f) {
-                        val remaining = allRooms.filter { it.houseId == house.id }
-                        val nextFloor = pickDefaultFloor(raw, remaining.map { it.floor })
-                        currentFloor = nextFloor
-                        floorTouched = true
-                        loadPlanFor(house.id, nextFloor)
-                    } else {
-                        loadPlanFor(house.id, currentFloor)
-                    }
-                } catch (e: Exception) {
-                    context.itemToast(fpErrorText(e, "保存失败"))
-                    reloadData(roomsToo = true, furnituresToo = true, plan = true)
-                }
-            }
-        }
+        val remaining = floors.filter { it != f }
+        if (remaining.isEmpty()) { context.itemToast("保留最后一层"); return }
+        val next = if (1 in remaining) 1 else remaining.maxOrNull()
+        saveLevel(house, f, "DELETE_FLOOR", next = if (f == currentFloor) next else null)
     }
 
     fun requestDeleteRoom(room: Room) {
-        confirm = FpConfirm(message = "删除该房间？房间里的家具会移入家具库") {
-            scope.launch {
-                try {
-                    env.api.delete<Unit>("/item/room/${room.id}")
-                    context.itemToast("操作成功")
-                    clearHistory()
-                    reloadData(roomsToo = true, furnituresToo = true, plan = true)
-                } catch (e: Exception) {
-                    context.itemToast(fpErrorText(e, "保存失败"))
-                }
-            }
-        }
+        currentHouse?.let { saveLevel(it, room.floor, "DELETE_ROOMS", ids = listOf(room.id)) }
     }
 
     fun requestBatchDeleteRooms() {
-        val ids = selectedRoomIds.toList()
-        if (ids.isEmpty()) return
-        confirm = FpConfirm(message = "删除该房间？房间里的家具会移入家具库") {
-            scope.launch {
-                try {
-                    ids.forEach { id -> env.api.delete<Unit>("/item/room/$id") }
-                    context.itemToast("操作成功")
-                    roomSelectMode = false
-                    selectedRoomIds = emptySet()
-                    clearHistory()
-                    reloadData(roomsToo = true, furnituresToo = true, plan = true)
-                } catch (e: Exception) {
-                    context.itemToast(fpErrorText(e, "保存失败"))
-                    reloadData(roomsToo = true, furnituresToo = true, plan = true)
-                }
-            }
-        }
+        if (selectedRoomIds.isEmpty()) return
+        currentHouse?.let { saveLevel(it, currentFloor, "DELETE_ROOMS", ids = selectedRoomIds.toList()) }
     }
 
     fun duplicateRoom(room: Room) {
         val poly = parsePoly(room.geometry)
         if (poly.size < 3) return
-        val shifted = poly.map { Pt(it.x + 40f, it.y + 40f) }
-        roomSeed = FpRoomSeed(
-            presetName = room.name + " 副本",
-            presetFloor = currentFloor,
-            presetNote = room.note.orEmpty(),
-            presetGeometry = polyToJson(shifted),
-            houseId = room.houseId ?: currentHouseId,
-        )
+        val box = polyBBox(poly)
+        tool = FpTool.Select
+        placement = FpPlacement(template = poly.map { Pt(it.x - box.minX, it.y - box.minY) }, copyName = room.name.take(46) + " 副本")
     }
 
-    fun requestUnplaceFurniture(f: Furniture) {
-        confirm = FpConfirm(message = "将该家具移回库？画板中移除，物品仍归属该家具") {
-            scope.launch {
-                try {
-                    env.api.put<Unit>("/item/furniture/${f.id}/unplace")
-                    context.itemToast("操作成功")
-                    if (selectedFurnitureId == f.id) selectedFurnitureId = null
-                    clearHistory()
-                    reloadData(furnituresToo = true, plan = true)
-                } catch (e: Exception) {
-                    context.itemToast(fpErrorText(e, "保存失败"))
-                }
-            }
-        }
-    }
-
-    fun requestDeleteFurniture(f: Furniture) {
-        confirm = FpConfirm(message = "确定删除该家具吗？家具上的物品会解除归属（物品不会被删除）") {
-            scope.launch {
-                try {
-                    env.api.delete<Unit>("/item/furniture/${f.id}")
-                    context.itemToast("操作成功")
-                    if (selectedFurnitureId == f.id) selectedFurnitureId = null
-                    clearHistory()
-                    reloadData(furnituresToo = true, plan = true)
-                } catch (e: Exception) {
-                    context.itemToast(fpErrorText(e, "保存失败"))
-                }
-            }
+    fun removeFurniture(f: Furniture, delete: Boolean) {
+        scope.launch {
+            try {
+                if (!commands.shelve(f.id, allRooms.find { it.id == f.roomId }, delete)) return@launch
+                selectedFurnitureId = null
+                clearHistory()
+                reloadData(furnituresToo = true)
+            } catch (e: ApiError) { context.itemToast(e.userMessage) }
         }
     }
 
@@ -1819,15 +1596,14 @@ fun FloorPlanScreen(
             val h = houses.firstOrNull { it.id == r.houseId }
             if (h != null) {
                 val existing = floorLevelRulers(parseFloorPlans(h.floorPlans), r.floor)
-                val raw = floorPlansWithRulers(h.floorPlans, r.floor, existing.filter { it.id != r.id })
-                scope.launch { putFloorPlans(h.id, raw) }
+                scope.launch { patchLevel(h.id, r.floor, buildJsonObject { put("rulers", itemJson.encodeToJsonElement(existing.filter { it.id != r.id })) }) }
             }
         }
     }
 
     fun openAddFurniture() {
         editingFurniture = null
-        furnPresetRoomId = floorPlan.rooms.firstOrNull()?.id
+        furnPresetRoomId = null
         showFurnDialog = true
     }
 
@@ -1845,7 +1621,6 @@ fun FloorPlanScreen(
         }
         if (voiceIntentOf(text) == "put") {
             aiText = text
-            aiReply = ""
             aiDlg = true
             return
         }
@@ -1875,12 +1650,13 @@ fun FloorPlanScreen(
     fun releaseSpeech(cancelFirst: Boolean) {
         voiceTimeoutJob?.cancel()
         voiceTimeoutJob = null
-        speechRecognizer?.let { r ->
+        val previous = speechRecognizer
+        speechRecognizer = null
+        voiceListening = false
+        previous?.let { r ->
             if (cancelFirst) runCatching { r.cancel() }
             runCatching { r.destroy() }
         }
-        speechRecognizer = null
-        voiceListening = false
     }
 
     fun stopNativeVoice() {
@@ -1916,12 +1692,13 @@ fun FloorPlanScreen(
         }
         speechRecognizer = r
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { voiceListening = true }
+            override fun onReadyForSpeech(params: Bundle?) { if (speechRecognizer === r) voiceListening = true }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onError(error: Int) {
+                if (speechRecognizer !== r) return
                 releaseSpeech(false)
                 val msg = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "没听清，请再说一次"
@@ -1931,6 +1708,7 @@ fun FloorPlanScreen(
                 context.itemToast(msg)
             }
             override fun onResults(results: Bundle?) {
+                if (speechRecognizer !== r) return
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 releaseSpeech(false)
                 if (text.isBlank()) context.itemToast("没听清，请再说一次") else handleVoiceInput(text)
@@ -1992,84 +1770,67 @@ fun FloorPlanScreen(
         }
     }
 
-    DisposableEffect(Unit) {
+    val voiceOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(voiceOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) releaseSpeech(true)
+        }
+        voiceOwner.lifecycle.addObserver(observer)
         onDispose {
-            voiceTimeoutJob?.cancel()
-            voiceTimeoutJob = null
-            speechRecognizer?.let { r ->
-                runCatching { r.cancel() }
-                runCatching { r.destroy() }
-            }
-            speechRecognizer = null
+            voiceOwner.lifecycle.removeObserver(observer)
+            releaseSpeech(true)
         }
     }
 
     val uploadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && !uploading) {
+        val target = imageTarget
+        imageTarget = null
+        if (uri != null && target != null && target == (currentHouseId to currentFloor) && !uploading) {
             uploading = true
             scope.launch {
-                val stamp = System.currentTimeMillis()
-                val tmp = File(context.cacheDir, "fp_upload_$stamp")
-                val rendered = File(context.cacheDir, "fp_upload_${stamp}.png")
                 try {
-                    val mime = context.contentResolver.getType(uri)?.lowercase().orEmpty()
-                    val input = context.contentResolver.openInputStream(uri) ?: error("无法读取文件")
-                    input.use { inp -> tmp.outputStream().use { out -> inp.copyTo(out) } }
-                    val head = withContext(Dispatchers.IO) {
-                        runCatching {
-                            tmp.inputStream().use { s ->
-                                val buf = ByteArray(5)
-                                val n = s.read(buf)
-                                if (n > 0) String(buf, 0, n, Charsets.US_ASCII) else ""
-                            }
-                        }.getOrDefault("")
-                    }
-                    val isPdf = mime == "application/pdf" ||
-                        uri.lastPathSegment?.lowercase()?.endsWith(".pdf") == true ||
-                        head.startsWith("%PDF")
-                    val uploadFile: File
-                    val uploadName: String
-                    val uploadMime: String
-                    if (isPdf) {
-                        withContext(Dispatchers.IO) { renderPdfFirstPageToPng(tmp, rendered) }
-                        uploadFile = rendered
-                        uploadName = "floor-plan.png"
-                        uploadMime = "image/png"
-                    } else {
-                        uploadFile = tmp
-                        uploadName = "floorplan.jpg"
-                        uploadMime = "image/*"
-                    }
-                    val part = MultipartBody.Part.createFormData(
-                        "file",
-                        uploadName,
-                        uploadFile.asRequestBody(uploadMime.toMediaTypeOrNull()),
-                    )
-                    val uploaded = env.api.postMultipart<UploadResult>("/file/upload", listOf(part))
-                    val hid = currentHouseId
-                    if (hid != null) {
-                        val raw = floorPlansWithLevelImage(
-                            houses.firstOrNull { it.id == hid }?.floorPlans,
-                            currentFloor,
-                            uploaded.url,
-                        )
-                        if (putFloorPlans(hid, raw)) {
-                            floorPlan = floorPlan.copy(imageUrl = uploaded.url)
-                            context.itemToast("操作成功")
+                    val source = withContext(Dispatchers.IO) { readPlanImage(context, uri, target.first, target.second) }
+                    if (target == (currentHouseId to currentFloor)) imageSource = source else source.file.delete()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    context.itemToast(fpErrorText(e, "无法读取底图，请重新选择"))
+                } finally {
+                    uploading = false
+                }
+            }
+        }
+    }
+
+    imageSource?.let { source ->
+        PlanImageReview(source, currentHouse?.let(::houseDisplayName).orEmpty(), uploading, { imageSource = null }) { page, degrees ->
+            if (!uploading && source.houseId == currentHouseId && source.floor == currentFloor) {
+                uploading = true
+                scope.launch {
+                    val rendered = File(context.cacheDir, source.file.name + ".png")
+                    try {
+                        withContext(Dispatchers.IO) { source.render(page, degrees, rendered) }
+                        val part = MultipartBody.Part.createFormData("file", "floor-plan.png",
+                            rendered.asRequestBody("image/png".toMediaTypeOrNull()))
+                        val file = env.api.postMultipart<UploadResult>("/item/media", listOf(part))
+                        if (patchLevel(source.houseId, source.floor, buildJsonObject {
+                            put("imageUrl", file.url)
+                            put("img", JsonNull)
+                            put("imageVisible", true)
+                        })) {
                             tool = FpTool.Select
+                            imageSource = null
                             clearHistory()
-                            reloadData(housesToo = true, plan = true)
                             fitKey++
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        context.itemToast(fpErrorText(e, "导入失败，原底图未变"))
+                    } finally {
+                        rendered.delete()
+                        uploading = false
                     }
-                } catch (e: Exception) {
-                    context.itemToast(fpErrorText(e, "上传失败"))
-                } finally {
-                    withContext(Dispatchers.IO) {
-                        runCatching { tmp.delete() }
-                        runCatching { rendered.delete() }
-                    }
-                    uploading = false
                 }
             }
         }
@@ -2097,9 +1858,26 @@ fun FloorPlanScreen(
                 Triple(h.await(), r.await(), f.await())
             }
             houses = hList
+            commands.catalog(hList)
             allRooms = rList
             allFurnitures = fList
-            val house = hList.firstOrNull { it.id == currentHouseId } ?: hList.firstOrNull()
+            // 首页只带 ID。重新读取服务器当前可见的结果，避免旧名称或旧位置泄露。
+            val requested = homeSelection
+            val fresh = requested?.let { id ->
+                env.api.get<List<ItemRow>>("/item/list", mapOf("itemId" to id.toString()))
+                    .firstOrNull { it.id == id }
+            }?.takeIf { homeSelection == requested }
+            if (requested != null && homeSelection == requested) {
+                homeSelection = null
+                searchResults = listOfNotNull(fresh)
+                searched = true
+                searchKeyword = fresh?.name.orEmpty()
+                searchHouse = fresh?.houseId
+                if (fresh?.onMap() != true) mapOpen = false
+                if (fresh == null) context.itemToast("这件物品已变化，请重新查找")
+            }
+            val openResult = (fresh ?: initialResult)?.takeIf { it.onMap() && !floorTouched && hList.any { h -> h.id == it.houseId } }
+            val house = hList.firstOrNull { it.id == (openResult?.houseId ?: currentHouseId) } ?: hList.firstOrNull()
             if (house?.id != currentHouseId) floorTouched = false
             currentHouseId = house?.id
             if (house != null) {
@@ -2107,7 +1885,21 @@ fun FloorPlanScreen(
                     val floorsInHouse = rList.filter { it.houseId == house.id }.map { it.floor }
                     currentFloor = pickDefaultFloor(house.floorPlans, floorsInHouse)
                 }
-                loadPlanFor(house.id, currentFloor)
+                if (openResult != null) {
+                    currentFloor = openResult.floor ?: currentFloor
+                    floorTouched = true
+                    searchResults = listOf(openResult)
+                }
+                if (loadPlanFor(house.id, currentFloor) && openResult != null) {
+                    if (floorPlan.items.any { it.id == openResult.id }) {
+                        mapOpen = true
+                        requestFocusItem(openResult.id)
+                    } else {
+                        searchResults = emptyList()
+                        mapOpen = false
+                        context.itemToast("物品位置已变化，请重新查找")
+                    }
+                }
             } else {
                 loadedPlan = null
                 floorPlan = FloorPlanData()
@@ -2130,42 +1922,67 @@ fun FloorPlanScreen(
         selectedFurnitureId = null
         selectedRoomIds = emptySet()
         roomSelectMode = false
-        placement = null
+        // 快速响应可能先于这一帧的切层清理完成。只保留已在目标层核过版本的家具。
+        placement = placement?.onLevelChange(currentHouseId, currentFloor)
+        previewFurn = null
+        manageFurniture = null
+        drawTarget = null
+        sketch.clear()
         clearHistory()
     }
 
+    LaunchedEffect(floorPlan.undo) {
+        val receipt = floorPlan.undo ?: return@LaunchedEffect
+        val seconds = receipt.undoSeconds ?: return@LaunchedEffect
+        delay(seconds.coerceIn(0L, 600L) * 1000L)
+        if (floorPlan.undo == receipt) floorPlan = floorPlan.copy(undo = null)
+    }
+
+    val canUndo = !historyBusy && (sketch.poly.isNotEmpty() || sketch.first != null || !sketch.dirty && (undoStack.isNotEmpty() || (floorPlan.undo?.undoSeconds ?: 0) > 0))
+    val canRedo = !historyBusy && (if (sketch.dirty) sketch.redo.isNotEmpty() else redoStack.isNotEmpty())
+    fun back() {
+        when {
+            editMode && (tool != FpTool.Select || placement != null) -> whenReadyToLeave { tool = FpTool.Select }
+            editMode && selectedFurnitureId != null -> selectedFurnitureId = null
+            editMode -> toggleEdit()
+            else -> goBack()
+        }
+    }
+    BackHandler(enabled = editMode) { back() }
     val compactHeader: @Composable () -> Unit = {
         PageHeader(
-            title = if (showResults) "找物品" else "物品定位",
-            onBack = goBack,
+            title = if (mapOpen && initialResult != null) initialResult.name else if (showResults) "找物品" else "物品定位",
+            onBack = { back() },
             actions = {
                 if (loggedIn && !editMode) {
                     if (focusedSearch) {
-                        EpHeaderTextAction(if (mapOpen) "返回结果" else "看户型图", palette.brand) { mapOpen = !mapOpen }
+                        EpHeaderTextAction(if (initialResult != null) "返回列表" else if (mapOpen) "返回结果" else "看户型图", palette.brand) { if (initialResult != null) onBack() else mapOpen = !mapOpen }
                     } else {
                         EpHeaderTextAction("列表", palette.brand) { onOpenList() }
                     }
                 }
                 if (loggedIn && planReady && editMode) {
-                    EpHeaderTextAction(
-                        "撤销",
-                        if (undoStack.isNotEmpty() && !historyBusy) palette.brand else palette.text3,
-                    ) { if (undoStack.isNotEmpty() && !historyBusy) runHistory(false) }
-                    EpHeaderTextAction(
-                        "重做",
-                        if (redoStack.isNotEmpty() && !historyBusy) palette.brand else palette.text3,
-                    ) { if (redoStack.isNotEmpty() && !historyBusy) runHistory(true) }
+                    EpButton(
+                        "撤销", { step(false) }, kind = EpButtonKind.Text,
+                        enabled = canUndo && !commands.active, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    )
+                    EpButton(
+                        "重做", { step(true) }, kind = EpButtonKind.Text,
+                        enabled = canRedo && !commands.active, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    )
                 }
                 if (loggedIn && (planReady || editMode) && !focusedSearch) {
                     EpHeaderTextAction(if (editMode) "完成" else "编辑", palette.brand) { toggleEdit() }
                 }
-                EpHeaderIconAction { refreshKey++ }
+                if (!editMode) EpHeaderIconAction { refreshKey++ }
             },
         )
     }
     Column(modifier = if (isTablet) Modifier.fillMaxSize() else Modifier.fillMaxSize().paperGround(palette)) {
         if (!isTablet) compactHeader()
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val wideLayout = isTablet || (maxHeight < 450.dp && maxWidth >= 540.dp)
+            val inspectorHeight = minOf(268.dp, maxHeight * .42f)
             val inline = isTablet && maxWidth >= 660.dp && LocalDensity.current.fontScale <= 1.25f &&
                 loggedIn && houses.isNotEmpty()
             val houseWidth = when {
@@ -2197,7 +2014,7 @@ fun FloorPlanScreen(
                             Text("登录后即可登记与查找物品", color = palette.text2, fontSize = 14.sp)
                         }
                     } else {
-                        if (houses.isNotEmpty()) {
+                        if (houses.isNotEmpty() || showResults) {
                             WebToolbar {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -2208,10 +2025,48 @@ fun FloorPlanScreen(
                                         PickerField(
                                             value = currentHouse?.let { houseDisplayName(it) }.orEmpty(),
                                             placeholder = "请选择房子",
-                                            onClick = { showHousePick = true },
+                                            onClick = { whenReadyToLeave { showHousePick = true } },
                                             modifier = Modifier.width(houseWidth).heightIn(min = 44.dp),
                                         )
                                     }
+                                    if (editMode) {
+
+                                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+
+                                            if (historyBusy || commands.active) PlanNote("保存中…")
+
+                                            if (tool == FpTool.DrawPoly) {
+
+                                                EpButton("下一段", { segmentDialog = true }, enabled = sketch.poly.isNotEmpty())
+                                            EpButton("闭合", { requestRoom(sketch.poly) }, enabled = sketch.poly.size >= 3, kind = EpButtonKind.Primary)
+
+                                                EpButton(if (sketch.snap) "吸附开" else "吸附关", { sketch.snap = !sketch.snap })
+                                                EpButton("取消", { pickTool(FpTool.Select) })
+
+                                            } else {
+
+                                                EpButton("${currentFloor}F  ▾", { whenReadyToLeave { manageLevels = true } },
+                                                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "楼层管理" })
+                                                if (tool == FpTool.DrawRect) {
+                                                    EpButton(if (sketch.snap) "吸附开" else "吸附关", { sketch.snap = !sketch.snap })
+                                                    EpButton("取消", { pickTool(FpTool.Select) })
+                                                } else if (tool == FpTool.Select && drawnRoom != null && placement == null && selectedFurnitureId == null) {
+                                                    EpButton("再画一间", { drawnRoom = null; pickTool(FpTool.DrawRect) },
+                                                        modifier = Modifier.heightIn(min = 48.dp), kind = EpButtonKind.Primary)
+                                                }
+                                                EpButton("按尺寸", { whenReadyToLeave { sizeDialog = true } }, modifier = Modifier.heightIn(min = 48.dp))
+
+                                                EpButton("适配", { fitKey++ }, modifier = Modifier.heightIn(min = 48.dp))
+
+                                                selectedFurnitureId?.let { fid -> EpButton("家具详情", { manageFurniture = currentFurnOf(fid) }) }
+
+                                            }
+
+                                        }
+
+                                    } else {
                                     EpInput(
                                         value = searchKeyword,
                                         onValueChange = { v ->
@@ -2250,6 +2105,7 @@ fun FloorPlanScreen(
                                         enabled = loggedIn,
                                         onClick = { toggleVoiceSearch() },
                                     )
+                                    }
                                     if (inline) {
                                         when {
                                             focusedSearch -> EpButton(
@@ -2257,8 +2113,8 @@ fun FloorPlanScreen(
                                                 onClick = { mapOpen = !mapOpen },
                                             )
                                             editMode -> {
-                                                EpButton("撤销", { runHistory(false) }, enabled = planReady && undoStack.isNotEmpty() && !historyBusy)
-                                                EpButton("重做", { runHistory(true) }, enabled = planReady && redoStack.isNotEmpty() && !historyBusy)
+                                                EpButton("撤销", { step(false) }, enabled = planReady && canUndo)
+                                                EpButton("重做", { step(true) }, enabled = planReady && canRedo)
                                             }
                                             else -> EpButton("列表", onOpenList)
                                         }
@@ -2270,13 +2126,47 @@ fun FloorPlanScreen(
                                                 enabled = planReady || editMode,
                                             )
                                         }
-                                        EpHeaderIconAction { refreshKey++ }
+                                        if (!editMode) EpHeaderIconAction { refreshKey++ }
                                     }
                                 }
                             }
                         }
 
+                        if (mapOpen && focusItemId != null) {
+                            val hits = visibleRows.filter { it.onMap() && houses.any { h -> h.id == it.houseId } }
+                            val index = hits.indexOfFirst { it.id == focusItemId }
+                            val active = hits.getOrNull(index)
+                            if (active != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (hits.size > 1) EpButton("‹", { locateItem(hits[(index+hits.size-1)%hits.size]) })
+                                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                    Text(active.name + " · " + active.locationLabel() + "  ${index+1}/${hits.size}", color = palette.text, fontSize = 15.sp)
+                                    Text(listOf(active.position, active.pathLabel()).filter(String::isNotBlank).joinToString(" · "), color = palette.text2, fontSize = 13.sp)
+                                }
+                                if (hits.size > 1) EpButton("›", { locateItem(hits[(index+1)%hits.size]) })
+                            }
+                        }
+                        if (editMode && tool == FpTool.DrawPoly) {
+                            val pts = sketch.poly
+                            val area = if (pts.size >= 3) fmtArea((polyArea(pts) / floorPlan.scale / floorPlan.scale).toFloat()) else "—"
+                            val last = if (pts.size > 1) edgeLenM(floorPlan.scale, pts[pts.lastIndex - 1], pts.last()) + " m" else "—"
+                            PlanNote(sketch.invalid?.let { "第 ${it+1} 条边无效，请退一点调整" }
+                                ?: "${pts.size} 点 · 上一段 $last · $area m²" + if (pts.size < 3) " · 至少三点闭合" else "", true)
+                        }
                         when {
+                            showResults -> Box(Modifier.fillMaxWidth().weight(1f)) {
+                                FinderResults(
+                                    resultScroll, resultArea, resultGroup, resultScopes, visibleRows, searchSource,
+                                    searchBusy, searchFailure, searched, aiSearching, searchHouse != null, focusItemId,
+                                    onFilter = { area, location ->
+                                        resultArea = area
+                                        resultGroup = location
+                                        scope.launch { resultScroll.scrollToItem(0) }
+                                    },
+                                    onOpen = ::locateItem, onSearch = ::startSearch,
+                                    onStop = { clearSearch(keepKeyword = true) },
+                                    onRegister = { aiText = ""; aiDlg = true },
+                                )
+                            }
                             (loading && houses.isEmpty()) || (!planReady && houses.isNotEmpty() && loadError == null) -> {
                                 Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                                     LoadingState()
@@ -2311,57 +2201,48 @@ fun FloorPlanScreen(
                                     }
                                 }
                             }
-                            showResults -> {
-                                Column(
-                                    Modifier.fillMaxWidth().weight(1f)
-                                        .verticalScroll(rememberScrollState()).padding(14.dp),
-                                ) {
-                                    when {
-                                        !searched && !searchFailure && !searchBusy -> Text(
-                                            "输入物品名称、别名或位置，查找后点结果在户型图中定位",
-                                            color = palette.text2, fontSize = 14.sp,
-                                        )
-                                        searchBusy && !aiSearching -> LoadingState()
-                                        else -> ItemSearchResults(
-                                            searchResults, searchSource, searchFailure, aiSearching,
-                                            searched, ::startSearch, ::locateItem,
-                                        )
-                                    }
-                                }
-                            }
                             else -> {
                                 val displayFurnitures = if (floorDesigned) floorPlan.furnitures else emptyList()
                                 val displayItems = if (floorDesigned) floorPlan.items else emptyList()
-                                val highlightIds = searchResults.map { it.id }.toSet()
+                                val highlightIds = setOfNotNull(focusItemId)
                                 val callbacks = FpCanvasCallbacks(
-                                    onSaveRoom = { id, poly -> applyRoomGeometry(id, poly) },
-                                    onSaveRooms = { list -> applyRoomGeometries(list) },
-                                    onSaveRoomMove = { id, poly, moved -> applyRoomMoveWithFurniture(id, poly, moved) },
-                                    onSaveFurniture = { id, x, y, w, h, rid -> applyFurnitureGeometry(id, x, y, w, h, rid) },
+                                    onSaveRoom = { id, poly -> applyOutline(id, poly) },
+                                    onSaveRoomMove = { id, poly, moved -> applyOutline(id, poly, moved) },
+                                    onSaveFurniture = { id, x, y, w, h, rid ->
+                                        val options = placementRooms(floorPlan.rooms, Pt(x + w/2, y + h/2))
+                                        if (options.size > 1) {
+                                            previewFurn = currentFurnOf(id)?.copy(roomId = null, x = x.toDouble(), y = y.toDouble(),
+                                                w = w.toDouble(), h = h.toDouble())
+                                        } else applyFurnitureGeometry(id, x, y, w, h, rid)
+                                    },
                                     onSaveImageTransform = { img -> applyImageTransform(img) },
                                     onSaveRulers = { list -> applyRulers(list) },
                                     onDeleteRuler = { r ->
                                         val remaining = currentRulers.filter { it.id != r.id }
                                         if (remaining.size != currentRulers.size) applyRulers(remaining)
                                     },
-                                    onCreateRoom = { poly ->
-                                        tool = FpTool.Select
-                                        placement = null
-                                        roomSeed = FpRoomSeed(
-                                            presetFloor = currentFloor,
-                                            presetGeometry = polyToJson(poly),
-                                            houseId = currentHouseId,
-                                        )
-                                    },
+                                    onCreateRoom = { poly -> requestRoom(poly) },
                                     onCutRoom = { roomId, a, b -> cutRoom(roomId, a, b) },
                                     onGlueRooms = { a, b -> glueRooms(a, b) },
                                     onCalibrate = { px -> promptCalibrate(px) },
                                     onEditEdge = { roomId, edge -> promptEditEdge(roomId, edge) },
-                                    onRenameRoom = { roomId -> promptRenameRoom(roomId) },
-                                    onRenameFurniture = { id -> promptRenameFurniture(id) },
-                                    onSelectFurniture = { id -> selectedFurnitureId = id },
-                                    onEditFurnitureItems = { id -> furnItemsId = id },
-                                    onPlace = { world, rid -> handlePlace(world, rid) },
+                                    onRenameRoom = { roomId -> drawnRoom = null; selectedRoom = floorPlan.rooms.find { it.id == roomId } },
+                                    onCorner = { id, index -> cornerDialog = id to index },
+                                    onSelectFurniture = { id ->
+                                        if (!editMode && !searched) focusItemId = null
+                                        selectedFurnitureId = id
+                                    },
+                                    onEditFurnitureItems = { id ->
+                                        if (!editMode && !searched) focusItemId = null
+                                        nearbyIds = emptySet()
+                                        furnItemsId = id
+                                    },
+                                    onOpenPins = { id, group ->
+                                        nearbyIds = group
+                                        furnItemsId = id
+                                    },
+                                    onManageFurniture = { id -> manageFurniture = currentFurnOf(id) },
+                                    onPlace = { world, _ -> handlePlace(world) },
                                     onToast = { msg -> context.itemToast(msg) },
                                 )
                                 val canvasBlock: @Composable () -> Unit = {
@@ -2369,74 +2250,74 @@ fun FloorPlanScreen(
                                         edit = editMode,
                                         tool = tool,
                                         rooms = floorPlan.rooms,
+                                        drawnRoom = drawnRoom,
                                         furnitures = displayFurnitures,
                                         items = displayItems,
-                                        imageUrl = floorPlan.imageUrl,
+                                        imageUrl = floorPlan.imageUrl.takeUnless { floorLevel(floorRoot, currentFloor)?.get("imageVisible")?.jsonPrimitive?.booleanOrNull == false },
                                         opacity = opacity,
                                         scale = if (floorPlan.scale > 0.0) floorPlan.scale else 100.0,
                                         imageTransform = imageTransform,
                                         rulers = currentRulers,
                                         highlightIds = highlightIds,
                                         selectedFurnitureId = selectedFurnitureId,
+                                        lockedFurniture = lockedFurniture,
                                         placement = placement,
                                         fitKey = fitKey,
                                         focusItemId = focusItemId,
                                         focusRulerId = focusRulerId,
                                         focusSeq = focusSeq,
                                         floorKey = "$currentHouseId:$currentFloor",
-                                        finishPolyKey = finishPolyKey,
-                                        floors = floors,
-                                        currentFloor = currentFloor,
-                                        searchResults = if (focusedSearch) emptyList() else searchResults,
-                                        searchSource = searchSource,
-                                        searched = !focusedSearch && searched,
-                                        aiSearching = !focusedSearch && aiSearching,
-                                        searchFailure = !focusedSearch && searchFailure,
-                                        onRetrySearch = { startSearch() },
-                                        onLocateItem = { row -> locateItem(row) },
-                                        onToggleEdit = { toggleEdit() },
-                                        onSwitchFloor = { f ->
-                                            floorTouched = true
-                                            if (f != currentFloor) {
-                                                currentFloor = f
-                                                scope.launch { currentHouseId?.let { loadPlanFor(it, f) } }
-                                            }
-                                        },
-                                        onAddFloor = {
-                                            val h = currentHouse
-                                            if (h != null) {
-                                                val nf = (floors.maxOrNull() ?: 0) + 1
-                                                val raw = floorPlansAddEmptyFloor(h.floorPlans, nf)
-                                                scope.launch {
-                                                    if (putFloorPlans(h.id, raw)) {
-                                                        currentFloor = nf
-                                                        floorTouched = true
-                                                        loadPlanFor(h.id, nf)
+                                        floorViews = floorViews,
+                                        sketch = sketch,
+                                        navigation = PlanNavigation(
+                                            floors = floors,
+                                            currentFloor = currentFloor,
+                                            searchResults = if (focusedSearch) emptyList() else searchResults,
+                                            searchSource = searchSource,
+                                            searched = !focusedSearch && searched,
+                                            aiSearching = !focusedSearch && aiSearching,
+                                            searchFailure = !focusedSearch && searchFailure,
+                                            onRetrySearch = { startSearch() },
+                                            onLocateItem = { row -> locateItem(row) },
+                                            onToggleEdit = { toggleEdit() },
+                                            onSwitchFloor = { f ->
+                                                whenReadyToLeave {
+                                                    floorTouched = true
+                                                    if (f != currentFloor) {
+                                                        currentFloor = f
+                                                        scope.launch { currentHouseId?.let { loadPlanFor(it, f) } }
                                                     }
                                                 }
-                                            }
-                                        },
-                                        onSwapFloor = { a, b ->
-                                            val h = currentHouse
-                                            if (h != null) {
-                                                val all = floors.toList()
-                                                val parsed = parseFloorPlans(h.floorPlans)
-                                                val base = floorOrder(parsed).filter { it in all }.toMutableList()
-                                                all.forEach { if (it !in base) base.add(it) }
-                                                val ia = base.indexOf(a)
-                                                val ib = base.indexOf(b)
-                                                if (ia >= 0 && ib >= 0) {
-                                                    val tmp = base[ia]
-                                                    base[ia] = base[ib]
-                                                    base[ib] = tmp
-                                                    val raw = withFloorOrder(h.floorPlans, base)
-                                                    scope.launch { putFloorPlans(h.id, raw) }
+                                            },
+                                            manageLevels = manageLevels,
+                                            onManageLevels = { manageLevels = it },
+                                            onAddFloor = { nf ->
+                                                val h = currentHouse
+                                                if (h != null) {
+                                                    saveLevel(h, currentFloor, "ADD", nf, next = nf)
                                                 }
-                                            }
-                                        },
-                                        onRenameFloor = { f -> openRenameFloor(f) },
-                                        onDeleteFloor = { f -> requestDeleteFloor(f) },
-                                        onCancelPlacement = { placement = null },
+                                            },
+                                            onSwapFloor = { a, b ->
+                                                val h = currentHouse
+                                                if (h != null) {
+                                                    val all = floors.toList()
+                                                    val parsed = parseFloorPlans(h.floorPlans)
+                                                    val base = floorOrder(parsed).filter { it in all }.toMutableList()
+                                                    all.forEach { if (it !in base) base.add(it) }
+                                                    val ia = base.indexOf(a)
+                                                    val ib = base.indexOf(b)
+                                                    if (ia >= 0 && ib >= 0) {
+                                                        val tmp = base[ia]
+                                                        base[ia] = base[ib]
+                                                        base[ib] = tmp
+                                                        saveLevel(h, currentFloor, "ORDER", order = base)
+                                                    }
+                                                }
+                                            },
+                                            onRenameFloor = { f -> openRenameFloor(f) },
+                                            onDeleteFloor = { f -> requestDeleteFloor(f) },
+                                            onCancelPlacement = { placement = null },
+                                        ),
                                         callbacks = callbacks,
                                     )
                                 }
@@ -2446,17 +2327,14 @@ fun FloorPlanScreen(
                                         toolHint = toolHintOf(tool),
                                         floorPlan = floorPlan,
                                         allFurnitures = allFurnitures,
+                                        ownerFamilyId = currentHouse?.ownerFamilyId ?: currentHouse?.familyId,
+                                        lockedFurniture = lockedFurniture,
                                         opacity = opacity,
                                         onOpacityChange = { opacity = it },
                                         onOpacityCommit = {
                                             val hid = currentHouseId
                                             if (hid != null) {
-                                                val raw = floorPlansWithOpacity(
-                                                    houses.firstOrNull { it.id == hid }?.floorPlans,
-                                                    currentFloor,
-                                                    opacity,
-                                                )
-                                                scope.launch { putFloorPlans(hid, raw) }
+                                                scope.launch { patchLevel(hid, currentFloor, buildJsonObject { put("opacity", opacity) }) }
                                             }
                                         },
                                         sidebarTab = sidebarTab,
@@ -2472,29 +2350,46 @@ fun FloorPlanScreen(
                                         },
                                         placement = placement,
                                         uploading = uploading,
-                                        onToolPick = { t ->
-                                            if (t == FpTool.Calibrate && tool != FpTool.Calibrate) placement = null
-                                            if (t == FpTool.Ruler && tool != FpTool.Ruler) placement = null
-                                            pickTool(t)
+                                        onToolPick = { t -> pickTool(t) },
+                                        onUpload = {
+                                            if (!uploading) currentHouseId?.let { id ->
+                                                imageTarget = id to currentFloor
+                                                uploadLauncher.launch(arrayOf("image/*", "application/pdf"))
+                                            }
                                         },
-                                        onUpload = { if (!uploading) uploadLauncher.launch(arrayOf("image/*", "application/pdf")) },
                                         onArmPreset = { p ->
-                                            placement = if (placement?.type == p.type) null else FpPlacement(type = p.type)
-                                            tool = FpTool.Select
+                                            if (placement?.type == p.type) placement = null
+                                            else whenReadyToLeave {
+                                                placement = FpPlacement(type = p.type)
+                                                selectedFurnitureId = null
+                                                tool = FpTool.Select
+                                            }
                                         },
                                         onArmLibrary = { f ->
-                                            placement = if (placement?.furniture?.id == f.id) null else FpPlacement(furniture = f)
-                                            tool = FpTool.Select
+                                            if (placement?.furniture?.id == f.id) placement = null
+                                            else whenReadyToLeave { armFurniture(f, currentFloor) }
                                         },
-                                        onCancelPlacement = { placement = null },
-                                        onOpenAddFurniture = { openAddFurniture() },
-                                        onEditFurniture = { f -> openEditFurniture(f) },
-                                        onRenameFurniture = { f -> promptRenameFurniture(f.id) },
-                                        onUnplaceFurniture = { f -> requestUnplaceFurniture(f) },
-                                        onDeleteFurniture = { f -> requestDeleteFurniture(f) },
+                                        onOpenAddFurniture = { whenReadyToLeave { openAddFurniture() } },
+                                        onManageFurniture = { f -> whenReadyToLeave { manageFurniture = f } },
                                         onDuplicateRoom = { r -> duplicateRoom(r) },
                                         onDeleteRoom = { r -> requestDeleteRoom(r) },
                                         onBatchDeleteRooms = { requestBatchDeleteRooms() },
+                                        onMove = { if (floors.size > 1) chooseMove = true else context.itemToast("请先添加目标楼层") },
+                                        onDrawRoom = { r -> whenReadyToLeave { drawTarget = r; tool = FpTool.DrawRect } },
+                                        onImage = { remove ->
+                                            currentHouseId?.let { hid ->
+                                                scope.launch {
+                                                    if (!remove || commands.ask("移除本层底图", "保留房间、家具与物品的位置。")) {
+                                                        patchLevel(hid, currentFloor, buildJsonObject {
+                                                            if (remove) {
+                                                                put("imageUrl", JsonNull)
+                                                                put("img", JsonNull)
+                                                            } else put("imageVisible", floorLevel(floorRoot, currentFloor)?.get("imageVisible")?.jsonPrimitive?.booleanOrNull == false)
+                                                        })
+                                                    }
+                                                }
+                                            }
+                                        },
                                         savedRulers = savedRulers,
                                         onJumpRuler = { r -> jumpToRuler(r) },
                                         onDeleteRuler = { r -> requestDeleteRuler(r) },
@@ -2502,7 +2397,7 @@ fun FloorPlanScreen(
                                     )
                                 }
 
-                                if (isTablet) {
+                                if (wideLayout) {
                                     Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                                         if (editMode) {
                                             sidebarBlock(Modifier.width(220.dp).fillMaxHeight())
@@ -2519,7 +2414,7 @@ fun FloorPlanScreen(
                                         }
                                         if (editMode) {
                                             Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-                                            sidebarBlock(Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                                            sidebarBlock(Modifier.fillMaxWidth().height(inspectorHeight))
                                         }
                                     }
                                 }
@@ -2531,6 +2426,111 @@ fun FloorPlanScreen(
         }
     }
 
+    manageFurniture?.let { f ->
+        val locked = f.id in lockedFurniture
+        PlanFurnitureActions(f, floorPlan, floors, locked,
+            onDismiss = { manageFurniture = null },
+            onLock = {
+                lockedFurniture = if (locked) lockedFurniture - f.id else lockedFurniture + f.id
+                manageFurniture = null
+            },
+            onEdit = { manageFurniture = null; openEditFurniture(f) },
+            onContents = { manageFurniture = null; nearbyIds = emptySet(); furnItemsId = f.id },
+            onAdjust = { manageFurniture = null; previewFurn = f },
+            onMove = { floor -> manageFurniture = null; armFurniture(f, floor) },
+            onShelve = { manageFurniture = null; removeFurniture(f, false) },
+            onDelete = { manageFurniture = null; removeFurniture(f, true) },
+        )
+    }
+    previewFurn?.let { f ->
+        PlacementReview(floorPlan, f, saving = historyBusy, onCancel = {
+            previewFurn = null
+            placement = null
+        }, onRepick = { next ->
+            placement = FpPlacement(furniture = next, sourceScale = floorPlan.scale)
+            previewFurn = null
+        }, onAdjust = { draft ->
+            applyFurnitureGeometry(draft.id, draft.fx(), draft.fy(), draft.fw(), draft.fh(), draft.roomId) {
+                previewFurn = null
+                placement = null
+            }
+        }) {
+            placement = null
+            previewFurn = null
+            clearHistory()
+            scope.launch { reloadData(true, true, true) }
+        }
+    }
+    selectedRoom?.let { room ->
+        val points = parsePoly(room.geometry)
+        EpDialog(title = room.name, onDismiss = { selectedRoom = null }, width = 428.dp) {
+            PlanSketch(listOf(points))
+            PlanNote("${room.floor}F · ${fmtArea((polyArea(points)/floorPlan.scale/floorPlan.scale).toFloat())} m² · 家具 ${floorPlan.furnitures.count { it.roomId == room.id }} 件")
+            PlanRoomMove(points, floorPlan.scale.toFloat()) { dx, dy ->
+                selectedRoom = null
+                val contents = floorPlan.furnitures.asSequence().filter { it.roomId == room.id && it.placed() }
+                    .map { it.copy(x = (it.fx() + dx).toDouble(), y = (it.fy() + dy).toDouble()) }.toList()
+                applyOutline(room.id, points.map { Pt(it.x + dx,it.y + dy) }, contents)
+            }
+            for (i in points.indices) {
+                val length = fmtMeters(hypot(points[i].x-points[(i+1)%points.size].x, points[i].y-points[(i+1)%points.size].y)/floorPlan.scale.toFloat())
+                EpButton("墙边 ${i+1}     $length m", { selectedRoom = null; promptEditEdge(room.id, i) }, modifier = Modifier.fillMaxWidth())
+            }
+            EpButton("放在房间里", {
+                selectedRoom = null
+                editRecord = ItemFormSeed(houseId = room.houseId, roomId = room.id)
+            }, modifier = Modifier.fillMaxWidth())
+            PlanOptions(listOf("改名","复制轮廓","清除轮廓","删除房间"), -1) { index ->
+                selectedRoom = null
+                when (index) {
+                    0 -> promptRenameRoom(room.id)
+                    1 -> duplicateRoom(room)
+                    2 -> currentHouse?.let { saveLevel(it, currentFloor, "CLEAR", ids = listOf(room.id)) }
+                    3 -> requestDeleteRoom(room)
+                }
+            }
+        }
+    }
+    if (chooseMove) {
+        ChoiceDialog("移动到楼层", floors.filter { it != currentFloor }.map { it.toLong() to "${it}F" },
+            null, onDismiss = { chooseMove = false }, onSelect = { nf ->
+                if (nf != null && currentHouse != null) saveLevel(currentHouse, currentFloor, "MOVE_ROOMS",
+                    target = nf.toInt(), ids = selectedRoomIds.toList(), next = nf.toInt())
+            })
+    }
+    if (sizeDialog) {
+        RoomTemplateDialog({ sizeDialog = false }) { poly ->
+            tool = FpTool.Select
+            placement = FpPlacement(template = poly.map { Pt((it.x*floorPlan.scale).toFloat(), (it.y*floorPlan.scale).toFloat()) })
+            sizeDialog = false
+        }
+    }
+    if (segmentDialog) SegmentLengthDialog(floorPlan.scale, { segmentDialog = false }) { delta ->
+        sketch.poly.lastOrNull()?.let { p -> sketch.add(Pt(p.x + delta.x, p.y + delta.y)) }
+        segmentDialog = false
+    }
+    cornerDialog?.let { (id, index) ->
+        val room = floorPlan.rooms.find { it.id == id }
+        if (room != null) CornerDialog(floorPlan.rooms, room, index, floorPlan.scale, { cornerDialog = null }) { poly, isolated ->
+            cornerDialog = null
+            applyOutline(id, poly, isolated = isolated)
+        }
+    }
+    wallDialog?.let { (id, edge) ->
+        val room = floorPlan.rooms.find { it.id == id }
+        if (room != null) WallLengthDialog(floorPlan.rooms, room, edge, floorPlan.scale, { wallDialog = null }) { shape, isolated ->
+            wallDialog = null
+            applyOutline(id, shape, isolated = isolated)
+        }
+    }
+    reshape?.let { change ->
+        ReshapeReview(floorPlan, change, onDismiss = { reshape = null }) {
+            tool = FpTool.Select
+            reshape = null
+            clearHistory()
+            scope.launch { reloadData(true, true, true) }
+        }
+    }
     if (showHousePick) {
         ChoiceDialog(
             title = "请选择房子",
@@ -2565,8 +2565,11 @@ fun FloorPlanScreen(
 
     roomSeed?.let { seed ->
         RoomEditDialog(
-            room = null,
+            room = drawTarget,
             houses = houses,
+            unplaced = floorPlan.rooms.filter { parsePoly(it.geometry).isEmpty() },
+            planScale = floorPlan.scale,
+            onDrawn = { id -> drawnRoom = id },
             presetHouseId = seed.houseId ?: currentHouseId,
             presetName = seed.presetName,
             presetFloor = seed.presetFloor,
@@ -2574,6 +2577,10 @@ fun FloorPlanScreen(
             presetGeometry = seed.presetGeometry,
             onDismiss = { roomSeed = null },
             onSaved = { savedFloor ->
+                sketch.clear()
+                drawTarget = null
+                placement = null
+                tool = FpTool.Select
                 currentFloor = savedFloor
                 floorTouched = true
                 clearHistory()
@@ -2585,6 +2592,7 @@ fun FloorPlanScreen(
     if (showFurnDialog) {
         FurnitureEditDialog(
             furniture = editingFurniture,
+            houses = houses,
             rooms = allRooms,
             presetRoomId = furnPresetRoomId,
             onDismiss = {
@@ -2602,37 +2610,51 @@ fun FloorPlanScreen(
         FurnItemsDialog(
             furnitureId = fid,
             floorPlan = floorPlan,
-            onDismiss = { furnItemsId = null },
-            onSaved = { scope.launch { reloadData(furnituresToo = true, plan = true) } },
-        )
-    }
-
-    if (aiDlg) {
-        AiRegisterDialog(
-            text = aiText,
-            onTextChange = { aiText = it },
-            reply = aiReply.ifBlank { null },
-            putting = aiPutting,
-            onDismiss = { if (!aiPutting) aiDlg = false },
-            onConfirm = {
-                val text = aiText.trim()
-                if (text.isBlank() || aiPutting) return@AiRegisterDialog
-                aiPutting = true
+            houses = houses,
+            rooms = allRooms,
+            furnitures = allFurnitures,
+            nearbyIds = nearbyIds,
+            onShowPoint = if (editMode || searched) null else { id ->
+                furnItemsId = null
+                nearbyIds = emptySet()
+                requestFocusItem(id)
+            },
+            onDismiss = { furnItemsId = null; nearbyIds = emptySet() },
+            onPinSaved = ::rememberPin,
+            onSaved = {
+                clearHistory()
                 scope.launch {
-                    try {
-                        val res = env.api.post<AiPutResponse, AiPutPayload>("/item/ai/put", AiPutPayload(text))
-                        val reply = res.reply.orEmpty().ifBlank { "操作成功" }
-                        aiReply = reply
-                        context.itemToast(reply)
-                        reloadData(housesToo = true, roomsToo = true, furnituresToo = true, plan = true)
-                    } catch (e: Exception) {
-                        context.itemToast((e as? ApiError)?.userMessage ?: "识别失败")
-                    } finally {
-                        aiPutting = false
-                    }
+                    reloadData(furnituresToo = true, plan = true)
+                    if (searched && searchKeyword.isNotBlank()) startSearch()
                 }
             },
         )
+    }
+
+    textRecord?.let { row ->
+        FoundRecord(row, close = { textRecord = null }, edit = {
+            textRecord = null
+            editRecord = itemRowToSeed(row, allRooms)
+        })
+    }
+    editRecord?.let { seed ->
+        ItemFormDialog(
+            seed, houses, allRooms, allFurnitures,
+            onDismiss = { editRecord = null }, onPinSaved = ::rememberPin,
+        ) {
+            clearHistory()
+            scope.launch {
+                reloadData(true, true, true)
+                if (searchKeyword.isNotBlank()) startSearch()
+            }
+        }
+    }
+    if (aiDlg) {
+        RegistrationDialog(aiText, houses, allRooms, allFurnitures, { aiDlg = false }) {
+            clearHistory()
+            clearSearch()
+            scope.launch { reloadData(true, true, true) }
+        }
     }
 
     prompt?.let { p ->
@@ -2747,6 +2769,8 @@ private fun FpSidebar(
     toolHint: String,
     floorPlan: FloorPlanData,
     allFurnitures: List<Furniture>,
+    ownerFamilyId: Long?,
+    lockedFurniture: Set<Long>,
     opacity: Float,
     onOpacityChange: (Float) -> Unit,
     onOpacityCommit: () -> Unit,
@@ -2762,42 +2786,37 @@ private fun FpSidebar(
     onUpload: () -> Unit,
     onArmPreset: (FurnPreset) -> Unit,
     onArmLibrary: (Furniture) -> Unit,
-    onCancelPlacement: () -> Unit,
     onOpenAddFurniture: () -> Unit,
-    onEditFurniture: (Furniture) -> Unit,
-    onRenameFurniture: (Furniture) -> Unit,
-    onUnplaceFurniture: (Furniture) -> Unit,
-    onDeleteFurniture: (Furniture) -> Unit,
+    onManageFurniture: (Furniture) -> Unit,
     onDuplicateRoom: (Room) -> Unit,
     onDeleteRoom: (Room) -> Unit,
     onBatchDeleteRooms: () -> Unit,
+    onMove: () -> Unit,
+    onDrawRoom: (Room) -> Unit,
+    onImage: (Boolean) -> Unit,
     savedRulers: List<SavedRuler>,
     onJumpRuler: (SavedRuler) -> Unit,
     onDeleteRuler: (SavedRuler) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
-    val scroll = rememberScrollState()
-    val libraryFurnitures = allFurnitures.filter { it.roomId == null }
-    val floorFurnitures = floorPlan.furnitures
-    val roomNameById = floorPlan.rooms.associate { it.id to it.name }
-    val itemCountByFurn = floorPlan.items.groupingBy { it.furnitureId ?: -1L }.eachCount()
-
-    Column(
-        modifier = modifier
-            .background(palette.card)
-            .verticalScroll(scroll)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
+    val roomScroll = rememberScrollState()
+    val furnitureScroll = rememberScrollState()
+    val libraryFurnitures = remember(allFurnitures, ownerFamilyId) {
+        allFurnitures.filter { it.roomId == null && it.familyId != null && it.familyId == ownerFamilyId }
+    }
+    Column(modifier = modifier.background(palette.card)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             listOf("rooms" to "房间", "furnitures" to "家具").forEach { (key, label) ->
                 val active = sidebarTab == key
                 Column(
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onTabChange(key) },
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onTabChange(key) }
+                        .padding(horizontal = 10.dp).heightIn(min = 44.dp),
+                    verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -2817,379 +2836,350 @@ private fun FpSidebar(
             }
         }
 
-        if (sidebarTab == "rooms") {
-            if (toolHint.isNotBlank()) {
-                Text(
-                    text = toolHint,
-                    color = palette.text2,
-                    fontSize = 12.sp,
-                    lineHeight = 19.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(palette.brand.copy(alpha = 0.09f))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                )
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val toolWidth = 60.dp
-                val toolButton: @Composable (FpTool) -> Unit = { t ->
-                    val active = tool == t
+        // 滚动工具内容时保留两个入口。切回原页签时恢复它自己的滚动位置。
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .verticalScroll(if (sidebarTab == "rooms") roomScroll else furnitureScroll)
+                .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+        ) {
+            if (sidebarTab == "rooms") {
+                if (!floorPlan.imageUrl.isNullOrBlank()) {
+                    PlanOptions(listOf("显示或隐藏底图","移除底图"), -1) { onImage(it == 1) }
+                }
+                if (toolHint.isNotBlank()) {
+                    Text(
+                        text = toolHint,
+                        color = palette.text2,
+                        fontSize = 12.sp,
+                        lineHeight = 19.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(palette.brand.copy(alpha = 0.09f))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val toolWidth = 60.dp
+                    val toolButton: @Composable (FpTool) -> Unit = { t ->
+                        val active = tool == t
+                        Box(
+                            modifier = Modifier
+                                .width(toolWidth)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (active) palette.brand else palette.card2)
+                                .border(1.dp, if (active) palette.brand else palette.border, RoundedCornerShape(9.dp))
+                                .epClickable { onToolPick(t) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = t.label,
+                                color = if (active) palette.brandText else palette.text,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    toolButton(FpTool.DrawRect)
+                    toolButton(FpTool.DrawPoly)
+                    toolButton(FpTool.Cut)
+                    toolButton(FpTool.Glue)
                     Box(
                         modifier = Modifier
                             .width(toolWidth)
                             .height(42.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(if (active) palette.brand else palette.card2)
-                            .border(1.dp, if (active) palette.brand else palette.border, RoundedCornerShape(9.dp))
-                            .epClickable { onToolPick(t) },
+                            .background(palette.card2)
+                            .border(1.dp, palette.border, RoundedCornerShape(9.dp))
+                            .epClickable(enabled = !uploading) { onUpload() },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = t.label,
-                            color = if (active) palette.brandText else palette.text,
+                            text = "上传底图",
+                            color = if (uploading) palette.text3 else palette.text,
                             fontSize = 11.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                         )
                     }
-                }
-                toolButton(FpTool.DrawRect)
-                toolButton(FpTool.DrawPoly)
-                toolButton(FpTool.Cut)
-                toolButton(FpTool.Glue)
-                Box(
-                    modifier = Modifier
-                        .width(toolWidth)
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(palette.card2)
-                        .border(1.dp, palette.border, RoundedCornerShape(9.dp))
-                        .epClickable(enabled = !uploading) { onUpload() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "上传底图",
-                        color = if (uploading) palette.text3 else palette.text,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                    )
-                }
-                toolButton(FpTool.Calibrate)
-                toolButton(FpTool.Ruler)
-                if (!floorPlan.imageUrl.isNullOrBlank()) {
-                    toolButton(FpTool.Image)
-                }
-            }
-            if (!floorPlan.imageUrl.isNullOrBlank()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("底图不透明度", color = palette.text2, fontSize = 12.sp)
-                    Slider(
-                        value = opacity,
-                        onValueChange = onOpacityChange,
-                        onValueChangeFinished = onOpacityCommit,
-                        valueRange = 0.1f..1f,
-                        steps = 17,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.brand,
-                            activeTrackColor = palette.brand,
-                            inactiveTrackColor = palette.border,
-                        ),
-                        modifier = Modifier.weight(1f).height(28.dp),
-                    )
-                }
-            }
-            if (savedRulers.isNotEmpty()) {
-                Text(
-                    text = "已保存的尺子",
-                    color = palette.text3,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
-                )
-                savedRulers.forEach { r ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).epClickable { onJumpRuler(r) },
-                        ) {
-                            Text(r.houseName, color = palette.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${r.floor}F · ${r.meters} m", color = palette.text3, fontSize = 11.sp)
-                        }
-                        Box(
-                            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).epClickable { onDeleteRuler(r) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            EpGlyphIcon(EpGlyph.Delete, palette.danger, size = 15.dp)
-                        }
+                    toolButton(FpTool.Calibrate)
+                    toolButton(FpTool.Ruler)
+                    if (!floorPlan.imageUrl.isNullOrBlank()) {
+                        toolButton(FpTool.Image)
                     }
                 }
-            }
-            if (floorPlan.rooms.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                if (!floorPlan.imageUrl.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("底图不透明度", color = palette.text2, fontSize = 12.sp)
+                        Slider(
+                            value = opacity,
+                            onValueChange = onOpacityChange,
+                            onValueChangeFinished = onOpacityCommit,
+                            valueRange = 0.1f..1f,
+                            steps = 17,
+                            colors = SliderDefaults.colors(
+                                thumbColor = palette.brand,
+                                activeTrackColor = palette.brand,
+                                inactiveTrackColor = palette.border,
+                            ),
+                            modifier = Modifier.weight(1f).height(28.dp),
+                        )
+                    }
+                }
+                if (savedRulers.isNotEmpty()) {
                     Text(
-                        text = "房间",
+                        text = "已保存的尺子",
                         color = palette.text3,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
                     )
-                    if (!roomSelectMode) {
-                        Text(
-                            text = "多选",
-                            color = palette.text2,
-                            fontSize = 12.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onRoomSelectMode(true) }.padding(horizontal = 6.dp, vertical = 4.dp),
-                        )
-                    } else {
-                        Text(
-                            text = "删除(${selectedRoomIds.size})",
-                            color = if (selectedRoomIds.isEmpty()) palette.text3 else palette.danger,
-                            fontSize = 12.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .epClickable(enabled = selectedRoomIds.isNotEmpty()) { onBatchDeleteRooms() }
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                        )
-                        Text(
-                            text = "取消",
-                            color = palette.text2,
-                            fontSize = 12.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onRoomSelectMode(false) }.padding(horizontal = 6.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-                floorPlan.rooms.forEach { r ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(if (roomSelectMode && r.id in selectedRoomIds) palette.brand else Color.Transparent)
-                                .border(1.dp, if (roomSelectMode) palette.brand.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(4.dp))
-                                .epClickable(enabled = roomSelectMode) { onToggleRoomSelect(r.id) },
-                            contentAlignment = Alignment.Center,
+                    savedRulers.forEach { r ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (roomSelectMode && r.id in selectedRoomIds) {
-                                Text("✓", color = palette.brandText, fontSize = 11.sp)
+                            Column(
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).epClickable { onJumpRuler(r) },
+                            ) {
+                                Text(r.houseName, color = palette.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${r.floor}F · ${r.meters} m", color = palette.text3, fontSize = 11.sp)
+                            }
+                            Box(
+                                modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).epClickable { onDeleteRuler(r) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                EpGlyphIcon(EpGlyph.Delete, palette.danger, size = 15.dp)
                             }
                         }
-                        Text(
-                            text = r.name,
-                            color = palette.text,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = "复制",
-                            color = palette.text2,
-                            fontSize = 11.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onDuplicateRoom(r) }.padding(horizontal = 4.dp, vertical = 4.dp),
-                        )
-                        Text(
-                            text = "删除",
-                            color = palette.danger,
-                            fontSize = 11.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onDeleteRoom(r) }.padding(horizontal = 4.dp, vertical = 4.dp),
-                        )
                     }
                 }
-            }
-        } else {
-            EpButton(text = "添加家具", onClick = onOpenAddFurniture, small = true, kind = EpButtonKind.Primary, modifier = Modifier.fillMaxWidth())
-            Text(
-                text = "家具预设(拖入画布)",
-                color = palette.text3,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val cell = 44.dp
-                FURN_PRESETS.forEach { p ->
-                    val active = placement?.type == p.type
-                    Box(
-                        modifier = Modifier
-                            .width(cell)
-                            .height(cell)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (active) palette.brand.copy(alpha = 0.15f) else palette.card2)
-                            .border(1.dp, if (active) palette.brand else palette.border, RoundedCornerShape(8.dp))
-                            .epClickable { onArmPreset(p) },
-                        contentAlignment = Alignment.Center,
+                if (floorPlan.rooms.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = p.type,
-                            color = if (active) palette.brand else palette.text,
+                            text = "房间",
+                            color = palette.text3,
                             fontSize = 11.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
                         )
+                        if (!roomSelectMode) {
+                            Text(
+                                text = "多选",
+                                color = palette.text2,
+                                fontSize = 12.sp,
+                                modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onRoomSelectMode(true) }.padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                        } else {
+                            Text(
+                                text = "删除(${selectedRoomIds.size})",
+                                color = if (selectedRoomIds.isEmpty()) palette.text3 else palette.danger,
+                                fontSize = 12.sp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .epClickable(enabled = selectedRoomIds.isNotEmpty()) { onBatchDeleteRooms() }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                            Text(
+                                text = "取消",
+                                color = palette.text2,
+                                fontSize = 12.sp,
+                                modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onRoomSelectMode(false) }.padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    if (roomSelectMode && selectedRoomIds.isNotEmpty()) EpButton("移至其他楼层", onMove)
+                    floorPlan.rooms.forEach { r ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(if (roomSelectMode && r.id in selectedRoomIds) palette.brand else Color.Transparent)
+                                    .border(1.dp, if (roomSelectMode) palette.brand.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(4.dp))
+                                    .epClickable(enabled = roomSelectMode) { onToggleRoomSelect(r.id) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (roomSelectMode && r.id in selectedRoomIds) {
+                                    Text("✓", color = palette.brandText, fontSize = 11.sp)
+                                }
+                            }
+                            Text(
+                                text = r.name,
+                                color = palette.text,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            val undrawn = parsePoly(r.geometry).size < 3
+                            Text(
+                                text = if (undrawn) "补图" else "复制",
+                                color = palette.text2,
+                                fontSize = 11.sp,
+                                modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { if (undrawn) onDrawRoom(r) else onDuplicateRoom(r) }.padding(horizontal = 4.dp, vertical = 4.dp),
+                            )
+                            Text(
+                                text = "删除",
+                                color = palette.danger,
+                                fontSize = 11.sp,
+                                modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onDeleteRoom(r) }.padding(horizontal = 4.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                 }
-            }
-            if (placement != null) {
-                Text(
-                    text = "点击画布摆放：${placement.type ?: placement.furniture?.name.orEmpty()}（点此取消）",
-                    color = palette.brand,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(6.dp)).epClickable { onCancelPlacement() }.padding(vertical = 3.dp),
+            } else {
+                PlanFurnitureShelf(
+                    plan = floorPlan, library = libraryFurnitures,
+                    activeType = placement?.type, activeId = placement?.furniture?.id, locked = lockedFurniture,
+                    arm = onArmPreset, armExisting = onArmLibrary,
+                    manage = onManageFurniture, add = onOpenAddFurniture,
                 )
-            }
-            Text(
-                text = "已摆放家具",
-                color = palette.text3,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
-            )
-            floorFurnitures.forEach { f ->
-                SidebarFurnRow(
-                    furniture = f,
-                    roomName = f.roomId?.let { roomNameById[it] }.orEmpty(),
-                    itemCount = itemCountByFurn[f.id] ?: 0,
-                    showRoom = true,
-                    libraryMode = false,
-                    armed = placement?.furniture?.id == f.id,
-                    onRename = { onRenameFurniture(f) },
-                    onEdit = { onEditFurniture(f) },
-                    onUnplace = { onUnplaceFurniture(f) },
-                    onDelete = { onDeleteFurniture(f) },
-                    onArm = { onArmLibrary(f) },
-                )
-            }
-            if (floorFurnitures.isEmpty()) {
-                Text("还没有物品", color = palette.text2, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
-            }
-            Text(
-                text = "仓库",
-                color = palette.text3,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
-            )
-            if (libraryFurnitures.isNotEmpty()) {
-                Text("拖拽家具到画板摆放", color = palette.text3, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
-            }
-            libraryFurnitures.forEach { f ->
-                SidebarFurnRow(
-                    furniture = f,
-                    roomName = "",
-                    itemCount = itemCountByFurn[f.id] ?: 0,
-                    showRoom = false,
-                    libraryMode = true,
-                    armed = placement?.furniture?.id == f.id,
-                    onRename = { onRenameFurniture(f) },
-                    onEdit = { onEditFurniture(f) },
-                    onUnplace = { onUnplaceFurniture(f) },
-                    onDelete = { onDeleteFurniture(f) },
-                    onArm = { onArmLibrary(f) },
-                )
-            }
-            if (libraryFurnitures.isEmpty()) {
-                Text("还没有物品", color = palette.text2, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
             }
         }
     }
 }
 
-@Composable
-private fun SidebarFurnRow(
-    furniture: Furniture,
-    roomName: String,
-    itemCount: Int,
-    showRoom: Boolean,
-    libraryMode: Boolean,
-    armed: Boolean,
-    onRename: () -> Unit,
-    onEdit: () -> Unit,
-    onUnplace: () -> Unit,
-    onDelete: () -> Unit,
-    onArm: () -> Unit,
+/** 页面负责查询与切层。画布只把用户当前视口交给切层动作。 */
+private class PlanNavigation(
+    val floors: List<Int>,
+    val currentFloor: Int,
+    val searchResults: List<ItemRow>,
+    val searchSource: String,
+    val searched: Boolean,
+    val aiSearching: Boolean,
+    val searchFailure: Boolean,
+    val onRetrySearch: () -> Unit,
+    val onLocateItem: (ItemRow) -> Unit,
+    val onToggleEdit: () -> Unit,
+    val onSwitchFloor: (Int) -> Unit,
+    val manageLevels: Boolean,
+    val onManageLevels: (Boolean) -> Unit,
+    val onAddFloor: (Int) -> Unit,
+    val onSwapFloor: (Int, Int) -> Unit,
+    val onRenameFloor: (Int) -> Unit,
+    val onDeleteFloor: (Int) -> Unit,
+    val onCancelPlacement: () -> Unit,
 ) {
-    val palette = LocalPalette.current
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = furniture.name,
-                color = if (armed) palette.brand else palette.text,
-                fontSize = 13.sp,
-                fontWeight = if (armed) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).epClickable { onRename() },
-            )
-            if (libraryMode) {
-                Text(
-                    text = "摆放",
-                    color = palette.brand,
-                    fontSize = 11.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onArm() }.padding(horizontal = 4.dp, vertical = 4.dp),
-                )
+    @Composable
+    fun BoxScope.Controls(edit: Boolean, fitPlan: () -> Unit, keepView: () -> Unit) {
+        val palette = LocalPalette.current
+        // 楼层与适配都留在左下方，右侧留给全局聊天浮标。
+        if (!edit && !searched && !aiSearching && !searchFailure) {
+            Row(
+                Modifier.align(Alignment.BottomStart).padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (floors.size > 1) EpButton("${currentFloor}F  ▾", { onManageLevels(true) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                        .background(palette.card, RoundedCornerShape(10.dp))
+                        .semantics { contentDescription = "切换楼层" })
+                Box(
+                    modifier = Modifier.size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.card)
+                        .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+                        .semantics { contentDescription = "适配视图" }.epClickable { fitPlan() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(Modifier.size(19.dp)) {
+                        val c = palette.text
+                        val sw = 1.6.dp.toPx()
+                        val half = size.minDimension / 2f
+                        val len = half * 0.45f
+                        // 四个边角
+                        drawLine(c, Offset(0f, len), Offset(0f, 0f), strokeWidth = sw, cap = StrokeCap.Round)
+                        drawLine(c, Offset(0f, 0f), Offset(len, 0f), strokeWidth = sw, cap = StrokeCap.Round)
+                        drawLine(c, Offset(size.width - len, 0f), Offset(size.width, 0f), strokeWidth = sw, cap = StrokeCap.Round)
+                        drawLine(c, Offset(size.width, 0f), Offset(size.width, len), strokeWidth = sw, cap = StrokeCap.Round)
+                        drawLine(c, Offset(0f, size.height - len), Offset(0f, size.height), strokeWidth = sw, cap = StrokeCap.Round)
+                        drawLine(c, Offset(0f, size.height), Offset(len, size.height), strokeWidth = sw, cap = StrokeCap.Round)
+                        drawLine(c, Offset(size.width - len, size.height), Offset(size.width, size.height), strokeWidth = sw, cap = StrokeCap.Round)
+                        drawLine(c, Offset(size.width, size.height - len), Offset(size.width, size.height), strokeWidth = sw, cap = StrokeCap.Round)
+                    }
+                }
             }
-            Text(
-                text = "编辑",
-                color = palette.text2,
-                fontSize = 11.sp,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { onEdit() }.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
-            Text(
-                text = "删除",
-                color = palette.danger,
-                fontSize = 11.sp,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).epClickable { if (libraryMode) onDelete() else onUnplace() }.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (showRoom && roomName.isNotBlank()) {
-                Text(
-                    text = roomName,
-                    color = palette.text2,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(palette.card2)
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                )
-            }
-            if (!furniture.note.isNullOrBlank()) {
-                Text(
-                    text = furniture.note.orEmpty(),
-                    color = palette.text3,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            Text("$itemCount 件物品", color = palette.text3, fontSize = 11.sp)
+        if (manageLevels) {
+            PlanLevelsDialog(floors, currentFloor, edit, { onManageLevels(false) },
+                { next -> keepView(); onSwitchFloor(next) }, onAddFloor, onSwapFloor, onRenameFloor, onDeleteFloor)
         }
+
+        // 主图内搜索的简版结果靠左，避开右下角聊天浮标。
+        if (searchFailure || searchResults.isNotEmpty() || aiSearching || searched) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 10.dp, end = 64.dp, bottom = 10.dp)
+                    .width(284.dp)
+                    .heightIn(max = 260.dp)
+                    .shadow(4.dp, RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.card.copy(alpha = 0.96f))
+                    .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                    .verticalScroll(rememberScrollState())
+                    .padding(10.dp),
+            ) {
+                ItemSearchResults(searchResults, searchSource, searchFailure, aiSearching, searched, onRetrySearch, onLocateItem)
+            }
+        }
+    }
+}
+
+/** 只有明确适配或视口尺寸、底图改变才重设取景。几何写入后的重读保留视口。 */
+private class PlanCamera {
+    val zoom = mutableFloatStateOf(1f)
+    val x = mutableFloatStateOf(0f)
+    val y = mutableFloatStateOf(0f)
+    var ready = false
+
+    fun snapshot() = FloorPlanViewport(zoom.floatValue, x.floatValue, y.floatValue)
+
+    fun show(view: FloorPlanViewport?) {
+        if (view == null) return
+        zoom.floatValue = view.k
+        x.floatValue = view.tx
+        y.floatValue = view.ty
+        ready = true
+    }
+}
+
+@Composable
+private fun PlanCamera.Restore(
+    store: FloorPlanViews,
+    level: String,
+    size: IntSize,
+    imageReady: Boolean,
+    imageSize: IntSize?,
+    bounds: BBox?,
+    fitKey: Int,
+) {
+    var lastFit by remember(level, store) { mutableIntStateOf(fitKey) }
+    LaunchedEffect(level, store, size, imageReady, imageSize, fitKey) {
+        if (!imageReady || size.width <= 0 || size.height <= 0) return@LaunchedEffect
+        if (lastFit != fitKey) {
+            store.forget(level)
+            lastFit = fitKey
+        }
+        show(store.lookup(level, size.width, size.height, bounds)
+            ?: FloorPlanViewport.fit(size.width, size.height, bounds))
     }
 }
 
@@ -3198,6 +3188,7 @@ private fun FpCanvas(
     edit: Boolean,
     tool: FpTool,
     rooms: List<Room>,
+    drawnRoom: Long?,
     furnitures: List<Furniture>,
     items: List<FloorItem>,
     imageUrl: String?,
@@ -3207,50 +3198,38 @@ private fun FpCanvas(
     rulers: List<PlanRuler>,
     highlightIds: Set<Long>,
     selectedFurnitureId: Long?,
+    lockedFurniture: Set<Long>,
     placement: FpPlacement?,
     fitKey: Int,
     focusItemId: Long?,
     focusRulerId: String?,
     focusSeq: Int,
     floorKey: String,
-    finishPolyKey: Int,
-    floors: List<Int>,
-    currentFloor: Int,
-    searchResults: List<ItemRow>,
-    searchSource: String,
-    searched: Boolean,
-    aiSearching: Boolean,
-    searchFailure: Boolean,
-    onRetrySearch: () -> Unit,
-    onLocateItem: (ItemRow) -> Unit,
-    onToggleEdit: () -> Unit,
-    onSwitchFloor: (Int) -> Unit,
-    onAddFloor: () -> Unit,
-    onSwapFloor: (Int, Int) -> Unit,
-    onRenameFloor: (Int) -> Unit,
-    onDeleteFloor: (Int) -> Unit,
-    onCancelPlacement: () -> Unit,
+    floorViews: FloorPlanViews,
+    sketch: RoomSketch,
+    navigation: PlanNavigation,
     callbacks: FpCanvasCallbacks,
 ) {
     val palette = LocalPalette.current
     val context = LocalContext.current
-    var viewK by remember { mutableFloatStateOf(1f) }
-    var viewTx by remember { mutableFloatStateOf(0f) }
-    var viewTy by remember { mutableFloatStateOf(0f) }
+    val camera = remember(floorKey) { PlanCamera() }
+    var viewK by camera.zoom
+    var viewTx by camera.x
+    var viewTy by camera.y
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var imgLocal by remember { mutableStateOf(imageTransform) }
     var handledFocusSeq by remember { mutableIntStateOf(0) }
     var roomDragPolys by remember { mutableStateOf<Map<Long, List<Pt>>>(emptyMap()) }
     var furnDragMap by remember { mutableStateOf<Map<Long, Furniture>>(emptyMap()) }
     var drawRect by remember { mutableStateOf<Pair<Pt, Pt>?>(null) }
-    var drawPoly by remember { mutableStateOf<List<Pt>>(emptyList()) }
+    val drawPoly = sketch.poly
     var mouseWorld by remember { mutableStateOf<Pt?>(null) }
     var cutStart by remember { mutableStateOf<BoundaryHit?>(null) }
     var glueStart by remember { mutableStateOf<GlueStart?>(null) }
     var calibFirst by remember { mutableStateOf<Pt?>(null) }
     var calibLine by remember { mutableStateOf<Pair<Pt, Pt>?>(null) }
     var rulerFirst by remember { mutableStateOf<Pt?>(null) }
-    var thumbCollapsed by remember { mutableStateOf(false) }
+    var thumbCollapsed by remember { mutableStateOf(true) }
     var snapLine by remember { mutableStateOf<FpSnapLine?>(null) }
     var snapHint by remember { mutableStateOf<String?>(null) }
     var placeDragWorld by remember { mutableStateOf<Pt?>(null) }
@@ -3272,12 +3251,16 @@ private fun FpCanvas(
     }
     val imageReady = imgUrl == null || painterState is AsyncImagePainter.State.Success || painterState is AsyncImagePainter.State.Error
     val floorDesigned = !imageUrl.isNullOrBlank() || rooms.any { parsePoly(it.geometry).size >= 3 }
+    val focusAnchor = remember(items, furnitures, rooms, edit, focusItemId) {
+        if (edit || focusItemId == null) null
+        else items.firstOrNull { it.id == focusItemId }?.let { itemAnchor(it, furnitures, rooms) }
+    }
     val visibleItems = remember(items, furnitures, rooms, edit, highlightIds, selectedFurnitureId) {
         if (edit) {
             emptyList()
         } else {
-            items.filter { it.id in highlightIds || (selectedFurnitureId != null && it.furnitureId == selectedFurnitureId) }
-                .map { absoluteItem(it, furnitures, rooms) }
+            items.filter { it.id in highlightIds || (highlightIds.isEmpty() && selectedFurnitureId != null && it.furnitureId == selectedFurnitureId) }
+                .mapNotNull { absoluteItem(it, furnitures, rooms) }
         }
     }
     val data = FpCanvasData(
@@ -3293,18 +3276,47 @@ private fun FpCanvas(
         rulers = rulers,
         highlightIds = highlightIds,
         selectedFurnitureId = selectedFurnitureId,
+        lockedFurniture = lockedFurniture,
         placement = placement,
         floorDesigned = floorDesigned,
     )
+    val outlines = remember(rooms) { rooms.associate { it.id to parsePoly(it.geometry) } }
+    val latestOutlines = rememberUpdatedState(outlines)
+    val existingOverlaps = remember(outlines) { roomIntersections(outlines) }
+    val latestPins = rememberUpdatedState(visibleItems)
     val latestData = rememberUpdatedState(data)
     val latestCb = rememberUpdatedState(callbacks)
+
+    var targetPicker by remember(floorKey, edit, tool) { mutableStateOf<PlanTouchRequest?>(null) }
+    var chooseBody by remember(floorKey, edit, tool) { mutableStateOf<List<Pair<Long, String>>>(emptyList()) }
+    var chooseCabinet by remember(floorKey, edit, tool) { mutableStateOf<List<Pair<Long, String>>>(emptyList()) }
+    var preferredRoom by remember(floorKey, edit, tool) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(drawnRoom) { if (drawnRoom != null) preferredRoom = drawnRoom }
+    targetPicker?.let { request ->
+        PlanTouchPicker(request, outlines) { targetPicker = null }
+    }
+    if (chooseBody.isNotEmpty()) {
+        ChoiceDialog("选择房间", chooseBody, null, onDismiss = { chooseBody = emptyList() }, onSelect = { id ->
+            if (id != null) {
+                preferredRoom = id
+                latestCb.value.onRenameRoom(id)
+            }
+        })
+    }
+    if (chooseCabinet.isNotEmpty()) {
+        ChoiceDialog("选择家具", chooseCabinet, null, onDismiss = { chooseCabinet = emptyList() }, onSelect = { id ->
+            if (id != null) {
+                latestCb.value.onSelectFurniture(id)
+                if (edit) latestCb.value.onManageFurniture(id) else latestCb.value.onEditFurnitureItems(id)
+            }
+        })
+    }
 
     LaunchedEffect(imageTransform) { imgLocal = imageTransform }
     LaunchedEffect(floorKey) {
         roomDragPolys = emptyMap()
         furnDragMap = emptyMap()
         drawRect = null
-        drawPoly = emptyList()
         mouseWorld = null
         cutStart = null
         glueStart = null
@@ -3316,14 +3328,7 @@ private fun FpCanvas(
         placeDragWorld = null
     }
     var prevTool by remember { mutableStateOf(tool) }
-    var prevFinishKey by remember { mutableIntStateOf(finishPolyKey) }
-    LaunchedEffect(tool, edit, finishPolyKey) {
-        if (finishPolyKey != prevFinishKey) {
-            val pts = drawPoly
-            drawPoly = emptyList()
-            if (pts.size >= 4) latestCb.value.onCreateRoom(pts)
-            prevFinishKey = finishPolyKey
-        }
+    LaunchedEffect(tool, edit) {
         if (tool != prevTool || !edit) {
             cutStart = null
             glueStart = null
@@ -3335,24 +3340,19 @@ private fun FpCanvas(
             snapLine = null
             snapHint = null
             placeDragWorld = null
-            if (tool != FpTool.DrawPoly) drawPoly = emptyList()
             prevTool = tool
         }
     }
     val measured = remember(rooms, furnitures) { FloorPlanBounds.measure(rooms, furnitures) }
     val bounds = measured.withImage(imgSize?.width ?: 0, imgSize?.height ?: 0, imgLocal)
-    fun fitPlan() {
-        val fit = FloorPlanViewport.fit(canvasSize.width, canvasSize.height, bounds) ?: return
-        viewK = fit.k
-        viewTx = fit.tx
-        viewTy = fit.ty
-    }
-    // 当前楼层加载完成后才挂载画布。编辑保存同一层时保留缩放，旋转或底图就绪才重新适配。
-    LaunchedEffect(fitKey, floorKey, canvasSize, imageReady, imgSize) {
-        if (imageReady) fitPlan()
-    }
+    camera.Restore(floorViews, floorKey, canvasSize, imageReady, imgSize, bounds, fitKey)
+    val keepView by rememberUpdatedState<() -> Unit>({
+        if (imageReady && camera.ready) {
+            floorViews.save(floorKey, canvasSize.width, canvasSize.height, bounds, camera.snapshot())
+        }
+    })
     LaunchedEffect(focusSeq, focusItemId, focusRulerId, floorKey, imageReady, canvasSize) {
-        if (focusSeq <= 0 || focusSeq == handledFocusSeq) return@LaunchedEffect
+        if (focusSeq <= 0 || focusSeq == handledFocusSeq || (focusItemId == null && focusRulerId == null)) return@LaunchedEffect
         if (!imageReady || canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
         val w = canvasSize.width.toFloat()
         val h = canvasSize.height.toFloat()
@@ -3363,21 +3363,8 @@ private fun FpCanvas(
         } else if (focusItemId != null) {
             val item = items.firstOrNull { it.id == focusItemId }
             if (item != null) {
-                val abs = absoluteItem(item, furnitures, rooms)
-                if (abs.ax != 0f || abs.ay != 0f) {
-                    target = Offset(abs.ax, abs.ay)
-                } else if (item.furnitureId != null) {
-                    val f = furnitures.firstOrNull { it.id == item.furnitureId }
-                    if (f != null && f.placed()) target = Offset(f.fx() + f.fw() / 2f, f.fy() + f.fh() / 2f)
-                } else {
-                    val rid = item.roomId
-                    val r = rooms.firstOrNull { it.id == rid }
-                    val poly = parsePoly(r?.geometry)
-                    if (poly.size >= 3) {
-                        val bb = polyBBox(poly)
-                        target = Offset(bb.cx, bb.cy)
-                    }
-                }
+                val point = itemAnchor(item, furnitures, rooms)?.point
+                if (point != null) target = Offset(point.x, point.y)
             }
         }
         handledFocusSeq = focusSeq
@@ -3386,15 +3373,26 @@ private fun FpCanvas(
             viewK = nk
             viewTx = w / 2f - target.x * nk
             viewTy = h / 2f - target.y * nk
-        } else {
-            fitPlan()
         }
     }
+
+    // 有底图时保持图纸基色，文字加反色描边。无底图时跟随主题，避免深色模式突然亮屏。
+    val nightPaper = palette.isDark && imageUrl.isNullOrBlank()
+    val paper = if (nightPaper) palette.card else Color(0xFFF6EFE4)
+    val pencil = if (nightPaper) palette.text else Color(0xFF493A2D)
+    val secondary = if (nightPaper) palette.text2 else Color(0xFF675648)
+    val outline = if (nightPaper) paper else Color(0xF5FFFDF8)
+    val wall = if (nightPaper) Color(0xFFD8B493) else Color(0xFF926746)
+    val cabinetLine = if (nightPaper) Color(0xFFA9D7C2) else Color(0xFF407463)
+    val cabinetText = if (nightPaper) Color(0xFFE0FFED) else Color(0xFF193D33)
+    val accent = if (nightPaper) Color(0xFFFFCB73) else Color(0xFFAD5A14)
+    val danger = if (nightPaper) Color(0xFFFF978B) else Color(0xFFA43D2E)
+    val measure = if (nightPaper) Color(0xFF99CEFF) else Color(0xFF255B89)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF6EFE4))
+            .background(paper)
             .onSizeChanged { canvasSize = it }
             .semantics {
                 val viewport = FloorPlanViewport(viewK, viewTx, viewTy)
@@ -3415,8 +3413,7 @@ private fun FpCanvas(
                     fun screenOf(p: Pt): Offset = Offset(p.x * viewK + viewTx, p.y * viewK + viewTy)
                     fun worldOf(s: Offset): Pt = Pt((s.x - viewTx) / viewK, (s.y - viewTy) / viewK)
                     fun currentPolys(): Map<Long, List<Pt>> {
-                        val d0 = latestData.value
-                        val base = d0.rooms.associate { it.id to parsePoly(it.geometry) }
+                        val base = latestOutlines.value
                         if (roomDragPolys.isEmpty()) return base
                         return base + roomDragPolys
                     }
@@ -3475,40 +3472,6 @@ private fun FpCanvas(
                                         bd = d
                                         best = room.id to i
                                     }
-                                }
-                            }
-                        }
-                        return best
-                    }
-                    fun roomLabelAt(screen: Offset, polys: Map<Long, List<Pt>>): Long? {
-                        val th = 20.dp.toPx()
-                        var best: Long? = null
-                        var bd = th
-                        latestData.value.rooms.asReversed().forEach { room ->
-                            val poly = polys[room.id] ?: emptyList()
-                            if (poly.size >= 3 && room.name.isNotBlank()) {
-                                val bb = polyBBox(poly)
-                                val c = screenOf(Pt(bb.cx, bb.cy))
-                                val d = dist(screen, c)
-                                if (d <= bd) {
-                                    bd = d
-                                    best = room.id
-                                }
-                            }
-                        }
-                        return best
-                    }
-                    fun furnLabelAt(screen: Offset, polys: Map<Long, List<Pt>>): Long? {
-                        val th = 20.dp.toPx()
-                        var best: Long? = null
-                        var bd = th
-                        latestData.value.furnitures.asReversed().forEach { f ->
-                            if (f.placed() && f.name.isNotBlank() && f.fw() > 40f && f.fh() > 18f) {
-                                val c = screenOf(Pt(f.fx() + f.fw() / 2f, f.fy() + f.fh() / 2f))
-                                val d = dist(screen, c)
-                                if (d <= bd) {
-                                    bd = d
-                                    best = f.id
                                 }
                             }
                         }
@@ -3588,7 +3551,7 @@ private fun FpCanvas(
                                     if (d.placement != null) {
                                         return FpDrag.Place(world)
                                     }
-                                    d.furnitures.firstOrNull { it.id == d.selectedFurnitureId && it.placed() }?.let { sel ->
+                                    d.furnitures.firstOrNull { it.id == d.selectedFurnitureId && it.id !in d.lockedFurniture && it.placed() }?.let { sel ->
                                         val h = furnHandleAt(downScreen, sel)
                                         if (h != null) return FpDrag.FurnResize(sel.id, h, world, sel)
                                     }
@@ -3598,13 +3561,21 @@ private fun FpCanvas(
                                     edgeMidAt(downScreen, polys)?.let { (rid, ei) ->
                                         startRoomEdge(rid, ei, world, polys)?.let { return it }
                                     }
-                                    val furn = furnitureAtPoint(world, d.furnitures)
+                                    val furnitureHits = furnitureHits(world, d.furnitures)
+                                    val furn = furnitureHits.firstOrNull { it.id == d.selectedFurnitureId } ?: furnitureHits.singleOrNull()
+                                    if (furnitureHits.size > 1 && furn == null) {
+                                        latestCb.value.onToast("请先点按重叠处选择要移动的家具")
+                                        return FpDrag.Pan(viewTx, viewTy, downScreen)
+                                    }
                                     if (furn != null && furn.placed()) {
                                         if (d.selectedFurnitureId != furn.id) latestCb.value.onSelectFurniture(furn.id)
+                                        if (furn.id in d.lockedFurniture) return FpDrag.Pan(viewTx, viewTy, downScreen)
                                         return FpDrag.FurnMove(furn.id, world, furn)
                                     }
-                                    val rid = roomIdAt(world, d.rooms, polys)
+                                    val bodies = d.rooms.filter { pointInPoly(world, polys[it.id].orEmpty()) }
+                                    val rid = bodies.firstOrNull { it.id == preferredRoom }?.id ?: bodies.singleOrNull()?.id
                                     if (rid != null) return startRoomBody(rid, world, polys)
+                                    if (bodies.size > 1) latestCb.value.onToast("请先点按重叠处选择要移动的房间")
                                     return FpDrag.Pan(viewTx, viewTy, downScreen)
                                 }
                                 FpTool.Image -> {
@@ -3673,12 +3644,8 @@ private fun FpCanvas(
                     fun commitRoomPreview(cb: FpCanvasCallbacks) {
                         val map = roomDragPolys
                         if (map.isEmpty()) return
-                        if (map.size > 1) {
-                            cb.onSaveRooms(map.toList())
-                        } else {
-                            val e = map.entries.first()
-                            cb.onSaveRoom(e.key, e.value)
-                        }
+                        val source = map.entries.first()
+                        cb.onSaveRoom(source.key, source.value)
                         roomDragPolys = emptyMap()
                     }
 
@@ -3724,9 +3691,9 @@ private fun FpCanvas(
                                     val y1 = min(rect.first.y, rect.second.y)
                                     val x2 = max(rect.first.x, rect.second.x)
                                     val y2 = max(rect.first.y, rect.second.y)
-                                    if (x2 - x1 > 10f && y2 - y1 > 10f) {
+                                    if (x2 - x1 > .01f && y2 - y1 > .01f) {
                                         cb.onCreateRoom(listOf(Pt(x1, y1), Pt(x2, y1), Pt(x2, y2), Pt(x1, y2)))
-                                    }
+                                    } else cb.onToast("矩形边过短，请重新点选")
                                 }
                             }
                             else -> Unit
@@ -3743,14 +3710,34 @@ private fun FpCanvas(
                             snapLine = null
                             snapHint = null
                         }
+                        fun chooseStack(): Boolean {
+                            val hits = furnitureHits(world, d.furnitures)
+                            if (hits.size < 2) return false
+                            chooseCabinet = hits.map { f ->
+                                val room = d.rooms.firstOrNull { it.id == f.roomId }
+                                f.id to listOfNotNull(f.name, room?.name, f.note?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                            }
+                            return true
+                        }
                         if (!d.edit) {
-                            if (isDouble) {
-                                val furn = furnitureAtPoint(world, d.furnitures)
-                                if (furn != null) {
-                                    val next = if (d.selectedFurnitureId == furn.id) null else furn.id
-                                    cb.onSelectFurniture(next)
+                            if (latestPins.value.isNotEmpty()) {
+                                val group = nearbyPins(latestPins.value, 26.dp.toPx() / viewK)
+                                    .minByOrNull { dist(screenOf(it.first().point), pos) }
+                                val pin = group?.firstOrNull()
+                                val cabinet = pin?.item?.furnitureId
+                                if (pin != null && cabinet != null &&
+                                    dist(screenOf(pin.point), pos) <= 21.dp.toPx()
+                                ) {
+                                    cb.onOpenPins(cabinet, group.mapTo(mutableSetOf()) { it.item.id })
+                                    return
                                 }
                             }
+                            if (chooseStack()) return
+                            val hit = furnitureAtPoint(world, d.furnitures)
+                            if (hit != null) {
+                                cb.onSelectFurniture(hit.id)
+                                cb.onEditFurnitureItems(hit.id)
+                            } else cb.onSelectFurniture(null)
                             return
                         }
                         when (d.tool) {
@@ -3759,80 +3746,101 @@ private fun FpCanvas(
                                     cb.onPlace(world, roomIdAt(world, d.rooms, polys))
                                     return
                                 }
+                                if (chooseStack()) return
                                 val furn = furnitureAtPoint(world, d.furnitures)
-                                if (isDouble) {
-                                    if (furn != null) {
-                                        cb.onEditFurnitureItems(furn.id)
-                                        return
-                                    }
-                                    val vh = vertexAt(pos, polys)
-                                    if (vh != null) {
-                                        val poly = polys[vh.first] ?: emptyList()
-                                        if (poly.size > 4) {
-                                            val np = poly.toMutableList().also { it.removeAt(vh.second) }
-                                            cb.onSaveRoom(vh.first, np)
-                                            return
+                                val corner = vertexAt(pos, polys)
+                                val radius = 18.dp.toPx() / viewK
+                                val near = nearPlanTargets(world, d.rooms, polys, radius, selecting = true)
+                                if (furn == null && near.size > 1) {
+                                    targetPicker = PlanTouchRequest(world, radius, near, drawing = false) { option ->
+                                        if (option != null) {
+                                            preferredRoom = option.roomId
+                                            if (option.vertex) cb.onCorner(option.roomId, option.index)
+                                            else cb.onEditEdge(option.roomId, option.index)
                                         }
                                     }
-                                    val em = edgeMidAt(pos, polys)
-                                    if (em != null) {
-                                        cb.onEditEdge(em.first, em.second)
-                                        return
+                                    return
+                                }
+                                val edge = dimLabelAt(pos, polys) ?: edgeMidAt(pos, polys)
+                                when {
+                                    edge != null -> cb.onEditEdge(edge.first, edge.second)
+                                    furn != null -> {
+                                        cb.onSelectFurniture(furn.id)
+                                        if (isDouble) cb.onEditFurnitureItems(furn.id)
+                                        else cb.onManageFurniture(furn.id)
                                     }
-                                    val dl = dimLabelAt(pos, polys)
-                                    if (dl != null) cb.onEditEdge(dl.first, dl.second)
-                                    return
-                                }
-                                val rl = roomLabelAt(pos, polys)
-                                if (rl != null) {
-                                    cb.onRenameRoom(rl)
-                                    return
-                                }
-                                val fl = furnLabelAt(pos, polys)
-                                if (fl != null) {
-                                    cb.onRenameFurniture(fl)
-                                    return
-                                }
-                                val dl = dimLabelAt(pos, polys)
-                                if (dl != null) {
-                                    cb.onEditEdge(dl.first, dl.second)
-                                    return
-                                }
-                                if (vertexAt(pos, polys) != null || edgeMidAt(pos, polys) != null) return
-                                if (furn != null) {
-                                    if (d.selectedFurnitureId != furn.id) cb.onSelectFurniture(furn.id)
-                                    return
-                                }
-                                val bh = detectBoundary(d.rooms, world, th, polys = polys)
-                                if (bh != null && bh.kind == "edge") {
-                                    val poly = polys[bh.roomId] ?: return
-                                    if (poly.size >= 2) {
-                                        val np = poly.toMutableList().also { it.add(bh.index + 1, bh.point) }
-                                        cb.onSaveRoom(bh.roomId, np)
+                                    corner != null -> cb.onCorner(corner.first, corner.second)
+                                    else -> {
+                                        val hit = detectBoundary(d.rooms, world, th, polys = polys)
+                                        if (hit != null && hit.kind == "edge") cb.onEditEdge(hit.roomId, hit.index)
+                                        else {
+                                            cb.onSelectFurniture(null)
+                                            val hits = d.rooms.filter { pointInPoly(world, polys[it.id].orEmpty()) }
+                                            preferredRoom = hits.singleOrNull()?.id
+                                            when {
+                                                hits.size > 1 -> chooseBody = hits.map { it.id to it.name }
+                                                hits.size == 1 -> cb.onRenameRoom(hits.first().id)
+                                            }
+                                        }
                                     }
                                 }
                                 return
                             }
-                            FpTool.DrawPoly -> {
-                                if (isDouble) {
-                                    val pts = drawPoly.toMutableList()
-                                    if (pts.size >= 2) {
-                                        val a = pts[pts.size - 1]
-                                        val b = pts[pts.size - 2]
-                                        if (hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble()) < 12.dp.toPx() / viewK) {
-                                            pts.removeAt(pts.lastIndex)
-                                        }
-                                    }
-                                    drawPoly = emptyList()
-                                    snapLine = null
-                                    snapHint = null
-                                    if (pts.size >= 4) cb.onCreateRoom(pts)
-                                } else {
-                                    val info = fpSnapAddPoint(world, d.rooms, d.furnitures, polys, 8.dp.toPx() / viewK)
-                                    snapLine = info.line
-                                    snapHint = info.label?.let { "吸附：$it" }
-                                    drawPoly = drawPoly + info.point
+                            FpTool.DrawRect, FpTool.DrawPoly -> {
+                                val pts = sketch.poly
+                                val threshold = 18.dp.toPx() / viewK
+                                if (d.tool == FpTool.DrawPoly && pts.size >= 3 &&
+                                    (isDouble || samePt(world, pts.first(), threshold))
+                                ) {
+                                    cb.onCreateRoom(pts)
+                                    return
                                 }
+
+                                fun accept(p: Pt) {
+                                    if (d.tool == FpTool.DrawPoly) {
+                                        sketch.add(p)
+                                        return
+                                    }
+                                    val start = sketch.first
+                                    if (start == null) sketch.first = p
+                                    else {
+                                        val x1 = min(p.x, start.x)
+                                        val y1 = min(p.y, start.y)
+                                        val x2 = max(p.x, start.x)
+                                        val y2 = max(p.y, start.y)
+                                        if (x2-x1 <= .01f || y2-y1 <= .01f) cb.onToast("请重新点选对角")
+                                        else cb.onCreateRoom(listOf(Pt(x1,y1),Pt(x2,y1),Pt(x2,y2),Pt(x1,y2)))
+                                    }
+                                }
+
+                                snapLine = null
+                                snapHint = null
+                                if (!sketch.snap) {
+                                    accept(world)
+                                    return
+                                }
+                                val near = nearPlanTargets(world, d.rooms, polys, threshold, selecting = false)
+                                if (near.size > 1) {
+                                    targetPicker = PlanTouchRequest(world, threshold, near, drawing = true) { option ->
+                                        snapLine = option?.let { FpSnapLine(world, it.point) }
+                                        snapHint = option?.let { "吸附至 ${it.label}" }
+                                        accept(option?.point ?: world)
+                                    }
+                                    return
+                                }
+                                val info = fpSnapAddPoint(world, d.rooms, d.furnitures, polys, threshold)
+                                var p = info.point
+                                if (d.tool == FpTool.DrawPoly && pts.isNotEmpty() && info.label == null) {
+                                    val last = pts.last()
+                                    p = when {
+                                        abs(last.x-p.x) < threshold -> Pt(last.x, p.y)
+                                        abs(last.y-p.y) < threshold -> Pt(p.x, last.y)
+                                        else -> p
+                                    }
+                                }
+                                snapLine = info.line
+                                snapHint = info.label?.let { "吸附至 $it" }
+                                accept(p)
                                 return
                             }
                             FpTool.Cut -> {
@@ -3974,6 +3982,8 @@ private fun FpCanvas(
                             }
                             if (pressedCount >= 2) {
                                 multi = true
+                                lastTapAt = 0L
+                                imgLocal = imageTransform
                                 roomDragPolys = emptyMap()
                                 furnDragMap = emptyMap()
                                 drawRect = null
@@ -4020,7 +4030,7 @@ private fun FpCanvas(
                                             var dy = world.y - dr.startWorld.y
                                             var label: String? = null
                                             var line: FpSnapLine? = null
-                                            val basePolys = d.rooms.associate { it.id to parsePoly(it.geometry) }
+                                            val basePolys = latestOutlines.value
                                             val others = mutableListOf<Pt>()
                                             d.rooms.forEach { r ->
                                                 if (r.id != dr.roomId) (basePolys[r.id] ?: emptyList()).forEach { others.add(it) }
@@ -4098,13 +4108,8 @@ private fun FpCanvas(
                                             snapLine = line
                                             snapHint = label?.let { "吸附：$it" }
                                             val np = Pt(vx, vy)
-                                            val outMap = linkedMapOf<Long, List<Pt>>()
-                                            dr.linked.groupBy({ it.first }, { it.second }).forEach { (rid, indices) ->
-                                                val poly = dr.origPolys[rid] ?: return@forEach
-                                                val idxSet = indices.toSet()
-                                                outMap[rid] = poly.mapIndexed { i, p -> if (i in idxSet) np else p }
-                                            }
-                                            roomDragPolys = outMap
+                                            val source = moveCorner(dr.origPolys.getValue(dr.roomId), dr.index, np)
+                                            roomDragPolys = planChange(dr.origPolys, dr.roomId, source, dragging = true).changes
                                         }
                                         is FpDrag.RoomEdge -> {
                                             var dx = world.x - dr.startWorld.x
@@ -4133,8 +4138,8 @@ private fun FpCanvas(
                                             var na = Pt(dr.startA.x + dx, dr.startA.y + dy)
                                             var nb = Pt(dr.startB.x + dx, dr.startB.y + dy)
                                             if (len > 0.001f) {
-                                                val nearH = abs(dr.startB.y - dr.startA.y) / len < 0.25f
-                                                val nearV = abs(dr.startB.x - dr.startA.x) / len < 0.25f
+                                                val nearH = abs(dr.startB.y - dr.startA.y) / len < .00001f
+                                                val nearV = abs(dr.startB.x - dr.startA.x) / len < .00001f
                                                 val straightTh = 8.dp.toPx() / viewK
                                                 val alignTh = 6.dp.toPx() / viewK
                                                 if (nearH) {
@@ -4173,24 +4178,17 @@ private fun FpCanvas(
                                             }
                                             snapLine = line
                                             snapHint = label?.let { "吸附：$it" }
-                                            val deltaA = Pt(na.x - dr.startA.x, na.y - dr.startA.y)
-                                            val deltaB = Pt(nb.x - dr.startB.x, nb.y - dr.startB.y)
-                                            val outMap = linkedMapOf<Long, List<Pt>>()
-                                            dr.origPolys.forEach { (rid, poly) ->
-                                                var changed = false
-                                                val out = poly.mapIndexed { i, p ->
-                                                    val la = samePt(p, dr.startA, 0.6f)
-                                                    val lb = samePt(p, dr.startB, 0.6f)
-                                                    if (la || lb) {
-                                                        changed = true
-                                                        if (la) Pt(p.x + deltaA.x, p.y + deltaA.y) else Pt(p.x + deltaB.x, p.y + deltaB.y)
-                                                    } else {
-                                                        p
-                                                    }
-                                                }
-                                                if (changed) outMap[rid] = out
+                                            if (len > .001f) {
+                                                val nx = (dr.startA.y - dr.startB.y)/len
+                                                val ny = (dr.startB.x - dr.startA.x)/len
+                                                val distance = (na.x-dr.startA.x)*nx + (na.y-dr.startA.y)*ny
+                                                na = Pt(dr.startA.x+nx*distance, dr.startA.y+ny*distance)
+                                                nb = Pt(dr.startB.x+nx*distance, dr.startB.y+ny*distance)
                                             }
-                                            roomDragPolys = outMap
+                                            val source = dr.origPolys.getValue(dr.roomId).toMutableList()
+                                            source[dr.startIdx] = na
+                                            source[dr.endIdx] = nb
+                                            roomDragPolys = planChange(dr.origPolys, dr.roomId, source, dragging = true).changes
                                         }
                                         is FpDrag.FurnMove -> {
                                             val nx = dr.startFurn.fx() + (world.x - dr.startWorld.x)
@@ -4305,6 +4303,7 @@ private fun FpCanvas(
                                 active = false
                             }
                         }
+                        if (multi || moved && drag is FpDrag.Pan) keepView()
                         mouseWorld = null
                     }
                 },
@@ -4318,9 +4317,41 @@ private fun FpCanvas(
             val dash5 = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()), 0f)
             val dash3 = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.6.dp.toPx()), 0f)
 
-            val basePolys = rooms.associate { it.id to parsePoly(it.geometry) }
-            val effPolys = rooms.associate { it.id to (roomDragPolys[it.id] ?: basePolys[it.id] ?: emptyList()) }
+            val effPolys = if (roomDragPolys.isEmpty()) outlines else outlines + roomDragPolys
             val effFurns = furnitures.map { furnDragMap[it.id] ?: it }
+            val focusedPin = visibleItems.firstOrNull { it.item.id in highlightIds }
+            val focusedBox = focusedPin?.item?.furnitureId?.let { id -> effFurns.find { it.id == id } }
+            val titleFont = 12.sp.toPx()
+            val title = fitCaption(focusedPin?.item?.name.orEmpty(), size.width * .75f, titleFont)
+            val titleWidth = titleFont * title.codePointCount(0, title.length) + 10.dp.toPx()
+            val titleCenter = focusedPin?.let { pin ->
+                val pt = w2s(pin.point)
+                val top = focusedBox?.let { it.fy() * k + ty }
+                val bottom = focusedBox?.let { (it.fy() + it.fh()) * k + ty }
+                val half = min(titleWidth / 2, size.width * .49f)
+                Offset(pt.x.coerceIn(half, size.width - half),
+                    pinTitleY(pt.y, top, bottom, 13.dp.toPx(), titleFont, size.height))
+            }
+            val occupied = effFurns.filter(Furniture::placed).toMutableList()
+            if (titleCenter != null && focusAnchor != null) {
+                val left = (titleCenter.x - tx - titleWidth / 2) / k
+                val top = (titleCenter.y - ty - titleFont) / k
+                occupied.add(Furniture(roomId = focusAnchor.room, x = left.toDouble(), y = top.toDouble(),
+                    w = (titleWidth / k).toDouble(), h = (2 * titleFont / k).toDouble()))
+                val radius = 15.dp.toPx() / k
+                occupied.add(Furniture(roomId = focusAnchor.room, x = (focusAnchor.point.x - radius).toDouble(),
+                    y = (focusAnchor.point.y - radius).toDouble(), w = radius * 2.0, h = radius * 2.0))
+            }
+            // 房间重叠时还需避开相邻房间的家具、已绘制的房名和墙长标注。
+            if (edit) for (poly in effPolys.values) for (i in poly.indices) {
+                val a = poly[i]
+                val b = poly[(i + 1) % poly.size]
+                val width = 46.dp.toPx()/k
+                val height = 37.dp.toPx()/k
+                occupied.add(Furniture(x = ((a.x + b.x - width)/2).toDouble(),
+                    y = ((a.y+b.y)/2 - height*.75f).toDouble(), w = width.toDouble(), h = height.toDouble()))
+            }
+            val pinsByFurniture = visibleItems.groupBy { it.item.furnitureId }
 
             // 1. 编辑态点阵网格
             if (edit) {
@@ -4364,24 +4395,9 @@ private fun FpCanvas(
             }
 
             // 3. 房间
-            val highlightedRoomIds = buildSet {
-                items.filter { it.id in highlightIds }.forEach { it ->
-                    val f = it.furnitureId?.let { fid -> furnitures.firstOrNull { f2 -> f2.id == fid } }
-                    val rid = f?.roomId ?: it.roomId
-                    if (rid != null) add(rid)
-                }
-            }
-            val overlapIds = mutableSetOf<Long>()
-            rooms.forEach { room ->
-                val poly = effPolys[room.id] ?: emptyList()
-                if (poly.size >= 3) {
-                    val others = rooms.filter { it.id != room.id }.mapNotNull { o ->
-                        val op = effPolys[o.id] ?: emptyList()
-                        if (op.size >= 3) o.id to op else null
-                    }
-                    if (polysOverlap(poly, others)) overlapIds.add(room.id)
-                }
-            }
+            val highlightedRoomIds = setOfNotNull(focusAnchor?.takeIf { it.level == "room" }?.room)
+            val highlightedFurnitureIds = setOfNotNull(focusAnchor?.takeIf { it.level == "furniture" }?.furniture)
+            val overlapIds = if (roomDragPolys.isEmpty()) existingOverlaps else roomIntersections(effPolys)
             rooms.forEach { room ->
                 val poly = effPolys[room.id] ?: emptyList()
                 if (poly.size >= 3) {
@@ -4392,26 +4408,49 @@ private fun FpCanvas(
                         close()
                     }
                     val overlap = room.id in overlapIds
+                    val focused = room.id in highlightedRoomIds || (edit && room.id == preferredRoom && selectedFurnitureId == null)
                     val fill = when {
-                        overlap -> Color(0x29B96058)
-                        room.id in highlightedRoomIds -> Color(0x47B88C6E)
-                        else -> Color(0x24B88C6E)
+                        overlap -> danger.copy(alpha = .14f)
+                        focused -> accent.copy(alpha = .19f)
+                        else -> wall.copy(alpha = if (nightPaper) .09f else .065f)
+                    }
+                    val colour = when {
+                        overlap -> danger
+                        focused -> accent
+                        else -> wall
+                    }
+                    val weight = when {
+                        focused || overlap -> 2.5.dp
+                        edit -> 1.8.dp
+                        else -> 1.25.dp
                     }
                     drawPath(path, fill)
-                    if (edit) {
-                        drawPath(
-                            path,
-                            if (overlap) Color(0xFFB04A3A) else Color(0xA6B88C6E),
-                            style = Stroke(width = if (overlap) 2.5.dp.toPx() else 2.dp.toPx()),
-                        )
-                    }
+                    drawPath(path, colour, style = Stroke(width = weight.toPx()))
                     if (room.name.isNotBlank()) {
                         val bb = polyBBox(poly)
-                        val c = w2s(Pt(bb.cx, bb.cy))
-                        drawFpText(room.name, c.x, c.y - 6.dp.toPx(), Color(0xFF5C4C3D), 13.sp.toPx(), bold = true)
+                        val blocks = occupied.filter { it.fx() < bb.maxX && it.fx()+it.fw() > bb.minX &&
+                            it.fy() < bb.maxY && it.fy()+it.fh() > bb.minY }
+                        val font = 13.sp.toPx()
+                        val sub = 10.sp.toPx()
+                        val name = fitCaption(room.name, bb.w * k - 14.dp.toPx(), font)
                         val sc = if (scale > 0.0) scale.toFloat() else 100f
-                        val area = fmtArea(polyArea(poly) / (sc * sc))
-                        drawFpText("$area m²", c.x, c.y + 10.dp.toPx() + 10.sp.toPx(), Color(0xFFA89A8A), 11.sp.toPx())
+                        val area = fmtArea(polyArea(poly) / (sc * sc)) + " m²"
+                        val width = font * name.codePointCount(0, name.length) + 10.dp.toPx()
+                        val fullWidth = max(width, area.length * sub * .65f + 10.dp.toPx())
+                        val both = captionPoint(poly, blocks, fullWidth / k, (font + sub + 12.dp.toPx()) / k)
+                        val label = both ?: captionPoint(poly, blocks, width / k, (font + 8.dp.toPx()) / k)
+                        if (label != null && name.isNotEmpty()) {
+                            val dx = (if (both == null) width else fullWidth) / k
+                            val dy = (if (both == null) font+8.dp.toPx() else font+sub+12.dp.toPx()) / k
+                            occupied.add(Furniture(x = (label.x-dx/2).toDouble(), y = (label.y-dy/2).toDouble(),
+                                w = dx.toDouble(), h = dy.toDouble()))
+                            val c = w2s(label)
+                            val baseline = c.y + if (both == null) font * .35f else -2.dp.toPx()
+                            drawFpText(name, c.x, baseline, pencil, font, bold = true,
+                                strokeColor = outline, strokeWidth = 2.dp.toPx())
+                            if (both != null) drawFpText(area, c.x, baseline + sub + 5.dp.toPx(), secondary, sub,
+                                strokeColor = outline, strokeWidth = 2.dp.toPx())
+                        }
                     }
                 }
             }
@@ -4428,16 +4467,25 @@ private fun FpCanvas(
                 val sz = Size(w * k, h * k)
                 val cr = CornerRadius(3.dp.toPx(), 3.dp.toPx())
                 val selected = edit && selectedFurnitureId == f.id
-                drawRoundRect(Color(0x47609080), topLeft = tl, size = sz, cornerRadius = cr)
-                if (edit) {
-                    drawRoundRect(Color(0xFF4F806F), topLeft = tl, size = sz, cornerRadius = cr, style = Stroke(width = 1.6.dp.toPx()))
+                val located = f.id in highlightedFurnitureIds
+                val colour = if (located) accent else cabinetLine
+                drawRoundRect(colour.copy(alpha = if (located) .24f else .16f), topLeft = tl, size = sz, cornerRadius = cr)
+                val width = when {
+                    located || selected -> 2.4.dp
+                    edit -> 1.5.dp
+                    else -> .85.dp
                 }
-                if (w > 40f && h > 18f && f.name.isNotBlank()) {
-                    val c = w2s(Pt(x + w / 2f, y + h / 2f))
-                    val fontPx = 11f * k
-                    drawFpText(f.name, c.x, c.y + fontPx * 0.35f, Color(0xFF2F5A4C), fontPx)
+                drawRoundRect(colour, topLeft = tl, size = sz, cornerRadius = cr, style = Stroke(width = width.toPx()))
+                val fontPx = 10.sp.toPx()
+                if (sz.height >= fontPx + 4.dp.toPx() && f.name.isNotBlank()) {
+                    val text = fitCaption(f.name, sz.width - 6.dp.toPx(), fontPx)
+                    val rows = pinsByFurniture[f.id].orEmpty().map { (it.point.y - y) * k }
+                    val row = cabinetCaptionY(sz.height, fontPx, rows, 13.dp.toPx())
+                    if (text.isNotEmpty() && row != null) {
+                        drawFpText(text, tl.x + sz.width / 2, tl.y + row + fontPx * .35f, cabinetText, fontPx)
+                    }
                 }
-                if (selected) {
+                if (selected && f.id !in lockedFurniture) {
                     val handlePts = listOf(
                         "nw" to Pt(x, y),
                         "ne" to Pt(x + w, y),
@@ -4474,29 +4522,21 @@ private fun FpCanvas(
 
             // 5. 物品点(仅查看模式)
             if (!edit) {
-                visibleItems.forEach { abs ->
-                    val c = w2s(Pt(abs.ax, abs.ay))
-                    val hit = abs.item.id in highlightIds
-                    val r = 6f * k
-                    if (hit) {
-                        drawCircle(Color(0x33E0A030), radius = r * 2.4f, center = c)
-                        drawCircle(Color(0xFFE0A030), radius = r, center = c, style = Stroke(width = 2f * k))
-                    }
-                    drawCircle(if (hit) Color(0xFFE0A030) else Color(0xFFB04A3A), radius = r, center = c)
-                    drawCircle(Color.White, radius = r, center = c, style = Stroke(width = 2f * k))
-                    if (abs.item.name.isNotBlank()) {
-                        val fontPx = 10f * k
-                        drawFpText(
-                            text = abs.item.name,
-                            x = c.x,
-                            y = c.y - 11f * k,
-                            color = Color(0xFF5C4C3D),
-                            sizePx = fontPx,
-                            bold = hit,
-                            strokeColor = Color(0xD9FFFDF8),
-                            strokeWidth = (if (hit) 4f else 3f) * k,
-                            align = Paint.Align.CENTER,
-                        )
+                nearbyPins(visibleItems, 26.dp.toPx() / k).forEach { group ->
+                    val pin = group.first()
+                    val c = w2s(pin.point)
+                    val hit = pin.item.id in highlightIds
+                    val count = group.size
+                    val radius = if (count > 1) 13.dp.toPx() else if (hit) 8.dp.toPx() else 6.dp.toPx()
+                    if (hit) drawCircle(accent.copy(alpha = .24f), radius = radius * 2.2f, center = c)
+                    drawCircle(if (hit) accent else Color(0xFF9B4331), radius = radius, center = c)
+                    drawCircle(outline, radius = radius, center = c, style = Stroke(width = 1.8.dp.toPx()))
+                    if (count > 1) {
+                        val font = min(11.sp.toPx(), radius * .9f)
+                        drawFpText(if (count > 99) "99+" else count.toString(), c.x, c.y + font * .35f, Color.White, font, bold = true)
+                    } else if (hit && titleCenter != null && title.isNotEmpty()) {
+                        drawFpText(title, titleCenter.x, titleCenter.y + titleFont * .35f, pencil, titleFont, bold = true,
+                            strokeColor = outline, strokeWidth = 3.dp.toPx())
                     }
                 }
             }
@@ -4522,7 +4562,7 @@ private fun FpCanvas(
                                 cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
                             )
                             drawRoundRect(
-                                if (isGlue) Color(0xFF6B9B6B) else Color(0xFFB88C6E),
+                                if (isGlue) cabinetLine else wall,
                                 topLeft = Offset(mid.x - hs / 2f, mid.y - hs / 2f),
                                 size = Size(hs, hs),
                                 cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
@@ -4534,9 +4574,9 @@ private fun FpCanvas(
                                     text = edgeLenM(scale, a, b),
                                     x = mid.x,
                                     y = mid.y - 9.dp.toPx(),
-                                    color = Color(0xFF6B9B6B),
+                                    color = cabinetLine,
                                     sizePx = 10.sp.toPx(),
-                                    strokeColor = Color(0xD9F6EFE4),
+                                    strokeColor = outline,
                                     strokeWidth = 3.dp.toPx(),
                                 )
                             }
@@ -4544,7 +4584,7 @@ private fun FpCanvas(
                             val cutAt = cutStart?.let { it.roomId == room.id && ((it.kind == "vertex" && it.index == i) || (it.kind == "edge" && (it.index == i || it.index == (i - 1 + poly.size) % poly.size))) } == true
                             drawCircle(Color.White, radius = 7.dp.toPx(), center = aS)
                             drawCircle(
-                                if (cutAt) Color(0xFFB04A3A) else Color(0xFFB88C6E),
+                                if (cutAt) Color(0xFFB04A3A) else wall,
                                 radius = 7.dp.toPx(),
                                 center = aS,
                                 style = Stroke(width = 1.8.dp.toPx()),
@@ -4586,14 +4626,14 @@ private fun FpCanvas(
             rulers.forEach { r ->
                 val aS = w2s(Pt(r.a.x, r.a.y))
                 val bS = w2s(Pt(r.b.x, r.b.y))
-                drawLine(Color(0xFF4A8FC2), aS, bS, strokeWidth = 1.5.dp.toPx(), pathEffect = dash5)
+                drawLine(measure, aS, bS, strokeWidth = 1.5.dp.toPx(), pathEffect = dash5)
                 listOf(aS, bS).forEach { c ->
                     drawCircle(Color.White, radius = 5.dp.toPx(), center = c)
-                    drawCircle(Color(0xFF4A8FC2), radius = 5.dp.toPx(), center = c, style = Stroke(width = 1.5.dp.toPx()))
+                    drawCircle(measure, radius = 5.dp.toPx(), center = c, style = Stroke(width = 1.5.dp.toPx()))
                 }
                 val mid = Offset((aS.x + bS.x) / 2f, (aS.y + bS.y) / 2f)
                 val px = hypot((r.b.x - r.a.x).toDouble(), (r.b.y - r.a.y).toDouble()).toFloat()
-                drawFpText(fmtRulerM(px, scale), mid.x, mid.y - 6.dp.toPx(), Color(0xFF4A8FC2), 11.sp.toPx(), bold = true, strokeColor = Color(0xE6FFFDF8), strokeWidth = 3.dp.toPx())
+                drawFpText(fmtRulerM(px, scale), mid.x, mid.y - 6.dp.toPx(), measure, 11.sp.toPx(), bold = true, strokeColor = outline, strokeWidth = 3.dp.toPx())
                 if (edit && tool == FpTool.Ruler) {
                     // 画布上点选已保存尺子的删除徽标
                     val bc = Offset(mid.x, mid.y + 12.dp.toPx())
@@ -4609,10 +4649,10 @@ private fun FpCanvas(
                 rulerFirst?.let { first ->
                     val aS = w2s(first)
                     drawCircle(Color.White, radius = 5.dp.toPx(), center = aS)
-                    drawCircle(Color(0xFF4A8FC2), radius = 5.dp.toPx(), center = aS, style = Stroke(width = 1.5.dp.toPx()))
+                    drawCircle(measure, radius = 5.dp.toPx(), center = aS, style = Stroke(width = 1.5.dp.toPx()))
                     mouseWorld?.let { mw ->
                         val bS = w2s(mw)
-                        drawLine(Color(0xFF4A8FC2), aS, bS, strokeWidth = 1.5.dp.toPx(), pathEffect = dash5)
+                        drawLine(measure, aS, bS, strokeWidth = 1.5.dp.toPx(), pathEffect = dash5)
                     }
                 }
             }
@@ -4621,25 +4661,25 @@ private fun FpCanvas(
             if (edit && tool == FpTool.Calibrate) {
                 calibFirst?.let { first ->
                     val aS = w2s(first)
-                    drawCircle(Color(0xFFE0A030), radius = 5.dp.toPx(), center = aS)
+                    drawCircle(accent, radius = 5.dp.toPx(), center = aS)
                     drawCircle(Color.White, radius = 5.dp.toPx(), center = aS, style = Stroke(width = 1.5.dp.toPx()))
                     mouseWorld?.let { mw ->
                         val bS = w2s(mw)
-                        drawLine(Color(0xFFE0A030), aS, bS, strokeWidth = 1.5.dp.toPx(), pathEffect = dash5)
+                        drawLine(accent, aS, bS, strokeWidth = 1.5.dp.toPx(), pathEffect = dash5)
                     }
                 }
                 calibLine?.let { line ->
                     val aS = w2s(line.first)
                     val bS = w2s(line.second)
-                    drawLine(Color(0xFFE0A030), aS, bS, strokeWidth = 1.5.dp.toPx(), pathEffect = dash5)
+                    drawLine(accent, aS, bS, strokeWidth = 1.5.dp.toPx(), pathEffect = dash5)
                     listOf(aS, bS).forEach { c ->
-                        drawCircle(Color(0xFFE0A030), radius = 5.dp.toPx(), center = c)
+                        drawCircle(accent, radius = 5.dp.toPx(), center = c)
                         drawCircle(Color.White, radius = 5.dp.toPx(), center = c, style = Stroke(width = 2.dp.toPx()))
                     }
                     val px = hypot((line.second.x - line.first.x).toDouble(), (line.second.y - line.first.y).toDouble()).toFloat()
                     val mid = Offset((aS.x + bS.x) / 2f, (aS.y + bS.y) / 2f)
                     val sc = if (scale > 0.0) scale.toFloat() else 100f
-                    drawFpText(fmtMeters(px / sc) + " m", mid.x, mid.y - 8.dp.toPx(), Color(0xFFE0A030), 11.sp.toPx(), bold = true, strokeColor = Color(0xE6FFFDF8), strokeWidth = 3.dp.toPx())
+                    drawFpText(fmtMeters(px / sc) + " m", mid.x, mid.y - 8.dp.toPx(), accent, 11.sp.toPx(), bold = true, strokeColor = outline, strokeWidth = 3.dp.toPx())
                 }
             }
 
@@ -4657,17 +4697,18 @@ private fun FpCanvas(
             if (edit && tool == FpTool.Glue) {
                 glueStart?.let { g ->
                     val aS = w2s(g.from)
-                    drawCircle(Color(0xFF6B9B6B), radius = 5.dp.toPx(), center = aS)
+                    drawCircle(cabinetLine, radius = 5.dp.toPx(), center = aS)
                     drawCircle(Color.White, radius = 5.dp.toPx(), center = aS, style = Stroke(width = 1.5.dp.toPx()))
                     mouseWorld?.let { mw ->
-                        drawLine(Color(0xFF6B9B6B), aS, w2s(mw), strokeWidth = 2.dp.toPx(), pathEffect = dash5)
+                        drawLine(cabinetLine, aS, w2s(mw), strokeWidth = 2.dp.toPx(), pathEffect = dash5)
                     }
                 }
             }
 
-            // 11. 绘制预览
+            // 11. 即使手指离开也保留草稿和错误边
             if (edit) {
-                mouseWorld?.let { mw ->
+                sketch.first?.let { drawCircle(palette.brand, 6.dp.toPx(), w2s(it)) }
+                (mouseWorld ?: drawPoly.lastOrNull())?.let { mw ->
                     if (tool == FpTool.DrawRect) {
                         val start = drawRect?.first
                         if (start != null) {
@@ -4691,6 +4732,9 @@ private fun FpCanvas(
                             // 仅填充预览外框时保持简单:不额外闭合不规则形状,Web 预览同样只画折线
                         }
                         drawPath(path, palette.brand, style = Stroke(width = 2.dp.toPx(), pathEffect = dash6))
+                        sketch.invalid?.let { i ->
+                            if (i in drawPoly.indices) drawLine(Color(0xFFB3432C), w2s(drawPoly[i]), w2s(drawPoly[(i+1)%drawPoly.size]), 3.dp.toPx())
+                        }
                         drawPoly.forEach { p ->
                             val sp = w2s(p)
                             drawCircle(Color.White, radius = 4.dp.toPx(), center = sp)
@@ -4703,25 +4747,50 @@ private fun FpCanvas(
             // 12. 摆放拖拽预览
             if (edit && placement != null) {
                 val ghostCenter = placeDragWorld
-                if (ghostCenter != null) {
-                    val f = placement.furniture
-                    val preset = placement.type?.let { t -> FURN_PRESETS.firstOrNull { it.type == t } }
-                    val gw = if (f != null) 200f else (preset?.w ?: 100f)
-                    val gh = if (f != null) 100f else (preset?.h ?: 100f)
-                    val inside = rooms.any { r ->
-                        val poly = effPolys[r.id] ?: emptyList()
-                        poly.size >= 3 && pointInPoly(ghostCenter, poly)
+                if (ghostCenter != null && placement.template != null) {
+                    val path = Path()
+                    placement.template.forEachIndexed { index, p ->
+                        val pos = w2s(Pt(p.x+ghostCenter.x,p.y+ghostCenter.y))
+                        if (index == 0) path.moveTo(pos.x,pos.y) else path.lineTo(pos.x,pos.y)
                     }
-                    // 已有家具落点可回退到首个房间;新建预设必须落在房间内
-                    val okPlace = if (f != null) rooms.isNotEmpty() else inside
-                    val gc = if (okPlace) Color(0xFF6B9B6B) else Color(0xFFB04A3A)
+                    path.close()
+                    drawPath(path, palette.brand, style = Stroke(width = 2.dp.toPx(), pathEffect = dash6))
+                } else if (ghostCenter != null) {
+                    val (gw, gh) = placement.dimensions(scale)
+                    val candidates = rooms.filter { r -> containsPoint(effPolys[r.id].orEmpty(), ghostCenter) }
+                    val ghost = Furniture(x = (ghostCenter.x-gw/2).toDouble(), y = (ghostCenter.y-gh/2).toDouble(),
+                        w = gw.toDouble(), h = gh.toDouble())
+                    val okPlace = candidates.any { r -> fitFurniture(ghost.copy(roomId = r.id), effPolys[r.id].orEmpty()) }
+                    for (candidate in candidates) {
+                        val path = Path()
+                        effPolys[candidate.id].orEmpty().forEachIndexed { index, p ->
+                            val pos = w2s(p)
+                            if (index == 0) path.moveTo(pos.x, pos.y) else path.lineTo(pos.x, pos.y)
+                        }
+                        path.close()
+                        drawPath(path, palette.brand, style = Stroke(width = 3.dp.toPx(), pathEffect = dash6))
+                    }
+                    val gc = if (okPlace) cabinetLine else Color(0xFFB04A3A)
                     val tl = w2s(Pt(ghostCenter.x - gw / 2f, ghostCenter.y - gh / 2f))
                     val sz = Size(gw * k, gh * k)
                     drawRect(gc.copy(alpha = 0.16f), topLeft = tl, size = sz)
                     drawRect(gc, topLeft = tl, size = sz, style = Stroke(width = 2.dp.toPx(), pathEffect = dash6))
-                    if (!okPlace) {
-                        drawFpText("请拖到房间里", ghostCenter.x * k + tx, ghostCenter.y * k + ty - gh * k / 2f - 10.dp.toPx(), gc, 11.sp.toPx(), bold = true, strokeColor = Color(0xE6FFFDF8), strokeWidth = 3.dp.toPx())
+                    val label = when {
+                        candidates.isEmpty() -> "请拖到房间里"
+                        candidates.size > 1 -> "有 ${candidates.size} 间房重叠，松手选择"
+                        !okPlace -> "家具超出房间，请调整"
+                        else -> {
+                            val target = candidates.first()
+                            val snap = nearestFurnitureWall(ghost.copy(roomId = target.id), effPolys[target.id].orEmpty())
+                            val distance = snap?.let { " · 距墙 ${fmtMeters(it.distance/scale.toFloat())} m" }.orEmpty()
+                            target.name.take(8) + distance
+                        }
                     }
+                    val padX = min(size.width/2f, label.length*5.sp.toPx())
+                    val padY = min(size.height/2f, 14.dp.toPx())
+                    val cx = (ghostCenter.x*k + tx).coerceIn(padX, size.width-padX)
+                    val cy = (tl.y - 14.dp.toPx()).coerceIn(padY, size.height-padY)
+                    drawFpText(label, cx, cy, gc, 11.sp.toPx(), bold = true, strokeColor = outline, strokeWidth = 3.dp.toPx())
                 }
             }
 
@@ -4730,7 +4799,7 @@ private fun FpCanvas(
             if (sl != null) {
                 val sa = w2s(sl.a)
                 val sb = w2s(sl.b)
-                val snapColor = Color(0xFF6B9B6B)
+                val snapColor = cabinetLine
                 drawLine(snapColor, sa, sb, strokeWidth = 1.6.dp.toPx(), pathEffect = dash5)
                 drawCircle(snapColor.copy(alpha = 0.22f), radius = 6.dp.toPx(), center = sb)
                 drawCircle(snapColor, radius = 3.dp.toPx(), center = sb)
@@ -4742,153 +4811,34 @@ private fun FpCanvas(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .epClickable { onToggleEdit() },
+                    .epClickable { navigation.onToggleEdit() },
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                     val noRooms = rooms.isEmpty()
                     Text(
                         text = if (noRooms) "这一层还没有房间" else "还没有设计户型图",
-                        color = palette.text,
+                        color = pencil,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = if (noRooms) "画下第一个房间,开始你的户型图" else "已录入的房间还没画进户型图,点击下方按钮开始绘制",
-                        color = palette.text2,
+                        color = secondary,
                         fontSize = 12.sp,
                     )
                     Spacer(Modifier.height(12.dp))
-                    EpButton(text = "编辑", onClick = onToggleEdit, kind = EpButtonKind.Primary)
+                    EpButton(text = "编辑", onClick = navigation.onToggleEdit, kind = EpButtonKind.Primary)
                 }
             }
         }
 
-        // 楼层切换 (左下)
-        if (floors.size > 1 || edit) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 12.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                floors.forEachIndexed { idx, f ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val active = f == currentFloor
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) palette.brand else palette.card.copy(alpha = 0.92f))
-                                .border(1.dp, if (active) palette.brand else palette.border, RoundedCornerShape(8.dp))
-                                .epClickable { onSwitchFloor(f) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "${f}F",
-                                color = if (active) palette.brandText else palette.text,
-                                fontSize = 12.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            )
-                        }
-                        if (edit) {
-                            if (floors.size > 1) {
-                                Column(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(palette.card.copy(alpha = 0.92f))
-                                        .border(1.dp, palette.border, RoundedCornerShape(6.dp)),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Text(
-                                        text = "↑",
-                                        color = if (idx > 0) palette.text2 else palette.text3.copy(alpha = 0.4f),
-                                        fontSize = 12.sp,
-                                        lineHeight = 14.sp,
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .epClickable(enabled = idx > 0) { if (idx > 0) onSwapFloor(f, floors[idx - 1]) },
-                                    )
-                                    Text(
-                                        text = "↓",
-                                        color = if (idx < floors.lastIndex) palette.text2 else palette.text3.copy(alpha = 0.4f),
-                                        fontSize = 12.sp,
-                                        lineHeight = 14.sp,
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .epClickable(enabled = idx < floors.lastIndex) { if (idx < floors.lastIndex) onSwapFloor(f, floors[idx + 1]) },
-                                    )
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(palette.card.copy(alpha = 0.92f))
-                                    .border(1.dp, palette.border, RoundedCornerShape(6.dp))
-                                    .epClickable { onRenameFloor(f) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                EpGlyphIcon(EpGlyph.Edit, palette.text2, size = 14.dp)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(palette.card.copy(alpha = 0.92f))
-                                    .border(1.dp, palette.border, RoundedCornerShape(6.dp))
-                                    .epClickable { onDeleteFloor(f) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                EpGlyphIcon(EpGlyph.Delete, palette.danger, size = 14.dp)
-                            }
-                        }
-                    }
-                }
-                if (edit) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(palette.card.copy(alpha = 0.92f))
-                            .border(1.dp, palette.brand.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                            .epClickable { onAddFloor() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        EpGlyphIcon(EpGlyph.Plus, palette.brand, size = 16.dp)
-                    }
-                }
-            }
-        }
-
-        // 适配视图 (右下)
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(12.dp)
-                .size(36.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(palette.card.copy(alpha = 0.92f))
-                .border(1.dp, palette.border, RoundedCornerShape(8.dp))
-                .epClickable { fitPlan() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(Modifier.size(16.dp)) {
-                val c = Color(0xFF5C4C3D)
-                val sw = 1.6.dp.toPx()
-                val half = size.minDimension / 2f
-                val len = half * 0.45f
-                // 四个边角
-                drawLine(c, Offset(0f, len), Offset(0f, 0f), strokeWidth = sw, cap = StrokeCap.Round)
-                drawLine(c, Offset(0f, 0f), Offset(len, 0f), strokeWidth = sw, cap = StrokeCap.Round)
-                drawLine(c, Offset(size.width - len, 0f), Offset(size.width, 0f), strokeWidth = sw, cap = StrokeCap.Round)
-                drawLine(c, Offset(size.width, 0f), Offset(size.width, len), strokeWidth = sw, cap = StrokeCap.Round)
-                drawLine(c, Offset(0f, size.height - len), Offset(0f, size.height), strokeWidth = sw, cap = StrokeCap.Round)
-                drawLine(c, Offset(0f, size.height), Offset(len, size.height), strokeWidth = sw, cap = StrokeCap.Round)
-                drawLine(c, Offset(size.width - len, size.height), Offset(size.width, size.height), strokeWidth = sw, cap = StrokeCap.Round)
-                drawLine(c, Offset(size.width, size.height - len), Offset(size.width, size.height), strokeWidth = sw, cap = StrokeCap.Round)
-            }
+        with(navigation) {
+            Controls(edit, fitPlan = {
+                floorViews.forget(floorKey)
+                camera.show(FloorPlanViewport.fit(canvasSize.width, canvasSize.height, bounds))
+            }, keepView = keepView)
         }
 
         // 摆放 / 吸附提示
@@ -4905,11 +4855,12 @@ private fun FpCanvas(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(palette.brand.copy(alpha = 0.92f))
-                            .epClickable { onCancelPlacement() }
+                            .epClickable { navigation.onCancelPlacement() }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            text = "点击或拖到画布摆放：${placement.type ?: placement.furniture?.name.orEmpty()}",
+                            text = "点按或拖动放置「${placement.label}」  × 取消",
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
                             color = palette.brandText,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
@@ -4935,7 +4886,7 @@ private fun FpCanvas(
         }
 
         // 缩略图 (右上)
-        FpThumb(
+        if (floorDesigned && !edit && !navigation.searched && highlightIds.isEmpty()) FpThumb(
             rooms = rooms,
             furnitures = furnitures.filter { it.placed() },
             visibleItems = visibleItems,
@@ -4951,6 +4902,7 @@ private fun FpCanvas(
                 val h = if (canvasSize.height > 0) canvasSize.height.toFloat() else 500f
                 viewTx = w / 2f - worldX * viewK
                 viewTy = h / 2f - worldY * viewK
+                keepView()
             },
             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
         )
@@ -4991,24 +4943,6 @@ private fun FpCanvas(
             }
         }
 
-        // 搜索结果面板 (右下,盖住适配按钮)
-        if (searchFailure || searchResults.isNotEmpty() || aiSearching || searched) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(12.dp)
-                    .width(260.dp)
-                    .heightIn(max = 260.dp)
-                    .shadow(4.dp, RoundedCornerShape(12.dp))
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(palette.card.copy(alpha = 0.96f))
-                    .border(1.dp, palette.border, RoundedCornerShape(12.dp))
-                    .verticalScroll(rememberScrollState())
-                    .padding(10.dp),
-            ) {
-                ItemSearchResults(searchResults, searchSource, searchFailure, aiSearching, searched, onRetrySearch, onLocateItem)
-            }
-        }
     }
 }
 
@@ -5016,7 +4950,7 @@ private fun FpCanvas(
 private fun FpThumb(
     rooms: List<Room>,
     furnitures: List<Furniture>,
-    visibleItems: List<AbsItem>,
+    visibleItems: List<PlanPin>,
     highlightIds: Set<Long>,
     viewK: Float,
     viewTx: Float,
@@ -5055,7 +4989,7 @@ private fun FpThumb(
             }
         }
         visibleItems.filter { it.item.id in highlightIds }.forEach { abs ->
-            if (abs.ax != 0f || abs.ay != 0f) inc(abs.ax, abs.ay)
+            inc(abs.point.x, abs.point.y)
         }
         if (!any) {
             minX = 0f; minY = 0f; maxX = 1000f; maxY = 700f
@@ -5072,7 +5006,7 @@ private fun FpThumb(
 
     Column(
         modifier = modifier
-            .width(168.dp)
+            .width(if (collapsed) 84.dp else 168.dp)
             .shadow(3.dp, shape)
             .clip(shape)
             .background(palette.card.copy(alpha = 0.96f))
@@ -5081,18 +5015,21 @@ private fun FpThumb(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (collapsed) 24.dp else 18.dp)
+                .heightIn(min = 44.dp)
+                .semantics { contentDescription = if (collapsed) "展开小地图" else "收起小地图" }
                 .background(palette.brand.copy(alpha = 0.10f))
                 .epClickable { onToggleCollapsed() }
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                repeat(3) {
-                    Box(Modifier.size(3.dp).clip(CircleShape).background(palette.text3.copy(alpha = 0.65f)))
-                }
-            }
+            Text(
+                text = if (collapsed) "小地图  ▾" else "收起小地图  ▴",
+                color = palette.text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(vertical = 5.dp),
+            )
         }
         if (!collapsed) {
             Canvas(
@@ -5152,8 +5089,8 @@ private fun FpThumb(
                             for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
                             close()
                         }
-                        drawPath(path, Color(0x26B88C6E))
-                        drawPath(path, Color(0x808B7355), style = Stroke(width = 1.dp.toPx()))
+                        drawPath(path, palette.brand.copy(alpha = .14f))
+                        drawPath(path, palette.text2, style = Stroke(width = 1.dp.toPx()))
                     }
                 }
                 furnitures.forEach { f ->
@@ -5165,7 +5102,7 @@ private fun FpThumb(
                     }
                 }
                 visibleItems.filter { it.item.id in highlightIds }.forEach { abs ->
-                    val c = ts(Pt(abs.ax, abs.ay))
+                    val c = ts(abs.point)
                     drawCircle(Color(0xFFE0A030), radius = 3.dp.toPx(), center = c)
                     drawCircle(Color.White, radius = 3.dp.toPx(), center = c, style = Stroke(width = 1.dp.toPx()))
                 }
@@ -5314,7 +5251,8 @@ private fun ItemSearchResults(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .then(if (row.houseId != null) Modifier.epClickable { onLocateItem(row) } else Modifier)
+                        .heightIn(min = 48.dp)
+                        .epClickable { onLocateItem(row) }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -5335,7 +5273,7 @@ private fun ItemSearchResults(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = row.name,
+                            text = row.name + " · " + row.locationLabel(),
                             color = palette.text,
                             fontSize = 13.sp,
                             maxLines = 2,

@@ -59,7 +59,7 @@ sealed interface NativeRoute {
     data object StorageFiles : NativeRoute
     data class Health(val tab: String? = null, val metric: String? = null) : NativeRoute
     data class HealthShared(val token: String) : NativeRoute
-    data class Item(val search: Boolean = false, val map: Boolean = false) : NativeRoute
+    data class Item(val search: Boolean = false, val map: Boolean = false, val itemId: Long? = null) : NativeRoute
     data class LibraryList(val initialBookId: Long? = null) : NativeRoute
     data class LibraryEdit(val bookId: Long? = null) : NativeRoute
     data class LibraryDetail(val bookId: Long) : NativeRoute
@@ -285,7 +285,11 @@ object NativeRoutes {
                 tab = queryParam("tab")?.takeIf { it.isNotBlank() },
                 metric = queryParam("metric")?.takeIf { it.isNotBlank() },
             )
-            "/item" -> NativeRoute.Item(search = queryParam("focus") == "search", map = queryParam("view") == "map")
+            "/item" -> NativeRoute.Item(
+                search = queryParam("focus") == "search",
+                map = queryParam("view") == "map",
+                itemId = queryParam("itemId")?.toLongOrNull()?.takeIf { it > 0 },
+            )
             "/library" -> NativeRoute.LibraryList(queryParam("book")?.toLongOrNull())
             "/book" -> NativeRoute.Book(
                 tab = queryParam("tab")?.takeIf { it.isNotBlank() },

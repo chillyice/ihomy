@@ -1,16 +1,24 @@
 <template>
-  <el-dialog v-model="visible" append-to-body :title="form.id ? $t('item.editHouse') : $t('item.addHouse')" width="420px">
-    <el-form label-width="90px">
+  <el-dialog
+    v-model="visible"
+    :show-close="!saving"
+    :close-on-click-modal="false"
+    :close-on-press-escape="!saving"
+    append-to-body
+    :title="form.id ? $t('item.editHouse') : $t('item.addHouse')"
+    width="420px"
+  >
+    <el-form :disabled="saving" label-position="top">
       <el-form-item :label="$t('item.houseName')">
-        <el-input v-model="form.name" :placeholder="$t('item.houseNamePh')" />
+        <el-input maxlength="50" v-model="form.name" :placeholder="$t('item.houseNamePh')" />
       </el-form-item>
       <el-form-item :label="$t('item.houseAddress')">
-        <el-input v-model="form.address" :placeholder="$t('item.houseAddressPh')" />
+        <el-input maxlength="200" v-model="form.address" :placeholder="$t('item.houseAddressPh')" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">{{ $t('common.cancel') }}</el-button>
-      <el-button type="primary" @click="save">{{ $t('common.confirm') }}</el-button>
+      <el-button :disabled="saving" @click="visible = false">{{ $t('common.cancel') }}</el-button>
+      <el-button type="primary" :disabled="!form.name?.trim()" :loading="saving" @click="save">{{ $t('common.confirm') }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -18,26 +26,37 @@
 <script setup>
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { itemApi } from '@/api'
+import { useItemWrites } from '../itemWrites'
 import { useI18n } from 'vue-i18n'
 
 const emit = defineEmits(['saved'])
 const { t } = useI18n()
 
-const visible = ref(false)
+const visible = ref(false),
+  saving = ref(false),
+  writes = useItemWrites()
 const form = ref({})
 
 const open = (f) => {
-  form.value = f
+  form.value = { ...f }
   visible.value = true
 }
 const save = async () => {
-  if (!form.value.name) return ElMessage.warning(t('item.houseNameRequired'))
-  if (form.value.id) await itemApi.updateHouse(form.value.id, form.value)
-  else await itemApi.addHouse(form.value)
-  ElMessage.success(t('common.success'))
-  visible.value = false
-  emit('saved')
+  if (saving.value || !form.value.name?.trim()) return
+
+  saving.value = true
+  try {
+    const { id, ...body } = form.value
+    body.name = body.name.trim()
+    const result = await writes.write(id ? 'updateHouse' : 'addHouse', body, id, { houseId: id ?? null })
+    visible.value = false
+    if (!writes.notice.value) ElMessage.success(t('common.success'))
+    emit('saved', id ?? result?.id)
+  } catch {
+    /* 出错保留填写内容。 */
+  } finally {
+    saving.value = false
+  }
 }
 
 defineExpose({ open })

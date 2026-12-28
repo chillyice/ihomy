@@ -10,5 +10,9 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface FileAccessMapper {
 
+    /** 0 无物品/图纸引用，1 引用但不可读，2 当前上下文可读。 */
+    int layoutMedia(@Param("path") String path, @Param("stem") String stem,
+                    @Param("familyId") Long familyId, @Param("userId") Long userId);
+
     int countPublicHits(@Param("path") String path);
 }

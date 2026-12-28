@@ -18,16 +18,24 @@
                 )
             </if>
             <if test="visible.shared">
-                OR EXISTS (SELECT 1 FROM content_audience ca
+                OR (i.visibility IN ('CIRCLE','PUBLIC') AND EXISTS (SELECT 1 FROM content_audience ca
                             WHERE ca.content_type = 'item' AND ca.content_id = i.id
-                              AND ca.target_type = 'FAMILY' AND ca.target_id = #{visible.familyId})
+                              AND ca.target_type = 'FAMILY' AND ca.target_id = #{visible.familyId}))
             </if>
             <if test="sharedHouseIds != null and sharedHouseIds.size() > 0">
-                OR (COALESCE(r.house_id, ir.house_id) IN
+                OR (h.id IN
                     <foreach item="hid" collection="sharedHouseIds" open="(" separator="," close=")">#{hid}</foreach>
                     AND (i.created_by = #{visible.authorId} OR i.visibility &lt;&gt; 'PRIVATE'))
             </if>
         )
+    </sql>
+
+    <!-- 协作可以维护位置。只有圈受众的摘要不暴露精确归属或图纸，过滤也使用同一判定。 -->
+    <sql id="hasLayout">
+        (i.family_id = #{familyId}
+         <if test="sharedHouseIds != null and sharedHouseIds.size() > 0">
+           OR h.id IN <foreach item="hid" collection="sharedHouseIds" open="(" separator="," close=")">#{hid}</foreach>
+         </if>)
     </sql>
 
     <select id="selectItemByFamily" resultType="map">
@@ -43,24 +51,63 @@
                DATE_FORMAT(i.stored_at, '%Y-%m-%d %H:%i:%s') AS stored_at,
                i.shelf_life,
                IFNULL(i.shelf_life_unit,'') AS shelf_life_unit,
-               i.rel_x,
-               i.rel_y,
-               i.room_id              AS item_room_id,
+               IF(<include refid="hasLayout"/>,i.rel_x,NULL) AS rel_x,
+               IF(<include refid="hasLayout"/>,i.rel_y,NULL) AS rel_y,
+               IF(<include refid="hasLayout"/>,i.mark_source,NULL) AS mark_source,
+               IF(<include refid="hasLayout"/>,i.location_version,NULL) AS location_version,
+               IF(<include refid="hasLayout"/>,IF(i.furniture_id IS NULL,i.room_id,NULL),NULL) AS item_room_id,
                i.created_by, i.created_at, i.updated_at,
-               COALESCE(r.id, ir.id)           AS room_id,
-               COALESCE(r.house_id, ir.house_id) AS house_id,
-               COALESCE(r.name, ir.name)       AS room_name,
-               COALESCE(r.floor, ir.floor)     AS floor,
-               f.id        AS furniture_id,
-               f.name      AS furniture_name,
-               COALESCE(h.name, ih.name)       AS house_name
-        FROM family_item i
-                 LEFT JOIN family_furniture f ON i.furniture_id = f.id
-                 LEFT JOIN family_room r ON f.room_id = r.id
-                 LEFT JOIN family_house h ON r.house_id = h.id
-                 LEFT JOIN family_room ir ON i.room_id = ir.id
-                 LEFT JOIN family_house ih ON ir.house_id = ih.id
+               IF(<include refid="hasLayout"/>,r.id,NULL) AS room_id,
+               IF(<include refid="hasLayout"/>,h.id,NULL) AS house_id,
+               IF(<include refid="hasLayout"/>,h.plan_version,NULL) AS plan_version,
+               IF(<include refid="hasLayout"/>,r.name,NULL) AS room_name,
+               IF(<include refid="hasLayout"/>,r.floor,NULL) AS floor,
+               IF(<include refid="hasLayout"/>,f.id,NULL) AS furniture_id,
+               IF(<include refid="hasLayout"/>,f.name,NULL) AS furniture_name,
+               IF(<include refid="hasLayout"/>,h.name,NULL) AS house_name,
+               IF(<include refid="hasLayout"/>,1,0) AS can_edit,
+               IF(<include refid="hasLayout"/> AND h.id IS NOT NULL AND (
+                   (r.geometry IS NOT NULL AND TRIM(r.geometry) NOT IN ('','[]'))
+                   OR (f.x IS NOT NULL AND f.y IS NOT NULL AND f.w > 0 AND f.h > 0)),1,0) AS can_map,
+               IF(<include refid="hasLayout"/> AND f.x IS NOT NULL AND f.y IS NOT NULL AND f.w > 0 AND f.h > 0,1,0) AS furniture_placed,
+               IF(<include refid="hasLayout"/> AND (
+                      (i.furniture_id IS NOT NULL AND f.id IS NULL)
+                   OR (i.furniture_id IS NULL AND i.room_id IS NOT NULL AND r.id IS NULL)
+                   OR (i.room_id IS NOT NULL AND i.furniture_id IS NOT NULL)),1,0) AS check_anchor
+        <!-- 多种授权同时生效时，先从家庭、圈受众和协作房屋的索引取得候选主键。
+             UNION 按物品去重。后面的 itemVisible 仍逐件核验实际归属和私密性。 -->
+        <choose>
+            <when test="itemId == null and visible != null and (visible.shared or (sharedHouseIds != null and sharedHouseIds.size() > 0))">
+                FROM (
+                    SELECT own.id FROM family_item own WHERE own.family_id=#{visible.familyId}
+                    <if test="visible.shared">
+                        UNION
+                        SELECT a.content_id FROM content_audience a
+                        WHERE a.target_type='FAMILY' AND a.target_id=#{visible.familyId} AND a.content_type='item'
+                    </if>
+                    <if test="sharedHouseIds != null and sharedHouseIds.size() > 0">
+                        UNION
+                        SELECT ci.id FROM family_room cr
+                        STRAIGHT_JOIN family_item ci ON ci.room_id=cr.id AND ci.furniture_id IS NULL
+                        WHERE cr.house_id IN
+                        <foreach item="hid" collection="sharedHouseIds" open="(" separator="," close=")">#{hid}</foreach>
+                        UNION
+                        SELECT ci.id FROM family_room cr
+                        STRAIGHT_JOIN family_furniture cf ON cf.room_id=cr.id
+                        STRAIGHT_JOIN family_item ci ON ci.furniture_id=cf.id
+                        WHERE cr.house_id IN
+                        <foreach item="hid" collection="sharedHouseIds" open="(" separator="," close=")">#{hid}</foreach>
+                    </if>
+                ) candidates
+                STRAIGHT_JOIN family_item i ON i.id=candidates.id
+            </when>
+            <otherwise>FROM family_item i</otherwise>
+        </choose>
+                 LEFT JOIN family_furniture f ON i.furniture_id = f.id AND f.family_id = i.family_id
+                 LEFT JOIN family_room r ON r.id = IF(i.furniture_id IS NULL,i.room_id,f.room_id) AND r.family_id = i.family_id
+                 LEFT JOIN family_house h ON r.house_id = h.id AND h.family_id = i.family_id
         WHERE 1 = 1
+        <if test="itemId != null">AND i.id = #{itemId}</if>
         <choose>
             <when test="visible != null">
                 <include refid="itemVisible"/>
@@ -73,26 +120,33 @@
             AND i.type = #{type}
         </if>
         <if test="roomId != null">
-            AND r.id = #{roomId}
+            AND <include refid="hasLayout"/> AND r.id = #{roomId}
         </if>
         <if test="furnitureId != null">
-            AND f.id = #{furnitureId}
+            AND <include refid="hasLayout"/> AND f.id = #{furnitureId}
         </if>
         <if test="keyword != null and keyword != ''">
             AND (i.name LIKE CONCAT('%', #{keyword}, '%')
                 OR i.aliases LIKE CONCAT('%', #{keyword}, '%')
                 OR i.position LIKE CONCAT('%', #{keyword}, '%')
-                OR f.name LIKE CONCAT('%', #{keyword}, '%')
+                OR (<include refid="hasLayout"/> AND (f.name LIKE CONCAT('%', #{keyword}, '%')
                 OR r.name LIKE CONCAT('%', #{keyword}, '%')
-                OR h.name LIKE CONCAT('%', #{keyword}, '%'))
+                OR h.name LIKE CONCAT('%', #{keyword}, '%'))))
         </if>
-        ORDER BY COALESCE(h.id, ih.id), COALESCE(r.floor, ir.floor), COALESCE(r.sort_order, ir.sort_order), COALESCE(r.id, ir.id), f.id, i.id
+        ORDER BY
+        <if test="keyword != null and keyword != ''">
+            CASE WHEN i.name = #{keyword} THEN 0
+                 WHEN FIND_IN_SET(#{keyword},REPLACE(i.aliases,'，',',')) > 0 THEN 1
+                 WHEN i.name LIKE CONCAT('%', #{keyword}, '%') THEN 2
+                 WHEN i.aliases LIKE CONCAT('%', #{keyword}, '%') THEN 3 ELSE 4 END,
+        </if>
+        house_id, floor, room_id, furniture_id, i.id
         <if test="limit != null">LIMIT #{limit}</if>
     </select>
 
     <update id="takeAmount">
         UPDATE family_item
-        SET quantity = quantity - #{amount}
+        SET quantity = quantity - #{amount}, location_version = location_version + 1
         WHERE id = #{id}
           AND family_id = #{familyId}
           AND quantity IS NOT NULL

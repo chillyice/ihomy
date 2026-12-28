@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.mapper.ItemOperationMapper">
+    <!-- 有效期统一使用 UTC，不要求 JVM 与 MySQL 的默认时区一致。唯一键同时充当同一请求的事务栅栏。重复请求等待首次事务完成，不重复执行写操作。 -->
+    <insert id="reserve">
+        INSERT INTO family_item_operation
+          (family_id, actor_family_id, user_id, request_id, action, payload_hash, status, expires_at)
+        VALUES (#{op.familyId},#{op.actorFamilyId},#{op.userId},#{op.requestId},#{op.action},
+                #{op.payloadHash},'PENDING',DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 24 HOUR))
+        ON DUPLICATE KEY UPDATE request_id = request_id
+    </insert>
+    <update id="finish">
+        UPDATE family_item_operation
+        SET family_id=#{op.familyId},house_id=#{op.houseId},result_id=#{op.resultId},status='SAVED',
+            scope_ids=#{op.scopeIds},plan_version=#{op.planVersion},undo_data=#{op.undoData},
+            undo_until=IF(#{op.undoData} IS NULL,NULL,DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 10 MINUTE))
+        WHERE id=#{op.id} AND status='PENDING'
+    </update>
+    <select id="latestUndo" resultType="com.ihomy.entity.ItemOperation">
+        SELECT id,request_id,action,plan_version,undo_until,result_id,scope_ids
+        FROM family_item_operation
+        WHERE house_id=#{houseId} AND actor_family_id=#{familyId} AND user_id=#{userId}
+          AND plan_version=#{version} AND status='SAVED' AND undo_until > UTC_TIMESTAMP(3) AND undo_data IS NOT NULL
+        ORDER BY id DESC LIMIT 1
+    </select>
+    <update id="invalidate">
+        UPDATE family_item_operation SET undo_data=NULL,undo_until=NULL
+        WHERE house_id=#{houseId} AND undo_until IS NOT NULL
+    </update>
+    <update id="purgeSnapshots">
+        UPDATE family_item_operation SET undo_data=NULL,undo_until=NULL
+        WHERE undo_until &lt;= UTC_TIMESTAMP(3) ORDER BY undo_until LIMIT 500
+    </update>
+    <delete id="purgeReceipts">
+        DELETE FROM family_item_operation WHERE expires_at &lt;= UTC_TIMESTAMP(3) ORDER BY expires_at LIMIT 1000
+    </delete>
+</mapper>

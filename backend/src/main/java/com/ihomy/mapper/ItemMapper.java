@@ -23,7 +23,8 @@ public interface ItemMapper extends BaseMapper<Item> {
                                                  @Param("type") String type,
                                                  @Param("visible") ContentAccessService.VisibleFilter visible,
                                                  @Param("sharedHouseIds") List<Long> sharedHouseIds,
-                                                 @Param("limit") Integer limit);
+                                                 @Param("limit") Integer limit,
+                                                 @Param("itemId") Long itemId);
 
     /**
      * 取出食材:原子扣减库存(quantity = quantity - amount)。

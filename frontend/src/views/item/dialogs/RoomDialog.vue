@@ -21,7 +21,8 @@
         <el-button v-if="form._drawing" text type="primary" @click="resume">{{ $t('windowTools.resumeShape') }}</el-button>
       </div>
       <el-form-item v-if="!form._geometry" :label="$t('item.houseName')">
-        <el-select v-model="form.houseId" :placeholder="$t('item.pickHouse')" style="width: 100%">
+        <span v-if="form.id">{{ houseName }}</span>
+        <el-select v-else v-model="form.houseId" :placeholder="$t('item.pickHouse')" style="width: 100%">
           <el-option v-for="h in houses" :key="h.id" :label="h.name" :value="h.id" />
         </el-select>
       </el-form-item>
@@ -36,8 +37,19 @@
         <el-form-item :label="$t('item.roomName')">
           <el-input ref="nameInput" v-model="form.name" maxlength="50" :placeholder="$t('item.roomNameHint')" @keydown.enter="onEnter" />
         </el-form-item>
+        <div v-if="form._drawing" class="room-presets">
+          <button
+            type="button"
+            v-for="name in $t('windowTools.roomNames').split(/[、,]/)"
+            :key="name"
+            :aria-pressed="name === form.name"
+            @click="form.name = name"
+          >
+            {{ name }}
+          </button>
+        </div>
         <el-form-item v-if="!form._drawing" :label="$t('item.floor')">
-          <el-input-number v-model="form.floor" :min="-2" :max="99" :precision="0" />
+          <el-input-number v-model="form.floor" :min="-2147483648" :max="2147483647" :precision="0" />
         </el-form-item>
         <el-form-item :label="$t('item.note')">
           <el-input v-model="form.note" maxlength="255" @keydown.enter="onEnter" />
@@ -53,8 +65,9 @@
 </template>
 <script setup>
 import { computed, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { itemApi } from '@/api'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useItemWrites, describePlanImpact } from '../itemWrites'
+const writes = useItemWrites()
 import { useI18n } from 'vue-i18n'
 import { pts, polyArea } from '../floorPlanCanvasUtil'
 
@@ -72,8 +85,6 @@ const form = ref({})
 const saving = ref(false)
 const failed = ref(false)
 const existingId = ref(0)
-const priorIds = new Set()
-const uncertainCreates = new Set()
 const houseName = computed(() => props.houses.find((h) => h.id === form.value.houseId)?.name)
 const outline = computed(() => JSON.parse(form.value._geometry || '[]'))
 const bounds = computed(() => {
@@ -85,20 +96,15 @@ const bounds = computed(() => {
 })
 const open = (f) => {
   if (saving.value) return
-  priorIds.clear()
-  uncertainCreates.clear()
-  if (!f.id && f._geometry) {
-    for (const room of props.rooms) priorIds.add(String(room.id))
-  }
-  form.value = { ...f }
-  existingId.value = 0
+  form.value = { ...f, _sourceFloor: f.floor }
+  existingId.value = f._existingId || 0
   failed.value = false
   visible.value = true
 }
 function resume() {
   if (saving.value) return
   visible.value = false
-  emit('resume', outline.value)
+  emit('resume', outline.value, existingId.value, form.value.name)
 }
 function onEnter(e) {
   // 输入法确认候选词时不提交。按住回车也只响应第一次按下。
@@ -106,55 +112,45 @@ function onEnter(e) {
   e.preventDefault()
   if (!e.repeat) save()
 }
-function sameOutline(geometry, points) {
-  try {
-    const saved = JSON.parse(geometry)
-    return Array.isArray(saved) && saved.length === points.length && saved.every((p, i) => p?.x === points[i].x && p?.y === points[i].y)
-  } catch {
-    return false
-  }
-}
-async function createDrawnRoom(payload) {
-  const key = JSON.stringify(payload)
-  if (uncertainCreates.has(key)) {
-    // 创建可能已提交但响应丢失。若核对请求失败，保留弹窗，不能盲目再发 POST。
-    const plan = await itemApi.floorPlan(payload.houseId, payload.floor)
-    const points = JSON.parse(payload.geometry)
-    const matched = plan.rooms.some(
-      (room) =>
-        room.id != null &&
-        !priorIds.has(String(room.id)) &&
-        room.name === payload.name &&
-        (room.note ?? '') === (payload.note ?? '') &&
-        sameOutline(room.geometry, points),
-    )
-    if (matched) return
-  }
-  uncertainCreates.add(key)
-  await itemApi.addRoom(payload)
-}
 async function save() {
   if (saving.value || !visible.value) return
   const { id, houseId, floor, note, _geometry: geometry } = form.value
   const name = form.value.name?.trim()
   if (!houseId) return ElMessage.warning(t('item.pickHouse'))
   if (!existingId.value && !name) return ElMessage.warning(t('item.roomNameRequired'))
-  if (!Number.isInteger(floor)) return ElMessage.warning(t('windowTools.floorRequired'))
+  if (!Number.isInteger(floor) || floor < -2147483648 || floor > 2147483647) return ElMessage.warning(t('windowTools.floorInteger'))
   saving.value = true
   failed.value = false
   try {
-    if (existingId.value) {
-      await itemApi.saveRoomGeometry(existingId.value, geometry)
-    } else {
-      const payload = { houseId, name, floor, note }
-      if (geometry) payload.geometry = geometry
-      if (id) await itemApi.updateRoom(id, payload)
-      else if (geometry) await createDrawnRoom(payload)
-      else await itemApi.addRoom(payload)
+    const payload = { houseId, name, floor, note }
+    if (geometry) payload.geometry = geometry
+    if (id && form.value._sourceFloor !== floor) {
+      const info = await writes.preview({
+        action: 'MOVE_ROOMS',
+        houseId,
+        floor: form.value._sourceFloor,
+        targetFloor: floor,
+        roomIds: [id],
+      })
+      const message = [t('windowTools.moveFloorHint', { floor }), describePlanImpact(info, t), t('windowTools.noUndo')].join('\n')
+      if (
+        !(await ElMessageBox.confirm(message, t('windowTools.reviewChanges'), {
+          type: 'warning',
+          closeOnClickModal: false,
+          customClass: 'item-change-review',
+        }).then(
+          () => true,
+          () => false,
+        ))
+      )
+        return
+      payload.previewId = info.previewId
     }
-    ElMessage.success(t('common.success'))
+    const saved = existingId.value
+      ? await writes.write('drawRoom', { geometry }, existingId.value, { houseId })
+      : await writes.write(id ? 'updateRoom' : 'addRoom', payload, id, { houseId })
     visible.value = false
-    emit('saved', { floor, houseId })
+    emit('saved', { floor, houseId, id: existingId.value || id || saved.id, drawn: !!geometry })
   } catch {
     failed.value = true
   } finally {
@@ -164,6 +160,25 @@ async function save() {
 defineExpose({ open })
 </script>
 <style scoped>
+.room-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -6px 0 16px;
+}
+.room-presets button {
+  border: 1px solid var(--color-border);
+  background: var(--color-card-2);
+  color: var(--color-text);
+  border-radius: 8px;
+  min-height: 32px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.room-presets button[aria-pressed='true'] {
+  color: var(--color-brand);
+  border-color: currentColor;
+}
 .room-summary {
   display: flex;
   align-items: center;

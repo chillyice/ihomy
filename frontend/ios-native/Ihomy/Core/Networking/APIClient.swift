@@ -59,6 +59,15 @@ final class APIClient {
         return result
     }
 
+    func deleteVoid<B: Encodable>(_ path: String, body: B) async throws {
+        let http = self.http
+        let generation = session.sessionGeneration
+        let _: EmptyData = try await authorized { token in
+            try await http.delete(path, body: body, token: token)
+        }
+        if !session.isReview && generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
+    }
+
     func deleteVoid(_ path: String, query: [URLQueryItem] = []) async throws {
         let _: EmptyData = try await delete(path, query: query)
     }

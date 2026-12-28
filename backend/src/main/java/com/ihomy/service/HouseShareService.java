@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -106,6 +107,28 @@ public class HouseShareService {
     }
 
     /** 房子里的子行(房间/家具/物品)按所属房子判定;拿不到房子(家具库/散放物品)时返回 null */
+    /** 已批量取得或锁定的房屋共用一次协作授权查询。 */
+    Map<Long, House> writableById(Collection<House> houses, ViewerScope viewer) {
+        Map<Long, House> allowed = new LinkedHashMap<>();
+        Set<Long> grants = null;
+        for (House h : houses) {
+            if (viewer.familyId() == null || h.getFamilyId() == null) throw new BizException(ResultCode.NOT_FOUND);
+            if (!h.getFamilyId().equals(viewer.familyId())) {
+                if (grants == null) grants = Set.copyOf(sharedHouseIds(viewer.familyId()));
+                if (!grants.contains(h.getId())) throw new BizException(ResultCode.NOT_FOUND);
+            }
+            allowed.put(h.getId(), h);
+        }
+        return allowed;
+    }
+
+    Map<Long, House> writableHouses(Set<Long> ids, ViewerScope viewer) {
+        if (ids.isEmpty()) return Map.of();
+        var rows = houseMapper.selectByIds(ids);
+        if (rows.size() != ids.size()) throw new BizException(ResultCode.NOT_FOUND);
+        return writableById(rows, viewer);
+    }
+
     public House houseOfRoom(Long roomId) {
         Room r = roomId == null ? null : roomMapper.selectById(roomId);
         return r == null || r.getHouseId() == null ? null : houseMapper.selectById(r.getHouseId());
@@ -118,8 +141,7 @@ public class HouseShareService {
 
     /** 房间/家具两个锚点都可能给(物品页会同时带),优先家具,再回退房间 */
     public House houseOf(Long furnitureId, Long roomId) {
-        House h = houseOfFurniture(furnitureId);
-        return h != null ? h : houseOfRoom(roomId);
+        return furnitureId == null ? houseOfRoom(roomId) : houseOfFurniture(furnitureId);
     }
 
     // ---------- 共享授权 ----------
@@ -144,16 +166,16 @@ public class HouseShareService {
     }
 
     /**
-     * 全量替换一所房子的共享清单(家长操作):先删后插,幂等。
+     * 房主家庭的家长替换共享清单。ItemWriteService 先锁房屋并核对版本，成功后推进一次版本。
      * 授权对象必须是授权人自己所属的其他家庭;被共享家庭的一方始终是「被授权方」,不能反向授权自己家。
      */
-    @Transactional
-    public void replaceShares(Long houseId, ViewerScope viewer, Long userId, List<Long> granteeFamilyIds) {
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    void replaceShares(Long houseId, ViewerScope viewer, Long userId, List<Long> granteeFamilyIds) {
         requireOwnerFamily(houseId, viewer);
-        Set<Long> target = new LinkedHashSet<>();
-        if (granteeFamilyIds != null) {
-            for (Long id : granteeFamilyIds) if (id != null) target.add(id);
+        if (granteeFamilyIds == null || granteeFamilyIds.stream().anyMatch(Objects::isNull)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请核对共享家庭");
         }
+        Set<Long> target = new LinkedHashSet<>(granteeFamilyIds);
         target.remove(viewer.familyId());
         if (!target.isEmpty()) {
             Set<Long> mine = memberFamilyIds(userId);
@@ -194,6 +216,7 @@ public class HouseShareService {
     public void revokeShare(Long houseId, Long granteeFamilyId, ViewerScope viewer) {
         requireOwnerFamily(houseId, viewer);
         if (granteeFamilyId == null) return;
+        houseMapper.advancePlan(houseId);
         houseShareMapper.delete(new LambdaQueryWrapper<HouseShare>()
                 .eq(HouseShare::getHouseId, houseId)
                 .eq(HouseShare::getGranteeFamilyId, granteeFamilyId));

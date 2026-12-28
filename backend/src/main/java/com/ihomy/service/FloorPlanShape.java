@@ -75,6 +75,22 @@ final class FloorPlanShape {
         if (!Double.isFinite(twiceArea) || Math.abs(twiceArea) <= 0.02) throw invalid();
     }
 
+    boolean overlaps(FloorPlanShape other) {
+        if (!bounds.intersects(other.bounds)) return false;
+        Area intersection = new Area(path);
+        intersection.intersect(new Area(other.path));
+        return area(intersection) > .001;
+    }
+
+    /** 跨层移动按比例尺换算画布坐标，保留顶点顺序及相邻房间的共用顶点。 */
+    String scaled(ObjectMapper mapper, double ratio) {
+        if (!Double.isFinite(ratio) || ratio <= 0) throw invalid();
+        String result = mapper.writeValueAsString(vertices.stream()
+                .map(p -> java.util.Map.of("x", p.x * ratio, "y", p.y * ratio)).toList());
+        new FloorPlanShape(mapper, result);
+        return result;
+    }
+
     boolean sameVertices(FloorPlanShape other) {
         return vertices.equals(other.vertices);
     }
@@ -116,10 +132,32 @@ final class FloorPlanShape {
                 f.getY().doubleValue() + f.getH().doubleValue() / 2);
     }
 
+    boolean contains(Point2D point) {
+        return point != null && path.intersects(point.getX() - 1e-6, point.getY() - 1e-6, 2e-6, 2e-6);
+    }
+
+    boolean fits(Furniture f) {
+        if (center(f) == null || f.getW().signum() <= 0 || f.getH().signum() <= 0) return false;
+        Area outside = new Area(new Rectangle2D.Double(f.getX().doubleValue(), f.getY().doubleValue(),
+                f.getW().doubleValue(), f.getH().doubleValue()));
+        outside.subtract(new Area(path));
+        return outside.isEmpty() || area(outside) < 1e-8;
+    }
+
+    Point2D translationFrom(FloorPlanShape from) {
+        if (vertices.size() != from.vertices.size()) return null;
+        double dx = bounds.getMinX() - from.bounds.getMinX(), dy = bounds.getMinY() - from.bounds.getMinY();
+        for (int i = 0; i < vertices.size(); i++) {
+            var a = from.vertices.get(i);
+            if (vertices.get(i).distance(a.x + dx, a.y + dy) > 1e-5) return null;
+        }
+        return new Point2D.Double(dx, dy);
+    }
+
     Point2D position(Item item) {
-        if (item.getRelX() == null && item.getRelY() == null) return null;
-        double rx = item.getRelX() == null ? 0.5 : item.getRelX().doubleValue();
-        double ry = item.getRelY() == null ? 0.5 : item.getRelY().doubleValue();
+        if (item.getRelX() == null || item.getRelY() == null) return null;
+        double rx = item.getRelX().doubleValue(), ry = item.getRelY().doubleValue();
+        if (rx < 0 || rx > 1 || ry < 0 || ry > 1) return null;
         return new Point2D.Double(bounds.getMinX() + bounds.getWidth() * rx,
                 bounds.getMinY() + bounds.getHeight() * ry);
     }

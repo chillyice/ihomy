@@ -9,7 +9,7 @@
         {
           'is-drawing': drawingTool,
           'is-editing': mode === 'edit' && !drawingTool,
-          'is-dragging': mode === 'edit' && !!drag && !drawingTool,
+          'is-dragging': mode === 'edit' && !!handleDrag && !drawingTool,
           'is-icon-cursor': iconAsCursor,
           'is-tool-select': mode === 'edit' && tool === 'select',
         },
@@ -21,6 +21,7 @@
       @pointerup="onSvgPointerEnd"
       @pointercancel="onSvgPointerEnd"
       @pointerleave="onPointerLeave"
+      @touchend="preventHandledTouch"
       @click.capture="guardGestureClick"
       @dblclick.capture="guardGestureClick"
       @click="onCanvasClick"
@@ -46,13 +47,17 @@
           @pointerdown.stop="mode === 'edit' && tool === 'image' ? onBgDown($event) : null"
         />
         <!-- 房间 -->
-        <g v-for="r in roomsLocal" :key="r.id">
+        <g v-for="r in drawnRooms" :key="r.id" :data-room-layer="r.id">
+          <title>{{ r.name }}</title>
           <polygon
             :points="pts(r.poly)"
             class="fp-room"
             :class="{
               'is-view': mode === 'view',
               'is-hit': hitRoomIds.includes(r.id),
+              'is-selected': chosenRoom(r),
+              'is-target': placement?.roomId === r.id,
+              'is-before': previewShape.rooms.has(r.id),
               'is-overlap': mode === 'edit' && overlapRoomIds.includes(r.id),
             }"
             @pointerdown="mode === 'edit' ? onRoomDown($event, r) : null"
@@ -63,20 +68,18 @@
             <path v-for="(d, i) in roomCrayon[r.id]" :key="i" :d="d" class="fp-crayon-stroke room" />
           </g>
           <!-- 房间名称/面积:反缩放使屏幕字号恒定,不随画布缩放变化;无形状(表单录入未绘制)不画标签,避免全部堆叠在原点 -->
-          <g v-if="r.name && r.poly.length >= 3" :transform="`translate(${r.cx},${r.cy}) scale(${1 / view.k})`">
-            <text
-              x="0"
-              y="-6"
-              class="fp-room-label fp-editable"
-              @click.stop="mode === 'edit' && tool === 'select' && $emit('rename-room', r.id)"
-            >
-              {{ r.name }}
-            </text>
-            <text x="0" y="10" class="fp-room-area">{{ (polyArea(r.poly) / Math.pow(props.scale || 100, 2)).toFixed(2) }} m²</text>
+          <g
+            v-if="roomLabels.has(r.id)"
+            :transform="'translate(' + roomLabels.get(r.id).x + ',' + roomLabels.get(r.id).y + ') scale(' + 1 / view.k + ')'"
+            pointer-events="none"
+          >
+            <text x="0" :y="roomLabels.get(r.id).area ? -7 : 0" class="fp-room-label">{{ roomLabels.get(r.id).text }}</text>
+            <text v-if="roomLabels.get(r.id).area" x="0" y="9" class="fp-room-area">{{ roomLabels.get(r.id).areaText }} m²</text>
           </g>
         </g>
         <!-- 家具 -->
-        <g v-for="f in placedFurnitures" :key="f.id">
+        <g v-for="f in placedFurnitures" :key="f.id" :data-room-layer="f.roomId">
+          <title>{{ f.name }}</title>
           <rect
             :x="f.x"
             :y="f.y"
@@ -84,31 +87,37 @@
             :height="f.h"
             rx="3"
             class="fp-furn"
-            :class="{ 'is-view': mode === 'view' }"
+            :class="{
+              'is-view': mode === 'view',
+              'is-selected': chosenFurniture(f),
+              'is-hit': hitFurnitureIds.includes(f.id),
+              'is-locked': locked.includes(f.id),
+            }"
             @pointerdown="mode === 'edit' ? onFurnDown($event, f) : null"
-            @dblclick="mode === 'edit' ? tool === 'select' && $emit('edit-furniture-items', f.id) : $emit('select-furniture', f.id)"
+            :data-furn="f.id"
+            @dblclick="mode === 'edit' && tool === 'select' && $emit('edit-furniture-items', f.id)"
             @contextmenu.prevent="onFurnContextmenu($event, f)"
           />
           <g v-if="mode === 'view' && furnCrayon[f.id]" class="fp-crayon">
             <path v-for="(d, i) in furnCrayon[f.id]" :key="i" :d="d" class="fp-crayon-stroke furn" />
           </g>
           <!-- 家具类型图标:矩形左上角(小件不画),随画布缩放与标签一致 -->
-          <g v-if="f.w >= 22 && f.h >= 22" class="fp-furn-ico" :transform="`translate(${f.x + 4},${f.y + 4}) scale(0.58)`">
+          <g
+            v-if="f.w * view.k >= 64 && f.h * view.k >= 43"
+            class="fp-furn-ico"
+            :transform="`translate(${f.x + 4},${f.y + 4}) scale(0.58)`"
+          >
             <component :is="p.tag" v-for="(p, i) in furnitureIcon(f.type)" :key="i" v-bind="p.attrs" />
           </g>
           <text
-            v-if="f.w > 40 && f.h > 18"
+            v-if="furnitureLabels.get(f.id)"
             :x="f.x + f.w / 2"
             :y="f.y + f.h / 2"
-            class="fp-furn-label fp-editable"
-            :style="
-              mode === 'edit'
-                ? { fontSize: Math.min(12 / view.k, f.h * 0.6, (f.w * 0.9) / Math.max(1, f.name?.length || 0)) + 'px' }
-                : undefined
-            "
-            @click.stop="mode === 'edit' && tool === 'select' && $emit('rename-furniture', f.id)"
+            class="fp-furn-label"
+            pointer-events="none"
+            :style="{ fontSize: 11 / view.k + 'px' }"
           >
-            {{ f.name }}
+            {{ furnitureLabels.get(f.id) }}
           </text>
           <template v-if="mode === 'edit' && tool === 'select' && furnHandles.get(f.id)">
             <circle
@@ -137,12 +146,29 @@
           </template>
         </g>
         <!-- 物品(有头像图用图,加载失败/无图回落色点) -->
-        <g v-for="it in visibleItems" :key="it.id">
+        <g
+          v-for="it in visibleItems"
+          :key="it.id"
+          class="location-point"
+          :class="{ 'is-stack': it.count > 1 }"
+          :data-furn="it.furnitureId"
+          :data-group="it.count > 1 ? it.id : null"
+          :tabindex="it.count > 1 ? 0 : null"
+          :role="it.count > 1 ? 'button' : null"
+          :aria-label="it.count > 1 ? $t('windowTools.pinRange', { n: it.count }) : null"
+          @keydown.enter.prevent.stop="openGroup(it)"
+          @keydown.space.prevent.stop="openGroup(it)"
+          :transform="'translate(' + it.ax + ',' + it.ay + ') scale(' + 1 / view.k + ') translate(' + -it.ax + ',' + -it.ay + ')'"
+        >
           <template v-if="highlightItemIds.includes(it.id)">
             <circle :cx="it.ax" :cy="it.ay" r="6" class="fp-item-ping" />
             <circle :cx="it.ax" :cy="it.ay" r="6" class="fp-item-halo" />
           </template>
-          <template v-if="itemImgOf(it)">
+          <template v-if="it.count > 1">
+            <circle :cx="it.ax" :cy="it.ay" r="13" class="item-stack" />
+            <text :x="it.ax" :y="it.ay + 4" class="item-stack-label">{{ it.count }}</text>
+          </template>
+          <template v-else-if="itemImgOf(it)">
             <clipPath :id="'fp-item-clip-' + it.id"><circle :cx="it.ax" :cy="it.ay" r="6" /></clipPath>
             <image
               :href="itemImgOf(it)"
@@ -156,22 +182,29 @@
             />
             <circle :cx="it.ax" :cy="it.ay" r="6" class="fp-item-ring" :class="{ 'is-hit': highlightItemIds.includes(it.id) }" />
           </template>
-          <circle
-            v-else
-            :cx="it.ax"
-            :cy="it.ay"
-            r="6"
-            class="fp-item"
+          <circle v-else :cx="it.ax" :cy="it.ay" r="6" class="fp-item" :class="{ 'is-hit': highlightItemIds.includes(it.id) }" />
+          <text
+            v-if="!(it.count > 1)"
+            :x="it.ax"
+            :y="it.ay - 14"
+            class="fp-item-label"
             :class="{ 'is-hit': highlightItemIds.includes(it.id) }"
-            @pointerdown="mode === 'edit' ? onItemDown($event, it) : null"
-          />
-          <text :x="it.ax" :y="it.ay - 11" class="fp-item-label" :class="{ 'is-hit': highlightItemIds.includes(it.id) }">
-            {{ it.name }}
+          >
+            {{ it.name.length > 20 ? it.name.slice(0, 19) + '…' : it.name }}
           </text>
         </g>
         <!-- 编辑态手柄(画布内所有手柄/按钮均按 view.k 反缩放,屏幕尺寸恒定,不随画布缩放变化) -->
         <template v-if="mode === 'edit'">
-          <g v-for="h in roomHandles" :key="'h' + h.r.id">
+          <g v-for="h in roomHandles" :key="'h' + h.r.id" :data-room-layer="h.r.id">
+            <line
+              v-if="chosenRoom(h.r) && selection.kind === 'edge' && h.r.mids[selection.index]"
+              class="picked-edge"
+              :x1="h.r.poly[selection.index].x"
+              :y1="h.r.poly[selection.index].y"
+              :x2="h.r.poly[h.r.mids[selection.index].b].x"
+              :y2="h.r.poly[h.r.mids[selection.index].b].y"
+              vector-effect="non-scaling-stroke"
+            />
             <!-- 端点:透明命中圆(r=12px 屏幕)在下扩大可点区,可见手柄(r=6px)在上保留吸附态与 hover -->
             <circle
               v-for="i in h.vertexIdxs"
@@ -181,7 +214,6 @@
               :r="12 / view.k"
               class="fp-hit"
               @pointerdown.stop="onVertexDown($event, h.r, i)"
-              @dblclick.stop="tool === 'select' && removeVertex(h.r, i)"
             />
             <circle
               v-for="i in h.vertexIdxs"
@@ -191,9 +223,11 @@
               :r="6 / view.k"
               class="fp-handle"
               vector-effect="non-scaling-stroke"
-              :class="{ 'is-snapped': isSnapping(h.r, i) }"
+              :class="{
+                'is-snapped': isSnapping(h.r, i),
+                'is-picked': chosenRoom(h.r) && selection.kind === 'vertex' && selection.index === i,
+              }"
               @pointerdown.stop="onVertexDown($event, h.r, i)"
-              @dblclick.stop="tool === 'select' && removeVertex(h.r, i)"
             />
             <rect
               v-for="i in h.midIdxs"
@@ -206,18 +240,18 @@
               vector-effect="non-scaling-stroke"
               :style="{ cursor: edgeCursor(h.r, i) }"
               @pointerdown.stop="onEdgeDown($event, h.r, i)"
-              @dblclick.stop="tool === 'select' && $emit('edit-edge', h.r.id, i)"
+              @dblclick.stop="tool === 'select' && pick('edge', h.r.id, i)"
             />
             <!-- 边长标注:反缩放使屏幕字号恒定(同手柄),点击仍可编辑边长 -->
             <text
-              v-for="(m, i) in h.r.mids"
+              v-for="{ m, index: i } in h.labels"
               :key="'dim' + i"
               :transform="`translate(${m.x},${m.y}) scale(${1 / view.k})`"
               x="0"
               y="-9"
               :class="['fp-dim', { 'fp-dim-editable': tool === 'select' }]"
               @pointerdown.stop="tool === 'select' && $event.pointerType === 'touch' && onEdgeDown($event, h.r, i)"
-              @click.stop="tool === 'select' && $emit('edit-edge', h.r.id, i)"
+              @click.stop="tool === 'select' && pick('edge', h.r.id, i)"
             >
               {{ edgeLenM(h.r, i, props.scale) }}
             </text>
@@ -296,8 +330,92 @@
             :class="['fp-cut-line', { valid: gluePreview.valid }]"
           />
           <!-- 吸附对齐虚线 -->
+          <line data-move-guide class="fp-snap-line" visibility="hidden" />
           <line v-if="snapLine" :x1="snapLine.x1" :y1="snapLine.y1" :x2="snapLine.x2" :y2="snapLine.y2" class="fp-snap-line" />
         </template>
+        <g pointer-events="none">
+          <template v-if="!previewShape.insertion">
+            <polygon
+              v-for="change in roomPreview"
+              :key="change.id"
+              :points="pts(change.after)"
+              class="preview-room"
+              vector-effect="non-scaling-stroke"
+            />
+          </template>
+          <g
+            v-if="previewShape.insertion || previewShape.removed"
+            :class="['corner-preview', { removing: previewShape.removed }]"
+            :transform="`translate(${(previewShape.insertion || previewShape.removed).x},${(previewShape.insertion || previewShape.removed).y}) scale(${1 / view.k})`"
+          >
+            <circle r="9" stroke="#fff9ee" stroke-width="2" />
+            <path
+              d="M -4 0 H4 M0 -4 V4"
+              :transform="previewShape.removed ? 'rotate(45)' : null"
+              stroke="#fff9ee"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+          </g>
+          <circle
+            v-if="previewShape.fixed"
+            :cx="previewShape.fixed.x"
+            :cy="previewShape.fixed.y"
+            :r="5 / view.k"
+            fill="#115746"
+            stroke="#fff9ee"
+            stroke-width="2"
+            vector-effect="non-scaling-stroke"
+          />
+          <template v-for="mark in previewShape.labels" :key="mark.id">
+            <g
+              v-if="mark.active || dimensions"
+              :transform="`translate(${mark.x},${mark.y}) scale(${1 / view.k}) translate(0,${Math.max(-14, (mark.active ? 12 : 11) - mark.y * view.k - view.ty)})`"
+            >
+              <rect v-if="mark.active" :x="-mark.width / 2" y="-11" :width="mark.width" height="22" rx="8" fill="#155d4b" />
+              <text :class="mark.active ? 'active-length' : 'fp-dim'" x="0" y="4">{{ mark.value }}{{ mark.active ? ' m' : '' }}</text>
+            </g>
+          </template>
+          <rect
+            v-if="placement?.x != null"
+            :x="placement.x"
+            :y="placement.y"
+            :width="placement.w"
+            :height="placement.h"
+            rx="3"
+            vector-effect="non-scaling-stroke"
+            :class="['preview-room', { invalid: !placement.valid }]"
+          />
+          <circle
+            v-if="rectFirst"
+            :cx="rectFirst.x"
+            :cy="rectFirst.y"
+            :r="6 / view.k"
+            class="draft-dot first"
+            vector-effect="non-scaling-stroke"
+          />
+          <line
+            v-if="rejected && vertices.length"
+            :x1="vertices.at(-1).x"
+            :y1="vertices.at(-1).y"
+            :x2="rejected.x"
+            :y2="rejected.y"
+            class="invalid-line rejected"
+            vector-effect="non-scaling-stroke"
+          />
+          <line v-if="invalidLine" v-bind="invalidLine" class="invalid-line" vector-effect="non-scaling-stroke" />
+        </g>
+        <circle
+          v-if="alignTarget && !snapChoice"
+          :cx="alignTarget.point.x"
+          :cy="alignTarget.point.y"
+          :r="9 / view.k"
+          fill="none"
+          stroke="#226b57"
+          stroke-width="2.5"
+          vector-effect="non-scaling-stroke"
+          pointer-events="none"
+        />
         <!-- 正在画的房间 -->
         <polygon
           v-if="preset && templateOrigin"
@@ -466,6 +584,24 @@
         </g>
       </g>
     </svg>
+    <PlanSnapChoices
+      v-if="snapChoice"
+      :key="snapChoice.token"
+      :choice="snapChoice"
+      :rooms="drawnRooms"
+      @cancel="closeSnaps"
+      @choose="chooseSnap"
+    />
+    <div v-else-if="alignTarget" class="fp-align" role="status">
+      {{
+        $t('windowTools.snapHint', {
+          name: alignTarget.room.name,
+          part: $t(alignTarget.kind === 'edge' ? 'windowTools.edgeNumber' : 'windowTools.pointNumber', {
+            n: (alignTarget.edgeIdx ?? alignTarget.vertexIdx) + 1,
+          }),
+        })
+      }}
+    </div>
     <!-- 标定确认按钮:线段放置后显示,双击线段/端点或点此按钮确认输入长度 -->
     <div v-a11y-click v-if="calibLine && tool === 'calibrate'" class="fp-calib-confirm" @click="confirmCalibrate">
       <svg viewBox="0 0 16 16" width="14" height="14">
@@ -499,8 +635,23 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
-import { followCorners, linkedCorners, furnitureHandleAt, roomHandleAt, placedCopies, moveContents, copyOutline } from './planPointer'
-import { placeTemplate, draftPoint, distance, validOutline } from './roomDraft'
+import { translationPreview } from './planTranslation'
+import {
+  cornerDrag,
+  cornerStart,
+  followCorners,
+  linkedCorners,
+  furnitureHandleAt,
+  roomHandleAt,
+  placedCopies,
+  moveContents,
+  copyOutline,
+} from './planPointer'
+import { roomCaption, furnitureLabel, measurePreview } from './planLabels'
+import { translatedEdge } from './planEdit'
+import { locateInPlan, isManual, sameId } from './itemLocation'
+import PlanSnapChoices from './PlanSnapChoices.vue'
+import { placeTemplate, draftPoint, nearbySnaps, distance, validOutline, badSegment, nextVertex } from './roomDraft'
 import gsap from 'gsap'
 import { pointInPoly, segOverlap, cutPlanValid, samePt, projectToSegment, detectBoundary } from '@/utils/floorPlanGeom'
 import { furnitureIcon } from '@/utils/furnitureIcon'
@@ -519,14 +670,18 @@ import {
   pts,
   rectCorners,
   seedFromId,
-  snapPoint,
   snapRectCorner,
   snapRectEdges,
-  snapVertex,
-  straightenNeighbor,
+  roomFromPoly,
 } from './floorPlanCanvasUtil'
 
 const props = defineProps({
+  selection: { type: Object, default: null },
+  isolated: Boolean,
+  dimensions: { type: Boolean, default: true },
+  locked: { type: Array, default: () => [] },
+  roomPreview: { type: Array, default: () => [] },
+  placement: { type: Object, default: null },
   preset: { type: Array, default: null },
   snapDrawing: { type: Boolean, default: true },
   mode: { type: String, default: 'view' },
@@ -536,7 +691,7 @@ const props = defineProps({
   imageUrl: { type: String, default: null },
   opacity: { type: Number, default: 1 },
   highlightItemIds: { type: Array, default: () => [] },
-  selectedFurnitureId: { type: Number, default: null },
+  selectedFurnitureId: { type: [Number, String], default: null },
   tool: { type: String, default: 'select' },
   scale: { type: Number, default: 100 },
   imageTransform: { type: Object, default: null },
@@ -546,10 +701,11 @@ const props = defineProps({
   rulers: { type: Array, default: () => [] },
 })
 const emit = defineEmits([
-  'save-room',
-  'save-rooms',
+  'transform-room',
+  'pick',
+  'point-at',
   'save-furniture',
-  'save-item',
+  'open-pins',
   'create-room',
   'create-furniture',
   'place-furniture',
@@ -557,7 +713,6 @@ const emit = defineEmits([
   'edit-furniture-items',
   'calibrate',
   'calibrate-confirm',
-  'edit-edge',
   'delete-furniture',
   'rename-room',
   'rename-furniture',
@@ -572,6 +727,23 @@ const svgRef = ref(null)
 const view = ref({ tx: 0, ty: 0, k: 1 })
 const drawing = ref({ rect: null })
 const templateOrigin = ref(null)
+const rectFirst = ref(null)
+const draftWarning = ref(null)
+const failedEdge = ref(-1)
+// 试画失败的边不参与面积或提交。撤销、重做仍按一次落点处理。
+const rejected = ref(null)
+const invalidLine = computed(() => {
+  const i = failedEdge.value
+  if (i < 0 || !vertices.value[i]) return null
+  const a = vertices.value[i],
+    b = vertices.value[i + 1] ?? vertices.value[0]
+  return { x1: a.x, y1: a.y, x2: b.x, y2: b.y }
+})
+const chosenRoom = (r) => props.selection?.id === r.id && props.selection.kind !== 'furn'
+const chosenFurniture = (f) => props.selection?.id === f.id && props.selection.kind === 'furn'
+function pick(kind, id, index = 0, extra = {}) {
+  emit('pick', kind ? { kind, id, index, ...extra } : null)
+}
 const vertices = ref([])
 const future = ref([])
 const preview = ref(null)
@@ -590,6 +762,9 @@ const draftCount = computed(() => vertices.value.length)
 const canRestore = computed(() => future.value.length > 0)
 
 const drag = ref(null)
+// 整间平移只移动现有图层，保持原有手柄，避免按下时重排所有房间和家具。
+const handleDrag = computed(() => (drag.value?.type === 'room-body' ? null : drag.value))
+let translation = null
 const hover = ref(null) // 边界 hover:{ kind: 'vertex'|'edge', room, point, vertexIdx?/edgeIdx? }
 const snapLine = ref(null)
 const calibLine = ref(null) // { a:{x,y}, b:{x,y} } 持久标定线段(可拖端点)
@@ -750,6 +925,7 @@ const snapFurnitureResize = (rect, excludeId, anchor, minSize = 20) => {
 }
 
 const roomsLocal = ref([])
+const drawnRooms = computed(() => roomsLocal.value.filter((room) => room.poly.length >= 3))
 watch(
   () => props.rooms,
   (rooms) => {
@@ -822,7 +998,7 @@ watch(
 )
 
 const furnitureById = computed(() => {
-  const m = {}
+  const m = Object.fromEntries(props.furnitures.map((f) => [f.id, f]))
   placedFurnitures.value.forEach((f) => {
     m[f.id] = f
   })
@@ -850,22 +1026,21 @@ const furnCrayon = computed(() => {
   return m
 })
 
-const absItems = computed(() =>
-  props.items.map((it) => {
-    let ax = 0
-    let ay = 0
-    if (it.furnitureId != null && furnitureById.value[it.furnitureId]) {
-      const f = furnitureById.value[it.furnitureId]
-      ax = f.x + (it.relX ?? 0.5) * f.w
-      ay = f.y + (it.relY ?? 0.5) * f.h
-    } else if (it.roomId != null && roomById.value[it.roomId] && roomById.value[it.roomId].poly.length) {
-      const r = roomById.value[it.roomId]
-      ax = r.minX + (it.relX ?? 0.5) * (r.maxX - r.minX)
-      ay = r.minY + (it.relY ?? 0.5) * (r.maxY - r.minY)
-    }
-    return { ...it, ax, ay }
-  }),
-)
+const whereItem = (it) => locateInPlan(it, roomById.value, furnitureById.value)
+const absItems = computed(() => {
+  if (props.mode === 'edit') return []
+  return props.items.flatMap((it) => {
+    if (!isManual(it)) return []
+    const where = whereItem(it)
+    return where.level === 'point' ? [{ ...it, ax: where.x, ay: where.y }] : []
+  })
+})
+const activePlaces = computed(() => {
+  if (props.mode === 'edit') return []
+  const keys = new Set(props.highlightItemIds.map(String))
+  return props.items.filter((it) => keys.has(String(it.id))).map(whereItem)
+})
+const hitFurnitureIds = computed(() => activePlaces.value.filter((v) => v.level === 'furniture').map((v) => v.furniture.id))
 
 // 物品头像:有图用图,加载失败/无图回落色点;画布 items 来自实体(imageUrl),搜索结果来自 map(image_url)
 const itemImgFailed = ref(new Set())
@@ -880,14 +1055,7 @@ const onItemImgError = (it) => {
   itemImgFailed.value = s
 }
 
-const hitRoomIds = computed(() => {
-  const ids = new Set()
-  props.highlightItemIds.forEach((iid) => {
-    const it = props.items.find((x) => x.id === iid)
-    if (it && it.roomId != null) ids.add(it.roomId)
-  })
-  return [...ids]
-})
+const hitRoomIds = computed(() => activePlaces.value.filter((v) => v.level === 'room').map((v) => v.room.id))
 
 // ---- 房间重叠检测(编辑态警示) ----
 const overlapRoomIds = computed(() => {
@@ -895,7 +1063,10 @@ const overlapRoomIds = computed(() => {
   const rs = roomsLocal.value.filter((r) => r.poly.length >= 3)
   for (let i = 0; i < rs.length; i++) {
     for (let j = i + 1; j < rs.length; j++) {
-      if (polysOverlap(rs[i].poly, rs[j].poly)) {
+      const a = rs[i],
+        b = rs[j]
+      if (a.maxX <= b.minX || a.minX >= b.maxX || a.maxY <= b.minY || a.minY >= b.maxY) continue
+      if (polysOverlap(a.poly, b.poly)) {
         ids.add(rs[i].id)
         ids.add(rs[j].id)
       }
@@ -905,12 +1076,44 @@ const overlapRoomIds = computed(() => {
 })
 
 const visibleItems = computed(() => {
-  if (props.mode === 'edit') return [] // 编辑模式不展示物品
-  const hit = new Set(props.highlightItemIds)
-  const fid = props.selectedFurnitureId
-  return absItems.value.filter((it) => hit.has(it.id) || (fid != null && it.furnitureId === fid))
+  if (props.mode === 'edit') return []
+  const hit = new Set(props.highlightItemIds.map(String))
+  if (hit.size) return absItems.value.filter((i) => hit.has(String(i.id)))
+  const visible = absItems.value.filter((i) => sameId(i.furnitureId, props.selectedFurnitureId))
+  const groups = []
+  for (const it of visible) {
+    const near = groups.find((a) => Math.hypot(a.ax - it.ax, a.ay - it.ay) * view.value.k < 24)
+    if (near) {
+      near.count++
+      near.members.push(it.id)
+    } else groups.push({ ...it, count: 1, members: [it.id] })
+  }
+  return groups
 })
 
+function openGroup(group) {
+  if (group?.count > 1) emit('open-pins', group.furnitureId, group.members)
+}
+
+const furnitureLabels = computed(() => new Map(placedFurnitures.value.map((f) => [f.id, furnitureLabel(f, view.value.k)])))
+const previewShape = computed(() => measurePreview(props.roomPreview, props.selection, props.scale, view.value.k))
+const roomLabels = computed(() => {
+  const labels = new Map(),
+    scale = view.value.k
+  const obstacles = new Map()
+  for (const f of placedFurnitures.value) {
+    if (!obstacles.has(f.roomId)) obstacles.set(f.roomId, [])
+    obstacles.get(f.roomId).push(f)
+  }
+  const pins = visibleItems.value.map((i) => ({ x: i.ax - 30 / scale, y: i.ay - 25 / scale, w: 60 / scale, h: 35 / scale }))
+  if (props.placement?.x != null) pins.push(props.placement)
+  for (const original of roomsLocal.value) {
+    const r = previewShape.value.rooms.get(original.id) || original
+    const label = roomCaption(r, scale, [...(obstacles.get(r.id) || []), ...pins], props.dimensions && props.mode === 'edit')
+    if (label) labels.set(r.id, { ...label, areaText: (polyArea(r.poly) / (props.scale || 100) ** 2).toFixed(2) })
+  }
+  return labels
+})
 // ---- 制图纸点阵(编辑态背景) ----
 // 步长与世界坐标对齐(1 米 = props.scale px),缩放时点径恒定;屏幕上过密时步长倍增,仍落在整米网格线上
 const gridDotR = 1.1
@@ -925,7 +1128,9 @@ const toCanvas = (e) => {
   return { x: (e.clientX - rect.left - view.value.tx) / view.value.k, y: (e.clientY - rect.top - view.value.ty) / view.value.k }
 }
 
+let manualView = false
 const fit = () => {
+  manualView = false
   if (!svgRef.value || !wrapRef.value) return
   const w = wrapRef.value.clientWidth || 800
   const h = wrapRef.value.clientHeight || 500
@@ -956,11 +1161,16 @@ const fit = () => {
   }
   const bw = maxX - minX || 1000
   const bh = maxY - minY || 700
-  const k = Math.min(w / bw, h / bh) * 0.85
+  const margin = props.mode === 'edit' ? Math.min(28, w / 6, h / 5) : 0
+  const k = Math.min((0.85 * w) / bw, (0.85 * h) / bh, (w - margin * 2) / bw, (h - margin * 2) / bh)
   view.value = { k, tx: (w - bw * k) / 2 - minX * k, ty: (h - bh * k) / 2 - minY * k }
 }
 
 const onWheel = (e) => {
+  if (drag.value) return
+  snapChoice.value = null
+  alignTarget.value = null
+  manualView = true
   stopFocusTween()
   const rect = svgRef.value.getBoundingClientRect()
   const mx = e.clientX - rect.left
@@ -986,7 +1196,13 @@ const applyFocus = (x, y, targetK) => {
   const h = wrapRef.value?.clientHeight || 500
   const k = clamp(targetK || Math.max(view.value.k, 1.6), 0.1, 8)
   stopFocusTween()
-  focusTween = gsap.to(view.value, { k, tx: w / 2 - x * k, ty: h / 2 - y * k, duration: 0.45, ease: 'power2.out' })
+  focusTween = gsap.to(view.value, {
+    k,
+    tx: w / 2 - x * k,
+    ty: h / 2 - y * k,
+    duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 0.45,
+    ease: 'power2.out',
+  })
 }
 const flushFocus = () => {
   if (!pendingFocus || imgLoading.value) return
@@ -1001,23 +1217,11 @@ const focusPoint = (x, y, targetK) => {
 }
 // 定位到物品:物品无锚点(未摆放)时依次回退 家具中心 → 房间中心 → 全景适配
 const focusItem = (id) => {
-  const it = absItems.value.find((x) => x.id === id)
-  if (it && !(it.ax === 0 && it.ay === 0)) {
-    focusPoint(it.ax, it.ay)
-    return true
-  }
-  const item = props.items.find((x) => x.id === id)
-  const f = item && item.furnitureId != null ? placedFurnitures.value.find((x) => x.id === item.furnitureId) : null
-  if (f) {
-    focusPoint(f.x + f.w / 2, f.y + f.h / 2)
-    return true
-  }
-  const r = item && item.roomId != null ? roomsLocal.value.find((x) => x.id === item.roomId) : null
-  if (r && r.poly.length >= 3) {
-    focusPoint(r.cx, r.cy)
-    return true
-  }
-  scheduleFit()
+  const item = props.items.find((i) => sameId(i.id, id))
+  const anchor = item ? whereItem(item) : null
+  if (!anchor || anchor.level === 'text') return false
+  focusPoint(anchor.x, anchor.y)
+  return true
 }
 // 定位到尺子:居中到线段中点
 const focusRuler = (id) => {
@@ -1026,164 +1230,64 @@ const focusRuler = (id) => {
   focusPoint((r.a.x + r.b.x) / 2, (r.a.y + r.b.y) / 2)
 }
 
-const rebuildRoomMeta = (r) => {
-  const poly = r.poly
-  const xs = poly.map((p) => p.x)
-  const ys = poly.map((p) => p.y)
-  r.minX = Math.min(...xs)
-  r.minY = Math.min(...ys)
-  r.maxX = Math.max(...xs)
-  r.maxY = Math.max(...ys)
-  r.cx = (r.minX + r.maxX) / 2
-  r.cy = (r.minY + r.maxY) / 2
-  r.mids = []
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i]
-    const b = poly[(i + 1) % poly.length]
-    r.mids.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, a: i, b: (i + 1) % poly.length })
-  }
-}
+const rebuildRoomMeta = (r) => Object.assign(r, roomFromPoly(r, r.poly))
 
 const onPointerMove = (e) => {
   const d = drag.value
   if (!d || d.pointerId !== e.pointerId) return
   if (!d.moved && Math.hypot(e.clientX - d.clientX, e.clientY - d.clientY) < (e.pointerType === 'touch' ? 5 : 2)) return
+  if (!d.moved && e.buttons && svgRef.value?.hasPointerCapture && !svgRef.value.hasPointerCapture(e.pointerId)) {
+    try {
+      svgRef.value.setPointerCapture(e.pointerId)
+    } catch {
+      /* pointer ended while crossing a frame */
+    }
+  }
   d.moved = true
+  if (d.type === 'room-body') {
+    const k = view.value.k
+    translation ??= translationPreview(svgRef.value, roomsLocal.value, d.room)
+    translation.update(
+      (e.clientX - d.clientX) / k,
+      (e.clientY - d.clientY) / k,
+      props.snapDrawing && !e.altKey ? Math.min(16, (e.pointerType === 'touch' ? 10 : 6) / k) : 0,
+    )
+    return
+  }
   const p = d.type === 'draw-rect' ? drawingPoint(e, []) : toCanvas(e)
   if (d.offset) {
     p.x += d.offset.x
     p.y += d.offset.y
   }
-  if (d.type === 'pan') {
+  if (d.type === 'point') {
+    emit('point-at', toCanvas(e))
+  } else if (d.type === 'pan') {
+    manualView = true
     view.value.tx = d.panX + e.clientX - d.clientX
     view.value.ty = d.panY + e.clientY - d.clientY
-  } else if (d.type === 'room-body') {
-    let dx = p.x - d.startX
-    let dy = p.y - d.startY
-    const rawDx = dx
-    const rawDy = dy
-    const others = otherRoomVertices(d.room.id)
-    snapLine.value = null
-    if (others.length) {
-      for (const pt of d.orig) {
-        const t = snapPoint({ x: pt.x + dx, y: pt.y + dy }, others)
-        if (t) {
-          snapLine.value = { x1: pt.x + rawDx, y1: pt.y + rawDy, x2: t.x, y2: t.y }
-          dx += t.x - (pt.x + dx)
-          dy += t.y - (pt.y + dy)
-          break
-        }
-      }
-    }
-    d.room.poly = d.orig.map((pt) => ({ x: pt.x + dx, y: pt.y + dy }))
-    rebuildRoomMeta(d.room)
-    // 家具级联平移:归属该房间且已摆放的家具跟随房间
-    moveContents(placedFurnitures.value, d.room.id, d.furnOrig, dx, dy)
   } else if (d.type === 'room-vertex') {
-    const poly = d.room.poly
-    const n = poly.length
-    const i = d.idx
-    const prev = poly[(i - 1 + n) % n]
-    const next = poly[(i + 1) % n]
-    const ctrl = e.ctrlKey || e.metaKey
-    snapLine.value = null
-    d.snapped = false
-    if (d.followMode && !ctrl) {
-      // 角缩放:顶点自由移动,水平邻边对端跟随 dy,垂直邻边对端跟随 dx(保持直角)
-      const cur = poly[i]
-      let nx = p.x
-      let ny = p.y
-      const others = otherRoomVertices(d.room.id, linkedExcludeVerts(d))
-      const t = others.length ? snapPoint({ x: nx, y: ny }, others) : null
-      if (t) {
-        snapLine.value = { x1: nx, y1: ny, x2: t.x, y2: t.y }
-        nx = t.x
-        ny = t.y
-        d.snapped = true
-      }
-      const dx = nx - cur.x
-      const dy = ny - cur.y
-      if (d.followMode.e1H) prev.y += dy
-      else if (d.followMode.e1V) prev.x += dx
-      if (d.followMode.e2H) next.y += dy
-      else if (d.followMode.e2V) next.x += dx
-      poly[i] = { x: nx, y: ny }
-    } else if (ctrl) {
-      // Ctrl:纯自由拖点(无任何吸附、不联动重合顶点),可拉出斜边
-      poly[i] = { x: p.x, y: p.y }
-    } else {
-      // 非直角:自由拖 + 轴对齐吸附辅助调直 + 磁吸
-      const snapped = snapVertex(prev, next, p.x, p.y)
-      d.snapped = snapped.snapped
-      let vx = snapped.x
-      let vy = snapped.y
-      const others = otherRoomVertices(d.room.id, linkedExcludeVerts(d))
-      const t = others.length ? snapPoint({ x: vx, y: vy }, others) : null
-      if (t) {
-        snapLine.value = { x1: vx, y1: vy, x2: t.x, y2: t.y }
-        vx = t.x
-        vy = t.y
-      }
-      poly[i] = { x: vx, y: vy }
-    }
+    const ctrl = e.ctrlKey || e.metaKey || props.isolated
+    const radius = props.snapDrawing && !ctrl && !e.altKey ? (e.pointerType === 'touch' ? 10 : 6) / view.value.k : 0
+    const vertices = radius > 0 ? otherRoomVertices(d.room.id, linkedExcludeVerts(d)) : []
+    snapLine.value = cornerDrag(d, p, ctrl, vertices, radius)
     followCorners(d, ctrl).forEach(rebuildRoomMeta)
     rebuildRoomMeta(d.room)
   } else if (d.type === 'room-edge') {
-    let dx = p.x - d.startX
-    let dy = p.y - d.startY
-    const rawDx = dx
-    const rawDy = dy
-    const others = otherRoomVertices(d.room.id, linkedExcludeVerts(d))
+    const [a, b] = d.orig
+    let [u, v] = translatedEdge(a, b, { x: p.x - d.startX, y: p.y - d.startY })
     snapLine.value = null
-    if (others.length) {
-      for (const pt of d.orig) {
-        const t = snapPoint({ x: pt.x + dx, y: pt.y + dy }, others)
-        if (t) {
-          snapLine.value = { x1: pt.x + rawDx, y1: pt.y + rawDy, x2: t.x, y2: t.y }
-          dx += t.x - (pt.x + dx)
-          dy += t.y - (pt.y + dy)
-          break
-        }
+    const axis = a.x === b.x ? 'x' : a.y === b.y ? 'y' : null
+    if (axis && !e.altKey && props.snapDrawing) {
+      const target = findAlignLine(d.room.id, u[axis], axis, linkedRoomIds(d))
+      if (target != null) {
+        snapLine.value = { x1: u.x, y1: u.y, x2: v.x, y2: v.y }
+        u[axis] = target
+        v[axis] = target
       }
     }
-    // 基于原始边判定接近水平/垂直 → 拖拽时拉平(平移不改变边方向,实时判定永远不触发)
-    const oA = d.orig[0]
-    const oB = d.orig[1]
-    const origLen = Math.hypot(oB.x - oA.x, oB.y - oA.y) || 1
-    const nearH = Math.abs(oA.y - oB.y) / origLen < 0.25
-    const nearV = Math.abs(oA.x - oB.x) / origLen < 0.25
-    if (nearH) {
-      // 拖水平边:轻微水平位移吸附归零(纯垂直移动,邻边 ad/bc 保持垂直)
-      if (Math.abs(dx) < 8 / view.value.k) dx = 0
-      let ty = (oA.y + oB.y) / 2 + dy
-      const ln = findAlignLine(d.room.id, ty, 'y', linkedRoomIds(d))
-      if (ln != null) {
-        snapLine.value = { x1: oA.x + dx, y1: ty, x2: oA.x + dx, y2: ln }
-        ty = ln
-      }
-      d.room.poly[d.aIdx] = { x: oA.x + dx, y: ty }
-      d.room.poly[d.bIdx] = { x: oB.x + dx, y: ty }
-      // 邻边吸直:a 的前邻边 / b 的后邻边接近垂直时,对齐到拖动端点的 x
-      straightenNeighbor(d.room, d.aIdx, (d.aIdx - 1 + d.room.poly.length) % d.room.poly.length, 'x', d.orig[0])
-      straightenNeighbor(d.room, d.bIdx, (d.bIdx + 1) % d.room.poly.length, 'x', d.orig[1])
-    } else if (nearV) {
-      // 拖垂直边:轻微垂直位移吸附归零(纯水平移动,邻边保持水平)
-      if (Math.abs(dy) < 8 / view.value.k) dy = 0
-      let tx = (oA.x + oB.x) / 2 + dx
-      const ln = findAlignLine(d.room.id, tx, 'x', linkedRoomIds(d))
-      if (ln != null) {
-        snapLine.value = { x1: tx, y1: oA.y + dy, x2: ln, y2: oA.y + dy }
-        tx = ln
-      }
-      d.room.poly[d.aIdx] = { x: tx, y: oA.y + dy }
-      d.room.poly[d.bIdx] = { x: tx, y: oB.y + dy }
-      straightenNeighbor(d.room, d.aIdx, (d.aIdx - 1 + d.room.poly.length) % d.room.poly.length, 'y', d.orig[0])
-      straightenNeighbor(d.room, d.bIdx, (d.bIdx + 1) % d.room.poly.length, 'y', d.orig[1])
-    } else {
-      d.room.poly[d.aIdx] = { x: oA.x + dx, y: oA.y + dy }
-      d.room.poly[d.bIdx] = { x: oB.x + dx, y: oB.y + dy }
-    }
-    followCorners(d, e.ctrlKey || e.metaKey).forEach(rebuildRoomMeta)
+    d.room.poly[d.aIdx] = u
+    d.room.poly[d.bIdx] = v
+    followCorners(d, props.isolated || e.ctrlKey || e.metaKey).forEach(rebuildRoomMeta)
     rebuildRoomMeta(d.room)
   } else if (d.type === 'furn-move') {
     const dx = p.x - d.startX
@@ -1224,19 +1328,6 @@ const onPointerMove = (e) => {
     imgLocal.value.k = k
     imgLocal.value.x = d.anchor.x - d.aLocal[0] * k
     imgLocal.value.y = d.anchor.y - d.aLocal[1] * k
-  } else if (d.type === 'item-move') {
-    const it = d.item
-    if (it.furnitureId != null && furnitureById.value[it.furnitureId]) {
-      const f = furnitureById.value[it.furnitureId]
-      it.relX = Math.max(0, Math.min(1, (p.x - f.x) / f.w))
-      it.relY = Math.max(0, Math.min(1, (p.y - f.y) / f.h))
-    } else if (it.roomId != null && roomById.value[it.roomId]) {
-      const r = roomById.value[it.roomId]
-      const rw = r.maxX - r.minX || 1
-      const rh = r.maxY - r.minY || 1
-      it.relX = Math.max(0, Math.min(1, (p.x - r.minX) / rw))
-      it.relY = Math.max(0, Math.min(1, (p.y - r.minY) / rh))
-    }
   } else if (d.type === 'draw-rect') {
     if (props.preset) {
       templateOrigin.value = p
@@ -1274,9 +1365,34 @@ const onPointerUp = (e) => {
   if (!d.moved && !(d.type === 'draw-rect' && props.preset)) {
     finishDrag()
     // 触摸时 preventDefault 可能抑制合成 click，直接在抬指处理，并拦截迟到的 click。
-    if (d.editLengthOnTap) {
+    if (d.type === 'draw-rect') {
+      if (e.pointerType === 'touch') suppressTap = true
+      drawWithSnap(e, [], (p) => {
+        if (rectFirst.value) finishRectangle(p)
+        else {
+          rectFirst.value = p
+          draftWarning.value = null
+        }
+      })
+    } else if (d.type === 'point') {
       suppressTap = true
-      emit('edit-edge', d.room.id, d.aIdx)
+      emit('point-at', toCanvas(e))
+    } else if (props.mode === 'edit' && props.tool === 'select') {
+      if (
+        (d.type === 'room-edge' || d.type === 'room-vertex') &&
+        askSnap(e, true, (_pt, option) => pick(option.kind, option.id, option.index, { at: option.at }))
+      )
+        return
+      if (d.type === 'room-edge') pick('edge', d.room.id, d.aIdx)
+      else if (d.type === 'room-vertex') pick('vertex', d.room.id, d.idx)
+      else if (d.type === 'room-body') pickAt(d.room, toCanvas(e))
+      else if (d.f) pick('furn', d.f.id)
+      else if (d.type === 'pan' && e.button === 0 && !hover.value) pick(null)
+      if (d.type !== 'pan') suppressTap = true
+    } else if (props.mode === 'view' && d.type === 'pan' && d.furnId != null) {
+      suppressTap = true
+      if (d.groupId) openGroup(visibleItems.value.find((i) => sameId(i.id, d.groupId)))
+      else emit('select-furniture', d.furnId)
     }
     return
   }
@@ -1288,51 +1404,26 @@ const onPointerUp = (e) => {
     justDragged = false
   }, 0)
   if (d.type === 'room-body' || d.type === 'room-vertex' || d.type === 'room-edge') {
-    if (d.linkedRooms?.length) {
-      // 联动拖拽:本房间+联动房间批量保存(单条撤销记录,一步整体回滚)
-      emit('save-rooms', [
-        { id: d.room.id, geometry: JSON.stringify(d.room.poly) },
-        ...d.linkedRooms.map((room) => ({ id: room.id, geometry: JSON.stringify(room.poly) })),
-      ])
-    } else {
-      emit('save-room', d.room.id, JSON.stringify(d.room.poly))
+    const moving = d.type === 'room-body'
+    if (moving && translation) {
+      const { x, y } = translation.shift()
+      d.room.poly = translation.outline()
+      rebuildRoomMeta(d.room)
+      moveContents(placedFurnitures.value, d.room.id, {}, x, y)
     }
-    rebuildRoomMeta(d.room)
-    if (d.type === 'room-body' && d.furnOrig) {
-      // 级联平移的家具逐个保存(带 prev 供撤销)
-      for (const f of placedFurnitures.value) {
-        const prev = d.furnOrig[f.id]
-        if (prev) emit('save-furniture', f.id, { x: f.x, y: f.y, w: f.w, h: f.h }, prev)
-      }
-    }
+    emit('transform-room', { id: d.room.id, after: copyOutline(d.room.poly), moving, detach: props.isolated || e.ctrlKey || e.metaKey })
+  } else if (d.type === 'point') {
+    emit('point-at', toCanvas(e))
   } else if (d.type === 'furn-move' || d.type === 'furn-resize') {
-    const data = { x: d.f.x, y: d.f.y, w: d.f.w, h: d.f.h }
-    if (d.type === 'furn-move') {
-      // 家具拖入其他房间时归属随之改变(以中心点判定,与裁剪时家具分配口径一致)
-      const r = roomsLocal.value.find((rm) => rm.poly.length >= 3 && pointInPoly({ x: d.f.x + d.f.w / 2, y: d.f.y + d.f.h / 2 }, rm.poly))
-      if (r && r.id !== d.f.roomId) data.roomId = r.id
-    }
-    emit('save-furniture', d.f.id, data)
+    emit('save-furniture', d.f.id, { x: d.f.x, y: d.f.y, w: d.f.w, h: d.f.h })
   } else if (d.type === 'bg-move' || d.type === 'bg-resize') {
     emit('save-image-transform', { x: imgLocal.value.x, y: imgLocal.value.y, k: imgLocal.value.k })
-  } else if (d.type === 'item-move') {
-    emit('save-item', d.item.id, { relX: d.item.relX, relY: d.item.relY }, d.prevRel)
   } else if (d.type === 'draw-rect') {
     const r = drawing.value.rect
     if (props.preset && templateOrigin.value) {
       emit('create-room', JSON.stringify(placeTemplate(props.preset, templateOrigin.value, props.scale || 100)))
       templateOrigin.value = null
-    } else if (r && r.w > 10 && r.h > 10) {
-      emit(
-        'create-room',
-        JSON.stringify([
-          { x: r.x, y: r.y },
-          { x: r.x + r.w, y: r.y },
-          { x: r.x + r.w, y: r.y + r.h },
-          { x: r.x, y: r.y + r.h },
-        ]),
-      )
-    }
+    } else if (r) finishRectangle(drawingPoint(e, []), d)
     drawing.value.rect = null
   } else if (d.type === 'ruler-handle' || d.type === 'ruler-line') {
     commitRulers()
@@ -1341,6 +1432,10 @@ const onPointerUp = (e) => {
 }
 
 const finishDrag = () => {
+  translation?.release()
+  translation = null
+  const pid = drag.value?.pointerId
+  if (pid != null && svgRef.value?.hasPointerCapture?.(pid)) svgRef.value.releasePointerCapture(pid)
   drag.value = null
   snapLine.value = null
   document.removeEventListener('pointermove', onPointerMove)
@@ -1353,9 +1448,8 @@ const abortDrag = () => {
   const d = drag.value
   if (!d) return
   finishDrag()
-  if (d.type.startsWith('room-')) roomsLocal.value = props.rooms.map(buildRoom)
-  if (d.type === 'room-body' || d.type.startsWith('furn-')) placedFurnitures.value = placedCopies(props.furnitures)
-  if (d.type === 'item-move') Object.assign(d.item, d.prevRel)
+  if (d.type === 'room-vertex' || d.type === 'room-edge') roomsLocal.value = props.rooms.map(buildRoom)
+  if (d.type.startsWith('furn-')) placedFurnitures.value = placedCopies(props.furnitures)
   if (d.type.startsWith('bg-')) imgLocal.value = { ...d.previous }
   if (d.type.startsWith('calib-')) calibLine.value = d.previous
   if (d.type.startsWith('ruler-')) rulerLines.value[d.i] = d.previous
@@ -1377,7 +1471,7 @@ const beginDrag = (e, d) => {
   if (d.type.startsWith('bg-')) d.previous = { ...imgLocal.value }
   const line = d.type.startsWith('calib-') ? calibLine.value : d.type.startsWith('ruler-') ? rulerLines.value[d.i] : null
   if (line) d.previous = { ...line, a: { ...line.a }, b: { ...line.b } }
-  if (e.pointerType === 'touch' && (d.type === 'room-vertex' || d.type === 'furn-resize')) {
+  if (d.type === 'room-vertex' || d.type === 'furn-resize') {
     const p = toCanvas(e)
     const point = d.type === 'room-vertex' ? d.room.poly[d.idx] : null
     const [x, y] = point ? [point.x, point.y] : furnHandlePos(d.f, d.anchor)
@@ -1391,7 +1485,7 @@ const beginDrag = (e, d) => {
   e.preventDefault()
 }
 
-// ---- hover 边界检测 + 点击插入端点 ----
+// ---- hover 边界检测 + 点击选边 ----
 // 家具 hover 优先:指针落在已摆放家具上(或其边缘邻近)时,房间边界的 +/手柄让位给家具。
 const overPlacedFurniture = (p) => {
   const NEAR = 12 / view.value.k
@@ -1400,7 +1494,7 @@ const overPlacedFurniture = (p) => {
 // select:手柄区域让位(靠近顶点/边中点不出 + 号,那是拖手柄的区域),其余吸附最近边(投影)。
 // cut/glue:走共享几何模块 detectBoundary(候选池+归属优先级;端点优先、边投影,不吸附边中点手柄)。
 const detectHover = (p) => {
-  const TH = 6 / view.value.k // 屏幕恒定 6px:边识别范围缩小,避免 hover 显示但点击无效(指针中心未真正落在边上)
+  const TH = (props.tool === 'select' ? 6 : 12) / view.value.k
   if (props.tool === 'select') {
     if (overPlacedFurniture(p)) return null
     for (const r of roomsLocal.value) {
@@ -1437,6 +1531,7 @@ const onHoverMove = (e) => {
     const rect = svgRef.value.getBoundingClientRect()
     const mx = (a.x + b.x) / 2 - rect.left
     const my = (a.y + b.y) / 2 - rect.top
+    manualView = true
     const k = clamp(view.value.k * (pinchDist ? dist / pinchDist : 1), 0.1, 8)
     view.value.tx = mx - (pinchX - rect.left - view.value.tx) * (k / view.value.k)
     view.value.ty = my - (pinchY - rect.top - view.value.ty) * (k / view.value.k)
@@ -1449,7 +1544,16 @@ const onHoverMove = (e) => {
   if (pointers.size > 1 || (activeTouch && pinching)) return
   if (drag.value) return
   mousePos.value = toCanvas(e)
+  alignTarget.value =
+    props.mode === 'edit' && props.snapDrawing && !e.altKey && ['draw-rect', 'draw-poly'].includes(props.tool)
+      ? detectBoundary(drawnRooms.value, mousePos.value, { th: (activeTouch ? 18 : 12) / view.value.k })
+      : null
   if (props.preset) templateOrigin.value = drawingPoint(e, [])
+  else if (rectFirst.value && props.tool === 'draw-rect') {
+    const a = rectFirst.value,
+      b = drawingPoint(e, [])
+    drawing.value.rect = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) }
+  }
   if (props.tool === 'draw-poly' && e.pointerType !== 'touch' && vertices.value.length) preview.value = drawingPoint(e, vertices.value)
   if (props.mode !== 'edit') {
     hover.value = null
@@ -1463,15 +1567,20 @@ const onHoverMove = (e) => {
 }
 // 鼠标离开画布:清 hover 与手柄显隐依据(mousePos)
 const onPointerLeave = () => {
+  alignTarget.value = null
   preview.value = null
   if (drag.value) return
   templateOrigin.value = null
   mousePos.value = null
   hover.value = null
 }
-const onCanvasClick = () => {
+const onCanvasClick = (event) => {
   if (justDragged) return
   if (props.mode !== 'edit') return
+  if (['cut', 'glue'].includes(props.tool)) {
+    mousePos.value = toCanvas(event)
+    hover.value = detectHover(mousePos.value)
+  }
   if (props.tool === 'cut') {
     onCutClick()
     return
@@ -1483,10 +1592,11 @@ const onCanvasClick = () => {
   if (props.tool !== 'select') return
   if (!hover.value || hover.value.kind !== 'edge') return
   const he = hover.value
-  const poly = he.room.poly
-  poly.splice(he.edgeIdx + 1, 0, { ...he.point })
-  rebuildRoomMeta(he.room)
-  emit('save-room', he.room.id, JSON.stringify(poly))
+  pick('edge', he.room.id, he.edgeIdx, {
+    at:
+      distance(he.point, he.room.poly[he.edgeIdx]) /
+      distance(he.room.poly[he.edgeIdx], he.room.poly[(he.edgeIdx + 1) % he.room.poly.length]),
+  })
   hover.value = null
 }
 // 切换工具清 hover 残留(避免残留 guard 吞掉画图点击)+ 清裁剪/粘合进行中状态
@@ -1510,30 +1620,48 @@ const glueStart = ref(null) // { roomAId, roomBId, from, s, t }
 // 手柄按需显隐:端点=鼠标移入该房间内部(或正在拖该房间)才显示,在多边形外但贴近某端点(屏幕 12px)时只亮该端点;
 // 边中点移动手柄=鼠标贴近那条边(或正在拖那条边)才显示;其余情况隐藏。
 // 画图/标定工具下手柄不参与交互,整体隐藏;尺寸标注不受影响。
+const positionKey = ({ x, y }) => Math.round(x * 1000) + ',' + Math.round(y * 1000)
 const roomHandles = computed(() => {
   if (!['select', 'cut', 'glue'].includes(props.tool)) return []
   const mp = mousePos.value
-  const d = drag.value
+  const d = handleDrag.value
   const NEAR = 6 / view.value.k // 端点/边邻域(屏幕恒定 6px,与 hover 检测对齐)
   // 家具 hover 优先:非拖拽状态下,指针落在已摆放家具上时,房间顶点/边中点手柄让位
   const overFurn = !d && !!mp && overPlacedFurniture(mp)
   const out = []
   for (const r of roomsLocal.value) {
     const n = r.poly.length
+    if (previewShape.value.rooms.has(r.id)) continue
     const dragRoom = d && d.room === r ? d : null
     const inside = !!mp && !overFurn && n >= 3 && pointInPoly(mp, r.poly)
     const vertexIdxs = []
     const midIdxs = []
     for (let i = 0; i < n; i++) {
-      if (inside || dragRoom) vertexIdxs.push(i)
+      if (inside || dragRoom || chosenRoom(r)) vertexIdxs.push(i)
       else if (!overFurn && mp && Math.hypot(mp.x - r.poly[i].x, mp.y - r.poly[i].y) < NEAR) vertexIdxs.push(i) // 在外但贴近该端点:只亮这一个,尖角即现即抓
-      if (dragRoom && dragRoom.type === 'room-edge' && dragRoom.aIdx === i) {
+      if (chosenRoom(r) || (dragRoom && dragRoom.type === 'room-edge' && dragRoom.aIdx === i)) {
         midIdxs.push(i)
         continue
       }
       if (!overFurn && mp && projectToSegment(mp, r.poly[i], r.poly[(i + 1) % n]).dist < NEAR) midIdxs.push(i)
     }
-    out.push({ r, vertexIdxs, midIdxs })
+    out.push({ r, vertexIdxs, midIdxs, labels: [] })
+  }
+  // 共享端点时已选房间获得命中优先权，标签只画一遍。
+  const chosen = out.findIndex((h) => chosenRoom(h.r))
+  if (chosen >= 0) out.push(...out.splice(chosen, 1))
+  if (props.dimensions) {
+    const taken = new Set(previewShape.value.labels.map((d) => positionKey(d)))
+    for (let j = out.length - 1; j >= 0; j--) {
+      const h = out[j]
+      h.r.mids.forEach((m, index) => {
+        const key = positionKey(m)
+        if (!taken.has(key)) {
+          h.labels.push({ m, index })
+          taken.add(key)
+        }
+      })
+    }
   }
   return out
 })
@@ -1607,7 +1735,7 @@ const gluePreview = computed(() => {
   if (props.tool !== 'glue' || !glueStart.value || !mousePos.value) return null
   const g = glueStart.value
   const proj = projectToSegment(mousePos.value, g.s, g.t)
-  const near = proj.dist < 6 / view.value.k
+  const near = proj.dist < (pointers.size ? 18 : 12) / view.value.k
   return { from: g.from, to: near ? proj.point : mousePos.value, valid: near }
 })
 
@@ -1695,6 +1823,14 @@ const iconAsCursor = computed(() => {
 // ---- 房间 ----
 // 工具分发:非 select 工具时点击任何元素(房间/家具/物品/手柄)都落到画布层,不被挡住吞点
 const routeTool = (e) => {
+  if (props.tool === 'place' || props.tool === 'pin') {
+    beginDrag(e, { type: 'point' })
+    return true
+  }
+  if (e.pointerType === 'touch' && ['calibrate', 'ruler'].includes(props.tool)) {
+    touchMeasure = e.pointerId
+    return true
+  }
   if (props.tool === 'calibrate') {
     handleCalibrateClick(e)
     return true
@@ -1719,14 +1855,7 @@ const onRoomDown = (e, r) => {
   e.stopPropagation()
   if (props.tool === 'select' && hover.value && hover.value.room === r) return
   if (routeTool(e)) return
-  beginDrag(e, {
-    type: 'room-body',
-    room: r,
-    orig: r.poly.map((p) => ({ ...p })),
-    startX: toCanvas(e).x,
-    startY: toCanvas(e).y,
-    furnOrig: {},
-  })
+  beginDrag(e, { type: 'room-body', room: r })
 }
 const onVertexDown = (e, r, i) => {
   if (e.button !== 0) {
@@ -1734,22 +1863,11 @@ const onVertexDown = (e, r, i) => {
     return
   } // 右键拖动一律平移画布,不触发顶点操作
   if (routeTool(e)) return
-  const poly = r.poly
-  const n = poly.length
-  const prev = poly[(i - 1 + n) % n]
-  const next = poly[(i + 1) % n]
-  const cur = poly[i]
-  const e1H = Math.abs(prev.y - cur.y) < 0.5
-  const e1V = Math.abs(prev.x - cur.x) < 0.5
-  const e2H = Math.abs(next.y - cur.y) < 0.5
-  const e2V = Math.abs(next.x - cur.x) < 0.5
-  // 拖动开始时角是轴对齐直角 → 默认「角缩放」(两条邻边沿轴向平移、对端跟随);Ctrl = 只动此点(脱离吸附与联动)
-  const followMode = (e1H && e2V) || (e1V && e2H) ? { e1H, e1V, e2H, e2V } : null
-  const indices = followMode ? [i, (i - 1 + n) % n, (i + 1) % n] : [i]
-  beginDrag(e, { type: 'room-vertex', room: r, idx: i, followMode, links: linkedCorners(roomsLocal.value, r, indices) })
+  const origin = cornerStart(r.poly, i)
+  beginDrag(e, { type: 'room-vertex', room: r, idx: i, origin, links: linkedCorners(roomsLocal.value, r, origin.indices) })
 }
 const isSnapping = (r, i) => {
-  const d = drag.value
+  const d = handleDrag.value
   return !!d && d.type === 'room-vertex' && d.room === r && d.idx === i && !!d.snapped
 }
 const onEdgeDown = (e, r, i) => {
@@ -1761,10 +1879,10 @@ const onEdgeDown = (e, r, i) => {
   const poly = r.poly
   const aIdx = i
   const bIdx = (i + 1) % poly.length
-  const links = linkedCorners(roomsLocal.value, r, [aIdx, bIdx, (aIdx - 1 + poly.length) % poly.length, (bIdx + 1) % poly.length])
+  const links = linkedCorners(roomsLocal.value, r, [aIdx, bIdx])
   beginDrag(e, {
     type: 'room-edge',
-    editLengthOnTap: e.pointerType === 'touch' && e.target.classList.contains('fp-dim'),
+
     room: r,
     aIdx,
     bIdx,
@@ -1774,35 +1892,33 @@ const onEdgeDown = (e, r, i) => {
     startY: toCanvas(e).y,
   })
 }
-const removeVertex = (r, i) => {
-  const poly = r.poly
-  if (poly.length <= 4) return
-  poly.splice(i, 1)
-  rebuildRoomMeta(r)
-  emit('save-room', r.id, JSON.stringify(poly))
+function pickAt(room, point) {
+  const options = roomsLocal.value.filter((r) => pointInPoly(point, r.poly)).map((r) => r.id)
+  pick('room', room.id, 0, { options })
 }
 
 // ---- 家具 ----
-let furnRightDownAt = null // 右键按下位置:松开时位移超阈值判定为拖动画布,不触发右键删除
+let furnRightDownAt = null // 右键按下位置:松开时位移超阈值判定为拖动画布,不改选中项
 const onFurnDown = (e, f) => {
   if (e.button !== 0) {
     if (e.button === 2) furnRightDownAt = { x: e.clientX, y: e.clientY }
-    return // 右键不拦截,交给画布 pan;原地右键才保留删除语义
+    return // 右键不拦截,交给画布 pan;原地右键才选中家具
   }
   e.stopPropagation()
   if (routeTool(e)) return
-  if (e.pointerType === 'touch' && props.tool === 'select') {
+  if (props.locked.includes(f.id)) return pick('furn', f.id)
+  if (e.pointerType === 'touch' && props.tool === 'select' && chosenFurniture(f)) {
     const anchor = furnitureHandleAt(f, toCanvas(e), view.value.k)
     if (anchor) return onFurnHandleDown(e, f, anchor)
   }
   beginDrag(e, { type: 'furn-move', f, orig: { x: f.x, y: f.y }, startX: toCanvas(e).x, startY: toCanvas(e).y })
 }
-// 家具右键菜单:原地右键=删除(保留既有功能);右键拖动画布(位移超 5px)不触发删除
+// 右键选中家具，继续从属性面板操作。拖动画布时不改选中项。
 const onFurnContextmenu = (e, f) => {
   if (props.mode !== 'edit' || props.tool !== 'select') return
   const dragged = furnRightDownAt && Math.hypot(e.clientX - furnRightDownAt.x, e.clientY - furnRightDownAt.y) > 5
   furnRightDownAt = null
-  if (!dragged) emit('delete-furniture', f.id)
+  if (!dragged) pick('furn', f.id)
 }
 // 8 向缩放手柄(4 角 + 4 边中点,同房间编辑体验)
 const furnCorners = ['nw', 'ne', 'sw', 'se']
@@ -1834,16 +1950,17 @@ const furnHandles = computed(() => {
   const map = new Map()
   if (!['select', 'cut', 'glue'].includes(props.tool)) return map
   const mp = mousePos.value
-  const d = drag.value
+  const d = handleDrag.value
   const NEAR = 12 / view.value.k
   const cornerAt = { nw: [0, 0], ne: [1, 0], sw: [0, 1], se: [1, 1] }
   const edgeAt = { n: [0.5, 0], s: [0.5, 1], e: [1, 0.5], w: [0, 0.5] }
   for (const f of placedFurnitures.value) {
-    if (d && (d.type === 'furn-move' || d.type === 'furn-resize') && d.f === f) {
+    if (props.locked.includes(f.id)) continue
+    if (chosenFurniture(f) || (d && (d.type === 'furn-move' || d.type === 'furn-resize') && d.f === f)) {
       map.set(f.id, { corners: [...furnCorners], edges: [...furnEdges] })
       continue
     }
-    if (!mp) continue
+    if (!mp || d || mp.x < f.x - NEAR || mp.y < f.y - NEAR || mp.x > f.x + f.w + NEAR || mp.y > f.y + f.h + NEAR) continue
     const inside = mp.x >= f.x && mp.x <= f.x + f.w && mp.y >= f.y && mp.y <= f.y + f.h
     if (inside) {
       map.set(f.id, { corners: [...furnCorners], edges: [...furnEdges] })
@@ -1908,24 +2025,79 @@ const onBgHandleDown = (e, corner) => {
   })
 }
 
-// ---- 物品 ----
-const onItemDown = (e, it) => {
-  if (e.button !== 0) return // 右键不拦截,交给画布 pan
-  e.stopPropagation()
-  if (routeTool(e)) return
-  const orig = props.items.find((x) => x.id === it.id)
-  if (orig) beginDrag(e, { type: 'item-move', item: orig, prevRel: { relX: orig.relX, relY: orig.relY } })
-}
-
 // ---- 画房间 ----
+const snapChoice = ref(null)
+const alignTarget = ref(null)
+let choiceToken = 0
+function closeSnaps() {
+  if (!snapChoice.value) return false
+  snapChoice.value = null
+  svgRef.value?.focus({ preventScroll: true })
+  return true
+}
+function chooseSnap(option) {
+  const choice = snapChoice.value
+  closeSnaps()
+  if (!choice || choice.tool !== props.tool || props.mode !== 'edit') return
+  choice.done(option?.point ?? choice.origin, option)
+}
+function askSnap(e, selecting, done) {
+  const origin = toCanvas(e),
+    k = view.value.k
+  const options = nearbySnaps(origin, drawnRooms.value, k, e.pointerType === 'touch', selecting)
+  if (options.length < 2) return false
+  const bottom = origin.y * k + view.value.ty < wrapSize.value.h / 2
+  snapChoice.value = { origin, k: k * 2.7, bottom, options, selecting, tool: props.tool, done, token: ++choiceToken }
+  suppressTap = true
+  preview.value = null
+  nextTick(() => wrapRef.value?.querySelector('.snap-choices .targets button')?.focus({ preventScroll: true }))
+  return true
+}
+function drawWithSnap(e, points, done) {
+  const p = drawingPoint(e, points)
+  if (p !== points[0] && props.snapDrawing && !e.altKey && askSnap(e, false, done)) return
+  done(p)
+}
+let touchMeasure = null
 let touchVertex = null
-const drawingPoint = (e, points) => draftPoint(toCanvas(e), points, roomsLocal.value, view.value.k, props.snapDrawing && !e.altKey)
+let touchCut = null
+const drawingPoint = (e, points) =>
+  draftPoint(toCanvas(e), points, roomsLocal.value, view.value.k, props.snapDrawing && !e.altKey, e.pointerType === 'touch')
 const startDrawRect = (e) => {
   const p = drawingPoint(e, [])
   if (props.preset) templateOrigin.value = p
-  beginDrag(e, { type: 'draw-rect', startX: p.x, startY: p.y })
+  const origin = rectFirst.value ?? p
+  beginDrag(e, { type: 'draw-rect', startX: origin.x, startY: origin.y })
+}
+function finishRectangle(p, d) {
+  const a = rectFirst.value ?? { x: d.startX, y: d.startY }
+  drawing.value.rect = null
+  if (Math.min(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) <= 0.1 * props.scale) {
+    rectFirst.value = a
+    draftWarning.value = 'tooShort'
+    return
+  }
+  rectFirst.value = null
+  draftWarning.value = null
+  const x = Math.min(a.x, p.x),
+    y = Math.min(a.y, p.y),
+    r = Math.max(a.x, p.x),
+    b = Math.max(a.y, p.y)
+  emit(
+    'create-room',
+    JSON.stringify([
+      { x, y },
+      { x: r, y },
+      { x: r, y: b },
+      { x, y: b },
+    ]),
+  )
 }
 const resetDraft = () => {
+  rejected.value = null
+  rectFirst.value = null
+  draftWarning.value = null
+  failedEdge.value = -1
   vertices.value = []
   future.value = []
   preview.value = null
@@ -1945,21 +2117,51 @@ const resumeOutline = (points) => {
   return true
 }
 const stepDraft = (redo) => {
+  snapChoice.value = null
+  draftWarning.value = null
+  failedEdge.value = -1
   const from = redo ? future.value : vertices.value
   const to = redo ? vertices.value : future.value
   if (!from.length) return
-  to.push(from.pop())
+  if (!redo && rejected.value) {
+    future.value.push({ rejected: rejected.value })
+    rejected.value = null
+  } else {
+    const next = from.pop()
+    if (redo && next.rejected) {
+      rejected.value = next.rejected
+      failedEdge.value = badSegment(vertices.value, rejected.value)
+      draftWarning.value = 'edgeCross'
+    } else to.push(next)
+  }
   preview.value = null
   draftError.value = false
 }
-const placeVertex = (e) => {
+const placeVertex = (e) => drawWithSnap(e, vertices.value, (p) => addVertex(p, 4 / view.value.k))
+function addSegment(length, angle) {
+  const end = nextVertex(vertices.value.at(-1), length, angle, props.scale)
+  if (!end) return
+  addVertex(vertices.value.length >= 3 && distance(end, vertices.value[0]) < 0.001 ? vertices.value[0] : end, 0.01)
+}
+function addVertex(p, min) {
   const points = vertices.value
-  const p = drawingPoint(e, points)
   if (points.length >= 3 && p === points[0]) {
+    rejected.value = null
+    draftWarning.value = null
+    failedEdge.value = -1
     finishPoly()
     return
   }
-  if (points.length && distance(points.at(-1), p) < 4 / view.value.k) return
+  if (points.length && distance(points.at(-1), p) < min) return
+  failedEdge.value = badSegment(points, p)
+  rejected.value = failedEdge.value >= 0 ? p : null
+  if (rejected.value) {
+    future.value = []
+    preview.value = null
+    draftWarning.value = 'edgeCross'
+    return
+  }
+  draftWarning.value = null
   points.push(p)
   future.value = []
   preview.value = null
@@ -1971,9 +2173,11 @@ const drawPolyPoint = (e) => {
   else placeVertex(e)
 }
 const finishPoly = () => {
-  if (vertices.value.length < 3) return false
+  if (snapChoice.value) return false
+  if (rejected.value || vertices.value.length < 3) return false
   if (!validOutline(vertices.value)) {
     draftError.value = true
+    failedEdge.value = badSegment(vertices.value, vertices.value[0], true)
     preview.value = null
     return false
   }
@@ -1989,10 +2193,11 @@ const onDrop = (e) => {
   const furnId = e.dataTransfer.getData('text/furn-id')
   if (!type && !furnId) return
   e.preventDefault()
+  if (props.mode !== 'edit' || props.tool !== 'select') return
   const p = toCanvas(e)
   const room = roomsLocal.value.find((r) => r.poly.length >= 3 && pointInPoly(p, r.poly))
   if (furnId) {
-    emit('place-furniture', { id: Number(furnId), roomId: room ? room.id : null, x: p.x, y: p.y })
+    emit('place-furniture', { id: furnId, roomId: room ? room.id : null, x: p.x, y: p.y })
   } else {
     emit('create-furniture', { type, roomId: room ? room.id : null, x: p.x, y: p.y })
   }
@@ -2130,7 +2335,10 @@ const onCalibLineDown = (e) => {
 const onSvgDown = (e) => {
   stopFocusTween()
   if (props.mode !== 'edit') {
-    beginDrag(e, { type: 'pan' })
+    const target = e.target.closest?.('[data-furn]')
+    const groupId = target?.dataset.group
+    const furnId = e.button === 0 ? placedFurnitures.value.find((f) => String(f.id) === target?.dataset.furn)?.id : null
+    beginDrag(e, { type: 'pan', furnId, groupId })
     return
   }
   // 右键在任意元素上都应触发画布平移
@@ -2139,22 +2347,7 @@ const onSvgDown = (e) => {
     return
   }
   if (e.target !== e.currentTarget) return
-  if (props.tool === 'calibrate') {
-    handleCalibrateClick(e)
-    return
-  }
-  if (props.tool === 'ruler') {
-    handleRulerClick(e)
-    return
-  }
-  if (props.tool === 'draw-rect') {
-    startDrawRect(e)
-    return
-  }
-  if (props.tool === 'draw-poly') {
-    drawPolyPoint(e)
-    return
-  }
+  if (!['cut', 'glue'].includes(props.tool) && routeTool(e)) return
   // 裁剪/粘合:贴边(有 hover)时让位给点击落点,空白处仍可拖拽平移
   if ((props.tool === 'cut' || props.tool === 'glue') && hover.value) return
   beginDrag(e, { type: 'pan' })
@@ -2168,15 +2361,24 @@ let pinchX = 0
 let pinchY = 0
 // 抬起第二指后仍可能合成 click/dblclick，不让它改名、删顶点或闭合草稿。
 let suppressTap = false
+// 触摸的 click 可能在 pointerup 打开的弹窗中重新命中另一个按钮。
+// 只取消已由指针手势处理的那次兼容点击，保留键盘和普通按钮。
+const preventHandledTouch = (event) => {
+  if (suppressTap && event.cancelable) event.preventDefault()
+}
 const guardGestureClick = (e) => {
   if (!suppressTap || !e.detail) return
   e.preventDefault()
   e.stopPropagation()
 }
 const interruptGesture = () => {
+  snapChoice.value = null
+  alignTarget.value = null
+  touchMeasure = null
   suppressTap = true
   abortDrag()
   pointers.clear()
+  touchCut = null
   pinching = false
   pinchDist = 0
   touchVertex = null
@@ -2189,6 +2391,8 @@ const onPointerDownCapture = (e) => {
   // A prevented pointerdown otherwise leaves the previous floor picker's input focused.
   if (props.mode === 'edit') svgRef.value?.focus({ preventScroll: true })
   stopFocusTween()
+  snapChoice.value = null
+  alignTarget.value = null
   if (!pointers.size) suppressTap = false
   if (e.pointerType !== 'touch') return
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -2197,6 +2401,8 @@ const onPointerDownCapture = (e) => {
     e.preventDefault()
     if (pointers.size > 2) return
     pinching = true
+    touchMeasure = null
+    touchCut = null
     suppressTap = true
     abortDrag()
     touchVertex = null
@@ -2210,9 +2416,20 @@ const onPointerDownCapture = (e) => {
     pinchY = (a.y + b.y) / 2
     return
   }
+  if (props.mode === 'edit' && ['cut', 'glue'].includes(props.tool)) {
+    const pos = toCanvas(e)
+    mousePos.value = pos
+    hover.value = detectBoundary(roomsLocal.value, pos, { cutId: cutStart.value?.roomId, th: 18 / view.value.k })
+    if (hover.value) {
+      e.stopPropagation()
+      touchCut = e.pointerId
+      suppressTap = true
+    }
+    return
+  }
   // 触屏没有 hover，按下时也从墙外侧寻找最近的墙角/边中点。
   if (props.mode === 'edit' && props.tool === 'select' && (e.target === svgRef.value || e.target.classList.contains('fp-room'))) {
-    const hit = roomHandleAt(roomsLocal.value, toCanvas(e), view.value.k)
+    const hit = roomHandleAt(roomsLocal.value, toCanvas(e), view.value.k, props.selection?.kind === 'furn' ? null : props.selection?.id)
     if (!hit) return
     e.stopPropagation()
     if (hit.kind === 'vertex') onVertexDown(e, hit.room, hit.i)
@@ -2221,7 +2438,23 @@ const onPointerDownCapture = (e) => {
 }
 const onSvgPointerEnd = (e) => {
   if (e.type === 'pointercancel') suppressTap = true
+  if (e.pointerId === touchMeasure) {
+    suppressTap = true
+    touchMeasure = null
+    if (!pinching && e.type === 'pointerup' && pointers.size === 1) {
+      if (props.tool === 'ruler') handleRulerClick(e)
+      if (props.tool === 'calibrate') handleCalibrateClick(e)
+    }
+  }
+  if (e.pointerId === touchCut) {
+    touchCut = null
+    if (!pinching && e.type === 'pointerup' && pointers.size === 1) {
+      if (props.tool === 'cut') onCutClick()
+      if (props.tool === 'glue') onGlueClick()
+    }
+  }
   if (e.pointerId === touchVertex) {
+    suppressTap = true
     touchVertex = null
     if (e.type === 'pointerup' && pointers.size === 1 && props.tool === 'draw-poly') placeVertex(e)
   }
@@ -2275,8 +2508,12 @@ onMounted(() => {
       const { clientWidth: w, clientHeight: h } = wrapRef.value
       // 新挂载时首个通知的尺寸通常没变，重复适配会打断搜索定位。
       if (wrapSize.value.w === w && wrapSize.value.h === h) return
+      const prev = wrapSize.value
       wrapSize.value = { w, h }
-      if (!drag.value) scheduleFit()
+      if (!drag.value && manualView && prev.w && prev.h) {
+        view.value.tx += (w - prev.w) / 2
+        view.value.ty += (h - prev.h) / 2
+      } else if (!drag.value) scheduleFit()
     }
   })
   resizeObserver.observe(wrapRef.value)
@@ -2291,7 +2528,33 @@ onBeforeUnmount(() => {
   if (resizeObserver) resizeObserver.disconnect()
 })
 
+function restoreCopies() {
+  roomsLocal.value = props.rooms.map(buildRoom)
+  placedFurnitures.value = placedCopies(props.furnitures)
+}
+function zoomBy(factor) {
+  const { w, h } = wrapSize.value
+  const old = view.value.k,
+    k = clamp(old * factor, 0.1, 8)
+  view.value = { k, tx: w / 2 - ((w / 2 - view.value.tx) * k) / old, ty: h / 2 - ((h / 2 - view.value.ty) * k) / old }
+  manualView = true
+}
 defineExpose({
+  restoreCopies,
+  addSegment,
+  rectFirst,
+  draftWarning,
+  zoomBy,
+  closeSnaps,
+  snapshotView: () => ({ ...view.value }),
+  restoreView: (v) => {
+    if (v?.k > 0) {
+      stopFocusTween()
+      manualView = true
+      view.value = { ...v }
+    }
+  },
+
   resumeOutline,
   draftCount,
   canRestore,
@@ -2302,13 +2565,119 @@ defineExpose({
   fit,
   cancelPending,
   focusPoint,
+  focusRoom(id) {
+    const room = roomsLocal.value.find((r) => r.id === id)
+    if (room?.poly?.length >= 3) focusPoint(room.cx, room.cy, view.value.k)
+  },
+  focusFurniture(id) {
+    const f = placedFurnitures.value.find((f) => f.id === id)
+    if (f) focusPoint(f.x + f.w / 2, f.y + f.h / 2)
+  },
   focusItem,
   focusRuler,
 })
 </script>
 
 <style scoped>
+.location-point {
+  pointer-events: none;
+}
+.location-point.is-stack {
+  pointer-events: all;
+  cursor: pointer;
+}
+.location-point.is-stack:focus-visible .item-stack {
+  stroke: var(--color-brand);
+  stroke-width: 3;
+}
+.location-point.is-stack .item-stack {
+  pointer-events: all;
+}
+.item-stack {
+  fill: #226c5b;
+  stroke: white;
+  stroke-width: 2;
+}
+.item-stack-label {
+  fill: white;
+  text-anchor: middle;
+  font-weight: 650;
+  font-size: 12px;
+}
+.corner-preview {
+  fill: #155d4b;
+}
+.corner-preview.removing {
+  fill: #a83f29;
+}
+.preview-room,
+.picked-edge,
+.invalid-line {
+  pointer-events: none;
+  stroke: #206f5f;
+  stroke-width: 3;
+}
+.preview-room {
+  fill: rgba(42, 123, 101, 0.12);
+  stroke-dasharray: 6 4;
+}
+.active-length {
+  fill: #fffaf0;
+  text-anchor: middle;
+  font-weight: 650;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fp-room.is-before {
+  opacity: 0.35;
+}
+.invalid-line.rejected {
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+}
+.invalid-line,
+.preview-room.invalid {
+  stroke: #b8472f;
+  stroke-width: 4;
+}
+.fp-room.is-selected:not(.is-overlap),
+.fp-room.is-target,
+.fp-room.is-hit {
+  stroke: #266e60;
+  stroke-width: 2.5;
+  fill: rgba(92, 161, 137, 0.18);
+  vector-effect: non-scaling-stroke;
+}
+.fp-furn.is-selected,
+.fp-furn.is-hit {
+  stroke: #286b58;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.fp-furn.is-locked {
+  stroke-dasharray: 5 3;
+}
+.fp-handle.is-picked {
+  fill: #287760;
+  stroke: #fff;
+}
+.fp-align {
+  position: absolute;
+  inset: auto 12px 12px auto;
+  pointer-events: none;
+  max-width: calc(100% - 24px);
+  background: #205342;
+  color: white;
+  font-size: 12px;
+  line-height: 1.55;
+  border-radius: 8px;
+  padding: 5px 10px;
+  overflow-wrap: anywhere;
+}
 .fp-canvas {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
   position: relative;
   width: 100%;
   height: 100%;
@@ -2375,6 +2744,10 @@ defineExpose({
     transform: scale(1) translateY(0);
   }
 }
+/* 画布由手势直接定位，避免全局减弱动效样式给每个 SVG 属性补上过渡。 */
+.fp-svg :deep(*) {
+  transition-property: none;
+}
 .fp-svg:focus:not(:focus-visible) {
   outline: none;
 }
@@ -2418,9 +2791,8 @@ defineExpose({
   cursor: default;
 }
 .fp-svg.is-tool-select .fp-editable {
-  pointer-events: auto;
-  cursor: text;
-} /* 仅选择工具下点名称可改名,其余工具不误示文本光标 */
+  pointer-events: none;
+}
 .fp-drawing,
 .fp-snap-line,
 .fp-calib-line,
@@ -2437,10 +2809,30 @@ defineExpose({
 .fp-room.is-view {
   stroke: none;
 } /* 查看态:边界改蜡笔抖动线 */
-.fp-room.is-hit {
-  fill: rgba(184, 140, 110, 0.28);
+.fp-room.is-hit,
+.fp-furn.is-hit {
+  stroke: #135c50;
+  stroke-width: 3;
+  fill: rgba(60, 163, 139, 0.31);
+  vector-effect: non-scaling-stroke;
 }
-.fp-room.is-overlap {
+.fp-room.is-hit + .fp-crayon,
+.fp-furn.is-hit + .fp-crayon {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-svg .fp-item,
+  .fp-svg .fp-item-ring,
+  .fp-svg .fp-item-ping,
+  .fp-svg .fp-item-halo {
+    animation: none;
+  }
+  .fp-svg .fp-item-halo {
+    opacity: 0.3;
+  }
+}
+.fp-room.is-overlap,
+.fp-room.is-colliding {
   stroke: #b04a3a;
   stroke-width: 2.5;
   fill: rgba(185, 96, 88, 0.16);
@@ -2483,10 +2875,11 @@ defineExpose({
   stroke: #4f806f;
   stroke-width: 1.6;
 }
-.fp-furn.is-view {
+.fp-furn.is-view:not(.is-hit) {
   stroke: none;
 }
 .fp-furn-label {
+  font-weight: 550;
   font-size: 11px;
   fill: #2f5a4c;
   text-anchor: middle;
@@ -2711,7 +3104,7 @@ defineExpose({
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 6;
+  z-index: var(--z-content);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2783,7 +3176,7 @@ defineExpose({
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 6;
+  z-index: var(--z-content);
   display: flex;
   align-items: center;
   gap: 6px;

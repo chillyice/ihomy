@@ -35,20 +35,20 @@ private enum ItemCanvasDrag {
     case none
     case pan(startOffset: CGPoint)
     case roomMove(roomId: Int64, startWorld: CGPoint, originals: [Int64: [CGPoint]])
-    case vertex(roomId: Int64, startWorld: CGPoint, originals: [Int64: [CGPoint]])
+    case vertex(roomId: Int64, index: Int, startWorld: CGPoint, originals: RoomOutlines)
+    case wall(roomId: Int64, index: Int, startWorld: CGPoint, originals: RoomOutlines)
     case furniture(id: Int64, startWorld: CGPoint, original: CGRect, roomId: Int64?, mode: ItemCanvasResizeMode)
-    case item(id: Int64, startWorld: CGPoint, anchor: CGPoint)
     case image(startWorld: CGPoint, original: ItemImgTransform)
     case imageScale(corner: Int, startRect: CGRect, original: ItemImgTransform)
     case drawRect(startWorld: CGPoint)
 }
 
-/// 户型图画布:视图(蜡笔描边/房间面积/家具/物品高亮)与编辑(绘制/拖拽/裁剪/粘合/标定/尺子/底图调整)。
+/// 户型图画布:视图(房间面积/家具/物品高亮)与编辑(绘制/拖拽/裁剪/粘合/标定/尺子/底图调整)。
 struct ItemFloorPlanCanvas: View {
     @Environment(AppEnvironment.self) private var env
     let store: ItemStore
     var onCreateRoomGeometry: ([CGPoint]) -> Void
-    var onEditFurnitureItems: (Int64) -> Void
+    var onEditFurnitureItems: (Int64, Set<Int64>) -> Void
     var onToast: (String) -> Void = { _ in }
 
     @State private var viewScale: CGFloat = 1
@@ -61,11 +61,10 @@ struct ItemFloorPlanCanvas: View {
     @State private var dragPolys: [Int64: [CGPoint]] = [:]
     @State private var dragFurnId: Int64?
     @State private var dragFurnRect: CGRect?
-    @State private var dragItemId: Int64?
-    @State private var dragItemPoint: CGPoint?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragImg: ItemImgTransform?
     @State private var drawRectWorld: CGRect?
-    @State private var polyPoints: [CGPoint] = []
+    private var polyPoints: [CGPoint] { store.sketch.points }
     @State private var polyHover: CGPoint?
     @State private var cutFirst: ItemCanvasBoundary?
     @State private var cutHover: ItemCanvasBoundary?
@@ -79,15 +78,16 @@ struct ItemFloorPlanCanvas: View {
     @State private var prompt: ItemCanvasPrompt?
     @State private var promptText = ""
     @State private var showPrompt = false
-    @State private var lastTapTime = Date.distantPast
-    @State private var lastTapPoint = CGPoint.zero
     @State private var pulse = false
+    @State private var touchOptions: ItemTouchRequest?
+    @State private var pendingTap: (() -> Void)?
     @State private var magStart: (scale: CGFloat, offset: CGPoint)?
 
     private var palette: ThemePalette { env.theme.palette }
 
-    // Web 户型纸张在两种明暗模式下都保留暖底，按钮和小地图跟随主题。
-    private let canvasBackground = Color(hex: 0xF6EFE4)
+    @Environment(\.colorScheme) private var colorScheme
+    private var darkPaper: Bool { colorScheme == .dark && store.floorImage == nil }
+    private var canvasBackground: Color { darkPaper ? palette.background : Color(hex: 0xF6EFE4) }
 
     // 同层新增房间或家具后保留手动缩放，只在切换楼层或底图就绪时重新适配。
     private var fitKey: String {
@@ -101,15 +101,12 @@ struct ItemFloorPlanCanvas: View {
                     drawCanvas(&context, size: size)
                 }
                 .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                        .onChanged { value in handleDragChanged(value, size: geo.size) }
-                        .onEnded { value in handleDragEnded(value, size: geo.size) }
-                )
-                .simultaneousGesture(
-                    MagnifyGesture()
-                        .onChanged { value in handleMagnifyChanged(value, size: geo.size) }
-                        .onEnded { _ in magStart = nil }
+                ItemPlanTouch(
+                    changed: { handleDragChanged($0,size: geo.size) },
+                    ended: { handleDragEnded($0,size: geo.size) },
+                    cancel: cancelPointer,
+                    pinch: { start, center, factor in magnify(start,center,factor: factor) },
+                    finishPinch: { magStart = nil; rememberView(geo.size) }
                 )
 
                 zoomControls(size: geo.size)
@@ -118,14 +115,24 @@ struct ItemFloorPlanCanvas: View {
             }
             .clipped()
             .onAppear {
-                if !pulse {
+                if !pulse && !reduceMotion {
                     withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) { pulse = true }
                 }
             }
             // 首帧直接用 GeometryReader 的尺寸，不回读本次回调中刚写入的 @State。
+            .sheet(item: $touchOptions, onDismiss: {
+                let action = pendingTap
+                pendingTap = nil
+                if store.floorReady && !store.writing && !store.refreshing { action?() }
+            }) { request in
+                ItemTouchPicker(request: request) { option in pendingTap = option.apply }
+            }
+            .onChange(of: store.viewKey) { _,_ in touchOptions = nil; pendingTap = nil }
+            .onChange(of: store.floorPlan?.planVersion) { _,_ in touchOptions = nil; pendingTap = nil }
             .onChange(of: geo.size, initial: true) { _, size in
                 restoreViewport(in: size)
             }
+            .onChange(of: store.tool) { _, _ in cancelPointer(); clearDrafts() }
             .onChange(of: fitKey) { _, _ in
                 restoreViewport(in: geo.size)
             }
@@ -136,8 +143,7 @@ struct ItemFloorPlanCanvas: View {
             .onChange(of: store.editMode) { _, editing in
                 if !editing {
                     clearDrafts()
-                    store.pendingPresetType = nil
-                    store.pendingLibraryFurnitureId = nil
+                    store.clearDraft()
                 }
             }
             .alert(promptTitle, isPresented: $showPrompt) {
@@ -164,7 +170,7 @@ struct ItemFloorPlanCanvas: View {
     private var currentImg: ItemImgTransform { dragImg ?? store.floorImg }
 
     private var imageWorldRect: CGRect? {
-        guard let img = store.floorImage, img.size.width > 0, img.size.height > 0 else { return nil }
+        guard store.imageVisible, let img = store.floorImage, img.size.width > 0, img.size.height > 0 else { return nil }
         let t = currentImg
         let k = max(0.05, CGFloat(t.k))
         return CGRect(x: t.x, y: t.y, width: Double(img.size.width * k), height: Double(img.size.height * k))
@@ -188,7 +194,12 @@ struct ItemFloorPlanCanvas: View {
                 continue
             }
             guard let x = f.x, let y = f.y, let w = f.w, let h = f.h else { continue }
-            out[f.id] = CGRect(x: x, y: y, width: w, height: h)
+            var box = CGRect(x: x,y: y,width: w,height: h)
+            if case .roomMove(let rid,_,let original) = dragMode, rid == f.roomId,
+               let a = original[rid]?.first, let b = dragPolys[rid]?.first {
+                box = box.offsetBy(dx: b.x-a.x,dy: b.y-a.y)
+            }
+            out[f.id] = box
         }
         return out
     }
@@ -198,31 +209,28 @@ struct ItemFloorPlanCanvas: View {
         return anchor(for: it)
     }
 
-    private func anchor(for it: ItemFloorItem) -> CGPoint? {
-        guard store.floorDesigned else { return nil }
-        if it.id == dragItemId, let p = dragItemPoint, it.furnitureId != nil || it.roomId != nil {
-            return p
+    private func anchor(for item: ItemFloorItem) -> CGPoint? {
+        ItemGeometry.anchor(item,rooms: baseRoomPolys,furniture: store.floorPlan?.safeFurnitures ?? [],
+                            boxes: furnitureRects)?.point
+    }
+
+    private var pinGroups: [[ItemMapPin]] {
+        guard !store.editMode else { return [] }
+        let polys = baseRoomPolys, rects = furnitureRects
+        let cabinets = store.floorPlan?.safeFurnitures ?? []
+        let pins = store.visibleFloorItems.compactMap { item -> ItemMapPin? in
+            guard let hit = ItemGeometry.anchor(item,rooms: polys,furniture: cabinets,boxes: rects),
+                  hit.level == "point" else { return nil }
+            return ItemMapPin(item: item.id, furniture: item.furnitureId, point: hit.point, title: item.displayName)
         }
-        let rects = furnitureRects
-        let polys = baseRoomPolys
-        if let fid = it.furnitureId, let rect = rects[fid] {
-            return CGPoint(
-                x: rect.minX + CGFloat(it.relX ?? 0.5) * rect.width,
-                y: rect.minY + CGFloat(it.relY ?? 0.5) * rect.height
-            )
-        }
-        if let rid = it.roomId, let poly = polys[rid], poly.count >= 3 {
-            let b = ItemGeometry.polyBBox(poly)
-            return CGPoint(
-                x: b.minX + CGFloat(it.relX ?? 0.5) * b.width,
-                y: b.minY + CGFloat(it.relY ?? 0.5) * b.height
-            )
-        }
-        if let rid = it.roomId, let f = store.floorPlan?.safeFurnitures.first(where: { $0.roomId == rid && $0.hasGeometry }) {
-            let rect = CGRect(x: f.x ?? 0, y: f.y ?? 0, width: f.w ?? 0, height: f.h ?? 0)
-            return CGPoint(x: rect.midX, y: rect.midY)
-        }
-        return nil
+        return ItemGeometry.pinGroups(pins,radius: 26 / max(viewScale, 0.01))
+    }
+
+    private func rememberView(_ size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        store.viewportByFloor[store.viewKey] = ItemViewport(
+            scale: viewScale,offset: viewOffset,size: size,bounds: contentBounds()
+        )
     }
 
     private func viewportWorldRect(size: CGSize) -> CGRect {
@@ -247,6 +255,9 @@ struct ItemFloorPlanCanvas: View {
     private func restoreViewport(in size: CGSize) {
         if let id = store.focusedItemId, itemAnchor(id) != nil {
             focusItem(id, in: size)
+        } else if let saved = store.viewportByFloor[store.viewKey], saved.matches(size,bounds: contentBounds()) {
+            viewScale = saved.scale
+            viewOffset = saved.offset
         } else {
             fitToContent(in: size)
         }
@@ -255,14 +266,14 @@ struct ItemFloorPlanCanvas: View {
     private func fitToContent(in viewSize: CGSize) {
         guard viewSize.width > 0, viewSize.height > 0 else { return }
         guard let bounds = contentBounds(), bounds.width > 1, bounds.height > 1 else {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
                 viewScale = 1
                 viewOffset = .zero
             }
             return
         }
         let fitted = ItemGeometry.fitTransform(content: bounds, viewSize: viewSize)
-        withAnimation(.easeInOut(duration: 0.22)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
             viewScale = fitted.scale
             viewOffset = fitted.offset
         }
@@ -270,8 +281,12 @@ struct ItemFloorPlanCanvas: View {
 
     private func focusItem(_ id: Int64, in viewSize: CGSize) {
         guard let anchor = itemAnchor(id), viewSize.width > 0 else { return }
-        let targetScale = max(viewScale, 1.6)
-        withAnimation(.easeInOut(duration: 0.28)) {
+        let hit = store.floorPlan?.safeItems.first { $0.id == id }
+        let roomId = hit?.roomId ?? store.floorPlan?.safeFurnitures.first { $0.id == hit?.furnitureId }?.roomId
+        let box = ItemGeometry.polyBBox(baseRoomPolys[roomId ?? 0] ?? [])
+        let targetScale = box.width > 0 && box.height > 0 ?
+            min(3,max(0.08,min(viewSize.width / box.width,viewSize.height / box.height)*0.82)) : viewScale
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) {
             viewScale = targetScale
             viewOffset = CGPoint(
                 x: viewSize.width / 2 - anchor.x * targetScale,
@@ -282,7 +297,8 @@ struct ItemFloorPlanCanvas: View {
 
     // MARK: - 手势
 
-    private func handleDragChanged(_ value: DragGesture.Value, size: CGSize) {
+    private func handleDragChanged(_ value: ItemPlanPointer, size: CGSize) {
+        guard !store.writing, !store.refreshing, magStart == nil else { return }
         let startWorld = toWorld(value.startLocation, size: size)
         let curWorld = toWorld(value.location, size: size)
         if case .none = dragMode {
@@ -310,30 +326,21 @@ struct ItemFloorPlanCanvas: View {
             let delta = CGPoint(x: curWorld.x - start.x, y: curWorld.y - start.y)
             let base = originals[roomId] ?? []
             let movingSet = base.map { CGPoint(x: $0.x + delta.x, y: $0.y + delta.y) }
-            var next: [Int64: [CGPoint]] = [:]
-            for (rid, pts) in originals {
-                if rid == roomId {
-                    next[rid] = movingSet
-                } else {
-                    next[rid] = pts.map { p in
-                        if let idx = base.firstIndex(where: { ItemGeometry.sameCG($0, p, eps: 1.0) }) {
-                            return CGPoint(x: base[idx].x + delta.x, y: base[idx].y + delta.y)
-                        }
-                        return p
-                    }
-                }
-            }
-            dragPolys = next
-        case .vertex(_, let start, let originals):
+            dragPolys = [roomId:movingSet]
+        case .vertex(let id,let i,let start,let originals):
+            guard let p = originals[id], p.indices.contains(i) else { return }
             panMoved = true
-            let delta = CGPoint(x: curWorld.x - start.x, y: curWorld.y - start.y)
-            var next: [Int64: [CGPoint]] = [:]
-            for (rid, pts) in originals {
-                next[rid] = pts.map { p in
-                    ItemGeometry.sameCG(p, start, eps: 1.0) ? CGPoint(x: p.x + delta.x, y: p.y + delta.y) : p
-                }
-            }
-            dragPolys = next
+            let raw = CGPoint(x: p[i].x+curWorld.x-start.x,y: p[i].y+curWorld.y-start.y)
+            let next = ItemGeometry.moveCorner(p,index: i,to: raw,rightAngle: true)
+            dragPolys = ItemGeometry.edit(originals,id: id,after: next,dragging: true).changes
+        case .wall(let id,let i,let start,let originals):
+            guard var p = originals[id], p.indices.contains(i) else { return }
+            panMoved = true
+            let j = (i+1)%p.count
+            let dx = p[j].x-p[i].x, dy = p[j].y-p[i].y
+            let factor = ((curWorld.y-start.y)*dx-(curWorld.x-start.x)*dy)/max(0.0001,dx*dx+dy*dy)
+            for k in [i,j] { p[k].x -= dy*factor; p[k].y += dx*factor }
+            dragPolys = ItemGeometry.edit(originals,id: id,after: p,dragging: true).changes
         case .furniture(let id, let start, let original, _, let mode):
             panMoved = true
             dragFurnId = id
@@ -354,11 +361,6 @@ struct ItemFloorPlanCanvas: View {
                 let minY = min(anchor.y, p.y), maxY = max(anchor.y, p.y)
                 dragFurnRect = CGRect(x: minX, y: minY, width: max(20, maxX - minX), height: max(20, maxY - minY))
             }
-        case .item(let id, let start, let anchor):
-            panMoved = true
-            dragItemId = id
-            let delta = CGPoint(x: curWorld.x - start.x, y: curWorld.y - start.y)
-            dragItemPoint = CGPoint(x: anchor.x + delta.x, y: anchor.y + delta.y)
         case .image(let start, let original):
             panMoved = true
             let delta = CGPoint(x: curWorld.x - start.x, y: curWorld.y - start.y)
@@ -397,7 +399,8 @@ struct ItemFloorPlanCanvas: View {
         }
     }
 
-    private func handleDragEnded(_ value: DragGesture.Value, size: CGSize) {
+    private func handleDragEnded(_ value: ItemPlanPointer, size: CGSize) {
+        guard !store.writing, !store.refreshing, magStart == nil else { cancelPointer(); return }
         let startWorld = toWorld(value.startLocation, size: size)
         let curWorld = toWorld(value.location, size: size)
         let moved = panMoved || hypot(value.translation.width, value.translation.height) > 5
@@ -406,8 +409,6 @@ struct ItemFloorPlanCanvas: View {
             dragPolys = [:]
             dragFurnId = nil
             dragFurnRect = nil
-            dragItemId = nil
-            dragItemPoint = nil
             dragImg = nil
             drawRectWorld = nil
             dragMode = .none
@@ -416,65 +417,27 @@ struct ItemFloorPlanCanvas: View {
             return
         }
         switch dragMode {
-        case .none, .pan:
-            break
-        case .roomMove, .vertex:
-            let changes = dragPolys.compactMap { (rid, pts) -> (id: Int64, points: [CGPoint])? in
-                let old = ItemGeometry.parse(store.floorPlan?.safeRooms.first(where: { $0.id == rid })?.geometry).map(ItemGeometry.toCG)
-                let same = old.count == pts.count && zip(old, pts).allSatisfy { ItemGeometry.sameCG($0, $1, eps: 0.2) }
-                return same ? nil : (rid, pts)
-            }
+        case .none: break
+        case .pan: rememberView(size)
+        case .roomMove(let id,_,_), .vertex(let id,_,_,_), .wall(let id,_,_,_):
+            let moving: Bool
+            if case .roomMove = dragMode { moving = true } else { moving = false }
+            let shape = dragPolys[id]
             dragPolys = [:]
-            if !changes.isEmpty {
-                Task {
-                    do {
-                        try await store.saveRoomsBatch(changes)
-                    } catch {
-                        store.showToast(apiMessage(error), style: .error)
-                    }
-                }
-            }
-        case .furniture(let id, _, let original, let roomId, _):
+            if let shape { Task { await store.adjustRoom(id,shape: shape,moving: moving) } }
+        case .furniture(let id, _, let original, _, _):
             let rect = dragFurnRect ?? original
             dragFurnRect = nil
             dragFurnId = nil
-            let center = CGPoint(x: rect.midX, y: rect.midY)
-            let targetRoom = baseRoomPolys.first(where: { rid, poly in
-                poly.count >= 3 && ItemGeometry.pointInPoly(center, poly)
-            })?.key
-            Task {
-                do {
-                    try await store.saveFurnitureGeometry(
-                        id: id, x: Double(rect.minX), y: Double(rect.minY),
-                        w: Double(rect.width), h: Double(rect.height),
-                        roomId: targetRoom ?? roomId, type: nil
-                    )
-                } catch {
-                    store.showToast(apiMessage(error), style: .error)
-                }
+            let valid = store.outlines.filter { ItemGeometry.fits(rect,$0.value) }.keys.sorted()
+            guard let f = store.floorPlan?.safeFurnitures.first(where: { $0.id == id }),
+                  !valid.isEmpty, !store.lockedFurniture.contains(id) else {
+                store.showToast("家具需完整放在目标房间内",style: .warning)
+                cancelPointer()
+                return
             }
-        case .item(let id, _, _):
-            let point = dragItemPoint
-            dragItemId = nil
-            dragItemPoint = nil
-            if let point, let it = store.floorPlan?.safeItems.first(where: { $0.id == id }) {
-                if let fid = it.furnitureId, let rect = furnitureRects[fid], rect.width > 0, rect.height > 0 {
-                    let rx = Double(max(0, min(1, (point.x - rect.minX) / rect.width)))
-                    let ry = Double(max(0, min(1, (point.y - rect.minY) / rect.height)))
-                    Task {
-                        do { try await store.saveItemPlace(id: id, relX: rx, relY: ry) }
-                        catch { store.showToast(apiMessage(error), style: .error) }
-                    }
-                } else if let rid = it.roomId, let poly = baseRoomPolys[rid], poly.count >= 3 {
-                    let b = ItemGeometry.polyBBox(poly)
-                    let rx = Double(max(0, min(1, (point.x - b.minX) / max(b.width, 1))))
-                    let ry = Double(max(0, min(1, (point.y - b.minY) / max(b.height, 1))))
-                    Task {
-                        do { try await store.saveItemPlace(id: id, relX: rx, relY: ry) }
-                        catch { store.showToast(apiMessage(error), style: .error) }
-                    }
-                }
-            }
+            store.placement = ItemPlacement(furniture: f,name: f.displayName,type: f.type ?? "柜子",room: valid.count == 1 ? valid[0] : 0,
+                                            box: rect,versions: store.versions,candidates: valid)
         case .image(_, _):
             if let img = dragImg {
                 dragImg = nil
@@ -486,31 +449,129 @@ struct ItemFloorPlanCanvas: View {
                 Task { await store.saveImageTransform(img) }
             }
         case .drawRect(let start):
-            let rect = normalizedRect(start, curWorld)
             drawRectWorld = nil
-            if rect.width > 8, rect.height > 8 {
-                let pts = [
-                    CGPoint(x: rect.minX, y: rect.minY),
-                    CGPoint(x: rect.maxX, y: rect.minY),
-                    CGPoint(x: rect.maxX, y: rect.maxY),
-                    CGPoint(x: rect.minX, y: rect.maxY)
-                ]
-                clearDrafts()
-                onCreateRoomGeometry(pts)
-            }
+            submitRectangle(start,snapped(curWorld))
         }
         dragMode = .none
         panMoved = false
     }
 
-    private func handleMagnifyChanged(_ value: MagnifyGesture.Value, size: CGSize) {
-        if magStart == nil { magStart = (viewScale, viewOffset) }
+    private func cancelPointer() {
+        if case .pan(let offset) = dragMode { viewOffset = offset }
+        dragPolys = [:]
+        dragFurnId = nil
+        dragFurnRect = nil
+        dragImg = nil
+        drawRectWorld = nil
+        dragMode = .none
+        panMoved = false
+        polyHover = nil
+    }
+
+    private func magnify(_ start: CGPoint,_ center: CGPoint,factor: CGFloat) {
+        if magStart == nil { magStart = (viewScale,viewOffset) }
         guard let base = magStart else { return }
-        let newScale = max(0.08, min(12, base.scale * value.magnification))
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let world = ItemGeometry.world(center, scale: base.scale, offset: base.offset)
-        viewScale = newScale
-        viewOffset = CGPoint(x: center.x - world.x * newScale, y: center.y - world.y * newScale)
+        let scale = max(0.08,min(12,base.scale*factor))
+        let world = ItemGeometry.world(start,scale: base.scale,offset: base.offset)
+        viewScale = scale
+        viewOffset = CGPoint(x: center.x-world.x*scale,y: center.y-world.y*scale)
+    }
+
+    private func chooseBoundary(_ origin: CGPoint, drawing: ((CGPoint) -> Void)? = nil) -> Bool {
+        if drawing != nil && !store.sketch.snap { return false }
+        let radius = 18 / max(0.01,viewScale)
+        let targets = ItemGeometry.nearTargets(origin,rooms: baseRoomPolys,radius: radius,selecting: drawing == nil)
+        guard targets.count > 1 else { return false }
+        let rooms = store.floorPlan?.safeRooms ?? []
+        var choices = targets.map { t in
+            let name = rooms.first { $0.id == t.room }?.displayName ?? "房间"
+            let kind = t.vertex ? "拐角" : "墙边"
+            return ItemTouchOption(label: "\(name) · \(kind) \(t.index+1)",point: t.point) {
+                if let drawing { drawing(t.point); return }
+                store.selectedRoomId = t.room
+                store.selectedFurnitureId = nil
+                store.inspect = ItemInspection(room: t.room,edge: t.vertex ? nil : t.index,vertex: t.vertex ? t.index : nil)
+            }
+        }
+        if let drawing {
+            choices.append(ItemTouchOption(label: "保留点按位置，不吸附") { drawing(origin) })
+        }
+        touchOptions = ItemTouchRequest(title: drawing == nil ? "选择要编辑的墙边或拐角" : "选择吸附点",
+            options: choices,center: origin,radius: radius,paths: Array(baseRoomPolys.values))
+        return true
+    }
+
+    private func selectRoom(_ id: Int64) {
+        store.selectedRoomId = id
+        store.selectedFurnitureId = nil
+        store.sidebarTab = .rooms
+        store.inspect = ItemInspection(room: id)
+    }
+
+    private func chooseRoom(_ origin: CGPoint) -> Bool {
+        let options = ItemGeometry.placementRooms(origin,in: baseRoomPolys)
+        guard options.count > 1 else { return false }
+        let choices = (store.floorPlan?.safeRooms ?? []).filter { options.contains($0.id) }.map { room in
+            ItemTouchOption(label: "\(room.floorValue)F · \(room.displayName)") { selectRoom(room.id) }
+        }
+        touchOptions = ItemTouchRequest(title: "选择房间",options: choices)
+        return true
+    }
+
+    private func cabinetsAt(_ point: CGPoint) -> [ItemFurniture] {
+        let boxes = furnitureRects
+        return (store.floorPlan?.safeFurnitures ?? []).filter { boxes[$0.id]?.contains(point) == true }
+    }
+
+    private func chooseCabinet(_ origin: CGPoint) -> Bool {
+        let hits = cabinetsAt(origin)
+        guard hits.count > 1 else { return false }
+        let choices = hits.map { f in
+            let title = store.floorPlan?.safeRooms.first { $0.id == f.roomId }?.displayName
+            let parts = [f.displayName,title,f.note].compactMap { $0 }.filter { !$0.isEmpty }
+            return ItemTouchOption(label: parts.joined(separator: " · ")) {
+                store.selectedFurnitureId = f.id
+                store.selectedRoomId = nil
+                if store.editMode { store.editFurnitureOnMap(f) }
+                else { onEditFurnitureItems(f.id,[]) }
+            }
+        }
+        touchOptions = ItemTouchRequest(title: "选择家具",options: choices)
+        return true
+    }
+
+    private func snapped(_ point: CGPoint, previous: CGPoint? = nil) -> CGPoint {
+        guard store.sketch.snap else { return point }
+        let threshold = 18 / max(0.01,viewScale)
+        let shapes = store.outlines.values
+        func dist(_ p: CGPoint) -> CGFloat { hypot(point.x-p.x,point.y-p.y) }
+        if let nearest = shapes.flatMap({ $0 }).min(by: { dist($0) < dist($1) }), dist(nearest) <= threshold {
+            return nearest
+        }
+        var best = point
+        var distance = threshold
+        for p in shapes {
+            for i in p.indices {
+                let v = ItemGeometry.nearestOnSegment(point,p[i],p[(i+1)%p.count])
+                if v.dist < distance { best = v.point; distance = v.dist }
+            }
+        }
+        if distance < threshold { return best }
+        if let previous {
+            if abs(point.x-previous.x) < threshold { return CGPoint(x: previous.x,y: point.y) }
+            if abs(point.y-previous.y) < threshold { return CGPoint(x: point.x,y: previous.y) }
+        }
+        return point
+    }
+
+    private func submitRectangle(_ start: CGPoint,_ end: CGPoint) {
+        let rect = normalizedRect(start,end)
+        guard rect.width > 8,rect.height > 8 else {
+            store.showToast("边长过短，请重新选择对角",style: .warning)
+            return
+        }
+        store.sketch.first = start
+        onCreateRoomGeometry(ItemGeometry.corners(rect))
     }
 
     private func normalizedRect(_ a: CGPoint, _ b: CGPoint) -> CGRect {
@@ -518,14 +579,14 @@ struct ItemFloorPlanCanvas: View {
     }
 
     private func beginDrag(at world: CGPoint, startLocation: CGPoint, size: CGSize) {
-        if store.pendingPresetType != nil || store.pendingLibraryFurnitureId != nil {
+        if store.pendingPresetType != nil || store.pendingLibraryFurnitureId != nil || store.template != nil {
             dragMode = .pan(startOffset: viewOffset)
             return
         }
         if store.editMode {
             switch store.tool {
             case .drawRect:
-                dragMode = .drawRect(startWorld: world)
+                dragMode = .drawRect(startWorld: store.sketch.first ?? snapped(world))
                 drawRectWorld = CGRect(origin: world, size: .zero)
                 return
             case .image:
@@ -551,11 +612,15 @@ struct ItemFloorPlanCanvas: View {
             case .select:
                 if let hit = hitTest(at: world) {
                     switch hit {
-                    case .roomVertex(let id, _):
-                        dragMode = .vertex(roomId: id, startWorld: world, originals: baseRoomPolys)
+                    case .roomVertex(let id, let i):
+                        dragMode = .vertex(roomId: id, index: i, startWorld: world, originals: baseRoomPolys)
                         return
                     case .furniture(let id):
-                        guard let f = store.floorPlan?.safeFurnitures.first(where: { $0.id == id }), let rect = furnitureRects[id] else { break }
+                        if cabinetsAt(world).count > 1 && store.selectedFurnitureId != id {
+                            dragMode = .pan(startOffset: viewOffset)
+                            return
+                        }
+                        guard !store.lockedFurniture.contains(id), let f = store.floorPlan?.safeFurnitures.first(where: { $0.id == id }), let rect = furnitureRects[id] else { break }
                         store.sidebarTab = .furnitures
                         store.selectedFurnitureId = id
                         store.selectedRoomId = nil
@@ -564,27 +629,25 @@ struct ItemFloorPlanCanvas: View {
                         dragMode = .furniture(id: id, startWorld: world, original: rect, roomId: f.roomId, mode: .move)
                         return
                     case .furnCorner(let id, let corner):
-                        guard let f = store.floorPlan?.safeFurnitures.first(where: { $0.id == id }), let rect = furnitureRects[id] else { break }
+                        guard !store.lockedFurniture.contains(id), let f = store.floorPlan?.safeFurnitures.first(where: { $0.id == id }), let rect = furnitureRects[id] else { break }
                         dragFurnId = id
                         dragFurnRect = rect
                         dragMode = .furniture(id: id, startWorld: world, original: rect, roomId: f.roomId, mode: .resize(corner))
                         return
-                    case .item(let id):
-                        if store.pendingPresetType == nil && store.pendingLibraryFurnitureId == nil,
-                           let it = store.floorPlan?.safeItems.first(where: { $0.id == id }), let anchor = anchor(for: it) {
-                            dragItemId = id
-                            dragItemPoint = anchor
-                            dragMode = .item(id: id, startWorld: world, anchor: anchor)
+                    case .item: break
+                    case .room(let id):
+                        if ItemGeometry.placementRooms(world,in: baseRoomPolys).count > 1 && store.selectedRoomId != id {
+                            dragMode = .pan(startOffset: viewOffset)
                             return
                         }
-                    case .room(let id):
                         store.selectedRoomId = id
                         store.selectedFurnitureId = nil
                         store.sidebarTab = .rooms
                         dragMode = .roomMove(roomId: id, startWorld: world, originals: baseRoomPolys)
                         return
-                    case .roomEdge:
-                        break
+                    case .roomEdge(let id, let i):
+                        dragMode = .wall(roomId: id, index: i, startWorld: world, originals: baseRoomPolys)
+                        return
                     }
                 }
                 dragMode = .pan(startOffset: viewOffset)
@@ -598,7 +661,6 @@ struct ItemFloorPlanCanvas: View {
     }
 
     private func clearDrafts() {
-        polyPoints = []
         polyHover = nil
         cutFirst = nil
         cutHover = nil
@@ -612,41 +674,46 @@ struct ItemFloorPlanCanvas: View {
     }
 
     private func finishPoly() {
-        let pts = ItemGeometry.dedupSeq(polyPoints)
-        polyPoints = []
-        polyHover = nil
-        if pts.count >= 3 {
-            clearDrafts()
-            onCreateRoomGeometry(pts)
+        if let problem = ItemGeometry.badWall(polyPoints) {
+            store.sketch.invalid = problem
+            store.showToast(polyPoints.count < 3 ? "至少需要三个点" : "请检查高亮墙边，可先退一点",style: .warning)
+            return
         }
+        polyHover = nil
+        onCreateRoomGeometry(polyPoints)
     }
 
     // MARK: - 点击命中与工具
 
     private func handleTap(at location: CGPoint, world: CGPoint, size: CGSize) {
-        let now = Date()
-        let isDouble = now.timeIntervalSince(lastTapTime) < 0.36 && hypot(location.x - lastTapPoint.x, location.y - lastTapPoint.y) < 24
-        lastTapTime = now
-        lastTapPoint = location
-
         if store.editMode {
+            if let template = store.template {
+                let p = snapped(world)
+                onCreateRoomGeometry(template.map { CGPoint(x: p.x+$0.x,y: p.y+$0.y) })
+                return
+            }
             if store.pendingPresetType != nil || store.pendingLibraryFurnitureId != nil {
-                guard store.tool == .select else { return }
-                Task { await store.placePending(at: world) }
+                if store.tool == .select { store.placePending(at: world) }
                 return
             }
             switch store.tool {
+            case .drawRect:
+                let mark: (CGPoint) -> Void = { point in
+                    if let p = store.sketch.first { submitRectangle(p,point) }
+                    else { store.sketch.first = point }
+                }
+                if !chooseBoundary(world,drawing: mark) { mark(snapped(world)) }
+                return
             case .drawPoly:
-                if isDouble, polyPoints.count >= 3 {
+                if polyPoints.count >= 3, let first = polyPoints.first,
+                   hypot(world.x-first.x,world.y-first.y) < 18 / max(viewScale, 0.01) {
                     finishPoly()
                     return
                 }
-                if polyPoints.count >= 3, let first = polyPoints.first, hypot(world.x - first.x, world.y - first.y) < 14 / max(viewScale, 0.01) {
-                    finishPoly()
-                    return
+                if !chooseBoundary(world,drawing: { store.sketch.add($0) }) {
+                    store.sketch.add(snapped(world,previous: polyPoints.last))
                 }
-                polyPoints.append(world)
-                polyHover = world
+                polyHover = nil
                 return
             case .cut:
                 guard let hit = detectBoundary(at: world, cutId: cutFirst?.roomId) else {
@@ -716,6 +783,17 @@ struct ItemFloorPlanCanvas: View {
                 }
                 return
             case .select:
+                if chooseCabinet(world) { return }
+                if cabinetsAt(world).isEmpty {
+                    if chooseBoundary(world) || chooseRoom(world) { return }
+                    let radius = 18 / max(0.01,viewScale)
+                    if let t = ItemGeometry.nearTargets(world,rooms: baseRoomPolys,radius: radius,selecting: true).first {
+                        store.selectedRoomId = t.room
+                        store.selectedFurnitureId = nil
+                        store.inspect = ItemInspection(room:t.room,edge:t.vertex ? nil : t.index,vertex:t.vertex ? t.index : nil)
+                        return
+                    }
+                }
                 guard let hit = hitTest(at: world) else {
                     store.selectedRoomId = nil
                     store.selectedFurnitureId = nil
@@ -723,53 +801,46 @@ struct ItemFloorPlanCanvas: View {
                     return
                 }
                 switch hit {
-                case .roomVertex:
-                    break
-                case .roomEdge(let rid, let edge):
-                    if isDouble, let poly = baseRoomPolys[rid], poly.count > edge {
-                        let a = poly[edge], b = poly[(edge + 1) % poly.count]
-                        let meters = hypot(b.x - a.x, b.y - a.y) / max(CGFloat(store.floorScale), 1)
-                        openPrompt(.edgeLength(rid, edge, String(format: "%.2f", meters)))
-                    }
-                case .furnCorner(let id, _):
-                    store.selectedFurnitureId = id
-                    store.selectedRoomId = nil
-                case .item(let id):
-                    store.selectedFloorItemId = id
-                    if isDouble {
-                        store.focusedItemId = id
-                        store.focusToken += 1
-                    }
-                case .furniture(let id):
+                case .roomVertex(let id,let i):
+                    store.inspect = ItemInspection(room: id,vertex: i)
+                case .roomEdge(let id,let i):
+                    store.inspect = ItemInspection(room: id,edge: i)
+                case .furnCorner(let id, _), .furniture(let id):
                     store.selectedFurnitureId = id
                     store.selectedRoomId = nil
                     store.sidebarTab = .furnitures
-                    if isDouble { onEditFurnitureItems(id) }
+                    if let f = store.floorPlan?.safeFurnitures.first(where: { $0.id == id }) {
+                        store.editFurnitureOnMap(f)
+                    }
+                case .item(let id):
+                    store.selectedFloorItemId = id
                 case .room(let id):
+                    if store.selectedRoomId == id { store.inspect = ItemInspection(room: id) }
                     store.selectedRoomId = id
                     store.selectedFurnitureId = nil
                     store.sidebarTab = .rooms
-                    if isDouble, let r = store.floorPlan?.safeRooms.first(where: { $0.id == id }) {
-                        openPrompt(.renameRoom(id, r.displayName))
-                    }
                 }
                 return
-            case .image, .drawRect:
-                return
+            case .image: return
             }
         } else {
             // 视图模式:可点选房间/家具/物品查看
             if let hit = hitTest(at: world) {
                 switch hit {
                 case .item(let id):
-                    store.selectedFloorItemId = id
-                    if isDouble {
-                        store.focusedItemId = id
-                        store.focusToken += 1
+                    if let group = pinGroups.first(where: { $0.first?.item == id }), group.count > 1,
+                       let cabinet = group.first?.furniture {
+                        onEditFurnitureItems(cabinet,Set(group.map(\.item)))
+                        return
                     }
+                    store.selectedFloorItemId = id
+                    store.focusedItemId = id
+                    store.focusToken += 1
                 case .furniture(let id):
+                    if chooseCabinet(world) { return }
                     store.selectedFurnitureId = id
-                    if isDouble { onEditFurnitureItems(id) }
+                    store.focusedItemId = nil
+                    onEditFurnitureItems(id,[])
                 case .room(let id):
                     store.selectedRoomId = id
                     store.selectedFurnitureId = nil
@@ -787,12 +858,13 @@ struct ItemFloorPlanCanvas: View {
 
     private func hitTestRoomBody(at world: CGPoint) -> Int64? {
         let polys = baseRoomPolys
-        return polys.first(where: { $0.value.count >= 3 && ItemGeometry.pointInPoly(world, $0.value) })?.key
+        let ids = ItemGeometry.placementRooms(world,in: polys)
+        return ids.first { $0 == store.selectedRoomId } ?? ids.first
     }
 
     private func detectBoundary(at p: CGPoint, cutId: Int64?) -> ItemCanvasBoundary? {
         let polys = baseRoomPolys
-        let th = 14 / max(viewScale, 0.01)
+        let th = 18 / max(viewScale, 0.01)
         var vCands: [(roomId: Int64, idx: Int, dist: CGFloat)] = []
         var eCands: [(roomId: Int64, edge: Int, point: CGPoint, dist: CGFloat)] = []
         for (rid, poly) in polys where poly.count >= 3 {
@@ -821,10 +893,10 @@ struct ItemFloorPlanCanvas: View {
     }
 
     private func hitTest(at p: CGPoint) -> ItemCanvasHit? {
-        let th = 14 / max(viewScale, 0.01)
+        let th = 18 / max(viewScale, 0.01)
         let designed = store.floorDesigned
         if store.editMode {
-            if designed, let sid = store.selectedFurnitureId, let rect = furnitureRects[sid] {
+            if designed, let sid = store.selectedFurnitureId, !store.lockedFurniture.contains(sid), let rect = furnitureRects[sid] {
                 let corners = [
                     CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
                     CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY)
@@ -846,19 +918,11 @@ struct ItemFloorPlanCanvas: View {
         }
         // 物品优先(在房间/家具之上)
         if designed {
-            for it in store.visibleFloorItems {
-                if let a = anchor(for: it), hypot(a.x - p.x, a.y - p.y) < max(th, 14 / max(viewScale, 0.01)) {
-                    return .item(it.id)
-                }
+            for group in pinGroups {
+                if let pin = group.first, hypot(pin.point.x - p.x, pin.point.y - p.y) < th { return .item(pin.item) }
             }
-            var furnHit: Int64?
-            for f in store.floorPlan?.safeFurnitures ?? [] {
-                if let rect = furnitureRects[f.id], rect.contains(p) {
-                    furnHit = f.id
-                    break
-                }
-            }
-            if let fid = furnHit { return .furniture(fid) }
+            let hits = cabinetsAt(p)
+            if let f = hits.first(where: { $0.id == store.selectedFurnitureId }) ?? hits.first { return .furniture(f.id) }
         }
         if let rid = hitTestRoomBody(at: p) { return .room(rid) }
         return nil
@@ -917,7 +981,10 @@ struct ItemFloorPlanCanvas: View {
             Task { await store.renameFurniture(id, to: text) }
         case .edgeLength(let id, let idx, _):
             guard let meters = Double(text), meters > 0 else { return }
-            Task { await store.editEdgeLength(roomId: id, edgeIdx: idx, meters: meters) }
+            if let p = store.outlines[id] {
+                let updated = ItemGeometry.resizeWall(p,idx,pixels: meters*store.floorScale,fixedEnd: false)
+                Task { await store.adjustRoom(id,shape: updated) }
+            }
         case .calibrate(let px):
             guard let meters = Double(text), meters > 0 else { return }
             Task { await store.calibrate(pxDist: px, meters: meters) }
@@ -982,32 +1049,51 @@ struct ItemFloorPlanCanvas: View {
             }
         }
 
-        let hitIds = Set(store.searchResults.map { $0.id })
-        let hitRooms = Set((store.floorPlan?.safeItems ?? []).filter { hitIds.contains($0.id) }.compactMap { $0.roomId })
-        // 房间填充(编辑)与蜡笔描边(视图)
+        let groups = pinGroups
+        let markers = groups.compactMap { $0.first }
+        let markerPoints = markers.map { toScreen($0.point) }
+        let boxes = rects.mapValues { rect in
+            CGRect(x: rect.minX * scale + viewOffset.x, y: rect.minY * scale + viewOffset.y,
+                   width: rect.width * scale, height: rect.height * scale)
+        }
+        let pencil = darkPaper ? pal.text : Color(hex: 0x574636)
+        let secondary = darkPaper ? pal.textSecondary : Color(hex: 0x766452)
+        let wall = darkPaper ? pal.textSecondary : Color(hex: 0x9E7A60)
+        let cabinetText = darkPaper ? pal.text : Color(hex: 0x2F5A4C)
+        let focus = store.floorPlan?.safeItems.first { $0.id == store.focusedItemId }
+        let anchor = focus.flatMap { ItemGeometry.anchor($0,rooms: polys,
+                furniture: store.floorPlan?.safeFurnitures ?? [],boxes: rects) }
+        let parent = store.floorPlan?.safeFurnitures.first { $0.id == focus?.furnitureId }
+        let focusRoom = anchor?.level == "room" ? parent?.roomId ?? focus?.roomId : nil
+        let focusFurniture = anchor?.level == "furniture" ? parent?.id : nil
+        var blocked = Array(boxes.values)
+        // 相邻房间使用同一条边线。选中的区域同时加深底色与边框。
         for room in store.floorPlan?.safeRooms ?? [] {
             guard let poly = polys[room.id], poly.count >= 3 else { continue }
             let sp = poly.map { toScreen($0) }
             let path = screenPath(sp)
-            let selected = store.selectedRoomId == room.id
-            ctx.fill(path, with: .color(Color(hex: 0xB88C6E, opacity: hitRooms.contains(room.id) ? 0.28 : 0.14)))
-            if edit {
-                ctx.stroke(path, with: .color(selected ? pal.brand : Color(hex: 0xB88C6E, opacity: 0.65)), style: StrokeStyle(lineWidth: selected ? 2.5 : 2, lineJoin: .round))
-            } else {
-                let isGlue = glueFirstRoom == room.id
-                let crayonAlpha: Double = selected || isGlue ? 0.46 : 0.28
-                for s in 0..<3 {
-                    let jittered = jitteredPolygon(sp, seed: Double(room.id) * 7.3 + Double(s) * 31.7, amp: 1.6)
-                    let p = screenPath(jittered)
-                    ctx.stroke(p, with: .color((isGlue ? pal.leaf : pal.brand).opacity(crayonAlpha)), style: StrokeStyle(lineWidth: selected || isGlue ? 4.5 : 4, lineCap: .round, lineJoin: .round))
-                }
-            }
+            let selected = edit ? store.selectedRoomId == room.id : (focus == nil ? store.selectedRoomId == room.id : focusRoom == room.id)
+            let colour = selected ? pal.brand : wall
+            ctx.fill(path, with: .color(colour.opacity(selected ? 0.19 : 0.075)))
+            ctx.stroke(path, with: .color(colour), style: StrokeStyle(lineWidth: selected ? 2.5 : edit ? 1.8 : 1.25, lineJoin: .round))
             if selected && edit {
                 let mids = (0..<poly.count).map { i -> CGPoint in
                     let a = toScreen(poly[i]), b = toScreen(poly[(i + 1) % poly.count])
                     return CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
                 }
-                for m in mids {
+                for (i,m) in mids.enumerated() {
+                    let a = sp[i], b = sp[(i+1)%sp.count]
+                    let pixels = hypot(b.x-a.x,b.y-a.y)
+                    if pixels > 65 {
+                        let label = ItemGeometry.measure(Double(pixels/scale)/store.floorScale) + " m"
+                        let p = CGPoint(x: m.x+(a.y-b.y)*15/pixels,y: m.y+(b.x-a.x)*15/pixels)
+                        let half = CGFloat(label.count) * 3.6 + 3
+                        let bounds = CGRect(x: p.x-half,y: p.y-10,width: 2*half,height: 20)
+                        if !blocked.contains(where: { $0.intersects(bounds) }) {
+                            blocked.append(bounds)
+                            drawText(&ctx,label,at: p,size: 11,weight: .semibold,color: cabinetText)
+                        }
+                    }
                     let rect = CGRect(x: m.x - 4, y: m.y - 4, width: 8, height: 8)
                     ctx.fill(Path(rect), with: .color(.white))
                     ctx.stroke(Path(rect), with: .color(pal.brand), lineWidth: 1.5)
@@ -1027,12 +1113,11 @@ struct ItemFloorPlanCanvas: View {
             guard let rect = rects[f.id] else { continue }
             let sr = CGRect(x: rect.minX * scale + viewOffset.x, y: rect.minY * scale + viewOffset.y, width: rect.width * scale, height: rect.height * scale)
             let path = Path(roundedRect: sr, cornerRadius: 4)
-            let selected = store.selectedFurnitureId == f.id
-            let fill = Color(hex: 0x609080, opacity: 0.28)
-            let stroke = edit ? Color(hex: 0x4F806F) : Color(hex: 0x5F9380, opacity: 0.62)
-            ctx.fill(path, with: .color(fill))
-            ctx.stroke(path, with: .color(selected ? pal.brand : stroke), style: StrokeStyle(lineWidth: selected ? 3 : (edit ? 1.6 : 3), lineJoin: .round))
-            if selected && edit {
+            let selected = edit ? store.selectedFurnitureId == f.id : (focus == nil ? store.selectedFurnitureId == f.id : focusFurniture == f.id)
+            let stroke = selected ? pal.brand : darkPaper ? Color(hex: 0xAACFBC) : Color(hex: 0x4F806F)
+            ctx.fill(path, with: .color(stroke.opacity(selected ? 0.25 : 0.15)))
+            ctx.stroke(path, with: .color(stroke), style: StrokeStyle(lineWidth: selected ? 2.5 : edit ? 1.5 : 1, lineJoin: .round))
+            if selected && edit && !store.lockedFurniture.contains(f.id) {
                 let corners = [
                     CGPoint(x: sr.minX, y: sr.minY), CGPoint(x: sr.maxX, y: sr.minY),
                     CGPoint(x: sr.maxX, y: sr.maxY), CGPoint(x: sr.minX, y: sr.maxY)
@@ -1044,39 +1129,72 @@ struct ItemFloorPlanCanvas: View {
                     ctx.stroke(Path(cr), with: .color(pal.brand), lineWidth: 2)
                 }
             }
-            let title = f.displayName
-            if sr.width > 26 || sr.height > 18 {
-                drawText(&ctx, title, at: CGPoint(x: sr.midX, y: sr.midY), size: edit ? 11 : 11, weight: .semibold, color: Color(hex: 0x2F5A4C))
+            let title = ItemGeometry.caption(f.displayName,width: sr.width-6,font: 11)
+            if !title.isEmpty, let row = ItemGeometry.cabinetTitle(sr,avoiding: markerPoints.filter({ sr.contains($0) })) {
+                drawText(&ctx, title, at: row, size: 11, weight: .semibold, color: cabinetText)
             }
         }
 
-        // 物品
-        for it in store.visibleFloorItems {
-            guard let a = anchor(for: it) else { continue }
-            let p = toScreen(a)
-            let highlighted = store.focusedItemId == it.id || hitIds.contains(it.id)
-            if highlighted {
-                let haloR: CGFloat = (pulse ? 14 : 9)
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - haloR, y: p.y - haloR, width: haloR * 2, height: haloR * 2)), with: .color(Color(hex: 0xE0A030, opacity: 0.25)))
+        // 绘制标点和柜内聚合数量，给房间名预留避让区域。
+        for group in groups {
+            guard let pin = group.first else { continue }
+            let p = toScreen(pin.point)
+            let focused = store.focusedItemId == pin.item
+            let accent = darkPaper ? Color(hex: 0xFFCA7F) : Color(hex: 0xAC572C)
+            if focused {
+                let r: CGFloat = pulse ? 16 : 12
+                ctx.fill(Path(ellipseIn: CGRect(x:p.x-r,y:p.y-r,width:r*2,height:r*2)),with:.color(accent.opacity(0.25)))
             }
-            let r: CGFloat = 6
-            let rect = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
+            let r: CGFloat = group.count > 1 ? 13 : (focused ? 8 : 6)
+            let rect = CGRect(x:p.x-r,y:p.y-r,width:r*2,height:r*2)
             let dot = Path(ellipseIn: rect)
-            ctx.fill(dot, with: .color(highlighted ? Color(hex: 0xE0A030) : Color(hex: 0xB04A3A)))
-            ctx.stroke(dot, with: .color(.white), lineWidth: 2)
-            if !it.displayName.isEmpty {
-                drawText(&ctx, it.displayName, at: CGPoint(x: p.x, y: p.y + 13), size: 10, weight: .medium, color: Color(hex: 0x5C4C3D))
+            blocked.append(rect.insetBy(dx:-4,dy:-4))
+            ctx.fill(dot,with:.color(focused ? accent : Color(hex: 0x99422E)))
+            ctx.stroke(dot,with:.color(canvasBackground),lineWidth:1.75)
+            if group.count > 1 {
+                drawText(&ctx,group.count > 99 ? "99+" : String(group.count),at:p,size:11,weight:.bold,color:.white)
+            } else if focused {
+                let title = ItemGeometry.caption(pin.title,width:size.width*0.75,font:12)
+                let half = CGFloat(title.count) * 6 + 4
+                let box = pin.furniture.flatMap { boxes[$0] }
+                let above = min(p.y-20,(box?.minY ?? p.y)-13)
+                let below = max(p.y+20,(box?.maxY ?? p.y)+13)
+                let y: CGFloat
+                if above > 12, p.y - above < size.height*0.38 { y = above }
+                else if below < size.height-12, below - p.y < size.height*0.38 { y = below }
+                else { y = p.y < size.height/2 ? p.y+20 : p.y-20 }
+                let x = min(max(p.x,half),size.width-half)
+                let frame = CGRect(x:x-half,y:y-10,width:half*2,height:20)
+                blocked.append(frame)
+                ctx.fill(Path(roundedRect:frame,cornerRadius:5),with:.color(canvasBackground.opacity(0.92)))
+                drawText(&ctx,title,at:CGPoint(x:x,y:y),size:12,weight:.semibold,color:pencil)
             }
         }
-
-        // 房间标签
         for room in store.floorPlan?.safeRooms ?? [] {
             guard let poly = polys[room.id], poly.count >= 3 else { continue }
-            let b = ItemGeometry.polyBBox(poly)
-            let center = toScreen(CGPoint(x: b.midX, y: b.midY))
-            let area = Double(ItemGeometry.area(poly)) / max(store.floorScale * store.floorScale, 1)
-            drawText(&ctx, room.displayName, at: CGPoint(x: center.x, y: center.y - 7), size: 13, weight: .semibold, color: Color(hex: 0x5C4C3D))
-            drawText(&ctx, String(format: "%.2f m²", area), at: CGPoint(x: center.x, y: center.y + 9), size: 11, weight: .regular, color: Color(hex: 0xA89A8A))
+            let outline = poly.map { toScreen($0) }
+            let b = ItemGeometry.polyBBox(outline)
+            let title = ItemGeometry.caption(room.displayName,width:b.width-14,font:13)
+            guard !title.isEmpty else { continue }
+            let area = Double(ItemGeometry.area(poly)) / (store.floorScale * store.floorScale)
+            let measure = String(format: "%.2f m²", area)
+            let width = CGFloat(title.count)*13+8
+            let full = CGSize(width:max(width,CGFloat(measure.count)*7+8),height:36)
+            let both = ItemGeometry.roomTitle(outline,avoiding:blocked,size:full)
+            let single = CGSize(width:width,height:22)
+            guard let center = both ?? ItemGeometry.roomTitle(outline,avoiding:blocked,size:single) else { continue }
+            let occupied = both == nil ? single : full
+            blocked.append(CGRect(x:center.x-occupied.width/2,y:center.y-occupied.height/2,
+                                  width:occupied.width,height:occupied.height))
+            drawText(&ctx,title,at: CGPoint(x:center.x,y:both == nil ? center.y : center.y-7),size:13,weight:.semibold,color:pencil)
+            if both != nil {
+                drawText(&ctx,measure,at:CGPoint(x:center.x,y:center.y+9),size:11,weight:.regular,color:secondary)
+            }
+        }
+
+        if edit && store.tool == .drawRect, let first = store.sketch.first {
+            let p = toScreen(first)
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x-6,y: p.y-6,width: 12,height: 12)),with: .color(pal.brand))
         }
 
         // 绘制矩形草稿
@@ -1094,6 +1212,10 @@ struct ItemFloorPlanCanvas: View {
                 if let h = polyHover { pts.append(toScreen(h)) }
                 let p = screenPath(pts, close: false)
                 ctx.stroke(p, with: .color(pal.brand), style: StrokeStyle(lineWidth: 2, lineJoin: .round, dash: [6, 4]))
+                if let i = store.sketch.invalid, polyPoints.indices.contains(i) {
+                    let segment = [polyPoints[i],polyPoints[(i+1)%polyPoints.count]].map(toScreen)
+                    ctx.stroke(screenPath(segment,close: false),with: .color(.red),lineWidth: 4)
+                }
                 for pt in polyPoints.map({ toScreen($0) }) {
                     let r: CGFloat = 4
                     ctx.fill(Path(ellipseIn: CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)), with: .color(pal.brand))
@@ -1170,7 +1292,7 @@ struct ItemFloorPlanCanvas: View {
                 ctx.fill(Path(ellipseIn: CGRect(x: pt.x - 3, y: pt.y - 3, width: 6, height: 6)), with: .color(Color(hex: 0x6B9B6B)))
             }
             let meters = hypot(CGFloat(r.b.x - r.a.x), CGFloat(r.b.y - r.a.y)) / max(CGFloat(store.floorScale), 1)
-            drawText(&ctx, String(format: "%.2f m", meters), at: CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 8), size: 10, weight: .medium, color: Color(hex: 0x4A6E4A))
+            drawText(&ctx, String(format: "%.2f m", meters), at: CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 8), size: 10, weight: .medium, color: cabinetText)
         }
     }
 
@@ -1188,17 +1310,6 @@ struct ItemFloorPlanCanvas: View {
         return p
     }
 
-    private func jitteredPolygon(_ pts: [CGPoint], seed: Double, amp: CGFloat) -> [CGPoint] {
-        guard pts.count >= 3 else { return pts }
-        var out: [CGPoint] = []
-        for (i, pt) in pts.enumerated() {
-            let a = seed * 0.37 + Double(i) * 1.73
-            let dx = CGFloat(sin(a) * 1.0 + cos(a * 2.3) * 0.6) * amp
-            let dy = CGFloat(cos(a * 1.3) * 1.0 + sin(a * 2.7) * 0.6) * amp
-            out.append(CGPoint(x: pt.x + dx, y: pt.y + dy))
-        }
-        return out
-    }
 
     // MARK: - 缩略图与缩放入口
 
@@ -1259,9 +1370,9 @@ struct ItemFloorPlanCanvas: View {
                 ctx.fill(p, with: .color(Color(hex: 0xB04A3A, opacity: 0.2)))
                 ctx.stroke(p, with: .color(Color(hex: 0xB04A3A, opacity: 0.5)), lineWidth: 0.8)
             }
-            for item in store.visibleFloorItems {
-                guard let anchor = anchor(for: item) else { continue }
-                let p = layout.point(anchor)
+            for group in pinGroups {
+                guard let pin = group.first else { continue }
+                let p = layout.point(pin.point)
                 let dot = Path(ellipseIn: CGRect(x: p.x - 3, y: p.y - 3, width: 6, height: 6))
                 ctx.fill(dot, with: .color(Color(hex: 0xE0A030)))
                 ctx.stroke(dot, with: .color(.white), lineWidth: 1)
@@ -1280,6 +1391,7 @@ struct ItemFloorPlanCanvas: View {
                 .onChanged { value in
                     viewOffset = layout.centeredOffset(at: value.location, viewScale: viewScale)
                 }
+                .onEnded { _ in rememberView(layout.viewport) }
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("点按或拖动小地图定位")
@@ -1295,6 +1407,7 @@ struct ItemFloorPlanCanvas: View {
                 zoomBy(1.22, size: size)
             }
             canvasIconButton("arrow.up.left.and.arrow.down.right", "显示完整户型") {
+                store.viewportByFloor[store.viewKey] = nil
                 fitToContent(in: size)
             }
             .accessibilityValue(String(format: "%.1f%%", viewScale * 100))
@@ -1302,6 +1415,7 @@ struct ItemFloorPlanCanvas: View {
                 canvasIconButton("arrow.uturn.backward", "撤销编辑") {
                     Task { await store.undo() }
                 }
+                .disabled(!store.canUndo)
             }
         }
         .padding(2)
@@ -1325,9 +1439,10 @@ struct ItemFloorPlanCanvas: View {
         let newScale = max(0.08, min(12, viewScale * factor))
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
         let world = ItemGeometry.world(center, scale: viewScale, offset: viewOffset)
-        withAnimation(.easeInOut(duration: 0.18)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
             viewScale = newScale
             viewOffset = CGPoint(x: center.x - world.x * newScale, y: center.y - world.y * newScale)
         }
+        rememberView(size)
     }
 }

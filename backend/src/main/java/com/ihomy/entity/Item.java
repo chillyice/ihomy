@@ -36,6 +36,8 @@ public class Item {
     private String shelfLifeUnit;
     private java.math.BigDecimal relX;
     private java.math.BigDecimal relY;
+    private Long locationVersion;
+    private String markSource;
     private Long createdBy;
     private LocalDateTime createdAt;
     @TableField(updateStrategy = FieldStrategy.NEVER)

@@ -163,16 +163,18 @@ const localGardenReview = !isNative && ['localhost', '127.0.0.1', '[::1]'].inclu
 const devGardenReview = import.meta.env.DEV
 
 const { lightAvailable, isMobile: viewportMobile, isWide } = useDevice()
-// 录制或跟做时旋转设备只重排页内内容，替换外壳会销毁相机、草稿和倒计时。
+// 录制、跟做或户型编辑中，旋转设备只重排内容，保留页面草稿和输入焦点。
 const recipeShell = ref(null)
 const isMobile = computed(() => recipeShell.value?.mobile ?? viewportMobile.value)
-provide('holdRecipeShell', () => {
+const holdPageShell = () => {
   const session = Symbol()
   recipeShell.value = { session, mobile: isMobile.value }
   return () => {
     if (recipeShell.value?.session === session) recipeShell.value = null
   }
-})
+}
+provide('holdPageShell', holdPageShell)
+provide('holdRecipeShell', holdPageShell)
 const appStore = useAppStore()
 const userStore = useUserStore()
 const gate = useAgreement(userStore)

@@ -15,8 +15,17 @@ import java.util.List;
 public record FloorPlanGeometryDTO(
         @NotNull @Positive Long houseId,
         @NotNull Integer floor,
-        List<@NotNull @Valid RoomChange> rooms,
-        List<@NotNull @Valid FurnitureChange> furnitures) {
+        @Size(max = 200) List<@NotNull @Valid RoomChange> rooms,
+        @Size(max = 500) List<@NotNull @Valid FurnitureChange> furnitures,
+        @Size(max = 36) String requestId, @jakarta.validation.constraints.PositiveOrZero Long expectedPlanVersion,
+        @Size(max = 500) List<@NotNull @Valid Pin> pins) {
+    public record Pin(@Positive @NotNull Long id, @NotNull @Positive Long roomId,
+                      @NotNull @DecimalMin("0") @DecimalMax("1") BigDecimal relX,
+                      @NotNull @DecimalMin("0") @DecimalMax("1") BigDecimal relY) {}
+
+    public FloorPlanGeometryDTO(Long houseId, Integer floor, List<RoomChange> rooms, List<FurnitureChange> furnitures) {
+        this(houseId, floor, rooms, furnitures, null, null, null);
+    }
 
     public FloorPlanGeometryDTO {
         if (rooms == null) rooms = List.of();

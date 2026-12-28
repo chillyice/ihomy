@@ -46,9 +46,19 @@ mkdir -p "$DB_DIR" "$UP_DIR"
 # ---------------------------------------------------------------- 1. 数据库
 log "mysqldump → $OUT"
 # --events/--routines/--triggers:schema.sql 无这些对象,但存量库可能手工加过,一并带上
-mysqldump "${MYSQL_ARGS[@]}" --default-character-set=utf8mb4 \
-  --single-transaction --routines --triggers --events \
-  "$DB_NAME" | gzip -9 > "$OUT"
+# 回执与短期撤销权限不随备份恢复。老实例没有操作表时仍可正常导出。
+OP_TABLE=family_item_operation
+HAS_OP=$(mysql "${MYSQL_ARGS[@]}" --batch --skip-column-names "$DB_NAME" \
+  -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='$OP_TABLE'")
+{
+  mysqldump "${MYSQL_ARGS[@]}" --default-character-set=utf8mb4 \
+    --single-transaction --routines --triggers --events \
+    --ignore-table="$DB_NAME.$OP_TABLE" "$DB_NAME" || exit 1
+  if [[ "$HAS_OP" == 1 ]]; then
+    mysqldump "${MYSQL_ARGS[@]}" --default-character-set=utf8mb4 --no-data \
+      --skip-lock-tables --set-gtid-purged=OFF "$DB_NAME" "$OP_TABLE" || exit 1
+  fi
+} | gzip -9 > "$OUT"
 
 # 空库/连不上时 mysqldump 可能产出空文件或极小的错误文本,体积下限兜底
 MIN_BYTES=1024

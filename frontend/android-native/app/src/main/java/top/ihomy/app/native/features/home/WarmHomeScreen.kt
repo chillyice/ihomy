@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
@@ -377,68 +378,70 @@ internal fun WarmHomeScreen(
     }
 
     // ---------- 寻物 ----------
-    var itemKey by remember { mutableIntStateOf(0) }
-    var itemState by remember { mutableStateOf<HomeLoad<Unit>>(HomeLoad.Loading) }
-    var itemHouse by remember { mutableStateOf<House?>(null) }
-    var itemFloorPlan by remember { mutableStateOf<FloorPlanData?>(null) }
-    var items by remember { mutableStateOf<List<ItemRow>>(emptyList()) }
-    LaunchedEffect(itemKey, hasBase("item")) {
-        if (!hasBase("item")) return@LaunchedEffect
-        itemState = HomeLoad.Loading
-        try {
-            val listResult = runCatching { env.api.get<List<ItemRow>>("/item/list", mapOf("limit" to "5")) }
-            val houseResult = runCatching { env.api.get<List<House>>("/item/house/list") }
-            items = listResult.getOrDefault(emptyList())
-            val house = houseResult.getOrNull()?.firstOrNull()
-            itemHouse = house
-            itemFloorPlan = if (house != null) {
-                val floor = pickDefaultFloor(house.floorPlans)
-                runCatching {
-                    env.api.get<FloorPlanData>(
-                        "/item/floor-plan",
-                        mapOf("houseId" to house.id.toString(), "floor" to floor.toString()),
-                    )
-                }.getOrNull()
-            } else null
-            itemState = if (listResult.isSuccess || houseResult.isSuccess) HomeLoad.Ready(Unit) else HomeLoad.Error
-        } catch (_: Exception) {
-            itemState = HomeLoad.Error
-        }
-    }
-    var itemKeyword by remember { mutableStateOf("") }
-    var itemResults by remember { mutableStateOf<List<ItemRow>>(emptyList()) }
-    var itemSearched by remember { mutableStateOf(false) }
-    var itemSearching by remember { mutableStateOf(false) }
+    val itemAccount = Triple(userId, user?.familyId, user?.role)
+    var itemKey by remember(itemAccount) { mutableIntStateOf(0) }
+    var itemState by remember(itemAccount) { mutableStateOf<HomeLoad<Unit>>(HomeLoad.Loading) }
+    var itemHouse by remember(itemAccount) { mutableStateOf<House?>(null) }
+    var itemFloorPlan by remember(itemAccount) { mutableStateOf<FloorPlanData?>(null) }
+    var items by remember(itemAccount) { mutableStateOf<List<ItemRow>>(emptyList()) }
+    var itemKeyword by remember(itemAccount) { mutableStateOf("") }
+    var itemResults by remember(itemAccount) { mutableStateOf<List<ItemRow>>(emptyList()) }
+    var itemSearched by remember(itemAccount) { mutableStateOf(false) }
+    var itemSearching by remember(itemAccount) { mutableStateOf(false) }
+    var searchAttempt by remember(itemAccount) { mutableIntStateOf(0) }
 
-    fun clearItemSearch() {
-        itemKeyword = ""
+    fun clearItemSearch(next: String = "") {
+        ++searchAttempt
+        itemKeyword = next
         itemResults = emptyList()
         itemSearched = false
+        itemSearching = false
+    }
+
+    LaunchedEffect(itemKey, hasBase("item"), itemAccount) {
+        if (!hasBase("item") || userId == null) return@LaunchedEffect
+        itemState = HomeLoad.Loading
+        itemHouse = null
+        itemFloorPlan = null
+        items = emptyList()
+        if (itemKey != 0) clearItemSearch()
+        kotlinx.coroutines.coroutineScope {
+            val recent = async { runCatching { env.api.get<List<ItemRow>>("/item/list", mapOf("limit" to "5")) } }
+            val catalog = async { runCatching { env.api.get<List<House>>("/item/house/list") } }
+            val list = recent.await()
+            items = list.getOrDefault(emptyList())
+            val houses = catalog.await()
+            val house = houses.getOrNull()?.firstOrNull()
+            itemHouse = house
+            itemState = if (list.isSuccess || houses.isSuccess) HomeLoad.Ready(Unit) else HomeLoad.Error
+            if (house != null) {
+                val floor = pickDefaultFloor(house.floorPlans)
+                itemFloorPlan = runCatching {
+                    env.api.get<FloorPlanData>("/item/floor-plan", mapOf("houseId" to house.id.toString(), "floor" to floor.toString()))
+                }.getOrNull()
+            }
+        }
     }
 
     fun runItemSearch() {
         val kw = itemKeyword.trim()
-        if (kw.isEmpty()) {
-            clearItemSearch()
-            return
-        }
+        if (kw.isEmpty()) return clearItemSearch()
+        val attempt = ++searchAttempt
+        itemResults = emptyList()
+        itemSearched = false
+        itemSearching = true
         scope.launch {
-            itemSearched = true
-            val direct = runCatching { env.api.get<List<ItemRow>>("/item/list", mapOf("keyword" to kw)) }
-                .getOrDefault(emptyList())
-            if (direct.isNotEmpty()) {
-                itemResults = direct
-                itemSearching = false
-                return@launch
-            }
-            itemResults = emptyList()
-            itemSearching = true
             try {
-                val r = runCatching { env.api.get<top.ihomy.app.nativeclient.features.item.AiFindResponse>("/item/ai/find", mapOf("query" to kw)) }
-                    .getOrNull()
-                if (!r?.matches.isNullOrEmpty()) itemResults = r?.matches.orEmpty()
+                val (hits, _) = env.homeItemSearch(kw)
+                if (attempt != searchAttempt) return@launch
+                itemResults = hits
+                itemSearched = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (attempt == searchAttempt) Toast.makeText(context, "寻物失败，请重试", Toast.LENGTH_SHORT).show()
             } finally {
-                itemSearching = false
+                if (attempt == searchAttempt) itemSearching = false
             }
         }
     }
@@ -725,10 +728,7 @@ internal fun WarmHomeScreen(
                         onOpenWeb = onOpenWeb,
                         onOpenFeed = openFeed,
                         onOpenAlbum = onOpenAlbum,
-                        onItemKeyword = { v ->
-                            itemKeyword = v
-                            if (v.isEmpty()) clearItemSearch()
-                        },
+                        onItemKeyword = { v -> clearItemSearch(v) },
                         onItemSearch = { runItemSearch() },
                         onItemVoice = { Toast.makeText(context, "麦克风不可用", Toast.LENGTH_SHORT).show() },
                         onOpenItemManage = openItemManage,
@@ -826,10 +826,7 @@ internal fun WarmHomeScreen(
                             onOpenWeb = onOpenWeb,
                             onOpenFeed = openFeed,
                             onOpenAlbum = onOpenAlbum,
-                            onItemKeyword = { v ->
-                                itemKeyword = v
-                                if (v.isEmpty()) clearItemSearch()
-                            },
+                            onItemKeyword = { v -> clearItemSearch(v) },
                             onItemSearch = { runItemSearch() },
                             onItemVoice = { Toast.makeText(context, "麦克风不可用", Toast.LENGTH_SHORT).show() },
                             onOpenItemManage = openItemManage,
@@ -2001,7 +1998,9 @@ private fun WarmItemContent(
     onOpen: (String) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val showPlan = w.row >= 3
+    val chosen = data.itemResults.firstOrNull()
+    val showPlan = w.row >= 3 && (chosen == null ||
+        chosen.canMap == 1 && data.itemFloorPlan?.items?.any { it.id == chosen.id } == true)
     HomeCardTitle(
         title = "寻物",
         chip = w.chip,
@@ -2052,11 +2051,8 @@ private fun WarmItemContent(
         }
     }
 
-    val hitIds = data.itemResults.map { it.id }.toSet()
-    val hitRoomIds = data.itemFloorPlan?.items.orEmpty()
-        .filter { it.id in hitIds && it.roomId != null }
-        .mapNotNull { it.roomId }
-        .toSet()
+    val hitIds = setOfNotNull(chosen?.id)
+    val hitRoomIds = setOfNotNull(chosen?.roomId)
 
     if (showPlan) {
         val preview = remember(data.itemFloorPlan) { buildFloorPlanPreview(data.itemFloorPlan) }
@@ -2080,7 +2076,7 @@ private fun WarmItemContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = !editMode) { onOpen("/item") }
+                                .clickable(enabled = !editMode) { onOpen(it.homeItemLink()) }
                                 .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2111,7 +2107,7 @@ private fun WarmItemContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = !editMode) { onOpen("/item") }
+                            .clickable(enabled = !editMode) { onOpen(it.homeItemLink()) }
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2128,7 +2124,7 @@ private fun WarmItemContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = !editMode) { onOpen("/item") }
+                            .clickable(enabled = !editMode) { onOpen(it.homeItemLink()) }
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),

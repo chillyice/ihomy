@@ -5180,3 +5180,72 @@ CREATE TABLE IF NOT EXISTS `family_kitchen_meal` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_family_meal` (`family_id`,`meal_day`,`slot`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='厨房整餐计划与烹饪记录';
+
+-- 物品与户型图。历史坐标不回填，未知来源不能升级为手动标点。
+SET @ihomy_item_ddl = IF(EXISTS (SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_house' AND COLUMN_NAME = 'plan_version'),
+    'SELECT 1', 'ALTER TABLE `family_house` ADD COLUMN `plan_version` BIGINT NOT NULL DEFAULT 0 COMMENT ''房屋布局版本''');
+PREPARE ihomy_item_stmt FROM @ihomy_item_ddl;
+EXECUTE ihomy_item_stmt;
+DEALLOCATE PREPARE ihomy_item_stmt;
+SET @ihomy_item_ddl = IF(EXISTS (SELECT 1 FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_house' AND INDEX_NAME = 'idx_house_image'),
+    'SELECT 1', 'ALTER TABLE `family_house` ADD INDEX `idx_house_image` ((JSON_CONTAINS_PATH(IF(JSON_VALID(floor_plans),floor_plans,''{}''),''one'',''$.*.imageUrl'')))');
+PREPARE ihomy_item_stmt FROM @ihomy_item_ddl;
+EXECUTE ihomy_item_stmt;
+DEALLOCATE PREPARE ihomy_item_stmt;
+SET @ihomy_item_ddl = IF(EXISTS (SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_item' AND COLUMN_NAME = 'location_version'),
+    'SELECT 1', 'ALTER TABLE `family_item` ADD COLUMN `location_version` BIGINT NOT NULL DEFAULT 0 COMMENT ''物品位置版本''');
+PREPARE ihomy_item_stmt FROM @ihomy_item_ddl;
+EXECUTE ihomy_item_stmt;
+DEALLOCATE PREPARE ihomy_item_stmt;
+SET @ihomy_item_ddl = IF(EXISTS (SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_item' AND COLUMN_NAME = 'mark_source'),
+    'SELECT 1', 'ALTER TABLE `family_item` ADD COLUMN `mark_source` VARCHAR(12) DEFAULT NULL COMMENT ''标点来源，空为旧数据，NONE无标点，MANUAL手动''');
+PREPARE ihomy_item_stmt FROM @ihomy_item_ddl;
+EXECUTE ihomy_item_stmt;
+DEALLOCATE PREPARE ihomy_item_stmt;
+SET @ihomy_item_ddl = IF(EXISTS (SELECT 1 FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_item' AND INDEX_NAME = 'idx_item_room'),
+    'SELECT 1', 'ALTER TABLE `family_item` ADD INDEX `idx_item_room` (`room_id`,`furniture_id`,`id`)');
+PREPARE ihomy_item_stmt FROM @ihomy_item_ddl;
+EXECUTE ihomy_item_stmt;
+DEALLOCATE PREPARE ihomy_item_stmt;
+SET @ihomy_item_ddl = IF(EXISTS (SELECT 1 FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_item' AND INDEX_NAME = 'idx_item_image'),
+    'SELECT 1', 'ALTER TABLE `family_item` ADD INDEX `idx_item_image` (`image_url`(191))');
+PREPARE ihomy_item_stmt FROM @ihomy_item_ddl;
+EXECUTE ihomy_item_stmt;
+DEALLOCATE PREPARE ihomy_item_stmt;
+
+CREATE TABLE IF NOT EXISTS `family_item_operation` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `family_id` BIGINT NOT NULL COMMENT '资源归属家庭',
+  `actor_family_id` BIGINT NOT NULL COMMENT '操作时所在家庭',
+  `user_id` BIGINT NOT NULL COMMENT '操作者',
+  `house_id` BIGINT DEFAULT NULL COMMENT '主要房屋',
+  `request_id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '请求UUID',
+  `action` VARCHAR(32) NOT NULL COMMENT '物品或户型动作',
+  `payload_hash` CHAR(64) CHARACTER SET ascii NOT NULL COMMENT '规范化参数摘要',
+  `status` VARCHAR(12) NOT NULL COMMENT 'PENDING/SAVED/UNDONE',
+  `scope_ids` JSON DEFAULT NULL COMMENT '关联房屋与物品ID，用于重验权限',
+  `result_id` BIGINT DEFAULT NULL COMMENT '新建或保留的对象ID',
+  `plan_version` BIGINT DEFAULT NULL COMMENT '提交后的房屋版本',
+  `undo_data` MEDIUMTEXT DEFAULT NULL COMMENT '拆并恢复字段，最多保留十分钟',
+  `undo_until` DATETIME(3) DEFAULT NULL COMMENT '可恢复至',
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '写入时间',
+  `expires_at` DATETIME(3) NOT NULL COMMENT '回执到期时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_item_request` (`request_id`),
+  KEY `idx_item_actor` (`house_id`,`actor_family_id`,`user_id`,`plan_version`,`id` DESC),
+  KEY `idx_item_expires` (`expires_at`),
+  KEY `idx_item_undo` (`undo_until`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='物品与户型写入回执（临时，不参与恢复）';
+
+INSERT IGNORE INTO `sys_dict_item` (`dict_group`, `dict_value`, `meaning`) VALUES
+('item_mark_source', 'NONE', '未标点'),
+('item_mark_source', 'MANUAL', '手动标点'),
+('item_operation_status', 'PENDING', '提交中'),
+('item_operation_status', 'SAVED', '已保存'),
+('item_operation_status', 'UNDONE', '已撤销');

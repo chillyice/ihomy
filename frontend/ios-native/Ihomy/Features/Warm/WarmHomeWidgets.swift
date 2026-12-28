@@ -1403,26 +1403,25 @@ struct WarmItemWidgetView: View {
     @State private var searched = false
     @State private var searching = false
     @State private var results: [ItemRow] = []
+    @State private var queryRevision = 0
+    @State private var submitted = ""
     @State private var voice = WarmVoiceRecorder()
     @State private var voiceProcessing = false
     @State private var voiceTimer: Task<Void, Never>?
     @State private var pulse = false
     @FocusState private var inputFocused: Bool
 
-    private var showFloorPlan: Bool { widget.row >= 3 }
-
-    private var hitIds: Set<Int64> {
-        Set(results.map { $0.id })
+    private var showFloorPlan: Bool {
+        guard widget.row >= 3 else { return false }
+        guard let chosen = results.first else { return true }
+        return chosen.canLocate && floorPlan?.items?.contains(where: { $0.id == chosen.id }) == true
     }
 
-    private var hitRoomIds: Set<Int64> {
-        var out = Set<Int64>()
-        for item in floorPlan?.items ?? [] {
-            if let id = item.id, hitIds.contains(id), let roomId = item.roomId {
-                out.insert(roomId)
-            }
-        }
-        return out
+    private var hitIds: Set<Int64> { Set(results.prefix(1).map { $0.id }) }
+    private var hitRoomIds: Set<Int64> { Set(results.prefix(1).compactMap { $0.roomId }) }
+
+    private func openItem(_ item: ItemRow) {
+        if !editMode { onOpen(.itemAction(search: true, map: item.canLocate, itemId: item.id)) }
     }
 
     private var floorView: WarmFloorPlanView? {
@@ -1471,7 +1470,9 @@ struct WarmItemWidgetView: View {
                     Task { await searchItems() }
                 }
                 .onChange(of: keyword) { _, value in
-                    if value.isEmpty { clearSearch() }
+                    if value.trimmingCharacters(in: .whitespacesAndNewlines) != submitted {
+                        cancelSearch()
+                    }
                 }
                 Button {
                     toggleVoice()
@@ -1515,7 +1516,9 @@ struct WarmItemWidgetView: View {
                 withAnimation(.easeOut(duration: 0.2)) { pulse = false }
             }
         }
+        .onChange(of: env.session.sessionGeneration) { _,_ in clearSearch() }
         .onDisappear {
+            cancelSearch()
             voiceTimer?.cancel()
             if voice.recording { _ = voice.stop() }
         }
@@ -1565,7 +1568,7 @@ struct WarmItemWidgetView: View {
                                     showsDivider: pair.offset < min(5, results.count) - 1
                                 )
                                 .onTapGesture {
-                                    if !editMode { onOpen(.item) }
+                                    openItem(pair.element)
                                 }
                             }
                         }
@@ -1610,7 +1613,7 @@ struct WarmItemWidgetView: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { pair in
                     resultRow(pair.element, palette: palette, showsDivider: pair.offset < rows.count - 1)
                         .onTapGesture {
-                            if !editMode { onOpen(.item) }
+                            openItem(pair.element)
                         }
                 }
             }
@@ -1628,7 +1631,7 @@ struct WarmItemWidgetView: View {
                     }
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        if !editMode { onOpen(.item) }
+                        openItem(pair.element)
                     }
                 }
             }
@@ -1645,7 +1648,7 @@ struct WarmItemWidgetView: View {
                 WarmCardChip(emoji: "📦", chip: widget.chip)
                 WarmValueText(text: item.name ?? "")
                 Spacer(minLength: 0)
-                Text(itemPath(item))
+                Text(item.searchPath)
                     .font(.system(size: 11.5))
                     .foregroundStyle(palette.textTertiary)
                     .lineLimit(1)
@@ -1659,46 +1662,45 @@ struct WarmItemWidgetView: View {
         .contentShape(Rectangle())
     }
 
-    private func itemPath(_ item: ItemRow) -> String {
-        let parts = [
-            item.houseName,
-            item.roomName,
-            item.furnitureName?.isEmpty == false ? item.furnitureName : item.position
-        ]
-            .compactMap { $0 }
-            .filter { !$0.isEmpty }
-        return parts.joined(separator: " / ")
+    private func cancelSearch() {
+        queryRevision += 1
+        submitted = ""
+        results = []
+        searched = false
+        searching = false
     }
 
     private func clearSearch() {
         keyword = ""
-        results = []
-        searched = false
+        cancelSearch()
     }
 
     @MainActor
     private func searchItems() async {
         let kw = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !kw.isEmpty else {
-            clearSearch()
-            return
-        }
-        searched = true
-        do {
-            let list: [ItemRow] = try await env.api.get(
-                "/item/list",
-                query: [URLQueryItem(name: "keyword", value: kw)]
-            )
-            results = list
-        } catch {
-            results = []
-        }
-        if !results.isEmpty { return }
+        guard !kw.isEmpty else { clearSearch(); return }
+        cancelSearch()
+        submitted = kw
         searching = true
-        defer { searching = false }
-        let response: WarmAiFindResponse? = try? await env.api.post("/item/ai/find", body: ["query": kw])
-        if let matches = response?.matches, !matches.isEmpty {
-            results = matches
+        let request = queryRevision
+        let account = env.session.sessionGeneration
+        defer { if request == queryRevision { searching = false } }
+        do {
+            var list: [ItemRow] = try await env.api.get(
+                "/item/list", query: [URLQueryItem(name: "keyword", value: kw)]
+            )
+            guard request == queryRevision, account == env.session.sessionGeneration, !Task.isCancelled else { return }
+            if list.isEmpty {
+                let response: WarmAiFindResponse = try await env.api.post("/item/ai/find", body: ["query": kw])
+                guard request == queryRevision, account == env.session.sessionGeneration, !Task.isCancelled else { return }
+                list = response.matches ?? []
+            }
+            results = list.orderedItems(query: kw)
+            searched = true
+        } catch {
+            if request == queryRevision && account == env.session.sessionGeneration && !Task.isCancelled {
+                onToast("寻物失败，请重试")
+            }
         }
     }
 
@@ -1728,6 +1730,8 @@ struct WarmItemWidgetView: View {
     private func finishVoice() async {
         voiceTimer?.cancel()
         guard voice.recording else { return }
+        let account = env.session.sessionGeneration
+        let attempt = queryRevision
         voiceProcessing = true
         defer { voiceProcessing = false }
         guard let data = voice.stop(), !data.isEmpty else { return }
@@ -1742,6 +1746,7 @@ struct WarmItemWidgetView: View {
                 onToast("未识别到语音")
                 return
             }
+            guard account == env.session.sessionGeneration, attempt == queryRevision else { return }
             keyword = text
             await searchItems()
         } catch {

@@ -6,6 +6,7 @@ import com.ihomy.common.DictConst;
 import com.ihomy.common.ResultCode;
 import com.ihomy.dto.*;
 import com.ihomy.entity.BookAccount;
+import com.ihomy.entity.Item;
 import com.ihomy.mapper.BookAccountMapper;
 import com.ihomy.security.LoginUser;
 import com.ihomy.security.SecurityHelper;
@@ -41,7 +42,7 @@ class AssistantWrites {
     private final AssistantSearchService search;
     private final NotificationService notifications;
     private final ItemLocalParser itemParser;
-    private final ItemService items;
+    private final ItemWriteService items;
     private final FamilyPlanService plans;
     private final TaskService tasks;
     private final AnniversaryService anniversaries;
@@ -69,9 +70,16 @@ class AssistantWrites {
             }
             case "notify_family" -> a.put("recipient", search.recipient(user.getFamilyId(), id(a, "memberId")).get("name"));
             case "put_item" -> {
-                // Resolve links without invoking an LLM or the existing move-or-create writer.
                 ItemLocalParser.PutPlan plan = parseLocation(user, a);
-                if (plan != null && plan.roomId() != null) a.put("roomId", plan.roomId());
+                requireNewItem(user, a, plan);
+                a.put("requestId", java.util.UUID.randomUUID().toString());
+                if (plan != null && plan.roomId() != null) {
+                    var place = items.assistantPlace(viewer(user), plan.roomId());
+                    a.put("roomId", plan.roomId());
+                    a.put("houseId", place.houseId());
+                    a.put("planVersion", place.planVersion());
+                    a.put("resolvedPlace", place.path());
+                }
                 if (plan != null && plan.furnitureId() != null) a.put("furnitureId", plan.furnitureId());
             }
             case "create_plan" -> {
@@ -119,7 +127,13 @@ class AssistantWrites {
                 if (stock != null && amount.compareTo(stock) > 0) {
                     throw new BizException(ResultCode.BAD_REQUEST, "取出数量超过现有库存");
                 }
+                a.put("requestId", java.util.UUID.randomUUID().toString());
                 a.put("itemId", item.get("id"));
+                a.put("locationVersion", item.get("location_version"));
+                if (item.get("house_id") != null) {
+                    a.put("houseId", item.get("house_id"));
+                    a.put("planVersion", item.get("plan_version"));
+                }
                 a.put("unit", item.get("unit"));
                 a.put("stock", stock);
             }
@@ -223,11 +237,29 @@ class AssistantWrites {
     }
 
     private Map<String, Object> item(LoginUser user, String name) {
-        List<Map<String, Object>> matches = new ArrayList<>();
-        for (Map<String, Object> row : itemParser.findLocal(viewer(user), name)) {
-            if (name.equals(row.get("name"))) matches.add(row);
+        return one(itemParser.ownNamed(viewer(user), name),
+                "找不到这件物品，请核对名称", "有多个同名物品，请先到物品页区分");
+    }
+
+    private void requireNewItem(LoginUser user, Map<String, Object> args, ItemLocalParser.PutPlan plan) {
+        String name = (String) args.get("name");
+        if (!itemParser.ownNamed(viewer(user), name).isEmpty()) {
+            throw new BizException(ResultCode.CONFLICT, "已有同名物品，请到物品页核对后选择改放或新建");
         }
-        return one(matches, "找不到这件物品，请核对名称", "有多个同名物品，请先到物品页区分");
+        if (plan != null && plan.roomId() == null && plan.furnitureId() == null) {
+            throw new BizException(ResultCode.CONFLICT, "位置有多种可能，请到物品页选择具体的房间或家具");
+        }
+    }
+
+    private static void itemRevision(ItemWriteDTO dto, Map<String, Object> saved) {
+        if (!(saved.get("requestId") instanceof String request)) {
+            throw new BizException(ResultCode.CONFLICT, "请重新确认物品操作");
+        }
+        dto.setRequestId(request);
+        Long house = id(saved, "houseId");
+        Long version = id(saved, "planVersion");
+        if (house != null && version == null) throw new BizException(ResultCode.CONFLICT);
+        dto.setExpectedPlanVersions(house == null ? Map.of() : Map.of(house, version));
     }
 
     private static Map<String, Object> one(List<Map<String, Object>> matches, String missing, String ambiguous) {
@@ -299,7 +331,8 @@ class AssistantWrites {
             case "create_book_record" -> a.get("date") + " · " + (DictConst.BOOK_INCOME.equals(a.get("type")) ? "收入" : "支出")
                     + " " + a.get("amount") + " 元 · " + a.get("category") + " · " + a.get("account") + optional(a, "remark");
             case "notify_family" -> "通知 " + a.get("recipient") + "\n" + a.get("message");
-            case "put_item" -> "新增家庭物品 · " + a.get("name") + "\n存放位置：" + a.get("position");
+            case "put_item" -> "新增家庭物品 · " + a.get("name") + "\n存放位置：" + a.get("position")
+                    + "\n" + a.getOrDefault("resolvedPlace", a.containsKey("furnitureId") ? "家具库" : "只保存文字位置");
             case "create_reminder" -> a.get("date") + " " + a.get("time") + " · "
                     + switch ((String) a.get("repeat")) {
                         case "DAILY" -> "每天";
@@ -390,8 +423,7 @@ class AssistantWrites {
             case "create_book_record" -> source.remove("accountId");
             case "notify_family" -> source.remove("recipient");
             case "put_item" -> {
-                source.remove("roomId");
-                source.remove("furnitureId");
+                source.keySet().removeAll(Set.of("roomId", "furnitureId", "houseId", "planVersion", "requestId", "resolvedPlace"));
             }
             case "add_plan_task" -> {
                 source.remove("planId");
@@ -421,9 +453,7 @@ class AssistantWrites {
                 source.remove("productPoints");
             }
             case "take_item" -> {
-                source.remove("itemId");
-                source.remove("unit");
-                source.remove("stock");
+                source.keySet().removeAll(Set.of("itemId", "unit", "stock", "houseId", "planVersion", "locationVersion", "requestId"));
             }
             default -> { /* No derived fields. */ }
         }
@@ -493,13 +523,17 @@ class AssistantWrites {
                 if (!Objects.equals(plan == null ? null : plan.roomId(), id(saved, "roomId"))
                         || !Objects.equals(plan == null ? null : plan.furnitureId(), id(saved, "furnitureId")))
                     throw new BizException(ResultCode.CONFLICT, "存放位置已变更，请重新确认");
+                requireNewItem(user, a, plan);
                 ItemDTO dto = new ItemDTO();
+                itemRevision(dto, saved);
                 dto.setName((String) a.get("name"));
                 dto.setPosition((String) a.get("position"));
                 dto.setRoomId(id(saved, "roomId"));
                 dto.setFurnitureId(id(saved, "furnitureId"));
                 dto.setVisibility(DictConst.VIS_FAMILY);
-                yield result(items.itemCreate(viewer(user), dto).getId(), "/item");
+                dto.setMarkSource(DictConst.MARK_NONE);
+                var created = (Item) items.apply(viewer(user), "ITEM_NEW", null, dto);
+                yield result(created.getId(), "/item");
             }
             case "create_plan" -> {
                 PlanDTO dto = new PlanDTO();
@@ -600,9 +634,17 @@ class AssistantWrites {
             case "take_item" -> {
                 Long itemId = id(saved, "itemId");
                 Map<String, Object> row = item(user, (String) a.get("name"));
-                if (!itemId.equals(row.get("id"))) throw new BizException(ResultCode.CONFLICT, "物品已变更，请重新确认");
-                BigDecimal amount = (BigDecimal) a.get("amount");
-                items.takeItem(itemId, amount, viewer(user));
+                Long version = id(saved, "locationVersion");
+                if (itemId == null || !itemId.equals(id(row, "id")) || version == null
+                        || !version.equals(id(row, "location_version"))) {
+                    throw new BizException(ResultCode.CONFLICT, "物品已变更，请重新确认");
+                }
+                BigDecimal amount = decimal(a.get("amount"));
+                ItemTakeDTO dto = new ItemTakeDTO();
+                itemRevision(dto, saved);
+                dto.setExpectedLocationVersion(version);
+                dto.setAmount(amount);
+                items.apply(viewer(user), "TAKE", itemId, dto);
                 yield Map.of("name", a.get("name"), "amount", amount, "path", "/item");
             }
             default -> throw AssistantToolSpec.invalid();

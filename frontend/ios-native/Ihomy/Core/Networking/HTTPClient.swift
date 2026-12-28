@@ -63,6 +63,10 @@ struct HTTPClient: Sendable {
         try await send(method: "DELETE", path: path, query: query, body: nil, token: token)
     }
 
+    func delete<T: Decodable, B: Encodable>(_ path: String, body: B, token: String? = nil) async throws -> T {
+        try await send(method: "DELETE", path: path, body: try JSONEncoder().encode(body), token: token)
+    }
+
     func deleteVoid(_ path: String, query: [URLQueryItem] = [], token: String? = nil) async throws {
         let _: EmptyData = try await delete(path, query: query, token: token)
     }

@@ -36,7 +36,7 @@ enum NativeRoute: Hashable {
     case shopping
     case loan
     case item
-    case itemAction(search: Bool, map: Bool)
+    case itemAction(search: Bool, map: Bool, itemId: Int64? = nil)
     case iot
     case health
     case healthPane(HealthTab, metric: String?)

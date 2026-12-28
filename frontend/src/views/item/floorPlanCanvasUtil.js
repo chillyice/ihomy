@@ -192,14 +192,16 @@ export const snapRectEdges = (fV, fH, vEdges, hEdges, SNAP) => {
 export const parseGeom = (g) => {
   try {
     const a = JSON.parse(g || '[]')
-    return Array.isArray(a) ? a : []
+    return Array.isArray(a) && a.every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)) ? a : []
   } catch {
     return []
   }
 }
 
-export const buildRoom = (r) => {
-  const poly = parseGeom(r.geometry)
+export const buildRoom = (r) => roomFromPoly(r, parseGeom(r.geometry))
+
+// 输入尺寸、拖拽和保存后重读统一从同一组点推导面积中心与边中点。
+export function roomFromPoly(r, poly) {
   const xs = poly.map((p) => p.x)
   const ys = poly.map((p) => p.y)
   const minX = xs.length ? Math.min(...xs) : 0
@@ -212,7 +214,7 @@ export const buildRoom = (r) => {
     const b = poly[(i + 1) % poly.length]
     mids.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, a: i, b: (i + 1) % poly.length })
   }
-  return { id: r.id, name: r.name, floor: r.floor, poly, minX, minY, maxX, maxY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, mids }
+  return { id: r.id, name: r.name, floor: r.floor, poly, minX, minY, maxX, maxY, ...labelPoint(poly, minX, minY, maxX, maxY), mids }
 }
 
 export const rectCorners = (f) => [
@@ -221,6 +223,39 @@ export const rectCorners = (f) => [
   { x: f.x + f.w, y: f.y + f.h },
   { x: f.x, y: f.y + f.h },
 ]
+
+// The box centre of an L-shaped room can lie in the cutout. Pick the centre of
+// the widest interior interval when needed. This point is for labels only.
+export function labelPoint(poly, minX, minY, maxX, maxY) {
+  const cx = (minX + maxX) / 2,
+    cy = (minY + maxY) / 2
+  if (poly.length < 3 || pointStrictlyInside({ x: cx, y: cy }, poly)) return { cx, cy }
+  const ys = [...new Set(poly.map((p) => p.y))].sort((a, b) => a - b)
+  let best = -1,
+    position = { cx, cy }
+  for (let i = 1; i < ys.length; i++) {
+    const y = (ys[i - 1] + ys[i]) / 2,
+      xs = []
+    poly.forEach((a, j) => {
+      const b = poly[(j + 1) % poly.length]
+      if (a.y > y !== b.y > y) xs.push(a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y))
+    })
+    xs.sort((a, b) => a - b)
+    for (let k = 1; k < xs.length; k += 2) {
+      const size = (xs[k] - xs[k - 1]) * (ys[i] - ys[i - 1])
+      if (size > best) {
+        best = size
+        position = { cx: (xs[k] + xs[k - 1]) / 2, cy: y }
+      }
+    }
+  }
+  return position
+}
+
+export const insideOrOn = (p, poly) =>
+  poly.length >= 3 && (pointInPoly(p, poly) || poly.some((a, i) => onSegment(p, a, poly[(i + 1) % poly.length])))
+export const signedArea = (poly) =>
+  poly.reduce((s, p, i) => s + p.x * poly[(i + 1) % poly.length].y - p.y * poly[(i + 1) % poly.length].x, 0) / 2
 
 // ---- 房间重叠检测(编辑态警示) ----
 // 点在边上(相邻房间共边/角对角不算重叠)
@@ -233,11 +268,31 @@ export const pointStrictlyInside = (p, poly) => {
 
 export const polysOverlap = (pa, pb) => {
   if (pa.length < 3 || pb.length < 3) return false
+  for (const axis of ['x', 'y']) {
+    const a = pa.map((p) => p[axis]),
+      b = pb.map((p) => p[axis])
+    if (Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a)) return false
+  }
   if (pa.some((p) => pointStrictlyInside(p, pb))) return true
   if (pb.some((p) => pointStrictlyInside(p, pa))) return true
+  const winding = Math.sign(signedArea(pa) * signedArea(pb))
   for (let i = 0; i < pa.length; i++) {
     for (let j = 0; j < pb.length; j++) {
-      if (segsIntersect(pa[i], pa[(i + 1) % pa.length], pb[j], pb[(j + 1) % pb.length])) return true
+      const a = pa[i],
+        b = pa[(i + 1) % pa.length],
+        c = pb[j],
+        d = pb[(j + 1) % pb.length]
+      if (segsIntersect(a, b, c, d)) return true
+      // Coincident edges are only an overlap when their interior is on the same side.
+      const ux = b.x - a.x,
+        uy = b.y - a.y
+      if (winding * (ux * (d.x - c.x) + uy * (d.y - c.y)) <= 0) continue
+      if (Math.abs(ux * (c.y - a.y) - uy * (c.x - a.x)) > 1e-8 || Math.abs(ux * (d.y - a.y) - uy * (d.x - a.x)) > 1e-8) continue
+      const axis = Math.abs(ux) > Math.abs(uy) ? 'x' : 'y'
+      if (
+        Math.min(Math.max(a[axis], b[axis]), Math.max(c[axis], d[axis])) > Math.max(Math.min(a[axis], b[axis]), Math.min(c[axis], d[axis]))
+      )
+        return true
     }
   }
   return false
@@ -256,10 +311,10 @@ export const polyArea = (poly) => {
   return Math.abs(s) / 2
 }
 
-// 米数格式化(像素→米,保留 2 位)
+// 米数格式化(像素→米,精确数值按需显示第三位)
 export const fmtM = (px, scale) => {
   const m = px / (scale || 100)
-  return m >= 100 ? m.toFixed(0) : m.toFixed(2)
+  return m.toFixed(Math.abs(m * 100 - Math.round(m * 100)) < 1e-7 ? 2 : 3)
 }
 
 // 边 i 的长度(米)

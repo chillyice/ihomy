@@ -55,3 +55,27 @@ internal data class FloorPlanViewport(val k: Float, val tx: Float, val ty: Float
             abs(bounds.cy * k + ty - height / 2f) < height * .03f
     }
 }
+
+/** A short-lived record per level. Coordinates cannot be reused after a resize or a change to the plan bounds. */
+internal class FloorPlanViews {
+    private data class Entry(
+        val width: Int, val height: Int, val bounds: BBox?, val view: FloorPlanViewport,
+    )
+    private val saved = linkedMapOf<String, Entry>()
+
+    fun save(key: String, width: Int, height: Int, bounds: BBox?, view: FloorPlanViewport) {
+        if (width <= 0 || height <= 0 || !view.k.isFinite() || view.k <= 0 ||
+            !view.tx.isFinite() || !view.ty.isFinite()) return
+        saved.remove(key)
+        if (saved.size >= 24) saved.remove(saved.keys.first())
+        saved[key] = Entry(width, height, bounds, view)
+    }
+
+    // 初次进入可能先经历占位布局。一次未命中的测量不能吃掉随后真实尺寸所需的视口。
+    fun lookup(key: String, width: Int, height: Int, bounds: BBox?): FloorPlanViewport? =
+        saved[key]?.takeIf { it.width == width && it.height == height && it.bounds == bounds }?.view
+
+    fun forget(key: String) {
+        saved.remove(key)
+    }
+}

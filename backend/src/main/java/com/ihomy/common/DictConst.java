@@ -200,6 +200,11 @@ public final class DictConst {
     public static final String ITEM_CLOTHES = "CLOTHES";
     public static final String ITEM_TOOL = "TOOL";
     public static final String ITEM_OTHER = "OTHER";
+    public static final String MARK_NONE = "NONE";
+    public static final String MARK_MANUAL = "MANUAL";
+    public static final String ITEM_PENDING = "PENDING";
+    public static final String ITEM_SAVED = "SAVED";
+    public static final String ITEM_UNDONE = "UNDONE";
 
     /** 电子书格式 book_format */
     public static final String FMT_EPUB = "EPUB";

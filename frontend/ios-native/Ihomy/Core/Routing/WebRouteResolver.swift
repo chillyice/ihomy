@@ -161,6 +161,9 @@ enum WebRouteResolver {
         case "item", "items":
             let search = value("focus") == "search"
             let map = value("view") == "map"
+            if let raw = value("itemId"), let id = Int64(raw), id > 0 {
+                return .itemAction(search: true, map: map, itemId: id)
+            }
             return search || map ? .itemAction(search: search, map: map) : .item
         case "timer":
             return .kitchen

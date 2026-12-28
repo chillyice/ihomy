@@ -600,6 +600,7 @@ struct WarmFloorItem: Decodable {
     let roomId: Int64?
     let relX: Double?
     let relY: Double?
+    var markSource: String?
 }
 
 struct WarmFloorPoint: Decodable, Equatable {
@@ -685,12 +686,12 @@ struct WarmFloorPlanView {
         if rooms.isEmpty && !hasFurn && (fp.imageUrl?.isEmpty ?? true) { return nil }
 
         var roomPts: [WarmFloorRoomPoint] = []
-        var roomBox: [Int64: (minX: Double, minY: Double, maxX: Double, maxY: Double)] = [:]
+        var outlines: RoomOutlines = [:]
         for room in rooms {
             let xs = room.poly.map { $0.x }
             let ys = room.poly.map { $0.y }
             guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { continue }
-            roomBox[room.id] = (minX, minY, maxX, maxY)
+            outlines[room.id] = room.poly.map { CGPoint(x: $0.x, y: $0.y) }
             roomPts.append(WarmFloorRoomPoint(
                 id: room.id,
                 name: room.name,
@@ -703,23 +704,25 @@ struct WarmFloorPlanView {
             guard let id = f.id, let x = f.x, let y = f.y else { return nil }
             return WarmFloorFurnitureBox(id: id, name: f.name ?? "", x: x, y: y, w: f.w ?? 0, h: f.h ?? 0)
         }
-        let furnitureById = Dictionary(uniqueKeysWithValues: furnitures.map { ($0.id, $0) })
+        let furnitureById = Dictionary((fp.furnitures ?? []).compactMap { f in
+            f.id.map { ($0, f) }
+        }, uniquingKeysWith: { first, _ in first })
         var items: [WarmFloorItemDot] = []
         for it in fp.items ?? [] {
-            guard let id = it.id else { continue }
-            let relX = it.relX ?? 0.5
-            let relY = it.relY ?? 0.5
-            var ax: Double?
-            var ay: Double?
-            if let fid = it.furnitureId, let f = furnitureById[fid] {
-                ax = f.x + relX * f.w
-                ay = f.y + relY * f.h
-            } else if let rid = it.roomId, let b = roomBox[rid] {
-                ax = b.minX + relX * (b.maxX - b.minX)
-                ay = b.minY + relY * (b.maxY - b.minY)
+            guard let id = it.id, it.markSource == "MANUAL", let relX = it.relX, let relY = it.relY else { continue }
+            let frame: [CGPoint]
+            if let fid = it.furnitureId {
+                guard let f = furnitureById[fid], let roomId = f.roomId, let poly = outlines[roomId],
+                      let x = f.x, let y = f.y, let w = f.w, let h = f.h, w > 0, h > 0 else { continue }
+                let box = CGRect(x: x, y: y, width: w, height: h)
+                guard ItemGeometry.fits(box, poly) else { continue }
+                frame = ItemGeometry.corners(box)
+            } else {
+                guard let roomId = it.roomId, let poly = outlines[roomId] else { continue }
+                frame = poly
             }
-            if let ax, let ay {
-                items.append(WarmFloorItemDot(id: id, name: it.name ?? "", ax: ax, ay: ay))
+            if let p = ItemGeometry.pin(ItemPoint(x: relX, y: relY), in: frame) {
+                items.append(WarmFloorItemDot(id: id, name: it.name ?? "", ax: Double(p.x), ay: Double(p.y)))
             }
         }
 

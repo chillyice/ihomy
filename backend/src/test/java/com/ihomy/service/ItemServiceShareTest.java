@@ -76,10 +76,10 @@ class ItemServiceShareTest {
         when(contentAccess.visibleFilter(any()))
                 .thenReturn(new VisibleFilter(GRANTEE_FAMILY, null, List.of(), true));
 
-        service.itemList(viewer(9L, GRANTEE_FAMILY), " 钥匙 ", null, null, null, 500);
+        service.itemList(viewer(9L, GRANTEE_FAMILY), " 钥匙 ", null, null, null, 500, null);
 
         verify(itemMapper).selectItemByFamily(eq(GRANTEE_FAMILY), eq("钥匙"), isNull(), isNull(), isNull(),
-                any(), eq(List.of(1L)), eq(100));
+                any(), eq(List.of(1L)), eq(100), isNull());
     }
 
     @Test

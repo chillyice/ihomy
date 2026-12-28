@@ -1,131 +1,187 @@
 <template>
-  <el-dialog v-model="visible" append-to-body :title="title" width="520px">
-    <div class="furn-items-toolbar">
-      <el-button type="primary" size="small" @click="openFurnItem()"
-        ><el-icon><Plus /></el-icon> {{ $t('item.addItem') }}</el-button
-      >
-      <el-button size="small" @click="openFurnForm()"
-        ><el-icon><Edit /></el-icon> {{ $t('item.editFurniture') }}</el-button
-      >
+  <el-dialog v-model="visible" append-to-body :title="title" width="min(94vw,540px)" destroy-on-close>
+    <div class="cabinet-controls">
+      <el-input v-model="query" clearable :placeholder="$t('windowTools.furnQuery')" :aria-label="$t('windowTools.furnQuery')" />
+      <el-button type="primary" :icon="Plus" @click="emit('add', cabinet)">{{ $t('item.addItem') }}</el-button>
+      <el-button text :icon="Edit" @click="emit('edit-cabinet', cabinet)">{{ $t('item.editFurniture') }}</el-button>
+      <el-button v-if="contents.length" text @click="toggleSelection">{{
+        selecting ? $t('common.cancel') : $t('windowTools.movable')
+      }}</el-button>
     </div>
-    <el-table :data="furnItems" stripe max-height="360" empty-text="--">
-      <el-table-column prop="name" :label="$t('item.itemName')" show-overflow-tooltip />
-      <el-table-column prop="type" :label="$t('item.itemType')" width="100">
-        <template #default="{ row }">{{ dictText(t, 'item_type', row.type) }}</template>
-      </el-table-column>
-      <el-table-column prop="position" :label="$t('item.position')" width="100" show-overflow-tooltip />
-      <el-table-column :label="$t('common.actions')" width="120">
-        <template #default="{ row }">
-          <el-tooltip :content="$t('common.edit')" placement="top" :show-after="300">
-            <el-button size="small" text @click="openFurnItem(row)"
-              ><el-icon><Edit /></el-icon
-            ></el-button>
-          </el-tooltip>
-          <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
-            <el-button size="small" text type="danger" @click="removeFurnItem(row)"
-              ><el-icon><Delete /></el-icon
-            ></el-button>
-          </el-tooltip>
+    <div v-if="nearby.size" class="cluster-note">
+      <span>{{ $t('windowTools.pinRange', { n: nearby.size }) }}</span>
+      <el-button text type="primary" @click="nearby = new Set()">{{ $t('windowTools.fullCabinet') }}</el-button>
+    </div>
+    <ul class="cabinet-rows" v-if="filtered.length">
+      <li v-for="it in filtered" :key="it.id">
+        <el-checkbox
+          v-if="selecting"
+          :model-value="selected.includes(it.id)"
+          @change="(checked) => (selected = updateSelection(selected, it.id, checked))"
+          :aria-label="it.name"
+          :disabled="!canEditItem(it)"
+        />
+        <img v-if="it.imageUrl && !failed.has(it.id)" loading="lazy" :src="it.imageUrl" :alt="it.name" @error="failed.add(it.id)" />
+        <span v-else class="cabinet-art" aria-hidden="true">{{ it.name?.slice(0, 1) }}</span>
+        <div class="cabinet-copy">
+          <strong>{{ it.name }}</strong>
+          <span>{{ it.position || $t('windowTools.itemNoText') }}</span>
+          <button v-if="allowFocus && !selecting && isManual(it)" type="button" class="spot-link" @click="showLocation(it)">
+            {{ $t('windowTools.showSpot') }}
+          </button>
+        </div>
+        <template v-if="!selecting && canEditItem(it)">
+          <el-button text :icon="Edit" :aria-label="$t('common.edit') + ' ' + it.name" @click="emit('edit', it)" />
+          <el-button type="danger" text :icon="Delete" :aria-label="$t('common.delete') + ' ' + it.name" @click="emit('remove', it)" />
         </template>
-      </el-table-column>
-    </el-table>
-    <!-- 编辑家具自身属性 -->
-    <el-form
-      v-if="showEdit"
-      label-width="80px"
-      style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(184, 140, 110, 0.15)"
-    >
-      <el-form-item :label="$t('item.furnitureName')">
-        <el-input v-model="editForm.name" />
-      </el-form-item>
-      <el-form-item :label="$t('item.furnitureType')">
-        <el-input v-model="editForm.type" />
-      </el-form-item>
-      <el-form-item :label="$t('item.note')">
-        <el-input v-model="editForm.note" type="textarea" :rows="2" />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" size="small" @click="saveFurnEdit">{{ $t('common.confirm') }}</el-button>
-        <el-button size="small" @click="showEdit = false">{{ $t('common.cancel') }}</el-button>
-      </el-form-item>
-    </el-form>
+        <span v-if="!canEditItem(it)">{{ $t('windowTools.readItem') }}</span>
+      </li>
+    </ul>
+    <p v-else class="cabinet-empty">{{ query ? $t('windowTools.furnNoMatch') : $t('windowTools.furnEmpty') }}</p>
+    <template v-if="selecting" #footer>
+      <el-button type="primary" :disabled="!selected.length" @click="move"
+        >{{ $t('windowTools.movable') }} · {{ selected.length }}</el-button
+      >
+    </template>
   </el-dialog>
-
-  <FurnItemEditDialog
-    ref="furnItemEditRef"
-    :item-types="itemTypes"
-    :furniture-id="furnItemsFurnitureId"
-    :floor-plan="floorPlan"
-    @saved="$emit('saved')"
-  />
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Edit, Delete } from '@element-plus/icons-vue'
-import { itemApi } from '@/api'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { dictText } from '@/utils/dict'
-import FurnItemEditDialog from './FurnItemEditDialog.vue'
-
-const props = defineProps({
-  floorPlan: { type: Object, default: () => ({}) },
-  itemTypes: { type: Array, default: () => [] },
-})
-const emit = defineEmits(['saved'])
+import { Plus, Edit, Delete } from '@element-plus/icons-vue'
+import { sameId, normalizedItem, canEditItem, isManual, updateSelection } from '../itemLocation'
+const props = defineProps({ allowFocus: Boolean, floorPlan: { type: Object, required: true } })
+const emit = defineEmits(['add', 'edit', 'edit-cabinet', 'remove', 'batch', 'focus'])
 const { t } = useI18n()
-
-const visible = ref(false)
-const furnItemsFurnitureId = ref(null)
-const showEdit = ref(false)
-const editForm = ref({ name: '', type: '', note: '' })
-const furnItemEditRef = ref(null)
-
-const furnItems = computed(() => (props.floorPlan.items || []).filter((it) => it.furnitureId === furnItemsFurnitureId.value))
-const title = computed(() => {
-  const f = props.floorPlan.furnitures.find((x) => x.id === furnItemsFurnitureId.value)
-  return f ? `${f.name} - ${t('item.items')}` : t('item.items')
+const nearby = ref(new Set())
+const visible = ref(false),
+  id = ref(),
+  query = ref(''),
+  selected = ref([]),
+  selecting = ref(false),
+  failed = ref(new Set())
+const cabinet = computed(() => props.floorPlan.furnitures.find((x) => sameId(x.id, id.value)))
+const contents = computed(() => props.floorPlan.items.map(normalizedItem).filter((it) => sameId(it.furnitureId, id.value)))
+const title = computed(() => t('windowTools.inCabinet', { name: cabinet.value?.name || '', count: contents.value.length }))
+const filtered = computed(() => {
+  const q = query.value.trim().toLocaleLowerCase()
+  return contents.value.filter(
+    (it) =>
+      (!nearby.value.size || nearby.value.has(it.id)) &&
+      (!q || [it.name, it.aliases, it.position].some((v) => v?.toLocaleLowerCase().includes(q))),
+  )
 })
-
-const open = (fId) => {
-  furnItemsFurnitureId.value = fId
-  showEdit.value = false
-  visible.value = true
+function toggleSelection() {
+  selecting.value = !selecting.value
+  selected.value = []
 }
-const openFurnItem = (row) => furnItemEditRef.value?.open(row)
-const removeFurnItem = async (row) => {
-  await ElMessageBox.confirm(t('item.deleteItemConfirm'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
-  await itemApi.remove(row.id)
-  ElMessage.success(t('common.success'))
-  emit('saved')
+function showLocation(item) {
+  visible.value = false
+  emit('focus', item)
 }
-const openFurnForm = () => {
-  const f = props.floorPlan.furnitures.find((x) => x.id === furnItemsFurnitureId.value)
-  if (!f) return
-  editForm.value = { name: f.name, type: f.type || '', note: f.note || '' }
-  showEdit.value = true
+function move() {
+  const rows = contents.value.filter((it) => selected.value.includes(it.id))
+  emit('batch', rows, rows.length - filtered.value.filter((it) => selected.value.includes(it.id)).length)
 }
-const saveFurnEdit = async () => {
-  await itemApi.updateFurniture(furnItemsFurnitureId.value, editForm.value)
-  ElMessage.success(t('common.success'))
-  showEdit.value = false
-  emit('saved')
+function reset() {
+  selecting.value = false
+  selected.value = []
 }
-
-defineExpose({ open })
+function open(value, group = []) {
+  nearby.value = new Set(group)
+  id.value = value
+  reset()
+  query.value = ''
+  failed.value.clear()
+  visible.value = !!cabinet.value
+}
+watch(cabinet, (c) => {
+  if (!c) visible.value = false
+})
+defineExpose({ open, reset })
 </script>
-
 <style scoped>
-.furn-items-toolbar {
+.cluster-note {
   display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--color-text-secondary);
 }
-:deep(.el-table .el-button) {
-  padding: 5px 6px;
+.spot-link {
+  border: 0;
+  background: none;
+  display: block;
+  padding: 4px 0;
+  min-height: 32px;
+  cursor: pointer;
+  color: var(--color-brand);
+  font: inherit;
+  text-align: start;
 }
-:deep(.el-table .el-button + .el-button) {
-  margin-left: 4px;
+.cabinet-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cabinet-controls .el-input {
+  width: 100%;
+  margin-bottom: 5px;
+}
+.cabinet-controls .el-button {
+  margin: 0;
+  padding: 8px;
+  min-height: 36px;
+}
+.cabinet-rows {
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+  overflow: auto;
+  max-height: min(48dvh, 480px);
+}
+.cabinet-rows li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+}
+.cabinet-rows img,
+.cabinet-art {
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--color-card-2);
+  color: var(--color-brand);
+}
+.cabinet-copy {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.cabinet-copy span,
+.cabinet-empty {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.cabinet-rows .el-button {
+  min-width: 34px;
+  min-height: 38px;
+  padding: 6px;
+  margin: 0;
+}
+.cabinet-empty {
+  text-align: center;
+  padding: 32px 0 24px;
 }
 </style>

@@ -31,7 +31,7 @@ public class ItemLocalParser {
 
     /** 放物结构:可选「把」+ 物品名 + 动作词 + 位置描述 */
     private static final Pattern PUT_RE = Pattern.compile(
-            "^(?:把)?(.+?)(?:放(?:在|到|进)?|收(?:在|进|到)?|摆(?:在|到|进)?|搁(?:在|到)?|塞(?:在|到|进)?)(.+)$");
+            "^(?:把)?(.+?)(?:放(?:在|到|进|入)?|收(?:在|进|到)?|摆(?:在|到|进)?|搁(?:在|到)?|塞(?:在|到|进)?)(.+)$");
     /** 尾部方位词(剥离后剩下的才是可匹配的目标名称) */
     private static final Pattern TAIL_PARTICLES = Pattern.compile(
             "(?:里|上|内|中|下|上面|下面|里面|中间|旁边|处|顶部|底下|内部|外面|之上|之下)$");
@@ -49,7 +49,7 @@ public class ItemLocalParser {
     private final SynonymService synonymService;
     private final ContentAccessService contentAccess;
 
-    /** 放物解析结果(供 ItemAiService 执行落库;aliases/quantity/unit 本地规则不强求) */
+    /** 放物解析结果(供 ItemAiService 预览;aliases/quantity/unit 本地规则不强求) */
     public record PutPlan(String name, String aliases, String type, String position,
                           BigDecimal quantity, String unit, Long roomId, Long furnitureId, boolean move) {
     }
@@ -74,7 +74,7 @@ public class ItemLocalParser {
         if (q.isEmpty()) return List.of();
         // 同义词变体:原文 + 把 query 中命中的别名替换为组内其它成员,任一叫法都能命中同一条
         List<String> variants = synonymService.expand(q);
-        return itemMapper.selectItemByFamily(filter.getFamilyId(), null, null, null, null, filter, sharedHouseIds, null)
+        return itemMapper.selectItemByFamily(filter.getFamilyId(), null, null, null, null, filter, sharedHouseIds, null, null)
                 .stream()
                 .map(row -> Map.entry(maxScore(row, variants), row))
                 .filter(e -> e.getKey() > 0)
@@ -157,39 +157,63 @@ public class ItemLocalParser {
         List<Furniture> furnitures = furnitureMapper.selectList(new LambdaQueryWrapper<Furniture>()
                 .eq(Furniture::getFamilyId, familyId));
 
-        // 闭集子串匹配目标(精确子串,不近似;取最长命中避免「床头柜」被「柜」抢)
-        Furniture furniture = matchLongest(furnitures, loc, Furniture::getName);
-        Room room = matchLongest(rooms, loc, Room::getName);
-
-        Long furnitureId = furniture != null ? furniture.getId() : null;
-        Long roomId = room != null ? room.getId() : null;
-        if (furnitureId != null && furniture.getRoomId() != null) {
-            roomId = furniture.getRoomId(); // 家具决定房间(与画布/裁剪口径一致)
+        // 只接受描述中出现的完整名称。重名留给用户核对，不能由数据库返回顺序决定。
+        var cabinets = longest(furnitures, loc, Furniture::getName);
+        var spaces = longest(rooms, loc, Room::getName);
+        if (cabinets.size() > 1 || (cabinets.isEmpty() && spaces.size() > 1)) {
+            return new PutPlan(name, aliases, guessType(name), locDesc, null, null, null, null, true);
         }
-        if (furnitureId == null && roomId == null) return null; // 位置解析不出 → 不自信
-
+        Furniture furniture = cabinets.isEmpty() ? null : cabinets.getFirst();
+        Room room = spaces.size() == 1 ? spaces.getFirst() : null;
+        if (furniture == null && room == null) return null;
+        if (room != null && furniture != null && !room.getId().equals(furniture.getRoomId())) {
+            // “玄关柜”可能只是柜名，不能把其中的“玄关”误当成用户另选的房间。
+            if (loc.replace(furniture.getName(), "").contains(room.getName())) {
+                return new PutPlan(name, aliases, guessType(name), locDesc, null, null, null, null, true);
+            }
+            room = null;
+        }
+        Long furnitureId = furniture == null ? null : furniture.getId();
+        Long roomId = furniture != null ? furniture.getRoomId() : room.getId();
         String position = extractPosition(loc, furniture, room);
         String type = guessType(name);
         return new PutPlan(name, aliases, type, position, null, null, roomId, furnitureId, true);
     }
 
-    /** 取名字在 text 中最长命中的实体(纯子串匹配,防近音误配到别的位置) */
-    private <T> T matchLongest(List<T> list, String text, java.util.function.Function<T, String> nameFn) {
-        T best = null;
-        int bestLen = 0;
+    /** 目标不存在时也允许用户在核对页另选地点，不新建柜子或房间。 */
+    public PutPlan textOnly(String text) {
+        Matcher m = PUT_RE.matcher(text == null ? "" : text.trim());
+        if (!m.matches()) return null;
+        String name = m.group(1).trim(), position = m.group(2).trim();
+        if (name.isBlank() || name.length() > 100 || position.isBlank()) return null;
+        return new PutPlan(name,null,guessType(name),position,null,null,null,null,true);
+    }
+
+    private static <T> List<T> longest(List<T> list, String text, java.util.function.Function<T, String> nameFn) {
+        List<T> best = new java.util.ArrayList<>();
+        int length = 0;
+        String query = text.toLowerCase(Locale.ROOT);
         for (T t : list) {
-            String n = nameFn.apply(t);
-            if (n == null || n.isBlank()) continue;
-            String c = n.trim().toLowerCase(Locale.ROOT);
-            String q = text.toLowerCase(Locale.ROOT);
-            if (c.contains(q) || q.contains(c)) {
-                if (c.length() > bestLen) {
-                    best = t;
-                    bestLen = c.length();
-                }
+            String name = nameFn.apply(t);
+            if (name == null || name.isBlank()) continue;
+            String candidate = name.trim().toLowerCase(Locale.ROOT);
+            if (candidate.length() < length || !query.contains(candidate)) continue;
+            if (candidate.length() > length) {
+                best.clear();
+                length = candidate.length();
             }
+            best.add(t);
         }
         return best;
+    }
+
+    /** 助手只操作本家庭可编辑的精确名称，不使用亲友圈摘要或相似度候选。 */
+    public List<Map<String,Object>> ownNamed(ViewerScope viewer, String name) {
+        return itemMapper.selectItemByFamily(viewer.familyId(), name, null, null, null,
+                contentAccess.visibleFilter(viewer), null, null, null).stream()
+                .filter(ItemLocationInfo::editable)
+                .filter(row -> name.equalsIgnoreCase(str(row.get("name")).trim()))
+                .toList();
     }
 
     /** 从位置描述里去掉命中的家具/房间名与连接词后,剩下的作为位置词(如「最上层」) */

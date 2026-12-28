@@ -1,6 +1,7 @@
 package com.ihomy.service.backup;
 
 import com.ihomy.common.RecipeSteps;
+import com.ihomy.service.ItemMedia;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -112,7 +113,7 @@ public class BackupDumpWriter {
                 }
 
                 writeCreateTable(writer, conn, table);
-                long rows = writeRows(writer, conn, table, filter, familyId, fileRefs);
+                long rows = BackupTableSpec.schemaOnly(table) ? 0 : writeRows(writer, conn, table, filter, familyId, fileRefs);
                 tableRows.put(table, rows);
                 totalRows += rows;
                 tableCount++;
@@ -179,13 +180,15 @@ public class BackupDumpWriter {
             try (ResultSet rs = ps.executeQuery()) {
                 ResultSetMetaData meta = rs.getMetaData();
                 int n = meta.getColumnCount();
-                int recipeSteps = -1;
+                int recipeSteps = -1, floorPlans = -1, itemImage = -1;
                 StringBuilder cols = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) cols.append(',');
                     String column = meta.getColumnLabel(i);
                     cols.append('`').append(column).append('`');
                     if ("family_recipe".equals(table) && "steps".equals(column)) recipeSteps = i;
+                    if ("family_house".equals(table) && "floor_plans".equals(column)) floorPlans = i;
+                    if ("family_item".equals(table) && "image_url".equals(column)) itemImage = i;
                 }
 
                 List<String> batch = new ArrayList<>(BATCH_ROWS);
@@ -197,7 +200,11 @@ public class BackupDumpWriter {
                         int type = meta.getColumnType(i);
                         Object value = rs.getObject(i);
                         row.append(BackupSql.literal(value, type));
-                        if (value instanceof String s) collectFileRefs(s, i == recipeSteps, familyId, fileRefs);
+                        if (value instanceof String s) {
+                            if (i == floorPlans) collectPlanImages(s, fileRefs);
+                            else if (i == itemImage && ItemMedia.imagePath(s)) fileRefs.add(s.substring("/files/".length()));
+                            else collectFileRefs(s, i == recipeSteps, familyId, fileRefs);
+                        }
                     }
                     row.append(')');
                     batch.add(row.toString());
@@ -221,12 +228,33 @@ public class BackupDumpWriter {
         }
     }
 
+    private static final tools.jackson.databind.ObjectMapper JSON = new tools.jackson.databind.ObjectMapper();
+
+    static void collectPlanImages(String json, Set<String> out) {
+        if (json == null || json.isBlank()) return;
+        try {
+            var root = JSON.readTree(json);
+            if (root == null || !root.isObject()) return;
+            root.properties().forEach(entry -> {
+                if (!entry.getKey().matches("0|-?[1-9][0-9]{0,9}")) return;
+                var url = entry.getValue().path("imageUrl");
+                if (url.isString() && ItemMedia.imagePath(url.asString())) {
+                    out.add(url.asString().substring("/files/".length()));
+                }
+            });
+        } catch (tools.jackson.core.JacksonException ex) {
+            // 保留原字段；不能将破损的配置当作任意文件引用解析。
+            log.warn("备份时跳过无法解析的户型底图引用");
+        }
+    }
+
     static void collectFileRefs(String value, boolean recipeSteps, Long familyId, Set<String> out) {
         if (recipeSteps) {
             for (String path : RecipeSteps.familyMedia(value, familyId)) out.add(path.substring("/files/".length()));
             return;
         }
-        if (value == null || value.length() < 8) return;
+        // 仅允许从真实媒体字段提取专属文件，防止在备注中粘贴 URL 将他人的图片带入家庭包。
+        if (value == null || value.length() < 8 || ItemMedia.dedicated(value)) return;
         int idx = value.indexOf("/files/");
         if (idx != 0) return;
         String ref = value;

@@ -20,6 +20,8 @@ const BUSY = [
   '.reader-overlay',
   '.ss',
   '.game-shell',
+  // 户型画布和寻物列表占满可用空间，桌沿入口会挡住边缘的选择和搜索按钮。
+  '.fp-page',
   '.is-game-stage',
   '.gc-drag-ghost',
 ].join(',')
