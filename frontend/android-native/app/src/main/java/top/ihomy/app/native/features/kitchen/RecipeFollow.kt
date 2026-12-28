@@ -41,7 +41,7 @@ import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
 
-internal data class FollowStart(val index: Int, val play: String = "")
+internal data class FollowStart(val index: Int, val play: String = "", val restored: CookingState? = null)
 
 @Composable
 internal fun RecipeFollow(
@@ -50,6 +50,7 @@ internal fun RecipeFollow(
     ingredients: List<RecipeIngredient>,
     equipment: List<RecipeEquipment>,
     start: FollowStart,
+    onSave: (CookingState) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var index by rememberSaveable { mutableIntStateOf(start.index) }
@@ -65,11 +66,18 @@ internal fun RecipeFollow(
     val speech = rememberRecipeSpeech()
     val answers = remember(index, speech.microphone) { RecipeAnswers() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), speech::permission)
-    var checked by rememberSaveable { mutableStateOf(listOf<Int>()) }
-    var prepLead by rememberSaveable { mutableIntStateOf(0) }
-    var timerOwner by rememberSaveable { mutableIntStateOf(-1) }
-    var deadline by rememberSaveable { mutableLongStateOf(0L) }
-    var left by rememberSaveable { mutableIntStateOf(0) }
+    val initial = remember { start.restored ?: CookingState() }
+    var checked by rememberSaveable { mutableStateOf(initial.checked) }
+    var completed by remember { mutableStateOf(false) }
+    var lastSaved by remember { mutableStateOf(initial) }
+    var prepLead by rememberSaveable { mutableIntStateOf(initial.lead) }
+    var timerOwner by rememberSaveable { mutableIntStateOf(initial.owner) }
+    var deadline by rememberSaveable {
+        val remaining = (initial.end - System.currentTimeMillis()).coerceAtLeast(0)
+        mutableLongStateOf(if (remaining > 0) SystemClock.elapsedRealtime() + remaining else 0L)
+    }
+    var left by rememberSaveable { mutableIntStateOf(initial.remaining(System.currentTimeMillis())) }
+    var wallEnd by rememberSaveable { mutableLongStateOf(initial.end) }
     val step = steps[index]
     val timedOut = timerOwner >= 0 && left == 0
     val hasList = ingredients.isNotEmpty() || equipment.isNotEmpty()
@@ -127,6 +135,7 @@ internal fun RecipeFollow(
             }
             else -> Unit
         }
+        wallEnd = if (deadline > 0) System.currentTimeMillis() + deadline - now else 0L
     }
     fun handle(command: CookCommand) {
         if (command.action != CookAction.ASK) answers.reset()
@@ -178,7 +187,17 @@ internal fun RecipeFollow(
             }
         }
     }
+    fun finish() {
+        completed = true
+        onSave(CookingState(step = -1))
+        onDismiss()
+    }
     SideEffect {
+        val now = CookingState(index, checked.sorted(), timerOwner, wallEnd, if (deadline > 0) 0 else left, prepLead)
+        if (!completed && now != lastSaved) {
+            lastSaved = now
+            onSave(now)
+        }
         speech.command = ::handle
         speech.block(output || zoom || exit || help)
     }
@@ -197,12 +216,14 @@ internal fun RecipeFollow(
         when {
             zoom -> zoom = false
             showList -> showList = false
-            timerOwner >= 0 && left > 0 -> { play(""); exit = true }
             else -> onDismiss()
         }
     }
     fun move(by: Int) {
-        if (index + by >= steps.size) return close()
+        if (index + by >= steps.size) {
+            if (timerOwner >= 0 && left > 0) { play(""); exit = true } else finish()
+            return
+        }
         goTo(index + by)
     }
     LaunchedEffect(deadline) {
@@ -262,7 +283,7 @@ internal fun RecipeFollow(
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = pad, vertical = if (short) 0.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecipeAction("退出") { close() }
+                    RecipeAction("暂离") { close() }
                     if (!replaceTitle) {
                         Text(name, Modifier.weight(1f), fontSize = if (wide) 24.sp else 18.sp,
                             color = p.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -363,8 +384,8 @@ internal fun RecipeFollow(
     }
     if (help) SpeechHelp(speech, { help = false }, ::enableMic)
     if (exit) EpConfirmDialog(
-        title = "退出跟做", message = "计时还在进行，退出会结束本次计时。",
-        onDismiss = { exit = false }, onConfirm = onDismiss, confirmText = "退出", cancelText = "继续跟做",
+        title = "做好了？", message = "计时尚未结束，完成后会清除进度和计时。暂离可保留进度。",
+        onDismiss = { exit = false }, onConfirm = ::finish, confirmText = "完成", cancelText = "继续跟做",
     )
 }
 

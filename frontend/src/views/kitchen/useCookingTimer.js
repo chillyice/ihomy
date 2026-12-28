@@ -2,7 +2,7 @@ import { onScopeDispose, ref } from 'vue'
 import { timeLeft } from './recipeSteps'
 
 // 一个跟做会话只开一个计时。翻步、锁屏或页面在后台时按截止时间对账，不累减 tick。
-export function useCookingTimer(onPreparation) {
+export function useCookingTimer(onPreparation, restored, onChange) {
   let prepLead = 0
   const owner = ref(-1)
   const left = ref(0)
@@ -11,6 +11,31 @@ export function useCookingTimer(onPreparation) {
   let end = 0
   let interval
   let sound
+
+  if (restored?.owner >= 0) {
+    owner.value = restored.owner
+    end = restored.end
+    prepLead = restored.lead
+    left.value = end ? timeLeft(end, Date.now()) : restored.left
+    finished.value = left.value === 0
+    running.value = end > 0 && !finished.value
+    if (running.value) {
+      enableSound()
+      interval = setInterval(() => tick(true), 250)
+    }
+  }
+  function snapshot() {
+    return { owner: owner.value, end: running.value ? end : 0, left: running.value ? 0 : left.value, lead: prepLead }
+  }
+
+  function enableSound() {
+    try {
+      sound ??= new AudioContext()
+      sound.resume().catch(() => {})
+    } catch {
+      /* 无音频设备 */
+    }
+  }
 
   function ring() {
     try {
@@ -39,6 +64,7 @@ export function useCookingTimer(onPreparation) {
       ring()
     } else if (automatic && left.value >= 10 && left.value <= prepLead && onPreparation?.(owner.value, left.value)) {
       prepLead = 0
+      onChange?.()
     }
   }
 
@@ -48,6 +74,7 @@ export function useCookingTimer(onPreparation) {
       tick()
       clearInterval(interval)
       running.value = false
+      onChange?.()
       return
     }
     if (owner.value === -1) {
@@ -56,18 +83,14 @@ export function useCookingTimer(onPreparation) {
       owner.value = index
       left.value = seconds
     }
-    try {
-      sound ??= new AudioContext()
-      sound.resume().catch(() => {})
-    } catch {
-      /* 无音频设备 */
-    }
+    enableSound()
     end = Date.now() + left.value * 1000
     running.value = true
     interval = setInterval(() => tick(true), 250)
+    onChange?.()
   }
 
-  function reset() {
+  function reset(save = true) {
     clearInterval(interval)
     running.value = finished.value = false
     prepLead = 0
@@ -75,8 +98,9 @@ export function useCookingTimer(onPreparation) {
     left.value = end = 0
     sound?.close().catch(() => {})
     sound = null
+    if (save) onChange?.()
   }
 
-  onScopeDispose(reset)
-  return { owner, left, running, finished, toggle, reset, tick }
+  onScopeDispose(() => reset(false))
+  return { snapshot, owner, left, running, finished, toggle, reset, tick }
 }

@@ -8,6 +8,9 @@
         :name="recipe.name"
         :steps="steps"
         :start="following"
+        :restored="restored"
+        @save="persist"
+        @finish="finish"
         :ingredients="ingredients"
         :equipment="equipment"
         @close="following = null"
@@ -42,9 +45,11 @@
             {{ $t('kitchen.author') }}: {{ recipe.authorName }}
           </div>
           <div v-if="steps.length" class="start">
-            <el-button type="primary" size="large" @click="follow(0)"
-              ><el-icon><VideoPlay /></el-icon>{{ $t('kitchen.guide.start') }}</el-button
+            <el-button type="primary" size="large" @click="follow(saved?.step ?? 0)"
+              ><el-icon><VideoPlay /></el-icon
+              >{{ saved ? $t('kitchen.guide.resumeCooking', { n: saved.step + 1 }) : $t('kitchen.guide.start') }}</el-button
             >
+            <el-button v-if="saved" text size="large" @click="restart">{{ $t('kitchen.guide.restartCooking') }}</el-button>
           </div>
           <div v-if="canEdit" class="actions">
             <el-button size="small" @click="$router.push(`/kitchen/recipe/${recipe.id}/edit`)">
@@ -148,7 +153,7 @@
 </template>
 
 <script setup>
-import { defineAsyncComponent, computed, ref, onMounted } from 'vue'
+import { defineAsyncComponent, computed, ref, onMounted, watch, onBeforeUnmount } from 'vue'
 import { recipeRows, recipeStep, hasStep, asIngredient, clockText } from './recipeSteps'
 import { assetUrl } from '@/utils/assetUrl'
 const RecipeFollow = defineAsyncComponent(() => import('./RecipeFollow.vue'))
@@ -159,7 +164,8 @@ import { useI18n } from 'vue-i18n'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Bowl, User, Edit, Delete, Goods, Box, Cpu, List, Timer, VideoPlay } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
-import { kitchenApi } from '@/api'
+import { createCookingHistory, clearedCooking, cookingRevision } from './recipeProgress'
+import { kitchenApi, userPrefApi } from '@/api'
 import { dictText } from '@/utils/dict'
 import { useUserStore } from '@/stores/user'
 
@@ -178,7 +184,49 @@ function solo(event) {
     if (el !== event?.target) el.pause()
   })
 }
+const saved = ref(null)
+const restored = ref(null)
+let historyStore
+const account = computed(() => (userStore.isLoggedIn ? userStore.userInfo?.id : null))
+const family = computed(() => userStore.userInfo?.familyId ?? 0)
+function readProgress() {
+  saved.value = historyStore?.read(steps.value.length, ingredients.value.length + equipment.value.length) ?? null
+}
+async function refreshProgress() {
+  const store = historyStore
+  if (!store) return
+  if (document.hidden || following.value !== null) {
+    await store.sync()
+    return
+  }
+  readProgress()
+  await store.sync()
+  if (store === historyStore && following.value === null) readProgress()
+}
+function persist(state) {
+  historyStore?.save(state)
+  readProgress()
+}
+function finish() {
+  persist(clearedCooking)
+  following.value = null
+}
+async function restart() {
+  const store = historyStore
+  try {
+    await ElMessageBox.confirm($t('kitchen.guide.restartConfirm'), {
+      type: 'warning',
+      confirmButtonText: $t('kitchen.guide.restartCooking'),
+    })
+  } catch {
+    return
+  }
+  if (store !== historyStore) return
+  persist(clearedCooking)
+  follow(0)
+}
 function follow(index) {
+  restored.value = saved.value
   solo()
   following.value = index
 }
@@ -210,7 +258,33 @@ const onDelete = async () => {
   } catch (e) {}
 }
 
-onMounted(load)
+watch(
+  [recipe, account, family],
+  ([r, uid, f]) => {
+    following.value = null
+    saved.value = null
+    historyStore = undefined
+    if (!r || uid === undefined) return
+    historyStore = createCookingHistory({
+      uid,
+      key: f + '.' + r.id,
+      rev: cookingRevision(r),
+      api: userPrefApi,
+      current: () => account.value === uid && family.value === f,
+    })
+    refreshProgress()
+  },
+  { flush: 'sync' },
+)
+onMounted(() => {
+  load()
+  document.addEventListener('visibilitychange', refreshProgress)
+  window.addEventListener('online', refreshProgress)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', refreshProgress)
+  window.removeEventListener('online', refreshProgress)
+})
 </script>
 
 <style scoped>
@@ -276,9 +350,16 @@ onMounted(load)
   margin-bottom: 12px;
 }
 .start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin: 14px 0;
 }
-.start .el-button {
+.start .el-button + .el-button {
+  margin-left: 0;
+}
+.start .el-button--primary {
   min-width: 160px;
   min-height: 50px;
   gap: 6px;
@@ -452,8 +533,8 @@ onMounted(load)
   .step-body {
     padding: 12px;
   }
-  .start .el-button {
-    width: 100%;
+  .start .el-button--primary {
+    flex: 1;
   }
   .step-media {
     width: 100%;

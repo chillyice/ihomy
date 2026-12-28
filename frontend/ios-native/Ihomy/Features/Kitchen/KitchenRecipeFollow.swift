@@ -6,6 +6,7 @@ import SwiftUI
 struct KitchenGuideStart: Identifiable {
     let index: Int
     var media: String?
+    var restored: CookingState?
     var id: Int { index }
 }
 
@@ -18,6 +19,8 @@ struct KitchenRecipeFollow: View {
     let steps: [KitchenRecipeStep]
     let ingredients: [KitchenRecipeIngredient]
     let equipment: [KitchenRecipeEquipment]
+    private let onSave: (CookingState) -> Void
+    private let restoredStep: Int?
     @State private var index: Int
     @State private var active: String?
     @StateObject private var speech = KitchenRecipeSpeech()
@@ -41,7 +44,18 @@ struct KitchenRecipeFollow: View {
     @State private var left = 0
 
     init(name: String, steps: [KitchenRecipeStep], ingredients: [KitchenRecipeIngredient],
-         equipment: [KitchenRecipeEquipment], start: KitchenGuideStart) {
+         equipment: [KitchenRecipeEquipment], start: KitchenGuideStart, onSave: @escaping (CookingState) -> Void) {
+        self.onSave = onSave
+        restoredStep = start.restored?.step
+        if let state = start.restored {
+            _checked = State(initialValue: Set(state.checked))
+            _timerIndex = State(initialValue: state.owner >= 0 ? state.owner : nil)
+            _prepLead = State(initialValue: state.lead)
+            let end = Date(timeIntervalSince1970: Double(state.end) / 1000)
+            let seconds = state.end > 0 ? kitchenStepTimeLeft(end, now: Date()) : state.left
+            _left = State(initialValue: seconds)
+            _deadline = State(initialValue: state.end > 0 && seconds > 0 ? end : nil)
+        }
         self.name = name
         self.steps = steps
         self.ingredients = ingredients
@@ -52,6 +66,12 @@ struct KitchenRecipeFollow: View {
     }
 
     private var palette: ThemePalette { env.theme.palette }
+    private var snapshot: CookingState {
+        CookingState(step: index, checked: checked.sorted(), owner: timerIndex ?? -1,
+                     end: deadline.map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) } ?? 0,
+                     left: deadline == nil ? left : 0, lead: prepLead)
+    }
+
     private var step: KitchenRecipeStep { steps[index] }
     private var hasList: Bool { !ingredients.isEmpty || !equipment.isEmpty }
 
@@ -94,7 +114,13 @@ struct KitchenRecipeFollow: View {
         }
         .background(palette.card.ignoresSafeArea())
         .foregroundStyle(palette.text)
+        .onChange(of: snapshot) { old, state in
+            if old.end > 0, state.end == 0, state.left == 0, old.owner == state.owner,
+               old.checked == state.checked, old.step == state.step { return }
+            onSave(state)
+        }
         .onAppear {
+            if (restoredStep ?? 0) != index { onSave(snapshot) }
             if phase == .active { speech.resume(); probe.resume() }
             updateBlock()
             env.layout.holdRecipeShell(layoutOwner)
@@ -146,13 +172,13 @@ struct KitchenRecipeFollow: View {
         }) { voiceHelp }
         .alert("计时还未结束", isPresented: $confirmExit) {
             Button("继续跟做", role: .cancel) {}
-            Button("结束计时并退出", role: .destructive) { dismiss() }
+            Button("完成并结束计时", role: .destructive) { finish() }
         }
     }
 
     private func header(_ wide: Bool, inline: Bool, replaceTitle: Bool) -> some View {
         HStack(spacing: 8) {
-            action("退出") { close() }
+            action("暂离") { close() }
             if !replaceTitle {
                 Text(name).font(wide ? .title2.bold() : .headline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -591,11 +617,19 @@ struct KitchenRecipeFollow: View {
     }
 
     private func close() {
-        if timerIndex != nil && left > 0 { play(nil); confirmExit = true } else { dismiss() }
+        dismiss()
+    }
+
+    private func finish() {
+        onSave(CookingState(step: -1))
+        dismiss()
     }
 
     private func move(_ by: Int) {
-        if index + by == steps.count { close(); return }
+        if index + by == steps.count {
+            if timerIndex != nil && left > 0 { play(nil); confirmExit = true } else { finish() }
+            return
+        }
         guard steps.indices.contains(index + by) else { return }
         speech.block(true)
         showList = false

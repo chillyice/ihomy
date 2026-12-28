@@ -167,7 +167,7 @@
         <section role="alertdialog" :aria-label="t('kitchen.guide.closeTimer')">
           <p>{{ t('kitchen.guide.closeTimer') }}</p>
           <div>
-            <button type="button" @click="emit('close')">{{ t('kitchen.guide.close') }}</button>
+            <button type="button" @click="emit('finish')">{{ t('kitchen.guide.finishTimer') }}</button>
             <button type="button" class="primary" @click="confirmExit = false">{{ t('kitchen.guide.continue') }}</button>
           </div>
         </section>
@@ -207,15 +207,16 @@ const props = defineProps({
   steps: { type: Array, required: true },
   ingredients: { type: Array, required: true },
   equipment: { type: Array, required: true },
+  restored: Object,
   start: { type: Number, default: 0 },
 })
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'save', 'finish'])
 const releaseShell = inject('holdRecipeShell', null)?.()
 const { t, locale } = useI18n()
 const dialog = ref(null)
 const viewport = ref(null)
 const index = ref(props.start)
-const checked = ref([])
+const checked = ref([...(props.restored?.checked ?? [])])
 const rotations = ref({})
 const step = computed(() => props.steps[index.value])
 const hasPrep = computed(() => props.ingredients.length || props.equipment.length)
@@ -230,10 +231,21 @@ const mediaOnly = computed(() => {
   return Boolean((image_url || video_url) && !content.trim() && !ingredients.length && !audio_url && !failed.value)
 })
 const awake = ref(null)
-const { owner, left, running, finished, toggle, reset, tick } = useCookingTimer((source, seconds) => {
-  if (source !== index.value) return false
-  const items = prompts.value.preparation(props.steps[source + 1])
-  return !items || speech.preparation(prompts.value.duration(seconds), items)
+const { owner, left, running, finished, toggle, reset, tick, snapshot } = useCookingTimer(
+  (source, seconds) => {
+    if (source !== index.value) return false
+    const items = prompts.value.preparation(props.steps[source + 1])
+    return !items || speech.preparation(prompts.value.duration(seconds), items)
+  },
+  props.restored,
+  save,
+)
+function save() {
+  emit('save', { step: index.value, checked: [...checked.value].sort((a, b) => a - b), ...snapshot() })
+}
+watch([index, checked], save, { deep: true, flush: 'sync' })
+onMounted(() => {
+  if ((props.restored?.step ?? 0) !== index.value) save()
 })
 const help = ref(false)
 const english = computed(() => locale.value.startsWith('en'))
@@ -391,7 +403,11 @@ watch(finished, (done) => {
   }
 })
 function move(delta) {
-  if (index.value + delta >= props.steps.length) return close()
+  if (index.value + delta >= props.steps.length) {
+    if (owner.value >= 0 && !finished.value) confirmExit.value = true
+    else emit('finish')
+    return
+  }
   if (index.value + delta < 0) return
   // 手动翻步也要丢掉上一步尚未返回的识别结果，避免连翻两次。
   speech.block(true)
@@ -407,7 +423,6 @@ function close() {
   else if (enlarged.value) enlarged.value = false
   else if (confirmExit.value) confirmExit.value = false
   else if (showPrep.value) showPrep.value = false
-  else if (owner.value >= 0 && !finished.value) confirmExit.value = true
   else emit('close')
 }
 function onKey(e) {

@@ -3,6 +3,19 @@ import XCTest
 @testable import Ihomy
 
 final class KitchenRecipeVoiceTests: XCTestCase {
+    func testCookingRestore() throws {
+        XCTAssertEqual(CookingEntry.revision("[]", "[]", "[]"), "1013807329")
+        let raw = #"[{"key":"7.73001","rev":"1013807329","at":1800000000000,"state":{"step":2,"checked":[0,3],"owner":1,"end":1800000030100,"left":0,"lead":15}}]"#
+        let row = try XCTUnwrap(CookingEntry.decode(raw).first)
+        XCTAssertTrue(row.state.fits(steps: 3, items: 4))
+        XCTAssertFalse(row.state.fits(steps: 3, items: 3))
+        XCTAssertEqual(kitchenStepTimeLeft(Date(timeIntervalSince1970: Double(row.state.end) / 1000),
+                                           now: Date(timeIntervalSince1970: 1800000000)), 31)
+        let done = CookingEntry(key: row.key, rev: row.rev, at: row.at + 1, state: CookingState(step: -1))
+        XCTAssertEqual(CookingEntry.merge([row, done], now: done.at), [done])
+        XCTAssertTrue(CookingEntry.merge([row], now: row.at + 604800001).isEmpty)
+    }
+
     func testNoisyKitchen() {
         var filter = KitchenCommandFilter()
         func hear(_ text: String, _ now: Double = 0, _ score: Float? = nil) -> KitchenCookCommand? {

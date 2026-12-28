@@ -7,6 +7,25 @@ import top.ihomy.app.nativeclient.core.net.ApiEnvelopeParser
 
 class RecipeGuideTest {
     @Test
+    fun restoresTheSameStepChecksAndTimerAcrossDevices() {
+        assertEquals("1013807329", cookingRevision("[]", "[]", "[]"))
+        assertNotEquals(cookingRevision("", "", "盐"), cookingRevision("", "", "糖"))
+        val now = 1800000000000L
+        val raw = """[{"key":"7.73001","rev":"1013807329","at":$now,"state":{"step":2,"checked":[0,3],"owner":1,"end":1800000030100,"left":0,"lead":15}}]"""
+        val entry = CookingHistory.decode(raw).single()
+        assertTrue(entry.state.fits(3, 4))
+        assertFalse(entry.state.fits(2, 4))
+        assertFalse(entry.state.fits(3, 3))
+        assertEquals(31, entry.state.remaining(now))
+        assertEquals(0, entry.state.remaining(now + 60000))
+        assertEquals(24, entry.state.copy(end = 0, left = 24).remaining(now + 60000))
+        val done = entry.copy(at = now + 1, state = CookingState(step = -1))
+        assertEquals(listOf(done), CookingHistory.merge(listOf(entry, done), now))
+        assertTrue(CookingHistory.merge(listOf(entry), now + 604800001).isEmpty())
+        assertEquals(12, CookingHistory.merge((1..15).map { entry.copy(key = "7.$it", at = now - it) }, now).size)
+    }
+
+    @Test
     fun recordsUprightAcrossCameraAndDisplayOrientations() {
         assertEquals(90, recipeClipRotation(90, 0, false))
         assertEquals(0, recipeClipRotation(90, 90, false))

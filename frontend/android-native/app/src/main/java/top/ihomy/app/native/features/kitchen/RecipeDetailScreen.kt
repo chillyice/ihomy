@@ -23,6 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -126,9 +130,41 @@ fun RecipeDetailScreen(
         }
     }
 
+    val history = remember(current, env.session.sessionGeneration) { current?.let { CookingHistory.Store(context, env, it) } }
+    val count = ingredients.size + equipment.size
+    var saved by remember(history) { mutableStateOf(history?.read(steps.size, count)) }
+    var restart by remember(history) { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(history, lifecycle, following) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && following == null && history != null) {
+                scope.launch {
+                    history.sync()
+                    if (following == null) saved = history.read(steps.size, count)
+                }
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    fun begin(target: FollowStart) {
+        following = target.copy(restored = saved)
+    }
+    fun persist(value: CookingState) {
+        history?.save(value)
+        saved = value.takeIf { it.step >= 0 }
+    }
+    if (restart) EpConfirmDialog(
+        title = "从头开始", message = "清除这道菜的跟做进度、备料勾选和计时？",
+        onDismiss = { restart = false }, onConfirm = {
+            restart = false
+            persist(CookingState(step = -1))
+            following = FollowStart(0)
+        }, confirmText = "从头开始", cancelText = "取消",
+    )
     val start = following
     if (start != null && current != null && start.index in steps.indices) {
-        RecipeFollow(current.name, steps, ingredients, equipment, start, onDismiss = { following = null })
+        RecipeFollow(current.name, steps, ingredients, equipment, start, onSave = ::persist, onDismiss = { following = null })
     }
     EpScaffold(
         title = "菜谱详情",
@@ -147,8 +183,11 @@ fun RecipeDetailScreen(
                     onDelete = { confirmDelete = true },
                 )
                 if (steps.isNotEmpty()) {
-                    RecipeAction("开始做菜", Modifier.fillMaxWidth().padding(bottom = 14.dp), prominent = true) {
-                        following = FollowStart(0)
+                    val resume = saved
+                    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RecipeAction(if (resume == null) "开始做菜" else "继续做菜 · 第${resume.step + 1}步",
+                            Modifier.weight(1f), prominent = true) { begin(FollowStart(resume?.step ?: 0)) }
+                        if (resume != null) RecipeAction("从头开始") { restart = true }
                     }
                 }
                 if (loggedIn) {
@@ -176,14 +215,14 @@ fun RecipeDetailScreen(
                                 }
                                 Column(modifier = Modifier.weight(1.65f)) {
                                     if (hasSteps) {
-                                        StepsBlock(steps = steps, onFollow = { following = it })
+                                        StepsBlock(steps = steps, onFollow = ::begin)
                                     }
                                 }
                             }
                         } else {
                             if (hasIngredients) IngredientsBlock(ingredients)
                             if (hasEquipment) EquipmentBlock(equipment)
-                            if (hasSteps) StepsBlock(steps = steps, onFollow = { following = it })
+                            if (hasSteps) StepsBlock(steps = steps, onFollow = ::begin)
                         }
                     }
                 }
