@@ -8,13 +8,13 @@ Swift 路径相对 frontend/ios-native/Ihomy，服务类相对 backend/src/main/
 
 | 业务与代码依据 | 对个人首发的判断 | 保留体验所需的最小动作 |
 |---|---|---|
-| 家庭、日程、任务、纪念日、购物、清单、物品、厨房、天气、积分、换算等。Core/Routing/NativeRoute.swift 和 [范围表](scope.json) 的 family、daily、tools | 基础协作优先保留 | 双家庭验收，关闭定位、麦克风和通知后可手工操作。语音、对外分享、AI 和游戏奖励按对应专项审查 |
+| 家庭、日程、任务、纪念日、购物、清单、物品、厨房、天气、积分、换算等。Core/Routing/NativeRoute.swift 和 [范围表](scope.json) 的 family、daily、tools | 基础协作优先保留。V19.47 日常 KitchenMealsView 的「安排一餐」通过 /kitchen/meal 进入 Meal.vue，问答在确认后将菜名与问题提交给 aiApi.chat，需验收拒绝路径、接收方和留存。原生演示不覆盖此入口 | 双家庭验收，关闭定位、麦克风和通知后可手工操作。语音、对外分享、AI 和游戏奖励按对应专项审查 |
 | 家庭记账、贷款试算。RouteDestination.swift 69–78、BookPermissionService | 保留手工记录和计算 | 核对账本权限、导出与敏感字段。核实没有实际放贷、投资、支付、征信、外部金融导流。涉及金融账户信息另作敏感处理评估 |
 | 智能家居、保险箱、云盘。RouteDestination.swift 83、93–98，IotController、VaultController | 完善后保留 | 核验设备权限、访客隔离、撤销、共享、重认证及第三方连接范围。演示用无真实门锁或密钥的虚拟设备。保险箱连同健康数据一起向 Apple 说明个人主体问题 |
 | UGC 相册、照片、博客、日记、评论、亲友圈、家庭树。AlbumModels.swift 192、RouteDestination.swift 99–114 | 私人整理优先保留，公开传播待核 | 不得称全部私有。逐项验证过滤、举报、处置、屏蔽、客服、撤回及公开链接失效。用户发布、群组和博客还要核验实名及安全评估 |
 | CHAT 聊天、音视频。ChatService.java 381–407、ChatComposerView.swift 93、119、frontend/src/composables/useWebRTC.js | 建议保留熟人协作目标，未补证前不建议按现状提审 | 同家庭或同圈可私聊。原生消息和网页通话分查，补聊天举报、拒收和来电屏蔽，确认群组治理、真实身份核验及安全评估。WebRTC、TLS 或 WSS 本身不能证明整个即时通信产品属于或不属于 Apple EIM |
 | HEALTH HealthKit、健康同步、生殖指标、报表。AppleHealthSyncCard.swift、HealthShareService.java 41、56–76、PublicHealthController | 个人主体优先询证，未获明确意见前建议暂缓随包提审 | 说明可选采集、上传、用途、七天分享快照和撤销。核验链接持有人访问、过期、备份、未成年人、第三方传输和系统备份排除。不可把健康服务重命名为工具来规避主体要求 |
-| AI 家庭助手、AI 聊天、模型配置、语音、图片 | 生成服务需补材料，独立转写分开认定 | 详见下文。保留手工输入、普通检索及非生成式计算的独立路径。没有确认前不更换模型、不关闭入口 |
+| AI 家庭助手、AI 聊天、模型配置、语音、图片、厨房问答 | 生成服务需补材料，独立转写分开认定 | 详见下文。保留手工输入、普通检索及非生成式计算的独立路径。没有确认前不更换模型、不关闭入口 |
 | MEDIA 图书、音乐、放映厅。LibraryEditView.swift 23、220，LibraryModels.swift 356，CinemaHomeView.swift 30、CinemaModels.swift 514，MusicHomeView.swift 20 | 建议保留自有内容整理和家庭播放，公开书库及视听分发待主管部门答复 | 图书默认 FAMILY 仍可选公开，视频也有公开选项。LibraryService、VideoService 经 ContentAccessService 处理。分别核对游客实际可见、圈分享、直链、媒体服务器、曲库同步、版权和下载授权。音乐不能仅凭视频的公开选项判定公开 |
 | GAMES 原创小游戏、联机、牌桌、瓦舍炊烟、模拟器 | 重点待审。网络游戏出版涉及审批，不能凭内嵌或免费判断免版号 | 先做逐项清册并问清综合 App 中的适用范围。单机益智与联网运营、外部游戏和 ROM 分别核验。家圃时光旧深链是未开放提示，不计为已上线游戏 |
 | OTHER 安装包、独立产品、帮助、运维。Standalone/AppDownloadView.swift 19–25、57，RouteDestination.swift 150–169 | 建议先解决跨平台展示风险 | iOS 页面存在 Android 入口。建议确认后仅调整 iOS 的其他平台推广和 APK 下载，保留 iOS 版本、帮助、反馈及正常 Web/Android 下载。同步核对咔哒、比特口袋、壁纸及跳转页。运维按真实身份授权并提供审核说明 |

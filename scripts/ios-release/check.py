@@ -45,7 +45,8 @@ def inventory(groups):
         'RouteDestination:"/games"', 'RouteDestination:"/games/homestead"',
         'RouteDestination:path', r'RouteDestination:"/tools/\(id)"',
         r'BitPouchToolsView:"/bit-pouch/tools/\(tool.id)"',
-        'SettingsHealthPanel:HealthImportPage.path', 'ChatComposerView:"/chat"'
+        'SettingsHealthPanel:HealthImportPage.path', 'ChatComposerView:"/chat"',
+        'KitchenMealsView:"/kitchen/meal"'
     ], "Web entry points")
     return len(routes), len(calls)
 
