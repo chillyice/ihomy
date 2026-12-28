@@ -100,6 +100,21 @@ class StorePrivacyTest {
         verify(cases,times(1)).save(new Entry(0,"GUARDIAN",30,10,11,"APPROVED",version));
     }
 
+    @Test void onlyDisposableReviewMemberMayQueueDeletion() {
+        var service = new StoreAccountService(privacy,cases,null,security,null,null,null,null,
+                new PrivacyAgreement(privacy,cases,false,"",0));
+        when(security.currentUserId()).thenReturn(10L);
+        when(cases.lockUser(10L)).thenReturn(10L);
+        assertFalse(service.preview().containsKey("reviewDisposable"));
+        service.bindReview(new com.ihomy.config.ReviewPlan(null, "review.example.invalid",
+                java.util.UUID.randomUUID().toString(), 30, 10, 11, 12));
+        assertEquals(false, service.preview().get("reviewDisposable"));
+        assertThrows(BizException.class, () -> service.request("", "", ""));
+        when(security.currentUserId()).thenReturn(12L);
+        when(cases.lockUser(12L)).thenReturn(12L);
+        assertEquals(true, service.preview().get("reviewDisposable"));
+    }
+
     @Test void originalDatabaseAndMissingPrivacyConfigurationAreRejected() {
         var service=new StoreAccountService(privacy,cases,null,null,null,null,null,null,
                 new PrivacyAgreement(privacy,cases,false,"",0));

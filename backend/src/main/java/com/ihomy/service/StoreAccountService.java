@@ -30,6 +30,13 @@ import java.util.zip.*;
 @RequiredArgsConstructor
 public class StoreAccountService {
     private final StorePrivacyMapper privacy;
+    private Long reviewDisposable;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void bindReview(com.ihomy.config.ReviewPlan plan) {
+        reviewDisposable = plan.disposable();
+    }
+
     private final StoreCaseMapper cases;
     private final SysUserMapper users;
     private final SecurityHelper security;
@@ -144,12 +151,18 @@ public class StoreAccountService {
                     : next==null ? "FREEZE" : "TRANSFER";
             plan.add(Map.of("family",f,"outcome",outcome,"next",next==null ? 0 : next.user()));
         });
-        return Map.of("version",planDigest(seats),"plan",plan,"photos",privacy.media(u).size());
+        Map<String,Object> result = new java.util.LinkedHashMap<>();
+        result.put("version", planDigest(seats));
+        result.put("plan", plan);
+        result.put("photos", privacy.media(u).size());
+        if (reviewDisposable != null) result.put("reviewDisposable", reviewDisposable == u);
+        return result;
     }
 
     @Transactional
     public void request(String password, String version, String receipt) {
         long u = current();
+        require(reviewDisposable == null || reviewDisposable == u);
         verify(u,password);
         require(receipt!=null && receipt.matches("[0-9a-f]{64}") && planDigest(privacy.seats(u)).equals(version));
         // Submission only queues a request. Independent OPS review is still mandatory at execution.

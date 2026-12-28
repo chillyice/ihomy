@@ -23,12 +23,20 @@ struct NativeReviewConnection: Sendable {
 
     static func permits(_ method: String, _ path: String) -> Bool {
         switch (method, path) {
-        case ("GET", "/api/auth/captcha"), ("POST", "/api/auth/login"),
+        case ("GET", "/api/store/profile"), ("GET", "/api/store/preview"),
+             ("POST", "/api/store/deletion"), ("POST", "/api/store/actions"),
+             ("GET", "/api/chat/history"), ("GET", "/api/chat/dm/history"),
+             ("GET", "/api/auth/captcha"), ("POST", "/api/auth/login"),
              ("POST", "/api/auth/logout"), ("POST", "/api/auth/refresh"),
              ("GET", "/api/store/agreement"), ("POST", "/api/store/agreement"),
              ("GET", "/api/album/list"), ("GET", "/api/member/list"), ("GET", "/api/plan/list"), ("POST", "/api/plan"):
             return true
         default:
+            if method == "POST", path.hasPrefix("/api/album/"), path.hasSuffix("/photos") {
+                let key = String(path.dropFirst("/api/album/".count).dropLast("/photos".count))
+                guard let id = Int64(key) else { return false }
+                return id > 0 && String(id) == key
+            }
             let prefix = method == "GET" ? "/api/album/" : "/api/plan/"
             guard ["GET", "PUT"].contains(method), path.hasPrefix(prefix) else { return false }
             let suffix = String(path.dropFirst(prefix.count))
@@ -217,6 +225,128 @@ final class NativeReviewWorkspace {
             try await api.postVoid("/plan", body: request)
         }
         try checkScope()
+    }
+
+    private func requireReady() throws {
+        try checkScope()
+        guard ready else { throw CancellationError() }
+    }
+
+    var displayName: String { session.user?.displayName ?? "" }
+
+    func profile() async throws -> StoreProfile {
+        try requireReady()
+        let value: StoreProfile = try await api.get("/store/profile")
+        try requireReady()
+        guard value.userId == session.user?.id, value.familyId == session.user?.familyId,
+              value.suspended != true else { throw APIError.invalidURL }
+        return value
+    }
+
+    func impact() async throws -> StorePreview {
+        try requireReady()
+        let value: StorePreview = try await api.get("/store/preview")
+        try requireReady()
+        guard value.plan.allSatisfy({ $0.family == session.user?.familyId }),
+              !value.version.isEmpty else { throw APIError.invalidURL }
+        return value
+    }
+
+    func submitDeletion(_ plan: StorePreview, password: String, receipt: String) async throws {
+        try requireReady()
+        guard plan.reviewDisposable == true, !password.isEmpty,
+              plan.plan.count == 1, plan.plan.first?.family == session.user?.familyId,
+              plan.plan.first?.outcome == "LEAVE" else { throw APIError.invalidURL }
+        try await api.postVoid("/store/deletion", body: StoreDeletionRequest(
+            password: password, version: plan.version, receipt: receipt))
+        try requireReady()
+    }
+
+    // Only check the bounded response. Never give a review archive to the daily share sheet.
+    func checkExport(password: String) async throws -> Int {
+        try requireReady()
+        guard !password.isEmpty, let access = try await session.accessTokenForRequest() else { throw APIError.invalidURL }
+        try requireReady()
+        let url = connection.origin.appendingPathComponent("api/store/export")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue(connection.cycle, forHTTPHeaderField: "X-Ihomy-Review-Cycle")
+        request.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(StoreSecretRequest(password: password))
+        let (bytes, response) = try await connection.network.bytes(for: request)
+        defer { bytes.task.cancel() }
+        guard let http = response as? HTTPURLResponse, http.url == url, http.statusCode == 200,
+              http.mimeType == "application/zip",
+              http.value(forHTTPHeaderField: "X-Ihomy-Workspace") == connection.cycle else { throw APIError.invalidURL }
+        var archive = Data()
+        for try await byte in bytes {
+            guard archive.count < 8 * 1024 * 1024 else { throw APIError.invalidURL }
+            archive.append(byte)
+        }
+        try requireReady()
+        guard Self.hasArchiveEnvelope(archive) else { throw APIError.invalidURL }
+        return archive.count
+    }
+
+    nonisolated static func hasArchiveEnvelope(_ data: Data) -> Bool {
+        data.count >= 26 && data.starts(with: [80, 75, 3, 4])
+            && data.suffix(22).starts(with: [80, 75, 5, 6]) && data.suffix(2).elementsEqual([0, 0])
+    }
+
+    func messages(peer: Int64?) async throws -> [ChatMessage] {
+        try requireReady()
+        guard let actor = session.user?.id, let family = session.user?.familyId else { throw APIError.invalidURL }
+        let rows: [ChatMessage]
+        if let peer {
+            guard peer > 0, peer != actor else { throw APIError.invalidURL }
+            rows = try await api.get("/chat/dm/history", query: [URLQueryItem(name: "peerId", value: String(peer))])
+        } else {
+            rows = try await api.get("/chat/history", query: [URLQueryItem(name: "familyId", value: String(family))])
+        }
+        try requireReady()
+        return rows.filter { row in
+            if let peer {
+                return (row.senderId == actor && row.recipientId == peer)
+                    || (row.senderId == peer && row.recipientId == actor)
+            }
+            return row.familyId == family && row.recipientId == nil && row.dm == nil
+        }
+    }
+
+    func protect(_ kind: String, peer: Int64, note: String) async throws {
+        try requireReady()
+        guard let actor = session.user?.id, let family = session.user?.familyId,
+              actor != peer, peer > 0, CommunicationChoices.kinds.contains(kind),
+              ["ON:\(actor):\(family)", "OFF:\(actor):\(family)"].contains(note) else { throw APIError.invalidURL }
+        try await api.postVoid("/store/actions", body: StoreActionRequest(
+            action: kind, target: peer, note: note, password: nil))
+        try requireReady()
+    }
+
+    func report(_ message: ChatMessage, reason: String) async throws {
+        try requireReady()
+        guard let actor = session.user?.id, let family = session.user?.familyId,
+              let sender = message.senderId, actor != sender, message.id > 0,
+              ["ABUSE", "SPAM", "PRIVACY", "HARM"].contains(reason) else { throw APIError.invalidURL }
+        let channel = message.recipientId == nil ? "ROOM" : "DM"
+        let note = "\(reason):\(channel):\(message.id):\(actor):\(family)"
+        try await api.postVoid("/store/actions", body: StoreActionRequest(
+            action: "REPORT_MESSAGE", target: sender, note: note, password: nil))
+        try requireReady()
+    }
+
+    func mayUpload(_ album: AlbumSummary) -> Bool {
+        ready && !closed && album.id > 0 && album.canManage(user: session.user,
+            isLoggedIn: session.isLoggedIn, isOwner: session.isOwner)
+    }
+
+    func uploadSample(_ data: Data, to album: AlbumSummary) async throws {
+        try requireReady()
+        guard mayUpload(album) else { throw APIError.invalidURL }
+        let file = MultipartFile(field: "files", filename: "review-sample.jpg", mimeType: "image/jpeg", data: data)
+        try await AlbumUploadReceipt.upload(file, albumId: album.id, api: api)
+        try requireReady()
     }
 
     func close() {

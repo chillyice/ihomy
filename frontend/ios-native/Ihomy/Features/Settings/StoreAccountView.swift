@@ -21,6 +21,7 @@ struct StorePlanEntry: Decodable, Identifiable {
 }
 
 struct StorePreview: Decodable {
+    var reviewDisposable: Bool? = nil
     let version: String
     let plan: [StorePlanEntry]
     let photos: Int?
@@ -1107,7 +1108,7 @@ struct StoreAccountContent: View {
         }
     }
 
-    private static func makeReceipt() -> String {
+    static func makeReceipt() -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
         for index in bytes.indices {
             bytes[index] = UInt8.random(in: 0...255)

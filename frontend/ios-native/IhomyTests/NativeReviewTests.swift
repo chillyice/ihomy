@@ -36,6 +36,28 @@ final class NativeReviewTests: XCTestCase {
         }
     }
 
+    func testSensitiveReviewRoutes() {
+        for path in ["/api/store/deletion", "/api/store/actions", "/api/album/17/photos"] {
+            XCTAssertTrue(NativeReviewConnection.permits("POST", path))
+            XCTAssertFalse(NativeReviewConnection.permits("GET", path))
+        }
+        for path in ["/api/store/export", "/api/album/0/photos", "/api/album/01/photos",
+                     "/api/album/17/cover", "/api/photo/batch/move", "/api/album/17/../photos",
+                     "/api/auth/widget-token", "/api/health/sync", "/api/chat/unfurl"] {
+            XCTAssertFalse(NativeReviewConnection.permits("POST", path))
+        }
+        XCTAssertTrue(NativeReviewConnection.permits("GET", "/api/chat/history"))
+        XCTAssertTrue(NativeReviewConnection.permits("GET", "/api/chat/dm/history"))
+        XCTAssertFalse(NativeReviewConnection.permits("GET", "/api/store/inbox"))
+    }
+
+    func testArchiveEnvelope() {
+        let sample = Data([80, 75, 3, 4, 80, 75, 5, 6]) + Data(repeating: 0, count: 18)
+        XCTAssertTrue(NativeReviewWorkspace.hasArchiveEnvelope(sample))
+        XCTAssertFalse(NativeReviewWorkspace.hasArchiveEnvelope(Data(sample.dropLast())))
+        XCTAssertFalse(NativeReviewWorkspace.hasArchiveEnvelope(Data("error".utf8)))
+    }
+
     func testProductionNeverAdmitted() async {
         do {
             _ = try await NativeReviewConnection.open(URL(string: "https://ihomy.top")!)

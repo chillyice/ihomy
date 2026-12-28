@@ -16,6 +16,18 @@ struct NativeReviewView: View {
     @State private var albums: [AlbumSummary]?
     @State private var photos: [PhotoItem] = []
     @State private var preview: UIImage?
+    @State private var profile: StoreProfile?
+    @State private var impact: StorePreview?
+    @State private var messages: [ChatMessage] = []
+    @State private var reporting: ChatMessage?
+    @State private var channel: String?
+    @State private var uploadTarget: AlbumSummary?
+    @State private var ticket = ""
+    @State private var exportSecret = ""
+    @State private var deleteSecret = ""
+    @State private var acknowledged = false
+    @State private var confirmDeletion = false
+    @State private var notice: String?
     @State private var plans: [PlanItem] = []
     @State private var loaded = false
     @State private var stopped = false
@@ -49,6 +61,8 @@ struct NativeReviewView: View {
                         Label(member.displayName, systemImage: "person.crop.circle")
                     }
                 }
+                accountSection
+                chatSection
                 albumSection
                 Section("家庭计划") {
                     ForEach(plans) { plan in
@@ -101,6 +115,14 @@ struct NativeReviewView: View {
                 }
             }
         }
+        .alert("原生演示", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            Button("知道了") { notice = nil }
+        } message: { Text(notice ?? "") }
+        .confirmationDialog("上传一张本机生成的示例图，不访问照片图库。", isPresented: Binding(
+            get: { uploadTarget != nil }, set: { if !$0 { uploadTarget = nil } }),
+            titleVisibility: .visible, presenting: uploadTarget) { album in
+                Button("上传到「\(album.name)」") { upload(album) }
+            }
         .privacySensitive()
         .redacted(reason: scenePhase == .active ? [] : .privacy)
         .onAppear {
@@ -127,6 +149,154 @@ struct NativeReviewView: View {
         }
     }
 
+    private var accountSection: some View {
+        Section("账号与数据") {
+            if let profile {
+                Text(workspace?.displayName ?? "")
+                Text("演示家庭 · \(profile.familyId ?? 0)").foregroundStyle(.secondary)
+                SecureField("演示账号密码，仅用于本次导出", text: $exportSecret)
+                Button("验证导出 · 不保存文件") {
+                    run { current in
+                        let secret = exportSecret
+                        exportSecret = ""
+                        let count = try await current.checkExport(password: secret)
+                        notice = "已接收 \(count) 字节，ZIP 文件头尾符合预期。未保存或分享。"
+                    }
+                }.disabled(exportSecret.isEmpty)
+                Button("查看注销影响") {
+                    run { current in impact = try await current.impact() }
+                }
+                if let impact {
+                    ForEach(impact.plan) { entry in Text(entry.outcomeLabel) }
+                    Text("涉及照片 \(impact.photos ?? 0) 张").font(.footnote)
+                    if impact.reviewDisposable == true && impact.plan.count == 1 && impact.plan.first?.outcome == "LEAVE" {
+                        if ticket.isEmpty {
+                            SecureField("注销专用演示账号密码", text: $deleteSecret)
+                            Toggle("已了解影响，申请注销此演示账号", isOn: $acknowledged)
+                            Button("提交注销申请", role: .destructive) { confirmDeletion = true }
+                                .disabled(deleteSecret.isEmpty || !acknowledged)
+                                .confirmationDialog("确认申请注销专用演示账号？", isPresented: $confirmDeletion,
+                                                    titleVisibility: .visible) {
+                                    Button("确认提交", role: .destructive) {
+                                        run { current in
+                                            let secret = deleteSecret
+                                            deleteSecret = ""
+                                            ticket = StoreAccountContent.makeReceipt()
+                                            try await current.submitDeletion(impact, password: secret, receipt: ticket)
+                                            notice = "申请已提交，仍需独立审核。请在退出前记下回执。"
+                                        }
+                                    }
+                                }
+                        } else {
+                            Text("回执仅本次显示，退出或进入后台即清除。").font(.footnote)
+                            Text(ticket).font(.caption.monospaced())
+                        }
+                    } else {
+                        Text("请使用本批次的注销专用成员提交申请。").font(.footnote)
+                    }
+                }
+            } else {
+                Button("查看演示账号资料") { run { current in profile = try await current.profile() } }
+            }
+        }
+    }
+
+    private var chatSection: some View {
+        Section("聊天与通信保护") {
+            Button("查看家庭群聊") { showChat(nil) }
+            if let profile {
+                ForEach(members.filter { $0.id != profile.userId }) { member in
+                    DisclosureGroup(member.displayName) {
+                        Button("查看私聊") { showChat(member.id) }
+                        CommunicationChoices(profile: profile, peer: member.id) { kind, note in
+                            run { current in
+                                try await current.protect(kind, peer: member.id, note: note)
+                                self.profile = try await current.profile()
+                                messages = []
+                                channel = nil
+                                notice = "通信保护已更新，重新打开对话查看。"
+                            }
+                        }
+                    }
+                }
+                if let channel {
+                    Text(channel).font(.headline)
+                    if messages.isEmpty { Text("暂无消息") }
+                    ForEach(messages) { message in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(message.senderName ?? "家人").font(.caption).foregroundStyle(.secondary)
+                            Text(verbatim: message.isText ? (message.content ?? "") : "非文字消息")
+                            if let sender = message.senderId, sender != profile.userId {
+                                Button("举报这条消息") { reporting = message }.buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Button("查看私聊与保护设置") { run { current in profile = try await current.profile() } }
+            }
+        }
+        .confirmationDialog("仅提交消息编号与原因，不自动处罚。", isPresented: Binding(
+            get: { reporting != nil }, set: { if !$0 { reporting = nil } }),
+            titleVisibility: .visible, presenting: reporting) { message in
+                Button("骚扰") { report(message, "ABUSE") }
+                Button("垃圾信息") { report(message, "SPAM") }
+                Button("泄露隐私") { report(message, "PRIVACY") }
+                Button("危险内容") { report(message, "HARM") }
+            }
+    }
+
+    private func showChat(_ peer: Int64?) {
+        run { current in
+            profile = try await current.profile()
+            messages = try await current.messages(peer: peer)
+            channel = peer == nil ? "家庭群聊" : "私聊 · \(members.first(where: { $0.id == peer })?.displayName ?? "家人")"
+        }
+    }
+
+    private func report(_ message: ChatMessage, _ reason: String) {
+        run { current in
+            try await current.report(message, reason: reason)
+            notice = "举报已提交，等待独立处理。"
+        }
+    }
+
+    private func upload(_ album: AlbumSummary) {
+        run { current in
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            let size = CGSize(width: 720, height: 480)
+            let data = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.85) { canvas in
+                UIColor.systemTeal.setFill()
+                canvas.fill(CGRect(origin: .zero, size: size))
+                UIColor.systemYellow.setFill()
+                canvas.cgContext.fillEllipse(in: CGRect(x: 478, y: 58, width: 124, height: 124))
+                ("ihomy · 演示相册" as NSString).draw(at: CGPoint(x: 50, y: 350),
+                    withAttributes: [.font: UIFont.boldSystemFont(ofSize: 44), .foregroundColor: UIColor.white])
+            }
+            try await current.uploadSample(data, to: album)
+            preview = nil
+            photos = try await current.photos(in: album)
+            notice = "已上传示例图，未读取设备照片。"
+        }
+    }
+
+    private func clearSensitive() {
+        messages = []
+        channel = nil
+        profile = nil
+        impact = nil
+        ticket = ""
+        exportSecret = ""
+        deleteSecret = ""
+        acknowledged = false
+        confirmDeletion = false
+        reporting = nil
+        uploadTarget = nil
+        notice = nil
+    }
+
     private var albumSection: some View {
         Section("家庭相册") {
             if let albums {
@@ -136,6 +306,9 @@ struct NativeReviewView: View {
                             preview = nil
                             photos = try await current.photos(in: album)
                         }
+                    }
+                    if workspace?.mayUpload(album) == true {
+                        Button("上传示例图到「\(album.name)」") { uploadTarget = album }
                     }
                 }
                 ForEach(photos) { photo in
@@ -184,6 +357,7 @@ struct NativeReviewView: View {
         members = []
         plans = []
         clearAlbum()
+        if !consent.accepted { clearSensitive() }
         pending = consent.accepted ? nil : consent.policy
         guard consent.accepted else { return }
         let result = try await current.dashboard()
@@ -205,6 +379,7 @@ struct NativeReviewView: View {
         job = nil
         workspace?.close()
         workspace = nil
+        clearSensitive()
         clearForm()
         clearAlbum()
         pending = nil

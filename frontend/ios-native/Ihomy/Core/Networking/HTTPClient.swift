@@ -76,7 +76,14 @@ struct HTTPClient: Sendable {
         files: [MultipartFile],
         token: String? = nil
     ) async throws -> T {
-        guard reviewCycle == nil else { throw APIError.invalidURL }
+        if reviewCycle != nil {
+            guard method == "POST", query.isEmpty, fields.isEmpty, files.count == 1,
+                  let file = files.first, file.field == "files", file.filename == "review-sample.jpg",
+                  file.mimeType == "image/jpeg", file.data.count <= 512 * 1024,
+                  file.data.starts(with: [0xff, 0xd8]), path.hasSuffix("/photos") else {
+                throw APIError.invalidURL
+            }
+        }
         let boundary = "ihomy-\(UUID().uuidString)"
         var body = Data()
         func append(_ text: String) {
