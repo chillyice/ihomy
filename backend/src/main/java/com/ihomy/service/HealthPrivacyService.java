@@ -63,7 +63,7 @@ public class HealthPrivacyService {
         try {
             JsonNode node = objectMapper.readTree(row.getPrefValue());
             JsonNode flag = node.get("reproductive");
-            return flag != null && flag.asBoolean();
+            return flag != null && flag.isBoolean() && flag.asBoolean();
         } catch (Exception e) {
             log.warn("解析健康同意开关失败 uid={}", userId, e);
             return false;
@@ -79,6 +79,9 @@ public class HealthPrivacyService {
     /** 写同意开关;关闭时可一并清除已采集的敏感指标(默认勾选) */
     @Transactional
     public Map<String, Object> saveConsent(Long userId, HealthConsentDTO dto) {
+        if (dto == null || dto.getReproductive() == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请明确选择是否同意采集敏感指标");
+        }
         boolean on = Boolean.TRUE.equals(dto.getReproductive());
         boolean clear = dto.getClearData() == null || Boolean.TRUE.equals(dto.getClearData());
         Map<String, Object> value = new LinkedHashMap<>();

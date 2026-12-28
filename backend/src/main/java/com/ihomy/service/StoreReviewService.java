@@ -69,13 +69,17 @@ public class StoreReviewService {
         accounts.verify(c.user(),pair.password());
         guard.checkRate("store-pair",String.valueOf(pair.child()),6,600);
         require(cases.lockUser(pair.child())!=null);
-        require(cases.mine(pair.child(),c.family()).stream().anyMatch(e -> e.kind().equals("CONSENT")
-                && e.state().equals("ACTIVE") && e.note().equals(StoreService.VERSION)));
+        require(consented(pair.child(),c.family()));
         String digest=redis.opsForValue().getAndDelete(key(c.family(),pair.child()));
         require(StoreAccountService.digest(pair.code()).equals(digest));
         // A known family operator can attest in person. Other guardians need an independent review.
         boolean trusted=cases.ops(c.user()) && Objects.equals(privacy.ownerId(c.family()),c.user());
         cases.save(new Entry(0,"GUARDIAN",c.family(),c.user(),pair.child(),trusted?"APPROVED":"PENDING",pair.version()));
+    }
+
+    private boolean consented(long user, long family) {
+        return cases.mine(user,family).stream().anyMatch(e -> e.actorId()==user && e.familyId()==family
+                && "CONSENT".equals(e.kind()) && "ACTIVE".equals(e.state()) && StoreService.VERSION.equals(e.note()));
     }
 
     @Transactional
@@ -155,6 +159,7 @@ public class StoreReviewService {
             }
             case "GUARDIAN" -> {
                 require(Set.of("APPROVED","DECLINED").contains(action) && StoreService.VERSION.equals(e.note()));
+                if ("APPROVED".equals(action)) require(consented(actor,f) && consented(subject,f));
                 var group=cases.members(f);
                 require(group.stream().anyMatch(m -> m.id()==actor && m.adult())
                         && group.stream().anyMatch(m -> m.id()==subject && m.minor()));

@@ -38,13 +38,20 @@ public class UserPrefService {
         List<SysUserPref> rows = userPrefMapper.selectList(
                 new LambdaQueryWrapper<SysUserPref>().eq(SysUserPref::getUserId, userId));
         Map<String, String> prefs = new HashMap<>();
-        for (SysUserPref row : rows) prefs.put(row.getPrefKey(), row.getPrefValue());
+        for (SysUserPref row : rows) {
+            if (!HealthPrivacyService.CONSENT_PREF_KEY.equalsIgnoreCase(row.getPrefKey())) {
+                prefs.put(row.getPrefKey(), row.getPrefValue());
+            }
+        }
         return prefs;
     }
 
     /** 保存一份偏好:没有就插、有就覆盖;内容与库里一致时直接返回,避免多端来回刷同一份布局 */
     public void save(Long userId, String key, String value) {
         String prefKey = key == null ? "" : key.trim();
+        if (HealthPrivacyService.CONSENT_PREF_KEY.equalsIgnoreCase(prefKey)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请在健康隐私设置中管理敏感指标授权");
+        }
         if (!KEY_PATTERN.matcher(prefKey).matches()) {
             throw new BizException(ResultCode.BAD_REQUEST, "偏好名称格式不正确");
         }

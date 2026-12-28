@@ -13,6 +13,7 @@ import UniformTypeIdentifiers
 import ImageIO
 
 final class ShareViewController: UIViewController {
+    private let capturedScope = IhomyShareStore.scope
 
     private static let maxImages = 9
     private static let maxImageBytes = 10 * 1024 * 1024
@@ -59,6 +60,10 @@ final class ShareViewController: UIViewController {
     // MARK: - 收内容
 
     private func ingest() {
+        guard capturedScope == IhomyShareStore.scope else {
+            finish(empty: true)
+            return
+        }
         guard let items = extensionContext?.inputItems as? [NSExtensionItem], !items.isEmpty else {
             finish(empty: true)
             return
@@ -276,6 +281,7 @@ final class ShareViewController: UIViewController {
         }
 
         let payload: [String: Any] = [
+            "accountScope": capturedScope,
             "mode": "share",
             "text": text,
             "subject": subjectText,

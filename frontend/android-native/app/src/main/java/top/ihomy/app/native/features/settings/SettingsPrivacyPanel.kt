@@ -606,7 +606,12 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
                 Text("账号注销", color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
                 HintText("注销影响这个账号的所有客户端和家庭。审核前可撤回。批准后将永久删除账号、私人保险箱条目、个人健康记录及本人上传的本地照片等。家庭账本、共用日程、已发送的消息、外部存储及仍有其他引用的文件保留。接任意向 48 小时内有效。")
-                if (!pendingDeletion && p.boolOrNull("hasReviewer") == false) {
+                val noReviewer = p.boolOrNull("hasReviewer") == false
+                val canQueue = p.boolOrNull("canQueueDeletion") == true
+                if (noReviewer && canQueue) {
+                    HintText("当前没有其他可用的系统管理员。可先登记、查询或撤回，须经另一位管理员复核后才能删除。请保留回执，超过 7 天未处理请联系 chillyice@live.com，勿发送密码或回执。")
+                }
+                if (!pendingDeletion && noReviewer && !canQueue) {
                     Spacer(Modifier.height(6.dp))
                     HintText("需由另一位系统管理员复核，请先安排审核人。")
                 } else if (pendingDeletion) {

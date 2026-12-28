@@ -1,4 +1,11 @@
 const pairs = {
+  voiceTitle: ['发送录音转文字', 'Send recording for transcription'],
+  voiceAgree: ['同意发送', 'Agree and send'],
+  voiceNotice: [
+    '本次录音将经本站发送给家庭配置的语音服务，识别失败时可能转交备用服务。取消则不发送。',
+    'This recording will be sent via ihomy to your household’s speech provider and may go to a fallback provider if recognition fails. Cancel to keep it on this device.',
+  ],
+  voiceCancel: ['取消', 'Cancel'],
   noTicket: ['这台设备上没有注销回执。', 'There is no deletion receipt on this device.'],
   readPolicy: ['查看全文', 'Read agreement'],
   protection: ['家庭安全授权', 'Family safety permissions'],
@@ -89,6 +96,10 @@ const pairs = {
   FREEZE: ['暂停管理，保留其他成员的数据', 'Pause management and keep others’ data'],
   LEAVE: ['退出家庭', 'Leave household'],
   noReviewer: ['需由另一位系统管理员复核，请先安排审核人。', 'Arrange a separate system administrator to review this request.'],
+  waitingReviewer: [
+    '当前没有其他可用的系统管理员。申请可以登记、查询和撤回，须由另一位管理员复核后才能删除。请保留回执，超过 7 天未处理请联系 chillyice@live.com，勿发送密码或回执。',
+    'No independent reviewer is available. You can submit, check or withdraw your request. Deletion requires independent review. Keep your receipt. After 7 days, contact chillyice@live.com without sending passwords or receipts.',
+  ],
   preview: ['核对注销影响', 'Review deletion impact'],
   photoTotal: ['本人照片共 {n} 张，含回收站', '{n} of your photos including trash'],
   exportHint: [

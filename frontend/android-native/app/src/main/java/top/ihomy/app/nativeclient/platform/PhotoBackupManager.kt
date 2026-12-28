@@ -141,21 +141,39 @@ object PhotoBackupManager {
         val e = env ?: return
         if (running.get()) return
         lastAutoAt = System.currentTimeMillis()
+        val generation = e.session.sessionGeneration
         scope.launch {
-            runInternal(context.applicationContext, e, full = false)
+            if (generation == e.session.sessionGeneration && enabled(context))
+                runInternal(context.applicationContext, e, full = false, generation = generation)
         }
     }
 
-    fun enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ON, false)
+    // A legacy device-wide flag has no verifiable recipient. Require one explicit confirmation.
+    private fun recipient(): String? {
+        val session = env?.session ?: return null
+        val user = session.currentUserSnapshot() ?: return null
+        if (!session.isLoggedIn || user.mustChangePassword) return null
+        val family = user.familyId ?: return null
+        return "$KEY_ON.${user.id}.$family"
+    }
+
+    fun enabled(context: Context): Boolean =
+        recipient()?.let { prefs(context).getBoolean(it, false) } ?: false
     fun wifiOnly(context: Context): Boolean = prefs(context).getBoolean(KEY_WIFI, true)
     fun chargeOnly(context: Context): Boolean = prefs(context).getBoolean(KEY_CHARGE, false)
 
     fun setEnabled(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ON, on).apply()
+        val key = recipient() ?: return
+        prefs(context).edit().putBoolean(key, on).apply()
+        if (!on) stop()
         if (on) {
             val e = env
             if (e != null && e.session.isLoggedIn) {
-                scope.launch { runInternal(context.applicationContext, e, full = false) }
+                val generation = e.session.sessionGeneration
+                scope.launch {
+                    if (recipient() == key && enabled(context))
+                        runInternal(context.applicationContext, e, full = false, generation = generation)
+                }
             }
         }
     }
@@ -180,7 +198,8 @@ object PhotoBackupManager {
 
     fun last(context: Context): Pair<Long, Int> {
         val p = prefs(context)
-        return p.getLong(KEY_LAST_AT, 0L) to p.getInt(KEY_LAST_CREATED, 0)
+        val owner = recipient() ?: return 0L to 0
+        return p.getLong("$KEY_LAST_AT.$owner", 0L) to p.getInt("$KEY_LAST_CREATED.$owner", 0)
     }
 
     fun hasPhotoAccess(context: Context): Boolean {
@@ -229,13 +248,14 @@ object PhotoBackupManager {
 
     private fun readCursor(context: Context): Pair<Long, Long>? {
         val p = prefs(context)
-        val d = p.getLong(KEY_CURSOR_D, 0L)
-        val i = p.getLong(KEY_CURSOR_I, 0L)
+        val owner = recipient() ?: return null
+        val d = p.getLong("$KEY_CURSOR_D.$owner", 0L)
+        val i = p.getLong("$KEY_CURSOR_I.$owner", 0L)
         return if (d > 0L && i > 0L) d to i else null
     }
 
-    private fun saveCursor(context: Context, dateAdded: Long, id: Long) {
-        prefs(context).edit().putLong(KEY_CURSOR_D, dateAdded).putLong(KEY_CURSOR_I, id).apply()
+    private fun saveCursor(context: Context, owner: String, dateAdded: Long, id: Long) {
+        prefs(context).edit().putLong("$KEY_CURSOR_D.$owner", dateAdded).putLong("$KEY_CURSOR_I.$owner", id).apply()
     }
 
     private fun deviceId(context: Context): String {
@@ -259,14 +279,18 @@ object PhotoBackupManager {
         return runInternal(context.applicationContext, e, full)
     }
 
-    private suspend fun runInternal(context: Context, e: AppEnvironment, full: Boolean): PhotoBackupOutcome {
+    private suspend fun runInternal(
+        context: Context, e: AppEnvironment, full: Boolean, generation: Long = e.session.sessionGeneration,
+    ): PhotoBackupOutcome {
+        val owner = recipient() ?: return PhotoBackupOutcome(reason = "idle")
+        if (generation != e.session.sessionGeneration) return PhotoBackupOutcome(reason = "idle")
         if (!runMutex.tryLock()) return PhotoBackupOutcome(reason = "idle")
         try {
             if (running.get()) return PhotoBackupOutcome(reason = "idle")
             running.set(true)
             stopFlag.set(false)
             _state.value = PhotoBackupState(running = true, phase = "running")
-            val result = doRun(context, e, full)
+            val result = doRun(context, e, full, owner) { generation != e.session.sessionGeneration || owner != recipient() }
             _state.value = _state.value.copy(running = false)
             return result
         } finally {
@@ -275,7 +299,11 @@ object PhotoBackupManager {
         }
     }
 
-    private suspend fun doRun(context: Context, e: AppEnvironment, full: Boolean): PhotoBackupOutcome {
+    private suspend fun doRun(context: Context, e: AppEnvironment, full: Boolean, owner: String, changed: () -> Boolean): PhotoBackupOutcome {
+        fun stopped(): Boolean {
+            if (changed()) stopFlag.set(true)
+            return stopFlag.get()
+        }
         if (!hasPhotoAccess(context)) {
             _state.value = _state.value.copy(phase = "permission")
             return PhotoBackupOutcome(reason = "permission")
@@ -294,6 +322,7 @@ object PhotoBackupManager {
                 put("key", key)
                 put("name", "手机备份")
             }
+            if (stopped()) return PhotoBackupOutcome(reason = "idle")
             val res = e.api.post<JsonObject, JsonObject>("/album/backup", body)
             val id = (res as? JsonObject)?.get("id")?.jsonPrimitive?.longOrNull
                 ?: (res as? JsonObject)?.get("id")?.jsonPrimitive?.content?.toLongOrNull()
@@ -328,10 +357,11 @@ object PhotoBackupManager {
                 var prepared: PreparedPhoto? = null
                 try {
                     prepared = prepare(context, item.mediaId)
+                    if (stopped()) break
                     if (prepared.tooLarge) {
                         skipped++
                         scanned++
-                        if (!full) saveCursor(context, item.dateAdded, item.mediaId)
+                        if (!full) saveCursor(context, owner, item.dateAdded, item.mediaId)
                         _state.value = _state.value.copy(scanned = scanned, skipped = skipped)
                         continue
                     }
@@ -348,10 +378,12 @@ object PhotoBackupManager {
                     if (takenAt > 0L) {
                         parts.add(MultipartBody.Part.createFormData("takenAt", takenAt.toString()))
                     }
+                    if (stopped()) break
                     val out = e.api.postMultipartLong<JsonObject>("/album/$albumId/photos/backup", parts)
+                    if (stopped()) break
                     if (out.boolean("skipped") == true) skipped++ else created++
                     scanned++
-                    if (!full) saveCursor(context, item.dateAdded, item.mediaId)
+                    if (!full) saveCursor(context, owner, item.dateAdded, item.mediaId)
                     _state.value = _state.value.copy(scanned = scanned, created = created, skipped = skipped)
                 } catch (_: Exception) {
                     failed++
@@ -369,7 +401,7 @@ object PhotoBackupManager {
             afterId = last.mediaId
         }
 
-        if (stopFlag.get()) {
+        if (stopped()) {
             _state.value = _state.value.copy(phase = "stopped", created = created, skipped = skipped, failed = failed)
             cleanupCache(context)
             return PhotoBackupOutcome(created = created, skipped = skipped, failed = failed)
@@ -379,7 +411,7 @@ object PhotoBackupManager {
             return PhotoBackupOutcome(reason = "error", created = created, skipped = skipped, failed = failed)
         }
         val now = System.currentTimeMillis()
-        prefs(context).edit().putLong(KEY_LAST_AT, now).putInt(KEY_LAST_CREATED, created).apply()
+        prefs(context).edit().putLong("$KEY_LAST_AT.$owner", now).putInt("$KEY_LAST_CREATED.$owner", created).apply()
         _state.value = _state.value.copy(
             phase = "done",
             created = created,

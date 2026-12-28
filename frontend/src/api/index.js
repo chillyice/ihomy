@@ -1012,7 +1012,14 @@ export const itemApi = {
 }
 
 // AI 接入:能力状态/模型池/功能绑定/对话/图片生成/语音识别(按家庭模型池+功能绑定)
-function transcribeAudio(path, file, language) {
+async function transcribeAudio(path, file, language) {
+  const user = useUserStore()
+  const owner = user.userInfo
+  const family = owner?.familyId
+  const { confirmVoice } = await import('./confirmVoice')
+  await confirmVoice()
+  if (!user.isLoggedIn || !owner || user.userInfo !== owner || owner.familyId !== family)
+    throw new DOMException('Session changed', 'AbortError')
   const form = new FormData()
   form.append('file', file)
   if (language) form.append('language', language)

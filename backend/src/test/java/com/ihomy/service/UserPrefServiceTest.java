@@ -40,6 +40,23 @@ class UserPrefServiceTest {
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), SysUserPref.class);
     }
 
+    @Test
+    void healthConsentRequiresDedicatedExplicitAction() {
+        var flag = row("health.consent", "{\"reproductive\":true}");
+        when(mapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of(flag));
+        assertThat(service.listMine(USER)).isEmpty();
+        assertThatThrownBy(() -> service.save(USER, " health.consent ", flag.getPrefValue()))
+                .isInstanceOf(BizException.class);
+        var health = new HealthPrivacyService(mapper, null, null, null, null, null, null,
+                new tools.jackson.databind.ObjectMapper());
+        when(mapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(flag,
+                row("health.consent", "{\"reproductive\":\"true\"}"));
+        assertThat(health.reproductiveConsent(USER)).isTrue();
+        assertThat(health.reproductiveConsent(USER)).isFalse();
+        assertThatThrownBy(() -> health.saveConsent(USER, new com.ihomy.dto.HealthConsentDTO()))
+                .isInstanceOf(BizException.class);
+    }
+
     private static SysUserPref row(String key, String value) {
         SysUserPref pref = new SysUserPref();
         pref.setUserId(USER);

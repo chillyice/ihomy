@@ -1,5 +1,7 @@
 package top.ihomy.app.nativeclient.core.auth
 
+import top.ihomy.app.nativeclient.platform.share.ShareIntake
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -282,6 +284,7 @@ class SessionStore(
                 val nextUser = response.user
                 if (nextUser != null) {
                     if (nextUser.id != user?.id || nextUser.familyId != user?.familyId || nextUser.mustChangePassword) {
+                        discardPreviousShare()
                         // 原家庭成员被移除时，续期响应可能直接切入备用家庭。
                         sessionGeneration++
                         shareToken = null
@@ -328,7 +331,13 @@ class SessionStore(
         }
     }
 
+    // Keep an incoming share across a first sign-in, never across an account or household switch.
+    private fun discardPreviousShare() {
+        if (user != null) ShareIntake.peek()?.let { ShareIntake.clearIfCurrent(it.receivedAt) }
+    }
+
     private fun clearLocked() {
+        discardPreviousShare()
         sessionGeneration++
         accessToken = ""
         refreshToken = ""
@@ -352,11 +361,15 @@ class SessionStore(
         sessionGeneration++
         accessToken = response.accessToken
         refreshToken = response.refreshToken.orEmpty()
-        user = response.user ?: when {
+        val next = response.user ?: when {
             newLogin -> null
             passwordChanged -> user?.copy(mustChangePassword = false)
             else -> user
         }
+        if (next?.id != user?.id || next?.familyId != user?.familyId || next?.mustChangePassword == true) {
+            discardPreviousShare()
+        }
+        user = next
         shareToken = response.shareToken ?: if (passwordChanged) shareToken else null
         persist()
         publishState()

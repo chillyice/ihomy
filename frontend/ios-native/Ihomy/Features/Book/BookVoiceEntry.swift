@@ -99,11 +99,11 @@ struct BookVoiceEntry: View {
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...3)
                     .disabled(recorder.recording || working)
-                Text("可用键盘听写。选择录音并点结束后，会将录音发到本站转文字。请核对金额后再保存。")
+                Text("可用键盘听写。点“同意发送并识别”后，本次录音将经本站发送给家庭配置的语音服务，识别失败时可能转交备用服务。取消录音不会发送。")
                     .font(.footnote)
                     .foregroundStyle(palette.textSecondary)
                 HStack(spacing: 10) {
-                    Button(recorder.recording ? "结束并识别" : "录音") {
+                    Button(recorder.recording ? "同意发送并识别" : "录音") {
                         if recorder.recording { finish() } else { start() }
                     }
                     .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))

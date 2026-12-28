@@ -103,8 +103,10 @@ async function download() {
       <div class="privacy-item">
         <strong>{{ t('store.DELETION') }}</strong>
         <p class="privacy-note">{{ t('store.impact') }}</p>
-        <p v-if="!pending && profile.hasReviewer === false" class="privacy-note">{{ t('store.noReviewer') }}</p>
-        <div v-else class="privacy-actions">
+        <p v-if="profile.hasReviewer === false" class="privacy-note">
+          {{ t(profile.canQueueDeletion ? 'store.waitingReviewer' : 'store.noReviewer') }}
+        </p>
+        <div v-if="pending || profile.hasReviewer !== false || profile.canQueueDeletion" class="privacy-actions">
           <template v-if="pending"
             ><span class="privacy-note">{{ t('store.pendingHint') }}</span
             ><el-button @click="emit('withdraw')">{{ t('store.WITHDRAW') }}</el-button></template

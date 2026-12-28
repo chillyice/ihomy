@@ -152,12 +152,18 @@ public class StoreAccountService {
         long u = current();
         verify(u,password);
         require(receipt!=null && receipt.matches("[0-9a-f]{64}") && planDigest(privacy.seats(u)).equals(version));
-        require(privacy.otherOps(u));
-        // A retry with the same receipt is idempotent. Do not silently invalidate another device's receipt.
-        String previous=privacy.receipt(digest(receipt));
-        if ("PENDING".equals(previous)) return;
-        require(cases.mine(u,0).stream().noneMatch(e -> e.kind().equals(DELETION) && e.state().equals("PENDING")));
-        cases.save(new StoreCaseMapper.Entry(0,DELETION,0,u,0,"PENDING",digest(receipt)+":"+version));
+        // Submission only queues a request. Independent OPS review is still mandatory at execution.
+        String fingerprint = digest(receipt);
+        var pending = cases.mine(u,0).stream().filter(e -> e.actorId()==u && e.familyId()==0
+                && DELETION.equals(e.kind()) && "PENDING".equals(e.state())).findFirst();
+        if (pending.isPresent()) {
+            var own = cases.lock(pending.get().id());
+            require(own!=null && own.actorId()==u && DELETION.equals(own.kind()) && own.familyId()==0
+                    && "PENDING".equals(own.state()) && (fingerprint+":"+version).equals(own.note()));
+            return;
+        }
+        require(!"PENDING".equals(privacy.receipt(fingerprint)));
+        cases.save(new StoreCaseMapper.Entry(0,DELETION,0,u,0,"PENDING",fingerprint+":"+version));
     }
 
     public String status(String receipt) {
@@ -320,9 +326,12 @@ public class StoreAccountService {
                 Files.copy(file,zip);
                 zip.closeEntry();
             }
+            // Write the manifest last. Consumers can detect truncated exports and omitted originals.
             zip.putNextEntry(new ZipEntry("manifest.json"));
             zip.write(json.writeValueAsBytes(Map.of("policy",StoreService.VERSION,"sections",exported,
-                    "missingPhotos",missing,"excluded",List.of("credentials","otherMembers","moderatorNotes","externalMedia","sharedLedgers","vaultContents"))));
+                    "missingPhotos",missing,"allLocalPhotosPresent",missing.isEmpty(),
+                    "scope",dedicated ? "DEDICATED" : "STANDARD",
+                    "excluded",List.of("credentials","otherMembers","moderatorNotes","externalMedia","sharedLedgers","vaultContents"))));
             zip.closeEntry();
         }
     }

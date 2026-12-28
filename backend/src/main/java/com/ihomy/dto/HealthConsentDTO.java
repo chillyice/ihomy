@@ -9,6 +9,7 @@ import lombok.Data;
 @Data
 public class HealthConsentDTO {
     /** 是否同意采集生殖健康类敏感指标(默认关) */
+    @jakarta.validation.constraints.NotNull(message = "请明确选择是否同意采集敏感指标")
     private Boolean reproductive;
     /** 关闭时是否一并清除已采集的敏感数据(默认勾选) */
     private Boolean clearData;

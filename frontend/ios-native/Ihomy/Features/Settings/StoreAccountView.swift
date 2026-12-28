@@ -145,6 +145,7 @@ struct StoreProfile: Decodable {
     let verified: Bool?
     let minor: Bool?
     let hasReviewer: Bool?
+    let canQueueDeletion: Bool?
     let families: [StoreFamilyRef]?
     let members: [StoreMember]?
     let cases: [StoreProfileCase]?
@@ -738,6 +739,9 @@ struct StoreAccountContent: View {
             Text(OpsStoreText.impact)
                 .font(.caption)
                 .foregroundStyle(palette.textTertiary)
+            if profile?.hasReviewer == false && profile?.canQueueDeletion == true {
+                SettingsTipText(text: "当前没有其他可用的系统管理员。可先登记、查询或撤回，须经另一位管理员复核后才能删除。请保留回执，超过 7 天未处理请联系 chillyice@live.com，勿发送密码或回执。")
+            }
             if pending {
                 Text("已有待审核的注销申请，可以撤回或查询处理进度。")
                     .font(.footnote)
@@ -745,7 +749,7 @@ struct StoreAccountContent: View {
                 SettingsInlineButton(title: "撤回注销申请", icon: "arrow.uturn.backward") {
                     Task { await act("WITHDRAW", target: nil, note: nil) }
                 }
-            } else if profile?.hasReviewer == false {
+            } else if profile?.hasReviewer == false && profile?.canQueueDeletion != true {
                 SettingsTipText(text: "当前没有可处理注销申请的审核人,请联系家长或运维人员。")
             } else if let preview {
                 VStack(alignment: .leading, spacing: 6) {

@@ -27,6 +27,6 @@
 
 - 主应用 UserDefaults 用于本机设置和 App Group 快照，CA92.1 与 1C8F.1。KitchenRecipeSpeech 使用 systemUptime 度量指令间隔，35F9.1。FileToolView 对用户选取文件读取大小，3B52.1。
 - Widget 通过 IhomyPrefs 访问共享偏好，1C8F.1。保留现有本机默认域回退说明。
-- ShareViewController 将内容复制到共享收件目录后读取文件大小，C617.1。分享收件使用文件，不因共享目录而直接申报共享偏好。最终归档核实 Shared 编译产物中未调用的代码是否被移除。
+- ShareViewController 将内容复制到共享收件目录后读取文件大小，C617.1。第三批起通过 App Group 偏好核对收件家庭与账号，1C8F.1。未登录收件仅可由首次登录认领，已绑定的收件不得跨家庭继承。
 - 以上只覆盖已定位的访问理由。现有清单中的收集类型数组和追踪声明仍需按最终服务核对。用 Xcode 对归档生成隐私报告，核对三个目标的权限、嵌入依赖、SDK 签名、真实出站和服务商名单。确认第三方实际主体、政策网址、接收字段、地区和留存期后再发布。动态配置模型及网盘不能只看客户端依赖。
 - 参考 [Apple API 理由](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitypereasons) 和 [App 隐私标签](https://developer.apple.com/app-store/app-privacy-details/)。

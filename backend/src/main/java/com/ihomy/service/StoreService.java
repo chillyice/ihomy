@@ -42,12 +42,13 @@ public class StoreService {
         }
         boolean active(String kind) {
             return mine.stream().anyMatch(e -> e.actorId()==user && kind.equals(e.kind())
-                    && "ACTIVE".equals(e.state()) && (kind.equals("SUSPEND") || VERSION.equals(e.note())));
+                    && "ACTIVE".equals(e.state()) && (kind.equals("SUSPEND")
+                    || (e.familyId()==family && VERSION.equals(e.note()))));
         }
         boolean open() {
             if (self==null || !active("CONSENT") || active("SUSPEND")) return false;
             if (!self.minor()) return self.adult() && active("ADULT");
-            return mine.stream().anyMatch(e -> e.subjectId()==user && e.kind().equals("GUARDIAN")
+            return mine.stream().anyMatch(e -> e.familyId()==family && e.subjectId()==user && e.kind().equals("GUARDIAN")
                     && "APPROVED".equals(e.state()) && VERSION.equals(e.note())
                     && people.stream().anyMatch(m -> m.id()==e.actorId() && m.adult()));
         }
@@ -79,6 +80,7 @@ public class StoreService {
         out.put("operator", cases.ops(c.user));
         out.put("member", c.self!=null);
         out.put("hasReviewer", privacy.otherOps(c.user));
+        out.put("canQueueDeletion", true);
         out.put("userId", c.user);
         out.put("familyId", c.family);
         out.put("verified", c.self!=null && (c.self.adult() || c.self.minor()));

@@ -352,13 +352,14 @@ internal fun SettingsClientPanel() {
 
     // ---------- 相册备份 ----------
     val pbState by PhotoBackupManager.state.collectAsState()
-    var backupOn by remember { mutableStateOf(PhotoBackupManager.enabled(context)) }
+    var backupOn by remember(env.session.sessionGeneration) { mutableStateOf(PhotoBackupManager.enabled(context)) }
     var backupWifi by remember { mutableStateOf(PhotoBackupManager.wifiOnly(context)) }
     var backupCharge by remember { mutableStateOf(PhotoBackupManager.chargeOnly(context)) }
     var backupPending by remember { mutableStateOf(0) }
     var backupBusy by remember { mutableStateOf(false) }
     var backupLast by remember { mutableStateOf(PhotoBackupManager.last(context)) }
     var excludeFolders by remember { mutableStateOf(PhotoBackupManager.excludedFolders(context)) }
+    var confirmAuto by remember(env.session.sessionGeneration) { mutableStateOf(false) }
     var showFullBackupConfirm by remember { mutableStateOf(false) }
     var showFolderDialog by remember { mutableStateOf(false) }
     var folderLoading by remember { mutableStateOf(false) }
@@ -926,13 +927,9 @@ internal fun SettingsClientPanel() {
                     IhomySwitch(
                         checked = backupOn,
                         onCheckedChange = { checked ->
-                            backupOn = checked
-                            PhotoBackupManager.setEnabled(context, checked)
-                            if (checked) {
-                                scope.launch {
-                                    delay(1200)
-                                    refreshBackupAll()
-                                }
+                            if (checked) confirmAuto = true else {
+                                backupOn = false
+                                PhotoBackupManager.setEnabled(context, false)
                             }
                         },
                         enabled = !backupBusy,
@@ -1203,6 +1200,26 @@ internal fun SettingsClientPanel() {
                 lineHeight = 21.6.sp,
             )
         }
+    }
+
+    if (confirmAuto) {
+        EpConfirmDialog(
+            title = "开启相册自动备份",
+            message = "同意将最近 90 天内可访问且未排除的照片自动上传到当前家庭的「手机备份」相册？关闭后停止自动上传，已上传的照片仍保留。旧版设备开关需要为当前家庭重新确认。",
+            onDismiss = { confirmAuto = false },
+            onConfirm = {
+                confirmAuto = false
+                PhotoBackupManager.setEnabled(context, true)
+                backupOn = PhotoBackupManager.enabled(context)
+                scope.launch {
+                    delay(1200)
+                    refreshBackupAll()
+                }
+            },
+            busy = backupBusy,
+            confirmText = "同意并开启",
+            cancelText = "取消",
+        )
     }
 
     if (showFullBackupConfirm) {

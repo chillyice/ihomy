@@ -2,6 +2,16 @@ import XCTest
 @testable import Ihomy
 
 final class AccountGateTests: XCTestCase {
+    func testSharedInboxCannotMoveAcrossHouseholdsOrAccounts() {
+        let item = ["accountScope": "30:10"]
+        XCTAssertTrue(IhomyShareStore.belongs(item, to: "30:10"))
+        XCTAssertFalse(IhomyShareStore.belongs(item, to: "31:10"))
+        XCTAssertFalse(IhomyShareStore.belongs(item, to: "30:11"))
+        XCTAssertFalse(IhomyShareStore.belongs(item, to: ""))
+        XCTAssertFalse(IhomyShareStore.belongs([:], to: "30:10"))
+        XCTAssertTrue(IhomyShareStore.belongs(["accountScope": ""], to: ""))
+    }
+
     func testAgreementFollowsSelectedAppLanguage() throws {
         let json = #"{"agreement":{"version":"1","edition":"test","sections":{"zh-CN":[{"title":"正文"}],"en":[{"title":"Terms"}]}}}"#
         let policy = try JSONDecoder().decode(AuthStorePolicy.self, from: Data(json.utf8))

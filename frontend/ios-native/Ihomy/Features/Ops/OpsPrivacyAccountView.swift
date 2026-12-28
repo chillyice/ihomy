@@ -77,6 +77,12 @@ struct OpsPrivacyAccountView: View {
                             .foregroundStyle(palette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
 
+                        if profile.bool("hasReviewer") == false && profile.bool("canQueueDeletion") == true {
+                            Text("当前没有其他可用的系统管理员。可先登记、查询或撤回，须经另一位管理员复核后才能删除。请保留回执，超过 7 天未处理请联系 chillyice@live.com，勿发送密码或回执。")
+                                .font(.caption)
+                                .foregroundStyle(palette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         if pending {
                             HStack(alignment: .center, spacing: 8) {
                                 Text("等待管理员审核，可在审核前撤回。")
@@ -88,7 +94,7 @@ struct OpsPrivacyAccountView: View {
                                     onWithdraw()
                                 }
                             }
-                        } else if profile.bool("hasReviewer") == false {
+                        } else if profile.bool("hasReviewer") == false && profile.bool("canQueueDeletion") != true {
                             Text("需由另一位系统管理员复核，请先安排审核人。")
                                 .font(.caption)
                                 .foregroundStyle(palette.textSecondary)

@@ -130,7 +130,7 @@ public class HealthDataController {
 
     @Operation(summary = "保存敏感指标同意开关(关闭时可一并清除已采数据)")
     @PutMapping("/consent")
-    public Result<Map<String, Object>> saveConsent(@RequestBody HealthConsentDTO dto) {
+    public Result<Map<String, Object>> saveConsent(@jakarta.validation.Valid @RequestBody HealthConsentDTO dto) {
         LoginUser user = requireLogin();
         return Result.success(privacyService.saveConsent(user.getUserId(), dto));
     }

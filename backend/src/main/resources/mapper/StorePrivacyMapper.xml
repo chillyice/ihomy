@@ -100,7 +100,9 @@
     <select id="otherOps" resultType="boolean">
         SELECT EXISTS(SELECT 1 FROM sys_user_role ur JOIN sys_role r ON r.id=ur.role_id AND r.role_code='OPS'
           JOIN sys_user u ON u.id=ur.user_id AND u.deleted=0 AND u.status='ACTIVE'
-          WHERE ur.family_id IS NULL AND ur.user_id!=#{u} AND r.status='ENABLED')
+          WHERE ur.family_id IS NULL AND ur.user_id!=#{u} AND r.status='ENABLED'
+            AND NOT EXISTS (SELECT 1 FROM sys_store_case s WHERE s.actor_id=ur.user_id
+              AND s.kind='SUSPEND' AND s.state='ACTIVE'))
     </select>
     <update id="anonymizeAlbums">
         UPDATE content_photo_album a SET a.created_by=0,a.name='Family',a.share_token=NULL,a.cover_photo_url=NULL,

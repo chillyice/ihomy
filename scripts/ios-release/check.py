@@ -89,7 +89,7 @@ def check_privacy(target, manifest):
         "Ihomy": {"UserDefaults": {"CA92.1", "1C8F.1"}, "SystemBootTime": {"35F9.1"},
                   "FileTimestamp": {"3B52.1"}},
         "IhomyWidgets": {"UserDefaults": {"1C8F.1"}},
-        "IhomyShare": {"FileTimestamp": {"C617.1"}},
+        "IhomyShare": {"FileTimestamp": {"C617.1"}, "UserDefaults": {"1C8F.1"}},
     }
     declared = {item["NSPrivacyAccessedAPIType"]: set(item["NSPrivacyAccessedAPITypeReasons"])
                 for item in manifest["NSPrivacyAccessedAPITypes"]}

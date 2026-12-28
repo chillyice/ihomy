@@ -249,6 +249,7 @@ final class SessionStore {
     }
 
     private func clearMismatchedWidgets() {
+        IhomyShareStore.bind(mustChangePassword || user?.id == nil ? "" : familyScopeKey)
         if mustChangePassword || IhomyPrefs.scope != familyScopeKey { WidgetCredentials.clear() }
     }
 
@@ -260,6 +261,7 @@ final class SessionStore {
 
     func clearLocalSession() {
         invalidatePendingRequests()
+        IhomyShareStore.bind("")
         accessToken = ""
         refreshToken = ""
         user = nil
