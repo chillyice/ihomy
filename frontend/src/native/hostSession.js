@@ -18,9 +18,10 @@ if (android && isHostedPage) {
   }
 }
 
-export async function hostSession(action, sentToken = '') {
+export async function hostSession(action, sentToken = '', _reserved = null, plan = '') {
   if (!isHostedPage) return null
   const request = { id: ++sequence, action, sentToken }
+  if (action === 'mealAlerts') request.plan = plan
   let timeout
   try {
     const response = apple
@@ -35,6 +36,7 @@ export async function hostSession(action, sentToken = '') {
         timeout = setTimeout(() => reject(new Error('Host session timed out')), 20000)
       }),
     ])
+    if (action === 'mealDevice' || action === 'mealAlerts') return reply
     if (action === 'logout') return null
     if (action === 'back') return reply?.handled === true
     if (!reply?.accessToken || !reply.user?.id) throw new Error('Host session unavailable')

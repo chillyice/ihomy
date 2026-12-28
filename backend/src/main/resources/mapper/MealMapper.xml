@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.mapper.MealMapper">
+    <select id="find" resultType="string">
+        SELECT payload FROM family_kitchen_meal WHERE family_id=#{family} AND meal_day=#{day} AND slot=#{slot}
+    </select>
+    <select id="range" resultType="string">
+        SELECT payload FROM family_kitchen_meal WHERE family_id=#{family} AND meal_day BETWEEN #{start} AND #{end}
+        ORDER BY meal_day,slot
+    </select>
+    <insert id="insert">
+        INSERT INTO family_kitchen_meal(family_id,meal_day,slot,status,payload,updated_by)
+        VALUES(#{family},#{day},#{slot},#{status},#{data},#{user})
+    </insert>
+    <update id="replace">
+        UPDATE family_kitchen_meal SET revision=revision+1, status=#{status}, payload=#{data}, updated_by=#{user}
+        WHERE family_id=#{family} AND meal_day=#{day} AND slot=#{slot} AND revision=#{revision}
+    </update>
+    <update id="restore">
+        UPDATE family_item SET quantity=quantity+#{amount}
+        WHERE id=#{id} AND family_id=#{family} AND type='INGREDIENT' AND visibility='FAMILY'
+        AND quantity IS NOT NULL AND quantity+#{amount} &lt;= 99999999.99
+    </update>
+</mapper>

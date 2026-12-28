@@ -49,6 +49,7 @@ enum KitchenDishTasks {
     }
 
     static func reset() {
+        KitchenMealAlerts.reset()
         let old = all
         defaults.removeObject(forKey: key)
         defaults.removeObject(forKey: ownerKey)

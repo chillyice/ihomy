@@ -52,6 +52,8 @@ internal fun RecipeFollow(
     equipment: List<RecipeEquipment>,
     start: FollowStart,
     onSave: (CookingState) -> Unit,
+    resumeMic: Boolean = false,
+    switchDish: ((String) -> Boolean)? = null,
     onDismiss: () -> Unit,
 ) {
     var index by rememberSaveable { mutableIntStateOf(start.index) }
@@ -146,6 +148,7 @@ internal fun RecipeFollow(
     fun handle(command: CookCommand) {
         if (command.action != CookAction.ASK) answers.reset()
         when (command.action) {
+            CookAction.SWITCH -> if (switchDish?.invoke(command.target) != true) speech.say("请说出今日菜单中的完整菜名")
             CookAction.DISHES -> {
                 val now = System.currentTimeMillis()
                 val tasks = DishTimers.list(context, env, now)
@@ -244,6 +247,7 @@ internal fun RecipeFollow(
         }
     }
     LaunchedEffect(recipeId) {
+        if (resumeMic) enableMic()
         val announced = mutableSetOf<Pair<Long, Long>>()
         while (true) {
             delay(1000)

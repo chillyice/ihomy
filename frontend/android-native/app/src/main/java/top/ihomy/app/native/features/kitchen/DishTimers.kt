@@ -65,6 +65,7 @@ internal object DishTimers {
     }
 
     @Synchronized fun clear(context: Context) {
+        MealAlerts.clear(context)
         val old = tasks(context)
         prefs(context).edit().clear().apply()
         old.forEach { cancel(context, it) }

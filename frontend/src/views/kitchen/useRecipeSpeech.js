@@ -2,7 +2,7 @@ import { onScopeDispose, ref } from 'vue'
 import { cookCommand } from './recipeCommands'
 
 // 不保存听到的文字。每轮仅接收一个最终结果，旧引擎延迟返回的结果不能操作新步骤。
-export function useRecipeSpeech(language, voice, onCommand) {
+export function useRecipeSpeech(language, voice, onCommand, parse = cookCommand) {
   const noisy = ref(false)
   let lastAction, acceptedAt
   let lastRetry = -Infinity
@@ -137,10 +137,16 @@ export function useRecipeSpeech(language, voice, onCommand) {
     const phrase = text.replace(prefix, '')
     const addressed = text !== phrase
     const body = english || addressed ? phrase : text.replace(/^\s*小\s*[初出橱楚][\s，,。！？!、]*/, '')
-    const command = cookCommand(body)
+    const command = parse(body)
     if (command?.action === 'micOff') return cookCommand(phrase)
     if (!command || text === body) return
-    const same = (other) => command.action === other.action && command.kind === other.kind && command.value === other.value
+    const same = (other) =>
+      command.action === other.action &&
+      command.kind === other.kind &&
+      command.value === other.value &&
+      command.name === other.name &&
+      command.seconds === other.seconds &&
+      command.label === other.label
     // 备选只能印证称呼，禁止用次选替换主结果的意思或计时数字。
     const others = []
     let veto = false
@@ -149,7 +155,7 @@ export function useRecipeSpeech(language, voice, onCommand) {
       if (!candidate || candidate.length > 80 || !prefix.test(candidate)) continue
       const candidateBody = candidate.replace(prefix, '')
       if (/^(?:不|don't\b|do not\b)/i.test(candidateBody)) veto = true
-      const other = cookCommand(candidateBody)
+      const other = parse(candidateBody)
       if (other) others.push(other)
     }
     if (!addressed && !others.some(same)) return
@@ -218,7 +224,7 @@ export function useRecipeSpeech(language, voice, onCommand) {
         const text = result[0]?.transcript ?? ''
         const prefix = language() === 'en-US' ? /^\s*chef[\s,.!?]+/i : /^\s*小\s*厨[\s，,。！？!、]*/
         const phrase = text.replace(prefix, '')
-        const command = noisy.value ? noisyCommand(result, current.lang === 'en-US') : text.length <= 80 && cookCommand(phrase)
+        const command = noisy.value ? noisyCommand(result, current.lang === 'en-US') : text.length <= 80 && parse(phrase)
         if (!command && noisy.value) return schedule(350)
         if (command) {
           refreshIdle()

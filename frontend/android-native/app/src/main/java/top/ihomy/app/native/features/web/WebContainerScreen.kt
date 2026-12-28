@@ -285,7 +285,19 @@ fun WebContainerScreen(
                                     val request = runCatching { JSONObject(message.data.orEmpty()) }.getOrNull()
                                     if (request != null) scope.launch {
                                         if (!isCurrent(view)) return@launch
-                                        if (request.optString("action") == "gameChatSlot") {
+                                        if (request.optString("action") in setOf("mealDevice", "mealAlerts")) {
+                                            val current = view.url.orEmpty()
+                                            val target = current.startsWith("$origin/") && Uri.parse(current).path == "/kitchen/meal" &&
+                                                generation == env.session.sessionGeneration && env.session.isLoggedIn
+                                            val result = JSONObject().put("id", request.optLong("id"))
+                                            if (target) {
+                                                val alerts = top.ihomy.app.nativeclient.features.kitchen.MealAlerts
+                                                result.put("device", alerts.device(view.context))
+                                                if (request.optString("action") == "mealAlerts")
+                                                    result.put("scheduled", alerts.bridge(view.context, request.optString("plan")))
+                                            }
+                                            reply.postMessage(result.toString())
+                                        } else if (request.optString("action") == "gameChatSlot") {
                                             // 只接受当前主框架的空位，不处理点击、录音、会话或导航指令。
                                             val slot = gameSlot ?: return@launch
                                             val current = view.url.orEmpty()

@@ -30,6 +30,20 @@ import java.util.zip.GZIPInputStream;
  * 由调用方手动打 thirdparty 日志(StorageService.baiduOpen / WebDavClient.open 惯例)。
  */
 public final class ThirdPartyHttp {
+    /** Web Push 订阅地址含私密凭据。只记录状态及耗时，不记录 URL、头或响应。 */
+    private static final HttpClient PUSH = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4))
+            .followRedirects(HttpClient.Redirect.NEVER).build();
+
+    public static int pushSignal(URI endpoint, String authorization) throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(5))
+                .header("Authorization", authorization).header("TTL","120").header("Urgency","high")
+                .POST(HttpRequest.BodyPublishers.noBody()).build();
+        long start = System.currentTimeMillis();
+        int status = PUSH.send(request,HttpResponse.BodyHandlers.discarding()).statusCode();
+        Loggers.thirdParty("kitchen-push").info("Web Push status={} elapsed={}ms",status,System.currentTimeMillis()-start);
+        return status;
+    }
+
 
     /** 响应:状态码 + 响应体字符串(非 2xx 也是错误流内容,便于排查);getCapped 附带重定向 Location 与 Content-Type */
     public record Resp(int status, String body, String location, String contentType) {

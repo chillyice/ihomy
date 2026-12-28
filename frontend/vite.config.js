@@ -75,6 +75,7 @@ export function frontendConfig({ mode }, iosStore = false) {
               registerType: 'autoUpdate',
               manifest: JSON.parse(readFileSync(new URL('./public/app-icons/window-dark/manifest.webmanifest', import.meta.url), 'utf8')),
               workbox: {
+                importScripts: ['/kitchen-alerts.js'],
                 skipWaiting: true,
                 clientsClaim: true,
                 globPatterns: [

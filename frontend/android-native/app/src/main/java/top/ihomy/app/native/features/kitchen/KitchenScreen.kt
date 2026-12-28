@@ -88,6 +88,7 @@ fun KitchenScreen(
     ) {
         DishTaskList(onOpenRecipe)
         if (loggedIn) {
+            KitchenMeals(onOpenWeb)
             KitchenTimerCard()
         }
 

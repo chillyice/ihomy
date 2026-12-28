@@ -21,6 +21,8 @@ struct KitchenRecipeFollow: View {
     let equipment: [KitchenRecipeEquipment]
     private let recipeId: Int64
     private let dishScope: String
+    private let switchDish: ((String) -> Bool)?
+    private let resumeMic: Bool
     private let onSave: (CookingState) -> Void
     private let restoredStep: Int?
     @State private var index: Int
@@ -46,7 +48,10 @@ struct KitchenRecipeFollow: View {
     @State private var left = 0
 
     init(recipeId: Int64, scope: String, name: String, steps: [KitchenRecipeStep], ingredients: [KitchenRecipeIngredient],
-         equipment: [KitchenRecipeEquipment], start: KitchenGuideStart, onSave: @escaping (CookingState) -> Void) {
+         equipment: [KitchenRecipeEquipment], start: KitchenGuideStart, onSave: @escaping (CookingState) -> Void,
+         resumeMic: Bool = false, switchDish: ((String) -> Bool)? = nil) {
+        self.resumeMic = resumeMic
+        self.switchDish = switchDish
         self.onSave = onSave
         restoredStep = start.restored?.step
         if let state = start.restored {
@@ -124,6 +129,7 @@ struct KitchenRecipeFollow: View {
             onSave(state)
         }
         .onAppear {
+            if resumeMic && phase == .active { speech.startMic() }
             if (restoredStep ?? 0) != index { onSave(snapshot) }
             if phase == .active { speech.resume(); probe.resume() }
             updateBlock()
@@ -540,6 +546,8 @@ struct KitchenRecipeFollow: View {
         answers.reset()
         switch command {
         case .ask: break
+        case .switchDish(let target):
+            if switchDish?(target) != true { speech.say("请说出今日菜单中的完整菜名") }
         case .dishes:
             let now = KitchenDishTasks.now
             let rows = KitchenDishTasks.list(dishScope, now: now)

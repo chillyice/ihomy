@@ -244,6 +244,28 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
             return
         }
         // 仅当前主框架的实验台可以请求退出。回复不包含凭据，也不接受 JS 指定的跳转地址。
+        if action == "mealDevice" || action == "mealAlerts" {
+            guard let current = source.url, Self.trusted(current), current.path == "/kitchen/meal" else {
+                replyHandler(nil, "Kitchen page unavailable")
+                return
+            }
+            if action == "mealDevice" {
+                replyHandler(["device": KitchenMealAlerts.device],nil)
+                return
+            }
+            guard let raw = request["plan"] as? String, raw.utf8.count <= 64000,
+                  let plan = try? JSONDecoder().decode(MealBellPlan.self,from: Data(raw.utf8)) else {
+                replyHandler(nil,"Invalid timer plan")
+                return
+            }
+            Task { @MainActor [self] in
+                guard owner.webView === source, session.sessionGeneration == generation, session.isLoggedIn,
+                      session.familyScopeKey == scope else { replyHandler(nil, "Session changed"); return }
+                let scheduled = await KitchenMealAlerts.apply(plan)
+                replyHandler(["scheduled": scheduled],nil)
+            }
+            return
+        }
         if action == "back" {
             guard source.window != nil, let current = source.url, Self.trusted(current),
                   WebRouteResolver.cleanPath(current.path) == "/tools/light-lab" else {

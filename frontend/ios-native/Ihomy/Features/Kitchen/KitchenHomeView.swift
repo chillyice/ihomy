@@ -62,6 +62,7 @@ struct KitchenHomeView: View {
                     }
                 }
                 if isLoggedIn {
+                    KitchenMealsView()
                     KitchenTimerView()
                         .padding(.top, 16)
                     toolbar(palette)

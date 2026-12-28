@@ -28,6 +28,7 @@ struct IhomyTimerAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {}
     let start: Date
     let end: Date
+    var mealTitle: String? = nil
 }
 
 @available(iOS 16.2, *)

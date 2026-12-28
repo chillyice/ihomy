@@ -1054,6 +1054,10 @@ export const assistantApi = {
 }
 
 export const kitchenApi = {
+  catalog: () => request.get('/kitchen/meals/catalog'),
+  meal: (day, slot) => request.get('/kitchen/meals', { params: { day, slot } }),
+  meals: (start, end) => request.get('/kitchen/meals/range', { params: { start, end } }),
+  saveMeal: (data) => request.post('/kitchen/meals', data),
   uploadMedia: (file) => {
     const form = new FormData()
     form.append('file', file)

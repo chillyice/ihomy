@@ -1851,6 +1851,22 @@ CREATE TABLE `content_music_playlist_track` (
 --     equipment:[{name,item_id?}]
 --     steps:[{order,content,image_url?,video_url?}]
 -- ------------------------------------------------------------
+DROP TABLE IF EXISTS `family_kitchen_meal`;
+-- 智慧厨房：每个家庭每餐一条，版本用于多设备条件更新，配方在首次保存时冻结。
+CREATE TABLE `family_kitchen_meal` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `family_id` BIGINT NOT NULL COMMENT '所属家庭',
+  `meal_day` DATE NOT NULL COMMENT '家庭所选用餐日期',
+  `slot` VARCHAR(12) NOT NULL COMMENT 'BREAKFAST/LUNCH/DINNER/SNACK',
+  `revision` BIGINT NOT NULL DEFAULT 1 COMMENT '乐观锁版本',
+  `status` VARCHAR(12) NOT NULL COMMENT 'PLAN/COOKING/PAUSED/DONE',
+  `payload` JSON NOT NULL COMMENT '菜谱快照、备料、分工、计时及库存流水',
+  `updated_by` BIGINT NOT NULL COMMENT '最后操作人',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_family_meal` (`family_id`,`meal_day`,`slot`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='厨房整餐计划与烹饪记录';
+
 DROP TABLE IF EXISTS `family_recipe`;
 CREATE TABLE `family_recipe` (
   `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',

@@ -68,14 +68,14 @@ final class KitchenCookingHistory {
         generation == env.session.sessionGeneration && uid == (env.session.isLoggedIn ? env.session.user?.id : nil)
     }
 
-    init(_ env: AppEnvironment, recipe: KitchenRecipeDetail) {
+    init(_ env: AppEnvironment, recipe: KitchenRecipeDetail, recipeID: Int64? = nil) {
         self.env = env
-        recipeId = recipe.id
+        recipeId = recipeID ?? recipe.id
         recipeName = recipe.name
         generation = env.session.sessionGeneration
         uid = env.session.isLoggedIn ? env.session.user?.id : nil
         local = "\(AppConfig.serverOrigin.absoluteString):\(preference):\(uid.map(String.init) ?? "guest")"
-        key = "\(env.session.user?.familyId ?? 0).\(recipe.id)"
+        key = "\(env.session.user?.familyId ?? 0).\(recipeID ?? recipe.id)"
         rev = CookingEntry.revision(recipe.ingredients, recipe.equipment, recipe.steps)
     }
 

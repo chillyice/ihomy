@@ -2,10 +2,10 @@ package top.ihomy.app.nativeclient.features.kitchen
 
 internal enum class CookAction {
     NEXT, PREVIOUS, STEP, REPEAT, INGREDIENTS, ALL, AUDIO, VIDEO,
-    START, PAUSE, RESUME, CANCEL, TIME, ACK, READ, MUTE, MIC_OFF, HELP, ASK, PROGRESS, PREPARE, DISHES,
+    START, PAUSE, RESUME, CANCEL, TIME, ACK, READ, MUTE, MIC_OFF, HELP, ASK, PROGRESS, PREPARE, DISHES, SWITCH,
 }
 
-internal data class CookCommand(val action: CookAction, val value: Int = 0, val question: RecipeQuestion? = null)
+internal data class CookCommand(val action: CookAction, val value: Int = 0, val question: RecipeQuestion? = null, val target: String = "")
 
 internal enum class Ask { PREVIEW, WHEN, AMOUNT, TOTAL, CURRENT }
 internal data class RecipeQuestion(val kind: Ask, val name: String = "")
@@ -160,6 +160,7 @@ internal fun cookCommand(transcript: String): CookCommand? {
     if (splitDigits.containsMatchIn(normalized)) return null
     val text = normalized.replace(spaces, "").trim { it in "。.！!？?；;" }.replaceFirst(polite, "").removeSuffix("吧")
     val prompt = text.replace(askEnding, "").removePrefix("问")
+    Regex("^(?:切换到|切到)(.{1,40})$").matchEntire(prompt)?.let { return CookCommand(CookAction.SWITCH, target = it.groupValues[1]) }
     if (Regex("^(?:哪(?:个|道|些)菜(?:快好|快到时间|该处理|好|到时间)了?|(?:现在)?(?:有哪些菜在计时|所有计时|查看计时|几个菜在计时))$").matches(prompt)) return CookCommand(CookAction.DISHES)
     if (progressQuestion.matches(prompt)) return CookCommand(CookAction.PROGRESS)
     if (prepareQuestion.matches(prompt)) return CookCommand(CookAction.PREPARE)

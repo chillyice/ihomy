@@ -20,7 +20,12 @@
           t(kind === 'image' ? 'kitchen.guide.usePhoto' : 'kitchen.guide.keep')
         }}</el-button>
       </template>
-      <el-button v-else-if="recording" type="danger" @click="stop">{{ t('kitchen.guide.stop') }}</el-button>
+      <template v-else-if="recording">
+        <el-button v-if="continuous" type="primary" :disabled="busy || elapsed < 1" @click="divide">{{
+          t('kitchen.guide.divide')
+        }}</el-button>
+        <el-button type="danger" @click="stop">{{ t('kitchen.guide.stop') }}</el-button>
+      </template>
       <el-button v-else-if="failed" @click="again">{{ t('kitchen.guide.retry') }}</el-button>
       <el-button v-else type="primary" :disabled="waiting" @click="begin">
         {{ t(kind === 'image' ? 'kitchen.guide.capture' : 'kitchen.guide.record') }}
@@ -37,8 +42,8 @@ import { Microphone } from '@element-plus/icons-vue'
 import { useVoiceRecorder } from '@/composables/useVoiceRecorder'
 import { clockText } from './recipeSteps'
 
-const props = defineProps({ kind: { type: String, required: true }, busy: Boolean })
-const emit = defineEmits(['accept', 'fallback', 'retake'])
+const props = defineProps({ kind: { type: String, required: true }, busy: Boolean, continuous: Boolean })
+const emit = defineEmits(['accept', 'fallback', 'retake', 'segment'])
 const { t } = useI18n()
 const voice = useVoiceRecorder()
 const waiting = ref(false)
@@ -81,8 +86,23 @@ async function camera() {
   }
 }
 
+let dividing = false
+function divide() {
+  if (!props.continuous || props.busy || !recording.value) return
+  dividing = true
+  stop()
+}
 function review(blob, ext) {
   clearInterval(ticker)
+  const resume = dividing && !disposed && !document.hidden && blob?.size > 44
+  dividing = false
+  if (resume) {
+    waiting.value = recording.value = false
+    elapsed.value = 0
+    emit('segment', new File([blob], 'step.' + ext, { type: blob.type }))
+    begin()
+    return
+  }
   releaseCamera()
   waiting.value = recording.value = false
   if (disposed) return

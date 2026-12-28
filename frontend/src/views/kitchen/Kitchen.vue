@@ -2,6 +2,13 @@
   <div class="page">
     <Breadcrumb :items="[{ label: $t('kitchen.title') }]" />
 
+    <div v-if="userStore.isLoggedIn && ['OWNER', 'MEMBER', 'CHILD'].includes(userStore.userInfo?.role)" class="meal-entry card">
+      <div>
+        <h2 class="section-label">{{ $t('kitchen.guide.mealTitle') }}</h2>
+        <span>{{ $t('kitchen.guide.mealHint') }}</span>
+      </div>
+      <el-button type="primary" size="large" @click="$router.push('/kitchen/meal')">{{ $t('kitchen.guide.mealGo') }}</el-button>
+    </div>
     <DishTaskList />
     <KitchenTimer v-if="isNativeApp() && userStore.isLoggedIn" />
     <PageToolbar>
@@ -115,6 +122,27 @@ onMounted(loadMenu)
 </script>
 
 <style scoped>
+.meal-entry {
+  padding: 16px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.meal-entry h2 {
+  margin: 0 0 5px;
+}
+.meal-entry span {
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+}
+.meal-entry .el-button {
+  min-height: 48px;
+  flex: auto;
+  max-width: 220px;
+}
 .section-title {
   display: flex;
   align-items: center;

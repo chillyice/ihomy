@@ -6,6 +6,16 @@ import org.junit.Test
 import top.ihomy.app.nativeclient.core.net.ApiEnvelopeParser
 
 class RecipeGuideTest {
+    @Test fun mealOwnerAndOccurrenceIdentity() {
+        val first = MealBell("fish", 2000, "蒸鱼", 60, 2)
+        val p = MealBellPlan("2026-12-29","DINNER",2,"a",listOf(first,first,MealBell("paused",0,"饭")))
+        assertTrue(p.pending("b",1000).isEmpty())
+        assertEquals(listOf(2000L,62000L,122000L),p.pending("a",1000).map { it.end })
+        assertEquals(listOf(62000L,122000L),p.pending("a",2000).map { it.end })
+        assertTrue(p.copy(alarms=emptyList()).pending("a",1000).isEmpty())
+        assertEquals("蒸鱼",cookCommand("切换到蒸鱼")?.target)
+    }
+
     @Test
     fun dishesKeepTheirOwnDeadlinesAndPausedTasksComeLast() {
         val now = 1800000000000L

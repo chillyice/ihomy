@@ -123,6 +123,7 @@ export const useUserStore = defineStore('user', {
       if (isHostedPage) throw new Error('Session is managed by the host')
       // 切换当前家庭:后端按新家庭重签 token,前端整体替换本地凭证
       const data = await request.post('/auth/family/switch', { familyId, setDefault })
+      if (typeof navigator !== 'undefined') navigator.serviceWorker?.controller?.postMessage({ channel: 'ihomy-meal', kind: 'clear' })
       await this.setToken(data.accessToken, data.refreshToken)
       this.userInfo = data.user
       localStorage.setItem('userInfo', JSON.stringify(data.user))
@@ -168,6 +169,7 @@ export const useUserStore = defineStore('user', {
       this.bgMusicVersion++
     },
     logout() {
+      if (typeof navigator !== 'undefined') navigator.serviceWorker?.controller?.postMessage({ channel: 'ihomy-meal', kind: 'clear' })
       tokensTouched = true
       // 通知后端登出(access 与本次会话的 refresh token 一并吊销),再清空本地登录态
       if (isHostedPage) hostSession('logout', this.token).catch(() => {})

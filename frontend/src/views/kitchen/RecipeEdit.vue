@@ -84,6 +84,38 @@
         </div>
       </div>
 
+      <section class="form-section">
+        <div class="series">
+          <template v-if="!series">
+            <el-button @click="startSeries('video')">{{ $t('kitchen.guide.seriesVideo') }}</el-button>
+            <el-button @click="startSeries('audio')">{{ $t('kitchen.guide.seriesAudio') }}</el-button>
+          </template>
+          <template v-else>
+            <p>{{ $t('kitchen.guide.seriesHint') }}</p>
+            <RecipeCapture :kind="series" continuous :busy="sendingClip" @segment="saveClip" @accept="finishSeries" @fallback="pickClip" />
+            <input ref="pickSeries" type="file" hidden :accept="series + '/*'" @change="pickedClip" />
+            <el-button :disabled="sendingClip" @click="discardSeries">{{ $t('kitchen.guide.endSeries') }}</el-button>
+          </template>
+          <div v-for="(clip, i) in failedClips" :key="i">
+            <el-button :disabled="sendingClip" @click="retryClip(clip)">{{
+              $t('kitchen.guide.retryClip', { n: form.steps.indexOf(clip.step) + 1 })
+            }}</el-button>
+            <el-button :disabled="sendingClip" @click="discardClip(clip)">{{ $t('kitchen.guide.skipClip') }}</el-button>
+          </div>
+        </div>
+        <p v-if="draftStatus" role="status">{{ $t('kitchen.guide.' + draftStatus) }}</p>
+        <details>
+          <summary>{{ $t('kitchen.guide.batch') }}</summary>
+          <el-input type="textarea" :rows="4" v-model="transcript" maxlength="8000" :placeholder="$t('kitchen.guide.lines')" />
+          <label
+            >{{ $t('kitchen.guide.dictate') }}
+            <input type="file" accept="audio/*" capture :disabled="transcribing" @change="dictate" />
+          </label>
+          <el-button :loading="transcribing" :disabled="!transcript.trim()" @click="appendLines">{{
+            $t('kitchen.guide.append')
+          }}</el-button>
+        </details>
+      </section>
       <section class="form-section steps">
         <h2 class="section-label">{{ $t('kitchen.steps') }}</h2>
         <RecipeStepEditor
@@ -112,7 +144,8 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onScopeDispose, inject, nextTick } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onScopeDispose, inject, nextTick } from 'vue'
+import RecipeCapture from './RecipeCapture.vue'
 import RecipeStepEditor from './RecipeStepEditor.vue'
 import { recipeRows, recipeStep, asIngredient, hasStep, savedSteps } from './recipeSteps'
 import { localFilePath } from '@/utils/assetUrl'
@@ -122,7 +155,8 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Close } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
-import { kitchenApi, fileApi } from '@/api'
+import { useUserStore } from '@/stores/user'
+import { kitchenApi, fileApi, aiApi } from '@/api'
 import { dictText } from '@/utils/dict'
 
 const { t: $t } = useI18n()
@@ -249,16 +283,185 @@ const onSave = async () => {
     const result = isEdit.value ? await kitchenApi.update(route.params.id, payload) : await kitchenApi.create(payload)
     const id = isEdit.value ? route.params.id : result?.id
     saved = true
+    try {
+      localStorage.removeItem(draftKey)
+    } catch {
+      /* 隐私浏览 */
+    }
     ElMessage.success($t('common.saved'))
     router.replace(id ? '/kitchen/recipe/' + id : '/kitchen')
   } catch (e) {}
   saving.value = false
 }
 
-onMounted(load)
+const user = useUserStore()
+const identity = () => user.userInfo?.familyId + ':' + user.userInfo?.id
+const owner = identity()
+const draftKey = 'ihomy:recipe:draft:' + owner + ':' + (route.params.id || 'new')
+const transcript = ref('')
+const draftStatus = ref('')
+const transcribing = ref(false)
+let ready = false
+onScopeDispose(() => {
+  ready = false
+})
+function cacheDraft() {
+  if (!ready || saved || owner !== identity() || !user.isLoggedIn) return
+  try {
+    if (!transcript.value && JSON.stringify(form) === baseline) {
+      localStorage.removeItem(draftKey)
+      draftStatus.value = ''
+      return
+    }
+    localStorage.setItem(draftKey, JSON.stringify({ form, transcript: transcript.value, time: Date.now() }))
+    draftStatus.value = 'draftSaved'
+  } catch {
+    draftStatus.value = 'draftError'
+  }
+}
+watch([form, transcript], cacheDraft, { deep: true, flush: 'post' })
+onMounted(async () => {
+  await load()
+  if (loadError.value || owner !== identity() || !user.isLoggedIn) return
+  try {
+    const draft = JSON.parse(localStorage.getItem(draftKey))
+    if (draft && Date.now() - draft.time < 7 * 86400000) {
+      const restore = await ElMessageBox.confirm($t('kitchen.guide.restoreDraft'), { distinguishCancelAndClose: true })
+        .then(() => true)
+        .catch(() => false)
+      if (restore && owner === identity()) {
+        Object.assign(form, draft.form)
+        transcript.value = draft.transcript || ''
+      }
+    } else if (draft) localStorage.removeItem(draftKey)
+  } catch {
+    draftStatus.value = 'draftError'
+  }
+  ready = true
+})
+async function dictate(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (
+    !file ||
+    !(await ElMessageBox.confirm($t('kitchen.guide.sendAudio'))
+      .then(() => true)
+      .catch(() => false))
+  )
+    return
+  transcribing.value = true
+  try {
+    const reply = await aiApi.transcribe(file, 'zh')
+    const line = typeof reply === 'string' ? reply : reply.text
+    if (!line) throw Error()
+    if (ready && owner === identity()) transcript.value = [transcript.value, line].filter(Boolean).join('\n')
+  } catch {
+    ElMessage.warning($t('kitchen.guide.audioFail'))
+  } finally {
+    transcribing.value = false
+  }
+}
+const series = ref('')
+const pickSeries = ref()
+const sendingClip = ref(false)
+const failedClips = ref([])
+function startSeries(kind) {
+  series.value = kind
+  trackUpload('series', true)
+}
+function endSeries() {
+  series.value = ''
+  trackUpload('series', false)
+}
+function pickClip() {
+  pickSeries.value?.click()
+}
+function pickedClip(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (file) finishSeries(file)
+}
+async function discardSeries() {
+  if (
+    await ElMessageBox.confirm($t('kitchen.guide.discardClip'))
+      .then(() => true)
+      .catch(() => false)
+  )
+    endSeries()
+}
+async function finishSeries(file) {
+  if (sendingClip.value) return
+  await saveClip(file)
+  endSeries()
+}
+async function saveClip(file) {
+  if (!ready || owner !== identity() || !file) return
+  if (form.steps.length === 1 && !hasStep(form.steps[0]) && !pending.has(form.steps[0])) form.steps.splice(0, 1)
+  form.steps.push(recipeStep())
+  const step = form.steps.at(-1)
+  const clip = { step, file, key: series.value + '_url' }
+  trackUpload(step, true)
+  await retryClip(clip)
+}
+function removeClip(clip) {
+  const i = failedClips.value.indexOf(clip)
+  if (i >= 0) failedClips.value.splice(i, 1)
+  trackUpload(clip.step, false)
+}
+async function discardClip(clip) {
+  if (
+    await ElMessageBox.confirm($t('kitchen.guide.discardClip'))
+      .then(() => true)
+      .catch(() => false)
+  ) {
+    removeClip(clip)
+    const i = form.steps.indexOf(clip.step)
+    if (i >= 0 && !hasStep(clip.step)) form.steps.splice(i, 1)
+    if (!form.steps.length) form.steps.push(recipeStep())
+  }
+}
+async function retryClip(clip) {
+  if (sendingClip.value || owner !== identity()) return
+  sendingClip.value = true
+  try {
+    const { url } = await kitchenApi.uploadMedia(clip.file)
+    if (!ready || owner !== identity()) return
+    clip.step[clip.key] = localFilePath(url) || url
+    removeClip(clip)
+  } catch {
+    if (!failedClips.value.includes(clip)) failedClips.value.push(clip)
+  } finally {
+    sendingClip.value = false
+  }
+}
+function appendLines() {
+  const rows = transcript.value
+    .split(/[\n。；]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (!rows.length) return
+  if (form.steps.length === 1 && !hasStep(form.steps[0]) && !pending.size) form.steps.splice(0, 1)
+  form.steps.push(...rows.map((content) => recipeStep({ content })))
+  transcript.value = ''
+}
 </script>
 
 <style scoped>
+.series {
+  margin: 12px 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.series :deep(.capture),
+.series p {
+  grid-column: 1/-1;
+}
+.series :deep(.el-button) {
+  margin: 0;
+  min-height: 44px;
+}
+
 .form-section {
   margin-bottom: 32px;
   padding: 20px;

@@ -157,6 +157,8 @@ internal fun showKitchenTimerNotification(context: Context, text: String = "厨�
 /** 厨房计时到点:仅当 SharedPreferences 里的 owner/end 仍匹配(未被取消或改期)时才提醒。 */
 class KitchenTimerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) return MealAlerts.boot(context)
+        if (intent != null && intent.action == MealAlerts.ACTION) return MealAlerts.deliver(context, intent)
         if (intent != null && intent.action == DishTimers.ACTION) return DishTimers.deliver(context, intent)
         val prefs = context.getSharedPreferences(TIMER_PREFS, Context.MODE_PRIVATE)
         val owner = prefs.getString(KEY_OWNER, "").orEmpty()

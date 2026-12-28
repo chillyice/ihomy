@@ -48,7 +48,7 @@ enum LiveActivityController {
         timerDeadline?.cancel()
         let enabled = end > Date() && end.timeIntervalSinceNow <= limit && ActivityAuthorizationInfo().areActivitiesEnabled
         var keep: Activity<IhomyTimerAttributes>?
-        for activity in Activity<IhomyTimerAttributes>.activities {
+        for activity in Activity<IhomyTimerAttributes>.activities where activity.attributes.mealTitle == nil {
             if enabled && keep == nil && activity.attributes.end == end {
                 keep = activity
             } else {
@@ -84,7 +84,7 @@ enum LiveActivityController {
     static func endTimer() async {
         timerRevision += 1
         timerDeadline?.cancel()
-        for activity in Activity<IhomyTimerAttributes>.activities {
+        for activity in Activity<IhomyTimerAttributes>.activities where activity.attributes.mealTitle == nil {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
     }
