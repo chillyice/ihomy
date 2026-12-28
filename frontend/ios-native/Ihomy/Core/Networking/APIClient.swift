@@ -27,7 +27,7 @@ final class APIClient {
         let result: T = try await authorized { token in
             try await http.post(path, query: query, body: body, token: token)
         }
-        if generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
+        if !session.isReview && generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
         return result
     }
 
@@ -41,7 +41,7 @@ final class APIClient {
         let result: T = try await authorized { token in
             try await http.put(path, query: query, body: body, token: token)
         }
-        if generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
+        if !session.isReview && generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
         return result
     }
 
@@ -55,7 +55,7 @@ final class APIClient {
         let result: T = try await authorized { token in
             try await http.delete(path, query: query, token: token)
         }
-        if generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
+        if !session.isReview && generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
         return result
     }
 
@@ -111,13 +111,14 @@ final class APIClient {
     }
 
     private func authorized<T>(_ operation: (String) async throws -> T) async throws -> T {
+        guard session.accepts(http) else { throw APIError.invalidURL }
         let generation = session.sessionGeneration
         do {
             return try await performAuthorized(operation)
         } catch let error as APIError {
             guard generation == session.sessionGeneration else { throw CancellationError() }
             if !Task.isCancelled { session.accountGate.report(error) }
-            if !Task.isCancelled { ClientDiagnostics.shared.recordAPI(error) }
+            if !session.isReview && !Task.isCancelled { ClientDiagnostics.shared.recordAPI(error) }
             throw error
         }
     }

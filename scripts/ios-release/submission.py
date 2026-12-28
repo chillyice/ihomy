@@ -78,6 +78,11 @@ def swift_sources():
     anchors = {
         "Core/Routing/RouteDestination.swift": ("AlbumDetailView(", "ScheduleHubView(", "TaskListView(", "BlogDetailView("),
         "Features/Auth/LoginView.swift": ("验证码，点击刷新", "邮箱即登录账号"),
+        "Features/Auth/DemoWorkspaceView.swift": ("进入原生演示", "进入网页演示", "退出演示"),
+        "Features/Auth/NativeReviewView.swift": ("家庭成员", "家庭计划", "登录演示工作区", ".background"),
+        "Features/Auth/NativeReviewWorkspace.swift": ("X-Ihomy-Review-Cycle", "invalidateAndCancel()", "AuthPolicyValidator.valid"),
+        "Core/Networking/HTTPClient.swift": ("X-Ihomy-Workspace", "NativeReviewConnection.permits"),
+        "Core/Networking/APIClient.swift": ("session.accepts(http)",),
         "Features/Settings/ProfileView.swift": ("账号与数据", "隐私与数据"),
         "Features/Settings/StoreAccountView.swift": ("注销账号", "查看注销影响"),
         "Features/Chat/ChatMessageViews.swift": ("通信保护",),

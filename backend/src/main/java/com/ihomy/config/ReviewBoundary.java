@@ -31,6 +31,7 @@ import java.util.Collections;
 @RequiredArgsConstructor
 public class ReviewBoundary extends OncePerRequestFilter {
     static final String LABEL = "X-Ihomy-Instance";
+    static final String CYCLE = "X-Ihomy-Review-Cycle";
     private final ObjectProvider<Guard> guards;
 
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -38,7 +39,7 @@ public class ReviewBoundary extends OncePerRequestFilter {
         Guard guard = guards.getIfAvailable();
         String label = request.getHeader(LABEL);
         if (guard == null) {
-            if (label != null || request.getServerName().toLowerCase(java.util.Locale.ROOT)
+            if (request.getHeader(CYCLE) != null || label != null || request.getServerName().toLowerCase(java.util.Locale.ROOT)
                     .matches("review(?:-[a-z0-9]{1,20})?\\..+")) {
                 response.setStatus(421);
                 return;
@@ -54,10 +55,16 @@ public class ReviewBoundary extends OncePerRequestFilter {
                 response.setStatus(503);
                 return;
             }
-            // Non-secret admission marker. Only supplied by an active review instance.
-            if ("GET".equals(request.getMethod()) && "/public/health".equals(request.getServletPath())) {
-                response.setHeader("X-Ihomy-Workspace", "review/" + guard.plan.cycle());
+            boolean health = "GET".equals(request.getMethod()) && "/public/health".equals(request.getServletPath());
+            String marker = "review/" + guard.plan.cycle();
+            var cycles = Collections.list(request.getHeaders(CYCLE));
+            // An explicit native session stays bound to its original batch, even across a restart.
+            if (!cycles.isEmpty() && !cycles.equals(java.util.List.of(marker))
+                    && !(health && cycles.equals(java.util.List.of("probe")))) {
+                response.setStatus(421);
+                return;
             }
+            if (health || !cycles.isEmpty()) response.setHeader("X-Ihomy-Workspace", marker);
         }
         chain.doFilter(request, response);
     }

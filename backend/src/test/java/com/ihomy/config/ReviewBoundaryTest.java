@@ -87,7 +87,7 @@ class ReviewBoundaryTest {
         }
     }
 
-    private int request(boolean review, String host, String label, String path) throws Exception {
+    private int request(boolean review, String host, String label, String path, String... cycles) throws Exception {
         var beans = new DefaultListableBeanFactory();
         if (review) beans.registerSingleton("guard", guard);
         var filter = new ReviewBoundary(beans.getBeanProvider(ReviewBoundary.Guard.class));
@@ -95,13 +95,27 @@ class ReviewBoundaryTest {
         request.setServerName(host);
         request.setServletPath(path);
         request.addHeader("Host", host);
+        for (String cycle : cycles) request.addHeader(ReviewBoundary.CYCLE, cycle);
         if (label != null) request.addHeader(ReviewBoundary.LABEL, label);
         var response = new MockHttpServletResponse();
         filter.doFilter(request, response, (req, res) -> response.setStatus(204));
-        String expected = review && response.getStatus() == 204 && "/public/health".equals(path)
+        String expected = review && response.getStatus() == 204 && (cycles.length > 0 || "/public/health".equals(path))
                 ? "review/" + plan.cycle() : null;
         assertEquals(expected, response.getHeader("X-Ihomy-Workspace"));
         return response.getStatus();
+    }
+
+    @Test void nativeCycleIsCheckedBeforeBusinessHandlers() throws Exception {
+        String marker = "review/" + plan.cycle();
+        assertEquals(204, request(true, plan.host(), "apple-review", "/public/health", "probe"));
+        assertEquals(421, request(false, "ihomy.top", null, "/public/health", "probe"));
+        for (String path : List.of("/auth/login", "/auth/refresh", "/plan/list", "/auth/logout")) {
+            assertEquals(421, request(false, "ihomy.top", null, path, marker));
+            assertEquals(421, request(true, plan.host(), "apple-review", path, "probe"));
+            assertEquals(421, request(true, plan.host(), "apple-review", path, "review/" + UUID.randomUUID()));
+            assertEquals(421, request(true, plan.host(), "apple-review", path, marker, marker));
+            assertEquals(204, request(true, plan.host(), "apple-review", path, marker));
+        }
     }
 
     @Test void bidirectionalIngressBeforeAuthentication() throws Exception {

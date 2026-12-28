@@ -5,6 +5,7 @@ import WebKit
 struct DemoWorkspaceView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var entered = false
+    @State private var native = false
     @State private var failed = false
     private let origin = DemoWorkspaceSite.configured()
 
@@ -14,14 +15,17 @@ struct DemoWorkspaceView: View {
                 if failed {
                     Text("演示服务不可用，已停止加载。请退出后重试。").padding()
                 } else if let origin {
-                    if entered {
+                    if native {
+                        NativeReviewView(origin: origin)
+                    } else if entered {
                         DemoWorkspaceBrowser(origin: origin) { failed = true }
                     } else {
                         VStack(spacing: 18) {
                             Image(systemName: "house.and.flag").font(.largeTitle).foregroundStyle(.secondary)
-                            Text("使用独立网页会话。只使用演示账号和虚构内容，不会带入日常登录信息或本机照片备份。")
+                            Text("只使用演示账号和虚构内容。原生演示支持家庭成员与计划，退到后台后需重新登录。网页演示使用另一份独立会话。")
                             Text(origin.absoluteString).font(.footnote).foregroundStyle(.secondary)
-                            Button("进入演示") { entered = true }.buttonStyle(.borderedProminent)
+                            Button("进入原生演示") { native = true }.buttonStyle(.borderedProminent)
+                            Button("进入网页演示") { entered = true }.buttonStyle(.bordered)
                         }
                         .padding(24)
                         .frame(maxWidth: 420)

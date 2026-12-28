@@ -19,9 +19,17 @@ struct MultipartFile: Sendable {
 struct HTTPClient: Sendable {
     let baseURL: URL
     let urlSession: URLSession
+    let reviewCycle: String?
+
+    init(review: NativeReviewConnection) {
+        baseURL = review.origin.appendingPathComponent("api")
+        urlSession = review.network
+        reviewCycle = review.cycle
+    }
 
     init(baseURL: URL = AppConfig.apiBaseURL, urlSession: URLSession? = nil) {
         self.baseURL = baseURL
+        self.reviewCycle = nil
         if let urlSession {
             self.urlSession = urlSession
         } else {
@@ -68,6 +76,7 @@ struct HTTPClient: Sendable {
         files: [MultipartFile],
         token: String? = nil
     ) async throws -> T {
+        guard reviewCycle == nil else { throw APIError.invalidURL }
         let boundary = "ihomy-\(UUID().uuidString)"
         var body = Data()
         func append(_ text: String) {
@@ -101,6 +110,7 @@ struct HTTPClient: Sendable {
 
     /// 二进制响应(如 `/store/export` 导出的 zip):2xx 直接返回字节,否则按信封取错误信息。
     func postRaw<B: Encodable>(_ path: String, body: B, token: String? = nil) async throws -> Data {
+        guard reviewCycle == nil else { throw APIError.invalidURL }
         let request = try makeRequest(method: "POST", path: path, query: [], body: try JSONEncoder().encode(body), token: token)
         let data: Data
         let response: URLResponse
@@ -123,6 +133,7 @@ struct HTTPClient: Sendable {
 
     /// 直接取原始字节(带鉴权的 `/files/**` 图片、封面等)。
     func rawData(_ url: URL, token: String? = nil) async throws -> Data {
+        guard reviewCycle == nil else { throw APIError.invalidURL }
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.timeoutInterval = 30
@@ -152,6 +163,7 @@ struct HTTPClient: Sendable {
 
     /// 以固定大小的缓冲构建 multipart 文件，录制长视频时避免在内存中同时保留原片和请求体。
     func uploadFile<T: Decodable>(_ path: String, source: URL, filename: String, mimeType: String, token: String) async throws -> T {
+        guard reviewCycle == nil else { throw APIError.invalidURL }
         let boundary = "ihomy-\(UUID().uuidString)"
         let body = FileManager.default.temporaryDirectory.appendingPathComponent(boundary)
         guard source.isFileURL, filename.rangeOfCharacter(from: .newlines) == nil,
@@ -192,6 +204,12 @@ struct HTTPClient: Sendable {
         }
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidURL }
 
+        if let reviewCycle {
+            guard http.url == request.url, http.value(forHTTPHeaderField: "X-Ihomy-Workspace") == reviewCycle else {
+                urlSession.invalidateAndCancel()
+                throw APIError.invalidURL
+            }
+        }
         let decoder = JSONDecoder()
         if let envelope = try? decoder.decode(APIEnvelope<T>.self, from: data) {
             if envelope.code != 0 {
@@ -234,6 +252,11 @@ struct HTTPClient: Sendable {
         guard let url = components.url else { throw APIError.invalidURL }
         var request = URLRequest(url: url)
         request.httpMethod = method
+        if let reviewCycle {
+            guard let target = request.url, DemoWorkspaceSite.accepts(target, origin: baseURL),
+                  NativeReviewConnection.permits(method, target.path) else { throw APIError.invalidURL }
+            request.setValue(reviewCycle, forHTTPHeaderField: "X-Ihomy-Review-Cycle")
+        }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             request.httpBody = body
