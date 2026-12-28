@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
+import { useCookingTimer } from './useCookingTimer'
 import { useRecipeSpeech } from './useRecipeSpeech'
 
 describe('recipe speech lifecycle', () => {
@@ -217,6 +218,75 @@ describe('recipe speech lifecycle', () => {
     }
     expect(onCommand).toHaveBeenCalledTimes(1)
     expect(onCommand).toHaveBeenCalledWith({ action: 'ask', kind: 'when', value: '' })
+  })
+
+  it('defers preparation while hearing speech or playing media and respects mute and background', () => {
+    const active = afterIntro()
+    active.onspeechstart()
+    expect(speech.preparation('15秒', '鸡蛋')).toBe(false)
+    speech.block(true)
+    expect(speech.preparation('15秒', '鸡蛋')).toBe(false)
+    speech.block(false)
+    document.hidden = true
+    expect(speech.preparation('15秒', '鸡蛋')).toBe(false)
+    document.hidden = false
+    speech.reading.value = false
+    expect(speech.preparation('15秒', '鸡蛋')).toBe(true)
+    expect(speech.notice.value).toBe('prepareSoon')
+    expect(parts).toHaveLength(1)
+    speech.message()
+    speech.reading.value = true
+    expect(speech.preparation('15秒', '鸡蛋')).toBe(true)
+    expect(parts.at(-1).text).toBe('prepareSoon')
+    expect(speech.preparation('14秒', '鸡蛋')).toBe(false)
+  })
+
+  it('prepares once per eligible timer, even after pause and resume, never on a stale deadline', () => {
+    const notify = vi.fn(() => true)
+    const timer = scope.run(() => useCookingTimer(notify))
+    for (const [duration, lead] of [
+      [30, 15],
+      [59, 15],
+      [60, 30],
+      [120, 30],
+    ]) {
+      notify.mockClear()
+      timer.toggle(2, duration)
+      vi.advanceTimersByTime((duration - lead) * 1000 - 250)
+      expect(notify).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(250)
+      expect(notify).toHaveBeenCalledWith(2, lead)
+      timer.toggle(3, 0)
+      vi.advanceTimersByTime(4000)
+      timer.toggle(3, 0)
+      vi.advanceTimersByTime(3000)
+      expect(notify).toHaveBeenCalledTimes(1)
+      timer.reset()
+    }
+    notify.mockClear()
+    timer.toggle(1, 29)
+    vi.advanceTimersByTime(30000)
+    expect(timer.finished.value).toBe(true)
+    timer.reset()
+    timer.toggle(1, 60)
+    vi.setSystemTime(Date.now() + 55000)
+    vi.advanceTimersByTime(6000)
+    expect(timer.finished.value).toBe(true)
+    expect(notify).not.toHaveBeenCalled()
+  })
+
+  it('retries a missed preparation window only while there is still time', () => {
+    const notify = vi.fn(() => false)
+    const timer = scope.run(() => useCookingTimer(notify))
+    timer.toggle(0, 30)
+    vi.advanceTimersByTime(15000)
+    expect(notify).toHaveBeenCalledWith(0, 15)
+    notify.mockReturnValue(true)
+    vi.advanceTimersByTime(3000)
+    expect(notify).toHaveBeenCalledTimes(2)
+    timer.reset()
+    vi.advanceTimersByTime(30000)
+    expect(notify).toHaveBeenCalledTimes(2)
   })
 
   it('never extends the idle timeout for unaddressed kitchen chatter', () => {

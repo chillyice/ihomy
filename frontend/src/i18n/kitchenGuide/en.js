@@ -32,8 +32,13 @@ export default {
     adjust: 'Move closer to the device and away from the vent or sink, then try again.',
     noiseIntro: 'Your step is read first. Say “Chef, next step” as one phrase. Start each command with “Chef” except “Turn off mic”.',
     noisyHelp:
-      'Ask Chef how much salt, when to add eggs, or what to do next. Say Chef next step to move on. You can always say turn off mic.',
+      'Ask Chef where you left off, what to prepare next, how much salt, when to add eggs, or what to do next. Say Chef next step to move on. You can always say turn off mic.',
     intro: 'Steps are read aloud. Speak when you see “Listening”. Turn on Noisy kitchen around fans or conversations.',
+    askProgress: 'Where was I? · What should I prepare next?',
+    prepareSoon: '{time} left. Get ready for the next step with {items}.',
+    prepareNext: 'For the next step, prepare {items}.',
+    prepareList: '{list} ({n} ingredients in total)',
+    noPrep: 'The next step has no separate ingredient list.',
     askFood: 'How much salt? · When do I add the eggs?',
     askPreview: 'What do I do next? (preview only)',
     whichIngredient: 'Which ingredient do you mean?',
@@ -54,7 +59,7 @@ export default {
     timerActions: 'Pause timer · Resume timer · Cancel timer',
     modes: 'Stop reading · Start reading · Turn off mic',
     usage:
-      'You can turn off reading and voice control separately. The mic pauses during playback and turns off in the background or after three minutes without a command.',
+      'Timers of at least 30 seconds can prompt you to prepare ingredients. Turn off reading for text-only prep reminders. The mic pauses during playback and turns off in the background or after three minutes without a command.',
     privacy: 'Your browser may process speech online. ihomy does not save commands. You can use Read aloud without a microphone.',
     unavailable: 'Voice control is unavailable in this browser. Try Read aloud or the step buttons.',
     secure: 'Open the page over HTTPS to use voice control.',

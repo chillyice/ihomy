@@ -127,6 +127,19 @@ export function cookCommand(transcript) {
   } else {
     text = text.replace(/[,\s]+/g, ' ').replace(/^please | please$/g, '')
   }
+  const prompt = text.replace(/^问|(?:呢|呀|啊)$/g, '')
+  if (
+    /^(?:(?:我)?(?:刚才|刚刚|现在|目前)?(?:我)?(?:已经)?(?:做到|到|做到了|到了)(?:哪|哪儿|哪里|哪步|哪一步|第几步)(?:了|啦)?|(?:我)?(?:现在|目前)(?:是|在)?(?:第几步|哪一步)(?:了)?|(?:当前|现在的|刚才的)?进度(?:怎么样了)?)$/.test(
+      prompt,
+    ) ||
+    /^(?:where was i|where am i|what step am i on|where did i leave off)$/.test(prompt)
+  )
+    return { action: 'progress' }
+  if (
+    /^(?:(?:下一步|下1步|接下来)(?:要|该|需要|得)?(?:提前)?(?:准备|备好|用)(?:什么|哪些)(?:食材|材料|用料)?)$/.test(prompt) ||
+    /^what (?:should i|do i|do i need to) prepare next$/.test(prompt)
+  )
+    return { action: 'prepare' }
   const action = actions.get(text)
   if (action) return { action }
   const question = recipeQuestion(text)
@@ -238,5 +251,20 @@ export function cookingPrompts(t, english) {
       reply: total || [name, ...uses.map((i) => [voice('stepNumber', { n: i + 1 }), amount(steps[i].ingredients)].join(join))].join(join),
     }
   }
-  return { voice, step, food, timer, duration, answer }
+  function preparation(next) {
+    const items = next?.ingredients.filter((item) => item.name.trim()) ?? []
+    if (!items.length) return ''
+    const list = items
+      .slice(0, 3)
+      .map(({ name, quantity, unit }) => (quantity ? [name, quantity, unit].filter(Boolean).join(english ? ' ' : '') : name))
+      .join(english ? ', ' : '、')
+    return items.length > 3 ? voice('prepareList', { list, n: items.length }) : list
+  }
+  function progress(steps, index, owner, left, running) {
+    const current = steps[index]
+    const detail = step(index === owner ? { ...current, timer_seconds: 0 } : current, index, steps.length)
+    if (owner < 0) return detail
+    return [timer({ action: 'time' }, 0, owner, left, running).message, detail].join(english ? '. ' : '。')
+  }
+  return { voice, step, food, timer, duration, answer, preparation, progress }
 }

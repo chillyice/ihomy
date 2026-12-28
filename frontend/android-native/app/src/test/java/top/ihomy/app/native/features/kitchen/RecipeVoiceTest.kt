@@ -19,6 +19,26 @@ class RecipeVoiceTest {
     }
 
     @Test
+    fun progressAndPreparationFollowTheCurrentStepAndTimerOwner() {
+        for (text in listOf("我刚才做到哪一步了", "刚才我做到哪了", "做到哪儿了", "现在第几步了", "我做到哪里了"))
+            assertEquals(CookAction.PROGRESS, KitchenCommandFilter().accept("小厨，$text？", true, null, 0)?.action)
+        assertEquals(CookAction.PREPARE, cookCommand("接下来要准备哪些食材")?.action)
+        assertEquals(CookAction.PREPARE, cookCommand("下一步准备什么")?.action)
+        assertNull(cookCommand("不用告诉我做到哪了"))
+        val steps = listOf(RecipeStep("煮开", timerSeconds = 90), RecipeStep("放入鸡蛋", ingredients =
+            listOf(RecipeIngredient("鸡蛋", "2", "个"), RecipeIngredient("葱花", "少许"))))
+        assertEquals("下一步准备鸡蛋2个、葱花少许", nextPreparation(steps[1]))
+        assertNull(nextPreparation(null))
+        assertNull(nextPreparation(steps[0]))
+        assertEquals(listOf(0,15,15,30), listOf(29,30,59,60).map(::preparationLead))
+        val progress = cookingProgress(steps, 1, 0, 25, false)
+        assertTrue(progress.contains("第1步计时已暂停，还剩25秒"))
+        assertTrue(progress.contains("第2步，共2步") && progress.contains("放入鸡蛋"))
+        assertFalse(cookingProgress(steps, 0, 0, 28, true).contains("建议计时"))
+        assertTrue(cookingProgress(steps, 0, 0, 0, false).contains("时间到"))
+    }
+
+    @Test
     fun questionAnswersDoNotConfuseRecipeTotalsAndStepAmounts() {
         val salt = RecipeIngredient("盐", "2", "克")
         val all = listOf(salt, RecipeIngredient("鸡蛋", "3", "个"), RecipeIngredient("油"))

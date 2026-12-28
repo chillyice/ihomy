@@ -32,6 +32,26 @@ final class KitchenRecipeVoiceTests: XCTestCase {
         XCTAssertNil(filter.accept("小厨下一步", noisy: true, confidence: nil, now: 0, alternatives: ["小厨不要下一步"]))
     }
 
+    func testProgressAndPreparation() {
+        for text in ["我刚才做到哪一步了", "刚才我做到哪了", "做到哪儿了", "现在第几步了", "我做到哪里了"] {
+            var filter = KitchenCommandFilter()
+            XCTAssertEqual(filter.accept("小厨，" + text + "？", noisy: true, confidence: nil, now: 0), .progress)
+        }
+        XCTAssertEqual(KitchenCookCommand.parse("下一步准备什么"), .prepare)
+        XCTAssertEqual(KitchenCookCommand.parse("接下来要准备哪些食材"), .prepare)
+        XCTAssertNil(KitchenCookCommand.parse("不用告诉我做到哪了"))
+        let steps = [KitchenRecipeStep(content: "煮开", timer_seconds: 90), KitchenRecipeStep(content: "放入鸡蛋",
+            ingredients: [.init(name: "鸡蛋", quantity: "2", unit: "个"), .init(name: "葱花", quantity: "少许")])]
+        XCTAssertEqual(KitchenPrompts.preparation(steps, after: 0), "下一步准备鸡蛋2个、葱花少许")
+        XCTAssertNil(KitchenPrompts.preparation(steps, after: 1))
+        XCTAssertEqual([29,30,59,60].map(KitchenPrompts.preparationLead), [0,15,15,30])
+        let progress = KitchenPrompts.progress(steps, index: 1, owner: 0, left: 25, running: false)
+        XCTAssertTrue(progress.contains("第1步计时已暂停，还剩25秒"))
+        XCTAssertTrue(progress.contains("第2步，共2步") && progress.contains("放入鸡蛋"))
+        XCTAssertFalse(KitchenPrompts.progress(steps, index: 0, owner: 0, left: 28, running: true).contains("建议计时"))
+        XCTAssertTrue(KitchenPrompts.progress(steps, index: 0, owner: 0, left: 0, running: false).contains("时间到"))
+    }
+
     func testRecipeQuestions() {
         let salt = KitchenRecipeIngredient(name: "盐", quantity: "1", unit: "克")
         let all = [KitchenRecipeIngredient(name: "盐", quantity: "2", unit: "克"),

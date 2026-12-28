@@ -152,7 +152,7 @@ final class RecipeAnswers {
 }
 
 enum KitchenCookCommand: Equatable {
-    case ask(RecipeQuestion)
+    case ask(RecipeQuestion), progress, prepare
     case next, previous, step(Int), repeatStep, ingredients, all, audio, video
     case start(Int?), pause, resume, cancel, time, acknowledge, read, mute, micOff, help
 
@@ -164,6 +164,9 @@ enum KitchenCookCommand: Equatable {
             .trimmingCharacters(in: CharacterSet(charactersIn: "。｡.！!？?；;"))
             .replacingOccurrences(of: #"^(?:请|麻烦)?(?:帮我|给我)?"#, with: "", options: .regularExpression)
         if text.hasSuffix("吧") { text.removeLast() }
+        let prompt = text.replacingOccurrences(of: #"^问|(?:呢|呀|啊)$"#, with: "", options: .regularExpression)
+        if prompt.range(of: #"^(?:(?:我)?(?:刚才|刚刚|现在|目前)?(?:我)?(?:已经)?(?:做到|到|做到了|到了)(?:哪|哪儿|哪里|哪步|哪一步|第几步)(?:了|啦)?|(?:我)?(?:现在|目前)(?:是|在)?(?:第几步|哪一步)(?:了)?|(?:当前|现在的|刚才的)?进度(?:怎么样了)?)$"#, options: .regularExpression) != nil { return .progress }
+        if prompt.range(of: #"^(?:(?:下一步|下1步|接下来)(?:要|该|需要|得)?(?:提前)?(?:准备|备好|用)(?:什么|哪些)(?:食材|材料|用料)?)$"#, options: .regularExpression) != nil { return .prepare }
         if let q = RecipeQuestion.parse(text) { return .ask(q) }
         switch text {
         case "下一步", "下1步", "下步", "继续下一步", "下一个步骤": return .next
@@ -222,6 +225,26 @@ enum KitchenCookCommand: Equatable {
 }
 
 enum KitchenPrompts {
+    static func preparationLead(_ seconds: Int) -> Int {
+        seconds >= 60 ? 30 : seconds >= 30 ? 15 : 0
+    }
+
+    static func preparation(_ steps: [KitchenRecipeStep], after index: Int) -> String? {
+        guard steps.indices.contains(index + 1) else { return nil }
+        let items = steps[index + 1].ingredients.filter { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard !items.isEmpty else { return nil }
+        let list = items.prefix(3).map { $0.name + ($0.quantity.isEmpty ? "" : $0.quantity + $0.unit) }.joined(separator: "、")
+        return "下一步准备" + list + (items.count > 3 ? "等\(items.count)种食材" : "")
+    }
+
+    static func progress(_ steps: [KitchenRecipeStep], index: Int, owner: Int?, left: Int, running: Bool) -> String {
+        var current = steps[index]
+        if owner == index { current.timer_seconds = 0 }
+        let detail = step(current, index: index, total: steps.count)
+        guard owner != nil else { return detail }
+        return timer(.time, suggested: 0, owner: owner, left: left, running: running).message + "。" + detail
+    }
+
     static func duration(_ seconds: Int) -> String {
         var text = ""
         if seconds >= 3600 { text += "\(seconds / 3600)小时" }

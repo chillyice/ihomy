@@ -72,6 +72,8 @@ internal class RecipeSpeech(private val context: Context) {
     private var foreground = false
     private var released = false
     private var blocked = false
+    private var hearing = false
+    val canPrompt get() = foreground && !released && !blocked && !requesting && !speaking && !hearing && notice.isEmpty()
     var requesting by mutableStateOf(false)
         private set
     private var granted = false
@@ -182,6 +184,7 @@ internal class RecipeSpeech(private val context: Context) {
     }
 
     private fun dropRecognizer() {
+        hearing = false
         main.removeCallbacks(restart)
         main.removeCallbacks(timeout)
         main.removeCallbacks(idle)
@@ -268,7 +271,7 @@ internal class RecipeSpeech(private val context: Context) {
                         else -> stopMic("语音识别暂不可用，请检查麦克风和系统语音服务")
                     }
                 }
-                override fun onBeginningOfSpeech() {}
+                override fun onBeginningOfSpeech() { if (sr === recognizer) hearing = true }
                 override fun onEndOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
@@ -282,7 +285,7 @@ internal class RecipeSpeech(private val context: Context) {
                 if (noisy && Build.VERSION.SDK_INT >= 33) {
                     putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf(
                         "小厨下一步", "小厨上一步", "小厨再读一遍", "小厨读用料", "小厨全部用料",
-                        "小厨下一步怎么做", "小厨什么时候放", "小厨放多少",
+                        "小厨刚才做到哪一步了", "小厨下一步准备什么", "小厨下一步怎么做", "小厨什么时候放", "小厨放多少",
                         "小厨开始计时", "小厨暂停计时", "小厨继续计时", "小厨还剩多久", "关闭语音",
                     ))
                 }

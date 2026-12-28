@@ -2,7 +2,7 @@ package top.ihomy.app.nativeclient.features.kitchen
 
 internal enum class CookAction {
     NEXT, PREVIOUS, STEP, REPEAT, INGREDIENTS, ALL, AUDIO, VIDEO,
-    START, PAUSE, RESUME, CANCEL, TIME, ACK, READ, MUTE, MIC_OFF, HELP, ASK,
+    START, PAUSE, RESUME, CANCEL, TIME, ACK, READ, MUTE, MIC_OFF, HELP, ASK, PROGRESS, PREPARE,
 }
 
 internal data class CookCommand(val action: CookAction, val value: Int = 0, val question: RecipeQuestion? = null)
@@ -10,6 +10,8 @@ internal data class CookCommand(val action: CookAction, val value: Int = 0, val 
 internal enum class Ask { PREVIEW, WHEN, AMOUNT, TOTAL, CURRENT }
 internal data class RecipeQuestion(val kind: Ask, val name: String = "")
 
+private val progressQuestion = Regex("(?:我)?(?:刚才|刚刚|现在|目前)?(?:我)?(?:已经)?(?:做到|到|做到了|到了)(?:哪|哪儿|哪里|哪步|哪一步|第几步)(?:了|啦)?|(?:我)?(?:现在|目前)(?:是|在)?(?:第几步|哪一步)(?:了)?|(?:当前|现在的|刚才的)?进度(?:怎么样了)?")
+private val prepareQuestion = Regex("(?:下一步|下1步|接下来)(?:要|该|需要|得)?(?:提前)?(?:准备|备好|用)(?:什么|哪些)(?:食材|材料|用料)?")
 private val preview = Regex("(?:下一步|下1步|接下来|然后)(?:该|要)?(?:怎么做|做什么|干什么|怎么办|怎么弄)|后面怎么做")
 private val askWhen = Regex("(?:([一-龥a-zA-Z0-9]{1,16}?)(?:要|应该|是)?(?:什么时候|何时|第几步|在哪一步|哪一步)(?:再)?(?:放入|加入|放|加|下锅|下|用)|(?:什么时候|何时|第几步|在哪一步|哪一步)(?:再)?(?:放入|加入|放|加|下)([一-龥a-zA-Z0-9]{1,16}))")
 private val askAmount = Regex("(?:([一-龥a-zA-Z0-9]{1,16}?)(?:的用量是|的用量|需要|应该|要|得|该|用)?(?:放入|加入|放|加|用|准备)?(?:多少|几克|几个|几勺|几毫升)|(?:需要|应该|要|得|该)?(?:放入|加入|放|加|用|准备)?(?:多少|几克|几个|几勺|几毫升)([一-龥a-zA-Z0-9]{1,16}))")
@@ -157,6 +159,9 @@ internal fun cookCommand(transcript: String): CookCommand? {
     val normalized = transcript.map { if (it in '０'..'９') it - 0xfee0 else it }.joinToString("")
     if (splitDigits.containsMatchIn(normalized)) return null
     val text = normalized.replace(spaces, "").trim { it in "。.！!？?；;" }.replaceFirst(polite, "").removeSuffix("吧")
+    val prompt = text.replace(askEnding, "").removePrefix("问")
+    if (progressQuestion.matches(prompt)) return CookCommand(CookAction.PROGRESS)
+    if (prepareQuestion.matches(prompt)) return CookCommand(CookAction.PREPARE)
     question(text)?.let { return CookCommand(CookAction.ASK, question = it) }
     spokenSteps.matchEntire(text)?.let {
         val n = number(it.groupValues[1])?.takeIf { value -> value > 0 } ?: return null
@@ -223,6 +228,26 @@ internal fun spokenStep(step: RecipeStep, index: Int, total: Int): String = buil
         }
     }
 }.joinToString("。")
+
+internal fun preparationLead(seconds: Int) = when {
+    seconds >= 60 -> 30
+    seconds >= 30 -> 15
+    else -> 0
+}
+
+internal fun nextPreparation(next: RecipeStep?): String? {
+    val items = next?.ingredients?.filter { it.name.isNotBlank() }.orEmpty()
+    if (items.isEmpty()) return null
+    val list = items.take(3).joinToString("、") { it.name + if (it.quantity.isBlank()) "" else it.quantity + it.unit }
+    return "下一步准备" + list + if (items.size > 3) "等${items.size}种食材" else ""
+}
+
+internal fun cookingProgress(steps: List<RecipeStep>, index: Int, owner: Int, left: Int, running: Boolean): String {
+    val current = steps[index]
+    val status = if (owner >= 0) timerReply(CookCommand(CookAction.TIME), 0, owner, left, running).message else ""
+    val detail = if (index == owner) current.copy(timerSeconds = 0) else current
+    return listOf(status, spokenStep(detail, index, steps.size)).filter { it.isNotEmpty() }.joinToString("。")
+}
 
 internal data class CookTimerReply(val message: String, val change: CookAction? = null, val seconds: Int = 0)
 

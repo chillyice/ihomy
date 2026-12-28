@@ -24,6 +24,9 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
     private var filter = KitchenCommandFilter()
     private var foreground = false
     private var blocked = false
+    var canPrompt: Bool {
+        foreground && !blocked && !requesting && !speaking && endPhrase == nil && notice.isEmpty
+    }
     private var granted = false
     private var permission: Task<Void, Never>?
     private var idle: Task<Void, Never>?
@@ -194,7 +197,7 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
             current.taskHint = .confirmation
             current.contextualStrings = ["下一步", "上一步", "再读一遍", "读用料", "全部用料", "播放原声", "播放视频",
                                          "开始计时", "暂停计时", "继续计时", "取消计时", "还剩多久", "关闭语音"]
-            current.contextualStrings += ["下一步怎么做", "什么时候放", "放多少"]
+            current.contextualStrings += ["刚才做到哪一步了", "下一步准备什么", "下一步怎么做", "什么时候放", "放多少"]
             if noisy { current.contextualStrings = current.contextualStrings.map { "小厨" + $0 } + ["关闭语音"] }
             recognizer = service
             request = current
@@ -294,6 +297,7 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
     private func dropRecognition() {
         restart?.cancel()
         endPhrase?.cancel()
+        endPhrase = nil
         timeout?.cancel()
         stopInput()
         request = nil

@@ -21,9 +21,18 @@ export function useRecipeSpeech(language, voice, onCommand) {
   let roundTimeout
   let rapidEnds = 0
 
-  function message(key) {
+  let hearing = false
+
+  function preparation(time, items) {
+    if (disposed || document.hidden || blocked || hearing || speaking.value || notice.value) return false
+    message('prepareSoon', { time, items })
+    if (reading.value) say(notice.value)
+    return true
+  }
+
+  function message(key, vars) {
     clearTimeout(clearNotice)
-    notice.value = key ? voice(key) : ''
+    notice.value = key ? voice(key, vars) : ''
     if (key)
       clearNotice = setTimeout(() => {
         notice.value = ''
@@ -31,6 +40,7 @@ export function useRecipeSpeech(language, voice, onCommand) {
   }
 
   function dropEngine() {
+    hearing = false
     clearTimeout(restart)
     clearTimeout(listenTimeout)
     listening.value = false
@@ -77,6 +87,8 @@ export function useRecipeSpeech(language, voice, onCommand) {
             'Chef next step',
             'Chef previous step',
             'Chef what do I do next',
+            'Chef where was I',
+            'Chef what should I prepare next',
             'Chef repeat',
             'Chef ingredients',
             'Chef start timer',
@@ -89,6 +101,8 @@ export function useRecipeSpeech(language, voice, onCommand) {
             '小厨下一步',
             '小厨上一步',
             '小厨下一步怎么做',
+            '小厨刚才做到哪一步了',
+            '小厨下一步准备什么',
             '小厨什么时候放',
             '小厨放多少',
             '小厨再读一遍',
@@ -185,6 +199,9 @@ export function useRecipeSpeech(language, voice, onCommand) {
             roundTimeout = setTimeout(() => score(null), trial.value.round === 0 ? 6000 : 8000)
           }
         }
+      }
+      current.onspeechstart = () => {
+        if (engine === current) hearing = true
       }
       current.onresult = (event) => {
         if (engine !== current || document.hidden) return
@@ -363,6 +380,7 @@ export function useRecipeSpeech(language, voice, onCommand) {
     listening,
     speaking,
     notice,
+    preparation,
     startMic,
     stopMic,
     say,

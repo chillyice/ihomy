@@ -2,7 +2,8 @@ import { onScopeDispose, ref } from 'vue'
 import { timeLeft } from './recipeSteps'
 
 // 一个跟做会话只开一个计时。翻步、锁屏或页面在后台时按截止时间对账，不累减 tick。
-export function useCookingTimer() {
+export function useCookingTimer(onPreparation) {
+  let prepLead = 0
   const owner = ref(-1)
   const left = ref(0)
   const running = ref(false)
@@ -28,7 +29,7 @@ export function useCookingTimer() {
     }
   }
 
-  function tick() {
+  function tick(automatic = false) {
     if (!running.value) return
     left.value = timeLeft(end, Date.now())
     if (left.value === 0) {
@@ -36,6 +37,8 @@ export function useCookingTimer() {
       running.value = false
       finished.value = true
       ring()
+    } else if (automatic && left.value >= 10 && left.value <= prepLead && onPreparation?.(owner.value, left.value)) {
+      prepLead = 0
     }
   }
 
@@ -49,6 +52,7 @@ export function useCookingTimer() {
     }
     if (owner.value === -1) {
       if (!seconds) return
+      prepLead = seconds >= 60 ? 30 : seconds >= 30 ? 15 : 0
       owner.value = index
       left.value = seconds
     }
@@ -60,12 +64,13 @@ export function useCookingTimer() {
     }
     end = Date.now() + left.value * 1000
     running.value = true
-    interval = setInterval(tick, 250)
+    interval = setInterval(() => tick(true), 250)
   }
 
   function reset() {
     clearInterval(interval)
     running.value = finished.value = false
+    prepLead = 0
     owner.value = -1
     left.value = end = 0
     sound?.close().catch(() => {})

@@ -15,6 +15,44 @@ function prompts(english = false) {
 }
 
 describe('hands-free cooking', () => {
+  it('recaps the selected step and identifies the original timer without suggesting another timer', () => {
+    for (const text of [
+      '我刚才做到哪一步了',
+      '刚才我做到哪了',
+      '做到哪儿了',
+      '现在第几步了',
+      '我做到哪里了',
+      'Where was I?',
+      'What step am I on?',
+    ])
+      expect(cookCommand(text), text).toEqual({ action: 'progress' })
+    for (const text of ['下一步准备什么', '接下来要准备哪些食材', 'What should I prepare next?'])
+      expect(cookCommand(text)).toEqual({ action: 'prepare' })
+    expect(cookCommand('不用告诉我做到哪了')).toBeNull()
+    const steps = [
+      { content: '煮开', ingredients: [], timer_seconds: 90 },
+      {
+        content: '放入鸡蛋',
+        ingredients: [
+          { name: '鸡蛋', quantity: '2', unit: '个' },
+          { name: '葱花', quantity: '少许' },
+        ],
+      },
+    ]
+    const { progress, preparation } = prompts()
+    expect(preparation(steps[1])).toBe('鸡蛋2个、葱花少许')
+    expect(preparation(steps[0])).toBe('')
+    expect(preparation(undefined)).toBe('')
+    expect(preparation({ ingredients: Array(5).fill({ name: '盐', quantity: '1', unit: '克' }) })).toBe('盐1克、盐1克、盐1克等5种食材')
+    const recap = progress(steps, 1, 0, 25, false)
+    expect(recap).toContain('第1步计时已暂停，还剩25秒')
+    expect(recap).toContain('第2步，共2步')
+    expect(recap).toContain('放入鸡蛋')
+    expect(progress(steps, 0, 0, 28, true)).not.toContain('建议计时')
+    expect(progress(steps, 0, 0, 0, false)).toContain('时间到')
+    expect(progress(steps, 0, -1, 0, false)).toContain('建议计时')
+    expect(steps[0].timer_seconds).toBe(90)
+  })
   it('distinguishes a question from navigation and only quotes the recipe', () => {
     const salt = { name: '盐', quantity: '1', unit: '克' }
     const items = [

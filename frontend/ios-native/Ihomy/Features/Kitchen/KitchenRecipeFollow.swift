@@ -36,6 +36,7 @@ struct KitchenRecipeFollow: View {
     @State private var originalIdle: Bool?
     @State private var confirmExit = false
     @State private var timerIndex: Int?
+    @State private var prepLead = 0
     @State private var deadline: Date?
     @State private var left = 0
 
@@ -111,7 +112,7 @@ struct KitchenRecipeFollow: View {
         .task(id: deadline) {
             guard let end = deadline else { return }
             while !Task.isCancelled, deadline == end {
-                tick()
+                tick(allowPreparation: true)
                 if left == 0 { break }
                 try? await Task.sleep(for: .milliseconds(250))
             }
@@ -237,6 +238,7 @@ struct KitchenRecipeFollow: View {
                          ? "开启后先读当前步骤。看到「小厨在听」时连着说「小厨，下一步」。每句都带「小厨」，关闭语音除外。"
                          : "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。")
                     VStack(alignment: .leading, spacing: 10) {
+                        Text("刚才做到哪一步了？　下一步准备什么？")
                         Text("盐放多少？　鸡蛋什么时候放？")
                         Text("下一步怎么做？（只预读）")
                         Text("上一步　下一步　跳到第三步")
@@ -250,7 +252,7 @@ struct KitchenRecipeFollow: View {
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                     .foregroundStyle(palette.leafInk)
                     .background(palette.leafWash, in: RoundedRectangle(cornerRadius: 14))
-                    Text("朗读与语音控制可分别关闭。播放时暂停收音，切到后台或三分钟没有口令会关闭麦克风。")
+                    Text("计时满 30 秒，临近结束会提示下一步食材。关闭朗读后只显示备料提示。播放时暂停收音，切到后台或三分钟没有口令会关闭麦克风。")
                     Text("系统语音服务可能联网处理语音。ihomy 不保存口令。只想听做法，可以直接点「朗读步骤」。")
                         .font(.subheadline).foregroundStyle(palette.textSecondary)
                 }
@@ -494,6 +496,12 @@ struct KitchenRecipeFollow: View {
         answers.reset()
         switch command {
         case .ask: break
+        case .progress:
+            let remaining = deadline.map { kitchenStepTimeLeft($0, now: Date()) } ?? left
+            speech.say(KitchenPrompts.progress(steps, index: index, owner: timerIndex, left: remaining, running: deadline != nil))
+        case .prepare:
+            speech.say(KitchenPrompts.preparation(steps, after: index)
+                       ?? (index == steps.count - 1 ? "已经是最后一步" : "下一步没有单独列出食材"))
         case .next:
             if index == steps.count - 1 { speech.say("已经是最后一步") } else { move(1) }
         case .previous:
@@ -523,7 +531,7 @@ struct KitchenRecipeFollow: View {
             speech.stopMic()
             speech.say("麦克风已关闭")
         case .help:
-            speech.say(speech.noisy ? "可以问，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" : "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+            speech.say(speech.noisy ? "可以问，小厨刚才做到哪一步了，小厨下一步准备什么，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" : "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
         case .start, .pause, .resume, .cancel, .time, .acknowledge:
             let wasRunning = deadline != nil
             tick()
@@ -540,6 +548,7 @@ struct KitchenRecipeFollow: View {
         case .start(let seconds):
             timerIndex = index
             left = seconds ?? step.timer_seconds
+            prepLead = KitchenPrompts.preparationLead(left)
             deadline = Date().addingTimeInterval(Double(left))
         case .pause:
             tick()
@@ -547,6 +556,7 @@ struct KitchenRecipeFollow: View {
         case .resume:
             deadline = Date().addingTimeInterval(Double(left))
         case .cancel:
+            prepLead = 0
             timerIndex = nil
             deadline = nil
             left = 0
@@ -554,9 +564,17 @@ struct KitchenRecipeFollow: View {
         }
     }
 
-    private func tick() {
+    private func tick(allowPreparation: Bool = false) {
         guard let deadline else { return }
         left = kitchenStepTimeLeft(deadline, now: Date())
+        if allowPreparation, left >= 10, left <= prepLead, timerIndex == index, speech.canPrompt {
+            prepLead = 0
+            if let prep = KitchenPrompts.preparation(steps, after: index) {
+                let hint = "还剩\(KitchenPrompts.duration(left))，\(prep)"
+                speech.message(hint)
+                if speech.reading { speech.say(hint) }
+            }
+        }
         if left == 0 {
             self.deadline = nil
             showList = false

@@ -230,7 +230,11 @@ const mediaOnly = computed(() => {
   return Boolean((image_url || video_url) && !content.trim() && !ingredients.length && !audio_url && !failed.value)
 })
 const awake = ref(null)
-const { owner, left, running, finished, toggle, reset, tick } = useCookingTimer()
+const { owner, left, running, finished, toggle, reset, tick } = useCookingTimer((source, seconds) => {
+  if (source !== index.value) return false
+  const items = prompts.value.preparation(props.steps[source + 1])
+  return !items || speech.preparation(prompts.value.duration(seconds), items)
+})
 const help = ref(false)
 const english = computed(() => locale.value.startsWith('en'))
 const prompts = computed(() => cookingPrompts(t, english.value))
@@ -317,6 +321,14 @@ function handleCommand(command) {
   }
   lastIngredient = undefined
   switch (action) {
+    case 'progress':
+      tick()
+      return speech.say(prompts.value.progress(props.steps, index.value, owner.value, left.value, running.value))
+    case 'prepare': {
+      const next = props.steps[index.value + 1]
+      const items = prompts.value.preparation(next)
+      return speech.say(items ? v('prepareNext', { items }) : v(next ? 'noPrep' : 'last'))
+    }
     case 'next':
       return index.value === props.steps.length - 1 ? speech.say(v('last')) : move(1)
     case 'prev':

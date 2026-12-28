@@ -66,6 +66,7 @@ internal fun RecipeFollow(
     val answers = remember(index, speech.microphone) { RecipeAnswers() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), speech::permission)
     var checked by rememberSaveable { mutableStateOf(listOf<Int>()) }
+    var prepLead by rememberSaveable { mutableIntStateOf(0) }
     var timerOwner by rememberSaveable { mutableIntStateOf(-1) }
     var deadline by rememberSaveable { mutableLongStateOf(0L) }
     var left by rememberSaveable { mutableIntStateOf(0) }
@@ -109,6 +110,7 @@ internal fun RecipeFollow(
         when (action) {
             CookAction.START -> {
                 left = seconds
+                prepLead = preparationLead(seconds)
                 timerOwner = index
                 deadline = now + left * 1000L
             }
@@ -119,6 +121,7 @@ internal fun RecipeFollow(
             CookAction.RESUME -> deadline = now + left * 1000L
             CookAction.CANCEL -> {
                 deadline = 0
+                prepLead = 0
                 timerOwner = -1
                 left = 0
             }
@@ -128,6 +131,12 @@ internal fun RecipeFollow(
     fun handle(command: CookCommand) {
         if (command.action != CookAction.ASK) answers.reset()
         when (command.action) {
+            CookAction.PROGRESS -> {
+                val remaining = if (deadline > 0) stepTimeLeft(deadline, SystemClock.elapsedRealtime()) else left
+                speech.say(cookingProgress(steps, index, timerOwner, remaining, deadline > 0))
+            }
+            CookAction.PREPARE -> speech.say(nextPreparation(steps.getOrNull(index + 1))
+                ?: if (index == steps.lastIndex) "已经是最后一步" else "下一步没有单独列出食材")
             CookAction.ASK -> command.question?.let { speech.say(answers.answer(it, steps, index, ingredients)) }
             CookAction.NEXT -> if (index == steps.lastIndex) speech.say("已经是最后一步") else goTo(index + 1)
             CookAction.PREVIOUS -> if (index == 0) speech.say("已经是第一步") else goTo(index - 1)
@@ -157,7 +166,7 @@ internal fun RecipeFollow(
                 speech.stopMic()
                 speech.say("麦克风已关闭")
             }
-            CookAction.HELP -> speech.say(if (speech.noisy) "可以问，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" else "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+            CookAction.HELP -> speech.say(if (speech.noisy) "可以问，小厨刚才做到哪一步了，小厨下一步准备什么，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" else "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
             else -> {
                 if (deadline > 0) {
                     left = stepTimeLeft(deadline, SystemClock.elapsedRealtime())
@@ -202,6 +211,16 @@ internal fun RecipeFollow(
             if (left == 0) {
                 deadline = 0L
                 break
+            }
+            // 不打断正在说的话或媒体。暂停沿用同一计时的提醒状态。
+            if (left in 10..prepLead && timerOwner == index && speech.canPrompt) {
+                val prep = nextPreparation(steps.getOrNull(index + 1))
+                prepLead = 0
+                if (prep != null) {
+                    val hint = "还剩${spokenDuration(left)}，$prep"
+                    speech.message(hint)
+                    if (speech.reading) speech.say(hint)
+                }
             }
             delay(250)
         }
@@ -406,13 +425,13 @@ private fun SpeechHelp(speech: RecipeSpeech, dismiss: () -> Unit, enable: () -> 
                 else "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。", color = p.text, fontSize = 17.sp)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.leafWash).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                for (line in listOf("盐放多少？　鸡蛋什么时候放？", "下一步怎么做？（只预读）", "上一步　下一步　跳到第三步", "再读一遍　读用料　全部用料",
+                for (line in listOf("刚才做到哪一步了？　下一步准备什么？", "盐放多少？　鸡蛋什么时候放？", "下一步怎么做？（只预读）", "上一步　下一步　跳到第三步", "再读一遍　读用料　全部用料",
                     "播放原声　播放视频", "开始计时　计时三分钟　还剩多久", "暂停计时　继续计时　取消计时",
                     "停止朗读　继续朗读　关闭语音")) {
                     Text(line, color = p.leafInk, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 }
             }
-            Text("朗读与语音控制可分别关闭。播放时暂停收音，切到后台或三分钟没有口令会关闭麦克风。", color = p.text)
+            Text("计时满 30 秒，临近结束会提示下一步食材。关闭朗读后只显示备料提示。播放时暂停收音，切到后台或三分钟没有口令会关闭麦克风。", color = p.text)
             Text("系统语音服务可能联网处理语音。ihomy 不保存口令。只想听做法，可以直接点「朗读步骤」。", color = p.text2)
         }
     }
