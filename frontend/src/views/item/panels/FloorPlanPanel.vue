@@ -61,24 +61,50 @@
     </div>
   </PageToolbar>
 
-  <section v-if="focusedSearch" class="card search-summary" :class="{ 'showing-map': mapOpen }" aria-live="polite">
+  <section
+    v-if="focusedSearch"
+    class="card search-summary"
+    :class="{ 'showing-map': mapOpen && (!searched || mapped.length) && !searchBusy && !searchFailure }"
+    aria-live="polite"
+  >
     <strong
       >{{ $t('item.searchResults') }}<template v-if="searchResults.length"> · {{ searchResults.length }}</template></strong
     >
     <p v-if="!userStore.isLoggedIn">{{ $t('item.guestEmpty') }}</p>
-    <p v-else-if="searchBusy">{{ $t('common.loading') }}</p>
+    <p v-else-if="searchBusy">{{ $t(aiSearching ? 'item.aiSearching' : 'common.loading') }}</p>
     <p v-else-if="searchFailure">
       {{ $t('windowTools.searchFailed') }} <el-button text @click="onSearch">{{ $t('common.retry') }}</el-button>
     </p>
     <p v-else-if="!searchResults.length">{{ $t(searched ? 'item.noResults' : 'windowTools.query') }}</p>
-    <article v-for="it in searchResults" :key="it.id" :class="{ selected: searchMemory.selection === it.id }">
-      <strong>{{ it.name }}</strong>
-      <p>{{ [it.house_name, it.room_name, it.furniture_name, it.position].filter(Boolean).join(' › ') || $t('windowTools.noLocation') }}</p>
-      <el-button v-if="houses.some((h) => Number(h.id) === Number(it.house_id))" text @click="showMap(it)">{{
+    <span v-if="searchResults.length" class="fp-src-tag" :class="{ ai: searchSource === 'ai' }">{{
+      $t(searchSource === 'ai' ? 'item.aiFindTag' : 'item.keywordTag')
+    }}</span>
+    <el-select v-if="locations.length > 1" v-model="locationKey" class="result-filter" :aria-label="$t('windowTools.filterLocation')">
+      <el-option value="all" :label="$t('windowTools.allLocations')" />
+      <el-option v-for="group in locations" :key="group.key" :value="group.key" :label="group.label + ' · ' + group.count" />
+    </el-select>
+    <article v-for="it in visibleResults" :key="it.id" :class="{ selected: activeId === it.id }">
+      <img v-if="it.image_url" :src="it.image_url" loading="lazy" alt="" />
+      <div>
+        <strong>{{ it.name }}</strong>
+        <p>{{ locationText(it) }}</p>
+        <b v-if="it.position">{{ it.position }}</b>
+        <p v-if="activeId === it.id && missingMarker">{{ $t('windowTools.noMarker') }}</p>
+      </div>
+      <el-button v-if="canLocate(it)" text type="primary" :aria-label="$t('windowTools.onMap') + ' ' + it.name" @click="showMap(it)">{{
         $t('windowTools.onMap')
       }}</el-button>
     </article>
   </section>
+  <div v-if="mapOpen && activeItem" class="card map-current" aria-live="polite">
+    <el-button v-if="mapped.length > 1" circle :aria-label="$t('windowTools.prevItem')" @click="stepHit(-1)">‹</el-button>
+    <div>
+      <strong>{{ activeItem.name }} · {{ mapped.indexOf(activeItem) + 1 }} / {{ mapped.length }}</strong>
+      <div>{{ fullPath(activeItem) }}</div>
+      <small v-if="missingMarker">{{ $t('windowTools.noMarker') }}</small>
+    </div>
+    <el-button v-if="mapped.length > 1" circle :aria-label="$t('windowTools.nextItem')" @click="stepHit(1)">›</el-button>
+  </div>
   <!-- 户型图主视图 -->
   <div v-if="!listMode" class="fp-main" :class="{ 'search-map-preview': focusedSearch && !mapOpen }">
     <!-- 空态(游客:只提示登录,不给「+ 新建」入口,免得点进一个存不下的表单) -->
@@ -507,17 +533,18 @@
           v-for="it in searchResults"
           :key="it.id"
           class="fp-result"
-          :class="{ on: highlightItemIds.includes(it.id) }"
+          :class="{ on: activeId === it.id }"
           @click="locateItem(it)"
         >
           <img v-if="it.image_url" :src="it.image_url" class="fp-result-ava" :alt="it.name || ''" />
           <div class="fp-result-text">
             <span class="fp-result-name">{{ it.name }}</span>
-            <span class="fp-result-path">{{
-              [it.house_name, it.room_name, it.furniture_name, it.position].filter(Boolean).join(' / ')
-            }}</span>
+            <span class="fp-result-path">{{ fullPath(it) }}</span>
           </div>
         </div>
+      </div>
+      <div v-else-if="!focusedSearch && searchFailure" class="fp-results fp-search-hint">
+        {{ $t('windowTools.searchFailed') }} <el-button text @click="onSearch">{{ $t('common.retry') }}</el-button>
       </div>
       <!-- 关键词无命中 → AI 语义找物兜底(俗称/别名/自然语言) -->
       <div v-else-if="!focusedSearch && aiSearching" class="fp-results fp-search-hint">✨ {{ $t('item.aiSearching') }}</div>
@@ -544,6 +571,7 @@
 </template>
 
 <script setup>
+import { placePath, groupLocations, hasFloor } from '../itemLocation'
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { navigateBack } from '@/utils/appBack'
@@ -675,7 +703,31 @@ const setFurnNameInput = (el) => {
   furnNameInput = el
 }
 
-const highlightItemIds = computed(() => searchResults.value.map((it) => it.id))
+const locationKey = ref('all')
+const activeId = ref(null)
+const missingMarker = ref(false)
+const locationText = (it) => placePath(it) || t('windowTools.noLocation')
+const fullPath = (it) => [placePath(it), it.position].filter(Boolean).join(' › ') || t('windowTools.noLocation')
+const locations = computed(() => groupLocations(searchResults.value, t('windowTools.noLocation')))
+const visibleResults = computed(() => locations.value.find((g) => g.key === locationKey.value)?.items ?? searchResults.value)
+const canLocate = (it) => hasFloor(it) && houses.value.some((h) => Number(h.id) === Number(it.house_id))
+const mapped = computed(() => visibleResults.value.filter(canLocate))
+const activeItem = computed(() => mapped.value.find((it) => it.id === activeId.value))
+const stepHit = (delta) =>
+  showMap(mapped.value[(mapped.value.indexOf(activeItem.value) + delta + mapped.value.length) % mapped.value.length])
+const highlightItemIds = computed(() => (activeItem.value ? [activeId.value] : visibleResults.value.map((it) => it.id)))
+watch(
+  planKey,
+  () => {
+    activeId.value = null
+  },
+  { flush: 'sync' },
+)
+watch(locationKey, () => {
+  activeId.value = null
+  searchMemory.selection = null
+})
+
 const floorFurnitures = computed(() => floorPlan.value.furnitures)
 const libraryFurnitures = computed(() => furnitures.value.filter((f) => !f.roomId))
 // 家具当前所在房间名 / 存放物品数(侧栏家具列表展示)
@@ -1504,7 +1556,8 @@ const onGlueRooms = async ({ roomAId, roomBId }) => {
 const searched = ref(false)
 const searchSource = ref('') // 'keyword' | 'ai'
 const aiSearching = ref(false)
-const onSearch = async () => {
+const onSearch = () => runSearch(false)
+const runSearch = async (restoring) => {
   if (!userStore.isLoggedIn) return
   const query = searchKeyword.value.trim()
   if (!query) {
@@ -1512,7 +1565,12 @@ const onSearch = async () => {
     return
   }
   const seq = ++searchSeq
-  if (focusedSearch.value) searchMemory.submitted = query
+  if (focusedSearch.value) {
+    searchMemory.submitted = query
+    if (!restoring) searchMemory.selection = null
+  }
+  activeId.value = null
+  locationKey.value = 'all'
   searchResults.value = []
   searched.value = false
   searchBusy.value = true
@@ -1530,7 +1588,9 @@ const onSearch = async () => {
     }
     searchResults.value = rows
     searched.value = true
-    if (!focusedSearch.value && rows.length) {
+    if (mapOpen.value && !restoring && mapped.value.length) {
+      await showMap(mapped.value[0])
+    } else if (!focusedSearch.value && rows.length) {
       await autoSwitchToHits()
       if (seq === searchSeq) await focusFirstHit()
     }
@@ -1545,7 +1605,7 @@ const onSearch = async () => {
 const autoSwitchToHits = async () => {
   floorTouched.value = true
   // floor/house_id 先判非空再 Number(Number(null)=0 会被当成 0 楼层)
-  const hits = searchResults.value.filter((it) => it.house_id != null && it.floor != null && !Number.isNaN(Number(it.floor)))
+  const hits = mapped.value
   if (!hits.length) return
   const targetHouse = Number(hits[0].house_id)
   const floorsWithHits = [...new Set(hits.filter((it) => Number(it.house_id) === targetHouse).map((it) => Number(it.floor)))]
@@ -1571,7 +1631,11 @@ const focusFirstHit = async () => {
       Number(it.house_id) === Number(currentHouseId.value) &&
       Number(it.floor) === Number(currentFloor.value),
   )
-  if (hit) canvasRef.value?.focusItem(hit.id)
+  if (hit) focusHit(hit)
+}
+const focusHit = (it) => {
+  activeId.value = it.id
+  missingMarker.value = !canvasRef.value?.focusItem(it.id)
 }
 const clearSearch = () => {
   searchSeq++
@@ -1581,13 +1645,16 @@ const clearSearch = () => {
     searchMemory.selection = null
   }
   searchKeyword.value = ''
+  activeId.value = null
+  locationKey.value = 'all'
   searchResults.value = []
   searched.value = false
   searchSource.value = ''
 }
 const locateItem = async (it) => {
   floorTouched.value = true
-  if (it.house_id == null) return
+  if (!canLocate(it)) return
+  const seq = searchSeq
   if (currentHouseId.value !== Number(it.house_id)) {
     currentHouseId.value = Number(it.house_id)
   }
@@ -1596,7 +1663,7 @@ const locateItem = async (it) => {
   if (!(await loadFloorPlan())) return
   await nextTick() // 等 floorPlan.items 传入画布再定位,避免读到旧楼层数据
   // 放大居中到命中物品(物品无锚点时画布内回退家具/房间中心)
-  canvasRef.value?.focusItem(it.id)
+  if (seq === searchSeq) focusHit(it)
 }
 
 const showMap = async (item) => {
@@ -1879,7 +1946,7 @@ const onKeydown = (e) => {
 onMounted(() => {
   loadHouses().then(async () => {
     if (!alive || !focusedSearch.value || !searchMemory.submitted || searchMemory.query.trim() !== searchMemory.submitted) return
-    await onSearch()
+    await runSearch(true)
     const item = searchResults.value.find((row) => row.id === searchMemory.selection)
     if (alive && mapOpen.value && item && houses.value.some((h) => Number(h.id) === Number(item.house_id))) await locateItem(item)
   })
@@ -1927,23 +1994,86 @@ defineExpose({
   align-self: start;
   color: var(--color-text);
 }
-.search-summary article {
-  margin-top: 12px;
-  padding: 12px 0 2px;
+
+.result-filter {
+  margin-top: 14px;
+  width: 100%;
+}
+.search-summary article,
+.map-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
   border-top: 1px solid var(--color-border);
-}
-.search-summary p {
-  margin: 8px 0;
   overflow-wrap: anywhere;
-  color: var(--color-text-secondary);
 }
-.search-summary article.selected strong {
+.search-summary article:first-of-type {
+  margin-top: 14px;
+}
+.search-summary article > div,
+.map-current > div {
+  flex: 1;
+  min-width: 0;
+}
+.search-summary article img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.search-summary p,
+.map-current {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+  margin: 5px 0;
+}
+.search-summary article.selected strong,
+.search-summary article b,
+.map-current strong {
   color: var(--color-brand);
 }
-.search-summary .el-button {
-  padding-left: 0;
+.search-summary article b {
+  font-size: 13px;
+}
+.search-summary article.selected {
+  background: rgba(var(--color-brand-rgb), 0.07);
+  border-radius: 10px;
+  padding-inline: 8px;
+}
+.search-summary article .el-button {
+  padding: 4px;
+  white-space: normal;
+  max-width: 76px;
+  height: auto;
+  min-height: 40px;
+}
+.map-current {
+  padding: 10px 12px;
+  grid-column: 1/-1;
+}
+.map-current .el-button {
+  font-size: 22px;
+  width: 40px;
+  height: 40px;
+}
+@media (min-width: 900px) {
+  .map-current {
+    display: none;
+  }
 }
 @media (max-width: 899px) {
+  .search-summary {
+    width: 100%;
+    min-height: 0;
+    overflow: auto;
+  }
+  .map-current {
+    max-height: 30dvh;
+    overflow: auto;
+    flex-shrink: 0;
+  }
   .search-map-preview,
   .search-summary.showing-map {
     display: none !important;
@@ -1957,6 +2087,7 @@ defineExpose({
     display: none;
   }
   .search-summary {
+    min-width: 0;
     max-height: 65dvh;
     overflow: auto;
   }

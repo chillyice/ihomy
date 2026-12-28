@@ -954,18 +954,18 @@ const focusItem = (id) => {
   const it = absItems.value.find((x) => x.id === id)
   if (it && !(it.ax === 0 && it.ay === 0)) {
     focusPoint(it.ax, it.ay)
-    return
+    return true
   }
   const item = props.items.find((x) => x.id === id)
   const f = item && item.furnitureId != null ? placedFurnitures.value.find((x) => x.id === item.furnitureId) : null
   if (f) {
     focusPoint(f.x + f.w / 2, f.y + f.h / 2)
-    return
+    return true
   }
   const r = item && item.roomId != null ? roomsLocal.value.find((x) => x.id === item.roomId) : null
   if (r && r.poly.length >= 3) {
     focusPoint(r.cx, r.cy)
-    return
+    return true
   }
   scheduleFit()
 }
