@@ -85,7 +85,7 @@ struct KitchenHomeView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "takeoutbag.and.cup.and.straw")
-                    Text("素材")
+                    Text("食材")
                 }
             }
             .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))

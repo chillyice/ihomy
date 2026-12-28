@@ -33,13 +33,13 @@ for mode in dawn dusk; do
     done
     continue
   fi
-  test "${#screenshots[@]}" -eq 104
+  test "${#screenshots[@]}" -eq 105
   marker="$container/Library/Caches/ihomy-layout-check/$device-$mode-vault.json"
   # 只输出固定状态，不允许附带任何列表、条目名称、URL 或用户数据。
   [[ "$(cat "$marker")" == '{"protected":true,"checked":true}' ]]
   printf '%s' '{"protected":true,"checked":true}' > "$target/$device-$mode-vault.json"
   for page in login register join forgot reset privacy agreement home diary blog chat tools loan tools-color tools-unit settings plan book \
-      health-detail book-loan library-reader cinema-item album-shared health-shared storage-callback app kada wallpaper bit-pouch-tools; do
+      kitchen-ingredients recipe-follow health-detail book-loan library-reader cinema-item album-shared health-shared storage-callback app kada wallpaper bit-pouch-tools; do
     test -s "$target/$device-$mode-$page.png"
   done
 done
