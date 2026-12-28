@@ -23,6 +23,13 @@ export function useRecipeSpeech(language, voice, onCommand) {
 
   let hearing = false
 
+  function dishDue(text) {
+    if (disposed || document.hidden || blocked || hearing || speaking.value || notice.value) return false
+    message('otherDish', { text })
+    if (reading.value || microphone.value) say(text)
+    return true
+  }
+
   function preparation(time, items) {
     if (disposed || document.hidden || blocked || hearing || speaking.value || notice.value) return false
     message('prepareSoon', { time, items })
@@ -381,6 +388,7 @@ export function useRecipeSpeech(language, voice, onCommand) {
     speaking,
     notice,
     preparation,
+    dishDue,
     startMic,
     stopMic,
     say,

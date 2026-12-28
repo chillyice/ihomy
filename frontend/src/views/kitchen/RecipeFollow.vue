@@ -148,7 +148,7 @@
               type="button"
               class="start-clock"
               :aria-label="t('kitchen.guide.startTimer') + ' ' + clockText(step.timer_seconds)"
-              @click="toggle(index, step.timer_seconds)"
+              @click="startDishTimer"
             >
               <el-icon><Timer /></el-icon>{{ clockText(step.timer_seconds) }}
             </button>
@@ -196,6 +196,7 @@ import {
 } from '@element-plus/icons-vue'
 import { assetUrl } from '@/utils/assetUrl'
 import { clockText } from './recipeSteps'
+import { dishList, dishLabel, tDish, requestDishAlerts } from './dishTasks'
 import { useCookingTimer } from './useCookingTimer'
 import { cookingPrompts } from './recipeCommands'
 import { useRecipeSpeech } from './useRecipeSpeech'
@@ -204,6 +205,7 @@ import RecipeStepVideo from './RecipeStepVideo.vue'
 
 const props = defineProps({
   name: { type: String, required: true },
+  recipeId: { type: String, required: true },
   steps: { type: Array, required: true },
   ingredients: { type: Array, required: true },
   equipment: { type: Array, required: true },
@@ -333,6 +335,13 @@ function handleCommand(command) {
   }
   lastIngredient = undefined
   switch (action) {
+    case 'dishes': {
+      const now = Date.now()
+      const items = dishList(now)
+        .slice(0, 3)
+        .map((row) => dishLabel(row, now, prompts.value.duration))
+      return speech.say(items.join(english.value ? '. ' : '。') || tDish('noDishes'))
+    }
     case 'progress':
       tick()
       return speech.say(prompts.value.progress(props.steps, index.value, owner.value, left.value, running.value))
@@ -399,7 +408,7 @@ watch(finished, (done) => {
     showPrep.value = false
     confirmExit.value = false
     solo()
-    if (reading.value || microphone.value) speech.say(v('done', { n: owner.value + 1 }))
+    if (reading.value || microphone.value) speech.say(tDish('dishDone', { name: props.name, n: owner.value + 1 }))
   }
 })
 function move(delta) {
@@ -464,7 +473,22 @@ onBeforeRouteLeave(() => {
   close()
   return false
 })
+function startDishTimer() {
+  toggle(index.value, step.value.timer_seconds)
+  requestDishAlerts()
+}
+const announced = new Set()
+let dishTick
+function checkDishes() {
+  if (document.hidden) return
+  const now = Date.now()
+  const row = dishList(now).find(
+    (r) => r.id !== props.recipeId && r.end <= now && r.end >= now - 60000 && !announced.has(r.id + ':' + r.end),
+  )
+  if (row && speech.dishDue(dishLabel(row, now))) announced.add(row.id + ':' + row.end)
+}
 onMounted(() => {
+  dishTick = setInterval(checkDishes, 1000)
   oldOverflow = document.body.style.overflow
   document.body.style.overflow = 'hidden'
   dialog.value.showModal()
@@ -474,6 +498,7 @@ onMounted(() => {
   wake()
 })
 onBeforeUnmount(() => {
+  clearInterval(dishTick)
   releaseShell?.()
   disposed = true
   solo()

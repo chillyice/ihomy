@@ -80,7 +80,7 @@ private fun timerAlarmIntent(context: Context): PendingIntent {
     )
 }
 
-private fun ensureTimerChannel(context: Context) {
+internal fun ensureTimerChannel(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(TIMER_CHANNEL_ID) == null) {
         val channel = NotificationChannel(
@@ -105,8 +105,11 @@ internal fun cancelKitchenTimer(context: Context) {
 internal fun scheduleKitchenTimer(context: Context, endAt: Long) {
     cancelKitchenTimer(context)
     if (endAt <= 0L) return
+    scheduleTimerAlarm(context, endAt, timerAlarmIntent(context))
+}
+
+internal fun scheduleTimerAlarm(context: Context, endAt: Long, pending: PendingIntent) {
     val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
-    val pending = timerAlarmIntent(context)
     val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
     runCatching {
         if (exactAllowed) {
@@ -119,7 +122,7 @@ internal fun scheduleKitchenTimer(context: Context, endAt: Long) {
     }
 }
 
-private fun showKitchenTimerNotification(context: Context) {
+internal fun showKitchenTimerNotification(context: Context, text: String = "厨房计时已到", tag: String? = null) {
     ensureTimerChannel(context)
     // 应用在前台时由页面负责 Toast + 震动,这里仍先挂通知以覆盖后台/锁屏场景
     val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
@@ -134,13 +137,16 @@ private fun showKitchenTimerNotification(context: Context) {
     val notification = NotificationCompat.Builder(context, TIMER_CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_stat_timer)
         .setContentTitle("ihomy")
-        .setContentText("厨房计时已到")
+        .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setAutoCancel(true)
         .setContentIntent(contentIntent)
         .build()
     runCatching {
-        NotificationManagerCompat.from(context).notify(TIMER_NOTIFICATION_ID, notification)
+        val manager = NotificationManagerCompat.from(context)
+        if (tag == null) manager.notify(TIMER_NOTIFICATION_ID, notification) else manager.notify(tag, 1, notification)
     }
     runCatching {
         val vibrator = context.getSystemService(Vibrator::class.java)
@@ -151,6 +157,7 @@ private fun showKitchenTimerNotification(context: Context) {
 /** 厨房计时到点:仅当 SharedPreferences 里的 owner/end 仍匹配(未被取消或改期)时才提醒。 */
 class KitchenTimerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        if (intent != null && intent.action == DishTimers.ACTION) return DishTimers.deliver(context, intent)
         val prefs = context.getSharedPreferences(TIMER_PREFS, Context.MODE_PRIVATE)
         val owner = prefs.getString(KEY_OWNER, "").orEmpty()
         val end = prefs.getLong(KEY_END, 0L)

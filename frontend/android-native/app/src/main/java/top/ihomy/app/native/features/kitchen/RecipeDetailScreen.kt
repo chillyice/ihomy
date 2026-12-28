@@ -148,6 +148,7 @@ fun RecipeDetailScreen(
         onDispose { lifecycle.removeObserver(observer) }
     }
     fun begin(target: FollowStart) {
+        history?.registerTimer()
         following = target.copy(restored = saved)
     }
     fun persist(value: CookingState) {
@@ -164,7 +165,7 @@ fun RecipeDetailScreen(
     )
     val start = following
     if (start != null && current != null && start.index in steps.indices) {
-        RecipeFollow(current.name, steps, ingredients, equipment, start, onSave = ::persist, onDismiss = { following = null })
+        RecipeFollow(current.id, current.name, steps, ingredients, equipment, start, onSave = ::persist, onDismiss = { following = null })
     }
     EpScaffold(
         title = "菜谱详情",

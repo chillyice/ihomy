@@ -129,6 +129,12 @@ export function cookCommand(transcript) {
   }
   const prompt = text.replace(/^问|(?:呢|呀|啊)$/g, '')
   if (
+    /^(?:哪(?:个|道|些)菜(?:快好|快到时间|该处理|好|到时间)了?|(?:现在)?(?:有哪些菜在计时|所有计时|查看计时|几个菜在计时)|which dish is (?:ready|next|almost ready)|list timers|show timers)$/.test(
+      prompt,
+    )
+  )
+    return { action: 'dishes' }
+  if (
     /^(?:(?:我)?(?:刚才|刚刚|现在|目前)?(?:我)?(?:已经)?(?:做到|到|做到了|到了)(?:哪|哪儿|哪里|哪步|哪一步|第几步)(?:了|啦)?|(?:我)?(?:现在|目前)(?:是|在)?(?:第几步|哪一步)(?:了)?|(?:当前|现在的|刚才的)?进度(?:怎么样了)?)$/.test(
       prompt,
     ) ||

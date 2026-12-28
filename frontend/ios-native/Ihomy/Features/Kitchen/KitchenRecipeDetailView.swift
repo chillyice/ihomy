@@ -115,7 +115,8 @@ struct KitchenRecipeDetailView: View {
         }
         .fullScreenCover(item: $guide) { start in
             if let recipe, !steps.isEmpty {
-                KitchenRecipeFollow(name: recipe.name, steps: steps, ingredients: ingredients, equipment: equipment, start: start, onSave: persist)
+                KitchenRecipeFollow(recipeId: recipe.id, scope: KitchenDishTasks.scope(env), name: recipe.name, steps: steps, ingredients: ingredients, equipment: equipment, start: start, onSave: persist)
+                    .onAppear { history?.registerTimer() }
             }
         }
         .confirmationDialog("确定删除这道菜谱吗？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {

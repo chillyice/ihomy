@@ -45,6 +45,17 @@ final class KitchenRecipeVoiceTests: XCTestCase {
         XCTAssertNil(filter.accept("小厨下一步", noisy: true, confidence: nil, now: 0, alternatives: ["小厨不要下一步"]))
     }
 
+    func testDishTimers() {
+        let now: Int64 = 1800000000000
+        let paused = KitchenDish(id: 1, name: "汤", step: 0, end: 0, left: 30, at: now)
+        let due = KitchenDish(id: 2, name: "虾", step: 1, end: now, left: 0, at: now)
+        let next = KitchenDish(id: 3, name: "饭", step: 2, end: now + 20000, left: 0, at: now)
+        XCTAssertEqual(KitchenDish.ordered([paused, next, due], now: now), [due, next, paused])
+        XCTAssertTrue(due.label(now).contains("虾，第2步，时间到"))
+        XCTAssertEqual(KitchenCookCommand.parse("哪个菜快好了"), .dishes)
+        XCTAssertNil(KitchenCookCommand.parse("不要问哪个菜快好了"))
+    }
+
     func testProgressAndPreparation() {
         for text in ["我刚才做到哪一步了", "刚才我做到哪了", "做到哪儿了", "现在第几步了", "我做到哪里了"] {
             var filter = KitchenCommandFilter()

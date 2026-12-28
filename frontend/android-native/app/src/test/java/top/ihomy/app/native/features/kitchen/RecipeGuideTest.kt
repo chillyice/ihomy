@@ -7,6 +7,19 @@ import top.ihomy.app.nativeclient.core.net.ApiEnvelopeParser
 
 class RecipeGuideTest {
     @Test
+    fun dishesKeepTheirOwnDeadlinesAndPausedTasksComeLast() {
+        val now = 1800000000000L
+        val due = DishTask(1, "汤", 0, now, 0, now)
+        val later = DishTask(2, "饭", 1, now + 60000, 0, now)
+        val paused = DishTask(3, "虾", 2, 0, 15, now)
+        assertEquals(listOf(due, later, paused), orderedDishes(listOf(paused, later, due), now))
+        assertTrue(due.label(now).contains("汤，第1步，时间到"))
+        assertEquals(15, paused.remaining(now + 60000))
+        assertEquals(CookAction.DISHES, cookCommand("哪个菜快好了")?.action)
+        assertNull(cookCommand("不要问哪个菜快好了"))
+    }
+
+    @Test
     fun restoresTheSameStepChecksAndTimerAcrossDevices() {
         assertEquals("1013807329", cookingRevision("[]", "[]", "[]"))
         assertNotEquals(cookingRevision("", "", "盐"), cookingRevision("", "", "糖"))

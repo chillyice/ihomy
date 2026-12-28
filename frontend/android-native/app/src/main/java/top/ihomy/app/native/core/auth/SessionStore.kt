@@ -332,7 +332,10 @@ class SessionStore(
     }
 
     // Keep an incoming share across a first sign-in, never across an account or household switch.
+    internal var onAccountLeaving: (() -> Unit)? = null
+
     private fun discardPreviousShare() {
+        if (user != null) onAccountLeaving?.invoke()
         if (user != null) ShareIntake.peek()?.let { ShareIntake.clearIfCurrent(it.receivedAt) }
     }
 

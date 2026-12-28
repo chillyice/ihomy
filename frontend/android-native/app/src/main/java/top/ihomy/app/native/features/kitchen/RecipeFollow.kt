@@ -45,6 +45,7 @@ internal data class FollowStart(val index: Int, val play: String = "", val resto
 
 @Composable
 internal fun RecipeFollow(
+    recipeId: Long,
     name: String,
     steps: List<RecipeStep>,
     ingredients: List<RecipeIngredient>,
@@ -64,6 +65,11 @@ internal fun RecipeFollow(
     var help by remember { mutableStateOf(false) }
     var explained by remember { mutableStateOf(false) }
     val speech = rememberRecipeSpeech()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val env = top.ihomy.app.nativeclient.LocalEnvironment.current
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (!allowed) speech.message("通知未开启，锁屏时可能收不到提醒")
+    }
     val answers = remember(index, speech.microphone) { RecipeAnswers() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), speech::permission)
     val initial = remember { start.restored ?: CookingState() }
@@ -140,6 +146,11 @@ internal fun RecipeFollow(
     fun handle(command: CookCommand) {
         if (command.action != CookAction.ASK) answers.reset()
         when (command.action) {
+            CookAction.DISHES -> {
+                val now = System.currentTimeMillis()
+                val tasks = DishTimers.list(context, env, now)
+                speech.say(tasks.take(3).joinToString("。") { it.label(now, true) }.ifEmpty { "没有菜品在计时" })
+            }
             CookAction.PROGRESS -> {
                 val remaining = if (deadline > 0) stepTimeLeft(deadline, SystemClock.elapsedRealtime()) else left
                 speech.say(cookingProgress(steps, index, timerOwner, remaining, deadline > 0))
@@ -175,7 +186,7 @@ internal fun RecipeFollow(
                 speech.stopMic()
                 speech.say("麦克风已关闭")
             }
-            CookAction.HELP -> speech.say(if (speech.noisy) "可以问，小厨刚才做到哪一步了，小厨下一步准备什么，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" else "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+            CookAction.HELP -> speech.say(if (speech.noisy) "可以问，小厨哪个菜快好了，小厨刚才做到哪一步了，小厨下一步准备什么，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" else "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
             else -> {
                 if (deadline > 0) {
                     left = stepTimeLeft(deadline, SystemClock.elapsedRealtime())
@@ -226,6 +237,27 @@ internal fun RecipeFollow(
         }
         goTo(index + by)
     }
+    LaunchedEffect(wallEnd) {
+        if (wallEnd > System.currentTimeMillis() && android.os.Build.VERSION.SDK_INT >= 33 &&
+            !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    LaunchedEffect(recipeId) {
+        val announced = mutableSetOf<Pair<Long, Long>>()
+        while (true) {
+            delay(1000)
+            if (!speech.canPrompt) continue
+            val now = System.currentTimeMillis()
+            val due = DishTimers.list(context, env, now).firstOrNull {
+                it.id != recipeId && it.end in (now - 60000)..now && (it.id to it.end) !in announced
+            } ?: continue
+            announced.add(due.id to due.end)
+            val hint = due.label(now)
+            speech.message(hint)
+            if (speech.reading || speech.microphone) speech.say(hint)
+        }
+    }
     LaunchedEffect(deadline) {
         while (deadline > 0) {
             left = stepTimeLeft(deadline, SystemClock.elapsedRealtime())
@@ -253,7 +285,7 @@ internal fun RecipeFollow(
         exit = false
         help = false
         play("")
-        if (speech.microphone || speech.reading) speech.say("第${timerOwner + 1}步，时间到")
+        if (speech.microphone || speech.reading) speech.say("$name，第${timerOwner + 1}步，时间到")
         val sound = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull()
         try {
             sound?.startTone(ToneGenerator.TONE_PROP_BEEP2, 650)

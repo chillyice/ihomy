@@ -6,6 +6,7 @@
       <RecipeFollow
         v-if="following !== null && steps.length"
         :name="recipe.name"
+        :recipe-id="String(recipe.id)"
         :steps="steps"
         :start="following"
         :restored="restored"
@@ -164,6 +165,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Bowl, User, Edit, Delete, Goods, Box, Cpu, List, Timer, VideoPlay } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
+import { trackDish } from './dishTasks'
 import { createCookingHistory, clearedCooking, cookingRevision } from './recipeProgress'
 import { kitchenApi, userPrefApi } from '@/api'
 import { dictText } from '@/utils/dict'
@@ -201,11 +203,15 @@ async function refreshProgress() {
   }
   readProgress()
   await store.sync()
-  if (store === historyStore && following.value === null) readProgress()
+  if (store === historyStore && following.value === null) {
+    readProgress()
+    trackDish(recipe.value, saved.value)
+  }
 }
 function persist(state) {
   historyStore?.save(state)
   readProgress()
+  trackDish(recipe.value, state)
 }
 function finish() {
   persist(clearedCooking)
@@ -227,6 +233,7 @@ async function restart() {
 }
 function follow(index) {
   restored.value = saved.value
+  trackDish(recipe.value, saved.value)
   solo()
   following.value = index
 }

@@ -18,7 +18,9 @@ import java.util.concurrent.TimeUnit
 class AppEnvironment(app: Application) {
     val http: HttpClient = HttpClient(AppConfig.apiBase)
     val sessionStorage = KeystoreSessionStorage(app)
-    val session = SessionStore(http, sessionStorage)
+    val session = SessionStore(http, sessionStorage).apply {
+        onAccountLeaving = { top.ihomy.app.nativeclient.features.kitchen.DishTimers.clear(app) }
+    }
     val api = ApiClient(http, session)
     val themeStore: ThemeStore = ThemeStore.from(app)
     internal val warmBackground = WarmBackgroundState()

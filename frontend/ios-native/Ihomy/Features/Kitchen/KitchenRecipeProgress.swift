@@ -55,6 +55,8 @@ struct CookingEntry: Codable, Equatable {
 final class KitchenCookingHistory {
     private static var pending: Task<Void, Never>?
     private let preference = "kitchen.follow.v1"
+    private let recipeId: Int64
+    private let recipeName: String
     private let env: AppEnvironment
     private let generation: Int
     private let uid: Int64?
@@ -68,6 +70,8 @@ final class KitchenCookingHistory {
 
     init(_ env: AppEnvironment, recipe: KitchenRecipeDetail) {
         self.env = env
+        recipeId = recipe.id
+        recipeName = recipe.name
         generation = env.session.sessionGeneration
         uid = env.session.isLoggedIn ? env.session.user?.id : nil
         local = "\(AppConfig.serverOrigin.absoluteString):\(preference):\(uid.map(String.init) ?? "guest")"
@@ -92,12 +96,19 @@ final class KitchenCookingHistory {
         return state
     }
 
+    func registerTimer() {
+        guard current else { return }
+        let row = rows().first { $0.key == key && $0.rev == rev }
+        KitchenDishTasks.update(KitchenDishTasks.scope(env), id: recipeId, name: recipeName, row: row)
+    }
+
     func save(_ state: CookingState) {
         guard current else { return }
         let old = rows()
         let at = max(now, (old.first { $0.key == key }?.at ?? 0) + 1)
         let entry = CookingEntry(key: key, rev: rev, at: at, state: state)
         write(CookingEntry.merge([entry] + old, now: now))
+        registerTimer()
         if uid != nil {
             Task {
                 try? await Task.sleep(for: .milliseconds(240))
@@ -114,7 +125,9 @@ final class KitchenCookingHistory {
             guard current, let prefs: [String: String] = try? await env.api.get("/user-pref"), current else { return }
             let remote = CookingEntry.decode(prefs[preference])
             let combined = CookingEntry.merge(remote + rows(), now: now)
-            if let raw = write(combined), combined != remote {
+            let encoded = write(combined)
+            registerTimer()
+            if let raw = encoded, combined != remote {
                 try? await env.api.putVoid("/user-pref", body: ["key": preference, "value": raw])
             }
         }

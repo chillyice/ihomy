@@ -116,6 +116,14 @@ async function boot() {
   // (同样加超时兜底:chunk 取不下来也要能挂载,回落中文文案)
   const mount = () => {
     app.mount('#app')
+    // 页面重载后仅为有跟做计时的设备恢复提醒。
+    try {
+      if (localStorage.getItem('ihomy:kitchen:dishes')) {
+        import('./views/kitchen/dishTasks').then(({ installDishes }) => installDishes()).catch(() => {})
+      }
+    } catch {
+      /* 隐私模式 */
+    }
     // 常开页面(壁纸大屏/桌面壁纸)不会自己发现部署:SW 就绪后、回到前台、每半小时各要一次新清单,
     // 否则预缓存里的旧 index.html 会一直指向已删除的 chunk(自愈见 utils/chunkHeal.js)
     if (!isHostedPage && window === window.top) watchServiceWorkerUpdates({ sw: navigator.serviceWorker, doc: document })

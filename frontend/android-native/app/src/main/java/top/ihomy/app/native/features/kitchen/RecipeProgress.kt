@@ -55,6 +55,9 @@ internal object CookingHistory {
     }.sortedWith(compareByDescending<CookingEntry> { it.at }.thenBy { it.key }).distinctBy { it.key }.take(12)
 
     class Store(context: Context, private val env: AppEnvironment, recipe: RecipeDetail) {
+        private val app = context.applicationContext
+        private val id = recipe.id
+        private val name = recipe.name
         private val prefs = context.applicationContext.getSharedPreferences("kitchen_progress", Context.MODE_PRIVATE)
         private val generation = env.session.sessionGeneration
         private val user = env.session.currentUserSnapshot()
@@ -71,12 +74,17 @@ internal object CookingHistory {
         fun read(steps: Int, items: Int) = rows().firstOrNull { it.key == key && it.rev == rev }
             ?.state?.takeIf { it.fits(steps, items) }
 
+        fun registerTimer() {
+            if (current()) DishTimers.update(app, env, id, name, rows().firstOrNull { it.key == key && it.rev == rev })
+        }
+
         fun save(state: CookingState) {
             if (!current()) return
             val old = rows()
             val now = System.currentTimeMillis()
             val at = maxOf(now, (old.firstOrNull { it.key == key }?.at ?: 0L) + 1)
             write(merge(listOf(CookingEntry(key, rev, at, state)) + old, now))
+            registerTimer()
             if (uid != null) env.scope.launch {
                 delay(240)
                 if (rows().firstOrNull { it.key == key }?.at == at) sync()
@@ -93,6 +101,7 @@ internal object CookingHistory {
                     val remote = decode(raw)
                     val combined = merge(remote + rows(), System.currentTimeMillis())
                     write(combined)
+                    registerTimer()
                     if (combined != remote) env.api.put<Unit, Map<String, String>>("/user-pref",
                         mapOf("key" to KEY, "value" to format.encodeToString(combined)))
                 } catch (e: CancellationException) {

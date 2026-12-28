@@ -19,6 +19,8 @@ struct KitchenRecipeFollow: View {
     let steps: [KitchenRecipeStep]
     let ingredients: [KitchenRecipeIngredient]
     let equipment: [KitchenRecipeEquipment]
+    private let recipeId: Int64
+    private let dishScope: String
     private let onSave: (CookingState) -> Void
     private let restoredStep: Int?
     @State private var index: Int
@@ -43,7 +45,7 @@ struct KitchenRecipeFollow: View {
     @State private var deadline: Date?
     @State private var left = 0
 
-    init(name: String, steps: [KitchenRecipeStep], ingredients: [KitchenRecipeIngredient],
+    init(recipeId: Int64, scope: String, name: String, steps: [KitchenRecipeStep], ingredients: [KitchenRecipeIngredient],
          equipment: [KitchenRecipeEquipment], start: KitchenGuideStart, onSave: @escaping (CookingState) -> Void) {
         self.onSave = onSave
         restoredStep = start.restored?.step
@@ -56,6 +58,8 @@ struct KitchenRecipeFollow: View {
             _left = State(initialValue: seconds)
             _deadline = State(initialValue: state.end > 0 && seconds > 0 ? end : nil)
         }
+        self.recipeId = recipeId
+        dishScope = scope
         self.name = name
         self.steps = steps
         self.ingredients = ingredients
@@ -134,6 +138,20 @@ struct KitchenRecipeFollow: View {
             env.layout.releaseRecipeShell(layoutOwner)
             if let originalIdle { UIApplication.shared.isIdleTimerDisabled = originalIdle }
             originalIdle = nil
+        }
+        .task {
+            var announced = Set<String>()
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard phase == .active, speech.canPrompt else { continue }
+                let now = KitchenDishTasks.now
+                guard let due = KitchenDishTasks.list(dishScope, now: now).first(where: {
+                    $0.id != recipeId && (now - 60000...now).contains($0.end) && !announced.contains($0.notificationID)
+                }) else { continue }
+                announced.insert(due.notificationID)
+                speech.message(due.label(now))
+                if speech.reading || speech.microphone { speech.say(due.label(now)) }
+            }
         }
         .task(id: deadline) {
             guard let end = deadline else { return }
@@ -522,6 +540,10 @@ struct KitchenRecipeFollow: View {
         answers.reset()
         switch command {
         case .ask: break
+        case .dishes:
+            let now = KitchenDishTasks.now
+            let rows = KitchenDishTasks.list(dishScope, now: now)
+            speech.say(rows.isEmpty ? "没有菜品在计时" : rows.prefix(3).map { $0.label(now, spoken: true) }.joined(separator: "。"))
         case .progress:
             let remaining = deadline.map { kitchenStepTimeLeft($0, now: Date()) } ?? left
             speech.say(KitchenPrompts.progress(steps, index: index, owner: timerIndex, left: remaining, running: deadline != nil))
@@ -557,7 +579,7 @@ struct KitchenRecipeFollow: View {
             speech.stopMic()
             speech.say("麦克风已关闭")
         case .help:
-            speech.say(speech.noisy ? "可以问，小厨刚才做到哪一步了，小厨下一步准备什么，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" : "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+            speech.say(speech.noisy ? "可以问，小厨哪个菜快好了，小厨刚才做到哪一步了，小厨下一步准备什么，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" : "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
         case .start, .pause, .resume, .cancel, .time, .acknowledge:
             let wasRunning = deadline != nil
             tick()
@@ -611,7 +633,7 @@ struct KitchenRecipeFollow: View {
             play(nil)
             AudioServicesPlayAlertSound(1005)
             if let timerIndex, speech.reading || speech.microphone {
-                speech.say("第\(timerIndex + 1)步，时间到")
+                speech.say("\(name)，第\(timerIndex + 1)步，时间到")
             }
         }
     }

@@ -2,6 +2,7 @@
   <div class="page">
     <Breadcrumb :items="[{ label: $t('kitchen.title') }]" />
 
+    <DishTaskList />
     <KitchenTimer v-if="isNativeApp() && userStore.isLoggedIn" />
     <PageToolbar>
       <div class="tb-left">
@@ -74,6 +75,7 @@
 
 <script setup>
 import { defineAsyncComponent } from 'vue'
+import DishTaskList from './DishTaskList.vue'
 import { isNativeApp } from '@/utils/platform'
 const KitchenTimer = defineAsyncComponent(() => import('./KitchenTimer.vue'))
 import { ref, onMounted } from 'vue'

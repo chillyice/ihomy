@@ -202,6 +202,7 @@ final class SessionStore {
             let changed = familyScopeKey != oldScope || mustChangePassword
             if changed {
                 invalidatePendingRequests()
+                KitchenDishTasks.reset()
                 LocalSchedules.shared.reset()
             }
             state = mustChangePassword ? .mustChangePassword : .authenticated
@@ -234,7 +235,10 @@ final class SessionStore {
         if let newUser = response.user {
             user = newUser
         }
-        if familyScopeKey != oldScope || mustChangePassword { LocalSchedules.shared.reset() }
+        if familyScopeKey != oldScope || mustChangePassword {
+            KitchenDishTasks.reset()
+            LocalSchedules.shared.reset()
+        }
         persistSession()
         state = (user?.mustChangePassword == true) ? .mustChangePassword : .authenticated
     }
@@ -268,6 +272,7 @@ final class SessionStore {
         storage.delete()
         state = .loggedOut
         LocalSchedules.shared.reset()
+        KitchenDishTasks.reset()
         WidgetCredentials.clear()
     }
 

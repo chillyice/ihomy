@@ -86,6 +86,7 @@ fun KitchenScreen(
         onBack = onBack,
         onRefresh = { refreshKey++ },
     ) {
+        DishTaskList(onOpenRecipe)
         if (loggedIn) {
             KitchenTimerCard()
         }
