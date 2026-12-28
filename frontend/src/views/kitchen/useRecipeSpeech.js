@@ -17,6 +17,8 @@ export function useRecipeSpeech(language, voice, onCommand) {
   let disposed = false
   let blocked = false
   let intro = false
+  const trial = ref(null)
+  let roundTimeout
   let rapidEnds = 0
 
   function message(key) {
@@ -43,6 +45,9 @@ export function useRecipeSpeech(language, voice, onCommand) {
 
   function stopMic(reason) {
     microphone.value = false
+    clearTimeout(roundTimeout)
+    roundTimeout = undefined
+    if (trial.value?.round !== 4) trial.value = null
     intro = false
     clearTimeout(idle)
     dropEngine()
@@ -113,17 +118,20 @@ export function useRecipeSpeech(language, voice, onCommand) {
     const same = (other) => command.action === other.action && command.value === other.value
     // 备选只能印证称呼，禁止用次选替换主结果的意思或计时数字。
     const others = []
+    let veto = false
     for (let i = 1; i < 3; i++) {
       const candidate = result[i]?.transcript
       if (!candidate || candidate.length > 80 || !prefix.test(candidate)) continue
-      const other = cookCommand(candidate.replace(prefix, ''))
+      const candidateBody = candidate.replace(prefix, '')
+      if (/^(?:不|don't\b|do not\b)/i.test(candidateBody)) veto = true
+      const other = cookCommand(candidateBody)
       if (other) others.push(other)
     }
     if (!addressed && !others.some(same)) return
     const now = performance.now()
     if (lastAction && same(lastAction) && now - acceptedAt < 1800) return
     const confidence = result[0].confidence
-    if ((confidence > 0 && confidence < 0.55) || others.some((other) => !same(other))) {
+    if ((confidence > 0 && confidence < 0.55) || veto || others.some((other) => !same(other))) {
       if (now - lastRetry >= 8000) {
         lastRetry = now
         message('retryCommand')
@@ -167,7 +175,12 @@ export function useRecipeSpeech(language, voice, onCommand) {
           dropEngine()
           onCommand({ action: 'read' })
           schedule()
-        } else listening.value = true
+        } else {
+          listening.value = true
+          if (trial.value && roundTimeout === undefined) {
+            roundTimeout = setTimeout(() => score(null), trial.value.round === 0 ? 6000 : 8000)
+          }
+        }
       }
       current.onresult = (event) => {
         if (engine !== current || document.hidden) return
@@ -182,7 +195,8 @@ export function useRecipeSpeech(language, voice, onCommand) {
         if (command) {
           refreshIdle()
           message()
-          onCommand(command)
+          if (trial.value) score(command)
+          else onCommand(command)
         } else message('unclear')
         schedule()
       }
@@ -213,7 +227,36 @@ export function useRecipeSpeech(language, voice, onCommand) {
     }
   }
 
-  function startMic() {
+  function score(command) {
+    const sample = trial.value
+    if (!sample || roundTimeout === undefined) return
+    if (command?.action === 'micOff') return stopMic()
+    if (!sample.round && command) {
+      sample.ambient++
+      return
+    }
+    const expected = [null, 'next', 'ingredients', 'start'][sample.round]
+    if (expected) {
+      if (!command) sample.misses++
+      else if (command.action === expected && (expected !== 'start' || command.value === 180)) sample.hits++
+      else sample.wrong++
+    }
+    clearTimeout(roundTimeout)
+    roundTimeout = undefined
+    sample.round++
+    message()
+    if (sample.round === 4) return stopMic()
+    // 换题时销毁上一轮识别器，迟到的结果不能给下一句计分。
+    dropEngine()
+    schedule()
+  }
+
+  function startTrial(withPrefix) {
+    noisy.value = withPrefix
+    startMic(true)
+  }
+
+  function startMic(testing = false) {
     if (disposed || document.hidden || microphone.value || blocked) return
     if (window.isSecureContext === false) return message('secure')
     message()
@@ -221,7 +264,8 @@ export function useRecipeSpeech(language, voice, onCommand) {
     lastAction = undefined
     lastRetry = -Infinity
     microphone.value = true
-    intro = true
+    trial.value = testing === true ? { round: 0, hits: 0, wrong: 0, misses: 0, ambient: 0 } : null
+    intro = !trial.value
     refreshIdle()
     listen()
   }
@@ -306,5 +350,21 @@ export function useRecipeSpeech(language, voice, onCommand) {
     background()
     clearTimeout(clearNotice)
   })
-  return { noisy, reading, microphone, listening, speaking, notice, startMic, stopMic, say, stopSpeech, message, block, background }
+  return {
+    trial,
+    startTrial,
+    noisy,
+    reading,
+    microphone,
+    listening,
+    speaking,
+    notice,
+    startMic,
+    stopMic,
+    say,
+    stopSpeech,
+    message,
+    block,
+    background,
+  }
 }

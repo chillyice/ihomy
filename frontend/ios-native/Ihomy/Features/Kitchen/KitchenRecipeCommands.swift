@@ -1,5 +1,27 @@
 import Foundation
 
+struct KitchenTrial: Equatable {
+    private(set) var round = 0
+    private(set) var hits = 0
+    private(set) var wrong = 0
+    private(set) var misses = 0
+    private(set) var ambient = 0
+    var finished: Bool { round == 4 }
+
+    mutating func record(_ command: KitchenCookCommand?) {
+        guard !finished else { return }
+        if round == 0 {
+            if command == nil { round = 1 } else { ambient += 1 }
+            return
+        }
+        let expected: [KitchenCookCommand] = [.next, .ingredients, .start(180)]
+        if command == nil { misses += 1 }
+        else if command == expected[round - 1] { hits += 1 }
+        else { wrong += 1 }
+        round += 1
+    }
+}
+
 /// 仅保存本次跟做的上一个动作。没有置信度时仍按完整口令和时间间隔判断。
 struct KitchenCommandFilter {
     private var last: KitchenCookCommand?
@@ -22,6 +44,7 @@ struct KitchenCommandFilter {
         if command == .micOff { return KitchenCookCommand.parse(phrase) }
         guard body != text else { return nil }
         // 只允许候选印证称呼，不替换主结果的动作或数字。
+        let veto = alternatives.prefix(2).contains { $0.count <= 80 && strip($0) != $0 && strip($0).hasPrefix("不") }
         let others = alternatives.prefix(2).compactMap { value -> KitchenCookCommand? in
             guard value.count <= 80 else { return nil }
             let candidate = strip(value)
@@ -29,7 +52,7 @@ struct KitchenCommandFilter {
         }
         guard addressed || others.contains(command) else { return nil }
         if command == last, now - acceptedAt < 1.8 { return nil }
-        if (confidence.map { $0 > 0 && $0 < 0.55 } ?? false) || others.contains(where: { $0 != command }) {
+        if (confidence.map { $0 > 0 && $0 < 0.55 } ?? false) || veto || others.contains(where: { $0 != command }) {
             if lastRetry.map({ now - $0 >= 8 }) ?? true {
                 retry = true
                 lastRetry = now

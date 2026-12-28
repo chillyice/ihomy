@@ -237,6 +237,7 @@ const prompts = computed(() => cookingPrompts(t, english.value))
 const v = (key, vars) => prompts.value.voice(key, vars)
 const speech = useRecipeSpeech(() => (english.value ? 'en-US' : 'zh-CN'), v, handleCommand)
 const { noisy, reading, microphone, listening, speaking, notice } = speech
+noisy.value = true
 let explained = false
 let lock,
   disposed = false,

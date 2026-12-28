@@ -7,6 +7,27 @@ internal enum class CookAction {
 
 internal data class CookCommand(val action: CookAction, val value: Int = 0)
 
+// 环境音阶段只统计误触。三条试音均走原解析器，绝不送往跟做页。
+internal data class KitchenTrial(
+    val round: Int = 0, val hits: Int = 0, val wrong: Int = 0, val misses: Int = 0, val ambient: Int = 0,
+) {
+    val finished get() = round == 4
+    fun record(command: CookCommand?): KitchenTrial {
+        if (finished) return this
+        if (round == 0) return if (command == null) copy(round = 1) else copy(ambient = ambient + 1)
+        val expected = when (round) {
+            1 -> CookCommand(CookAction.NEXT)
+            2 -> CookCommand(CookAction.INGREDIENTS)
+            else -> CookCommand(CookAction.START, 180)
+        }
+        return when (command) {
+            null -> copy(round = round + 1, misses = misses + 1)
+            expected -> copy(round = round + 1, hits = hits + 1)
+            else -> copy(round = round + 1, wrong = wrong + 1)
+        }
+    }
+}
+
 // 只在本轮跟做中保存上次动作，不保存语音文本。0 和负数可能表示引擎没有提供可信度。
 internal class KitchenCommandFilter {
     private val prefix = Regex("^\\s*小\\s*厨[\\s，,。！？!、]*")
@@ -28,12 +49,15 @@ internal class KitchenCommandFilter {
         if (command.action == CookAction.MIC_OFF) return cookCommand(phrase)
         if (!addressed && !similar.containsMatchIn(text)) return null
         // 仅用候选核对动作和参数，不能从备选中捡出一句主结果没有的口令。
+        val veto = alternatives.take(2).any {
+            it.length <= 80 && prefix.containsMatchIn(it) && it.replaceFirst(prefix, "").startsWith("不")
+        }
         val others = alternatives.take(2).mapNotNull {
             if (it.length <= 80 && prefix.containsMatchIn(it)) cookCommand(it.replaceFirst(prefix, "")) else null
         }
         if (!addressed && command !in others) return null
         if (last == command && now - acceptedAt in 0L until 1800L) return null
-        if ((confidence != null && confidence > 0f && confidence < 0.55f) || others.any { it != command }) {
+        if ((confidence != null && confidence > 0f && confidence < 0.55f) || veto || others.any { it != command }) {
             if (lastRetry?.let { now - it >= 8000 } != false) {
                 retry = true
                 lastRetry = now

@@ -19,6 +19,17 @@ class RecipeVoiceTest {
     }
 
     @Test
+    fun trialCountsAmbientWrongDurationAndTimeoutWithoutActing() {
+        val next = CookCommand(CookAction.NEXT)
+        val result = KitchenTrial().record(next).record(null).record(next).record(null).record(CookCommand(CookAction.START, 60))
+        assertEquals(KitchenTrial(4, 1, 1, 1, 1), result)
+        assertEquals(result, result.record(next))
+        assertEquals(3, KitchenTrial().record(null).record(next).record(CookCommand(CookAction.INGREDIENTS))
+            .record(CookCommand(CookAction.START, 180)).hits)
+        assertNull(KitchenCommandFilter().accept("小厨下一步", true, null, 0, listOf("小厨不要下一步")))
+    }
+
+    @Test
     fun noisyAlternativesMustAgreeAndNeverOverrideTheSentence() {
         val filter = KitchenCommandFilter()
         fun hear(text: String, other: String, ms: Long = 0) = filter.accept(text, true, null, ms, listOf(other))

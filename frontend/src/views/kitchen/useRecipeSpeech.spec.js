@@ -149,6 +149,58 @@ describe('recipe speech lifecycle', () => {
     expect(onCommand).toHaveBeenCalledWith({ action: 'read' })
   })
 
+  it('scores background triggers, misses and wrong durations without issuing real commands', () => {
+    speech.startTrial(true)
+    const ready = (delay = 750) => {
+      vi.advanceTimersByTime(delay)
+      engines.at(-1).onstart()
+    }
+    ready(0)
+    engines.at(-1).result('小厨下一步')
+    ready()
+    const old = engines.at(-1)
+    ready(6000)
+    old.result('小厨下一步')
+    expect(speech.trial.value.round).toBe(1)
+    engines.at(-1).result('小厨下一步')
+    ready()
+    ready(8750)
+    engines.at(-1).result('小厨计时十分钟')
+    expect(speech.trial.value).toEqual({ round: 4, hits: 1, wrong: 1, misses: 1, ambient: 1 })
+    expect(speech.microphone.value).toBe(false)
+    expect(parts).toHaveLength(0)
+    expect(onCommand).not.toHaveBeenCalled()
+  })
+
+  it('checks all three phrases and closes the microphone on completion or interruption', () => {
+    speech.startTrial(false)
+    engines[0].onstart()
+    vi.advanceTimersByTime(6000)
+    for (const word of ['下一步', '读用料', '计时三分钟']) {
+      vi.advanceTimersByTime(450)
+      engines.at(-1).onstart()
+      engines.at(-1).result(word)
+    }
+    expect(speech.trial.value.hits).toBe(3)
+    expect(speech.microphone.value).toBe(false)
+    speech.startTrial(true)
+    const old = engines.at(-1)
+    old.onstart()
+    speech.background()
+    old.result('小厨下一步')
+    vi.advanceTimersByTime(20000)
+    expect(engines.at(-1)).toBe(old)
+    expect(speech.trial.value).toBeNull()
+    expect(onCommand).not.toHaveBeenCalled()
+  })
+
+  it('rejects a conflicting negative alternative', () => {
+    const engine = afterIntro()
+    speech.noisy.value = true
+    engine.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: '小厨下一步' }, 1: { transcript: '小厨不要下一步' } }] })
+    expect(onCommand).not.toHaveBeenCalled()
+  })
+
   it('never extends the idle timeout for unaddressed kitchen chatter', () => {
     let current = afterIntro()
     speech.noisy.value = true

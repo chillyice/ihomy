@@ -4,18 +4,39 @@
       <h2 id="recipe-voice-title">
         <el-icon><Microphone /></el-icon>{{ v('title') }}
       </h2>
-      <label class="noise-control">
-        <span>{{ v('noiseMode') }}</span>
-        <input v-model="noisy" type="checkbox" role="switch" />
-      </label>
-      <p aria-live="polite">{{ v(noisy ? 'noiseIntro' : 'intro') }}</p>
-      <ul>
-        <li v-for="key in ['nav', 'food', 'play', 'timing', 'timerActions', 'modes']" :key="key">{{ v(key) }}</li>
-      </ul>
-      <p>{{ v('usage') }}</p>
+      <section v-if="testing" class="sample" aria-live="polite">
+        <p>{{ !listening ? v('preparing') : !trial.round ? v('quiet') : v('sayLine', { n: trial.round }) }}</p>
+        <strong v-if="trial.round">{{
+          (probe.noisy.value ? v('prefix') : '') + v(['', 'tryNext', 'tryFood', 'tryTimer'][trial.round])
+        }}</strong>
+        <p>{{ v('trialOnly') }}</p>
+      </section>
+      <template v-else>
+        <label class="noise-control">
+          <span>{{ v('noiseMode') }}</span>
+          <input v-model="noisy" type="checkbox" role="switch" />
+        </label>
+        <template v-if="!enabled">
+          <section v-if="trial?.round === 4" class="sample" aria-live="polite">
+            <strong>{{ v(probe.noisy.value ? 'noisyResult' : 'shortResult') }}</strong>
+            <p>{{ v('score', trial) }}</p>
+            <p v-if="trial.hits !== 3 || trial.ambient">{{ v('adjust') }}</p>
+          </section>
+          <p v-if="notice" role="status">{{ notice }}</p>
+          <button class="trial" type="button" @click="probe.startTrial(noisy)">{{ v(trial ? 'tryAgain' : 'tryMic') }}</button>
+        </template>
+        <p aria-live="polite">{{ v(noisy ? 'noiseIntro' : 'intro') }}</p>
+        <ul>
+          <li v-for="key in ['nav', 'food', 'play', 'timing', 'timerActions', 'modes']" :key="key">{{ v(key) }}</li>
+        </ul>
+        <p>{{ v('usage') }}</p>
+      </template>
       <p class="privacy">{{ v('privacy') }}</p>
     </div>
-    <footer>
+    <footer v-if="testing">
+      <button type="button" @click="probe.stopMic()">{{ v('stopTrial') }}</button>
+    </footer>
+    <footer v-else>
       <button type="button" @click="emit('close')">{{ v(enabled ? 'back' : 'later') }}</button>
       <button v-if="!enabled" type="button" class="enable" @click="emit('enable')">{{ v('enable') }}</button>
     </footer>
@@ -25,13 +46,25 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRecipeSpeech } from './useRecipeSpeech'
 import { Microphone } from '@element-plus/icons-vue'
 
 defineProps({ enabled: Boolean })
 const noisy = defineModel('noisy', { type: Boolean, required: true })
 const emit = defineEmits(['close', 'enable'])
-const { t } = useI18n()
-const v = (key) => t('kitchen.guide.voice.' + key)
+const { t, locale } = useI18n()
+const v = (key, vars) => t('kitchen.guide.voice.' + key, vars)
+const probe = useRecipeSpeech(
+  () => (locale.value.startsWith('en') ? 'en-US' : 'zh-CN'),
+  v,
+  () => {},
+)
+const { trial, microphone: testing, listening, notice } = probe
+function onVisibility() {
+  if (document.hidden) probe.background()
+}
+onMounted(() => document.addEventListener('visibilitychange', onVisibility))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibility))
 const panel = ref(null)
 onMounted(() => panel.value.showModal())
 onBeforeUnmount(() => panel.value?.close())
@@ -152,6 +185,21 @@ button {
   border: 0;
   border-radius: 14px;
   cursor: pointer;
+}
+button.trial,
+.sample {
+  margin-top: 12px;
+  width: 100%;
+  color: var(--leaf-ink);
+  background: var(--leaf-wash);
+  border-radius: 14px;
+}
+.sample {
+  padding: 14px;
+  box-sizing: border-box;
+}
+.sample strong {
+  font-size: 21px;
 }
 button.enable {
   color: var(--color-card);

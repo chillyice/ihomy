@@ -20,6 +20,18 @@ final class KitchenRecipeVoiceTests: XCTestCase {
         XCTAssertEqual(filter.accept("下一步", noisy: false, confidence: nil, now: 3), .next)
     }
 
+    func testTrialScoring() {
+        var sample = KitchenTrial()
+        for result: KitchenCookCommand? in [.next, nil, .next, nil, .start(60), .next] { sample.record(result) }
+        XCTAssertTrue(sample.finished)
+        XCTAssertEqual([sample.hits, sample.misses, sample.wrong, sample.ambient], [1, 1, 1, 1])
+        var perfect = KitchenTrial()
+        for result: KitchenCookCommand? in [nil, .next, .ingredients, .start(180)] { perfect.record(result) }
+        XCTAssertEqual(perfect.hits, 3)
+        var filter = KitchenCommandFilter()
+        XCTAssertNil(filter.accept("小厨下一步", noisy: true, confidence: nil, now: 0, alternatives: ["小厨不要下一步"]))
+    }
+
     func testKitchenAlternatives() {
         var filter = KitchenCommandFilter()
         func hear(_ text: String, _ other: String, _ now: Double = 0) -> KitchenCookCommand? {

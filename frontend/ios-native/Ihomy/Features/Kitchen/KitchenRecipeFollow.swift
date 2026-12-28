@@ -21,6 +21,7 @@ struct KitchenRecipeFollow: View {
     @State private var index: Int
     @State private var active: String?
     @StateObject private var speech = KitchenRecipeSpeech()
+    @StateObject private var probe = KitchenRecipeSpeech()
     @State private var output = false
     @State private var playID = UUID()
     @State private var help = false
@@ -92,13 +93,14 @@ struct KitchenRecipeFollow: View {
         .background(palette.card.ignoresSafeArea())
         .foregroundStyle(palette.text)
         .onAppear {
-            if phase == .active { speech.resume() }
+            if phase == .active { speech.resume(); probe.resume() }
             updateBlock()
             env.layout.holdRecipeShell(layoutOwner)
             if originalIdle == nil { originalIdle = UIApplication.shared.isIdleTimerDisabled }
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .onDisappear {
+            probe.release()
             speech.release()
             active = nil
             env.layout.releaseRecipeShell(layoutOwner)
@@ -114,8 +116,8 @@ struct KitchenRecipeFollow: View {
             }
         }
         .onChange(of: phase) { _, next in
-            if next == .active { speech.resume(); tick() }
-            else { speech.leaveForeground(background: next == .background) }
+            if next == .active { speech.resume(); probe.resume(); tick() }
+            else { probe.leaveForeground(background: next == .background); speech.leaveForeground(background: next == .background) }
         }
         .onChange(of: speech.event) { _, event in
             if let event, speech.microphone, phase == .active, !output, !zoom, !help, !confirmExit { handle(event.command) }
@@ -124,11 +126,13 @@ struct KitchenRecipeFollow: View {
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
             if let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                type == AVAudioSession.InterruptionType.began.rawValue {
+                probe.stopMic()
                 speech.stopMic()
                 speech.stopSpeech()
             }
         }
         .sheet(isPresented: $help, onDismiss: {
+            probe.stopMic()
             updateBlock()
             if enableAfterHelp {
                 enableAfterHelp = false
@@ -196,14 +200,38 @@ struct KitchenRecipeFollow: View {
         .buttonStyle(.plain)
     }
 
+    private var testing: Bool { probe.requesting || probe.microphone }
+
+    @ViewBuilder private var trialPanel: some View {
+        if testing, let sample = probe.trial, !sample.finished {
+            Text(!probe.listening ? "准备收音…" : sample.round == 0 ? "先保持安静 6 秒，让厨房声音继续" : "第 \(sample.round) / 3 句，照着说")
+            if sample.round > 0 {
+                Text((probe.noisy ? "小厨，" : "") + ["", "下一步", "读用料", "计时三分钟"][sample.round])
+                    .font(.title.bold()).foregroundStyle(palette.leafInk)
+            }
+            Text("只做识别，不会翻步或计时。试音结束自动关麦。")
+        } else {
+            if let sample = probe.trial, sample.finished {
+                Text("试音完成 · \(probe.noisy ? "嘈杂模式" : "普通模式")\n正确 \(sample.hits)/3　听错 \(sample.wrong)　未识别 \(sample.misses)　环境误触 \(sample.ambient)")
+                    .font(.headline).foregroundStyle(palette.leafInk)
+                if sample.hits < 3 || sample.ambient > 0 { Text("靠近设备，避开风口和水槽，再试一次。") }
+            }
+            if !probe.notice.isEmpty { Text(probe.notice) }
+            action(probe.trial?.finished == true ? "重新试音" : "厨房试音 · 3 句", expanded: true) {
+                probe.startTrial(withPrefix: speech.noisy)
+            }
+        }
+    }
+
     private var voiceHelp: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Label("语音跟做", systemImage: "mic.fill").font(.title2.bold())
-                    Toggle("嘈杂模式", isOn: $speech.noisy).font(.headline)
+                    if !testing { Toggle("嘈杂模式", isOn: $speech.noisy).font(.headline) }
+                    if !speech.microphone { trialPanel }
                     Text(speech.noisy
-                         ? "看到「小厨在听」时，连着说「小厨，下一步」。每句都要带「小厨」，关闭语音除外。"
+                         ? "开启后先读当前步骤。看到「小厨在听」时连着说「小厨，下一步」。每句都带「小厨」，关闭语音除外。"
                          : "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。")
                     VStack(alignment: .leading, spacing: 10) {
                         Text("上一步　下一步　跳到第三步")
@@ -224,8 +252,9 @@ struct KitchenRecipeFollow: View {
                 .padding(22)
             }
             HStack {
-                action(speech.microphone ? "回到跟做" : "暂不开启") { help = false }
-                if !speech.microphone {
+                if testing { action("结束试音") { probe.stopMic() } }
+                else { action(speech.microphone ? "回到跟做" : "暂不开启") { help = false } }
+                if !speech.microphone && !testing {
                     action("开启语音控制", prominent: true) { enableAfterHelp = true; help = false }
                 }
             }

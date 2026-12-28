@@ -18,7 +18,9 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
     @Published private(set) var notice = ""
     @Published var reading = false
 
-    @Published var noisy = false
+    @Published var noisy = true
+    @Published private(set) var trial: KitchenTrial?
+    private var roundTimeout: Task<Void, Never>?
     private var filter = KitchenCommandFilter()
     private var foreground = false
     private var blocked = false
@@ -56,6 +58,28 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
         if !text.isEmpty { clearNotice = later(6000) { $0.notice = "" } }
     }
 
+    func startTrial(withPrefix: Bool) {
+        guard foreground, !requesting, !microphone else { return }
+        noisy = withPrefix
+        trial = KitchenTrial()
+        startMic()
+    }
+
+    private func score(_ command: KitchenCookCommand?) {
+        guard var current = trial, roundTimeout != nil else { return }
+        if command == .micOff { stopMic(); return }
+        let previous = current.round
+        current.record(command)
+        trial = current
+        if current.finished { stopMic(); return }
+        if current.round != previous {
+            roundTimeout?.cancel()
+            roundTimeout = nil
+            dropRecognition()
+            schedule()
+        }
+    }
+
     func startMic() {
         guard foreground, !requesting, !microphone else { return }
         requesting = true
@@ -90,7 +114,7 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
         useBasicInput = false
         microphone = true
         refreshIdle()
-        event = Event(command: .read)
+        if trial == nil { event = Event(command: .read) }
         schedule()
     }
 
@@ -121,6 +145,9 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
         requesting = false
         granted = false
         microphone = false
+        roundTimeout?.cancel()
+        roundTimeout = nil
+        if trial?.finished == false { trial = nil }
         idle?.cancel()
         dropRecognition()
         if !reason.isEmpty { message(reason) }
@@ -175,6 +202,9 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
             engine.prepare()
             try engine.start()
             listening = true
+            if let trial, roundTimeout == nil {
+                roundTimeout = later(trial.round == 0 ? 6000 : 8000) { $0.score(nil) }
+            }
             recognition = service.recognitionTask(with: current) { [weak self, weak current] result, error in
                 let text = result?.bestTranscription.formattedString
                 let final = result?.isFinal == true
@@ -215,7 +245,8 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
             if let command = filter.accept(text, noisy: noisy, confidence: confidence, now: ProcessInfo.processInfo.systemUptime, alternatives: alternatives) {
                 refreshIdle()
                 message("")
-                event = Event(command: command)
+                if trial != nil { score(command) }
+                else { event = Event(command: command) }
             } else if filter.retry {
                 let hint = "没听清，请带上小厨再说一次"
                 message(hint)

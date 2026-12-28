@@ -58,7 +58,11 @@ internal class RecipeSpeech(private val context: Context) {
         private set
     var speaking by mutableStateOf(false)
         private set
-    var noisy by mutableStateOf(false)
+    var noisy by mutableStateOf(true)
+    var trial by mutableStateOf<KitchenTrial?>(null)
+        private set
+    private var roundStarted = false
+    private val roundTimeout = Runnable { score(null) }
     private var filter = KitchenCommandFilter()
     var reading by mutableStateOf(false)
     var notice by mutableStateOf("")
@@ -68,7 +72,8 @@ internal class RecipeSpeech(private val context: Context) {
     private var foreground = false
     private var released = false
     private var blocked = false
-    private var requesting = false
+    var requesting by mutableStateOf(false)
+        private set
     private var granted = false
     private var recognizer: SpeechRecognizer? = null
     private var useSystem = false
@@ -88,10 +93,32 @@ internal class RecipeSpeech(private val context: Context) {
     private fun hasMicPermission() =
         context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+    fun startTrial(withPrefix: Boolean, request: () -> Unit) {
+        if (requesting || microphone) return
+        noisy = withPrefix
+        trial = KitchenTrial()
+        requestMic(request)
+    }
+
+    private fun score(result: CookCommand?) {
+        val current = trial ?: return
+        if (result?.action == CookAction.MIC_OFF) return stopMic()
+        val next = current.record(result)
+        trial = next
+        if (next.finished) return stopMic()
+        if (current.round != next.round) {
+            main.removeCallbacks(roundTimeout)
+            roundStarted = false
+            dropRecognizer()
+            schedule()
+        }
+    }
+
     fun requestMic(request: () -> Unit) {
         if (!foreground || released || requesting) return
         val available = runCatching { onDevice() || SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)
         if (!available) return message("设备缺少语音识别服务，仍可使用朗读或手动翻步")
+        message("")
         requesting = true
         if (hasMicPermission()) permission(true) else request()
     }
@@ -118,7 +145,7 @@ internal class RecipeSpeech(private val context: Context) {
         microphone = true
         message("")
         refreshIdle()
-        command(CookCommand(CookAction.READ))
+        if (trial == null) command(CookCommand(CookAction.READ))
         schedule()
     }
 
@@ -147,6 +174,9 @@ internal class RecipeSpeech(private val context: Context) {
 
     fun stopMic(reason: String = "") {
         microphone = false
+        main.removeCallbacks(roundTimeout)
+        roundStarted = false
+        if (!requesting && trial?.finished == false) trial = null
         dropRecognizer()
         if (reason.isNotEmpty()) message(reason)
     }
@@ -193,6 +223,10 @@ internal class RecipeSpeech(private val context: Context) {
                 override fun onReadyForSpeech(params: Bundle?) {
                     if (sr !== recognizer) return
                     listening = true
+                    if (trial != null && !roundStarted) {
+                        roundStarted = true
+                        main.postDelayed(roundTimeout, if (trial?.round == 0) 6000L else 8000L)
+                    }
                     main.removeCallbacks(timeout)
                     main.postDelayed(timeout, 65_000)
                 }
@@ -203,10 +237,10 @@ internal class RecipeSpeech(private val context: Context) {
                     dropRecognizer()
                     val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
                     val match = filter.accept(text.orEmpty(), noisy, confidence, SystemClock.elapsedRealtime(), candidates.take(3).drop(1))
-                    if (match != null) {
+                    if (match != null && (trial == null || roundStarted)) {
                         refreshIdle()
                         message("")
-                        command(match)
+                        if (trial != null) score(match) else command(match)
                     } else if (filter.retry) {
                         val hint = "没听清，请带上小厨再说一次"
                         message(hint)

@@ -362,18 +362,44 @@ private fun SpeechControls(
 @Composable
 private fun SpeechHelp(speech: RecipeSpeech, dismiss: () -> Unit, enable: () -> Unit) {
     val enabled = speech.microphone
+    val probe = rememberRecipeSpeech()
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), probe::permission)
+    val testing = probe.microphone || probe.requesting
     val p = LocalPalette.current
     EpDialog("语音跟做", onDismiss = dismiss, width = 460.dp, footer = {
-        if (!enabled) RecipeAction("暂不开启", onClick = dismiss)
-        RecipeAction(if (enabled) "回到跟做" else "开启语音控制", prominent = true, onClick = if (enabled) dismiss else enable)
+        if (testing) RecipeAction("结束试音", onClick = { probe.cancelPermission(); probe.stopMic() })
+        else {
+            if (!enabled) RecipeAction("暂不开启", onClick = dismiss)
+            RecipeAction(if (enabled) "回到跟做" else "开启语音控制", prominent = true, onClick = if (enabled) dismiss else enable)
+        }
     }) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val result = probe.trial
+            if (testing && result != null && !result.finished) {
+                val phrase = listOf("", "下一步", "读用料", "计时三分钟")[result.round]
+                Text(if (!probe.listening) "准备收音…" else if (result.round == 0) "先保持安静 6 秒，让厨房声音继续"
+                    else "第 ${result.round} / 3 句，照着说", color = p.text)
+                if (result.round > 0) Text((if (probe.noisy) "小厨，" else "") + phrase,
+                    color = p.leafInk, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("只做识别，不会翻步或计时。试音结束自动关麦。", color = p.text2)
+                return@Column
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("嘈杂模式", Modifier.weight(1f), color = p.text, fontWeight = FontWeight.SemiBold)
                 androidx.compose.material3.Switch(checked = speech.noisy, onCheckedChange = { speech.noisy = it },
                     modifier = Modifier.semantics { contentDescription = "嘈杂模式" })
             }
-            Text(if (speech.noisy) "看到「小厨在听」时，连着说「小厨，下一步」。每句都要带「小厨」，关闭语音除外。"
+            if (!enabled) {
+                if (result?.finished == true) {
+                    Text("试音完成 · ${if (probe.noisy) "嘈杂模式" else "普通模式"}\n正确 ${result.hits}/3　听错 ${result.wrong}　未识别 ${result.misses}　环境误触 ${result.ambient}", color = p.leafInk, fontWeight = FontWeight.SemiBold)
+                    if (result.hits < 3 || result.ambient > 0) Text("靠近设备，避开风口和水槽，再试一次。", color = p.text)
+                }
+                if (probe.notice.isNotEmpty()) Text(probe.notice, color = p.text)
+                RecipeAction(if (result?.finished == true) "重新试音" else "厨房试音 · 3 句", Modifier.fillMaxWidth(), onClick = {
+                    probe.startTrial(speech.noisy) { permission.launch(Manifest.permission.RECORD_AUDIO) }
+                })
+            }
+            Text(if (speech.noisy) "开启后先读当前步骤。看到「小厨在听」时连着说「小厨，下一步」。每句都带「小厨」，关闭语音除外。"
                 else "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。", color = p.text, fontSize = 17.sp)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.leafWash).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
