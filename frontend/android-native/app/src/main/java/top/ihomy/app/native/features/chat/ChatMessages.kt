@@ -53,6 +53,8 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.core.design.Avatar
+import top.ihomy.app.nativeclient.core.design.EpButton
+import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.EmptyState
 import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.epClickable
@@ -304,6 +306,7 @@ internal fun ChatMessages(
                     ChatMessageItem(
                         msg = msg,
                         myId = controller.myId,
+                        onReport = controller::reportMessage,
                         palette = palette,
                         isTablet = isTablet,
                         fontSize = fontSize,
@@ -394,6 +397,7 @@ internal fun ChatMessages(
 @Composable
 private fun ChatMessageItem(
     msg: ChatMessageDto,
+    onReport: (ChatMessageDto, String) -> Unit,
     myId: Long,
     palette: Palette,
     isTablet: Boolean,
@@ -472,13 +476,34 @@ private fun ChatMessageItem(
                     .weight(1f, fill = false),
                 horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
             ) {
-                Text(
-                    text = meta,
-                    color = palette.text2,
-                    fontSize = metaSize,
-                    textAlign = if (mine) TextAlign.End else TextAlign.Start,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = meta,
+                        color = palette.text2,
+                        fontSize = metaSize,
+                        textAlign = if (mine) TextAlign.End else TextAlign.Start,
+                        modifier = Modifier.weight(1f, fill = false).padding(bottom = 4.dp),
+                    )
+                    if (!mine && msg.id > 0L && msg.senderId > 0L && myId > 0L) {
+                        var showReport by remember(msg.id, msg.senderId, msg.recipientId) { mutableStateOf(false) }
+                        Text("举报", color = palette.text2, fontSize = metaSize,
+                            modifier = Modifier.epClickable { showReport = true }.padding(horizontal = 8.dp, vertical = 4.dp))
+                        if (showReport) {
+                            EpDialog(title = "举报这条消息", onDismiss = { showReport = false }, width = 360.dp) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("选择原因后提交给系统审核人。仅附消息编号、会话类型和相关账号信息，不附正文，不会自动屏蔽。", color = palette.text2)
+                                    for ((code, label) in listOf("ABUSE" to "骚扰", "SPAM" to "垃圾信息", "PRIVACY" to "泄露隐私", "HARM" to "危险内容")) {
+                                        EpButton(text = label, plain = true, onClick = {
+                                            showReport = false
+                                            onReport(msg, code)
+                                        })
+                                    }
+                                    EpButton(text = "取消", onClick = { showReport = false }, plain = true)
+                                }
+                            }
+                        }
+                    }
+                }
                 Box(modifier = bubbleModifier) {
                     if (!isCard) {
                         Text(

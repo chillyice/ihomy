@@ -52,15 +52,18 @@ public class FamilyVisibility {
         if (ids.isEmpty()) return detail;
         var album=(Album)detail.get("album");
         if (ids.contains(album.getCreatedBy())) throw new BizException(ResultCode.NOT_FOUND);
-        album.setCoverPhotoUrl(null);
-        album.setCoverUrl(null);
+        // The unfiltered object can be reused by another viewer.
+        var card = new Album();
+        org.springframework.beans.BeanUtils.copyProperties(album, card, "coverPhotoUrl", "coverUrl");
         var out=new HashMap<>(detail);
+        out.put("album", card);
         var photos=(List<Photo>)detail.get("photos");
         out.put("photos",photos.stream().filter(p -> !ids.contains(p.getAuthorId())).toList());
         var children=(List<Map<String,Object>>)detail.get("children");
         out.put("children",children.stream().filter(c -> !ids.contains(c.get("createdBy"))).map(c -> {
             var copy=new HashMap<>(c);
             copy.remove("cover");
+            copy.remove("coverPhotoUrl");
             return copy;
         }).toList());
         return out;

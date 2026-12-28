@@ -1,4 +1,17 @@
 const pairs = {
+  reportMessage: ['举报这条消息', 'Report this message'],
+  reportDisclosure: [
+    '选择原因后提交给系统审核人。仅附消息编号、会话类型和相关账号信息，不附正文，不会自动屏蔽。',
+    'Choose a reason to submit the message ID, conversation type and account details to a reviewer. No message content is attached. Reporting does not block the sender.',
+  ],
+  reportSent: ['已提交举报，可在账号管理中查看进度', 'Report submitted. Check account settings for updates.'],
+  reportCheck: [
+    '未能确认提交，请在账号管理中检查安全守护和待处理举报',
+    'Submission unconfirmed. Check safety permissions and pending reports in account settings.',
+  ],
+  reportRoom: ['家庭房间', 'Household room'],
+  reportDM: ['私聊', 'Direct message'],
+  reportReference: ['消息 #{id} · 未附正文', 'Message #{id} · No content attached'],
   voiceTitle: ['发送录音转文字', 'Send recording for transcription'],
   voiceAgree: ['同意发送', 'Agree and send'],
   voiceNotice: [

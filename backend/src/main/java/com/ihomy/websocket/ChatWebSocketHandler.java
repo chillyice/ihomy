@@ -78,9 +78,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         org.slf4j.MDC.put(com.ihomy.filter.TraceIdFilter.TRACE_ID, tid);
         try {
             com.ihomy.common.Loggers.access().info(
-                    "WS /ws/chat user={}#{} family={} bytes={} content={}",
-                    session.getAttributes().get("username"), userId, familyId,
-                    message.getPayloadLength(), abbreviate(message.getPayload()));
+                    "WS /ws/chat user={} family={} bytes={}", userId, familyId, message.getPayloadLength());
             Map<?, ?> pkt = objectMapper.readValue(message.getPayload(), Map.class);
             String type = str(pkt.get("type"));
             Map<?, ?> data = pkt.get("data") instanceof Map<?, ?> d ? d : Map.of();
@@ -93,7 +91,10 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             }
         } catch (Exception e) {
             // 载荷不是合法 JSON 等协议错误:回 error envelope,不断连(心跳错配曾在这里关连接)
-            log.warn("WS 载荷处理失败 user={} bytes={}", userId, message.getPayloadLength(), e);
+            // Parser and persistence exceptions may quote the input. Preserve frames, not payloads or causes.
+            var safe = new IllegalStateException(e.getClass().getName());
+            safe.setStackTrace(e.getStackTrace());
+            log.warn("WS 载荷处理失败 user={} bytes={}", userId, message.getPayloadLength(), safe);
             replyError(session, "BAD_FORMAT");
         } finally {
             org.slf4j.MDC.remove(com.ihomy.filter.TraceIdFilter.TRACE_ID);
@@ -442,11 +443,6 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
     private String toJson(Map<String, Object> envelope) {
         return objectMapper.writeValueAsString(envelope);
-    }
-
-    /** WS 消息内容截断(access 日志防刷屏,完整内容在 family_chat_message 表) */
-    private String abbreviate(String payload) {
-        return payload != null && payload.length() > 200 ? payload.substring(0, 200) + "...(truncated)" : payload;
     }
 
     private Long familyOf(WebSocketSession s) {

@@ -498,6 +498,32 @@ private struct ChatMessageRow: View {
     let bodyMaxWidth: CGFloat
     let avatarSize: CGFloat
     let flash: Bool
+    @State private var choosingReport = false
+    @State private var reporting = false
+    @State private var reportStatus: String?
+
+    private func reportMessage(_ reason: String) {
+        guard !reporting, let actor = myId, let family = myFamilyId,
+              let sender = message.senderId, actor != sender, message.id > 0 else { return }
+        let channel = message.recipientId != nil || message.dm != nil ? "DM" : "ROOM"
+        let note = "\(reason):\(channel):\(message.id):\(actor):\(family)"
+        let generation = env.session.sessionGeneration
+        reporting = true
+        Task { @MainActor in
+            defer { reporting = false }
+            guard env.session.user?.id == actor, env.session.user?.familyId == family,
+                  env.session.sessionGeneration == generation else { return }
+            do {
+                try await env.api.postVoid("/store/actions", body: StoreActionRequest(
+                    action: "REPORT_MESSAGE", target: sender, note: note, password: nil))
+                if generation == env.session.sessionGeneration { reportStatus = "已提交举报，可在账号管理中查看进度" }
+            } catch {
+                if generation == env.session.sessionGeneration {
+                    reportStatus = "未能确认提交，请在账号管理中检查安全守护和待处理举报"
+                }
+            }
+        }
+    }
 
     var body: some View {
         let palette = env.theme.palette
@@ -532,11 +558,33 @@ private struct ChatMessageRow: View {
     @ViewBuilder
     private func bodyColumn(mine: Bool, palette: ThemePalette) -> some View {
         VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
-            Text(metaText)
-                .font(.system(size: env.layout.isMobileLayout ? 11 : 12))
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(mine ? .trailing : .leading)
-                .lineLimit(2)
+            HStack(spacing: 8) {
+                Text(metaText)
+                    .font(.system(size: env.layout.isMobileLayout ? 11 : 12))
+                    .multilineTextAlignment(mine ? .trailing : .leading)
+                    .lineLimit(2)
+                if !mine, myId != nil, myFamilyId != nil, message.id > 0, (message.senderId ?? 0) > 0 {
+                    Button { choosingReport = true } label: {
+                        Image(systemName: "flag").font(.caption).padding(5).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("举报这条消息")
+                    .disabled(reporting)
+                    .confirmationDialog("举报这条消息", isPresented: $choosingReport, titleVisibility: .visible) {
+                        Button("骚扰") { reportMessage("ABUSE") }
+                        Button("垃圾信息") { reportMessage("SPAM") }
+                        Button("泄露隐私") { reportMessage("PRIVACY") }
+                        Button("危险内容") { reportMessage("HARM") }
+                        Button("取消", role: .cancel) {}
+                    } message: {
+                        Text("选择原因后提交给系统审核人。仅附消息编号、会话类型和相关账号信息，不附正文，不会自动屏蔽。")
+                    }
+                    .alert("消息举报", isPresented: Binding(get: { reportStatus != nil }, set: { if !$0 { reportStatus = nil } })) {
+                        Button("知道了") { reportStatus = nil }
+                    } message: { Text(reportStatus ?? "") }
+                }
+            }
+            .foregroundStyle(palette.textSecondary)
             if message.isText {
                 textBubble(mine: mine, palette: palette)
             } else {

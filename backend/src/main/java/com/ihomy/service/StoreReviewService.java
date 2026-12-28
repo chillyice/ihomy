@@ -105,8 +105,12 @@ public class StoreReviewService {
     }
 
     public List<Map<String,Object>> inbox(long cursor) {
-        admin();
-        return privacy.inbox(cursor);
+        long operator = admin();
+        var rows = privacy.inbox(cursor);
+        // A suspended reviewer must not receive new message references.
+        long reviewer = rows.stream().anyMatch(row -> "REPORT".equals(row.get("kind")))
+                && privacy.suspended(operator) ? 0 : operator;
+        return rows.stream().map(row -> MessageReport.reviewRow(row, reviewer)).toList();
     }
 
     @Transactional

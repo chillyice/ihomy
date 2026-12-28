@@ -37,9 +37,23 @@ class FamilyVisibilityTest {
         album.setCreatedBy(1L);
         var photo=new Photo();
         photo.setAuthorId(2L);
-        assertEquals(List.of(),visibility.album(Map.of("album",album,"photos",List.of(photo),"children",List.of())).get("photos"));
+        album.setCoverPhotoUrl("cover-a");
+        album.setCoverUrl("cover-b");
+        var original=Map.<String,Object>of("album",album,"photos",List.of(photo),
+                "children",List.of(Map.of("createdBy",3L,"coverPhotoUrl","cover-c")));
+        var filtered=visibility.album(original);
+        assertEquals(List.of(),filtered.get("photos"));
+        assertEquals(List.of(Map.of("createdBy",3L)),filtered.get("children"));
+        var shown=(Album)filtered.get("album");
+        assertNotSame(album,shown);
+        assertEquals(1L,shown.getCreatedBy());
+        assertNull(shown.getCoverPhotoUrl());
+        assertNull(shown.getCoverUrl());
+        assertEquals("cover-a",album.getCoverPhotoUrl());
+        assertEquals("cover-b",album.getCoverUrl());
         when(security.current()).thenReturn(new LoginUser(1L,"a","MEMBER",6L));
         assertSame(albums,visibility.albums(albums));
+        assertSame(original,visibility.album(original));
         assertEquals(3,agenda.size());
     }
 }

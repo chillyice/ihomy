@@ -15,6 +15,16 @@
               {{ m.senderName }}
               <span v-if="m.senderFamilyName"> · {{ $t('chat.fromFamily', { name: m.senderFamilyName }) }}</span>
               · {{ fmtTime(m.createdAt) }}
+              <button
+                v-if="m.senderId && m.senderId !== myId && m.id > 0 && userStore.userInfo?.familyId"
+                class="report-message"
+                type="button"
+                :aria-label="t('store.reportMessage')"
+                :title="t('store.reportMessage')"
+                @click="selectedReport = reportTarget(m, userStore.userInfo)"
+              >
+                <el-icon><Flag /></el-icon>
+              </button>
             </div>
             <div class="msg-bubble" :class="{ 'is-card': isCard(m) }">
               <span v-if="!isCard(m)">{{ m.content }}</span>
@@ -29,12 +39,31 @@
     <button v-if="jumpCount > 0" type="button" class="msg-jump" :title="$t('chat.jumpUnread')" @click="jumpToFirstUnread">
       {{ $t('chat.newMessages', { n: jumpCount }) }}
     </button>
+    <el-dialog v-model="showReport" :title="t('store.reportMessage')" class="dialog-sm" append-to-body :close-on-click-modal="false">
+      <p>{{ t('store.reportDisclosure') }}</p>
+      <div class="report-reasons">
+        <el-button
+          v-for="reason in ['ABUSE', 'SPAM', 'PRIVACY', 'HARM']"
+          :key="reason"
+          plain
+          :disabled="reporting"
+          @click="submitReport(reason)"
+        >
+          {{ t('store.' + reason) }}
+        </el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 // 消息区:仅展示与滚动,连接/收发在 stores/chat.js;卡片渲染见 cards/*
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { Flag } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { storeApi } from '@/api'
+import { usePrivacyMessages } from '@/views/usePrivacyMessages'
+import { reportNote, reportTarget } from './messageReport'
 import { useUserStore } from '@/stores/user'
 import { useChatStore } from '@/stores/chat'
 import { useChatTextStyle } from '@/composables/useChatTextStyle'
@@ -43,6 +72,36 @@ import MsgCardHost from '@/components/chat/cards/MsgCardHost.vue'
 
 const userStore = useUserStore()
 const chatStore = useChatStore()
+const { t } = usePrivacyMessages()
+const selectedReport = ref(null)
+const reporting = ref(false)
+const showReport = computed({
+  get: () => !!selectedReport.value,
+  set: (open) => {
+    if (!open) selectedReport.value = null
+  },
+})
+watch(
+  () => [userStore.userInfo?.id, userStore.userInfo?.familyId, chatStore.activeKey],
+  () => {
+    selectedReport.value = null
+  },
+)
+async function submitReport(reason) {
+  const target = selectedReport.value
+  const note = reportNote(target, userStore.userInfo, reason)
+  if (!note || reporting.value) return
+  reporting.value = true
+  try {
+    await storeApi.act('REPORT_MESSAGE', target.sender, note)
+    if (selectedReport.value === target) ElMessage.success(t('store.reportSent'))
+  } catch {
+    if (selectedReport.value === target) ElMessage.warning(t('store.reportCheck'))
+  } finally {
+    if (selectedReport.value === target) selectedReport.value = null
+    reporting.value = false
+  }
+}
 const { style: textStyle } = useChatTextStyle()
 const myId = computed(() => userStore.userInfo?.id)
 const messages = computed(() => chatStore.activeMessages)
@@ -208,6 +267,29 @@ watch(
   display: flex;
   gap: 10px;
   margin-bottom: 14px;
+}
+.report-message {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 4px 8px;
+  vertical-align: middle;
+}
+.report-message:hover,
+.report-message:focus-visible {
+  color: var(--el-color-primary);
+}
+.report-reasons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.report-reasons .el-button {
+  margin: 0;
+  white-space: normal;
+  height: auto;
 }
 .msg-row.mine {
   flex-direction: row-reverse;

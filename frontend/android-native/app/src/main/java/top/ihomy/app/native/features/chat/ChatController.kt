@@ -137,6 +137,32 @@ class ChatController(
     val myId: Long = initialUser?.id ?: 0L
     private val ownFamilyId: Long? = initialUser?.familyId
     val myName: String = initialUser?.displayName ?: ""
+    private var reporting = false
+
+    fun reportMessage(msg: ChatMessageDto, reason: String) {
+        val family = ownFamilyId ?: return
+        val current = env.session.currentUserSnapshot()
+        if (reporting || msg.id <= 0L || msg.senderId <= 0L || msg.senderId == myId ||
+            current?.id != myId || current.familyId != family) return
+        val channel = if (msg.recipientId != null || msg.dm != null) "DM" else "ROOM"
+        reporting = true
+        scope.launch {
+            try {
+                env.api.post<Unit, JsonElement>("/store/actions", buildJsonObject {
+                    put("action", "REPORT_MESSAGE")
+                    put("target", msg.senderId)
+                    put("note", "$reason:$channel:${msg.id}:$myId:$family")
+                })
+                toast("已提交举报，可在账号管理中查看进度")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                toast("未能确认提交，请在账号管理中检查安全守护和待处理举报")
+            } finally {
+                reporting = false
+            }
+        }
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 

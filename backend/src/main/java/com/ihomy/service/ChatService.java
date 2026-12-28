@@ -403,6 +403,23 @@ public class ChatService {
         throw new IllegalArgumentException("BAD_TARGET");
     }
 
+    // Same failure for unknown IDs, forged senders and inaccessible conversations.
+    void verifyReport(MessageReport report, long sender) {
+        if ("DM".equals(report.channel())) {
+            ChatDmMessage dm = dmMapper.selectById(report.message());
+            if (dm != null && Long.valueOf(sender).equals(dm.getSenderId())
+                    && Long.valueOf(report.actor()).equals(dm.getRecipientId())
+                    && canChat(report.actor(), sender)) return;
+        } else if ("ROOM".equals(report.channel())) {
+            ChatMessage room = messageMapper.selectById(report.message());
+            if (room != null && room.getFamilyId() != null && Long.valueOf(sender).equals(room.getSenderId())) {
+                requireRoomAccess(report.actor(), report.family(), room.getFamilyId());
+                return;
+            }
+        }
+        throw new BizException(ResultCode.NOT_FOUND);
+    }
+
     /** 私聊关系是否成立(requireCanChat 的布尔版,批量列表过滤用) */
     public boolean canChat(Long userId, Long peerId) {
         try {

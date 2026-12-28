@@ -58,6 +58,37 @@ class ChatServiceTest {
     @InjectMocks
     private ChatService service;
 
+    @Test void reportChecksRecipientSenderAndCurrentRelationship() {
+        ChatService chat = org.mockito.Mockito.spy(service);
+        var dm = new com.ihomy.entity.ChatDmMessage();
+        dm.setSenderId(9L);
+        dm.setRecipientId(1L);
+        when(dmMapper.selectById(101L)).thenReturn(dm);
+        var report = MessageReport.parse("ABUSE:DM:101:1:11");
+        org.mockito.Mockito.doReturn(true, false).when(chat).canChat(1L,9L);
+        chat.verifyReport(report,9L);
+        assertThatThrownBy(() -> chat.verifyReport(report,9L)).isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> chat.verifyReport(report,8L)).isInstanceOf(BizException.class);
+        dm.setRecipientId(2L);
+        assertThatThrownBy(() -> chat.verifyReport(report,9L)).isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> chat.verifyReport(MessageReport.parse("ABUSE:ROOM:101:1:11"),9L))
+                .isInstanceOf(BizException.class);
+    }
+
+    @Test void reportChecksActualRoomInsteadOfTrustingClient() {
+        ChatService chat = org.mockito.Mockito.spy(service);
+        ChatMessage msg = new ChatMessage();
+        msg.setSenderId(9L);
+        msg.setFamilyId(22L);
+        when(messageMapper.selectById(42L)).thenReturn(msg);
+        var report = MessageReport.parse("SPAM:ROOM:42:1:11");
+        org.mockito.Mockito.doReturn(22L).doThrow(new BizException(com.ihomy.common.ResultCode.NOT_FOUND))
+                .when(chat).requireRoomAccess(1L,11L,22L);
+        chat.verifyReport(report,9L);
+        assertThatThrownBy(() -> chat.verifyReport(report,9L)).isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> chat.verifyReport(report,8L)).isInstanceOf(BizException.class);
+    }
+
     private void boundTo(Long userId, Long... familyIds) {
         List<SysUserRole> rows = java.util.Arrays.stream(familyIds).map(f -> roleRow(userId, f)).toList();
         when(sysUserRoleMapper.selectList(any())).thenReturn(rows);

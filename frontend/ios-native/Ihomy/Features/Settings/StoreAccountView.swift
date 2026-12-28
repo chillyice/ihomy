@@ -474,7 +474,7 @@ struct StoreAccountContent: View {
 
             if !others.isEmpty {
                 SettingsSectionCard(title: "家庭成员") {
-                    SettingsTipText(text: "对家庭成员进行屏蔽、举报、转让家长或未成年人监护配对。")
+                    SettingsTipText(text: "屏蔽只在当前家庭的日程、任务列表和相册中隐藏相关内容，不拦截私聊和来电。举报会提交给系统审核人，不会自动屏蔽。也可在这里移交家长或进行监护配对。")
                     ForEach(others) { member in
                         VStack(alignment: .leading, spacing: 8) {
                             Button {

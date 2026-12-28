@@ -31,6 +31,7 @@ public class StoreService {
     private final TaskService tasks;
     private final com.ihomy.mapper.StorePrivacyMapper privacy;
     private final StoreAccountService accounts;
+    private final ChatService chat;
 
     public record Command(@NotBlank @Size(max=24) String action, @Positive Long target,
                           @Size(max=240) String note, @Size(max=100) String password) {}
@@ -99,6 +100,13 @@ public class StoreService {
         if (!value) throw new BizException(ResultCode.FORBIDDEN);
     }
 
+    private void report(Context c, long target, String note) {
+        require(c.mine.stream().noneMatch(e -> "REPORT".equals(e.kind()) && e.actorId()==c.user
+                && e.familyId()==c.family && e.subjectId()==target && "PENDING".equals(e.state())));
+        privacy.record("REPORT",c.user,c.family,target,
+                java.util.concurrent.ThreadLocalRandom.current().nextLong(1,Long.MAX_VALUE),"PENDING",note);
+    }
+
     private void save(Context c, String kind, long family, long target, String state, String note) {
         cases.save(new Entry(0,kind,family,c.user,target,state,note));
     }
@@ -157,6 +165,14 @@ public class StoreService {
                         && "OWNER".equals(c.other(e.actorId()).role()));
                 cases.transition(e.id(),cmd.action().equals("ACCEPT") ? "ACCEPTED" : "DECLINED");
             }
+            case "REPORT_MESSAGE" -> {
+                require(c.open());
+                MessageReport report = MessageReport.parse(cmd.note());
+                if (report.actor()!=c.user || report.family()!=c.family || target<=0 || target==c.user)
+                    throw new BizException(ResultCode.NOT_FOUND);
+                chat.verifyReport(report, target);
+                report(c, target, report.locator());
+            }
             case "BLOCK","UNBLOCK","REPORT","RETRACT","OFFER" -> {
                 require(c.open() || "RETRACT".equals(cmd.action()));
                 Member other = c.other(target);
@@ -164,9 +180,8 @@ public class StoreService {
                     case "BLOCK","UNBLOCK" -> save(c,"BLOCK",c.family,target,
                             cmd.action().equals("BLOCK") ? "ACTIVE" : "REVOKED","");
                     case "REPORT" -> {
-                        require(cmd.note()!=null && Set.of("ABUSE","SPAM","PRIVACY","HARM").contains(cmd.note()));
-                        require(c.mine.stream().noneMatch(e -> e.kind().equals("REPORT") && e.subjectId()==target && e.state().equals("PENDING")));
-                        privacy.record("REPORT",c.user,c.family,target,java.util.concurrent.ThreadLocalRandom.current().nextLong(1,Long.MAX_VALUE),"PENDING",cmd.note());
+                        require(cmd.note()!=null && MessageReport.REASONS.contains(cmd.note()));
+                        report(c, target, cmd.note());
                     }
                     case "RETRACT" -> {
                         require(c.mine.stream().anyMatch(e -> e.kind().equals("GUARDIAN") && e.actorId()==c.user

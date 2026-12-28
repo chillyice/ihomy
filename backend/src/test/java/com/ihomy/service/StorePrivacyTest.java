@@ -41,6 +41,23 @@ class StorePrivacyTest {
         when(store.context(true)).thenReturn(context);
     }
 
+    @Test void messageReferenceOnlyForIndependentActiveReviewer() {
+        var row = java.util.Map.<String,Object>of("id",50L,"kind","REPORT","actor",11L,"subject",12L,
+                "applicant","member","note","PRIVACY:DM:711");
+        when(privacy.inbox(0)).thenReturn(List.of(row));
+        when(privacy.suspended(10)).thenReturn(false,true);
+        var independent = review.inbox(0).getFirst();
+        org.junit.jupiter.api.Assertions.assertEquals("711",independent.get("messageRef"));
+        org.junit.jupiter.api.Assertions.assertEquals("PRIVACY",independent.get("note"));
+        org.junit.jupiter.api.Assertions.assertFalse(review.inbox(0).getFirst().containsKey("messageRef"));
+        when(security.currentUserId()).thenReturn(12L);
+        when(cases.ops(12)).thenReturn(true);
+        var involved = review.inbox(0).getFirst();
+        org.junit.jupiter.api.Assertions.assertEquals(50L,involved.get("id"));
+        org.junit.jupiter.api.Assertions.assertFalse(involved.containsKey("messageRef")
+                || involved.containsKey("actor") || involved.containsKey("applicant"));
+    }
+
     @Test void operatorCannotReviewOwnCaseAndOrdinaryOwnerCannotBrowse() {
         when(cases.lock(50)).thenReturn(new Entry(50,"REPORT",30,10,11,"PENDING","SPAM"));
         assertThrows(BizException.class,()->review.review(50,decision("RESOLVED")));

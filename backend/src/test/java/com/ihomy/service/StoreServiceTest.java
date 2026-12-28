@@ -19,7 +19,8 @@ class StoreServiceTest {
     private final StoreCaseMapper db = mock(StoreCaseMapper.class);
     private final SecurityHelper security = mock(SecurityHelper.class);
     private final com.ihomy.mapper.StorePrivacyMapper privacy = mock(com.ihomy.mapper.StorePrivacyMapper.class);
-    private final StoreService store = new StoreService(db,security,null,null,null,null,privacy,mock(StoreAccountService.class));
+    private final ChatService chat = mock(ChatService.class);
+    private final StoreService store = new StoreService(db,security,null,null,null,null,privacy,mock(StoreAccountService.class),chat);
     private final Member owner = new Member(1,"A","OWNER",false,true);
     private final Member member = new Member(2,"B","MEMBER",false,true);
     private final Member child = new Member(3,"C","CHILD",true,false);
@@ -45,6 +46,42 @@ class StoreServiceTest {
 
     private void act(String action,long target) {
         store.act(new StoreService.Command(action,target,version,null));
+    }
+
+    @Test void messageReportBindsSessionAndOnlyKeepsReasonAndLocator() {
+        var cmd = new StoreService.Command("REPORT_MESSAGE",9L,"PRIVACY:DM:101:1:11",null);
+        store.act(cmd);
+        verify(chat).verifyReport(MessageReport.parse(cmd.note()),9L);
+        verify(privacy).record(eq("REPORT"),eq(1L),eq(11L),eq(9L),anyLong(),eq("PENDING"),eq("PRIVACY:DM:101"));
+        when(db.mine(1,11)).thenReturn(List.of(active("CONSENT",1),active("ADULT",1),
+                new Entry(50,"REPORT",11,1,9,"PENDING","PRIVACY:DM:101")));
+        assertThrows(BizException.class, () -> store.act(cmd));
+        verifyNoMoreInteractions(privacy);
+    }
+
+    @Test void staleOrMalformedReportDoesNotReachMessages() {
+        for (String value : List.of("ABUSE:DM:1:2:11","ABUSE:ROOM:7:1:22","ABUSE:ROOM:0:1:11",
+                "ABUSE:ROOM:1:1:11:other","OTHER:DM:2:1:11","SPAM:BAD:2:1:11","SPAM:DM:999999999999999999999:1:11")) {
+            assertThrows(BizException.class, () -> store.act(new StoreService.Command("REPORT_MESSAGE",2L,value,null)));
+        }
+        assertThrows(BizException.class, () -> store.act(new StoreService.Command("REPORT_MESSAGE",1L,"HARM:DM:12:1:11",null)));
+        when(db.mine(1,11)).thenReturn(List.of());
+        assertThrows(BizException.class, () -> store.act(new StoreService.Command("REPORT_MESSAGE",2L,"HARM:DM:12:1:11",null)));
+        verifyNoInteractions(chat,privacy);
+    }
+
+    @Test void legacyReportAndReviewerProjection() {
+        store.act(new StoreService.Command("REPORT",2L,"SPAM",null));
+        verify(privacy).record(eq("REPORT"),eq(1L),eq(11L),eq(2L),anyLong(),eq("PENDING"),eq("SPAM"));
+        var row = java.util.Map.<String,Object>of("kind","REPORT","actor",1L,"subject",2L,
+                "applicant","A","note","HARM:ROOM:9007199254740993");
+        var safe = MessageReport.reviewRow(row,3);
+        org.junit.jupiter.api.Assertions.assertEquals("9007199254740993",safe.get("messageRef"));
+        org.junit.jupiter.api.Assertions.assertEquals("ROOM",safe.get("messageChannel"));
+        org.junit.jupiter.api.Assertions.assertEquals("HARM",safe.get("note"));
+        var conflict = MessageReport.reviewRow(row,2);
+        org.junit.jupiter.api.Assertions.assertFalse(conflict.containsKey("messageRef") || conflict.containsKey("actor")
+                || conflict.containsKey("applicant"));
     }
 
     @Test void foreignOrSelfBlocked() {

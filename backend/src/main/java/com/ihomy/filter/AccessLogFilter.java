@@ -60,7 +60,7 @@ public class AccessLogFilter extends OncePerRequestFilter {
         boolean ws = isWebSocketUpgrade(request);
         // multipart/octet-stream 不捕获请求体(大二进制无日志价值)
         String path = request.getServletPath();
-        boolean privateBody = path.startsWith("/store/") || path.startsWith("/public/store/")
+        boolean privateBody = isChat(path) || path.startsWith("/store/") || path.startsWith("/public/store/")
                 || path.startsWith("/ai/assistant/") || path.equals("/diary") || path.startsWith("/diary/")
                 || path.equals("/home/feed");
         boolean captureReq = !ws && !privateBody && isTextBody(request.getContentType());
@@ -81,7 +81,7 @@ public class AccessLogFilter extends OncePerRequestFilter {
                            CaptureRequestWrapper reqW, CaptureResponseWrapper resW, long cost, boolean privateBody) {
         try {
             String uri = req.getRequestURI()
-                    + (req.getQueryString() == null ? "" : "?" + maskQuery(req.getQueryString()));
+                    + (isChat(req.getServletPath()) || req.getQueryString() == null ? "" : "?" + maskQuery(req.getQueryString()));
             String user = userOf(req);
             int status = res.getStatus();
             Integer bizCode = null;
@@ -123,6 +123,10 @@ public class AccessLogFilter extends OncePerRequestFilter {
     }
 
     /** 请求体描述:JSON/文本=捕获内容;表单=参数表;multipart=提示;其余=略 */
+    private static boolean isChat(String path) {
+        return "/chat".equals(path) || path.startsWith("/chat/");
+    }
+
     private String requestBody(HttpServletRequest req, CaptureRequestWrapper reqW) {
         String type = req.getContentType();
         if (type == null) {
