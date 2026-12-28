@@ -49,14 +49,19 @@
       <el-button v-if="focusedSearch" @click="mapOpen ? navigateBack(router) : showMap()">{{
         $t(mapOpen ? 'windowTools.backResults' : 'windowTools.browseMap')
       }}</el-button>
-      <el-button v-else @click="listMode = !listMode">{{ listMode ? $t('item.done') : $t('item.listView') }}</el-button>
+      <el-button v-else-if="mode !== 'edit'" @click="listMode = !listMode">{{
+        listMode ? $t('item.done') : $t('item.listView')
+      }}</el-button>
       <el-button
-        v-if="!focusedSearch && !listMode && houses.length"
+        v-if="!focusedSearch && !listMode && houses.length && userStore.isLoggedIn"
         type="primary"
         class="fp-edit-btn"
+        :aria-label="$t(mode === 'edit' ? 'item.done' : 'item.editFloorPlan')"
         :disabled="!planReady"
         @click="toggleEdit"
-        >{{ mode === 'edit' ? $t('item.done') : $t('item.editFloorPlan') }}</el-button
+      >
+        <span class="edit-wide">{{ mode === 'edit' ? $t('item.done') : $t('item.editFloorPlan') }}</span
+        ><span class="edit-small" aria-hidden="true">{{ mode === 'edit' ? '✓' : '✎' }}</span></el-button
       >
     </div>
   </PageToolbar>
@@ -105,6 +110,44 @@
     </div>
     <el-button v-if="mapped.length > 1" circle :aria-label="$t('windowTools.nextItem')" @click="stepHit(1)">›</el-button>
   </div>
+  <div v-if="mode === 'edit' && !listMode && planReady" class="fp-edit-strip card">
+    <div class="edit-actions" role="group" :aria-label="$t('item.editFloorPlan')">
+      <button v-for="entry in drawTools" :key="entry.id" :aria-pressed="tool === entry.id" @click="selectTool(entry.id)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="entry.icon" /></svg>
+        {{ $t('windowTools.' + entry.label) }}
+      </button>
+      <button v-if="drawingRoom" :aria-pressed="snapDrawing" @click="snapDrawing = !snapDrawing">{{ $t('windowTools.snapTool') }}</button>
+      <span class="tool-divider"></span>
+      <button
+        v-for="redo in [false, true]"
+        :key="String(redo)"
+        :disabled="!canStep(redo)"
+        :title="stepLabel(redo)"
+        :aria-label="stepLabel(redo)"
+        @click="stepEdit(redo)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" :class="{ mirror: redo }"><path d="M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v2" /></svg>
+      </button>
+    </div>
+    <div v-if="drawingRoom" class="draft-info">
+      <span v-if="preset">{{ $t('windowTools.shapeHelp') }}</span>
+      <span v-else-if="canvasRef?.draftError" role="alert">{{ $t('windowTools.invalidShape') }}</span>
+      <span v-else-if="canvasRef?.measurements || canvasRef?.draftCount" class="draft-metrics">
+        <span v-if="canvasRef.draftCount">{{ $t('windowTools.vertexCount', { n: canvasRef.draftCount }) }}</span>
+        <b>{{ canvasRef.measurements }}</b>
+      </span>
+      <span v-else>{{ $t(tool === 'draw-poly' ? 'windowTools.polyHelp' : 'windowTools.rectHelp') }}</span>
+      <button v-if="tool === 'draw-poly'" class="finish-shape" :disabled="!(canvasRef?.draftCount >= 3)" @click="canvasRef?.finishPoly()">
+        {{ $t('windowTools.closeShape') }}
+      </button>
+      <button :title="$t('windowTools.cancelDrawing')" :aria-label="$t('windowTools.cancelDrawing')" @click="tool = 'select'">×</button>
+    </div>
+    <button v-else-if="tool === 'select' && !history.busy.value" class="size-entry" @click="sizeOpen = true">
+      {{ $t('windowTools.sizeRoom') }}
+    </button>
+    <span v-else-if="history.busy.value" role="status">{{ $t('windowTools.savingPlan') }}</span>
+  </div>
+  <RoomSizeDialog v-model="sizeOpen" @choose="chooseTemplate" />
   <!-- 户型图主视图 -->
   <div v-if="!listMode" class="fp-main" :class="{ 'search-map-preview': focusedSearch && !mapOpen }">
     <!-- 空态(游客:只提示登录,不给「+ 新建」入口,免得点进一个存不下的表单) -->
@@ -136,33 +179,6 @@
           <template v-if="sidebarTab === 'rooms'">
             <div class="fp-tool-hint">{{ $t(toolHintKey) }}</div>
             <div class="fp-tools">
-              <!-- 画矩形:虚线矩形+右下角端点 -->
-              <el-tooltip :content="$t('item.drawRoomRect')" placement="top" :show-after="300">
-                <el-button
-                  :type="tool === 'draw-rect' ? 'primary' : ''"
-                  class="fp-tool-ico"
-                  @click="tool = tool === 'draw-rect' ? 'select' : 'draw-rect'"
-                >
-                  <svg viewBox="0 0 24 24" class="fp-ico">
-                    <rect x="4.5" y="5.5" width="13" height="12" rx="2" stroke-dasharray="3 2.6" />
-                    <circle cx="17.5" cy="17.5" r="2.4" fill="currentColor" stroke="none" />
-                  </svg>
-                </el-button>
-              </el-tooltip>
-              <!-- 逐点描绘:不规则多边形+顶点圆点 -->
-              <el-tooltip :content="$t('item.drawRoomPoly')" placement="top" :show-after="300">
-                <el-button :type="tool === 'draw-poly' ? 'primary' : ''" class="fp-tool-ico" @click="togglePoly">
-                  <svg viewBox="0 0 24 24" class="fp-ico">
-                    <path d="M5.5 14.5 L8 5.5 L15.5 4 L19.5 10 L14 19 L7.5 18.5 Z" />
-                    <circle cx="5.5" cy="14.5" r="1.7" fill="currentColor" stroke="none" />
-                    <circle cx="8" cy="5.5" r="1.7" fill="currentColor" stroke="none" />
-                    <circle cx="15.5" cy="4" r="1.7" fill="currentColor" stroke="none" />
-                    <circle cx="19.5" cy="10" r="1.7" fill="currentColor" stroke="none" />
-                    <circle cx="14" cy="19" r="1.7" fill="currentColor" stroke="none" />
-                    <circle cx="7.5" cy="18.5" r="1.7" fill="currentColor" stroke="none" />
-                  </svg>
-                </el-button>
-              </el-tooltip>
               <!-- 裁剪:剪刀(与画布 hover 剪刀同款) -->
               <el-tooltip :content="$t('item.cutTip')" placement="top" :show-after="300">
                 <el-button :type="tool === 'cut' ? 'primary' : ''" class="fp-tool-ico" @click="tool = tool === 'cut' ? 'select' : 'cut'">
@@ -411,6 +427,9 @@
         ref="canvasRef"
         :mode="mode"
         :tool="tool"
+        :snap-drawing="snapDrawing"
+        :preset="preset"
+        :inert="history.replaying.value"
         :rooms="floorPlan.rooms"
         :furnitures="floorDesigned ? floorPlan.furnitures : []"
         :items="floorDesigned ? floorPlan.items : []"
@@ -445,7 +464,12 @@
       />
 
       <!-- 空楼层/未设计引导:无房间,或只录了房间数据还没画户型图(有底图或任一房间有形状才算已设计) -->
-      <div v-a11y-click v-if="!floorDesigned && mode !== 'edit'" class="fp-guide" @click="toggleEdit">
+      <div
+        v-a11y-click
+        v-if="!floorDesigned && mode !== 'edit' && !focusedSearch && userStore.isLoggedIn"
+        class="fp-guide"
+        @click="toggleEdit"
+      >
         <div class="fp-guide-title">{{ floorPlan.rooms.length ? $t('item.undesignedTitle') : $t('item.emptyFloorRoomsTitle') }}</div>
         <div class="fp-guide-text">{{ floorPlan.rooms.length ? $t('item.undesignedText') : $t('item.emptyFloorRoomsText') }}</div>
         <el-button type="primary" size="small">{{ $t('item.editFloorPlan') }}</el-button>
@@ -571,6 +595,9 @@
 </template>
 
 <script setup>
+import { validOutline } from '../roomDraft'
+import RoomSizeDialog from '../dialogs/RoomSizeDialog.vue'
+import { usePlanHistory } from '../usePlanHistory'
 import { placePath, groupLocations, hasFloor } from '../itemLocation'
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -674,7 +701,7 @@ const toolHintKey = computed(
   () =>
     ({ cut: 'item.cutTip', glue: 'item.glueTip', calibrate: 'item.calibrateTip', ruler: 'item.rulerTip', image: 'item.adjustBgTip' })[
       tool.value
-    ] || 'item.drawHint',
+    ] || 'windowTools.wallHelp',
 )
 
 // ---- 列表模式数据(旧 CRUD 的共享数据源) ----
@@ -1043,8 +1070,8 @@ const onCalibrate = async (pxDist) => {
       inputValue: '1.0',
       closeOnClickModal: true,
     })
-    const meters = parseFloat(value)
-    if (!meters || meters <= 0) return
+    const meters = Number(value)
+    if (!Number.isFinite(meters) || meters <= 0) return
     const scale = pxDist / meters
     const house = currentHouse.value
     const floorPlans = floorPlansOf(house)
@@ -1063,8 +1090,8 @@ const onCalibrateConfirm = async (pxDist) => {
       inputValue: '1.0',
       closeOnClickModal: true,
     })
-    const meters = parseFloat(value)
-    if (!meters || meters <= 0) return
+    const meters = Number(value)
+    if (!Number.isFinite(meters) || meters <= 0) return
     const scale = pxDist / meters
     const house = currentHouse.value
     const floorPlans = floorPlansOf(house)
@@ -1097,8 +1124,8 @@ const onEditEdge = async (roomId, edgeIdx) => {
       inputValue: curLen.toFixed(2),
       closeOnClickModal: true,
     })
-    const meters = parseFloat(value)
-    if (!meters || meters <= 0) return
+    const meters = Number(value)
+    if (!Number.isFinite(meters) || meters <= 0) return
     const px = meters * scale
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
     const nb = { x: a.x + ((b.x - a.x) / len) * px, y: a.y + ((b.y - a.y) / len) * px }
@@ -1119,9 +1146,7 @@ const onEditEdge = async (roomId, edgeIdx) => {
       })
       saves.push({ id: r.id, geometry: JSON.stringify(rp) })
     }
-    if (saves.length > 1) await onSaveRoomsBatch(saves)
-    else await onSaveRoomGeometry(roomId, JSON.stringify(poly))
-    ElMessage.success(t('common.success'))
+    if (await onSaveRoomsBatch(saves)) ElMessage.success(t('common.success'))
   } catch (e) {}
 }
 const onDuplicateRoom = (roomId) => {
@@ -1208,8 +1233,10 @@ const swapFloor = async (a, b) => {
   loadHouses()
 }
 const toggleEdit = () => {
+  if (!userStore.isLoggedIn) return
+  if (mode.value !== 'edit') clearSearch()
   mode.value = mode.value === 'edit' ? 'view' : 'edit'
-  if (mode.value === 'edit') tool.value = 'select'
+  tool.value = 'select'
 }
 // 楼层改号:房间 floor 字段与 floorPlans 键/floorOrder 一体重映射(2楼→12楼、1楼→-1楼);
 // 内联输入而非 ElMessageBox(全站 MessageBox 样式缺陷修复前弹窗不可见)
@@ -1277,72 +1304,93 @@ const deleteFloor = async (f) => {
   ElMessage.success(t('item.floorDeleted'))
   if (currentFloor.value === f) await switchFloor(defaultFloorOf(house))
 }
-const togglePoly = () => {
-  if (tool.value === 'draw-poly') {
-    tool.value = 'select'
-    canvasRef.value?.finishPoly()
-  } else tool.value = 'draw-poly'
+const sizeOpen = ref(false)
+const preset = ref(null)
+function selectTool(id) {
+  preset.value = null
+  tool.value = id
 }
-
-// ---- 画布回调 ----
-const undoStack = ref([])
-const lastRoomGeom = {}
-const pushUndo = (entry) => {
-  undoStack.value.push(entry)
-  if (undoStack.value.length > 50) undoStack.value.shift()
+function chooseTemplate(shape) {
+  preset.value = shape
+  tool.value = 'draw-rect'
 }
-
-const onSaveRoomGeometry = async (id, geometry) => {
-  const room = floorPlan.value.rooms.find((r) => r.id === id)
-  const prev = Object.prototype.hasOwnProperty.call(lastRoomGeom, id) ? lastRoomGeom[id] : room ? room.geometry : null
-  pushUndo({ type: 'room', id, geometry: prev })
-  lastRoomGeom[id] = geometry
-  await itemApi.saveRoomGeometry(id, geometry)
-  // 回写本地:边长编辑/撤销读取的 geometry 与画布视觉保持一致(否则读到旧值,改了不生效)
-  if (room) room.geometry = geometry
+watch(tool, () => {
+  if (tool.value !== 'draw-rect') preset.value = null
+})
+const snapDrawing = ref(true)
+const drawingRoom = computed(() => ['draw-poly', 'draw-rect'].includes(tool.value))
+const drawTools = [
+  { id: 'select', label: 'selectTool', icon: 'M4 3 20 12 13 14 10 21Z' },
+  { id: 'draw-rect', label: 'rectTool', icon: 'M3 5H21V19H3Z' },
+  { id: 'draw-poly', label: 'polyTool', icon: 'M3 5H13V10H21V20H3Z' },
+]
+const history = usePlanHistory(
+  planKey,
+  (type, id, data) => {
+    if (type === 'room') return itemApi.saveRoomGeometry(id, data)
+    if (type === 'furn') return itemApi.saveFurnitureGeometry(id, data)
+    return itemApi.saveItemPlace(id, data)
+  },
+  loadFloorPlan,
+)
+const editingPoints = computed(() => tool.value === 'draw-poly' && !!(canvasRef.value?.draftCount || canvasRef.value?.canRestore))
+const stepLabel = (redo) =>
+  t(
+    editingPoints.value
+      ? redo
+        ? 'windowTools.redoPoint'
+        : 'windowTools.undoPoint'
+      : redo
+        ? 'windowTools.redoEdit'
+        : 'windowTools.undoEdit',
+  )
+const canStep = (redo) =>
+  editingPoints.value
+    ? redo
+      ? canvasRef.value.canRestore
+      : !!canvasRef.value.draftCount
+    : !history.busy.value && (redo ? history.canRedo.value : history.canUndo.value)
+const stepEdit = (redo) => {
+  if (!canStep(redo)) return
+  if (editingPoints.value) canvasRef.value.stepDraft(redo)
+  else history.step(redo)
 }
-// 联动拖拽批量保存:多房间几何合并为一条撤销记录,一步整体回滚
-const onSaveRoomsBatch = async (list) => {
-  const items = list.map(({ id, geometry }) => {
-    const room = floorPlan.value.rooms.find((r) => r.id === id)
-    const prev = Object.prototype.hasOwnProperty.call(lastRoomGeom, id) ? lastRoomGeom[id] : room ? room.geometry : null
-    lastRoomGeom[id] = geometry
-    if (room) room.geometry = geometry
-    return { id, prev, geometry }
-  })
-  if (items.some((x) => x.prev != null)) pushUndo({ type: 'rooms', items })
-  for (const it of items) await itemApi.saveRoomGeometry(it.id, it.geometry)
-}
-const onSaveFurnitureGeometry = async (id, data, prev) => {
-  const f = floorPlan.value.furnitures.find((x) => x.id === id)
-  const p = prev || (f ? { x: f.x, y: f.y, w: f.w, h: f.h, roomId: f.roomId } : null)
-  if (p) pushUndo({ type: 'furn', id, data: p })
-  await itemApi.saveFurnitureGeometry(id, data)
-  // 回写原对象:级联平移基准/后续 undo prev 与视觉位置一致(否则拖房间时家具跳回旧位)
-  if (f) Object.assign(f, data)
-}
-const onSaveItemPlace = async (id, data, prev) => {
-  if (prev) pushUndo({ type: 'item', id, data: prev })
-  await itemApi.saveItemPlace(id, data)
-}
-const undo = async () => {
-  const e = undoStack.value.pop()
-  if (!e) {
-    ElMessage.info(t('item.nothingToUndo'))
-    return
+watch(planKey, () => {
+  canvasRef.value?.cancelPending()
+  tool.value = 'select'
+  sizeOpen.value = false
+})
+watch(sidebarTab, () => {
+  tool.value = 'select'
+})
+const onSaveRoomsBatch = (list) => {
+  // Check all rooms before committing a shared wall movement.
+  if (list.some(({ geometry }) => !validOutline(JSON.parse(geometry)))) {
+    ElMessage.warning(t('windowTools.invalidWall'))
+    floorPlan.value.rooms = [...floorPlan.value.rooms]
+    return false
   }
-  if (e.type === 'room') {
-    await itemApi.saveRoomGeometry(e.id, e.geometry)
-    lastRoomGeom[e.id] = e.geometry
-  } else if (e.type === 'rooms') {
-    for (const it of e.items) {
-      if (it.prev == null) continue
-      await itemApi.saveRoomGeometry(it.id, it.prev)
-      lastRoomGeom[it.id] = it.prev
-    }
-  } else if (e.type === 'furn') await itemApi.saveFurnitureGeometry(e.id, e.data)
-  else if (e.type === 'item') await itemApi.saveItemPlace(e.id, e.data)
-  await loadFloorPlan()
+  const changes = []
+  for (const { id, geometry } of list) {
+    const room = floorPlan.value.rooms.find((r) => r.id === id)
+    if (!room || room.geometry === geometry) continue
+    changes.push({ type: 'room', id, before: room.geometry, after: geometry })
+    room.geometry = geometry
+  }
+  return history.record(changes)
+}
+const onSaveRoomGeometry = (id, geometry) => onSaveRoomsBatch([{ id, geometry }])
+const onSaveFurnitureGeometry = (id, data, prev) => {
+  const f = floorPlan.value.furnitures.find((x) => x.id === id)
+  if (!f) return
+  const before = prev || { x: f.x, y: f.y, w: f.w, h: f.h, roomId: f.roomId }
+  if (Object.keys(data).every((key) => before[key] === data[key])) return
+  Object.assign(f, data)
+  return history.record([{ type: 'furn', id, before, after: { ...data } }])
+}
+const onSaveItemPlace = (id, data, prev) => {
+  if (!prev) return itemApi.saveItemPlace(id, data)
+  return history.record([{ type: 'item', id, before: { ...prev }, after: { ...data } }])
 }
 const onSelectFurniture = (id) => {
   selectedFurnitureId.value = selectedFurnitureId.value === id ? null : id
@@ -1511,6 +1559,7 @@ const onCutRoom = async ({ roomId, a, b }) => {
         return moveScatteredItem(it, bbox, target.poly, target.id)
       }),
   ])
+  history.clear()
   await itemApi.removeRoom(roomId)
   ElMessage.success(t('common.success'))
   tool.value = 'select'
@@ -1545,6 +1594,7 @@ const onGlueRooms = async ({ roomAId, roomBId }) => {
     itemApi.updateRoom(roomAId, { name: `${A.name}-${B.name}`, floor: A.floor, note: A.note }),
     itemApi.saveRoomGeometry(roomAId, JSON.stringify(merged)),
   ])
+  history.clear()
   await itemApi.removeRoom(roomBId)
   ElMessage.success(t('common.success'))
   tool.value = 'select'
@@ -1852,6 +1902,7 @@ const onRoomSaved = ({ floor }) => {
 }
 const removeRoom = async (row) => {
   await ElMessageBox.confirm(t('item.deleteRoomMoveLib'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
+  history.clear()
   await itemApi.removeRoom(row.id)
   ElMessage.success(t('common.success'))
   loadRooms()
@@ -1861,6 +1912,7 @@ const batchDeleteRooms = async () => {
   if (!selectedRoomIds.value.length) return
   await ElMessageBox.confirm(t('item.deleteRoomMoveLib'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
   for (const id of selectedRoomIds.value) {
+    history.clear()
     await itemApi.removeRoom(id)
   }
   ElMessage.success(t('common.success'))
@@ -1883,6 +1935,7 @@ const onFurSaved = () => {
 }
 const removeFurniture = async (row) => {
   await ElMessageBox.confirm(t('item.deleteFurnitureConfirm'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
+  history.clear()
   await itemApi.removeFurniture(row.id)
   ElMessage.success(t('common.success'))
   loadRooms()
@@ -1890,6 +1943,7 @@ const removeFurniture = async (row) => {
 }
 const unplaceFurniture = async (row) => {
   await ElMessageBox.confirm(t('item.unplaceFurnitureConfirm'), t('common.warning'), { type: 'warning', closeOnClickModal: true })
+  history.clear()
   await itemApi.unplaceFurniture(row.id)
   ElMessage.success(t('common.success'))
   loadRooms()
@@ -1932,16 +1986,32 @@ watch(listMode, (v) => {
   if (!v) loadFloorPlan()
 })
 const onKeydown = (e) => {
+  if (
+    mode.value !== 'edit' ||
+    e.defaultPrevented ||
+    e.isComposing ||
+    e.target?.closest?.('input,textarea,select,[contenteditable=true],[role=dialog]') ||
+    document.querySelector('.el-overlay:not([style*="display: none"]) [role=dialog]')
+  )
+    return
   if (e.key === 'Escape') {
     canvasRef.value?.cancelPending()
+    tool.value = 'select'
     return
   }
-  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
-  const tag = (e.target && e.target.tagName) || ''
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return
-  if (mode.value !== 'edit') return
-  e.preventDefault()
-  undo()
+  if (e.key === 'Enter' && tool.value === 'draw-poly' && !e.target?.closest?.('button')) {
+    e.preventDefault()
+    canvasRef.value?.finishPoly()
+    return
+  }
+  const key = e.key.toLowerCase()
+  if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(key)) {
+    e.preventDefault()
+    stepEdit(key === 'y' || e.shiftKey)
+  } else if (key === 'backspace' && editingPoints.value) {
+    e.preventDefault()
+    stepEdit(false)
+  }
 }
 onMounted(() => {
   loadHouses().then(async () => {
@@ -2185,6 +2255,112 @@ defineExpose({
 .fp-guide-text {
   font-size: 13px;
   color: var(--color-text-secondary);
+}
+.edit-small {
+  display: none;
+}
+.fp-edit-strip,
+.edit-actions,
+.draft-info,
+.draft-metrics,
+.edit-actions button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fp-edit-strip {
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+.edit-actions {
+  max-width: 100%;
+  overflow-x: auto;
+  gap: 3px;
+}
+.fp-edit-strip button {
+  flex-shrink: 0;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  border-radius: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+}
+.fp-edit-strip button:hover:not(:disabled),
+.fp-edit-strip button[aria-pressed='true'] {
+  color: var(--color-brand);
+  background: rgba(var(--color-brand-rgb), 0.12);
+}
+.fp-edit-strip button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.fp-edit-strip .finish-shape {
+  background: var(--color-brand);
+  color: var(--color-card);
+}
+.fp-edit-strip .size-entry {
+  background: rgba(var(--color-brand-rgb), 0.1);
+  color: var(--color-brand);
+}
+.tool-divider {
+  height: 20px;
+  border-left: 1px solid var(--color-border);
+  margin-inline: 4px;
+}
+.edit-actions svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mirror {
+  transform: scaleX(-1);
+}
+.draft-metrics {
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.draft-metrics b {
+  color: var(--color-brand);
+}
+.draft-info [role='alert'] {
+  color: var(--el-color-danger);
+}
+@media (max-width: 768px) {
+  .edit-actions,
+  .draft-info {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .fp-edit-strip {
+    padding: 4px;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .fp-edit-strip button {
+    min-height: 40px;
+    padding-inline: 6px;
+    min-width: 34px;
+  }
+  .draft-info > span {
+    flex: 1;
+  }
+  .edit-actions button {
+    gap: 3px;
+  }
+  .tool-divider {
+    margin: 0;
+  }
 }
 .fp-sidebar {
   width: 220px;
@@ -2736,7 +2912,26 @@ defineExpose({
     left: 12px;
   } /* 移动端侧栏隐藏,楼层切换器回到画布左下角 */
   .fp-edit-btn {
+    padding-inline: 10px;
+    margin-left: 0;
+  }
+  .edit-wide {
     display: none;
+  }
+  .fp-edit-btn .edit-small {
+    display: inline;
+    font-size: 18px;
+  }
+  .fp-search {
+    min-width: 0;
+    flex: 1;
+  }
+  .fp-house {
+    width: clamp(72px, 23vw, 130px);
+  }
+  .fp-topbar {
+    gap: 5px;
+    padding-inline: 4px;
   }
 }
 </style>

@@ -2,6 +2,7 @@
   <div class="fp-canvas" ref="wrapRef">
     <svg
       ref="svgRef"
+      tabindex="-1"
       :class="[
         'fp-svg',
         svgTransitionClass,
@@ -290,7 +291,26 @@
           <line v-if="snapLine" :x1="snapLine.x1" :y1="snapLine.y1" :x2="snapLine.x2" :y2="snapLine.y2" class="fp-snap-line" />
         </template>
         <!-- 正在画的房间 -->
-        <polygon v-if="drawing.poly && drawing.poly.length" :points="pts(drawing.poly)" class="fp-drawing" />
+        <polygon
+          v-if="preset && templateOrigin"
+          :points="pts(placeTemplate(preset, templateOrigin, scale || 100))"
+          class="fp-drawing"
+          vector-effect="non-scaling-stroke"
+        />
+        <g v-if="tool === 'draw-poly'" pointer-events="none">
+          <polygon v-if="outline.length > 1" :points="pts(outline)" class="fp-drawing" vector-effect="non-scaling-stroke" />
+          <polyline v-if="vertices.length > 1" :points="pts(vertices)" class="draft-edge" vector-effect="non-scaling-stroke" />
+          <circle
+            v-for="(v, i) in vertices"
+            :key="i"
+            :cx="v.x"
+            :cy="v.y"
+            :r="(i === 0 ? 6 : 4) / view.k"
+            :class="['draft-dot', { first: i === 0 }]"
+            vector-effect="non-scaling-stroke"
+          />
+          <circle v-if="preview" :cx="preview.x" :cy="preview.y" :r="5 / view.k" class="draft-dot" vector-effect="non-scaling-stroke" />
+        </g>
         <rect
           v-if="drawing.rect"
           :x="drawing.rect.x"
@@ -454,7 +474,7 @@
     </div>
     <!-- 缩略图(迷你地图):右上角悬浮,可折叠成横条;拖拽手柄单击切换折叠/展开,拖动移动位置 -->
     <FloorPlanThumb
-      v-if="showThumb"
+      v-if="showThumb && !drawingTool"
       :rooms="roomsLocal"
       :furnitures="placedFurnitures"
       :items="absItems"
@@ -471,6 +491,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { placeTemplate, draftPoint, distance, validOutline } from './roomDraft'
 import gsap from 'gsap'
 import { pointInPoly, segOverlap, cutPlanValid, samePt, projectToSegment, detectBoundary } from '@/utils/floorPlanGeom'
 import { furnitureIcon } from '@/utils/furnitureIcon'
@@ -497,6 +518,8 @@ import {
 } from './floorPlanCanvasUtil'
 
 const props = defineProps({
+  preset: { type: Array, default: null },
+  snapDrawing: { type: Boolean, default: true },
   mode: { type: String, default: 'view' },
   rooms: { type: Array, default: () => [] },
   furnitures: { type: Array, default: () => [] },
@@ -538,7 +561,25 @@ const emit = defineEmits([
 const wrapRef = ref(null)
 const svgRef = ref(null)
 const view = ref({ tx: 0, ty: 0, k: 1 })
-const drawing = ref({ poly: null, rect: null })
+const drawing = ref({ rect: null })
+const templateOrigin = ref(null)
+const vertices = ref([])
+const future = ref([])
+const preview = ref(null)
+const outline = computed(() => (preview.value ? [...vertices.value, preview.value] : vertices.value))
+const draftError = ref(false)
+const measurements = computed(() => {
+  const scale = props.scale || 100
+  const r = drawing.value.rect
+  if (r) return fmtM(r.w, scale) + ' × ' + fmtM(r.h, scale) + ' m · ' + ((r.w * r.h) / scale ** 2).toFixed(2) + ' m²'
+  const pts = outline.value
+  if (pts.length < 2) return ''
+  const length = fmtM(distance(pts.at(-2), pts.at(-1)), scale) + ' m'
+  return pts.length < 3 ? length : length + ' · ' + (polyArea(pts) / scale ** 2).toFixed(2) + ' m²'
+})
+const draftCount = computed(() => vertices.value.length)
+const canRestore = computed(() => future.value.length > 0)
+
 const drag = ref(null)
 const hover = ref(null) // 边界 hover:{ kind: 'vertex'|'edge', room, point, vertexIdx?/edgeIdx? }
 const snapLine = ref(null)
@@ -996,8 +1037,8 @@ const rebuildRoomMeta = (r) => {
 
 const onPointerMove = (e) => {
   if (!drag.value) return
-  const p = toCanvas(e)
   const d = drag.value
+  const p = d.type === 'draw-rect' ? drawingPoint(e, []) : toCanvas(e)
   if (d.type === 'pan') {
     view.value.tx += e.movementX
     view.value.ty += e.movementY
@@ -1202,11 +1243,13 @@ const onPointerMove = (e) => {
       it.relY = Math.max(0, Math.min(1, (p.y - r.minY) / rh))
     }
   } else if (d.type === 'draw-rect') {
+    if (props.preset) {
+      templateOrigin.value = p
+      return
+    }
     const x = Math.min(d.startX, p.x)
     const y = Math.min(d.startY, p.y)
     drawing.value.rect = { x, y, w: Math.abs(p.x - d.startX), h: Math.abs(p.y - d.startY) }
-  } else if (d.type === 'draw-poly') {
-    drawing.value.poly = [...d.points, { x: p.x, y: p.y }]
   } else if (d.type === 'calib-handle') {
     const boundary = detectBoundary(roomsLocal.value, p, { th: 12 / view.value.k })
     calibLine.value[d.which] = boundary ? boundary.point : { x: p.x, y: p.y }
@@ -1233,7 +1276,6 @@ const onPointerUp = (e) => {
   if (e && e.pointerId != null) onSvgPointerEnd(e)
   const d = drag.value
   if (!d) return
-  if (d.type === 'draw-poly') return // 逐点描绘:点击间保持状态,双击闭合/切工具时 finishPoly
   // 拖拽结束要压掉紧随其后的那次 click(否则选中/落地会被当成一次新点击):
   // click 在 pointerup 之后的同轮任务里派发,故用 setTimeout(…, 0) 把它放到下一宏任务再复位
   justDragged = true
@@ -1273,7 +1315,10 @@ const onPointerUp = (e) => {
     emit('save-item', d.item.id, { relX: d.item.relX, relY: d.item.relY }, d.prevRel)
   } else if (d.type === 'draw-rect') {
     const r = drawing.value.rect
-    if (r && r.w > 10 && r.h > 10) {
+    if (props.preset && templateOrigin.value) {
+      emit('create-room', JSON.stringify(placeTemplate(props.preset, templateOrigin.value, props.scale || 100)))
+      templateOrigin.value = null
+    } else if (r && r.w > 10 && r.h > 10) {
       emit(
         'create-room',
         JSON.stringify([
@@ -1360,6 +1405,8 @@ const onHoverMove = (e) => {
   }
   if (drag.value) return
   mousePos.value = toCanvas(e)
+  if (props.preset) templateOrigin.value = drawingPoint(e, [])
+  if (props.tool === 'draw-poly' && e.pointerType !== 'touch' && vertices.value.length) preview.value = drawingPoint(e, vertices.value)
   if (props.mode !== 'edit') {
     hover.value = null
     return
@@ -1372,7 +1419,9 @@ const onHoverMove = (e) => {
 }
 // 鼠标离开画布:清 hover 与手柄显隐依据(mousePos)
 const onPointerLeave = () => {
+  preview.value = null
   if (drag.value) return
+  templateOrigin.value = null
   mousePos.value = null
   hover.value = null
 }
@@ -1400,6 +1449,7 @@ const onCanvasClick = () => {
 watch(
   () => props.tool,
   () => {
+    resetDraft()
     hover.value = null
     cutStart.value = null
     glueStart.value = null
@@ -1411,7 +1461,7 @@ watch(
 watch(
   () => props.mode,
   (m) => {
-    if (m !== 'edit') cancelRulerPending()
+    if (m !== 'edit') cancelPending()
   },
 )
 
@@ -1563,6 +1613,7 @@ const onGlueClick = () => {
   }
 }
 const cancelPending = () => {
+  resetDraft()
   cutStart.value = null
   glueStart.value = null
   clearCalibLine()
@@ -1838,27 +1889,63 @@ const onItemDown = (e, it) => {
 }
 
 // ---- 画房间 ----
+let touchVertex = null
+const drawingPoint = (e, points) => draftPoint(toCanvas(e), points, roomsLocal.value, view.value.k, props.snapDrawing && !e.altKey)
 const startDrawRect = (e) => {
-  const p = toCanvas(e)
+  const p = drawingPoint(e, [])
+  if (props.preset) templateOrigin.value = p
   beginDrag(e, { type: 'draw-rect', startX: p.x, startY: p.y })
 }
-const drawPolyPoint = (e) => {
-  const p = toCanvas(e)
-  if (!drag.value || drag.value.type !== 'draw-poly') {
-    beginDrag(e, { type: 'draw-poly', points: [p] })
-    drawing.value.poly = [p]
-  } else {
-    drag.value.points.push(p)
-    drawing.value.poly = [...drag.value.points]
+const resetDraft = () => {
+  vertices.value = []
+  future.value = []
+  preview.value = null
+  draftError.value = false
+  touchVertex = null
+  templateOrigin.value = null
+  drawing.value.rect = null
+  if (drag.value?.type === 'draw-rect') {
+    drag.value = null
+    detach()
   }
 }
-const finishPoly = () => {
-  if (drawing.value.poly && drawing.value.poly.length >= 4) {
-    emit('create-room', JSON.stringify(drawing.value.poly))
+const stepDraft = (redo) => {
+  const from = redo ? future.value : vertices.value
+  const to = redo ? vertices.value : future.value
+  if (!from.length) return
+  to.push(from.pop())
+  preview.value = null
+  draftError.value = false
+}
+const placeVertex = (e) => {
+  const points = vertices.value
+  const p = drawingPoint(e, points)
+  if (points.length >= 3 && p === points[0]) {
+    finishPoly()
+    return
   }
-  drawing.value.poly = null
-  drag.value = null
-  detach()
+  if (points.length && distance(points.at(-1), p) < 4 / view.value.k) return
+  points.push(p)
+  future.value = []
+  preview.value = null
+  draftError.value = false
+}
+const drawPolyPoint = (e) => {
+  svgRef.value?.focus({ preventScroll: true })
+  if (e.pointerType === 'touch') touchVertex = e.pointerId
+  else placeVertex(e)
+}
+const finishPoly = () => {
+  if (vertices.value.length < 3) return false
+  if (!validOutline(vertices.value)) {
+    draftError.value = true
+    preview.value = null
+    return false
+  }
+  const geometry = JSON.stringify(vertices.value)
+  resetDraft()
+  emit('create-room', geometry)
+  return true
 }
 
 // ---- 侧栏家具拖入(drop):预设拖入创建新家具,库内家具拖入摆放 ----
@@ -2044,6 +2131,10 @@ let pinchDist = 0
 const onPointerDownCapture = (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   if (pointers.size === 2) {
+    touchVertex = null
+    templateOrigin.value = null
+    preview.value = null
+    drawing.value.rect = null
     if (drag.value) {
       drag.value = null
       detach()
@@ -2057,6 +2148,11 @@ const onPointerDownCapture = (e) => {
   }
 }
 const onSvgPointerEnd = (e) => {
+  if (e.pointerId === touchVertex) {
+    touchVertex = null
+    if (e.type === 'pointerup' && pointers.size === 1 && props.tool === 'draw-poly') placeVertex(e)
+  }
+  if (e.type === 'pointercancel' && drag.value?.type === 'draw-rect') resetDraft()
   pointers.delete(e.pointerId)
   if (pointers.size < 2) pinchDist = 0
 }
@@ -2069,12 +2165,6 @@ const onSvgDblClick = (e) => {
   }
   if (props.tool !== 'draw-poly') return
   e.preventDefault()
-  if (drag.value && drag.value.type === 'draw-poly' && drag.value.points.length >= 2) {
-    const p = drag.value.points
-    const last = p[p.length - 1]
-    const prev = p[p.length - 2]
-    if (Math.hypot(last.x - prev.x, last.y - prev.y) < 12 / view.value.k) p.splice(p.length - 1, 1)
-  }
   finishPoly()
 }
 
@@ -2125,7 +2215,19 @@ onBeforeUnmount(() => {
   if (resizeObserver) resizeObserver.disconnect()
 })
 
-defineExpose({ finishPoly, fit, cancelPending, focusPoint, focusItem, focusRuler })
+defineExpose({
+  draftCount,
+  canRestore,
+  stepDraft,
+  draftError,
+  measurements,
+  finishPoly,
+  fit,
+  cancelPending,
+  focusPoint,
+  focusItem,
+  focusRuler,
+})
 </script>
 
 <style scoped>
@@ -2137,6 +2239,7 @@ defineExpose({ finishPoly, fit, cancelPending, focusPoint, focusItem, focusRuler
   background: #f6efe4;
 }
 .fp-svg {
+  touch-action: none;
   width: 100%;
   height: 100%;
   display: block;
@@ -2610,9 +2713,28 @@ defineExpose({ finishPoly, fit, cancelPending, focusPoint, focusItem, focusRuler
 .fp-ruler-clear:hover {
   background: #4a8fc2;
 }
+.draft-edge,
+.draft-dot,
+.fp-drawing {
+  /* The drawing paper remains light in both themes. */
+  --outline-ink: color-mix(in srgb, var(--color-brand) 68%, black);
+}
+.draft-edge,
+.draft-dot {
+  stroke: var(--outline-ink);
+  stroke-width: 2;
+  fill: none;
+}
+.draft-dot {
+  fill: var(--color-card);
+}
+.draft-dot.first {
+  fill: var(--outline-ink);
+  stroke: var(--color-card);
+}
 .fp-drawing {
   fill: rgba(184, 140, 110, 0.12);
-  stroke: var(--color-brand);
+  stroke: var(--outline-ink);
   stroke-width: 2;
   stroke-dasharray: 6 4;
 }
