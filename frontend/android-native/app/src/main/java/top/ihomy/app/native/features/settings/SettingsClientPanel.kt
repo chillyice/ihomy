@@ -595,7 +595,6 @@ internal fun SettingsClientPanel() {
                         context.toast("操作没有成功，请稍后再试")
                     }
                 },
-                description = "连着 Wi-Fi 时自动检查更新，在后台静默下载，优先热更新；需要时下载安装包，下次打开应用即可用上。",
             )
         }
 
@@ -699,7 +698,6 @@ internal fun SettingsClientPanel() {
                         runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
                     }
                 },
-                description = "后台保持运行，有人发消息或有新通知时提醒你；23:00–06:00 不打扰。",
             )
 
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -897,7 +895,6 @@ internal fun SettingsClientPanel() {
                         context.toast("已更新，日程页会按新设置显示")
                     }
                 },
-                description = "日程页一并显示手机日历里的事项，只读。",
             )
 
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1095,7 +1092,6 @@ internal fun SettingsClientPanel() {
                     LocalPrefs.setHapticsEnabled(context, checked)
                     if (checked) HapticsManager.play(context, "tap")
                 },
-                description = "勾选、长按、保存成功时轻轻震一下。",
             )
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("诊断信息", color = palette.text, fontSize = 14.sp, lineHeight = 20.sp)

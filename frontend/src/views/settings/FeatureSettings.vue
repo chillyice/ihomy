@@ -6,7 +6,6 @@
 <template>
   <div class="card settings-card fg-settings">
     <div class="section-label">{{ $t('featureGates.title') }}</div>
-    <p class="share-tip fg-lead">{{ $t('featureGates.lead') }}</p>
 
     <!-- 家长:选择要为谁设置;普通成员只给自己设置 -->
     <el-form v-if="isOwner" label-position="top" class="settings-form">
@@ -14,7 +13,6 @@
         <el-select v-model="targetId" class="target-select">
           <el-option v-for="m in memberOptions" :key="m.id" :value="m.id" :label="m.name" />
         </el-select>
-        <div class="share-tip">{{ $t('featureGates.targetHint') }}</div>
       </el-form-item>
     </el-form>
 
@@ -56,7 +54,6 @@
               </el-radio-group>
             </div>
           </div>
-          <p v-if="showGames" class="share-tip fg-games-hint">{{ $t('featureGates.gamesHint') }}</p>
         </div>
       </template>
     </div>

@@ -129,7 +129,7 @@ struct SettingsMediaPanel: View {
                 mineCard(palette: palette)
             } else if !canManage {
                 SettingsSectionCard(title: "我的播放档案") {
-                    SettingsTipText(text: "引擎由家长配置；这里可以设置你自己的播放档案。")
+                    SettingsTipText(text: "未配置")
                 }
             }
             if canManage {
@@ -151,7 +151,6 @@ struct SettingsMediaPanel: View {
 
     private func mineCard(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "我的播放档案") {
-            SettingsTipText(text: "每位家人各用一个账号，「继续观看」互不打扰。")
             HStack(spacing: 8) {
                 TagChip(text: mineTagText, tint: mineTagTint(palette))
                 if mine.safeConfigured, let name = mine.username, !name.isEmpty {
@@ -204,7 +203,6 @@ struct SettingsMediaPanel: View {
 
     private func configCard(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "放映厅引擎") {
-            SettingsTipText(text: "填好服务器地址与账号后，家里的影片就会出现在放映厅。")
             if loading && cfg.serverUrl == nil {
                 LoadingBlock()
             } else {
@@ -240,14 +238,12 @@ struct SettingsMediaPanel: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .ihomyField(palette: palette)
-                SettingsTipText(text: "家里能访问到的地址,例如 http://192.168.1.10:8096")
                 SettingsFormLabel(text: "播放地址")
                 TextField("http://192.168.1.10:8096", text: $publicUrl)
                     .font(.subheadline)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .ihomyField(palette: palette)
-                SettingsTipText(text: "手机/平板不在家里时用的地址;留空则与上面的地址相同")
                 if insecureUrl {
                     SettingsInfoBanner(text: "你现在用 HTTPS 打开本站,填 HTTP 地址的作品会播不出来(浏览器会拦下这类请求)。请改用 HTTPS 地址,或让媒体服务器也走同一站点的加密入口。")
                 }

@@ -287,7 +287,6 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                             EpButton(text = "移除", onClick = { coverImage = "" }, kind = EpButtonKind.DangerText, small = true)
                         }
                     }
-                    HintText("建议上传横图，展示时会按位置自动裁切；会出现在顶栏、侧栏、家庭切换与搜索列表")
                 }
             }
             EpField(label = "对访客公开") {
@@ -315,7 +314,6 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
 
         if (env.session.isLoggedIn) {
             SettingsCard(title = "亲友圈") {
-                HintText("亲友圈只决定「可以和谁互相分享」，入圈本身不会共享任何内容。")
                 if (canManage) {
                     Spacer(Modifier.height(10.dp))
                     SettingsSwitchRow(
@@ -512,7 +510,6 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                             )
                         }
                     }
-                    HintText("发内容选「亲友圈」时，默认勾选这些家庭；每次发布都可以临时改。")
                     if (defaultFamilies.isEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         HintText("还没有可选的圈内家庭，先创建或加入亲友圈。")
@@ -548,7 +545,6 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
             }
 
             SettingsCard(title = "分享记录") {
-                HintText("本家庭分享给其他家庭的内容都记在这里，随时可以收回。")
                 if (auditItems.isEmpty()) {
                     SettingsEmpty("还没有分享给其他家庭的内容")
                 } else {
@@ -670,15 +666,12 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
         SettingsCard(title = "加入新家庭") {
             EpButton(text = "加入新家庭", onClick = { joinInviteCode = ""; showJoinFamily = true })
             Spacer(Modifier.height(8.dp))
-            HintText("有邀请码就直接加入另一个家庭;当前家庭不变,加入后可回到上方切换。")
             Spacer(Modifier.height(4.dp))
-            HintText("没有邀请码?到「家庭成员」页搜索公开家庭并申请加入。")
         }
 
         SettingsCard(title = "创建新家庭") {
             EpButton(text = "创建新家庭", onClick = { newFamilyName = ""; showCreateFamily = true })
             Spacer(Modifier.height(8.dp))
-            HintText("你将成为新家庭的家长，创建后自动切换过去，可随时切回原家庭。")
         }
     }
 
@@ -718,7 +711,6 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                 )
             },
         ) {
-            HintText("给圈子起个名字，例如「姥姥家」「周末搭子」。")
             Spacer(Modifier.height(8.dp))
             EpInput(value = newCircleName, onValueChange = { newCircleName = it.take(30) }, placeholder = "亲友圈名称", maxLength = 30)
         }
@@ -897,7 +889,6 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                 )
             },
         ) {
-            HintText("你将成为新家庭的家长,创建后自动切换到新家庭。")
             Spacer(Modifier.height(8.dp))
             EpInput(value = newFamilyName, onValueChange = { newFamilyName = it }, placeholder = "如:张家的小院")
         }

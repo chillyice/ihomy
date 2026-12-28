@@ -2,28 +2,34 @@
   <div class="apple-sync" :aria-busy="!!action">
     <div v-if="action === 'init'" class="hint">{{ $t('common.loading') }}</div>
     <template v-else>
-      <template v-if="state.available">
-        <div class="actions">
-          <el-button :type="last.requested ? 'default' : 'primary'" :loading="action === 'access'" :disabled="!!action" @click="authorize">
-            {{ $t('settings.health.appleAccess') }}
-          </el-button>
-          <el-button type="primary" :loading="action === 'sync' || !!last.syncing" :disabled="!!action || !last.requested" @click="syncNow">
-            {{ $t('settings.health.appleSync') }}
-          </el-button>
-        </div>
-      </template>
-      <div v-else class="hint">{{ $t(errorKey(state.status || 'UNAVAILABLE')) }}</div>
-
       <div v-if="state.available || last.auto" class="auto">
         <div class="label">{{ $t('settings.health.appleAuto') }}</div>
         <el-switch
           :model-value="!!last.auto"
           :aria-label="$t('settings.health.appleAuto')"
           :loading="action === 'auto'"
-          :disabled="!!action || (!last.auto && (!state.available || !last.requested))"
+          :disabled="!!action || (!last.auto && !state.available)"
           @change="toggleAuto"
         />
       </div>
+
+      <template v-if="state.available">
+        <div class="actions">
+          <el-button size="small" :loading="action === 'access'" :disabled="!!action" @click="authorize">
+            {{ $t('settings.health.appleAccess') }}
+          </el-button>
+          <el-button
+            size="small"
+            type="primary"
+            :loading="action === 'sync' || !!last.syncing"
+            :disabled="!!action || !!last.syncing"
+            @click="syncNow"
+          >
+            {{ $t('settings.health.appleSync') }}
+          </el-button>
+        </div>
+      </template>
+      <div v-else class="hint">{{ $t(errorKey(state.status || 'UNAVAILABLE')) }}</div>
 
       <div class="hint" role="status" aria-live="polite">
         <template v-if="last.at">
@@ -123,8 +129,13 @@ async function run(kind, task) {
 }
 
 const authorize = () => run('access', requestAppleHealthAccess)
-const syncNow = () => run('sync', syncAppleHealthNow)
-const toggleAuto = (on) => run('auto', () => (on ? enableAppleHealthAuto(t('settings.health.appleToken')) : disableAppleHealthAuto()))
+async function withAccess(task) {
+  if (!last.value.requested) await requestAppleHealthAccess()
+  return task()
+}
+const syncNow = () => run('sync', () => withAccess(syncAppleHealthNow))
+const toggleAuto = (on) =>
+  run('auto', () => (on ? withAccess(() => enableAppleHealthAuto(t('settings.health.appleToken'))) : disableAppleHealthAuto()))
 
 function refresh() {
   if (!action.value && !document.hidden) reload()
@@ -151,8 +162,6 @@ onUnmounted(() => {
 .apple-sync {
   display: grid;
   gap: 12px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
 }
 .actions,
 .summary {
@@ -179,7 +188,6 @@ onUnmounted(() => {
 }
 .label {
   font-size: 14px;
-  margin-bottom: 3px;
 }
 .summary {
   margin-top: 6px;

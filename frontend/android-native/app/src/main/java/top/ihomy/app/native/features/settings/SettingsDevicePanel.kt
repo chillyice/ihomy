@@ -237,7 +237,6 @@ internal fun SettingsDevicePanel(onOpenHealth: () -> Unit = {}) {
                 EpButton(text = "重新检测", onClick = { refresh() }, kind = top.ihomy.app.nativeclient.core.design.EpButtonKind.Default, plain = true, loading = busy)
             }
             Spacer(Modifier.height(4.dp))
-            HintText("仅查看状态。使用具体功能时才会请求相应权限。")
             Spacer(Modifier.height(4.dp))
             PERMISSION_KEYS.forEachIndexed { index, key ->
                 if (index > 0) {
@@ -265,7 +264,6 @@ internal fun SettingsDevicePanel(onOpenHealth: () -> Unit = {}) {
                 }
             }
             Spacer(Modifier.height(4.dp))
-            HintText("可在健康设置中查看和调整授权范围。")
         }
 
         SettingsCard {

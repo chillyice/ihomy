@@ -889,7 +889,6 @@ private fun BackgroundImagePicker(
                         description = "背景浓度",
                     )
                     Spacer(Modifier.height(4.dp))
-                    HintText("数值越高背景越明显;觉得影响阅读就调低。")
                 }
             }
         }
@@ -1037,7 +1036,6 @@ private fun DailySettingsCard(modifier: Modifier = Modifier) {
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                HintText("每日知识只从这些分类出题")
             }
         }
         Row(
@@ -1413,7 +1411,6 @@ private fun WeatherSettingsContent(
                         onCheckedChange = onAlertPushChange,
                     )
                     Spacer(Modifier.height(4.dp))
-                    HintText("当地发布气象预警时通知全家人（可能延迟半小时左右）")
                 }
             }
         }
@@ -2427,7 +2424,6 @@ private fun WindowDeskSection(modeRevision: Int) {
         )
         if (desk.enabled) {
             Spacer(Modifier.height(4.dp))
-            HintText("侧栏物品，点击打开对应功能")
             Spacer(Modifier.height(12.dp))
             EpField("点击物品时打开") {
                 FlowRow(
@@ -2675,7 +2671,6 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
             onCheckedChange = { enabled -> update(prefs.withEffects(enabled)) },
         )
         Spacer(Modifier.height(4.dp))
-        HintText("关闭后不显示氛围色块、台灯、阴影与天气光影;各项偏好会保留。")
 
         if (effectsEnabled) {
             if (theme != "warm") {
@@ -2686,7 +2681,6 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
                         onCheckedChange = { update(prefs.copy(blobsEnabled = it)) },
                     )
                     Spacer(Modifier.height(4.dp))
-                    HintText("关闭后色块不再飘动")
                     Spacer(Modifier.height(8.dp))
                     WebSwitchRow(
                         label = "毛玻璃效果",
@@ -2694,7 +2688,6 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
                         onCheckedChange = { update(prefs.copy(glassEnabled = it)) },
                     )
                     Spacer(Modifier.height(4.dp))
-                    HintText("关闭后改用不透明背景，更省性能")
                 }
             }
 
@@ -2726,7 +2719,6 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
                             onValueChange = { update(prefs.copy(lampTemp = it)) },
                         )
                         Spacer(Modifier.height(4.dp))
-                        HintText("0=暖光(橙黄),100=冷光(蓝白)")
                     }
                 }
                 EpField("闲置关灯（分钟）") {
@@ -2747,7 +2739,6 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
                             description = "闲置关灯（分钟）",
                         )
                         Spacer(Modifier.height(6.dp))
-                        HintText("仅「自动」台灯模式生效")
                     }
                 }
             }
@@ -2792,7 +2783,6 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
                     onCheckedChange = { update(prefs.copy(weatherEffectEnabled = it)) },
                 )
                 Spacer(Modifier.height(4.dp))
-                HintText("按真实天气显示光柱与雨雪")
             }
 
             LightGroup(title = "预览与测试") {
@@ -2810,7 +2800,6 @@ private fun LightSettingsCard(env: AppEnvironment, modifier: Modifier = Modifier
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                HintText("光影测试会回到首页并拉起控制台,时间/天气/台灯/阴影/夜灯都能当场调;光影实验台是 3D 太阳与真实阴影试验场。")
             }
         }
     }
@@ -4687,7 +4676,6 @@ private fun MorningSettingsCard(modifier: Modifier = Modifier) {
             onCheckedChange = { save(prefs.copy(enabled = it)) },
         )
         Spacer(Modifier.height(4.dp))
-        HintText("关闭后不再自动出现,仍可在这里预览。")
         Spacer(Modifier.height(12.dp))
         EpButton(
             text = "编辑早安页内容",
@@ -4786,9 +4774,6 @@ private fun MorningSettingsCard(modifier: Modifier = Modifier) {
                             kind = EpButtonKind.Primary,
                             plain = true,
                         )
-                        Box(Modifier.weight(1f)) {
-                            HintText("立即展示一次,不占用今天的首屏。")
-                        }
                     }
                 }
             }
@@ -5168,7 +5153,6 @@ private fun ScreensaverSettingsCard(modifier: Modifier = Modifier) {
             onCheckedChange = { save(prefs.copy(enabled = it)) },
         )
         Spacer(Modifier.height(4.dp))
-        HintText("关闭后不会再自动进入屏保。")
         Spacer(Modifier.height(8.dp))
         EpField("多久不动后进入") {
             Column(Modifier.fillMaxWidth()) {
@@ -5195,7 +5179,6 @@ private fun ScreensaverSettingsCard(modifier: Modifier = Modifier) {
                     Text(text = "分钟", color = palette.text2, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-                HintText("这段时间内没有任何触摸、按键或鼠标移动才会进入屏保。")
             }
         }
         EpField("背景") {
@@ -5242,7 +5225,6 @@ private fun ScreensaverSettingsCard(modifier: Modifier = Modifier) {
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                HintText("只显示勾选的卡片;没有内容的会自动隐藏,全部不勾就只剩背景。")
             }
         }
         EpButton(
@@ -5253,7 +5235,6 @@ private fun ScreensaverSettingsCard(modifier: Modifier = Modifier) {
             },
         )
         Spacer(Modifier.height(8.dp))
-        HintText("立即全屏展示一次,轻点即可退出。")
     }
 
     if (previewOpen) {
@@ -6140,7 +6121,6 @@ private fun ModeSettingsCard(
                         modifier = Modifier.width(220.dp),
                     )
                     Spacer(Modifier.height(8.dp))
-                    HintText("家长可以为家庭里任一成员开启,普通成员只能给自己设置。")
                 }
             }
         }

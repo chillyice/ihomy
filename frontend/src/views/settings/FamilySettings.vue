@@ -17,7 +17,6 @@
           <FamilyCover :src="family.coverImage" class="cover-preview" :alt="$t('settings.cover')" />
           <el-button v-if="family.coverImage" link type="danger" @click="family.coverImage = ''">{{ $t('common.remove') }}</el-button>
         </div>
-        <div class="share-tip">{{ $t('settings.coverTip') }}</div>
       </el-form-item>
       <el-form-item :label="$t('settings.visitorPublic')">
         <el-switch v-model="family.isPublic" :active-value="1" :inactive-value="0" />
@@ -227,8 +226,6 @@
   <div class="card settings-card">
     <div class="section-label">{{ $t('settings.joinFamily') }}</div>
     <button class="create-family-btn" @click="openJoinFamily">{{ $t('settings.joinFamily') }}</button>
-    <p class="share-tip">{{ $t('settings.joinFamilyHint') }}</p>
-    <p class="share-tip">{{ $t('settings.joinFamilySearchHint') }}</p>
   </div>
 
   <el-dialog v-model="showJoinFamily" :title="$t('settings.joinFamily')" width="380px" append-to-body @keyup.esc="showJoinFamily = false">
@@ -245,7 +242,6 @@
   <div class="card settings-card">
     <div class="section-label">{{ $t('settings.createFamily') }}</div>
     <button class="create-family-btn" @click="showCreateFamily = true">{{ $t('settings.createFamily') }}</button>
-    <p class="share-tip">{{ $t('settings.createFamilyHint') }}</p>
   </div>
 
   <!-- 创建新家庭弹窗 -->
@@ -256,7 +252,6 @@
     append-to-body
     @keyup.esc="showCreateFamily = false"
   >
-    <div class="fm-hint">{{ $t('settings.createFamilyDialogHint') }}</div>
     <el-input
       ref="familyNameInputRef"
       v-model="newFamilyName"

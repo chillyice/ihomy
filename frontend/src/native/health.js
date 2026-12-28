@@ -78,11 +78,19 @@ export async function requestHealthPermissions(groups = HEALTH_GROUPS) {
   }
 }
 
+function requireOwner(expected) {
+  const user = useUserStore()
+  const id = user.isLoggedIn && user.userInfo?.id
+  if (!id || (expected && id !== expected)) throw new Error('LOGIN_REQUIRED')
+  return id
+}
+
 /** 拿一个尽量新鲜的登录令牌:先 ping 一次让拦截器顺手续期(过期时),再交给原生 */
 async function currentToken() {
   const userStore = useUserStore()
-  if (!userStore.isLoggedIn) throw new Error('guest')
-  await healthApi.ping().catch(() => {})
+  const owner = requireOwner()
+  await healthApi.ping()
+  requireOwner(owner)
   return userStore.token
 }
 
@@ -91,8 +99,13 @@ async function currentToken() {
  * 返回 {accepted, duplicated, rejected, skipped, requests, groups}。
  */
 export async function syncHealthNow({ days = 90 } = {}) {
+  const owner = requireOwner()
+  const { granted } = await IhomyHealth.groupStatus({ groups: HEALTH_GROUPS })
+  if (!granted?.length) throw new Error('AUTH_REQUIRED')
+  requireOwner(owner)
   const token = await currentToken()
-  const res = await IhomyHealth.sync({ token, days, groups: HEALTH_GROUPS })
+  requireOwner(owner)
+  const res = await IhomyHealth.sync({ token, days, groups: granted })
   return res || {}
 }
 
@@ -102,18 +115,28 @@ export async function syncHealthNow({ days = 90 } = {}) {
  */
 export async function setHealthAutoSync(enabled) {
   if (!enabled) {
-    await IhomyHealth.clearAutoSync().catch(() => {})
+    await IhomyHealth.clearAutoSync()
     const id = takeAutoTokenId()
     if (id) await healthApi.revokeToken(id).catch(() => {})
     return { auto: false }
   }
+  const owner = requireOwner()
+  const { granted } = await IhomyHealth.groupStatus({ groups: HEALTH_GROUPS })
+  if (!granted?.length) throw new Error('AUTH_REQUIRED')
+  requireOwner(owner)
   const created = await healthApi.createToken({ name: AUTO_TOKEN_NAME })
-  if (!created || !created.token) throw new Error('token_create_failed')
-  rememberAutoToken(created.id)
-  const status = await IhomyHealth.groupStatus({ groups: HEALTH_GROUPS }).catch(() => null)
-  const groups = (status && status.granted) || []
-  const res = await IhomyHealth.setAutoSync({ enabled: true, token: created.token, groups })
-  return { auto: !!(res && res.auto) }
+  requireOwner(owner)
+  if (!created?.token || !created.id) throw new Error('token_create_failed')
+  try {
+    const res = await IhomyHealth.setAutoSync({ enabled: true, token: created.token, groups: granted })
+    requireOwner(owner)
+    if (!res?.auto) throw new Error('sync_failed')
+    rememberAutoToken(created.id)
+    return { auto: true }
+  } catch (error) {
+    if (useUserStore().userInfo?.id === owner) await healthApi.revokeToken(created.id).catch(() => {})
+    throw error
+  }
 }
 
 /** 原生桥安装:登出时清掉自动同步令牌与排期(避免换人登录后继续往上一个账号传数据) */
@@ -121,11 +144,12 @@ export async function installHealthBridge() {
   if (!healthSyncSupported()) return
   const userStore = useUserStore()
   watch(
-    () => userStore.isLoggedIn,
-    (on) => {
-      if (on) return
+    () => userStore.isLoggedIn && userStore.userInfo?.id,
+    (id, previous) => {
+      if (!previous || previous === id) return
       IhomyHealth.clearAutoSync().catch(() => {})
       takeAutoTokenId()
     },
+    { flush: 'sync' },
   )
 }

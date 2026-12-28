@@ -415,9 +415,6 @@ struct SettingsToggleCard: View {
                 Text(title)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(palette.text)
-                if let hint, !hint.isEmpty {
-                    SettingsTipText(text: hint)
-                }
             }
             Spacer(minLength: 8)
             Toggle("", isOn: Binding(get: { isOn }, set: { value in
@@ -425,6 +422,8 @@ struct SettingsToggleCard: View {
                 onChange?(value)
             }))
             .labelsHidden()
+            .accessibilityLabel(title)
+            .accessibilityHint(hint ?? "")
             .tint(palette.brand)
         }
     }

@@ -40,8 +40,24 @@ enum BackgroundRefresh {
     }
 
     @MainActor
+    private static func refreshHealth(_ stored: StoredSession?) async {
+        if let stored, let user = stored.user, let id = user.id, user.mustChangePassword != true,
+           (!stored.accessToken.isEmpty && !JWT.isExpired(stored.accessToken)) ||
+            (!stored.refreshToken.isEmpty && !JWT.isExpired(stored.refreshToken)) {
+            await IhomyHealthSync.shared.refreshIfNeeded(background: true, expectedOwner: String(id))
+        }
+    }
+
+    @MainActor
     static func runBackgroundSync() async {
         let stored = KeychainStore.shared.read().flatMap { try? JSONDecoder().decode(StoredSession.self, from: $0) }
+        async let health: Void = refreshHealth(stored)
+        await refreshWidgetsAndSchedules(stored)
+        await health
+    }
+
+    @MainActor
+    private static func refreshWidgetsAndSchedules(_ stored: StoredSession?) async {
         if let issue = WidgetCredentials.synchronize(stored, http: HTTPClient()) {
             await issue.value
         } else {

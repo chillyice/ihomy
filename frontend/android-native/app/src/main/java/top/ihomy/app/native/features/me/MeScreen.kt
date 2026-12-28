@@ -395,6 +395,15 @@ fun MeScreen(
                     },
                     trailing = { RowArrow(open = false, color = palette.text2) },
                 )
+                if (isModuleEnabled(gates, "health")) MeRow(
+                    text = t("健康同步", "Health sync"),
+                    onClick = { onOpenWeb("/settings?tab=health", t("健康同步", "Health sync")) },
+                    divider = true,
+                    dividerColor = dividerColor,
+                    textColor = rowTextColor,
+                    icon = { SettingsIcon(name = "health", size = 28.dp) },
+                    trailing = { RowArrow(open = false, color = palette.text2) },
+                )
                 if (isModuleEnabled(gates, "member")) MeRow(
                     text = t("成员管理", "Members"),
                     onClick = onOpenMembers,

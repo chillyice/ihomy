@@ -2,7 +2,6 @@
   <!-- 放映厅:我的播放档案(每位成员自助)+ 引擎配置(家长) -->
   <div v-if="mediaMine.engineReady" class="card settings-card">
     <div class="section-label">{{ $t('settings.mediaMine.title') }}</div>
-    <div class="share-tip">{{ $t('settings.mediaMine.hint') }}</div>
 
     <div class="media-status">
       <el-tag :type="mediaMineTag.type" size="small">{{ mediaMineTag.text }}</el-tag>
@@ -36,7 +35,6 @@
 
   <div v-if="userStore.hasPerm('storage:manage')" class="card settings-card" v-loading="mediaLoading">
     <div class="section-label">{{ $t('settings.media.title') }}</div>
-    <div class="share-tip">{{ $t('settings.media.hint') }}</div>
 
     <div class="media-status">
       <el-tag :type="mediaStatusTag.type" size="small">{{ mediaStatusTag.text }}</el-tag>
@@ -66,11 +64,9 @@
       </el-form-item>
       <el-form-item :label="$t('settings.media.serverUrl')">
         <el-input v-model="mediaForm.serverUrl" placeholder="http://192.168.1.10:8096" />
-        <div class="share-tip">{{ $t('settings.media.serverUrlHint') }}</div>
       </el-form-item>
       <el-form-item :label="$t('settings.media.publicUrl')">
         <el-input v-model="mediaForm.publicUrl" placeholder="http://192.168.1.10:8096" />
-        <div class="share-tip">{{ $t('settings.media.publicUrlHint') }}</div>
       </el-form-item>
       <el-alert
         v-if="mediaUrlInsecure"

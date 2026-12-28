@@ -126,6 +126,13 @@ fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = n
         }
     }
 
+    LaunchedEffect(authorized, focused, user?.id) {
+        val owner = user?.id?.toString() ?: return@LaunchedEffect
+        if (!authorized) return@LaunchedEffect
+        HealthPrefs.bindAccount(appContext, owner)
+        if (focused) HealthDataManager.refreshIfNeeded(appContext, owner)
+    }
+
     // 登录态变化:同步桌面卡片令牌/后台提醒服务;登出清理健康自动同步与卡片口令
     LaunchedEffect(sessionState::class, user?.id, user?.familyId, gate?.generation, gate?.phase) {
         val state = sessionState
@@ -142,7 +149,7 @@ fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = n
         }
         if (state == SessionState.LoggedOut) {
             runCatching { HealthDataManager.clearAutoSync(appContext) }
-            HealthPrefs.setAutoTokenId(appContext, null)
+            HealthPrefs.bindAccount(appContext, "")
         }
     }
 

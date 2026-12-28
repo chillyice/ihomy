@@ -130,7 +130,6 @@ internal fun SettingsMediaPanel() {
     Column(Modifier.fillMaxWidth()) {
         if (mineEngineReady) {
             SettingsCard(title = "我的播放档案") {
-                HintText("每位家人各用一个账号，「继续观看」互不打扰。")
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     EpTag(
@@ -191,13 +190,12 @@ internal fun SettingsMediaPanel() {
             }
         } else if (!canManage) {
             SettingsCard {
-                HintText("引擎由家长配置；这里可以设置你自己的播放档案。")
+                HintText("未配置")
             }
         }
 
         if (canManage) {
             SettingsCard(title = "放映厅引擎") {
-                HintText("填好服务器地址与账号后，家里的影片就会出现在放映厅。")
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val statusText = when {
@@ -238,14 +236,12 @@ internal fun SettingsMediaPanel() {
                     Column {
                         EpInput(value = formServerUrl, onValueChange = { formServerUrl = it }, placeholder = "http://192.168.1.10:8096")
                         Spacer(Modifier.height(4.dp))
-                        HintText("家里能访问到的地址,例如 http://192.168.1.10:8096")
                     }
                 }
                 EpField(label = "播放地址") {
                     Column {
                         EpInput(value = formPublicUrl, onValueChange = { formPublicUrl = it }, placeholder = "http://192.168.1.10:8096")
                         Spacer(Modifier.height(4.dp))
-                        HintText("手机/平板不在家里时用的地址;留空则与上面的地址相同")
                     }
                 }
                 if (insecure) {

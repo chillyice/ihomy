@@ -356,7 +356,6 @@ struct SettingsFamilyPanel: View {
                         .foregroundStyle(palette.danger)
                 }
             }
-            SettingsTipText(text: "建议上传横图,用于顶栏相框与手机端家庭横幅。")
 
             Toggle(isOn: $isPublic) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -399,7 +398,6 @@ struct SettingsFamilyPanel: View {
 
     private func circleCard(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "亲友圈") {
-            SettingsTipText(text: "亲友圈只维护「谁和谁能互相分享」,加入本身不共享任何内容。")
             if canManageFamily {
                 VStack(alignment: .leading, spacing: 10) {
                     SettingsToggleCard(title: "启用亲友圈", isOn: Binding(get: { circleEnabled }, set: { value in
@@ -576,7 +574,6 @@ struct SettingsFamilyPanel: View {
                 Text("默认分享目标")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(palette.text)
-                SettingsTipText(text: "发内容选「亲友圈」时预勾选这些家庭,只是默认值,每次发布都能改。")
                 if defaultFamilies.isEmpty {
                     SettingsTipText(text: "暂无可选的亲友家庭，先加入亲友圈后再设置。")
                 } else {
@@ -680,7 +677,6 @@ struct SettingsFamilyPanel: View {
                     }
                 }
             }
-            SettingsTipText(text: "上传的音乐会进入家庭曲库,可在「音乐」模块中管理与播放。")
         }
     }
 
@@ -738,8 +734,6 @@ struct SettingsFamilyPanel: View {
                 joinFamilyCode = ""
                 showJoinFamily = true
             }
-            SettingsTipText(text: "有邀请码直接加入,当前家庭不变;加入后在上方列表中切换到新家庭。")
-            SettingsTipText(text: "没有邀请码可到「家庭成员」页搜索公开家庭并提交加入申请。")
         }
     }
 
@@ -749,7 +743,6 @@ struct SettingsFamilyPanel: View {
                 newFamilyName = ""
                 showCreateFamily = true
             }
-            SettingsTipText(text: "创建一个全新的家庭并成为家长,可邀请家人加入。")
         }
     }
 

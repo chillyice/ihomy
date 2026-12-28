@@ -153,7 +153,6 @@ internal fun SettingsFeaturePanel() {
     val tunedGames = GATE_GAMES.count { (gates[it.id] ?: "on") != "on" }
 
     SettingsCard(title = "功能开关") {
-        HintText("逐个决定这台设备上显示哪些功能,记录跟着账号保存在本机。")
         Spacer(Modifier.height(12.dp))
 
         if (isOwner) {
@@ -170,7 +169,6 @@ internal fun SettingsFeaturePanel() {
                 placeholder = "请选择",
             )
             Spacer(Modifier.height(4.dp))
-            HintText("家长可以为家庭里任一成员设置,普通成员只能给自己设置。")
             Spacer(Modifier.height(14.dp))
         }
 
@@ -269,7 +267,6 @@ internal fun SettingsFeaturePanel() {
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
-                            HintText("「游戏」总开关关掉时,单个小游戏跟着一起隐藏;想分开控制就让总开关保持启用。")
                         }
                     }
                 }

@@ -26,6 +26,8 @@ object HealthSyncer {
     private val JSON = "application/json; charset=utf-8".toMediaType()
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
@@ -33,11 +35,20 @@ object HealthSyncer {
     }
 
     /** 同步结果:{accepted, duplicated, rejected, skipped, requests, from, to} */
+    @Synchronized
     @Throws(Exception::class)
     fun run(context: Context, token: String?, groups: List<String>?, days: Int, provider: String): JSONObject {
         if (token.isNullOrBlank()) throw IllegalStateException("未配置上传令牌")
         if (groups.isNullOrEmpty()) throw IllegalStateException("尚未授权任何权限分组")
 
+        val owner = HealthPrefs.owner(context)
+        fun checkAccount() {
+            check(owner == HealthPrefs.owner(context)) { "账号已切换" }
+            if (token.startsWith("hk_")) {
+                check(owner.isNotBlank() && HealthPrefs.autoSync(context) && HealthPrefs.token(context) == token) { "自动同步已关闭" }
+            }
+        }
+        checkAccount()
         val now = Instant.now()
         val backfill = days.coerceIn(1, MAX_BACKFILL_DAYS)
         val earliest = now.minus(Duration.ofDays(backfill.toLong()))
@@ -46,6 +57,9 @@ object HealthSyncer {
         if (from.isBefore(earliest)) from = earliest
         if (from.isAfter(now)) from = earliest
 
+        // 日汇总从当地零点重算，避免用最后一小时的步数覆盖全天。
+        val zone = java.time.ZoneId.systemDefault()
+        from = from.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
         var accepted = 0
         var duplicated = 0
         var rejected = 0
@@ -53,7 +67,8 @@ object HealthSyncer {
         var requests = 0
         var cursor = from
         while (cursor.isBefore(now)) {
-            var chunkEnd = cursor.plus(Duration.ofDays(CHUNK_DAYS.toLong()))
+            checkAccount()
+            var chunkEnd = cursor.atZone(zone).plusDays(CHUNK_DAYS.toLong()).toInstant()
             if (chunkEnd.isAfter(now)) chunkEnd = now
             val payload = if (HuaweiHealthReader.PROVIDER == provider) {
                 HuaweiHealthReader.buildPayloadBlocking(context, groups, cursor, chunkEnd)
@@ -62,6 +77,7 @@ object HealthSyncer {
             }
             // 空窗不请求:没戴表/没授权那几天不该在服务端留下一次「0 条」的审计噪音
             if (!isEmpty(payload)) {
+                checkAccount()
                 val body = postJson(AppConfig.apiBase.trimEnd('/') + "/health/ingest", token, payload)
                 val res = JSONObject(body)
                 if (res.optInt("code", -1) != 0) {
@@ -87,7 +103,8 @@ object HealthSyncer {
         result.put("requests", requests)
         result.put("from", from.toString())
         result.put("to", now.toString())
-        HealthPrefs.markSync(context, true, "接收 $accepted 条,拒收 $rejected 条")
+        checkAccount()
+        HealthPrefs.markSync(context, rejected == 0, if (rejected > 0) "部分数据未同步" else if (requests == 0) "暂无数据" else "同步完成")
         return result
     }
 

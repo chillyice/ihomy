@@ -4,7 +4,6 @@
 <template>
   <div class="card settings-card">
     <div class="section-label">{{ $t('displayMode.title') }}</div>
-    <p class="share-tip display-lead">{{ $t('displayMode.lead') }}</p>
 
     <!-- 家长:选择要为谁设置;普通成员只给自己设置 -->
     <el-form v-if="isOwner" label-position="top" class="settings-form">
@@ -12,7 +11,6 @@
         <el-select v-model="targetId" class="target-select">
           <el-option v-for="m in memberOptions" :key="m.id" :value="m.id" :label="m.name" />
         </el-select>
-        <div class="share-tip">{{ $t('displayMode.targetHint') }}</div>
       </el-form-item>
     </el-form>
 

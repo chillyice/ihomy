@@ -21,6 +21,15 @@ object HealthPrefs {
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    fun owner(context: Context): String = prefs(context).getString("owner", "").orEmpty()
+
+    /** 令牌、授权分组、同步游标不能复用于另一个账号。 */
+    fun bindAccount(context: Context, userId: String) {
+        if (userId.isNotBlank() && owner(context) == userId) return
+        prefs(context).edit().clear().putString("owner", userId).apply()
+        HealthSyncWorker.cancel(context)
+    }
+
     fun token(context: Context): String = prefs(context).getString(KEY_TOKEN, "").orEmpty()
 
     fun setToken(context: Context, token: String?) {

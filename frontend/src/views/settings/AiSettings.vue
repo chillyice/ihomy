@@ -2,7 +2,6 @@
   <!-- 家庭 AI 配置:模型池 + 功能绑定(家长可编辑) -->
   <div class="card settings-card" v-loading="aiLoading">
     <div class="section-label">{{ $t('settings.ai.title') }}</div>
-    <div class="share-tip">{{ $t('settings.ai.hint') }}</div>
 
     <div class="ai-feature-row assistant-setting">
       <label id="assistant-enabled-label" for="assistant-enabled">{{ $t('settings.ai.assistantSwitch') }}</label>
@@ -28,7 +27,6 @@
         @change="setPhotoCaptionEnabled"
       />
     </div>
-    <div class="share-tip">{{ $t('settings.ai.photoCaptionHint') }}</div>
 
     <!-- 博客 AI 封面:默认关闭;开启后编辑页封面上传框右侧出现 AI 生图入口 -->
     <div class="ai-feature-row assistant-setting">
@@ -42,7 +40,6 @@
         @change="setBlogAiCover"
       />
     </div>
-    <div class="share-tip">{{ $t('settings.ai.blogCoverHint') }}</div>
 
     <div class="ai-sub-label">{{ $t('settings.ai.models') }}</div>
     <div class="ai-toolbar">

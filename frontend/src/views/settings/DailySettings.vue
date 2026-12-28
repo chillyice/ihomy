@@ -15,7 +15,6 @@
             {{ $t('settings.knowledgeType.' + c.key) }}
           </el-checkbox>
         </el-checkbox-group>
-        <div class="share-tip">{{ $t('settings.knowledgeTip') }}</div>
       </el-form-item>
       <div class="form-footer">
         <el-button type="primary" @click="saveDaily">{{ $t('settings.saveDaily') }}</el-button>

@@ -3,7 +3,6 @@
 <template>
   <div class="card settings-card">
     <div class="section-label">{{ $t('settings.panelLayout') }}</div>
-    <p class="share-tip layout-lead">{{ $t('settings.panelLayoutTip') }}</p>
     <el-button type="warning" plain @click="resetPanelLayout">{{ $t('settings.resetPanelLayout') }}</el-button>
   </div>
 </template>

@@ -10,33 +10,26 @@
       <div class="section-label">{{ connectTitle }}</div>
 
       <template v-if="entryKind === HEALTH_ENTRY.ANDROID_APP">
-        <div v-if="native.provider" class="share-tip">
-          {{
-            $t('settings.health.androidSource', {
-              source: native.provider === 'HUAWEI_HEALTH' ? $t('settings.health.sourceHuawei') : $t('settings.health.sourceHc'),
-            })
-          }}
-        </div>
-
         <template v-if="native.available">
-          <div class="connect-row">
-            <span class="result-label">{{ $t('settings.health.androidGroups') }}</span>
-            <div class="group-chips">
-              <el-tag v-for="g in groups" :key="g" size="small" :type="isGranted(g) ? 'success' : 'info'">
-                {{ groupText(g) }}
-              </el-tag>
-            </div>
-            <el-button size="small" :loading="authorizing" @click="authorize">{{ $t('settings.health.androidAuthorize') }}</el-button>
-          </div>
-
           <div class="privacy-row">
             <div class="row-title">{{ $t('settings.health.androidAuto') }}</div>
-            <el-switch v-model="autoSync" :loading="savingAuto" @change="onAutoSyncChange" />
+            <el-switch
+              v-model="autoSync"
+              :aria-label="$t('settings.health.androidAuto')"
+              :disabled="syncing || authorizing"
+              :loading="savingAuto"
+              @change="onAutoSyncChange"
+            />
           </div>
 
-          <div class="health-actions">
-            <el-button type="primary" :loading="syncing" @click="syncNow">{{ $t('settings.health.androidSyncNow') }}</el-button>
-            <span class="result-time">{{ lastSyncText }}</span>
+          <div class="connect-row">
+            <el-button size="small" :disabled="savingAuto || syncing" :loading="authorizing" @click="authorize">{{
+              $t('settings.health.androidAuthorize')
+            }}</el-button>
+            <el-button size="small" type="primary" :disabled="savingAuto || authorizing" :loading="syncing" @click="syncNow">{{
+              $t('settings.health.androidSyncNow')
+            }}</el-button>
+            <span v-if="lastSyncText" class="result-time">{{ lastSyncText }}</span>
           </div>
 
           <div v-if="syncResult" class="result-row">
@@ -55,9 +48,8 @@
       </div>
 
       <template v-else>
-        <AppleHealthSync v-if="appleApp" :key="appleOwnerId" :tokens="tokens" @changed="load" />
-        <p v-else class="share-tip">{{ $t('settings.health.appleWebHint') }}</p>
-        <div class="connect-row">
+        <AppleHealthSync v-if="appleApp" :key="ownerIdRef" :tokens="tokens" @changed="load" />
+        <div v-if="!appleApp" class="connect-row">
           <el-button size="small" type="primary" plain @click="openShortcutImport">{{
             $t('settings.health.connectAppleAction')
           }}</el-button>
@@ -67,8 +59,8 @@
     </div>
 
     <!-- ② 同步:通用关联方式(上报令牌),iOS 快捷指令也从这里取令牌 -->
-    <div class="card settings-card health-sync" v-loading="loading">
-      <div class="section-label">{{ $t('settings.health.syncTitle') }}</div>
+    <details class="card settings-card health-sync" v-loading="loading">
+      <summary>{{ $t('settings.health.tokenSettings') }}</summary>
 
       <div class="health-endpoint">
         <span class="endpoint-label">{{ $t('settings.health.endpoint') }}</span>
@@ -127,7 +119,7 @@
           {{ $t('settings.health.rejectLine', { index: d.index + 1, metric: d.metric, reason: d.reason }) }}
         </div>
       </div>
-    </div>
+    </details>
 
     <!-- ③ 导入:Apple 健康导出包 + iOS 快捷指令(仅 iOS;Android 不显示苹果通道) -->
     <HealthImport v-if="showAppleImport" ref="importRef" />
@@ -141,7 +133,12 @@
 
       <div class="privacy-row">
         <div class="row-title">{{ $t('settings.health.reproductive') }}</div>
-        <el-switch v-model="reproductive" :loading="savingConsent" @change="onConsentChange" />
+        <el-switch
+          v-model="reproductive"
+          :aria-label="$t('settings.health.reproductive')"
+          :loading="savingConsent"
+          @change="onConsentChange"
+        />
       </div>
 
       <div class="privacy-row">
@@ -195,7 +192,7 @@ const { t } = useI18n()
 const AppleHealthSync = defineAsyncComponent(() => import('./AppleHealthSync.vue'))
 const appleApp = isIOSApp()
 const user = useUserStore()
-const appleOwnerId = computed(() => (appleApp && user.isLoggedIn ? user.userInfo?.id : null))
+const ownerIdRef = computed(() => (user.isLoggedIn ? user.userInfo?.id : null))
 
 // 入口形态决定「连接」段展示哪种方法;桌面浏览器整段不出现
 const entryKind = healthEntryKind({
@@ -207,7 +204,10 @@ const entryKind = healthEntryKind({
 // 导出包与快捷指令都是苹果通道,安卓上不显示
 const showAppleImport = computed(() => entryKind !== HEALTH_ENTRY.ANDROID_APP && entryKind !== HEALTH_ENTRY.ANDROID_WEB)
 
-const connectTitle = computed(() => (entryKind === HEALTH_ENTRY.IOS ? t('settings.health.connectApple') : t('settings.health.connectHc')))
+const connectTitle = computed(() => {
+  if (entryKind === HEALTH_ENTRY.IOS) return t('settings.health.connectApple')
+  return t(native.value.provider === 'HUAWEI_HEALTH' ? 'settings.health.sourceHuawei' : 'settings.health.connectHc')
+})
 
 const SOURCES = [
   { value: 'SHORTCUT', labelKey: 'settings.health.sourceShortcut' },
@@ -249,18 +249,6 @@ const loadBridge = async () => {
   return bridgeModule
 }
 
-const isGranted = (g) => (native.value.granted || []).includes(g)
-
-const groupText = (g) => {
-  const key = {
-    SLEEP: 'androidGroupSleep',
-    ACTIVITY: 'androidGroupActivity',
-    VITALS: 'androidGroupVitals',
-    BODY: 'androidGroupBody',
-  }[g]
-  return key ? t(`settings.health.${key}`) : g
-}
-
 // 华为机不可用时给具体原因:NO_APPID=服务端华为开通还在审核中,NO_HEALTH_APP=没装华为运动健康
 const unavailableKey = computed(() => {
   const s = native.value.huaweiStatus
@@ -271,7 +259,7 @@ const unavailableKey = computed(() => {
 
 const lastSyncText = computed(() => {
   const last = native.value.last
-  if (!last || !last.at) return t('settings.health.androidNeverSync')
+  if (!last || !last.at) return ''
   const when = formatDateTime(last.at)
   return last.ok
     ? `${t('settings.health.androidLastSync')} ${when}`
@@ -301,13 +289,28 @@ const loadNative = async () => {
   autoSync.value = !!(native.value.last && native.value.last.auto)
 }
 
+async function ensureAccess(m, force = false) {
+  const owner = ownerIdRef.value
+  if (!owner) return false
+  const status = force ? null : await m.healthNativeStatus()
+  if (owner !== ownerIdRef.value) return false
+  if (!status?.granted?.length) {
+    await m.requestHealthPermissions(groups.value)
+    if (owner !== ownerIdRef.value) return false
+    await loadNative()
+    if (!native.value.granted?.length) {
+      ElMessage.warning(t('settings.health.appleAuthRequired'))
+      return false
+    }
+  }
+  return owner === ownerIdRef.value
+}
+
 const authorize = async () => {
   authorizing.value = true
   try {
     const m = await loadBridge()
-    await m.requestHealthPermissions(groups.value)
-    ElMessage.success(t('settings.health.androidAuthorized'))
-    await loadNative()
+    if (await ensureAccess(m, true)) ElMessage.success(t('settings.health.androidAuthorized'))
   } catch (e) {
     ElMessage.error(e?.message || t('common.saveFailed'))
   } finally {
@@ -315,12 +318,12 @@ const authorize = async () => {
   }
 }
 
-/** 首次会回填 90 天,之后只补上次成功点之后的窗口(原生侧决定,这里只给上限) */
 const syncNow = async () => {
   syncing.value = true
   try {
     const m = await loadBridge()
-    syncResult.value = await m.syncHealthNow({ days: 90 })
+    if (!(await ensureAccess(m))) return
+    syncResult.value = await m.syncHealthNow({ days: 7 })
     ElMessage.success(t('settings.health.androidSyncDone', { accepted: syncResult.value.accepted || 0 }))
     await loadNative()
   } catch (e) {
@@ -334,6 +337,10 @@ const onAutoSyncChange = async (on) => {
   savingAuto.value = true
   try {
     const m = await loadBridge()
+    if (on && !(await ensureAccess(m))) {
+      autoSync.value = false
+      return
+    }
     await m.setHealthAutoSync(on)
     ElMessage.success(t(on ? 'settings.health.androidAutoOn' : 'settings.health.androidAutoOff'))
     // 开启时会新生成一把长期令牌,刷新列表让它立刻可见
@@ -370,11 +377,11 @@ const scopeText = (row) => {
 }
 
 const load = async () => {
-  const ownerId = appleOwnerId.value
+  const ownerId = ownerIdRef.value
   loading.value = true
   try {
     const data = await healthApi.tokens()
-    if (ownerId !== appleOwnerId.value) return
+    if (ownerId !== ownerIdRef.value) return
     tokens.value = data?.tokens || []
     lastResult.value = data?.lastResult || null
   } finally {
@@ -383,10 +390,10 @@ const load = async () => {
 }
 
 const loadConsent = async () => {
-  const ownerId = appleOwnerId.value
+  const ownerId = ownerIdRef.value
   try {
     const data = await healthApi.consent()
-    if (ownerId !== appleOwnerId.value) return
+    if (ownerId !== ownerIdRef.value) return
     reproductive.value = !!data?.reproductive
   } catch (e) {
     /* 读不到就按默认关处理,不阻塞其它卡片 */
@@ -394,11 +401,11 @@ const loadConsent = async () => {
 }
 
 const createToken = async () => {
-  const ownerId = appleOwnerId.value
+  const ownerId = ownerIdRef.value
   creating.value = true
   try {
     const data = await healthApi.createToken(tokenName.value ? { name: tokenName.value } : {})
-    if (ownerId !== appleOwnerId.value) return
+    if (ownerId !== ownerIdRef.value) return
     plainToken.value = data?.token || ''
     tokenName.value = ''
     await load()
@@ -473,11 +480,11 @@ const clearData = async () => {
 }
 
 const loadViewLog = async () => {
-  const ownerId = appleOwnerId.value
+  const ownerId = ownerIdRef.value
   loadingViewLog.value = true
   try {
     const data = await healthApi.viewLog(30)
-    if (ownerId !== appleOwnerId.value) return
+    if (ownerId !== ownerIdRef.value) return
     viewLogs.value = Array.isArray(data) ? data : []
     viewLogLoaded.value = true
   } catch (e) {
@@ -488,7 +495,7 @@ const loadViewLog = async () => {
 }
 
 watch(
-  appleOwnerId,
+  ownerIdRef,
   (ownerId) => {
     tokens.value = []
     lastResult.value = null
@@ -513,6 +520,13 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.health-sync summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.health-sync[open] summary {
+  margin-bottom: 12px;
+}
 .health-sync {
   margin-top: 16px;
 }
@@ -523,17 +537,8 @@ onMounted(() => {
   gap: 10px;
   margin-top: 10px;
 }
-.android-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 0;
-}
-.group-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.connect-row .el-button {
+  margin: 0;
 }
 .android-missing {
   margin-top: 10px;
@@ -644,7 +649,7 @@ onMounted(() => {
     flex-direction: column;
     align-items: stretch;
   }
-  .privacy-row {
+  .privacy-row:has(.clear-row) {
     flex-direction: column;
     align-items: flex-start;
   }

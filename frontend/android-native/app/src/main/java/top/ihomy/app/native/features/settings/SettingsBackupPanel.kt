@@ -95,7 +95,6 @@ internal fun SettingsBackupPanel() {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         SettingsCard(title = "家庭数据导出") {
-            HintText("把本家庭的成员、内容与上传文件打成一个迁移包,换服务器或换家庭实例时用它带走数据。")
             Spacer(Modifier.height(8.dp))
             NoticeInfo("包里包含:家庭成员与账号关系、全部内容记录(博客/日记/照片/视频/愿望/图书/记账/日程等)、被这些记录引用的上传文件,以及一份恢复说明。不包含系统级配置与其他家庭的数据。")
             Spacer(Modifier.height(10.dp))

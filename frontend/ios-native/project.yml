@@ -48,7 +48,11 @@ targets:
         type: folder
         buildPhase: resources
       - path: Shared
+      - path: ../ios/App/App/IhomyHealthReader.swift
+      - path: ../ios/App/App/IhomyHealthBatch.swift
+      - path: ../ios/App/App/IhomyHealthPlugin.swift
     dependencies:
+      - sdk: HealthKit.framework
       - target: IhomyWidgets
         embed: true
       - target: IhomyShare

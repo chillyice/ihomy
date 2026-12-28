@@ -4,7 +4,6 @@
 <template>
   <div class="card settings-card">
     <div class="section-label">{{ $t('screensaver.settingsTitle') }}</div>
-    <p class="share-tip ss-lead">{{ $t('screensaver.lead') }}</p>
 
     <el-form label-position="top" class="settings-form">
       <el-form-item>
@@ -12,7 +11,6 @@
           <el-switch v-model="prefs.enabled" :aria-label="$t('screensaver.enable')" @change="persist" />
           <span class="setting-label">{{ $t('screensaver.enable') }}</span>
         </div>
-        <div class="share-tip">{{ $t('screensaver.enableHint') }}</div>
       </el-form-item>
 
       <el-form-item :label="$t('screensaver.idle')">
@@ -27,7 +25,6 @@
           />
           <span class="ss-unit">{{ $t('screensaver.minutes') }}</span>
         </div>
-        <div class="share-tip">{{ $t('screensaver.idleHint') }}</div>
       </el-form-item>
 
       <el-form-item :label="$t('screensaver.background')">
@@ -37,7 +34,6 @@
           <el-radio-button :value="BG.WEATHER">{{ $t('screensaver.bgWeather') }}</el-radio-button>
           <el-radio-button :value="BG.IMAGE">{{ $t('screensaver.bgImage') }}</el-radio-button>
         </el-radio-group>
-        <div class="share-tip">{{ $t(BG_HINTS[prefs.bg]) }}</div>
       </el-form-item>
 
       <template v-if="prefs.bg === BG.IMAGE">
@@ -48,12 +44,10 @@
         <el-checkbox-group :model-value="cardList" :disabled="!prefs.enabled" @update:model-value="setCards">
           <el-checkbox v-for="c in CARDS" :key="c" :value="c">{{ $t(CARD_LABELS[c]) }}</el-checkbox>
         </el-checkbox-group>
-        <div class="share-tip">{{ $t('screensaver.cardsHint') }}</div>
       </el-form-item>
 
       <el-form-item>
         <el-button @click="onPreview">{{ $t('screensaver.preview') }}</el-button>
-        <div class="share-tip">{{ $t('screensaver.previewHint') }}</div>
       </el-form-item>
     </el-form>
   </div>
@@ -70,13 +64,6 @@ const CARD_LABELS = {
   schedule: 'screensaver.cardSchedule',
   anni: 'screensaver.cardAnni',
   photos: 'screensaver.cardPhotos',
-}
-
-const BG_HINTS = {
-  [BG.DEFAULT]: 'screensaver.bgDefaultHint',
-  [BG.BLACK]: 'screensaver.bgBlackHint',
-  [BG.WEATHER]: 'screensaver.bgWeatherHint',
-  [BG.IMAGE]: 'screensaver.bgImageHint',
 }
 
 const prefs = reactive(loadPrefs())

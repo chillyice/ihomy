@@ -77,9 +77,14 @@
         <span class="me-row-text">{{ $t('nav.settings') }}</span>
         <el-icon class="me-row-arrow"><ArrowRight /></el-icon>
       </div>
-      <div v-a11y-click v-if="userStore.isLoggedIn && appleDevice" class="me-row" @click="$router.push('/settings?tab=health')">
+      <div
+        v-a11y-click
+        v-if="userStore.isLoggedIn && (appleDevice || androidDevice)"
+        class="me-row"
+        @click="$router.push('/settings?tab=health')"
+      >
         <SettingsIcon name="health" class="me-row-icon" />
-        <span class="me-row-text">{{ $t('settings.health.appleEntry') }}</span>
+        <span class="me-row-text">{{ $t(appleDevice ? 'settings.health.appleEntry' : 'settings.health.androidEntry') }}</span>
         <el-icon class="me-row-arrow"><ArrowRight /></el-icon>
       </div>
       <div v-a11y-click v-if="userStore.isLoggedIn" class="me-row" @click="$router.push('/member')">
@@ -119,12 +124,13 @@ import { applyLocale } from '@/i18n'
 import { useMobileTabs } from '@/composables/useMobileTabs'
 import SettingsIcon from '@/views/settings/SettingsIcon.vue'
 import { useDevice } from '@/composables/useDevice'
-import { isIOS, isIOSApp } from '@/utils/platform'
+import { isAndroidApp, isIOS, isIOSApp } from '@/utils/platform'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 
 const { locale, t } = useI18n()
 const appStore = useAppStore()
 const userStore = useUserStore()
+const androidDevice = isAndroidApp() || /Android/i.test(navigator.userAgent)
 const appleDevice = isIOSApp() || isIOS()
 const { openEditor } = useMobileTabs()
 const { lightAvailable } = useDevice()

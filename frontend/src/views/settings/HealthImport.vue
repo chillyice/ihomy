@@ -6,10 +6,10 @@
 <template>
   <div ref="rootRef" class="card settings-card health-import" :data-import-phase="phase" :aria-busy="busy">
     <div class="section-label">{{ $t(standalone ? 'device.healthImportTitle' : 'settings.health.importTitle') }}</div>
-    <p class="import-hint">{{ $t('device.healthImportLocal', { name: accountName }) }}</p>
+    <p v-if="standalone" class="import-hint">{{ $t('device.healthImportLocal', { name: accountName }) }}</p>
 
     <div class="import-row">
-      <el-button type="primary" :disabled="busy || !owner" @click="fileInput?.click()">
+      <el-button size="small" type="primary" :disabled="busy || !owner" @click="fileInput?.click()">
         <el-icon><UploadFilled /></el-icon>
         <span>{{ $t('settings.health.importPick') }}</span>
       </el-button>
@@ -35,7 +35,6 @@
           $t('settings.health.importWorkouts', { count: plan.workoutRows })
         }}</el-tag>
       </div>
-      <p v-if="!result" class="import-hint">{{ $t('settings.health.importPlanHint') }}</p>
     </template>
 
     <div v-if="phase === 'send'" class="import-progress" role="status">
@@ -77,7 +76,7 @@
         <span class="row-title">{{ $t('settings.health.importShortcutTitle') }}</span>
         <el-icon class="toggle-icon" :class="{ open: shortcutOpen }"><ArrowDown /></el-icon>
       </button>
-      <div class="shortcut-import-row">
+      <div v-show="shortcutOpen" class="shortcut-import-row">
         <el-button type="primary" tag="a" :href="shortcutFileUrl" target="_blank" rel="noopener noreferrer">
           <el-icon><Download /></el-icon>
           <span>{{ $t('settings.health.tplFileImport') }}</span>
@@ -86,7 +85,6 @@
         <router-link class="tpl-more" to="/help#health">{{ $t('settings.health.tplMore') }}</router-link>
       </div>
 
-      <p class="shortcut-hint">{{ $t('settings.health.importShortcutHint') }}</p>
       <div v-show="shortcutOpen" class="method-body">
         <ol class="tpl-steps">
           <li>{{ $t('settings.health.tplStep1') }}</li>
@@ -496,16 +494,6 @@ defineExpose({ openShortcut })
   }
   .import-progress :deep(.el-progress) {
     flex-basis: 100%;
-  }
-  .import-row :deep(.el-button) {
-    min-height: 44px;
-  }
-  .import-row a .el-button {
-    width: 100%;
-  }
-  .import-row {
-    align-items: stretch;
-    flex-direction: column;
   }
 }
 </style>

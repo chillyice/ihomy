@@ -1,10 +1,12 @@
 import Foundation
+#if canImport(Capacitor)
 import Capacitor
+#endif
 import Security
 import HealthKit
 import UIKit
 
-private enum HealthFailure: String, Error {
+enum HealthFailure: String, Error {
     case unavailable = "UNAVAILABLE"
     case unsupported = "UNSUPPORTED"
     case entitlement = "MISSING_ENTITLEMENT"
@@ -77,8 +79,13 @@ private final class HealthTransport: NSObject, URLSessionTaskDelegate {
 
     func send(token: String, body: [String: Any]? = nil) async throws -> [String: Any] {
         let endpoint = body == nil ? "/health/ping" : "/health/ingest"
+        #if canImport(Capacitor)
         guard let url = URL(string: IhomyAPI.base + endpoint), url.scheme == "https",
               url.host == "ihomy.top" else { throw HealthFailure.failed }
+        #else
+        let url = AppConfig.apiBaseURL.appendingPathComponent(String(endpoint.dropFirst()))
+        guard url.scheme == "https", AppConfig.isSameOrigin(url) else { throw HealthFailure.failed }
+        #endif
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.httpShouldHandleCookies = false
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -185,12 +192,14 @@ actor IhomyHealthSync {
         return ["ownerId": account, "tokenId": previous, "auto": false]
     }
 
-    func refreshIfNeeded(background: Bool = false) async {
+    func refreshIfNeeded(background: Bool = false, expectedOwner: String? = nil) async {
+        let revision = generation
+        guard expectedOwner == nil || owner == expectedOwner else { return }
         guard background || foregroundReady, !syncing, asked, !owner.isEmpty, !tokenID.isEmpty,
               HKHealthStore.isHealthDataAvailable(),
               await MainActor.run(body: { UIApplication.shared.isProtectedDataAvailable }) else { return }
         let now = Date().timeIntervalSince1970
-        guard !syncing, asked, !owner.isEmpty, !tokenID.isEmpty,
+        guard !Task.isCancelled, generation == revision, !syncing, asked, !owner.isEmpty, !tokenID.isEmpty,
               IhomyHealthBatch.shouldRefresh(now: now, lastAttempt: prefs.double(forKey: Key.lastTry)),
               let token = HealthKeychain.read(owner: owner, id: tokenID) else { return }
         _ = try? await sync(owner, token: token, days: 7, automatic: true)
@@ -247,6 +256,7 @@ actor IhomyHealthSync {
     }
 }
 
+#if canImport(Capacitor)
 @objc(IhomyHealthPlugin)
 class IhomyHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "IhomyHealthPlugin"
@@ -325,3 +335,4 @@ class IhomyHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         performHealth(call) { sync, owner in try await sync.clear(owner) }
     }
 }
+#endif

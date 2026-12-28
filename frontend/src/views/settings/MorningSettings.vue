@@ -11,7 +11,6 @@
           <el-switch v-model="prefs.enabled" @change="persist" />
           <span class="setting-label">{{ $t('morning.enable') }}</span>
         </div>
-        <div class="share-tip">{{ $t(themeStore.theme === 'window' ? 'windowDisplay.welcomeHint' : 'morning.enableHint') }}</div>
       </el-form-item>
 
       <el-form-item v-if="prefs.enabled">
@@ -75,7 +74,6 @@
         </div>
         <div class="mo-preview-row">
           <el-button type="primary" plain @click="onPreview">{{ $t('morning.preview') }}</el-button>
-          <span class="share-tip">{{ $t('morning.previewHint') }}</span>
         </div>
       </el-form-item>
     </el-form>
@@ -83,7 +81,6 @@
 </template>
 
 <script setup>
-import { useThemeStore } from '@/stores/theme'
 import { reactive, ref } from 'vue'
 import {
   loadPrefs,
@@ -121,7 +118,6 @@ const persist = () => {
   })
 }
 
-const themeStore = useThemeStore()
 let previewAfterClose = false
 const afterEditorClose = () => {
   if (!previewAfterClose) return

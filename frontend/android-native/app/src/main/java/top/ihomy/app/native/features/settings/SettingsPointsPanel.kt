@@ -84,7 +84,6 @@ internal fun SettingsPointsPanel() {
     LaunchedEffect(Unit) { load() }
 
     SettingsCard(title = "积分获取规则") {
-        HintText("关闭只是不再发放积分，功能照常可用；任务分值由任务自己设定。")
         Spacer(Modifier.height(6.dp))
         val groups = listOf("content", "task", "game", "garden")
         groups.forEach { groupCode ->

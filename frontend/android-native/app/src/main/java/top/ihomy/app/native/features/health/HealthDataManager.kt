@@ -94,8 +94,19 @@ object HealthDataManager {
     fun requestPermissionsIntent(ctx: Context, groups: List<String>): Intent =
         HealthConnectReader.requestPermissionsIntent(ctx, normalizeGroups(groups))
 
-    fun permissionsFor(groups: List<String>): Set<String> =
-        HealthConnectReader.permissionsFor(normalizeGroups(groups))
+    fun permissionsFor(groups: List<String>, background: Boolean = false): Set<String> =
+        HealthConnectReader.permissionsFor(if (groups.isEmpty()) emptyList() else normalizeGroups(groups), background)
+
+    internal fun refreshDue(owner: String, stored: String, last: Long, now: Long): Boolean =
+        owner.isNotBlank() && owner == stored && (last <= 0 || now - last !in 0L until 3_600_000L)
+
+    /** 不支持后台读取或仅授予了前台权限时，回到应用仍可自动同步。 */
+    suspend fun refreshIfNeeded(ctx: Context, owner: String) = withContext(Dispatchers.IO) {
+        if (!HealthPrefs.autoSync(ctx) || !refreshDue(owner, HealthPrefs.owner(ctx), HealthPrefs.lastSyncAt(ctx), System.currentTimeMillis())) return@withContext
+        val token = HealthPrefs.token(ctx)
+        if (token.isBlank()) return@withContext
+        runCatching { syncNow(ctx, token, 7) }
+    }
 
     fun requestHuaweiAuthorization(
         activity: Activity,
@@ -129,7 +140,7 @@ object HealthDataManager {
                     groups = granted,
                 )
             } catch (e: Exception) {
-                HealthPrefs.markSync(ctx, false, e.message ?: "同步失败")
+                if (!token.startsWith("hk_") || token == HealthPrefs.token(ctx)) HealthPrefs.markSync(ctx, false, "同步失败")
                 throw e
             }
         }
@@ -146,7 +157,8 @@ object HealthDataManager {
     /** 开启时必须带页面生成的 hk_ 长期令牌;关闭即清令牌并撤掉排期 */
     fun setAutoSync(ctx: Context, enabled: Boolean, token: String?, groups: List<String>) {
         if (enabled) {
-            if (token.isNullOrBlank()) throw IllegalArgumentException("缺少自动同步令牌")
+            require(!token.isNullOrBlank() && token.startsWith("hk_")) { "令牌无效" }
+            require(groups.isNotEmpty()) { "请先授权" }
             HealthPrefs.setToken(ctx, token.trim())
             if (groups.isNotEmpty()) HealthPrefs.setGroups(ctx, groups)
         } else {

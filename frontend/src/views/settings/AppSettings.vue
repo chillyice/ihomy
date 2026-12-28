@@ -26,7 +26,6 @@
     <div class="opt">
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.wifiUpdateTitle') }}</div>
-        <div class="opt-desc">{{ isIOS ? $t('appSettings.wifiUpdateDescIos') : $t('appSettings.wifiUpdateDesc') }}</div>
       </div>
       <el-switch v-model="autoUpdate" :aria-label="$t('appSettings.wifiUpdateTitle')" @change="onAutoUpdateChange" />
     </div>
@@ -41,7 +40,6 @@
     <div class="opt">
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.unreadNotifyTitle') }}</div>
-        <div class="opt-desc">{{ isIOS ? $t('appSettings.unreadNotifyDescIos') : $t('appSettings.unreadNotifyDesc') }}</div>
       </div>
       <el-switch v-model="unreadNotify" @change="onUnreadNotifyChange" />
     </div>
@@ -49,7 +47,6 @@
     <div class="opt">
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.dailyWeatherTitle') }}</div>
-        <div class="opt-desc">{{ $t('appSettings.dailyWeatherDesc') }}</div>
         <div class="opt-extra">
           <el-time-select
             v-model="dailyWeatherTime"
@@ -74,7 +71,6 @@
             {{ status.granted ? $t('appSettings.calendarGranted') : $t('appSettings.calendarNotGranted') }}
           </el-tag>
         </div>
-        <div class="opt-desc">{{ $t('appSettings.calendarDesc') }}</div>
         <div class="opt-meta">
           {{ $t('appSettings.calendarCount', { n: status.count }) }} · {{ $t('appSettings.calendarLast') }}：{{ lastText }}
         </div>
@@ -89,7 +85,6 @@
     <div class="opt">
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.deviceCalendarTitle') }}</div>
-        <div class="opt-desc">{{ $t('appSettings.deviceCalendarDesc') }}</div>
       </div>
       <el-switch v-model="deviceCalendar" @change="onDeviceCalendarChange" />
     </div>
@@ -97,7 +92,6 @@
     <div class="opt">
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.notifySettingsTitle') }}</div>
-        <div class="opt-desc">{{ isIOS ? $t('appSettings.notifySettingsDescIos') : $t('appSettings.notifySettingsDesc') }}</div>
         <div class="opt-meta">{{ isIOS ? $t('appSettings.notifySettingsChannelsIos') : $t('appSettings.notifySettingsChannels') }}</div>
         <div class="opt-extra">
           <el-button @click="onOpenNotificationSettings">{{ $t('appSettings.notifySettingsOpen') }}</el-button>
@@ -116,8 +110,6 @@
           {{ $t('appSettings.photoBackupTitle') }}
           <el-tag size="small" type="info">{{ $t('appSettings.photoBackupPending', { n: backupPending }) }}</el-tag>
         </div>
-        <div class="opt-desc">{{ $t('appSettings.photoBackupDesc') }}</div>
-        <div class="opt-desc">{{ $t('appSettings.photoBackupPartialHint') }}</div>
         <div class="opt-extra">
           <span class="opt-sub">
             <el-switch v-model="backupWifi" size="small" @change="onBackupWifiChange" />
@@ -158,7 +150,6 @@
             {{ bioAvailable ? $t('appSettings.vaultLockOn') : $t('appSettings.vaultLockNoHardware') }}
           </el-tag>
         </div>
-        <div class="opt-desc">{{ $t('appSettings.vaultLockDesc') }}</div>
       </div>
       <el-switch v-model="vaultLock" :disabled="!bioAvailable" @change="onVaultLockChange" />
     </div>
@@ -171,7 +162,6 @@
             {{ bioAvailable ? $t('appSettings.vaultLockOn') : $t('appSettings.vaultLockNoHardware') }}
           </el-tag>
         </div>
-        <div class="opt-desc">{{ $t('appSettings.appLockDesc') }}</div>
       </div>
       <el-switch v-model="appLockOn" :disabled="!bioAvailable" @change="onAppLockChange" />
     </div>
@@ -184,7 +174,6 @@
     <div class="opt">
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.hapticsTitle') }}</div>
-        <div class="opt-desc">{{ $t('appSettings.hapticsDesc') }}</div>
       </div>
       <el-switch v-model="hapticsOn" @change="onHapticsChange" />
     </div>
@@ -192,7 +181,6 @@
     <div class="opt">
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.diagnosticsTitle') }}</div>
-        <div class="opt-desc">{{ $t('appSettings.diagnosticsDesc') }}</div>
         <div class="opt-meta">
           <el-tag size="small" :type="diag.crashes ? 'warning' : 'info'">
             {{ $t('appSettings.diagnosticsCrashes', { n: diag.crashes }) }}
@@ -223,7 +211,6 @@
   <!-- 不同步的手机相册目录:勾选=跳过,不勾=全部备份 -->
   <el-dialog v-model="folderDialog.visible" :title="$t('appSettings.photoBackupFolders')" width="440px" append-to-body>
     <div v-loading="folderDialog.loading">
-      <p class="opt-desc folder-hint">{{ $t('appSettings.photoBackupFoldersHint') }}</p>
       <el-checkbox-group v-if="folderDialog.folders.length" v-model="folderDialog.selected" class="folder-list">
         <el-checkbox v-for="f in folderDialog.folders" :key="f.id" :value="f.id" class="folder-item">
           <span class="folder-name">{{ f.name }}</span>

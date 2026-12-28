@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>读取你选择的步数、睡眠、运动和身体指标，同步到你的 ihomy 个人健康记录。</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>qweather_icons.ttf</string>

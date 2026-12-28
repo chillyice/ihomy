@@ -231,7 +231,6 @@ internal fun SettingsAiPanel() {
             onCheckedChange = { setCaption(it) },
             enabled = photoCaptionEnabled != null && !savingCaption,
         )
-        HintText("开启后，新上传的照片会由 AI 看图补上标题和描述；单张照片也可以在相册里手动生成。需要先在下方「功能绑定」里给「照片看图」选一个支持图片输入的语言模型。")
         Spacer(Modifier.height(4.dp))
         SettingsSwitchRow(
             title = "允许博客使用 AI 生成封面",
@@ -239,7 +238,6 @@ internal fun SettingsAiPanel() {
             onCheckedChange = { setBlogCover(it) },
             enabled = blogCoverEnabled != null && !savingBlog,
         )
-        HintText("开启后，博客编辑页的封面上传框右侧会出现 AI 生图按钮，按标题与正文生成一张横版封面。需要先在下方「功能绑定」里为「图片生成」选好图片模型。")
 
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -171,9 +171,8 @@ internal fun SettingsBgmSection(onOpenWeb: (String, String) -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            HintText("歌单是BGM播放的最小单元;播放器只播放当前家庭绑定的BGM歌单。详细配置请", modifier = Modifier.weight(1f, fill = false))
             Text(
-                "跳转音乐页面",
+                "打开音乐",
                 color = palette.brand,
                 fontSize = 12.sp,
                 modifier = Modifier.epClickable { onOpenWeb("/music", "音乐") },

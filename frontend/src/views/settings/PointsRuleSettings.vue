@@ -2,7 +2,6 @@
   <!-- 积分获取规则:家长配置各功能能否得积分、得多少 -->
   <div class="card settings-card" v-loading="pointsRuleLoading">
     <div class="section-label">{{ $t('settings.pointsRule.title') }}</div>
-    <div class="share-tip">{{ $t('settings.pointsRule.hint') }}</div>
     <div v-for="g in pointsRuleGroups" :key="g.code" class="points-rule-group">
       <div class="ai-sub-label">{{ $t('settings.pointsRule.group.' + g.code) }}</div>
       <div v-for="r in pointsRuleGroup(g.code)" :key="r.featureCode" class="ai-feature-row">

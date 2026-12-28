@@ -8,7 +8,6 @@
           <el-switch v-model="effectsEnabled" :aria-label="$t('settings.lightEffectsOn')" />
           <span class="setting-label">{{ $t('settings.lightEffectsOn') }}</span>
         </div>
-        <div class="share-tip">{{ $t('settings.lightEffectsHint') }}</div>
       </el-form-item>
 
       <template v-if="effectsEnabled">
@@ -19,14 +18,12 @@
               <el-switch v-model="blobsEnabled" :aria-label="$t('settings.blobs')" />
               <span class="setting-label">{{ $t('settings.blobs') }}</span>
             </div>
-            <div class="share-tip">{{ $t('settings.blobsHint') }}</div>
           </el-form-item>
           <el-form-item>
             <div class="setting-row">
               <el-switch v-model="glassEnabled" :aria-label="$t('settings.glass')" />
               <span class="setting-label">{{ $t('settings.glass') }}</span>
             </div>
-            <div class="share-tip">{{ $t('settings.glassHint') }}</div>
           </el-form-item>
         </fieldset>
         <fieldset class="light-group">
@@ -43,7 +40,6 @@
           </el-form-item>
           <el-form-item :label="$t('settings.colorTemp')">
             <el-slider v-model.number="lampTemp" :min="0" :max="100" show-input />
-            <div class="share-tip">{{ $t('settings.colorTempHint') }}</div>
           </el-form-item>
 
           <!-- 夜间超时关灯也是台灯行为,跟台灯模式/亮度/色温放在一档 -->
@@ -51,7 +47,6 @@
             <div class="setting-row">
               <el-input-number v-model.number="idleMinutes" :min="1" :max="120" :step="1" />
             </div>
-            <div class="share-tip">{{ $t('settings.idleHint') }}</div>
             <div v-if="isIdle" class="share-tip" style="color: var(--color-accent)">{{ $t('settings.idleState') }}</div>
           </el-form-item>
         </fieldset>
@@ -84,7 +79,6 @@
               <el-switch v-model="weatherEffectEnabled" :aria-label="$t('settings.weatherEffect')" />
               <span class="setting-label">{{ $t('settings.weatherEffect') }}</span>
             </div>
-            <div class="share-tip">{{ $t('settings.weatherEffectHint') }}</div>
           </el-form-item>
         </div>
         <fieldset v-if="showTools" class="light-group">
@@ -95,7 +89,6 @@
               <el-button @click="enterLightTest">{{ $t('settings.enterLightTest') }}</el-button>
               <el-button @click="enterLightLab">{{ $t('settings.enterLightLab') }}</el-button>
             </div>
-            <div class="share-tip">{{ $t('settings.lightTestHint') }}</div>
           </el-form-item>
         </fieldset>
       </template>

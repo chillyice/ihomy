@@ -52,7 +52,6 @@ struct SettingsFeaturesPanel: View {
         let palette = env.theme.palette
         SettingsSectionCard(title: "功能开关") {
             VStack(alignment: .leading, spacing: 14) {
-                SettingsTipText(text: "逐个决定这台设备上显示哪些功能,记录跟着账号保存在本机。")
 
                 if isOwner {
                     VStack(alignment: .leading, spacing: 6) {
@@ -89,7 +88,6 @@ struct SettingsFeaturesPanel: View {
                                     .strokeBorder(palette.border, lineWidth: 1)
                             )
                         }
-                        SettingsTipText(text: "家长可以为家庭里任一成员设置,普通成员只能给自己设置。")
                     }
                 }
 
@@ -244,7 +242,6 @@ struct SettingsFeaturesPanel: View {
                                 }
                             }
                     }
-                    SettingsTipText(text: "「游戏」总开关关掉时,单个小游戏跟着一起隐藏;想分开控制就让总开关保持启用。")
                         .padding(.top, 6)
                 }
                 .padding(.leading, 10)

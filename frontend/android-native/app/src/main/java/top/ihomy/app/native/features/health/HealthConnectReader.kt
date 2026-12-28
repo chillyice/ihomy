@@ -2,6 +2,7 @@ package top.ihomy.app.nativeclient.features.health
 
 import android.content.Context
 import android.content.Intent
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -87,14 +88,25 @@ object HealthConnectReader {
     fun isAvailable(context: Context): Boolean =
         sdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
 
-    /** 一组里全部记录类型的读权限 + 后台读取(Android 15 起才生效,旧系统忽略) */
+    fun supportsBackground(context: Context): Boolean = runCatching {
+        HealthConnectClient.getOrCreate(context).features.getFeatureStatus(
+            HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND
+        ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+    }.getOrDefault(false)
+
+    fun canReadInBackground(context: Context): Boolean = supportsBackground(context) && runBlocking {
+        HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND in
+            HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions()
+    }
+
+    /** 仅用户开启自动同步且设备支持时才请求后台权限。 */
     @JvmStatic
-    fun permissionsFor(groups: List<String>): Set<String> {
+    fun permissionsFor(groups: List<String>, background: Boolean = false): Set<String> {
         val out = mutableSetOf<String>()
         for (g in groups) {
             GROUP_TYPES[g.uppercase()]?.forEach { out.add(HealthPermission.getReadPermission(it)) }
         }
-        if (out.isNotEmpty()) out.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
+        if (background) out.add(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
         return out
     }
 
@@ -105,18 +117,20 @@ object HealthConnectReader {
         return contract.createIntent(context, permissionsFor(groups))
     }
 
+    internal fun readableGroups(groups: List<String>, granted: Set<String>): List<String> =
+        groups.map { it.uppercase() }.filter { group ->
+            GROUP_TYPES[group].orEmpty().any { HealthPermission.getReadPermission(it) in granted }
+        }
+
     /**
-     * 已授权分组:一组内所有记录类型的权限都在才算该组已连接(部分授权按未授权处理,下次申请会补齐)。
+     * 只要组内有一项可读就同步该项。每次读取前仍按具体类型核对授权。
      */
     @JvmStatic
     fun grantedGroupsBlocking(context: Context, groups: List<String>): List<String> = runBlocking {
         if (!isAvailable(context)) return@runBlocking emptyList()
         val client = HealthConnectClient.getOrCreate(context)
         val granted = client.permissionController.getGrantedPermissions()
-        groups.map { it.uppercase() }.filter { g ->
-            val types = GROUP_TYPES[g].orEmpty()
-            types.isNotEmpty() && types.all { HealthPermission.getReadPermission(it) in granted }
-        }
+        readableGroups(groups, granted)
     }
 
     /** 每组授权状态,给设置页显示「睡眠已连接 / 体征未授权」 */
@@ -125,10 +139,8 @@ object HealthConnectReader {
         if (!isAvailable(context)) return@runBlocking groups.associate { it.uppercase() to false }
         val client = HealthConnectClient.getOrCreate(context)
         val granted = client.permissionController.getGrantedPermissions()
-        groups.map { it.uppercase() }.associateWith { g ->
-            val types = GROUP_TYPES[g].orEmpty()
-            types.isNotEmpty() && types.all { HealthPermission.getReadPermission(it) in granted }
-        }
+        val readable = readableGroups(groups, granted)
+        groups.map { it.uppercase() }.associateWith { it in readable }
     }
 
     /**
@@ -140,9 +152,10 @@ object HealthConnectReader {
         val samples = JSONArray()
         val sleep = JSONArray()
         if (isAvailable(context)) {
-            val client = HealthConnectClient.getOrCreate(context)
+            val store = HealthConnectClient.getOrCreate(context)
             val wanted = groups.map { it.uppercase() }.toSet()
             runBlocking {
+                val client = AuthorizedReader(store, store.permissionController.getGrantedPermissions())
                 if ("SLEEP" in wanted) collectSleep(client, start, end, sleep)
                 if ("ACTIVITY" in wanted) collectActivity(client, start, end, samples)
                 if ("VITALS" in wanted) collectVitals(client, start, end, samples)
@@ -159,17 +172,20 @@ object HealthConnectReader {
 
     // ==================== 读取 ====================
 
+    private class AuthorizedReader(val store: HealthConnectClient, val permissions: Set<String>)
+
     /** 分页读完一个类型(服务端按页给 pageToken,单页 1000 条) */
     private suspend fun <T : Record> forEachRecord(
-        client: HealthConnectClient,
+        client: AuthorizedReader,
         type: KClass<T>,
         start: Instant,
         end: Instant,
         block: (T) -> Unit
     ) {
+        if (HealthPermission.getReadPermission(type) !in client.permissions) return
         var token: String? = null
         do {
-            val response = client.readRecords(
+            val response = client.store.readRecords(
                 ReadRecordsRequest(
                     recordType = type,
                     timeRangeFilter = TimeRangeFilter.between(start, end),
@@ -224,7 +240,7 @@ object HealthConnectReader {
         map[key] = (map[key] ?: 0.0) + v
     }
 
-    private suspend fun collectActivity(client: HealthConnectClient, start: Instant, end: Instant, out: JSONArray) {
+    private suspend fun collectActivity(client: AuthorizedReader, start: Instant, end: Instant, out: JSONArray) {
         val steps = HashMap<Pair<String, String>, Double>()
         forEachRecord(client, StepsRecord::class, start, end) { r ->
             addTo(steps, origin(r), dateOf(r.startTime), r.count.toDouble())
@@ -291,7 +307,7 @@ object HealthConnectReader {
         fun avg(): Double = if (count == 0) 0.0 else sum / count
     }
 
-    private suspend fun collectVitals(client: HealthConnectClient, start: Instant, end: Instant, out: JSONArray) {
+    private suspend fun collectVitals(client: AuthorizedReader, start: Instant, end: Instant, out: JSONArray) {
         val zone = ZoneId.systemDefault()
         val buckets = HashMap<Pair<String, Instant>, HourBucket>()
         forEachRecord(client, HeartRateRecord::class, start, end) { r ->
@@ -353,7 +369,7 @@ object HealthConnectReader {
         basal.forEach { (k, a) -> addDaySample(out, "BASAL_TEMP", k.second, a.avg(), k.first) }
     }
 
-    private suspend fun collectBody(client: HealthConnectClient, start: Instant, end: Instant, out: JSONArray) {
+    private suspend fun collectBody(client: AuthorizedReader, start: Instant, end: Instant, out: JSONArray) {
         forEachRecord(client, WeightRecord::class, start, end) { r ->
             addPointSample(out, "WEIGHT", r.time, r.weight.inKilograms, origin(r))
         }
@@ -370,7 +386,7 @@ object HealthConnectReader {
      * 没有分期明细的会话按「整段在床」上报,服务端据此得到 stage_level=NONE 的会话;
      * 离开床铺的段不参与(不在床上 ≠ 在床时长)。
      */
-    private suspend fun collectSleep(client: HealthConnectClient, start: Instant, end: Instant, out: JSONArray) {
+    private suspend fun collectSleep(client: AuthorizedReader, start: Instant, end: Instant, out: JSONArray) {
         forEachRecord(client, SleepSessionRecord::class, start, end) { r ->
             val pkg = origin(r)
             if (r.stages.isEmpty()) {

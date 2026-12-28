@@ -30,7 +30,6 @@
           <el-switch v-model="alertPushEnabled" @change="onAlertPushChange" />
           <span class="setting-label">{{ $t('settings.alertPushLabel') }}</span>
         </div>
-        <div class="share-tip">{{ $t('settings.alertPushHint') }}</div>
       </el-form-item>
     </el-form>
   </div>
@@ -38,7 +37,6 @@
   <!-- 和风天气 API 凭证 -->
   <div class="card settings-card" v-loading="weatherCredLoading">
     <div class="section-label">{{ $t('settings.weather.apiTitle') }}</div>
-    <div class="share-tip">{{ $t('settings.weather.apiHint') }}</div>
     <div class="ai-toolbar">
       <el-button type="primary" plain @click="openWeatherCred()">{{ $t('settings.weather.addCredential') }}</el-button>
     </div>

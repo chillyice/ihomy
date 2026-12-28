@@ -10,7 +10,6 @@
         </div>
       </el-form-item>
       <template v-if="desk.enabled">
-        <div class="share-tip">{{ $t('windowDesk.hint') }}</div>
         <el-form-item :label="$t('windowDesk.bind')">
           <div class="desk-bindings">
             <el-select v-model="kind" :aria-label="$t('windowDesk.chooseObject')">

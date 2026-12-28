@@ -64,7 +64,6 @@ struct SettingsPointsRulePanel: View {
                 SettingsInfoBanner(text: infoMessage)
             }
             SettingsSectionCard(title: "积分获取规则") {
-                SettingsTipText(text: "关闭只是不再发放积分，功能照常可用；任务分值由任务自己设定。")
                 if !canManage {
                     SettingsTipText(text: "仅家长可配置积分规则。")
                 } else if loading && rules.isEmpty {
@@ -328,7 +327,6 @@ struct SettingsAiPanel: View {
                 SettingsInfoBanner(text: infoMessage)
             }
             SettingsSectionCard(title: "家庭 AI 配置(模型池 + 功能绑定)") {
-                SettingsTipText(text: "先添加模型，再给每个功能选一个模型；Key 保存后不再显示。")
                 if !canManage {
                     SettingsTipText(text: "仅家长可编辑 AI 配置。")
                 } else if loading && models.isEmpty && features.isEmpty {
@@ -350,7 +348,6 @@ struct SettingsAiPanel: View {
                     ) { value in
                         await setPhotoCaptionToggle(value)
                     }
-                    SettingsTipText(text: "开启后，新上传的照片会由 AI 看图补上标题和描述；单张照片也可以在相册里手动生成。需要先在下方「功能绑定」里给「照片看图」选一个支持图片输入的语言模型。")
                     toggleRow(
                         title: "允许博客使用 AI 生成封面",
                         value: blogCoverEnabled,
@@ -359,7 +356,6 @@ struct SettingsAiPanel: View {
                     ) { value in
                         await setBlogCoverToggle(value)
                     }
-                    SettingsTipText(text: "开启后，博客编辑页的封面上传框右侧会出现 AI 生图按钮，按标题与正文生成一张横版封面。需要先在下方「功能绑定」里为「图片生成」选好图片模型。")
 
                     Rectangle().fill(palette.line).frame(height: 1).padding(.vertical, 2)
 
@@ -831,7 +827,6 @@ struct SettingsBackupPanel: View {
                 SettingsInfoBanner(text: infoMessage)
             }
             SettingsSectionCard(title: "家庭数据导出") {
-                SettingsTipText(text: "把本家庭的成员、内容与上传文件打成一个迁移包,换服务器或换家庭实例时用它带走数据。")
                 SettingsInfoBanner(text: "包里包含:家庭成员与账号关系、全部内容记录(博客/日记/照片/视频/愿望/图书/记账/日程等)、被这些记录引用的上传文件,以及一份恢复说明。不包含系统级配置与其他家庭的数据。")
                 if !canManage {
                     SettingsTipText(text: "仅家长可导出家庭数据。")
