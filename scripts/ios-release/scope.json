@@ -1,0 +1,17 @@
+{
+  "family": "member family familySwitch tree",
+  "daily": "schedulePage schedule task reminder plan anniversary shopping wish item itemAction kitchen kitchenIngredients kitchenRecipeDetail kitchenRecipeEdit weather points achievements",
+  "account": "settings settingsSection profile storeAccount recycle notifications announcements shareInbox help resetPassword privacy",
+  "photos": "album photoCascade albumDetail albumShared",
+  "publishing": "sharedThings blog blogDetail blogEdit diary diaryBook diaryEdit circle",
+  "messages": "chat",
+  "finance": "book bookAction loan",
+  "sensitive": "iot vault storageFiles baiduCallback",
+  "health": "health healthPane healthShared",
+  "media": "music cinema cinemaDetail libraryBook library libraryEdit",
+  "games": "games homestead garden",
+  "tools": "tools tool",
+  "distribution": "kada bitPouch bitPouchTools wallpaper appDownload",
+  "operations": "ops",
+  "web": "web"
+}

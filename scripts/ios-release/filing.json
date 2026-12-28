@@ -1,0 +1,15 @@
+{
+  "name": "ihomy",
+  "operator": "高尚",
+  "contact": "chillyice@live.com",
+  "api": "https://ihomy.top/api",
+  "bundle": "top.ihomy.app",
+  "android": "top.ihomy.app",
+  "group": "group.top.ihomy.app",
+  "appIcp": null,
+  "appPolice": null,
+  "region": null,
+  "backupDays": null,
+  "privacyUrl": null,
+  "supportUrl": null
+}
