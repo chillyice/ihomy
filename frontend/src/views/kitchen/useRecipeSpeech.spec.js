@@ -201,6 +201,24 @@ describe('recipe speech lifecycle', () => {
     expect(onCommand).not.toHaveBeenCalled()
   })
 
+  it('rejects conflicting ingredient or scope candidates and accepts a follow-up question', () => {
+    afterIntro()
+    speech.reading.value = false
+    speech.noisy.value = true
+    for (const pair of [
+      ['小厨盐放多少', '小厨糖放多少'],
+      ['小厨盐放多少', '小厨盐一共放多少'],
+      ['小厨下一步怎么做', '小厨下一步'],
+      ['小厨那什么时候放', '小厨那第几步放'],
+    ]) {
+      engines.at(-1).onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: pair[0] }, 1: { transcript: pair[1] } }] })
+      vi.advanceTimersByTime(750)
+      engines.at(-1).onstart()
+    }
+    expect(onCommand).toHaveBeenCalledTimes(1)
+    expect(onCommand).toHaveBeenCalledWith({ action: 'ask', kind: 'when', value: '' })
+  })
+
   it('never extends the idle timeout for unaddressed kitchen chatter', () => {
     let current = afterIntro()
     speech.noisy.value = true

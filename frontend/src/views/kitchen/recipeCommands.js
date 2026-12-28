@@ -76,6 +76,41 @@ function count(text) {
 }
 
 // 只解析最终结果的一整句。保留否定词和小数点，避免把“不要下一步”“计时 1.5 分钟”误当成口令。
+function recipeQuestion(text) {
+  function ask(kind, value = '') {
+    return { action: 'ask', kind, value }
+  }
+  if (!/[一-龥]/.test(text)) {
+    if (/^(?:what(?:'s| is) next|what (?:do i|should i) do next|how do i do the next step)$/.test(text)) return ask('preview')
+    const when = /^when (?:do i|should i|to) (?:add|use) (?:the )?([a-z][a-z -]{0,40})$/.exec(text)
+    if (when) return ask('when', when[1] === 'it' ? '' : when[1])
+    const amount =
+      /^how (?:much|many)(?: (?:of )?(?:the )?([a-z][a-z -]{0,40}?))?(?: (?:do i|should i) (?:need|use|add))?(?: (in total|for this step))?$/.exec(
+        text,
+      )
+    if (amount) return ask(amount[2] === 'in total' ? 'total' : amount[2] ? 'current' : 'amount', amount[1] === 'it' ? '' : amount[1])
+    return null
+  }
+  const body = text.replace(/^(?:请问|问一下|告诉我|问)?(?:那|那么)?(?:刚才说的|刚才说|刚才|刚刚说)?/, '').replace(/(?:呢|啊|呀|来着)$/, '')
+  if (/^(?:(?:下一步|下1步|接下来|然后)(?:该|要)?(?:怎么做|做什么|干什么|怎么办|怎么弄)|后面怎么做)$/.test(body)) return ask('preview')
+  const total = /一共|总共|总量|整道菜/
+  const current = /这一步|这步|本步|现在/
+  const kind = total.test(body) ? 'total' : current.test(body) ? 'current' : 'amount'
+  const words = body.replace(total, '').replace(current, '')
+  if (/^(?:它)?(?:什么时候|第几步|哪一步)(?:放|加|用)$/.test(words)) return ask('when')
+  if (/^(?:它)?(?:要|应该)?(?:放|用|加)?多少$/.test(words)) return ask(kind)
+  const timing =
+    /^(?:([一-龥a-zA-Z0-9]{1,16}?)(?:要|应该|是)?(?:什么时候|何时|第几步|在哪一步|哪一步)(?:再)?(?:放入|加入|放|加|下锅|下|用)|(?:什么时候|何时|第几步|在哪一步|哪一步)(?:再)?(?:放入|加入|放|加|下)([一-龥a-zA-Z0-9]{1,16}))$/.exec(
+      words,
+    )
+  const result =
+    timing ||
+    /^(?:([一-龥a-zA-Z0-9]{1,16}?)(?:的用量是|的用量|需要|应该|要|得|该|用)?(?:放入|加入|放|加|用|准备)?(?:多少|几克|几个|几勺|几毫升)|(?:需要|应该|要|得|该)?(?:放入|加入|放|加|用|准备)?(?:多少|几克|几个|几勺|几毫升)([一-龥a-zA-Z0-9]{1,16}))$/.exec(
+      words,
+    )
+  return result ? ask(timing ? 'when' : kind, result[1] || result[2]) : null
+}
+
 export function cookCommand(transcript) {
   if (!transcript || transcript.length > 80) return null
   let text = transcript
@@ -94,6 +129,8 @@ export function cookCommand(transcript) {
   }
   const action = actions.get(text)
   if (action) return { action }
+  const question = recipeQuestion(text)
+  if (question) return question
   const step = /^(?:跳到|回到|转到|读)?第(.+)步$/.exec(text) || /^(?:go to |read )?step (.+)$/.exec(text)
   if (step) {
     const value = count(step[1])
@@ -167,5 +204,39 @@ export function cookingPrompts(t, english) {
     if (action === 'resume' && !running) return { message: voice('resumed', { time }), change: 'resume' }
     return { message: voice(running ? 'left' : 'waiting', { n, time }) }
   }
-  return { voice, step, food, timer, duration }
+  // 问答只返回朗读文本，预读不能切换步骤、播放媒体或改动计时。
+  function answer({ kind, value }, steps, index, all, previous = '') {
+    if (kind === 'preview') return { reply: steps[index + 1] ? step(steps[index + 1], index + 1, steps.length) : voice('last') }
+    const query = value || previous
+    if (!query) return { reply: voice('whichIngredient') }
+    const matches = (item) => item.name.trim().toLowerCase() === query.toLowerCase()
+    const uses = steps.flatMap((item, i) => (item.ingredients.some(matches) ? [i] : []))
+    const totals = all.filter(matches)
+    const name = (totals[0] || steps[uses[0]]?.ingredients.find(matches))?.name
+    if (!name) return { reply: voice('unknownIngredient') }
+    const join = english ? ', ' : '，'
+    const hasAmount = (item) => String(item.quantity ?? '').trim() !== ''
+    const amount = (items) =>
+      items
+        .filter(matches)
+        .map((item) => (hasAmount(item) ? [item.quantity, item.unit].join(english ? ' ' : '').trim() : voice('unspecified')))
+        .join(join)
+    const numbers = (indices) => indices.map((i) => voice('stepNumber', { n: i + 1 })).join(english ? ', ' : '、')
+    if (kind === 'when') {
+      if (uses.length) return { name, reply: voice('usedIn', { name, steps: numbers(uses) }) }
+      const mentioned = steps.flatMap((item, i) => (item.content.toLowerCase().includes(name.toLowerCase()) ? [i] : []))
+      return { name, reply: mentioned.length ? voice('mentionedIn', { name, steps: numbers(mentioned) }) : voice('noTiming', { name }) }
+    }
+    const items = steps[index].ingredients.filter(matches)
+    if (kind !== 'total' && items.some(hasAmount)) return { name, reply: voice('currentAmount', { name, amount: amount(items) }) }
+    const total = totals.some(hasAmount) ? voice('totalAmount', { name, amount: amount(totals) }) : ''
+    if (kind === 'total' || (kind !== 'current' && !uses.length)) return { name, reply: total || voice('missingTotal', { name }) }
+    if (kind === 'current' || items.length)
+      return { name, reply: [voice('missingCurrent', { name }), total].filter(Boolean).join(english ? '. ' : '。') }
+    return {
+      name,
+      reply: total || [name, ...uses.map((i) => [voice('stepNumber', { n: i + 1 }), amount(steps[i].ingredients)].join(join))].join(join),
+    }
+  }
+  return { voice, step, food, timer, duration, answer }
 }

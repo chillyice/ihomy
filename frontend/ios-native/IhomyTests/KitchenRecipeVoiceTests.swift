@@ -32,6 +32,34 @@ final class KitchenRecipeVoiceTests: XCTestCase {
         XCTAssertNil(filter.accept("小厨下一步", noisy: true, confidence: nil, now: 0, alternatives: ["小厨不要下一步"]))
     }
 
+    func testRecipeQuestions() {
+        let salt = KitchenRecipeIngredient(name: "盐", quantity: "1", unit: "克")
+        let all = [KitchenRecipeIngredient(name: "盐", quantity: "2", unit: "克"),
+                   KitchenRecipeIngredient(name: "鸡蛋", quantity: "3", unit: "个"), KitchenRecipeIngredient(name: "油")]
+        let steps = [KitchenRecipeStep(content: "拌匀", ingredients: [salt]), KitchenRecipeStep(content: "放入鸡蛋", ingredients: [salt])]
+        let answers = RecipeAnswers()
+        func ask(_ text: String, _ index: Int = 0) -> String {
+            var filter = KitchenCommandFilter()
+            guard case .ask(let question)? = filter.accept("小厨，" + text, noisy: true, confidence: nil, now: 0) else {
+                XCTFail(text)
+                return ""
+            }
+            return answers.answer(question, steps: steps, index: index, all: all)
+        }
+        XCTAssertEqual(ask("刚才说放多少盐？"), "本步用盐1克")
+        XCTAssertEqual(ask("那一共用多少呢"), "整道菜用盐2克")
+        XCTAssertEqual(ask("那什么时候放"), "盐，第1步用到，第2步用到")
+        XCTAssertEqual(ask("鸡蛋什么时候放"), "鸡蛋在第2步的文字里提到")
+        XCTAssertEqual(ask("需要几个鸡蛋"), "整道菜用鸡蛋3个")
+        XCTAssertTrue(ask("这一步加多少鸡蛋").hasPrefix("本步没写"))
+        XCTAssertTrue(ask("油放多少").contains("没写"))
+        XCTAssertTrue(ask("糖放多少").contains("没有找到"))
+        XCTAssertTrue(ask("那放多少").contains("食材名"))
+        XCTAssertTrue(ask("下一步怎么做").contains("放入鸡蛋"))
+        XCTAssertEqual(ask("接下来做什么", 1), "已经是最后一步")
+        XCTAssertEqual(KitchenCookCommand.parse("下一步"), .next)
+    }
+
     func testKitchenAlternatives() {
         var filter = KitchenCommandFilter()
         func hear(_ text: String, _ other: String, _ now: Double = 0) -> KitchenCookCommand? {

@@ -300,8 +300,22 @@ function readStep() {
     if (!item.content.trim() && item.audio_url) playClip('audio')
   })
 }
+let lastIngredient
+watch(
+  [index, microphone],
+  () => {
+    lastIngredient = undefined
+  },
+  { flush: 'sync' },
+)
 function handleCommand(command) {
   const { action, value } = command
+  if (action === 'ask') {
+    const { name, reply } = prompts.value.answer(command, props.steps, index.value, props.ingredients, lastIngredient)
+    lastIngredient = name
+    return speech.say(reply)
+  }
+  lastIngredient = undefined
   switch (action) {
     case 'next':
       return index.value === props.steps.length - 1 ? speech.say(v('last')) : move(1)

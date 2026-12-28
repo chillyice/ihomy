@@ -19,6 +19,32 @@ class RecipeVoiceTest {
     }
 
     @Test
+    fun questionAnswersDoNotConfuseRecipeTotalsAndStepAmounts() {
+        val salt = RecipeIngredient("盐", "2", "克")
+        val all = listOf(salt, RecipeIngredient("鸡蛋", "3", "个"), RecipeIngredient("油"))
+        val steps = listOf(RecipeStep("拌匀", ingredients = listOf(salt.copy(quantity = "1"))),
+            RecipeStep("放入鸡蛋", ingredients = listOf(salt.copy(quantity = "1"))))
+        val answers = RecipeAnswers()
+        fun ask(text: String, index: Int = 0): String {
+            val command = KitchenCommandFilter().accept("小厨，$text", true, null, 0)!!
+            assertEquals(CookAction.ASK, command.action)
+            return answers.answer(command.question!!, steps, index, all)
+        }
+        assertEquals("本步用盐1克", ask("刚才说放多少盐？"))
+        assertEquals("整道菜用盐2克", ask("那一共用多少呢"))
+        assertEquals("盐，第1步用到，第2步用到", ask("那什么时候放"))
+        assertEquals("鸡蛋在第2步的文字里提到", ask("鸡蛋什么时候放"))
+        assertEquals("整道菜用鸡蛋3个", ask("需要几个鸡蛋"))
+        assertTrue(ask("这一步加多少鸡蛋").startsWith("本步没写"))
+        assertTrue(ask("油放多少").contains("没写"))
+        assertTrue(ask("糖放多少").contains("没有找到"))
+        assertTrue(ask("那放多少").contains("食材名"))
+        assertTrue(ask("下一步怎么做").contains("放入鸡蛋"))
+        assertEquals("已经是最后一步", ask("接下来做什么", 1))
+        assertEquals(CookAction.NEXT, cookCommand("下一步")?.action)
+    }
+
+    @Test
     fun trialCountsAmbientWrongDurationAndTimeoutWithoutActing() {
         val next = CookCommand(CookAction.NEXT)
         val result = KitchenTrial().record(next).record(null).record(next).record(null).record(CookCommand(CookAction.START, 60))

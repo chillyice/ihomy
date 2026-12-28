@@ -63,6 +63,7 @@ internal fun RecipeFollow(
     var help by remember { mutableStateOf(false) }
     var explained by remember { mutableStateOf(false) }
     val speech = rememberRecipeSpeech()
+    val answers = remember(index, speech.microphone) { RecipeAnswers() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), speech::permission)
     var checked by rememberSaveable { mutableStateOf(listOf<Int>()) }
     var timerOwner by rememberSaveable { mutableIntStateOf(-1) }
@@ -125,7 +126,9 @@ internal fun RecipeFollow(
         }
     }
     fun handle(command: CookCommand) {
+        if (command.action != CookAction.ASK) answers.reset()
         when (command.action) {
+            CookAction.ASK -> command.question?.let { speech.say(answers.answer(it, steps, index, ingredients)) }
             CookAction.NEXT -> if (index == steps.lastIndex) speech.say("已经是最后一步") else goTo(index + 1)
             CookAction.PREVIOUS -> if (index == 0) speech.say("已经是第一步") else goTo(index - 1)
             CookAction.STEP -> if (command.value in 1..steps.size) goTo(command.value - 1)
@@ -154,7 +157,7 @@ internal fun RecipeFollow(
                 speech.stopMic()
                 speech.say("麦克风已关闭")
             }
-            CookAction.HELP -> speech.say(if (speech.noisy) "请连着说，小厨下一步，小厨读用料，或小厨计时三分钟。关闭语音可以直接说。" else "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+            CookAction.HELP -> speech.say(if (speech.noisy) "可以问，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" else "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
             else -> {
                 if (deadline > 0) {
                     left = stepTimeLeft(deadline, SystemClock.elapsedRealtime())
@@ -403,7 +406,7 @@ private fun SpeechHelp(speech: RecipeSpeech, dismiss: () -> Unit, enable: () -> 
                 else "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。", color = p.text, fontSize = 17.sp)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.leafWash).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                for (line in listOf("上一步　下一步　跳到第三步", "再读一遍　读用料　全部用料",
+                for (line in listOf("盐放多少？　鸡蛋什么时候放？", "下一步怎么做？（只预读）", "上一步　下一步　跳到第三步", "再读一遍　读用料　全部用料",
                     "播放原声　播放视频", "开始计时　计时三分钟　还剩多久", "暂停计时　继续计时　取消计时",
                     "停止朗读　继续朗读　关闭语音")) {
                     Text(line, color = p.leafInk, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)

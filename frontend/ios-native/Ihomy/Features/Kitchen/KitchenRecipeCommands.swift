@@ -66,7 +66,93 @@ struct KitchenCommandFilter {
 }
 
 /// 只处理完整口令，不从一句话中提取局部匹配，也不提交识别内容。
+struct RecipeQuestion: Equatable {
+    enum Kind { case preview, whenUsed, amount, total, current }
+    let kind: Kind
+    let name: String
+
+    static func parse(_ text: String) -> Self? {
+        let body = text.replacingOccurrences(of: #"^(?:请问|问一下|告诉我|问)?(?:那|那么)?(?:刚才说的|刚才说|刚才|刚刚说)?"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?:呢|啊|呀|来着)$"#, with: "", options: .regularExpression)
+        if body.range(of: #"^(?:(?:下一步|下1步|接下来|然后)(?:该|要)?(?:怎么做|做什么|干什么|怎么办|怎么弄)|后面怎么做)$"#, options: .regularExpression) != nil {
+            return Self(kind: .preview, name: "")
+        }
+        let total = #"一共|总共|总量|整道菜"#
+        let current = #"这一步|这步|本步|现在"#
+        let kind: Kind = body.range(of: total, options: .regularExpression) != nil ? .total :
+            body.range(of: current, options: .regularExpression) != nil ? .current : .amount
+        let words = body.replacingOccurrences(of: total, with: "", options: .regularExpression)
+            .replacingOccurrences(of: current, with: "", options: .regularExpression)
+        if words.range(of: #"^(?:它)?(?:什么时候|第几步|哪一步)(?:放|加|用)$"#, options: .regularExpression) != nil {
+            return Self(kind: .whenUsed, name: "")
+        }
+        if words.range(of: #"^(?:它)?(?:要|应该)?(?:放|用|加)?多少$"#, options: .regularExpression) != nil {
+            return Self(kind: kind, name: "")
+        }
+        for (pattern, intent) in [(Self.whenPattern, Kind.whenUsed), (Self.amountPattern, kind)] {
+            if let match = pattern?.firstMatch(in: words, range: NSRange(words.startIndex..., in: words)) {
+                for i in 1...2 {
+                    if let range = Range(match.range(at: i), in: words) {
+                        return Self(kind: intent, name: String(words[range]))
+                    }
+                }
+            }
+        }
+        return nil
+    }
+
+    private static let whenPattern = try? NSRegularExpression(pattern: #"^(?:([一-龥a-zA-Z0-9]{1,16}?)(?:要|应该|是)?(?:什么时候|何时|第几步|在哪一步|哪一步)(?:再)?(?:放入|加入|放|加|下锅|下|用)|(?:什么时候|何时|第几步|在哪一步|哪一步)(?:再)?(?:放入|加入|放|加|下)([一-龥a-zA-Z0-9]{1,16}))$"#)
+    private static let amountPattern = try? NSRegularExpression(pattern: #"^(?:([一-龥a-zA-Z0-9]{1,16}?)(?:的用量是|的用量|需要|应该|要|得|该|用)?(?:放入|加入|放|加|用|准备)?(?:多少|几克|几个|几勺|几毫升)|(?:需要|应该|要|得|该)?(?:放入|加入|放|加|用|准备)?(?:多少|几克|几个|几勺|几毫升)([一-龥a-zA-Z0-9]{1,16}))$"#)
+}
+
+final class RecipeAnswers {
+    private var last = ""
+    func reset() { last = "" }
+
+    func answer(_ q: RecipeQuestion, steps: [KitchenRecipeStep], index: Int, all: [KitchenRecipeIngredient]) -> String {
+        if q.kind == .preview {
+            reset()
+            return steps.indices.contains(index + 1)
+                ? KitchenPrompts.step(steps[index + 1], index: index + 1, total: steps.count) : "已经是最后一步"
+        }
+        let name = q.name.isEmpty ? last : q.name
+        reset()
+        guard !name.isEmpty else { return "想问哪种食材？请说出食材名" }
+        func matches(_ item: KitchenRecipeIngredient) -> Bool {
+            item.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == name.lowercased()
+        }
+        let uses = steps.indices.filter { steps[$0].ingredients.contains(where: matches) }
+        let totals = all.filter(matches)
+        guard !uses.isEmpty || !totals.isEmpty else { return "用料表里没有找到这项食材" }
+        last = name
+        func hasAmount(_ item: KitchenRecipeIngredient) -> Bool {
+            !item.quantity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        func amount(_ items: [KitchenRecipeIngredient]) -> String {
+            items.filter(matches).map { hasAmount($0) ? $0.quantity + $0.unit : "用量未注明" }.joined(separator: "、")
+        }
+        if q.kind == .whenUsed {
+            if !uses.isEmpty { return name + "，" + uses.map { "第\($0 + 1)步用到" }.joined(separator: "，") }
+            let mentioned = steps.indices.filter { steps[$0].content.contains(name) }
+            if mentioned.isEmpty { return "菜谱没写\(name)在哪一步放" }
+            return name + "在" + mentioned.map { "第\($0 + 1)步" }.joined(separator: "、") + "的文字里提到"
+        }
+        if q.kind != .total, uses.contains(index), steps[index].ingredients.contains(where: { matches($0) && hasAmount($0) }) {
+            return "本步用" + name + amount(steps[index].ingredients)
+        }
+        let total = totals.contains(where: hasAmount) ? "整道菜用" + name + amount(totals) : ""
+        if q.kind == .total { return total.isEmpty ? "菜谱没写\(name)的总用量" : total }
+        if q.kind == .current || uses.contains(index) {
+            return "本步没写\(name)的用量" + (total.isEmpty ? "" : "。" + total)
+        }
+        if !total.isEmpty { return total }
+        if uses.isEmpty { return "菜谱没写\(name)的总用量" }
+        return name + "，" + uses.map { "第\($0 + 1)步，" + amount(steps[$0].ingredients) }.joined(separator: "，")
+    }
+}
+
 enum KitchenCookCommand: Equatable {
+    case ask(RecipeQuestion)
     case next, previous, step(Int), repeatStep, ingredients, all, audio, video
     case start(Int?), pause, resume, cancel, time, acknowledge, read, mute, micOff, help
 
@@ -78,6 +164,7 @@ enum KitchenCookCommand: Equatable {
             .trimmingCharacters(in: CharacterSet(charactersIn: "。｡.！!？?；;"))
             .replacingOccurrences(of: #"^(?:请|麻烦)?(?:帮我|给我)?"#, with: "", options: .regularExpression)
         if text.hasSuffix("吧") { text.removeLast() }
+        if let q = RecipeQuestion.parse(text) { return .ask(q) }
         switch text {
         case "下一步", "下1步", "下步", "继续下一步", "下一个步骤": return .next
         case "上一步", "上1步", "上步", "回到上一步", "前一步": return .previous

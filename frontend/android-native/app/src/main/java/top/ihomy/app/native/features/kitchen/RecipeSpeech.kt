@@ -282,6 +282,7 @@ internal class RecipeSpeech(private val context: Context) {
                 if (noisy && Build.VERSION.SDK_INT >= 33) {
                     putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf(
                         "小厨下一步", "小厨上一步", "小厨再读一遍", "小厨读用料", "小厨全部用料",
+                        "小厨下一步怎么做", "小厨什么时候放", "小厨放多少",
                         "小厨开始计时", "小厨暂停计时", "小厨继续计时", "小厨还剩多久", "关闭语音",
                     ))
                 }

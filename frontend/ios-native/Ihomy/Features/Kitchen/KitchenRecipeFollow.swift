@@ -22,6 +22,7 @@ struct KitchenRecipeFollow: View {
     @State private var active: String?
     @StateObject private var speech = KitchenRecipeSpeech()
     @StateObject private var probe = KitchenRecipeSpeech()
+    @State private var answers = RecipeAnswers()
     @State private var output = false
     @State private var playID = UUID()
     @State private var help = false
@@ -119,6 +120,8 @@ struct KitchenRecipeFollow: View {
             if next == .active { speech.resume(); probe.resume(); tick() }
             else { probe.leaveForeground(background: next == .background); speech.leaveForeground(background: next == .background) }
         }
+        .onChange(of: index) { _, _ in answers.reset() }
+        .onChange(of: speech.microphone) { _, _ in answers.reset() }
         .onChange(of: speech.event) { _, event in
             if let event, speech.microphone, phase == .active, !output, !zoom, !help, !confirmExit { handle(event.command) }
         }
@@ -234,6 +237,8 @@ struct KitchenRecipeFollow: View {
                          ? "开启后先读当前步骤。看到「小厨在听」时连着说「小厨，下一步」。每句都带「小厨」，关闭语音除外。"
                          : "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。")
                     VStack(alignment: .leading, spacing: 10) {
+                        Text("盐放多少？　鸡蛋什么时候放？")
+                        Text("下一步怎么做？（只预读）")
                         Text("上一步　下一步　跳到第三步")
                         Text("再读一遍　读用料　全部用料")
                         Text("播放原声　播放视频")
@@ -482,7 +487,13 @@ struct KitchenRecipeFollow: View {
     }
 
     private func handle(_ command: KitchenCookCommand) {
+        if case .ask(let question) = command {
+            speech.say(answers.answer(question, steps: steps, index: index, all: ingredients))
+            return
+        }
+        answers.reset()
         switch command {
+        case .ask: break
         case .next:
             if index == steps.count - 1 { speech.say("已经是最后一步") } else { move(1) }
         case .previous:
@@ -512,7 +523,7 @@ struct KitchenRecipeFollow: View {
             speech.stopMic()
             speech.say("麦克风已关闭")
         case .help:
-            speech.say(speech.noisy ? "请连着说，小厨下一步，小厨读用料，或小厨计时三分钟。关闭语音可以直接说。" : "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+            speech.say(speech.noisy ? "可以问，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" : "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
         case .start, .pause, .resume, .cancel, .time, .acknowledge:
             let wasRunning = deadline != nil
             tick()

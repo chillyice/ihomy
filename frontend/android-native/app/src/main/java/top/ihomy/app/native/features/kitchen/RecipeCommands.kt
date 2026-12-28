@@ -2,10 +2,76 @@ package top.ihomy.app.nativeclient.features.kitchen
 
 internal enum class CookAction {
     NEXT, PREVIOUS, STEP, REPEAT, INGREDIENTS, ALL, AUDIO, VIDEO,
-    START, PAUSE, RESUME, CANCEL, TIME, ACK, READ, MUTE, MIC_OFF, HELP,
+    START, PAUSE, RESUME, CANCEL, TIME, ACK, READ, MUTE, MIC_OFF, HELP, ASK,
 }
 
-internal data class CookCommand(val action: CookAction, val value: Int = 0)
+internal data class CookCommand(val action: CookAction, val value: Int = 0, val question: RecipeQuestion? = null)
+
+internal enum class Ask { PREVIEW, WHEN, AMOUNT, TOTAL, CURRENT }
+internal data class RecipeQuestion(val kind: Ask, val name: String = "")
+
+private val preview = Regex("(?:下一步|下1步|接下来|然后)(?:该|要)?(?:怎么做|做什么|干什么|怎么办|怎么弄)|后面怎么做")
+private val askWhen = Regex("(?:([一-龥a-zA-Z0-9]{1,16}?)(?:要|应该|是)?(?:什么时候|何时|第几步|在哪一步|哪一步)(?:再)?(?:放入|加入|放|加|下锅|下|用)|(?:什么时候|何时|第几步|在哪一步|哪一步)(?:再)?(?:放入|加入|放|加|下)([一-龥a-zA-Z0-9]{1,16}))")
+private val askAmount = Regex("(?:([一-龥a-zA-Z0-9]{1,16}?)(?:的用量是|的用量|需要|应该|要|得|该|用)?(?:放入|加入|放|加|用|准备)?(?:多少|几克|几个|几勺|几毫升)|(?:需要|应该|要|得|该)?(?:放入|加入|放|加|用|准备)?(?:多少|几克|几个|几勺|几毫升)([一-龥a-zA-Z0-9]{1,16}))")
+private val askPrefix = Regex("^(?:请问|问一下|告诉我|问)?(?:那|那么)?(?:刚才说的|刚才说|刚才|刚刚说)?")
+private val askEnding = Regex("(?:呢|啊|呀|来着)$")
+private val askTotal = Regex("一共|总共|总量|整道菜")
+private val askCurrent = Regex("这一步|这步|本步|现在")
+private val followAmount = Regex("(?:它)?(?:要|应该)?(?:放|用|加)?多少")
+private val followWhen = Regex("(?:它)?(?:什么时候|第几步|哪一步)(?:放|加|用)")
+
+private fun question(text: String): RecipeQuestion? {
+    val body = text.replaceFirst(askPrefix, "").replace(askEnding, "")
+    if (preview.matches(body)) return RecipeQuestion(Ask.PREVIEW)
+    val kind = when {
+        askTotal.containsMatchIn(body) -> Ask.TOTAL
+        askCurrent.containsMatchIn(body) -> Ask.CURRENT
+        else -> Ask.AMOUNT
+    }
+    val words = body.replace(askTotal, "").replace(askCurrent, "")
+    if (followWhen.matches(words)) return RecipeQuestion(Ask.WHEN)
+    if (followAmount.matches(words)) return RecipeQuestion(kind)
+    val timing = askWhen.matchEntire(words)
+    val match = timing ?: askAmount.matchEntire(words) ?: return null
+    return RecipeQuestion(if (timing != null) Ask.WHEN else kind, match.groupValues[1].ifEmpty { match.groupValues[2] })
+}
+
+// 只保留菜谱内命中的食材名。预读不翻步、不触发媒体或计时。
+internal class RecipeAnswers {
+    private var last = ""
+    fun reset() { last = "" }
+    fun answer(q: RecipeQuestion, steps: List<RecipeStep>, index: Int, all: List<RecipeIngredient>): String {
+        if (q.kind == Ask.PREVIEW) {
+            reset()
+            return steps.getOrNull(index + 1)?.let { spokenStep(it, index + 1, steps.size) } ?: "已经是最后一步"
+        }
+        val name = q.name.ifEmpty { last }
+        reset()
+        if (name.isBlank()) return "想问哪种食材？请说出食材名"
+        fun matches(item: RecipeIngredient) = item.name.trim().equals(name, ignoreCase = true)
+        val uses = steps.indices.filter { steps[it].ingredients.any(::matches) }
+        val totals = all.filter(::matches)
+        if (uses.isEmpty() && totals.isEmpty()) return "用料表里没有找到这项食材"
+        last = name
+        fun amount(items: List<RecipeIngredient>): String {
+            val values = items.filter(::matches).map { if (it.quantity.isBlank()) "用量未注明" else it.quantity + it.unit }
+            return values.joinToString("、")
+        }
+        if (q.kind == Ask.WHEN) {
+            if (uses.isNotEmpty()) return name + "，" + uses.joinToString("，") { "第${it + 1}步用到" }
+            val mentioned = steps.indices.filter { steps[it].content.contains(name) }
+            return if (mentioned.isEmpty()) "菜谱没写${name}在哪一步放"
+                else name + "在" + mentioned.joinToString("、") { "第${it + 1}步" } + "的文字里提到"
+        }
+        if (q.kind != Ask.TOTAL && index in uses && steps[index].ingredients.any { matches(it) && it.quantity.isNotBlank() })
+            return "本步用$name" + amount(steps[index].ingredients)
+        val total = if (totals.any { it.quantity.isNotBlank() }) "整道菜用$name" + amount(totals) else ""
+        if (q.kind == Ask.TOTAL) return total.ifEmpty { "菜谱没写${name}的总用量" }
+        if (q.kind == Ask.CURRENT || index in uses) return "本步没写${name}的用量" + if (total.isEmpty()) "" else "。$total"
+        if (uses.isEmpty()) return total.ifEmpty { "菜谱没写${name}的总用量" }
+        return total.ifEmpty { name + "，" + uses.joinToString("，") { "第${it + 1}步，" + amount(steps[it].ingredients) } }
+    }
+}
 
 // 环境音阶段只统计误触。三条试音均走原解析器，绝不送往跟做页。
 internal data class KitchenTrial(
@@ -91,6 +157,7 @@ internal fun cookCommand(transcript: String): CookCommand? {
     val normalized = transcript.map { if (it in '０'..'９') it - 0xfee0 else it }.joinToString("")
     if (splitDigits.containsMatchIn(normalized)) return null
     val text = normalized.replace(spaces, "").trim { it in "。.！!？?；;" }.replaceFirst(polite, "").removeSuffix("吧")
+    question(text)?.let { return CookCommand(CookAction.ASK, question = it) }
     spokenSteps.matchEntire(text)?.let {
         val n = number(it.groupValues[1])?.takeIf { value -> value > 0 } ?: return null
         return CookCommand(CookAction.STEP, n)

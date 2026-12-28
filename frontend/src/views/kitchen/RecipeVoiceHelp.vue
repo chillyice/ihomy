@@ -27,7 +27,9 @@
         </template>
         <p aria-live="polite">{{ v(noisy ? 'noiseIntro' : 'intro') }}</p>
         <ul>
-          <li v-for="key in ['nav', 'food', 'play', 'timing', 'timerActions', 'modes']" :key="key">{{ v(key) }}</li>
+          <li v-for="key in ['askFood', 'askPreview', 'nav', 'food', 'play', 'timing', 'timerActions', 'modes']" :key="key">
+            {{ v(key) }}
+          </li>
         </ul>
         <p>{{ v('usage') }}</p>
       </template>

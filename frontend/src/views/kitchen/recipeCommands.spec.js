@@ -15,6 +15,51 @@ function prompts(english = false) {
 }
 
 describe('hands-free cooking', () => {
+  it('distinguishes a question from navigation and only quotes the recipe', () => {
+    const salt = { name: '盐', quantity: '1', unit: '克' }
+    const items = [
+      { ...salt, quantity: '2' },
+      { name: '鸡蛋', quantity: '3', unit: '个' },
+      { name: '油', quantity: '', unit: '' },
+    ]
+    const steps = [
+      { content: '拌匀', ingredients: [salt] },
+      { content: '放入鸡蛋', ingredients: [salt] },
+    ]
+    const { answer } = prompts()
+    let last
+    function ask(text, index = 0) {
+      const command = cookCommand(text)
+      expect(command?.action, text).toBe('ask')
+      const result = answer(command, steps, index, items, last)
+      last = result.name
+      return result.reply
+    }
+    expect(ask('刚才说放多少盐？')).toBe('本步用盐1克')
+    expect(ask('那一共用多少呢')).toBe('整道菜用盐2克')
+    expect(ask('那什么时候放')).toBe('盐，第1步、第2步用到')
+    expect(ask('鸡蛋什么时候放')).toBe('鸡蛋在第2步的文字里提到')
+    expect(ask('需要几个鸡蛋')).toBe('整道菜用鸡蛋3个')
+    expect(ask('这一步加多少鸡蛋')).toBe('本步没写鸡蛋的用量。整道菜用鸡蛋3个')
+    expect(ask('油放多少')).toContain('没写')
+    expect(ask('糖放多少')).toContain('没有找到')
+    expect(ask('那放多少')).toContain('食材名')
+    expect(ask('下一步怎么做')).toContain('放入鸡蛋')
+    expect(ask('接下来做什么', 1)).toBe('已经是最后一步')
+    expect(cookCommand('下一步')).toEqual({ action: 'next' })
+    expect(cookCommand('还剩多少时间')).toEqual({ action: 'time' })
+    expect(cookCommand('盐放多少')).toEqual(cookCommand('请问放多少盐'))
+    expect(cookCommand('鸡蛋什么时候放')).toEqual(cookCommand('什么时候放鸡蛋'))
+  })
+  it('answers English recipe questions with the right scope', () => {
+    const { answer } = prompts(true)
+    const ingredients = [{ name: 'Salt', quantity: '2', unit: 'g' }]
+    const steps = [{ ingredients, content: 'Stir.' }]
+    expect(answer(cookCommand('How much salt do I need?'), steps, 0, ingredients).reply).toContain('2 g')
+    expect(answer(cookCommand('When do I add the salt?'), steps, 0, ingredients).reply).toContain('step 1')
+    expect(cookCommand('What do I do next?').kind).toBe('preview')
+    expect(cookCommand('How much salt in total?')).toEqual({ action: 'ask', kind: 'total', value: 'salt' })
+  })
   it('only accepts one complete command, including Chinese, numbers and English', () => {
     const expected = {
       '请，帮我 下一步！': 'next',

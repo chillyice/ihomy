@@ -76,6 +76,7 @@ export function useRecipeSpeech(language, voice, onCommand) {
         ? [
             'Chef next step',
             'Chef previous step',
+            'Chef what do I do next',
             'Chef repeat',
             'Chef ingredients',
             'Chef start timer',
@@ -87,6 +88,9 @@ export function useRecipeSpeech(language, voice, onCommand) {
         : [
             '小厨下一步',
             '小厨上一步',
+            '小厨下一步怎么做',
+            '小厨什么时候放',
+            '小厨放多少',
             '小厨再读一遍',
             '小厨读用料',
             '小厨全部用料',
@@ -115,7 +119,7 @@ export function useRecipeSpeech(language, voice, onCommand) {
     const command = cookCommand(body)
     if (command?.action === 'micOff') return cookCommand(phrase)
     if (!command || text === body) return
-    const same = (other) => command.action === other.action && command.value === other.value
+    const same = (other) => command.action === other.action && command.kind === other.kind && command.value === other.value
     // 备选只能印证称呼，禁止用次选替换主结果的意思或计时数字。
     const others = []
     let veto = false

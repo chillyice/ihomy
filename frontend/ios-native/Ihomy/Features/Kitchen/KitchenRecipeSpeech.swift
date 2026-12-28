@@ -194,6 +194,7 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
             current.taskHint = .confirmation
             current.contextualStrings = ["下一步", "上一步", "再读一遍", "读用料", "全部用料", "播放原声", "播放视频",
                                          "开始计时", "暂停计时", "继续计时", "取消计时", "还剩多久", "关闭语音"]
+            current.contextualStrings += ["下一步怎么做", "什么时候放", "放多少"]
             if noisy { current.contextualStrings = current.contextualStrings.map { "小厨" + $0 } + ["关闭语音"] }
             recognizer = service
             request = current
