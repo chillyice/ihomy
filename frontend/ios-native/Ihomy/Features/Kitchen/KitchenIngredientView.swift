@@ -10,6 +10,51 @@ struct KitchenIngredientView: View {
     }
 }
 
+/// 保质期提示只在能完整放下时和食材名同排，窄卡改成上下两行。
+struct KitchenIngredientHeading: View {
+    let name: String
+    let warning: KitchenWarnInfo?
+    let mobile: Bool
+    let palette: ThemePalette
+
+    private var title: some View {
+        Text(name)
+            .font(.system(size: mobile ? 16 : 14, weight: .semibold))
+            .foregroundStyle(palette.text)
+            .lineLimit(2)
+    }
+
+    var body: some View {
+        if let warning {
+            let color: Color = switch warning.level {
+            case "red": palette.danger
+            case "yellow": palette.warning
+            default: palette.green
+            }
+            let badge = Text(warning.text)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(color)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(color.opacity(warning.level == "yellow" ? 0.16 : 0.14), in: Capsule())
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    title
+                    badge
+                }
+                .fixedSize()
+                VStack(alignment: .leading, spacing: 4) {
+                    title
+                    badge
+                }
+            }
+        } else {
+            title
+        }
+    }
+}
+
 private struct KitchenIngredientContent: View {
     @Environment(AppEnvironment.self) private var env
 
@@ -49,7 +94,7 @@ private struct KitchenIngredientContent: View {
             .frame(maxWidth: .infinity)
         }
         .ihomyPageBackground(palette)
-        .navigationTitle("素材")
+        .navigationTitle("食材")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard !didLoad else { return }
@@ -91,7 +136,7 @@ private struct KitchenIngredientContent: View {
                 .environment(env)
         }
         .confirmationDialog(
-            "确定删除这道菜谱吗？",
+            "确定删除这项食材吗？",
             isPresented: Binding(
                 get: { deleteTarget != nil },
                 set: { if !$0 { deleteTarget = nil } }
@@ -154,7 +199,7 @@ private struct KitchenIngredientContent: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
-                        Text("添加素材")
+                        Text("添加食材")
                     }
                 }
                 .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
@@ -182,7 +227,8 @@ private struct KitchenIngredientContent: View {
             LoadingBlock()
                 .padding(.top, 24)
         } else if items.isEmpty {
-            EmptyStateView(icon: "takeoutbag.and.cup.and.straw", title: "还没有菜谱，点击右上角添加第一道菜")
+            let searching = !keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            EmptyStateView(icon: "takeoutbag.and.cup.and.straw", title: searching ? "没有符合条件的食材" : "还没有食材")
                 .padding(.top, 24)
         } else {
             VStack(spacing: 12) {
@@ -212,50 +258,54 @@ private struct KitchenIngredientContent: View {
     private func ingredientBar(_ item: KitchenIngredientItem, palette: ThemePalette) -> some View {
         let warn = kitchenWarnInfo(item)
         let writable = canModify(item)
-        return GeometryReader { geo in
-            let imageWidth = min(160, geo.size.width * (isMobile ? 0.24 : 1.0 / 3.0))
+        let mobile = isMobile
+        return HStack(spacing: 0) {
             HStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    ZStack {
-                        if !item.imageUrl.isEmpty {
-                            RemoteImage(path: item.imageUrl, contentMode: .fill, thumbnail: true)
-                        } else {
-                            palette.backgroundSecondary.opacity(0.5)
-                            Image(systemName: "takeoutbag.and.cup.and.straw")
-                                .font(.system(size: 24))
-                                .foregroundStyle(palette.brand.opacity(0.55))
-                        }
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0),
-                                .init(color: .clear, location: 0.5),
-                                .init(color: palette.card, location: 1)
-                            ],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                        .allowsHitTesting(false)
+                // 高度由右侧实际内容撑开。左图只在横向取滚动区的原有比例。
+                Color.clear
+                    .containerRelativeFrame(.horizontal) { width, _ in
+                        min(160, max(0, width - (mobile ? 28 : 48)) * (mobile ? 0.24 : 1.0 / 3.0))
                     }
-                    .frame(width: imageWidth, height: 84)
+                    .overlay {
+                        ZStack {
+                            if !item.imageUrl.isEmpty {
+                                RemoteImage(path: item.imageUrl, contentMode: .fill, thumbnail: true)
+                            } else {
+                                palette.backgroundSecondary.opacity(0.5)
+                                Image(systemName: "takeoutbag.and.cup.and.straw")
+                                    .font(.system(size: 24))
+                                    .foregroundStyle(palette.brand.opacity(0.55))
+                            }
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .clear, location: 0.5),
+                                    .init(color: palette.card, location: 1)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                            .allowsHitTesting(false)
+                        }
+                    }
                     .clipped()
 
-                    infoView(item, warn: warn, palette: palette)
-                }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if writable { takeTarget = item }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(writable ? .isButton : [])
+                infoView(item, warn: warn, palette: palette)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if writable { takeTarget = item }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(writable ? .isButton : [])
 
-                if writable {
-                    actionsView(item, palette: palette)
-                } else {
-                    Text("只读").font(.footnote).foregroundStyle(palette.textSecondary).padding(.trailing, 10)
-                }
+            if writable {
+                actionsView(item, palette: palette)
+            } else {
+                Text("只读").font(.footnote).foregroundStyle(palette.textSecondary).padding(.trailing, 10)
             }
         }
-        .frame(height: 84)
+        .fixedSize(horizontal: false, vertical: true)
         .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
@@ -267,25 +317,8 @@ private struct KitchenIngredientContent: View {
 
     private func infoView(_ item: KitchenIngredientItem, warn: KitchenWarnInfo?, palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(item.name)
-                    .font(.system(size: isMobile ? 16 : 14, weight: .semibold))
-                    .foregroundStyle(palette.text)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                if let warn {
-                    let color = warnColor(warn.level, palette: palette)
-                    Text(warn.text)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(color)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(color.opacity(warn.level == "yellow" ? 0.16 : 0.14), in: Capsule())
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            KitchenIngredientHeading(name: item.name, warning: warn, mobile: isMobile, palette: palette)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 if let quantity = item.quantity {
@@ -318,7 +351,7 @@ private struct KitchenIngredientContent: View {
         }
         .padding(.horizontal, isMobile ? 10 : 16)
         .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, maxHeight: 84, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
     }
 
     private func actionsView(_ item: KitchenIngredientItem, palette: ThemePalette) -> some View {
@@ -393,14 +426,6 @@ private struct KitchenIngredientContent: View {
         .disabled(disabled || loading)
         .opacity(disabled ? 0.4 : 1)
         .accessibilityLabel(label)
-    }
-
-    private func warnColor(_ level: String, palette: ThemePalette) -> Color {
-        switch level {
-        case "red": return palette.danger
-        case "yellow": return palette.warning
-        default: return palette.green
-        }
     }
 
     // MARK: - 位置辅助
@@ -721,7 +746,7 @@ private struct KitchenIngredientEditSheet: View {
 
     private func header(_ palette: ThemePalette) -> some View {
         HStack(spacing: 8) {
-            Text(isEdit ? "编辑食材" : "添加素材")
+            Text(isEdit ? "编辑食材" : "添加食材")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(palette.text)
             Spacer(minLength: 8)
