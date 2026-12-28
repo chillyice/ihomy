@@ -58,7 +58,7 @@ const navigate = (path) => router.push(path)
 
 <style scoped>
 .mobile-more {
-  padding: 16px 16px 80px;
+  padding: 12px var(--phone-gutter, 12px);
 }
 
 .more-section {

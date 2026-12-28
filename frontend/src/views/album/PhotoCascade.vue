@@ -4,7 +4,7 @@
   <div v-if="visible" class="pc-overlay">
     <div class="pc-head">
       <span class="pc-title paper-surface">{{ $t('cascade.title') }}</span>
-      <span v-if="!still" class="pc-hint">{{ $t('cascade.hint') }}</span>
+      <span v-if="!still" class="desktop-hint pc-hint">{{ $t('cascade.hint') }}</span>
       <span class="pc-close" v-a11y-click :title="$t('common.close')" @click="close">
         <el-icon><Close /></el-icon>
       </span>

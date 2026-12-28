@@ -709,7 +709,7 @@ fun WishScreen(
                         )
                     } else {
                         Text(
-                            text = "当前设置下，你不能再把这条内容分享到圈外。",
+                            text = "暂不可分享至圈外",
                             color = palette.text2,
                             fontSize = 12.sp,
                         )
@@ -760,7 +760,7 @@ fun WishScreen(
                 )
             } else {
                 Text(
-                    text = "当前设置下，你不能再把这条内容分享到圈外。",
+                    text = "暂不可分享至圈外",
                     color = palette.text2,
                     fontSize = 12.sp,
                 )
@@ -1004,7 +1004,7 @@ private fun AudiencePickerView(
                 fontSize = 13.sp,
             )
             Text(
-                text = "不勾选家庭时，只有本家庭成员能看到。",
+                text = "默认仅本家庭可见",
                 color = palette.text2,
                 fontSize = 12.sp,
             )
@@ -1066,9 +1066,9 @@ private fun AudiencePickerView(
         }
         Text(
             text = if (families.isNotEmpty()) {
-                "勾选的家庭也能看到这条内容；加入亲友圈本身不会共享任何内容。"
+                "选中的家庭也可见"
             } else {
-                "还没有可分享的亲友圈家庭，可到「设置 → 家庭设置」里创建或加入亲友圈。"
+                "请先加入亲友圈"
             },
             color = palette.text2,
             fontSize = 12.sp,

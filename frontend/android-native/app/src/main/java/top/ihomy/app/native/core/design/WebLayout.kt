@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -211,7 +213,8 @@ fun WebToolbar(
     content: @Composable FlowRowScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
-    val base = modifier.fillMaxWidth().padding(bottom = 12.dp)
+    val phone = LocalDeviceLayout.current.isPhone
+    val base = modifier.fillMaxWidth().padding(bottom = if (phone) 8.dp else 12.dp)
     val surface = if (palette.isWarm) {
         // 原纸签由切片自身形成描边和阴影，下面不叠加圆角卡片。
         base.paintedPaper(PaintedPaper.Pressed, palette, toolbar = true)
@@ -223,9 +226,9 @@ fun WebToolbar(
     }
     CompositionLocalProvider(LocalWebToolbar provides true) {
         FlowRow(
-            modifier = surface.padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = surface.padding(horizontal = if (phone) 8.dp else 16.dp, vertical = if (phone) 6.dp else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 12.dp),
             content = content,
         )
     }
@@ -234,8 +237,10 @@ fun WebToolbar(
 /** web `.tb-right`:靠右的一组操作,8dp 间距 */
 @Composable
 fun ToolbarRight(content: @Composable RowScope.() -> Unit) {
+    val phone = LocalDeviceLayout.current.isPhone
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = if (phone) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
+        horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -245,9 +250,10 @@ fun ToolbarRight(content: @Composable RowScope.() -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ToolbarLeft(content: @Composable FlowRowScope.() -> Unit) {
+    val phone = LocalDeviceLayout.current.isPhone
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp),
         content = content,
     )
 }
@@ -267,6 +273,7 @@ fun GcButton(
     enabled: Boolean = true,
 ) {
     val palette = LocalPalette.current
+    val phoneToolbar = LocalDeviceLayout.current.isPhone && LocalWebToolbar.current
     val shape = RoundedCornerShape(if (small) 9.dp else 11.dp)
     val background = when {
         !enabled -> palette.line
@@ -289,7 +296,7 @@ fun GcButton(
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .heightIn(min = if (LocalWebToolbar.current) 44.dp else 0.dp)
+            .heightIn(min = if (phoneToolbar) 34.dp else if (LocalWebToolbar.current) 44.dp else 0.dp)
             .then(
                 if (primary && enabled) {
                     Modifier.shadow(3.dp, shape, ambientColor = shadowColor, spotColor = shadowColor, clip = false)
@@ -307,8 +314,8 @@ fun GcButton(
                 onClick = onClick,
             )
             .padding(
-                horizontal = if (small) 12.dp else 16.dp,
-                vertical = if (small) 6.dp else 9.dp,
+                horizontal = if (phoneToolbar) 9.dp else if (small) 12.dp else 16.dp,
+                vertical = if (phoneToolbar || small) 6.dp else 9.dp,
             ),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

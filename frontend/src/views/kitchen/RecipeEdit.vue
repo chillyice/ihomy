@@ -340,6 +340,13 @@ onMounted(load)
   .form-row-3 > :last-child {
     grid-column: span 2;
   }
+  .form-wrap {
+    padding-bottom: 0;
+  }
+  .add-step,
+  .form-actions .el-button {
+    min-height: 36px;
+  }
   .form-actions {
     justify-content: center;
   }
@@ -351,7 +358,7 @@ onMounted(load)
     gap: 5px;
   }
   .row-item :deep(.el-button) {
-    min-height: 44px;
+    min-height: 36px;
     min-width: 36px;
   }
   .row-item :deep(.el-input:first-child) {

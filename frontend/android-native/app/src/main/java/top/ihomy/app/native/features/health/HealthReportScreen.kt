@@ -251,7 +251,7 @@ private fun SleepLastCard(card: HealthReportCardData) {
             modifier = Modifier.padding(top = 4.dp),
         )
     } else {
-        EmptyHint(text = "这一晚只有总时长，没有分期")
+        EmptyHint(text = "暂无睡眠分期")
     }
 }
 

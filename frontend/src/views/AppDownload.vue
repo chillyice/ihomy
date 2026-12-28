@@ -26,7 +26,7 @@
       <section class="card app-hero paper-surface">
         <div class="app-hero-text">
           <h3 class="app-name">{{ $t('androidApp.name') }}</h3>
-          <p class="app-lead">{{ $t('androidApp.lead') }}</p>
+          <p class="desktop-hint app-lead">{{ $t('androidApp.lead') }}</p>
           <p v-if="loading" class="app-notes" role="status">{{ $t('common.loading') }}</p>
           <div v-else-if="failed" class="app-actions app-retry" role="alert">
             <span class="app-hint">{{ $t('device.apkFailed') }}</span>

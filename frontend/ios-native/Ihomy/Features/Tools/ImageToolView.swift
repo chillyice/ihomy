@@ -253,13 +253,13 @@ struct ImageToolView: View {
             } else if mode == "favicon" {
                 faviconControls
             } else {
-                Text("选择 JPEG 图片后自动读取拍摄信息。")
+                Text("请选择 JPEG")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text(mode == "compress" ? "重新编码会一并清除 EXIF 与位置信息。" : "图片不会上传，全部在本机处理。")
+            Text(mode == "compress" ? "将清除 EXIF 和位置" : "图片不会上传，全部在本机处理。")
                 .font(.system(size: 12))
                 .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -446,7 +446,7 @@ struct ImageToolView: View {
                 }
             }
         } else {
-            emptyResultText("选择图片并压缩后这里显示预览")
+            emptyResultText("暂无预览")
         }
     }
 
@@ -463,7 +463,7 @@ struct ImageToolView: View {
                 .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
             }
         } else {
-            emptyResultText("选择图片并生成后这里显示结果")
+            emptyResultText("暂无图标")
         }
     }
 
@@ -471,9 +471,9 @@ struct ImageToolView: View {
     private var exifResultView: some View {
         if let exif = exifResult {
             if !exif.hasExif {
-                emptyResultText("这张图片没有可读取的拍摄信息")
+                emptyResultText("无拍摄信息")
             } else if exif.tags.isEmpty {
-                emptyResultText("这张图片没有可读取的拍摄信息")
+                emptyResultText("无拍摄信息")
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(exif.tags.enumerated()), id: \.offset) { idx, tag in
@@ -497,7 +497,7 @@ struct ImageToolView: View {
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
             }
         } else {
-            emptyResultText("选择图片后这里显示拍摄信息")
+            emptyResultText("请选择图片")
         }
     }
 

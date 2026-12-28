@@ -5,7 +5,7 @@
         <h2 class="section-label">{{ t('device.access') }}</h2>
         <el-button text :loading="busy" @click="refresh">{{ t('device.refresh') }}</el-button>
       </div>
-      <p class="hint">{{ t('device.intro') }}</p>
+      <p class="desktop-hint hint">{{ t('device.intro') }}</p>
       <div v-for="name in permissions" :key="name" class="device-row">
         <span class="device-title">{{ t('device.' + name) }}</span>
         <el-tag round :type="tone(status[name])">{{ t('device.' + (status[name] || 'unknown')) }}</el-tag>
@@ -13,7 +13,7 @@
           action(name)
         }}</el-button>
       </div>
-      <p class="hint">{{ t('device.healthHint') }}</p>
+      <p class="desktop-hint hint">{{ t('device.healthHint') }}</p>
     </section>
     <section class="card settings-card" aria-live="polite">
       <h2 class="section-label">{{ t('device.diagnostics') }}</h2>

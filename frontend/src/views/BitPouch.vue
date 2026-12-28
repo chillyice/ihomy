@@ -105,7 +105,7 @@
         <div class="bpsec-body">
           <header class="bpsec-head">
             <h2 class="bpsec-title">{{ $t('bitPouch.secDownload') }}</h2>
-            <p class="bpsec-hint">{{ $t('bitPouch.dlHint') }}</p>
+            <p class="desktop-hint bpsec-hint">{{ $t('bitPouch.dlHint') }}</p>
           </header>
 
           <div class="bptable">
@@ -156,7 +156,7 @@
         <div class="bpsec-body">
           <header class="bpsec-head">
             <h2 class="bpsec-title">{{ $t('bitPouch.secFeatures') }}</h2>
-            <p class="bpsec-hint">{{ $t('bitPouch.featHint') }}</p>
+            <p class="desktop-hint bpsec-hint">{{ $t('bitPouch.featHint') }}</p>
           </header>
 
           <div class="bpspec">

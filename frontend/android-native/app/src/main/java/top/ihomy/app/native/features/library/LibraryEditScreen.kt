@@ -536,7 +536,7 @@ fun LibraryEditScreen(
                             )
                         } else {
                             Text(
-                                text = "当前设置下，你不能再把这条内容分享到圈外。",
+                                text = "暂不可分享至圈外",
                                 color = palette.text2,
                                 fontSize = 12.sp,
                             )

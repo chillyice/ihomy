@@ -8,8 +8,8 @@
           <span class="section-label">{{ $t('tools.title') }}</span>
           <el-icon class="title-caret" :class="{ open: grouped }" :size="14"><ArrowDown /></el-icon>
         </button>
-        <span v-if="grouped" class="sort-hint">{{ $t('tools.group.hint') }}</span>
-        <span v-else-if="sorting" class="sort-hint">{{ $t('tools.sort.hint') }}</span>
+        <span v-if="grouped" class="sort-hint desktop-hint">{{ $t('tools.group.hint') }}</span>
+        <span v-else-if="sorting" class="sort-hint desktop-hint">{{ $t('tools.sort.hint') }}</span>
       </div>
       <div class="tb-right">
         <template v-if="sorting">
@@ -41,7 +41,7 @@
             <span>{{ $t(item.entry.titleKey) }}</span>
             <span class="tool-tag">{{ $t(item.entry.tagKey) }}</span>
           </div>
-          <div class="tool-desc">{{ $t(item.entry.descKey) }}</div>
+          <div class="tool-desc desktop-hint">{{ $t(item.entry.descKey) }}</div>
           <span class="tool-enter"
             >{{ $t('tools.enter') }}<el-icon><ArrowRight /></el-icon
           ></span>
@@ -62,7 +62,7 @@
             <span>{{ $t(item.tool.titleKey) }}</span>
             <span class="tool-tag">{{ $t(item.tool.tagKey) }}</span>
           </div>
-          <div class="tool-desc">{{ $t(item.tool.descKey) }}</div>
+          <div class="tool-desc desktop-hint">{{ $t(item.tool.descKey) }}</div>
           <span class="tool-enter"
             >{{ $t('tools.enter') }}<el-icon><ArrowRight /></el-icon
           ></span>
@@ -81,7 +81,7 @@
           </button>
         </div>
       </template>
-      <div class="tool-card card tool-disabled">
+      <div class="tool-card card tool-disabled desktop-hint">
         <div class="tool-icon">
           <el-icon :size="30"><MagicStick /></el-icon>
         </div>
@@ -415,5 +415,49 @@ html.dark .tool-tag {
   margin-left: 10px;
   font-size: 12px;
   color: var(--color-text-secondary, #8a8a8a);
+}
+@media (max-width: 768px) {
+  .tool-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 138px), 1fr));
+    gap: 8px;
+  }
+  .tool-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 10px;
+    min-width: 0;
+  }
+  .tool-icon {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    border-radius: 9px;
+  }
+  .tool-icon .el-icon {
+    font-size: 20px !important;
+  }
+  .tool-name {
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    margin: 0;
+  }
+  .tool-tag,
+  .tool-enter {
+    display: none;
+  }
+  .tool-card.is-sorting {
+    padding-right: 42px;
+  }
+  .tool-card.is-sorting .tool-icon {
+    display: none;
+  }
+  .tool-grip {
+    top: 50%;
+    transform: translateY(-50%);
+    right: 6px;
+  }
 }
 </style>

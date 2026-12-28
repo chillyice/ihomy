@@ -22,7 +22,7 @@
               <el-select v-model="pickedGame" size="default" class="room-game-select" :loading="switchingGame" @change="changeGame">
                 <el-option v-for="o in roomOptions" :key="o.code" :label="$t(o.nameKey)" :value="o.code" />
               </el-select>
-              <span class="room-picker-hint">{{ $t('games.room.gamePickerHint') }}</span>
+              <span class="room-picker-hint desktop-hint">{{ $t('games.room.gamePickerHint') }}</span>
             </div>
             <template v-else>
               <div class="room-game">{{ gameName }}</div>
@@ -1037,6 +1037,13 @@ html.theme-warm .room-member.host .room-badge:not(.me) {
   font-size: 14px;
 }
 @media (max-width: 640px) {
+  .room-actions,
+  .room-hero-actions {
+    gap: 6px;
+  }
+  .room-page :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
   .room-hero-actions {
     width: 100%;
   }

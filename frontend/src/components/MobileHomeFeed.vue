@@ -180,9 +180,9 @@ watch(
   min-height: 100%;
 }
 
-/* 分享门脸:与下方动态列表同一条 16px 边距线 */
+/* 分享门脸:与下方动态列表共用页边距 */
 .m-door-sign {
-  padding: 12px 16px 0;
+  padding: 12px var(--phone-gutter, 12px) 0;
 }
 
 .filter-bar {
@@ -256,7 +256,7 @@ html.dark .filter-chip::after {
 }
 
 .feed-list {
-  padding: 12px 16px 80px;
+  padding: 12px var(--phone-gutter, 12px);
 }
 .warm-feed {
   display: flow-root;
@@ -269,12 +269,12 @@ html.dark .filter-chip::after {
 }
 .warm-feed .filter-scroll {
   gap: 8px;
-  padding: 0 16px;
+  padding: 0 var(--phone-gutter, 12px);
   mask-image: linear-gradient(to right, transparent, black 8px, black calc(100% - 8px), transparent);
 }
 .warm-feed .filter-chip {
   min-width: 44px;
-  min-height: 44px;
+  min-height: 36px;
 }
 .warm-feed .filter-chip::after {
   bottom: 4px;

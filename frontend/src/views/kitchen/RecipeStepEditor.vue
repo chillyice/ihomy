@@ -78,7 +78,7 @@
         </div>
       </template>
       <template v-else-if="panel === 'use'">
-        <p class="hint">{{ t('kitchen.guide.useHint') }}</p>
+        <p class="desktop-hint hint">{{ t('kitchen.guide.useHint') }}</p>
         <div class="presets">
           <button v-for="(item, i) in available" :key="i" type="button" :aria-pressed="selected(item)" @click="toggle(item)">
             {{ item.name }} {{ item.quantity }}{{ item.unit }}

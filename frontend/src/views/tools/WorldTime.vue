@@ -7,7 +7,7 @@
         <el-input v-model="query" size="small" clearable :placeholder="$t('tools.worldTime.searchPlaceholder')" style="width: 220px" />
       </div>
       <div class="tb-right">
-        <span class="wt-hint">{{ $t('tools.worldTime.privacy') }}</span>
+        <span class="desktop-hint wt-hint">{{ $t('tools.worldTime.privacy') }}</span>
       </div>
     </PageToolbar>
 

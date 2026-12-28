@@ -61,7 +61,7 @@
         <div class="bpc-actions">
           <button class="bpc-btn" type="button" :disabled="!file" @click="reset">{{ $t('tools.image.clear') }}</button>
         </div>
-        <p class="bpc-hint">{{ $t('tools.image.privacy') }}</p>
+        <p class="desktop-hint bpc-hint">{{ $t('tools.image.privacy') }}</p>
       </div>
     </section>
 

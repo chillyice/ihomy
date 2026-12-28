@@ -63,7 +63,7 @@
       <span class="fg-actions-tip">{{ $t('featureGates.tunedCount', { n: tunedCount }) }}</span>
     </div>
 
-    <div class="fg-note">{{ $t('featureGates.note') }}</div>
+    <div class="desktop-hint fg-note">{{ $t('featureGates.note') }}</div>
   </div>
 </template>
 

@@ -137,7 +137,7 @@
           <div class="pg-more">
             <div v-a11y-click class="pg-more-toggle" @click="imageMore = !imageMore">
               <span>{{ $t('tools.aiPlayground.moreSettings') }}</span>
-              <span class="pg-more-hint">{{ $t('tools.aiPlayground.advancedHint') }}</span>
+              <span class="desktop-hint pg-more-hint">{{ $t('tools.aiPlayground.advancedHint') }}</span>
               <span class="pg-more-chev">{{ imageMore ? '▴' : '▾' }}</span>
             </div>
             <el-collapse-transition>
@@ -185,7 +185,7 @@
                 </div>
               </div>
             </el-collapse-transition>
-            <span v-if="!imageMore" class="pg-hint">{{ $t('tools.aiPlayground.paramsNote') }}</span>
+            <span v-if="!imageMore" class="desktop-hint pg-hint">{{ $t('tools.aiPlayground.paramsNote') }}</span>
           </div>
 
           <div class="pg-panel-actions">
@@ -269,7 +269,7 @@
         <span class="pg-weathertitle">{{ $t('tools.aiPlayground.weatherBgTitle') }}</span>
         <span class="pg-more-chev">{{ weatherOpen ? '▴' : '▾' }}</span>
       </button>
-      <p class="pg-weatherhint">{{ $t('tools.aiPlayground.weatherBgHint') }}</p>
+      <p class="desktop-hint pg-weatherhint">{{ $t('tools.aiPlayground.weatherBgHint') }}</p>
       <el-collapse-transition>
         <div v-if="weatherOpen" class="pg-weatherbody">
           <div class="pg-more-grid">

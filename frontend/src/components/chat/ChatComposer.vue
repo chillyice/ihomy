@@ -40,7 +40,7 @@
               <el-icon v-if="textStyle.color === c"><Check /></el-icon>
             </button>
           </div>
-          <div class="ts-hint">{{ $t('chat.composer.fontHint') }}</div>
+          <div class="desktop-hint ts-hint">{{ $t('chat.composer.fontHint') }}</div>
           <el-button text size="small" @click="resetTextStyle">{{ $t('chat.composer.fontReset') }}</el-button>
         </div>
       </el-popover>

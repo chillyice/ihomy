@@ -60,7 +60,7 @@
             <BpcCopy :value="row.text" :label="$t('tools.base.copy')" />
           </div>
         </div>
-        <p class="bpc-hint">{{ $t('tools.base.privacy') }}</p>
+        <p class="desktop-hint bpc-hint">{{ $t('tools.base.privacy') }}</p>
       </div>
     </section>
   </div>

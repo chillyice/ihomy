@@ -7,7 +7,7 @@
         <el-icon><Lock /></el-icon>
       </div>
       <p class="vl-title">{{ $t('vault.lockTitle') }}</p>
-      <p class="vl-tip">{{ $t('vault.lockTip') }}</p>
+      <p class="desktop-hint vl-tip">{{ $t('vault.lockTip') }}</p>
       <el-button type="primary" :loading="verifying" @click="unlockVaultNow">{{ $t('vault.lockButton') }}</el-button>
       <el-button link @click="navigateBack(router)">{{ $t('vault.lockLeave') }}</el-button>
     </div>
@@ -161,7 +161,7 @@
             <el-radio value="CREDENTIAL">{{ $t('vault.kindCredential') }}</el-radio>
             <el-radio value="SECRET">{{ $t('vault.kindSecret') }}</el-radio>
           </el-radio-group>
-          <div v-if="!editor.form.id" class="vault-kind-tip">{{ $t('vault.kindTip') }}</div>
+          <div v-if="!editor.form.id" class="desktop-hint vault-kind-tip">{{ $t('vault.kindTip') }}</div>
         </el-form-item>
         <el-form-item :label="$t('vault.name')">
           <el-input

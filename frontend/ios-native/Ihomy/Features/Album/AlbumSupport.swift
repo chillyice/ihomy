@@ -696,7 +696,7 @@ struct AlbumAudiencePickerView: View {
                 Text("只给自家人")
                     .font(.system(size: 13))
                     .foregroundStyle(store.selected.isEmpty ? palette.text : palette.textSecondary)
-                Text("不勾选家庭时，只有本家庭成员能看到。")
+                Text("默认仅本家庭可见")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -718,8 +718,8 @@ struct AlbumAudiencePickerView: View {
                 .padding(.top, 2)
             }
             Text(store.families.isEmpty
-                 ? "还没有可分享的亲友圈家庭，可到「设置 → 家庭设置」里创建或加入亲友圈。"
-                 : "勾选的家庭也能看到这条内容；加入亲友圈本身不会共享任何内容。")
+                 ? "请先加入亲友圈"
+                 : "选中的家庭也可见")
                 .font(.system(size: 12))
                 .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

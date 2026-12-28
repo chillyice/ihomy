@@ -3,7 +3,7 @@
     <el-date-picker v-model="trafficFilter.startDate" type="date" value-format="YYYY-MM-DD" :placeholder="$t('ops.startDate')" />
     <el-date-picker v-model="trafficFilter.endDate" type="date" value-format="YYYY-MM-DD" :placeholder="$t('ops.endDate')" />
     <el-button type="primary" @click="loadTraffic">{{ $t('ops.query') }}</el-button>
-    <span class="traffic-hint">{{ $t('ops.trafficHint') }}</span>
+    <span class="desktop-hint traffic-hint">{{ $t('ops.trafficHint') }}</span>
   </div>
   <div v-loading="trafficLoading">
     <div v-if="traffic" class="stats-grid traffic-grid">

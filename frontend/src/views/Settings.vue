@@ -200,7 +200,7 @@ const openPanel = (id) => {
   align-items: flex-start;
 }
 .settings-mobile {
-  padding: 14px clamp(12px, 3.6vw, 18px) 20px;
+  padding: 0;
 }
 .settings-side {
   width: 190px;
@@ -258,7 +258,7 @@ const openPanel = (id) => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 6px;
   margin-inline-start: auto;
   background: transparent;

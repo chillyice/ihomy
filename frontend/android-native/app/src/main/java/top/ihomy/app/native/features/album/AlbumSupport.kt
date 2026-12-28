@@ -63,7 +63,7 @@ internal object AlbumText {
     const val VIEW_LIST = "列表视图"
     const val DELETE_CONFIRM_TITLE = "删除确认"
     const val SHARE_FAILED = "分享没有完成，请稍后再试"
-    const val CAN_SHARE_FALSE = "当前设置下，你不能再把这条内容分享到圈外。"
+    const val CAN_SHARE_FALSE = "暂不可分享至圈外"
     const val AUDIENCE_NO_TARGET = "还没有勾选具体家庭，保存后仍然只有自家人能看到。"
     const val AUDIENCE_SAVE_FAILED = "内容已保存，但分享没有设置成功"
     const val LINK_COPIED = "分享链接已复制"

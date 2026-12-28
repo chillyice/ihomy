@@ -176,7 +176,7 @@ internal fun PhoneHomeScreen(
                 (user == null || doorFamily.id == null || doorFamily.id != user.familyId)
             if (showDoorSign && doorFamily != null) {
                 item(key = "feed-door-sign") {
-                    Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                    Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
                         HomeCoverBanner(family = doorFamily)
                     }
                 }
@@ -237,7 +237,7 @@ internal fun PhoneHomeScreen(
                 ) { _, item ->
                     Box(
                         modifier = Modifier
-                            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp)
                             .graphicsLayer {
                                 alpha = swapAlpha.value
                                 translationY = (1f - swapAlpha.value) * 6.dp.toPx()

@@ -6,7 +6,7 @@
           <el-option v-for="f in furnitures" :key="f.id" :label="furnLabel(f)" :value="f.id" />
         </el-select>
       </el-form-item>
-      <div class="fp-batch-hint">{{ $t('item.batchAssignHint') }}</div>
+      <div class="desktop-hint fp-batch-hint">{{ $t('item.batchAssignHint') }}</div>
     </el-form>
     <template #footer>
       <el-button @click="visible = false">{{ $t('common.cancel') }}</el-button>

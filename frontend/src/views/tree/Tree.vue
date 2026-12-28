@@ -4,7 +4,7 @@
   <div class="tree-panel">
     <div class="tree-head paper-heading">
       <div class="tree-head-text">
-        <div class="tree-tip">{{ $t('tree.tip') }}</div>
+        <div class="tree-tip desktop-hint">{{ $t('tree.tip') }}</div>
         <div v-if="graphStats.orphanLinks" class="tree-warn">
           {{ $t('tree.orphanWarning', { n: graphStats.orphanLinks }) }}
         </div>
@@ -18,7 +18,7 @@
     <div class="tree-legend">
       <span class="legend-item"><i class="legend-line spouse"></i>{{ $t('tree.legendSpouse') }}</span>
       <span class="legend-item"><i class="legend-line parent"></i>{{ $t('tree.legendParent') }}</span>
-      <span class="legend-tip">{{ $t('tree.legendHint') }}</span>
+      <span class="desktop-hint legend-tip">{{ $t('tree.legendHint') }}</span>
     </div>
 
     <div v-loading="loading" class="tree-graph-wrap">

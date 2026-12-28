@@ -512,7 +512,7 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                     }
                     if (defaultFamilies.isEmpty()) {
                         Spacer(Modifier.height(6.dp))
-                        HintText("还没有可选的圈内家庭，先创建或加入亲友圈。")
+                        HintText("请先加入亲友圈")
                     } else {
                         Spacer(Modifier.height(4.dp))
                         defaultFamilies.forEach { fam ->
@@ -747,7 +747,7 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                 )
             },
         ) {
-            HintText("向对方要 8 位邀请码，填进来就能入圈。")
+            HintText("请输入 8 位邀请码")
             Spacer(Modifier.height(8.dp))
             EpInput(value = joinCode, onValueChange = { joinCode = it.take(8) }, placeholder = "邀请码", maxLength = 8)
         }
@@ -805,7 +805,7 @@ internal fun SettingsFamilyPanel(onOpenWeb: (String, String) -> Unit) {
                 )
             },
         ) {
-            HintText("其他家庭会看到这个称呼，留空就用家庭名。")
+            HintText("对外显示，默认用家庭名")
             Spacer(Modifier.height(8.dp))
             EpInput(value = aliasValue, onValueChange = { aliasValue = it }, placeholder = "圈内称呼")
         }

@@ -279,13 +279,21 @@ fun EpButton(
     val active = enabled && !loading
     val inToolbar = LocalWebToolbar.current
     val link = kind == EpButtonKind.Text || kind == EpButtonKind.DangerText
+    val phone = LocalDeviceLayout.current.isPhone
     val height = when {
-        !link && (inToolbar || dialog || (!small && LocalDeviceLayout.current.isPhone)) -> 44.dp
+        phone && !link && inToolbar -> 34.dp
+        phone && !link && (dialog || !small) -> 36.dp
+        !link && (inToolbar || dialog) -> 44.dp
         small -> 28.dp
         else -> 34.dp
     }
     val shape = RoundedCornerShape(if (small || dialog) 10.dp else 12.dp)
-    val hPad = if (small) 12.dp else if (dialog) 18.dp else 16.dp
+    val hPad = when {
+        phone && (inToolbar || small) -> 9.dp
+        phone || small -> 12.dp
+        dialog -> 18.dp
+        else -> 16.dp
+    }
     val fontSize = if (small) 12 else if (dialog) 13 else 14
     var bg = Color.Transparent
     var fg = palette.text
@@ -379,7 +387,7 @@ fun EpButton(
     Box(
         modifier = modifier
             .heightIn(min = height)
-            .then(if (inToolbar && !link) Modifier.widthIn(min = 44.dp) else Modifier)
+            .then(if (inToolbar && !link) Modifier.widthIn(min = if (phone) 34.dp else 44.dp) else Modifier)
             .clip(shape)
             .background(bg, shape)
             .border(1.dp, borderColor, shape)

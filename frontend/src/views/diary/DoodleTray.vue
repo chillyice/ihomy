@@ -219,7 +219,7 @@
         </button>
       </div>
 
-      <div class="tray-hint">{{ $t('diary.trayHint') }}</div>
+      <div class="desktop-hint tray-hint">{{ $t('diary.trayHint') }}</div>
     </div>
   </section>
 </template>

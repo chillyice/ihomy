@@ -8,7 +8,7 @@
       <section class="bpc-head">
         <div class="bpc-head-body">
           <h1 class="bpc-head-title">{{ $t('bitPouch.tools.title') }}</h1>
-          <p class="bpc-head-desc">{{ $t('bitPouch.tools.intro') }}</p>
+          <p class="desktop-hint bpc-head-desc">{{ $t('bitPouch.tools.intro') }}</p>
         </div>
       </section>
 

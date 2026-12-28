@@ -4,7 +4,7 @@
 
     <PageToolbar>
       <div class="tb-left">
-        <el-radio-group v-model="tab" size="small">
+        <el-radio-group v-model="tab" size="small" class="lc-tabs">
           <el-radio-button value="calc">{{ $t('tools.loan.tabCalc') }}</el-radio-button>
           <el-radio-button value="prepay">{{ $t('tools.loan.tabPrepay') }}</el-radio-button>
           <el-radio-button value="solve">{{ $t('tools.loan.tabSolve') }}</el-radio-button>
@@ -259,7 +259,7 @@
               <el-radio-button :value="PREPAY_ALLOC.PROPORTION">{{ $t('tools.loan.allocProportion') }}</el-radio-button>
               <el-radio-button :value="PREPAY_ALLOC.HIGH_RATE_FIRST">{{ $t('tools.loan.allocHighRate') }}</el-radio-button>
             </el-radio-group>
-            <span class="lc-hint">{{ $t('tools.loan.allocHint') }}</span>
+            <span class="desktop-hint lc-hint">{{ $t('tools.loan.allocHint') }}</span>
           </div>
 
           <div v-if="prepayResult.valid" class="lc-mini">
@@ -410,7 +410,7 @@
     <div v-if="tab === 'prepay'" class="card lc-card lc-block">
       <div class="lc-head">
         <div class="section-label lc-label-flat">{{ $t('tools.loan.compareTitle') }}</div>
-        <span class="lc-hint lc-hint-inline">{{ $t('tools.loan.compareHint') }}</span>
+        <span class="desktop-hint lc-hint lc-hint-inline">{{ $t('tools.loan.compareHint') }}</span>
       </div>
       <el-table :data="compareRows" size="small" border>
         <el-table-column :label="$t('tools.loan.colPlan')" min-width="150">
@@ -892,6 +892,19 @@ function resetForm() {
   transition:
     color 0.2s,
     border-color 0.2s;
+}
+@media (max-width: 768px) {
+  .lc-quick {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 4px;
+  }
+  .lc-quick button {
+    flex: 1 0 auto;
+    height: 30px;
+    padding-inline: 5px;
+  }
 }
 .lc-quick button:hover {
   color: var(--color-brand);

@@ -779,7 +779,7 @@ fun ImageToolScreen(
                                     enabled = file != null && !busy,
                                     loading = busy,
                                 )
-                                ToolHintText("重新编码会一并清除 EXIF 与位置信息。")
+                                ToolHintText("将清除 EXIF 和位置")
                             }
                             "favicon" -> {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -810,10 +810,9 @@ fun ImageToolScreen(
                                 )
                             }
                             else -> {
-                                ToolHintText("选择 JPEG 图片后自动读取拍摄信息。")
+                                ToolHintText("请选择 JPEG")
                             }
                         }
-                        ToolHintText("图片不会上传，全部在浏览器内处理。")
                     }
                 }
             }
@@ -832,7 +831,7 @@ fun ImageToolScreen(
                                 "compress" -> {
                                     val c = compressed
                                     if (c == null) {
-                                        ToolEmptyHint("选择图片并压缩后这里显示预览")
+                                        ToolEmptyHint("暂无预览")
                                     } else {
                                         Image(
                                             bitmap = c.bitmap,
@@ -871,7 +870,7 @@ fun ImageToolScreen(
                                 "favicon" -> {
                                     val result = ico
                                     if (result == null) {
-                                        ToolEmptyHint("选择图片并生成后这里显示结果")
+                                        ToolEmptyHint("暂无图标")
                                     } else {
                                         Text(
                                             text = "${result.count} 个尺寸 · ${toolFileSize(result.bytes.size.toLong())}",
@@ -891,9 +890,9 @@ fun ImageToolScreen(
                                 else -> {
                                     val result = exif
                                     if (result == null) {
-                                        ToolEmptyHint("选择图片后这里显示拍摄信息")
+                                        ToolEmptyHint("请选择图片")
                                     } else if (!result.hasExif) {
-                                        ToolEmptyHint("这张图片没有可读取的拍摄信息")
+                                        ToolEmptyHint("无拍摄信息")
                                     } else {
                                         Column(
                                             modifier = Modifier

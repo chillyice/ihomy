@@ -3,12 +3,9 @@
   <div class="page">
     <Breadcrumb :items="[{ label: t('announcement.title') }]" />
 
-    <PageToolbar>
-      <div class="tb-left">
-        <span v-if="!userStore.isOwner" class="ann-hint">{{ t('announcement.manageHint') }}</span>
-      </div>
+    <PageToolbar v-if="userStore.isOwner">
       <div class="tb-right">
-        <el-button v-if="userStore.isOwner" type="primary" @click="openEditor()">{{ t('announcement.add') }}</el-button>
+        <el-button type="primary" @click="openEditor()">{{ t('announcement.add') }}</el-button>
       </div>
     </PageToolbar>
 

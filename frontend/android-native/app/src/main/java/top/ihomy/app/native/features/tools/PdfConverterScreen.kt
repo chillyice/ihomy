@@ -1064,7 +1064,6 @@ fun PdfConverterScreen(
                                 }
                             }
                             if (pdfLoading) ToolHintText("正在读取 PDF…")
-                            ToolHintText("文件只在本机浏览器内处理，不会上传服务器。")
                         }
                     }
                 }
@@ -1255,7 +1254,6 @@ fun PdfConverterScreen(
                                 }
                                 ToolHintText("共 ${images.size} 张 · 用箭头调整页序")
                             }
-                            ToolHintText("文件只在本机浏览器内处理，不会上传服务器。")
                         }
                     }
                 }

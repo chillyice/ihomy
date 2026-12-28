@@ -155,7 +155,7 @@ fun MeScreen(
             .then(if (device.isPhone) Modifier.statusBarsPadding() else Modifier.webPageInset())
             .verticalScroll(rememberScrollState())
             // Web 的 80px 含浮动底栏。MainShell 已给底栏单独分配 56dp，余白跟内容一起滚动。
-            .then(if (device.isPhone) Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp) else Modifier),
+            .then(if (device.isPhone) Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp) else Modifier),
     ) {
         // 家庭封面(仅在有封面时占位;无封面不留空框)
         if (coverUrl != null) {

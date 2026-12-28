@@ -20,7 +20,7 @@
 
     <PageToolbar>
       <template v-if="!selectMode">
-        <div class="tb-left">
+        <div class="tb-left music-filters">
           <el-input
             v-model="searchKeyword"
             :placeholder="$t('music.searchPlaceholder')"

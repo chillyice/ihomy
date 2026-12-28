@@ -651,7 +651,7 @@ fun FileToolScreen(
                                                 )
                                             }
                                         } else {
-                                            ToolEmptyHint("无法从文件头识别类型，可能是纯文本或专有格式")
+                                            ToolEmptyHint("文件类型未知")
                                         }
                                         if (sha256.isNotEmpty()) {
                                             Row(
@@ -739,7 +739,7 @@ fun FileToolScreen(
 
                             else -> {
                                 if (entries.isEmpty()) {
-                                    ToolEmptyHint("选择 ZIP 后自动列出其中的文件")
+                                    ToolEmptyHint("请选择 ZIP")
                                 }
                             }
                         }

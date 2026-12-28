@@ -15,7 +15,7 @@
   >
     <div class="ss-body">
       <canvas ref="canvasEl" class="ss-canvas" :width="CARD_WIDTH" :height="CARD_HEIGHT" />
-      <p class="ss-hint">{{ $t('games.share.hint') }}</p>
+      <p class="desktop-hint ss-hint">{{ $t('games.share.hint') }}</p>
     </div>
     <template #footer>
       <div class="ss-actions">

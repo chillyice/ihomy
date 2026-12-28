@@ -61,7 +61,7 @@
 
     <el-form-item v-if="showOpacity" :label="$t('warmBg.opacity')">
       <el-slider :model-value="model.opacity" :min="20" :max="100" show-input @update:model-value="onOpacity" />
-      <div class="share-tip">{{ $t('warmBg.opacityHint') }}</div>
+      <div class="desktop-hint share-tip">{{ $t('warmBg.opacityHint') }}</div>
     </el-form-item>
 
     <!-- 隐藏的文件选择框挂在根上:customTile 用法没有照片行,也要能弹系统选择器 -->

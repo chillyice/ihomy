@@ -104,7 +104,7 @@
           <el-button size="small" text @click="copy(bezierCss)">{{ $t('tools.color.copy') }}</el-button>
         </div>
 
-        <p class="color-hint">{{ $t('tools.color.privacy') }}</p>
+        <p class="desktop-hint color-hint">{{ $t('tools.color.privacy') }}</p>
       </div>
     </div>
 

@@ -38,7 +38,7 @@
               <button class="bpc-btn bpc-btn-sm" type="button" :disabled="busy" @click="pickPdf">{{ $t('tools.pdf.reselect') }}</button>
             </div>
             <input ref="pdfInputAlt" class="bp-file" type="file" accept=".pdf,application/pdf" @change="onPdfPick" />
-            <p class="bpc-hint">{{ $t('tools.pdf.privacy') }}</p>
+            <p class="desktop-hint bpc-hint">{{ $t('tools.pdf.privacy') }}</p>
           </div>
         </section>
 
@@ -144,7 +144,7 @@
             </div>
           </div>
           <p v-if="images.length" class="bpc-hint">{{ $t('tools.pdf.sortHint') }}</p>
-          <p class="bpc-hint">{{ $t('tools.pdf.privacy') }}</p>
+          <p class="desktop-hint bpc-hint">{{ $t('tools.pdf.privacy') }}</p>
         </div>
       </section>
 

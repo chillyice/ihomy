@@ -6,7 +6,7 @@
       <div class="tb-left library-toolbar-search">
         <el-input
           v-model="searchKeyword"
-          :placeholder="$t('library.search')"
+          :placeholder="isMobile ? $t('common.search') : $t('library.search')"
           :aria-label="$t('library.search')"
           clearable
           data-search-input
@@ -22,8 +22,16 @@
       <div class="tb-right library-toolbar-actions">
         <el-popover placement="bottom-start" trigger="click" :width="268">
           <template #reference>
-            <el-button size="small" :icon="Filter" :type="activeFilterCount ? 'primary' : 'default'" plain>
-              {{ $t('library.filters') }}{{ activeFilterCount ? ' · ' + activeFilterCount : '' }}
+            <el-button
+              size="small"
+              :icon="Filter"
+              :aria-label="$t('library.filters')"
+              :title="$t('library.filters')"
+              :type="activeFilterCount ? 'primary' : 'default'"
+              plain
+            >
+              <template v-if="!isMobile">{{ $t('library.filters') }}</template
+              >{{ activeFilterCount || '' }}
             </el-button>
           </template>
           <div class="library-filter-fields">
@@ -77,9 +85,24 @@
           </button>
         </div>
         <template v-if="!batchMode && userStore.isLoggedIn">
-          <el-button size="small" @click="enterBatch">{{ $t('library.batchMode') }}</el-button>
-          <el-button size="small" type="primary" :icon="Plus" @click="router.push('/library/edit')">
-            {{ $t('library.upload') }}
+          <el-button
+            v-if="isMobile"
+            size="small"
+            :icon="Finished"
+            :aria-label="$t('library.batchMode')"
+            :title="$t('library.batchMode')"
+            @click="enterBatch"
+          />
+          <el-button v-else size="small" @click="enterBatch">{{ $t('library.batchMode') }}</el-button>
+          <el-button
+            size="small"
+            type="primary"
+            :icon="Plus"
+            :aria-label="$t('library.upload')"
+            :title="$t('library.upload')"
+            @click="router.push('/library/edit')"
+          >
+            <template v-if="!isMobile">{{ $t('library.upload') }}</template>
           </el-button>
         </template>
       </div>
@@ -276,7 +299,7 @@
 import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Filter, Grid, List, MoreFilled, Plus, Reading, Search } from '@element-plus/icons-vue'
+import { Finished, Filter, Grid, List, MoreFilled, Plus, Reading, Search } from '@element-plus/icons-vue'
 import { libraryApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useDevice } from '@/composables/useDevice'
@@ -302,7 +325,7 @@ const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
-const { isWide: viewWide } = useDevice()
+const { isWide: viewWide, isMobile } = useDevice()
 const list = ref([])
 const page = ref(1)
 const total = ref(0)
@@ -947,5 +970,14 @@ html.warm-paper-page .shelf-book:is(.selected, :hover, :focus-within) .book-info
 html.warm-paper-page .view-grid .book-info {
   border-radius: 4px 4px 7px 5px;
   padding: 4px 6px;
+}
+@media (max-width: 768px) {
+  .library-toolbar-actions .library-view-toggle button[aria-pressed='true'] {
+    display: none;
+  }
+  .library-toolbar-actions .library-view-toggle button {
+    min-width: 32px;
+    min-height: 30px;
+  }
 }
 </style>

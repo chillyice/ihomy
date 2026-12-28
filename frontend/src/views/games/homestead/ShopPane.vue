@@ -19,7 +19,7 @@
       <span v-if="tab.target" class="hs-shop-jump" aria-hidden="true">↗</span>
     </button>
   </nav>
-  <p v-if="activeTab !== 'bazaar'" class="hs-shop-tabs-hint">{{ $t('games.homestead.shop.tabsHint') }}</p>
+  <p v-if="activeTab !== 'bazaar'" class="desktop-hint hs-shop-tabs-hint">{{ $t('games.homestead.shop.tabsHint') }}</p>
 
   <BazaarSection
     :initial-market="initialMarket"

@@ -27,7 +27,7 @@
         </div>
       </div>
 
-      <p class="ach-hint">{{ $t('achievements.hint') }}</p>
+      <p class="desktop-hint ach-hint">{{ $t('achievements.hint') }}</p>
 
       <div v-if="loadError" class="load-error">
         {{ $t('common.loadFailed') }}

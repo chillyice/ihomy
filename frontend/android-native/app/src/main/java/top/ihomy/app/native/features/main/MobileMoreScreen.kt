@@ -64,7 +64,7 @@ internal fun MobileMoreScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 80.dp),
+            .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
     ) {
         groups.forEach { (category, items) ->
             Column(

@@ -36,7 +36,7 @@
         <p v-else-if="verifyState === 'fail'" class="bpc-err">{{ $t('tools.jwt.verifyFail') }}</p>
         <p v-else-if="verifyState === 'error'" class="bpc-err">{{ verifyError }}</p>
         <p v-else class="bpc-hint">{{ $t('tools.jwt.verifyNote') }}</p>
-        <p class="bpc-hint">{{ $t('tools.jwt.privacy') }}</p>
+        <p class="desktop-hint bpc-hint">{{ $t('tools.jwt.privacy') }}</p>
       </div>
     </section>
 

@@ -318,7 +318,7 @@ private fun AchievementsContent(onBack: () -> Unit, loggedIn: Boolean, myUserId:
         }
 
         Text(
-            text = "成就随日常使用自动解锁，进本页即结算最新进度",
+            text = "成就自动解锁",
             color = palette.text2,
             fontSize = 12.sp,
             modifier = Modifier.padding(bottom = 12.dp),
@@ -369,7 +369,7 @@ private fun AchievementsContent(onBack: () -> Unit, loggedIn: Boolean, myUserId:
             }
         } else {
             Text(
-                text = "按成就分排序，同分时解锁多的在前",
+                text = "同分按解锁数排序",
                 color = palette.text2,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(bottom = 12.dp),

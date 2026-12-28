@@ -4295,13 +4295,124 @@ html:has(.mobile-layout.has-tabbar) {
 .mobile-layout.has-tabbar .page-toolbar .el-button + .el-button {
   margin-left: 0;
 }
-.mobile-layout.has-tabbar
-  .page-toolbar
-  :is(.el-button:not(.is-link), .vt-btn, .el-select__wrapper, .el-input__wrapper, .el-radio-button__inner) {
-  min-height: 36px;
+/* 仅收起明确标记的辅助文案，保留权限、风险、校验、计数和空状态。 */
+@media (max-width: 768px) {
+  .desktop-hint,
+  .mobile-layout .page-toolbar > :is(.tb-left, .tb-right):has(> .desktop-hint:only-child) {
+    display: none !important;
+  }
 }
-.mobile-layout.has-tabbar .page-toolbar .el-button:not(.is-link, .is-circle) {
-  padding-inline: 9px;
+/* 底栏、安全区由外壳一次占位，内页只留内容边距。 */
+@media (max-width: 768px) {
+  .mobile-layout {
+    --phone-gutter: clamp(10px, 3.125vw, 12px);
+  }
+  .mobile-layout.has-tabbar :is(.mobile-tab-content, .mobile-sub-content) > .page:not(.chat-page) {
+    padding-inline: var(--phone-gutter);
+    padding-bottom: 12px;
+  }
+  .mobile-layout.has-tabbar .sched-wide {
+    padding-bottom: 0;
+  }
+  body:has(.chat-float-ball, .chat-float-sheet) .mobile-layout.has-tabbar .tool-grid:has(> .tool-card) {
+    padding-bottom: 72px;
+  }
+  @media (max-width: 360px) {
+    .mobile-layout.has-tabbar .page-toolbar .lc-tabs.el-radio-group .el-radio-button__inner {
+      padding-inline: 4px;
+    }
+  }
+  .mobile-layout.has-tabbar .page :is(.el-input, .el-select, .el-date-editor) {
+    max-width: 100%;
+  }
+  .mobile-layout.has-tabbar .el-button:not(.is-circle, .is-link, .el-button--small) {
+    min-height: 36px;
+    padding-inline: 12px;
+  }
+  .mobile-layout.has-tabbar .el-button--small:not(.is-link, .is-circle) {
+    min-height: 30px;
+  }
+  /* 同一组操作按内容宽度排布。搜索框先缩，剩余控件横滑，不裁掉末项。相册保留独立筛选行。 */
+  .mobile-layout.has-tabbar .page-toolbar:not(:has(.album-tb-left)) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    scroll-padding-inline: 8px;
+  }
+  .mobile-layout.has-tabbar .page-toolbar:not(:has(.album-tb-left)) > :is(.tb-left, .tb-right) {
+    width: auto;
+    min-width: max-content;
+    max-width: none;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow: visible;
+  }
+  .mobile-layout.has-tabbar .page-toolbar:not(:has(.album-tb-left)) > .tb-left > .el-input:not(:only-child) {
+    width: clamp(116px, 36vw, 180px) !important;
+  }
+  /* 搜索与主要操作同时可见，多余筛选项在左侧独立横滑。 */
+  .mobile-layout.has-tabbar .page-toolbar:not(:has(.album-tb-left)) > .tb-left:has(> .el-input) {
+    flex: 1 1 auto;
+    min-width: 116px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mobile-layout.has-tabbar .page-toolbar:not(:has(.album-tb-left)) > .tb-left:has(> .el-input) > * {
+    flex-shrink: 0;
+  }
+  .mobile-layout.has-tabbar .page-toolbar:not(:has(.album-tb-left)) > .tb-left > .el-input:only-child {
+    width: 100% !important;
+    min-width: 0;
+  }
+  .mobile-layout.has-tabbar .page-toolbar .el-input__wrapper {
+    min-width: 0;
+  }
+  .mobile-layout.has-tabbar .page-toolbar .tb-left > :is(.el-select, .el-cascader) {
+    max-width: 120px;
+  }
+  .mobile-layout.has-tabbar .page-toolbar:not(:has(.album-tb-left)):has(.tb-left > .el-input) > .tb-right {
+    min-width: 0;
+    max-width: calc(100% - 122px);
+    overflow-x: auto;
+    justify-content: safe flex-end;
+  }
+  .mobile-layout.has-tabbar .page-toolbar:has(> .music-filters) {
+    flex-wrap: wrap;
+  }
+  .mobile-layout.has-tabbar .page-toolbar:has(> .music-filters) > .music-filters.tb-left {
+    flex: 1 0 100%;
+  }
+  .mobile-layout.has-tabbar .page-toolbar:has(> .music-filters) > .tb-left > .el-input:not(:only-child) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .mobile-layout.has-tabbar .page-toolbar:has(> .music-filters):has(.tb-left > .el-input) > .tb-right {
+    width: 100%;
+    max-width: 100%;
+    justify-content: safe flex-start;
+  }
+  .mobile-layout.has-tabbar .page-toolbar :is(.el-radio-group, .el-checkbox-group, .view-toggle) {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .mobile-layout.has-tabbar
+    .page-toolbar
+    :is(.el-button:not(.is-link), .vt-btn, .el-select__wrapper, .el-input__wrapper, .el-radio-button__inner) {
+    min-height: 34px;
+  }
+  .mobile-layout.has-tabbar .page-toolbar :is(.el-button, .el-radio-button__inner) {
+    min-width: 34px;
+    padding-inline: 9px;
+  }
+  .mobile-layout.has-tabbar .page-toolbar > :is(.tb-left, .tb-right):empty,
+  .mobile-layout.has-tabbar
+    .page-toolbar:has(> :is(.tb-left, .tb-right):empty):not(
+      :has(> :not(.tb-left, .tb-right), .tb-left:not(:empty), .tb-right:not(:empty))
+    ) {
+    display: none;
+  }
 }
 
 /* ===== 手机端聊天抽屉(html.chat-sheet-open 由 ChatFloat 挂/摘)=====

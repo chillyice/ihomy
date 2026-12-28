@@ -29,7 +29,7 @@
           <button class="bpc-btn" type="button" @click="input = ''">{{ $t('tools.codec.clear') }}</button>
         </div>
 
-        <p class="bpc-hint">{{ $t('tools.codec.privacy') }}</p>
+        <p class="desktop-hint bpc-hint">{{ $t('tools.codec.privacy') }}</p>
       </div>
     </section>
 

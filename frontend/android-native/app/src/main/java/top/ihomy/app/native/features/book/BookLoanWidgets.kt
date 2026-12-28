@@ -309,11 +309,11 @@ internal fun LoanListCard(
             LoadingState()
         } else {
             Box(modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-                LoanHint("登记家庭的真实贷款，按放款、利率调整、提前还款自动算出每期还款流水")
+                LoanHint("按实际还款记录计算")
             }
         }
         if (!canManage && loansCount > 0) {
-            LoanHint("仅家长和管理成员可以修改贷款记录")
+            LoanHint("仅管理成员和家长可改")
         }
     }
 }
@@ -363,7 +363,7 @@ internal fun LoanProgressCard(
                 Spacer(Modifier.width(8.dp))
                 EpButton(text = "删除", onClick = onDelete, small = true, kind = EpButtonKind.Danger, plain = true)
             } else if (view.isGroup) {
-                Text(text = "合计视图；调整请在列表里点开单笔贷款操作", color = palette.text2, fontSize = 12.sp, modifier = Modifier.weight(0.7f, fill = false))
+                Text(text = "请在单笔贷款中修改", color = palette.text2, fontSize = 12.sp, modifier = Modifier.weight(0.7f, fill = false))
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -732,7 +732,7 @@ internal fun LoanCompareCard(view: LoanView) {
     val totalDiffText = (if (delta.totalDiff > 0) "+" else "") + money(delta.totalDiff)
     LoanCardBlock {
         LoanHead("与「从未调整」对比") {
-            LoanHint("同一笔贷款若利率一直不变、不提前还款的利息", inline = true, modifier = Modifier.weight(0.8f, fill = false))
+            LoanHint("原计划利息", inline = true, modifier = Modifier.weight(0.8f, fill = false))
         }
         Spacer(Modifier.height(14.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

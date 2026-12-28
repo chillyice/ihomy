@@ -105,7 +105,7 @@
       </div>
 
       <div class="sce-foot">
-        <span class="sce-foot-hint">{{ $t('schedule.editor.footHint') }}</span>
+        <span class="desktop-hint sce-foot-hint">{{ $t('schedule.editor.footHint') }}</span>
       </div>
     </div>
   </div>

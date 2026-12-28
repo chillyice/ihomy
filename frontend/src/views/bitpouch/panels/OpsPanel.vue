@@ -18,7 +18,7 @@
           />
         </div>
         <BpcChips v-model="domainId" :options="domainOptions" />
-        <p class="bpc-hint">{{ $t('tools.ops.privacy') }}</p>
+        <p class="desktop-hint bpc-hint">{{ $t('tools.ops.privacy') }}</p>
       </div>
     </section>
 

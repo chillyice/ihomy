@@ -52,7 +52,7 @@
       </template>
     </div>
 
-    <div class="display-note">{{ $t('displayMode.note') }}</div>
+    <div class="desktop-hint display-note">{{ $t('displayMode.note') }}</div>
 
     <!-- 设置退出密码:点「未成年模式」时弹出;成人/儿童都只能给自己设,家长可选目标成员。
          宽度走 class(dialog-sm = 420px):width="dialog-sm" 会把 --el-dialog-width 设成非法值,

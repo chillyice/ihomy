@@ -9,7 +9,7 @@
         </el-select>
       </div>
       <div class="tb-right">
-        <span class="unit-hint">{{ $t('tools.unit.privacy') }}</span>
+        <span class="desktop-hint unit-hint">{{ $t('tools.unit.privacy') }}</span>
       </div>
     </PageToolbar>
 

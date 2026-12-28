@@ -178,7 +178,7 @@ onMounted(async () => {
 
 <style scoped>
 .mobile-me {
-  padding: 16px 16px 80px;
+  padding: 12px var(--phone-gutter, 12px);
 }
 
 /* 家庭封面横幅:16:9 定高,圆角与下方卡片一致;深色模式不加遮罩(图本身就是内容) */

@@ -121,7 +121,7 @@
           {{ t('common.save') }}
         </el-button>
       </div>
-      <p class="share-tip">{{ t('circle.defaultHint') }}</p>
+      <p class="desktop-hint share-tip">{{ t('circle.defaultHint') }}</p>
       <el-checkbox-group v-if="shareDefault.families.length" v-model="shareDefault.selected" class="circle-default-list">
         <el-checkbox v-for="f in shareDefault.families" :key="f.familyId" :value="f.familyId">
           {{ f.alias || f.familyName }}
@@ -135,7 +135,7 @@
   <!-- 分享记录:本家庭分享给其他家庭的内容,可随时收回 -->
   <div v-if="userStore.isLoggedIn" class="card settings-card">
     <div class="section-label">{{ t('circle.auditTitle') }}</div>
-    <p class="share-tip">{{ t('circle.auditHint') }}</p>
+    <p class="desktop-hint share-tip">{{ t('circle.auditHint') }}</p>
     <template v-if="audit.items.length">
       <div class="audit-list">
         <div v-for="row in audit.items" :key="row.id" class="audit-row">
@@ -164,7 +164,7 @@
 
   <!-- 新建亲友圈 -->
   <el-dialog v-model="showCreateCircle" :title="t('circle.create')" width="380px" append-to-body @keyup.esc="showCreateCircle = false">
-    <p class="fm-hint">{{ t('circle.createHint') }}</p>
+    <p class="desktop-hint fm-hint">{{ t('circle.createHint') }}</p>
     <el-input
       ref="circleNameInputRef"
       v-model="newCircleName"
@@ -182,7 +182,7 @@
 
   <!-- 凭邀请码加入 -->
   <el-dialog v-model="showJoinCircle" :title="t('circle.join')" width="380px" append-to-body @keyup.esc="showJoinCircle = false">
-    <p class="fm-hint">{{ t('circle.joinHint') }}</p>
+    <p class="desktop-hint fm-hint">{{ t('circle.joinHint') }}</p>
     <el-input v-model="joinCode" :placeholder="t('circle.codePlaceholder')" maxlength="8" @keyup.enter="confirmJoinCircle" />
     <template #footer>
       <el-button @click="showJoinCircle = false">{{ t('common.cancel') }}</el-button>

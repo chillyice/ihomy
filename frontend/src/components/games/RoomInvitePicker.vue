@@ -2,7 +2,7 @@
   <!-- 房间邀请:成员走私聊、家庭走对方聊天流;本家/亲友圈可多选 -->
   <el-dialog v-model="visible" :title="$t('games.room.inviteTitle')" width="520px" append-to-body class="dialog-lg">
     <div v-loading="loading" class="invite-picker">
-      <p class="picker-hint">{{ $t('games.room.inviteHint') }}</p>
+      <p class="desktop-hint picker-hint">{{ $t('games.room.inviteHint') }}</p>
 
       <section class="picker-group">
         <div class="group-label">{{ $t('games.room.inviteFamilies') }}</div>

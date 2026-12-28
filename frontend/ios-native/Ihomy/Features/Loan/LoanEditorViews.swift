@@ -236,7 +236,7 @@ struct LoanEditorView: View {
                             }
                             LoanFormField(
                                 title: "贷款组（选填）",
-                                hint: "两笔贷款填同一个组名即可看合计：列表里点组名看两笔合计，点单笔看单独流水" + (groupNames.isEmpty ? "" : "\n已有组：\(groupNames.joined(separator: "、"))")
+                                hint: "同组合计，单笔分列" + (groupNames.isEmpty ? "" : "\n已有组：\(groupNames.joined(separator: "、"))")
                             ) {
                                 TextField("如：组合贷", text: $groupName)
                                     .autocorrectionDisabled()
@@ -314,7 +314,7 @@ struct LoanEditorView: View {
             }
             return "首期按 \(previewDays) 天计息（先填本金、期限与利率可看参考还款额）"
         }
-        return "选填；照账单填写，留空按整月口径推算"
+        return "留空按整月算"
     }
 
     @ViewBuilder
@@ -570,7 +570,7 @@ struct LoanEventEditorView: View {
                                 title: "触发时间（选填）",
                                 hint: (type == LoanEngine.eventPrepay && prepayExtra != nil)
                                     ? "提前还款另按 \(prepayExtra!.days) 天计息 \(IhomyFormat.money(prepayExtra!.amount)) 元（上次还款日到还款日，基数=本次还款金额）\n填写后自动推算生效期次；也可以不填，直接在下方自己填生效期次"
-                                    : "填写后自动推算生效期次；也可以不填，直接在下方自己填生效期次"
+                                    : "留空可手填期次"
                             ) {
                                 VStack(alignment: .leading, spacing: 8) {
                                     if hasTriggerDate {
@@ -655,7 +655,7 @@ struct LoanEventEditorView: View {
                                         .keyboardType(.decimalPad)
                                         .loanEditorInput(palette)
                                 }
-                                LoanFormField(title: "处理方式", hint: "缩短年限 = 月供不变提前结清；减少月供 = 期限不变降低月供") {
+                                LoanFormField(title: "处理方式", hint: "缩期不减月供，减月供不缩期") {
                                     HStack(spacing: 8) {
                                         strategyButton("缩短年限", value: LoanEngine.strategyShorten, palette: palette)
                                         strategyButton("减少月供", value: LoanEngine.strategyReduce, palette: palette)

@@ -1008,7 +1008,7 @@ private fun SleepTabContent(
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     } else {
-                        HealthEmptyHint(if (detailLoading) "加载中…" else "这一晚只有总时长，没有分期")
+                        HealthEmptyHint(if (detailLoading) "加载中…" else "暂无睡眠分期")
                     }
                     SleepStageLegend(modifier = Modifier.padding(top = 10.dp))
                 } else {
@@ -1112,7 +1112,7 @@ private fun SleepTabContent(
                     }
                     SleepStageLegend(modifier = Modifier.padding(top = 10.dp))
                 } else {
-                    HealthEmptyHint("这一晚只有总时长，没有分期")
+                    HealthEmptyHint("暂无睡眠分期")
                 }
             }
 
@@ -1176,10 +1176,10 @@ private fun SleepTabContent(
                                 modifier = Modifier.padding(top = 4.dp),
                             )
                         } else {
-                            HealthEmptyHint(if (detailLoading) "加载中…" else "这一晚只有总时长，没有分期")
+                            HealthEmptyHint(if (detailLoading) "加载中…" else "暂无睡眠分期")
                         }
                     } else {
-                        HealthEmptyHint("点上面的柱子，切换这一晚的进度轴")
+                        HealthEmptyHint("选择日期")
                     }
                 }
             }

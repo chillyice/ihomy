@@ -238,7 +238,7 @@ internal fun LoanEditorDialog(
                         ChoiceChip(text = a.name, selected = accountId == a.id, onClick = { accountId = a.id })
                     }
                 }
-                FormHint("绑定后，已到期期次会自动补记成该账户的支出；中途换账户请在下方事件时间轴点「换账户」")
+                FormHint("绑定后自动补记到期支出")
             }
         }
         EpField("贷款组（选填）") {
@@ -249,7 +249,7 @@ internal fun LoanEditorDialog(
                     placeholder = "如：组合贷",
                     maxLength = 50,
                 )
-                FormHint("两笔贷款填同一个组名即可看合计：列表里点组名看两笔合计，点单笔看单独流水")
+                FormHint("同组合计，单笔分列")
                 if (groupNames.isNotEmpty()) {
                     FormHint("已有组：${groupNames.joinToString("、")}")
                 }
@@ -297,7 +297,7 @@ internal fun LoanEditorDialog(
                         },
                     )
                 } else {
-                    FormHint("选填；照账单填写，留空按整月口径推算")
+                    FormHint("留空按整月算")
                 }
             }
         }
@@ -469,7 +469,7 @@ internal fun LoanEventDialog(
                     placeholder = "请选择日期",
                     optional = true,
                 )
-                FormHint("填写后自动推算生效期次；也可以不填，直接在下方自己填生效期次")
+                FormHint("留空可手填期次")
                 if (prepayExtra != null) {
                     FormHint(
                         "提前还款另按 ${prepayExtra.first} 天计息 ${money(prepayExtra.second)} 元（上次还款日到还款日，基数=本次还款金额）",
@@ -540,7 +540,7 @@ internal fun LoanEventDialog(
                             onClick = { strategy = PREPAY_STRATEGY_REDUCE },
                         )
                     }
-                    FormHint("缩短年限 = 月供不变提前结清；减少月供 = 期限不变降低月供")
+                    FormHint("缩期不减月供，减月供不缩期")
                 }
             }
         }

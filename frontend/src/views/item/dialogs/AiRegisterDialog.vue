@@ -1,6 +1,6 @@
 <template>
   <el-dialog v-model="visible" append-to-body :title="$t('item.aiRegisterTitle')" width="480px">
-    <div class="share-tip">{{ $t('item.aiRegisterTip') }}</div>
+    <div class="desktop-hint share-tip">{{ $t('item.aiRegisterTip') }}</div>
     <el-input
       v-model="text"
       type="textarea"

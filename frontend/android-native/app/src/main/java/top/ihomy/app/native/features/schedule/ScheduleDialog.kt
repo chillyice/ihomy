@@ -679,7 +679,7 @@ internal fun ScheduleDialog(
                         },
                     )
                 }
-                hintText("纪念日与循环提醒都适用；选农历后按农历年月日换算公历")
+                hintText("农历自动换算")
             }
 
             if (showDateField) {
@@ -690,7 +690,7 @@ internal fun ScheduleDialog(
                         enabled = !saving,
                         onClick = { showDatePicker = true },
                     )
-                    hintText("不选日期会先放进「待安排」")
+                    hintText("无日期归入待安排")
                 }
             }
 
@@ -856,7 +856,7 @@ internal fun ScheduleDialog(
                         enabled = !saving,
                         onChange = { form = form.copy(memberIds = it) },
                     )
-                    hintText("可选择多位成员（不选则为家庭纪念日）")
+                    hintText("不选则为家庭纪念日")
                 }
             }
 
@@ -923,7 +923,7 @@ internal fun ScheduleDialog(
                             },
                         )
                     }
-                    hintText("都不勾选时默认在 App 内提醒；勾选邮箱会发送到你的账号邮箱。")
+                    hintText("默认应用内提醒")
                 }
             }
 
@@ -943,13 +943,13 @@ internal fun ScheduleDialog(
                             },
                         )
                     } else {
-                        hintText("当前设置下，你不能再把这条内容分享到圈外。")
+                        hintText("暂不可分享至圈外")
                     }
                 }
             }
 
             if (isEdit) {
-                hintText("类型与提醒方式保存后不可更改，需要变更请删除后重新添加")
+                hintText("保存后不能修改类型和提醒方式")
             }
         }
     }
@@ -1009,7 +1009,7 @@ private fun MemberMultiSelect(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = label.ifBlank { "可选择多位成员（不选则为家庭纪念日）" },
+                text = label.ifBlank { "不选则为家庭纪念日" },
                 color = if (label.isNotBlank()) palette.text else palette.text3,
                 fontSize = 14.sp,
                 lineHeight = 22.sp,

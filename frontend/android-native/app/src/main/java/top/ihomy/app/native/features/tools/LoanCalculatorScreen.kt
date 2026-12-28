@@ -441,9 +441,9 @@ fun LoanCalculatorScreen(
     }
     val detailEmptyText = when {
         tab == "solve" -> "请填写贷款总额、期限与每期还款额"
-        !calcResult.valid -> "请先填写有效的贷款金额与贷款期限"
+        !calcResult.valid -> "请填写金额和期限"
         tab == "prepay" && prepayResult.valid && (prepayResult.options[prepayView]?.periods ?: 0) == 0 -> "该方案下贷款已结清，没有后续还款明细"
-        else -> "请先填写有效的贷款金额与贷款期限"
+        else -> "请填写金额和期限"
     }
 
     fun resetForm() {
@@ -575,7 +575,7 @@ fun LoanCalculatorScreen(
                             CalcField(
                                 label = "首期还款额（选填）",
                                 unit = "（元）",
-                                hint = "放款日到首个还款日不足或超过整月时，账单首期金额与后续不同——照账单补这两项，反推更准；不填按整月口径",
+                                hint = "首期不足或超过整月时按账单填写",
                             ) {
                                 ToolDecimalInput(
                                     controls = false,
@@ -603,7 +603,7 @@ fun LoanCalculatorScreen(
                             }
                             CalcField(
                                 label = "还款方式",
-                                hint = "账单上每期金额一样就选等额本息，逐月减少才是等额本金",
+                                hint = "月供固定选等额本息，递减选等额本金",
                             ) {
                                 EpSegmented(
                                     options = listOf(
@@ -623,7 +623,7 @@ fun LoanCalculatorScreen(
                             CalcField(
                                 label = "已还期数",
                                 unit = "（月）",
-                                hint = "提前还款发生在该期还款之后，例如填 12 表示第 12 期还完后还款",
+                                hint = "本期还款后生效",
                             ) {
                                 ToolDecimalInput(
                                     controls = false,
@@ -670,7 +670,7 @@ fun LoanCalculatorScreen(
                             if (isCombined) {
                                 CalcField(
                                     label = "提前还款分摊",
-                                    hint = "组合贷款下，提前还款金额在商贷与公积金之间如何分摊",
+                                    hint = "商贷与公积金分摊",
                                 ) {
                                     EpSegmented(
                                         options = listOf(
@@ -728,7 +728,7 @@ fun LoanCalculatorScreen(
                                 CalcField(
                                     label = if (isFund) "公积金贷款年利率" else "商业贷款年利率",
                                     unit = "（%）",
-                                    hint = "利率以贷款合同或银行最新公告为准，可直接修改",
+                                    hint = "以合同或银行公告为准",
                                 ) {
                                     ToolDecimalInput(
                                         controls = false,
@@ -781,7 +781,7 @@ fun LoanCalculatorScreen(
                                 CalcField(
                                     label = "公积金贷款年利率",
                                     unit = "（%）",
-                                    hint = "利率以贷款合同或银行最新公告为准，可直接修改",
+                                    hint = "以合同或银行公告为准",
                                 ) {
                                     ToolDecimalInput(
                                         controls = false,
@@ -822,7 +822,7 @@ fun LoanCalculatorScreen(
                             }
                             CalcField(
                                 label = "还款方式",
-                                hint = if (isEqualPrincipal) "每月归还本金固定，月供逐月递减" else "每月还款额固定，前期利息占比高于后期",
+                                hint = if (isEqualPrincipal) "月供逐月递减" else "每月还款额固定，前期利息占比高于后期",
                             ) {
                                 EpSegmented(
                                     options = listOf(
@@ -871,10 +871,10 @@ fun LoanCalculatorScreen(
                                 CalcTileGrid(tiles, wide = wide)
                                 if (prepayResult.prepayZero) {
                                     Spacer(Modifier.height(10.dp))
-                                    ToolHintText("填入提前还款金额后，可以看到两种处理方式各能省下多少利息、缩短多少期数")
+                                    ToolHintText("请填提前还款金额")
                                 }
                             } else {
-                                ToolHintText("请先填写有效的贷款金额与贷款期限")
+                                ToolHintText("请填写金额和期限")
                             }
                         }
                     }
@@ -1002,7 +1002,6 @@ fun LoanCalculatorScreen(
                 EpCard(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
                     SectionLabel("提前还款方案对比")
                     Spacer(Modifier.height(4.dp))
-                    ToolHintText("同一时点、同一笔金额下两种处理方式的差别")
                     Spacer(Modifier.height(10.dp))
                     if (compareRows.isNotEmpty()) {
                         CalcTable(

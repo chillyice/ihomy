@@ -2,7 +2,14 @@
   <div class="page mm-page">
     <div class="mm-topbar">
       <el-tooltip v-bind="commandTip" :content="$t('tools.mindmap.back')" placement="bottom">
-        <el-button :aria-label="$t('tools.mindmap.back')" :icon="ArrowLeft" circle size="small" @click="navigateBack(router)" />
+        <el-button
+          class="desktop-hint"
+          :aria-label="$t('tools.mindmap.back')"
+          :icon="ArrowLeft"
+          circle
+          size="small"
+          @click="navigateBack(router)"
+        />
       </el-tooltip>
       <div v-a11y-click class="mm-title" @click="rename">
         <span class="mm-title-text">{{ title }}</span>
@@ -148,6 +155,8 @@
             </el-dropdown-menu>
           </template>
         </el-dropdown>
+      </div>
+      <div class="mm-save">
         <span class="mm-save-state" :class="saveState">{{ saveStateText }}</span>
         <el-button type="primary" size="small" :loading="saving" @click="saveNow()">{{ $t('tools.mindmap.save') }}</el-button>
       </div>
@@ -1600,6 +1609,11 @@ onBeforeUnmount(() => {
 .mm-select {
   width: 116px;
 }
+.mm-save {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .mm-save-state {
   font-size: 12px;
   color: var(--color-text-secondary, #8a8a8a);
@@ -1874,14 +1888,48 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .mm-page {
-    height: calc(100dvh - 120px);
+    height: calc(100dvh - var(--mobile-header-space, 44px) - var(--mobile-tabbar-space, 52px));
+    min-height: 260px;
   }
-  /* 工具行放不下就换行;相邻按钮的 EP 兄弟边距与 gap 叠成 20px,十个图标钮一行要 420px,会被顶出屏幕右侧裁掉 */
-  .mm-tools {
-    flex-wrap: wrap;
+  .mm-topbar {
+    padding: 4px 0 8px;
+    gap: 6px;
+  }
+  .mm-title {
+    flex: 1;
+  }
+  /* 标题和保存常驻首行，其余两组控件分别横滑。 */
+  .mm-tools,
+  .mm-right,
+  .mm-search {
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+  .mm-tools,
+  .mm-right {
+    order: 1;
+    flex: 0 0 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+  .mm-right > *,
+  .mm-search > * {
+    flex-shrink: 0;
+  }
+  .mm-right .mm-select {
+    flex: 1 0 76px;
     min-width: 0;
   }
-  .mm-tools :deep(.el-button + .el-button) {
+  .mm-right :deep(.el-button--small:not(.is-circle)) {
+    padding-inline: 6px;
+  }
+  .mm-right .el-icon--right {
+    display: none;
+  }
+  .mm-topbar :deep(.el-button + .el-button) {
     margin-left: 0;
   }
   .mm-title-text {

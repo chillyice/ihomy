@@ -243,7 +243,7 @@ struct ScheduleDialogView: View {
         }
         if shareable && audienceLoaded { audienceSection }
         if isEdit {
-            fieldHint("类型与提醒方式保存后不可更改，需要变更请删除后重新添加")
+            fieldHint("保存后不能修改类型和提醒方式")
         }
     }
 
@@ -288,7 +288,7 @@ struct ScheduleDialogView: View {
                 calendarRadio("阳历", value: "solar", selected: !lunar)
                 calendarRadio("农历", value: "lunar", selected: lunar)
             }
-            fieldHint("纪念日与循环提醒都适用；选农历后按农历年月日换算公历")
+            fieldHint("农历自动换算")
         }
         .disabled(saving)
     }
@@ -336,7 +336,7 @@ struct ScheduleDialogView: View {
                     .editorInput(palette)
                     .disabled(saving)
             }
-            fieldHint("不选日期会先放进「待安排」")
+            fieldHint("无日期归入待安排")
         }
     }
 
@@ -489,7 +489,7 @@ struct ScheduleDialogView: View {
                     }
                 }
             }
-            fieldHint("可选择多位成员（不选则为家庭纪念日）")
+            fieldHint("不选则为家庭纪念日")
         }
         .disabled(saving)
     }
@@ -542,7 +542,7 @@ struct ScheduleDialogView: View {
                 channelToggle("EMAIL", title: "邮箱")
                 channelToggle("APP", title: "App 提醒")
             }
-            fieldHint("都不勾选时默认在 App 内提醒；勾选邮箱会发送到你的账号邮箱。")
+            fieldHint("默认应用内提醒")
         }
         .disabled(saving)
     }
@@ -573,7 +573,7 @@ struct ScheduleDialogView: View {
             fieldLabel("分享给哪些家庭")
             if canShare {
                 if audienceFamilies.isEmpty {
-                    fieldHint("还没有可分享的亲友圈家庭，可到「设置 → 家庭设置」里创建或加入亲友圈。")
+                    fieldHint("请先加入亲友圈")
                 } else {
                     VStack(spacing: 6) {
                         ForEach(audienceFamilies) { family in
@@ -605,12 +605,12 @@ struct ScheduleDialogView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    fieldHint("不勾选家庭时，只有本家庭成员能看到。")
-                    fieldHint("勾选的家庭也能看到这条内容；加入亲友圈本身不会共享任何内容。")
-                    fieldHint("同一内容最多分享到 3 个亲友圈。")
+                    fieldHint("默认仅本家庭可见")
+                    fieldHint("选中的家庭也可见")
+                    fieldHint("最多分享至 3 个圈")
                 }
             } else {
-                fieldHint("当前设置下，你不能再把这条内容分享到圈外。")
+                fieldHint("暂不可分享至圈外")
             }
         }
         .disabled(saving)

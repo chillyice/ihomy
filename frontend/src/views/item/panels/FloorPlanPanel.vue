@@ -335,7 +335,7 @@
             <div v-if="!floorFurnitures.length" class="fp-tool-hint">{{ $t('item.emptyItems') }}</div>
 
             <div class="fp-side-head">{{ $t('item.library') }}</div>
-            <div v-if="libraryFurnitures.length" class="fp-drag-hint">{{ $t('item.dragFurnHint') }}</div>
+            <div v-if="libraryFurnitures.length" class="desktop-hint fp-drag-hint">{{ $t('item.dragFurnHint') }}</div>
             <div
               v-for="f in libraryFurnitures"
               :key="f.id"

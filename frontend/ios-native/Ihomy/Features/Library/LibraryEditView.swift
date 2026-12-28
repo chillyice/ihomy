@@ -304,7 +304,7 @@ struct LibraryEditView: View {
             } else if audience.canShare {
                 CinemaAudiencePicker(store: audience)
             } else {
-                Text("当前设置下，你不能再把这条内容分享到圈外。")
+                Text("暂不可分享至圈外")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
             }

@@ -4,10 +4,11 @@
 
     <!-- 顶部工具栏(暖居滚动后胞吐进顶栏) -->
     <PageToolbar>
-      <div class="tb-left">
+      <div class="tb-left blog-filters">
         <el-input
           v-model="searchKeyword"
-          :placeholder="$t('blog.searchKeyword')"
+          :placeholder="$t(isMobile ? 'common.search' : 'blog.searchKeyword')"
+          :aria-label="$t('blog.searchKeyword')"
           clearable
           size="small"
           style="width: 220px"
@@ -70,7 +71,7 @@
         </el-tooltip>
 
         <!-- 筛选后计数 -->
-        <span class="blog-stats">{{ filteredList.length }} {{ $t('blog.articlesUnit') }}</span>
+        <span class="blog-stats desktop-hint">{{ filteredList.length }} {{ $t('blog.articlesUnit') }}</span>
       </div>
 
       <div class="tb-right">
@@ -84,7 +85,13 @@
             <path d="M12 5v14M5 12h14" />
           </svg>
         </button>
-        <button v-if="userStore.isLoggedIn" class="write-btn" @click="router.push('/blog/edit')">
+        <button
+          v-if="userStore.isLoggedIn"
+          class="write-btn"
+          :aria-label="$t('blog.newPost')"
+          :title="$t('blog.newPost')"
+          @click="router.push('/blog/edit')"
+        >
           <svg
             viewBox="0 0 24 24"
             width="16"
@@ -98,7 +105,7 @@
             <path d="M12 20h9" />
             <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
           </svg>
-          {{ $t('blog.newPost') }}
+          <span class="desktop-hint">{{ $t('blog.newPost') }}</span>
         </button>
       </div>
     </PageToolbar>
@@ -214,7 +221,15 @@
                   : $t('blog.firstHint')
             "
           >
-            <button v-if="userStore.isLoggedIn" class="write-btn" @click="router.push('/blog/edit')">{{ $t('blog.emptyWriteBtn') }}</button>
+            <button
+              v-if="userStore.isLoggedIn"
+              class="write-btn"
+              :aria-label="$t('blog.newPost')"
+              :title="$t('blog.newPost')"
+              @click="router.push('/blog/edit')"
+            >
+              {{ $t('blog.emptyWriteBtn') }}
+            </button>
           </el-empty>
         </div>
       </div>
@@ -272,6 +287,8 @@
 </template>
 
 <script setup>
+import { useDevice } from '@/composables/useDevice'
+
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -287,6 +304,7 @@ import { useWarmOrnaments } from '@/composables/useWarmOrnaments'
 
 const { t } = useI18n()
 const router = useRouter()
+const { isMobile } = useDevice()
 const userStore = useUserStore()
 const list = ref([])
 const ornaments = useWarmOrnaments(list, 'blog', true)
@@ -1049,12 +1067,20 @@ html.theme-warm .blog-item:hover {
 }
 
 @media (max-width: 768px) {
-  .page-toolbar {
-    padding: 8px 12px;
-    gap: 8px;
+  html.theme-warm .blog-main {
+    column-count: 1;
   }
-  .tb-left {
-    width: 100%;
+  .empty-state {
+    padding: 0;
+  }
+  .tb-right .write-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .blog-filters :deep(.el-cascader) {
+    width: 80px !important;
   }
   .blog-cover {
     width: 90px;

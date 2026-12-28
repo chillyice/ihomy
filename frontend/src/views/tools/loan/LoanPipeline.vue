@@ -3,7 +3,7 @@
     <div class="lc-head">
       <div class="section-label lc-label-flat">
         {{ $t('tools.loan.rec.pipeTitle') }}
-        <span class="lc-hint lc-hint-inline">{{ $t('tools.loan.rec.pipeHint') }}</span>
+        <span class="desktop-hint lc-hint lc-hint-inline">{{ $t('tools.loan.rec.pipeHint') }}</span>
       </div>
       <div v-if="canManage && !view.isGroup" class="lr-drag-palette">
         <span class="lc-hint lc-hint-inline">{{ $t('tools.loan.rec.dragHint') }}</span>

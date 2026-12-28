@@ -45,7 +45,7 @@
         <div class="bpc-actions">
           <button class="bpc-btn" type="button" :disabled="!hasInput" @click="clearAll">{{ $t('tools.file.clear') }}</button>
         </div>
-        <p class="bpc-hint">{{ $t('tools.file.privacy') }}</p>
+        <p class="desktop-hint bpc-hint">{{ $t('tools.file.privacy') }}</p>
       </div>
     </section>
 

@@ -128,7 +128,7 @@
       <!-- 功能 -->
       <section id="kada-features" class="ksec">
         <div class="klabel"><span class="klabel-no">01</span>{{ $t('kada.secFeatures') }}<i class="klabel-line"></i></div>
-        <p class="ksec-hint">{{ $t('kada.featHint') }}</p>
+        <p class="desktop-hint ksec-hint">{{ $t('kada.featHint') }}</p>
 
         <div v-for="g in featureGroups" :key="g.labelKey" class="kgroup">
           <div class="kgroup-label">{{ $t(g.labelKey) }}</div>
@@ -148,7 +148,7 @@
       <!-- 软件截图 -->
       <section id="kada-shots" class="ksec">
         <div class="klabel"><span class="klabel-no">02</span>{{ $t('kada.secShots') }}<i class="klabel-line"></i></div>
-        <p class="ksec-hint">{{ $t('kada.shotsHint') }}</p>
+        <p class="desktop-hint ksec-hint">{{ $t('kada.shotsHint') }}</p>
 
         <div class="kshots">
           <figure v-for="(s, i) in shots" :key="s.src" class="kshot">
@@ -168,7 +168,7 @@
       <!-- 下载 -->
       <section id="kada-download" class="ksec">
         <div class="klabel"><span class="klabel-no">03</span>{{ $t('kada.secDownload') }}<i class="klabel-line"></i></div>
-        <p class="ksec-hint">{{ $t('kada.dlHint') }}</p>
+        <p class="desktop-hint ksec-hint">{{ $t('kada.dlHint') }}</p>
 
         <div class="kplat">
           <article v-for="p in platforms" :key="p.key" class="kplat-card">

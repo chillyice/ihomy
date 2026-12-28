@@ -455,7 +455,7 @@ fun UnitToolScreen(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("输入数字后这里显示全部单位的结果", color = palette.text2, fontSize = 13.sp)
+                                Text("请输入数值", color = palette.text2, fontSize = 13.sp)
                             }
                         }
                     }

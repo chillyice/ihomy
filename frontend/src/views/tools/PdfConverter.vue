@@ -60,7 +60,7 @@
         </div>
 
         <div v-if="pdfLoading" class="pdf-hint">{{ $t('tools.pdf.loadingPdf') }}</div>
-        <div class="pdf-hint pdf-privacy">{{ $t('tools.pdf.privacy') }}</div>
+        <div class="desktop-hint pdf-hint pdf-privacy">{{ $t('tools.pdf.privacy') }}</div>
         <input ref="pdfInput" type="file" accept=".pdf,application/pdf" class="hidden-input" @change="onPdfPick" />
       </div>
 
@@ -176,7 +176,7 @@
           {{ $t('tools.pdf.imageCount', { n: images.length }) }} · {{ $t('tools.pdf.sortHint') }}
         </div>
 
-        <div class="pdf-hint pdf-privacy">{{ $t('tools.pdf.privacy') }}</div>
+        <div class="desktop-hint pdf-hint pdf-privacy">{{ $t('tools.pdf.privacy') }}</div>
         <input ref="imageInput" type="file" accept="image/*" multiple class="hidden-input" @change="onImagesPick" />
       </div>
 

@@ -158,7 +158,7 @@
             <BpcCopy :value="bezierCss" :label="$t('tools.color.copy')" />
           </div>
 
-          <p class="bpc-hint">{{ $t('tools.color.privacy') }}</p>
+          <p class="desktop-hint bpc-hint">{{ $t('tools.color.privacy') }}</p>
         </div>
       </section>
     </div>

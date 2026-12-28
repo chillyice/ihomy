@@ -231,11 +231,11 @@ struct FileToolView: View {
                 packControls
             } else {
                 if entries.isEmpty && errorText.isEmpty && !busy {
-                    emptyHint("选择 ZIP 后自动列出其中的文件")
+                    emptyHint("请选择 ZIP")
                 }
             }
 
-            Text("文件不会上传，打包与解压都在本机完成。")
+            Text("仅本机处理")
                 .font(.system(size: 12))
                 .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -274,7 +274,7 @@ struct FileToolView: View {
                             .foregroundStyle(palette.textSecondary)
                     }
                 } else {
-                    Text("无法从文件头识别类型，可能是纯文本或专有格式")
+                    Text("文件类型未知")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
                         .multilineTextAlignment(.center)

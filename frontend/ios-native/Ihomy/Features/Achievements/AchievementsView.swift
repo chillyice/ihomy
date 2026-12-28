@@ -57,7 +57,6 @@ struct AchievementsView: View {
                     AchievementsLevelCard(summary: summary, loading: loading)
                         .padding(.bottom, 12)
 
-                    AchievementsHintText(text: "成就随日常使用自动解锁，进本页即结算最新进度")
                         .padding(.bottom, 12)
 
                     if loadError {
@@ -143,7 +142,7 @@ struct AchievementsView: View {
     @ViewBuilder
     private func rankingContent(palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            AchievementsHintText(text: "按成就分排序，同分时解锁多的在前")
+            AchievementsHintText(text: "同分按解锁数排序")
             if ranking.isEmpty {
                 AchievementsEmptyBlock(icon: "person.3", message: "还没有家庭成员解锁成就")
             } else {

@@ -68,7 +68,7 @@
           </div>
         </div>
         <p v-else class="bpc-hint">{{ $t('tools.unit.empty') }}</p>
-        <p class="bpc-hint">{{ $t('tools.unit.privacy') }}</p>
+        <p class="desktop-hint bpc-hint">{{ $t('tools.unit.privacy') }}</p>
       </div>
     </section>
   </div>

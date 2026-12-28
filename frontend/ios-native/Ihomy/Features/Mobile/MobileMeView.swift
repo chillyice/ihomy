@@ -56,8 +56,8 @@ struct MobileMeView: View {
                     }
                 }
                 .padding(.top, 16)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 80)
+                .padding(.horizontal, 12)
+                .padding(.bottom, MobileChromeMetrics.pageBottomInset)
                 .background(MobileRootScrollOffsetReader(tab: "me"))
             }
             .background(Color.clear)

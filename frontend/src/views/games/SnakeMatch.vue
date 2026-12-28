@@ -30,7 +30,7 @@
         </div>
       </div>
 
-      <div class="duel-hint">{{ $t('games.snake.duelTip') }}</div>
+      <div class="desktop-hint duel-hint">{{ $t('games.snake.duelTip') }}</div>
     </div>
   </GameShell>
 </template>
