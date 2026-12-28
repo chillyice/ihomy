@@ -49,6 +49,10 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         Long userId = userIdOf(session);
+        if (!reviewActive(session)) return;
+        if (session.getAttributes().get("reviewChannel") instanceof ReviewChannel channel) {
+            reply(session, envelope("review-ready", channel.identity()));
+        }
         // 同人多标签:只有从「不在线」变「在线」才广播上线,避免重复推同一条状态
         boolean wasOffline = userId != null && !isOnline(userId);
         rooms.computeIfAbsent(familyId, k -> ConcurrentHashMap.newKeySet()).add(session);
@@ -68,6 +72,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         if (familyId == null || userId == null) {
             return;
         }
+        if (!reviewActive(session)) return;
         // 合作模式的盘面快照会到几 KB;超过 128KB 一律拒收,防止异常客户端打爆服务端内存
         if (message.getPayloadLength() > 128 * 1024) {
             replyError(session, "TOO_LARGE");
@@ -82,6 +87,11 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             Map<?, ?> pkt = objectMapper.readValue(message.getPayload(), Map.class);
             String type = str(pkt.get("type"));
             Map<?, ?> data = pkt.get("data") instanceof Map<?, ?> d ? d : Map.of();
+            if (session.getAttributes().get("reviewChannel") instanceof ReviewChannel channel
+                    && !channel.permits(type, data)) {
+                replyError(session, "BAD_TYPE");
+                return;
+            }
             switch (type) {
                 case "ping" -> reply(session, Map.of("type", "pong"));
                 case "message" -> onChatMessage(session, familyId, userId, data);
@@ -369,7 +379,15 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     }
 
     /** 单会话投递:IO 失败只记日志不中断循环(广播/定向共用,死会话由容器异步关闭回调摘除) */
+    private boolean reviewActive(WebSocketSession session) {
+        if (!(session.getAttributes().get("reviewChannel") instanceof ReviewChannel channel)) return true;
+        if (channel.expiresAt() > System.currentTimeMillis()) return true;
+        closeSilently(session);
+        return false;
+    }
+
     private void sendQuietly(WebSocketSession s, TextMessage msg) {
+        if (!reviewActive(s)) return;
         try {
             s.sendMessage(msg);
         } catch (Exception e) {
@@ -389,8 +407,17 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         TextMessage msg = new TextMessage(toJson(envelope(type, data)));
         int sent = 0;
         for (WebSocketSession s : sessions) {
+            TextMessage delivery = msg;
+            if (s.getAttributes().get("reviewChannel") instanceof ReviewChannel channel) {
+                if (!channel.receives(type, data) || !reviewActive(s)) continue;
+                if ("call-signal".equals(type)) {
+                    delivery = new TextMessage(toJson(envelope(type, Map.of(
+                            "event", data.get("event"), "from", data.get("from"),
+                            "to", userId, "callId", data.get("callId")))));
+                }
+            }
             if (s.isOpen()) {
-                sendQuietly(s, msg);
+                sendQuietly(s, delivery);
                 sent++;
             }
         }

@@ -1,6 +1,8 @@
 {
   "version": "V19.46",
   "workspaceDeviceIsolation": null,
+  "reviewRealtime": null,
+  "systemCapabilityWalkthrough": null,
   "nativeReviewAccess": null,
   "candidateBuild": null,
   "isolatedRouting": null,

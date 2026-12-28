@@ -6,6 +6,7 @@ import zlib
 
 import rehearse
 import submission as s
+import system_capabilities as capabilities
 
 
 class SubmissionTest(unittest.TestCase):
@@ -14,6 +15,21 @@ class SubmissionTest(unittest.TestCase):
 
     def test_review_paths(self):
         self.assertEqual(s.swift_sources(), [])
+
+    def test_system_boundaries(self):
+        facts = capabilities.inventory()
+        self.assertFalse(capabilities.issues(facts))
+        for key in ("appGroupAllTargets", "videoUsage", "liveActivities", "reminderIntent"):
+            self.assertIn(key, capabilities.issues(dict(facts, **{key: False})))
+        self.assertIn("reviewDirectSystemReferences",
+                      capabilities.issues(dict(facts, reviewDirectSystemReferences=["WidgetCenter."])))
+
+    def test_realtime_isolation(self):
+        src = s.check.read(s.check.APP / "Features/Auth/ReviewChat.swift")
+        self.assertFalse(s.review_transport_issues(src))
+        for forbidden in ("URLSession.shared", "UserDefaults", "AVAudioSession", "queryItems", "AppConfig.apiBaseURL"):
+            self.assertIn(forbidden, s.review_transport_issues(src + forbidden))
+        self.assertIn("review-ready", s.review_transport_issues(src.replace("review-ready", "other")))
 
     def test_demo_address_gate(self):
         for value in (None, "https://ihomy.top", "https://review.example.invalid", "http://review.example.org",

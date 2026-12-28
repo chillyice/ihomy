@@ -111,6 +111,7 @@ final class NativeReviewWorkspace {
         let policy: AuthStorePolicy
     }
 
+    let chat = ReviewChat()
     private let connection: NativeReviewConnection
     private let session: SessionStore
     private let api: APIClient
@@ -148,6 +149,7 @@ final class NativeReviewWorkspace {
 
     func consent(accept version: String? = nil) async throws -> Consent {
         try checkScope()
+        chat.close()
         ready = false
         if let version {
             try await api.postVoid("/store/agreement", body: AgreementAcceptRequest(accepted: true, version: version))
@@ -294,7 +296,22 @@ final class NativeReviewWorkspace {
             && data.suffix(22).starts(with: [80, 75, 5, 6]) && data.suffix(2).elementsEqual([0, 0])
     }
 
-    func messages(peer: Int64?) async throws -> [ChatMessage] {
+    func openChat(peer: Int64?, label: String) async throws {
+        chat.close()
+        try requireReady()
+        guard let actor = session.user?.id, let family = session.user?.familyId,
+              let access = try await session.accessTokenForRequest() else { throw APIError.invalidURL }
+        try requireReady()
+        try await chat.open(connection: connection, access: access, actor: actor, family: family,
+                            peer: peer, label: label, history: { try await self.messages(peer: peer) },
+                            current: { [weak self] in
+            guard let self else { return false }
+            return self.ready && !self.closed && self.scope == self.session.familyScopeKey
+                && self.session.isLoggedIn && !self.session.isOps && self.session.accessToken == access
+        })
+    }
+
+    private func messages(peer: Int64?) async throws -> [ChatMessage] {
         try requireReady()
         guard let actor = session.user?.id, let family = session.user?.familyId else { throw APIError.invalidURL }
         let rows: [ChatMessage]
@@ -351,6 +368,7 @@ final class NativeReviewWorkspace {
 
     func close() {
         guard !closed else { return }
+        chat.close()
         closed = true
         ready = false
         scope = nil

@@ -18,9 +18,7 @@ struct NativeReviewView: View {
     @State private var preview: UIImage?
     @State private var profile: StoreProfile?
     @State private var impact: StorePreview?
-    @State private var messages: [ChatMessage] = []
     @State private var reporting: ChatMessage?
-    @State private var channel: String?
     @State private var uploadTarget: AlbumSummary?
     @State private var ticket = ""
     @State private var exportSecret = ""
@@ -212,17 +210,23 @@ struct NativeReviewView: View {
                             run { current in
                                 try await current.protect(kind, peer: member.id, note: note)
                                 self.profile = try await current.profile()
-                                messages = []
-                                channel = nil
+                                current.chat.close()
                                 notice = "通信保护已更新，重新打开对话查看。"
                             }
                         }
                     }
                 }
-                if let channel {
+                if let chat = workspace?.chat, let status = chat.status {
+                    Text(status).font(.footnote).foregroundStyle(.secondary)
+                }
+                if let chat = workspace?.chat, let channel = chat.title {
                     Text(channel).font(.headline)
-                    if messages.isEmpty { Text("暂无消息") }
-                    ForEach(messages) { message in
+                    Text("仅发送演示文字，不接通音视频。").font(.footnote).foregroundStyle(.secondary)
+                    if chat.canDecline {
+                        Button("回复忙线") { Task { await chat.decline() } }
+                    }
+                    if chat.rows.isEmpty { Text("暂无消息") }
+                    ForEach(chat.rows) { message in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(message.senderName ?? "家人").font(.caption).foregroundStyle(.secondary)
                             Text(verbatim: message.isText ? (message.content ?? "") : "非文字消息")
@@ -231,6 +235,16 @@ struct NativeReviewView: View {
                             }
                         }
                     }
+                    TextField("输入演示消息", text: Binding(get: { chat.draft }, set: { chat.draft = $0 }),
+                              axis: .vertical)
+                        .autocorrectionDisabled().lineLimit(1...4)
+                    HStack {
+                        Button("发送") { Task { await chat.send() } }
+                            .disabled(chat.sending || chat.draft.utf16.count > ChatRules.draftMax ||
+                                      chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        Spacer()
+                        Button("关闭对话") { chat.close() }
+                    }.buttonStyle(.borderless)
                 }
             } else {
                 Button("查看私聊与保护设置") { run { current in profile = try await current.profile() } }
@@ -249,8 +263,8 @@ struct NativeReviewView: View {
     private func showChat(_ peer: Int64?) {
         run { current in
             profile = try await current.profile()
-            messages = try await current.messages(peer: peer)
-            channel = peer == nil ? "家庭群聊" : "私聊 · \(members.first(where: { $0.id == peer })?.displayName ?? "家人")"
+            let label = peer == nil ? "家庭群聊" : "私聊 · \(members.first(where: { $0.id == peer })?.displayName ?? "家人")"
+            try await current.openChat(peer: peer, label: label)
         }
     }
 
@@ -283,8 +297,7 @@ struct NativeReviewView: View {
     }
 
     private func clearSensitive() {
-        messages = []
-        channel = nil
+        workspace?.chat.close()
         profile = nil
         impact = nil
         ticket = ""

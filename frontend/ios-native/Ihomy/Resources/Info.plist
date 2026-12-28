@@ -56,7 +56,7 @@
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>把你选择导出的日程同步到 ihomy 专用日历，核对并清理本应用创建的日程，避免重复。</string>
 	<key>NSCameraUsageDescription</key>
-	<string>用于拍摄你选择添加到家庭相册的照片，或录制菜谱步骤的照片和视频。</string>
+	<string>用于拍摄家庭相册照片、录制菜谱步骤，或在你主动开启视频通话时传送画面。</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>验证身份后解锁应用、访问保险箱或填充登录密码。</string>
 	<key>NSPhotoLibraryUsageDescription</key>

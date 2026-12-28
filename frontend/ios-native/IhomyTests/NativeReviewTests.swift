@@ -58,6 +58,37 @@ final class NativeReviewTests: XCTestCase {
         XCTAssertFalse(NativeReviewWorkspace.hasArchiveEnvelope(Data("error".utf8)))
     }
 
+    func testSocketOriginAndProof() throws {
+        let origin = try XCTUnwrap(DemoWorkspaceSite.validated("https://review.example.invalid"))
+        let endpoint = try XCTUnwrap(ReviewChat.endpoint(origin))
+        XCTAssertEqual(endpoint.absoluteString, "wss://review.example.invalid/api/ws/chat")
+        XCTAssertNil(endpoint.query)
+        for value in ["https://ihomy.top", "https://review.example.invalid/path",
+                      "https://review.example.invalid?x=1", "http://review.example.invalid"] {
+            XCTAssertNil(ReviewChat.endpoint(try XCTUnwrap(URL(string: value))))
+        }
+        let cycle = "review/00000000-0000-4000-8000-000000000001"
+        let frame = Data(#"{"type":"review-ready","data":{"cycle":"\#(cycle)","actor":12,"family":3}}"#.utf8)
+        XCTAssertTrue(ReviewChat.admits(frame, cycle: cycle, actor: 12, family: 3))
+        XCTAssertFalse(ReviewChat.admits(frame, cycle: cycle, actor: 13, family: 3))
+        XCTAssertFalse(ReviewChat.admits(frame, cycle: cycle, actor: 12, family: 4))
+        XCTAssertFalse(ReviewChat.admits(frame, cycle: cycle + "x", actor: 12, family: 3))
+        XCTAssertFalse(ReviewChat.admits(Data("{}".utf8), cycle: cycle, actor: 12, family: 3))
+    }
+
+    func testConversationSeparation() throws {
+        let room = try JSONDecoder().decode(ChatMessage.self, from: Data(#"{"id":1,"senderId":2,"familyId":3}"#.utf8))
+        let dm = try JSONDecoder().decode(ChatMessage.self, from: Data(#"{"id":2,"senderId":2,"recipientId":1,"dm":{"userId":2}}"#.utf8))
+        XCTAssertTrue(ReviewChat.matches(room, actor: 1, family: 3, peer: nil))
+        XCTAssertFalse(ReviewChat.matches(room, actor: 1, family: 4, peer: nil))
+        XCTAssertFalse(ReviewChat.matches(room, actor: 1, family: 3, peer: 2))
+        XCTAssertTrue(ReviewChat.matches(dm, actor: 1, family: 3, peer: 2))
+        XCTAssertFalse(ReviewChat.matches(dm, actor: 1, family: 3, peer: nil))
+        XCTAssertFalse(ReviewChat.matches(dm, actor: 1, family: 3, peer: 5))
+        XCTAssertFalse(ReviewChat.matches(dm, actor: 5, family: 3, peer: 2))
+        XCTAssertEqual(chatMergeMessages([room], [room]).count, 1)
+    }
+
     func testProductionNeverAdmitted() async {
         do {
             _ = try await NativeReviewConnection.open(URL(string: "https://ihomy.top")!)

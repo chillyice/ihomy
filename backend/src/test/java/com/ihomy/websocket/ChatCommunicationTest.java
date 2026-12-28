@@ -23,6 +23,28 @@ class ChatCommunicationTest {
             null, null, new ObjectMapper());
     private final WebSocketSession session = mock(WebSocketSession.class);
 
+    @Test void reviewConnectionBindsFirstFrameAndStripsMedia() throws Exception {
+        var registry = mock(PresenceRegistry.class);
+        var endpoint = new ChatWebSocketHandler(chat, null, null, null, null, registry, new ObjectMapper());
+        var plan = new com.ihomy.config.ReviewPlan(null, "review.example.invalid",
+                java.util.UUID.randomUUID().toString(), 20, 1, 2, 3);
+        var channel = new ReviewChannel(plan, 1, Long.MAX_VALUE);
+        when(session.getAttributes()).thenReturn(Map.of("userId", 1L, "familyId", 20L, "reviewChannel", channel));
+        when(session.isOpen()).thenReturn(true);
+        when(registry.sessionsOf(1L)).thenReturn(java.util.Set.of(session));
+        when(registry.isOnline(1L)).thenReturn(true);
+        endpoint.afterConnectionEstablished(session);
+        verify(session).sendMessage(argThat(m -> m.getPayload().toString().contains("review-ready")
+                && m.getPayload().toString().contains(plan.cycle())));
+        clearInvocations(session);
+        assertThat(endpoint.sendToUser(1L,"call-signal",Map.of("event","offer","from",2L,"callId","x"))).isZero();
+        assertThat(endpoint.sendToUser(1L,"call-signal",Map.of("event","invite","from",2L,"callId","x",
+                "sdp","fixture-private"))).isEqualTo(1);
+        verify(session).sendMessage(argThat(m -> !m.getPayload().toString().contains("fixture-private")));
+        when(session.getAttributes()).thenReturn(Map.of("reviewChannel",new ReviewChannel(plan,1,0)));
+        assertThat(endpoint.sendToUser(1L,"message",Map.of())).isZero();
+    }
+
     @Test void httpChatDoesNotLogQueriesOrBodies() throws Exception {
         var request = new org.springframework.mock.web.MockHttpServletRequest("POST","/api/chat/history");
         request.setServletPath("/chat/history");

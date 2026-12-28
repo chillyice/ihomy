@@ -9,13 +9,14 @@ import zlib
 
 import check
 import review_cycle
+import system_capabilities
 
 HERE = Path(__file__).resolve().parent
 LIMITS = {"name": 30, "subtitle": 30, "description": 4000, "promotionalText": 170}
 BYTES = {"keywords": 100, "notes": 4000}
 # Deliberately narrow house capture plan, not the full set of Apple formats.
 SIZES = {"iphone": (1320, 2868), "ipad": (2752, 2064)}
-EVIDENCE = ("workspaceDeviceIsolation", "nativeReviewAccess", "candidateBuild", "isolatedRouting", "reviewAccounts", "crossHouseholdTests",
+EVIDENCE = ("workspaceDeviceIsolation", "reviewRealtime", "systemCapabilityWalkthrough", "nativeReviewAccess", "candidateBuild", "isolatedRouting", "reviewAccounts", "crossHouseholdTests",
             "deviceWalkthrough", "publicPages", "privacyAndVendors", "ageQuestionnaire",
             "exportDetermination", "mainlandEligibility", "contentRights", "reviewContact",
             "screenshotsInspected", "reviewNotesFinalized")
@@ -73,6 +74,15 @@ def pending(evidence, version):
     return [k for k in EVIDENCE if evidence.get(k) is not True]
 
 
+def review_transport_issues(source):
+    required = ("X-Ihomy-Review-Cycle", "Authorization", "review-ready", "chatMergeMessages",
+                "room-preference", "connection.network.webSocketTask", "task.cancel(", "current()")
+    forbidden = ("URLSession.shared", "URLSessionConfiguration.default", "AppConfig.apiBaseURL",
+                 "UserDefaults", "KeychainStore", "ChatStore.shared", "queryItems", "?token=",
+                 "AVAudioSession", "AVCaptureDevice", "WebModuleView(", "registerForRemoteNotifications")
+    return [word for word in required if word not in source] + [word for word in forbidden if word in source]
+
+
 def swift_sources():
     # Keep release instructions tied to visible user paths, not just route count.
     anchors = {
@@ -93,6 +103,9 @@ def swift_sources():
         source = check.APP / path
         if not source.is_file() or not all(mark in check.read(source) for mark in markers):
             issues.append(path)
+    realtime = check.APP / "Features/Auth/ReviewChat.swift"
+    if not realtime.is_file() or review_transport_issues(check.read(realtime)):
+        issues.append("review socket boundary")
     if 'TARGETED_DEVICE_FAMILY: "1,2"' not in check.read(check.IOS / "project.yml"):
         issues.append("device family")
     icon = check.APP / "Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"
@@ -133,6 +146,7 @@ def main():
     version = check.read(check.ROOT / "VERSION").strip()
     issues = pending(json.loads(check.read(HERE / "evidence.json")), version)
     issues.extend(swift_sources())
+    issues.extend(system_capabilities.issues(system_capabilities.inventory()))
     try:
         issues.extend(workspace_issues(json.loads(check.read(check.ROOT / "frontend/workspaces/WorkspacePolicy.json"))))
     except (OSError, ValueError):

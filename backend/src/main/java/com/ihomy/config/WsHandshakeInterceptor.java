@@ -23,17 +23,35 @@ import java.util.Map;
 public class WsHandshakeInterceptor implements HandshakeInterceptor {
 
     private final JwtUtils jwtUtils;
+    private ReviewPlan review;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void bindReview(ReviewPlan plan) {
+        this.review = plan;
+    }
+
     private final com.ihomy.service.PrivacyAgreement privacy;
 
     @Override
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
                                    WebSocketHandler wsHandler, Map<String, Object> attributes) {
         String query = request.getURI().getQuery();
-        String token = query == null ? null
+        var headers = request.getHeaders();
+        boolean nativeReview = headers.containsHeader(ReviewBoundary.CYCLE);
+        String token;
+        if (nativeReview) {
+            var auth = headers.get("Authorization");
+            if (review == null || query != null || auth == null || auth.size() != 1
+                    || !auth.getFirst().startsWith("Bearer ")
+                    || !java.util.List.of("review/" + review.cycle()).equals(headers.get(ReviewBoundary.CYCLE))) return false;
+            token = auth.getFirst().substring(7);
+        } else {
+            token = query == null ? null
                 : java.util.Arrays.stream(query.split("&"))
                     .filter(p -> p.startsWith("token="))
                     .map(p -> p.substring(6))
                     .findFirst().orElse(null);
+        }
         if (!StringUtils.hasText(token)) {
             return false;
         }
@@ -45,6 +63,14 @@ public class WsHandshakeInterceptor implements HandshakeInterceptor {
             Long user=Long.valueOf(claims.getSubject());
             if (Boolean.TRUE.equals(claims.get("pwdChange")) || !"ACTIVE".equals(privacy.accessState(user,
                     claims.get("familyId", Long.class)))) return false;
+            if (nativeReview) {
+                var expires = claims.getExpiration();
+                if (expires == null || expires.getTime() <= System.currentTimeMillis()
+                        || !review.cycle().equals(claims.get("reviewCycle"))
+                        || !Long.valueOf(review.family()).equals(claims.get("familyId", Long.class))
+                        || !java.util.Set.of(review.owner(), review.peer(), review.disposable()).contains(user)) return false;
+                attributes.put("reviewChannel", new com.ihomy.websocket.ReviewChannel(review, user, expires.getTime()));
+            }
             attributes.put("userId", user);
             attributes.put("familyId", claims.get("familyId", Long.class));
             attributes.put("username", claims.get("username", String.class));
