@@ -5,6 +5,14 @@ import Observation
 
 /// `URLSessionWebSocketDelegate` 的闭包桥接:把打开/关闭事件投递到主线程。
 private final class ChatSocketDelegate: NSObject, URLSessionWebSocketDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        IhomyRedirectPolicy.shared.urlSession(session, task: task, willPerformHTTPRedirection: response,
+                                              newRequest: request, completionHandler: completionHandler)
+    }
+
     var onOpen: ((URLSessionWebSocketTask) -> Void)?
     var onClose: ((URLSessionWebSocketTask) -> Void)?
 
@@ -305,6 +313,7 @@ final class ChatStore {
     }
 
     private func socketURL(token: String) -> URL? {
+        guard AppConfig.apiBaseURL != IhomyEndpoint.blocked else { return nil }
         guard var components = URLComponents(url: AppConfig.apiBaseURL, resolvingAgainstBaseURL: false) else { return nil }
         components.scheme = components.scheme == "https" ? "wss" : "ws"
         var path = components.path

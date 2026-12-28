@@ -31,7 +31,7 @@ struct HTTPClient: Sendable {
             configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
             configuration.httpCookieAcceptPolicy = .always
             configuration.httpShouldSetCookies = true
-            self.urlSession = URLSession(configuration: configuration)
+            self.urlSession = URLSession(configuration: configuration, delegate: IhomyRedirectPolicy.shared, delegateQueue: nil)
         }
     }
 
@@ -225,6 +225,7 @@ struct HTTPClient: Sendable {
         token: String?,
         contentType: String = "application/json"
     ) throws -> URLRequest {
+        guard baseURL != IhomyEndpoint.blocked else { throw APIError.invalidURL }
         let trimmed = path.hasPrefix("/") ? String(path.dropFirst()) : path
         guard var components = URLComponents(url: baseURL.appendingPathComponent(trimmed), resolvingAgainstBaseURL: false) else {
             throw APIError.invalidURL

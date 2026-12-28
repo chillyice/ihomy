@@ -578,6 +578,10 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             return
         }
         if scheme == "http" || scheme == "https" {
+            guard IhomyRedirectPolicy.allows(from: AppConfig.serverOrigin, to: url) else {
+                decisionHandler(.cancel)
+                return
+            }
             if HostSessionHandler.trusted(url) || navigationAction.targetFrame?.isMainFrame == false {
                 decisionHandler(.allow)
             } else {

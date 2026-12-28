@@ -19,6 +19,14 @@ import java.util.Date;
 @Slf4j
 @Component
 public class JwtUtils {
+    // No claim on ordinary instances, including sessions issued before this change.
+    private String reviewCycle;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void bindReview(com.ihomy.config.ReviewPlan plan) {
+        reviewCycle = plan.cycle();
+    }
+
 
     @Value("${jwt.secret}")
     private String secret;
@@ -86,6 +94,7 @@ public class JwtUtils {
                 .id(java.util.UUID.randomUUID().toString())
                 .claim("username", username)
                 .claim("type", type);
+        if (reviewCycle != null) builder.claim("reviewCycle", reviewCycle);
         if (role != null) {
             builder.claim("role", role);
         }
@@ -104,7 +113,10 @@ public class JwtUtils {
 
     /** 解析 token 得到 claims,签名或过期失败会抛异常 */
     public Claims parse(String token) {
-        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        if (!java.util.Objects.equals(reviewCycle, claims.get("reviewCycle")))
+            throw new io.jsonwebtoken.JwtException("Session scope mismatch");
+        return claims;
     }
 
     /** 校验 token 是否有效(解析不抛异常即为有效) */

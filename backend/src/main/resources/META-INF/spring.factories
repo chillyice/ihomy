@@ -1,2 +1,3 @@
 org.springframework.boot.EnvironmentPostProcessor=\
 com.ihomy.config.ExternalConfigLoader
+org.springframework.context.ApplicationContextInitializer=com.ihomy.config.ReviewPlan$Bootstrap

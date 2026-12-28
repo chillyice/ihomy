@@ -23,6 +23,19 @@ public class PresenceRegistry {
 
     private final Map<Long, Set<WebSocketSession>> userSessions = new ConcurrentHashMap<>();
 
+    /** Called only by the dedicated review instance after its admission gate closes. */
+    public void closeReviewSessions() {
+        for (var sessions : userSessions.values()) {
+            for (WebSocketSession session : sessions) {
+                try {
+                    if (session.isOpen()) session.close(org.springframework.web.socket.CloseStatus.POLICY_VIOLATION);
+                } catch (java.io.IOException | RuntimeException ignored) {
+                    // A concurrently closing socket must not prevent closure of the others.
+                }
+            }
+        }
+    }
+
     public void add(Long userId, WebSocketSession session) {
         userSessions.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet()).add(session);
     }

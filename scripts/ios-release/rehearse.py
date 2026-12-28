@@ -9,6 +9,8 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
+from review_cycle import Plan
+
 ROOT = Path(__file__).resolve().parents[2] / "backend/src/main/resources"
 TABLES = ("sys_family_info", "sys_role", "sys_user", "sys_user_role", "sys_store_case",
           "family_task", "family_plan", "content_blog", "content_photo_album",
@@ -18,7 +20,7 @@ TABLES = ("sys_family_info", "sys_role", "sys_user", "sys_user_role", "sys_store
 def ddl():
     schema = (ROOT / "schema.sql").read_text(encoding="utf-8-sig")
     parts = []
-    for table in TABLES:
+    for table in (*TABLES, "sys_parameter"):
         pattern = r"CREATE TABLE \x60" + table + r"\x60 \(.*?ENGINE=InnoDB[^;]*;"
         statement = re.search(pattern, schema, re.S)[0]
         # Column comments in the actual schema contain semicolons.
@@ -106,7 +108,36 @@ def rehearsal(query):
     counts.append(run(visible))
     if counts != [["2"], ["1"], ["2"]]:
         raise RuntimeError("Unexpected history")
-    print("PASS: synthetic households, membership contamination, room history 2/1/2")
+    check_review_cycle(run)
+    print("PASS: synthetic households, membership contamination, room history 2/1/2, review lifecycle")
+
+
+def check_review_cycle(run):
+    # Extra member for the deletion flow. All database users remain synthetic and cannot log in.
+    run("""INSERT INTO sys_user(id,username,nickname,password,family_id,default_family_id,is_fake,status)
+           VALUES(713,'sample-d','注销样本','',71,71,1,'ACTIVE');
+           INSERT INTO sys_user_role(user_id,role_id,family_id) VALUES(713,2,71)""")
+    plan = Plan("PREPARED", str(uuid.uuid4()), "review.example.invalid", "71", "711", "712", "713")
+    for actor, role in [(plan.owner, 'OWNER'), (plan.peer, 'MEMBER'), (plan.disposable, 'MEMBER')]:
+        families = mapper("families", u=actor)
+        if run("SELECT id,role FROM (" + families + ") m") != [plan.family + "\t" + role]:
+            raise RuntimeError("Review roster mismatch")
+        if run(mapper("ops", u=actor)) != ["0"]:
+            raise RuntimeError("Reviewer with elevated rights")
+    run("INSERT INTO sys_parameter(name,value) VALUES('review.cycle','" + plan.cycle + "')")
+
+    def matches(roster):
+        return roster.state == "ACTIVE" and run(
+            "SELECT value FROM sys_parameter WHERE name='review.cycle'") == [roster.cycle]
+
+    active = plan.change("activate")
+    paused = active.change("pause")
+    resumed = paused.change("resume")
+    if matches(plan) or not matches(active) or matches(paused) or matches(resumed):
+        raise RuntimeError("Unexpected cycle admission")
+    run("UPDATE sys_parameter SET value='" + resumed.cycle + "' WHERE name='review.cycle'")
+    if matches(active) or not matches(resumed) or matches(resumed.change("retire")):
+        raise RuntimeError("Stale cycle accepted")
 
 def main():
     if not hasattr(sp, "CREATE_NO_WINDOW") or not shutil.which("mysqld.exe"):

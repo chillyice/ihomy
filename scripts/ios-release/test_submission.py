@@ -52,7 +52,7 @@ class SubmissionTest(unittest.TestCase):
 
     def test_only_synthetic_schema(self):
         sql = rehearse.ddl()
-        self.assertEqual(sql.count("CREATE TABLE"), len(rehearse.TABLES))
+        self.assertEqual(sql.count("CREATE TABLE"), len(rehearse.TABLES) + 1)
         self.assertNotRegex(sql.upper(), r"\b(GRANT|CREATE USER|INSERT INTO|DROP DATABASE)\b")
         self.assertNotIn("#{", rehearse.mapper("members", f=71))
         self.assertNotIn("#{", rehearse.mapper("hiddenSenders", actor=711))

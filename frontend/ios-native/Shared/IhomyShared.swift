@@ -44,7 +44,7 @@ struct IhomyCallAttributes: ActivityAttributes {
 // MARK: - App Group
 
 enum IhomyAppGroup {
-    static let identifier = "group.top.ihomy.app"
+    static let identifier = IhomyEndpoint.groupID
 
     static var defaults: UserDefaults {
         UserDefaults(suiteName: identifier) ?? UserDefaults.standard
@@ -313,22 +313,7 @@ struct IhomyAPIError: LocalizedError {
 /// 扩展后台同步用的最小客户端:只认 `{code,message,data}`,Bearer 鉴权,
 /// 与前端 `api/request.js` 的接口口径一致。
 enum IhomyAPI {
-    static let defaultBase = "https://ihomy.top/api"
-
-    static var base: String {
-        func normalize(_ raw: String) -> String {
-            var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            if value.hasSuffix("/") { value.removeLast() }
-            if value.hasPrefix("https:/") && !value.hasPrefix("https://") {
-                value = "https://" + value.dropFirst("https:/".count)
-            }
-            return value
-        }
-        if let value = Bundle.main.object(forInfoDictionaryKey: "IHOMY_API_BASE") as? String, !value.isEmpty {
-            return normalize(value)
-        }
-        return defaultBase
-    }
+    static var base: String { IhomyEndpoint.current.absoluteString }
 
     static func get(_ path: String, token: String) async throws -> Any {
         try await request(path, method: "GET", token: token, body: nil)
@@ -339,7 +324,7 @@ enum IhomyAPI {
     }
 
     private static func request(_ path: String, method: String, token: String, body: Data?) async throws -> Any {
-        guard let url = URL(string: base + path) else {
+        guard IhomyEndpoint.current != IhomyEndpoint.blocked, let url = URL(string: base + path) else {
             throw IhomyAPIError(code: -1, message: "bad url")
         }
         var request = URLRequest(url: url)
@@ -354,7 +339,7 @@ enum IhomyAPI {
             request.httpBody = body.count > 0 ? body : Data("{}".utf8)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.data(for: request, delegate: IhomyRedirectPolicy.shared)
         guard let http = response as? HTTPURLResponse else {
             throw IhomyAPIError(code: -1, message: "no response")
         }
