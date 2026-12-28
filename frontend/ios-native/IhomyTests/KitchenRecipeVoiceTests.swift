@@ -3,6 +3,23 @@ import XCTest
 @testable import Ihomy
 
 final class KitchenRecipeVoiceTests: XCTestCase {
+    func testNoisyKitchen() {
+        var filter = KitchenCommandFilter()
+        func hear(_ text: String, _ now: Double = 0, _ score: Float? = nil) -> KitchenCookCommand? {
+            filter.accept(text, noisy: true, confidence: score, now: now)
+        }
+        for text in ["下一步", "小厨不要下一步", "问小厨下一步", "小厨", "小厨计时1,5分钟"] {
+            XCTAssertNil(hear(text))
+        }
+        XCTAssertNil(hear("小厨下一步", 0, 0.4))
+        XCTAssertEqual(hear("小 厨，下一步", 0, 0), .next)
+        XCTAssertNil(hear("小厨下1步", 1.799))
+        XCTAssertEqual(hear("小厨下一步", 1.8), .next)
+        XCTAssertEqual(hear("小厨计时一分半", 1.81), .start(90))
+        XCTAssertEqual(hear("关闭语音", 2, 0.1), .micOff)
+        XCTAssertEqual(filter.accept("下一步", noisy: false, confidence: nil, now: 3), .next)
+    }
+
     func testOnlyAcceptsWholeCommands() {
         let cases: [String: KitchenCookCommand] = [
             "请，帮我 下一步！": .next, "回到上一步。": .previous, "跳到第二十三步": .step(23), "第８步": .step(8),

@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -152,7 +154,7 @@ internal fun RecipeFollow(
                 speech.stopMic()
                 speech.say("麦克风已关闭")
             }
-            CookAction.HELP -> speech.say("可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+            CookAction.HELP -> speech.say(if (speech.noisy) "请连着说，小厨下一步，小厨读用料，或小厨计时三分钟。关闭语音可以直接说。" else "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
             else -> {
                 if (deadline > 0) {
                     left = stepTimeLeft(deadline, SystemClock.elapsedRealtime())
@@ -337,7 +339,7 @@ internal fun RecipeFollow(
             }
         }
     }
-    if (help) SpeechHelp(speech.microphone, { help = false }, ::enableMic)
+    if (help) SpeechHelp(speech, { help = false }, ::enableMic)
     if (exit) EpConfirmDialog(
         title = "退出跟做", message = "计时还在进行，退出会结束本次计时。",
         onDismiss = { exit = false }, onConfirm = onDismiss, confirmText = "退出", cancelText = "继续跟做",
@@ -350,7 +352,7 @@ private fun SpeechControls(
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         val read = if (speech.speaking) "朗读中" else if (speech.reading) "朗读已开" else "朗读步骤"
-        val mic = if (speech.listening) "正在听" else if (speech.microphone) "语音已开" else "语音控制"
+        val mic = if (speech.listening && speech.noisy) "小厨在听" else if (speech.listening) "正在听" else if (speech.microphone) "语音已开" else "语音控制"
         RecipeAction(read, Modifier.weight(1f), selected = speech.reading || speech.speaking, onClick = onRead)
         RecipeAction(mic, Modifier.weight(1f), selected = speech.microphone, onClick = onMic)
         RecipeAction("口令", onClick = onHelp)
@@ -358,14 +360,21 @@ private fun SpeechControls(
 }
 
 @Composable
-private fun SpeechHelp(enabled: Boolean, dismiss: () -> Unit, enable: () -> Unit) {
+private fun SpeechHelp(speech: RecipeSpeech, dismiss: () -> Unit, enable: () -> Unit) {
+    val enabled = speech.microphone
     val p = LocalPalette.current
     EpDialog("语音跟做", onDismiss = dismiss, width = 460.dp, footer = {
         if (!enabled) RecipeAction("暂不开启", onClick = dismiss)
         RecipeAction(if (enabled) "回到跟做" else "开启语音控制", prominent = true, onClick = if (enabled) dismiss else enable)
     }) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("开启后会自动朗读每一步。看到「正在听」时，直接说出一句口令。", color = p.text, fontSize = 17.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("嘈杂模式", Modifier.weight(1f), color = p.text, fontWeight = FontWeight.SemiBold)
+                androidx.compose.material3.Switch(checked = speech.noisy, onCheckedChange = { speech.noisy = it },
+                    modifier = Modifier.semantics { contentDescription = "嘈杂模式" })
+            }
+            Text(if (speech.noisy) "看到「小厨在听」时，连着说「小厨，下一步」。每句都要带「小厨」，关闭语音除外。"
+                else "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。", color = p.text, fontSize = 17.sp)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.leafWash).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 for (line in listOf("上一步　下一步　跳到第三步", "再读一遍　读用料　全部用料",

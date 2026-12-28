@@ -4,7 +4,11 @@
       <h2 id="recipe-voice-title">
         <el-icon><Microphone /></el-icon>{{ v('title') }}
       </h2>
-      <p>{{ v('intro') }}</p>
+      <label class="noise-control">
+        <span>{{ v('noiseMode') }}</span>
+        <input v-model="noisy" type="checkbox" role="switch" />
+      </label>
+      <p aria-live="polite">{{ v(noisy ? 'noiseIntro' : 'intro') }}</p>
       <ul>
         <li v-for="key in ['nav', 'food', 'play', 'timing', 'timerActions', 'modes']" :key="key">{{ v(key) }}</li>
       </ul>
@@ -24,6 +28,7 @@ import { useI18n } from 'vue-i18n'
 import { Microphone } from '@element-plus/icons-vue'
 
 defineProps({ enabled: Boolean })
+const noisy = defineModel('noisy', { type: Boolean, required: true })
 const emit = defineEmits(['close', 'enable'])
 const { t } = useI18n()
 const v = (key) => t('kitchen.guide.voice.' + key)
@@ -68,6 +73,47 @@ h2 {
 }
 h2 .el-icon {
   color: var(--leaf-ink);
+}
+.noise-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 0 14px;
+  background: var(--color-bg);
+  border-radius: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.noise-control input {
+  appearance: none;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--color-text-secondary);
+  cursor: pointer;
+}
+.noise-control input::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-card);
+}
+.noise-control input:checked {
+  background: var(--leaf-ink);
+}
+.noise-control input:checked::before {
+  transform: translateX(20px);
+}
+@media (forced-colors: active) {
+  .noise-control input {
+    appearance: auto;
+  }
 }
 .help-scroll p {
   margin: 8px 0 0;

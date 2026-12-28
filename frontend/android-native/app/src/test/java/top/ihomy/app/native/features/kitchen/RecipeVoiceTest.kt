@@ -5,6 +5,20 @@ import org.junit.Test
 
 class RecipeVoiceTest {
     @Test
+    fun noisyModeRequiresAddressAndSuppressesUncertainOrRepeatedActions() {
+        val filter = KitchenCommandFilter()
+        fun hear(s: String, ms: Long = 0, score: Float? = null) = filter.accept(s, true, score, ms)
+        listOf("下一步", "小厨不要下一步", "问小厨下一步", "小厨", "小厨计时1,5分钟").forEach { assertNull(hear(it)) }
+        assertNull(hear("小厨下一步", score = 0.4f))
+        assertEquals(CookAction.NEXT, hear("小 厨，下一步", score = 0f)?.action)
+        assertNull(hear("小厨下1步", 1799))
+        assertEquals(CookAction.NEXT, hear("小厨下一步", 1800)?.action)
+        assertEquals(90, hear("小厨计时一分半", 1810)?.value)
+        assertEquals(CookAction.MIC_OFF, hear("关闭语音", score = 0.1f)?.action)
+        assertEquals(CookAction.NEXT, filter.accept("下一步", false, null, 1900)?.action)
+    }
+
+    @Test
     fun onlyAWholeCommandCanAct() {
         assertEquals(CookCommand(CookAction.NEXT), cookCommand("请，帮我 下一步！"))
         assertEquals(CookCommand(CookAction.PREVIOUS), cookCommand("回到上一步。"))

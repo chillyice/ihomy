@@ -163,7 +163,7 @@ struct KitchenRecipeFollow: View {
         HStack(spacing: 8) {
             let reading = speech.reading || speech.speaking
             let readTitle = speech.speaking ? "朗读中" : speech.reading ? "朗读已开" : "朗读步骤"
-            let micTitle = speech.listening ? "正在听" : speech.microphone ? "语音已开" : speech.requesting ? "授权中" : "语音控制"
+            let micTitle = speech.listening ? (speech.noisy ? "小厨在听" : "正在听") : speech.microphone ? "语音已开" : speech.requesting ? "授权中" : "语音控制"
             voiceButton(readTitle, icon: "speaker.wave.2", selected: reading) {
                 if reading {
                     speech.reading = false
@@ -201,7 +201,10 @@ struct KitchenRecipeFollow: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Label("语音跟做", systemImage: "mic.fill").font(.title2.bold())
-                    Text("开启后会自动朗读每一步。看到「正在听」时，直接说出一句口令。")
+                    Toggle("嘈杂模式", isOn: $speech.noisy).font(.headline)
+                    Text(speech.noisy
+                         ? "看到「小厨在听」时，连着说「小厨，下一步」。每句都要带「小厨」，关闭语音除外。"
+                         : "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。")
                     VStack(alignment: .leading, spacing: 10) {
                         Text("上一步　下一步　跳到第三步")
                         Text("再读一遍　读用料　全部用料")
@@ -480,7 +483,7 @@ struct KitchenRecipeFollow: View {
             speech.stopMic()
             speech.say("麦克风已关闭")
         case .help:
-            speech.say("可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+            speech.say(speech.noisy ? "请连着说，小厨下一步，小厨读用料，或小厨计时三分钟。关闭语音可以直接说。" : "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
         case .start, .pause, .resume, .cancel, .time, .acknowledge:
             let wasRunning = deadline != nil
             tick()

@@ -72,6 +72,48 @@ describe('recipe speech lifecycle', () => {
     return engines[1]
   }
 
+  it('filters kitchen conversation, weak results and repeated actions without blocking mic off', () => {
+    afterIntro()
+    speech.noisy.value = true
+    function hear(transcript, confidence) {
+      engines.at(-1).onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript, confidence } }] })
+      vi.advanceTimersByTime(750)
+      if (speech.microphone.value) engines.at(-1).onstart()
+    }
+    for (const text of ['下一步', '小厨不要下一步', '问小厨下一步', '小厨', '小厨计时1,5分钟']) hear(text)
+    hear('小厨下一步', 0.4)
+    expect(speech.notice.value).toBe('')
+    expect(onCommand).not.toHaveBeenCalled()
+    hear('小 厨，下一步', 0)
+    hear('小厨下1步')
+    expect(onCommand).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(300)
+    hear('小厨下一步', 0.9)
+    hear('小厨计时一分半')
+    hear('关闭语音', 0.1)
+    expect(onCommand.mock.calls.map(([cmd]) => cmd)).toEqual([
+      { action: 'next' },
+      { action: 'next' },
+      { action: 'start', value: 90 },
+      { action: 'micOff' },
+    ])
+  })
+
+  it('never extends the idle timeout for unaddressed kitchen chatter', () => {
+    let current = afterIntro()
+    speech.noisy.value = true
+    for (let i = 0; i < 18 && speech.microphone.value; i++) {
+      current.result('取消计时')
+      vi.advanceTimersByTime(800)
+      current = engines.at(-1)
+      current.onstart()
+      vi.advanceTimersByTime(9200)
+    }
+    expect(onCommand).not.toHaveBeenCalled()
+    expect(speech.microphone.value).toBe(false)
+    expect(speech.notice.value).toBe('idle')
+  })
+
   it('can read without mic access and cancels stale chunks on manual navigation', () => {
     const end = vi.fn()
     speech.say('用料很长。'.repeat(60), end)

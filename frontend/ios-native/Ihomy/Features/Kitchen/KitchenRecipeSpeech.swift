@@ -18,6 +18,8 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
     @Published private(set) var notice = ""
     @Published var reading = false
 
+    @Published var noisy = false
+    private var filter = KitchenCommandFilter()
     private var foreground = false
     private var blocked = false
     private var granted = false
@@ -82,6 +84,7 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
         foreground = true
         guard granted else { return }
         granted = false
+        filter = KitchenCommandFilter()
         microphone = true
         refreshIdle()
         event = Event(command: .read)
@@ -130,7 +133,7 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
 
     private func schedule(_ delay: Int = 450) {
         restart?.cancel()
-        if canListen { restart = later(delay) { $0.listen() } }
+        if canListen { restart = later(noisy ? max(delay, 750) : delay) { $0.listen() } }
     }
 
     private func listen() {
@@ -157,6 +160,7 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
             current.taskHint = .confirmation
             current.contextualStrings = ["下一步", "上一步", "再读一遍", "读用料", "全部用料", "播放原声", "播放视频",
                                          "开始计时", "暂停计时", "继续计时", "取消计时", "还剩多久", "关闭语音"]
+            if noisy { current.contextualStrings = current.contextualStrings.map { "小厨" + $0 } + ["关闭语音"] }
             recognizer = service
             request = current
             Self.install(input, current)
@@ -167,10 +171,12 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
             recognition = service.recognitionTask(with: current) { [weak self, weak current] result, error in
                 let text = result?.bestTranscription.formattedString
                 let final = result?.isFinal == true
+                let scores = final ? result?.bestTranscription.segments.map { $0.confidence }.filter { $0 > 0 } ?? [] : []
+                let confidence = scores.isEmpty ? nil : scores.reduce(0, +) / Float(scores.count)
                 let failed = error != nil
                 Task { @MainActor [weak self, weak current] in
                     guard let self, let current, self.request === current else { return }
-                    self.receive(text, final: final, failed: failed)
+                    self.receive(text, final: final, failed: failed, confidence: confidence)
                 }
             }
             // 短轮识别。只把最终结果交给口令解析，词尾停顿时主动结束音频以取得最终结果。
@@ -187,15 +193,15 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
         }
     }
 
-    private func receive(_ text: String?, final: Bool, failed: Bool) {
+    private func receive(_ text: String?, final: Bool, failed: Bool, confidence: Float?) {
         guard microphone, foreground, !blocked, !speaking else { return }
         if final, let text, !text.isEmpty {
             dropRecognition()
-            if let command = KitchenCookCommand.parse(text) {
+            if let command = filter.accept(text, noisy: noisy, confidence: confidence, now: ProcessInfo.processInfo.systemUptime) {
                 refreshIdle()
                 message("")
                 event = Event(command: command)
-            } else { message("没听清，可以说「下一步」或「再读一遍」") }
+            } else if !noisy { message("没听清，可以说「下一步」或「再读一遍」") }
             schedule()
         } else if failed || final {
             dropRecognition()

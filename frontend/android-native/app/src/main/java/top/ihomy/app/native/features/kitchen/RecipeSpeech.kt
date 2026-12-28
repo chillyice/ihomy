@@ -58,6 +58,8 @@ internal class RecipeSpeech(private val context: Context) {
         private set
     var speaking by mutableStateOf(false)
         private set
+    var noisy by mutableStateOf(false)
+    private var filter = KitchenCommandFilter()
     var reading by mutableStateOf(false)
     var notice by mutableStateOf("")
         private set
@@ -112,6 +114,7 @@ internal class RecipeSpeech(private val context: Context) {
         foreground = true
         if (!granted) return
         granted = false
+        filter = KitchenCommandFilter()
         microphone = true
         message("")
         refreshIdle()
@@ -166,7 +169,7 @@ internal class RecipeSpeech(private val context: Context) {
 
     private fun canListen() = microphone && !released && foreground && !blocked && !speaking
 
-    private fun schedule(delay: Long = 450) {
+    private fun schedule(delay: Long = if (noisy) 750 else 450) {
         main.removeCallbacks(restart)
         if (canListen() && recognizer == null) main.postDelayed(restart, delay)
     }
@@ -197,12 +200,13 @@ internal class RecipeSpeech(private val context: Context) {
                     if (sr !== recognizer || !canListen()) return
                     val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                     dropRecognizer()
-                    val match = text?.let(::cookCommand)
+                    val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
+                    val match = text?.let { filter.accept(it, noisy, confidence, SystemClock.elapsedRealtime()) }
                     if (match != null) {
                         refreshIdle()
                         message("")
                         command(match)
-                    } else if (!text.isNullOrBlank()) message("没听清，可以说「下一步」或「再读一遍」")
+                    } else if (!noisy && !text.isNullOrBlank()) message("没听清，可以说「下一步」或「再读一遍」")
                     schedule()
                 }
                 override fun onError(error: Int) {

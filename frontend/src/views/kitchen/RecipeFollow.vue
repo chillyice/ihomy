@@ -35,7 +35,7 @@
             @click="toggleMic"
           >
             <el-icon><Microphone /></el-icon
-            ><span aria-live="polite">{{ v(listening ? 'listening' : microphone ? 'enabled' : 'mic') }}</span>
+            ><span aria-live="polite">{{ v(listening ? (noisy ? 'noisyListening' : 'listening') : microphone ? 'enabled' : 'mic') }}</span>
           </button>
           <button type="button" class="phrases" aria-haspopup="dialog" @click="help = true">
             <el-icon><QuestionFilled /></el-icon>{{ v('phrases') }}
@@ -55,7 +55,7 @@
         </button>
       </header>
       <div v-if="notice" class="speech-notice" role="status">{{ notice }}</div>
-      <RecipeVoiceHelp v-if="help" :enabled="microphone" @close="help = false" @enable="enableMic" />
+      <RecipeVoiceHelp v-if="help" v-model:noisy="noisy" :enabled="microphone" @close="help = false" @enable="enableMic" />
       <div class="cook-body" :class="{ alone: !hasPrep }">
         <aside v-if="hasPrep" class="prep">
           <div class="prep-title">
@@ -236,7 +236,7 @@ const english = computed(() => locale.value.startsWith('en'))
 const prompts = computed(() => cookingPrompts(t, english.value))
 const v = (key, vars) => prompts.value.voice(key, vars)
 const speech = useRecipeSpeech(() => (english.value ? 'en-US' : 'zh-CN'), v, handleCommand)
-const { reading, microphone, listening, speaking, notice } = speech
+const { noisy, reading, microphone, listening, speaking, notice } = speech
 let explained = false
 let lock,
   disposed = false,
@@ -328,7 +328,7 @@ function handleCommand(command) {
       speech.stopMic()
       return speech.say(v('micOff'))
     case 'help':
-      return speech.say(v('help'))
+      return speech.say(v(noisy.value ? 'noisyHelp' : 'help'))
     default: {
       const alreadyDone = finished.value
       tick()

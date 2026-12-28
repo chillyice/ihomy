@@ -1,5 +1,24 @@
 import Foundation
 
+/// 仅保存本次跟做的上一个动作。没有置信度时仍按完整口令和时间间隔判断。
+struct KitchenCommandFilter {
+    private var last: KitchenCookCommand?
+    private var acceptedAt: TimeInterval = 0
+
+    mutating func accept(_ text: String, noisy: Bool, confidence: Float?, now: TimeInterval) -> KitchenCookCommand? {
+        guard text.count <= 80 else { return nil }
+        let phrase = text.replacingOccurrences(of: #"^\s*小\s*厨[\s，,。！？!、]*"#, with: "", options: .regularExpression)
+        guard let command = KitchenCookCommand.parse(phrase) else { return nil }
+        guard noisy, command != .micOff else { return command }
+        guard phrase != text else { return nil }
+        if let confidence, confidence > 0, confidence < 0.55 { return nil }
+        if command == last, now - acceptedAt < 1.8 { return nil }
+        last = command
+        acceptedAt = now
+        return command
+    }
+}
+
 /// 只处理完整口令，不从一句话中提取局部匹配，也不提交识别内容。
 enum KitchenCookCommand: Equatable {
     case next, previous, step(Int), repeatStep, ingredients, all, audio, video

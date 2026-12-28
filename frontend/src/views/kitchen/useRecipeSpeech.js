@@ -3,6 +3,8 @@ import { cookCommand } from './recipeCommands'
 
 // 不保存听到的文字。每轮仅接收一个最终结果，旧引擎延迟返回的结果不能操作新步骤。
 export function useRecipeSpeech(language, voice, onCommand) {
+  const noisy = ref(false)
+  let lastAction, acceptedAt
   const reading = ref(false)
   const microphone = ref(false)
   const listening = ref(false)
@@ -55,7 +57,7 @@ export function useRecipeSpeech(language, voice, onCommand) {
     return microphone.value && !engine && !disposed && !document.hidden && !blocked && !speaking.value
   }
 
-  function schedule(delay = 450) {
+  function schedule(delay = noisy.value ? 750 : 450) {
     clearTimeout(restart)
     if (canListen()) restart = setTimeout(listen, delay)
   }
@@ -92,7 +94,20 @@ export function useRecipeSpeech(language, voice, onCommand) {
         const result = event.results[event.resultIndex]
         if (!result?.isFinal) return
         dropEngine()
-        const command = cookCommand(result[0]?.transcript)
+        const text = result[0]?.transcript ?? ''
+        const prefix = language() === 'en-US' ? /^\s*chef[\s,.!?]+/i : /^\s*小\s*厨[\s，,。！？!、]*/
+        const phrase = text.replace(prefix, '')
+        const command = text.length <= 80 && cookCommand(phrase)
+        // 仅记录动作和参数。没有置信度的浏览器也能使用前缀和重复保护。
+        if (noisy.value && command?.action !== 'micOff') {
+          const confidence = result[0]?.confidence
+          if (!command || text === phrase || (confidence > 0 && confidence < 0.55)) return schedule()
+          const key = command.action + '/' + (command.value ?? '')
+          const now = performance.now()
+          if (lastAction === key && now - acceptedAt < 1800) return schedule()
+          lastAction = key
+          acceptedAt = now
+        }
         if (command) {
           refreshIdle()
           message()
@@ -126,6 +141,7 @@ export function useRecipeSpeech(language, voice, onCommand) {
     if (window.isSecureContext === false) return message('secure')
     message()
     stopSpeech()
+    lastAction = undefined
     microphone.value = true
     intro = true
     refreshIdle()
@@ -212,5 +228,5 @@ export function useRecipeSpeech(language, voice, onCommand) {
     background()
     clearTimeout(clearNotice)
   })
-  return { reading, microphone, listening, speaking, notice, startMic, stopMic, say, stopSpeech, message, block, background }
+  return { noisy, reading, microphone, listening, speaking, notice, startMic, stopMic, say, stopSpeech, message, block, background }
 }

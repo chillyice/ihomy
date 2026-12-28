@@ -7,6 +7,25 @@ internal enum class CookAction {
 
 internal data class CookCommand(val action: CookAction, val value: Int = 0)
 
+// 只在本轮跟做中保存上次动作，不保存语音文本。0 和负数可能表示引擎没有提供可信度。
+internal class KitchenCommandFilter {
+    private val prefix = Regex("^\\s*小\\s*厨[\\s，,。！？!、]*")
+    private var last: CookCommand? = null
+    private var acceptedAt = 0L
+
+    fun accept(text: String, noisy: Boolean, confidence: Float?, now: Long): CookCommand? {
+        if (text.length > 80) return null
+        val addressed = prefix.containsMatchIn(text)
+        val command = cookCommand(text.replaceFirst(prefix, "")) ?: return null
+        if (!noisy || command.action == CookAction.MIC_OFF) return command
+        if (!addressed || (confidence != null && confidence > 0f && confidence < 0.55f)) return null
+        if (last == command && now - acceptedAt in 0L until 1800L) return null
+        last = command
+        acceptedAt = now
+        return command
+    }
+}
+
 private val spokenSteps = Regex("(?:跳到|回到|转到|读)?第(.+)步")
 private val spokenTimer = Regex("(?:开始)?(?:计时|倒计时)(.+?)(分钟|秒钟|秒)")
 private val mixedTimer = Regex("(?:开始)?(?:计时|倒计时)(.+?)分钟?(?:半|(.+?)秒钟?)")
