@@ -1,5 +1,7 @@
 {
   "version": "V19.46",
+  "workspaceDeviceIsolation": null,
+  "nativeReviewAccess": null,
   "candidateBuild": null,
   "isolatedRouting": null,
   "reviewAccounts": null,

@@ -26,6 +26,7 @@ struct LoginView: View {
     @State private var fieldErrors: [Field: String] = [:]
     @State private var agreementReloadToken = 0
 
+    @State private var showDemo = false
     @State private var showPrivacy = false
     @State private var showAppDownload = false
     @State private var showResetPassword = false
@@ -61,6 +62,7 @@ struct LoginView: View {
             }
         }
         .task { await loadCaptcha() }
+        .fullScreenCover(isPresented: $showDemo) { DemoWorkspaceView() }
         .sheet(isPresented: $showAppDownload) {
             NavigationStack {
                 AppDownloadView()
@@ -118,6 +120,19 @@ struct LoginView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
+            if !isRegister {
+                Button {
+                    focusedField = nil
+                    showDemo = true
+                } label: {
+                    Label("日常家庭 · 打开演示工作区", systemImage: "rectangle.2.swap")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.leafInk)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .disabled(isSubmitting)
+            }
             form(palette: palette)
             if !isRegister {
                 loginLinks(palette: palette)

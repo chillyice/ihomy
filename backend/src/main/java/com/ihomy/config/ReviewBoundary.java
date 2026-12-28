@@ -54,6 +54,10 @@ public class ReviewBoundary extends OncePerRequestFilter {
                 response.setStatus(503);
                 return;
             }
+            // Non-secret admission marker. Only supplied by an active review instance.
+            if ("GET".equals(request.getMethod()) && "/public/health".equals(request.getServletPath())) {
+                response.setHeader("X-Ihomy-Workspace", "review/" + guard.plan.cycle());
+            }
         }
         chain.doFilter(request, response);
     }

@@ -33,6 +33,7 @@ android {
     namespace = "top.ihomy.app.nativeclient"
     compileSdk = 36
 
+    sourceSets.getByName("main").assets.srcDir("../../workspaces")
     // 与 Web 早安和天气窗共用相同的场景原图。
     sourceSets.getByName("main").assets.srcDir("../../src/assets/morning")
     sourceSets.getByName("main").assets.srcDir("../../src/assets/lighting")

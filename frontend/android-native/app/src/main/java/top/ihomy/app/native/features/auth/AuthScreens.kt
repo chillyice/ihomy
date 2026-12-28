@@ -875,7 +875,11 @@ fun LoginScreen(
     ) {
         when (screen) {
             AuthScreen.Login -> {
+                var demo by remember { mutableStateOf(false) }
+                if (demo) DemoWorkspace { demo = false }
                 AuthPage(subtitle = "欢迎回家") {
+                    AuthToggle("日常家庭 · 打开演示工作区", enabled = !loading) { demo = true }
+                    Spacer(Modifier.height(14.dp))
                     AuthField(
                         value = email,
                         onValueChange = {

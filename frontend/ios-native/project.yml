@@ -35,6 +35,8 @@ targets:
           - "Resources/Ihomy.entitlements"
           - "Resources/PrivacyInfo.xcprivacy"
           - "**/.DS_Store"
+      - path: ../workspaces/WorkspacePolicy.json
+        buildPhase: resources
       - path: Ihomy/Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: ../src/assets/lighting/window-aperture.png

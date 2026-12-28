@@ -12,6 +12,7 @@ import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/es/components/notification/style/css'
 import 'element-plus/es/components/loading/style/css'
+import { isDemoSite, admitWorkspace, blockedMessage } from './workspace/site'
 import { initTheme } from './theme'
 import { a11yClick } from './utils/a11y'
 import { isNativeApp } from './utils/platform'
@@ -55,12 +56,28 @@ async function preloadNativeSession() {
 }
 
 async function boot() {
+  if (isDemoSite || location.hash === '#ihomy-demo') {
+    if (!isDemoSite || !(await admitWorkspace(isHostedPage, isNativeApp()))) {
+      const root = document.getElementById('app')
+      root.setAttribute('role', 'alert')
+      root.textContent = blockedMessage(navigator.language)
+      return
+    }
+    if (location.hash === '#ihomy-demo') history.replaceState(null, '', location.pathname)
+  }
   // 旧版 WebView 也装过站点的离线壳。只在首次挂载前切换到网络入口，避免刷新正在编辑的页面。
   if (isHostedPage && (await retireHostedWorker(navigator.serviceWorker, location.origin))) {
     window.location.reload()
     return
   }
-  if (import.meta.env.PROD && import.meta.env.MODE !== 'app' && !isHostedPage && window === window.top && 'serviceWorker' in navigator) {
+  if (
+    import.meta.env.PROD &&
+    import.meta.env.MODE !== 'app' &&
+    !isDemoSite &&
+    !isHostedPage &&
+    window === window.top &&
+    'serviceWorker' in navigator
+  ) {
     const install = () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {})
     if (document.readyState === 'complete') install()
     else window.addEventListener('load', install, { once: true })
@@ -126,7 +143,7 @@ async function boot() {
     }
     // 常开页面(壁纸大屏/桌面壁纸)不会自己发现部署:SW 就绪后、回到前台、每半小时各要一次新清单,
     // 否则预缓存里的旧 index.html 会一直指向已删除的 chunk(自愈见 utils/chunkHeal.js)
-    if (!isHostedPage && window === window.top) watchServiceWorkerUpdates({ sw: navigator.serviceWorker, doc: document })
+    if (!isDemoSite && !isHostedPage && window === window.top) watchServiceWorkerUpdates({ sw: navigator.serviceWorker, doc: document })
   }
   if (i18n.global.locale.value === 'en') {
     const timeout = new Promise((resolve) => setTimeout(resolve, 1500))

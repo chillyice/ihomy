@@ -8,13 +8,14 @@ import sys
 import zlib
 
 import check
+import review_cycle
 
 HERE = Path(__file__).resolve().parent
 LIMITS = {"name": 30, "subtitle": 30, "description": 4000, "promotionalText": 170}
 BYTES = {"keywords": 100, "notes": 4000}
 # Deliberately narrow house capture plan, not the full set of Apple formats.
 SIZES = {"iphone": (1320, 2868), "ipad": (2752, 2064)}
-EVIDENCE = ("candidateBuild", "isolatedRouting", "reviewAccounts", "crossHouseholdTests",
+EVIDENCE = ("workspaceDeviceIsolation", "nativeReviewAccess", "candidateBuild", "isolatedRouting", "reviewAccounts", "crossHouseholdTests",
             "deviceWalkthrough", "publicPages", "privacyAndVendors", "ageQuestionnaire",
             "exportDetermination", "mainlandEligibility", "contentRights", "reviewContact",
             "screenshotsInspected", "reviewNotesFinalized")
@@ -99,6 +100,20 @@ def swift_sources():
     return issues
 
 
+def workspace_issues(policy):
+    if not isinstance(policy, dict) or set(policy) != {"demoOrigin"}:
+        return ["workspace policy"]
+    value = policy["demoOrigin"]
+    if not value:
+        return ["demo origin missing"]
+    if not isinstance(value, str) or not value.startswith("https://") or len(value) > 261:
+        return ["demo origin invalid"]
+    host = value[len("https://"):]
+    if not review_cycle.HOST.fullmatch(host) or host.endswith((".invalid", ".example", ".test", ".localhost")):
+        return ["demo origin invalid"]
+    return []
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--captures", type=Path, help="Local folder of designated synthetic PNG captures")
@@ -113,6 +128,10 @@ def main():
     version = check.read(check.ROOT / "VERSION").strip()
     issues = pending(json.loads(check.read(HERE / "evidence.json")), version)
     issues.extend(swift_sources())
+    try:
+        issues.extend(workspace_issues(json.loads(check.read(check.ROOT / "frontend/workspaces/WorkspacePolicy.json"))))
+    except (OSError, ValueError):
+        issues.append("workspace policy unavailable")
     filing = json.loads(check.read(HERE / "filing.json"))
     try:
         check.identity(filing)

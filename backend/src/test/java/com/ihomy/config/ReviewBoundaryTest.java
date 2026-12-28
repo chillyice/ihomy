@@ -93,10 +93,14 @@ class ReviewBoundaryTest {
         var filter = new ReviewBoundary(beans.getBeanProvider(ReviewBoundary.Guard.class));
         var request = new MockHttpServletRequest("GET", path);
         request.setServerName(host);
+        request.setServletPath(path);
         request.addHeader("Host", host);
         if (label != null) request.addHeader(ReviewBoundary.LABEL, label);
         var response = new MockHttpServletResponse();
         filter.doFilter(request, response, (req, res) -> response.setStatus(204));
+        String expected = review && response.getStatus() == 204 && "/public/health".equals(path)
+                ? "review/" + plan.cycle() : null;
+        assertEquals(expected, response.getHeader("X-Ihomy-Workspace"));
         return response.getStatus();
     }
 

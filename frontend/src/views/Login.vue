@@ -11,6 +11,7 @@
       <div class="login-title"><IhomyWordmark /></div>
       <div class="login-sub">{{ isRegister ? $t('login.registerTitle') : $t('login.welcome') }}</div>
 
+      <WorkspaceChoice v-if="!isRegister && !isNative" :busy="loading || autofilling" />
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="onSubmit">
         <el-radio-group v-if="isRegister" v-model="regMode" class="reg-mode">
           <el-radio-button :value="'create'">{{ $t('login.createFamily') }}</el-radio-button>
@@ -102,6 +103,7 @@
 </template>
 
 <script setup>
+import WorkspaceChoice from '@/workspace/WorkspaceChoice.vue'
 import RegistrationAgreement from '@/components/privacy/RegistrationAgreement.vue'
 import IhomyWordmark from '@/components/IhomyWordmark.vue'
 import { ref, reactive, computed, defineAsyncComponent, watch, onMounted } from 'vue'

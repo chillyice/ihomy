@@ -15,6 +15,13 @@ class SubmissionTest(unittest.TestCase):
     def test_review_paths(self):
         self.assertEqual(s.swift_sources(), [])
 
+    def test_demo_address_gate(self):
+        for value in (None, "https://ihomy.top", "https://review.example.invalid", "http://review.example.org",
+                      "https://review.example.org/api", "https://review.example.org@ihomy.top", 42):
+            self.assertTrue(s.workspace_issues({"demoOrigin": value}))
+        self.assertTrue(s.workspace_issues({"demoOrigin": None, "fallback": "daily"}))
+        self.assertEqual(s.workspace_issues({"demoOrigin": "https://review.example.org"}), [])
+
     def test_listing(self):
         self.assertEqual(s.validate(self.data), [])
 
