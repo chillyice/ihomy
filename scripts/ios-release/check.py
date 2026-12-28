@@ -72,7 +72,8 @@ def identity(data):
             section = re.split(r"\n  \w+:", project.split(f"\n  {target}:\n", 1)[1], maxsplit=1)[0]
             if re.search(r"PRODUCT_BUNDLE_IDENTIFIER:\s*(\S+)", section)[1] != data["bundle"] + suffix:
                 raise ValueError(f"Check {target} ID")
-        plistlib.loads((base / "Resources/PrivacyInfo.xcprivacy").read_bytes())
+        manifest = plistlib.loads((base / "Resources/PrivacyInfo.xcprivacy").read_bytes())
+        check_privacy(target, manifest)
     android = read(ROOT / "frontend/android-native/app/build.gradle.kts")
     for key, value in [("ihomyApplicationId", data["android"]), ("ihomyApiBase", data["api"])]:
         if not re.search(rf'^val {key} = .* \?: "{re.escape(value)}"\s*$', android, re.M):
@@ -81,6 +82,20 @@ def identity(data):
     if any(data[k] not in policy for k in ("operator", "contact")):
         raise ValueError("Check privacy contact")
     return version
+
+
+def check_privacy(target, manifest):
+    required = {
+        "Ihomy": {"UserDefaults": {"CA92.1", "1C8F.1"}, "SystemBootTime": {"35F9.1"},
+                  "FileTimestamp": {"3B52.1"}},
+        "IhomyWidgets": {"UserDefaults": {"1C8F.1"}},
+        "IhomyShare": {"FileTimestamp": {"C617.1"}},
+    }
+    declared = {item["NSPrivacyAccessedAPIType"]: set(item["NSPrivacyAccessedAPITypeReasons"])
+                for item in manifest["NSPrivacyAccessedAPITypes"]}
+    for api, reasons in required[target].items():
+        if not reasons.issubset(declared.get("NSPrivacyAccessedAPICategory" + api, set())):
+            raise ValueError(f"{target}: check {api} privacy reasons")
 
 
 def pending(data):

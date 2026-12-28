@@ -101,8 +101,18 @@ struct LoginPrivacyView: View {
 
     @ViewBuilder
     private func policyContent(palette: ThemePalette) -> some View {
+        if let url = AppConfig.webURL("/support") {
+            Link(IhomyL10n.t("隐私与技术支持", "Privacy and support"), destination: url)
+                .padding(.vertical, 10)
+        }
         if let policy {
             AuthAgreementTextView(policy: policy)
+            if let number = policy.appIcp, !number.isEmpty, let site = URL(string: "https://beian.miit.gov.cn/") {
+                Link(number, destination: site).padding(.vertical, 8)
+            }
+            if let number = policy.appPolice, !number.isEmpty, let site = URL(string: "https://beian.mps.gov.cn/") {
+                Link(number, destination: site).padding(.vertical, 8)
+            }
         } else if failed {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text("暂时无法确认协议版本，请检查网络后重试。")

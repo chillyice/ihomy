@@ -21,6 +21,11 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.inventory(self.groups)
 
+    def test_missing_privacy_reasons(self):
+        for target in ("Ihomy", "IhomyShare", "IhomyWidgets"):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                check.check_privacy(target, {"NSPrivacyAccessedAPITypes": []})
+
     def test_duplicate(self):
         self.groups["extra"] = "album"
         with self.assertRaises(ValueError):

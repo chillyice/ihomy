@@ -1,6 +1,7 @@
 // 路由表 + 登录守卫:默认所有页面游客可浏览,仅纯写/个人页需登录
 import { createRouter, createWebHistory } from 'vue-router'
 import { createBackAwareRouter } from './browserBack'
+import { pages } from './legalPages'
 import { useUserStore } from '@/stores/user'
 import { privacyRoute, isPrivacyPanel } from '@/utils/privacyRoute'
 import { getDisplayMode } from '@/composables/useDisplayMode'
@@ -9,6 +10,12 @@ import { isChildAllowedPath } from '@/utils/displayMode'
 import { isChunkLoadError, nextHealStep, purgeOfflineCaches } from '@/utils/chunkHeal'
 
 const routes = [
+  ...Object.entries(pages).map(([legalPage, path]) => ({
+    path,
+    name: 'Public-' + legalPage,
+    component: () => import('@/views/legal/PublicCenter.vue'),
+    meta: { public: true, standalone: true, legalPage },
+  })),
   {
     path: '/privacy',
     redirect: (to) => privacyRoute(useUserStore(), to.query.review === '1'),
@@ -358,6 +365,7 @@ const router = createBackAwareRouter(() => createRouter({ history: createWebHist
 
 // 全局前置守卫:仅 requiresAuth 页面拦截;OPS 专属页仅运维角色放行
 router.beforeEach((to) => {
+  if (to.meta.legalPage) return
   const userStore = useUserStore()
   // 需登录的页面(写操作/个人设置)才拦截
   if (to.meta.requiresAuth && !userStore.isLoggedIn) {

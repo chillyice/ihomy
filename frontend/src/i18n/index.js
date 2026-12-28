@@ -47,7 +47,13 @@ const i18n = createI18n({
         manageHint: '查看隐私协议、管理监护授权与个人数据',
         family: '我同意开启当前家庭的安全与监护功能',
       },
-      privacyNav: { title: '账号与家庭安全', manage: '隐私、监护与账号管理', policy: '隐私协议与注销进度', review: '家庭审核台' },
+      privacyNav: {
+        title: '账号与家庭安全',
+        manage: '隐私、监护与账号管理',
+        policy: '隐私协议与注销进度',
+        review: '家庭审核台',
+        support: '隐私与技术支持',
+      },
     },
   },
 })
@@ -85,6 +91,7 @@ export async function ensureLocale(locale) {
       manage: 'Privacy, guardians and account',
       policy: 'Privacy and deletion status',
       review: 'Family review',
+      support: 'Privacy and support',
     },
   })
   loadedLocales.add(locale)

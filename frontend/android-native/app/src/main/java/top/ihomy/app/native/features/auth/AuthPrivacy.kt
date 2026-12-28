@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -94,6 +95,8 @@ internal data class PrivacyPolicy(
     val version: String,
     val dedicated: Boolean,
     val agreement: PolicyAgreement,
+    val appIcp: String? = null,
+    val appPolice: String? = null,
 )
 
 private data class LocalReceipt(val key: String, val value: String)
@@ -154,6 +157,8 @@ private fun parsePrivacyPolicy(root: JsonObject): PrivacyPolicy {
     require(sections.values.all { group -> group.isNotEmpty() && group.all { it.title.isNotBlank() && it.paragraphs.any(String::isNotBlank) } })
     return PrivacyPolicy(
         region = root.str("region").orEmpty(),
+        appIcp = root.str("appIcp"),
+        appPolice = root.str("appPolice"),
         backupDays = root.str("backupDays").orEmpty(),
         version = root.str("version").orEmpty(),
         dedicated = dedicated,
@@ -538,6 +543,21 @@ internal fun LoginPrivacyDialog(onDismiss: () -> Unit) {
     ) {
         if (tab == "policy") {
             val currentPolicy = policy
+            val browser = LocalUriHandler.current
+            val context = LocalContext.current
+            fun openPublicPage(url: String) {
+                runCatching { browser.openUri(url) }.onFailure {
+                    android.widget.Toast.makeText(context, "无法打开浏览器", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            EpButton(text = "隐私与技术支持", kind = EpButtonKind.Text,
+                onClick = { openPublicPage(AppConfig.webUrl("/support")) })
+            currentPolicy?.appIcp?.takeIf { it.isNotBlank() }?.let {
+                EpButton(text = it, kind = EpButtonKind.Text, onClick = { openPublicPage("https://beian.miit.gov.cn/") })
+            }
+            currentPolicy?.appPolice?.takeIf { it.isNotBlank() }?.let {
+                EpButton(text = it, kind = EpButtonKind.Text, onClick = { openPublicPage("https://beian.mps.gov.cn/") })
+            }
             when {
                 currentPolicy != null -> AgreementContent(policy = currentPolicy)
                 failed -> Row(

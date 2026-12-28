@@ -26,6 +26,7 @@ load()
   <el-dialog :model-value="true" class="dialog-md" append-to-body :title="t('privacyNav.policy')" @closed="emit('close')">
     <el-tabs v-model="tab">
       <el-tab-pane name="policy" :label="t('agreement.title')">
+        <a class="support-link" href="/support" target="_blank" rel="noopener noreferrer">{{ t('privacyNav.support') }} ↗</a>
         <AgreementText v-if="policy" :policy="policy" />
         <div v-else-if="failed" role="alert">
           {{ t('agreement.failed') }} <el-button text @click="load">{{ t('agreement.retry') }}</el-button>
@@ -36,3 +37,10 @@ load()
     </el-tabs>
   </el-dialog>
 </template>
+<style scoped>
+.support-link {
+  display: inline-block;
+  padding: 6px 0 12px;
+  color: var(--leaf-ink);
+}
+</style>
